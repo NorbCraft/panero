@@ -1,0 +1,16 @@
+{
+    "KDE-KIO-Protocols": {
+        "panerocloud": {
+            "Class": ":internet",
+            "Icon": "folder-cloud",
+            "exec": "kf5/kio/kio_panerocloud",
+            "fileNameUsedForCopying": "Name",
+            "input": "filesystem",
+            "listing": ["Name", "Type", "Size", "Date"],
+            "output": "filesystem",
+            "protocol": "panerocloud",
+            "reading": true,
+            "source": true
+        }
+    }
+}

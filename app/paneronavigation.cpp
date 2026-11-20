@@ -6,7 +6,6 @@
 
 #include "paneronavigation.h"
 #include "Cloud/panerocloud.h"
-#include "Cloud/paneroaddclouddialog.h"
 #include "Cloud/paneroconnectserverdialog.h"
 #include "Panel/paneroappearance.h"
 
@@ -126,7 +125,7 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     connect(m_pins, &QListWidget::customContextMenuRequested, this, &PaneroNavigationDock::pinContextMenu);
     pinLayout->addWidget(m_pins, 1);
 
-    // cloud drives and servers (D-014: rclone remotes, Connect to Server), switchable
+    // Cloud drives mounted by the desktop, and saved KIO server connections.
     m_cloudSection = new QWidget(m_splitter);
     auto *cloudLayout = new QVBoxLayout(m_cloudSection);
     cloudLayout->setContentsMargins(0, 0, 0, 0);
@@ -139,14 +138,13 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     cloudAdd->setIcon(Icon(QStringLiteral("list-add")));
     cloudAdd->setAutoRaise(true);
     cloudAdd->setPopupMode(QToolButton::InstantPopup);
-    cloudAdd->setToolTip(i18n("Add a cloud drive or a server"));
-    cloudAdd->setAccessibleName(i18n("Add cloud or server"));
+    cloudAdd->setToolTip(i18n("Cloud and server connections"));
+    cloudAdd->setAccessibleName(i18n("Cloud and server connections"));
     auto *cloudMenu = new QMenu(cloudAdd);
-    cloudMenu->addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud..."), this, [this]() {
-        PaneroAddCloudDialog dialog(this);
-        if (dialog.exec() == QDialog::Accepted)
-            openCloudEntry(dialog.createdEntry());
-    });
+#ifdef Q_OS_LINUX
+    cloudMenu->addAction(Icon(QStringLiteral("folder-cloud")), i18n("How to Connect a Cloud Drive..."),
+                         this, &PaneroNavigationDock::showCloudSetup);
+#endif
     cloudMenu->addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server..."), this, [this]() {
         PaneroConnectServerDialog dialog(this);
         if (dialog.exec() == QDialog::Accepted)
@@ -172,20 +170,6 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     cloudLayout->addWidget(m_cloud, 1);
     auto *cloud = PaneroCloud::instance();
     connect(cloud, &PaneroCloud::entriesChanged, this, &PaneroNavigationDock::loadCloud);
-    connect(cloud, &PaneroCloud::mounted, this, [this](const QString &id, const QUrl &url) {
-        loadCloud();
-        if (id == m_pendingCloud) {
-            m_pendingCloud.clear();
-            openUrlInActivePanel(url);
-        }
-    });
-    connect(cloud, &PaneroCloud::mountFailed, this, [this](const QString &id, const QString &message) {
-        loadCloud();
-        if (id == m_pendingCloud)
-            m_pendingCloud.clear();
-        KMessageBox::error(this, message, i18n("Cloud Drive"));
-    });
-    connect(cloud, &PaneroCloud::unmounted, this, &PaneroNavigationDock::loadCloud);
 
     // folder tree
     auto *treeSection = new QWidget(m_splitter);
@@ -237,45 +221,30 @@ void PaneroNavigationDock::loadCloud()
     auto *cloud = PaneroCloud::instance();
     m_cloud->clear();
     for (const PaneroCloud::Entry &e : cloud->entries()) {
-        QString icon = QStringLiteral("folder-cloud");
-        if (e.isServer())
-            icon = QStringLiteral("network-server");
+        const QString icon = e.isServer() ? QStringLiteral("network-server") : QStringLiteral("folder-cloud");
         auto *item = new QListWidgetItem(Icon(icon), e.label, m_cloud);
         item->setData(UrlRole, e.id);
         item->setSizeHint(QSize(0, KrFileTreeView::RowHeight));
-        QString tip = e.isServer() ? e.url.toDisplayString() : i18n("Cloud drive (rclone: %1)", e.rcloneRemote);
-        if (cloud->isMounted(e.id))
-            tip += QLatin1Char('\n') + i18n("Connected");
-        else if (cloud->isMounting(e.id))
-            tip += QLatin1Char('\n') + i18n("Connecting...");
-        item->setToolTip(tip);
-        if (cloud->isMounting(e.id))
-            item->setText(i18nc("cloud entry while connecting", "%1 (connecting...)", e.label));
+        item->setToolTip(e.isServer() ? e.url.toDisplayString() : i18n("Cloud drive from Files (read-only)"));
     }
     if (m_cloud->count() == 0) {
-        auto *hint = new QListWidgetItem(i18n("Add a cloud drive or server with +"), m_cloud);
+        auto *hint = new QListWidgetItem(i18n("No connected drives or servers"), m_cloud);
         hint->setFlags(Qt::NoItemFlags);
     }
 }
 
+void PaneroNavigationDock::showCloudSetup()
+{
+    KMessageBox::information(this,
+                            i18n("Add your account in the desktop’s Online Accounts settings. Open the cloud drive in "
+                                 "Files to mount it. It will then appear here, where you can browse and copy files out."),
+                            i18n("Connect a Cloud Drive"));
+}
+
 void PaneroNavigationDock::openCloudEntry(const PaneroCloud::Entry &entry)
 {
-    auto *cloud = PaneroCloud::instance();
-    if (entry.id.isEmpty())
-        return;
-    if (entry.isServer()) {
-        openUrlInActivePanel(cloud->urlFor(entry, this));
-        return;
-    }
-    if (cloud->isMounted(entry.id)) {
-        openUrlInActivePanel(cloud->urlFor(entry, this));
-        return;
-    }
-    if (!cloud->ensureRclone(this))
-        return;
-    m_pendingCloud = entry.id;
-    cloud->mount(entry);
-    loadCloud();
+    if (entry.url.isValid())
+        openUrlInActivePanel(entry.url);
 }
 
 void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
@@ -284,35 +253,24 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
     auto *cloud = PaneroCloud::instance();
     const PaneroCloud::Entry entry = item ? cloud->entry(item->data(UrlRole).toString()) : PaneroCloud::Entry();
     QMenu menu(this);
-    QAction *open = nullptr, *disconnect = nullptr, *remove = nullptr;
-    if (!entry.id.isEmpty()) {
-        open = menu.addAction(Icon(QStringLiteral("document-open-folder")), i18n("Open in Active Panel"));
-        if (entry.isRclone() && cloud->isMounted(entry.id))
-            disconnect = menu.addAction(Icon(QStringLiteral("media-eject")), i18n("Disconnect"));
-        menu.addSeparator();
-        remove = menu.addAction(Icon(QStringLiteral("list-remove")), i18n("Remove..."));
+    if (entry.url.isValid()) {
+        menu.addAction(Icon(QStringLiteral("document-open-folder")), i18n("Open in Active Panel"), this,
+                       [this, entry]() { openCloudEntry(entry); });
+        if (entry.isServer())
+            menu.addAction(Icon(QStringLiteral("list-remove")), i18n("Remove..."), this,
+                           [this, cloud, entry]() { cloud->confirmAndRemove(this, entry); });
         menu.addSeparator();
     }
-    QAction *addCloud = menu.addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud..."));
-    QAction *addServer = menu.addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server..."));
-    QAction *chosen = menu.exec(m_cloud->viewport()->mapToGlobal(pos));
-    if (!chosen)
-        return;
-    if (chosen == open) {
-        openCloudEntry(entry);
-    } else if (chosen == disconnect) {
-        cloud->unmount(entry.id);
-    } else if (chosen == remove) {
-        cloud->confirmAndRemove(this, entry);
-    } else if (chosen == addCloud) {
-        PaneroAddCloudDialog dialog(this);
-        if (dialog.exec() == QDialog::Accepted)
-            openCloudEntry(dialog.createdEntry());
-    } else if (chosen == addServer) {
+#ifdef Q_OS_LINUX
+    menu.addAction(Icon(QStringLiteral("folder-cloud")), i18n("How to Connect a Cloud Drive..."),
+                   this, &PaneroNavigationDock::showCloudSetup);
+#endif
+    menu.addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server..."), this, [this]() {
         PaneroConnectServerDialog dialog(this);
         if (dialog.exec() == QDialog::Accepted)
             openCloudEntry(dialog.createdEntry());
-    }
+    });
+    menu.exec(m_cloud->viewport()->mapToGlobal(pos));
 }
 
 void PaneroNavigationDock::activeLocationChanged(const QUrl &url, bool leftPanel)

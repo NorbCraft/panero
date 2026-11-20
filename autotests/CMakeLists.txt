@@ -23,9 +23,17 @@ ecm_add_test(paneropathstest.cpp ../app/Panel/paneropaths.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Core)
 target_include_directories(paneropathstest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel)
 
-# Cloud backend (rclone / KIO servers). The mount test needs rclone in PATH and
-# /dev/fuse; it skips otherwise. All state lives in temporary HOME/XDG dirs.
-ecm_add_test(panerocloudtest.cpp ../app/paneropackageinstaller.cpp
+# Existing server settings remain compatible after the cloud change.
+ecm_add_test(panerocloudtest.cpp
     TEST_NAME panerocloudtest
-    LINK_LIBRARIES Qt5::Test Qt5::DBus Cloud)
-target_include_directories(panerocloudtest PRIVATE ${CMAKE_SOURCE_DIR}/app/Cloud ${CMAKE_SOURCE_DIR}/app)
+    LINK_LIBRARIES Qt5::Test Cloud)
+target_include_directories(panerocloudtest PRIVATE ${CMAKE_SOURCE_DIR}/app/Cloud)
+
+if(TARGET kio_panerocloud)
+    ecm_add_test(panerosystemcloudtest.cpp
+        TEST_NAME panerosystemcloudtest
+        LINK_LIBRARIES Qt5::Test KF5::KIOCore PaneroSystemCloud)
+    target_include_directories(panerosystemcloudtest PRIVATE ${CMAKE_SOURCE_DIR}/app/Cloud)
+    target_compile_definitions(panerosystemcloudtest PRIVATE PANERO_TEST_PLUGIN_DIR="${CMAKE_BINARY_DIR}/plugins")
+    add_dependencies(panerosystemcloudtest kio_panerocloud)
+endif()

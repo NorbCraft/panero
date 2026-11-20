@@ -8,6 +8,8 @@
 
 #include "panelfunc.h"
 
+#include <algorithm>
+
 // QtCore
 #include <QEventLoop>
 #include <QList>
@@ -80,6 +82,23 @@
 #include "../KViewer/krviewer.h"
 #include "../MountMan/kmountman.h"
 #include "../compat.h"
+
+namespace
+{
+bool isSystemCloudUrl(const QUrl &url)
+{
+    return url.scheme() == QLatin1String("panerocloud");
+}
+
+bool cloudWriteBlocked(bool writingToCloud)
+{
+    if (!writingToCloud)
+        return false;
+    KMessageBox::information(krMainWindow, i18n("This cloud drive is read-only in Panero. You can browse it or copy files out."),
+                             i18n("Cloud Drive"));
+    return true;
+}
+}
 
 QPointer<ListPanelFunc> ListPanelFunc::copyToClipboardOrigin;
 
@@ -494,6 +513,9 @@ void ListPanelFunc::editFile(const QUrl &filePath)
         editPath = files()->getUrl(name);
     }
 
+    if (cloudWriteBlocked(isSystemCloudUrl(editPath)))
+        return;
+
     if (editPath.isLocalFile()) {
         const KFileItem fileToEdit = KFileItem(editPath);
 
@@ -606,6 +628,10 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
     if (fileNames.isEmpty())
         return ;  // safety
 
+    const QList<QUrl> fileUrls = files()->getUrls(fileNames);
+    if (move && cloudWriteBlocked(std::any_of(fileUrls.cbegin(), fileUrls.cend(), isSystemCloudUrl)))
+        return;
+
     QUrl destination = panel->otherPanel()->virtualPath();
 
     bool fullDestPath = false;
@@ -613,8 +639,10 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
         FileItem *item = files()->getFileItem(fileNames[0]);
         if (item && !item->isDir()) {
             fullDestPath = true;
-            // add original filename to destination
-            destination.setPath(QDir(destination.path()).filePath(item->getUrl().fileName()));
+            // System cloud URLs can contain provider IDs instead of filenames.
+            const QUrl source = item->getUrl();
+            const QString name = isSystemCloudUrl(source) ? item->getName() : source.fileName();
+            destination.setPath(QDir(destination.path()).filePath(name), QUrl::DecodedMode);
         }
     }
     if (!fullDestPath) {
@@ -647,11 +675,12 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
         enqueue = result.enqueue;
     }
 
+    if (cloudWriteBlocked(isSystemCloudUrl(destination)))
+        return;
+
     const JobMan::StartMode startMode =
         enqueue && krJobMan->isQueueModeEnabled() ? JobMan::Delay :
         !enqueue && !krJobMan->isQueueModeEnabled() ? JobMan::Start : JobMan::Enqueue;
-
-    const QList<QUrl> fileUrls = files()->getUrls(fileNames);
 
     if (move) {
         // after the delete return the cursor to the first unmarked file above the current item
@@ -675,6 +704,8 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
 // called from SLOTS to begin the renaming process
 void ListPanelFunc::rename()
 {
+    if (cloudWriteBlocked(isSystemCloudUrl(panel->virtualPath())))
+        return;
     panel->searchBar->hideBarIfSearching();
     panel->view->renameCurrentItem();
 }
@@ -683,7 +714,9 @@ void ListPanelFunc::rename()
 void ListPanelFunc::rename(const QString &oldname, const QString &newname)
 {
     if (oldname == newname)
-        return ; // do nothing
+        return; // nothing to rename
+    if (cloudWriteBlocked(isSystemCloudUrl(files()->getUrl(oldname))))
+        return;
 
     if (newname.isEmpty()) {
         // show a message to avoid that e.g. the user be fast-typing and think that everything went all right
@@ -703,6 +736,9 @@ void ListPanelFunc::rename(const QString &oldname, const QString &newname)
 
 void ListPanelFunc::mkdir()
 {
+    if (cloudWriteBlocked(isSystemCloudUrl(panel->virtualPath())))
+        return;
+
     QDialog dialog;
     dialog.setModal(true);
     dialog.setWindowTitle(i18n("New Folder"));
@@ -826,13 +862,17 @@ void ListPanelFunc::deleteFiles(bool moveToTrash)
     if (fileNames.isEmpty())
         return;
 
+    const QList<QUrl> urls = files()->getUrls(fileNames);
+    if (cloudWriteBlocked(std::any_of(urls.cbegin(), urls.cend(), isSystemCloudUrl)))
+        return;
+
     // move to trash: only if possible
     moveToTrash = moveToTrash && files()->canMoveToTrash(fileNames);
 
     // now ask the user if he/she is sure:
 
     const QList<QUrl> confirmedUrls = confirmDeletion(
-        files()->getUrls(fileNames), moveToTrash, isVFS, false);
+        urls, moveToTrash, isVFS, false);
 
     if (confirmedUrls.isEmpty())
         return; // nothing to delete
@@ -1349,7 +1389,10 @@ void ListPanelFunc::copyToClipboard(bool move)
     if (fileNames.isEmpty())
         return ;  // safety
 
-    QList<QUrl> fileUrls = files()->getUrls(fileNames);
+    const QList<QUrl> fileUrls = files()->getUrls(fileNames);
+    if (move && cloudWriteBlocked(std::any_of(fileUrls.cbegin(), fileUrls.cend(), isSystemCloudUrl)))
+        return;
+
     auto *mimeData = new QMimeData;
     mimeData->setData("application/x-kde-cutselection", move ? "1" : "0");
     mimeData->setUrls(fileUrls);
@@ -1365,6 +1408,9 @@ void ListPanelFunc::copyToClipboard(bool move)
 
 void ListPanelFunc::pasteFromClipboard()
 {
+    if (cloudWriteBlocked(isSystemCloudUrl(panel->virtualPath())))
+        return;
+
     QClipboard * cb = QApplication::clipboard();
 
     ListPanelFunc *origin = nullptr;

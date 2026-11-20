@@ -60,6 +60,10 @@ Files: plugins/iso/libisofs/README plugins/iso/libisofs/ChangeLog
 Copyright: 2002 Szombathelyi György <gyurco@users.sourceforge.net>
 License: GPL-2.0-or-later
 
+Files: app/Cloud/kio_panerocloud.json
+Copyright: 2026 Panero contributors
+License: GPL-2.0-or-later
+
 Files: app/icons/panero/*
 Copyright: 2026 Panero contributors
 License: GPL-2.0-or-later

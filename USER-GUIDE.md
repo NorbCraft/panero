@@ -78,19 +78,20 @@ modes (Konqueror, Total Commander, custom) are in **Settings > Configure Panero
   (always Home while you are inside Home; on another drive or outside Home it
   starts at that drive or at /) or the **whole file system (/)**, and whether
   hidden folders are shown.
-- **Cloud**: your cloud drives and servers (can be switched off in Quick
-  Settings). The **+** button offers:
-  - **Add Cloud...**: Google Drive, OneDrive, Dropbox, pCloud, Box, MEGA,
-    Nextcloud/WebDAV. Panero uses the free tool *rclone*; if it is not
-    installed, Panero offers to install it (your system asks for authorisation).
-    For Google, Microsoft, Dropbox, pCloud and Box you sign in in your web
-    browser; then the drive appears in the list.
-  - **Connect to Server...**: Nextcloud/ownCloud or other WebDAV servers, SFTP,
-    Windows shares/NAS (SMB) and FTP. Passwords are asked by the system when
-    needed and are not stored in Panero's settings.
-  - Click an entry to open it in the active panel (cloud drives connect first;
-    files are loaded on demand). Right-click: Disconnect, Remove. Cloud drives
-    are disconnected when Panero closes.
+- **Cloud** lists supported cloud drives mounted by your Linux desktop and
+  your saved server connections. You can hide it in Quick Settings.
+  - On Zorin, set up the account in **Settings → Online Accounts**, then open
+    its OneDrive or Google Drive in **Files** to mount it. Click the drive in
+    Panero to browse it in the active panel or copy files out with **F5**.
+    These entries are read-only in Panero. Sign in, disconnect, or remove
+    the account through the desktop and the provider’s account settings.
+  - **+ → Connect to Server...** still opens WebDAV (prefer HTTPS), SFTP,
+    Windows shares/NAS (SMB), and FTP through KIO. KIO asks for any password
+    and can keep it in the desktop wallet. Right-click to remove a saved server.
+  - If you connected an account with Preview 4’s **Add Cloud...**, its
+    rclone configuration is still on disk. To retire that connection, revoke
+    rclone’s access in the cloud provider’s account settings. For WebDAV,
+    revoke the old app password if you issued one for that connection.
 - Drag the handles between Pinned, Cloud and Folders to give a part more room.
 
 ## Views

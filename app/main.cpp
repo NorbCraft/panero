@@ -47,7 +47,6 @@
 #include "panelmanager.h"
 #include "paneroimport.h"
 #include "panerotoolbar.h"
-#include "Cloud/panerocloud.h"
 #include "Panel/paneroappearance.h"
 
 static const char *description = I18N_NOOP("Panero\nTwin-panel file manager, an independent fork of Krusader");
@@ -103,7 +102,7 @@ int main(int argc, char *argv[])
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 
     // create the application and set application domain so that calls to i18n get strings from right place.
-    // Panero ships its own KIO workers (krarc, iso) in a private plugin directory so that
+    // Panero ships its own KIO workers in a private plugin directory so that
     // it can be installed next to Krusader. Prepend it (and an optional developer override)
     // to the plugin search path before any KIO protocol lookup happens.
     QCoreApplication::addLibraryPath(QStringLiteral(PANERO_PRIVATE_PLUGIN_DIR));
@@ -369,7 +368,5 @@ int main(int argc, char *argv[])
     }
     // let's go.
     const int result = app.exec();
-    // Panero: unmount connected cloud drives (rclone) before leaving
-    PaneroCloud::instance()->unmountAll();
     return result;
 }

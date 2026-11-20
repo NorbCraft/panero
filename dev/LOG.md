@@ -288,3 +288,23 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
 - Tests: ctest 6/6, GUI file-ops 17/17 (context menu navigation updated for
   Copy Path), interactive checks listed in the release notes.
 - Released v0.1.0-preview.4 (PR #9, tag on b0e89cc95, run 44802311531); assets verified; .deb copied to ~/Downloads.
+
+## 2026-11-21 — Codex — Linux cloud access
+
+- Reviewed the Panero handoff, Qt5/KF5 baseline, release history and Preview 4
+  implementation. The owner directed this Linux-only change on main while
+  the Windows experiment proceeds in a separate worktree.
+- Implementing desktop-mounted cloud access through the existing sidebar and
+  a read-only KIO worker. See Phase 12 in PLAN and D-015 in DECISIONS.
+- Removed the OAuth/password wizard, rclone config handling and subprocess
+  mounts. Sidebar entries now follow supported drives mounted by Files.
+  The KIO worker implements listing, stat and download. It does not return
+  a writable backing path. Common write shortcuts stop with an explanation.
+- Kept the Qt5/KF5 baseline, existing sidebar and KIO server bookmarks.
+  Updated the user guide with desktop setup and revocation for Preview 4
+  connections. No prior rclone config is read or deleted by the new code.
+- Zorin OS 18.1: CTest 7/7, isolated GUI file operations 17/17. A simulated
+  GIO mount on a private bus passed file and recursive copy-out checks,
+  including Unicode and percent signs in names, the normal F5 action, and
+  write rejection from F7. The local amd64 .deb contains the private KIO
+  worker. See TEST-REPORT for what still needs a real provider session.

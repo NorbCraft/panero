@@ -111,3 +111,28 @@ are in `dev/TEST-REPORT-packaging.md`.
 - Preview 3 installed on the owner's Zorin host (owner installed preview 2; launcher and About worked, toolbar issue fixed in preview 3).
 - Unmounted/removable drive behaviour of pins and the drive selector (no removable media attached on the build host).
 - Native X11 (Xorg) session: only XWayland and Xvfb are covered (owner decision Q7).
+
+## Linux desktop cloud access (2026-11-21)
+
+- Zorin OS 18.1 (Ubuntu 24.04), Qt 5.15 and KF5 5.115. Release-mode build
+  and staged install succeeded. CTest passed 7/7. Run the focused tests with
+  `ctest --test-dir build -R 'panero(system)?cloudtest' --output-on-failure`.
+  The worker checks use a separate D-Bus session and temporary settings.
+- The worker lists the empty virtual root and rejects uploads, deletes and
+  folder creation. Unknown mount paths fail and never turn into local paths.
+  Saved KIO server settings still round-trip without a stored password.
+- A simulated OneDrive mount used disposable local files as the GIO backend.
+  The production worker listed the drive and copied a file and a directory
+  tree to a local destination. The fixture used distinct provider IDs and
+  display names, Unicode, percent characters and a symlink. The copy kept
+  readable names and writable local permissions. The symlink was skipped.
+- The staged GUI in Xvfb copied the file using F5 and showed the read-only
+  notice on F7. The existing isolated GUI file operation suite passed 17/17.
+- Built an unsigned local amd64 .deb with the usual Debian rules. Checked the
+  private worker path and GLib runtime dependency in the package metadata.
+  No changes were needed to the package's install layout.
+- Live Google Drive and OneDrive accounts were not used. For a desktop
+  check, connect a disposable account in Zorin's Online Accounts, open its
+  drive in Files, verify it appears in Panero, copy a file with F5 and
+  compare the contents, verify writes fail, then unmount it in Files and
+  confirm the sidebar entry disappears.

@@ -195,3 +195,20 @@ dev/scripts/make-mockups.sh).
 - R11: tab bar only with two or more tabs; a new-tab button next to the path.
 - R12: window title "<folder> — Panero".
 - Theme change asks to restart (live switch is unreliable, see LOG 2026-11-20).
+
+## D-015 — Reuse desktop-managed cloud drives on Linux (2026-11-21, owner request)
+
+Supersedes D-014 C3 and adopts the desktop integration direction of C1. C2
+saved KIO server connections stay available.
+
+- The Cloud sidebar lists Google Drive and OneDrive drives already mounted by
+  GNOME Files. Accounts and permissions are managed in Online Accounts. The
+  worker uses GVfs file operations, with no additional sign-in or credential
+  store in Panero.
+- The first iteration supports browsing and copying out. The KIO worker
+  exposes read operations only and keeps the underlying writable path out
+  of the KIO metadata. Desktop file permissions and provider grants are
+  managed independently of Panero.
+- Retire the rclone setup and mounting code. Keep the user's shared rclone
+  config and Panero's existing server bookmarks intact. Provider-side
+  revocation is the user's choice and is documented in the guide.

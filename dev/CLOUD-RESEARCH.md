@@ -26,3 +26,21 @@ Summary of a research pass for the owner's question about cloud drives.
 
 Proposal to the owner (preview 4 page): C1 sidebar "Cloud" section from GOA
 (gio), C2 "Connect to Server" (WebDAV/SMB/SFTP/FTP), C3 later: rclone wizard.
+
+## Preview 4 review and follow-up (2026-11-21)
+
+The shipped wizard delegated OAuth to rclone with the provider's default
+scopes and used the user's shared rclone config. It accepted passwords for
+MEGA/WebDAV, and affected versions allowed pCloud authorization to be
+hijacked (CVE-2026-116194). See the [rclone advisory](https://github.com/rclone/rclone/security/advisories/GHSA-hvpr-p4pv-4f46).
+
+On Zorin 18.1, GNOME Online Accounts keeps credentials in the desktop keyring
+and GVfs provides the mounted drives. The account grants can still be broad.
+Ubuntu 26.04 removed its legacy Google Drive backend because libgdata was
+unmaintained. The supported drives on any given system depend on what its
+desktop mounts. See [GNOME credential storage](https://gnome.pages.gitlab.gnome.org/gnome-online-accounts/configuration.html)
+and the [Ubuntu release notes](https://documentation.ubuntu.com/release-notes/26.04/changes-since-previous-interim/#google-drive-integration-in-files-has-been-removed).
+
+D-015 selects this desktop integration for Panero and gives Panero read-only
+file access. The owner can continue to use the provider’s normal browser UI or
+official client to manage files and permissions.

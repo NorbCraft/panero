@@ -280,3 +280,16 @@ owner decisions D-014:
 - v0.1.0-preview.4 published: https://github.com/NorbCraft/panero/releases/tag/v0.1.0-preview.4
 - Open: owner host install + real cloud sign-in test (no accounts available to
   the agent); owner-decision backports (dev/BACKPORTS.md).
+
+## Phase 12 — Linux cloud access (owner request, 2026-11-21)
+
+- [x] Review the Krusader base, Panero handoff, project phases and Preview 4
+      security findings. Work against main, with the Windows experiment independent.
+- [x] Replace Panero's rclone sign-in and mounts with read-only access to cloud
+      drives mounted by GNOME Files. Preserve saved KIO server connections.
+- [x] Exercise the read-only KIO worker, cloud copy-out and the existing
+      Linux regression suite. Check that the worker is in the Debian package.
+- [x] Record migration, security decisions and verification in the guide,
+      log and test report.
+- [ ] Verify mount and disconnect events and copy-out with disposable
+      OneDrive and Google Drive accounts on a Zorin Wayland desktop.

@@ -29,9 +29,12 @@ libkf5windowsystem-dev
 libkf5xmlgui-dev
 libkf5guiaddons-dev
 libkf5i18n-dev
+libglib2.0-dev
 libacl1-dev
 libattr1-dev
 zlib1g-dev
+dbus-daemon
+kio
 xvfb
 xauth
 appstream

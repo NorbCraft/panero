@@ -62,11 +62,11 @@ private slots:
 private:
     void updatePinHighlight();
     void loadCloud();
+    void showCloudSetup();
     void openCloudEntry(const PaneroCloud::Entry &entry);
     void cloudContextMenu(const QPoint &pos);
     QWidget *m_cloudSection = nullptr;
     QListWidget *m_cloud = nullptr;
-    QString m_pendingCloud;
     struct Pin {
         QUrl url;
         QString label;
