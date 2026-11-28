@@ -66,7 +66,13 @@ start() { # desktop name
   xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5   # focus the left panel
   k Home
 }
-stop() { kill $APID 2>/dev/null; sleep 2; kill -9 $APID 2>/dev/null; wait $APID 2>/dev/null; }
+stop() { # Panero itself (dbus-run-session alone would leave it running on the display), then the bus
+  local p; p=$(pgrep -P "$APID" -x panero)
+  [ -n "$p" ] && kill $p 2>/dev/null
+  sleep 2
+  [ -n "$p" ] && kill -9 $p 2>/dev/null
+  kill $APID 2>/dev/null; sleep 0.5; kill -9 $APID 2>/dev/null; wait $APID 2>/dev/null
+}
 menu() { # keys to reach the row, then the menu; prints nothing, leaves the menu open
   local before; before=$(grep -c 'ui: menu' "$RUNLOG")
   k "$@"; k shift+F10; sleep 0.7
