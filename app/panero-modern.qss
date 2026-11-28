@@ -75,3 +75,8 @@ ListPanelFrame[active="false"] QLabel { color: palette(window-text); }
 ListPanelFrame[active="true"] #panero_job_row QProgressBar { background: rgba(255, 255, 255, 70); }
 ListPanelFrame[active="true"] #panero_job_row QProgressBar::chunk { background: palette(highlighted-text); }
 /* @end */
+
+/* dialogs and the Settings window: a thin edge so they stand apart from the
+   main window behind them (same background colour, no shadow on every
+   desktop) (D-024) */
+QDialog { border: 1px solid palette(mid); }
