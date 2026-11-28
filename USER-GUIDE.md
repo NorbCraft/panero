@@ -163,7 +163,9 @@ Multi Rename). The patterns are Total Commander's:
 - **Ctrl+mouse wheel**: in Details, zooming in switches to Thumbnails; there it
   makes the tiles bigger or smaller; zooming out of the smallest tiles returns
   to Details. The Details | Thumbnails button follows.
-- **Hidden Files** in the toolbar (Alt+.) shows or hides dot files.
+- **Hidden Files** in the toolbar (Alt+.) shows or hides dot files. Shown
+  hidden files and folders are drawn faded (name and icon at about 60 %) in
+  every view, unless they are marked.
 - **Trash** in the toolbar opens a menu: **Open Trash** (shows it in the active
   panel, where files can be restored) or **Empty Trash** (asks first).
 

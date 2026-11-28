@@ -95,6 +95,10 @@ QVariant ListModel::data(const QModelIndex& index, int role) const
         return fileitem != _dummyFileItem && _view->isSelected(index);
     case ActivePanelRole:
         return _view->isFocused();
+    case HiddenRole: {
+        const QString &name = fileitem->getName();
+        return fileitem != _dummyFileItem && name.startsWith(QLatin1Char('.')) && name != QLatin1String("..");
+    }
     case Qt::FontRole:
         return _defaultFont;
     case Qt::EditRole: {
