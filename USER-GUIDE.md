@@ -9,8 +9,8 @@ specific to Panero.
 
 - **Toolbar** (one row, icons only): sidebar button (wide, far left), Up, Home,
   Refresh, Compare, Pack, Unpack, Search, Trash, Hidden Files, Details |
-  Thumbnails, and at the right edge **Quick Settings** (cogwheel) and **Menu**
-  (☰). Right-click the toolbar to change the icon size or show text; one setting
+  Thumbnails, **One Panel**, Quick View, and at the right edge **Quick
+  Settings** (cogwheel) and **Menu** (☰). Right-click the toolbar to change the icon size or show text; one setting
   changes all buttons. To move the toolbar, uncheck *Lock Toolbar Positions* in
   that menu and drag the dotted grip.
 - **Menu** (☰) holds all menus (File, Edit, Go, View, ..., Help). If you prefer
@@ -36,6 +36,16 @@ specific to Panero.
   Other Panel, Safely Remove / Eject, Hide This Button, Show Hidden Buttons.
 - Column headers: **^** sorted ascending (A to Z, small to large, old to new),
   **v** descending; click a header to sort or to turn the order round.
+- **Sort button** (arrow with lines, in each panel's path row; also *Sort By*
+  in the empty-space menu): Name, Extension, Size, Modified or Type,
+  Ascending or Descending, and **Folders First**. It works in every view, also
+  in Thumbnails, which have no column headers; a choice acts like a click on
+  the column header.
+- **Function-key bar** at the bottom: each key shows an icon, the word and its
+  key (*Copy F5*): Rename F2, View F3, Edit F4, Copy F5, Move F6, New Folder
+  F7, Trash F8, Terminal F9. There is no Quit key (close the window; F10 still
+  quits). In a narrow window the keys drop the key names first, then the
+  icons. Settings > Show FN Keys Bar hides it.
 - **Copying, moving and deleting** show their progress in the bottom row of the
   panel that receives the files ("Copying photo.jpg to Projects — 45 %"), with
   a button for the details window and a Cancel button.
@@ -65,8 +75,9 @@ specific to Panero.
 |---|---|
 | short right-click on a file | toggles its mark |
 | **hold** the right button ~0.6 s on a file | a small pie next to the pointer fills up, then the normal context menu opens (Open With, Properties, service menus, ...). If files are marked, the menu works on the marked files and says "Marked: N items" at the top. Marks are not changed. |
-| hold on empty space or on ".." | opens the folder menu (Create New, Paste) |
-| context menu extras | **Copy Path** (full path of the files, or of the folder on empty space) and **Open Terminal Here**; installed service menus that also copy the path are not shown twice |
+| hold on empty space or on ".." | opens the folder menu: New Folder, New Text File, Paste, Copy Path, Show Hidden Files, **Sort By**, Open Terminal Here (in the Trash also Empty Trash) |
+| menu on files | Open (**Run** only for programs), Open in New Tab (folders), Open With; **Copy to Other Panel** (F5), **Move to Other Panel** (F6), Rename (F2); Cut, Copy, Paste, **Copy Path**; **Compress...** (an archive next to the files) and **Extract Here** (archives); **Move to Trash**; the cloud entries; Send by Email (only when your mail program is one Panero can start: Thunderbird, KMail or Evolution); User Actions (once you have some); installed service menus; **Open Terminal Here**; Properties. Files in the Trash have **Restore** first. |
+| what is not in the menu | **Delete** (permanently): press **Shift+Del** (or Ctrl+Del; with *Move to Trash* switched off in Settings, these move to the Trash instead), which asks first; the Preview submenu (Quick View, Ctrl+Q, shows the file); the link commands (**File > Links**: New Symlink, New Hardlink, Redirect Link); KDE's *Activities* outside a Plasma session; service menus that only copy the path (Panero has its own) |
 | right-click a **column header** | immediately opens the column chooser (show/hide columns such as Ext, Type, Owner) |
 | Menu key or **Shift+F10** | context menu from the keyboard |
 
@@ -74,6 +85,27 @@ To use the original Krusader way instead (left click selects, Ctrl+click adds),
 choose **Selection: Krusader** in **Settings > Mouse & Keys**. The hold time and
 more modes (Konqueror, Total Commander, custom) are in **Settings > Advanced >
 Panel > Selection Mode**.
+
+## One panel
+
+**One Panel** on the toolbar (also **View > One Panel**, **Ctrl+Alt+O**, and a
+page of the first-start assistant) shows one file list instead of two; Panero
+remembers the choice.
+
+- The panel you were working in stays; the other one (with its tabs and drive
+  buttons) is hidden, not closed: switching back shows it unchanged. Tab does
+  nothing while only one panel is shown.
+- The function-key bar becomes **Rename F2 · Edit F4 · Copy · Cut · Paste**
+  (the clipboard, Ctrl+C/X/V) **· New Folder F7 · Trash F8 · Terminal F9 ·
+  Quick View** (Ctrl+Q).
+- **Quick View** shows the file under the cursor **beside the list** (the
+  window is split while it is on); off again, the window has one panel.
+- **F5 / F6** (Copy / Move to Folder...) ask where to: type a folder (with
+  completion and a browse button) or pick one of your **pinned** folders, the
+  **recent** ones (the last folders used here, the hidden panel's folder and
+  the folders you visited) or the usual folders (Documents, Downloads, ...).
+  A click puts the folder into the field, a double click copies at once.
+- Pack and Unpack suggest the current folder.
 
 ## Folder tree and pins
 
@@ -195,8 +227,8 @@ Changing the look, icons or folder colour asks to **restart** Panero.
 **Restore Defaults** resets the page shown.
 
 **First-start assistant**: new users choose the look, drive buttons, the Cloud
-section and the mouse selection before the window opens; **Help > First-Start
-Assistant** shows it again.
+section, **one or two panels** and the mouse selection before the window
+opens; **Help > First-Start Assistant** shows it again.
 
 **Pinned folders = bookmarks**: Krusader's bookmarks are copied into the
 Pinned list once (the bookmarks file is kept, with a backup

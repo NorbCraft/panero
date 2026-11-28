@@ -157,6 +157,17 @@ run_theme() { # light|dark, full checks?
   k alt+shift+d; sleep 1.5   # back to Details
   xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
 
+  if [ "$full" = yes ]; then
+    # ---- Shift+Del: delete permanently, after asking (the menu has no Delete entry)
+    printf 'bye\n' > "$DATA/L/zz delete me.txt"; k ctrl+r; sleep 1
+    k End; xdotool key shift+Delete; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3
+    shot "$theme-12-shift-del-asks"
+    k alt+d; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh"
+    check "Shift+Del deletes after asking" test ! -e "$DATA/L/zz delete me.txt"
+    check "Shift+Del does not use the Trash" bash -c "! ls '$DEVHOME/data/Trash/files' 2>/dev/null | grep -q 'zz delete me'"
+    xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
+  fi
+
   # ---- one-panel mode
   k ctrl+alt+o; sleep 1
   check "[$theme] one panel: right panel hidden" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=0'"
