@@ -325,11 +325,12 @@ int main(int argc, char *argv[])
     }
 
     // Panero: a profile without Panero settings yet gets the first-start assistant, not What's New
-    const bool newProfile = PaneroHelp::isNewProfile();
+    bool newProfile = PaneroHelp::isNewProfile();
 
     // Panero: offer a one-time, explicit import of an existing Krusader configuration
     // (or perform an import requested from the Settings menu) before the configuration is used.
-    PaneroImport::offerImportOnFirstRun(nullptr);
+    if (PaneroImport::offerImportOnFirstRun(nullptr))
+        newProfile = true; // started from Krusader's settings: no Panero notes for them
 
     // Panero: a new default toolbar layout replaces a stale saved one
     PaneroToolBar::migrateLayout();
