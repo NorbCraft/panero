@@ -45,6 +45,12 @@ public:
      */
     static void setGlobalKrMessageHandler(bool withDebugMessages);
     static QString GLOBAL_MESSAGE_PATTERN;
+    /**
+     * Panero: the last lines the message handler printed (every message type that
+     * was printed, formatted like the console output, oldest first). Shown by
+     * Help > Report a Problem; nothing leaves the computer unless the user copies it.
+     */
+    static QStringList recentLogLines();
 
 protected:
     static QString    escape(QString name);

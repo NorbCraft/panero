@@ -10,6 +10,8 @@
 
 // QtCore
 #include <QDir>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSet>
 #include <QTextStream>
 #include <QtGlobal>
@@ -240,6 +242,44 @@ QString KrServices::urlToLocalPath(const QUrl &url)
 static bool s_withDebugMessages;
 static QtMessageHandler s_defaultMessageHandler;
 
+// Panero: a ring buffer of the printed lines (Help > Report a Problem). Messages
+// can come from any thread; the function-local statics are created thread-safely.
+namespace
+{
+const int MaxLogLines = 400;
+const int MaxLogLineLength = 2000;
+
+QMutex &logMutex()
+{
+    static QMutex mutex;
+    return mutex;
+}
+
+QStringList &logLines()
+{
+    static QStringList lines;
+    return lines;
+}
+
+void rememberLogLine(QtMsgType type, const QMessageLogContext &context, const QString &msg)
+{
+    QString line = qFormatLogMessage(type, context, msg);
+    if (line.size() > MaxLogLineLength)
+        line = line.left(MaxLogLineLength) + QStringLiteral(" [...]");
+    QMutexLocker lock(&logMutex());
+    QStringList &lines = logLines();
+    lines.append(line);
+    while (lines.size() > MaxLogLines)
+        lines.removeFirst();
+}
+} // namespace
+
+QStringList KrServices::recentLogLines()
+{
+    QMutexLocker lock(&logMutex());
+    return logLines();
+}
+
 void KrServices::setGlobalKrMessageHandler(bool withDebugMessages)
 {
     s_withDebugMessages = withDebugMessages;
@@ -251,6 +291,7 @@ void KrServices::krMessageHandler(QtMsgType type, const QMessageLogContext &cont
 {
     // filter debug if not enabled
     if (type != QtDebugMsg || s_withDebugMessages) {
+        rememberLogLine(type, context, msg);
         s_defaultMessageHandler(type, context, msg);
     }
 }

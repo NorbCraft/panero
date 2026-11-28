@@ -88,3 +88,17 @@ ecm_add_test(percentalsplittertest.cpp ../app/Dialogs/percentalsplitter.cpp
     TEST_NAME percentalsplittertest
     LINK_LIBRARIES Qt5::Test Qt5::Widgets)
 target_include_directories(percentalsplittertest PRIVATE ${CMAKE_SOURCE_DIR}/app/Dialogs)
+
+# What's New (D-024): version order, sections of app/panero-whatsnew.md, shown only after an update.
+ecm_add_test(panerowhatsnewtest.cpp ../app/Help/panerowhatsnewnotes.cpp
+    TEST_NAME panerowhatsnewtest
+    LINK_LIBRARIES Qt5::Test Qt5::Core)
+target_include_directories(panerowhatsnewtest PRIVATE ${CMAKE_SOURCE_DIR}/app/Help)
+target_compile_definitions(panerowhatsnewtest PRIVATE PANERO_WHATSNEW_FILE="${CMAKE_SOURCE_DIR}/app/panero-whatsnew.md")
+
+# Settings export / import (D-024): archive content and the checks of an import
+# (path traversal, absolute paths, links, unexpected names). Temporary folders only.
+ecm_add_test(panerosettingsarchivetest.cpp ../app/Help/panerosettingsarchive.cpp
+    TEST_NAME panerosettingsarchivetest
+    LINK_LIBRARIES Qt5::Test Qt5::Core KF5::Archive KF5::I18n)
+target_include_directories(panerosettingsarchivetest PRIVATE ${CMAKE_SOURCE_DIR}/app/Help)
