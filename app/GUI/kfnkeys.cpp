@@ -33,9 +33,9 @@
 namespace
 {
 constexpr int IconSize = 16;
-constexpr int Padding = 6;     // left and right inside a key
+constexpr int Padding = 5;     // left and right inside a key
 constexpr int IconGap = 5;     // icon to word
-constexpr int HintGap = 5;     // word to key hint
+constexpr int HintGap = 4;     // word to key hint
 
 void trace(const QString &line)
 {
@@ -62,9 +62,9 @@ QFont hintFont(const QFont &base)
 {
     QFont f = base;
     if (base.pointSizeF() > 0)
-        f.setPointSizeF(base.pointSizeF() * 0.85);
+        f.setPointSizeF(base.pointSizeF() * 0.82);
     else if (base.pixelSize() > 0)
-        f.setPixelSize(qMax(8, int(base.pixelSize() * 0.85)));
+        f.setPixelSize(qMax(8, int(base.pixelSize() * 0.82)));
     return f;
 }
 } // namespace

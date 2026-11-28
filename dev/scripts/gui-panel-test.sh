@@ -213,6 +213,18 @@ run_theme() { # light|dark, full checks?
 run_theme light yes
 run_theme dark no
 
+# ---- first-start assistant: the "One or two panels" page (new profile, light)
+"$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
+rm -f "$DEVHOME/config/panerorc"
+: > "$RUNLOG"
+XDG_CURRENT_DESKTOP=GNOME dbus-run-session -- "$STAGE/usr/bin/panero" --left="$DATA/L" --right="$DATA/R" >>"$RUNLOG" 2>&1 & APID=$!
+sleep 6; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.5
+k alt+n; k alt+n; sleep 0.5
+shot "light-11-first-start-panels"
+k alt+n; k alt+n; k Return; sleep 5   # Start Panero (two panels chosen by default)
+check "first start: two panels by default" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=1'"
+stop
+
 kill $XPID 2>/dev/null
 rm -rf "$RUNTIME"
 echo "RESULT: $PASS passed, $FAIL failed (log $LOG, screenshots $SHOTS)" | tee -a "$LOG"

@@ -94,6 +94,8 @@ PaneroDestinationDialog::PaneroDestinationDialog(const QString &text, bool move,
     m_list = new QListWidget(this);
     m_list->setUniformItemSizes(true);
     m_list->setIconSize(QSize(16, 16));
+    m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_list->setTextElideMode(Qt::ElideMiddle); // long paths: the name stays readable
     listLabel->setBuddy(m_list);
     layout->addWidget(m_list, 1);
 
