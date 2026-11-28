@@ -5,6 +5,11 @@
 */
 
 #include "panerocloud.h"
+
+#include <QPointer>
+
+#include <sys/stat.h>
+#include <memory>
 #include "panerocloudutils.h"
 #include "../paneropackageinstaller.h"
 #include "panerocloudrevoke.h"
@@ -108,6 +113,22 @@ QIcon PaneroCloud::iconForType(const QString &type)
     return QIcon::fromTheme(QStringLiteral("folder-cloud"), QIcon::fromTheme(QStringLiteral("folder-remote")));
 }
 
+namespace
+{
+/// the folder a remote is mounted in, below the mount base (one per remote;
+/// names are restricted by rclone, but stay safe)
+QString mountFolderName(const QString &remote)
+{
+    QString folder = remote;
+    folder.replace(QLatin1Char('/'), QLatin1Char('_'));
+    if (folder.isEmpty() || folder == QLatin1String(".") || folder == QLatin1String(".."))
+        folder = QStringLiteral("remote");
+    if (folder == QLatin1String(".control")) // Panero's own folder there
+        folder = QStringLiteral("_control");
+    return folder;
+}
+} // namespace
+
 PaneroCloud *PaneroCloud::instance()
 {
     static PaneroCloud *s_instance = nullptr;
@@ -149,6 +170,75 @@ PaneroCloud::PaneroCloud(QObject *parent)
                 return entry(it.key()).label;
         }
         return QString();
+    });
+    // Quick View: a file of a cloud drive that is already completely in the
+    // drive's local cache can be shown without asking (nothing is downloaded).
+    // rclone keeps it at <cache>/vfs/<remote>/<path>; a partly downloaded file
+    // is sparse (fewer blocks than its size).
+    PaneroSlowPaths::setLocalChecker([this](const QString &path, qint64 expectedSize) {
+        const QString base = PaneroCloudUtils::mountBaseDir();
+        if (!path.startsWith(base + QLatin1Char('/')))
+            return false;
+        const QString rest = path.mid(base.length() + 1);
+        const QString folder = rest.section(QLatin1Char('/'), 0, 0);
+        const QString rel = rest.section(QLatin1Char('/'), 1);
+        if (folder.isEmpty() || rel.isEmpty())
+            return false;
+        for (const Entry &e : entries()) {
+            if (!e.isRclone() || mountFolderName(e.rcloneRemote) != folder)
+                continue;
+            const QString cached = PaneroRclone::cacheDir(e.rcloneRemote) + QLatin1String("/vfs/") + e.rcloneRemote + QLatin1Char('/') + rel;
+            struct stat st;
+            if (::stat(QFile::encodeName(cached).constData(), &st) != 0 || !S_ISREG(st.st_mode))
+                return false;
+            if (expectedSize >= 0 && qint64(st.st_size) != expectedSize)
+                return false;
+            return qint64(st.st_blocks) * 512 >= qint64(st.st_size);
+        }
+        return false;
+    });
+
+    // a panel reopening a folder of a drive that is not connected (after a
+    // restart): connect that drive first, then the panel opens the folder
+    PaneroSlowPaths::setMounter([this](const QString &path, QObject *context, const std::function<void(bool)> &done) {
+        const QString base = PaneroCloudUtils::mountBaseDir();
+        if (!path.startsWith(base + QLatin1Char('/')))
+            return false;
+        const QString folder = path.mid(base.length() + 1).section(QLatin1Char('/'), 0, 0);
+        if (folder.isEmpty() || folder.startsWith(QLatin1Char('.')))
+            return false;
+        if (entries().isEmpty())
+            refreshNow(3000); // the remote list is local (rclone config), no network
+        for (const Entry &e : entries()) {
+            if (!e.isRclone())
+                continue;
+            if (mountFolderName(e.rcloneRemote) != folder)
+                continue;
+            if (isMounted(e.id))
+                return false;
+            const QString id = e.id;
+            auto conns = std::make_shared<QList<QMetaObject::Connection>>();
+            QPointer<QObject> guard(context);
+            auto finish = [conns, guard, done](bool ok) {
+                for (const QMetaObject::Connection &c : qAsConst(*conns))
+                    QObject::disconnect(c);
+                conns->clear();
+                if (guard)
+                    done(ok);
+            };
+            *conns << connect(this, &PaneroCloud::mounted, this, [id, finish](const QString &mid, const QUrl &) {
+                if (mid == id)
+                    finish(true);
+            });
+            *conns << connect(this, &PaneroCloud::mountFailed, this, [id, finish](const QString &mid, const QString &) {
+                if (mid == id)
+                    finish(false);
+            });
+            if (!isMounting(id))
+                mount(e);
+            return true;
+        }
+        return false;
     });
 }
 
@@ -1035,12 +1125,7 @@ void PaneroCloud::mount(const Entry &e)
     }
 
     // one folder per remote; names are restricted by rclone, but stay safe
-    QString folder = e.rcloneRemote;
-    folder.replace(QLatin1Char('/'), QLatin1Char('_'));
-    if (folder.isEmpty() || folder == QLatin1String(".") || folder == QLatin1String(".."))
-        folder = QStringLiteral("remote");
-    if (folder == QLatin1String(".control")) // Panero's own folder there
-        folder = QStringLiteral("_control");
+    const QString folder = mountFolderName(e.rcloneRemote);
     const QString base = PaneroCloudUtils::mountBaseDir();
     QString dir = base + QLatin1Char('/') + folder;
     if (!QDir().mkpath(base)) {

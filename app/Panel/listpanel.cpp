@@ -10,6 +10,7 @@
 #include "paneroportaldrag.h"
 
 // QtCore
+#include <QApplication>
 #include <QStringList>
 #include <QList>
 #include <QEvent>
@@ -188,7 +189,9 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     // handle certain key events here in event filter
     urlNavigator->editor()->installEventFilter(this);
     urlNavigator->setUrlEditable(isNavigatorEditModeSet());
-    urlNavigator->setShowFullPath(group.readEntry("Navigator Full Path", false));
+    // Panero: the full path from the top by default (D-024); with places, folders
+    // like Downloads showed only the place's name
+    urlNavigator->setShowFullPath(group.readEntry("Navigator Full Path", true));
     connect(urlNavigator, &KUrlNavigator::returnPressed, this, [=]() { slotFocusOnMe(); });
     connect(urlNavigator, &KUrlNavigator::urlChanged, this, &ListPanel::slotNavigatorUrlChanged);
     connect(urlNavigator->editor()->lineEdit(), &QLineEdit::editingFinished, this, &ListPanel::resetNavigatorMode);
@@ -534,6 +537,8 @@ void ListPanel::changeType(int type)
         view->setSelectionUrls(selection);
         view->setCurrentItem(current);
         view->makeItemVisible(view->getCurrentKrViewItem());
+        // the new view carries the active-panel outline too
+        updateActiveFrame(ACTIVE_PANEL && ACTIVE_PANEL->gui == this);
     }
 }
 
@@ -779,8 +784,25 @@ void ListPanel::slotFocusOnMe(bool focus)
 
     urlNavigator->setActive(focus);
     slotRefreshColors();
+    updateActiveFrame(focus);
 
     krApp->setUpdatesEnabled(true);
+}
+
+// Panero: the active panel's outline follows the active panel, not keyboard
+// focus (":focus" vanished whenever another window was active, D-024); the
+// style sheet dims it while the window is in the background (":!active")
+void ListPanel::updateActiveFrame(bool active)
+{
+    QWidget *w = view ? view->widget() : nullptr;
+    if (!w || (w->property("paneroActive").isValid() && w->property("paneroActive").toBool() == active))
+        return;
+    w->setProperty("paneroActive", active);
+    if (!static_cast<QApplication *>(QCoreApplication::instance())->styleSheet().isEmpty()) {
+        w->style()->unpolish(w);
+        w->style()->polish(w);
+        w->update();
+    }
 }
 
 // this is used to start the panel

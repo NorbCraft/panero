@@ -425,9 +425,10 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 
 ## Phase 19 — Panero 0.1.1 (D-024; Linux only; branch feature/0.1.1)
 
-- [ ] Fixes: cloud reconnect at start; Quick View local cloud files; panel
-      frame; full path; Thumbnails switch removed; dialog border; portal drag
-      asynchronous + logged.
+- [x] Fixes: cloud reconnect at start (gui-cloud-restart-test.sh); Quick
+      View local cloud files (cache check, unit test); panel frame (property
+      + :!active); full path; Thumbnails switch removed; dialog border;
+      portal drag asynchronous + logged (owner to re-test with OneDrive).
 - [ ] Look: Inter bundled; Papirus bundled (trimmed, pinned) as default;
       re-apply against platform themes.
 - [ ] Tabs on top; other-panel folder button and keys; right-click menu;
