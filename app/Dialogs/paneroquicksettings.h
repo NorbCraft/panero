@@ -19,7 +19,7 @@ class QVBoxLayout;
 /**
  * Quick Settings: a short popup under the toolbar's gear with the most used
  * switches (D-022): Light/Dark/System, icon theme, density, hidden files,
- * drive buttons, Cloud section, thumbnails (+ the Windows right-click menu).
+ * drive buttons, Cloud section (+ the Windows right-click menu).
  * Every change applies at once; look changes offer a restart in the popup.
  * "All settings..." opens the Settings window at Appearance.
  */

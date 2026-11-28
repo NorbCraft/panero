@@ -22,7 +22,9 @@ QMainWindow::separator { width: 6px; height: 6px; background: transparent; }
 KrInterDetailedView, KrInterThumbnailView, KrInterBriefView {
     border: 1px solid palette(midlight); border-radius: 10px; padding: 3px; background: palette(base);
 }
-KrInterDetailedView:focus, KrInterThumbnailView:focus, KrInterBriefView:focus { border: 1px solid palette(highlight); }
+KrInterDetailedView[paneroActive="true"], KrInterThumbnailView[paneroActive="true"], KrInterBriefView[paneroActive="true"] { border: 1px solid palette(highlight); }
+/* the window in the background: the active panel stays recognisable, dimmed */
+KrInterDetailedView[paneroActive="true"]:!active, KrInterThumbnailView[paneroActive="true"]:!active, KrInterBriefView[paneroActive="true"]:!active { border: 1px solid palette(mid); }
 QHeaderView { background: transparent; }
 QHeaderView::section {
     background: palette(base); color: #8a9199;
