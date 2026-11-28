@@ -12,6 +12,7 @@ add_subdirectory(DiskUsage)
 add_subdirectory(FileSystem)
 add_subdirectory(Filter)
 add_subdirectory(GUI)
+add_subdirectory(Help)
 add_subdirectory(Konfigurator)
 add_subdirectory(KViewer)
 add_subdirectory(JobMan)
@@ -75,6 +76,7 @@ if(WIN32)
 endif()
 
 target_link_libraries(panero
+                      PaneroHelp
                       QuickView
                       Panel
                       PanelView
