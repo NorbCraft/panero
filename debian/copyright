@@ -93,7 +93,9 @@ Copyright: 2013-2022 Cole Bemis (portions, as part of Feather)
            2022-2024 Lucide Contributors
            2026 Panero contributors
 License: ISC
-Comment: Lucide icons 0.460.0 (https://lucide.dev), recoloured and renamed.
+Comment: Lucide icons 0.460.0 (https://lucide.dev), recoloured and renamed;
+ panero-quick-view, panero-from-left and panero-from-right are drawn by Panero
+ contributors in the same style and licensed like the set (map.txt).
 
 Files: app/io.github.norbcraft.panero.metainfo.xml
 Copyright: 2026 Panero contributors

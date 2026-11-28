@@ -8,6 +8,7 @@
 
 #include "../Dialogs/panerosettings.h"
 #include "../Panel/paneroappearance.h"
+#include "../Panel/panerodrivebar.h"
 #include "../Panel/panerotheme.h"
 #include "../defaults.h"
 #include "../krglobal.h"
@@ -494,16 +495,25 @@ KgPaneroDrives::KgPaneroDrives(bool first, QWidget *parent)
     m_showDrives->setToolTip(i18n("System, Home, USB drives, network shares and cloud drives as buttons; "
                                   "a click opens the drive in that panel. Alt+F1 / Alt+F2 open the drive list."));
     form->addRow(QString(), m_showDrives);
-    m_driveLabels = new QComboBox(drivesBox);
-    m_driveLabels->addItem(i18n("Icon and name"), QString());
+    // D-024: icon size and text of the buttons (replaces "Icon and name / Icon only")
+    m_driveIconSize = new QComboBox(drivesBox);
+    m_driveIconSize->addItem(i18nc("drive button icon size", "Small (16 px)"), 16);
+    m_driveIconSize->addItem(i18nc("drive button icon size", "Medium (22 px)"), 22);
+    m_driveIconSize->addItem(i18nc("drive button icon size", "Large (32 px)"), 32);
+    connect(m_showDrives, &QCheckBox::toggled, m_driveIconSize, &QWidget::setEnabled);
+    form->addRow(i18n("Icon size:"), m_driveIconSize);
+    m_driveText = new QComboBox(drivesBox);
+    m_driveText->addItem(i18nc("drive button text", "Icon only"), QStringLiteral("icon"));
 #ifdef Q_OS_WIN
-    m_driveLabels->addItem(i18n("Letter only"), QStringLiteral("short"));
+    m_driveText->addItem(i18nc("drive button text", "Short name (C:)"), QStringLiteral("short"));
 #else
-    m_driveLabels->addItem(i18n("Icon only"), QStringLiteral("short"));
+    m_driveText->addItem(i18nc("drive button text", "Short name"), QStringLiteral("short"));
 #endif
-    m_driveLabels->setToolTip(i18n("The name is always in the button's tooltip."));
-    connect(m_showDrives, &QCheckBox::toggled, m_driveLabels, &QWidget::setEnabled);
-    form->addRow(i18n("Drive buttons:"), m_driveLabels);
+    m_driveText->addItem(i18nc("drive button text", "Name beside the icon"), QStringLiteral("beside"));
+    m_driveText->addItem(i18nc("drive button text", "Name under the icon"), QStringLiteral("under"));
+    m_driveText->setToolTip(i18n("The full name is always in the button's tooltip."));
+    connect(m_showDrives, &QCheckBox::toggled, m_driveText, &QWidget::setEnabled);
+    form->addRow(i18n("Text:"), m_driveText);
     form->addRow(QString(), createCheckBox(QStringLiteral("Look&Feel"), QStringLiteral("Media Button Visible"), true,
                                            i18n("Show the drive list button next to the path"), drivesBox, true,
                                            i18n("A button left of the path with all drives (Alt+F1 / Alt+F2)")));
@@ -525,17 +535,20 @@ KgPaneroDrives::KgPaneroDrives(bool first, QWidget *parent)
 
 void KgPaneroDrives::load()
 {
-    const KConfigGroup g(krConfig, PaneroTheme::GROUP);
     m_showDrives->setChecked(PaneroSettings::showDriveButtons());
-    m_driveLabels->setCurrentIndex(qMax(0, m_driveLabels->findData(g.readEntry("Drive Button Labels", QString()))));
-    m_driveLabels->setEnabled(m_showDrives->isChecked());
+    m_driveIconSize->setCurrentIndex(qMax(0, m_driveIconSize->findData(PaneroDriveBar::iconSizeInSettings())));
+    m_driveText->setCurrentIndex(qMax(0, m_driveText->findData(PaneroDriveBar::textInSettings())));
+    m_driveIconSize->setEnabled(m_showDrives->isChecked());
+    m_driveText->setEnabled(m_showDrives->isChecked());
     m_showCloud->setChecked(PaneroSettings::showCloud());
 }
 
 bool KgPaneroDrives::save()
 {
     PaneroSettings::setShowDriveButtons(m_showDrives->isChecked());
-    KConfigGroup(krConfig, PaneroTheme::GROUP).writeEntry("Drive Button Labels", m_driveLabels->currentData().toString());
+    KConfigGroup look(krConfig, PaneroTheme::GROUP);
+    look.writeEntry("Drive Button Icon Size", m_driveIconSize->currentData().toInt());
+    look.writeEntry("Drive Button Text", m_driveText->currentData().toString());
     PaneroSettings::setShowCloud(m_showCloud->isChecked());
     return false;
 }
@@ -543,7 +556,8 @@ bool KgPaneroDrives::save()
 void KgPaneroDrives::defaults()
 {
     m_showDrives->setChecked(false);
-    m_driveLabels->setCurrentIndex(0);
+    m_driveIconSize->setCurrentIndex(m_driveIconSize->findData(22));
+    m_driveText->setCurrentIndex(m_driveText->findData(QStringLiteral("beside")));
     m_showCloud->setChecked(PANERO_CLOUD_DEFAULT);
 }
 

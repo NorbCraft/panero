@@ -163,6 +163,17 @@ void PaneroToolBar::migrateSettings()
         KConfigGroup look(KSharedConfig::openConfig(), QStringLiteral("Look&Feel"));
         look.deleteEntry("Tab Bar Position");
         look.deleteEntry("Show Tab Bar On Single Tab");
+        // 0.1.1 (D-024): drive buttons get an icon size and a text choice; the old
+        // "short" labels were the icon only (Linux) or the drive letter (Windows)
+        KConfigGroup appearance(KSharedConfig::openConfig(), QStringLiteral("Panero Appearance"));
+        if (appearance.readEntry("Drive Button Labels", QString()) == QLatin1String("short") && !appearance.hasKey("Drive Button Text")) {
+#ifdef Q_OS_WIN
+            appearance.writeEntry("Drive Button Text", QStringLiteral("short"));
+#else
+            appearance.writeEntry("Drive Button Text", QStringLiteral("icon"));
+#endif
+        }
+        appearance.deleteEntry("Drive Button Labels");
     }
     if (version < 7) {
         panero.writeEntry("Settings Version", 7);

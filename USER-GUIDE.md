@@ -46,6 +46,9 @@ specific to Panero.
   Network Locations and Open Network Path...). A click opens the drive in
   that panel; the drive the panel is on is highlighted. Right-click: Open in
   Other Panel, Safely Remove / Eject, Hide This Button, Show Hidden Buttons.
+  Settings > Drives & Cloud sets their **icon size** (small 16 px, medium
+  22 px, large 32 px) and **text** (icon only, short name, name beside or
+  under the icon); the full name is always in the tooltip.
 - Column headers: **^** sorted ascending (A to Z, small to large, old to new),
   **v** descending; click a header to sort or to turn the order round.
 - **Copying, moving and deleting** show their progress in the bottom row of the
