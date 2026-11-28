@@ -150,6 +150,22 @@ void setNameProvider(const NameProvider &provider)
     nameProvider() = provider;
 }
 
+static Mounter &mounter()
+{
+    static Mounter m;
+    return m;
+}
+
+void setMounter(const Mounter &m)
+{
+    mounter() = m;
+}
+
+bool ensureMounted(const QString &path, QObject *context, const std::function<void(bool)> &done)
+{
+    return mounter() && mounter()(path, context, done);
+}
+
 QString displayName(const QString &mountRoot)
 {
     return nameProvider() ? nameProvider()(mountRoot) : QString();

@@ -5,6 +5,9 @@
 */
 
 #include "panerocloud.h"
+
+#include <QPointer>
+#include <memory>
 #include "panerocloudutils.h"
 #include "../paneropackageinstaller.h"
 #include "panerocloudrevoke.h"
@@ -149,6 +152,54 @@ PaneroCloud::PaneroCloud(QObject *parent)
                 return entry(it.key()).label;
         }
         return QString();
+    });
+    // a panel reopening a folder of a drive that is not connected (after a
+    // restart): connect that drive first, then the panel opens the folder
+    PaneroSlowPaths::setMounter([this](const QString &path, QObject *context, const std::function<void(bool)> &done) {
+        const QString base = PaneroCloudUtils::mountBaseDir();
+        if (!path.startsWith(base + QLatin1Char('/')))
+            return false;
+        const QString folder = path.mid(base.length() + 1).section(QLatin1Char('/'), 0, 0);
+        if (folder.isEmpty() || folder.startsWith(QLatin1Char('.')))
+            return false;
+        if (entries().isEmpty())
+            refreshNow(3000); // the remote list is local (rclone config), no network
+        for (const Entry &e : entries()) {
+            if (!e.isRclone())
+                continue;
+            QString f = e.rcloneRemote; // the same naming as mount()
+            f.replace(QLatin1Char('/'), QLatin1Char('_'));
+            if (f.isEmpty() || f == QLatin1String(".") || f == QLatin1String(".."))
+                f = QStringLiteral("remote");
+            if (f == QLatin1String(".control"))
+                f = QStringLiteral("_control");
+            if (f != folder)
+                continue;
+            if (isMounted(e.id))
+                return false;
+            const QString id = e.id;
+            auto conns = std::make_shared<QList<QMetaObject::Connection>>();
+            QPointer<QObject> guard(context);
+            auto finish = [conns, guard, done](bool ok) {
+                for (const QMetaObject::Connection &c : qAsConst(*conns))
+                    QObject::disconnect(c);
+                conns->clear();
+                if (guard)
+                    done(ok);
+            };
+            *conns << connect(this, &PaneroCloud::mounted, this, [id, finish](const QString &mid, const QUrl &) {
+                if (mid == id)
+                    finish(true);
+            });
+            *conns << connect(this, &PaneroCloud::mountFailed, this, [id, finish](const QString &mid, const QString &) {
+                if (mid == id)
+                    finish(false);
+            });
+            if (!isMounting(id))
+                mount(e);
+            return true;
+        }
+        return false;
     });
 }
 
