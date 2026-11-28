@@ -43,6 +43,7 @@
 #include "Panel/PanelView/krviewfactory.h"
 #include "UserAction/useraction.h"
 #include "QuickView/paneroquickviewcontroller.h"
+#include "paneroonepanel.h"
 
 QAction *KrActions::actCompare = nullptr;
 QAction *KrActions::actDiskUsage = nullptr;
@@ -193,6 +194,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     // Panero: Ctrl+Q is Quick View (Total Commander, D-022); F10 and Alt+F4 quit
     krusaderApp->actionCollection()->setDefaultShortcuts(KStandardAction::quit(krusaderApp, SLOT(quit()), krusaderApp->actionCollection()), {});
     PaneroQuickViewController::setupActions(krusaderApp->actionCollection(), krusaderApp);
+    PaneroOnePanel::setupActions(krusaderApp->actionCollection(), krusaderApp); // D-024
     KStandardAction::configureToolbars(krusaderApp, SLOT(configureToolbars()), krusaderApp->actionCollection());
     KStandardAction::keyBindings(krusaderApp->guiFactory(), SLOT(configureShortcuts()), krusaderApp->actionCollection());
 

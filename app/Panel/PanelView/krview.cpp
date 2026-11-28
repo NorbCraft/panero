@@ -977,6 +977,22 @@ void KrView::doRestoreSettings(KConfigGroup group)
     _properties->filterMask = _properties->filterSettings.toQuery();
 }
 
+void KrView::setDirsFirstForAll(bool dirsFirst)
+{
+    KConfigGroup(KSharedConfig::openConfig(), "Look&Feel").writeEntry("Show Directories First", dirsFirst);
+    for (KrViewInstance *instance : KrViewFactory::registeredViews()) {
+        for (KrView *view : qAsConst(instance->m_objects)) {
+            int options = view->_properties->sortOptions;
+            if (dirsFirst)
+                options |= KrViewProperties::DirsFirst;
+            else
+                options &= ~KrViewProperties::DirsFirst;
+            view->_properties->sortOptions = static_cast<KrViewProperties::SortOptions>(options);
+            view->sort();
+        }
+    }
+}
+
 void KrView::applySettingsToOthers()
 {
     for(auto view : _instance.m_objects) {

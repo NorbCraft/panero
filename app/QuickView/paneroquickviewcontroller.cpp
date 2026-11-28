@@ -112,6 +112,7 @@ void PaneroQuickViewController::open()
         });
     }
     m_host->setOverlay(m_view);
+    MAIN_VIEW->updatePanelVisibility(); // one-panel mode: the viewer appears beside the files (D-024)
 
     m_connections << connect(m_source, &PanelManager::pathChanged, this, &PaneroQuickViewController::scheduleUpdate);
     // the covered side becomes active (its drive menu, a command): show it again
@@ -146,6 +147,8 @@ void PaneroQuickViewController::close()
     if (m_host)
         m_host->setOverlay(nullptr);
     m_host = nullptr;
+    if (MAIN_VIEW)
+        MAIN_VIEW->updatePanelVisibility(); // one-panel mode: back to the single panel
     if (m_action)
         m_action->setChecked(false);
     if (viewHadFocus)

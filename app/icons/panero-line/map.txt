@@ -46,3 +46,6 @@ utilities-terminal square-terminal
 document-print-preview eye
 view-filter filter
 media-eject circle-arrow-up
+edit-move folder-input
+view-sort arrow-down-wide-narrow
+view-right-close (Panero: one panel, a window with a single file list, same stroke)
