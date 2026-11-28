@@ -59,6 +59,12 @@ void setNameProvider(const NameProvider &provider);
 using Mounter = std::function<bool(const QString &path, QObject *context, const std::function<void(bool)> &done)>;
 void setMounter(const Mounter &mounter);
 bool ensureMounted(const QString &path, QObject *context, const std::function<void(bool)> &done);
+/// Panero: true when the file at @p path on a cloud drive is completely on this
+/// PC already (in the cloud drive's local cache) with the expected size, so it
+/// can be read without downloading. Only local files are looked at.
+using LocalChecker = std::function<bool(const QString &path, qint64 expectedSize)>;
+void setLocalChecker(const LocalChecker &checker);
+bool isAvailableLocally(const QString &path, qint64 expectedSize);
 QString displayName(const QString &mountRoot);
 }
 

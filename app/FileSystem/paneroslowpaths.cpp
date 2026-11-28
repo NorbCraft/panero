@@ -166,6 +166,22 @@ bool ensureMounted(const QString &path, QObject *context, const std::function<vo
     return mounter() && mounter()(path, context, done);
 }
 
+static LocalChecker &localChecker()
+{
+    static LocalChecker c;
+    return c;
+}
+
+void setLocalChecker(const LocalChecker &checker)
+{
+    localChecker() = checker;
+}
+
+bool isAvailableLocally(const QString &path, qint64 expectedSize)
+{
+    return localChecker() && localChecker()(path, expectedSize);
+}
+
 QString displayName(const QString &mountRoot)
 {
     return nameProvider() ? nameProvider()(mountRoot) : QString();

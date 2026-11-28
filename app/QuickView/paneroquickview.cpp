@@ -646,8 +646,10 @@ void PaneroQuickView::showItem(const Item &item)
         showInfo(i18n("Preview is available for local files."));
         return;
     }
-    // cloud and network mounts: nothing is read until asked (D-018, D-022)
-    if (PaneroSlowPaths::isSlowPath(path)) {
+    // cloud and network mounts: nothing is read until asked (D-018, D-022) -
+    // unless the file is already completely on this PC (D-024)
+    if (PaneroSlowPaths::isSlowPath(path)
+        && (m_item.isDir || !PaneroSlowPaths::isAvailableLocally(path, m_item.size))) {
         showWaiting();
         return;
     }
