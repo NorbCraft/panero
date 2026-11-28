@@ -116,6 +116,13 @@ normal=$(mean "$SHOTS/01-light.png" "70x12+$((X+308))+$((Y+ROW_Y0+42))")
 echo "      grey of the name: hidden $hidden, normal $normal (1 = white)" | tee -a "$LOG"
 check "hidden folder drawn faded (Details)" python3 -I -c "import sys; sys.exit(0 if $hidden - $normal > 0.04 else 1)"
 
+# ---- hidden files in the Brief and Thumbnails views
+click "$LEFT_ROW_X" "$ROW_Y0"
+k alt+shift+b; sleep 1; shot 04-hidden-brief
+k alt+shift+t; sleep 2; shot 05-hidden-thumbnails
+k alt+shift+d
+sleep 1
+
 # ---- tabs: double click on the free space, "+", middle click
 click "$LEFT_FREE_X" "$TAB_Y" ; xdotool click --repeat 2 --delay 80 1; sleep 1
 check "double click on the free tab space opens a tab" wait_logged 'Panero tabs: left 2'
@@ -126,11 +133,6 @@ click "$LEFT_TAB0_X" "$TAB_Y" 2
 check "middle click closes a tab" wait_logged 'Panero tabs: left 1'
 shot 03-tab-closed
 
-# ---- hidden files in the Brief and Thumbnails views
-click "$LEFT_ROW_X" "$ROW_Y0"
-k alt+shift+b; sleep 1; shot 04-hidden-brief
-k alt+shift+t; sleep 2; shot 05-hidden-thumbnails
-k alt+shift+d
 stop
 fi
 
