@@ -99,6 +99,13 @@ xdotool type --delay 60 "copy"; sleep 1; shot 03-shortcuts-filter-copy-light
 key ctrl+a; xdotool type --delay 60 "ctrl+t"; sleep 1; shot 04-shortcuts-filter-ctrl-t-light
 key Escape
 check "the overview closes with Escape" gonewin '^Keyboard Shortcuts$'
+focusmain; key F1; waitwin '^Keyboard Shortcuts$' 6; focus '^Keyboard Shortcuts$'
+key alt+h                                            # Change Shortcuts...
+check "Change Shortcuts... opens the shortcut editor" waitwin 'Configure Keyboard Shortcuts' 8
+check "... and the overview closed" gonewin '^Keyboard Shortcuts$'
+sleep 0.5; shot 04b-shortcut-editor-light
+focus 'Configure Keyboard Shortcuts'; key Escape
+check "the shortcut editor closes" gonewin 'Configure Keyboard Shortcuts'
 check "no ambiguous shortcut in the log" bash -c "! grep -qi 'ambiguous' '$LOG'"
 grep -i 'ambiguous' "$LOG" | head -3
 
