@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Panero contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Papirus icon theme (https://github.com/PapirusDevelopmentTeam/papirus-icon-theme,
+# GPL-3.0), Panero's default file icons on Linux (D-024). Pinned release tag and
+# the SHA-256 of GitHub's archive of that tag; dev/scripts/fetch-papirus-icons.sh
+# checks it.
+tag 20260801
+sha256 646f622e9e7e9e65eef9d0ab58999d4920ddb33d98e6a75232627cfe3bd508f9

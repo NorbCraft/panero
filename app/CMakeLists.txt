@@ -28,15 +28,28 @@ if(SYNCHRONIZER_ENABLED)
     add_subdirectory(Synchronizer)
 endif(SYNCHRONIZER_ENABLED)
 
-# Icon themes shipped with Panero (D-020): the folder made by
-# dev/scripts/fetch-win11-icons.sh (pinned commit, SHA-256 checked).
-set(PANERO_ICON_THEMES_DIR "" CACHE PATH "Verified icon themes to ship with Panero (dev/scripts/fetch-win11-icons.sh <dir> -> <dir>/icons)")
+# Icon themes shipped with Panero: a folder with the themes made by
+# dev/scripts/fetch-papirus-icons.sh (Papirus, the default file icons, D-024) and
+# dev/scripts/fetch-win11-icons.sh (Win11, D-020); pinned releases, SHA-256 checked.
+set(PANERO_ICON_THEMES_DIR "" CACHE PATH "Verified icon themes to ship with Panero (dev/scripts/fetch-papirus-icons.sh / fetch-win11-icons.sh <dir> -> <dir>/icons)")
 if(PANERO_ICON_THEMES_DIR)
-    if(NOT EXISTS "${PANERO_ICON_THEMES_DIR}/Win11/index.theme")
-        message(FATAL_ERROR "PANERO_ICON_THEMES_DIR has no Win11 theme: ${PANERO_ICON_THEMES_DIR}")
+    if(NOT EXISTS "${PANERO_ICON_THEMES_DIR}/Papirus/index.theme" AND NOT EXISTS "${PANERO_ICON_THEMES_DIR}/Win11/index.theme")
+        message(FATAL_ERROR "PANERO_ICON_THEMES_DIR has no Papirus or Win11 theme: ${PANERO_ICON_THEMES_DIR}")
     endif()
     install(DIRECTORY "${PANERO_ICON_THEMES_DIR}/" DESTINATION ${KDE_INSTALL_DATADIR}/panero/icons USE_SOURCE_PERMISSIONS)
     message(STATUS "Shipping icon themes from ${PANERO_ICON_THEMES_DIR}")
+endif()
+
+# The Inter typeface, Panero's application font while "Panero style" is on (D-024):
+# the folder made by dev/scripts/fetch-inter-font.sh (pinned release, SHA-256 checked).
+# Loaded by Panero only (QFontDatabase::addApplicationFont), not installed system-wide.
+set(PANERO_FONTS_DIR "" CACHE PATH "Verified fonts to ship with Panero (dev/scripts/fetch-inter-font.sh <dir> -> <dir>/fonts)")
+if(PANERO_FONTS_DIR)
+    if(NOT EXISTS "${PANERO_FONTS_DIR}/Inter-Regular.ttf")
+        message(FATAL_ERROR "PANERO_FONTS_DIR has no Inter-Regular.ttf: ${PANERO_FONTS_DIR}")
+    endif()
+    install(DIRECTORY "${PANERO_FONTS_DIR}/" DESTINATION ${KDE_INSTALL_DATADIR}/panero/fonts FILES_MATCHING PATTERN "*.ttf")
+    message(STATUS "Shipping fonts from ${PANERO_FONTS_DIR}")
 endif()
 
 set(krusader_SRCS

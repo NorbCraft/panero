@@ -77,6 +77,7 @@ private:
     QCheckBox *m_paneroStyle;
     QComboBox *m_iconSet;
     QComboBox *m_iconTheme;
+    QComboBox *m_font;
     QComboBox *m_folderColor;
     QComboBox *m_menuMode;
     QCheckBox *m_classicColors;

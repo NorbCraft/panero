@@ -1,0 +1,314 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+// Panero's look (D-024): the file icon layer (Papirus for files, folders and
+// drives, the desktop's theme for everything else), the default icon theme,
+// the bundled font, and the guard that applies Panero's look again when a Qt
+// platform theme (qt5ct, the KDE/GTK integration) changes the palette, style,
+// font, icon theme or style sheet - without looping.
+
+#include "paneroappearance.h"
+#include "paneroiconthemes.h"
+#include "panerotheme.h"
+#include "krglobal.h"
+
+#include <QApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QFontDatabase>
+#include <QImage>
+#include <QStandardPaths>
+#include <QStyle>
+#include <QStyleFactory>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTimer>
+#include <QWidget>
+
+#include <KConfigCore/KConfig>
+#include <KConfigCore/KConfigGroup>
+
+// the only KrGlobal member PaneroAppearance uses
+KConfig *KrGlobal::config = nullptr;
+
+namespace
+{
+QTemporaryDir *s_root = nullptr;
+
+void writeFile(const QString &path, const QByteArray &content)
+{
+    QDir().mkpath(QFileInfo(path).path());
+    QFile f(path);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        f.write(content);
+}
+
+/// a one-colour PNG icon (no SVG plugin needed)
+void writeIcon(const QString &path, const QColor &color, int size)
+{
+    QDir().mkpath(QFileInfo(path).path());
+    QImage image(size, size, QImage::Format_ARGB32);
+    image.fill(color);
+    image.save(path, "PNG");
+}
+
+/// a platform theme that sets its own palette again whenever the application's changes
+class FightingTheme : public QObject
+{
+public:
+    int rounds = 0;
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched == qApp && event->type() == QEvent::ApplicationPaletteChange && rounds < 50
+            && QApplication::palette().color(QPalette::Window) != QColor(0xff, 0, 0)) {
+            QTimer::singleShot(0, this, [this]() {
+                ++rounds;
+                QPalette red;
+                red.setColor(QPalette::Window, QColor(0xff, 0, 0));
+                QApplication::setPalette(red);
+            });
+        }
+        return false;
+    }
+};
+} // namespace
+
+class PaneroAppearanceTest : public QObject
+{
+    Q_OBJECT
+    KConfig *m_config = nullptr;
+
+    KConfigGroup look() { return KConfigGroup(m_config, PaneroTheme::GROUP); }
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        QVERIFY(s_root && s_root->isValid());
+        m_config = new KConfig(s_root->path() + QStringLiteral("/panerorc"), KConfig::SimpleConfig);
+        KrGlobal::config = m_config;
+        look().writeEntry("Theme", 1); // light, whatever the test machine prefers
+        look().writeEntry("Panero Style", true);
+    }
+    void cleanupTestCase()
+    {
+        KrGlobal::config = nullptr;
+        delete m_config;
+    }
+
+    void defaultIconThemeIsPapirus()
+    {
+        QVERIFY(PaneroAppearance::iconThemeExists(QStringLiteral("Papirus")));
+        QCOMPARE(PaneroAppearance::defaultIconTheme(), QStringLiteral("Papirus"));
+        QVERIFY(PaneroIconThemes::isFileIconTheme(QStringLiteral("Papirus-Dark")));
+        QVERIFY(!PaneroIconThemes::isFileIconTheme(QStringLiteral("Win11")));
+        // Panero's own copy is found before one on the system search path
+        QVERIFY(PaneroIconThemes::themeDirectory(QStringLiteral("Papirus")).contains(QLatin1String("/panero/icons/Papirus")));
+    }
+
+    void fileIconLayer()
+    {
+        const QString layer = PaneroIconThemes::fileIconLayer(QStringLiteral("Papirus"), QStringLiteral("TestDesktop"));
+        QCOMPARE(layer, QStringLiteral("panero-files-Papirus-TestDesktop"));
+        QIcon::setThemeName(layer);
+        // files, folders and drives from Papirus, the rest from the desktop's theme
+        const QPixmap folder = QIcon::fromTheme(QStringLiteral("folder")).pixmap(16, 16);
+        QCOMPARE(folder.toImage().pixelColor(8, 8), QColor(0x52, 0x94, 0xe2)); // Papirus' blue
+        const QPixmap copy = QIcon::fromTheme(QStringLiteral("edit-copy")).pixmap(16, 16);
+        QVERIFY(!copy.isNull());
+        QCOMPARE(copy.toImage().pixelColor(8, 8), QColor(0x00, 0x80, 0x00)); // the desktop theme's, not Papirus' red one
+        const QPixmap drive = QIcon::fromTheme(QStringLiteral("drive-harddisk")).pixmap(22, 22);
+        QCOMPARE(drive.toImage().pixelColor(8, 8), QColor(0x30, 0x30, 0x30));
+        // the generated index.theme lists only the kept contexts and inherits the desktop's theme
+        QFile index(QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation)
+                    + QStringLiteral("/panero/icon-themes/") + layer + QStringLiteral("/index.theme"));
+        QVERIFY(index.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(index.readAll());
+        QVERIFY(text.contains(QLatin1String("Inherits=TestDesktop,hicolor")));
+        QVERIFY(text.contains(QLatin1String("16x16/places")));
+        QVERIFY(text.contains(QLatin1String("ScaledDirectories=16x16@2x/places")));
+        QVERIFY(!text.contains(QLatin1String("actions")));
+        // unknown theme: the base stays
+        QCOMPARE(PaneroIconThemes::fileIconLayer(QStringLiteral("NoSuchTheme"), QStringLiteral("TestDesktop")), QStringLiteral("TestDesktop"));
+    }
+
+    void applyUsesPaneroLook()
+    {
+        PaneroAppearance::instance()->apply();
+        QVERIFY(QApplication::style()->objectName().compare(QLatin1String("fusion"), Qt::CaseInsensitive) == 0
+                || QApplication::style()->inherits("QStyleSheetStyle"));
+        QCOMPARE(QApplication::palette().color(QPalette::Window), PaneroAppearance::paneroPalette(false).color(QPalette::Window));
+        QVERIFY(QIcon::themeName().startsWith(QLatin1String("panero-files-Papirus-")));
+        QVERIFY(!qApp->styleSheet().isEmpty());
+        if (!PaneroAppearance::bundledFontFamily().isEmpty())
+            QCOMPARE(QApplication::font().family(), PaneroAppearance::bundledFontFamily());
+        QTest::qWait(50); // the guard's first check after start finds nothing to do
+        QCOMPARE(PaneroAppearance::instance()->reapplyCount(), 0);
+    }
+
+    void dark()
+    {
+        look().writeEntry("Theme", 2);
+        PaneroAppearance::instance()->apply();
+        QVERIFY(QIcon::themeName().startsWith(QLatin1String("panero-files-Papirus-Dark-")));
+        look().writeEntry("Theme", 1);
+        PaneroAppearance::instance()->apply();
+        QVERIFY(QIcon::themeName().startsWith(QLatin1String("panero-files-Papirus-")));
+        QVERIFY(!QIcon::themeName().contains(QLatin1String("Dark")));
+    }
+
+    void desktopIconsAndFont()
+    {
+        look().writeEntry("Icon Theme", "desktop");
+        look().writeEntry("Font", "desktop");
+        PaneroAppearance::instance()->apply();
+        QCOMPARE(QIcon::themeName(), QStringLiteral("TestDesktop"));
+        QCOMPARE(QApplication::font().family(), QFontDatabase::systemFont(QFontDatabase::GeneralFont).family());
+        look().deleteEntry("Icon Theme");
+        look().deleteEntry("Font");
+        PaneroAppearance::instance()->apply();
+        QVERIFY(QIcon::themeName().startsWith(QLatin1String("panero-files-Papirus-")));
+    }
+
+    void guardPalette()
+    {
+        const int before = PaneroAppearance::instance()->reapplyCount();
+        QPalette other;
+        other.setColor(QPalette::Window, QColor(0x12, 0x34, 0x56));
+        QApplication::setPalette(other); // as qt5ct does with its colour scheme
+        QTRY_COMPARE(QApplication::palette().color(QPalette::Window), PaneroAppearance::paneroPalette(false).color(QPalette::Window));
+        QCOMPARE(PaneroAppearance::instance()->reapplyCount(), before + 1);
+        QTest::qWait(50); // our own change does not trigger another round
+        QCOMPARE(PaneroAppearance::instance()->reapplyCount(), before + 1);
+    }
+
+    void guardStyleSheetAndFont()
+    {
+        const QString sheet = qApp->styleSheet();
+        const QFont font = QApplication::font();
+        qApp->setStyleSheet(QStringLiteral("QWidget { color: red; }") + sheet); // qt5ct prepends its own
+        QApplication::setFont(QFont(QStringLiteral("Monospace"), 15));
+        QTRY_COMPARE(qApp->styleSheet(), sheet);
+        if (!PaneroAppearance::bundledFontFamily().isEmpty())
+            QTRY_COMPARE(QApplication::font(), font);
+    }
+
+    void guardIconThemeAndStyle()
+    {
+        const QString theme = QIcon::themeName();
+        QWidget window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        // qt5ct sets its icon theme without any event; Panero checks when the window is activated again
+        QIcon::setThemeName(QStringLiteral("TestDesktop"));
+        QEvent activate(QEvent::ApplicationActivate);
+        QCoreApplication::sendEvent(qApp, &activate);
+        QTRY_COMPARE(QIcon::themeName(), theme);
+        // a new desktop theme becomes the base of the file icon layer
+        QIcon::setThemeName(QStringLiteral("OtherDesktop"));
+        PaneroAppearance::instance()->guard();
+        QCOMPARE(QIcon::themeName(), QStringLiteral("panero-files-Papirus-OtherDesktop"));
+        // another style (qt5ct-style, the desktop's)
+        auto fusion = []() {
+            const QStyle *style = QApplication::style();
+            bool found = style->objectName() == QLatin1String("fusion");
+            for (QObject *child : style->children()) // (a style sheet style wraps the real one)
+                found = found || child->objectName() == QLatin1String("fusion");
+            return found;
+        };
+        QVERIFY(fusion());
+        QApplication::setStyle(QStyleFactory::create(QStringLiteral("Windows")));
+        QVERIFY(!fusion());
+        QTRY_VERIFY(fusion());
+    }
+
+    void guardDoesNotLoop()
+    {
+        QTest::qWait(11000); // a new guard window
+        FightingTheme fighter;
+        qApp->installEventFilter(&fighter);
+        const int before = PaneroAppearance::instance()->reapplyCount();
+        QPalette red;
+        red.setColor(QPalette::Window, QColor(0xff, 0, 0));
+        QApplication::setPalette(red);
+        QTest::qWait(1000);
+        qApp->removeEventFilter(&fighter);
+        const int rounds = PaneroAppearance::instance()->reapplyCount() - before;
+        QVERIFY2(rounds >= 1 && rounds <= 5, qPrintable(QString::number(rounds)));
+        QVERIFY(fighter.rounds < 50);
+    }
+
+    void guardOffWithoutPaneroStyle()
+    {
+        look().writeEntry("Panero Style", false);
+        PaneroAppearance::instance()->apply();
+        const int before = PaneroAppearance::instance()->reapplyCount();
+        QPalette other;
+        other.setColor(QPalette::Window, QColor(0x12, 0x34, 0x56));
+        QApplication::setPalette(other);
+        QTest::qWait(50);
+        QCOMPARE(QApplication::palette().color(QPalette::Window), QColor(0x12, 0x34, 0x56));
+        QCOMPARE(PaneroAppearance::instance()->reapplyCount(), before);
+        look().writeEntry("Panero Style", true);
+    }
+};
+
+int main(int argc, char **argv)
+{
+    // icon themes: Panero's Papirus copy (share/panero/icons), the desktop's theme
+    // (TestDesktop) and another one; everything in a temporary XDG tree
+    QTemporaryDir root;
+    s_root = &root;
+    const QString data = root.path() + QStringLiteral("/data");
+    const QString papirus = data + QStringLiteral("/panero/icons/Papirus");
+    const QString papirusDark = data + QStringLiteral("/panero/icons/Papirus-Dark");
+    for (const QString &dir : {papirus, papirusDark}) {
+        writeFile(dir + QStringLiteral("/index.theme"),
+                  "[Icon Theme]\nName=Papirus\nInherits=breeze,hicolor\n"
+                  "Directories=16x16/actions,16x16/places,22x22/devices\nScaledDirectories=16x16@2x/places\n\n"
+                  "[16x16/actions]\nContext=Actions\nSize=16\nType=Fixed\n\n"
+                  "[16x16/places]\nContext=Places\nSize=16\nType=Fixed\n\n"
+                  "[16x16@2x/places]\nContext=Places\nSize=16\nScale=2\nType=Fixed\n\n"
+                  "[22x22/devices]\nContext=Devices\nSize=22\nType=Fixed\n");
+        writeIcon(dir + QStringLiteral("/16x16/places/folder.png"), QColor(0x52, 0x94, 0xe2), 16);
+        writeIcon(dir + QStringLiteral("/16x16@2x/places/folder.png"), QColor(0x52, 0x94, 0xe2), 32);
+        writeIcon(dir + QStringLiteral("/16x16/actions/edit-copy.png"), QColor(0xff, 0, 0), 16);
+        writeIcon(dir + QStringLiteral("/22x22/devices/drive-harddisk.png"), QColor(0x30, 0x30, 0x30), 22);
+    }
+    for (const char *name : {"TestDesktop", "OtherDesktop"}) {
+        const QString dir = data + QStringLiteral("/icons/") + QLatin1String(name);
+        writeFile(dir + QStringLiteral("/index.theme"),
+                  "[Icon Theme]\nName=Test\nDirectories=16x16/actions,16x16/places\n\n"
+                  "[16x16/actions]\nContext=Actions\nSize=16\nType=Fixed\n\n"
+                  "[16x16/places]\nContext=Places\nSize=16\nType=Fixed\n");
+        writeIcon(dir + QStringLiteral("/16x16/actions/edit-copy.png"), QColor(0, 0x80, 0), 16);
+        writeIcon(dir + QStringLiteral("/16x16/places/folder.png"), QColor(0x80, 0x80, 0x80), 16);
+    }
+#ifdef PANERO_TEST_FONTS_DIR
+    // the bundled Inter, when the build ships it (dev/scripts/fetch-inter-font.sh)
+    for (const QString &face : QDir(QStringLiteral(PANERO_TEST_FONTS_DIR)).entryList({QStringLiteral("*.ttf")}, QDir::Files)) {
+        QDir().mkpath(data + QStringLiteral("/panero/fonts"));
+        QFile::copy(QStringLiteral(PANERO_TEST_FONTS_DIR "/") + face, data + QStringLiteral("/panero/fonts/") + face);
+    }
+#endif
+    qputenv("HOME", root.path().toUtf8());
+    qputenv("XDG_DATA_HOME", data.toUtf8());
+    qputenv("XDG_DATA_DIRS", (root.path() + QStringLiteral("/none")).toUtf8());
+    qputenv("XDG_CACHE_HOME", (root.path() + QStringLiteral("/cache")).toUtf8());
+    qputenv("XDG_CONFIG_HOME", (root.path() + QStringLiteral("/config")).toUtf8());
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+    // the style sheet (the built-in one is a resource of the application)
+    const QString sheet = root.path() + QStringLiteral("/panero.qss");
+    writeFile(sheet, "QToolTip { border: 1px solid palette(mid); }\n");
+    qputenv("PANERO_DEV_STYLESHEET", sheet.toUtf8());
+    QApplication app(argc, argv);
+    QIcon::setThemeSearchPaths({data + QStringLiteral("/icons")});
+    QIcon::setThemeName(QStringLiteral("TestDesktop")); // "the desktop's" theme, before Panero starts
+    PaneroAppearanceTest test;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "paneroappearancetest.moc"

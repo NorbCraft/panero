@@ -13,6 +13,7 @@
 #include <QFileInfo>
 #include <QIcon>
 #include <QImage>
+#include <QMap>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
@@ -74,6 +75,43 @@ QString folderProvider(const QString &name, int depth = 0)
             return found;
     }
     return QString();
+}
+
+/// a freedesktop index.theme: section -> key -> value (QSettings would read the
+/// "/" of "16x16/places" as a group separator)
+QMap<QString, QMap<QString, QString>> readIndexTheme(const QString &file)
+{
+    QMap<QString, QMap<QString, QString>> sections;
+    QFile f(file);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+        return sections;
+    QString section;
+    while (!f.atEnd()) {
+        const QString line = QString::fromUtf8(f.readLine()).trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
+            continue;
+        if (line.startsWith(QLatin1Char('[')) && line.endsWith(QLatin1Char(']'))) {
+            section = line.mid(1, line.length() - 2);
+            continue;
+        }
+        const int eq = line.indexOf(QLatin1Char('='));
+        if (eq > 0 && !section.isEmpty())
+            sections[section].insert(line.left(eq).trimmed(), line.mid(eq + 1).trimmed());
+    }
+    return sections;
+}
+
+/// writes @p content to @p file unless it already has exactly that content
+void writeIfChanged(const QString &file, const QByteArray &content)
+{
+    {
+        QFile in(file);
+        if (in.open(QIODevice::ReadOnly) && in.readAll() == content)
+            return;
+    }
+    QFile out(file);
+    if (out.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        out.write(content);
 }
 
 QString colorKey(const QColor &c)
@@ -195,6 +233,66 @@ QString folderTheme(const QString &base, const QColor &color)
     return name;
 }
 } // namespace
+
+bool PaneroIconThemes::isFileIconTheme(const QString &name)
+{
+    return name.startsWith(QLatin1String("Papirus"));
+}
+
+QString PaneroIconThemes::themeDirectory(const QString &name)
+{
+    if (name.isEmpty())
+        return QString();
+    for (const QString &root : QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("panero/icons"),
+                                                          QStandardPaths::LocateDirectory)) {
+        if (QFileInfo::exists(root + QLatin1Char('/') + name + QStringLiteral("/index.theme")))
+            return root + QLatin1Char('/') + name;
+    }
+    return themeDir(name);
+}
+
+QString PaneroIconThemes::fileIconLayer(const QString &files, const QString &base)
+{
+    const QString source = themeDirectory(files);
+    if (source.isEmpty())
+        return base;
+    const auto index = readIndexTheme(source + QStringLiteral("/index.theme"));
+    const QMap<QString, QString> header = index.value(QStringLiteral("Icon Theme"));
+    static const QStringList contexts = {QStringLiteral("Places"), QStringLiteral("MimeTypes"), QStringLiteral("Devices")};
+    ensureSearchPath();
+    const QString name = QStringLiteral("panero-files-") + files + QLatin1Char('-') + (base.isEmpty() ? QStringLiteral("none") : base);
+    const QString dir = cacheRoot() + QLatin1Char('/') + name;
+    QStringList kept, keptScaled;
+    QString sections;
+    for (const QString &key : {QStringLiteral("Directories"), QStringLiteral("ScaledDirectories")}) {
+        for (const QString &d : header.value(key).split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+            const QMap<QString, QString> section = index.value(d);
+            const QString target = QFileInfo(source + QLatin1Char('/') + d).canonicalFilePath();
+            if (!contexts.contains(section.value(QStringLiteral("Context"))) || target.isEmpty() || !QFileInfo(target).isDir())
+                continue;
+            // the layer links to the theme's folders: nothing is copied
+            const QString link = dir + QLatin1Char('/') + d;
+            QDir().mkpath(QFileInfo(link).path());
+            if (QFileInfo(link).symLinkTarget() != target) {
+                QFile::remove(link);
+                QFile::link(target, link);
+            }
+            (key == QLatin1String("Directories") ? kept : keptScaled) << d;
+            sections += QStringLiteral("[%1]\n").arg(d);
+            for (auto it = section.constBegin(); it != section.constEnd(); ++it)
+                sections += it.key() + QLatin1Char('=') + it.value() + QLatin1Char('\n');
+            sections += QLatin1Char('\n');
+        }
+    }
+    if (kept.isEmpty())
+        return base;
+    QString content = QStringLiteral("[Icon Theme]\nName=Panero file icons (%1)\nInherits=%2hicolor\nDirectories=%3\n")
+                          .arg(files, base.isEmpty() ? QString() : base + QLatin1Char(','), kept.join(QLatin1Char(',')));
+    if (!keptScaled.isEmpty())
+        content += QStringLiteral("ScaledDirectories=%1\n").arg(keptScaled.join(QLatin1Char(',')));
+    writeIfChanged(dir + QStringLiteral("/index.theme"), (content + QLatin1Char('\n') + sections).toUtf8());
+    return name;
+}
 
 QColor PaneroIconThemes::recolor(const QColor &pixel, const QColor &target)
 {

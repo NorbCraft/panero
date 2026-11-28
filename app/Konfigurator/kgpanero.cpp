@@ -7,6 +7,7 @@
 #include "kgpanero.h"
 
 #include "../Dialogs/panerosettings.h"
+#include "../Panel/paneroappearance.h"
 #include "../Panel/panerotheme.h"
 #include "../defaults.h"
 #include "../krglobal.h"
@@ -166,6 +167,14 @@ KgPaneroAppearance::KgPaneroAppearance(bool first, QWidget *parent)
     m_paneroStyle = new QCheckBox(i18n("Use Panero's look (Fusion style with Panero colors)"), lookBox);
     m_paneroStyle->setToolTip(i18n("If unchecked, Panero uses the system Qt style and palette."));
     form->addRow(QString(), m_paneroStyle);
+    m_font = new QComboBox(lookBox);
+    if (PaneroSettings::fillFontCombo(m_font)) {
+        form->addRow(i18n("Font:"), m_font);
+        // Panero's font belongs to Panero's look
+        connect(m_paneroStyle, &QCheckBox::toggled, m_font, &QWidget::setEnabled);
+    } else {
+        m_font->hide();
+    }
     m_iconSet = new QComboBox(lookBox);
     m_iconSet->addItem(i18n("System icons"), QString());
     m_iconSet->addItem(i18n("Panero Line"), QStringLiteral("line"));
@@ -245,6 +254,8 @@ void KgPaneroAppearance::load()
     m_paneroStyle->setChecked(PaneroSettings::paneroStyle());
     m_iconSet->setCurrentIndex(qMax(0, m_iconSet->findData(PaneroSettings::iconSet())));
     m_iconTheme->setCurrentIndex(qMax(0, m_iconTheme->findData(PaneroSettings::iconTheme())));
+    m_font->setCurrentIndex(qMax(0, m_font->findData(PaneroSettings::font())));
+    m_font->setEnabled(m_paneroStyle->isChecked());
     PaneroSettings::setFolderColor(m_folderColor, PaneroSettings::storedFolderColor());
     bool menubar = KConfigGroup(krConfig, "Startup").readEntry("Show menubar", false);
     if (QAction *action = menubarAction())
@@ -274,6 +285,8 @@ bool KgPaneroAppearance::save()
     PaneroSettings::setIconSet(m_iconSet->currentData().toString());
     if (m_iconTheme->count() > 1)
         PaneroSettings::setIconTheme(m_iconTheme->currentData().toString());
+    if (m_font->count() > 1)
+        PaneroSettings::setFont(m_font->currentData().toString());
     PaneroSettings::setStoredFolderColor(PaneroSettings::folderColor(m_folderColor));
     if (QAction *action = menubarAction()) {
         if (action->isChecked() != m_menuMode->currentData().toBool())
@@ -307,7 +320,8 @@ void KgPaneroAppearance::defaults()
     m_theme->setCurrentIndex(0);
     m_paneroStyle->setChecked(true);
     m_iconSet->setCurrentIndex(0);
-    m_iconTheme->setCurrentIndex(0);
+    m_iconTheme->setCurrentIndex(qMax(0, m_iconTheme->findData(PaneroAppearance::defaultIconTheme())));
+    m_font->setCurrentIndex(0);
     m_folderColor->setCurrentIndex(0);
     m_menuMode->setCurrentIndex(0);
     m_classicColors->setChecked(false);

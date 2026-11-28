@@ -159,9 +159,12 @@ menu) is a short popup; every change applies at once:
 
 - **Light / Dark / System** (System follows the desktop's light/dark setting;
   only Panero is affected).
-- **Icons** (Linux): the desktop's icon theme or **Windows 11** (the Win11 icon
-  theme, shipped with Panero). Choosing an icon theme shows its own folder
-  colour; a colour can be picked again in Settings > Appearance.
+- **Icons** (Linux): **Papirus** (the default, shipped with Panero), the
+  desktop's icon theme or **Windows 11** (the Win11 icon theme, also shipped).
+  They change the icons of files, folders and drives; with Papirus, the other
+  icons stay the desktop's. Light and dark follow Panero's look. Choosing an
+  icon theme shows its own folder colour; a colour can be picked again in
+  Settings > Appearance.
 - **Density**: Compact / Comfortable / Spacious.
 - **Hidden files**, **Drive buttons**, **Cloud section**, **Thumbnails**
   (previews instead of icons in the Details view).
@@ -172,13 +175,18 @@ menu) is a short popup; every change applies at once:
 first:
 
 - **Appearance**: light/dark, Panero's look (unchecked: the plain system style
-  like Krusader), toolbar icons (system or **Panero Line**), icon theme,
+  like Krusader), the **font** (Inter, shipped with Panero and used by default
+  with Panero's look, or the desktop's font), toolbar icons (system or
+  **Panero Line**), icon theme,
   folder colour, menu button or classic menu bar, and the file list colours
   separately for light and dark: both stripes, marked text and background
   (or *Transparent*: marked files only by their red text), cursor fill
   (*Transparent* by default: frame only) and frame, and the **active panel and
   selection** colour (also the current folder in the tree). "Use the classic
-  Krusader color settings" switches to Advanced > Colors.
+  Krusader color settings" switches to Advanced > Colors. Panero's look is the
+  same on every distribution: if a Qt platform theme (for example qt5ct on
+  Linux Mint) changes Panero's colours, font, icons or style, Panero puts its
+  own back. Unchecking Panero's look leaves it to the desktop.
 - **Panels**: density, row height (16–48 px, rows never cut text off), icon
   size, alternating rows, check badge on marked files, hidden files,
   thumbnails in the Details view.
