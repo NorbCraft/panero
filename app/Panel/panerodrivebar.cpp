@@ -26,6 +26,7 @@
 #include <QStorageInfo>
 #include <QStyle>
 #include <QTimer>
+#include <QDebug>
 #include <QToolButton>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -529,6 +530,9 @@ void PaneroDriveBar::rebuild()
     }
     updateChecked();
     updateGeometry();
+    // (for the window tests, dev/scripts/gui-look-test.sh)
+    qDebug() << "Panero drive buttons:" << m_buttons.size() << "icon size" << iconSize << "text" << text
+             << "height" << (m_buttons.isEmpty() ? 0 : m_buttons.first()->sizeHint().height());
 }
 
 void PaneroDriveBar::setCurrentUrl(const QUrl &url)
