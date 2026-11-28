@@ -17,8 +17,12 @@ specific to Panero.
   the classic menu bar (Alt+letter navigation), choose **Menus: Menu bar** in
   Settings > Appearance.
 - The window title shows the active panel's folder ("Projects — Panero").
-- The **tab bar** appears when a panel has two or more tabs; the new-tab button
-  sits next to the path.
+- **Tabs** sit at the top of each panel and are always shown, also with one
+  tab. **+** right after the last tab (or a double click on the free space
+  next to the tabs) opens a new tab, **Ctrl+T** a copy of the current one; a
+  **middle click** on a tab
+  closes it; right-click a tab for its menu. Tabs at the bottom, or only from
+  the second tab on: Settings > Advanced > Panel > Tabs.
 - Each panel is a rounded card; the **active panel** has a coloured outline and
   a coloured bottom row (selection count and free space). Next to the path, the
   **drive button** ("System (/)", USB sticks, network locations) opens the list

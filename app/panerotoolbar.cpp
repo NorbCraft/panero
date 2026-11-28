@@ -156,8 +156,16 @@ void PaneroToolBar::migrateSettings()
         if (look.hasKey("UnselectBeforeOperation") && !look.readEntry("UnselectBeforeOperation", true))
             look.deleteEntry("UnselectBeforeOperation");
     }
-    if (version < 6) {
-        panero.writeEntry("Settings Version", 6);
+    if (version < 7) {
+        // 0.1.1 (D-024): tabs at the top of each panel and always shown; the old
+        // defaults (bottom, shown from the second tab) may have been saved by the
+        // settings dialog. Both stay changeable in Advanced > Panel > Tabs.
+        KConfigGroup look(KSharedConfig::openConfig(), QStringLiteral("Look&Feel"));
+        look.deleteEntry("Tab Bar Position");
+        look.deleteEntry("Show Tab Bar On Single Tab");
+    }
+    if (version < 7) {
+        panero.writeEntry("Settings Version", 7);
         panero.sync();
     }
 }
