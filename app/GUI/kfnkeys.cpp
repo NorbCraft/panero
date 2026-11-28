@@ -75,7 +75,10 @@ PaneroFnButton::PaneroFnButton(QAction *action, const QString &word, const QStri
     // clicking a function key never takes the keyboard away from the panels
     setFocusPolicy(Qt::NoFocus);
     setText(word);
-    setAccessibleName(word);
+    // screen readers (and UI Automation) hear the key too: "Copy (F5)"; also keeps the
+    // F8 key apart from the toolbar's Trash / Recycle Bin button
+    const QString key = action ? action->shortcut().toString(QKeySequence::NativeText) : QString();
+    setAccessibleName(key.isEmpty() ? word : i18nc("function key: word (key)", "%1 (%2)", word, key));
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     updateIcon();
     if (action) {
