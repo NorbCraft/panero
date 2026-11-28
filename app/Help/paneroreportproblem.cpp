@@ -21,6 +21,7 @@
 #include <QLabel>
 #include <QLocale>
 #include <QPlainTextEdit>
+#include <QProxyStyle>
 #include <QPushButton>
 #include <QScreen>
 #include <QStyle>
@@ -98,6 +99,29 @@ QString paneroLook()
     return entries.isEmpty() ? QStringLiteral("(defaults)") : entries.join(QStringLiteral(", "));
 }
 
+/// "fusion" - also behind a proxy style or the application style sheet
+QString styleName()
+{
+    const QStyle *style = QApplication::style();
+    if (!style)
+        return QString();
+    QString name = style->objectName();
+    const auto *proxy = qobject_cast<const QProxyStyle *>(style);
+    if (proxy && proxy->baseStyle()) {
+        const QString base = proxy->baseStyle()->objectName();
+        name = name.isEmpty() ? base : QStringLiteral("%1 (%2)").arg(name, base);
+    }
+    if (name.isEmpty() && qstrcmp(style->metaObject()->className(), "QStyleSheetStyle") == 0) {
+        // QApplication::setStyleSheet() keeps the real style as a child of the style sheet style
+        const QStyle *base = style->findChild<const QStyle *>(QString(), Qt::FindDirectChildrenOnly);
+        if (base && !base->objectName().isEmpty())
+            name = QStringLiteral("%1 with a style sheet").arg(base->objectName());
+    }
+    if (name.isEmpty())
+        name = QString::fromLatin1(style->metaObject()->className());
+    return name;
+}
+
 QString withoutHome(QString text)
 {
     const QString home = QDir::homePath();
@@ -128,7 +152,7 @@ QString systemInformation()
     lines << QStringLiteral("- Qt: %1 (built with %2)").arg(QString::fromLatin1(qVersion()), QStringLiteral(QT_VERSION_STR));
     lines << QStringLiteral("- KDE Frameworks: %1 (built with %2)")
                  .arg(KCoreAddons::versionString(), QStringLiteral(KCOREADDONS_VERSION_STRING));
-    lines << QStringLiteral("- Style: %1").arg(QApplication::style() ? QApplication::style()->objectName() : QString());
+    lines << QStringLiteral("- Style: %1").arg(styleName());
     lines << QStringLiteral("- Icon theme: %1 (fallback %2)").arg(QIcon::themeName(), QIcon::fallbackThemeName());
     lines << QStringLiteral("- Font: %1, %2 pt").arg(font.family()).arg(font.pointSizeF());
     lines << QStringLiteral("- Panero look: %1").arg(paneroLook());
@@ -142,7 +166,8 @@ QString reportText()
 {
     const QStringList log = KrServices::recentLogLines();
     QString text = QStringLiteral("### System\n\n") + systemInformation() + QStringLiteral("\n\n");
-    text += QStringLiteral("### Recent messages of Panero (%1 lines)\n\n```\n").arg(log.size());
+    text += log.size() == 1 ? QStringLiteral("### Recent messages of Panero (1 line)\n\n```\n")
+                            : QStringLiteral("### Recent messages of Panero (%1 lines)\n\n```\n").arg(log.size());
     text += log.isEmpty() ? QStringLiteral("(no messages)") : withoutHome(log.join(QLatin1Char('\n')));
     text += QStringLiteral("\n```\n");
     return text;
@@ -177,7 +202,7 @@ void show(QWidget *parent)
     layout->addWidget(view, 1);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
-    QPushButton *copy = buttons->addButton(i18n("&Copy"), QDialogButtonBox::ActionRole);
+    QPushButton *copy = buttons->addButton(i18n("Co&py"), QDialogButtonBox::ActionRole);
     copy->setObjectName(QStringLiteral("PaneroReportCopy"));
     copy->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy")));
     QPushButton *open = buttons->addButton(i18n("&Open the Issue Page"), QDialogButtonBox::ActionRole);
@@ -191,7 +216,7 @@ void show(QWidget *parent)
     QObject::connect(copy, &QPushButton::clicked, dialog, [copy, text]() {
         QApplication::clipboard()->setText(text, QClipboard::Clipboard);
         copy->setText(i18n("Copied"));
-        QTimer::singleShot(2500, copy, [copy]() { copy->setText(i18n("&Copy")); });
+        QTimer::singleShot(2500, copy, [copy]() { copy->setText(i18n("Co&py")); });
     });
     QObject::connect(open, &QPushButton::clicked, dialog, []() {
         QDesktopServices::openUrl(QUrl(issueUrl()));

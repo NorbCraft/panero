@@ -39,6 +39,7 @@ namespace
 using PaneroSettingsArchive::Item;
 
 const char AppliedMarker[] = "applied";
+const char ListStart[] = "<ul style=\"margin-top:0px; margin-bottom:0px; -qt-list-indent:1;\">";
 const char FailedMarker[] = "failed";
 
 QString shortPath(QString path)
@@ -133,18 +134,16 @@ void exportSettings(QWidget *parent)
         dialog.setObjectName(QStringLiteral("PaneroExportSettings"));
         dialog.setWindowTitle(i18n("Export Settings"));
         auto *layout = new QVBoxLayout(&dialog);
-        layout->addWidget(wrapped(i18n("Panero saves these settings in one file. Import it on another computer or "
-                                       "after a new installation (Settings > Import Settings):"),
-                                  &dialog));
-        QString list = QStringLiteral("<ul>");
+        QString text = QStringLiteral("<p>%1</p>").arg(i18n("Panero saves these settings in one file. Import it on another "
+                                                            "computer or after a new installation (Settings > Import Settings):"));
+        text += QLatin1String(ListStart);
         for (const Item &item : qAsConst(items))
-            list += QStringLiteral("<li><b>%1</b> <span style=\"opacity:0.7\">%2</span></li>")
+            text += QStringLiteral("<li><b>%1</b> &nbsp;%2</li>")
                         .arg(describe(item.archiveName).toHtmlEscaped(), shortPath(item.localPath).toHtmlEscaped());
         if (items.isEmpty())
-            list += QStringLiteral("<li>%1</li>").arg(i18n("No settings were saved yet."));
-        list += QStringLiteral("</ul>");
-        layout->addWidget(wrapped(list, &dialog));
-        layout->addWidget(wrapped(cloudNote(), &dialog));
+            text += QStringLiteral("<li>%1</li>").arg(i18n("No settings were saved yet."));
+        text += QStringLiteral("</ul><p>%1</p>").arg(cloudNote());
+        layout->addWidget(wrapped(text, &dialog));
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &dialog);
         QPushButton *save = buttons->addButton(i18n("&Export..."), QDialogButtonBox::AcceptRole);
         save->setIcon(QIcon::fromTheme(QStringLiteral("document-export")));
@@ -212,23 +211,19 @@ void importSettings(QWidget *parent)
             from = i18n("These settings from <b>%1</b> (Panero %2, %3) replace the current ones:",
                         QFileInfo(path).fileName().toHtmlEscaped(), version.toHtmlEscaped(),
                         QLocale().toString(created, QLocale::ShortFormat));
-        layout->addWidget(wrapped(from, &dialog));
-        QString list = QStringLiteral("<ul>");
+        QString text = QStringLiteral("<p>%1</p>").arg(from) + QLatin1String(ListStart);
         for (const Item &item : qAsConst(contents.items)) {
             const bool exists = QFileInfo::exists(item.localPath);
-            list += QStringLiteral("<li><b>%1</b> <span style=\"opacity:0.7\">%2</span> - %3</li>")
+            text += QStringLiteral("<li><b>%1</b> &nbsp;%2 - %3</li>")
                         .arg(describe(item.archiveName).toHtmlEscaped(), shortPath(item.localPath).toHtmlEscaped(),
                              exists ? i18n("replaces the current file") : i18n("new"));
         }
-        list += QStringLiteral("</ul>");
-        layout->addWidget(wrapped(list, &dialog));
-        layout->addWidget(wrapped(i18n("Your current files are kept with the ending <i>.before-import</i>. "
-                                       "Other files are not changed."),
-                                  &dialog));
-        layout->addWidget(wrapped(cloudNote(), &dialog));
-        layout->addWidget(wrapped(i18n("<b>Panero restarts to import:</b> it closes (your folders and tabs are "
-                                       "saved first), copies the files into place and starts again."),
-                                  &dialog));
+        text += QStringLiteral("</ul><p>%1</p><p>%2</p><p>%3</p>")
+                    .arg(i18n("Your current files are kept with the ending <i>.before-import</i>. Other files are not changed."),
+                         cloudNote(),
+                         i18n("<b>Panero restarts to import:</b> it closes (your folders and tabs are saved first), "
+                              "copies the files into place and starts again."));
+        layout->addWidget(wrapped(text, &dialog));
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &dialog);
         QPushButton *go = buttons->addButton(i18n("&Restart and Import"), QDialogButtonBox::AcceptRole);
         go->setIcon(QIcon::fromTheme(QStringLiteral("document-import")));

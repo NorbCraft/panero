@@ -92,7 +92,7 @@ void setupActions(KXmlGuiWindow *window)
     });
 
     if (PaneroSettingsTransfer::importSupported()) {
-        auto *importSettings = new QAction(Icon(QStringLiteral("document-import")), i18n("I&mport Settings..."), window);
+        auto *importSettings = new QAction(Icon(QStringLiteral("document-import")), i18n("&Import Settings..."), window);
         importSettings->setToolTip(i18n("Replace Panero's settings with an exported file (Panero restarts)"));
         actions->addAction(QStringLiteral("panero import settings"), importSettings);
         QObject::connect(importSettings, &QAction::triggered, window, [window]() {

@@ -12,9 +12,14 @@ for m in $(awk -v d="$DEVHOME" '$2 ~ "^"d {print $2}' /proc/mounts | sort -r); d
 done
 pkill -f "XDG_RUNTIME_DIR=$DEVHOME" 2>/dev/null || true
 rm -rf "$DEVHOME"; mkdir -p "$DEVHOME/config"
+# the version of this checkout: a returning user who has seen its What's New (D-024)
+VERSION=$(sed -n 's/^set(VERSION "\(.*\)")/\1/p' "$ROOT/CMakeLists.txt")
 cat > "$DEVHOME/config/panerorc" <<CFG
 First Time=false
 Config Version=1
+
+[Panero]
+Last Version Seen=$VERSION
 
 [ViewerModule]
 FirstRun=false

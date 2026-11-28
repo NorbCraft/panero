@@ -92,7 +92,9 @@ void checkAfterStart(QWidget *mainWindow, bool newProfile, bool skip)
     const QString current = currentVersion();
     if (current.isEmpty())
         return;
-    const bool show = !skip && PaneroWhatsNewNotes::shouldShowAfterStart(newProfile, lastSeen, current);
+    // PANERO_NO_WHATS_NEW: screenshots and other automated runs (like PANERO_NO_FIRST_START_ASSISTANT)
+    const bool show = !skip && !qEnvironmentVariableIsSet("PANERO_NO_WHATS_NEW")
+        && PaneroWhatsNewNotes::shouldShowAfterStart(newProfile, lastSeen, current);
     if (lastSeen != current) {
         // remembered at once: the notes are shown once, also if Panero closes early
         group.writeEntry(LastSeenKey, current);
