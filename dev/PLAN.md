@@ -422,3 +422,17 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Release v0.1.0-preview.13 (Linux + Windows round): PR #20, tag on
       3c882dd80, release run 45587307079 (Windows GUI job re-run once: a
       Quick View timing flake, the test now waits up to 6 s).
+
+## Phase 19 — Panero 0.1.1 (D-024; Linux only; branch feature/0.1.1)
+
+- [ ] Fixes: cloud reconnect at start; Quick View local cloud files; panel
+      frame; full path; Thumbnails switch removed; dialog border; portal drag
+      asynchronous + logged.
+- [ ] Look: Inter bundled; Papirus bundled (trimmed, pinned) as default;
+      re-apply against platform themes.
+- [ ] Tabs on top; other-panel folder button and keys; right-click menu;
+      Quick View icon; drive button size/text; hidden files faded.
+- [ ] One-panel mode with its bar; F-key bar B (icons, no Quit); Sort button.
+- [ ] App-wide: apt repository; F1 overview + What's new; Report a problem;
+      settings export/import.
+- [ ] Release 0.1.1 (version, notes, .deb tests).

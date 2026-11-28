@@ -608,3 +608,17 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   waits up to 6 s). Assets: .deb, Windows ZIP, setup.exe, source, licences;
   SHA256SUMS verified after download. The image viewer continues on
   `feature/image-viewer` (D-023; next versions 0.2.0 / 0.3.0).
+
+## 2026-11-28 — 0.1.1 planned (D-024)
+
+- Owner's list after preview 13 checked; decision page answered → D-024.
+  Causes: cloud folder reopened before the drive reconnects; path bar
+  "Navigator Full Path" off; tab bar and "+" hidden with one tab;
+  active-panel outline is the QSS ":focus" rule (gone when the window is
+  inactive — reproduced). Drag & drop: the FileTransfer portal works for
+  local files and for files on an rclone FUSE mount (also under
+  /run/user/1000, tested with Zen's sandbox), yet the owner's OneDrive drop
+  reached Zen only as text/x-moz-url → Panero's synchronous AddFiles (5 s
+  timeout in the GUI thread) or the "service registered" check most likely
+  skipped the key. Papirus trimmed (2 themes, 3 contexts, ≤64 px): ≈ 1.6 MB
+  compressed, ≈ 28 MB installed. Linux only from now on.
