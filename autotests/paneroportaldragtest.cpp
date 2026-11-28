@@ -39,9 +39,13 @@ private Q_SLOTS:
             f.write("x");
         }
         QMimeData mime;
+        QFuture<bool> registered;
         const QString key = PaneroPortalDrag::addFiles(&mime, {QUrl::fromLocalFile(a), QUrl::fromLocalFile(b),
-                                                               QUrl(QStringLiteral("sftp://host/remote.txt"))});
+                                                               QUrl(QStringLiteral("sftp://host/remote.txt"))},
+                                                       &registered);
         QVERIFY(!key.isEmpty());
+        registered.waitForFinished(); // registering runs in a worker thread
+        QVERIFY(registered.result());
         QCOMPARE(QString::fromUtf8(mime.data(QString::fromLatin1(PaneroPortalDrag::MimeType))), key);
         // an unsandboxed receiver gets the original paths back
         QDBusMessage get = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Documents"),

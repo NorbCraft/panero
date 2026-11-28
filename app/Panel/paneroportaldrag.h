@@ -7,6 +7,7 @@
 #ifndef PANEROPORTALDRAG_H
 #define PANEROPORTALDRAG_H
 
+#include <QFuture>
 #include <QList>
 #include <QString>
 #include <QUrl>
@@ -29,9 +30,12 @@ namespace PaneroPortalDrag
 {
 inline const char *const MimeType = "application/vnd.portal.filetransfer";
 
-/// Register the local files among @p urls with the FileTransfer portal and add
-/// its key to @p mimeData. Returns the key, or an empty string.
-QString addFiles(QMimeData *mimeData, const QList<QUrl> &urls);
+/// Start a FileTransfer, put its key into @p mimeData at once and register the
+/// local files among @p urls in a worker thread (opening a file on a cloud
+/// drive asks the drive, which must never block the GUI thread, D-018).
+/// Returns the key, or an empty string. @p registered (optional) finishes when
+/// the files are registered (true) or registering failed (false).
+QString addFiles(QMimeData *mimeData, const QList<QUrl> &urls, QFuture<bool> *registered = nullptr);
 }
 
 #endif // PANEROPORTALDRAG_H

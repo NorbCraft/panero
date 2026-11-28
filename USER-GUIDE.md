@@ -170,8 +170,7 @@ menu) is a short popup; every change applies at once:
   icon theme shows its own folder colour; a colour can be picked again in
   Settings > Appearance.
 - **Density**: Compact / Comfortable / Spacious.
-- **Hidden files**, **Drive buttons**, **Cloud section**, **Thumbnails**
-  (previews instead of icons in the Details view).
+- **Hidden files**, **Drive buttons**, **Cloud section**.
 - A look change shows **Restart** in the popup; folders and tabs are kept.
 - **All Settings...** opens the Settings window at Appearance.
 

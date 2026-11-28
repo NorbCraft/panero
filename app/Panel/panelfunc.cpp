@@ -10,6 +10,7 @@
 #include "../panerowording.h"
 
 // QtCore
+#include <QPointer>
 #include <QEventLoop>
 #include <QList>
 #include <QMimeData>
@@ -301,6 +302,24 @@ void ListPanelFunc::doRefresh()
     }
 
     const QUrl url = history->currentUrl();
+
+    // Panero: a folder of a cloud drive that is not connected yet (Panero was
+    // restarted while a panel was there): connect the drive, then open it
+    // (before, the folder did not exist yet and the panel showed an error)
+    if (url.isLocalFile()) {
+        QPointer<ListPanelFunc> self(this);
+        if (PaneroSlowPaths::ensureMounted(url.toLocalFile(), this, [self](bool ok) {
+                if (!self)
+                    return;
+                if (ok)
+                    self->refresh();
+                else
+                    self->openUrl(QUrl::fromLocalFile(QDir::homePath()));
+            })) {
+            panel->setNavigatorUrl(url);
+            return;
+        }
+    }
 
     if(!url.isValid()) {
         panel->slotStartUpdate(true);  // refresh the panel

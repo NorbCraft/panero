@@ -86,7 +86,7 @@ void KgPanel::setupGeneralTab()
         KONFIGURATOR_CHECKBOX_PARAM navigatorbar_settings[] = {
             // cfg_class, cfg_name, default, text, restart, tooltip
             {"Look&Feel", "Navigator Edit Mode", false, i18n("Edit Mode by default"),       true, i18n("Show editable path in Navigator bar by default") },
-            {"Look&Feel", "Navigator Full Path", false, i18n("Show full path by default"),  true, i18n("Always show full path in Navigator bar by default.") },
+            {"Look&Feel", "Navigator Full Path", true, i18n("Show full path by default"),  true, i18n("Always show full path in Navigator bar by default.") },
         };
         KonfiguratorCheckBoxGroup* cbs = createCheckBoxGroup(2, 0, navigatorbar_settings, 2 /*count*/, groupBox, PAGE_GENERAL);
         gridLayout->addWidget(cbs, 0, 0);

@@ -9,6 +9,7 @@
 #include "panerocloudsetup.h"
 #include "panerocloudutils.h"
 #include "panerorcclient.h"
+#include "panerorclone.h"
 #include "paneroslowpaths.h"
 
 #include <QDir>
@@ -44,6 +45,7 @@ private slots:
     void buildServerUrl();
     void serverPersistence();
     void remoteLabels();
+    void localCacheCheck();
     void cloudServerEntries();
     void parseMountInfo();
     void parseAuthUrl();
@@ -242,6 +244,40 @@ void PaneroCloudTest::cloudServerEntries()
     QCOMPARE(cloud->entry(e.id).label, QStringLiteral("My Files"));
     QVERIFY(cloud->removeEntry(cloud->entry(e.id)));
     QVERIFY(cloud->entry(e.id).id.isEmpty());
+}
+
+// Quick View shows a cloud file at once when it is already completely in the
+// drive's local cache (D-024): a sparse (partly downloaded) or stale file is not
+void PaneroCloudTest::localCacheCheck()
+{
+    if (!PaneroCloud::rcloneAvailable())
+        QSKIP("rclone not available");
+    QDir().mkpath(PaneroRclone::configDir());
+    QFile conf(PaneroRclone::configPath());
+    QVERIFY(conf.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    conf.write(QByteArray("[TestDrive]\ntype = alias\nremote = ") + QFile::encodeName(m_tmp.path()) + "\n");
+    conf.close();
+    PaneroCloud *cloud = PaneroCloud::instance();
+    QVERIFY(cloud->refreshNow(10000));
+    const QString cache = PaneroRclone::cacheDir(QStringLiteral("TestDrive")) + QStringLiteral("/vfs/TestDrive/Docs");
+    QVERIFY(QDir().mkpath(cache));
+    QFile full(cache + QStringLiteral("/full.txt"));
+    QVERIFY(full.open(QIODevice::WriteOnly));
+    full.write(QByteArray(5000, 'x'));
+    full.close();
+    QFile part(cache + QStringLiteral("/part.bin"));
+    QVERIFY(part.open(QIODevice::WriteOnly));
+    part.write(QByteArray(1000, 'y'));
+    QVERIFY(part.resize(400000)); // the rest is a hole: not downloaded yet
+    part.close();
+    const QString mount = PaneroCloudUtils::mountBaseDir() + QStringLiteral("/TestDrive/Docs");
+    QVERIFY(PaneroSlowPaths::isAvailableLocally(mount + QStringLiteral("/full.txt"), 5000));
+    QVERIFY(!PaneroSlowPaths::isAvailableLocally(mount + QStringLiteral("/full.txt"), 4999)); // changed in the cloud
+    QVERIFY(!PaneroSlowPaths::isAvailableLocally(mount + QStringLiteral("/part.bin"), 400000));
+    QVERIFY(!PaneroSlowPaths::isAvailableLocally(mount + QStringLiteral("/missing.txt"), 10));
+    QVERIFY(!PaneroSlowPaths::isAvailableLocally(m_tmp.path() + QStringLiteral("/elsewhere.txt"), 10));
+    QFile::remove(PaneroRclone::configPath());
+    cloud->refreshNow(10000);
 }
 
 void PaneroCloudTest::parseMountInfo()
