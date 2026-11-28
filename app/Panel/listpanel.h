@@ -239,6 +239,8 @@ protected:
     MediaButton *mediaButton;
     QToolButton *syncBrowseButton;
     QToolButton *newTabButton = nullptr;
+    /// the other panel's folder (D-024): click = here, right-click = this folder there
+    QToolButton *otherPanelButton = nullptr;
     QToolButton *cancelProgressButton; // for thumbnail previews and filesystem refresh
     KrErrorDisplay *fileSystemError;
 

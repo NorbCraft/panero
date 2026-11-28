@@ -18,10 +18,33 @@
 
 // QtWidgets
 #include <QActionGroup>
+#include <QShortcutEvent>
 
 #include <KI18n/KLocalizedString>
 #include <KXmlGui/KActionCollection>
 
+
+/// Triggers its action also when its shortcut is ambiguous with another one (D-024).
+class PaneroShortcutWinner : public QObject
+{
+public:
+    explicit PaneroShortcutWinner(QObject *parent)
+        : QObject(parent)
+    {
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Shortcut && static_cast<QShortcutEvent *>(event)->isAmbiguous()) {
+            auto *action = qobject_cast<QAction *>(watched);
+            if (action && action->isEnabled())
+                action->trigger();
+            return true;
+        }
+        return QObject::eventFilter(watched, event);
+    }
+};
 
 ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
         ActionsBase(parent, mainWindow)
@@ -98,6 +121,12 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     // navigation
     actRoot = action(i18n("Root"), "folder-red", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");
     actCdToOther = action(i18n("Go to Other Panel's Folder"), nullptr, Qt::CTRL + Qt::Key_Equal, _func, SLOT(cdToOtherPanel()), "cd to other panel");
+    // Panero (D-024): the counterpart of Ctrl+= (as "Sync Panels", Alt+Shift+O)
+    actSendToOther = action(i18n("Show This Folder in the Other Panel"), nullptr, Qt::CTRL + Qt::SHIFT + Qt::Key_Equal, _func,
+                            SLOT(syncOtherPanel()), "panero send folder to other panel");
+    // on layouts where "=" is unshifted (US), Ctrl+Shift+= is also Ctrl++ (Select Group):
+    // there this action wins instead of neither (Qt's "ambiguous shortcut")
+    actSendToOther->installEventFilter(new PaneroShortcutWinner(actSendToOther));
     action(i18n("&Reload"), "view-refresh", Qt::CTRL + Qt::Key_R, _func, SLOT(reloadByUser()), "std_redisplay");
     actCancelRefresh = action(i18n("Cancel Refresh of View"), "dialog-cancel", 0, _gui, SLOT(cancelProgress()), "cancel refresh");
     actFTPNewConnect = action(i18n("New Net &Connection..."), "network-connect", Qt::CTRL + Qt::Key_N, _func, SLOT(newFTPconnection()), "ftp new connection");

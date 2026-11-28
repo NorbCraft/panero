@@ -9,7 +9,9 @@ specific to Panero.
 
 - **Toolbar** (one row, icons only): sidebar button (wide, far left), Up, Home,
   Refresh, Compare, Pack, Unpack, Search, Trash, Hidden Files, Details |
-  Thumbnails, and at the right edge **Quick Settings** (cogwheel) and **Menu**
+  Thumbnails, then **Quick View** (an eye in a panel, **Ctrl+Q**: the other
+  panel shows the file under the cursor), and at the right edge **Quick
+  Settings** (cogwheel) and **Menu**
   (☰). Right-click the toolbar to change the icon size or show text; one setting
   changes all buttons. To move the toolbar, uncheck *Lock Toolbar Positions* in
   that menu and drag the dotted grip.
@@ -23,6 +25,12 @@ specific to Panero.
   **middle click** on a tab
   closes it; right-click a tab for its menu. Tabs at the bottom, or only from
   the second tab on: Settings > Advanced > Panel > Tabs.
+- **The other panel's folder**: the arrow button in each path bar shows the
+  other panel's folder in this panel (**Ctrl+=**); right-click it (or use its
+  small menu) to show this folder in the other panel (**Ctrl+Shift+=**).
+  **Ctrl+Left** / **Ctrl+Right** open the folder under the cursor in the left
+  / right panel, as in Total Commander (towards the other panel: there;
+  towards the panel's own side: here).
 - Each panel is a rounded card; the **active panel** has a coloured outline and
   a coloured bottom row (selection count and free space). Next to the path, the
   **drive button** ("System (/)", USB sticks, network locations) opens the list
