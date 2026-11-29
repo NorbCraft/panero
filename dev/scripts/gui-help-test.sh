@@ -49,9 +49,11 @@ panero_pids() {
   done
 }
 wait_panero_restart() {
-  local i
+  local i pid
   for i in $(seq 1 60); do
-    [ -n "$(panero_pids)" ] && return 0
+    for pid in $(panero_pids); do
+      [ "$pid" != "$1" ] && return 0
+    done
     sleep 0.5
   done
   return 1
@@ -158,7 +160,9 @@ sleep 0.5; shot 08-export-light
 focus '^Export Settings$'; key Return; sleep 2      # Export... -> file dialog
 focus '^Export Settings$'; key ctrl+a; xdotool type --delay 30 "$EXPORT"; sleep 0.5; key Return
 check "the export is confirmed" waitwin '^Settings Exported$' 10
-focus '^Settings Exported$'; key Return
+"$ROOT/dev/scripts/xfocus-top.sh" "Settings Exported"
+key alt+o
+check "the export confirmation closes" gonewin '^Settings Exported$'
 check "the export file exists" test -s "$EXPORT"
 LIST=$(tar tzf "$EXPORT" 2>/dev/null | tr '\n' ' ')
 echo "      export: $LIST"
@@ -172,7 +176,7 @@ check "the exported settings have Show Hidden=false" bash -c "tar xzOf '$EXPORT'
 focusmain
 key alt+period; sleep 1                              # Show Hidden Files on (saved again on quit)
 echo "      Show Hidden after the change: $(rcvalue "$RC" 'Look&Feel' 'Show Hidden')"
-OLDPIDS=$(panero_pids)
+OLDPID=$(panero_pids | head -1)
 key alt+s; key i
 check "Settings > Import Settings asks for the file" waitwin '^Import Settings$' 6
 sleep 1; focus '^Import Settings$'; key ctrl+a; xdotool type --delay 30 "$EXPORT"; sleep 0.5; key Return
@@ -180,12 +184,18 @@ sleep 2
 check "the import shows what will be replaced" waitwin '^Import Settings$' 6
 shot 09-import-confirm-light
 focus '^Import Settings$'; key Return                # Restart and Import
-check "Panero closes for the import" bash -c 'for i in $(seq 1 40); do for p; do kill -0 "$p" 2>/dev/null && { sleep 0.5; continue 2; }; done; exit 0; done; exit 1' bash $OLDPIDS
-check "Panero starts again by itself" wait_panero_restart
+check "Panero closes for the import" bash -c '
+  [ -n "$1" ] || exit 1
+  for i in $(seq 1 40); do
+    kill -0 "$1" 2>/dev/null || exit 0
+    sleep 0.5
+  done
+  exit 1' bash "$OLDPID"
+check "Panero starts again with a new PID" wait_panero_restart "$OLDPID"
 waitmain
 check "the import result is shown" waitwin '^Settings Imported$' 10
 sleep 0.5; shot 10-import-result-light
-echo "      new Panero: $(panero_pids) (before: $OLDPIDS)"
+echo "      new Panero: $(panero_pids) (before: $OLDPID)"
 check "the imported setting is back (Show Hidden=false)" test "$(rcvalue "$RC" 'Look&Feel' 'Show Hidden')" = false
 check "the settings at quit were kept as panerorc.before-import (Show Hidden=true)" \
   test "$(rcvalue "$RC.before-import" 'Look&Feel' 'Show Hidden')" = true

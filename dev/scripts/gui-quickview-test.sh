@@ -91,7 +91,7 @@ EOF
 head -c 5000 /dev/urandom > "$L/8-data.bin"
 for i in 1 2 3; do echo "right $i" > "$DATA/R/right file $i.txt"; done
 
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-qv-run.XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \

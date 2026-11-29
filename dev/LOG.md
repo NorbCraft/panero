@@ -671,3 +671,38 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   before deleting and left the Trash untouched. Verified tabs above the
   path bar in the one-panel screenshot. The panel test resets the name
   order before scenarios that select files by row.
+
+## 2026-11-29 — 0.1.1 step 3: Linux verification started
+
+- The panel screenshot showed the stock Quick View icon when the toolbar
+  used desktop icons. The bundled eye and other-panel artwork now have a
+  light/dark fallback in the existing icon loader for that configuration.
+- Running the staged GUI checks under Xvfb and the cloud security suite
+  with an isolated keyring. The qt5ct script takes a .deb, so it will run
+  against the exact Step 4 package before the package is handed over.
+- The host CMake build lacks the optional development packages for
+  Poppler, Qt Multimedia and KF5 Syntax Highlighting. Its Quick View
+  run verified PDF and WAV file-information fallbacks. The package build
+  installs those development packages, so Quick View will be retested
+  against the extracted package to exercise the PDF and media pages.
+- Staged Linux results so far: 17/17 CTest suites. Xvfb passed Quick
+  View (29), File Operations (17), Jobs (15), Dialogs (4), Rename (2),
+  Cloud (2), Cloud Restart (4), Look (24), Panel (63), and Help (34).
+  The cloud freeze test passed with rclone paused, and the cloud security
+  suite passed 16 checks with no skips.
+- Fixed two GUI test assumptions found on the first run. Settings now goes
+  through the one-panel page in the first-start assistant and focuses windows
+  without a window manager. Help now dismisses the export confirmation before
+  importing and checks that Panero relaunches with a different PID.
+- The final Settings run passed 17/17. The staged Xvfb total was 212
+  checks, including the freeze check, with no failures. The earlier
+  merge and Trash commits both passed Linux CI (46243479070 and
+  46245067574).
+
+## 2026-11-29 — 0.1.1 step 4: candidate build started
+
+- Build amd64 from the committed tree in a clean Ubuntu 24.04 container,
+  keeping the application version bump for the release step. The handoff
+  now shows the scripts' actual `--version`, `--deb` and `--old-deb` flags.
+  The package checks will cover upgrade from preview 13. The candidate
+  will go to Downloads after the package and qt5ct checks.

@@ -50,7 +50,7 @@ eval $(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')
 xdotool mousemove $((M_X+400)) $((M_Y+300)) click 1; sleep 1.5
 check "the left panel shows the cloud folder (title: $(xdotool getwindowname "$MAIN" 2>/dev/null))" \
   bash -c "xdotool getwindowname '$MAIN' | grep -q '^Documents'"
-for p in $(pgrep -f "^$STAGE/usr/bin/panero "); do kill $p; done; sleep 3
+for p in $(pgrep -P "$APID" -x panero); do kill "$p"; done; sleep 3
 for p in $(pgrep -f "^[^ ]*rclone[^ ]* .*$MNT"); do kill $p; done
 fusermount3 -u "$MNT" 2>/dev/null; kill $XPID 2>/dev/null
 for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done

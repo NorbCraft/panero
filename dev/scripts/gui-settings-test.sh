@@ -63,11 +63,13 @@ key Return                                   # look: defaults -> Next
 shot 02-assistant-drives
 key space                                    # drive buttons on (first control of the page)
 shot 03-assistant-drives-on
+key Return; shot 03b-assistant-panel-mode    # keep the default two panels
 key Return; shot 04-assistant-mouse
 key Return; shot 05-assistant-done
 key Return                                   # Start Panero
 sleep 8; shot 06-first-main-window
-check "the main window opens after the assistant" test -n "$(mainwin)"
+main_ready() { [ -n "$(mainwin)" ] && [ -z "$(win '^Welcome to Panero$')" ]; }
+check "the main window opens after the assistant" main_ready
 check "the assistant is remembered (First Start Assistant Shown)" test "$(rcvalue Panero 'First Start Assistant Shown')" = true
 check "the assistant wrote the mouse selection (Panero mode 5)" test "$(rcvalue 'Look&Feel' 'Mouse Selection')" = 5
 echo "      Show Drive Buttons after the assistant: $(rcvalue 'Panero Appearance' 'Show Drive Buttons')"
@@ -102,9 +104,9 @@ check "import flag set (Bookmarks Imported=true)" test "$(rcvalue 'Panero Pins' 
 check "bookmarks file kept unchanged" cmp -s "$DEVHOME/data/panero/krbookmarks.xml" "$DEVHOME/bookmarks.orig"
 check "bookmarks backup written" test -f "$DEVHOME/data/panero/krbookmarks.xml.before-pinned"
 MAIN=$(mainwin)
-xdotool windowactivate --sync "$MAIN" 2>/dev/null; xdotool windowsize "$MAIN" 1500 900; sleep 1
+xdotool windowfocus --sync "$MAIN" 2>/dev/null; xdotool windowsize "$MAIN" 1500 900; sleep 1
 eval "$(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')"
-xdotool mousemove $((M_X+1100)) $((M_Y+500)) click 1; sleep 1
+xdotool mousemove $((M_X+M_WIDTH*3/4)) $((M_Y+M_HEIGHT/2)) click 1; sleep 1
 key ctrl+d; shot 10-ctrl-d-pinned-menu
 key Escape
 
@@ -119,7 +121,7 @@ SET=$(win '^Panero Settings')
 check "Ctrl+, opens the Settings window (Panero Settings)" test -n "$SET"
 shot 20-settings-appearance
 if [ -n "$SET" ]; then
-  xdotool windowactivate --sync "$SET" 2>/dev/null
+  xdotool windowfocus --sync "$SET" 2>/dev/null
   eval "$(xdotool getwindowgeometry --shell "$SET" | sed 's/^/S_/')"
   # the page tree: Appearance, Panels, Mouse & Keys, Drives & Cloud, Advanced (~20 px rows from the top)
   xdotool mousemove $((S_X+60)) $((S_Y+28+1*20)) click 1; sleep 1; shot 20b-settings-panels
@@ -140,7 +142,7 @@ check "the Settings window closes" test -z "$(win '^Panero Settings')"
 
 # ---- 5. the gear: Quick Settings popup, "All Settings..." opens Settings at Appearance ----
 MAIN=$(mainwin); eval "$(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')"
-xdotool windowactivate --sync "$MAIN" 2>/dev/null
+xdotool windowfocus --sync "$MAIN" 2>/dev/null
 xdotool mousemove $((M_X+M_WIDTH-26)) $((M_Y+50)) click 1; sleep 1.5   # gear (menu bar shown: last button, 2nd row)
 shot 30-quick-settings
 key alt+a; sleep 2.5
@@ -149,7 +151,7 @@ shot 31-all-settings-appearance
 key Escape; sleep 1
 
 # ---- 6. Mount Manager stays on Alt+/ although it left the menus ---------------------------
-xdotool mousemove $((M_X+1100)) $((M_Y+500)) click 1; sleep 1
+xdotool mousemove $((M_X+M_WIDTH*3/4)) $((M_Y+M_HEIGHT/2)) click 1; sleep 1
 key alt+slash; sleep 2; shot 40-mount-manager
 check "Alt+/ still opens the Mount Manager" waitwin 'Mount' 6
 key Escape

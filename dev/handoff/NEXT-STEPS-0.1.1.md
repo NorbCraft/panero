@@ -121,18 +121,22 @@ uses a temporary HOME/XDG; never the owner's real config):
 `gui-settings-test.sh`, `gui-quickview-test.sh`, `gui-fileops-test.sh`,
 `gui-jobs-test.sh`, `gui-dialog-test.sh`, `gui-rename-test.sh`,
 `gui-cloud-test.sh`, `gui-cloud-freeze-test.sh`, `gui-cloud-restart-test.sh`,
-`gui-look-test.sh`, `gui-qt5ct-test.sh` (Docker), `gui-panel-test.sh`,
+`gui-look-test.sh`, `gui-panel-test.sh`,
 `gui-help-test.sh`, plus `dev/scripts/cloud-security-test.sh`.
 
 Fix what fails; record the counts in `dev/LOG.md`. Push `feature/0.1.1`;
-Linux CI must be green.
+Linux CI must be green. Run the Docker-based qt5ct check on the package
+from step 4.
 
 ## 6. Step 4: test package for the owner
 
 ```bash
-DEB_VERSION_OVERRIDE=0.1.1~test.1-1 dev/scripts/build-deb.sh   # see its --help
-dev/scripts/test-deb.sh <the .deb>                              # lintian, install, upgrade, removal
-cp <the .deb> ~/Downloads/
+dev/scripts/build-deb.sh --version '0.1.1~test.1-1'
+deb='dist/panero_0.1.1~test.1-1_amd64.deb'
+old_deb='/path/to/downloaded-preview-13.deb'
+dev/scripts/test-deb.sh --deb "$deb" --old-deb "$old_deb"
+dev/scripts/gui-qt5ct-test.sh --deb "$deb"
+cp "$deb" ~/Downloads/
 ```
 
 Tell the owner what to check by hand: **drag & drop from Panero into the Zen

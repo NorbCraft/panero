@@ -438,11 +438,13 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] F1 overview + What's New; Report a Problem; settings export/import.
       (merged) — no apt repository (D-025).
 - [x] Merge the three helper branches into feature/0.1.1 (layout version 36).
-- [ ] Full Linux build and test round on the merged branch.
+- [~] Staged Linux build, CTest, Xvfb and cloud security all passed.
+      Linux CI on the final code and qt5ct on the test package are pending.
 - [x] Delete + Enter moves the file to the Trash in Details and Thumbnails
       (D-025). Shift+Del still asks before deleting permanently.
 - [ ] release.yml: no Windows assets for 0.1.1 (Windows stays at preview 13, D-025).
-- [ ] Test .deb for the owner (drag & drop with OneDrive).
+- [~] Build and verify the `0.1.1~test.1-1` .deb for the owner
+      (drag & drop with OneDrive).
 - [ ] Release 0.1.1 (version, notes, .deb tests).
 
 **Continue with `dev/handoff/NEXT-STEPS-0.1.1.md`** (step-by-step).
