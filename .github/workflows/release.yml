@@ -329,7 +329,7 @@ jobs:
   publish:
     name: Publish the GitHub release
     needs: build
-    if: github.event_name == 'push' || inputs.publish
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'push' || inputs.publish) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

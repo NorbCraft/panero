@@ -487,3 +487,9 @@ Decisions:
   Krusader); checked by a window test.
 - The work continues with another model, sequentially (no parallel
   helpers); steps in `dev/handoff/NEXT-STEPS-0.1.1.md`.
+
+## D-026 — Default yellow Papirus folders (2026-11-29, owner)
+
+- Releases after 0.1.1 use Papirus with yellow folder artwork by default on
+  Linux, in both light and dark variants. Users can still select another theme
+  or a custom folder colour.
