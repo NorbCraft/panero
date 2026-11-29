@@ -39,6 +39,7 @@
 #include "panelmanager.h"
 #include "GUI/profilemanager.h"
 #include "Dialogs/percentalsplitter.h"
+#include "QuickView/paneroquickviewcontroller.h"
 #include "krservices.h"
 
 KrusaderView::KrusaderView(QWidget *parent) : QWidget(parent),
@@ -228,7 +229,7 @@ void KrusaderView::setPanelSize(bool leftPanel, int percent)
     QList<int> panelSizes = horiz_splitter->sizes();
     int totalSize = panelSizes[0] + panelSizes[1];
 
-    if (leftPanel) {
+    if (horiz_splitter->widget(0) == (leftPanel ? leftMng : rightMng)) {
         panelSizes[0] = totalSize * percent / 100;
         panelSizes[1] = totalSize * (100 - percent) / 100;
     } else { // == RIGHT_PANEL
@@ -351,6 +352,8 @@ void KrusaderView::slotSetActiveManager(PanelManager *manager)
 
 void KrusaderView::swapSides()
 {
+    if (auto *quickView = PaneroQuickViewController::instance())
+        quickView->close();
     QList<int> lst = horiz_splitter->sizes();
 
     horiz_splitter->addWidget(leftMng);
@@ -370,6 +373,21 @@ void KrusaderView::swapSides()
 
     leftPanel()->updateGeometry();
     rightPanel()->updateGeometry();
+}
+
+void KrusaderView::setQuickViewLayout(PanelManager *source)
+{
+    if (source) {
+        m_quickViewRestoreSizes = horiz_splitter->sizes();
+        m_quickViewRestoreOrientation = horiz_splitter->orientation();
+        horiz_splitter->setOrientation(Qt::Horizontal);
+        horiz_splitter->insertWidget(horiz_splitter->isRightToLeft() ? 1 : 0, source);
+    } else if (!m_quickViewRestoreSizes.isEmpty()) {
+        horiz_splitter->insertWidget(0, leftMng);
+        horiz_splitter->setOrientation(m_quickViewRestoreOrientation);
+        horiz_splitter->setSizes(m_quickViewRestoreSizes);
+        m_quickViewRestoreSizes.clear();
+    }
 }
 
 void KrusaderView::setTerminalEmulator(bool show, bool fullscreen)
@@ -505,7 +523,7 @@ void KrusaderView::savePanelProfiles(const QString& group)
 {
     KConfigGroup svr(krConfig, group);
 
-    svr.writeEntry("Vertical Mode", isVertical());
+    svr.writeEntry("Vertical Mode", m_quickViewRestoreSizes.isEmpty() ? isVertical() : m_quickViewRestoreOrientation == Qt::Vertical);
     svr.writeEntry("Left Side Is Active", activePanel()->gui->isLeft());
     leftMng->saveSettings(KConfigGroup(&svr, "Left Tabs"), false);
     rightMng->saveSettings(KConfigGroup(&svr, "Right Tabs"), false);
@@ -513,6 +531,8 @@ void KrusaderView::savePanelProfiles(const QString& group)
 
 void KrusaderView::toggleVerticalMode()
 {
+    if (auto *quickView = PaneroQuickViewController::instance())
+        quickView->close();
     if (horiz_splitter->orientation() == Qt::Vertical) {
         horiz_splitter->setOrientation(Qt::Horizontal);
         KrActions::actVerticalMode->setText(i18n("Vertical Mode"));
@@ -526,14 +546,14 @@ void KrusaderView::toggleVerticalMode()
 
 void KrusaderView::saveSettings(KConfigGroup &cfg)
 {
-    QList<int> lst = horiz_splitter->sizes();
+    const QList<int> lst = m_quickViewRestoreSizes.isEmpty() ? horiz_splitter->sizes() : m_quickViewRestoreSizes;
     cfg.writeEntry("Splitter Sizes", lst);
     QList<int> vertSplitterSizes = _terminalDock->isVisible() && !isTerminalEmulatorFullscreen()
                                    // fix sizes() not returning correct values on fullscreen+shutdown
                                    && vert_splitter->sizes().first() != 0 ?
                                        vert_splitter->sizes() : verticalSplitterSizes;
     cfg.writeEntry("Terminal Emulator Splitter Sizes", vertSplitterSizes);
-    cfg.writeEntry("Vertical Mode", isVertical());
+    cfg.writeEntry("Vertical Mode", m_quickViewRestoreSizes.isEmpty() ? isVertical() : m_quickViewRestoreOrientation == Qt::Vertical);
     cfg.writeEntry("Left Side Is Active", activePanel()->gui->isLeft());
     leftMng->saveSettings(KConfigGroup(&cfg, "Left Tab Bar"), true);
     rightMng->saveSettings(KConfigGroup(&cfg, "Right Tab Bar"), true);
@@ -544,12 +564,14 @@ bool KrusaderView::cursorIsOnOtherSide(PanelManager *of, const QPoint &globalPos
     int border = -1;
     int pos = -1;
 
-    if (horiz_splitter->orientation() == Qt::Horizontal) {
+    const bool horizontal = horiz_splitter->orientation() == Qt::Horizontal;
+    const bool first = horiz_splitter->widget(horizontal && horiz_splitter->isRightToLeft() ? 1 : 0) == of;
+    if (horizontal) {
         pos = globalPos.x();
-        if(of == leftMng)
-            border = leftMng->mapToGlobal(QPoint(leftMng->width(), 0)).x();
+        if (first)
+            border = of->mapToGlobal(QPoint(of->width(), 0)).x();
         else
-            border = rightMng->mapToGlobal(QPoint(0, 0)).x();
+            border = of->mapToGlobal(QPoint(0, 0)).x();
     } else {
         pos = globalPos.y();
         if(of == leftMng)
@@ -558,14 +580,14 @@ bool KrusaderView::cursorIsOnOtherSide(PanelManager *of, const QPoint &globalPos
             border = rightMng->mapToGlobal(QPoint(0, 0)).y();
     }
 
-    return (of == leftMng) ? pos > border : pos < border;
+    return first ? pos > border : pos < border;
 }
 
 void KrusaderView::draggingTab(PanelManager *from, QMouseEvent *e)
 {
     QString icon;
     if (horiz_splitter->orientation() == Qt::Horizontal)
-        icon = (from == leftMng) ? "arrow-right" : "arrow-left";
+        icon = (horiz_splitter->widget(horiz_splitter->isRightToLeft() ? 1 : 0) == from) ? "arrow-right" : "arrow-left";
     else
         icon = (from == leftMng) ? "arrow-down" : "arrow-up";
 

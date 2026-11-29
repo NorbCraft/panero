@@ -257,7 +257,8 @@ Comment: Papirus icon theme, https://github.com/PapirusDevelopmentTeam/papirus-i
  at the release pinned in dev/icons/papirus.sha256; fetched, checked and reduced
  to Papirus and Papirus-Dark, the contexts places, mimetypes and devices at
  16-64 px (and @2x) by dev/scripts/fetch-papirus-icons.sh. The default folder
- links use the upstream yellow artwork. Other colour variants are omitted.
+ links use the upstream blue artwork. The 16 px special folders use the same
+ blue fill with their original shapes. Other colour variants are omitted.
  Installed to /usr/share/panero/icons as Panero's default file icons
  (D-024). AUTHORS, COPYING and SOURCE in /usr/share/doc/panero/papirus-icon-theme.
 License: GPL-3

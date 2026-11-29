@@ -11,6 +11,7 @@
 #include <QDateTime>
 #include <QImage>
 #include <QSize>
+#include <QSizeF>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -126,13 +127,14 @@ QVector<ArchiveEntry> parse7zSlt(const QString &output);
 // ----- PDF -----
 struct PdfResult {
     QImage page;
+    QVector<QSizeF> pageSizes; ///< in points, populated for the initial preview
     int pageCount = 0;
     int pageIndex = 0;
     QString title;
     QString error;
 };
-/// Renders page @p index of a PDF @p width pixels wide (Poppler).
-PdfResult renderPdfPage(const QString &path, int index, int width);
+/// Renders one PDF page within the requested @p width (Poppler).
+PdfResult renderPdfPage(const QString &path, int index, int width, bool includeLayout = false);
 
 // ----- other files -----
 /// "00000000  48 65 6c 6c 6f ...  |Hello...|" lines.

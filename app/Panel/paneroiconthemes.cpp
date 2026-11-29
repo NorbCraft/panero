@@ -260,7 +260,10 @@ QString PaneroIconThemes::fileIconLayer(const QString &files, const QString &bas
     const QMap<QString, QString> header = index.value(QStringLiteral("Icon Theme"));
     static const QStringList contexts = {QStringLiteral("Places"), QStringLiteral("MimeTypes"), QStringLiteral("Devices")};
     ensureSearchPath();
-    const QString name = QStringLiteral("panero-files-") + files + QLatin1Char('-') + (base.isEmpty() ? QStringLiteral("none") : base);
+    // Invalidate icon caches and custom folder layers generated from the
+    // original monochrome 16 px folder artwork.
+    const QString name = QStringLiteral("panero-files-") + files + QStringLiteral("-2-")
+        + (base.isEmpty() ? QStringLiteral("none") : base);
     const QString dir = cacheRoot() + QLatin1Char('/') + name;
     QStringList kept, keptScaled;
     QString sections;

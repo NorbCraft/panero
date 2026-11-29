@@ -210,6 +210,22 @@ Drive Button Text=icon"
 start "$DATA/L" "$DATA/R"; small=$(grep -o 'icon size 16 text "icon" height [0-9]*' "$RUNLOG" | head -1 | awk '{print $NF}'); stop
 echo "      drive button height: small/icon ${small:-?} px, large/under ${big:-?} px" | tee -a "$LOG"
 check "large buttons with the name under the icon are taller" test "${big:-0}" -gt "$(( ${small:-99} + 20 ))"
+seed "$LOOK
+Show Drive Buttons=true
+Drive Button Icon Size=22
+Drive Button Text=beside"
+start "$DATA/L" "$DATA/R"
+click 295 101 3
+shot 07-drive-context-menu
+k End Up Up Right End Return
+check "drive menu applies large icons to both bars" bash -c "[ \$(grep -c 'icon size 32 text \"beside\"' '$RUNLOG') -ge 2 ]"
+click 295 101 3
+k End Up Right End Return
+check "drive menu applies text below the icon to both bars" bash -c "[ \$(grep -c 'icon size 32 text \"under\"' '$RUNLOG') -ge 2 ]"
+check "drive menu saves the icon size" grep -qx 'Drive Button Icon Size=32' "$DEVHOME/config/panerorc"
+check "drive menu saves the text style" grep -qx 'Drive Button Text=under' "$DEVHOME/config/panerorc"
+shot 07-drive-context-applied
+stop
 fi
 
 # ================= 4. dark =================

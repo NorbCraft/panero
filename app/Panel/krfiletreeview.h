@@ -71,6 +71,7 @@ private:
     KFilePlacesModel *mFilePlacesModel;
     QUrl mCurrentUrl;
     QUrl mCurrentTreeBase;
+    QUrl mPendingMountUrl;
 
     bool mStartTreeFromCurrent; // NAND...
     bool mStartTreeFromPlace;

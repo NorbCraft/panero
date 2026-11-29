@@ -201,6 +201,28 @@ void KrFileTreeView::setCurrentUrl(const QUrl &url)
     if (!url.isValid() || url.isEmpty()) // Panero: a new tab without a folder yet
         return;
     mCurrentUrl = url;
+    if (url.isLocalFile()) {
+        if (mPendingMountUrl == url)
+            return;
+        mPendingMountUrl = url;
+        // The panel can announce a restored URL before the cloud drive is
+        // connected. Listing it then can cache an empty root with no watcher
+        // to update it. Follow the latest location once the mount is ready.
+        if (PaneroSlowPaths::ensureMounted(url.toLocalFile(), this, [this, url](bool ok) {
+                if (mPendingMountUrl != url)
+                    return;
+                mPendingMountUrl.clear();
+                if (ok && mCurrentUrl == url) {
+                    if (mCurrentTreeBase.isLocalFile()
+                        && PaneroSlowPaths::isCloudRoot(mCurrentTreeBase.toLocalFile()))
+                        mCurrentTreeBase.clear();
+                    setCurrentUrl(url);
+                }
+            })) {
+            return;
+        }
+    }
+    mPendingMountUrl.clear();
     if (mStartTreeFromCurrent) {
         setTreeRoot(url);
     } else {
@@ -453,7 +475,8 @@ void KrFileTreeView::setTreeRoot(const QUrl &rootBase)
     // Panero: no KDirWatch on a cloud/network mount (it stats, statfs()es and
     // adds inotify watches there in the GUI thread, each waiting for the drive)
     mSourceModel->dirLister()->setAutoUpdate(!(rootBase.isLocalFile() && PaneroSlowPaths::isSlowPath(rootBase.toLocalFile())));
-    mSourceModel->dirLister()->openUrl(mCurrentTreeBase);
+    const bool cloudRoot = rootBase.isLocalFile() && PaneroSlowPaths::isCloudRoot(rootBase.toLocalFile());
+    mSourceModel->dirLister()->openUrl(rootBase, cloudRoot ? KCoreDirLister::Reload : KCoreDirLister::NoFlags);
 }
 
 void KrFileTreeView::saveSettings(KConfigGroup cfg) const

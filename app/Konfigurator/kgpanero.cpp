@@ -497,20 +497,13 @@ KgPaneroDrives::KgPaneroDrives(bool first, QWidget *parent)
     form->addRow(QString(), m_showDrives);
     // D-024: icon size and text of the buttons (replaces "Icon and name / Icon only")
     m_driveIconSize = new QComboBox(drivesBox);
-    m_driveIconSize->addItem(i18nc("drive button icon size", "Small (16 px)"), 16);
-    m_driveIconSize->addItem(i18nc("drive button icon size", "Medium (22 px)"), 22);
-    m_driveIconSize->addItem(i18nc("drive button icon size", "Large (32 px)"), 32);
+    for (const auto &option : PaneroDriveBar::iconSizeOptions())
+        m_driveIconSize->addItem(option.second, option.first);
     connect(m_showDrives, &QCheckBox::toggled, m_driveIconSize, &QWidget::setEnabled);
     form->addRow(i18n("Icon size:"), m_driveIconSize);
     m_driveText = new QComboBox(drivesBox);
-    m_driveText->addItem(i18nc("drive button text", "Icon only"), QStringLiteral("icon"));
-#ifdef Q_OS_WIN
-    m_driveText->addItem(i18nc("drive button text", "Short name (C:)"), QStringLiteral("short"));
-#else
-    m_driveText->addItem(i18nc("drive button text", "Short name"), QStringLiteral("short"));
-#endif
-    m_driveText->addItem(i18nc("drive button text", "Name beside the icon"), QStringLiteral("beside"));
-    m_driveText->addItem(i18nc("drive button text", "Name under the icon"), QStringLiteral("under"));
+    for (const auto &option : PaneroDriveBar::textOptions())
+        m_driveText->addItem(option.second, option.first);
     m_driveText->setToolTip(i18n("The full name is always in the button's tooltip."));
     connect(m_showDrives, &QCheckBox::toggled, m_driveText, &QWidget::setEnabled);
     form->addRow(i18n("Text:"), m_driveText);
@@ -546,9 +539,7 @@ void KgPaneroDrives::load()
 bool KgPaneroDrives::save()
 {
     PaneroSettings::setShowDriveButtons(m_showDrives->isChecked());
-    KConfigGroup look(krConfig, PaneroTheme::GROUP);
-    look.writeEntry("Drive Button Icon Size", m_driveIconSize->currentData().toInt());
-    look.writeEntry("Drive Button Text", m_driveText->currentData().toString());
+    PaneroDriveBar::saveAppearance(m_driveIconSize->currentData().toInt(), m_driveText->currentData().toString());
     PaneroSettings::setShowCloud(m_showCloud->isChecked());
     return false;
 }

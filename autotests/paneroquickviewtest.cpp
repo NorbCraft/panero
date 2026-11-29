@@ -313,9 +313,11 @@ private Q_SLOTS:
             writer.newPage();
             p.fillRect(QRect(0, 0, 1000, 1000), Qt::blue);
         }
-        PdfResult r = renderPdfPage(path(QStringLiteral("doc.pdf")), 0, 400);
+        PdfResult r = renderPdfPage(path(QStringLiteral("doc.pdf")), 0, 400, true);
         QVERIFY2(r.error.isEmpty(), qPrintable(r.error));
         QCOMPARE(r.pageCount, 2);
+        QCOMPARE(r.pageSizes.size(), 2);
+        QVERIFY(r.pageSizes.first().isValid());
         QCOMPARE(r.title, QStringLiteral("Quick View test"));
         QVERIFY(qAbs(r.page.width() - 400) <= 2);
         r = renderPdfPage(path(QStringLiteral("doc.pdf")), 7, 300);

@@ -493,3 +493,14 @@ Decisions:
 - Releases after 0.1.1 use Papirus with yellow folder artwork by default on
   Linux, in both light and dark variants. Users can still select another theme
   or a custom folder colour.
+
+## D-027 — Blue Papirus folders at every size (2026-11-29, owner)
+
+- Supersedes D-026. The owner later chose blue for Papirus folders and asked
+  to keep the icon designs. Use upstream blue folder artwork in both themes
+  and tint the 16 px special folder shapes to the same blue.
+
+## D-028 — Quick View on the right (2026-11-29, owner)
+
+- Quick View stays on the right when opened from either panel. The source
+  list goes on the left during preview. Closing restores the original split.

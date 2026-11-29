@@ -46,9 +46,9 @@ specific to Panero.
   Network Locations and Open Network Path...). A click opens the drive in
   that panel; the drive the panel is on is highlighted. Right-click: Open in
   Other Panel, Safely Remove / Eject, Hide This Button, Show Hidden Buttons.
-  Settings > Drives & Cloud sets their **icon size** (small 16 px, medium
-  22 px, large 32 px) and **text** (icon only, short name, name beside or
-  under the icon); the full name is always in the tooltip.
+  Set **Icon Size** (16, 22 or 32 px) and **Text** (icon only, short name,
+  name beside or under the icon) in the right-click menu on Linux or in
+  Settings > Drives & Cloud. The full name is always in the tooltip.
 - Column headers: **^** sorted ascending (A to Z, small to large, old to new),
   **v** descending; click a header to sort or to turn the order round.
 - **Sort button** (arrow with lines, in each panel's path row; also *Sort By*
@@ -113,8 +113,9 @@ remembers the choice.
 - The function-key bar becomes **Rename F2 · Edit F4 · Copy · Cut · Paste**
   (the clipboard, Ctrl+C/X/V) **· New Folder F7 · Trash F8 · Terminal F9 ·
   Quick View** (Ctrl+Q).
-- **Quick View** shows the file under the cursor **beside the list** (the
-  window is split while it is on); off again, the window has one panel.
+- **Quick View** shows the file under the cursor on the right from either
+  source panel. Closing it restores the previous panel layout. Scroll through
+  a PDF or use the page number to jump directly to any page.
 - **F5 / F6** (Copy / Move to Folder...) ask where to: type a folder (with
   completion and a browse button) or pick one of your **pinned** folders, the
   **recent** ones (the last folders used here, the hidden panel's folder and
@@ -208,7 +209,7 @@ menu) is a short popup; every change applies at once:
 
 - **Light / Dark / System** (System follows the desktop's light/dark setting;
   only Panero is affected).
-- **Icons** (Linux): **Papirus** (the default, shipped with yellow folders), the
+- **Icons** (Linux): **Papirus** (the default, shipped with blue folders), the
   desktop's icon theme or **Windows 11** (the Win11 icon theme, also shipped).
   They change the icons of files, folders and drives; with Papirus, the other
   icons stay the desktop's. Light and dark follow Panero's look. Choosing an

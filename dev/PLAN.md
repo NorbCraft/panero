@@ -448,3 +448,14 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Release 0.1.1. Published the tested assets and verified their checksums.
 
 **Continue with `dev/handoff/NEXT-STEPS-0.1.1.md`** (step-by-step).
+
+## Phase 20 — Linux 0.1.2 test build (branch feature/0.1.2)
+
+- [x] Start from released 0.1.1.
+- [ ] Use blue Papirus folder icons at every size, including distinct
+      16 px special folders (D-027).
+- [ ] Restore the folder tree when the last cloud folder reconnects.
+- [ ] Expose drive-button icon size and text in the drive-button context menu.
+- [ ] Show the full PDF in Quick View, with pages rendered as needed.
+- [ ] Keep Quick View on the right from either source panel.
+- [ ] Build, verify and copy the Linux test package to Downloads for the owner.

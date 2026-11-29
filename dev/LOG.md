@@ -761,3 +761,14 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   custom-colour settings still use the existing configuration.
 - Verified the pinned archive, yellow folder aliases at all shipped sizes
   in both themes, the Home alias, and the absence of broken links.
+
+## 2026-11-29 — Linux 0.1.2 test build
+
+- The owner reported that the cloud panel opens after restart but its folder
+  tree is missing. They asked for drive-button size and text in the right-click
+  menu and for full-document PDF preview.
+- Prepare a test package from the 0.1.1 release baseline with the yellow
+  Papirus default. Keep the in-progress image viewer on its feature branch.
+- The owner subsequently chose blue and asked to keep the icon designs.
+  The package will use blue in light and dark at every folder icon size.
+  Quick View stays on the right from either panel (D-028).

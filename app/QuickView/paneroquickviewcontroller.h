@@ -18,8 +18,8 @@ class PanelManager;
 class PaneroQuickView;
 
 /**
- * Quick View (D-022): Ctrl+Q / the toolbar button show the other panel as a
- * viewer of the active panel's current item. The other panel is only covered
+ * Quick View (D-022): Ctrl+Q / the toolbar button show a viewer on the right
+ * for the active panel's current item. The inactive panel is covered
  * (PanelManager::setOverlay), so closing Quick View shows it unchanged: tabs,
  * folder, view mode, selection. The viewer follows the cursor after a short
  * pause (no work while the cursor moves fast). Tab moves the keyboard focus
