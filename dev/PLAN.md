@@ -441,10 +441,10 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Staged Linux build, CTest, Xvfb, cloud security and Linux CI passed.
 - [x] Delete + Enter moves the file to the Trash in Details and Thumbnails
       (D-025). Shift+Del still asks before deleting permanently.
-- [~] Linux-only release workflow for 0.1.1, with Windows opt-in for manual
-      runs. Build-only validation pending.
+- [x] Linux-only release workflow for 0.1.1, with Windows opt-in for manual
+      runs. Build-only run confirmed Linux asset assembly and tests.
 - [x] Build, verify and copy `panero_0.1.1~test.1-1_amd64.deb` to Downloads.
 - [x] Owner tested the candidate and authorized publishing 0.1.1.
-- [~] Release 0.1.1. Version and notes prepared, package verification pending.
+- [x] Release 0.1.1. Published the tested assets and verified their checksums.
 
 **Continue with `dev/handoff/NEXT-STEPS-0.1.1.md`** (step-by-step).

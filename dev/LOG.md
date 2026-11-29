@@ -736,3 +736,28 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   AppStream metadata, What's New and Linux release notes. The release
   workflow skips Windows for tag pushes. A build-only dispatch can
   validate the selected ref before creating the release tag.
+
+## 2026-11-29 — Panero 0.1.1 published
+
+- Build-only run 46252935460 passed with Windows skipped. Both Linux
+  checks on PR #22 passed. The merge commit 5cb5abcab was tagged v0.1.1.
+- Tagged run 46254404038 built and tested the stable Ubuntu 24.04 package.
+  GitHub skipped the publish job because it inherited a skipped Windows
+  dependency. Published the same tagged artifacts with `gh release create`
+  after verifying the checksums, package metadata and source commit.
+  The workflow now checks the Linux build result explicitly and permits a
+  skipped Windows job.
+- Downloaded all four assets from the published release and verified the
+  checksums again. Copied `panero_0.1.1-1_amd64.deb` to Downloads and
+  compared it byte for byte. SHA-256
+  `4324fdd76dab00efb2374c9baaf107a64bbeef7f46ab5079132655b1f13b160e`.
+  Release: https://github.com/NorbCraft/panero/releases/tag/v0.1.1
+
+## 2026-11-29 — Default Papirus folder colour for future releases
+
+- The owner chose Papirus with yellow folders (D-026). The packaging script
+  now uses Papirus' yellow artwork in both variants. The regular 16 px
+  folder uses its supplied yellow variant, including at @2x. Theme and
+  custom-colour settings still use the existing configuration.
+- Verified the pinned archive, yellow folder aliases at all shipped sizes
+  in both themes, the Home alias, and the absence of broken links.

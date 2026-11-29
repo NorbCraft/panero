@@ -11,9 +11,9 @@
 #         with CMake -DPANERO_ICON_THEMES_DIR=<output-dir>/icons to share/panero/icons)
 #         and <output-dir>/COPYING, AUTHORS, SOURCE (GPL-3.0, where from, changes).
 # Kept: the contexts places, mimetypes and devices at 16, 22, 24, 32, 48 and 64 px
-# (with the @2x folders of HiDPI screens, links in Papirus); Papirus' folder colour
-# variants other than its default (blue) are left out - Panero recolours folders
-# itself (Settings > Appearance > Folder color). index.theme lists only the kept
+# (with the @2x folders of HiDPI screens, links in Papirus). The bundled
+# theme uses Papirus' yellow folder artwork (D-026). Panero can recolour folders
+# in Settings > Appearance > Folder color. index.theme lists only the kept
 # folders. Downloads are cached in <output-dir>/download/. Fails on any mismatch.
 set -euo pipefail
 out=${1:?usage: fetch-papirus-icons.sh <output-dir>}
@@ -38,8 +38,8 @@ src="$tmp/papirus-icon-theme-$tag"
 
 sizes="16 22 24 32 48 64"
 contexts="places mimetypes devices"
-# Papirus' folder colours (papirus-folders); the default, blue, stays
-colours="adwaita black bluegrey breeze brown carmine cyan darkcyan deeporange green grey indigo magenta nordic orange palebrown paleorange pink red teal violet white yaru yellow"
+# Retain yellow from the Papirus folder colour variants.
+colours="adwaita black blue bluegrey breeze brown carmine cyan darkcyan deeporange green grey indigo magenta nordic orange palebrown paleorange pink red teal violet white yaru"
 
 rm -rf "$out/icons"
 mkdir -p "$out/icons"
@@ -70,7 +70,27 @@ for theme in Papirus Papirus-Dark; do
         done
     done
 done
-# folder colour variants (folder.svg links to folder-blue.svg)
+# Point the default folder aliases, including special folders, to the
+# matching yellow artwork before dropping the other variants.
+while IFS= read -r -d '' link; do
+    target=$(readlink "$link")
+    target=${target/folder-blue/folder-yellow}
+    target=${target/user-blue/user-yellow}
+    if [ ! -e "${link%/*}/$target" ]; then
+        echo "missing yellow folder artwork for $link" >&2
+        exit 1
+    fi
+    ln -sfn "$target" "$link"
+done < <(find "$dest" -type l \( -lname '*folder-blue.svg' -o -lname '*folder-blue-*.svg' -o -lname '*user-blue-*.svg' \) -print0)
+
+# At 16 px the generic icon is a standalone monochrome SVG. Use the
+# supplied yellow variant there too. The @2x directory links to 16x16.
+for theme in Papirus Papirus-Dark; do
+    places="$dest/$theme/16x16/places"
+    [ -f "$places/folder-yellow.svg" ] || { echo "missing 16 px yellow folder in $theme" >&2; exit 1; }
+    ln -sfn folder-yellow.svg "$places/folder.svg"
+done
+
 for colour in $colours; do
     find "$dest" -path '*/places/*' \( -name "folder-$colour.svg" -o -name "folder-$colour-*.svg" \
         -o -name "user-$colour-*.svg" \) \( -type f -o -type l \) -delete
@@ -133,9 +153,11 @@ find "$dest" -type d -exec chmod 0755 {} +
 for theme in Papirus Papirus-Dark; do
     [ -e "$dest/$theme/22x22/places/folder.svg" ] && [ -e "$dest/$theme/48x48/mimetypes/text-plain.svg" ] \
         || { echo "missing icons in $theme" >&2; exit 1; }
+    [ "$(readlink "$dest/$theme/22x22/places/folder.svg")" = folder-yellow.svg ] \
+        || { echo "unexpected folder colour in $theme" >&2; exit 1; }
 done
 install -m 0644 "$src/LICENSE" "$out/COPYING"
 install -m 0644 "$src/AUTHORS" "$out/AUTHORS"
-printf 'Papirus icon theme by the Papirus Development Team, GPL-3.0\nhttps://github.com/PapirusDevelopmentTeam/papirus-icon-theme\nrelease %s (%s, SHA-256 %s)\nChanged by Panero (dev/scripts/fetch-papirus-icons.sh): only Papirus and\nPapirus-Dark, only the contexts %s at %s px (and @2x),\nwithout the folder colour variants other than blue; index.theme lists only these\nfolders. The icons themselves are unchanged.\n' \
+printf 'Papirus icon theme by the Papirus Development Team, GPL-3.0\nhttps://github.com/PapirusDevelopmentTeam/papirus-icon-theme\nrelease %s (%s, SHA-256 %s)\nChanged by Panero (dev/scripts/fetch-papirus-icons.sh): only Papirus and\nPapirus-Dark, only the contexts %s at %s px (and @2x). The default folder\nlinks use the yellow artwork. Other colour variants are omitted.\nindex.theme lists only the installed folders. The SVG artwork is unchanged.\n' \
     "$tag" "$archive" "$sum" "$(echo $contexts | tr ' ' ',')" "$(echo $sizes | tr ' ' ',')" > "$out/SOURCE"
 echo "Papirus icon theme $tag verified -> $dest ($(du -sh "$dest" | cut -f1))"

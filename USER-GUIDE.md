@@ -208,7 +208,7 @@ menu) is a short popup; every change applies at once:
 
 - **Light / Dark / System** (System follows the desktop's light/dark setting;
   only Panero is affected).
-- **Icons** (Linux): **Papirus** (the default, shipped with Panero), the
+- **Icons** (Linux): **Papirus** (the default, shipped with yellow folders), the
   desktop's icon theme or **Windows 11** (the Win11 icon theme, also shipped).
   They change the icons of files, folders and drives; with Papirus, the other
   icons stay the desktop's. Light and dark follow Panero's look. Choosing an

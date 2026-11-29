@@ -6,10 +6,11 @@ item are in `dev/DECISIONS.md` **D-024** (0.1.1) and **D-023** (viewer).
 Linux only this round (owner, 2026-11-28): do not work on Windows until the
 owner asks; Windows CI may run, but do not chase Windows-only failures.
 
-Steps 1–4 are complete. The verified test package is in Downloads. The
-owner tested the candidate and authorized release. The Zen diagnostic
-showed URL delivery with zero readable files. See `dev/PLAN.md` and
-`dev/LOG.md` for the latest status and test results.
+Steps 1–5 are complete. [Panero 0.1.1](https://github.com/NorbCraft/panero/releases/tag/v0.1.1)
+is published, and the verified release package is in Downloads. The Zen
+diagnostic showed URL delivery with zero readable files. Continue with
+the image viewer in step 6. See `dev/PLAN.md` and `dev/LOG.md` for the
+latest status and test results.
 
 ## 1. Starting point before step 1
 

@@ -104,7 +104,8 @@ Notes:
 6. **Bundled icon themes and font (Linux package).** The `.deb` contains the
    Papirus icon theme (default icons of files, folders and drives since 0.1.1,
    D-024; reduced to the folders Panero uses by
-   `dev/scripts/fetch-papirus-icons.sh`, the icons themselves unchanged), the
+   `dev/scripts/fetch-papirus-icons.sh`, which uses the upstream yellow folder
+   artwork by default in releases after 0.1.1), the
    Win11 icon theme (an option since preview 12, D-020) and the Inter typeface
    (Panero's application font while "Panero's look" is on, D-024). Each is
    downloaded from its upstream release, checked against the SHA-256 pinned in
