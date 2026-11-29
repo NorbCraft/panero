@@ -233,6 +233,9 @@ check "drive menu saves the icon size" grep -qx 'Drive Button Icon Size=32' "$DE
 check "drive menu saves the text style" grep -qx 'Drive Button Text=under' "$DEVHOME/config/panerorc"
 shot 07-drive-context-applied
 stop
+start "$DATA/L" "$DATA/R"
+check "drive menu appearance survives restart" bash -c "[ \$(grep -c 'icon size 32 text \"under\"' '$RUNLOG') -ge 2 ]"
+stop
 fi
 
 # ================= 4. dark =================

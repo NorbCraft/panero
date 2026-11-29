@@ -789,3 +789,7 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   and vertical layouts. The drive-menu test also verified both bars and
   saved settings using clicks on the submenu choices. Rebuild the
   candidate as `0.1.2~test.2-1` with the splitter correction.
+- The cloud freeze test completed without a main-thread FUSE wait. An
+  initial panel suite lost its Xvfb display at restart. A fresh run on the
+  corrected staged build passed all 63 checks. The PDF and splitter
+  changes are also on `feature/image-viewer` (merge 5a7dbd46c).
