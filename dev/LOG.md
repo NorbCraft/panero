@@ -780,3 +780,12 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   Updated the assertions and ran in an isolated D-Bus session with a short
   runtime path. All 17 host suites passed. The package build will also
   exercise Poppler, which the host development build lacks.
+- The first package passed all 16 container suites and rendered all three
+  pages of a mixed-orientation PDF in Xvfb. The layout test exposed a
+  separate issue when closing Quick View in one-panel mode. The hidden
+  panel reported a size of zero, which made it collapse on restoration.
+  Save and restore the splitter's full state to preserve the hidden side.
+- The staged fix kept Quick View on the right in two-panel, one-panel
+  and vertical layouts. The drive-menu test also verified both bars and
+  saved settings using clicks on the submenu choices. Rebuild the
+  candidate as `0.1.2~test.2-1` with the splitter correction.

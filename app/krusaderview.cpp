@@ -378,14 +378,21 @@ void KrusaderView::swapSides()
 void KrusaderView::setQuickViewLayout(PanelManager *source)
 {
     if (source) {
+        m_quickViewRestoreState = horiz_splitter->saveState();
         m_quickViewRestoreSizes = horiz_splitter->sizes();
         m_quickViewRestoreOrientation = horiz_splitter->orientation();
         horiz_splitter->setOrientation(Qt::Horizontal);
         horiz_splitter->insertWidget(horiz_splitter->isRightToLeft() ? 1 : 0, source);
-    } else if (!m_quickViewRestoreSizes.isEmpty()) {
+        // A hidden panel reports zero width. Both sides need room for the
+        // temporary preview, even when the source is the only visible panel.
+        if (m_quickViewRestoreSizes.contains(0))
+            horiz_splitter->setSizes({1, 1});
+    } else if (!m_quickViewRestoreState.isEmpty()) {
         horiz_splitter->insertWidget(0, leftMng);
-        horiz_splitter->setOrientation(m_quickViewRestoreOrientation);
-        horiz_splitter->setSizes(m_quickViewRestoreSizes);
+        // Restore the splitter's stored sizes, including hidden panels. Its
+        // sizes() array alone would collapse any panel that was hidden.
+        horiz_splitter->restoreState(m_quickViewRestoreState);
+        m_quickViewRestoreState.clear();
         m_quickViewRestoreSizes.clear();
     }
 }

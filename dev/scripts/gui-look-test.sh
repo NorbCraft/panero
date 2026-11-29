@@ -99,7 +99,7 @@ ROW_Y0=167        # first file row ("..") of the panels
 LEFT_ROW_X=420
 OTHER_BTN_Y=101   # path bar
 LEFT_OTHER_X=643  # the left panel's other-panel button (icon part)
-want() { case " ${PHASES:-1 2 3 4} " in *" $1 "*) return 0 ;; esac; return 1; }
+want() { case " ${PHASES:-1 2 3 4 5} " in *" $1 "*) return 0 ;; esac; return 1; }
 click() { xdotool mousemove $((X+$1)) $((Y+$2)) click "${3:-1}"; sleep 0.7; }
 
 LOOK='Theme=1
@@ -210,6 +210,9 @@ Drive Button Text=icon"
 start "$DATA/L" "$DATA/R"; small=$(grep -o 'icon size 16 text "icon" height [0-9]*' "$RUNLOG" | head -1 | awk '{print $NF}'); stop
 echo "      drive button height: small/icon ${small:-?} px, large/under ${big:-?} px" | tee -a "$LOG"
 check "large buttons with the name under the icon are taller" test "${big:-0}" -gt "$(( ${small:-99} + 20 ))"
+fi
+
+if want 5; then
 seed "$LOOK
 Show Drive Buttons=true
 Drive Button Icon Size=22
@@ -217,10 +220,14 @@ Drive Button Text=beside"
 start "$DATA/L" "$DATA/R"
 click 295 101 3
 shot 07-drive-context-menu
-k End Up Up Right End Return
+click 440 195
+shot 07-drive-icon-size-menu
+click 575 247
 check "drive menu applies large icons to both bars" bash -c "[ \$(grep -c 'icon size 32 text \"beside\"' '$RUNLOG') -ge 2 ]"
 click 295 101 3
-k End Up Right End Return
+click 440 221
+shot 07-drive-text-menu
+click 575 299
 check "drive menu applies text below the icon to both bars" bash -c "[ \$(grep -c 'icon size 32 text \"under\"' '$RUNLOG') -ge 2 ]"
 check "drive menu saves the icon size" grep -qx 'Drive Button Icon Size=32' "$DEVHOME/config/panerorc"
 check "drive menu saves the text style" grep -qx 'Drive Button Text=under' "$DEVHOME/config/panerorc"

@@ -94,6 +94,7 @@ for i in 1 2 3; do echo "right $i" > "$DATA/R/right file $i.txt"; done
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
+LIBS=$(ldd "$STAGE/usr/bin/panero")
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-qv-run.XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
@@ -160,7 +161,7 @@ k Down; check "animated GIF" wait_page image 2-anim.gif; sleep 0.5; shot 04-gif
 k Down; check "code" wait_page text 3-code.cpp; sleep 0.5; shot 05-code
 k Down; check "Latin-1 text" wait_page text 4-notes.txt; sleep 0.5; shot 06-latin1
 k Down; check "zip contents" wait_page archive 5-archive.zip; sleep 0.5; shot 07-zip
-if ldd "$STAGE/usr/bin/panero" | grep -q poppler-qt5; then
+if [[ "$LIBS" == *libpoppler-qt5* ]]; then
   k Down; check "PDF page" wait_page pdf 6-doc.pdf; sleep 0.5; shot 08-pdf
   check "PDF starts without rendering the other pages" bash -c "! grep -q 'pdf rendered page=' '$RUNLOG'"
   xdotool mousemove $((X+950)) $((Y+392)) click --repeat 5 --delay 70 5
@@ -173,7 +174,7 @@ if ldd "$STAGE/usr/bin/panero" | grep -q poppler-qt5; then
 else
   k Down; check "PDF (no Poppler: file info)" wait_page info 6-doc.pdf; shot 08-pdf-info
 fi
-if ldd "$STAGE/usr/bin/panero" | grep -q Qt5Multimedia; then
+if [[ "$LIBS" == *libQt5Multimedia* ]]; then
   k Down; check "WAV player" wait_page media 7-sound.wav; sleep 0.5; shot 09-wav
 else
   k Down; check "WAV (no Qt Multimedia: file info)" wait_page info 7-sound.wav; shot 09-wav-info
@@ -214,6 +215,19 @@ k ctrl+q
 check "it opens on the right from the right file list" grep -q 'opened source=right preview=right' "$RUNLOG"
 shot 12b-right-source
 k ctrl+q
+k ctrl+alt+o
+k ctrl+q
+check "it opens on the right with only the right file list kept" bash -c "grep 'quickview: opened' '$RUNLOG' | tail -1 | grep -q 'source=right preview=right'"
+k ctrl+q
+k ctrl+alt+o
+k ctrl+alt+r
+shot 12c-vertical-before
+k ctrl+q
+shot 12d-vertical-preview
+grep -E 'quickview: (opened|closed)' "$RUNLOG" > "$SHOTS/trace-layout.txt"
+check "it opens on the right from a vertical split" bash -c "grep 'quickview: opened' '$RUNLOG' | tail -1 | grep -q 'source=right preview=right'"
+k ctrl+q
+k ctrl+alt+r
 stop
 
 # ================= phase 2: cloud rule (GUI thread never opens the file)
