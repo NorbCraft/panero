@@ -10,7 +10,12 @@
    <text>&amp;File</text>
    <Action name="edit_new_file" />
    <Action name="F7_Mkdir" />
-   <Action name="new symlink" />
+   <Menu name="links">
+    <text>&amp;Links</text>
+    <Action name="new symlink" />
+    <Action name="new hardlink" />
+    <Action name="redirect link" />
+   </Menu>
    <Action name="undo_close_tab" />
    <Separator/>
    <Action name="F3_View" />
@@ -74,6 +79,7 @@
    <Action name="toggle previews" />
    <Action name="panero view colors" />
    <Action name="panero toggle navigation" />
+   <Action name="panero one panel" />
    <Action name="panero quick view" />
    <Separator/>
    <Action name="changeremoteencoding" />
@@ -201,6 +207,7 @@
   <Separator name="separator_2" />
   <Action name="toggle hidden files" />
   <Action name="panero view mode" />
+  <Action name="panero one panel" />
   <Separator name="separator_quickview" />
   <Action name="panero quick view" />
   <Action name="panero toolbar spacer" />

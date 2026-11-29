@@ -290,6 +290,9 @@ public:
     virtual void setSortMode(KrViewProperties::ColumnType sortColumn, bool descending) {
         sortModeUpdated(sortColumn, descending);
     }
+    /// Panero (D-024, Sort button): folders before files in every open view
+    /// (Look&Feel "Show Directories First"), saved and applied at once
+    static void setDirsFirstForAll(bool dirsFirst);
     const KrQuery &filterMask() const { return _properties->filterMask; }
     KrViewProperties::FilterSpec filter() const { return _properties->filter; }
     void setFilter(KrViewProperties::FilterSpec filter);

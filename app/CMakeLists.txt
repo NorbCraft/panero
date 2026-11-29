@@ -71,6 +71,7 @@ set(krusader_SRCS
     paneronavigation.cpp
     paneroviewmodeaction.cpp
     panerotoolbar.cpp
+    paneroonepanel.cpp
     paneropackageinstaller.cpp
 )
 

@@ -176,7 +176,7 @@ QStringList KrServices::supportedTools() {
 
     // a mailer: kmail or thunderbird
     supportedTool(tools, "MAIL",
-                  QStringList() << "thunderbird" << "kmail",
+                  QStringList() << "thunderbird" << "kmail" << "evolution", // Panero: Evolution (GNOME), sendFileByEmail supports it
                   "mailer");
 
     // rename tool: krename

@@ -17,7 +17,8 @@ class QComboBox;
  * First-start assistant (D-022): shown once to new users before the main
  * window opens (existing users never get it automatically), and from
  * Help > First-Start Assistant. Pages: look (Light/Dark/System, Panero style,
- * icon theme), drive buttons and Cloud section, mouse selection, done.
+ * icon theme), drive buttons and Cloud section, one or two panels (D-024),
+ * mouse selection, done.
  * It writes the same keys as Settings and Quick Settings.
  */
 class PaneroFirstStart : public QWizard
@@ -42,6 +43,7 @@ private:
     QComboBox *m_iconTheme = nullptr;
     QCheckBox *m_driveButtons;
     QCheckBox *m_cloud;
+    QButtonGroup *m_panels; ///< 1 = one panel, 2 = two panels (D-024)
     QButtonGroup *m_mouse;
 };
 

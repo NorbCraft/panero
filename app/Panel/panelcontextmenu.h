@@ -38,6 +38,7 @@ public:
 private:
     explicit PanelContextMenu(KrPanel *thePanel, bool background, QWidget *parent = nullptr);
 
+    void buildMenu(bool background);
     void performAction(int id);
 #ifdef Q_OS_WIN
     /// Panero (D-019): Explorer's menu with Panero's few items on top. False when
@@ -54,7 +55,6 @@ private:
     /// none of @p added stays visible
     static bool hideCopyPathDuplicates(const QList<QAction *> &added);
     void addEmptyMenuEntries(); // adds the choices for a menu without selected items
-    void addCreateNewMenu(); // adds a "create new" submenu
 #if KIO_VERSION < QT_VERSION_CHECK(5, 79, 0)
     void addCompressAndExtractPluginActions(); // adds various plugin actions
 #endif
@@ -64,15 +64,10 @@ private:
         BROWSE_ID,
         OPEN_TERM_ID,
         OPEN_TAB_ID,
-        PREVIEW_ID,
         CHOOSE_ID,
-        DELETE_ID,
         MOUNT_ID,
         UNMOUNT_ID,
         TRASH_ID,
-        NEW_LINK_ID,
-        NEW_SYMLINK_ID,
-        REDIRECT_LINK_ID,
         EMPTY_TRASH_ID,
         RESTORE_TRASHED_FILE_ID,
         SYNC_SELECTED_ID,
@@ -87,6 +82,8 @@ private:
         CLOUD_UNPIN_ID,      // Panero: stop keeping a synced copy of a folder
         CLOUD_GDOC_OPEN_ID,  // Panero: open a native Google document in the browser
         CLOUD_GDOC_SAVE_ID,  // Panero: save an Office copy of a Google document
+        COMPRESS_ID,         // Panero: pack next to the files (D-024)
+        EXTRACT_HERE_ID,     // Panero: unpack archives into their folder (D-024)
         SERVICE_LIST_ID // ALWAYS KEEP THIS ONE LAST!!!
     };
 

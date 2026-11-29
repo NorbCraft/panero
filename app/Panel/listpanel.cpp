@@ -53,6 +53,7 @@
 #include "panelfunc.h"
 #include "sidebar.h"
 #include "panerodrivebar.h"
+#include "panerosortmenu.h"
 #include "viewactions.h"
 
 #include "PanelView/krview.h"
@@ -345,6 +346,9 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     sidebarButton->hide();
 
 #undef ADD_WIDGET
+
+    // Panero (D-024): sorting for every view, also thumbnails (no column headers)
+    toolbarLayout->addWidget(new PaneroSortButton(this, toolbar));
 
     // toolbar buttons
     otherPanelButton = new PaneroOtherPanelButton(toolbar, this, _actions);

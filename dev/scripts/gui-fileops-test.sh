@@ -31,8 +31,9 @@ check() { # name, command...
 STAGE="$ROOT/build/stage"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
-       XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
+       XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-ops-run.XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local
+# (a short runtime folder: KIO's socket paths below a deep checkout exceed 108 bytes)
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 DISP=":$((80 + RANDOM % 9))"
 Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
@@ -95,11 +96,11 @@ fi
 
 # 9. restore the symlink from the Trash: open trash:/ in the location bar (the
 #    toolbar's layout changes between previews), select, context menu > Restore
-#    (navigated from the bottom of the menu: Properties, Copy Path, Paste, Copy, Cut, Empty Trash, Restore)
+#    (Restore is the first entry of the menu for files in the Trash)
 xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.4
 k ctrl+l; k ctrl+a; xdotool type --delay 30 "trash:/"; sleep 0.3; k Return; sleep 2.5
 xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.4
-k End; k shift+F10; sleep 0.6; k Up Up Up Up Up Up Up; k Return; sleep 2.5
+k End; k shift+F10; sleep 0.6; k Down; k Return; sleep 2.5   # Restore is the first entry for files in the Trash (D-024)
 check "restore from Trash brought the symlink back" test -L "$OPS/L/zz link"
 check "restored symlink still points to its target" test "$(readlink "$OPS/L/zz link")" = "a file ü.txt"
 xdotool key alt+Left; sleep 1   # back to the previous folder
@@ -115,4 +116,5 @@ kill $APID 2>/dev/null; sleep 1; kill $XPID 2>/dev/null
 for p in $(pgrep -x gnome-text-edit); do
   tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -qx "DISPLAY=$DISP" && kill "$p"
 done
+rm -rf "$XDG_RUNTIME_DIR"
 echo "RESULT: $PASS passed, $FAIL failed (log $LOG, screenshots $SHOTS)" | tee -a "$LOG"

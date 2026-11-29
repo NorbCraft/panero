@@ -65,6 +65,15 @@ public:
     void setPanelSize(bool leftPanel, int percent);
     bool isTerminalEmulatorFullscreen();
 
+    /// Panero (D-024): one panel instead of two. Only the active side is shown
+    /// (with its tabs and drive bar); the other one appears beside it while Quick
+    /// View shows there. Remembered ("Panero" / "One Panel").
+    bool isOnePanel() const { return _onePanel; }
+    void setOnePanel(bool onePanel);
+    /// Shows or hides the panels for the current mode (after the active side,
+    /// Quick View or the full-screen terminal changed).
+    void updatePanelVisibility();
+
 public slots:
     void slotSetActiveManager(PanelManager *manager);
     void slotPathChanged(ListPanel *listPanel);
@@ -91,6 +100,7 @@ private:
     bool cursorIsOnOtherSide(PanelManager *of, const QPoint &globalPos);
     PanelManager *createManager(bool left);
     void updateCurrentActivePath();
+    void updateOnePanelTexts();
 
     KFnKeys *_fnKeys;            // function keys
     KCMDLine *_cmdLine;          // command line widget
@@ -99,6 +109,8 @@ private:
     QList<int> verticalSplitterSizes;
     PanelManager *activeMng, *leftMng, *rightMng; // saving them for panel swaps
     QGridLayout *mainLayout, *terminal_layout;
+    bool _onePanel = false;
+    bool _terminalFullscreen = false;
 };
 
 #endif
