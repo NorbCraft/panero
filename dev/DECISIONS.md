@@ -473,3 +473,17 @@ Decisions:
   export/import.
 - Order: fixes → look, tabs, path, menu, smaller items → one-panel mode and
   F-key bar → release 0.1.1; then the image viewer (0.2.0).
+
+## D-025 — 0.1.1 follow-up answers (2026-11-29, owner)
+
+- **No apt repository** (supersedes that part of D-024 "App-wide"); the
+  .deb is downloaded from the GitHub release as before.
+- The branch `plan/image-viewer` stays (part of the development history).
+- **Windows stays at preview 13** for 0.1.1: the 0.1.1 release has no
+  Windows assets; Windows is updated in a later "Windows round" when the
+  owner asks.
+- **Delete, then Enter moves the selected file to the Trash**: the
+  confirmation keeps "Move to Trash" as its default button (as in
+  Krusader); checked by a window test.
+- The work continues with another model, sequentially (no parallel
+  helpers); steps in `dev/handoff/NEXT-STEPS-0.1.1.md`.

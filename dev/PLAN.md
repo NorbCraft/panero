@@ -436,9 +436,10 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Right-click menu; one-panel mode with its bar; F-key bar B (icons, no
       Quit); Sort button. (feature/0.1.1-panel, not merged)
 - [x] F1 overview + What's New; Report a Problem; settings export/import.
-      (feature/0.1.1-help, not merged) — apt repository waits for the owner.
+      (feature/0.1.1-help, not merged) — no apt repository (D-025).
 - [ ] Merge the three branches into feature/0.1.1, full Linux test round.
-- [ ] Owner's fix 2026-11-29: delete question opens with Cancel as default.
+- [ ] Delete + Enter moves the file to the Trash: test it, fix if not (D-025).
+- [ ] release.yml: no Windows assets for 0.1.1 (Windows stays at preview 13, D-025).
 - [ ] Test .deb for the owner (drag & drop with OneDrive).
 - [ ] Release 0.1.1 (version, notes, .deb tests).
 

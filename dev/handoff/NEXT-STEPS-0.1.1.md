@@ -74,36 +74,28 @@ After the merge:
   folder (`XDG_RUNTIME_DIR`); use the same pattern in any script that fails
   with socket errors.
 
-## 4. Step 2: the owner's new fix: delete question defaults to Cancel
+## 4. Step 2: Delete + Enter moves the file to the Trash (owner, D-025)
 
-Owner (2026-11-29): "when I want to delete, the yes is selected. so if I
-press delete and then enter, it is deleted." Wanted: the delete
-confirmation opens with **Cancel** as the default button, so Del + Enter
-does nothing.
+Owner (2026-11-29): Delete, then Enter must move the picture (any selected
+file) to the Trash: the confirmation opens with **"Move to Trash"** as the
+default, focused button. Do **not** add `KMessageBox::Dangerous` (that would
+make Cancel the default).
 
-Where: `app/Panel/panelfunc.cpp` (after the merge; the panel branch changed
-the delete code). Krusader uses `KMessageBox::warningContinueCancelList`
-with the Continue ("Delete" / "Move to Trash") button as default (comment
-"i'm using continue and not yes/no because the yes/no has cancel as
-default button"). Fix: pass `KMessageBox::Dangerous`, which makes Cancel
-the default:
+Krusader's code already does this: `ListPanelFunc::confirmDeletion` in
+`app/Panel/panelfunc.cpp` uses `KMessageBox::warningContinueCancelList`
+without the Dangerous flag, so Continue is the default. Steps:
 
-```cpp
-KMessageBox::warningContinueCancelList(krMainWindow, s, files, i18n("Warning"), b,
-                                       KStandardGuiItem::cancel(), QString(),
-                                       KMessageBox::Notify | KMessageBox::Dangerous)
-```
-
-Apply it to every delete confirmation: the main one (Trash and permanent
-delete, Shift+Del), the virtual-items one ("delete these virtual items"),
-and the "folder is not empty" `warningYesNoCancel` (Dangerous → No/Cancel
-default). Search `panelfunc.cpp` and `app/FileSystem/` for other
-`KMessageBox::warning*` calls about deleting. Update the comment. Add a
-check to `gui-fileops-test.sh` (or `gui-panel-test.sh`): select a file, press
-Delete, press Enter → the file is still there and the dialog is closed;
-then Delete, press Tab/Left to the Delete button (or Alt+D), Enter → gone
-(in the temporary test folder only). Add a line to the 0.1.1 notes and to
-`app/panero-whatsnew.md`.
+1. After the merge, add a check to `gui-panel-test.sh` (or
+   `gui-fileops-test.sh`), in the test's temporary folder and temporary
+   Trash only: an image file selected in **Thumbnails** view → Delete →
+   Enter → the file is gone from the panel and is in the test HOME's Trash
+   (`$XDG_DATA_HOME/Trash/files/`). Repeat once in Detailed view.
+2. If Enter does not trash the file in either view, find why (focus in the
+   dialog's file list, the Quick View or the one-panel bar taking the key,
+   a changed default button) and fix it so the "Move to Trash" button is
+   the default and has focus.
+3. Shift+Del (permanent delete, after asking) stays as the panel branch made
+   it.
 
 ## 5. Step 3: build and test (Linux)
 
@@ -163,8 +155,17 @@ qWarning by `app/Panel/paneroportaldrag.cpp`).
    (the help helper wrote it before the other branches were merged).
 3. Release notes `dev/release-notes/v0.1.1.md` in the style of
    `v0.1.0-preview.13.md`: what is new, the owner's findings fixed, install,
-   tested. Linux first. **Windows**: see open question 3 below.
-4. `dev/PLAN.md` Phase 19 ticked, `dev/LOG.md`, then PR `feature/0.1.1` →
+   tested. Linux only: **Windows stays at preview 13** (D-025); say so in
+   the notes with a link to the v0.1.0-preview.13 release.
+4. `.github/workflows/release.yml` must not build or attach Windows assets
+   for v0.1.1: make the `windows` job optional (e.g. a `workflow_dispatch`
+   input `windows`, default false, and skipped on tag pushes unless a
+   switch says otherwise), change `build`'s `needs: windows` so it runs when
+   Windows is skipped, skip the "Download the Windows ZIP/installer" and
+   copy steps, and print the Windows lines of the generated release text only
+   when Windows was built. Test with a manual run (`publish: false`) on a
+   test tag or on the release tag before publishing.
+5. `dev/PLAN.md` Phase 19 ticked, `dev/LOG.md`, then PR `feature/0.1.1` →
    `main` on `NorbCraft/panero`, wait for CI, merge, tag `v0.1.1` on the
    merge commit, push the tag; `.github/workflows/release.yml` builds and
    publishes. Download the assets, verify `SHA256SUMS`, copy the .deb to
@@ -178,17 +179,14 @@ origin/main`, then follow `dev/handoff/IMAGE-VIEWER-START.md` and
 are self-contained; D-023 holds the owner's answers. Nothing is implemented
 yet.
 
-## 9. Open questions for the owner (ask, do not assume)
+## 9. Owner's answers (2026-11-29, D-025)
 
-1. **apt repository** (D-024 Q14): needs GitHub Pages on `NorbCraft/panero`
-   and a signing key stored as a repository secret, with an offline backup
-   kept by the owner. Do not set it up before the owner says yes.
-2. Delete the old branch `plan/image-viewer` (superseded by
-   `feature/image-viewer`)? Unanswered.
-3. 0.1.1 is a Linux round; `release.yml` still builds and attaches the
-   Windows ZIP and installer. Ship them (built and auto-tested only, not
-   checked by hand) or leave Windows at preview 13? If unanswered at release
-   time: ask.
+1. **No apt repository.** Do not build one; updates stay a manual .deb
+   download.
+2. Keep the branch `plan/image-viewer` (part of the development history).
+3. **Windows stays at preview 13** for 0.1.1 (no Windows assets in the
+   0.1.1 release).
+4. Delete + Enter moves the file to the Trash (step 2).
 
 ## 10. Cleanup (after the owner confirms drag & drop works)
 

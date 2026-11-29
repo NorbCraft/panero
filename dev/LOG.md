@@ -635,3 +635,7 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   dev/handoff/NEXT-STEPS-0.1.1.md (merge, conflicts, the owner's new
   "delete defaults to Cancel" fix, tests, test .deb, release, viewer, open
   questions).
+- Owner's answers → D-025: no apt repository, keep plan/image-viewer,
+  Windows stays at preview 13 (release.yml to skip Windows for 0.1.1),
+  Delete + Enter must move the file to the Trash (Krusader's default; to be
+  checked by a window test).
