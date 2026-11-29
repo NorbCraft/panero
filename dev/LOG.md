@@ -698,6 +698,7 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   checks, including the freeze check, with no failures. The earlier
   merge and Trash commits both passed Linux CI (46243479070 and
   46245067574).
+- Linux CI also passed on the candidate source c5f831480 (46247248989).
 
 ## 2026-11-29 — 0.1.1 step 4: candidate build started
 
@@ -706,3 +707,21 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   now shows the scripts' actual `--version`, `--deb` and `--old-deb` flags.
   The package checks will cover upgrade from preview 13. The candidate
   will go to Downloads after the package and qt5ct checks.
+
+## 2026-11-29 — 0.1.1 step 4: candidate ready for manual testing
+
+- The Ubuntu 24.04 amd64 build from c5f831480 passed 16/16 CTest suites.
+  The host's additional AppStream test also passed, and the clean
+  install separately passed desktop entry and AppStream validation.
+  Lintian reported no errors or warnings with the repository overrides.
+- The package passed 113 clean-container checks with no failures or
+  skips. These covered install, coexistence with Krusader in both
+  orders, upgrade from preview 13 with configuration preserved, removal
+  and purge. The standalone qt5ct test passed 3/3. Quick View passed
+  29/29 against the extracted package, including its PDF and WAV pages.
+- Copied `panero_0.1.1~test.1-1_amd64.deb` to Downloads and verified
+  byte-for-byte equality. SHA-256
+  `35def80d82fda371c9e91c5bf3d10df1fef87afd13f8f3ca924cb402a9c09108`.
+  The app version string still shows preview 13 until step 5.
+- Waiting for the owner's manual tests and approval, especially OneDrive
+  drag and drop into Zen. Release work resumes after that checkpoint.

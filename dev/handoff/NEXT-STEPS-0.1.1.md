@@ -6,7 +6,11 @@ item are in `dev/DECISIONS.md` **D-024** (0.1.1) and **D-023** (viewer).
 Linux only this round (owner, 2026-11-28): do not work on Windows until the
 owner asks; Windows CI may run, but do not chase Windows-only failures.
 
-## 1. Where things stand
+Steps 1–4 are complete. The verified test package is in Downloads. The
+owner's manual checks and approval are required before step 5. See
+`dev/PLAN.md` and `dev/LOG.md` for the latest status and test results.
+
+## 1. Starting point before step 1
 
 | Branch | State | Content |
 |---|---|---|
@@ -16,8 +20,8 @@ owner asks; Windows CI may run, but do not chase Windows-only failures.
 | `feature/0.1.1-help` | done, pushed, Linux + Windows CI green | F1 shortcut overview, What's New (`app/panero-whatsnew.md`), Report a Problem, settings export/import, `gui-help-test.sh`, unit tests `panerowhatsnewtest`, `panerosettingsarchivetest` |
 | `feature/image-viewer` | spec only, no code | `dev/IMAGE-VIEWER-PLAN.md`, `dev/handoff/IMAGE-VIEWER-START.md`, `dev/handoff/image-viewer/` |
 
-None of the three helper branches is merged into `feature/0.1.1` yet. The
-helper reports are summarised in section 3 (expected conflicts).
+At the start of the handoff, the three helpers were still separate. The
+integration notes are in section 3.
 
 ## 2. Working style (to save usage)
 
