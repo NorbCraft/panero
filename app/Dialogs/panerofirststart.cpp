@@ -9,6 +9,7 @@
 #include "panerosettings.h"
 #include "../Panel/paneroappearance.h"
 #include "../krglobal.h"
+#include "../paneroonepanel.h"
 
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -137,7 +138,28 @@ PaneroFirstStart::PaneroFirstStart(QWidget *parent)
     drivesLayout->addStretch(1);
     addPage(drives);
 
-    // ---- 3. mouse
+    // ---- 3. one or two panels (D-024)
+    QWizardPage *layoutPage = makePage(i18n("One or two panels"), i18n("Two file lists side by side, or one."));
+    auto *layoutLayout = new QVBoxLayout(layoutPage);
+    m_panels = new QButtonGroup(this);
+    auto *twoPanels = new QRadioButton(i18n("Two panels (like Total Commander)"), layoutPage);
+    m_panels->addButton(twoPanels, 2);
+    layoutLayout->addWidget(twoPanels);
+    layoutLayout->addWidget(hint(i18n("F5 and F6 copy and move to the other panel."), layoutPage));
+    auto *onePanel = new QRadioButton(i18n("One panel (like most file managers)"), layoutPage);
+    m_panels->addButton(onePanel, 1);
+    layoutLayout->addSpacing(12);
+    layoutLayout->addWidget(onePanel);
+    layoutLayout->addWidget(hint(i18n("Copy, Cut and Paste on the function-key bar; F5 and F6 ask for the folder. "
+                                      "Quick View (Ctrl+Q) shows the file beside the list."),
+                                 layoutPage));
+    (PaneroOnePanel::saved() ? onePanel : twoPanels)->setChecked(true);
+    layoutLayout->addWidget(hint(i18n("Switch any time with the One Panel button on the toolbar, View › One Panel or Ctrl+Alt+O."),
+                                 layoutPage));
+    layoutLayout->addStretch(1);
+    addPage(layoutPage);
+
+    // ---- 4. mouse
     QWizardPage *mouse = makePage(i18n("Mouse selection"), i18n("How a click works in the file lists."));
     auto *mouseLayout = new QVBoxLayout(mouse);
     m_mouse = new QButtonGroup(this);
@@ -159,7 +181,7 @@ PaneroFirstStart::PaneroFirstStart(QWidget *parent)
     mouseLayout->addStretch(1);
     addPage(mouse);
 
-    // ---- 4. done
+    // ---- 5. done
     QWizardPage *done = makePage(i18n("Ready"), QString());
     auto *doneLayout = new QVBoxLayout(done);
     auto *doneText = new QLabel(i18n("<p>Panero is ready.</p>"
@@ -184,5 +206,6 @@ void PaneroFirstStart::save()
     PaneroSettings::setShowDriveButtons(m_driveButtons->isChecked());
     PaneroSettings::setShowCloud(m_cloud->isChecked());
     PaneroSettings::setMouseSelection(QString::number(m_mouse->checkedId()));
+    PaneroOnePanel::apply(m_panels->checkedId() == 1); // the running window too (Help menu)
     krConfig->sync();
 }

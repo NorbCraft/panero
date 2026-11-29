@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Panero contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Inter typeface (https://github.com/rsms/inter, SIL Open Font License 1.1),
+# Panero's application font while "Panero style" is on (D-024). Pinned release
+# and the SHA-256 of its zip asset; dev/scripts/fetch-inter-font.sh checks it.
+version 4.1
+sha256 9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e

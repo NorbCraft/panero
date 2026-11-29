@@ -10,6 +10,7 @@
 #include "paneroportaldrag.h"
 
 // QtCore
+#include <QApplication>
 #include <QStringList>
 #include <QList>
 #include <QEvent>
@@ -52,6 +53,7 @@
 #include "panelfunc.h"
 #include "sidebar.h"
 #include "panerodrivebar.h"
+#include "panerosortmenu.h"
 #include "viewactions.h"
 
 #include "PanelView/krview.h"
@@ -110,6 +112,67 @@ protected:
     QAction *action;
 };
 
+
+/// Panero (D-024): the other panel's folder in the path bar. Click: show the other
+/// panel's folder here (Ctrl+=); right-click: show this folder in the other panel
+/// (Ctrl+Shift+=); the arrow opens a menu with both. The icon points into this panel.
+class PaneroOtherPanelButton : public QToolButton
+{
+public:
+    PaneroOtherPanelButton(QWidget *parent, ListPanel *panel, ListPanelActions *actions)
+        : QToolButton(parent), m_panel(panel), m_actions(actions)
+    {
+        setObjectName(QStringLiteral("panero_other_panel"));
+        setAutoRaise(true);
+        setFocusPolicy(Qt::NoFocus);
+        setPopupMode(QToolButton::MenuButtonPopup);
+        setToolTip(i18n("Show the other panel's folder here (Ctrl+=)\n"
+                        "Right-click: show this folder in the other panel (Ctrl+Shift+=)"));
+        setAccessibleName(i18n("Other panel's folder"));
+        auto *menu = new QMenu(this);
+        menu->addAction(actions->actCdToOther);
+        menu->addAction(actions->actSendToOther);
+        connect(menu, &QMenu::aboutToShow, this, [this]() { m_panel->slotFocusOnMe(); });
+        setMenu(menu);
+        connect(this, &QToolButton::clicked, this, [this]() {
+            m_panel->slotFocusOnMe();
+            m_actions->actCdToOther->trigger();
+        });
+        updateIcon();
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent *e) override
+    {
+        if (e->button() == Qt::RightButton) {
+            e->accept();
+            m_panel->slotFocusOnMe();
+            m_actions->actSendToOther->trigger();
+            return;
+        }
+        QToolButton::mousePressEvent(e);
+    }
+    void paintEvent(QPaintEvent *e) override
+    {
+        updateIcon(); // the panels can be swapped
+        QToolButton::paintEvent(e);
+    }
+
+private:
+    void updateIcon()
+    {
+        const int side = m_panel->isLeft() ? 1 : 2;
+        if (side == m_side)
+            return;
+        m_side = side;
+        setIcon(Icon(side == 1 ? QStringLiteral("panero-from-right") : QStringLiteral("panero-from-left"),
+                     Icon(QStringLiteral("view-split-left-right"))));
+    }
+
+    ListPanel *m_panel;
+    ListPanelActions *m_actions;
+    int m_side = 0;
+};
 
 /////////////////////////////////////////////////////
 //      The list panel constructor       //
@@ -187,7 +250,9 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     // handle certain key events here in event filter
     urlNavigator->editor()->installEventFilter(this);
     urlNavigator->setUrlEditable(isNavigatorEditModeSet());
-    urlNavigator->setShowFullPath(group.readEntry("Navigator Full Path", false));
+    // Panero: the full path from the top by default (D-024); with places, folders
+    // like Downloads showed only the place's name
+    urlNavigator->setShowFullPath(group.readEntry("Navigator Full Path", true));
     connect(urlNavigator, &KUrlNavigator::returnPressed, this, [=]() { slotFocusOnMe(); });
     connect(urlNavigator, &KUrlNavigator::urlChanged, this, &ListPanel::slotNavigatorUrlChanged);
     connect(urlNavigator->editor()->lineEdit(), &QLineEdit::editingFinished, this, &ListPanel::resetNavigatorMode);
@@ -282,7 +347,13 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
 
 #undef ADD_WIDGET
 
+    // Panero (D-024): sorting for every view, also thumbnails (no column headers)
+    toolbarLayout->addWidget(new PaneroSortButton(this, toolbar));
+
     // toolbar buttons
+    otherPanelButton = new PaneroOtherPanelButton(toolbar, this, _actions);
+    toolbarLayout->addWidget(otherPanelButton);
+
     cdOtherButton = new ActionButton(toolbar, this, _actions->actCdToOther, "=");
     toolbarLayout->addWidget(cdOtherButton);
 
@@ -530,6 +601,8 @@ void ListPanel::changeType(int type)
         view->setSelectionUrls(selection);
         view->setCurrentItem(current);
         view->makeItemVisible(view->getCurrentKrViewItem());
+        // the new view carries the active-panel outline too
+        updateActiveFrame(ACTIVE_PANEL && ACTIVE_PANEL->gui == this);
     }
 }
 
@@ -658,6 +731,7 @@ void ListPanel::setButtons()
     forwardButton->setVisible(group.readEntry("Forward Button Visible", false));
     historyButton->setVisible(group.readEntry("History Button Visible", true));
     bookmarksButton->setVisible(group.readEntry("Bookmarks Button Visible", true));
+    otherPanelButton->setVisible(group.readEntry("Other Panel Button Visible", true));
 
     if (group.readEntry("Panel Toolbar visible", _PanelToolBar)) {
         cdRootButton->setVisible(group.readEntry("Root Button Visible", _cdRoot));
@@ -775,8 +849,25 @@ void ListPanel::slotFocusOnMe(bool focus)
 
     urlNavigator->setActive(focus);
     slotRefreshColors();
+    updateActiveFrame(focus);
 
     krApp->setUpdatesEnabled(true);
+}
+
+// Panero: the active panel's outline follows the active panel, not keyboard
+// focus (":focus" vanished whenever another window was active, D-024); the
+// style sheet dims it while the window is in the background (":!active")
+void ListPanel::updateActiveFrame(bool active)
+{
+    QWidget *w = view ? view->widget() : nullptr;
+    if (!w || (w->property("paneroActive").isValid() && w->property("paneroActive").toBool() == active))
+        return;
+    w->setProperty("paneroActive", active);
+    if (!static_cast<QApplication *>(QCoreApplication::instance())->styleSheet().isEmpty()) {
+        w->style()->unpolish(w);
+        w->style()->polish(w);
+        w->update();
+    }
 }
 
 // this is used to start the panel
@@ -996,6 +1087,9 @@ void ListPanel::keyPressEvent(QKeyEvent *e)
         if (e->modifiers() == Qt::ControlModifier) {
             // user pressed CTRL+Right/Left - refresh other panel to the selected path if it's a
             // directory otherwise as this one
+            // Panero (D-024, Total Commander): the arrow names the panel; towards the other
+            // panel it shows the folder under the cursor there, towards this panel's own side
+            // it opens it here (Ctrl+= takes the other panel's folder)
             if ((isLeft() && e->key() == Qt::Key_Right) || (!isLeft() && e->key() == Qt::Key_Left)) {
                 if (KrViewItem *it = view->getCurrentKrViewItem()) {
                     QUrl newPath;
@@ -1017,8 +1111,15 @@ void ListPanel::keyPressEvent(QKeyEvent *e)
                     }
                     otherPanel()->func->openUrl(newPath);
                 }
-            } else {
-                func->openUrl(otherPanel()->virtualPath());
+            } else if (KrViewItem *it = view->getCurrentKrViewItem()) {
+                if (it->name() == "..") {
+                    func->dirUp();
+                } else if (FileItem *v = func->getFileItem(it)) {
+                    if (v->isDir())
+                        func->openUrl(v->getUrl());
+                    else if (KrArcHandler::arcSupported(v->getMime()))
+                        func->openUrl(func->browsableArchivePath(v->getUrl().fileName()));
+                }
             }
             return;
         } else

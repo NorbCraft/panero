@@ -31,6 +31,7 @@
 #include "krslots.h"
 #include "defaults.h"
 #include "Panel/listpanel.h"
+#include "Panel/listpanelactions.h"
 #include "Panel/panelfunc.h"
 #include "GUI/kcmdline.h"
 #include "GUI/kfnkeys.h"
@@ -41,7 +42,7 @@
 #include "krservices.h"
 
 KrusaderView::KrusaderView(QWidget *parent) : QWidget(parent),
-    activeMng(nullptr)
+    _fnKeys(nullptr), activeMng(nullptr), leftMng(nullptr), rightMng(nullptr)
 {
 }
 
@@ -84,6 +85,10 @@ void KrusaderView::start(const KConfigGroup &cfg, bool restoreSettings,
     _fnKeys->hide();
     _fnKeys->setWhatsThis(i18n("Function keys allow performing fast "
                               "operations on files."));
+    // Panero (D-024): one panel instead of two, remembered across restarts
+    _onePanel = KConfigGroup(krConfig, "Panero").readEntry("One Panel", false);
+    _fnKeys->setOnePanel(_onePanel);
+    updateOnePanelTexts();
 
     // and insert the whole thing into the main layout... at last
     mainLayout->addWidget(vert_splitter, 0, 0);    //<>
@@ -137,6 +142,58 @@ void KrusaderView::start(const KConfigGroup &cfg, bool restoreSettings,
         else
             rightPanel()->slotFocusOnMe();
     }
+    updatePanelVisibility();
+}
+
+void KrusaderView::setOnePanel(bool onePanel)
+{
+    if (_onePanel != onePanel) {
+        _onePanel = onePanel;
+        KConfigGroup group(krConfig, "Panero");
+        group.writeEntry("One Panel", onePanel);
+        group.sync();
+        if (_fnKeys)
+            _fnKeys->setOnePanel(onePanel);
+        updateOnePanelTexts();
+    }
+    updatePanelVisibility();
+    if (activePanel())
+        activePanel()->gui->slotFocusOnMe();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        fprintf(stderr, "ui: one-panel=%d\n", onePanel ? 1 : 0);
+        fflush(stderr);
+    }
+}
+
+void KrusaderView::updatePanelVisibility()
+{
+    if (!leftMng || !rightMng || !activeMng || _terminalFullscreen)
+        return;
+    if (!_onePanel) {
+        leftMng->show();
+        rightMng->show();
+    } else {
+        // the active side; the other one only while Quick View shows there (side by side)
+        PanelManager *other = inactiveManager();
+        activeMng->show();
+        other->setVisible(other->overlay() != nullptr);
+    }
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        fprintf(stderr, "ui: panels left=%d right=%d\n", leftMng->isVisibleTo(this) ? 1 : 0, rightMng->isVisibleTo(this) ? 1 : 0);
+        fflush(stderr);
+    }
+}
+
+void KrusaderView::updateOnePanelTexts()
+{
+    // F5/F6 ask for a folder in one-panel mode (ListPanelFunc::copyFiles)
+    ListPanelActions *actions = krApp ? krApp->listPanelActions() : nullptr;
+    if (!actions)
+        return;
+    actions->actCopyF5->setText(_onePanel ? i18n("Copy to Folder...") : i18n("Copy to Other Panel"));
+    actions->actMoveF6->setText(_onePanel ? i18n("Move to Folder...") : i18n("Move to Other Panel"));
+    actions->actCopyF5->setToolTip(_onePanel ? i18n("Copy the files to a folder you choose.") : i18n("Copy file from one panel to the other."));
+    actions->actMoveF6->setToolTip(_onePanel ? i18n("Move the files to a folder you choose.") : i18n("Move file from one panel to the other."));
 }
 
 void KrusaderView::updateGUI(const KConfigGroup &cfg)
@@ -279,6 +336,9 @@ void KrusaderView::cmdLineUnFocus()   // return focus to the active panel
 // Tab - switch focus
 void KrusaderView::panelSwitch()
 {
+    // Panero: one panel: there is no other panel to switch to (Quick View takes Tab itself)
+    if (_onePanel && !inactiveManager()->isVisible())
+        return;
     activePanel()->otherPanel()->gui->slotFocusOnMe();
 }
 
@@ -286,6 +346,7 @@ void KrusaderView::slotSetActiveManager(PanelManager *manager)
 {
     activeMng = manager;
     updateCurrentActivePath();
+    updatePanelVisibility(); // one panel: the active side is the one shown
 }
 
 void KrusaderView::swapSides()
@@ -357,6 +418,7 @@ void KrusaderView::setTerminalEmulator(bool show, bool fullscreen)
 
         if (fullscreen) {
             // hide everything else
+            _terminalFullscreen = true;
             leftMng->hide();
             rightMng->hide();
             _fnKeys->hide();
@@ -387,8 +449,8 @@ void KrusaderView::setTerminalEmulator(bool show, bool fullscreen)
         }
         if (isFullscreen) {
             // restore: unhide everything that was hidden before
-            leftMng->show();
-            rightMng->show();
+            _terminalFullscreen = false;
+            updatePanelVisibility(); // both panels, or the active one (one-panel mode)
             if (fnKeysShown) _fnKeys->show();
             if (cmdLineShown) _cmdLine->show();
             if (statusBarShown) krApp->statusBar()->show();
@@ -412,7 +474,8 @@ void KrusaderView::toggleFullScreenTerminalEmulator()
 }
 
 bool KrusaderView::isTerminalEmulatorFullscreen() {
-    return leftMng->isHidden() && rightMng->isHidden();
+    // Panero: a flag - in one-panel mode a hidden panel is normal
+    return _terminalFullscreen;
 }
 
 void KrusaderView::profiles(const QString& profileName)

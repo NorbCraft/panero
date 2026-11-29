@@ -608,3 +608,131 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   waits up to 6 s). Assets: .deb, Windows ZIP, setup.exe, source, licences;
   SHA256SUMS verified after download. The image viewer continues on
   `feature/image-viewer` (D-023; next versions 0.2.0 / 0.3.0).
+
+## 2026-11-28 — 0.1.1 planned (D-024)
+
+- Owner's list after preview 13 checked; decision page answered → D-024.
+  Causes: cloud folder reopened before the drive reconnects; path bar
+  "Navigator Full Path" off; tab bar and "+" hidden with one tab;
+  active-panel outline is the QSS ":focus" rule (gone when the window is
+  inactive — reproduced). Drag & drop: the FileTransfer portal works for
+  local files and for files on an rclone FUSE mount (also under
+  /run/user/1000, tested with Zen's sandbox), yet the owner's OneDrive drop
+  reached Zen only as text/x-moz-url → Panero's synchronous AddFiles (5 s
+  timeout in the GUI thread) or the "service registered" check most likely
+  skipped the key. Papirus trimmed (2 themes, 3 contexts, ≤64 px): ≈ 1.6 MB
+  compressed, ≈ 28 MB installed. Linux only from now on.
+
+## 2026-11-28/29 — 0.1.1 helpers done, handoff
+
+- feature/0.1.1-look, -panel, -help finished and pushed (Linux CI green;
+  panel and help also Windows CI green). The look helper stopped at the
+  usage limit before its final package build; its last uncommitted change
+  (gui-dialog-test drive button below the tabs) committed by the main
+  session. Not merged yet.
+- Owner asked to stop the parallel helpers (usage limit reached twice) and
+  continue with another model: step-by-step plan in
+  dev/handoff/NEXT-STEPS-0.1.1.md (merge, conflicts, the owner's new
+  "delete defaults to Cancel" fix, tests, test .deb, release, viewer, open
+  questions).
+- Owner's answers → D-025: no apt repository, keep plan/image-viewer,
+  Windows stays at preview 13 (release.yml to skip Windows for 0.1.1),
+  Delete + Enter must move the file to the Trash (Krusader's default; to be
+  checked by a window test).
+
+## 2026-11-29 — 0.1.1 step 1: helper integration
+
+- Verified the NorbCraft login, origin, and all three live helper branch
+  tips. The tracked worktree was clean. Merged look, panel, then help,
+  preserving their features in the user guide, icon map, toolbar and tests.
+  KXMLGUI and its migration now both use layout version 36.
+- Audited the GUI scripts for What's New. Seeded profiles record the build
+  version, the look/settings/panel/qt5ct scripts suppress the dialog, and
+  the help script still exercises it. Test cleanup now targets its own
+  process IDs. The qt5ct wrapper preserves the test's Docker exit status.
+- All GUI shell scripts passed syntax checks. Verified the merged XML's
+  version, Quick View separator, Help menu and import/export actions.
+  Merged GUI behavior, including the top tabs in one-panel mode, is
+  pending the Linux test round.
+- Host prerequisites: Docker and FUSE are available on the Zorin host.
+  The default sandbox cannot reach GitHub or Docker and hides /dev/fuse.
+
+## 2026-11-29 — 0.1.1 step 2: Trash confirmation
+
+- The first build was interrupted. Resumed it with the checksum-pinned
+  assets and staged the app. Linux CI passed on the merge (run 46243479070).
+- Added isolated image cases for Delete then Enter in Details and
+  Thumbnails, checking the source is gone and the Trash file has the
+  original contents. Both reproduced the bug: the KDE warning focused
+  Cancel under Fusion. The fix keeps the standard KDE warning and sets
+  “Move to Trash” explicitly as the default and keyboard focus.
+- Retested successfully in both views. The original images arrived intact
+  in the isolated Trash and disappeared from their panels. Shift+Del asked
+  before deleting and left the Trash untouched. Verified tabs above the
+  path bar in the one-panel screenshot. The panel test resets the name
+  order before scenarios that select files by row.
+
+## 2026-11-29 — 0.1.1 step 3: Linux verification started
+
+- The panel screenshot showed the stock Quick View icon when the toolbar
+  used desktop icons. The bundled eye and other-panel artwork now have a
+  light/dark fallback in the existing icon loader for that configuration.
+- Running the staged GUI checks under Xvfb and the cloud security suite
+  with an isolated keyring. The qt5ct script takes a .deb, so it will run
+  against the exact Step 4 package before the package is handed over.
+- The host CMake build lacks the optional development packages for
+  Poppler, Qt Multimedia and KF5 Syntax Highlighting. Its Quick View
+  run verified PDF and WAV file-information fallbacks. The package build
+  installs those development packages, so Quick View will be retested
+  against the extracted package to exercise the PDF and media pages.
+- Staged Linux results so far: 17/17 CTest suites. Xvfb passed Quick
+  View (29), File Operations (17), Jobs (15), Dialogs (4), Rename (2),
+  Cloud (2), Cloud Restart (4), Look (24), Panel (63), and Help (34).
+  The cloud freeze test passed with rclone paused, and the cloud security
+  suite passed 16 checks with no skips.
+- Fixed two GUI test assumptions found on the first run. Settings now goes
+  through the one-panel page in the first-start assistant and focuses windows
+  without a window manager. Help now dismisses the export confirmation before
+  importing and checks that Panero relaunches with a different PID.
+- The final Settings run passed 17/17. The staged Xvfb total was 212
+  checks, including the freeze check, with no failures. The earlier
+  merge and Trash commits both passed Linux CI (46243479070 and
+  46245067574).
+- Linux CI also passed on the candidate source c5f831480 (46247248989).
+
+## 2026-11-29 — 0.1.1 step 4: candidate build started
+
+- Build amd64 from the committed tree in a clean Ubuntu 24.04 container,
+  keeping the application version bump for the release step. The handoff
+  now shows the scripts' actual `--version`, `--deb` and `--old-deb` flags.
+  The package checks will cover upgrade from preview 13. The candidate
+  will go to Downloads after the package and qt5ct checks.
+
+## 2026-11-29 — 0.1.1 step 4: candidate ready for manual testing
+
+- The Ubuntu 24.04 amd64 build from c5f831480 passed 16/16 CTest suites.
+  The host's additional AppStream test also passed, and the clean
+  install separately passed desktop entry and AppStream validation.
+  Lintian reported no errors or warnings with the repository overrides.
+- The package passed 113 clean-container checks with no failures or
+  skips. These covered install, coexistence with Krusader in both
+  orders, upgrade from preview 13 with configuration preserved, removal
+  and purge. The standalone qt5ct test passed 3/3. Quick View passed
+  29/29 against the extracted package, including its PDF and WAV pages.
+- Copied `panero_0.1.1~test.1-1_amd64.deb` to Downloads and verified
+  byte-for-byte equality. SHA-256
+  `35def80d82fda371c9e91c5bf3d10df1fef87afd13f8f3ca924cb402a9c09108`.
+  The app version string still shows preview 13 until step 5.
+- Waiting for the owner's manual tests and approval, especially OneDrive
+  drag and drop into Zen. Release work resumes after that checkpoint.
+
+## 2026-11-29 — 0.1.1 step 5: release authorized
+
+- The owner reported that the drop worked for them and asked to publish
+  0.1.1. The accompanying Zen diagnostic shows `text/x-moz-url` and
+  `files: 0`. This confirms URL delivery. A readable file drop in that
+  scenario remains unverified, so the diagnostic page is retained.
+- Prepared stable application and Debian versions (0.1.1 and 0.1.1-1),
+  AppStream metadata, What's New and Linux release notes. The release
+  workflow skips Windows for tag pushes. A build-only dispatch can
+  validate the selected ref before creating the release tag.

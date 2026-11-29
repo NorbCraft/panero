@@ -24,6 +24,8 @@ class PaneroQuickView;
  * folder, view mode, selection. The viewer follows the cursor after a short
  * pause (no work while the cursor moves fast). Tab moves the keyboard focus
  * into the viewer and Tab/Esc back; Space loads a waiting cloud file.
+ * In one-panel mode (D-024) the hidden side is shown while Quick View is open,
+ * so the viewer appears beside the files (KrusaderView::updatePanelVisibility).
  */
 class PaneroQuickViewController : public QObject
 {

@@ -12,6 +12,7 @@ set(Panel_SRCS
     paneroportaldrag.cpp
     panerowinshell.cpp
     panerodrivebar.cpp
+    panerosortmenu.cpp
     paneroiconthemes.cpp
     krlayoutfactory.cpp
     krpanel.cpp

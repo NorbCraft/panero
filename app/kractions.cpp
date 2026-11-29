@@ -30,6 +30,7 @@
 #include "Panel/panelfunc.h"
 #include "Dialogs/paneroquicksettings.h"
 #include "Dialogs/panerofirststart.h"
+#include "Help/panerohelp.h"
 #include "Panel/listpanel.h"
 #include "icon.h"
 #include "krusaderview.h"
@@ -43,6 +44,7 @@
 #include "Panel/PanelView/krviewfactory.h"
 #include "UserAction/useraction.h"
 #include "QuickView/paneroquickviewcontroller.h"
+#include "paneroonepanel.h"
 
 QAction *KrActions::actCompare = nullptr;
 QAction *KrActions::actDiskUsage = nullptr;
@@ -193,6 +195,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     // Panero: Ctrl+Q is Quick View (Total Commander, D-022); F10 and Alt+F4 quit
     krusaderApp->actionCollection()->setDefaultShortcuts(KStandardAction::quit(krusaderApp, SLOT(quit()), krusaderApp->actionCollection()), {});
     PaneroQuickViewController::setupActions(krusaderApp->actionCollection(), krusaderApp);
+    PaneroOnePanel::setupActions(krusaderApp->actionCollection(), krusaderApp); // D-024
     KStandardAction::configureToolbars(krusaderApp, SLOT(configureToolbars()), krusaderApp->actionCollection());
     KStandardAction::keyBindings(krusaderApp->guiFactory(), SLOT(configureShortcuts()), krusaderApp->actionCollection());
 
@@ -311,6 +314,8 @@ void KrActions::setupActions(Krusader *krusaderApp)
     QObject::connect(actImportKrusader, &QAction::triggered, krusaderApp, [krusaderApp]() {
         PaneroImport::requestImportFromMenu(krusaderApp);
     });
+    // Help: Keyboard Shortcuts (F1), What's New, Report a Problem; Settings: Export/Import Settings (D-024)
+    PaneroHelp::setupActions(krusaderApp);
     actViewColors = new QAction(Icon("configure"), i18n("&Quick Settings"), krusaderApp);
     actViewColors->setToolTip(i18n("Quick Settings: light or dark, icons, density, hidden files, drives, cloud"));
     krusaderApp->actionCollection()->addAction("panero view colors", actViewColors);

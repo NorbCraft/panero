@@ -18,10 +18,46 @@
 
 // QtWidgets
 #include <QActionGroup>
+#include <QApplication>
+#include <QShortcutEvent>
 
 #include <KI18n/KLocalizedString>
 #include <KXmlGui/KActionCollection>
 
+
+/**
+ * Panero (D-024): on layouts where "=" is unshifted (US), the key press Ctrl+Shift+=
+ * is also Ctrl++ (Select Group). Qt then calls the shortcut ambiguous and sends it,
+ * flagged as such, to one of the two actions, which triggers nothing (KDE shows a
+ * note). This application-wide filter lets @p winner trigger instead.
+ */
+class PaneroShortcutWinner : public QObject
+{
+public:
+    PaneroShortcutWinner(QAction *winner, const QKeySequence &own, const QKeySequence &partner)
+        : QObject(winner), m_winner(winner), m_own(own), m_partner(partner)
+    {
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() != QEvent::Shortcut || !qobject_cast<QAction *>(watched))
+            return false;
+        const auto *shortcut = static_cast<QShortcutEvent *>(event);
+        if (!shortcut->isAmbiguous() || !m_winner->shortcuts().contains(m_own))
+            return false;
+        if (watched != m_winner && shortcut->key() != m_partner)
+            return false;
+        if (m_winner->isEnabled())
+            m_winner->trigger();
+        return true;
+    }
+
+private:
+    QAction *m_winner;
+    QKeySequence m_own, m_partner;
+};
 
 ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
         ActionsBase(parent, mainWindow)
@@ -65,8 +101,8 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     actViewFileF3 = action(i18n("View File"), nullptr, Qt::Key_F3, _func, SLOT(view()), "F3_View");
     actEditFileF4 = action(i18n("Edit File"), nullptr, Qt::Key_F4, _func, SLOT(editFile()), "F4_Edit");
     actNewFileShiftF4 = action(i18n("&New Text File..."), "document-new", Qt::SHIFT + Qt::Key_F4, _func, SLOT(askEditFile()), "edit_new_file");
-    actCopyF5 = action(i18n("Copy to other panel"), nullptr, Qt::Key_F5, _func, SLOT(copyFiles()) , "F5_Copy");
-    actMoveF6 = action(i18n("Move to other panel"), nullptr, Qt::Key_F6, _func, SLOT(moveFiles()) , "F6_Move");
+    actCopyF5 = action(i18n("Copy to Other Panel"), "edit-copy", Qt::Key_F5, _func, SLOT(copyFiles()) , "F5_Copy");
+    actMoveF6 = action(i18n("Move to Other Panel"), "edit-move", Qt::Key_F6, _func, SLOT(moveFiles()) , "F6_Move");
     actCopyDelayedF5 = action(i18n("Copy delayed..."), nullptr, Qt::SHIFT + Qt::Key_F5, _func, SLOT(copyFilesDelayed()) , "F5_Copy_Queue");
     actMoveDelayedShiftF6 = action(i18n("Move delayed..."), nullptr, Qt::SHIFT + Qt::Key_F6, _func, SLOT(moveFilesDelayed()) , "F6_Move_Queue");
     actNewFolderF7 = action(i18n("New Folder..."), "folder-new", Qt::Key_F7, _func, SLOT(mkdir()) , "F7_Mkdir");
@@ -92,12 +128,26 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     actCreateChecksum = action(i18n("Create Checksum..."), "document-edit-sign", 0, _func, SLOT(createChecksum()), "create checksum");
     actMatchChecksum = action(i18n("Verify Checksum..."), "document-edit-decrypt-verify", 0, _func, SLOT(matchChecksum()), "match checksum");
     action(i18n("New Symlink..."), nullptr, Qt::CTRL + Qt::ALT + Qt::Key_S, _func, SLOT(krlink()), "new symlink");
+    // Panero (D-024): the links left the right-click menu; File > Links has all three
+    action(i18n("New Hardlink..."), nullptr, 0, _func, SLOT(krlinkHard()), "new hardlink");
+    action(i18n("Redirect Link..."), nullptr, 0, _func, SLOT(redirectLink()), "redirect link");
     actTest = action(i18n("T&est Archive"), "archive-extract", Qt::ALT + Qt::SHIFT + Qt::Key_E, _func, SLOT(testArchive()), "test archives");
-    action(i18n("Alternative Delete"), "edit-delete", Qt::Key_Delete + Qt::CTRL, _func, SLOT(alternativeDeleteFiles()), "alternative delete");
+    QAction *actAlternativeDelete = action(i18n("Alternative Delete"), "edit-delete", Qt::Key_Delete + Qt::CTRL, _func, SLOT(alternativeDeleteFiles()), "alternative delete");
+    // Panero (D-024): Shift+Del deletes permanently (after asking), as in the other file
+    // managers - the right-click menu has no Delete entry any more; Ctrl+Del stays
+    _mainWindow->actions()->setDefaultShortcuts(actAlternativeDelete,
+        {QKeySequence(Qt::CTRL + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_Delete)});
 
     // navigation
     actRoot = action(i18n("Root"), "folder-red", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");
     actCdToOther = action(i18n("Go to Other Panel's Folder"), nullptr, Qt::CTRL + Qt::Key_Equal, _func, SLOT(cdToOtherPanel()), "cd to other panel");
+    // Panero (D-024): the counterpart of Ctrl+= (as "Sync Panels", Alt+Shift+O)
+    actSendToOther = action(i18n("Show This Folder in the Other Panel"), nullptr, Qt::CTRL + Qt::SHIFT + Qt::Key_Equal, _func,
+                            SLOT(syncOtherPanel()), "panero send folder to other panel");
+    // on layouts where "=" is unshifted (US), Ctrl+Shift+= is also Ctrl++ (Select Group):
+    // there this action wins instead of neither (Qt's "ambiguous shortcut")
+    qApp->installEventFilter(new PaneroShortcutWinner(actSendToOther, QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_Equal),
+                                                      QKeySequence(Qt::CTRL + Qt::Key_Plus)));
     action(i18n("&Reload"), "view-refresh", Qt::CTRL + Qt::Key_R, _func, SLOT(reloadByUser()), "std_redisplay");
     actCancelRefresh = action(i18n("Cancel Refresh of View"), "dialog-cancel", 0, _gui, SLOT(cancelProgress()), "cancel refresh");
     actFTPNewConnect = action(i18n("New Net &Connection..."), "network-connect", Qt::CTRL + Qt::Key_N, _func, SLOT(newFTPconnection()), "ftp new connection");

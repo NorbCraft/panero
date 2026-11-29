@@ -53,6 +53,18 @@ bool revalidate(const QString &dir, QObject *context, const std::function<void()
 /// user gave it); empty when unknown. Set by the cloud module.
 using NameProvider = std::function<QString(const QString &mountRoot)>;
 void setNameProvider(const NameProvider &provider);
+/// Panero: a folder on a cloud drive that is not connected (Panero was closed
+/// or restarted while a panel was there): the cloud backend connects it and
+/// calls @p done(ok) later. Returns false when nothing needs doing.
+using Mounter = std::function<bool(const QString &path, QObject *context, const std::function<void(bool)> &done)>;
+void setMounter(const Mounter &mounter);
+bool ensureMounted(const QString &path, QObject *context, const std::function<void(bool)> &done);
+/// Panero: true when the file at @p path on a cloud drive is completely on this
+/// PC already (in the cloud drive's local cache) with the expected size, so it
+/// can be read without downloading. Only local files are looked at.
+using LocalChecker = std::function<bool(const QString &path, qint64 expectedSize)>;
+void setLocalChecker(const LocalChecker &checker);
+bool isAvailableLocally(const QString &path, qint64 expectedSize);
 QString displayName(const QString &mountRoot);
 }
 

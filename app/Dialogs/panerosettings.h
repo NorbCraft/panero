@@ -33,9 +33,13 @@ const QVector<int> &iconSizes();
 // ---- choice lists (the item data is the stored value)
 /// "Follow the desktop", "Light", "Dark": the index is the stored "Theme" value.
 void fillThemeCombo(QComboBox *combo);
-/// The desktop's icon theme plus the themes Panero ships (Linux: Win11).
-/// Returns false when there is nothing to choose (Windows, or no theme installed).
+/// Papirus (the default, D-024), the desktop's icon theme and the other themes
+/// Panero ships (Linux: Win11). Item data: the stored value ("Papirus", "desktop",
+/// "Win11"). Returns false when there is nothing to choose (Windows, or no theme installed).
 bool fillIconThemeCombo(QComboBox *combo);
+/// Inter (Panero's font, D-024) or the desktop's font (item data: "" / "desktop").
+/// Returns false when Inter is not installed.
+bool fillFontCombo(QComboBox *combo);
 /// "As in the icon theme", the presets and "Custom..." (asks for a colour).
 void fillFolderColorCombo(QComboBox *combo, QWidget *dialogParent);
 void setFolderColor(QComboBox *combo, const QString &value);
@@ -54,7 +58,11 @@ void fillHoldFeedbackCombo(QComboBox *combo);
 int theme();
 bool paneroStyle();
 QString iconSet();
+/// The chosen icon theme for files and folders, or the default ("Papirus" when
+/// installed, otherwise "desktop").
 QString iconTheme();
+/// "" (Inter while Panero style is on) or "desktop".
+QString font();
 QString storedFolderColor();
 int rowHeight();      ///< configured row height, or the comfortable default
 int iconSize();       ///< details view icon size
@@ -73,6 +81,7 @@ void setPaneroStyle(bool on);
 void setIconSet(const QString &set);
 /// Choosing an icon theme resets the folder colour to the theme's own (D-022).
 void setIconTheme(const QString &theme);
+void setFont(const QString &font);
 void setStoredFolderColor(const QString &value);
 void setShowDriveButtons(bool on);
 void setShowCloud(bool on);
@@ -95,7 +104,7 @@ void applyLive(bool look = false);
 /// Views pick the mouse selection mode up when they are created.
 void recreatePanels();
 
-/// Snapshot of the settings that need a restart (theme, style, icons, folder colour).
+/// Snapshot of the settings that need a restart (theme, style, icons, folder colour, font).
 QString restartSignature();
 /// Asks "Restart Panero now?" and restarts on yes. Returns true if restarting.
 bool askRestart(QWidget *parent);

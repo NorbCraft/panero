@@ -11,6 +11,7 @@
 
 // QtGui
 #include <QFontDatabase>
+#include <QGuiApplication>
 
 ///////////////////////   [Startup]
 // UI Save component Settings
@@ -40,7 +41,9 @@
 
 ////////////////////////[Look&Feel]
 // Filelist Font ///////
-#define _FilelistFont   QFontDatabase::systemFont(QFontDatabase::GeneralFont)
+// Panero: the application font (Inter while Panero style is on, D-024; otherwise
+// the desktop's font, as QFontDatabase::systemFont() in Krusader)
+#define _FilelistFont   QGuiApplication::font()
 // Warn On Exit ////////
 #define _WarnOnExit     false
 // Minimize To Tray ////

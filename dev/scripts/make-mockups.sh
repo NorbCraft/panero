@@ -16,7 +16,8 @@ STAGE="$ROOT/build/stage"; BIN="$STAGE/usr/bin/panero"
 DEMO="$(mktemp -d /tmp/panero-mockups.XXXXXX)"
 mkdir -p "$DEMO/home" "$OUT"
 export HOME="$DEMO/home" XDG_CONFIG_HOME="$DEMO/home/.config" XDG_DATA_HOME="$DEMO/home/.local/share" \
-       XDG_CACHE_HOME="$DEMO/home/.cache" XDG_RUNTIME_DIR="$DEMO/runtime" GIO_USE_VFS=local QT_QPA_PLATFORM=xcb
+       XDG_CACHE_HOME="$DEMO/home/.cache" XDG_RUNTIME_DIR="$DEMO/runtime" GIO_USE_VFS=local QT_QPA_PLATFORM=xcb \
+       PANERO_NO_WHATS_NEW=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins"

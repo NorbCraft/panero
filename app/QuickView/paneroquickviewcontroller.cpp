@@ -35,7 +35,9 @@ void PaneroQuickViewController::setupActions(KActionCollection *collection, QObj
 {
     if (!s_instance)
         s_instance = new PaneroQuickViewController(parent);
-    auto *action = new KToggleAction(Icon(QStringLiteral("view-preview")), i18n("&Quick View"), parent);
+    // Panero Line: an eye inside a panel outline (D-024); otherwise the theme's preview icon
+    auto *action = new KToggleAction(Icon(QStringLiteral("panero-quick-view"), Icon(QStringLiteral("view-preview"))),
+                                     i18n("&Quick View"), parent);
     action->setIconText(i18nc("toolbar button", "Quick View"));
     action->setToolTip(i18n("Quick View: show the file under the cursor in the other panel (Ctrl+Q)"));
     action->setWhatsThis(i18n("The other panel shows the file or folder under the cursor: pictures, text and code, "
@@ -112,6 +114,7 @@ void PaneroQuickViewController::open()
         });
     }
     m_host->setOverlay(m_view);
+    MAIN_VIEW->updatePanelVisibility(); // one-panel mode: the viewer appears beside the files (D-024)
 
     m_connections << connect(m_source, &PanelManager::pathChanged, this, &PaneroQuickViewController::scheduleUpdate);
     // the covered side becomes active (its drive menu, a command): show it again
@@ -146,6 +149,8 @@ void PaneroQuickViewController::close()
     if (m_host)
         m_host->setOverlay(nullptr);
     m_host = nullptr;
+    if (MAIN_VIEW)
+        MAIN_VIEW->updatePanelVisibility(); // one-panel mode: back to the single panel
     if (m_action)
         m_action->setChecked(false);
     if (viewHadFocus)

@@ -11,6 +11,9 @@
 // QtWidgets
 #include <QItemDelegate>
 
+/// Opacity of hidden files and folders (name and icon), D-024.
+constexpr qreal PaneroHiddenOpacity = 0.6;
+
 class KrViewItemDelegate : public QItemDelegate
 {
 public:
@@ -36,6 +39,8 @@ public:
     void paintTile(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const;
 
 private:
+    /// the index being painted is a hidden file or folder (drawn faded, D-024)
+    bool fadedNow() const;
     mutable int _currentlyEdited;
     mutable bool _dontDraw;
     mutable QWidget *_editor;

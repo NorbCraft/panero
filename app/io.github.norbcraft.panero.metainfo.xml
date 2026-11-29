@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.1" date="2026-11-29">
+      <description>
+        <p>Bundled Inter and Papirus, top tabs, one-panel mode, a keyboard shortcut overview, and settings export and import.</p>
+      </description>
+    </release>
     <release version="0.1.0~preview.13" date="2026-11-24" type="development">
       <description>
         <p>Quick View in the other panel, copy progress windows with a jobs button, Undo for file operations, one Settings window with a short Quick Settings, drag and drop into Flatpak apps, drive menus, a faster start and many smaller fixes on Linux and Windows.</p>

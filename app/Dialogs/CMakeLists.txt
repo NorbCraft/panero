@@ -4,6 +4,7 @@ set(Dialogs_SRCS
     panerosettings.cpp
     paneroquicksettings.cpp
     panerofirststart.cpp
+    panerodestinationdialog.cpp
     krsqueezedtextlabel.cpp
     packgui.cpp
     packguibase.cpp
@@ -22,6 +23,7 @@ set(Dialogs_SRCS
 add_library(Dialogs STATIC ${Dialogs_SRCS})
 
 target_link_libraries(Dialogs
+    PaneroSlowPaths
     KF5::Completion
     KF5::ConfigWidgets
     KF5::CoreAddons

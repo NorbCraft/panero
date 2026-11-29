@@ -74,6 +74,15 @@ PanelTabBar::PanelTabBar(QWidget *parent, TabActions *actions): QTabBar(parent),
     });
 
     setShape(QTabBar::TriangularSouth);
+    // Panero's look: the tabs sit on the panel's card, no base line under them
+    setDrawBase(!KConfigGroup(krConfig, "Panero Appearance").readEntry("Panero Style", true));
+}
+
+QSize PanelTabBar::minimumSizeHint() const
+{
+    QSize size = QTabBar::minimumSizeHint();
+    size.setWidth(qMin(size.width(), sizeHint().width()));
+    return size;
 }
 
 void PanelTabBar::insertAction(QAction* action)
@@ -260,6 +269,13 @@ void PanelTabBar::mousePressEvent(QMouseEvent* e)
         return;
     }
 
+    // Panero (D-024): a middle click closes the clicked tab, without switching to it first
+    if (e->button() == Qt::MiddleButton) {
+        e->accept();
+        emit tabCloseRequested(clickedTabIndex);
+        return;
+    }
+
     bool isActiveTab = currentIndex() == clickedTabIndex;
     KrPanel *tabPane = getPanel(clickedTabIndex)->manager()->currentPanel();
     KrPanel *activePane = ACTIVE_PANEL;
@@ -308,12 +324,6 @@ void PanelTabBar::mousePressEvent(QMouseEvent* e)
             else
                 return;
         }
-    } else if (e->button() == Qt::MidButton) {
-        if (!isActiveTab)
-            setCurrentIndex(clickedTabIndex);
-
-        // close the current tab
-        emit closeCurrentTab();
     }
 
     QTabBar::mousePressEvent(e);
@@ -321,6 +331,13 @@ void PanelTabBar::mousePressEvent(QMouseEvent* e)
 
 void PanelTabBar::mouseDoubleClickEvent(QMouseEvent* e)
 {
+    // Panero (D-024): a double click next to the tabs opens a new tab
+    if (tabAt(e->pos()) < 0 && e->button() == Qt::LeftButton) {
+        e->accept();
+        emit newTabRequested();
+        return;
+    }
+
     _tabDoubleClicked = true;
 
     if (!_doubleClickClose)

@@ -411,3 +411,79 @@ these additions):
   places for everybody; Krusader's bookmarks are imported into Pinned once and
   the Bookmarks menu/keys (Ctrl+D, Alt+B) act on the Pinned list, so power
   users keep keyboard access without a second list to maintain.
+
+## D-024 — Panero 0.1.1 (2026-11-28, owner, from the decision page)
+
+Linux only from now on until the owner asks for a Windows round (keep the
+Windows build compiling). Versions (supersedes the numbers in D-023): this
+round = **0.1.1**, image viewer = **0.2.0**, editor = **0.3.0**, official =
+1.0.0.
+
+Fixes (no decision needed): reconnect a cloud drive before reopening its
+folder at start (stale mounts cleaned up); Quick View shows cloud files that
+are already local at once, online-only files download when clicked; the
+active-panel frame follows the active panel, not keyboard focus (dimmed when
+the window is inactive); the path bar always shows the full path; Quick
+Settings "Thumbnails" removed (panels stay as now); a thin 1 px border
+around dialogs and pop-ups; drag & drop: the portal hand-over no longer
+waits in the GUI thread (AddFiles asynchronous, no "service running" check,
+failures logged) — the owner's drop of a OneDrive file reached Zen only as a
+link.
+
+Decisions:
+- Look: Panero's look on every distribution: fixed panel frame, bundled
+  **Inter** font, bundled default file icons **Papirus** (owner asked for it
+  inside the .deb: Papirus + Papirus-Dark, places/mimetypes/devices,
+  16-64 px + @2x, pinned upstream release with SHA-256 like the Win11 theme,
+  GPL-3.0; ≈ 1.6 MB in the package, ≈ 28 MB installed), re-applied if a Qt
+  platform theme (qt5ct on Mint) changes it; the title bar stays the
+  desktop's. "Desktop icons", "Windows 11" and "desktop font" stay
+  selectable.
+- Other panel: a button in each path bar (click = take the other panel's
+  folder, right-click = send this folder over); Ctrl+= take, Ctrl+Shift+=
+  send; Ctrl+Left/Right open the folder under the cursor in the other panel.
+- Tabs at the top of each panel, always visible, "+" after the last tab in
+  both panels, middle-click closes, double-click on empty space opens one.
+- Right-click menu as proposed (Preview removed, Activities hidden outside
+  Plasma, Send by Email/Run only when meaningful; added Copy/Move to Other
+  Panel, Rename, Compress/Extract, Properties; empty space: New Folder, New
+  File, Paste, Show Hidden Files, Sort by). **Links** (New Symlink /
+  Hardlink / Redirect) removed from the right-click menu, kept in the File
+  menu. **No "Delete permanently" in the menu at all**; Shift+Del stays.
+- One-panel mode: a "One panel" switch (toolbar, View menu, first-start
+  assistant). Its bar: Rename · Edit · Copy · Cut · Paste (clipboard) · New
+  Folder · Trash · Terminal + the Quick View toggle; with Quick View on, the
+  window shows the files and the preview side by side (bar unchanged); a
+  Sort button in every view (also thumbnails).
+- Two-panel F-key bar: icon + word + small key hint (option B), **Quit
+  removed** (window ×); F3 View stays (read-only, fast, images → viewer).
+- Quick View icon: an eye inside a panel outline, after a separator, away
+  from the view buttons.
+- Drive buttons: Settings › Drives: icon size small 16 / medium 22 / large 32
+  and text icon only / short name / name beside / name under; default
+  medium, name beside.
+- Hidden files and folders shown faded (name and icon ≈ 60 %).
+- No photo clouds for now (no Amazon Photos API).
+- Image viewer (D-023) open points confirmed as listed in its plan; added:
+  slideshow, copy image / open in external editor / set as wallpaper,
+  shortcut overview (?), background choice, pinch-zoom, smooth with 10,000
+  photos, GPS map link.
+- App-wide: a Panero apt repository for automatic updates; F1 shortcut
+  overview and "What's new" after updates; "Report a problem"; settings
+  export/import.
+- Order: fixes → look, tabs, path, menu, smaller items → one-panel mode and
+  F-key bar → release 0.1.1; then the image viewer (0.2.0).
+
+## D-025 — 0.1.1 follow-up answers (2026-11-29, owner)
+
+- **No apt repository** (supersedes that part of D-024 "App-wide"); the
+  .deb is downloaded from the GitHub release as before.
+- The branch `plan/image-viewer` stays (part of the development history).
+- **Windows stays at preview 13** for 0.1.1: the 0.1.1 release has no
+  Windows assets; Windows is updated in a later "Windows round" when the
+  owner asks.
+- **Delete, then Enter moves the selected file to the Trash**: the
+  confirmation keeps "Move to Trash" as its default button (as in
+  Krusader); checked by a window test.
+- The work continues with another model, sequentially (no parallel
+  helpers); steps in `dev/handoff/NEXT-STEPS-0.1.1.md`.

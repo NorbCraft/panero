@@ -167,12 +167,6 @@ PaneroQuickSettings::PaneroQuickSettings(QWidget *window)
         PaneroSettings::applyLive();
     });
 
-    QCheckBox *thumbnails = addSwitch(i18n("Thumbnails"), i18n("Thumbnails instead of icons in the details view"));
-    thumbnails->setChecked(PaneroSettings::detailsPreviews());
-    connect(thumbnails, &QCheckBox::toggled, this, [](bool on) {
-        PaneroSettings::applyDetailsPreviews(on);
-    });
-
 #ifdef Q_OS_WIN
     // Windows: Explorer's right-click menu (Panero's items on top) or Panero's own
     auto *rightClick = new QComboBox(this);

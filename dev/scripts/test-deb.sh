@@ -193,6 +193,26 @@ check "Win11 icon theme installed" test -f /usr/share/panero/icons/Win11/index.t
 check "Win11 icon theme has folder icons" bash -c "ls /usr/share/panero/icons/Win11/places/*/folder.svg >/dev/null"
 check "Win11 icon theme license installed" bash -c "test -s /usr/share/doc/panero/win11-icon-theme/COPYING.gz -o -s /usr/share/doc/panero/win11-icon-theme/COPYING"
 check "no broken links in the icon themes" bash -c "[ -z \"\$(find /usr/share/panero/icons -xtype l)\" ]"
+# Papirus (D-024): Panero's default file icons, light and dark, reduced to the
+# icons of files, folders and drives, with its license
+papirus=/usr/share/panero/icons
+check "Papirus icon theme installed (light and dark)" test -f $papirus/Papirus/index.theme -a -f $papirus/Papirus-Dark/index.theme
+check "Papirus has folder, file and drive icons at 16-64 px and @2x" bash -c "for t in Papirus Papirus-Dark; do \
+    for f in 16x16/places/folder.svg 22x22/places/user-home.svg 24x24/mimetypes/text-plain.svg 32x32/mimetypes/application-pdf.svg \
+             48x48/devices/drive-harddisk.svg 64x64/places/folder-documents.svg 16x16@2x/places/folder.svg 32x32@2x/devices/drive-removable-media.svg; do \
+        test -e $papirus/\$t/\$f || { echo \"    missing \$t/\$f\"; exit 1; }; done; done"
+check "Papirus is reduced to places, mimetypes and devices" bash -c "[ -z \"\$(find -L $papirus/Papirus $papirus/Papirus-Dark -mindepth 2 -maxdepth 2 -type d ! -name places ! -name mimetypes ! -name devices)\" ]"
+check "Papirus index.theme lists only the kept folders" bash -c "! grep -E '^(Scaled)?Directories=.*(actions|apps|status|panel|symbolic)' $papirus/Papirus/index.theme $papirus/Papirus-Dark/index.theme"
+check "Papirus without the other folder colours" bash -c "! ls $papirus/Papirus/22x22/places/folder-red.svg >/dev/null 2>&1"
+check "Papirus license and origin installed" bash -c "ls /usr/share/doc/panero/papirus-icon-theme/COPYING* /usr/share/doc/panero/papirus-icon-theme/SOURCE* /usr/share/doc/panero/papirus-icon-theme/AUTHORS* >/dev/null"
+info "Papirus installed: $(du -sh --apparent-size $papirus/Papirus $papirus/Papirus-Dark | awk '{print $2 ": " $1}' | xargs)"
+# Inter (D-024): Panero's application font, for Panero only, with its license (OFL)
+for face in Regular Italic SemiBold Bold; do
+    check "Inter $face installed" test -s /usr/share/panero/fonts/Inter-$face.ttf
+done
+check "Inter license (SIL Open Font License) installed" bash -c "zcat -f /usr/share/doc/panero/inter-font/LICENSE.txt* | grep -q 'SIL OPEN FONT LICENSE'"
+check "the font is not installed system-wide" bash -c "! dpkg -L panero | grep -q '^/usr/share/fonts'"
+info "Installed-Size: $(dpkg-query -W -f '${Installed-Size}' panero) KiB"
 check "the distribution's rclone is not pulled in" bash -c "! dpkg-query -W -f '\${Status}' rclone 2>/dev/null | grep -q 'ok installed'"
 check "desktop-file-validate" desktop-file-validate /usr/share/applications/io.github.norbcraft.panero.desktop
 appstreamcli validate --no-net /usr/share/metainfo/io.github.norbcraft.panero.metainfo.xml > /tmp/as.log 2>&1
@@ -230,6 +250,49 @@ info "GUI smoke start exit status $gui_status (124 = still running after 15 s)"
 grep -i -E 'katepart|ktexteditor|not found|cannot|error' /tmp/gui.log | head -n 10 | sed 's/^/    /'
 check "GUI starts offscreen without crashing" bash -c "[ $gui_status -eq 124 ] || [ $gui_status -eq 0 ]"
 check "no missing-editor (katepart) warning" bash -c "! grep -qi 'katepart' /tmp/gui.log"
+
+# Panero's look (D-024): Inter and Papirus by default; kept when a Qt platform
+# theme (qt5ct, as on Linux Mint) applies its own font, icons, palette and style
+# sheet once the application runs.
+look_run() { # log file, extra environment...
+    local log=$1 home; shift; home=$(mktemp -d)
+    printf 'First Time=false\nConfig Version=1\n[Panero]\nFirst Start Assistant Shown=true\n[Panero Appearance]\nTheme=1\n' > "$home/panerorc"
+    mkdir -p "$home/.config" && mv "$home/panerorc" "$home/.config/panerorc"
+    [ -d /tmp/qt5ct ] && cp -r /tmp/qt5ct "$home/.config/qt5ct"
+    env HOME=$home XDG_RUNTIME_DIR=$home QT_QPA_PLATFORM=offscreen PANERO_NO_FIRST_START_ASSISTANT=1 "$@" \
+        timeout 15 dbus-run-session -- panero --debug > "$log" 2>&1
+    grep 'Panero appearance' "$log" | sed 's/^.*# /    /' | head -n 8
+}
+look_run /tmp/look.log
+check "Panero uses Inter by default" grep -q 'Panero appearance: dark = false icon theme = "panero-files-Papirus-.*font = "Inter"' /tmp/look.log
+check "Panero uses Papirus for file icons by default" grep -q 'icon theme = "panero-files-Papirus-' /tmp/look.log
+if apt_install qt5ct >/dev/null; then
+    mkdir -p /tmp/qt5ct
+    cat > /tmp/qt5ct/qt5ct.conf <<'QT5CT'
+[Appearance]
+color_scheme_path=/usr/share/qt5ct/colors/darker.conf
+custom_palette=true
+icon_theme=hicolor
+style=Windows
+standard_dialogs=default
+
+[Fonts]
+fixed="DejaVu Sans Mono,13,-1,5,50,0,0,0,0,0"
+general="DejaVu Serif,14,-1,5,50,0,0,0,0,0"
+
+[Interface]
+stylesheets=/usr/share/qt5ct/qss/fusion-fixes.qss
+QT5CT
+    look_run /tmp/look-qt5ct.log QT_QPA_PLATFORMTHEME=qt5ct
+    check "qt5ct changed the look and Panero applied it again" grep -q 'Panero appearance: applied again after a platform theme change' /tmp/look-qt5ct.log
+    last=$(grep 'Panero appearance: now ' /tmp/look-qt5ct.log | tail -n 1)
+    check "with qt5ct: Inter, Papirus, Panero's light colours and Fusion stay" \
+        grep -q 'icon theme = "panero-files-Papirus-.*font = "Inter" window colour = "#f5f6f8" fusion = true' <<< "$last"
+    check "with qt5ct: no endless re-applying" bash -c "! grep -q 'keeps changing the look' /tmp/look-qt5ct.log"
+    rm -rf /tmp/qt5ct
+else
+    fail "qt5ct could not be installed for the platform theme check"
+fi
 finish
 EOF
 

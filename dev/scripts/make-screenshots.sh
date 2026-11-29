@@ -44,7 +44,7 @@ SETUP
 su demo -c 'bash /tmp/setup.sh'
 
 cat > /tmp/shoot.sh <<'SHOOT'
-export HOME=/home/demo QT_QPA_PLATFORM=xcb
+export HOME=/home/demo QT_QPA_PLATFORM=xcb PANERO_NO_WHATS_NEW=1
 Xvfb :7 -screen 0 1440x900x24 -nolisten tcp >/dev/null 2>&1 & sleep 1
 export DISPLAY=:7
 win() { xwininfo -root -tree | python3 -I -c '
