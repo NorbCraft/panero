@@ -18,15 +18,21 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFontDatabase>
 #include <QRegularExpression>
 #include <QIcon>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QStyle>
 #include <QStyleFactory>
+#include <QTimer>
+#include <QWidget>
 
 #include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
+
+/// the desktop's icon theme as Panero uses it (light/dark matched)
+static QString s_desktopIconTheme;
 
 static const char PORTAL_SERVICE[] = "org.freedesktop.portal.Desktop";
 static const char PORTAL_PATH[] = "/org/freedesktop/portal/desktop";
@@ -42,8 +48,8 @@ PaneroAppearance::PaneroAppearance()
 {
     m_originalStyle = QApplication::style() ? QApplication::style()->objectName() : QString();
     m_originalIconTheme = QIcon::themeName();
-    // icon themes Panero ships (Win11, D-020): only on Panero's own search path,
-    // so they do not appear in the desktop's settings
+    // icon themes Panero ships (Papirus D-024, Win11 D-020): only on Panero's own
+    // search path, so they do not appear in the desktop's settings
     QStringList paths = QIcon::themeSearchPaths();
     for (const QString &dir : QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("panero/icons"),
                                                          QStandardPaths::LocateDirectory)) {
@@ -51,10 +57,70 @@ PaneroAppearance::PaneroAppearance()
             paths << dir;
     }
     QIcon::setThemeSearchPaths(paths);
+    loadBundledFonts();
     readSystemScheme();
     QDBusConnection::sessionBus().connect(QLatin1String(PORTAL_SERVICE), QLatin1String(PORTAL_PATH),
                                           QLatin1String(PORTAL_SETTINGS), QStringLiteral("SettingChanged"), this,
                                           SLOT(portalSettingChanged(QString,QString,QDBusVariant)));
+    m_guardTimer = new QTimer(this);
+    m_guardTimer->setSingleShot(true);
+    m_guardTimer->setInterval(0);
+    connect(m_guardTimer, &QTimer::timeout, this, &PaneroAppearance::guard);
+}
+
+static QString s_bundledFontFamily;
+
+void PaneroAppearance::loadBundledFonts()
+{
+    // the Inter typeface (D-024): for Panero only, nothing is installed system-wide
+    for (const QString &dir : QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("panero/fonts"),
+                                                         QStandardPaths::LocateDirectory)) {
+        const QDir fonts(dir);
+        for (const QString &file : fonts.entryList({QStringLiteral("*.ttf"), QStringLiteral("*.otf")}, QDir::Files, QDir::Name)) {
+            const int id = QFontDatabase::addApplicationFont(fonts.filePath(file));
+            if (id < 0) {
+                qWarning() << "Panero appearance: cannot load the font" << fonts.filePath(file);
+                continue;
+            }
+            if (QFontDatabase::applicationFontFamilies(id).contains(QLatin1String("Inter")))
+                s_bundledFontFamily = QStringLiteral("Inter");
+        }
+        if (!s_bundledFontFamily.isEmpty())
+            break;
+    }
+}
+
+QString PaneroAppearance::bundledFontFamily()
+{
+    instance(); // loads the fonts
+    return s_bundledFontFamily;
+}
+
+QString PaneroAppearance::defaultIconTheme()
+{
+#ifdef Q_OS_WIN
+    return QStringLiteral("desktop");
+#else
+    instance(); // Panero's own icon folder on the search path
+    return iconThemeExists(QStringLiteral("Papirus")) ? QStringLiteral("Papirus") : QStringLiteral("desktop");
+#endif
+}
+
+bool PaneroAppearance::isFusion(const QStyle *style)
+{
+    if (!style)
+        return false;
+    if (style->objectName().compare(QLatin1String("fusion"), Qt::CaseInsensitive) == 0)
+        return true;
+    // with an application style sheet, Qt's style sheet style wraps the real style,
+    // which becomes its child
+    if (style->inherits("QStyleSheetStyle")) {
+        for (QObject *child : style->children()) {
+            if (auto *base = qobject_cast<const QStyle *>(child))
+                return isFusion(base);
+        }
+    }
+    return false;
 }
 
 static int unwrapScheme(QVariant v)
@@ -163,8 +229,11 @@ QPalette PaneroAppearance::paneroPalette(bool dark)
 QIcon PaneroAppearance::symbolicIcon(const QString &name, const QColor &color)
 {
     QStringList themes = {QIcon::themeName()};
+    // Panero's layers (file icons, Panero Line) have no symbolic icons: the desktop's theme;
     // Zorin's Blue/Grey/... variants inherit the symbolic icons from "Zorin"
-    for (const QString &t : {QStringLiteral("Zorin"), QStringLiteral("Adwaita"), QIcon::fallbackThemeName()}) {
+    for (const QString &t : {s_desktopIconTheme, QStringLiteral("Zorin"), QStringLiteral("Adwaita"), QIcon::fallbackThemeName()}) {
+        if (t.isEmpty())
+            continue;
         if (!themes.contains(t))
             themes << t;
     }
@@ -206,10 +275,11 @@ QIcon PaneroAppearance::symbolicIcon(const QString &name, const QColor &color)
     return QIcon(cached);
 }
 
-static bool iconThemeExists(const QString &name)
+bool PaneroAppearance::iconThemeExists(const QString &name)
 {
     if (name.isEmpty())
         return false;
+    instance(); // Panero's own icon folder on the search path
     for (const QString &path : QIcon::themeSearchPaths()) {
         if (QFileInfo::exists(path + QLatin1Char('/') + name + QStringLiteral("/index.theme")))
             return true;
@@ -217,16 +287,45 @@ static bool iconThemeExists(const QString &name)
     return false;
 }
 
+/// @p theme, or its light/dark counterpart when it does not match the look
+/// (e.g. ZorinBlue-Light <-> ZorinBlue-Dark; Breeze when there is none)
+static QString matchLightDark(const QString &theme, bool dark)
+{
+    const bool themeIsDark = theme.contains(QLatin1String("dark"), Qt::CaseInsensitive);
+    if (dark == themeIsDark)
+        return theme;
+    QString counterpart = theme;
+    if (dark) {
+        counterpart.replace(QLatin1String("Light"), QLatin1String("Dark"));
+        counterpart.replace(QLatin1String("light"), QLatin1String("dark"));
+        if (counterpart == theme)
+            counterpart = theme + QStringLiteral("-dark");
+    } else {
+        counterpart.replace(QLatin1String("Dark"), QLatin1String("Light"));
+        counterpart.replace(QLatin1String("-dark"), QString());
+        counterpart.replace(QLatin1String("dark"), QLatin1String("light"));
+    }
+    if (PaneroAppearance::iconThemeExists(counterpart))
+        return counterpart;
+    if (PaneroAppearance::iconThemeExists(dark ? QStringLiteral("breeze-dark") : QStringLiteral("breeze")))
+        return dark ? QStringLiteral("breeze-dark") : QStringLiteral("breeze");
+    return theme;
+}
+
 void PaneroAppearance::applyIconTheme(bool dark)
 {
-    // Keep the user's icon theme, but use its light/dark counterpart when Panero's
-    // look does not match the desktop (e.g. ZorinBlue-Light <-> ZorinBlue-Dark).
-    QString theme = m_originalIconTheme;
-    // Panero Appearance / Icon Theme: an icon set chosen in Panero (empty = the desktop's)
+    // the desktop's icon theme, light/dark matched: everything that is not a file icon
+    const QString desktop = matchLightDark(m_originalIconTheme, dark);
+    s_desktopIconTheme = desktop;
+    QString theme = desktop;
+    // Panero Appearance / Icon Theme: the icons of files, folders and drives (D-024):
+    // Papirus by default, "desktop", or a theme Panero ships (Win11)
     const KConfigGroup look(krConfig ? KConfigGroup(krConfig, PaneroTheme::GROUP)
                                      : KConfigGroup(KSharedConfig::openConfig(), PaneroTheme::GROUP));
-    const QString chosen = look.readEntry("Icon Theme", QString());
-    if (!chosen.isEmpty() && iconThemeExists(chosen)) {
+    QString chosen = look.readEntry("Icon Theme", QString());
+    if (chosen.isEmpty())
+        chosen = defaultIconTheme();
+    if (chosen != QLatin1String("desktop") && iconThemeExists(chosen)) {
         theme = chosen;
         if (dark) {
             for (const QString &variant : {chosen + QStringLiteral("-Dark"), chosen + QStringLiteral("-dark")}) {
@@ -236,24 +335,10 @@ void PaneroAppearance::applyIconTheme(bool dark)
                 }
             }
         }
-    }
-    const bool themeIsDark = theme.contains(QLatin1String("dark"), Qt::CaseInsensitive);
-    if (dark != themeIsDark) {
-        QString counterpart = theme;
-        if (dark) {
-            counterpart.replace(QLatin1String("Light"), QLatin1String("Dark"));
-            counterpart.replace(QLatin1String("light"), QLatin1String("dark"));
-            if (counterpart == theme)
-                counterpart = theme + QStringLiteral("-dark");
-        } else {
-            counterpart.replace(QLatin1String("Dark"), QLatin1String("Light"));
-            counterpart.replace(QLatin1String("-dark"), QString());
-            counterpart.replace(QLatin1String("dark"), QLatin1String("light"));
-        }
-        if (iconThemeExists(counterpart))
-            theme = counterpart;
-        else if (iconThemeExists(dark ? QStringLiteral("breeze-dark") : QStringLiteral("breeze")))
-            theme = dark ? QStringLiteral("breeze-dark") : QStringLiteral("breeze");
+        if (PaneroIconThemes::isFileIconTheme(theme)) // Papirus: files only, the rest from the desktop
+            theme = PaneroIconThemes::fileIconLayer(theme, desktop);
+        else
+            theme = matchLightDark(theme, dark);
     }
     // Panero layers: "Panero Line" icons and recoloured folders (D-014)
     const bool line = look.readEntry("Icon Set", QString()) == QLatin1String("line");
@@ -268,7 +353,31 @@ void PaneroAppearance::applyIconTheme(bool dark)
     if (iconThemeExists(breeze))
         QIcon::setFallbackThemeName(breeze);
     qDebug() << "Panero appearance: dark =" << dark << "icon theme =" << QIcon::themeName()
-             << "style =" << (QApplication::style() ? QApplication::style()->objectName() : QString());
+             << "style =" << (QApplication::style() ? QApplication::style()->objectName() : QString())
+             << "font =" << QApplication::font().family() << QApplication::font().pointSizeF();
+}
+
+void PaneroAppearance::applyFont(bool paneroStyle)
+{
+    const KConfigGroup look(krConfig ? KConfigGroup(krConfig, PaneroTheme::GROUP)
+                                     : KConfigGroup(KSharedConfig::openConfig(), PaneroTheme::GROUP));
+    const bool useBundled = paneroStyle && !s_bundledFontFamily.isEmpty()
+        && look.readEntry("Font", QString()) != QLatin1String("desktop");
+    // the desktop's font (the platform theme's), also for its size
+    const QFont desktop = QFontDatabase::systemFont(QFontDatabase::GeneralFont);
+    if (useBundled) {
+        QFont font(s_bundledFontFamily);
+        if (desktop.pointSizeF() > 0)
+            font.setPointSizeF(desktop.pointSizeF());
+        else if (desktop.pixelSize() > 0)
+            font.setPixelSize(desktop.pixelSize());
+        if (QApplication::font() != font)
+            QApplication::setFont(font);
+        m_fontApplied = true;
+    } else if (m_fontApplied) {
+        QApplication::setFont(desktop);
+        m_fontApplied = false;
+    }
 }
 
 void PaneroAppearance::applyStyleSheet(bool paneroStyle)
@@ -314,8 +423,9 @@ void PaneroAppearance::apply()
             dark = QApplication::palette().color(QPalette::Window).lightness() < 128;
     }
 
+    m_inGuard = true; // (our own changes below are not a platform theme's)
     if (paneroStyle) {
-        if (!QApplication::style() || QApplication::style()->objectName().compare(QLatin1String("fusion"), Qt::CaseInsensitive) != 0)
+        if (!isFusion(QApplication::style()))
             QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
         QApplication::setPalette(paneroPalette(dark));
         m_applied = true;
@@ -326,8 +436,136 @@ void PaneroAppearance::apply()
         QApplication::setPalette(QApplication::style()->standardPalette());
         m_applied = false;
     }
+    applyFont(paneroStyle);
     applyStyleSheet(paneroStyle);
-    applyIconTheme(paneroStyle ? dark : QApplication::palette().color(QPalette::Window).lightness() < 128);
+    m_dark = paneroStyle ? dark : QApplication::palette().color(QPalette::Window).lightness() < 128;
+    applyIconTheme(m_dark);
+    m_inGuard = false;
+    rememberApplied(paneroStyle);
     PaneroTheme::invalidate();
     emit appearanceChanged();
+}
+
+void PaneroAppearance::rememberApplied(bool paneroStyle)
+{
+    m_appliedPalette = QApplication::palette();
+    m_appliedFont = QApplication::font();
+    m_appliedIconTheme = QIcon::themeName();
+    m_appliedFallbackTheme = QIcon::fallbackThemeName();
+    auto *app = qobject_cast<QApplication *>(QCoreApplication::instance());
+    m_appliedSheet = app ? app->styleSheet() : QString();
+    if (!paneroStyle || !app) {
+        m_guarding = false;
+        return;
+    }
+    if (!m_guarding) {
+        m_guarding = true;
+        static bool filterInstalled = false;
+        if (!filterInstalled) {
+            app->installEventFilter(this);
+            filterInstalled = true;
+        }
+        // a platform theme may apply its settings once the event loop runs (qt5ct
+        // does, with a queued call made when the application was created): check
+        // right after that, and once more a moment later
+        QMetaObject::invokeMethod(this, "guard", Qt::QueuedConnection);
+        QTimer::singleShot(1500, this, &PaneroAppearance::guard);
+    }
+}
+
+bool PaneroAppearance::eventFilter(QObject *watched, QEvent *event)
+{
+    if (m_guarding && !m_inGuard) {
+        switch (event->type()) {
+        case QEvent::ApplicationPaletteChange:
+        case QEvent::ApplicationFontChange:
+        case QEvent::ApplicationActivate: // back from the platform theme's settings (qt5ct)
+            if (watched == QCoreApplication::instance() && !m_guardTimer->isActive())
+                m_guardTimer->start();
+            break;
+        case QEvent::StyleChange:
+        case QEvent::ThemeChange:
+            if (watched->isWidgetType() && static_cast<QWidget *>(watched)->isWindow() && !m_guardTimer->isActive())
+                m_guardTimer->start();
+            break;
+        default:
+            break;
+        }
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+void PaneroAppearance::guard()
+{
+    auto *app = qobject_cast<QApplication *>(QCoreApplication::instance());
+    if (!m_guarding || m_inGuard || !app)
+        return;
+    QStringList changed;
+    const bool style = !isFusion(QApplication::style());
+    if (style)
+        changed << QStringLiteral("style");
+    const bool palette = QApplication::palette() != m_appliedPalette;
+    if (palette)
+        changed << QStringLiteral("palette");
+    const bool font = m_fontApplied && QApplication::font() != m_appliedFont;
+    if (font)
+        changed << QStringLiteral("font");
+    const QString iconTheme = QIcon::themeName();
+    const bool icons = iconTheme != m_appliedIconTheme || QIcon::fallbackThemeName() != m_appliedFallbackTheme;
+    if (icons)
+        changed << QStringLiteral("icon theme ") + iconTheme;
+    const bool sheet = app->styleSheet() != m_appliedSheet;
+    if (sheet)
+        changed << QStringLiteral("style sheet");
+    if (changed.isEmpty())
+        return;
+    // a platform theme that keeps changing it back: leave it alone for a while
+    if (!m_guardWindow.isValid() || m_guardWindow.elapsed() > 10000) {
+        m_guardWindow.start();
+        m_guardRounds = 0;
+    }
+    if (++m_guardRounds > 5) {
+        if (m_guardRounds == 6)
+            qWarning() << "Panero appearance: the platform theme keeps changing the look, not applied again for now";
+        return;
+    }
+    qDebug() << "Panero appearance: applied again after a platform theme change:" << changed.join(QStringLiteral(", "));
+    ++m_reapplied;
+    m_inGuard = true;
+    if (style)
+        QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+    if (palette || style)
+        QApplication::setPalette(m_appliedPalette);
+    if (font)
+        QApplication::setFont(m_appliedFont);
+    if (sheet || style) {
+        app->setStyleSheet(QString());
+        app->setStyleSheet(m_appliedSheet);
+    }
+    if (icons) {
+        // a new desktop icon theme (not one of Panero's layers) becomes the base
+        // of Panero's icons, as at start
+        if (!iconTheme.isEmpty() && !iconTheme.startsWith(QLatin1String("panero-")) && iconTheme != m_originalIconTheme
+            && iconTheme != m_appliedIconTheme) {
+            m_originalIconTheme = iconTheme;
+            applyIconTheme(m_dark);
+            m_appliedIconTheme = QIcon::themeName();
+            m_appliedFallbackTheme = QIcon::fallbackThemeName();
+        } else {
+            QIcon::setThemeName(m_appliedIconTheme);
+            if (!m_appliedFallbackTheme.isEmpty())
+                QIcon::setFallbackThemeName(m_appliedFallbackTheme);
+        }
+    }
+    m_inGuard = false;
+    // what Qt reports now (it may resolve the palette/font slightly differently)
+    m_appliedPalette = QApplication::palette();
+    m_appliedFont = m_fontApplied ? QApplication::font() : m_appliedFont;
+    m_appliedSheet = app->styleSheet();
+    qDebug() << "Panero appearance: now icon theme =" << QIcon::themeName() << "font =" << QApplication::font().family()
+             << "window colour =" << QApplication::palette().color(QPalette::Window).name()
+             << "fusion =" << isFusion(QApplication::style());
+    PaneroTheme::invalidate();
+    if (icons || palette || style)
+        emit appearanceChanged();
 }

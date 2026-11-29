@@ -101,7 +101,8 @@ Copyright: 2013-2022 Cole Bemis (portions, as part of Feather)
  2026 Panero contributors (selection, colours, mapping)
 License: ISC
 Comment: Lucide icons (lucide-static 0.460.0, https://lucide.dev), recoloured
- for light/dark and renamed to freedesktop icon names (see map.txt).
+ for light/dark and renamed to freedesktop icon names (see map.txt); the
+ panero-* icons are drawn by Panero contributors in the same style.
 
 Files: dev/rclone/COPYING
 Copyright: 2012 Nick Craig-Wood

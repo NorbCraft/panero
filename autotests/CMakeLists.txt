@@ -25,7 +25,7 @@ target_include_directories(paneropathstest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel
 
 ecm_add_test(paneroportaldragtest.cpp ../app/Panel/paneroportaldrag.cpp
     TEST_NAME paneroportaldragtest
-    LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus)
+    LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus Qt5::Concurrent)
 target_include_directories(paneroportaldragtest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel)
 
 if(NOT WIN32) # Cloud is not offered on Windows (rclone mount needs FUSE)
@@ -88,3 +88,28 @@ ecm_add_test(percentalsplittertest.cpp ../app/Dialogs/percentalsplitter.cpp
     TEST_NAME percentalsplittertest
     LINK_LIBRARIES Qt5::Test Qt5::Widgets)
 target_include_directories(percentalsplittertest PRIVATE ${CMAKE_SOURCE_DIR}/app/Dialogs)
+
+# Panero's look (D-024): file icon layer (Papirus), default icon theme, bundled
+# font, and the guard against Qt platform themes (qt5ct) changing the look.
+ecm_add_test(paneroappearancetest.cpp ../app/Panel/paneroappearance.cpp ../app/Panel/panerotheme.cpp
+    ../app/Panel/paneroiconthemes.cpp
+    TEST_NAME paneroappearancetest
+    LINK_LIBRARIES Qt5::Test Qt5::Widgets Qt5::DBus KF5::ConfigCore KF5::I18n)
+target_include_directories(paneroappearancetest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel ${CMAKE_SOURCE_DIR}/app)
+if(PANERO_FONTS_DIR)
+    target_compile_definitions(paneroappearancetest PRIVATE PANERO_TEST_FONTS_DIR="${PANERO_FONTS_DIR}")
+endif()
+
+# What's New (D-024): version order, sections of app/panero-whatsnew.md, shown only after an update.
+ecm_add_test(panerowhatsnewtest.cpp ../app/Help/panerowhatsnewnotes.cpp
+    TEST_NAME panerowhatsnewtest
+    LINK_LIBRARIES Qt5::Test Qt5::Core)
+target_include_directories(panerowhatsnewtest PRIVATE ${CMAKE_SOURCE_DIR}/app/Help)
+target_compile_definitions(panerowhatsnewtest PRIVATE PANERO_WHATSNEW_FILE="${CMAKE_SOURCE_DIR}/app/panero-whatsnew.md")
+
+# Settings export / import (D-024): archive content and the checks of an import
+# (path traversal, absolute paths, links, unexpected names). Temporary folders only.
+ecm_add_test(panerosettingsarchivetest.cpp ../app/Help/panerosettingsarchive.cpp
+    TEST_NAME panerosettingsarchivetest
+    LINK_LIBRARIES Qt5::Test Qt5::Core KF5::Archive KF5::I18n)
+target_include_directories(panerosettingsarchivetest PRIVATE ${CMAKE_SOURCE_DIR}/app/Help)

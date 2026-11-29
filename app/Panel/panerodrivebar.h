@@ -77,8 +77,15 @@ class PaneroDriveBar : public QWidget
 public:
     explicit PaneroDriveBar(ListPanel *panel);
     static bool enabledInSettings();
-    /// "short": letter only (Windows) / icon only (Linux); else icon and name
-    static bool shortLabelsInSettings();
+    /// Settings > Drives & cloud (D-024): icon size 16 (small), 22 (medium,
+    /// default) or 32 (large) ("Drive Button Icon Size")
+    static int iconSizeInSettings();
+    /// "icon" (icon only), "short" (short name), "beside" (name beside the
+    /// icon, default) or "under" (name under the icon) ("Drive Button Text")
+    static QString textInSettings();
+    /// the short name of a drive: "C:" on Windows, otherwise the first word of
+    /// its name (at most 10 characters)
+    static QString shortName(const PaneroDrive &drive);
 
 public slots:
     void setCurrentUrl(const QUrl &url);

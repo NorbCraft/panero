@@ -28,3 +28,19 @@ panero: spelling-error-in-binary Entrys Entries [usr/bin/panero]
 panero: statically-linked-binary [usr/lib/x86_64-linux-gnu/libexec/panero/rclone]
 panero: spelling-error-in-binary * [usr/lib/x86_64-linux-gnu/libexec/panero/rclone]
 panero: extra-license-file [usr/share/doc/panero/rclone/COPYING]
+
+# The Inter typeface (D-024) is Panero's own application font: Panero loads it
+# from its data directory (QFontDatabase::addApplicationFont); it is not
+# installed for the rest of the system, so it is neither in a font package nor
+# in /usr/share/fonts.
+panero: font-in-non-font-package [usr/share/panero/fonts/*]
+panero: font-outside-font-dir [usr/share/panero/fonts/*]
+
+# The licenses of the bundled Papirus and Win11 icon themes and of Inter, next
+# to their origin notes (owner requirement: license texts in the installed
+# package); debian/copyright refers to them as usual.
+panero: extra-license-file [usr/share/doc/panero/inter-font/LICENSE.txt.gz]
+panero: extra-license-file [usr/share/doc/panero/papirus-icon-theme/COPYING.gz]
+panero: extra-license-file [usr/share/doc/panero/win11-icon-theme/COPYING.gz]
+panero: extra-license-file [usr/share/panero/icons/Win11/COPYING]
+panero: extra-license-file [usr/share/panero/icons/Win11-dark/COPYING]

@@ -9,16 +9,28 @@ specific to Panero.
 
 - **Toolbar** (one row, icons only): sidebar button (wide, far left), Up, Home,
   Refresh, Compare, Pack, Unpack, Search, Trash, Hidden Files, Details |
-  Thumbnails, and at the right edge **Quick Settings** (cogwheel) and **Menu**
-  (☰). Right-click the toolbar to change the icon size or show text; one setting
+  Thumbnails, **One Panel**, then **Quick View** (an eye in a panel,
+  **Ctrl+Q**, previews the file under the cursor). At the right edge are
+  **Quick Settings** (cogwheel) and **Menu** (☰). Right-click the toolbar
+  to change the icon size or show text. One setting
   changes all buttons. To move the toolbar, uncheck *Lock Toolbar Positions* in
   that menu and drag the dotted grip.
 - **Menu** (☰) holds all menus (File, Edit, Go, View, ..., Help). If you prefer
   the classic menu bar (Alt+letter navigation), choose **Menus: Menu bar** in
   Settings > Appearance.
 - The window title shows the active panel's folder ("Projects — Panero").
-- The **tab bar** appears when a panel has two or more tabs; the new-tab button
-  sits next to the path.
+- **Tabs** sit at the top of each panel and are always shown, also with one
+  tab. **+** right after the last tab (or a double click on the free space
+  next to the tabs) opens a new tab, **Ctrl+T** a copy of the current one; a
+  **middle click** on a tab
+  closes it; right-click a tab for its menu. Tabs at the bottom, or only from
+  the second tab on: Settings > Advanced > Panel > Tabs.
+- **The other panel's folder**: the arrow button in each path bar shows the
+  other panel's folder in this panel (**Ctrl+=**); right-click it (or use its
+  small menu) to show this folder in the other panel (**Ctrl+Shift+=**).
+  **Ctrl+Left** / **Ctrl+Right** open the folder under the cursor in the left
+  / right panel, as in Total Commander (towards the other panel: there;
+  towards the panel's own side: here).
 - Each panel is a rounded card; the **active panel** has a coloured outline and
   a coloured bottom row (selection count and free space). Next to the path, the
   **drive button** ("System (/)", USB sticks, network locations) opens the list
@@ -34,8 +46,21 @@ specific to Panero.
   Network Locations and Open Network Path...). A click opens the drive in
   that panel; the drive the panel is on is highlighted. Right-click: Open in
   Other Panel, Safely Remove / Eject, Hide This Button, Show Hidden Buttons.
+  Settings > Drives & Cloud sets their **icon size** (small 16 px, medium
+  22 px, large 32 px) and **text** (icon only, short name, name beside or
+  under the icon); the full name is always in the tooltip.
 - Column headers: **^** sorted ascending (A to Z, small to large, old to new),
   **v** descending; click a header to sort or to turn the order round.
+- **Sort button** (arrow with lines, in each panel's path row; also *Sort By*
+  in the empty-space menu): Name, Extension, Size, Modified or Type,
+  Ascending or Descending, and **Folders First**. It works in every view, also
+  in Thumbnails, which have no column headers; a choice acts like a click on
+  the column header.
+- **Function-key bar** at the bottom: each key shows an icon, the word and its
+  key (*Copy F5*): Rename F2, View F3, Edit F4, Copy F5, Move F6, New Folder
+  F7, Trash F8, Terminal F9. There is no Quit key (close the window; F10 still
+  quits). In a narrow window the keys drop the key names first, then the
+  icons. Settings > Show FN Keys Bar hides it.
 - **Copying, moving and deleting** show their progress in the bottom row of the
   panel that receives the files ("Copying photo.jpg to Projects — 45 %"), with
   a button for the details window and a Cancel button.
@@ -65,8 +90,9 @@ specific to Panero.
 |---|---|
 | short right-click on a file | toggles its mark |
 | **hold** the right button ~0.6 s on a file | a small pie next to the pointer fills up, then the normal context menu opens (Open With, Properties, service menus, ...). If files are marked, the menu works on the marked files and says "Marked: N items" at the top. Marks are not changed. |
-| hold on empty space or on ".." | opens the folder menu (Create New, Paste) |
-| context menu extras | **Copy Path** (full path of the files, or of the folder on empty space) and **Open Terminal Here**; installed service menus that also copy the path are not shown twice |
+| hold on empty space or on ".." | opens the folder menu: New Folder, New Text File, Paste, Copy Path, Show Hidden Files, **Sort By**, Open Terminal Here (in the Trash also Empty Trash) |
+| menu on files | Open (**Run** only for programs), Open in New Tab (folders), Open With; **Copy to Other Panel** (F5), **Move to Other Panel** (F6), Rename (F2); Cut, Copy, Paste, **Copy Path**; **Compress...** (an archive next to the files) and **Extract Here** (archives); **Move to Trash**; the cloud entries; Send by Email (only when your mail program is one Panero can start: Thunderbird, KMail or Evolution); User Actions (once you have some); installed service menus; **Open Terminal Here**; Properties. Files in the Trash have **Restore** first. |
+| what is not in the menu | **Delete** (permanently): press **Shift+Del** (or Ctrl+Del; with *Move to Trash* switched off in Settings, these move to the Trash instead), which asks first; the Preview submenu (Quick View, Ctrl+Q, shows the file); the link commands (**File > Links**: New Symlink, New Hardlink, Redirect Link); KDE's *Activities* outside a Plasma session; service menus that only copy the path (Panero has its own) |
 | right-click a **column header** | immediately opens the column chooser (show/hide columns such as Ext, Type, Owner) |
 | Menu key or **Shift+F10** | context menu from the keyboard |
 
@@ -74,6 +100,27 @@ To use the original Krusader way instead (left click selects, Ctrl+click adds),
 choose **Selection: Krusader** in **Settings > Mouse & Keys**. The hold time and
 more modes (Konqueror, Total Commander, custom) are in **Settings > Advanced >
 Panel > Selection Mode**.
+
+## One panel
+
+**One Panel** on the toolbar (also **View > One Panel**, **Ctrl+Alt+O**, and a
+page of the first-start assistant) shows one file list instead of two; Panero
+remembers the choice.
+
+- The panel you were working in stays; the other one (with its tabs and drive
+  buttons) is hidden, not closed: switching back shows it unchanged. Tab does
+  nothing while only one panel is shown.
+- The function-key bar becomes **Rename F2 · Edit F4 · Copy · Cut · Paste**
+  (the clipboard, Ctrl+C/X/V) **· New Folder F7 · Trash F8 · Terminal F9 ·
+  Quick View** (Ctrl+Q).
+- **Quick View** shows the file under the cursor **beside the list** (the
+  window is split while it is on); off again, the window has one panel.
+- **F5 / F6** (Copy / Move to Folder...) ask where to: type a folder (with
+  completion and a browse button) or pick one of your **pinned** folders, the
+  **recent** ones (the last folders used here, the hidden panel's folder and
+  the folders you visited) or the usual folders (Documents, Downloads, ...).
+  A click puts the folder into the field, a double click copies at once.
+- Pack and Unpack suggest the current folder.
 
 ## Folder tree and pins
 
@@ -148,7 +195,9 @@ Multi Rename). The patterns are Total Commander's:
 - **Ctrl+mouse wheel**: in Details, zooming in switches to Thumbnails; there it
   makes the tiles bigger or smaller; zooming out of the smallest tiles returns
   to Details. The Details | Thumbnails button follows.
-- **Hidden Files** in the toolbar (Alt+.) shows or hides dot files.
+- **Hidden Files** in the toolbar (Alt+.) shows or hides dot files. Shown
+  hidden files and folders are drawn faded (name and icon at about 60 %) in
+  every view, unless they are marked.
 - **Trash** in the toolbar opens a menu: **Open Trash** (shows it in the active
   panel, where files can be restored) or **Empty Trash** (asks first).
 
@@ -159,12 +208,14 @@ menu) is a short popup; every change applies at once:
 
 - **Light / Dark / System** (System follows the desktop's light/dark setting;
   only Panero is affected).
-- **Icons** (Linux): the desktop's icon theme or **Windows 11** (the Win11 icon
-  theme, shipped with Panero). Choosing an icon theme shows its own folder
-  colour; a colour can be picked again in Settings > Appearance.
+- **Icons** (Linux): **Papirus** (the default, shipped with Panero), the
+  desktop's icon theme or **Windows 11** (the Win11 icon theme, also shipped).
+  They change the icons of files, folders and drives; with Papirus, the other
+  icons stay the desktop's. Light and dark follow Panero's look. Choosing an
+  icon theme shows its own folder colour; a colour can be picked again in
+  Settings > Appearance.
 - **Density**: Compact / Comfortable / Spacious.
-- **Hidden files**, **Drive buttons**, **Cloud section**, **Thumbnails**
-  (previews instead of icons in the Details view).
+- **Hidden files**, **Drive buttons**, **Cloud section**.
 - A look change shows **Restart** in the popup; folders and tabs are kept.
 - **All Settings...** opens the Settings window at Appearance.
 
@@ -172,13 +223,18 @@ menu) is a short popup; every change applies at once:
 first:
 
 - **Appearance**: light/dark, Panero's look (unchecked: the plain system style
-  like Krusader), toolbar icons (system or **Panero Line**), icon theme,
+  like Krusader), the **font** (Inter, shipped with Panero and used by default
+  with Panero's look, or the desktop's font), toolbar icons (system or
+  **Panero Line**), icon theme,
   folder colour, menu button or classic menu bar, and the file list colours
   separately for light and dark: both stripes, marked text and background
   (or *Transparent*: marked files only by their red text), cursor fill
   (*Transparent* by default: frame only) and frame, and the **active panel and
   selection** colour (also the current folder in the tree). "Use the classic
-  Krusader color settings" switches to Advanced > Colors.
+  Krusader color settings" switches to Advanced > Colors. Panero's look is the
+  same on every distribution: if a Qt platform theme (for example qt5ct on
+  Linux Mint) changes Panero's colours, font, icons or style, Panero puts its
+  own back. Unchecking Panero's look leaves it to the desktop.
 - **Panels**: density, row height (16–48 px, rows never cut text off), icon
   size, alternating rows, check badge on marked files, hidden files,
   thumbnails in the Details view.
@@ -196,8 +252,8 @@ Changing the look, icons or folder colour asks to **restart** Panero.
 **Restore Defaults** resets the page shown.
 
 **First-start assistant**: new users choose the look, drive buttons, the Cloud
-section and the mouse selection before the window opens; **Help > First-Start
-Assistant** shows it again.
+section, **one or two panels** and the mouse selection before the window
+opens; **Help > First-Start Assistant** shows it again.
 
 **Pinned folders = bookmarks**: Krusader's bookmarks are copied into the
 Pinned list once (the bookmarks file is kept, with a backup
@@ -312,6 +368,40 @@ KDiff3 compares text; for binary formats (CAD, images, archives) it can only
 show that files differ. *Compare Folders* (Edit menu) and the *Synchronizer*
 (Tools) are different features and compare names, sizes and dates.
 
+## Help menu
+
+- **Keyboard Shortcuts (F1)** lists every shortcut of the window (panels
+  included), grouped by menu. Type into the filter to find a command or a key
+  ("copy", "Ctrl+T"). **Change Shortcuts...** opens the shortcut editor; the
+  list follows your changes. The KDE handbook is still in the Help menu, now
+  without a key.
+- **What's New** shows the changes of each version. It also opens once by
+  itself after Panero was updated (not on the very first start, when the
+  first-start assistant runs).
+- **Report a Problem...** shows information about your system (Panero, Qt and
+  KDE Frameworks versions, distribution, desktop, style, icons, font) and the
+  last few hundred messages Panero printed. Your home folder is written as `~`.
+  **Copy** puts the text on the clipboard, **Open the Issue Page** opens the
+  form on GitHub in your browser: describe what happened and paste the text.
+  Nothing is sent automatically; read the text first and remove anything you
+  do not want to share.
+
+## Moving settings to another computer
+
+**Settings > Export Settings...** saves Panero's settings in one file
+(`panero-settings-<date>.tar.gz`): the settings (`panerorc`), toolbar, menus
+and keyboard shortcuts, bookmarks and user actions. **Cloud drives are not
+included** (no accounts, keys or offline copies): add them again after an
+import with the **+** next to Cloud in the sidebar.
+
+**Settings > Import Settings...** (Linux) checks the file first: it must be a
+Panero export and may contain only these settings files, otherwise nothing is
+imported. Panero then lists what will be replaced and **restarts**: it closes
+(folders and tabs are saved first), keeps each current file as
+`<name>.before-import`, copies the imported files into place and starts
+again. Other files are not changed. To undo an import, close Panero and
+rename the `.before-import` files back.
+
 ## Coming from Krusader
 
 On the first start Panero offers to copy your Krusader settings, bookmarks and
@@ -328,10 +418,13 @@ installed side by side.
 - Toolbar/menu customisations: `~/.local/share/kxmlgui5/panero/` (when a new
   version changes the toolbar, an older file is saved as `paneroui.rc.bak` and
   only your shortcuts are kept)
+- Backups made by Settings > Import Settings: `<name>.before-import` next to
+  each replaced file
 
 ## Updates
 
 Panero does not update itself and adds no software source. New versions are
 published at <https://github.com/NorbCraft/panero/releases>: download the
 newer `.deb` and open it (or `sudo apt install ./panero_<version>_amd64.deb`).
-Your settings are kept.
+Your settings are kept, and **What's New** (Help menu) opens once to show
+what changed.

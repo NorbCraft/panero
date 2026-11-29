@@ -48,6 +48,8 @@ public:
     QAction *actCreateChecksum, *actMatchChecksum;
     QAction *actCopy, *actCut, *actPaste;
     QAction *actHistoryBackward, *actHistoryForward, *actDirUp, *actRoot, *actHome, *actCdToOther;
+    /// this panel's folder in the other panel (D-024, Ctrl+Shift+=)
+    QAction *actSendToOther;
     QAction *actSyncBrowse, *actCancelRefresh;
 
     QHash<int/*id*/, QAction *> setViewActions;

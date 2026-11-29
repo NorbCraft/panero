@@ -77,9 +77,14 @@ void fillThemeCombo(QComboBox *combo)
 
 bool fillIconThemeCombo(QComboBox *combo)
 {
-    combo->addItem(i18n("The desktop's icon theme"), QString());
 #ifndef Q_OS_WIN
-    // icon theme for files and folders: the desktop's, or one Panero ships (D-020)
+    // icon theme for files and folders: Papirus (Panero's default, D-024), the
+    // desktop's, or another one Panero ships (D-020)
+    if (PaneroAppearance::iconThemeExists(QStringLiteral("Papirus")))
+        combo->addItem(i18n("Papirus (Panero's icons)"), QStringLiteral("Papirus"));
+#endif
+    combo->addItem(i18n("The desktop's icon theme"), QStringLiteral("desktop"));
+#ifndef Q_OS_WIN
     for (const QString &dir : QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("panero/icons"),
                                                          QStandardPaths::LocateDirectory)) {
         if (QFileInfo::exists(dir + QStringLiteral("/Win11/index.theme")) && combo->findData(QStringLiteral("Win11")) < 0)
@@ -88,6 +93,17 @@ bool fillIconThemeCombo(QComboBox *combo)
 #endif
     combo->setToolTip(i18n("Icons of files, folders and drives. The dark variant is used with the dark look. "
                            "Choosing a theme shows its own folder colour."));
+    return combo->count() > 1;
+}
+
+bool fillFontCombo(QComboBox *combo)
+{
+    const QString inter = PaneroAppearance::bundledFontFamily();
+    if (!inter.isEmpty())
+        combo->addItem(i18nc("%1 is a font name", "%1 (Panero's font)", inter), QString());
+    combo->addItem(i18n("The desktop's font"), QStringLiteral("desktop"));
+    combo->setToolTip(i18n("The font of menus, dialogs and the file lists while Panero's look is on. "
+                           "A file list font set in Advanced > Panel is kept."));
     return combo->count() > 1;
 }
 
@@ -210,7 +226,13 @@ QString iconSet()
 
 QString iconTheme()
 {
-    return look().readEntry("Icon Theme", QString());
+    const QString stored = look().readEntry("Icon Theme", QString());
+    return stored.isEmpty() ? PaneroAppearance::defaultIconTheme() : stored;
+}
+
+QString font()
+{
+    return look().readEntry("Font", QString());
 }
 
 QString storedFolderColor()
@@ -294,14 +316,24 @@ void setIconSet(const QString &set)
 void setIconTheme(const QString &value)
 {
     KConfigGroup g = look();
-    if (value == g.readEntry("Icon Theme", QString()))
+    if (value == iconTheme())
         return;
+    // stored explicitly (also "desktop"): an empty entry means Panero's default
     if (value.isEmpty())
         g.deleteEntry("Icon Theme");
     else
         g.writeEntry("Icon Theme", value);
     // a new icon theme shows its own folders; a colour can be picked afterwards
     g.writeEntry("Folder Color", QString());
+}
+
+void setFont(const QString &value)
+{
+    KConfigGroup g = look();
+    if (value.isEmpty())
+        g.deleteEntry("Font");
+    else
+        g.writeEntry("Font", value);
 }
 
 void setStoredFolderColor(const QString &value)
@@ -401,7 +433,7 @@ void recreatePanels()
 QString restartSignature()
 {
     return QStringList({QString::number(theme()), paneroStyle() ? QStringLiteral("1") : QStringLiteral("0"), iconSet(), iconTheme(),
-                        storedFolderColor()})
+                        storedFolderColor(), font()})
         .join(QLatin1Char('|'));
 }
 

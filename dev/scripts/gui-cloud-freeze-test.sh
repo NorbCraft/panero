@@ -40,14 +40,15 @@ dbus-run-session -- bash -c '
     -ex run -ex "echo \n===MAIN THREAD===\n" -ex "thread 1" -ex "bt 60" -ex kill --args "$0" --left="$1" --right="$1"' \
   "$STAGE/usr/bin/panero" "$DEVHOME" >"$OUT/gdb.log" 2>&1 & DPID=$!
 sleep 10
-PAN=$(pgrep -f "^$STAGE/usr/bin/panero" | head -1)
+GDB=$(pgrep -P "$DPID" -x gdb)
+PAN=$(pgrep -P "$GDB" -x panero)
 echo "panero pid $PAN"
 eval $("$ROOT/dev/scripts/xwin.sh")
 import -window root "$OUT/01-start.png"
 xdotool mousemove $((X+66)) $((Y+249)) click 1
 for i in $(seq 1 40); do mountpoint -q "$MNT" && break; sleep 0.5; done
 sleep 4
-RC=$(pgrep -f "rclone.*mount.*TestDrive" | head -1)
+RC=$(pgrep -P "$PAN" -f "rclone.*mount.* $MNT( |$)" | head -1)
 echo "rclone pid $RC"
 if [[ -z "$RC" ]]; then
   echo "FAIL  the stand-in drive did not mount (see $OUT)"

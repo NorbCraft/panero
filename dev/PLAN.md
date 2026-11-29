@@ -388,7 +388,7 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - Needs the owner's PC: OneDrive names/icons, real download/free-up after
   the pin actions, the icon fix on his C:\, Google Drive detection.
 
-## Phase 17 — Preview 13 (owner decisions D-022)
+## Phase 17 — Preview 13 (owner decisions D-022; done)
 
 - [x] Windows VM over SSH (key ~/.ssh/panero-vm_ed25519 on the host, setup
       script ~/VM-Share/setup-panero-ssh.ps1 run by the owner); MSYS2,
@@ -419,7 +419,9 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Owner additions: finer thumbnail zoom steps; image viewer plan
       (dev/IMAGE-VIEWER-PLAN.md workbook; decision page for the brief in
       ~/Projects/panero-image-viewer-handoff, published after the release).
-- [ ] Release v0.1.0-preview.13 (Linux + Windows round).
+- [x] Release v0.1.0-preview.13 (Linux + Windows round): PR #20, tag on
+      3c882dd80, release run 45587307079 (Windows GUI job re-run once: a
+      Quick View timing flake, the test now waits up to 6 s).
 
 ## Phase 18 — Panero Image Viewer (D-023; branch feature/image-viewer)
 
@@ -440,3 +442,29 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
 - [ ] M7 Paste Previous Edit.
 - [ ] M9b Packaging; release 0.3.0.
 - [ ] M10 Photo view.
+
+## Phase 19 — Panero 0.1.1 (D-024; Linux only; branch feature/0.1.1)
+
+- [x] Fixes: cloud reconnect at start (gui-cloud-restart-test.sh); Quick
+      View local cloud files (cache check, unit test); panel frame (property
+      + :!active); full path; Thumbnails switch removed; dialog border;
+      portal drag asynchronous + logged (Zen reported URL only, see release notes).
+- [x] Look: Inter bundled; Papirus bundled (trimmed, pinned) as default;
+      re-apply against platform themes. (merged)
+- [x] Tabs on top; other-panel folder button and keys; Quick View icon;
+      drive button size/text; hidden files faded. (feature/0.1.1-look)
+- [x] Right-click menu; one-panel mode with its bar; F-key bar B (icons, no
+      Quit); Sort button. (merged)
+- [x] F1 overview + What's New; Report a Problem; settings export/import.
+      (merged) — no apt repository (D-025).
+- [x] Merge the three helper branches into feature/0.1.1 (layout version 36).
+- [x] Staged Linux build, CTest, Xvfb, cloud security and Linux CI passed.
+- [x] Delete + Enter moves the file to the Trash in Details and Thumbnails
+      (D-025). Shift+Del still asks before deleting permanently.
+- [~] Linux-only release workflow for 0.1.1, with Windows opt-in for manual
+      runs. Build-only validation pending.
+- [x] Build, verify and copy `panero_0.1.1~test.1-1_amd64.deb` to Downloads.
+- [x] Owner tested the candidate and authorized publishing 0.1.1.
+- [~] Release 0.1.1. Version and notes prepared, package verification pending.
+
+**Continue with `dev/handoff/NEXT-STEPS-0.1.1.md`** (step-by-step).

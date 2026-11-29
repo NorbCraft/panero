@@ -14,6 +14,7 @@
 #include <QPair>
 #include <QDir>
 #include <QDebug>
+#include <QStandardPaths>
 // QtGui
 #include <QPainter>
 #include <QPixmap>
@@ -108,6 +109,16 @@ static inline IconSearchResult searchIcon(const QString& iconName, QStringList t
         // current theme has the icon - load seamlessly
         return IconSearchResult(QIcon::fromTheme(iconName), QString());
     } else {
+        // Panero's own controls need their artwork with either toolbar icon set.
+        if (iconName.startsWith(QLatin1String("panero-"))) {
+            const QString variant = Icon::isLightWindowThemeActive() ? QStringLiteral("light") : QStringLiteral("dark");
+            const QString path = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+                QStringLiteral("panero/icons/panero-line/%1/%2.svg").arg(variant, iconName));
+            if (!path.isEmpty()) {
+                return IconSearchResult(QIcon(path), QString());
+            }
+        }
+
         // search the icon in fallback themes (Breeze / Breeze Dark matching the window
         // theme) before KIconLoader: off Plasma, KIconLoader uses light Breeze icons,
         // which are invisible in a dark Panero window
@@ -232,14 +243,16 @@ QPixmap IconEngine::pixmap(const QSize &size, QIcon::Mode mode, QIcon::State sta
 {
     static QCache<IconCacheKey, QPixmap> cache(cacheSize);
     static QString cachedTheme;
+    static bool cachedLight = true;
 
     QString systemTheme = QIcon::themeName();
+    const bool light = Icon::isLightWindowThemeActive();
 
     // [WORKAROUND] If system theme is Breeze, pick light or dark variant of the theme explicitly
     // This type of selection works implicitly when QIcon::fromTheme is used,
     // however after QIcon::setThemeName it stops working for unknown reason.
     if (systemTheme == "breeze" || systemTheme == "breeze-dark") {
-        const QString pickedSystemTheme(Icon::isLightWindowThemeActive() ? "breeze" : "breeze-dark");
+        const QString pickedSystemTheme(light ? "breeze" : "breeze-dark");
         if (systemTheme != pickedSystemTheme) {
             qDebug() << "System icon theme variant changed:" << systemTheme << "->" << pickedSystemTheme;
             systemTheme = pickedSystemTheme;
@@ -247,14 +260,15 @@ QPixmap IconEngine::pixmap(const QSize &size, QIcon::Mode mode, QIcon::State sta
         }
     }
 
-    // invalidate cache if system theme is changed
-    if (cachedTheme != systemTheme) {
-        if (!cachedTheme.isEmpty()) {
+    // A palette change can affect Panero's own icons even with the same theme.
+    if (cachedTheme != systemTheme || cachedLight != light) {
+        if (cachedTheme != systemTheme && !cachedTheme.isEmpty()) {
             qDebug() << "System icon theme changed:" << cachedTheme << "->" << systemTheme;
         }
 
         cache.clear();
         cachedTheme = systemTheme;
+        cachedLight = light;
     }
 
     // an empty icon name is a special case - we don't apply any fallback

@@ -28,7 +28,7 @@
 #include <KCoreAddons/KPluginMetaData>
 #include <kio_version.h>
 
-#include "krpreviewpopup.h"
+#include "panerosortmenu.h"
 #include "listpanel.h"
 #include "listpanelactions.h"
 #include "panelfunc.h"
@@ -48,12 +48,14 @@
 #include "../FileSystem/krtrashhandler.h"
 #include "../MountMan/kmountman.h"
 #include "../krglobal.h"
+#include "../kractions.h"
+#include <QMimeDatabase>
+#include <QMimeType>
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE)
 #include "../Cloud/panerocloud.h"
 #include "../Cloud/panerooffline.h"
 #else
 #include "../FileSystem/panerocloudfiles.h"
-#include "../kractions.h"
 #include "panerowinshellmenu.h"
 #include <QCursor>
 #include <QDir>
@@ -107,8 +109,95 @@ void PanelContextMenu::addCompressAndExtractPluginActions()
 }
 #endif
 
+namespace
+{
+/// Panero (D-024): "Run" only for programs - files on Windows drives and cloud
+/// mounts often carry the executable bit without being programs
+bool isProgram(FileItem *file)
+{
+    if (file->isDir() || !file->isExecutable())
+        return false;
+    const QMimeType mime = QMimeDatabase().mimeTypeForName(file->getMime());
+    if (!mime.isValid())
+        return false;
+    static const char *const programTypes[] = {"application/x-executable", "application/x-pie-executable",
+                                                "application/x-sharedlib", "application/x-shellscript",
+                                                "application/vnd.appimage", "application/x-ms-dos-executable",
+                                                "application/x-msdownload", "application/x-msi", "application/x-bat"};
+    for (const char *type : programTypes) {
+        if (mime.inherits(QLatin1String(type)))
+            return true;
+    }
+    return false;
+}
+
+/// Panero (D-024): "Send by Email" only with a mail program Panero can start that
+/// is also the desktop's mail application (mailto: handler)
+bool mailClientRegistered()
+{
+    if (!KrServices::supportedTools().contains(QStringLiteral("MAIL")))
+        return false;
+#if !defined(Q_OS_WIN) && KSERVICE_VERSION >= QT_VERSION_CHECK(5, 68, 0)
+    const KService::Ptr mailer = KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/mailto"));
+    if (!mailer)
+        return false;
+    const QString program = (mailer->exec() + QLatin1Char(' ') + mailer->desktopEntryName()).toLower();
+    return program.contains(QLatin1String("thunderbird")) || program.contains(QLatin1String("kmail"))
+        || program.contains(QLatin1String("evolution"));
+#else
+    return true;
+#endif
+}
+
+/// KDE Plasma session (its Activities exist only there)
+bool isPlasmaSession()
+{
+    const QStringList desktops = QString::fromLocal8Bit(qgetenv("XDG_CURRENT_DESKTOP")).split(QLatin1Char(':'));
+    for (const QString &desktop : desktops) {
+        if (desktop.trimmed().compare(QLatin1String("KDE"), Qt::CaseInsensitive) == 0)
+            return true;
+    }
+    return qgetenv("KDE_FULL_SESSION") == "true";
+}
+
+/// Panero (D-024): the shown entries, for GUI tests (PANERO_UI_TRACE)
+QStringList menuEntries(const QMenu *menu)
+{
+    QStringList entries;
+    for (QAction *a : menu->actions()) {
+        if (!a->isVisible())
+            continue;
+        if (a->isSeparator()) {
+            if (!entries.isEmpty() && entries.last() != QLatin1String("---"))
+                entries << QStringLiteral("---");
+            continue;
+        }
+        QString text = a->text();
+        text.remove(QLatin1Char('&'));
+        if (a->menu())
+            text += QStringLiteral(" >[") + menuEntries(a->menu()).join(QLatin1Char(',')) + QLatin1Char(']');
+        if (a->isCheckable())
+            text += a->isChecked() ? QStringLiteral(" (on)") : QStringLiteral(" (off)");
+        entries << text;
+    }
+    while (!entries.isEmpty() && entries.last() == QLatin1String("---"))
+        entries.removeLast();
+    return entries;
+}
+} // namespace
+
 PanelContextMenu::PanelContextMenu(KrPanel *krPanel, bool background, QWidget *parent)
     : QMenu(parent), panel(krPanel)
+{
+    buildMenu(background);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        fprintf(stderr, "ui: menu %s: %s\n", _items.isEmpty() ? "background" : "file",
+                menuEntries(this).join(QLatin1Char('|')).toLocal8Bit().constData());
+        fflush(stderr);
+    }
+}
+
+void PanelContextMenu::buildMenu(bool background)
 {
     // selected file names: the marked files, or the current file if nothing is marked.
     // The background (empty space) menu never targets files, even if some are marked.
@@ -132,13 +221,13 @@ PanelContextMenu::PanelContextMenu(KrPanel *krPanel, bool background, QWidget *p
     }
 
     if (files.empty()) {
-        addCreateNewMenu();
-        addSeparator();
+        // Panero (D-024): the empty-space menu: new folder/file, paste, hidden files, sorting
         addEmptyMenuEntries();
         return;
     }
 
     const bool multipleSelections = files.size() > 1;
+    ListPanelActions *panelActions = panel->gui->actions();
 
     // Panero: state the actual target set when it comes from the marks, so a
     // menu opened on an unmarked row never silently acts on other (marked) files.
@@ -155,8 +244,14 @@ PanelContextMenu::PanelContextMenu(KrPanel *krPanel, bool background, QWidget *p
     }
     const bool inTrash = protocols.contains("trash");
     const bool trashOnly = inTrash && protocols.count() == 1;
+    const bool localFiles = panel->func->files()->isLocal();
 
     FileItem *file = files.first();
+
+    // --------- trash: Restore first, as in the desktop's Trash
+    if (trashOnly) {
+        addAction(Icon("edit-undo"), i18n("Restore"))->setData(QVariant(RESTORE_TRASHED_FILE_ID));
+    }
 
     // ------------ the OPEN/BROWSE option - open preferred service
 
@@ -165,12 +260,12 @@ PanelContextMenu::PanelContextMenu(KrPanel *krPanel, bool background, QWidget *p
         QAction *openAction = new QAction(this);
         openAction->setData(QVariant(OPEN_ID));
         if (multipleSelections) {
-            openAction->setText(i18n("Open/Run Files"));
+            openAction->setText(i18n("Open"));
         } else {
-            openAction->setText(file->isExecutable() && !file->isDir() ?
-                                    i18n("Run") : i18n("Open"));
+            openAction->setText(isProgram(file) ? i18n("Run") : i18n("Open"));
             const KrViewItemList viewItems = panel->view->getSelectedKrViewItems();
-            openAction->setIcon(viewItems.first()->icon());
+            if (!viewItems.isEmpty())
+                openAction->setIcon(viewItems.first()->icon());
         }
         addAction(openAction);
     }
@@ -194,16 +289,7 @@ PanelContextMenu::PanelContextMenu(KrPanel *krPanel, bool background, QWidget *p
         browseAct->setIcon(Icon("archive-insert-directory"));
     }
 
-    // ------------- Preview - local filesystem only ?
-    if (panel->func->files()->isLocal()) {
-        // create the preview popup
-        KrPreviewPopup *preview = new KrPreviewPopup(this);
-        preview->setUrls(panel->func->files()->getUrls(fileNames));
-        QAction *previewAction = addMenu(preview);
-        previewAction->setData(QVariant(PREVIEW_ID));
-        previewAction->setText(i18n("Preview"));
-        previewAction->setIcon(Icon("document-print-preview"));
-    }
+    // (Panero, D-024: no "Preview" submenu - Quick View, Ctrl+Q, shows the file)
 
     // -------------- Open with: try to find-out which apps can open the file
     QSet<QString> uniqueMimeTypes;
@@ -247,124 +333,46 @@ PanelContextMenu::PanelContextMenu(KrPanel *krPanel, bool background, QWidget *p
 
     addSeparator();
 
-    // --------------- user actions
-    // (Panero: only once the user has defined user actions, D-022)
-    if (UserAction::userDefinedActions()) {
-        QAction *userAction = new UserActionPopupMenu(file->getUrl(), this);
-        userAction->setText(i18n("User Actions"));
-        addAction(userAction);
-    }
-
-    // --------------- compress/extract actions
-    // --------------- KDE file item actions
-    // workaround for Bug 372999: application freezes very long time if many files are selected
-    // Panero: not on cloud/network drives - KFileItemListProperties checks every
-    // item's permissions with a stat() in the GUI thread, which waits for the
-    // drive (a frozen window while rclone is busy, D-018)
-    const bool onSlowDrive = file->getUrl().isLocalFile() && PaneroSlowPaths::isSlowPath(file->getUrl().toLocalFile());
-    if (_items.length() < 1000 && !onSlowDrive) {
-#if KIO_VERSION < QT_VERSION_CHECK(5, 79, 0)
-        // add compress and extract plugins (if available); newer KIO adds them in addActionsTo()
-        addCompressAndExtractPluginActions();
-#endif
-        // NOTE: design and usability problem here. Services disabled in kservicemenurc settings won't
-        // be added to the menu. But Krusader does not provide a way do change these settings (only
-        // Dolphin does).
-        auto *fileItemActions = new KFileItemActions(this);
-        fileItemActions->setItemListProperties(KFileItemListProperties(_items));
-        fileItemActions->setParentWidget(MAIN_VIEW);
-        const int before = actions().count();
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 79, 0)
-        fileItemActions->addActionsTo(this);
-#else
-        fileItemActions->addServiceActionsTo(this);
-#endif
-        // Panero: Panero has its own Copy Path; installed service menus doing
-        // the same would show it twice (D-019)
-        hideCopyPathDuplicates(actions().mid(before));
-    }
-
-    addSeparator();
-
-    // ------------- 'create new' submenu
-    addCreateNewMenu();
-    addSeparator();
-
-    // ---------- COPY
-    addAction(panel->gui->actions()->actCopyF5);
-    // ------- MOVE
-    addAction(panel->gui->actions()->actMoveF6);
-    // ------- RENAME - only one file
+    // ---------- the other panel (a folder you choose in one-panel mode), rename
+    addAction(panelActions->actCopyF5);
+    addAction(panelActions->actMoveF6);
     if (!multipleSelections && !inTrash) {
-        addAction(panel->gui->actions()->actRenameF2);
+        addAction(panelActions->actRenameF2);
+    }
+    addSeparator();
+
+    // --------- clipboard and path
+    addAction(panelActions->actCut);
+    addAction(panelActions->actCopy);
+    addAction(panelActions->actPaste);
+    // Panero: full path(s) as text
+    addAction(Icon("edit-copy-path"), multipleSelections ? i18n("Copy Paths") : i18n("Copy Path"))
+        ->setData(QVariant(COPY_PATH_ID));
+    addSeparator();
+
+    // --------- Panero's pack/unpack (D-024): next to the files, as in the file managers
+    if (localFiles && !inTrash) {
+        addAction(Icon("archive-insert"), i18n("Compress..."))->setData(QVariant(COMPRESS_ID));
+        bool allArchives = true;
+        for (FileItem *f : files)
+            allArchives = allArchives && !f->isDir() && KrArcHandler::arcSupported(f->getMime());
+        if (allArchives)
+            addAction(Icon("archive-extract"), i18n("Extract Here"))->setData(QVariant(EXTRACT_HERE_ID));
+        addSeparator();
     }
 
-    // -------- MOVE TO TRASH
+    // -------- MOVE TO TRASH (Panero, D-024: no "Delete" here; Shift+Del still deletes, after asking)
     if (KConfigGroup(krConfig, "General").readEntry("Move To Trash", _MoveToTrash)
         && panel->func->files()->canMoveToTrash(fileNames)) {
         addAction(Icon("user-trash"),
                   PANERO_TEXT(i18n("Move to Trash"), i18n("Move to Recycle Bin")))->setData(QVariant(TRASH_ID));
     }
-    // -------- DELETE
-    addAction(Icon("edit-delete"),
-              i18n("Delete"))->setData(QVariant(DELETE_ID));
-    // -------- SHRED - only one file
-    /*      if ( panel->func->files() ->getType() == filesystem:fileSystemM_NORMAL &&
-                !fileitem->isDir() && !multipleSelections )
-             addAction( i18n( "Shred" ) )->setData( QVariant( SHRED_ID ) );*/
-
-    // ---------- link handling
-    // create new shortcut or redirect links - only on local directories:
-    if (panel->func->files()->isLocal()) {
-        addSeparator();
-        auto *linkMenu = new QMenu(this);
-        linkMenu->addAction(i18n("New Symlink..."))->setData(QVariant(NEW_SYMLINK_ID));
-        linkMenu->addAction(i18n("New Hardlink..."))->setData(QVariant(NEW_LINK_ID));
-        if (file->isSymLink()) {
-            linkMenu->addAction(i18n("Redirect Link..."))->setData(QVariant(REDIRECT_LINK_ID));
-        }
-        QAction *linkAction = addMenu(linkMenu);
-        linkAction->setText(i18n("Link Handling"));
-        linkAction->setIcon(Icon("insert-link"));
-    }
-    addSeparator();
-
-    // ---------- calculate space
-    if (panel->func->files()->isLocal() && (file->isDir() || multipleSelections))
-        addAction(panel->gui->actions()->actCalculate);
-
-    // ---------- mount/umount/eject
-    if (panel->func->files()->isLocal() && file->isDir() && !multipleSelections) {
-        const QString selectedDirectoryPath = file->getUrl().path();
-        if (krMtMan.getStatus(selectedDirectoryPath) == KMountMan::MOUNTED)
-            addAction(i18n("Unmount"))->setData(QVariant(UNMOUNT_ID));
-        else if (krMtMan.getStatus(selectedDirectoryPath) == KMountMan::NOT_MOUNTED)
-            addAction(i18n("Mount"))->setData(QVariant(MOUNT_ID));
-        if (krMtMan.ejectable(selectedDirectoryPath))
-            addAction(i18n("Eject"))->setData(QVariant(EJECT_ID));
-    }
-
-    // --------- send by mail
-    if (KrServices::supportedTools().contains("MAIL") && !file->isDir()) {
-        addAction(Icon("mail-send"),
-                  i18n("Send by Email"))->setData(QVariant(SEND_BY_EMAIL_ID));
-    }
-
     // --------- empty trash
     if (trashOnly) {
-        addAction(i18n("Restore"))->setData(QVariant(RESTORE_TRASHED_FILE_ID));
-        addAction(PANERO_TEXT(i18n("Empty Trash"), i18n("Empty Recycle Bin")))->setData(QVariant(EMPTY_TRASH_ID));
+        addAction(Icon("trash-empty"), PANERO_TEXT(i18n("Empty Trash"), i18n("Empty Recycle Bin")))->setData(QVariant(EMPTY_TRASH_ID));
     }
-
-#ifdef SYNCHRONIZER_ENABLED
-    // --------- synchronize
-    if (panel->view->numSelected()) {
-        addAction(i18n("Synchronize Selected Files..."))->setData(QVariant(SYNC_SELECTED_ID));
-    }
-#endif
-
-    // --------- copy/paste
     addSeparator();
+
 #ifndef Q_OS_WIN
     // Panero: offline files of cloud drives (R10), for files and folders
     {
@@ -425,18 +433,83 @@ PanelContextMenu::PanelContextMenu(KrPanel *krPanel, bool background, QWidget *p
     }
 #endif
 
-    addAction(panel->gui->actions()->actCut);
-    addAction(panel->gui->actions()->actCopy);
-    addAction(panel->gui->actions()->actPaste);
-    // Panero: full path(s) as text, and a terminal right here
-    addAction(Icon("edit-copy-path"), multipleSelections ? i18n("Copy Paths") : i18n("Copy Path"))
-        ->setData(QVariant(COPY_PATH_ID));
-    if (panel->func->files()->isLocal())
+    // ---------- calculate space
+    if (localFiles && (file->isDir() || multipleSelections))
+        addAction(panelActions->actCalculate);
+
+    // ---------- mount/umount/eject
+    if (localFiles && file->isDir() && !multipleSelections) {
+        const QString selectedDirectoryPath = file->getUrl().path();
+        if (krMtMan.getStatus(selectedDirectoryPath) == KMountMan::MOUNTED)
+            addAction(i18n("Unmount"))->setData(QVariant(UNMOUNT_ID));
+        else if (krMtMan.getStatus(selectedDirectoryPath) == KMountMan::NOT_MOUNTED)
+            addAction(i18n("Mount"))->setData(QVariant(MOUNT_ID));
+        if (krMtMan.ejectable(selectedDirectoryPath))
+            addAction(i18n("Eject"))->setData(QVariant(EJECT_ID));
+    }
+
+    // --------- send by mail (only with a mail program Panero can start)
+    if (!allFilesAreDirs && mailClientRegistered()) {
+        addAction(Icon("mail-send"),
+                  i18n("Send by Email"))->setData(QVariant(SEND_BY_EMAIL_ID));
+    }
+
+#ifdef SYNCHRONIZER_ENABLED
+    // --------- synchronize
+    if (panel->view->numSelected()) {
+        addAction(i18n("Synchronize Selected Files..."))->setData(QVariant(SYNC_SELECTED_ID));
+    }
+#endif
+    addSeparator();
+
+    // --------------- user actions
+    // (Panero: only once the user has defined user actions, D-022)
+    if (UserAction::userDefinedActions()) {
+        QAction *userAction = new UserActionPopupMenu(file->getUrl(), this);
+        userAction->setText(i18n("User Actions"));
+        addAction(userAction);
+    }
+
+    // --------------- compress/extract actions
+    // --------------- KDE file item actions
+    // workaround for Bug 372999: application freezes very long time if many files are selected
+    // Panero: not on cloud/network drives - KFileItemListProperties checks every
+    // item's permissions with a stat() in the GUI thread, which waits for the
+    // drive (a frozen window while rclone is busy, D-018)
+    const bool onSlowDrive = file->getUrl().isLocalFile() && PaneroSlowPaths::isSlowPath(file->getUrl().toLocalFile());
+    if (_items.length() < 1000 && !onSlowDrive) {
+#if KIO_VERSION < QT_VERSION_CHECK(5, 79, 0)
+        // add compress and extract plugins (if available); newer KIO adds them in addActionsTo()
+        addCompressAndExtractPluginActions();
+#endif
+        // NOTE: design and usability problem here. Services disabled in kservicemenurc settings won't
+        // be added to the menu. But Krusader does not provide a way do change these settings (only
+        // Dolphin does).
+        auto *fileItemActions = new KFileItemActions(this);
+        fileItemActions->setItemListProperties(KFileItemListProperties(_items));
+        fileItemActions->setParentWidget(MAIN_VIEW);
+        const int before = actions().count();
+#if KIO_VERSION >= QT_VERSION_CHECK(5, 79, 0)
+        // Panero (D-024): KDE's Activities exist only in a Plasma session
+        QStringList exclude;
+        if (!isPlasmaSession())
+            exclude << QStringLiteral("kactivitymanagerd_fileitem_linking_plugin") << QStringLiteral("forgetfileitemaction");
+        fileItemActions->addActionsTo(this, KFileItemActions::MenuActionSource::All, {}, exclude);
+#else
+        fileItemActions->addServiceActionsTo(this);
+#endif
+        // Panero: Panero has its own Copy Path; installed service menus doing
+        // the same would show it twice (D-019)
+        hideCopyPathDuplicates(actions().mid(before));
+    }
+
+    // Panero: a terminal right here
+    if (localFiles)
         addAction(Icon("utilities-terminal"), i18n("Open Terminal Here"))->setData(QVariant(TERMINAL_HERE_ID));
     addSeparator();
 
     // --------- properties
-    addAction(panel->gui->actions()->actProperties);
+    addAction(panelActions->actProperties);
 }
 
 bool PanelContextMenu::isCopyPathText(const QString &text)
@@ -473,22 +546,25 @@ bool PanelContextMenu::hideCopyPathDuplicates(const QList<QAction *> &added)
 
 void PanelContextMenu::addEmptyMenuEntries()
 {
-    addAction(panel->gui->actions()->actPaste);
-    // Panero: the folder's own path, and a terminal in it
+    ListPanelActions *panelActions = panel->gui->actions();
+    addAction(panelActions->actNewFolderF7);
+    addAction(panelActions->actNewFileShiftF4);
+    addSeparator();
+    addAction(panelActions->actPaste);
+    // Panero: the folder's own path
     addAction(Icon("edit-copy-path"), i18n("Copy Path"))->setData(QVariant(COPY_PATH_ID));
+    addSeparator();
+    addAction(KrActions::actToggleHidden);
+    // views without column headers (thumbnails) are sorted here or with the Sort button
+    auto *sortMenu = new QMenu(i18n("Sort By"), this);
+    PaneroSortMenu::fill(sortMenu, panel->gui);
+    addMenu(sortMenu)->setIcon(Icon("view-sort"));
+    addSeparator();
+    if (panel->virtualPath().scheme() == QLatin1String("trash"))
+        addAction(Icon("trash-empty"), PANERO_TEXT(i18n("Empty Trash"), i18n("Empty Recycle Bin")))->setData(QVariant(EMPTY_TRASH_ID));
+    // a terminal in this folder
     if (panel->func->files()->isLocal())
         addAction(Icon("utilities-terminal"), i18n("Open Terminal Here"))->setData(QVariant(TERMINAL_HERE_ID));
-}
-
-void PanelContextMenu::addCreateNewMenu()
-{
-    auto *createNewMenu = new QMenu(this);
-    createNewMenu->addAction(panel->gui->actions()->actNewFolderF7);
-    createNewMenu->addAction(panel->gui->actions()->actNewFileShiftF4);
-
-    QAction *newMenuAction = addMenu(createNewMenu);
-    newMenuAction->setText(i18n("Create New"));
-    newMenuAction->setIcon(Icon("document-new"));
 }
 
 void PanelContextMenu::performAction(int id)
@@ -517,9 +593,6 @@ void PanelContextMenu::performAction(int id)
     case TRASH_ID :
         panel->func->deleteFiles(true);
         break;
-    case DELETE_ID :
-        panel->func->deleteFiles(false);
-        break;
     case EJECT_ID :
         krMtMan.eject(singleURL.adjusted(QUrl::StripTrailingSlash).path());
         break;
@@ -529,14 +602,11 @@ void PanelContextMenu::performAction(int id)
     case MOUNT_ID :
         krMtMan.mount(singleURL.adjusted(QUrl::StripTrailingSlash).path());
         break;
-    case NEW_LINK_ID :
-        panel->func->krlink(false);
+    case COMPRESS_ID :
+        panel->func->packHere();
         break;
-    case NEW_SYMLINK_ID :
-        panel->func->krlink(true);
-        break;
-    case REDIRECT_LINK_ID :
-        panel->func->redirectLink();
+    case EXTRACT_HERE_ID :
+        panel->func->unpackHere();
         break;
     case EMPTY_TRASH_ID :
         KrTrashHandler::emptyTrash();

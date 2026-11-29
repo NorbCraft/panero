@@ -38,6 +38,10 @@ class PanelTabBar : public QTabBar
 public:
     PanelTabBar(QWidget *parent, TabActions *actions);
 
+    /// never wider than the tabs need (with scroll buttons, Qt's minimum is wider
+    /// than one short tab, and "+" would not follow the last tab, D-024)
+    QSize minimumSizeHint() const override;
+
 public slots:
     /**
      * called by PanelManager with an already created panel, and creates the corresponding tab
@@ -74,6 +78,10 @@ signals:
      * emitted when the user right-clicks and selects an action that creates a new tab
      */
     void newTab(const QUrl &path);
+    /**
+     * emitted on a double click on the free space next to the tabs (D-024)
+     */
+    void newTabRequested();
 
     void draggingTab(QMouseEvent*);
     void draggingTabFinished(QMouseEvent*);

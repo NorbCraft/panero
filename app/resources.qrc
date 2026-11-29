@@ -2,6 +2,7 @@
     <qresource prefix="/">
         <file>layout.xml</file>
         <file>panero-modern.qss</file>
+        <file>panero-whatsnew.md</file>
         <file>icons/icon-missing.svgz</file>
     </qresource>
 </RCC>

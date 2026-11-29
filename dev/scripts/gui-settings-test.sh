@@ -34,7 +34,7 @@ LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 rm -rf "$DEVHOME" "$SHOTS"; mkdir -p "$DEVHOME"/{config,data,cache,runtime} "$SHOTS"; chmod 700 "$DEVHOME/runtime"
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_NO_WHATS_NEW=1
 unset WAYLAND_DISPLAY PANERO_NO_FIRST_START_ASSISTANT
 # a free display chosen by Xvfb itself (other tests may run at the same time)
 Xvfb -displayfd 3 -screen 0 1600x1000x24 -nolisten tcp 3>"$DEVHOME/display" >/dev/null 2>&1 & XPID=$!
@@ -42,9 +42,16 @@ for i in $(seq 1 20); do [ -s "$DEVHOME/display" ] && break; sleep 0.3; done
 export DISPLAY=":$(cat "$DEVHOME/display")"; echo "display $DISPLAY"
 APID=""
 start() { dbus-run-session -- "$STAGE/usr/bin/panero" "$@" >>"$DEVHOME/run.log" 2>&1 & APID=$!; }
-# (only the Panero of this staged build: its full path is unique to this checkout)
-stop() { pkill -f "^$STAGE/usr/bin/panero" 2>/dev/null; sleep 2; pkill -9 -f "^$STAGE/usr/bin/panero" 2>/dev/null
-         [ -n "$APID" ] && kill "$APID" 2>/dev/null; APID=""; sleep 1; }
+stop() {
+  [ -n "$APID" ] || return 0
+  local pid; pid=$(pgrep -P "$APID" -x panero)
+  if [ -n "$pid" ]; then
+    kill "$pid" 2>/dev/null
+    sleep 2
+    kill -9 "$pid" 2>/dev/null
+  fi
+  wait "$APID" 2>/dev/null; APID=""
+}
 trap 'stop; kill $XPID 2>/dev/null' EXIT
 
 # ---- 1. first start: the assistant on an empty profile ---------------------------------
@@ -56,11 +63,13 @@ key Return                                   # look: defaults -> Next
 shot 02-assistant-drives
 key space                                    # drive buttons on (first control of the page)
 shot 03-assistant-drives-on
+key Return; shot 03b-assistant-panel-mode    # keep the default two panels
 key Return; shot 04-assistant-mouse
 key Return; shot 05-assistant-done
 key Return                                   # Start Panero
 sleep 8; shot 06-first-main-window
-check "the main window opens after the assistant" test -n "$(mainwin)"
+main_ready() { [ -n "$(mainwin)" ] && [ -z "$(win '^Welcome to Panero$')" ]; }
+check "the main window opens after the assistant" main_ready
 check "the assistant is remembered (First Start Assistant Shown)" test "$(rcvalue Panero 'First Start Assistant Shown')" = true
 check "the assistant wrote the mouse selection (Panero mode 5)" test "$(rcvalue 'Look&Feel' 'Mouse Selection')" = 5
 echo "      Show Drive Buttons after the assistant: $(rcvalue 'Panero Appearance' 'Show Drive Buttons')"
@@ -95,9 +104,9 @@ check "import flag set (Bookmarks Imported=true)" test "$(rcvalue 'Panero Pins' 
 check "bookmarks file kept unchanged" cmp -s "$DEVHOME/data/panero/krbookmarks.xml" "$DEVHOME/bookmarks.orig"
 check "bookmarks backup written" test -f "$DEVHOME/data/panero/krbookmarks.xml.before-pinned"
 MAIN=$(mainwin)
-xdotool windowactivate --sync "$MAIN" 2>/dev/null; xdotool windowsize "$MAIN" 1500 900; sleep 1
+xdotool windowfocus --sync "$MAIN" 2>/dev/null; xdotool windowsize "$MAIN" 1500 900; sleep 1
 eval "$(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')"
-xdotool mousemove $((M_X+1100)) $((M_Y+500)) click 1; sleep 1
+xdotool mousemove $((M_X+M_WIDTH*3/4)) $((M_Y+M_HEIGHT/2)) click 1; sleep 1
 key ctrl+d; shot 10-ctrl-d-pinned-menu
 key Escape
 
@@ -112,7 +121,7 @@ SET=$(win '^Panero Settings')
 check "Ctrl+, opens the Settings window (Panero Settings)" test -n "$SET"
 shot 20-settings-appearance
 if [ -n "$SET" ]; then
-  xdotool windowactivate --sync "$SET" 2>/dev/null
+  xdotool windowfocus --sync "$SET" 2>/dev/null
   eval "$(xdotool getwindowgeometry --shell "$SET" | sed 's/^/S_/')"
   # the page tree: Appearance, Panels, Mouse & Keys, Drives & Cloud, Advanced (~20 px rows from the top)
   xdotool mousemove $((S_X+60)) $((S_Y+28+1*20)) click 1; sleep 1; shot 20b-settings-panels
@@ -133,7 +142,7 @@ check "the Settings window closes" test -z "$(win '^Panero Settings')"
 
 # ---- 5. the gear: Quick Settings popup, "All Settings..." opens Settings at Appearance ----
 MAIN=$(mainwin); eval "$(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')"
-xdotool windowactivate --sync "$MAIN" 2>/dev/null
+xdotool windowfocus --sync "$MAIN" 2>/dev/null
 xdotool mousemove $((M_X+M_WIDTH-26)) $((M_Y+50)) click 1; sleep 1.5   # gear (menu bar shown: last button, 2nd row)
 shot 30-quick-settings
 key alt+a; sleep 2.5
@@ -142,7 +151,7 @@ shot 31-all-settings-appearance
 key Escape; sleep 1
 
 # ---- 6. Mount Manager stays on Alt+/ although it left the menus ---------------------------
-xdotool mousemove $((M_X+1100)) $((M_Y+500)) click 1; sleep 1
+xdotool mousemove $((M_X+M_WIDTH*3/4)) $((M_Y+M_HEIGHT/2)) click 1; sleep 1
 key alt+slash; sleep 2; shot 40-mount-manager
 check "Alt+/ still opens the Mount Manager" waitwin 'Mount' 6
 key Escape

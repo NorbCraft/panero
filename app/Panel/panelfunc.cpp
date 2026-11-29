@@ -10,6 +10,7 @@
 #include "../panerowording.h"
 
 // QtCore
+#include <QPointer>
 #include <QEventLoop>
 #include <QList>
 #include <QMimeData>
@@ -21,7 +22,10 @@
 #include <QDrag>
 // QtWidgets
 #include <QApplication>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QInputDialog>
+#include <QPushButton>
 
 #include <KArchive/KTar>
 #include <KConfigCore/KDesktopFile>
@@ -64,6 +68,7 @@
 #include "PanelView/krviewitem.h"
 #include "../krglobal.h"
 #include "../krslots.h"
+#include "../krusaderview.h"
 #include "../kractions.h"
 #include "../defaults.h"
 #include "../abstractpanelmanager.h"
@@ -77,6 +82,7 @@
 #include "../FileSystem/sizecalculator.h"
 #include "../Dialogs/packgui.h"
 #include "../Dialogs/krdialogs.h"
+#include "../Dialogs/panerodestinationdialog.h"
 #include "../Dialogs/krpleasewait.h"
 #include "../Dialogs/krspwidgets.h"
 #include "../Dialogs/checksumdlg.h"
@@ -301,6 +307,24 @@ void ListPanelFunc::doRefresh()
     }
 
     const QUrl url = history->currentUrl();
+
+    // Panero: a folder of a cloud drive that is not connected yet (Panero was
+    // restarted while a panel was there): connect the drive, then open it
+    // (before, the folder did not exist yet and the panel showed an error)
+    if (url.isLocalFile()) {
+        QPointer<ListPanelFunc> self(this);
+        if (PaneroSlowPaths::ensureMounted(url.toLocalFile(), this, [self](bool ok) {
+                if (!self)
+                    return;
+                if (ok)
+                    self->refresh();
+                else
+                    self->openUrl(QUrl::fromLocalFile(QDir::homePath()));
+            })) {
+            panel->setNavigatorUrl(url);
+            return;
+        }
+    }
 
     if(!url.isValid()) {
         panel->slotStartUpdate(true);  // refresh the panel
@@ -673,10 +697,37 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
     if (fileNames.isEmpty())
         return ;  // safety
 
-    QUrl destination = panel->otherPanel()->virtualPath();
+    QString operationText;
+    if (move) {
+        operationText = fileNames.count() == 1
+                            ? i18n("Move %1 to:", fileNames.first())
+                            : i18np("Move %1 file to:", "Move %1 files to:", fileNames.count());
+    } else {
+        operationText = fileNames.count() == 1
+                            ? i18n("Copy %1 to:", fileNames.first())
+                            : i18np("Copy %1 file to:", "Copy %1 files to:", fileNames.count());
+    }
+
+    // Panero (D-024): one-panel mode has no other panel to copy to: ask for the folder
+    const bool onePanel = MAIN_VIEW && MAIN_VIEW->isOnePanel();
+    QUrl destination;
+    if (onePanel) {
+        // offered as recent: the hidden panel's folder and this panel's history
+        QList<QUrl> visited;
+        visited << panel->otherPanel()->virtualPath();
+        for (int i = 0; i < history->count(); ++i)
+            visited << history->get(i);
+        destination = PaneroDestinationDialog::getDestination(operationText, move, panel->virtualPath(), visited, krMainWindow);
+        if (destination.isEmpty())
+            return; // cancelled
+    } else {
+        destination = panel->otherPanel()->virtualPath();
+    }
 
     bool fullDestPath = false;
-    if (fileNames.count() == 1 && otherFunc()->files()->type() != FileSystem::FS_VIRTUAL) {
+    const bool virtualDestination = onePanel ? destination.scheme() == QLatin1String("virt")
+                                             : otherFunc()->files()->type() == FileSystem::FS_VIRTUAL;
+    if (fileNames.count() == 1 && !virtualDestination) {
         FileItem *item = files()->getFileItem(fileNames[0]);
         if (item && !item->isDir()) {
             fullDestPath = true;
@@ -689,21 +740,10 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
     }
 
     const KConfigGroup group(krConfig, "Advanced");
-    const bool showDialog = move ? group.readEntry("Confirm Move", _ConfirmMove) :
-                                   group.readEntry("Confirm Copy", _ConfirmCopy);
+    const bool showDialog = !onePanel && (move ? group.readEntry("Confirm Move", _ConfirmMove) :
+                                                 group.readEntry("Confirm Copy", _ConfirmCopy));
 
     if (showDialog) {
-        QString operationText;
-        if (move) {
-            operationText = fileNames.count() == 1
-                                ? i18n("Move %1 to:", fileNames.first())
-                                : i18np("Move %1 file to:", "Move %1 files to:", fileNames.count());
-        } else {
-            operationText = fileNames.count() == 1
-                                ? i18n("Copy %1 to:", fileNames.first())
-                                : i18np("Copy %1 file to:", "Copy %1 files to:", fileNames.count());
-        }
-
         // ask the user for the copy/move dest
         const KChooseDir::ChooseResult result =
             KChooseDir::getCopyDir(operationText, destination, panel->virtualPath());
@@ -923,6 +963,20 @@ void ListPanelFunc::deleteFiles(bool moveToTrash)
     files()->deleteFiles(confirmedUrls, moveToTrash);
 }
 
+static bool confirmMoveToTrash(QWidget *parent, const QString &text, const QStringList &files)
+{
+    auto *dialog = new QDialog(parent);
+    dialog->setWindowTitle(i18n("Warning"));
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
+    QPushButton *moveToTrash = buttons->button(QDialogButtonBox::Ok);
+    KGuiItem::assign(moveToTrash, KGuiItem(PANERO_TEXT(i18n("Move to &Trash"), i18n("Move to &Recycle Bin"))));
+    // The default button in KMessageBox's Yes/No layout can depend on the style.
+    moveToTrash->setDefault(true);
+    moveToTrash->setFocus(Qt::OtherFocusReason);
+    return KMessageBox::createKMessageBox(dialog, buttons, QMessageBox::Warning, text, files,
+                                         QString(), nullptr, KMessageBox::Notify) == QDialogButtonBox::Ok;
+}
+
 QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToTrash,
                                            bool virtualFS, bool showPath)
 {
@@ -941,7 +995,6 @@ QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToT
                                   "Do you really want to move these %1 items to the trash?", files.count()),
                             i18np("Do you really want to move this item to the Recycle Bin?",
                                   "Do you really want to move these %1 items to the Recycle Bin?", files.count()));
-            b = KGuiItem(PANERO_TEXT(i18n("&Trash"), i18n("Move to &Recycle Bin")));
         } else if (virtualFS) {
             s = i18np("<qt>Do you really want to delete this item <b>physically</b> (not just "
                       "removing it from the virtual items)?</qt>",
@@ -955,10 +1008,11 @@ QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToT
             b = KStandardGuiItem::del();
         }
 
-        // show message
-        // note: i'm using continue and not yes/no because the yes/no has cancel as default button
-        if (KMessageBox::warningContinueCancelList(krMainWindow, s, files, i18n("Warning"),
-                                                   b) != KMessageBox::Continue) {
+        const bool confirmed = moveToTrash
+            ? confirmMoveToTrash(krMainWindow, s, files)
+            : KMessageBox::warningContinueCancelList(krMainWindow, s, files, i18n("Warning"),
+                                                     b) == KMessageBox::Continue;
+        if (!confirmed) {
             return QList<QUrl>();
         }
     }
@@ -1128,6 +1182,18 @@ void ListPanelFunc::execute(const QString& name)
 
 void ListPanelFunc::pack()
 {
+    // Panero (D-024): one-panel mode packs next to the files (the other panel is hidden)
+    const bool onePanel = MAIN_VIEW && MAIN_VIEW->isOnePanel();
+    packTo(onePanel ? panel->virtualPath() : panel->otherPanel()->virtualPath());
+}
+
+void ListPanelFunc::packHere()
+{
+    packTo(panel->virtualPath());
+}
+
+void ListPanelFunc::packTo(const QUrl &suggestedFolder)
+{
     const QStringList fileNames = panel->getSelectedNames();
     if (fileNames.isEmpty())
         return ;  // safety
@@ -1142,7 +1208,7 @@ void ListPanelFunc::pack()
     if (fileNames.count() == 1)
         defaultName = fileNames.first();
     // ask the user for archive name and packer
-    new PackGUI(defaultName, panel->otherPanel()->virtualPath().toDisplayString(QUrl::PreferLocalFile | QUrl::StripTrailingSlash),
+    new PackGUI(defaultName, suggestedFolder.toDisplayString(QUrl::PreferLocalFile | QUrl::StripTrailingSlash),
                 fileNames.count(), fileNames.first());
     if (PackGUI::type.isEmpty()) {
         return ; // the user canceled
@@ -1161,6 +1227,8 @@ void ListPanelFunc::pack()
         destDir += '/';
 
     bool packToOtherPanel = (destDir == FileSystem::ensureTrailingSlash(panel->otherPanel()->virtualPath()).toDisplayString(QUrl::PreferLocalFile));
+    // folders without a watcher (cloud drives, D-018) show the new archive after a refresh
+    const bool packHere = (destDir == FileSystem::ensureTrailingSlash(panel->virtualPath()).toDisplayString(QUrl::PreferLocalFile));
 
     QUrl destURL = QUrl::fromUserInput(destDir + PackGUI::filename + '.' + PackGUI::type, QString(), QUrl::AssumeLocalFile);
     if (destURL.isLocalFile() && QFile::exists(destURL.toLocalFile())) { // Panero: toLocalFile, "/C:/..." on Windows
@@ -1186,6 +1254,8 @@ void ListPanelFunc::pack()
 
     if (packToOtherPanel)
         connect(job, &PackJob::result, panel->otherPanel()->func, &ListPanelFunc::refresh);
+    if (packHere)
+        connect(job, &PackJob::result, this, &ListPanelFunc::refresh);
 
     // the packed files are unmarked (Total Commander, D-022)
     unselectAfterOperation();
@@ -1218,8 +1288,9 @@ void ListPanelFunc::unpack()
     else
         s = i18np("Unpack %1 file to:", "Unpack %1 files to:", fileNames.count());
 
-    // ask the user for the copy dest
-    QUrl dest = KChooseDir::getDir(s, panel->otherPanel()->virtualPath(), panel->virtualPath());
+    // ask the user for the copy dest (Panero, D-024: one-panel mode suggests this folder)
+    const bool onePanel = MAIN_VIEW && MAIN_VIEW->isOnePanel();
+    QUrl dest = KChooseDir::getDir(s, onePanel ? panel->virtualPath() : panel->otherPanel()->virtualPath(), panel->virtualPath());
     if (dest.isEmpty()) return ;   // the user canceled
 
     bool packToOtherPanel = (dest.matches(panel->otherPanel()->virtualPath(), QUrl::StripTrailingSlash));
@@ -1234,6 +1305,22 @@ void ListPanelFunc::unpack()
     if (packToOtherPanel)
         connect(job, &UnpackJob::result, panel->otherPanel()->func, &ListPanelFunc::refresh);
 
+}
+
+void ListPanelFunc::unpackHere()
+{
+    const QStringList fileNames = panel->getSelectedNames();
+    if (fileNames.isEmpty())
+        return;
+    const QUrl dest = panel->virtualPath();
+    UnpackJob *job = UnpackJob::createUnpacker(files()->currentDirectory(), dest, fileNames);
+    job->setUiDelegate(new KIO::JobUiDelegate());
+    job->uiDelegate()->setAutoErrorHandlingEnabled(true);
+    krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Unpack, files()->getUrls(fileNames), dest,
+                                                       i18n("Unpack to %1", dest.toDisplayString(QUrl::PreferLocalFile)), job),
+                               job);
+    // folders without a watcher (cloud drives, D-018) show the files after a refresh
+    connect(job, &UnpackJob::result, this, &ListPanelFunc::refresh);
 }
 
 void ListPanelFunc::createChecksum()

@@ -133,6 +133,8 @@ public slots:
     void popEmptyRightClickMenu(const QPoint &);
     void compareDirs(bool otherPanelToo = true);
     void slotFocusOnMe(bool focus = true);
+    /// Panero: style sheet property "paneroActive" on the view (active panel outline)
+    void updateActiveFrame(bool active);
     void slotUpdateTotals();
     // react to file changes in filesystem (path change or refresh)
     void slotStartUpdate(bool directoryChange);
@@ -237,6 +239,8 @@ protected:
     MediaButton *mediaButton;
     QToolButton *syncBrowseButton;
     QToolButton *newTabButton = nullptr;
+    /// the other panel's folder (D-024): click = here, right-click = this folder there
+    QToolButton *otherPanelButton = nullptr;
     QToolButton *cancelProgressButton; // for thumbnail previews and filesystem refresh
     KrErrorDisplay *fileSystemError;
 

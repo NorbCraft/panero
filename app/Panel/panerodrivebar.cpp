@@ -26,6 +26,7 @@
 #include <QStorageInfo>
 #include <QStyle>
 #include <QTimer>
+#include <QDebug>
 #include <QToolButton>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -441,9 +442,30 @@ bool PaneroDriveBar::enabledInSettings()
     return KConfigGroup(krConfig, "Panero Appearance").readEntry("Show Drive Buttons", false);
 }
 
-bool PaneroDriveBar::shortLabelsInSettings()
+int PaneroDriveBar::iconSizeInSettings()
 {
-    return KConfigGroup(krConfig, "Panero Appearance").readEntry("Drive Button Labels", QString()) == QLatin1String("short");
+    const int size = KConfigGroup(krConfig, "Panero Appearance").readEntry("Drive Button Icon Size", 22);
+    return size <= 16 ? 16 : size >= 32 ? 32 : 22;
+}
+
+QString PaneroDriveBar::textInSettings()
+{
+    const QString text = KConfigGroup(krConfig, "Panero Appearance").readEntry("Drive Button Text", QString());
+    if (text == QLatin1String("icon") || text == QLatin1String("short") || text == QLatin1String("under"))
+        return text;
+    return QStringLiteral("beside");
+}
+
+QString PaneroDriveBar::shortName(const PaneroDrive &drive)
+{
+    if (!drive.shortLabel.isEmpty())
+        return drive.shortLabel;
+    QString word = drive.label.section(QLatin1Char(' '), 0, 0, QString::SectionSkipEmpty);
+    if (word.isEmpty())
+        word = drive.label;
+    if (word.length() > 10)
+        word = word.left(9) + QChar(0x2026);
+    return word;
 }
 
 void PaneroDriveBar::updateVisibility()
@@ -465,7 +487,8 @@ void PaneroDriveBar::rebuild()
     m_buttons.clear();
     m_shown.clear();
     const QStringList hidden = hiddenIds();
-    const bool shortLabels = shortLabelsInSettings();
+    const int iconSize = iconSizeInSettings();
+    const QString text = textInSettings();
     for (const PaneroDrive &d : PaneroDrives::instance()->drives()) {
         if (hidden.contains(d.id))
             continue;
@@ -473,16 +496,22 @@ void PaneroDriveBar::rebuild()
         b->setAutoRaise(true);
         b->setCheckable(true);
         b->setFocusPolicy(Qt::NoFocus);
-        b->setIconSize(QSize(16, 16));
+        b->setIconSize(QSize(iconSize, iconSize));
         b->setIcon(d.icon);
-        if (shortLabels && d.shortLabel.isEmpty()) {
+        // the full name is always in the tooltip
+        const QString toolTip = d.toolTip.startsWith(d.label) ? d.toolTip : d.label + QLatin1Char('\n') + d.toolTip;
+        if (text == QLatin1String("icon")) {
             b->setToolButtonStyle(Qt::ToolButtonIconOnly);
             b->setText(d.label);
-            b->setToolTip(d.toolTip.startsWith(d.label) ? d.toolTip : d.label + QLatin1Char('\n') + d.toolTip);
-        } else {
+            b->setToolTip(toolTip);
+        } else if (text == QLatin1String("short")) {
             b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-            b->setText(shortLabels ? d.shortLabel : d.label);
-            b->setToolTip(shortLabels ? d.label + QLatin1Char('\n') + d.toolTip : d.toolTip);
+            b->setText(shortName(d));
+            b->setToolTip(toolTip);
+        } else {
+            b->setToolButtonStyle(text == QLatin1String("under") ? Qt::ToolButtonTextUnderIcon : Qt::ToolButtonTextBesideIcon);
+            b->setText(d.label);
+            b->setToolTip(d.toolTip);
         }
         b->setContextMenuPolicy(Qt::CustomContextMenu);
         const int index = m_shown.size();
@@ -501,6 +530,9 @@ void PaneroDriveBar::rebuild()
     }
     updateChecked();
     updateGeometry();
+    // (for the window tests, dev/scripts/gui-look-test.sh)
+    qDebug() << "Panero drive buttons:" << m_buttons.size() << "icon size" << iconSize << "text" << text
+             << "height" << (m_buttons.isEmpty() ? 0 : m_buttons.first()->sizeHint().height());
 }
 
 void PaneroDriveBar::setCurrentUrl(const QUrl &url)

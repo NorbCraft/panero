@@ -55,6 +55,7 @@
 #include "Panel/paneroappearance.h"
 #include "GUI/panerodialogplacement.h"
 #include "Dialogs/panerofirststart.h"
+#include "Help/panerohelp.h"
 
 static const char *description = I18N_NOOP("Panero\nTwin-panel file manager, an independent fork of Krusader");
 
@@ -323,9 +324,13 @@ int main(int argc, char *argv[])
         }
     }
 
+    // Panero: a profile without Panero settings yet gets the first-start assistant, not What's New
+    bool newProfile = PaneroHelp::isNewProfile();
+
     // Panero: offer a one-time, explicit import of an existing Krusader configuration
     // (or perform an import requested from the Settings menu) before the configuration is used.
-    PaneroImport::offerImportOnFirstRun(nullptr);
+    if (PaneroImport::offerImportOnFirstRun(nullptr))
+        newProfile = true; // started from Krusader's settings: no Panero notes for them
 
     // Panero: a new default toolbar layout replaces a stale saved one
     PaneroToolBar::migrateLayout();
@@ -357,6 +362,9 @@ int main(int argc, char *argv[])
 
     if(!url.isEmpty())
         krusader->openUrl(url);
+
+    // Panero: result of a settings import; What's New once after an update (D-024)
+    PaneroHelp::afterStart(krusader, newProfile);
 
     QDBusConnection dbus = QDBusConnection::sessionBus();
     if (haveDBus) {

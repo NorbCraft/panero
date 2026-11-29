@@ -29,7 +29,8 @@ public:
     /// Extra data roles used by Panero's item painting
     enum PaneroRoles {
         MarkedRole = Qt::UserRole + 100, ///< bool: the item is marked (persistent selection)
-        ActivePanelRole                  ///< bool: the view belongs to the active panel
+        ActivePanelRole,                 ///< bool: the view belongs to the active panel
+        HiddenRole                       ///< bool: a hidden file or folder (".name"), drawn faded (D-024)
     };
 
     Q_OBJECT

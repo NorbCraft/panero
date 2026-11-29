@@ -76,10 +76,17 @@ public slots:
     void removeVirtualFiles();
     void rename();
     void krlink(bool sym = true);
+    /// Panero: File > Links > New Hardlink (D-024)
+    void krlinkHard() { krlink(false); }
+    void redirectLink();
     void createChecksum();
     void matchChecksum();
     void pack();
     void unpack();
+    /// Panero (D-024, right-click menu): Compress... suggests the panel's own folder
+    void packHere();
+    /// Panero (D-024, right-click menu): Extract Here - unpack into the panel's folder
+    void unpackHere();
     void testArchive();
     /** Calculate the occupied space of the currently selected items and show a dialog. */
     void calcSpace();
@@ -109,7 +116,6 @@ public:
     FileItem* getFileItem(const QString& name);
 
     void refreshActions();
-    void redirectLink();
     void runService(const KService &service, const QList<QUrl>& urls);
     void displayOpenWithDialog(const QList<QUrl>& urls);
     QUrl browsableArchivePath(const QString &);
@@ -135,6 +141,8 @@ protected slots:
     void slotStatEdit(KJob* job);
 
 protected:
+    /// pack with @p suggestedFolder as the archive's folder in the dialog
+    void packTo(const QUrl &suggestedFolder);
     QUrl cleanPath(const QUrl &url);
     bool isSyncing(const QUrl &url);
     // when externallyExecutable == true, the file can be executed or opened with other software

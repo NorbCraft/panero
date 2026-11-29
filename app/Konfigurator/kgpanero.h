@@ -77,6 +77,7 @@ private:
     QCheckBox *m_paneroStyle;
     QComboBox *m_iconSet;
     QComboBox *m_iconTheme;
+    QComboBox *m_font;
     QComboBox *m_folderColor;
     QComboBox *m_menuMode;
     QCheckBox *m_classicColors;
@@ -136,7 +137,8 @@ protected:
 
 private:
     QCheckBox *m_showDrives;
-    QComboBox *m_driveLabels;
+    QComboBox *m_driveIconSize;
+    QComboBox *m_driveText;
     QCheckBox *m_showCloud;
 };
 

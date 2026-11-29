@@ -128,6 +128,9 @@ public slots:
     void slotCloseInactiveTabs();
     void slotCloseDuplicatedTabs();
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 protected slots:
     void slotCurrentTabChanged(int index);
     void activate();
@@ -154,6 +157,7 @@ private:
     QHBoxLayout *_barLayout;
     bool _left;
     PanelTabBar *_tabbar;
+    QWidget *_tabStrip; ///< the tabs and the "+" button (D-024)
     QStackedWidget *_stack;
     QToolButton *_newTab;
     ListPanel *_currentPanel;

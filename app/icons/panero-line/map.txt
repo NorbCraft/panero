@@ -46,3 +46,11 @@ utilities-terminal square-terminal
 document-print-preview eye
 view-filter filter
 media-eject circle-arrow-up
+edit-move folder-input
+view-sort arrow-down-wide-narrow
+# Panero's own icons, drawn in the same style (24 px grid, stroke 1.75, round
+# caps and joins; no Lucide source), licensed like the rest of this folder:
+panero-quick-view (own: an eye inside a panel outline, Quick View, D-024)
+panero-from-right (own: two panels, arrow into the left one, "show the other panel's folder here")
+panero-from-left (own: two panels, arrow into the right one)
+view-right-close (Panero: one panel, a window with a single file list, same stroke)

@@ -1,0 +1,17 @@
+<svg
+  class="panero panero-quick-view"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#e4e7eb"
+  stroke-width="1.75"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M3 8h18" />
+  <path d="M6.5 14.5s2-3.5 5.5-3.5 5.5 3.5 5.5 3.5-2 3.5-5.5 3.5-5.5-3.5-5.5-3.5z" />
+  <circle cx="12" cy="14.5" r="1.25" />
+</svg>
