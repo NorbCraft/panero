@@ -5,6 +5,9 @@ affiliated with or endorsed by KDE or the Krusader maintainers.
 
 If you are an agent (or a human) picking this work up, read in this order:
 
+0. **Current work (2026-11-29): `dev/handoff/NEXT-STEPS-0.1.1.md`** — finish
+   0.1.1 step by step, then the image viewer.
+
 1. `dev/handoff/PANERO_AGENT_PROMPT.md` — the authoritative requirements
    (plus `dev/handoff/START-HERE.md` and `dev/handoff/references/`).
 2. `dev/PLAN.md` — phased plan with status checkboxes. Source of truth for

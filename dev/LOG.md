@@ -622,3 +622,16 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   timeout in the GUI thread) or the "service registered" check most likely
   skipped the key. Papirus trimmed (2 themes, 3 contexts, ≤64 px): ≈ 1.6 MB
   compressed, ≈ 28 MB installed. Linux only from now on.
+
+## 2026-11-28/29 — 0.1.1 helpers done, handoff
+
+- feature/0.1.1-look, -panel, -help finished and pushed (Linux CI green;
+  panel and help also Windows CI green). The look helper stopped at the
+  usage limit before its final package build; its last uncommitted change
+  (gui-dialog-test drive button below the tabs) committed by the main
+  session. Not merged yet.
+- Owner asked to stop the parallel helpers (usage limit reached twice) and
+  continue with another model: step-by-step plan in
+  dev/handoff/NEXT-STEPS-0.1.1.md (merge, conflicts, the owner's new
+  "delete defaults to Cancel" fix, tests, test .deb, release, viewer, open
+  questions).

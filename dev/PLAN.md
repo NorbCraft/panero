@@ -429,11 +429,17 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
       View local cloud files (cache check, unit test); panel frame (property
       + :!active); full path; Thumbnails switch removed; dialog border;
       portal drag asynchronous + logged (owner to re-test with OneDrive).
-- [ ] Look: Inter bundled; Papirus bundled (trimmed, pinned) as default;
-      re-apply against platform themes.
-- [ ] Tabs on top; other-panel folder button and keys; right-click menu;
-      Quick View icon; drive button size/text; hidden files faded.
-- [ ] One-panel mode with its bar; F-key bar B (icons, no Quit); Sort button.
-- [ ] App-wide: apt repository; F1 overview + What's new; Report a problem;
-      settings export/import.
+- [x] Look: Inter bundled; Papirus bundled (trimmed, pinned) as default;
+      re-apply against platform themes. (branch feature/0.1.1-look, not merged)
+- [x] Tabs on top; other-panel folder button and keys; Quick View icon;
+      drive button size/text; hidden files faded. (feature/0.1.1-look)
+- [x] Right-click menu; one-panel mode with its bar; F-key bar B (icons, no
+      Quit); Sort button. (feature/0.1.1-panel, not merged)
+- [x] F1 overview + What's New; Report a Problem; settings export/import.
+      (feature/0.1.1-help, not merged) — apt repository waits for the owner.
+- [ ] Merge the three branches into feature/0.1.1, full Linux test round.
+- [ ] Owner's fix 2026-11-29: delete question opens with Cancel as default.
+- [ ] Test .deb for the owner (drag & drop with OneDrive).
 - [ ] Release 0.1.1 (version, notes, .deb tests).
+
+**Continue with `dev/handoff/NEXT-STEPS-0.1.1.md`** (step-by-step).
