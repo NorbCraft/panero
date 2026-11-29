@@ -725,3 +725,14 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   The app version string still shows preview 13 until step 5.
 - Waiting for the owner's manual tests and approval, especially OneDrive
   drag and drop into Zen. Release work resumes after that checkpoint.
+
+## 2026-11-29 — 0.1.1 step 5: release authorized
+
+- The owner reported that the drop worked for them and asked to publish
+  0.1.1. The accompanying Zen diagnostic shows `text/x-moz-url` and
+  `files: 0`. This confirms URL delivery. A readable file drop in that
+  scenario remains unverified, so the diagnostic page is retained.
+- Prepared stable application and Debian versions (0.1.1 and 0.1.1-1),
+  AppStream metadata, What's New and Linux release notes. The release
+  workflow skips Windows for tag pushes. A build-only dispatch can
+  validate the selected ref before creating the release tag.

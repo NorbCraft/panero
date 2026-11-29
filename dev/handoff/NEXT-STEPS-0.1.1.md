@@ -7,8 +7,9 @@ Linux only this round (owner, 2026-11-28): do not work on Windows until the
 owner asks; Windows CI may run, but do not chase Windows-only failures.
 
 Steps 1–4 are complete. The verified test package is in Downloads. The
-owner's manual checks and approval are required before step 5. See
-`dev/PLAN.md` and `dev/LOG.md` for the latest status and test results.
+owner tested the candidate and authorized release. The Zen diagnostic
+showed URL delivery with zero readable files. See `dev/PLAN.md` and
+`dev/LOG.md` for the latest status and test results.
 
 ## 1. Starting point before step 1
 
@@ -171,8 +172,8 @@ qWarning by `app/Panel/paneroportaldrag.cpp`).
    switch says otherwise), change `build`'s `needs: windows` so it runs when
    Windows is skipped, skip the "Download the Windows ZIP/installer" and
    copy steps, and print the Windows lines of the generated release text only
-   when Windows was built. Test with a manual run (`publish: false`) on a
-   test tag or on the release tag before publishing.
+   when Windows was built. Test with a manual run (`publish: false`) on
+   the release branch before pushing the tag.
 5. `dev/PLAN.md` Phase 19 ticked, `dev/LOG.md`, then PR `feature/0.1.1` →
    `main` on `NorbCraft/panero`, wait for CI, merge, tag `v0.1.1` on the
    merge commit, push the tag; `.github/workflows/release.yml` builds and

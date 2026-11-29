@@ -1,3 +1,16 @@
+panero (0.1.1-1) noble; urgency=medium
+
+  * Bundle Inter and Papirus, and keep Panero's appearance under qt5ct.
+  * Put tabs at the top and add other-panel navigation, a sort menu,
+    and a one-panel mode with its own action bar.
+  * Simplify file context menus and focus Move to Trash on Delete.
+  * Add F1 keyboard shortcuts, What's New, problem reporting, and
+    settings export and import.
+  * Reconnect cloud folders at startup, preview cached cloud files,
+    and register portal drag files asynchronously.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Sun, 29 Nov 2026 11:32:00 +0100
+
 panero (0.1.0~preview.13-1) noble; urgency=medium
 
   * Thirteenth preview (git tag v0.1.0-preview.13).

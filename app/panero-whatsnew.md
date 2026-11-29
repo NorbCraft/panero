@@ -6,9 +6,9 @@ Text above the first section (this note) is not shown.
 
 ## 0.1.1
 
-- **Same look everywhere:** Panero now brings its own font (Inter) and file
-  icons (Papirus), so it looks the same on every Linux desktop. The desktop's
-  icons and font, and the Windows 11 icons, can still be chosen in Settings.
+- **Linux appearance:** Panero bundles Inter and Papirus and keeps its
+  appearance under qt5ct. Choose desktop icons, Windows 11 icons, or the
+  desktop font in Settings.
 - **Tabs always visible** at the top of each panel, with a **+** button.
   Middle-click closes a tab, double-click on the empty space opens a new one.
 - **Other panel button** in each path bar: click it to open the other panel's
@@ -17,21 +17,24 @@ Text above the first section (this note) is not shown.
   panel.
 - **Tidier right-click menu** with Copy/Move to Other Panel, Rename,
   Compress/Extract and Properties. On empty space: New Folder, New File,
-  Paste, Show Hidden Files and Sort by. Deleting permanently is only on
-  Shift+Del.
+  Paste, Show Hidden Files and Sort by. **Delete**, then **Enter**, moves
+  the selected file to the Trash with the default settings. **Shift+Del**
+  asks before permanently deleting.
 - **One-panel mode:** a "One panel" switch in the toolbar and the View menu,
   with its own bar of everyday actions and Quick View side by side.
 - **Function key bar** with icons and words; Quit left the bar (close the
   window instead).
 - **Drive buttons** in three sizes, with or without names (Settings > Drives).
+  The **Sort** button works in Details and Thumbnails.
 - Hidden files and folders are shown **faded**.
 - **New in the Help menu:** F1 shows all keyboard shortcuts, this What's New
   page, and Report a Problem (system details to copy into a report).
 - **Settings export and import** (Settings menu): take your settings,
   toolbar, shortcuts, bookmarks and user actions to another computer in one
   file.
-- **Fixes:** cloud drives reconnect before their folder opens at start; Quick
-  View shows cloud files that are already on this computer at once; the frame
-  of the active panel follows the active panel; the path bar always shows the
-  full path; dialogs have a thin border; dragging files to other programs (for
-  example a web browser) no longer hangs and hands over the file itself.
+- Cloud drives reconnect before their folders open at startup. Quick View
+  opens cached cloud files immediately and uses an eye icon on the toolbar.
+- The active-panel frame follows the active panel. The path bar shows the
+  full path, and dialogs have a thin border.
+- File registration for drag and drop runs in the background. Zen can still
+  receive a file URL when a drop does not supply a readable file.

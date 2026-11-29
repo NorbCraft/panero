@@ -428,7 +428,7 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Fixes: cloud reconnect at start (gui-cloud-restart-test.sh); Quick
       View local cloud files (cache check, unit test); panel frame (property
       + :!active); full path; Thumbnails switch removed; dialog border;
-      portal drag asynchronous + logged (owner to re-test with OneDrive).
+      portal drag asynchronous + logged (Zen reported URL only, see release notes).
 - [x] Look: Inter bundled; Papirus bundled (trimmed, pinned) as default;
       re-apply against platform themes. (merged)
 - [x] Tabs on top; other-panel folder button and keys; Quick View icon;
@@ -441,10 +441,10 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Staged Linux build, CTest, Xvfb, cloud security and Linux CI passed.
 - [x] Delete + Enter moves the file to the Trash in Details and Thumbnails
       (D-025). Shift+Del still asks before deleting permanently.
-- [ ] release.yml: no Windows assets for 0.1.1 (Windows stays at preview 13, D-025).
+- [~] Linux-only release workflow for 0.1.1, with Windows opt-in for manual
+      runs. Build-only validation pending.
 - [x] Build, verify and copy `panero_0.1.1~test.1-1_amd64.deb` to Downloads.
-- [ ] Owner manual checks and approval, including the OneDrive drop into Zen
-      and the Linux Mint appearance.
-- [ ] Release 0.1.1 (version, notes, .deb tests).
+- [x] Owner tested the candidate and authorized publishing 0.1.1.
+- [~] Release 0.1.1. Version and notes prepared, package verification pending.
 
 **Continue with `dev/handoff/NEXT-STEPS-0.1.1.md`** (step-by-step).

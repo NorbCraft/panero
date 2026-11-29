@@ -4,7 +4,7 @@
 # Build, test and publish a Panero release from a version tag.
 #
 # - Triggered by pushing a tag v* (e.g. v0.1.0-preview.1) or manually for an
-#   existing tag. Never runs on pull requests, so no untrusted code reaches
+#   existing tag or a build-only check of the selected ref. Never runs on pull requests, so no untrusted code reaches
 #   the job that holds a write token.
 # - The build job has a read-only token. It builds the .deb in a clean
 #   ubuntu:24.04 container with dev/scripts/build-deb.sh (dpkg-buildpackage,
@@ -12,7 +12,7 @@
 #   with dev/scripts/test-deb.sh, and assembles the source archive (git
 #   archive of the exact tagged commit), the licenses archive, the release
 #   notes and SHA256SUMS.
-# - The windows job runs .github/workflows/windows.yml on the tag (MSYS2
+# - With the manual Windows option, the windows job runs .github/workflows/windows.yml (MSYS2
 #   build, ctest, portable ZIP and installer, launch check, GUI test and
 #   installer test on a fresh runner); the build job adds the ZIP
 #   (panero-<version>-windows-x64.zip, D-019) and the installer
@@ -32,12 +32,16 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build and release (e.g. v0.1.0-preview.1)
-        required: true
+        description: Existing release tag (leave empty to test the selected ref)
+        required: false
         type: string
       publish:
         description: Create the GitHub release (otherwise build and test only)
         required: true
+        default: false
+        type: boolean
+      windows:
+        description: Build and include the Windows ZIP and installer
         default: false
         type: boolean
 
@@ -55,15 +59,17 @@ env:
 jobs:
   windows:
     name: Windows ZIP
+    if: github.event_name == 'workflow_dispatch' && inputs.windows
     permissions:
       contents: read
     uses: ./.github/workflows/windows.yml
     with:
-      ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
   build:
     name: Build and test the .deb
     needs: windows
+    if: ${{ !cancelled() && (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -75,28 +81,43 @@ jobs:
       debasset: ${{ steps.meta.outputs.debasset }}
       prerelease: ${{ steps.meta.outputs.prerelease }}
     steps:
-      - name: Checkout the tagged commit
+      - name: Checkout the source commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Determine and check versions
         id: meta
         env:
-          TAG: ${{ inputs.tag || github.ref_name }}
+          TAG: ${{ inputs.tag || (github.event_name == 'push' && github.ref_name) || '' }}
+          PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
         run: |
           set -euo pipefail
+          appversion=$(sed -n 's/^set(VERSION "\([^"]*\)")$/\1/p' CMakeLists.txt)
+          head_commit=$(git rev-parse HEAD)
+          verify_tag=true
+          if [ -z "$TAG" ]; then
+            if [ "$PUBLISH" = true ]; then
+              echo "::error::Publishing requires an existing release tag."; exit 1
+            fi
+            TAG="v$appversion"
+            verify_tag=false
+          fi
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
             echo "::error::'$TAG' is not a release tag like v1.2.3 or v1.2.3-preview.1"; exit 1
           fi
-          tag_commit=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
-          head_commit=$(git rev-parse HEAD)
-          if [ "$tag_commit" != "$head_commit" ]; then
-            echo "::error::checked out $head_commit but $TAG is $tag_commit"; exit 1
+          if [ "$verify_tag" = true ]; then
+            tag_commit=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+            if [ "$tag_commit" != "$head_commit" ]; then
+              echo "::error::checked out $head_commit but $TAG is $tag_commit"; exit 1
+            fi
           fi
           version=${TAG#v}
+          if [ "$appversion" != "$version" ]; then
+            echo "::error::CMakeLists.txt has $appversion, expected $version for $TAG"; exit 1
+          fi
           debversion=$(head -n 1 debian/changelog | sed -E 's/^[^(]*\(([^)]*)\).*/\1/')
           expected_upstream=${version/-/"~"}
           if [ "${debversion%-*}" != "$expected_upstream" ]; then
@@ -117,8 +138,8 @@ jobs:
 
       - name: Build the .deb in ubuntu:24.04 (dpkg-buildpackage, ctest, lintian)
         env:
-          TAG: ${{ steps.meta.outputs.tag }}
-        run: dev/scripts/build-deb.sh --ref "refs/tags/$TAG" --out dist
+          COMMIT: ${{ steps.meta.outputs.commit }}
+        run: dev/scripts/build-deb.sh --ref "$COMMIT" --out dist
 
       - name: Show test and lintian results
         run: |
@@ -159,12 +180,14 @@ jobs:
           dev/scripts/test-deb.sh "${args[@]}"
 
       - name: Download the Windows ZIP (windows job)
+        if: needs.windows.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: panero-windows-x64
           path: windows-zip
 
       - name: Download the Windows installer (windows job)
+        if: needs.windows.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: panero-windows-x64-setup
@@ -177,20 +200,23 @@ jobs:
           DEBVERSION: ${{ steps.meta.outputs.debversion }}
           DEBASSET: ${{ steps.meta.outputs.debasset }}
           COMMIT: ${{ steps.meta.outputs.commit }}
+          WITH_WINDOWS: ${{ needs.windows.result == 'success' }}
         run: |
           set -euo pipefail
           mkdir -p release extra
           cp "dist/panero_${DEBVERSION}_amd64.deb" "release/$DEBASSET"
-          zips=(windows-zip/panero-*-windows-x64.zip)
-          if [ "${#zips[@]}" -ne 1 ] || [ ! -f "${zips[0]}" ]; then
-            echo "::error::expected one Windows ZIP, found: ${zips[*]}"; exit 1
+          if [ "$WITH_WINDOWS" = true ]; then
+            zips=(windows-zip/panero-*-windows-x64.zip)
+            if [ "${#zips[@]}" -ne 1 ] || [ ! -f "${zips[0]}" ]; then
+              echo "::error::expected one Windows ZIP, found: ${zips[*]}"; exit 1
+            fi
+            cp "${zips[0]}" "release/panero-$VERSION-windows-x64.zip"
+            setups=(windows-setup/panero-*-windows-x64-setup.exe)
+            if [ "${#setups[@]}" -ne 1 ] || [ ! -f "${setups[0]}" ]; then
+              echo "::error::expected one Windows installer, found: ${setups[*]}"; exit 1
+            fi
+            cp "${setups[0]}" "release/panero-$VERSION-windows-x64-setup.exe"
           fi
-          cp "${zips[0]}" "release/panero-$VERSION-windows-x64.zip"
-          setups=(windows-setup/panero-*-windows-x64-setup.exe)
-          if [ "${#setups[@]}" -ne 1 ] || [ ! -f "${setups[0]}" ]; then
-            echo "::error::expected one Windows installer, found: ${setups[*]}"; exit 1
-          fi
-          cp "${setups[0]}" "release/panero-$VERSION-windows-x64-setup.exe"
           image=$(sed -n 's/^image: //p' dist/BUILD-INFO.txt)
 
           # SOURCE-INFO.txt: exact commit plus a dated record of Panero's
@@ -256,16 +282,14 @@ jobs:
             echo "  coexistence with the Ubuntu \`krusader\` package, upgrade (when a previous"
             echo "  release exists), remove and purge"
             echo "- Install: \`sudo apt install ./$DEBASSET\`"
-            echo "  (GitHub does not allow \`~\` in file names, so the asset name has \`.\`"
-            echo "  where the Debian version \`$DEBVERSION\` has \`~\`.)"
-            echo "- Windows x64: \`panero-$VERSION-windows-x64.zip\`, a portable folder (unzip and"
-            echo "  start \`panero.exe\`; nothing is installed). Built with MSYS2 UCRT64 from the"
-            echo "  same commit, checked on a fresh Windows runner (launch, loaded DLLs, GUI test)."
-            echo "- Windows x64 installer: \`panero-$VERSION-windows-x64-setup.exe\` (Inno Setup,"
-            echo "  per user, no administrator rights: %LOCALAPPDATA%\\Programs\\Panero, Start menu"
-            echo "  entry, optional desktop icon, uninstaller; a newer installer upgrades in place"
-            echo "  and keeps the settings). Tested on the same runner: install, start, upgrade,"
-            echo "  uninstall."
+            if [[ "$DEBVERSION" == *'~'* ]]; then
+              echo "  (The GitHub asset name uses \`.\` where the Debian version uses \`~\`.)"
+            fi
+            if [ "$WITH_WINDOWS" = true ]; then
+              echo "- Windows x64: \`panero-$VERSION-windows-x64.zip\` (portable) and"
+              echo "  \`panero-$VERSION-windows-x64-setup.exe\` (per-user installer)."
+              echo "  Built with MSYS2 UCRT64 and tested on a fresh Windows runner."
+            fi
             echo
             echo "SHA-256 checksums (also in \`SHA256SUMS\`):"
             echo
