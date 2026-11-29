@@ -9,7 +9,9 @@ specific to Panero.
 
 - **Toolbar** (one row, icons only): sidebar button (wide, far left), Up, Home,
   Refresh, Compare, Pack, Unpack, Search, Trash, Hidden Files, Details |
-  Thumbnails, and at the right edge **Quick Settings** (cogwheel) and **Menu**
+  Thumbnails, then **Quick View** (an eye in a panel, **Ctrl+Q**: the other
+  panel shows the file under the cursor), and at the right edge **Quick
+  Settings** (cogwheel) and **Menu**
   (☰). Right-click the toolbar to change the icon size or show text; one setting
   changes all buttons. To move the toolbar, uncheck *Lock Toolbar Positions* in
   that menu and drag the dotted grip.
@@ -17,8 +19,18 @@ specific to Panero.
   the classic menu bar (Alt+letter navigation), choose **Menus: Menu bar** in
   Settings > Appearance.
 - The window title shows the active panel's folder ("Projects — Panero").
-- The **tab bar** appears when a panel has two or more tabs; the new-tab button
-  sits next to the path.
+- **Tabs** sit at the top of each panel and are always shown, also with one
+  tab. **+** right after the last tab (or a double click on the free space
+  next to the tabs) opens a new tab, **Ctrl+T** a copy of the current one; a
+  **middle click** on a tab
+  closes it; right-click a tab for its menu. Tabs at the bottom, or only from
+  the second tab on: Settings > Advanced > Panel > Tabs.
+- **The other panel's folder**: the arrow button in each path bar shows the
+  other panel's folder in this panel (**Ctrl+=**); right-click it (or use its
+  small menu) to show this folder in the other panel (**Ctrl+Shift+=**).
+  **Ctrl+Left** / **Ctrl+Right** open the folder under the cursor in the left
+  / right panel, as in Total Commander (towards the other panel: there;
+  towards the panel's own side: here).
 - Each panel is a rounded card; the **active panel** has a coloured outline and
   a coloured bottom row (selection count and free space). Next to the path, the
   **drive button** ("System (/)", USB sticks, network locations) opens the list
@@ -34,6 +46,9 @@ specific to Panero.
   Network Locations and Open Network Path...). A click opens the drive in
   that panel; the drive the panel is on is highlighted. Right-click: Open in
   Other Panel, Safely Remove / Eject, Hide This Button, Show Hidden Buttons.
+  Settings > Drives & Cloud sets their **icon size** (small 16 px, medium
+  22 px, large 32 px) and **text** (icon only, short name, name beside or
+  under the icon); the full name is always in the tooltip.
 - Column headers: **^** sorted ascending (A to Z, small to large, old to new),
   **v** descending; click a header to sort or to turn the order round.
 - **Copying, moving and deleting** show their progress in the bottom row of the
@@ -148,7 +163,9 @@ Multi Rename). The patterns are Total Commander's:
 - **Ctrl+mouse wheel**: in Details, zooming in switches to Thumbnails; there it
   makes the tiles bigger or smaller; zooming out of the smallest tiles returns
   to Details. The Details | Thumbnails button follows.
-- **Hidden Files** in the toolbar (Alt+.) shows or hides dot files.
+- **Hidden Files** in the toolbar (Alt+.) shows or hides dot files. Shown
+  hidden files and folders are drawn faded (name and icon at about 60 %) in
+  every view, unless they are marked.
 - **Trash** in the toolbar opens a menu: **Open Trash** (shows it in the active
   panel, where files can be restored) or **Empty Trash** (asks first).
 
@@ -159,9 +176,12 @@ menu) is a short popup; every change applies at once:
 
 - **Light / Dark / System** (System follows the desktop's light/dark setting;
   only Panero is affected).
-- **Icons** (Linux): the desktop's icon theme or **Windows 11** (the Win11 icon
-  theme, shipped with Panero). Choosing an icon theme shows its own folder
-  colour; a colour can be picked again in Settings > Appearance.
+- **Icons** (Linux): **Papirus** (the default, shipped with Panero), the
+  desktop's icon theme or **Windows 11** (the Win11 icon theme, also shipped).
+  They change the icons of files, folders and drives; with Papirus, the other
+  icons stay the desktop's. Light and dark follow Panero's look. Choosing an
+  icon theme shows its own folder colour; a colour can be picked again in
+  Settings > Appearance.
 - **Density**: Compact / Comfortable / Spacious.
 - **Hidden files**, **Drive buttons**, **Cloud section**.
 - A look change shows **Restart** in the popup; folders and tabs are kept.
@@ -171,13 +191,18 @@ menu) is a short popup; every change applies at once:
 first:
 
 - **Appearance**: light/dark, Panero's look (unchecked: the plain system style
-  like Krusader), toolbar icons (system or **Panero Line**), icon theme,
+  like Krusader), the **font** (Inter, shipped with Panero and used by default
+  with Panero's look, or the desktop's font), toolbar icons (system or
+  **Panero Line**), icon theme,
   folder colour, menu button or classic menu bar, and the file list colours
   separately for light and dark: both stripes, marked text and background
   (or *Transparent*: marked files only by their red text), cursor fill
   (*Transparent* by default: frame only) and frame, and the **active panel and
   selection** colour (also the current folder in the tree). "Use the classic
-  Krusader color settings" switches to Advanced > Colors.
+  Krusader color settings" switches to Advanced > Colors. Panero's look is the
+  same on every distribution: if a Qt platform theme (for example qt5ct on
+  Linux Mint) changes Panero's colours, font, icons or style, Panero puts its
+  own back. Unchecking Panero's look leaves it to the desktop.
 - **Panels**: density, row height (16–48 px, rows never cut text off), icon
   size, alternating rows, check badge on marked files, hidden files,
   thumbnails in the Details view.

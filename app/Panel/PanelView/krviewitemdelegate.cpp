@@ -49,6 +49,10 @@ void KrViewItemDelegate::paintTile(QPainter *painter, const QStyleOptionViewItem
         painter->drawRoundedRect(QRectF(r).adjusted(1, 1, -1, -1), 4, 4);
     }
 
+    // hidden files and folders are drawn faded (not when marked: the mark stays clear)
+    const bool faded = index.data(ListModel::HiddenRole).toBool() && !index.data(ListModel::MarkedRole).toBool();
+    if (faded)
+        painter->setOpacity(PaneroHiddenOpacity);
     // preview / icon, centred at the top
     const QSize iconSize = option.decorationSize;
     const QRect iconRect(r.left() + (r.width() - iconSize.width()) / 2, r.top() + 6, iconSize.width(), iconSize.height());
@@ -158,10 +162,24 @@ void KrViewItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &op
     }
 }
 
+bool KrViewItemDelegate::fadedNow() const
+{
+    return _paintIndex.isValid() && _paintIndex.data(ListModel::HiddenRole).toBool()
+        && !_paintIndex.data(ListModel::MarkedRole).toBool();
+}
+
 void KrViewItemDelegate::drawDecoration(QPainter *painter, const QStyleOptionViewItem &option, const QRect &rect,
                                         const QPixmap &pixmap) const
 {
+    // hidden files and folders: name and icon faded (D-024)
+    const bool faded = fadedNow();
+    if (faded) {
+        painter->save();
+        painter->setOpacity(PaneroHiddenOpacity);
+    }
     QItemDelegate::drawDecoration(painter, option, rect, pixmap);
+    if (faded)
+        painter->restore();
     if (pixmap.isNull() || !_paintIndex.isValid())
         return;
     _decorationDrawn = true;
@@ -183,7 +201,14 @@ void KrViewItemDelegate::drawDisplay(QPainter * painter, const QStyleOptionViewI
         PaneroTheme::paintMarkIndicator(painter, QRectF(rect.left(), rect.center().y() - d / 2.0, d, d));
         textRect.setLeft(rect.left() + d + 3);
     }
+    const bool faded = fadedNow();
+    if (faded) {
+        painter->save();
+        painter->setOpacity(PaneroHiddenOpacity);
+    }
     QItemDelegate::drawDisplay(painter, option, textRect, text);
+    if (faded)
+        painter->restore();
 }
 
 QWidget * KrViewItemDelegate::createEditor(QWidget *parent, const QStyleOptionViewItem &sovi, const QModelIndex &index) const

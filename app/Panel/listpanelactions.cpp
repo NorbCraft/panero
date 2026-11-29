@@ -18,10 +18,46 @@
 
 // QtWidgets
 #include <QActionGroup>
+#include <QApplication>
+#include <QShortcutEvent>
 
 #include <KI18n/KLocalizedString>
 #include <KXmlGui/KActionCollection>
 
+
+/**
+ * Panero (D-024): on layouts where "=" is unshifted (US), the key press Ctrl+Shift+=
+ * is also Ctrl++ (Select Group). Qt then calls the shortcut ambiguous and sends it,
+ * flagged as such, to one of the two actions, which triggers nothing (KDE shows a
+ * note). This application-wide filter lets @p winner trigger instead.
+ */
+class PaneroShortcutWinner : public QObject
+{
+public:
+    PaneroShortcutWinner(QAction *winner, const QKeySequence &own, const QKeySequence &partner)
+        : QObject(winner), m_winner(winner), m_own(own), m_partner(partner)
+    {
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() != QEvent::Shortcut || !qobject_cast<QAction *>(watched))
+            return false;
+        const auto *shortcut = static_cast<QShortcutEvent *>(event);
+        if (!shortcut->isAmbiguous() || !m_winner->shortcuts().contains(m_own))
+            return false;
+        if (watched != m_winner && shortcut->key() != m_partner)
+            return false;
+        if (m_winner->isEnabled())
+            m_winner->trigger();
+        return true;
+    }
+
+private:
+    QAction *m_winner;
+    QKeySequence m_own, m_partner;
+};
 
 ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
         ActionsBase(parent, mainWindow)
@@ -98,6 +134,13 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     // navigation
     actRoot = action(i18n("Root"), "folder-red", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");
     actCdToOther = action(i18n("Go to Other Panel's Folder"), nullptr, Qt::CTRL + Qt::Key_Equal, _func, SLOT(cdToOtherPanel()), "cd to other panel");
+    // Panero (D-024): the counterpart of Ctrl+= (as "Sync Panels", Alt+Shift+O)
+    actSendToOther = action(i18n("Show This Folder in the Other Panel"), nullptr, Qt::CTRL + Qt::SHIFT + Qt::Key_Equal, _func,
+                            SLOT(syncOtherPanel()), "panero send folder to other panel");
+    // on layouts where "=" is unshifted (US), Ctrl+Shift+= is also Ctrl++ (Select Group):
+    // there this action wins instead of neither (Qt's "ambiguous shortcut")
+    qApp->installEventFilter(new PaneroShortcutWinner(actSendToOther, QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_Equal),
+                                                      QKeySequence(Qt::CTRL + Qt::Key_Plus)));
     action(i18n("&Reload"), "view-refresh", Qt::CTRL + Qt::Key_R, _func, SLOT(reloadByUser()), "std_redisplay");
     actCancelRefresh = action(i18n("Cancel Refresh of View"), "dialog-cancel", 0, _gui, SLOT(cancelProgress()), "cancel refresh");
     actFTPNewConnect = action(i18n("New Net &Connection..."), "network-connect", Qt::CTRL + Qt::Key_N, _func, SLOT(newFTPconnection()), "ftp new connection");

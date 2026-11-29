@@ -22,12 +22,14 @@
 #include <assert.h>
 
 // QtGui
+#include <QDebug>
 #include <QImage>
 // QtWidgets
 #include <QMenu>
 #include <QStackedWidget>
 #include <QToolButton>
 #include <QGridLayout>
+#include <QMouseEvent>
 
 #include <KConfigCore/KConfig>
 #include <KI18n/KLocalizedString>
@@ -46,34 +48,46 @@ PanelManager::PanelManager(QWidget *parent, KrMainWindow* mainWindow, bool left)
     _layout->setSpacing(0);
     _stack = new QStackedWidget(this);
 
+    // Panero (D-024): the tabs sit in a strip of their own - tabs, then "+" right
+    // after the last tab; a double click on the free space opens a new tab
+    _tabStrip = new QWidget(this);
+    _tabStrip->setObjectName(QStringLiteral("panero_tab_strip"));
+    _tabStrip->installEventFilter(this);
+
     // new tab button
-    _newTab = new QToolButton(this);
+    _newTab = new QToolButton(_tabStrip);
+    _newTab->setObjectName(QStringLiteral("panero_new_tab"));
     _newTab->setAutoRaise(true);
     _newTab->setText(i18n("Open a new tab"));
     _newTab->setToolTip(i18n("Open a new tab"));
-    _newTab->setIcon(Icon("tab-new"));
+    _newTab->setIcon(Icon("list-add"));
+    _newTab->setFocusPolicy(Qt::NoFocus);
     _newTab->adjustSize();
     connect(_newTab, &QToolButton::clicked, this, &PanelManager::slotNewTabButton);
 
     // tab-bar
-    _tabbar = new PanelTabBar(this, _actions);
+    _tabbar = new PanelTabBar(_tabStrip, _actions);
     connect(_tabbar, &PanelTabBar::currentChanged, this, &PanelManager::slotCurrentTabChanged);
     connect(_tabbar, &PanelTabBar::tabCloseRequested, this, QOverload<int>::of(&PanelManager::slotCloseTab));
     connect(_tabbar, &PanelTabBar::closeCurrentTab, this, QOverload<>::of(&PanelManager::slotCloseTab));
     connect(_tabbar, &PanelTabBar::duplicateCurrentTab, this, &PanelManager::slotDuplicateTabLMB, Qt::QueuedConnection);
     connect(_tabbar, &PanelTabBar::newTab, this, [=] (const QUrl &url) { slotNewTab(url); });
+    connect(_tabbar, &PanelTabBar::newTabRequested, this, &PanelManager::slotNewTabButton);
     connect(_tabbar, &PanelTabBar::draggingTab, this, &PanelManager::slotDraggingTab);
     connect(_tabbar, &PanelTabBar::draggingTabFinished, this, &PanelManager::slotDraggingTabFinished);
 
-    auto *tabbarLayout = new QHBoxLayout;
+    auto *tabbarLayout = new QHBoxLayout(_tabStrip);
     tabbarLayout->setSpacing(0);
     tabbarLayout->setContentsMargins(0, 0, 0, 0);
 
-    tabbarLayout->addWidget(_tabbar);
-    tabbarLayout->addWidget(_newTab);
-
-    _layout->addWidget(_stack, 0, 0);
-    _layout->addLayout(tabbarLayout, 1, 0);
+    const bool expandingTabs = KConfigGroup(krConfig, "Look&Feel").readEntry("Expanding Tabs", false);
+    tabbarLayout->addWidget(_tabbar, expandingTabs ? 1 : 0);
+    tabbarLayout->addWidget(_newTab, 0, Qt::AlignVCenter);
+    if (!expandingTabs) {
+        // the tab bar keeps the width of its tabs (and scrolls when they do not fit)
+        _tabbar->setSizePolicy(QSizePolicy::Maximum, _tabbar->sizePolicy().verticalPolicy());
+        tabbarLayout->addStretch(1);
+    }
 
     updateTabbarPos();
 
@@ -87,12 +101,12 @@ PanelManager::PanelManager(QWidget *parent, KrMainWindow* mainWindow, bool left)
 void PanelManager::tabsCountChanged()
 {
     const KConfigGroup cfg(krConfig, "Look&Feel");
-    // Panero: the tab bar appears with the second tab (D-014)
-    const bool showTabbar = !_overlay && (_tabbar->count() > 1 || cfg.readEntry("Show Tab Bar On Single Tab", false));
+    // Panero (D-024): the tab bar is always shown, also with one tab
+    const bool showTabbar = !_overlay && (_tabbar->count() > 1 || cfg.readEntry("Show Tab Bar On Single Tab", true));
     const bool showNewButton = showTabbar && cfg.readEntry("Show New Tab Button", true);
     const bool showCloseButtons = showTabbar && cfg.readEntry("Show Close Tab Buttons", true);
 
-    _tabbar->setVisible(showTabbar);
+    _tabStrip->setVisible(showTabbar);
     _newTab->setVisible(showNewButton);
     for (int i = 0; i < _tabbar->count(); ++i) {
         if (ListPanel *panel = tabAt(i))
@@ -101,6 +115,8 @@ void PanelManager::tabsCountChanged()
 
     // disable close button if only 1 tab is left
     _tabbar->setTabsClosable(showCloseButtons && _tabbar->count() > 1);
+    // (for the window tests, dev/scripts/gui-look-test.sh)
+    qDebug() << "Panero tabs:" << (_left ? "left" : "right") << _tabbar->count() << "shown" << showTabbar;
 
     _actions->refreshActions();
 }
@@ -372,7 +388,10 @@ void PanelManager::slotCloseTab(int index)
     QDataStream tabStream(&backupData, QIODevice::WriteOnly); // In order to serialize data
     tabStream << _left;
     tabStream << index;
-    ListPanel *panel = static_cast<ListPanel *>(currentPanel());
+    // (the tab closed by its close button or a middle click need not be the current one)
+    ListPanel *panel = _tabbar->getPanel(index);
+    if (!panel)
+        return;
     const QUrl urlTab = panel->virtualPath();
     tabStream << urlTab;
     tabStream << panel->getProperties();
@@ -475,14 +494,26 @@ void PanelManager::delClosedTab(QAction *action)
 
 void PanelManager::updateTabbarPos()
 {
+    // Panero (D-024): tabs at the top of each panel by default
     KConfigGroup group(krConfig, "Look&Feel");
-    if(group.readEntry("Tab Bar Position", "bottom") == "top") {
-        _layout->addWidget(_stack, 2, 0);
-        _tabbar->setShape(QTabBar::RoundedNorth);
-    } else {
-        _layout->addWidget(_stack, 0, 0);
-        _tabbar->setShape(QTabBar::RoundedSouth);
+    const bool top = group.readEntry("Tab Bar Position", "top") != QLatin1String("bottom");
+    _layout->removeWidget(_stack);
+    _layout->removeWidget(_tabStrip);
+    _layout->addWidget(_tabStrip, top ? 0 : 1, 0);
+    _layout->addWidget(_stack, top ? 1 : 0, 0);
+    _tabbar->setShape(top ? QTabBar::RoundedNorth : QTabBar::RoundedSouth);
+    _tabbar->setProperty("panero_top", top);
+}
+
+bool PanelManager::eventFilter(QObject *watched, QEvent *event)
+{
+    // a double click on the free space of the tab strip opens a new tab
+    if (watched == _tabStrip && event->type() == QEvent::MouseButtonDblClick
+        && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
+        slotNewTabButton();
+        return true;
     }
+    return QWidget::eventFilter(watched, event);
 }
 
 int PanelManager::activeTab()

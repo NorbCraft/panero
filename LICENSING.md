@@ -37,7 +37,7 @@ bundled assets and runtime dependencies is in
 | libisofs 0.2 (ISO 9660 reader for the `iso:/` worker) | `plugins/iso/libisofs/` | GPL-2.0-or-later as declared (see note 1) | Szombathelyi György, Krusader Krew |
 | Fallback "missing icon", compiled into `panero` | `app/icons/icon-missing.svgz` | LGPL-3.0-or-later (see note 2) | Nikita Melnichenko; Breeze icon theme authors |
 | Krusader action icons and SVG artwork | `app/resources/` | GPL-2.0-or-later (no per-file notice; project license) | Krusader Krew |
-| "Panero Line" toolbar/sidebar icons (Lucide 0.460.0, recoloured and renamed) | `app/icons/panero-line/` | ISC | Cole Bemis (portions from Feather), Lucide Contributors; selection/colours Panero contributors |
+| "Panero Line" toolbar/sidebar icons (Lucide 0.460.0, recoloured and renamed; the `panero-*` icons drawn by Panero in the same style) | `app/icons/panero-line/` | ISC | Cole Bemis (portions from Feather), Lucide Contributors; selection/colours and the `panero-*` icons Panero contributors |
 | Panero application icon | `app/icons/panero/` | GPL-2.0-or-later | Panero contributors (see [`dev/ICON-PROVENANCE.md`](dev/ICON-PROVENANCE.md)) |
 | AppStream metainfo | `app/io.github.norbcraft.panero.metainfo.xml` | FSFAP | Panero contributors, Krusader Krew |
 | Handbook and man page | `doc/` | GFDL-1.1-or-later (no invariant sections) | Shie Erlich, Rafi Yanai, Frank Schoolmeesters, Krusader Krew |
@@ -47,6 +47,9 @@ bundled assets and runtime dependencies is in
 | Panero tests, packaging, CI, scripts, user guide, development documents | `autotests/`, `debian/`, `.github/`, `dev/`, `*.md` (incl. `USER-GUIDE.md`) | GPL-2.0-or-later | Panero contributors |
 | Development hand-off material | `dev/handoff/` | GPL-2.0-or-later | Panero project owner (the icon concept image in it is AI generated) |
 | rclone (bundled program for cloud drives, unmodified upstream build) | not in the source tree; pinned in `dev/rclone/` | MIT (`LICENSES/MIT.txt`); the Go modules compiled into it carry their own free licenses (see note 4) | Nick Craig-Wood and the rclone contributors |
+| Papirus icon theme (Linux package: Papirus and Papirus-Dark, files/folders/drives only, unchanged icons; Panero's default file icons) | not in the source tree; release and SHA-256 pinned in `dev/icons/papirus.sha256` | GPL-3.0 (see note 6) | Papirus Development Team |
+| Win11 icon theme (Linux package, an icon option) | not in the source tree; commit and SHA-256 pinned in `dev/icons/win11.sha256` | GPL-3.0 (see note 6) | yeyushengfan258 and contributors |
+| Inter typeface (Linux package: Regular, Italic, SemiBold, Bold, unchanged; Panero's application font) | not in the source tree; release and SHA-256 pinned in `dev/fonts/inter.sha256` | SIL Open Font License 1.1 (see note 6) | The Inter Project Authors (Rasmus Andersson) |
 | 7-Zip (Windows ZIP and installer only: `7z.exe`, `7z.dll`, unmodified official release) | not in the source tree; version and SHA-256 pinned in `dev/windows/package.sh` | GNU LGPL 2.1 or later, the unRAR restriction for some code, BSD 2-/3-clause for some code (`dev/windows/7-Zip/`, see note 5) | Igor Pavlov |
 
 Notes:
@@ -98,6 +101,23 @@ Notes:
    in the licenses archive of each release. Source code:
    <https://www.7-zip.org/download.html>. The Linux package does not contain it.
 
+6. **Bundled icon themes and font (Linux package).** The `.deb` contains the
+   Papirus icon theme (default icons of files, folders and drives since 0.1.1,
+   D-024; reduced to the folders Panero uses by
+   `dev/scripts/fetch-papirus-icons.sh`, the icons themselves unchanged), the
+   Win11 icon theme (an option since preview 12, D-020) and the Inter typeface
+   (Panero's application font while "Panero's look" is on, D-024). Each is
+   downloaded from its upstream release, checked against the SHA-256 pinned in
+   `dev/icons/` or `dev/fonts/`, and installed to `/usr/share/panero/icons` and
+   `/usr/share/panero/fonts`, where only Panero uses them. Licenses and origin
+   notes: `/usr/share/doc/panero/papirus-icon-theme/` and
+   `/usr/share/doc/panero/win11-icon-theme/` (GPL-3.0, text also in
+   `/usr/share/common-licenses/GPL-3`), `/usr/share/doc/panero/inter-font/`
+   (SIL Open Font License 1.1, text also in `debian/copyright`). Sources:
+   <https://github.com/PapirusDevelopmentTeam/papirus-icon-theme>,
+   <https://github.com/yeyushengfan258/Win11-icon-theme>,
+   <https://github.com/rsms/inter>.
+
 ## License texts
 
 `LICENSES/` holds the full texts of every license used in the tree:
@@ -128,9 +148,12 @@ tools compress the larger files there (`.gz`); read them with `zless`.
 | `/usr/share/doc/HTML/*/panero/`, `/usr/share/man/man1/panero.1.gz` | `doc/`, `po/*/docs/` | GFDL-1.1-or-later |
 | `/usr/lib/x86_64-linux-gnu/libexec/panero/panero-cloud-key` | `app/Cloud/panerocloudkey.cpp` | GPL-2.0-or-later |
 | `/usr/lib/x86_64-linux-gnu/libexec/panero/rclone` | upstream rclone release (note 4) | MIT (+ licenses of its Go modules) |
+| `/usr/share/panero/icons/Papirus*`, `/usr/share/panero/icons/Win11*` | upstream icon theme releases (note 6) | GPL-3.0 |
+| `/usr/share/panero/fonts/Inter-*.ttf` | upstream Inter release (note 6) | OFL-1.1 |
 
-Apart from rclone (note 4), nothing else is bundled: no fonts, no third-party
-libraries and no Qt or KDE plugins other than Panero's own two KIO workers.
+Apart from rclone (note 4) and the icon themes and font (note 6), nothing else
+is bundled: no third-party libraries and no Qt or KDE plugins other than
+Panero's own two KIO workers.
 
 ## Runtime dependencies are not bundled
 
