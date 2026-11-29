@@ -772,3 +772,11 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
 - The owner subsequently chose blue and asked to keep the icon designs.
   The package will use blue in light and dark at every folder icon size.
   Quick View stays on the right from either panel (D-028).
+- Reproduced an empty tree with the old build by restoring a disconnected
+  rclone alias from the saved tab configuration. The corrected build loaded
+  the tree and opened a sibling folder from it (5/5).
+- The first host CTest run found two assertions for the old Papirus cache
+  name, plus AppStream URL and KIO socket errors in the restricted session.
+  Updated the assertions and ran in an isolated D-Bus session with a short
+  runtime path. All 17 host suites passed. The package build will also
+  exercise Poppler, which the host development build lacks.
