@@ -769,3 +769,17 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   29/29. The Xvfb harness decoded 499 synthetic fixtures and rejected
   the deliberately truncated JPEG, with a longest GUI timer gap of
   6.70 ms in that run. The repeatable test saves a screenshot in build/.
+
+## 2026-11-29 — Image Viewer M1 panel integration
+
+- Added the first read-only viewer window. Double-click, Enter and F3
+  open supported local images in the panel's current sort and filter
+  order. The window has a bounded thumbnail cache, zoom, full screen
+  and the approved teal icon. Closing restores the source panel cursor.
+  The create-time Wayland app ID and X11 window class are set separately.
+- The isolated build passed the initial Xvfb checks for both panels,
+  Quick View enabled, filtered browsing, keyboard wrap, full screen,
+  cursor return and the distinct X11 window class.
+- M1 remains in progress. Multi-frame decoding, touch gestures, the
+  remaining panel return cases and the live Wayland taskbar check still
+  need work. Marks and Trash remain M2.

@@ -28,6 +28,8 @@ public:
     /// plays @p data with QMovie (from memory: the file is not read again)
     void setAnimation(const QByteArray &data, const QByteArray &format, const QImage &firstFrame);
     void clear();
+    void replaceFrame(const QImage &image);
+    bool isFitted() const { return m_fit; }
     /// on-screen size / original size
     double effectiveZoom() const;
     void zoomBy(double factor);
@@ -37,6 +39,7 @@ public:
 signals:
     void zoomChanged();
     void browseRequested(int step);
+    void closeRequested();
 
 protected:
     void paintEvent(QPaintEvent *event) override;

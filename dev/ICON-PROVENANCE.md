@@ -2,6 +2,11 @@
 
 ## Final asset
 
+The Image Viewer uses the approved teal C2 icon in
+`app/icons/panero/panero-image-viewer.svg`. It is derived from the small
+Panero icon and follows the same GPL-2.0-or-later license. The original
+viewer icon and approval references are under `dev/handoff/image-viewer/`.
+
 | File | Purpose |
 |---|---|
 | `app/icons/panero/io.github.norbcraft.panero.svg` | master vector icon (editable source), used for ≥ 32 px and as the scalable icon |

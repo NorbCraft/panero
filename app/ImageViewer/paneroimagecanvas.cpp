@@ -61,6 +61,14 @@ void PaneroImageCanvas::setImage(const QImage &image, const QSize &originalSize)
     emit zoomChanged();
 }
 
+void PaneroImageCanvas::replaceFrame(const QImage &image)
+{
+    m_image = image;
+    updateScrollBars();
+    viewport()->update();
+    Q_EMIT zoomChanged();
+}
+
 void PaneroImageCanvas::setAnimation(const QByteArray &data, const QByteArray &format, const QImage &firstFrame)
 {
     setImage(firstFrame, firstFrame.size());
@@ -206,8 +214,9 @@ void PaneroImageCanvas::wheelEvent(QWheelEvent *event)
         return;
     }
     if (m_wheelMode == WheelMode::Browse) {
-        if (delta != 0)
-            Q_EMIT browseRequested(delta > 0 ? -1 : 1);
+        const int browseDelta = delta != 0 ? delta : event->angleDelta().x();
+        if (browseDelta != 0)
+            Q_EMIT browseRequested(browseDelta > 0 ? -1 : 1);
         event->accept();
         return;
     }
@@ -264,8 +273,13 @@ void PaneroImageCanvas::mouseReleaseEvent(QMouseEvent *)
     viewport()->unsetCursor();
 }
 
-void PaneroImageCanvas::mouseDoubleClickEvent(QMouseEvent *)
+void PaneroImageCanvas::mouseDoubleClickEvent(QMouseEvent *event)
 {
+    if (m_wheelMode == WheelMode::Browse) {
+        if (event->button() == Qt::LeftButton)
+            Q_EMIT closeRequested();
+        return;
+    }
     if (m_fit)
         setActualSize();
     else

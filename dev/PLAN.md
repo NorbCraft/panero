@@ -431,7 +431,9 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
 
 - [x] Plan, decisions (D-023), references and start guide on the branch.
 - [x] M0 Foundation: shared canvas, decoder queue, harness and fixtures.
-- [ ] M1 Viewer window + opening/returning + own taskbar identity + icon.
+- [~] M1 Viewer window, panel entry points, thumbnails, zoom and X11 identity
+      implemented. Continue with multi-frame images, touch gestures,
+      additional return cases and the live Wayland taskbar check.
 - [ ] M2 Marks and Trash.
 - [ ] M3 Info and metadata (Exiv2).
 - [ ] M8 Date Taken column (branch feature/date-taken).
