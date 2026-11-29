@@ -66,11 +66,15 @@ stylesheets=/usr/share/qt5ct/qss/fusion-fixes.qss
 QT5CT
     mkdir -p /tmp/data/L/Documents /tmp/data/L/.config /tmp/data/R
     for f in notes.txt photo.png report.pdf archive.zip; do echo x > /tmp/data/L/$f; done
-    HOME=$home XDG_RUNTIME_DIR=$home QT_QPA_PLATFORMTHEME=qt5ct PANERO_NO_FIRST_START_ASSISTANT=1 \
+    HOME=$home XDG_RUNTIME_DIR=$home QT_QPA_PLATFORMTHEME=qt5ct PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW=1 \
         dbus-launch --exit-with-session panero --debug --left=/tmp/data/L --right=/tmp/data/R > /tmp/$1.log 2>&1 &
+    local pid=$!
     sleep 14
     import -window root /out/$1.png
-    pkill -f /usr/bin/panero; sleep 2; pkill -9 -f /usr/bin/panero
+    kill "$pid" 2>/dev/null
+    sleep 2
+    kill -9 "$pid" 2>/dev/null
+    wait "$pid" 2>/dev/null
     grep 'Panero appearance' /tmp/$1.log | sed 's/^.*# /    /'
     cp /tmp/$1.log /out/
 }
@@ -84,5 +88,6 @@ echo "RESULT: $fails failure(s)"
 exit $((fails > 0))
 EOF
 
-docker run --rm -i -v "$stage:/debs:ro" -v "$out:/out" ubuntu:24.04 bash -c "$script; chown -R $(id -u):$(id -g) /out"
+docker run --rm -i -v "$stage:/debs:ro" -v "$out:/out" ubuntu:24.04 bash -c \
+    'bash -c "$1"; status=$?; chown -R "$2:$3" /out; exit "$status"' bash "$script" "$(id -u)" "$(id -g)"
 echo "screenshots: $out"

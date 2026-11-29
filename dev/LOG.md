@@ -639,3 +639,20 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   Windows stays at preview 13 (release.yml to skip Windows for 0.1.1),
   Delete + Enter must move the file to the Trash (Krusader's default; to be
   checked by a window test).
+
+## 2026-11-29 — 0.1.1 step 1: helper integration
+
+- Verified the NorbCraft login, origin, and all three live helper branch
+  tips. The tracked worktree was clean. Merged look, panel, then help,
+  preserving their features in the user guide, icon map, toolbar and tests.
+  KXMLGUI and its migration now both use layout version 36.
+- Audited the GUI scripts for What's New. Seeded profiles record the build
+  version, the look/settings/panel/qt5ct scripts suppress the dialog, and
+  the help script still exercises it. Test cleanup now targets its own
+  process IDs. The qt5ct wrapper preserves the test's Docker exit status.
+- All GUI shell scripts passed syntax checks. Verified the merged XML's
+  version, Quick View separator, Help menu and import/export actions.
+  Merged GUI behavior, including the top tabs in one-panel mode, is
+  pending the Linux test round.
+- Host prerequisites: Docker and FUSE are available on the Zorin host.
+  The default sandbox cannot reach GitHub or Docker and hides /dev/fuse.

@@ -430,14 +430,15 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
       + :!active); full path; Thumbnails switch removed; dialog border;
       portal drag asynchronous + logged (owner to re-test with OneDrive).
 - [x] Look: Inter bundled; Papirus bundled (trimmed, pinned) as default;
-      re-apply against platform themes. (branch feature/0.1.1-look, not merged)
+      re-apply against platform themes. (merged)
 - [x] Tabs on top; other-panel folder button and keys; Quick View icon;
       drive button size/text; hidden files faded. (feature/0.1.1-look)
 - [x] Right-click menu; one-panel mode with its bar; F-key bar B (icons, no
-      Quit); Sort button. (feature/0.1.1-panel, not merged)
+      Quit); Sort button. (merged)
 - [x] F1 overview + What's New; Report a Problem; settings export/import.
-      (feature/0.1.1-help, not merged) — no apt repository (D-025).
-- [ ] Merge the three branches into feature/0.1.1, full Linux test round.
+      (merged) — no apt repository (D-025).
+- [x] Merge the three helper branches into feature/0.1.1 (layout version 36).
+- [ ] Full Linux build and test round on the merged branch.
 - [ ] Delete + Enter moves the file to the Trash: test it, fix if not (D-025).
 - [ ] release.yml: no Windows assets for 0.1.1 (Windows stays at preview 13, D-025).
 - [ ] Test .deb for the owner (drag & drop with OneDrive).

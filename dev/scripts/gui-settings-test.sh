@@ -34,7 +34,7 @@ LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 rm -rf "$DEVHOME" "$SHOTS"; mkdir -p "$DEVHOME"/{config,data,cache,runtime} "$SHOTS"; chmod 700 "$DEVHOME/runtime"
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_NO_WHATS_NEW=1
 unset WAYLAND_DISPLAY PANERO_NO_FIRST_START_ASSISTANT
 # a free display chosen by Xvfb itself (other tests may run at the same time)
 Xvfb -displayfd 3 -screen 0 1600x1000x24 -nolisten tcp 3>"$DEVHOME/display" >/dev/null 2>&1 & XPID=$!
@@ -42,9 +42,16 @@ for i in $(seq 1 20); do [ -s "$DEVHOME/display" ] && break; sleep 0.3; done
 export DISPLAY=":$(cat "$DEVHOME/display")"; echo "display $DISPLAY"
 APID=""
 start() { dbus-run-session -- "$STAGE/usr/bin/panero" "$@" >>"$DEVHOME/run.log" 2>&1 & APID=$!; }
-# (only the Panero of this staged build: its full path is unique to this checkout)
-stop() { pkill -f "^$STAGE/usr/bin/panero" 2>/dev/null; sleep 2; pkill -9 -f "^$STAGE/usr/bin/panero" 2>/dev/null
-         [ -n "$APID" ] && kill "$APID" 2>/dev/null; APID=""; sleep 1; }
+stop() {
+  [ -n "$APID" ] || return 0
+  local pid; pid=$(pgrep -P "$APID" -x panero)
+  if [ -n "$pid" ]; then
+    kill "$pid" 2>/dev/null
+    sleep 2
+    kill -9 "$pid" 2>/dev/null
+  fi
+  wait "$APID" 2>/dev/null; APID=""
+}
 trap 'stop; kill $XPID 2>/dev/null' EXIT
 
 # ---- 1. first start: the assistant on an empty profile ---------------------------------

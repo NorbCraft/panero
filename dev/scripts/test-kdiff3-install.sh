@@ -57,7 +57,7 @@ sleep 2
 su tester -c 'mkdir -p ~/A ~/B ~/.config && printf "one\ntwo\n" > ~/A/"same name ü.txt" && printf "one\n2\n" > ~/B/"same name ü.txt" && printf "First Time=false\nConfig Version=1\n\n[ViewerModule]\nFirstRun=false\n\n[Panero]\nKrusader Import Offered=true\n" > ~/.config/panerorc'
 
 cat > /tmp/drive.sh <<'DRIVE'
-export HOME=/home/tester QT_QPA_PLATFORM=xcb
+export HOME=/home/tester QT_QPA_PLATFORM=xcb PANERO_NO_WHATS_NEW=1
 Xvfb :5 -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & sleep 1
 export DISPLAY=:5
 panero --left="$HOME/A" --right="$HOME/B" >/tmp/panero.log 2>&1 &

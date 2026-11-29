@@ -368,6 +368,40 @@ KDiff3 compares text; for binary formats (CAD, images, archives) it can only
 show that files differ. *Compare Folders* (Edit menu) and the *Synchronizer*
 (Tools) are different features and compare names, sizes and dates.
 
+## Help menu
+
+- **Keyboard Shortcuts (F1)** lists every shortcut of the window (panels
+  included), grouped by menu. Type into the filter to find a command or a key
+  ("copy", "Ctrl+T"). **Change Shortcuts...** opens the shortcut editor; the
+  list follows your changes. The KDE handbook is still in the Help menu, now
+  without a key.
+- **What's New** shows the changes of each version. It also opens once by
+  itself after Panero was updated (not on the very first start, when the
+  first-start assistant runs).
+- **Report a Problem...** shows information about your system (Panero, Qt and
+  KDE Frameworks versions, distribution, desktop, style, icons, font) and the
+  last few hundred messages Panero printed. Your home folder is written as `~`.
+  **Copy** puts the text on the clipboard, **Open the Issue Page** opens the
+  form on GitHub in your browser: describe what happened and paste the text.
+  Nothing is sent automatically; read the text first and remove anything you
+  do not want to share.
+
+## Moving settings to another computer
+
+**Settings > Export Settings...** saves Panero's settings in one file
+(`panero-settings-<date>.tar.gz`): the settings (`panerorc`), toolbar, menus
+and keyboard shortcuts, bookmarks and user actions. **Cloud drives are not
+included** (no accounts, keys or offline copies): add them again after an
+import with the **+** next to Cloud in the sidebar.
+
+**Settings > Import Settings...** (Linux) checks the file first: it must be a
+Panero export and may contain only these settings files, otherwise nothing is
+imported. Panero then lists what will be replaced and **restarts**: it closes
+(folders and tabs are saved first), keeps each current file as
+`<name>.before-import`, copies the imported files into place and starts
+again. Other files are not changed. To undo an import, close Panero and
+rename the `.before-import` files back.
+
 ## Coming from Krusader
 
 On the first start Panero offers to copy your Krusader settings, bookmarks and
@@ -384,10 +418,13 @@ installed side by side.
 - Toolbar/menu customisations: `~/.local/share/kxmlgui5/panero/` (when a new
   version changes the toolbar, an older file is saved as `paneroui.rc.bak` and
   only your shortcuts are kept)
+- Backups made by Settings > Import Settings: `<name>.before-import` next to
+  each replaced file
 
 ## Updates
 
 Panero does not update itself and adds no software source. New versions are
 published at <https://github.com/NorbCraft/panero/releases>: download the
 newer `.deb` and open it (or `sudo apt install ./panero_<version>_amd64.deb`).
-Your settings are kept.
+Your settings are kept, and **What's New** (Help menu) opens once to show
+what changed.

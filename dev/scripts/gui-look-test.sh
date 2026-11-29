@@ -64,7 +64,7 @@ RUNDIR=$(mktemp -d /tmp/panero-look.XXXXXX) # (socket paths below a deep build f
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$RUNDIR" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
-       PANERO_NO_FIRST_START_ASSISTANT=1
+       PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW=1
 unset WAYLAND_DISPLAY
 mkdir -p "$DEVHOME"
 Xvfb -displayfd 3 -screen 0 1400x900x24 -nolisten tcp 3>"$RUNDIR/display" >/dev/null 2>&1 & XPID=$!
@@ -79,8 +79,16 @@ start() { # left, right
   sleep 5
   eval "$("$ROOT/dev/scripts/xwin.sh")"
 }
-stop() { pkill -f "^$STAGE/usr/bin/panero" 2>/dev/null; sleep 1.5; pkill -9 -f "^$STAGE/usr/bin/panero" 2>/dev/null
-         [ -n "$APID" ] && kill "$APID" 2>/dev/null; wait "$APID" 2>/dev/null; APID=""; }
+stop() {
+  [ -n "$APID" ] || return 0
+  local pid; pid=$(pgrep -P "$APID" -x panero)
+  if [ -n "$pid" ]; then
+    kill "$pid" 2>/dev/null
+    sleep 1.5
+    kill -9 "$pid" 2>/dev/null
+  fi
+  wait "$APID" 2>/dev/null; APID=""
+}
 trap 'stop; kill $XPID 2>/dev/null; rm -rf "$RUNDIR"' EXIT
 # positions inside the window (Xvfb without a window manager, 1260x765 window)
 TAB_Y=69          # tab strip
