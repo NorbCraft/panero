@@ -463,10 +463,21 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
 - [x] Staged Linux build, CTest, Xvfb, cloud security and Linux CI passed.
 - [x] Delete + Enter moves the file to the Trash in Details and Thumbnails
       (D-025). Shift+Del still asks before deleting permanently.
-- [~] Linux-only release workflow for 0.1.1, with Windows opt-in for manual
-      runs. Build-only validation pending.
+- [x] Linux-only release workflow for 0.1.1, with Windows opt-in for manual
+      runs. Build-only run confirmed Linux asset assembly and tests.
 - [x] Build, verify and copy `panero_0.1.1~test.1-1_amd64.deb` to Downloads.
 - [x] Owner tested the candidate and authorized publishing 0.1.1.
-- [~] Release 0.1.1. Version and notes prepared, package verification pending.
+- [x] Release 0.1.1. Published the tested assets and verified their checksums.
 
 **Continue with `dev/handoff/NEXT-STEPS-0.1.1.md`** (step-by-step).
+
+## Phase 20 — Linux 0.1.2 test build (branch feature/0.1.2)
+
+- [x] Start from released 0.1.1.
+- [ ] Use blue Papirus folder icons at every size, including distinct
+      16 px special folders (D-027).
+- [ ] Restore the folder tree when the last cloud folder reconnects.
+- [ ] Expose drive-button icon size and text in the drive-button context menu.
+- [ ] Show the full PDF in Quick View, with pages rendered as needed.
+- [ ] Keep Quick View on the right from either source panel.
+- [ ] Build, verify and copy the Linux test package to Downloads for the owner.

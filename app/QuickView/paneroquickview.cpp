@@ -30,7 +30,8 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
-#include <QScrollBar>
+#include <QSignalBlocker>
+#include <QSpinBox>
 #include <QSlider>
 #include <QStackedWidget>
 #include <QTextBlock>
@@ -379,30 +380,35 @@ QWidget *PaneroQuickView::buildPdfPage()
     bl->setContentsMargins(4, 2, 4, 2);
     m_pdfPrev = new QToolButton(bar);
     m_pdfPrev->setIcon(Icon(QStringLiteral("go-previous")));
-    m_pdfPrev->setToolTip(i18n("Previous page (Page Up at the top)"));
+    m_pdfPrev->setToolTip(i18n("Previous page"));
     m_pdfPrev->setAutoRaise(true);
     m_pdfNext = new QToolButton(bar);
     m_pdfNext->setIcon(Icon(QStringLiteral("go-next")));
-    m_pdfNext->setToolTip(i18n("Next page (Page Down at the bottom)"));
+    m_pdfNext->setToolTip(i18n("Next page"));
     m_pdfNext->setAutoRaise(true);
-    m_pdfLabel = new QLabel(bar);
+    m_pdfPageNumber = new QSpinBox(bar);
+    m_pdfPageNumber->setAccessibleName(i18n("Page number"));
+    m_pdfPageNumber->setKeyboardTracking(false);
+    m_pdfTotal = new QLabel(bar);
     bl->addWidget(m_pdfPrev);
-    bl->addWidget(m_pdfLabel);
+    bl->addWidget(new QLabel(i18n("Page"), bar));
+    bl->addWidget(m_pdfPageNumber);
+    bl->addWidget(m_pdfTotal);
     bl->addWidget(m_pdfNext);
     bl->addStretch();
     l->addWidget(bar);
-    m_pdfScroll = new QScrollArea(page);
-    m_pdfScroll->setFrameShape(QFrame::NoFrame);
-    m_pdfScroll->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
-    m_pdfScroll->viewport()->setBackgroundRole(QPalette::Mid); // the page stands out
-    m_pdfScroll->viewport()->setAutoFillBackground(true);
-    m_pdfImage = new QLabel(m_pdfScroll);
-    m_pdfImage->setAlignment(Qt::AlignCenter);
-    m_pdfScroll->setWidget(m_pdfImage);
-    m_pdfScroll->installEventFilter(this);
+    m_pdfScroll = new QuickPdfView(page);
     l->addWidget(m_pdfScroll, 1);
-    connect(m_pdfPrev, &QToolButton::clicked, this, [this]() { showPdfPage(m_pdfIndex - 1); });
-    connect(m_pdfNext, &QToolButton::clicked, this, [this]() { showPdfPage(m_pdfIndex + 1); });
+    connect(m_pdfPrev, &QToolButton::clicked, this, [this]() { m_pdfScroll->goToPage(m_pdfScroll->currentPage() - 1); });
+    connect(m_pdfNext, &QToolButton::clicked, this, [this]() { m_pdfScroll->goToPage(m_pdfScroll->currentPage() + 1); });
+    connect(m_pdfPageNumber, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int number) { m_pdfScroll->goToPage(number - 1); });
+    connect(m_pdfScroll, &QuickPdfView::pageChanged, this, [this](int index) {
+        const QSignalBlocker blocker(m_pdfPageNumber);
+        m_pdfPageNumber->setValue(index + 1);
+        m_pdfPrev->setEnabled(index > 0);
+        m_pdfNext->setEnabled(index + 1 < m_pdfPageNumber->maximum());
+    });
+    connect(m_pdfScroll, &QuickPdfView::pageNeeded, this, &PaneroQuickView::loadPdfPage);
     return page;
 }
 
@@ -571,6 +577,7 @@ void PaneroQuickView::cancelWork()
         *m_cancel = true;
     m_cancel = std::make_shared<std::atomic<bool>>(false);
     m_folderRunning = false;
+    m_pdfScroll->setDocument({}, {});
 }
 
 void PaneroQuickView::stopMedia()
@@ -749,7 +756,7 @@ void PaneroQuickView::startLoad(bool force)
                     r->kind = Kind::Other;
                 break;
             case Kind::Pdf:
-                r->pdf = renderPdfPage(path, 0, pdfWidth);
+                r->pdf = renderPdfPage(path, 0, pdfWidth, true);
                 if (r->pdf.page.isNull())
                     r->kind = Kind::Other;
                 break;
@@ -850,16 +857,13 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
         return;
     }
     case Kind::Pdf:
-        m_pdfCount = r->pdf.pageCount;
-        m_pdfIndex = 0;
         {
-            QPixmap pm = QPixmap::fromImage(r->pdf.page);
-            pm.setDevicePixelRatio(devicePixelRatioF());
-            m_pdfImage->setPixmap(pm);
-            m_pdfImage->resize(pm.size() / devicePixelRatioF());
+            const QSignalBlocker blocker(m_pdfPageNumber);
+            m_pdfPageNumber->setRange(1, r->pdf.pageCount);
+            m_pdfTotal->setText(i18n("of %1", r->pdf.pageCount));
         }
         setPage(m_pdfPage);
-        showPdfPage(0); // updates the page label (image already there)
+        m_pdfScroll->setDocument(r->pdf.pageSizes, r->pdf.page);
         updateHeader();
         return;
     case Kind::Media: {
@@ -1075,28 +1079,15 @@ void PaneroQuickView::showFolderStats(const FolderStats &s)
 
 // ---------------------------------------------------------------- PDF
 
-void PaneroQuickView::showPdfPage(int index)
+void PaneroQuickView::loadPdfPage(int index, int width)
 {
-    if (m_pdfCount <= 0)
-        return;
-    index = qBound(0, index, m_pdfCount - 1);
-    m_pdfPrev->setEnabled(index > 0);
-    m_pdfNext->setEnabled(index < m_pdfCount - 1);
-    m_pdfLabel->setText(i18n("Page %1 of %2", index + 1, m_pdfCount));
-    if (index == m_pdfIndex && !m_pdfImage->pixmap(Qt::ReturnByValue).isNull())
-        return;
-    const bool forward = index > m_pdfIndex;
-    m_pdfIndex = index;
     const QString path = localPath();
-    const int width = qMax(200, int((m_pdfScroll->viewport()->width() - 16) * devicePixelRatioF()));
-    const qreal dpr = devicePixelRatioF();
-    runAsync([path, index, width]() { return renderPdfPage(path, index, width); },
-             [this, forward, dpr](const PdfResult &page) {
-                 QPixmap pm = QPixmap::fromImage(page.page);
-                 pm.setDevicePixelRatio(dpr);
-                 m_pdfImage->setPixmap(pm);
-                 m_pdfImage->resize(pm.size() / dpr);
-                 m_pdfScroll->verticalScrollBar()->setValue(forward ? 0 : m_pdfScroll->verticalScrollBar()->maximum());
+    const auto cancel = m_cancel;
+    runAsync([path, index, width, cancel]() { return *cancel ? PdfResult{} : renderPdfPage(path, index, width); },
+             [this, index](const PdfResult &result) {
+                 m_pdfScroll->setPageImage(index, result.pageIndex == index ? result.page : QImage());
+                 if (result.pageIndex == index && !result.page.isNull())
+                     trace(QStringLiteral("pdf rendered page=%1 item=%2").arg(index + 1).arg(m_item.name));
              });
 }
 
@@ -1190,24 +1181,7 @@ bool PaneroQuickView::eventFilter(QObject *watched, QEvent *event)
                 m_text->setFocus();
                 return true;
             }
-        } else if (watched == m_pdfScroll) {
-            QScrollBar *sb = m_pdfScroll->verticalScrollBar();
-            if ((ke->key() == Qt::Key_PageDown || ke->key() == Qt::Key_Space) && sb->value() >= sb->maximum() && m_pdfIndex < m_pdfCount - 1) {
-                showPdfPage(m_pdfIndex + 1);
-                return true;
-            }
-            if (ke->key() == Qt::Key_PageUp && sb->value() <= sb->minimum() && m_pdfIndex > 0) {
-                showPdfPage(m_pdfIndex - 1);
-                return true;
-            }
-            if (ke->key() == Qt::Key_Home && (ke->modifiers() & Qt::ControlModifier)) {
-                showPdfPage(0);
-                return true;
-            }
-            if (ke->key() == Qt::Key_End && (ke->modifiers() & Qt::ControlModifier)) {
-                showPdfPage(m_pdfCount - 1);
-                return true;
-            }
+
         }
     }
     return QWidget::eventFilter(watched, event);

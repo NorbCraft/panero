@@ -17,6 +17,7 @@
 #include "../FileSystem/paneroslowpaths.h"
 
 #include <QDir>
+#include <QActionGroup>
 #include <QFile>
 #include <QFutureWatcher>
 #include <QLayout>
@@ -456,6 +457,33 @@ QString PaneroDriveBar::textInSettings()
     return QStringLiteral("beside");
 }
 
+QList<QPair<int, QString>> PaneroDriveBar::iconSizeOptions()
+{
+    return {{16, i18nc("drive button icon size", "Small (16 px)")},
+            {22, i18nc("drive button icon size", "Medium (22 px)")},
+            {32, i18nc("drive button icon size", "Large (32 px)")}};
+}
+
+QList<QPair<QString, QString>> PaneroDriveBar::textOptions()
+{
+#ifdef Q_OS_WIN
+    const QString shortLabel = i18nc("drive button text", "Short name (C:)");
+#else
+    const QString shortLabel = i18nc("drive button text", "Short name");
+#endif
+    return {{QStringLiteral("icon"), i18nc("drive button text", "Icon only")},
+            {QStringLiteral("short"), shortLabel},
+            {QStringLiteral("beside"), i18nc("drive button text", "Name beside the icon")},
+            {QStringLiteral("under"), i18nc("drive button text", "Name under the icon")}};
+}
+
+void PaneroDriveBar::saveAppearance(int iconSize, const QString &text)
+{
+    KConfigGroup look(krConfig, "Panero Appearance");
+    look.writeEntry("Drive Button Icon Size", iconSize);
+    look.writeEntry("Drive Button Text", text);
+}
+
 QString PaneroDriveBar::shortName(const PaneroDrive &drive)
 {
     if (!drive.shortLabel.isEmpty())
@@ -616,7 +644,7 @@ void PaneroDriveBar::open(const PaneroDrive &drive)
     }
 }
 
-void PaneroDriveBar::showMenu(const PaneroDrive &drive, QToolButton *button, const QPoint &pos)
+void PaneroDriveBar::showMenu(PaneroDrive drive, QToolButton *button, const QPoint &pos)
 {
     QMenu menu(this);
     QAction *openOther = nullptr, *unmount = nullptr, *eject = nullptr, *hide = nullptr, *showAll = nullptr;
@@ -640,6 +668,29 @@ void PaneroDriveBar::showMenu(const PaneroDrive &drive, QToolButton *button, con
 #endif
     if (!menu.isEmpty())
         menu.addSeparator();
+#ifndef Q_OS_WIN
+    auto *sizeMenu = menu.addMenu(i18n("Icon Size"));
+    auto *sizes = new QActionGroup(sizeMenu);
+    const int iconSize = iconSizeInSettings();
+    for (const auto &option : iconSizeOptions()) {
+        QAction *action = sizeMenu->addAction(option.second);
+        action->setData(option.first);
+        action->setCheckable(true);
+        action->setChecked(option.first == iconSize);
+        sizes->addAction(action);
+    }
+    auto *textMenu = menu.addMenu(i18n("Text"));
+    auto *texts = new QActionGroup(textMenu);
+    const QString text = textInSettings();
+    for (const auto &option : textOptions()) {
+        QAction *action = textMenu->addAction(option.second);
+        action->setData(option.first);
+        action->setCheckable(true);
+        action->setChecked(option.first == text);
+        texts->addAction(action);
+    }
+    menu.addSeparator();
+#endif
     hide = menu.addAction(Icon(QStringLiteral("view-hidden")), i18n("Hide This Button"));
     const int hiddenCount = hiddenIds().size();
     if (hiddenCount > 0)
@@ -660,6 +711,15 @@ void PaneroDriveBar::showMenu(const PaneroDrive &drive, QToolButton *button, con
         chosen = menu.exec(button->mapToGlobal(pos));
     if (!chosen)
         return;
+#ifndef Q_OS_WIN
+    if (chosen->actionGroup() == sizes || chosen->actionGroup() == texts) {
+        saveAppearance(chosen->actionGroup() == sizes ? chosen->data().toInt() : iconSizeInSettings(),
+                       chosen->actionGroup() == texts ? chosen->data().toString() : textInSettings());
+        krConfig->sync();
+        emit PaneroDrives::instance()->changed();
+        return;
+    }
+#endif
     if (chosen == openOther) {
         m_panel->otherPanel()->func->openUrl(drive.url);
     } else if (chosen == hide) {

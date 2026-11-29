@@ -647,7 +647,7 @@ ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxE
 
 // ----- PDF -----
 
-PdfResult renderPdfPage(const QString &path, int index, int width)
+PdfResult renderPdfPage(const QString &path, int index, int width, bool includeLayout)
 {
     PdfResult r;
 #ifdef PANERO_HAVE_POPPLER
@@ -666,6 +666,14 @@ PdfResult renderPdfPage(const QString &path, int index, int width)
         r.error = QStringLiteral("empty");
         return r;
     }
+    if (includeLayout) {
+        r.pageSizes.reserve(r.pageCount);
+        for (int i = 0; i < r.pageCount; ++i) {
+            const std::unique_ptr<Poppler::Page> page(doc->page(i));
+            const QSizeF size = page ? page->pageSizeF() : QSizeF();
+            r.pageSizes.append(size.width() > 0 && size.height() > 0 ? size : QSizeF(595, 842));
+        }
+    }
     r.pageIndex = qBound(0, index, r.pageCount - 1);
     doc->setRenderHint(Poppler::Document::Antialiasing);
     doc->setRenderHint(Poppler::Document::TextAntialiasing);
@@ -676,7 +684,12 @@ PdfResult renderPdfPage(const QString &path, int index, int width)
         return r;
     }
     const QSizeF points = page->pageSizeF();
-    const double dpi = points.width() > 0 ? qBound(10.0, 72.0 * width / points.width(), 600.0) : 96.0;
+    if (points.width() <= 0 || points.height() <= 0) {
+        r.error = QStringLiteral("page");
+        return r;
+    }
+    // Keep each page bounded, including unusually tall PDFs and HiDPI output.
+    const double dpi = qMin(600.0, 72.0 * qMin(qMin(width, 2048) / points.width(), 3072.0 / points.height()));
     r.page = page->renderToImage(dpi, dpi);
     if (r.page.isNull())
         r.error = QStringLiteral("render");
@@ -684,6 +697,7 @@ PdfResult renderPdfPage(const QString &path, int index, int width)
     Q_UNUSED(path)
     Q_UNUSED(index)
     Q_UNUSED(width)
+    Q_UNUSED(includeLayout)
     r.error = QStringLiteral("unsupported");
 #endif
     return r;

@@ -7,7 +7,47 @@
 #ifndef PANEROQUICKVIEWWIDGETS_H
 #define PANEROQUICKVIEWWIDGETS_H
 
+#include <QAbstractScrollArea>
+#include <QCache>
+#include <QImage>
 #include <QPlainTextEdit>
+#include <QPoint>
+#include <QSet>
+#include <QVector>
+
+/// A continuous PDF viewport. Only visible pages are requested and painted.
+class QuickPdfView : public QAbstractScrollArea
+{
+    Q_OBJECT
+public:
+    explicit QuickPdfView(QWidget *parent = nullptr);
+    void setDocument(const QVector<QSizeF> &sizes, const QImage &firstPage);
+    void setPageImage(int index, const QImage &image);
+    void goToPage(int index);
+    int currentPage() const;
+
+signals:
+    void pageChanged(int index);
+    void pageNeeded(int index, int width);
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void scrollContentsBy(int dx, int dy) override;
+    void keyPressEvent(QKeyEvent *event) override;
+
+private:
+    int pageAt(qint64 offset) const;
+    qint64 scrollOffset() const;
+    void updateLayout();
+
+    QVector<QSizeF> m_sizes;
+    QVector<qint64> m_offsets;
+    QCache<int, QImage> m_images{64 * 1024}; // KiB
+    QSet<int> m_failedPages;
+    int m_loading = -1;
+    qint64 m_scrollUnit = 1;
+};
 
 /// Quick View text page: read-only, line numbers, optional theme colours.
 class QuickTextView : public QPlainTextEdit

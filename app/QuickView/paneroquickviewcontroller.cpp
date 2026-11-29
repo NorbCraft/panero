@@ -39,8 +39,8 @@ void PaneroQuickViewController::setupActions(KActionCollection *collection, QObj
     auto *action = new KToggleAction(Icon(QStringLiteral("panero-quick-view"), Icon(QStringLiteral("view-preview"))),
                                      i18n("&Quick View"), parent);
     action->setIconText(i18nc("toolbar button", "Quick View"));
-    action->setToolTip(i18n("Quick View: show the file under the cursor in the other panel (Ctrl+Q)"));
-    action->setWhatsThis(i18n("The other panel shows the file or folder under the cursor: pictures, text and code, "
+    action->setToolTip(i18n("Quick View: show the file under the cursor on the right (Ctrl+Q)"));
+    action->setWhatsThis(i18n("Quick View shows the file or folder under the cursor: pictures, text and code, "
                               "folder sizes, archive contents, PDF pages, audio and video. Tab moves into the viewer, "
                               "Tab or Esc back. Files on cloud drives load only when you press Space."));
     collection->addAction(QStringLiteral("panero quick view"), action);
@@ -113,6 +113,7 @@ void PaneroQuickViewController::open()
                 panel->func->execute(url.fileName());
         });
     }
+    MAIN_VIEW->setQuickViewLayout(m_source);
     m_host->setOverlay(m_view);
     MAIN_VIEW->updatePanelVisibility(); // one-panel mode: the viewer appears beside the files (D-024)
 
@@ -126,7 +127,9 @@ void PaneroQuickViewController::open()
     qApp->installEventFilter(this);
     if (m_action)
         m_action->setChecked(true);
-    PaneroQuickView::trace(QStringLiteral("opened"));
+    PaneroQuickView::trace(QStringLiteral("opened source=%1 preview=%2")
+                               .arg(m_source->isLeft() ? QStringLiteral("left") : QStringLiteral("right"),
+                                    m_host->x() > m_source->x() ? QStringLiteral("right") : QStringLiteral("left")));
     updateNow(); // the first item at once
 }
 
@@ -149,8 +152,10 @@ void PaneroQuickViewController::close()
     if (m_host)
         m_host->setOverlay(nullptr);
     m_host = nullptr;
-    if (MAIN_VIEW)
+    if (MAIN_VIEW) {
+        MAIN_VIEW->setQuickViewLayout(nullptr);
         MAIN_VIEW->updatePanelVisibility(); // one-panel mode: back to the single panel
+    }
     if (m_action)
         m_action->setChecked(false);
     if (viewHadFocus)

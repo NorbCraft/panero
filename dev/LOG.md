@@ -609,22 +609,6 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   SHA256SUMS verified after download. The image viewer continues on
   `feature/image-viewer` (D-023; next versions 0.2.0 / 0.3.0).
 
-## 2026-11-25 — Image viewer: plan approved, branch prepared
-
-- Owner's brief reviewed against preview 13 and Zorin's packages (Qt +
-  kimageformats read RAW/HEIC/AVIF/JXL; ImageMagick 6 on Ubuntu cannot
-  decode RAW without ufraw-batch; per-window Wayland app id verified in a
-  headless GNOME Shell 46). Decision page answered → D-023 (Enter also opens
-  the viewer, Panero as "Open with" image viewer, Fixed Size scales up,
-  Before = backslash, RAW edits as XMP sidecars, semantic versions 0.2.0 /
-  0.3.0 / 1.0.0).
-- Branch `feature/image-viewer` created from preview 13 (21225ce15) with
-  the self-contained specification (`dev/IMAGE-VIEWER-PLAN.md`, replacing
-  the 2026-11-24 workbook), the start guide for the implementing agent
-  (`dev/handoff/IMAGE-VIEWER-START.md`), the mockups and the approved icon
-  (`dev/handoff/image-viewer/`), Phase 18 in this plan. No code yet. The
-  earlier review branch `plan/image-viewer` is superseded by this one.
-
 ## 2026-11-28 — 0.1.1 planned (D-024)
 
 - Owner's list after preview 13 checked; decision page answered → D-024.
@@ -753,6 +737,31 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   workflow skips Windows for tag pushes. A build-only dispatch can
   validate the selected ref before creating the release tag.
 
+## 2026-11-29 — Panero 0.1.1 published
+
+- Build-only run 46252935460 passed with Windows skipped. Both Linux
+  checks on PR #22 passed. The merge commit 5cb5abcab was tagged v0.1.1.
+- Tagged run 46254404038 built and tested the stable Ubuntu 24.04 package.
+  GitHub skipped the publish job because it inherited a skipped Windows
+  dependency. Published the same tagged artifacts with `gh release create`
+  after verifying the checksums, package metadata and source commit.
+  The workflow now checks the Linux build result explicitly and permits a
+  skipped Windows job.
+- Downloaded all four assets from the published release and verified the
+  checksums again. Copied `panero_0.1.1-1_amd64.deb` to Downloads and
+  compared it byte for byte. SHA-256
+  `4324fdd76dab00efb2374c9baaf107a64bbeef7f46ab5079132655b1f13b160e`.
+  Release: https://github.com/NorbCraft/panero/releases/tag/v0.1.1
+
+## 2026-11-29 — Default Papirus folder colour for future releases
+
+- The owner chose Papirus with yellow folders (D-026). The packaging script
+  now uses Papirus' yellow artwork in both variants. The regular 16 px
+  folder uses its supplied yellow variant, including at @2x. Theme and
+  custom-colour settings still use the existing configuration.
+- Verified the pinned archive, yellow folder aliases at all shipped sizes
+  in both themes, the Home alias, and the absence of broken links.
+
 ## 2026-11-29 — Image Viewer M0 foundation
 
 - Brought the 0.1.1 release baseline onto `feature/image-viewer`. The new
@@ -783,3 +792,41 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
 - M1 remains in progress. Multi-frame decoding, touch gestures, the
   remaining panel return cases and the live Wayland taskbar check still
   need work. Marks and Trash remain M2.
+
+## 2026-11-29 — Linux 0.1.2 test build
+
+- The owner reported that the cloud panel opens after restart but its folder
+  tree is missing. They asked for drive-button size and text in the right-click
+  menu and for full-document PDF preview.
+- Prepare a test package from the 0.1.1 release baseline with the yellow
+  Papirus default. Keep the in-progress image viewer on its feature branch.
+- The owner subsequently chose blue and asked to keep the icon designs.
+  The package will use blue in light and dark at every folder icon size.
+  Quick View stays on the right from either panel (D-028).
+- Reproduced an empty tree with the old build by restoring a disconnected
+  rclone alias from the saved tab configuration. The corrected build loaded
+  the tree and opened a sibling folder from it (5/5).
+- The first host CTest run found two assertions for the old Papirus cache
+  name, plus AppStream URL and KIO socket errors in the restricted session.
+  Updated the assertions and ran in an isolated D-Bus session with a short
+  runtime path. All 17 host suites passed. The package build will also
+  exercise Poppler, which the host development build lacks.
+- The first package passed all 16 container suites and rendered all three
+  pages of a mixed-orientation PDF in Xvfb. The layout test exposed a
+  separate issue when closing Quick View in one-panel mode. The hidden
+  panel reported a size of zero, which made it collapse on restoration.
+  Save and restore the splitter's full state to preserve the hidden side.
+- The staged fix kept Quick View on the right in two-panel, one-panel
+  and vertical layouts. The drive-menu test also verified both bars and
+  saved settings using clicks on the submenu choices. Rebuild the
+  candidate as `0.1.2~test.2-1` with the splitter correction.
+
+## 2026-11-29 — Image Viewer picks up Linux test-build fixes
+
+- The combined pre-merge viewer build passed 18 CTest suites and all seven
+  viewer panel checks. The 500-image harness decoded 499 and rejected the
+  deliberately truncated fixture, with a longest GUI timer gap of 7.80 ms.
+  Linux CI run 46294183798 passed.
+- The viewer branch picks up the 0.1.2 candidate changes. The shared image
+  canvas remains in the image module, and Quick View uses the new PDF view.
+  See Phase 20 for the stable test package and Phase 18 for viewer work.

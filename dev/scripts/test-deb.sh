@@ -204,6 +204,14 @@ check "Papirus has folder, file and drive icons at 16-64 px and @2x" bash -c "fo
 check "Papirus is reduced to places, mimetypes and devices" bash -c "[ -z \"\$(find -L $papirus/Papirus $papirus/Papirus-Dark -mindepth 2 -maxdepth 2 -type d ! -name places ! -name mimetypes ! -name devices)\" ]"
 check "Papirus index.theme lists only the kept folders" bash -c "! grep -E '^(Scaled)?Directories=.*(actions|apps|status|panel|symbolic)' $papirus/Papirus/index.theme $papirus/Papirus-Dark/index.theme"
 check "Papirus without the other folder colours" bash -c "! ls $papirus/Papirus/22x22/places/folder-red.svg >/dev/null 2>&1"
+check "Papirus uses blue folder artwork in light and dark" bash -c "for t in Papirus Papirus-Dark; do
+    for d in 16x16 22x22 24x24 32x32 48x48 64x64 16x16@2x; do
+        p=$papirus/\$t/\$d/places/folder.svg
+        test -e \"\$p\" && test \"\$(readlink \"\$p\")\" = folder-blue.svg || exit 1
+    done
+    for f in folder-videos folder-templates folder-download user-home; do
+        grep -q 'fill:#5294e2' \"$papirus/\$t/16x16/places/\$f.svg\" || exit 1
+    done; done"
 check "Papirus license and origin installed" bash -c "ls /usr/share/doc/panero/papirus-icon-theme/COPYING* /usr/share/doc/panero/papirus-icon-theme/SOURCE* /usr/share/doc/panero/papirus-icon-theme/AUTHORS* >/dev/null"
 info "Papirus installed: $(du -sh --apparent-size $papirus/Papirus $papirus/Papirus-Dark | awk '{print $2 ": " $1}' | xargs)"
 # Inter (D-024): Panero's application font, for Panero only, with its license (OFL)

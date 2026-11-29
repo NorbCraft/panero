@@ -7,9 +7,159 @@
 #include "paneroquickviewwidgets.h"
 
 #include <QFontDatabase>
+#include <QKeyEvent>
 #include <QPainter>
 #include <QScrollBar>
+#include <QSignalBlocker>
 #include <QTextBlock>
+
+#include <KI18n/KLocalizedString>
+
+#include <algorithm>
+#include <limits>
+
+// ---------------------------------------------------------------- PDF
+
+namespace
+{
+constexpr int PdfPageGap = 8;
+
+QSize pdfDisplaySize(const QSizeF &points, int width)
+{
+    const QSizeF bounds(width, 32768);
+    return points.scaled(bounds, Qt::KeepAspectRatio).toSize().expandedTo(QSize(1, 1));
+}
+}
+
+QuickPdfView::QuickPdfView(QWidget *parent)
+    : QAbstractScrollArea(parent)
+{
+    setFrameShape(QFrame::NoFrame);
+    setFocusPolicy(Qt::StrongFocus);
+    setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setAccessibleName(i18n("PDF document"));
+}
+
+void QuickPdfView::setDocument(const QVector<QSizeF> &sizes, const QImage &firstPage)
+{
+    m_sizes = sizes;
+    m_offsets.clear();
+    m_images.clear();
+    m_failedPages.clear();
+    m_loading = -1;
+    verticalScrollBar()->setValue(0);
+    if (!firstPage.isNull())
+        setPageImage(0, firstPage);
+    updateLayout();
+}
+
+void QuickPdfView::setPageImage(int index, const QImage &image)
+{
+    m_loading = -1;
+    if (image.isNull())
+        m_failedPages.insert(index);
+    else
+        m_images.insert(index, new QImage(image), qMax(1, int(image.sizeInBytes() / 1024)));
+    viewport()->update();
+}
+
+int QuickPdfView::pageAt(qint64 offset) const
+{
+    if (m_sizes.isEmpty() || m_offsets.isEmpty())
+        return 0;
+    const auto next = std::upper_bound(m_offsets.cbegin(), m_offsets.cend(), offset);
+    return qBound(0, int(next - m_offsets.cbegin()) - 1, m_sizes.size() - 1);
+}
+
+qint64 QuickPdfView::scrollOffset() const
+{
+    return qint64(verticalScrollBar()->value()) * m_scrollUnit;
+}
+
+int QuickPdfView::currentPage() const
+{
+    return pageAt(scrollOffset() + PdfPageGap);
+}
+
+void QuickPdfView::goToPage(int index)
+{
+    if (index >= 0 && index < m_sizes.size())
+        verticalScrollBar()->setValue(int((m_offsets[index] - PdfPageGap + m_scrollUnit - 1) / m_scrollUnit));
+}
+
+void QuickPdfView::updateLayout()
+{
+    const int width = qMax(1, viewport()->width() - 2 * PdfPageGap);
+    const int page = currentPage();
+    const qint64 offsetInPage = m_offsets.isEmpty() ? 0 : scrollOffset() - m_offsets[page] + PdfPageGap;
+    m_offsets.resize(m_sizes.size() + 1);
+    m_offsets[0] = PdfPageGap;
+    for (int i = 0; i < m_sizes.size(); ++i)
+        m_offsets[i + 1] = m_offsets[i] + pdfDisplaySize(m_sizes[i], width).height() + PdfPageGap;
+    auto *bar = verticalScrollBar();
+    // Leave room to align the final page with the top even if it is short.
+    const qint64 end = m_sizes.isEmpty() ? 0
+        : qMax(m_offsets.last() - viewport()->height(), m_offsets[m_sizes.size() - 1] - PdfPageGap);
+    m_scrollUnit = 1 + end / std::numeric_limits<int>::max();
+    {
+        const QSignalBlocker blocker(bar);
+        bar->setRange(0, int((end + m_scrollUnit - 1) / m_scrollUnit));
+        bar->setPageStep(qMax(1, int(viewport()->height() / m_scrollUnit)));
+        bar->setSingleStep(qMax(1, int(40 / m_scrollUnit)));
+        const qint64 pageOffset = qMin(offsetInPage, m_sizes.isEmpty() ? qint64(0) : m_offsets[page + 1] - m_offsets[page] - 1);
+        bar->setValue(int(qBound(qint64(0), m_offsets[page] - PdfPageGap + pageOffset, end) / m_scrollUnit));
+    }
+    viewport()->update();
+    emit pageChanged(currentPage());
+}
+
+void QuickPdfView::resizeEvent(QResizeEvent *event)
+{
+    QAbstractScrollArea::resizeEvent(event);
+    updateLayout();
+}
+
+void QuickPdfView::scrollContentsBy(int, int)
+{
+    viewport()->update();
+    emit pageChanged(currentPage());
+}
+
+void QuickPdfView::keyPressEvent(QKeyEvent *event)
+{
+    if (event->key() == Qt::Key_Home || event->key() == Qt::Key_End) {
+        auto *bar = verticalScrollBar();
+        bar->setValue(event->key() == Qt::Key_Home ? bar->minimum() : bar->maximum());
+        return;
+    }
+    QAbstractScrollArea::keyPressEvent(event);
+}
+
+void QuickPdfView::paintEvent(QPaintEvent *)
+{
+    QPainter painter(viewport());
+    painter.fillRect(viewport()->rect(), palette().mid());
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    const qint64 offset = scrollOffset();
+    const int width = qMax(1, viewport()->width() - 2 * PdfPageGap);
+    for (int i = pageAt(offset); i < m_sizes.size() && m_offsets[i] < offset + viewport()->height(); ++i) {
+        const QSize size = pdfDisplaySize(m_sizes[i], width);
+        const QRect rect(QPoint((viewport()->width() - size.width()) / 2, int(m_offsets[i] - offset)), size);
+        if (const auto *image = m_images.object(i)) {
+            painter.drawImage(rect, *image);
+            continue;
+        }
+        const bool failed = m_failedPages.contains(i);
+        painter.fillRect(rect, palette().base());
+        painter.setPen(palette().text().color());
+        painter.drawText(rect, Qt::AlignCenter, failed ? i18n("This page could not be read.") : i18n("Loading page %1…", i + 1));
+        if (!failed && m_loading < 0) {
+            m_loading = i;
+            emit pageNeeded(i, qMax(1, qRound(size.width() * devicePixelRatioF())));
+        }
+    }
+}
 
 // ---------------------------------------------------------------- text
 
