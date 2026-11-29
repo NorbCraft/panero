@@ -24,7 +24,7 @@ class QScrollArea;
 class QStackedWidget;
 class QToolButton;
 class QTreeWidget;
-class QuickImageView;
+class PaneroImageCanvas;
 class QuickTextView;
 class QMediaPlayer;
 class QSlider;
@@ -139,7 +139,7 @@ private:
     QLabel *m_waitingText = nullptr;
     QPushButton *m_loadButton = nullptr;
     QWidget *m_loadingPage = nullptr;
-    QuickImageView *m_image = nullptr;
+    PaneroImageCanvas *m_image = nullptr;
     QWidget *m_textPage = nullptr;
     QuickTextView *m_text = nullptr;
     QWidget *m_findBar = nullptr;

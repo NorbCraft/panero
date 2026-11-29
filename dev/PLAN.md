@@ -430,7 +430,7 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
 0.3.0 = M4–M7 + M9b.
 
 - [x] Plan, decisions (D-023), references and start guide on the branch.
-- [ ] M0 Foundation: module, shared canvas, decoder queue, harness, fixtures.
+- [x] M0 Foundation: shared canvas, decoder queue, harness and fixtures.
 - [ ] M1 Viewer window + opening/returning + own taskbar identity + icon.
 - [ ] M2 Marks and Trash.
 - [ ] M3 Info and metadata (Exiv2).

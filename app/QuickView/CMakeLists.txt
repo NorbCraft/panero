@@ -17,6 +17,7 @@ add_library(QuickView STATIC
 )
 target_link_libraries(QuickView
     QuickViewData
+    ImageViewer
     PaneroSlowPaths
     PaneroCloudFiles
     Panel

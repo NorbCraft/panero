@@ -1,0 +1,70 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#ifndef PANEROIMAGECANVAS_H
+#define PANEROIMAGECANVAS_H
+
+#include <QAbstractScrollArea>
+#include <QImage>
+#include <QPoint>
+
+class QBuffer;
+class QMovie;
+
+/// Shared image canvas: fits big images into the panel, zoom with Ctrl+wheel,
+/// + / - / 0 (fit) / 1 (100 %), drag to pan. Animated GIF/WebP play.
+class PaneroImageCanvas : public QAbstractScrollArea
+{
+    Q_OBJECT
+public:
+    enum class WheelMode { Scroll, Browse };
+
+    explicit PaneroImageCanvas(QWidget *parent = nullptr, WheelMode wheelMode = WheelMode::Scroll);
+    ~PaneroImageCanvas() override;
+    void setImage(const QImage &image, const QSize &originalSize);
+    /// plays @p data with QMovie (from memory: the file is not read again)
+    void setAnimation(const QByteArray &data, const QByteArray &format, const QImage &firstFrame);
+    void clear();
+    /// on-screen size / original size
+    double effectiveZoom() const;
+    void zoomBy(double factor);
+    void setFit();
+    void setActualSize();
+
+signals:
+    void zoomChanged();
+    void browseRequested(int step);
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
+
+private:
+    double displayScale() const; ///< frame pixels -> screen pixels
+    QRectF imageRect() const;
+    void zoomAt(double factor, const QPointF &position);
+    void updateScrollBars();
+    void stopMovie();
+
+    QImage m_image;
+    QSize m_originalSize;
+    QBuffer *m_buffer = nullptr;
+    QMovie *m_movie = nullptr;
+    bool m_fit = true;
+    double m_zoom = 1.0; ///< relative to the original size, when not fitting
+    QPoint m_dragStart;
+    QPoint m_dragScroll;
+    bool m_dragging = false;
+    const WheelMode m_wheelMode;
+};
+
+#endif // PANEROIMAGECANVAS_H

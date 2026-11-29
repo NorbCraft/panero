@@ -20,16 +20,18 @@ namespace
 {
 QStringList bases()
 {
-    static QStringList b;
-    if (b.isEmpty()) {
+    // The image decoder can classify paths from several worker threads.
+    static const QStringList b = []() {
+        QStringList paths;
         // the same folders as PaneroCloudUtils::mountBaseDir()
         if (!qEnvironmentVariableIsEmpty("XDG_RUNTIME_DIR")) {
             const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
             if (!runtime.isEmpty())
-                b << runtime + QLatin1String("/panero-cloud/") << runtime + QLatin1String("/gvfs/");
+                paths << runtime + QLatin1String("/panero-cloud/") << runtime + QLatin1String("/gvfs/");
         }
-        b << QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QLatin1String("/panero/mounts/");
-    }
+        paths << QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QLatin1String("/panero/mounts/");
+        return paths;
+    }();
     return b;
 }
 

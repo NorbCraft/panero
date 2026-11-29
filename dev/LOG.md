@@ -752,3 +752,20 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   AppStream metadata, What's New and Linux release notes. The release
   workflow skips Windows for tag pushes. A build-only dispatch can
   validate the selected ref before creating the release tag.
+
+## 2026-11-29 — Image Viewer M0 foundation
+
+- Brought the 0.1.1 release baseline onto `feature/image-viewer`. The new
+  image module shares its canvas with Quick View and decodes on workers.
+  The current image is queued before its neighbours. Older selections
+  discard their remaining work and ignore an in-flight result.
+- The decoder applies EXIF orientation and converts embedded profiles to
+  sRGB for display. Qt 5 lacks the planned allocation-limit API, so the
+  decoder checks the declared dimensions before reading pixels. Recognized
+  cloud paths, including symlink targets, require an explicit load.
+- Verified against an isolated copy of the tagged Linux source.
+  CTest passed 18/18, including all eight EXIF orientations, the size
+  guard, explicit remote reads and stale selections. Quick View passed
+  29/29. The Xvfb harness decoded 499 synthetic fixtures and rejected
+  the deliberately truncated JPEG, with a longest GUI timer gap of
+  6.70 ms in that run. The repeatable test saves a screenshot in build/.

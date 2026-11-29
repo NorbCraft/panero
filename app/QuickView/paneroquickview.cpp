@@ -6,6 +6,7 @@
 
 #include "paneroquickview.h"
 #include "paneroquickviewwidgets.h"
+#include "../ImageViewer/paneroimagecanvas.h"
 
 #include "../FileSystem/paneroslowpaths.h"
 #ifdef Q_OS_WIN
@@ -205,8 +206,8 @@ PaneroQuickView::PaneroQuickView(QWidget *parent)
         label->setForegroundRole(QPalette::PlaceholderText);
         l->addWidget(label);
     }
-    m_image = new QuickImageView(m_stack);
-    connect(m_image, &QuickImageView::zoomChanged, this, [this]() { updateHeader(); });
+    m_image = new PaneroImageCanvas(m_stack);
+    connect(m_image, &PaneroImageCanvas::zoomChanged, this, [this]() { updateHeader(); });
     m_textPage = buildTextPage();
     m_folderPage = buildFolderPage();
     m_archivePage = buildArchivePage();
