@@ -39,3 +39,17 @@ If you are an agent (or a human) picking this work up, read in this order:
   remote is named `upstream` (https://invent.kde.org/utilities/krusader.git).
 - Commit identity for this repository is set per-repository (see
   `dev/ENVIRONMENT.md`), never globally.
+- Cloud drives (the owner's real OneDrive etc.): never delete or change the
+  owner's files. Tests may only copy files into a `test-panero` folder at
+  the top of a drive and must delete exactly those files afterwards.
+- No secrets on command lines, in environment variables or in readable
+  files (D-016 R3); cloud sign-ins stay in rclone's own protected config.
+- Stop only processes a test started itself (by PID); never a broad
+  `pkill`/`killall` that could hit the owner's running Panero or Krusader.
+- Do not touch `~/.local/share/kservices5/ServiceMenus/copy-path.desktop`
+  (the owner's own). Never commit the owner's untracked notes
+  `docs/prompts_history.md` and `docs/windows preview build response`.
+- Linux only until the owner asks for a "Windows round"; the Windows VM
+  rules are in the header of `dev/windows/vm.sh`.
+- Questions for the owner: a short list of options with one recommendation
+  each (the owner likes a page or file to tick the answers in).
