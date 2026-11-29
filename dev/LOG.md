@@ -656,3 +656,18 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   pending the Linux test round.
 - Host prerequisites: Docker and FUSE are available on the Zorin host.
   The default sandbox cannot reach GitHub or Docker and hides /dev/fuse.
+
+## 2026-11-29 — 0.1.1 step 2: Trash confirmation
+
+- The first build was interrupted. Resumed it with the checksum-pinned
+  assets and staged the app. Linux CI passed on the merge (run 46243479070).
+- Added isolated image cases for Delete then Enter in Details and
+  Thumbnails, checking the source is gone and the Trash file has the
+  original contents. Both reproduced the bug: the KDE warning focused
+  Cancel under Fusion. The fix keeps the standard KDE warning and sets
+  “Move to Trash” explicitly as the default and keyboard focus.
+- Retested successfully in both views. The original images arrived intact
+  in the isolated Trash and disappeared from their panels. Shift+Del asked
+  before deleting and left the Trash untouched. Verified tabs above the
+  path bar in the one-panel screenshot. The panel test resets the name
+  order before scenarios that select files by row.

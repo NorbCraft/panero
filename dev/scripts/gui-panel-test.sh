@@ -12,6 +12,7 @@
 #  3. one-panel mode: Ctrl+Alt+O hides the second panel, Quick View shows beside
 #     the files, F5 asks for a folder and copies there, the mode is remembered
 #  4. the Sort button in the thumbnail view sorts by size, descending
+#  5. Delete then Enter moves an image to the isolated Trash in both file views
 # Uses PANERO_UI_TRACE (the app prints what it shows) and screenshots
 # (build/panel-shots, light and dark). Uses the staged build (build/stage).
 #
@@ -52,9 +53,14 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
        PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1
 chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
-DISP=":$((70 + RANDOM % 9))"
-Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-sleep 1; export DISPLAY="$DISP"
+Xvfb -displayfd 3 -screen 0 1400x900x24 -nolisten tcp 3>"$RUNTIME/display" >/dev/null 2>&1 & XPID=$!
+for _ in $(seq 1 20); do [ -s "$RUNTIME/display" ] && break; sleep 0.2; done
+if [ ! -s "$RUNTIME/display" ]; then
+  echo "FAIL  Xvfb could not start" >&2
+  kill "$XPID" 2>/dev/null; rm -rf "$RUNTIME"; exit 1
+fi
+export DISPLAY=":$(cat "$RUNTIME/display")"
+APID=
 RUNLOG="$DEVHOME/panel-run.log"
 k() { xdotool key "$@"; sleep 0.5; }
 lastline() { grep "ui: $1" "$RUNLOG" | tail -1; }
@@ -67,12 +73,15 @@ start() { # desktop name
   k Home
 }
 stop() { # Panero itself (dbus-run-session alone would leave it running on the display), then the bus
+  [ -n "$APID" ] || return 0
   local p; p=$(pgrep -P "$APID" -x panero)
   [ -n "$p" ] && kill $p 2>/dev/null
   sleep 2
   [ -n "$p" ] && kill -9 $p 2>/dev/null
   kill $APID 2>/dev/null; sleep 0.5; kill -9 $APID 2>/dev/null; wait $APID 2>/dev/null
+  APID=
 }
+trap 'stop; kill "$XPID" 2>/dev/null; rm -rf "$RUNTIME"' EXIT
 menu() { # keys to reach the row, then the menu; prints nothing, leaves the menu open
   local before; before=$(grep -c 'ui: menu' "$RUNLOG")
   k "$@"; k shift+F10; sleep 0.7
@@ -81,6 +90,32 @@ menu() { # keys to reach the row, then the menu; prints nothing, leaves the menu
 entries() { lastline "menu $1" | sed 's/^.*ui: menu [a-z]*: //' | tr '|' '\n'; }
 has() { entries "$1" | grep -qx -- "$2"; }
 hasnt() { ! lastline "menu $1" | tr '|' '\n' | grep -q -- "$2"; }
+trash_with_enter() {
+  local view="$1" name="zz trash $1.jpg" warning
+  cp "$DATA/L/photo.jpg" "$DATA/L/$name" || return 1
+  k ctrl+r
+  k End
+  xdotool key Delete
+  for _ in $(seq 1 20); do
+    warning=$(xdotool search --onlyvisible --name '^Warning$' | head -1)
+    [ -n "$warning" ] && break
+    sleep 0.2
+  done
+  [ -n "$warning" ] || return 1
+  "$ROOT/dev/scripts/xfocus-top.sh" Warning
+  shot "trash-confirm-$view"
+  k Return
+  local trashed="$XDG_DATA_HOME/Trash/files/$name"
+  for _ in $(seq 1 20); do
+    if [ ! -e "$DATA/L/$name" ] && cmp -s "$DATA/L/photo.jpg" "$trashed"; then
+      "$ROOT/dev/scripts/xfocus-top.sh"
+      shot "trash-after-$view"
+      return 0
+    fi
+    sleep 0.2
+  done
+  return 1
+}
 
 run_theme() { # light|dark, full checks?
   local theme="$1" full="$2" n
@@ -141,7 +176,14 @@ run_theme() { # light|dark, full checks?
   menu Home; k Up Up; k Right; sleep 0.5; shot "$theme-04-menu-sort-by"; k Escape; k Escape
 
   # ---- Sort button in the thumbnail view
+  if [ "$full" = yes ]; then
+    xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
+    check "Details: Delete then Enter moves the image to Trash" trash_with_enter Details
+  fi
   k alt+shift+t; sleep 2
+  if [ "$full" = yes ]; then
+    check "Thumbnails: Delete then Enter moves the image to Trash" trash_with_enter Thumbnails
+  fi
   local pos; pos=$(lastline "sort-button left" | awk '{print $4, $5}')
   echo "sort button: $pos" >> "$LOG"
   if [ -n "$pos" ]; then
@@ -157,6 +199,11 @@ run_theme() { # light|dark, full checks?
       check "thumbnails: descending" bash -c "grep 'ui: sort=' '$RUNLOG' | tail -1 | grep -q 'sort=Size, descending first=..|sub folder|photo.jpg|notes.bin'"
     fi
     shot "$theme-06-thumbnails-by-size"
+    # The following keyboard scenarios use the original name order.
+    xdotool mousemove $pos click 1; sleep 0.5
+    k Down Return
+    xdotool mousemove $pos click 1; sleep 0.5
+    k Down Down Down Down Down Down Return
   else
     check "[$theme] sort button position traced" false
   fi
@@ -242,7 +289,5 @@ k alt+n; k alt+n; k Return; sleep 5   # Start Panero (two panels chosen by defau
 check "first start: two panels by default" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=1'"
 stop
 
-kill $XPID 2>/dev/null
-rm -rf "$RUNTIME"
 echo "RESULT: $PASS passed, $FAIL failed (log $LOG, screenshots $SHOTS)" | tee -a "$LOG"
 [ "$FAIL" -eq 0 ]

@@ -22,7 +22,10 @@
 #include <QDrag>
 // QtWidgets
 #include <QApplication>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QInputDialog>
+#include <QPushButton>
 
 #include <KArchive/KTar>
 #include <KConfigCore/KDesktopFile>
@@ -960,6 +963,20 @@ void ListPanelFunc::deleteFiles(bool moveToTrash)
     files()->deleteFiles(confirmedUrls, moveToTrash);
 }
 
+static bool confirmMoveToTrash(QWidget *parent, const QString &text, const QStringList &files)
+{
+    auto *dialog = new QDialog(parent);
+    dialog->setWindowTitle(i18n("Warning"));
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
+    QPushButton *moveToTrash = buttons->button(QDialogButtonBox::Ok);
+    KGuiItem::assign(moveToTrash, KGuiItem(PANERO_TEXT(i18n("Move to &Trash"), i18n("Move to &Recycle Bin"))));
+    // The default button in KMessageBox's Yes/No layout can depend on the style.
+    moveToTrash->setDefault(true);
+    moveToTrash->setFocus(Qt::OtherFocusReason);
+    return KMessageBox::createKMessageBox(dialog, buttons, QMessageBox::Warning, text, files,
+                                         QString(), nullptr, KMessageBox::Notify) == QDialogButtonBox::Ok;
+}
+
 QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToTrash,
                                            bool virtualFS, bool showPath)
 {
@@ -978,7 +995,6 @@ QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToT
                                   "Do you really want to move these %1 items to the trash?", files.count()),
                             i18np("Do you really want to move this item to the Recycle Bin?",
                                   "Do you really want to move these %1 items to the Recycle Bin?", files.count()));
-            b = KGuiItem(PANERO_TEXT(i18n("&Trash"), i18n("Move to &Recycle Bin")));
         } else if (virtualFS) {
             s = i18np("<qt>Do you really want to delete this item <b>physically</b> (not just "
                       "removing it from the virtual items)?</qt>",
@@ -992,10 +1008,11 @@ QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToT
             b = KStandardGuiItem::del();
         }
 
-        // show message
-        // note: i'm using continue and not yes/no because the yes/no has cancel as default button
-        if (KMessageBox::warningContinueCancelList(krMainWindow, s, files, i18n("Warning"),
-                                                   b) != KMessageBox::Continue) {
+        const bool confirmed = moveToTrash
+            ? confirmMoveToTrash(krMainWindow, s, files)
+            : KMessageBox::warningContinueCancelList(krMainWindow, s, files, i18n("Warning"),
+                                                     b) == KMessageBox::Continue;
+        if (!confirmed) {
             return QList<QUrl>();
         }
     }

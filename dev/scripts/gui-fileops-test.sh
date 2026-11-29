@@ -76,7 +76,7 @@ check "F6 move folder with space" test -f "$OPS/R/dir with space/inner.txt"
 check "F6 move removed source" test ! -e "$OPS/L/dir with space"
 
 # 6. delete the symlink to Trash (target must stay)
-k End; dlg F8; k alt+t; sleep 2; main   # Cancel is the default button of the trash confirmation
+k End; dlg F8; k alt+t; sleep 2; main   # Exercise the Move to Trash accelerator.
 check "F8 trash symlink" test ! -L "$OPS/L/zz link"
 check "symlink target kept" test -f "$OPS/L/a file ü.txt"
 check "trash entry created in isolated profile" bash -c "ls '$DEVHOME/data/Trash/files' | grep -q 'zz link'"

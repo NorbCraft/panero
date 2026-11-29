@@ -439,7 +439,8 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
       (merged) — no apt repository (D-025).
 - [x] Merge the three helper branches into feature/0.1.1 (layout version 36).
 - [ ] Full Linux build and test round on the merged branch.
-- [ ] Delete + Enter moves the file to the Trash: test it, fix if not (D-025).
+- [x] Delete + Enter moves the file to the Trash in Details and Thumbnails
+      (D-025). Shift+Del still asks before deleting permanently.
 - [ ] release.yml: no Windows assets for 0.1.1 (Windows stays at preview 13, D-025).
 - [ ] Test .deb for the owner (drag & drop with OneDrive).
 - [ ] Release 0.1.1 (version, notes, .deb tests).
