@@ -20,6 +20,7 @@ rm -rf "$DATA" "$SHOTS"; mkdir -p "$DATA/Documents/Reports" "$DATA/Photos" "$SHO
 for f in Documents/a.txt Documents/Reports/r1.txt Photos/p1.jpg Photos/p2.jpg notes.txt; do
   head -c 2000 /dev/urandom > "$DATA/$f"
 done
+convert -size 100x100 xc:'#e51a7c' "$DATA/cloud-preview.png"
 mkdir -p "$DEVHOME/config/panero/cloud"; chmod 700 "$DEVHOME/config/panero/cloud"
 printf '[TestDrive]\ntype = alias\nremote = %s\n' "$DATA" > "$DEVHOME/config/panero/cloud/rclone.conf"
 chmod 600 "$DEVHOME/config/panero/cloud/rclone.conf"
@@ -67,6 +68,18 @@ for _ in $(seq 1 80); do
 done
 check "cloud status reports the confirmed upload" grep -q 'Panero cloud writeback completion: uploaded' "$DEVHOME/cloud-run.log"
 check "the backend received the complete contents" grep -qx 'Panero writeback fixture' "$DATA/transfer-check.txt"
+
+# Explicit Thumbnail View loads the cloud image in a worker.
+xdotool mousemove $((X+1000)) $((Y+400)) click 1
+xdotool key alt+shift+t
+for _ in $(seq 1 18); do
+  sleep .5
+  shot 02-cloud-thumbnail
+  convert "$SHOTS/02-cloud-thumbnail.png" -format %c histogram:info: | grep -qi '#E51A7C' && break
+done
+check "visible cloud image is rendered as a thumbnail" bash -c 'convert "$1" -format %c histogram:info: | grep -i "#E51A7C" >/dev/null' bash "$SHOTS/02-cloud-thumbnail.png"
+xdotool key alt+shift+d
+sleep 1
 
 # the panel shows the drive: focus it, Backspace (up) must stay in the drive
 xdotool mousemove $((X+1000)) $((Y+500)) click 1; sleep 0.5

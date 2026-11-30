@@ -35,7 +35,7 @@ class PaneroJobWindow : public QDialog
 {
     Q_OBJECT
 public:
-    PaneroJobWindow(KrJob *job, QWidget *parent);
+    PaneroJobWindow(KrJob *job, QWidget *parent, bool background);
 
     /// "Copying 3 items to Documents", "Moving report.pdf to Archive", "Deleting 2 items"
     static QString summary(KrJob *job);
@@ -66,6 +66,7 @@ private:
     QPointer<KJob> m_kjob;
     QString m_summary;
     bool m_background = false;
+    bool m_notifyInBackground = false;
     bool m_cancelled = false;
     QPair<QString, QString> m_field1, m_field2;
 
@@ -92,6 +93,7 @@ class PaneroJobsAction : public QWidgetAction
     Q_OBJECT
 public:
     PaneroJobsAction(QMenu *menu, QObject *parent);
+    void popup();
     /// overall progress 0..100 and number of jobs
     void setProgress(int percent, int jobs);
     /// the icon: a theme icon in the middle, a progress ring around it

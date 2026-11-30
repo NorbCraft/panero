@@ -246,6 +246,11 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     // url input field
     urlNavigator = new KUrlNavigator(new KFilePlacesModel(this), QUrl(), this);
     urlNavigator->setPlacesSelectorVisible(false);
+    urlNavigator->installEventFilter(this);
+    for (QWidget *child : urlNavigator->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+        if (child->inherits("KUrlNavigatorButton"))
+            child->installEventFilter(this);
+    }
     urlNavigator->setWhatsThis(i18n("Name of folder where you are. You can also "
                                     "enter name of desired location to move there. "
                                     "Use of Net protocols like ftp or fish is possible."));
@@ -637,6 +642,29 @@ void ListPanel::setProperties(int prop)
 
 bool ListPanel::eventFilter(QObject * watched, QEvent * e)
 {
+    // KF5 creates and reuses its breadcrumb buttons as the location changes.
+    // The expanding edit toggle already handles the space after the last crumb.
+    if (urlNavigator && watched == urlNavigator && e->type() == QEvent::ChildPolished) {
+        QObject *child = static_cast<QChildEvent *>(e)->child();
+        if (child->inherits("KUrlNavigatorButton"))
+            child->installEventFilter(this);
+    }
+    if (urlNavigator && !urlNavigator->isUrlEditable() && watched->parent() == urlNavigator
+        && watched->inherits("KUrlNavigatorButton") && e->type() == QEvent::MouseButtonRelease) {
+        auto *button = qobject_cast<QWidget *>(watched);
+        const auto *mouse = static_cast<QMouseEvent *>(e);
+        if (button && mouse->button() == Qt::LeftButton && mouse->modifiers() == Qt::NoModifier
+            && button->rect().contains(mouse->pos())) {
+            const QLayout *layout = urlNavigator->layout();
+            for (int index = layout->indexOf(button) + 1; index < layout->count(); ++index) {
+                const QWidget *next = layout->itemAt(index)->widget();
+                if (next && next->isVisible() && next->inherits("KUrlNavigatorButton"))
+                    return false;
+            }
+            editLocation();
+            return true;
+        }
+    }
     if (view && e->type() == QEvent::MouseButtonPress) {
         auto *scroll = qobject_cast<QAbstractScrollArea *>(view->widget());
         if (watched == view->widget() || (scroll && watched == scroll->viewport()))

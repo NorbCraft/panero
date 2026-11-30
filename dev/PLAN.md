@@ -478,20 +478,20 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Build `panero_0.1.2~test.3-1_amd64.deb` and verify the copy in Downloads.
 - [x] Record test.3 feedback. Title-bar double-click works on the owner's
       desktop. The window controls and missing title-bar icon still need work.
-- [ ] Review the test.3 follow-up in D-030 with the owner before implementation.
-- [ ] Compare the Zorin system-drawn title bar and the native Wayland
-      decoration against the reference. Verify the icon, double-click,
-      scaling, clipboard, and browser drag-and-drop before selecting a default.
-- [ ] Use the toolbar Home artwork at the correct size on drive buttons
+- [x] Owner requested implementation of the remaining test.3 follow-up.
+- [x] Match the reference controls with Zorin's system-drawn title bar (D-031).
+- [ ] Owner checks the title bar, including the desktop's missing window logo,
+      scaling, clipboard, and browser drag-and-drop before publication.
+- [x] Use the toolbar Home artwork at the correct size on drive buttons
       and the file icon theme's Home folder in pins and the tree.
 - [x] Label toolbar sizes Small, Medium and Large.
-- [ ] Combine file and cloud progress in Jobs. Run work in the background,
+- [x] Combine file and cloud progress in Jobs. Run work in the background,
       show Jobs once for a user-started copy or move, and make the queue
       setting's wording clear.
 - [x] Make tabs slightly taller and show the strip only when a panel has
       multiple tabs. Keep the path row's new-tab button available. Slim the
       totals bar.
-- [ ] Make the last breadcrumb and trailing area edit the path.
+- [x] Make the last breadcrumb and trailing area edit the path.
 - [x] Keep the right Pinned Folders menu and remove the left Places menu,
       Up, Root and Folder History buttons from the path row.
 - [x] Match the folder tree's background to the file list's normal row.
@@ -500,8 +500,9 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [ ] Retest the hidden-folder toggle on an already expanded cloud tree.
 - [ ] Update the older GUI look test's single-tab assumptions and coordinates
       for the new path row before building the next candidate.
-- [ ] Preserve the selected folder artwork under thumbnail overlays. Load
+- [x] Preserve the selected folder artwork under thumbnail overlays. Load
       cloud image thumbnails asynchronously in Thumbnail View.
+- [~] Verify and copy the Linux test.4 package to Downloads.
 - [ ] Owner retests the next candidate, including Google Drive sign-in and
       safe removal of a spare USB device. Resume photo-viewer work after
       the owner's confirmation. Publication awaits owner approval.

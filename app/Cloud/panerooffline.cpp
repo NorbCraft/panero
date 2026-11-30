@@ -501,18 +501,9 @@ void PaneroOffline::makeAvailableOffline(QWidget *parent, const QStringList &loc
 
     auto state = std::make_shared<PrefetchState>();
     using namespace PaneroCloudTransfers;
-    const quint64 transferId = beginOffline(remote);
-    auto *progress = new QProgressDialog(i18n("Looking for files..."), i18n("Cancel"), 0, 1000, parent);
-    progress->setWindowTitle(i18n("Make Available Offline"));
-    progress->setAttribute(Qt::WA_DeleteOnClose);
-    progress->setMinimumDuration(0);
-    progress->setAutoClose(false);
-    progress->setAutoReset(false);
-    progress->setValue(0);
-    connect(progress, &QProgressDialog::canceled, progress, [state]() {
+    const quint64 transferId = beginOffline(remote, [state]() {
         state->cancel = true;
     });
-    progress->show();
 
     QtConcurrent::run([state, paths, mountDir, cacheRoot, sub, limit]() {
         QStringList files;
@@ -590,9 +581,7 @@ void PaneroOffline::makeAvailableOffline(QWidget *parent, const QStringList &loc
     });
 
     auto *timer = new QTimer(this);
-    const QPointer<QProgressDialog> dialog(progress);
-    const QPointer<QWidget> dialogParent(parent);
-    connect(timer, &QTimer::timeout, this, [this, timer, dialog, state, remote, limit, dialogParent, transferId]() {
+    connect(timer, &QTimer::timeout, this, [this, timer, state, remote, limit, transferId]() {
         if (state->files > 0 && !state->done) {
             QList<Row> rows;
             {
@@ -603,12 +592,6 @@ void PaneroOffline::makeAvailableOffline(QWidget *parent, const QStringList &loc
                              Downloading, state->bytesDone, state->bytes, {}});
             updateOffline(transferId, rows);
         }
-        if (dialog && (state->files > 0 || state->done)) {
-            const qint64 total = qMax<qint64>(1, state->bytes);
-            dialog->setValue(int(1000 * qMin(qint64(state->bytesDone), total) / total));
-            dialog->setLabelText(i18n("Downloading file %1 of %2 (%3 of %4)...", state->filesDone + (state->done ? 0 : 1), int(state->files),
-                                        QLocale().formattedDataSize(state->bytesDone), QLocale().formattedDataSize(state->bytes)));
-        }
         if (!state->done)
             return;
         timer->stop();
@@ -617,19 +600,14 @@ void PaneroOffline::makeAvailableOffline(QWidget *parent, const QStringList &loc
         emit changed(remote);
         const PaneroCloudTransfers::State result =
             state->cancel ? Canceled : state->tooLarge || state->failed > 0 ? Failed : AvailableOffline;
-        endOffline(transferId, Row{i18np("Make Available Offline (%1 file)", "Make Available Offline (%1 files)", int(state->files)),
-                                   result, state->bytesDone, state->bytes, {}});
-        if (dialog)
-            dialog->close();
+        QString details;
         if (state->tooLarge)
-            KMessageBox::information(dialogParent,
-                                     i18n("The files need %1, more than the space for opened files of this drive (%2). Raise the limit in "
-                                          "Offline Files... or choose fewer files.",
-                                          QLocale().formattedDataSize(state->bytes), QLocale().formattedDataSize(limit)),
-                                     i18n("Make Available Offline"));
+            details = i18n("The files need %1. Increase the offline cache limit (%2) or choose fewer files.",
+                           QLocale().formattedDataSize(state->bytes), QLocale().formattedDataSize(limit));
         else if (state->failed > 0)
-            KMessageBox::information(dialogParent, i18np("1 file could not be downloaded.", "%1 files could not be downloaded.", int(state->failed)),
-                                     i18n("Make Available Offline"));
+            details = i18np("1 file could not be downloaded.", "%1 files could not be downloaded.", int(state->failed));
+        endOffline(transferId, Row{i18np("Make Available Offline (%1 file)", "Make Available Offline (%1 files)", int(state->files)),
+                                   result, state->bytesDone, state->bytes, details});
     });
     timer->start(200);
 }

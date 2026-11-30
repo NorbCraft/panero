@@ -6,6 +6,7 @@
 */
 
 #include "krpreviews.h"
+#include "PanelView/krinterthumbnailview.h"
 #include "../FileSystem/paneroslowpaths.h"
 #ifdef Q_OS_WIN
 #include "../FileSystem/panerocloudfiles.h"
@@ -36,6 +37,7 @@ KrPreviews::~KrPreviews()
 
 void KrPreviews::clear()
 {
+    _updatePending = false;
     if(_job) {
         _job->kill(KJob::EmitResult);
         _job = nullptr;
@@ -46,8 +48,10 @@ void KrPreviews::clear()
 
 void KrPreviews::update()
 {
-    if(_job)
+    if(_job) {
+        _updatePending = true;
         return;
+    }
     for (KrViewItem *it = _view->getFirst(); it != nullptr; it = _view->getNext(it)) {
         if(!_previews.contains(it->getFileItem()))
             updatePreview(it);
@@ -70,10 +74,17 @@ void KrPreviews::updatePreview(KrViewItem *item)
     if (url.isLocalFile() && PaneroCloudFiles::avoidReading(url.toLocalFile()))
         return;
 #else
-    // Panero: no automatic thumbnails on cloud and network drives - each one
-    // downloads the whole file (D-022: browsing never downloads); the type icon stays
-    if (url.isLocalFile() && PaneroSlowPaths::isSlowPath(url.toLocalFile()))
-        return;
+    if (url.isLocalFile() && PaneroSlowPaths::isSlowPath(url.toLocalFile())) {
+        // D-030: explicitly choosing Thumbnail View allows visible cloud
+        // images to download. Details, network shares and directories keep icons.
+        const auto *file = item->getFileItem();
+        if (!dynamic_cast<KrInterThumbnailView *>(_view) || file->isDir()
+            || !PaneroSlowPaths::isCloudRoot(PaneroSlowPaths::mountRoot(url.toLocalFile()))
+            || !_view->widget()->rect().intersects(item->itemRect())
+            || file->getSize() > 32 * 1024 * 1024
+            || !const_cast<FileItem *>(file)->getMime().startsWith(QLatin1String("image/")))
+            return;
+    }
 #endif
     if(!_job) {
         _job = new KrPreviewJob(this);
@@ -97,6 +108,10 @@ void KrPreviews::slotJobResult(KJob *job)
 {
     (void) job;
     _job = nullptr;
+    if (_updatePending) {
+        _updatePending = false;
+        QTimer::singleShot(0, this, [this]() { update(); });
+    }
 }
 
 void KrPreviews::slotRefreshColors()

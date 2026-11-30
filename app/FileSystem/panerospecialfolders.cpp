@@ -61,7 +61,7 @@ const QHash<QString, QString> &table()
         add(QStandardPaths::writableLocation(QStandardPaths::HomeLocation) + QStringLiteral("/Templates"), "folder-templates");
         add(publicShareDir(), "folder-publicshare");
 #endif
-        t.insert(home, QStringLiteral("user-home"));
+        t.insert(home, QStringLiteral("folder-home"));
         return t;
     }();
     return folders;

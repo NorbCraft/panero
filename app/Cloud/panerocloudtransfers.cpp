@@ -11,18 +11,19 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDebug>
-#include <QDialog>
-#include <QDialogButtonBox>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPointer>
+#include <QMenu>
+#include <QPushButton>
 #include <QScrollBar>
 #include <QSet>
 #include <QSignalBlocker>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QVBoxLayout>
+#include <QWidgetAction>
 #include <algorithm>
 
 #include <KCoreAddons/KFormat>
@@ -61,8 +62,8 @@ class Transfers : public QObject
 {
 public:
     explicit Transfers(QObject *parent);
-    void show(QWidget *parent);
-    quint64 begin(const QString &remote);
+    void attach(QMenu *menu);
+    quint64 begin(const QString &remote, std::function<void()> cancel);
     void setOffline(quint64 id, const QList<Row> &rows);
     void finish(quint64 id, const Row &result);
 
@@ -80,7 +81,7 @@ private:
     void addRow(QTreeWidgetItem *group, const Row &row);
 
     QTimer m_timer;
-    QPointer<QDialog> m_window;
+    QPointer<QWidget> m_panel;
     QComboBox *m_filter = nullptr;
     QTreeWidget *m_tree = nullptr;
     QHash<QString, Drive> m_drives;
@@ -88,6 +89,7 @@ private:
     QHash<QString, QString> m_labels;
     QList<QPair<QString, Row>> m_recent;
     QHash<quint64, QPair<QString, QList<Row>>> m_offline;
+    QHash<quint64, std::function<void()>> m_cancelOffline;
     quint64 m_nextOffline = 0;
 };
 
@@ -105,40 +107,38 @@ Transfers::Transfers(QObject *parent) : QObject(parent)
     m_timer.start();
 }
 
-void Transfers::show(QWidget *parent)
+void Transfers::attach(QMenu *menu)
 {
-    if (!m_window) {
-        m_window = new QDialog(parent);
-        m_window->setWindowTitle(i18n("Cloud Transfers"));
-        m_window->resize(740, 480);
-        auto *layout = new QVBoxLayout(m_window);
-        m_filter = new QComboBox(m_window);
-        m_filter->setAccessibleName(i18n("Cloud drive"));
-        layout->addWidget(m_filter);
-        m_tree = new QTreeWidget(m_window);
-        m_tree->setHeaderLabels({i18n("File"), i18n("Status"), i18n("Progress")});
-        m_tree->setUniformRowHeights(true);
-        m_tree->setColumnWidth(0, 340);
-        m_tree->setColumnWidth(1, 165);
-        layout->addWidget(m_tree);
-        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, m_window);
-        layout->addWidget(buttons);
-        connect(buttons, &QDialogButtonBox::rejected, m_window, &QDialog::reject);
-        connect(m_window, &QDialog::finished, this, [this]() { m_timer.setInterval(5000); });
-        connect(m_filter, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() { render(); });
-    }
-    m_window->show();
-    m_window->raise();
-    m_window->activateWindow();
-    m_timer.setInterval(1000);
-    poll();
-    render();
+    m_panel = new QWidget(menu);
+    m_panel->setMinimumSize(500, 280);
+    auto *layout = new QVBoxLayout(m_panel);
+    m_filter = new QComboBox(m_panel);
+    m_filter->setAccessibleName(i18n("Cloud drive"));
+    layout->addWidget(m_filter);
+    m_tree = new QTreeWidget(m_panel);
+    m_tree->setHeaderLabels({i18n("File"), i18n("Status"), i18n("Progress"), QString()});
+    m_tree->setUniformRowHeights(true);
+    m_tree->setColumnWidth(0, 225);
+    m_tree->setColumnWidth(1, 120);
+    m_tree->setColumnWidth(2, 65);
+    layout->addWidget(m_tree);
+    auto *action = new QWidgetAction(menu);
+    action->setDefaultWidget(m_panel);
+    menu->addAction(action);
+    connect(menu, &QMenu::aboutToShow, this, [this]() {
+        m_timer.setInterval(1000);
+        poll();
+        QTimer::singleShot(0, this, [this]() { render(); });
+    });
+    connect(menu, &QMenu::aboutToHide, this, [this]() { m_timer.setInterval(5000); });
+    connect(m_filter, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() { render(); });
 }
 
-quint64 Transfers::begin(const QString &remote)
+quint64 Transfers::begin(const QString &remote, std::function<void()> cancel)
 {
     const quint64 id = ++m_nextOffline;
     m_offline.insert(id, qMakePair(QStringLiteral("rclone:") + remote, QList<Row>{{i18n("Make Available Offline"), Scanning, 0, -1, {}}}));
+    m_cancelOffline.insert(id, std::move(cancel));
     render();
     return id;
 }
@@ -154,6 +154,7 @@ void Transfers::setOffline(quint64 id, const QList<Row> &rows)
 
 void Transfers::finish(quint64 id, const Row &result)
 {
+    m_cancelOffline.remove(id);
     const auto job = m_offline.take(id);
     if (!job.first.isEmpty())
         addRecent(job.first, result);
@@ -277,7 +278,7 @@ void Transfers::addRow(QTreeWidgetItem *group, const Row &row)
 
 void Transfers::render()
 {
-    if (!m_window || !m_window->isVisible())
+    if (!m_panel || !m_panel->isVisible())
         return;
     const auto cloud = PaneroCloud::instance();
     QStringList ids;
@@ -344,10 +345,21 @@ void Transfers::render()
         }
         for (const Row &row : drive.queue)
             addRow(group, row);
-        for (const auto &job : m_offline) {
-            if (job.first == id) {
-                for (const Row &row : job.second)
-                    addRow(group, row);
+        for (auto job = m_offline.cbegin(); job != m_offline.cend(); ++job) {
+            if (job.value().first != id || job.value().second.isEmpty())
+                continue;
+            for (const Row &row : job.value().second)
+                addRow(group, row);
+            const quint64 transfer = job.key();
+            if (m_cancelOffline.contains(transfer)) {
+                auto *cancel = new QPushButton(i18n("Cancel"), m_tree);
+                m_tree->setItemWidget(group->child(group->childCount() - job.value().second.size()), 3, cancel);
+                connect(cancel, &QPushButton::clicked, this, [this, transfer, cancel]() {
+                    cancel->setEnabled(false);
+                    const auto stop = m_cancelOffline.take(transfer);
+                    if (stop)
+                        stop();
+                });
             }
         }
         QTreeWidgetItem *recent = nullptr;
@@ -375,17 +387,14 @@ Transfers *transfers()
 }
 } // namespace
 
-QAction *createAction(const QIcon &icon, QWidget *parent)
+void addToJobsMenu(QMenu *jobsMenu)
 {
-    auto *model = transfers();
-    auto *action = new QAction(icon, i18n("Cloud Transfers"), parent);
-    QObject::connect(action, &QAction::triggered, model, [model, parent]() { model->show(parent); });
-    return action;
+    transfers()->attach(jobsMenu->addMenu(i18n("Cloud Transfers")));
 }
 
-quint64 beginOffline(const QString &remote)
+quint64 beginOffline(const QString &remote, std::function<void()> cancel)
 {
-    return transfers()->begin(remote);
+    return transfers()->begin(remote, std::move(cancel));
 }
 
 void updateOffline(quint64 id, const QList<Row> &rows)

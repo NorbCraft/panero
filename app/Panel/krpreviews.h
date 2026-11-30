@@ -51,6 +51,7 @@ protected:
     QHash<const FileItem*, QPixmap> _previews;
     QHash<const FileItem*, QPixmap> _previewsInactive;
     KrView *_view;
+    bool _updatePending = false;
 };
 
 #endif // __krpreviews__

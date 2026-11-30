@@ -7,11 +7,10 @@
 
 #include <QList>
 #include <QString>
+#include <functional>
 #include <utility>
 
-class QAction;
-class QIcon;
-class QWidget;
+class QMenu;
 
 namespace PaneroCloudTransfers
 {
@@ -28,8 +27,8 @@ struct Row {
     bool operator==(const Row &other) const;
 };
 
-QAction *createAction(const QIcon &icon, QWidget *parent);
-quint64 beginOffline(const QString &remote);
+void addToJobsMenu(QMenu *jobsMenu);
+quint64 beginOffline(const QString &remote, std::function<void()> cancel);
 void updateOffline(quint64 id, const QList<Row> &rows);
 void endOffline(quint64 id, const Row &result);
 }

@@ -27,11 +27,28 @@
 #include "paneroundo.h"
 #include "../krglobal.h"
 #include "../icon.h"
+#include "../FileSystem/paneroslowpaths.h"
 
 #include <QEvent>
 #include <QToolButton>
 
 const int MAX_OLD_MENU_ACTIONS = 10;
+
+namespace {
+bool isTransfer(const KrJob *job)
+{
+    return job->type() == KrJob::Copy || job->type() == KrJob::Move;
+}
+
+bool usesCloud(const KrJob *job)
+{
+    const auto inCloud = [](const QUrl &url) {
+        return url.isLocalFile() && PaneroSlowPaths::isCloudRoot(PaneroSlowPaths::mountRoot(url.toLocalFile()));
+    };
+    const auto sources = job->sources();
+    return inCloud(job->destination()) || std::any_of(sources.cbegin(), sources.cend(), inCloud);
+}
+}
 
 /** The menu action entry for a job in the popup menu.*/
 class JobMenuAction : public QWidgetAction
@@ -266,9 +283,9 @@ JobMan::JobMan(QObject *parent) : QObject(parent), m_messageBox(nullptr)
     // job queue mode action
     KConfigGroup cfg(krConfig, "JobManager");
     m_queueMode = cfg.readEntry("Queue Mode", false);
-    m_modeAction = new QAction(Icon("media-playlist-repeat"), i18n("Job Queue Mode"),
+    m_modeAction = new QAction(Icon("media-playlist-repeat"), i18n("Run File Jobs One at a Time"),
                               krMainWindow);
-    m_modeAction->setToolTip(i18n("Run only one job in parallel"));
+    m_modeAction->setToolTip(i18n("Wait for the current file job before starting the next one"));
     m_modeAction->setCheckable(true);
     m_modeAction->setChecked(m_queueMode);
     connect(m_modeAction, &QAction::toggled, this, [=](bool checked) mutable {
@@ -348,6 +365,8 @@ void JobMan::manageJob(KrJob *job, StartMode startMode)
     }
 
     updateUI();
+    if (isTransfer(job) && !usesCloud(job))
+        m_jobsAction->popup();
 }
 
 void JobMan::manageStartedJob(KrJob *krJob, KJob *kJob)
@@ -355,6 +374,8 @@ void JobMan::manageStartedJob(KrJob *krJob, KJob *kJob)
     managePrivate(krJob, kJob);
     slotKJobStarted(kJob);
     updateUI();
+    if (isTransfer(krJob) && !usesCloud(krJob))
+        m_jobsAction->popup();
 }
 
 // #### protected slots
@@ -494,7 +515,7 @@ void JobMan::managePrivate(KrJob *job, KJob *kJob)
     cleanupMenu();
 
     // Panero: Krusader's progress window for every job (D-022)
-    auto *window = new PaneroJobWindow(job, krMainWindow);
+    auto *window = new PaneroJobWindow(job, krMainWindow, isTransfer(job));
     m_windows.insert(job, window);
     connect(window, &PaneroJobWindow::finishedInBackground, this, &PaneroJobWindow::notify);
 

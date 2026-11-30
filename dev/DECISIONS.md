@@ -552,3 +552,15 @@ Decisions:
   visible image previews through bounded background work. Prefer cached
   data, limit queued reads and cancel work on navigation. Normal browsing
   continues to use file type icons for online-only files.
+
+## D-031 — System frame on Zorin (2026-11-30, candidate)
+
+- The live Zorin session's XWayland frame matches the supplied minimize,
+  maximize and close controls. Use it by default on Zorin when XWayland is
+  available and the launcher has no explicit Qt platform override. Other
+  GNOME Wayland sessions retain D-029's native Wayland decoration logic.
+- The system frame on this desktop omits the application logo even though
+  Panero supplies it in the X11 window metadata. Review the missing logo,
+  fractional scaling and the Zen/Firefox drop workflow with the owner
+  before publication. An explicit `QT_QPA_PLATFORM=wayland` selects the
+  native alternative for comparison.

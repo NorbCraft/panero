@@ -291,7 +291,7 @@ void PaneroDrives::refresh()
     homeDrive.kind = PaneroDrive::Home;
     homeDrive.id = QStringLiteral("home");
     homeDrive.label = i18nc("drive button for the home folder", "Home");
-    homeDrive.icon = Icon(QStringLiteral("user-home"));
+    homeDrive.icon = Icon(QStringLiteral("go-home"));
     homeDrive.url = QUrl::fromLocalFile(home);
     homeDrive.toolTip = home;
     drives << homeDrive;
@@ -526,16 +526,7 @@ void PaneroDriveBar::rebuild()
         b->setCheckable(true);
         b->setFocusPolicy(Qt::NoFocus);
         b->setIconSize(QSize(iconSize, iconSize));
-        if (d.kind == PaneroDrive::Home) {
-            // Use the same artwork as the compact file-list Home folder.
-            const QPixmap home = d.icon.pixmap(QSize(16, 16));
-            const int pixels = qMax(1, qRound(iconSize * home.devicePixelRatio()));
-            QPixmap scaled = home.scaled(pixels, pixels, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            scaled.setDevicePixelRatio(home.devicePixelRatio());
-            b->setIcon(scaled.isNull() ? d.icon : QIcon(scaled));
-        } else {
-            b->setIcon(d.icon);
-        }
+        b->setIcon(d.icon);
         // the full name is always in the tooltip
         const QString toolTip = d.toolTip.startsWith(d.label) ? d.toolTip : d.label + QLatin1Char('\n') + d.toolTip;
         if (text == QLatin1String("icon")) {

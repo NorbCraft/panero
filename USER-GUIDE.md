@@ -11,24 +11,24 @@ specific to Panero.
   Refresh, Compare, Pack, Unpack, Search, Trash, Hidden Files, Details |
   Thumbnails, **One Panel**, then **Quick View** (an eye in a panel,
   **Ctrl+Q**, previews the file under the cursor). At the right edge are
-  **Jobs**, **Cloud Transfers** (Linux), **Quick Settings** (cogwheel)
+  **Jobs**, **Quick Settings** (cogwheel)
   and **Menu** (☰). Right-click the toolbar
   to change the icon size or show text. One setting
   changes all buttons. To move the toolbar, uncheck *Lock Toolbar Positions* in
   that menu and drag the dotted grip.
-- **Jobs** opens the active file operations and a **Recent** submenu with
-  up to 10 results from this session. **Keep in Background** closes a copy
-  progress window. Use Jobs to reopen the progress window.
+- **Jobs** shows active file operations, a **Recent** submenu with up to 10
+  results, and **Cloud Transfers** on Linux. A local copy or move opens Jobs
+  once and runs in the background. Click an active file job for details or
+  use its pause and cancel buttons. **Run File Jobs One at a Time** queues
+  new file jobs until the current one finishes.
 - **Menu** (☰) holds all menus (File, Edit, Go, View, ..., Help). If you prefer
   the classic menu bar (Alt+letter navigation), choose **Menus: Menu bar** in
   Settings > Appearance.
 - The window title shows the active panel's folder ("Projects — Panero").
-- **Tabs** sit at the top of each panel and are always shown, also with one
-  tab. **+** right after the last tab (or a double click on the free space
-  next to the tabs) opens a new tab, **Ctrl+T** a copy of the current one; a
-  **middle click** on a tab
-  closes it; right-click a tab for its menu. Tabs at the bottom, or only from
-  the second tab on: Settings > Advanced > Panel > Tabs.
+- **Tabs** appear when a panel has more than one tab. With one tab, **+**
+  sits in the path row. When the strip is visible, **+** and double-clicking
+  the strip's empty space open a new tab. **Ctrl+T** duplicates the current
+  tab. Middle-click a tab to close it or right-click for its menu.
 - **The other panel's folder**: the arrow button in each path bar shows the
   other panel's folder in this panel (**Ctrl+=**); right-click it (or use its
   small menu) to show this folder in the other panel (**Ctrl+Shift+=**).
@@ -329,7 +329,7 @@ appears once you have defined a user action.
 
 ## Offline files
 
-- **Cloud Transfers** shows queued uploads and confirmed results by drive.
+- **Jobs → Cloud Transfers** shows queued uploads and confirmed results by drive.
   It also shows the file queue and progress for **Make Available Offline**.
   An offline badge indicates a local copy. The upload is complete when
   **Cloud Transfers** shows **Uploaded**.
@@ -339,8 +339,8 @@ appears once you have defined a user action.
   **online-only** (cloud badge) and are downloaded when you open them. A
   **folder** gets the green check when everything inside it is on this device.
 - Right-click files or folders of a cloud drive:
-  - **Make Available Offline**: downloads them now (folders: everything
-    inside), in the background with a progress window.
+  - **Make Available Offline**: downloads them in the background. Check
+    progress and cancel from **Jobs → Cloud Transfers**.
   - **Free Up Space**: removes the downloaded copies from this computer; the
     files stay in the cloud. Files with changes that are not uploaded yet are
     never removed.

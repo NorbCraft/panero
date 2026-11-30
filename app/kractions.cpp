@@ -372,8 +372,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     // Panero (D-022): the jobs button with its progress ring (main toolbar, shown while jobs run)
     krusaderApp->actionCollection()->addAction("panero jobs", krJobMan->jobsAction());
 #ifndef Q_OS_WIN
-    krusaderApp->actionCollection()->addAction("panero cloud transfers",
-        PaneroCloudTransfers::createAction(Icon(QStringLiteral("folder-cloud")), krusaderApp));
+    PaneroCloudTransfers::addToJobsMenu(krJobMan->jobsAction()->menu());
 #endif
     // after an undo the panels show the result also where no folder watcher runs (cloud folders)
     QObject::connect(PaneroUndo::self(), &PaneroUndo::undone, krusaderApp, []() {

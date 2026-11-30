@@ -100,13 +100,17 @@ void openTabsRemote(QStringList tabs, bool left, const QString& appName)
 int main(int argc, char *argv[])
 {
 #ifdef Q_OS_LINUX
-    // Pick the distro's decoration only for native Wayland GNOME sessions.
-    // Qt loads it when it creates the first decorated Wayland window.
     const auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':'));
     const QString platform = qEnvironmentVariable("QT_QPA_PLATFORM");
-    if (qEnvironmentVariableIsEmpty("QT_WAYLAND_DECORATION")
+    const bool waylandSession = !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY");
+    // Zorin's XWayland window manager draws its own system title bar. An
+    // explicit platform choice still takes precedence over this default.
+    if (platform.isEmpty() && waylandSession && !qEnvironmentVariableIsEmpty("DISPLAY")
+        && desktops.contains(QStringLiteral("zorin"), Qt::CaseInsensitive)) {
+        qputenv("QT_QPA_PLATFORM", "xcb");
+    } else if (qEnvironmentVariableIsEmpty("QT_WAYLAND_DECORATION")
         && (platform.isEmpty() || platform.startsWith(QLatin1String("wayland")))
-        && !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")
+        && waylandSession
         && desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive)) {
         const auto paths = QCoreApplication::libraryPaths();
         for (const QString &path : paths) {

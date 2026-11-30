@@ -954,3 +954,15 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   disposable Home tree, the hidden folder disappeared and reappeared on
   successive Hidden Files toggles while the selected folder stayed put.
   The cloud-tree variant and current-crumb click still need a test.
+
+## 2026-11-30 — Remaining test.3 follow-up
+
+- The owner requested the remaining fixes and a Linux test package before any
+  release. The photo viewer remains on hold. The Home artwork, path editor,
+  Jobs and thumbnail changes are being checked in the staged build. Compare
+  the native and system title bars before settling the candidate behavior.
+- The Zorin XWayland frame has the reference round controls and the expected
+  rounded corners. It omits the app icon despite the X11 icon metadata.
+  Use that system frame for the Zorin candidate and preserve an explicit
+  native Wayland platform choice. The disposable cloud fixture displayed
+  its image thumbnail and confirmed the backend upload contents.

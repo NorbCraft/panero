@@ -85,8 +85,8 @@ QString shownField(const QString &value)
 }
 } // namespace
 
-PaneroJobWindow::PaneroJobWindow(KrJob *job, QWidget *parent)
-    : QDialog(parent, Qt::Window), m_job(job)
+PaneroJobWindow::PaneroJobWindow(KrJob *job, QWidget *parent, bool background)
+    : QDialog(parent, Qt::Window), m_job(job), m_background(background)
 {
     setObjectName(QStringLiteral("panero_job_window"));
     setAttribute(Qt::WA_ShowWithoutActivating); // keep typing in the panels
@@ -310,6 +310,7 @@ void PaneroJobWindow::togglePause()
 void PaneroJobWindow::keepInBackground()
 {
     m_background = true;
+    m_notifyInBackground = true;
     m_showTimer->stop();
     hide();
 }
@@ -339,7 +340,7 @@ void PaneroJobWindow::terminated()
 {
     m_timer->stop();
     m_showTimer->stop();
-    if (m_background && !m_cancelled) {
+    if (m_background && m_notifyInBackground && !m_cancelled) {
         const int error = m_kjob ? m_kjob->error() : 0;
         if (error != KJob::KilledJobError) {
             const bool failed = error != 0;
@@ -400,6 +401,18 @@ PaneroJobsAction::PaneroJobsAction(QMenu *menu, QObject *parent)
     setToolTip(i18n("File operations"));
     setMenu(menu);
     setProgress(0, 0);
+}
+
+void PaneroJobsAction::popup()
+{
+    if (m_menu->isVisible())
+        return;
+    for (QWidget *widget : createdWidgets()) {
+        if (widget->isVisible() && widget->window()->isActiveWindow()) {
+            m_menu->popup(widget->mapToGlobal(QPoint(0, widget->height())));
+            return;
+        }
+    }
 }
 
 QIcon PaneroJobsAction::ringIcon(int percent, int jobs)
