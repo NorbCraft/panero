@@ -793,3 +793,31 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   initial panel suite lost its Xvfb display at restart. A fresh run on the
   corrected staged build passed all 63 checks. The PDF and splitter
   changes are also on `feature/image-viewer` (merge 5a7dbd46c).
+- Built `0.1.2~test.2-1` from ce2ef1e2c on Ubuntu 24.04 amd64.
+  All 16 container CTest suites passed. Lintian had no errors or warnings
+  with the repository overrides. The exact package passed 36/36 Quick
+  View checks, including PDF wheel scrolling and its last page, and 5/5
+  cloud-restart checks. The staged appearance suite passed 29/29 and the
+  dedicated cloud security suite passed 16/16.
+- The existing GitHub release title is `0.1.1`, as requested. The
+  0.1.2 candidate is for manual testing before any publication.
+
+## 2026-11-30 — 0.1.2 Linux candidate ready for manual testing
+
+- The exact package passed all 114 clean-container checks with zero
+  failures, known exceptions or skips. These covered installation,
+  coexistence with Krusader in both orders, upgrade from released 0.1.1
+  with configuration preserved, removal and purge. The separate qt5ct
+  appearance suite passed 3/3.
+- Copied `panero_0.1.2~test.2-1_amd64.deb` to Downloads and verified
+  byte-for-byte equality. SHA-256
+  `69dbf9d71a997ba9a358a3417d33b4191c7e2ce09b2e941afbdc469f4ec071a8`.
+  The Debian package reports the test version and the app reports 0.1.1.
+- Linux CI passed for the packaged commit ce2ef1e2c (run 46297279343)
+  and its integration into the viewer branch, 5a7dbd46c (run 46297465065).
+  The separate image viewer remains in development on that branch.
+- Owner checks: reconnect a real cloud folder at startup and browse its
+  sidebar tree, set drive icon size and text and restart, scroll a
+  multipage PDF from either source panel, and check blue Papirus
+  folders including the small special icons. Wait for owner approval
+  before publishing 0.1.2.

@@ -458,5 +458,6 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Expose drive-button icon size and text in the drive-button context menu.
 - [x] Show the full PDF in Quick View, with pages rendered as needed.
 - [x] Keep Quick View on the right from either source panel.
-- [~] Verify the corrected Linux test package and copy it to Downloads.
+- [x] Verify the corrected Linux test package and copy
+      `panero_0.1.2~test.2-1_amd64.deb` to Downloads.
 - [ ] Owner tests the package and approves publication before a release.
