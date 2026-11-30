@@ -912,3 +912,24 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   `e47c060840351da2aeef478eaee7ddfca03879929394ed92c2722ef3bc4a32d6`.
   The package version identifies test.3. The About dialog still says
   0.1.1 during the test round. The photo-viewer checkpoint is pending.
+
+## 2026-11-30 — Review of test.3 feedback
+
+- The owner confirmed title-bar double-click maximize and reported that the
+  border controls still differ from the Zorin reference and the Panero logo
+  is absent. Panero already supplies its window icon. Appearance and icon
+  visibility in the system frame still need testing on Zorin.
+- The Home drive button enlarges a 16 px pixmap for Medium and Large. Pins
+  resolve Home through the toolbar's active icon theme. The follow-up must
+  request the drive artwork at its rendered size and resolve pinned Home
+  through the selected file icon theme.
+- The cloud status currently opens a dialog and offline prefetch has a
+  separate progress window. Job Queue Mode defaults off and controls
+  whether ordinary file jobs start immediately or wait their turn. The
+  cloud backend manages its own queue. Record the unified Jobs proposal.
+- The cloud image thumbnail gap is the explicit slow-path exclusion in the
+  preview scheduler. The folder tree reads a separate hidden-folder setting.
+  The follow-up plan covers both changes, alongside tabs, toolbar sizing,
+  path controls, tree background and folder preview overlays.
+- Updated Phase 20 and D-030 for review. This turn changed documentation.
+  The next package and photo-viewer implementation await the owner.

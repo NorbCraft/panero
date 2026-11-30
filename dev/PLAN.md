@@ -476,6 +476,28 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Implement Cloud Transfers, Jobs history and the approved desktop fixes.
       Verify them in isolated Linux tests and check the candidate package.
 - [x] Build `panero_0.1.2~test.3-1_amd64.deb` and verify the copy in Downloads.
-- [ ] Owner retests the candidate, including Google Drive sign-in and safe
-      removal of a spare USB device. Resume photo-viewer work after the
-      owner's confirmation. Publication awaits owner approval.
+- [x] Record test.3 feedback. Title-bar double-click works on the owner's
+      desktop. The window controls and missing title-bar icon still need work.
+- [ ] Review the test.3 follow-up in D-030 with the owner before implementation.
+- [ ] Compare the Zorin system-drawn title bar and the native Wayland
+      decoration against the reference. Verify the icon, double-click,
+      scaling, clipboard, and browser drag-and-drop before selecting a default.
+- [ ] Use the toolbar Home artwork at the correct size on drive buttons
+      and the file icon theme's Home folder in pins and the tree. Label
+      toolbar sizes Small, Medium and Large.
+- [ ] Combine file and cloud progress in Jobs. Run work in the background,
+      show Jobs once for a user-started copy or move, and make the queue
+      setting's wording clear.
+- [ ] Make tabs slightly taller and show the strip only when a panel has
+      multiple tabs. Keep the path row's new-tab button available. Slim the
+      totals bar. Make the last breadcrumb and trailing area edit the path.
+      Keep the right Pinned Folders menu and remove the left Places menu,
+      Up, Root and Folder History buttons from the path row.
+- [ ] Match the folder tree's background to the file list's normal row.
+      Update hidden folders immediately from the toolbar's Show Hidden Files
+      action and remove the tree's separate hidden-folder control.
+- [ ] Preserve the selected folder artwork under thumbnail overlays. Load
+      cloud image thumbnails asynchronously in Thumbnail View.
+- [ ] Owner retests the next candidate, including Google Drive sign-in and
+      safe removal of a spare USB device. Resume photo-viewer work after
+      the owner's confirmation. Publication awaits owner approval.

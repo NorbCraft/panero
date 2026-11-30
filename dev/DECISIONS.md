@@ -515,3 +515,40 @@ Decisions:
 - Use the distro GNOME-style Qt Wayland decoration for Panero on compatible
   desktops with the plugin. Add a thin frame inside Panero's windows, restore
   toolbar icon sizing, and make the separate hover row opt-in.
+
+## D-030 — Linux follow-up after test.3 (2026-11-30, owner feedback and proposals)
+
+- The reference is the owner's Zorin window controls and Panero logo in the
+  title bar. The owner confirmed double-click maximize. Proposed: compare
+  the system-drawn frame under XWayland with the current Qt Wayland decoration
+  on Zorin. Check whether the desktop displays the window icon, then verify
+  double-click, scaling, clipboard and browser drag-and-drop before changing
+  the launcher default. If the system frame lacks the logo or introduces a
+  regression, review the Wayland decoration option with the owner.
+- Drive-button Home uses the toolbar Home artwork at the requested size.
+  Pins and the tree use the file icon theme's Home folder. Check the initial
+  Yellow setup and the Standard setting at every drive-button size. Main
+  toolbar sizes are Small (16 px), Medium (22 px), and Large (32 px).
+- Proposed: replace the separate Cloud Transfers button and progress window
+  from D-029 with a cloud section in the existing Jobs popover. Keep per-drive
+  queues, percentages when known and confirmed outcomes. Cloud uploads and
+  offline downloads run in the background, including Make Available Offline.
+  Local copy and move run in the background and reveal Jobs once when a
+  user-started operation is submitted. Existing prompts for file conflicts
+  still collect user decisions. Rename Job Queue Mode to Run File Jobs One
+  at a Time. This setting applies to the file-job queue and starts off.
+- The owner revised D-024's single-tab behavior. Show the strip for multiple
+  tabs and make tabs slightly taller. Keep a New Tab button in the path row
+  for a single tab. Make the selected-files totals bar slightly thinner.
+- Clicking the current folder name or the empty part of the path field opens
+  the path editor for copy and paste. Clicking a parent crumb still navigates.
+  Keep the sidebar pins and the right Pinned Folders menu. Remove the left
+  Places menu and the path row's Up, Root and Folder History buttons.
+- The tree background matches the file list's normal, lighter row and uses
+  the same Show Hidden Files setting. Apply the toggle immediately to the
+  open tree, including cloud folders, and remove its independent setting.
+- Folder contents appear as overlays on the active theme's folder icon.
+  Proposed cloud thumbnail exception to D-022: Thumbnail View may load
+  visible image previews through bounded background work. Prefer cached
+  data, limit queued reads and cancel work on navigation. Normal browsing
+  continues to use file type icons for online-only files.
