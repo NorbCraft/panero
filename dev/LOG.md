@@ -1064,3 +1064,29 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   opened PR #24. The live Jobs screenshot showed low contrast on the
   transferred-byte and drive labels, so use the theme's normal label
   colour for those details.
+- The clean Ubuntu package from dbe55036d passed 16/16 build tests and
+  Lintian had no errors or warnings. The extracted binary passed the
+  128-arrow crash reproducer and the first-run assistant check.
+- The combined build-and-test shell reached its session time limit.
+  Reran the package scenarios in a separate session. All 114 checks
+  passed with zero failures or skips, including clean installation,
+  coexistence, upgrade from 0.1.1, removal, and purge.
+- Rechecked live cloud transfer rows with the final label colour change
+  c177fc5e5. Both Linux CI runs for PR #24 passed at that head. The tagged
+  release will rebuild the merge commit and run its own package checks.
+- Merged PR #24 into main at a7847cac5e and pushed the stable v0.1.2
+  tag. GitHub release run 46462869182 is building and testing the tagged
+  package. Profile reset follows verification of the published asset.
+- Published stable release 0.1.2 from a7847cac5e. The tagged Linux build
+  passed 16/16 CTest suites and the exact published package passed all
+  114 clean Ubuntu checks, with no failures or skips. Verified the
+  downloaded checksums, source commit, Debian version and architecture.
+  The published binary also passed 128 arrow presses under GDB and
+  opened Welcome to Panero with a fresh profile.
+  Package SHA-256:
+  `7ccb7666d1bf45c7dca6e9eaed4eb3e20d0dd093665c7163d230f428707dff67`.
+  Release: https://github.com/NorbCraft/panero/releases/tag/v0.1.2
+- Archived Panero's user settings, sessions, cache and old installers in
+  a private state-directory backup. Verified that the active settings,
+  application data and cache paths are clear. The system package purge
+  is awaiting Linux administrator authorization.
