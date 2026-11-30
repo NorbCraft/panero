@@ -1139,3 +1139,18 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   original viewer foundation from ea5eccfab. Resolved documentation
   conflicts keeping both the released 0.1.2 and viewer records. Verify the
   merged baseline before continuing M1 and the remaining 0.2.0 milestones.
+- The merged build passed 18 CTest suites and decoded 499 of 500 harness
+  images, rejecting the deliberately truncated fixture. The longest
+  harness timer gap was 6.96 ms. The initial GUI fixture used pre-0.1.2
+  mouse coordinates for a double-click. Corrected the test for the
+  released panel layout.
+- The staged M1 update passed nine window checks, including visible GIF
+  playback and switching between two TIFF pages. Quick View passed all
+  40 GUI checks with the shared canvas. Native touch hardware and the
+  live Wayland taskbar still need verification. Starting the isolated
+  marks and Trash checks against the existing job path.
+- The panel suite passed 14 checks after allowing the new source tab to
+  finish loading. Closing that tab restores the folder and photo. Marks
+  applied in the viewer drive the panel's copy selection. Cancelling Trash
+  leaves the session unchanged, accepting moves only the displayed photo,
+  and the file manager Undo restores it.

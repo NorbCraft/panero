@@ -15,12 +15,17 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QFileInfo>
+#include <QHBoxLayout>
 #include <QIcon>
 #include <QImageReader>
 #include <QLabel>
+#include <QMouseEvent>
+#include <QPainter>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QStatusBar>
+#include <QStyleOptionButton>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -36,6 +41,23 @@ const char viewerDesktopId[] = "io.github.norbcraft.panero.imageviewer";
 KConfigGroup viewerSettings()
 {
     return KConfigGroup(KSharedConfig::openConfig(), "Image Viewer");
+}
+
+QIcon markIcon(const QWidget *widget)
+{
+    QIcon result;
+    for (bool checked : {false, true}) {
+        QPixmap icon(20, 20);
+        icon.fill(Qt::transparent);
+        QPainter painter(&icon);
+        QStyleOptionButton box;
+        box.initFrom(widget);
+        box.rect = icon.rect().adjusted(2, 2, -2, -2);
+        box.state = QStyle::State_Enabled | (checked ? QStyle::State_On : QStyle::State_Off);
+        widget->style()->drawPrimitive(QStyle::PE_IndicatorCheckBox, &box, &painter, widget);
+        result.addPixmap(icon, QIcon::Normal, checked ? QIcon::On : QIcon::Off);
+    }
+    return result;
 }
 }
 
@@ -58,10 +80,12 @@ PaneroImageViewer::PaneroImageViewer(const QStringList &paths, int current)
     m_pages = new QStackedWidget(central);
     m_canvas = new PaneroImageCanvas(m_pages, PaneroImageCanvas::WheelMode::Browse);
     m_messagePage = new QWidget(m_pages);
+    m_messagePage->installEventFilter(this);
     auto *messageLayout = new QVBoxLayout(m_messagePage);
     m_message = new QLabel(m_messagePage);
     m_message->setAlignment(Qt::AlignCenter);
     m_message->setWordWrap(true);
+    m_message->setTextFormat(Qt::PlainText);
     m_load = new QToolButton(m_messagePage);
     m_load->setText(i18n("Load image"));
     messageLayout->addStretch();
@@ -83,6 +107,10 @@ PaneroImageViewer::PaneroImageViewer(const QStringList &paths, int current)
     m_previous->setShortcut(QKeySequence(Qt::Key_Left));
     m_next->setShortcut(QKeySequence(Qt::Key_Right));
     m_toolbar->addSeparator();
+    m_mark = m_toolbar->addAction(markIcon(this), i18n("Mark"));
+    m_mark->setCheckable(true);
+    m_mark->setShortcut(QKeySequence(Qt::Key_Insert));
+    m_mark->setAutoRepeat(false);
     m_thumbnails = m_toolbar->addAction(QIcon::fromTheme(QStringLiteral("view-preview")), i18n("Thumbnails"));
     m_thumbnails->setCheckable(true);
     m_thumbnails->setChecked(viewerSettings().readEntry("Show Thumbnails", true));
@@ -91,12 +119,52 @@ PaneroImageViewer::PaneroImageViewer(const QStringList &paths, int current)
     auto *fit = m_toolbar->addAction(QIcon::fromTheme(QStringLiteral("zoom-fit-best")), i18n("Fit"));
     auto *actual = m_toolbar->addAction(QIcon::fromTheme(QStringLiteral("zoom-original")), i18n("100%"));
     auto *fullScreen = m_toolbar->addAction(QIcon::fromTheme(QStringLiteral("view-fullscreen")), i18n("Full Screen"));
+    auto *spacer = new QWidget(m_toolbar);
+    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    m_toolbar->addWidget(spacer);
+    m_toolbar->addSeparator();
+    m_delete = m_toolbar->addAction(QIcon::fromTheme(QStringLiteral("user-trash")), i18n("Delete"));
+    m_delete->setShortcut(QKeySequence(Qt::Key_Delete));
+    m_delete->setAutoRepeat(false);
     m_exitFullScreen = new QToolButton(this);
     m_exitFullScreen->setText(i18n("Exit Full Screen"));
     m_exitFullScreen->hide();
 
+    auto *pageControls = new QWidget(this);
+    auto *pageLayout = new QHBoxLayout(pageControls);
+    pageLayout->setContentsMargins(0, 0, 0, 0);
+    m_previousPage = new QToolButton(pageControls);
+    m_previousPage->setIcon(QIcon::fromTheme(QStringLiteral("go-previous")));
+    m_previousPage->setAccessibleName(i18n("Previous page"));
+    m_previousPage->setToolTip(m_previousPage->accessibleName());
+    m_previousPage->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_PageUp));
+    m_pageLabel = new QLabel(pageControls);
+    m_nextPage = new QToolButton(pageControls);
+    m_nextPage->setIcon(QIcon::fromTheme(QStringLiteral("go-next")));
+    m_nextPage->setAccessibleName(i18n("Next page"));
+    m_nextPage->setToolTip(m_nextPage->accessibleName());
+    m_nextPage->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_PageDown));
+    pageLayout->addWidget(m_previousPage);
+    pageLayout->addWidget(m_pageLabel);
+    pageLayout->addWidget(m_nextPage);
+    statusBar()->addPermanentWidget(pageControls);
+    connect(m_previousPage, &QToolButton::clicked, this, [this]() { openPhoto(m_current, m_allowSlowRead, m_page - 1); });
+    connect(m_nextPage, &QToolButton::clicked, this, [this]() { openPhoto(m_current, m_allowSlowRead, m_page + 1); });
+    m_animationTimer = new QTimer(this);
+    m_animationTimer->setSingleShot(true);
+    connect(m_animationTimer, &QTimer::timeout, this, &PaneroImageViewer::advanceAnimation);
+
     connect(m_previous, &QAction::triggered, this, [this]() { browse(-1); });
     connect(m_next, &QAction::triggered, this, [this]() { browse(1); });
+    connect(m_mark, &QAction::triggered, this, [this]() { toggleMark(m_current); });
+    connect(m_delete, &QAction::triggered, this, [this]() {
+        if (m_current < 0 || !m_pendingDelete.isEmpty())
+            return;
+        m_pendingDelete = m_paths.at(m_current);
+        updateFileActions();
+        const QString path = m_pendingDelete;
+        Q_EMIT deleteRequested(path);
+    });
     connect(m_thumbnails, &QAction::toggled, this, [this](bool shown) {
         m_strip->setVisible(shown && !isFullScreen());
         KConfigGroup settings = viewerSettings();
@@ -111,14 +179,15 @@ PaneroImageViewer::PaneroImageViewer(const QStringList &paths, int current)
         if (row != m_current)
             openPhoto(row);
     });
+    connect(m_strip, &PaneroThumbStrip::markRequested, this, &PaneroImageViewer::toggleMark);
     connect(m_canvas, &PaneroImageCanvas::browseRequested, this, [this](int step) { browse(step); });
     connect(m_canvas, &PaneroImageCanvas::closeRequested, this, &PaneroImageViewer::close);
     connect(m_canvas, &PaneroImageCanvas::zoomChanged, this, [this]() {
         updateStatus();
-        if (!m_canvas->isFitted() && !m_requestedFull && m_originalSize.isValid()
+        if (m_animation.isEmpty() && !m_canvas->isFitted() && !m_requestedFull && m_originalSize.isValid()
             && m_loadedSize.width() < m_originalSize.width() * m_canvas->effectiveZoom()) {
             m_requestedFull = true;
-            m_decoder.show(m_paths.at(m_current), QSize(), QString(), QString(), m_allowSlowRead);
+            m_decoder.show(m_paths.at(m_current), QSize(), {}, {}, m_allowSlowRead, m_page);
         }
     });
     connect(m_load, &QToolButton::clicked, this, &PaneroImageViewer::loadRemotePhoto);
@@ -171,30 +240,33 @@ void PaneroImageViewer::showViewer()
 #endif
 }
 
-void PaneroImageViewer::openPhoto(int row, bool allowSlowRead)
+void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
 {
     m_current = row;
+    m_page = page;
+    m_animationTimer->stop();
+    m_animation.clear();
     m_waiting = false;
     m_allowSlowRead = allowSlowRead;
     m_requestedFull = false;
     m_originalSize = QSize();
     m_loadedSize = QSize();
+    m_pageLabel->parentWidget()->hide();
     m_canvas->clear();
     m_load->hide();
     m_message->setText(i18n("Opening image…"));
     m_pages->setCurrentWidget(m_messagePage);
     m_strip->setCurrentPhoto(row);
-    m_previous->setEnabled(row > 0);
-    m_next->setEnabled(row < m_paths.size() - 1);
+    updateFileActions();
     setWindowTitle(i18n("%1 — Panero Image Viewer", QFileInfo(m_paths.at(row)).fileName()));
     updateStatus();
-    m_decoder.show(m_paths.at(row), size(), m_paths.value(row + 1), m_paths.value(row - 1), allowSlowRead);
+    m_decoder.show(m_paths.at(row), size(), m_paths.value(row + 1), m_paths.value(row - 1), allowSlowRead, page);
 }
 
 void PaneroImageViewer::browse(int step, bool wrap)
 {
     int row = m_current + step;
-    if (wrap)
+    if (wrap && !m_paths.isEmpty())
         row = (row + m_paths.size()) % m_paths.size();
     if (row >= 0 && row < m_paths.size() && row != m_current)
         openPhoto(row);
@@ -212,8 +284,17 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
     if (frame.status == PaneroImageFrame::Status::Ready) {
         m_originalSize = frame.originalSize;
         m_loadedSize = frame.image.size();
+        m_pageLabel->parentWidget()->setVisible(frame.pageCount > 1);
+        m_pageLabel->setText(i18n("Page %1 of %2", m_page + 1, frame.pageCount));
+        m_previousPage->setEnabled(m_page > 0);
+        m_nextPage->setEnabled(m_page + 1 < frame.pageCount);
         m_pages->setCurrentWidget(m_canvas);
-        m_canvas->setImage(frame.image, frame.originalSize);
+        m_animation = frame.animation;
+        m_animationFrame = 0;
+        m_loopsLeft = frame.loops;
+        m_canvas->setImage(m_animation.isEmpty() ? frame.image : m_animation.first().first, frame.originalSize);
+        if (!m_animation.isEmpty())
+            m_animationTimer->start(m_animation.first().second);
         m_canvas->setFocus();
         return;
     }
@@ -223,16 +304,111 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
     m_message->setText(m_waiting ? i18n("Press Enter or click Load image to read this remote photo.") : frame.error);
 }
 
+void PaneroImageViewer::advanceAnimation()
+{
+    if (m_animation.isEmpty())
+        return;
+    ++m_animationFrame;
+    if (m_animationFrame == m_animation.size()) {
+        if (m_loopsLeft == 0)
+            return;
+        if (m_loopsLeft > 0)
+            --m_loopsLeft;
+        m_animationFrame = 0;
+    }
+    const auto &frame = m_animation.at(m_animationFrame);
+    m_canvas->replaceFrame(frame.first);
+    m_animationTimer->start(frame.second);
+}
+
+bool PaneroImageViewer::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_messagePage && m_waiting && event->type() == QEvent::MouseButtonRelease
+        && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
+        loadRemotePhoto();
+        return true;
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
 void PaneroImageViewer::updateStatus()
 {
+    if (m_current < 0)
+        return;
     const QString name = QFileInfo(m_paths.at(m_current)).fileName();
+    const QString marks = i18n("%1 marked", m_marked.size());
     if (!m_originalSize.isValid()) {
-        statusBar()->showMessage(i18n("%1 · %2 of %3", name, m_current + 1, m_paths.size()));
+        statusBar()->showMessage(i18n("%1 · %2 of %3 · %4", name, m_current + 1, m_paths.size(), marks));
         return;
     }
-    statusBar()->showMessage(i18n("%1 · %2 × %3 · %4 of %5 · %6%",
+    statusBar()->showMessage(i18n("%1 · %2 × %3 · %4 of %5 · %6% · %7",
         name, m_originalSize.width(), m_originalSize.height(), m_current + 1, m_paths.size(),
-        qRound(m_canvas->effectiveZoom() * 100)));
+        qRound(m_canvas->effectiveZoom() * 100), marks));
+}
+
+void PaneroImageViewer::setMarkedPhotos(const QSet<QString> &marks)
+{
+    m_marked.clear();
+    for (const QString &path : qAsConst(m_paths)) {
+        if (marks.contains(path))
+            m_marked.insert(path);
+    }
+    m_strip->setMarks(m_marked);
+    updateFileActions();
+    updateStatus();
+}
+
+void PaneroImageViewer::toggleMark(int row)
+{
+    if (row < 0 || row >= m_paths.size())
+        return;
+    const QString path = m_paths.at(row);
+    const bool marked = !m_marked.remove(path);
+    if (marked)
+        m_marked.insert(path);
+    m_strip->setMarks(m_marked);
+    updateFileActions();
+    updateStatus();
+    Q_EMIT markChanged(path, marked);
+}
+
+void PaneroImageViewer::updateFileActions()
+{
+    m_previous->setEnabled(m_current > 0);
+    m_next->setEnabled(m_current >= 0 && m_current < m_paths.size() - 1);
+    m_mark->setEnabled(m_current >= 0);
+    m_mark->setChecked(m_current >= 0 && m_marked.contains(m_paths.at(m_current)));
+    m_delete->setEnabled(m_current >= 0 && m_pendingDelete.isEmpty());
+}
+
+void PaneroImageViewer::finishDelete(const QString &path, bool removed)
+{
+    if (m_pendingDelete != path)
+        return;
+    m_pendingDelete.clear();
+    const int row = m_paths.indexOf(path);
+    if (!removed || row < 0) {
+        updateFileActions();
+        return;
+    }
+    m_paths.removeAt(row);
+    m_marked.remove(path);
+    if (m_paths.isEmpty()) {
+        m_current = -1;
+        close();
+        return;
+    }
+    m_strip->setPhotos(m_paths);
+    m_strip->setMarks(m_marked);
+    if (row == m_current)
+        openPhoto(qMin(row, m_paths.size() - 1));
+    else {
+        if (row < m_current)
+            --m_current;
+        m_strip->setCurrentPhoto(m_current);
+        updateFileActions();
+        updateStatus();
+    }
 }
 
 void PaneroImageViewer::loadRemotePhoto()

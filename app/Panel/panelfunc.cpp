@@ -981,6 +981,20 @@ static bool confirmMoveToTrash(QWidget *parent, const QString &text, const QStri
                                          QString(), nullptr, KMessageBox::Notify) == QDialogButtonBox::Ok;
 }
 
+bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QString &name, bool moveToTrash)
+{
+    if (moveToTrash) {
+        return !KConfigGroup(krConfig, "Advanced").readEntry("Confirm Delete", _ConfirmDelete)
+            || confirmMoveToTrash(parent, PANERO_TEXT(i18n("Move this photo to the Trash?"),
+                                                       i18n("Move this photo to the Recycle Bin?")), {name});
+    }
+    // The viewer never falls back to permanent deletion without an explicit confirmation.
+    return KMessageBox::warningContinueCancel(parent,
+        i18n("Trash is unavailable here. Delete %1 permanently?", name),
+        i18n("Delete Photo"), KStandardGuiItem::del(), KStandardGuiItem::cancel(), {},
+        KMessageBox::Notify | KMessageBox::Dangerous) == KMessageBox::Continue;
+}
+
 QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToTrash,
                                            bool virtualFS, bool showPath)
 {
@@ -1213,6 +1227,42 @@ bool ListPanelFunc::openImageViewer(const QString &name)
     const QPointer<ListPanel> source(panel);
     const QUrl folder = panel->virtualPath();
     auto *mainView = MAIN_VIEW;
+    const auto syncMarks = [source, viewer, folder]() {
+        if (!source || !source->virtualPath().matches(folder, QUrl::StripTrailingSlash))
+            return;
+        QSet<QString> marks;
+        for (const QUrl &selected : source->view->selectedUrls())
+            marks.insert(selected.toLocalFile());
+        viewer->setMarkedPhotos(marks);
+    };
+    syncMarks();
+    connect(panel->view->op(), &KrViewOperator::selectionChanged, viewer, syncMarks);
+    connect(viewer, &PaneroImageViewer::markChanged, viewer, [source](const QString &path, bool marked) {
+        if (source) {
+            if (KrViewItem *item = source->view->findItemByUrl(QUrl::fromLocalFile(path)))
+                item->setSelected(marked);
+        }
+    });
+    connect(viewer, &PaneroImageViewer::deleteRequested, viewer, [source, mainView, viewer](const QString &path) {
+        const QUrl target = QUrl::fromLocalFile(path);
+        const bool trash = !PaneroSlowPaths::isSlowPath(path);
+        const QPointer<PaneroImageViewer> alive(viewer);
+        if (!confirmImageDeletion(viewer, target.fileName(), trash)) {
+            if (alive)
+                alive->finishDelete(path, false);
+            return;
+        }
+        if (!alive)
+            return;
+        ListPanelFunc *owner = source ? source->func : mainView->activePanel()->gui->func;
+        // A single photo, independent of the marks and the file manager cursor.
+        KrJob *job = owner->files()->createDeleteJob({target}, trash);
+        connect(job, &KrJob::terminated, viewer, [viewer, path](KrJob *finishedJob) {
+            KJob *result = finishedJob->kioJob();
+            viewer->finishDelete(path, result && !result->error());
+        });
+        krJobMan->manageJob(job);
+    });
     connect(viewer, &PaneroImageViewer::finished, mainView, [source, mainView, folder](const QStringList &paths, int row) {
         if (QCoreApplication::closingDown())
             return;
@@ -1226,7 +1276,9 @@ bool ListPanelFunc::openImageViewer(const QString &name)
             }
         }
 
-        if (!target->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
+        if (paths.isEmpty()) {
+            Q_EMIT target->signalStatus(i18n("No photos remain in the viewer."));
+        } else if (!target->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
             target->func->openUrl(folder, QUrl::fromLocalFile(paths.at(row)).fileName());
         } else {
             // Choose the closest remaining photo in the original session order.

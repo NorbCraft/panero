@@ -8,6 +8,7 @@
 #define PANEROTHUMBSTRIP_H
 
 #include <QListView>
+#include <QSet>
 
 class PaneroThumbStrip : public QListView
 {
@@ -15,10 +16,21 @@ class PaneroThumbStrip : public QListView
 
 public:
     explicit PaneroThumbStrip(const QStringList &paths, QWidget *parent = nullptr);
+    void setPhotos(const QStringList &paths);
     void setCurrentPhoto(int row);
+    void setMarks(const QSet<QString> &marks);
 
 Q_SIGNALS:
     void photoChosen(int row);
+    void markRequested(int row);
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+
+private:
+    int checkboxAt(const QPoint &point) const;
+    int m_markPressed = -1;
 };
 
 #endif // PANEROTHUMBSTRIP_H

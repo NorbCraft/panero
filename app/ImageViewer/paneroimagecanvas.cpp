@@ -11,6 +11,7 @@
 #include <QMovie>
 #include <QPainter>
 #include <QScrollBar>
+#include <QTouchEvent>
 #include <QWheelEvent>
 
 PaneroImageCanvas::PaneroImageCanvas(QWidget *parent, WheelMode wheelMode)
@@ -20,6 +21,7 @@ PaneroImageCanvas::PaneroImageCanvas(QWidget *parent, WheelMode wheelMode)
     setFrameShape(QFrame::NoFrame);
     setFocusPolicy(Qt::StrongFocus);
     viewport()->setBackgroundRole(QPalette::Base);
+    viewport()->setAttribute(Qt::WA_AcceptTouchEvents, wheelMode == WheelMode::Browse);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
 }
@@ -214,13 +216,55 @@ void PaneroImageCanvas::wheelEvent(QWheelEvent *event)
         return;
     }
     if (m_wheelMode == WheelMode::Browse) {
-        const int browseDelta = delta != 0 ? delta : event->angleDelta().x();
+        int browseDelta = delta != 0 ? delta : event->angleDelta().x();
+        if (event->phase() != Qt::NoScrollPhase) {
+            if (event->phase() == Qt::ScrollBegin || event->phase() == Qt::ScrollEnd) {
+                m_scrollGesture = {};
+                m_gestureBrowsed = false;
+            }
+            if (event->phase() == Qt::ScrollMomentum || event->phase() == Qt::ScrollEnd || m_gestureBrowsed) {
+                event->accept();
+                return;
+            }
+            m_scrollGesture += event->pixelDelta().isNull() ? event->angleDelta() : event->pixelDelta();
+            browseDelta = qAbs(m_scrollGesture.x()) > qAbs(m_scrollGesture.y()) ? m_scrollGesture.x() : m_scrollGesture.y();
+            if (qAbs(browseDelta) < 48)
+                browseDelta = 0;
+            m_gestureBrowsed = browseDelta != 0;
+        }
         if (browseDelta != 0)
             Q_EMIT browseRequested(browseDelta > 0 ? -1 : 1);
         event->accept();
         return;
     }
     QAbstractScrollArea::wheelEvent(event);
+}
+
+bool PaneroImageCanvas::viewportEvent(QEvent *event)
+{
+    const auto type = event->type();
+    if (m_wheelMode != WheelMode::Browse || m_image.isNull()
+        || (type != QEvent::TouchBegin && type != QEvent::TouchUpdate && type != QEvent::TouchEnd))
+        return QAbstractScrollArea::viewportEvent(event);
+
+    const auto points = static_cast<QTouchEvent *>(event)->touchPoints();
+    if (points.size() != 1)
+        return QAbstractScrollArea::viewportEvent(event);
+    const QPoint position = points.first().pos().toPoint();
+    if (type == QEvent::TouchBegin) {
+        m_touchStart = position;
+        m_touchScroll = QPoint(horizontalScrollBar()->value(), verticalScrollBar()->value());
+    } else {
+        const QPoint offset = position - m_touchStart;
+        if (!m_fit) {
+            horizontalScrollBar()->setValue(m_touchScroll.x() - offset.x());
+            verticalScrollBar()->setValue(m_touchScroll.y() - offset.y());
+        } else if (type == QEvent::TouchEnd && qAbs(offset.x()) >= 48 && qAbs(offset.x()) > qAbs(offset.y())) {
+            Q_EMIT browseRequested(offset.x() > 0 ? -1 : 1);
+        }
+    }
+    event->accept();
+    return true;
 }
 
 void PaneroImageCanvas::keyPressEvent(QKeyEvent *event)

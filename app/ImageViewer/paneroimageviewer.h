@@ -10,6 +10,7 @@
 #include "paneroimagedecoder.h"
 
 #include <QMainWindow>
+#include <QSet>
 #include <QStringList>
 
 class PaneroImageCanvas;
@@ -19,6 +20,7 @@ class QLabel;
 class QStackedWidget;
 class QToolBar;
 class QToolButton;
+class QTimer;
 
 class PaneroImageViewer : public QMainWindow
 {
@@ -28,24 +30,35 @@ public:
     static bool supportsPath(const QString &path);
     explicit PaneroImageViewer(const QStringList &paths, int current);
     void showViewer();
+    void setMarkedPhotos(const QSet<QString> &marks);
+    const QSet<QString> &markedPhotos() const { return m_marked; }
+    void finishDelete(const QString &path, bool removed);
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
+    void markChanged(const QString &path, bool marked);
+    void deleteRequested(const QString &path);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    void openPhoto(int row, bool allowSlowRead = false);
+    void openPhoto(int row, bool allowSlowRead = false, int page = 0);
     void browse(int step, bool wrap = false);
     void display(const PaneroImageFrame &frame);
     void updateStatus();
     void toggleFullScreen();
     void positionExitControl();
     void loadRemotePhoto();
+    void advanceAnimation();
+    void toggleMark(int row);
+    void updateFileActions();
 
-    const QStringList m_paths;
+    QStringList m_paths;
+    QSet<QString> m_marked;
+    QString m_pendingDelete;
     int m_current;
     PaneroImageDecoder m_decoder;
     PaneroImageCanvas *m_canvas = nullptr;
@@ -59,6 +72,16 @@ private:
     QAction *m_previous = nullptr;
     QAction *m_next = nullptr;
     QAction *m_thumbnails = nullptr;
+    QAction *m_mark = nullptr;
+    QAction *m_delete = nullptr;
+    QToolButton *m_previousPage = nullptr;
+    QToolButton *m_nextPage = nullptr;
+    QLabel *m_pageLabel = nullptr;
+    QTimer *m_animationTimer = nullptr;
+    QVector<QPair<QImage, int>> m_animation;
+    int m_animationFrame = 0;
+    int m_loopsLeft = 0;
+    int m_page = 0;
     QSize m_originalSize;
     QSize m_loadedSize;
     bool m_waiting = false;

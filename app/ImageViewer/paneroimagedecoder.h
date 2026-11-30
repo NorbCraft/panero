@@ -19,6 +19,9 @@ struct PaneroImageFrame {
     QImage image;
     QSize originalSize;
     QString error;
+    QVector<QPair<QImage, int>> animation;
+    int loops = 0;
+    int pageCount = 1;
 };
 
 /**
@@ -35,10 +38,11 @@ public:
 
     /// Empty bounds request the original resolution and disable prefetch.
     void show(const QString &path, const QSize &bounds,
-              const QString &next = QString(), const QString &previous = QString(), bool allowSlowRead = false);
+              const QString &next = QString(), const QString &previous = QString(), bool allowSlowRead = false, int page = 0);
 
     /// Derives the display frame from a local file. Call from a worker.
-    static PaneroImageFrame decode(const QString &path, const QSize &bounds, bool allowSlowRead = false);
+    static PaneroImageFrame decode(const QString &path, const QSize &bounds, bool allowSlowRead = false,
+                                   int page = 0, bool playAnimation = false);
 
 Q_SIGNALS:
     void frameReady(const QString &path, const PaneroImageFrame &frame);
@@ -48,6 +52,7 @@ private:
         QString path;
         QSize bounds;
         bool allowSlowRead;
+        int page;
         bool operator==(const Request &other) const;
     };
 

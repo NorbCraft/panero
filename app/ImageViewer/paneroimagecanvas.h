@@ -50,6 +50,7 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
+    bool viewportEvent(QEvent *event) override;
 
 private:
     double displayScale() const; ///< frame pixels -> screen pixels
@@ -67,6 +68,10 @@ private:
     QPoint m_dragStart;
     QPoint m_dragScroll;
     bool m_dragging = false;
+    QPoint m_touchStart;
+    QPoint m_touchScroll;
+    QPoint m_scrollGesture;
+    bool m_gestureBrowsed = false;
     const WheelMode m_wheelMode;
 };
 

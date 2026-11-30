@@ -12,9 +12,11 @@
 #include <QCache>
 #include <QFileInfo>
 #include <QIcon>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QSet>
 #include <QStyledItemDelegate>
+#include <QStyleOptionButton>
 #include <QTimer>
 #include <QtConcurrentRun>
 
@@ -54,6 +56,8 @@ public:
             return {};
 
         const int row = index.row();
+        if (role == Qt::CheckStateRole && !m_marks.isEmpty())
+            return m_marks.contains(m_paths.at(row)) ? Qt::Checked : Qt::Unchecked;
         if (role == Qt::DisplayRole || role == Qt::ToolTipRole)
             return QFileInfo(m_paths.at(row)).fileName();
         if (role == Qt::DecorationRole) {
@@ -73,6 +77,15 @@ public:
         return {};
     }
 
+    void setMarks(const QSet<QString> &marks)
+    {
+        if (m_marks == marks)
+            return;
+        m_marks = marks;
+        if (!m_paths.isEmpty())
+            Q_EMIT dataChanged(index(0), index(m_paths.size() - 1), {Qt::CheckStateRole});
+    }
+
 private:
     void loadNext()
     {
@@ -86,6 +99,7 @@ private:
     }
 
     const QStringList m_paths;
+    QSet<QString> m_marks;
     QBitArray m_unavailable;
     mutable QSet<int> m_requested;
     mutable QCache<int, QIcon> m_icons{64};
@@ -122,7 +136,21 @@ public:
             painter->setBrush(Qt::NoBrush);
             painter->drawRoundedRect(box, 4, 4);
         }
+        const QVariant checked = index.data(Qt::CheckStateRole);
+        if (checked.isValid()) {
+            QStyleOptionButton check;
+            check.rect = checkboxRect(option.rect);
+            check.palette = option.palette;
+            check.palette.setColor(QPalette::Text, QColor(194, 31, 47));
+            check.state = QStyle::State_Enabled | (checked.toInt() == Qt::Checked ? QStyle::State_On : QStyle::State_Off);
+            option.widget->style()->drawPrimitive(QStyle::PE_IndicatorCheckBox, &check, painter, option.widget);
+        }
         painter->restore();
+    }
+
+    static QRect checkboxRect(const QRect &item)
+    {
+        return QRect(item.left() + 6, item.top() + 5, 18, 18);
     }
 };
 }
@@ -141,11 +169,58 @@ PaneroThumbStrip::PaneroThumbStrip(const QStringList &paths, QWidget *parent)
     setGridSize(QSize(120, 89));
     setFixedHeight(110);
     setTextElideMode(Qt::ElideMiddle);
-    setModel(new Thumbnails(paths, this));
+    setPhotos(paths);
     setItemDelegate(new ThumbnailDelegate(this));
     connect(this, &QListView::clicked, this, [this](const QModelIndex &index) {
         Q_EMIT photoChosen(index.row());
     });
+}
+
+void PaneroThumbStrip::setPhotos(const QStringList &paths)
+{
+    QAbstractItemModel *oldModel = model();
+    QItemSelectionModel *oldSelection = selectionModel();
+    setModel(new Thumbnails(paths, this));
+    if (oldSelection)
+        oldSelection->deleteLater();
+    if (oldModel)
+        oldModel->deleteLater();
+}
+
+void PaneroThumbStrip::setMarks(const QSet<QString> &marks)
+{
+    static_cast<Thumbnails *>(model())->setMarks(marks);
+}
+
+int PaneroThumbStrip::checkboxAt(const QPoint &point) const
+{
+    const QModelIndex index = indexAt(point);
+    if (index.isValid() && index.data(Qt::CheckStateRole).isValid()
+        && ThumbnailDelegate::checkboxRect(visualRect(index)).contains(point))
+        return index.row();
+    return -1;
+}
+
+void PaneroThumbStrip::mousePressEvent(QMouseEvent *event)
+{
+    m_markPressed = event->button() == Qt::LeftButton ? checkboxAt(event->pos()) : -1;
+    if (m_markPressed < 0)
+        QListView::mousePressEvent(event);
+    else
+        event->accept();
+}
+
+void PaneroThumbStrip::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (m_markPressed < 0) {
+        QListView::mouseReleaseEvent(event);
+        return;
+    }
+    const int row = m_markPressed;
+    m_markPressed = -1;
+    if (event->button() == Qt::LeftButton && checkboxAt(event->pos()) == row)
+        Q_EMIT markRequested(row);
+    event->accept();
 }
 
 void PaneroThumbStrip::setCurrentPhoto(int row)

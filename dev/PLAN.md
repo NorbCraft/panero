@@ -433,10 +433,12 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
 - [x] Start a new branch at the released 0.1.2 main and integrate the
       existing viewer foundation.
 - [x] M0 Foundation: shared canvas, decoder queue, harness and fixtures.
-- [~] M1 Viewer window, panel entry points, thumbnails, zoom and X11 identity
-      implemented. Continue with multi-frame images, touch gestures,
-      additional return cases and the live Wayland taskbar check.
-- [ ] M2 Marks and Trash.
+- [~] M1 Viewer window, panel entry points, thumbnails, zoom and X11 identity.
+      GIF playback and TIFF page navigation pass. Touch and trackpad
+      handling are implemented. Return after closing the source tab passes.
+      Verify tab reordering and live Wayland taskbar behavior.
+- [~] M2 Marks and Trash. Panel sync, cancel, single-photo deletion and
+      Undo pass. Verify the last-photo and failed/no-Trash cases.
 - [ ] M3 Info and metadata (Exiv2).
 - [ ] M8 Date Taken column (branch feature/date-taken).
 - [ ] M9a Packaging; "Open with" desktop entry; release 0.2.0.

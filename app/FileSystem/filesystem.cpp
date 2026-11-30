@@ -142,6 +142,11 @@ bool FileSystem::scanOrRefresh(const QUrl &directory, bool onlyScan)
 
 void FileSystem::deleteFiles(const QList<QUrl> &urls, bool moveToTrash)
 {
+    krJobMan->manageJob(createDeleteJob(urls, moveToTrash));
+}
+
+KrJob *FileSystem::createDeleteJob(const QList<QUrl> &urls, bool moveToTrash)
+{
     // (Windows: KrJob moves local files to the Recycle Bin in a worker thread, PaneroRecycleJob)
     KrJob *krJob = KrJob::createDeleteJob(urls, moveToTrash);
     connect(krJob, &KrJob::started, this, [=](KIO::Job *job) {
@@ -156,7 +161,7 @@ void FileSystem::deleteFiles(const QList<QUrl> &urls, bool moveToTrash)
         });
     }
 
-    krJobMan->manageJob(krJob);
+    return krJob;
 }
 
 void FileSystem::connectJobToSources(KJob *job, const QList<QUrl>& urls)

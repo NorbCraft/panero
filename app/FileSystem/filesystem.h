@@ -139,6 +139,8 @@ public:
 
     /// Delete or trash arbitrary files. Implemented async. Universal refresh not fully implemented.
     void deleteFiles(const QList<QUrl> &urls, bool moveToTrash);
+    /// Make the same delete job with filesystem refresh hooks, before it starts.
+    KrJob *createDeleteJob(const QList<QUrl> &urls, bool moveToTrash);
 
     /// Return the input URL with a trailing slash if absent.
     static QUrl ensureTrailingSlash(const QUrl &url);

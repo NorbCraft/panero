@@ -5,14 +5,15 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 build=$(realpath "${1:-$root/build}")
-stage="$build/stage"
+stage="${PANERO_TEST_STAGE:-$build/stage}"
 [ -x "$stage/usr/bin/panero" ] || { echo "Stage the app in $stage first." >&2; exit 2; }
 
 profile=$(mktemp -d /tmp/panero-viewer-panel.XXXXXX)
 trap 'rm -rf "$profile"' EXIT
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 chmod 700 "$profile"
-mkdir -p "$profile"/{data,cache,left,right}
+mkdir -p "$profile"/{data,cache,left,right,multiframe}
+kwriteconfig5 --file "$profile/config/panerorc" --group Advanced --key "Confirm Delete" true
 for color in red green blue; do
     convert -size 500x300 "xc:$color" "$profile/left/$color.png"
 done
@@ -20,6 +21,8 @@ for color in orange violet; do
     convert -size 500x300 "xc:$color" "$profile/right/$color.png"
 done
 printf 'plain text\n' >"$profile/left/note.txt"
+convert -delay 40 -size 160x120 xc:red xc:blue -loop 0 "$profile/multiframe/animated.gif"
+convert -size 160x120 xc:green xc:yellow "$profile/multiframe/pages.tiff"
 export HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data"
 export XDG_CACHE_HOME="$profile/cache" XDG_RUNTIME_DIR="$profile"
 export XDG_DATA_DIRS="$stage/usr/share:/usr/local/share:/usr/share"
@@ -29,8 +32,8 @@ export QT_QPA_PLATFORM=xcb PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW
 unset WAYLAND_DISPLAY SESSION_MANAGER
 
 xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c '
-    root=$1; build=$2; profile=$3
-    "$build/stage/usr/bin/panero" --left="$profile/left" --right="$profile/right" >"$profile/panero.log" 2>&1 &
+    root=$1; build=$2; profile=$3; stage=$4
+    "$stage/usr/bin/panero" --left="$profile/left" --right="$profile/right" >"$profile/panero.log" 2>&1 &
     pid=$!
     cleanup() { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
     trap cleanup EXIT
@@ -106,7 +109,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
 
     focus "$main"
     key ctrl+q
-    xdotool mousemove "$((X+490))" "$((Y+194))" click --repeat 2 --delay 80 1 >/dev/null
+    xdotool mousemove "$((X+490))" "$((Y+160))" click --repeat 2 --delay 80 1 >/dev/null
     viewer=$(photo blue)
     focus "$viewer"
     key Escape
@@ -116,7 +119,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     key ctrl+i
     xdotool type --clearmodifiers green >/dev/null
     sleep 0.5
-    xdotool mousemove "$((X+490))" "$((Y+194))" click 1 >/dev/null
+    xdotool mousemove "$((X+490))" "$((Y+160))" click 1 >/dev/null
     key F3
     viewer=$(photo green)
     focus "$viewer"
@@ -124,4 +127,98 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     photo green >/dev/null
     key Escape
     echo "PASS  The viewer uses the filtered panel order"
-' bash "$root" "$build" "$profile"
+
+    focus "$main"
+    key ctrl+l
+    xdotool type --clearmodifiers "$profile/multiframe" >/dev/null
+    key Return
+    xdotool mousemove "$((X+490))" "$((Y+175))" click 1 >/dev/null
+    key Home Down F3
+    viewer=$(wait_window "^animated\.gif .*Panero Image Viewer$")
+    focus "$viewer"
+    frame_color() {
+        import -window "$viewer" -crop 1x1+500+295 -depth 8 rgb:- | od -An -tx1 | tr -d " \n"
+    }
+    saw_red=0
+    saw_blue=0
+    for _ in $(seq 1 32); do
+        case "$(frame_color)" in
+            ff0000) saw_red=1 ;;
+            0000ff) saw_blue=1 ;;
+        esac
+        [[ "$saw_red$saw_blue" == 11 ]] && break
+        sleep .08
+    done
+    [[ "$saw_red$saw_blue" == 11 ]]
+    echo "PASS  GIF playback changes the visible frame"
+
+    key Right
+    viewer=$(wait_window "^pages\.tiff .*Panero Image Viewer$")
+    sleep .5
+    [[ "$(frame_color)" == 008000 ]]
+    key ctrl+Next
+    [[ "$(frame_color)" == ffff00 ]]
+    key ctrl+Prior
+    [[ "$(frame_color)" == 008000 ]]
+    key Escape
+    echo "PASS  Multipage TIFF opens on page one and switches pages without changing photos"
+
+    # Open a temporary source tab, then close it while its viewer stays open.
+    focus "$main"
+    key ctrl+t
+    key ctrl+l
+    xdotool type --clearmodifiers "$profile/left" >/dev/null
+    key Return
+    sleep .6
+    key Home Down F3
+    viewer=$(photo blue)
+    focus "$viewer"
+    key Right
+    photo green >/dev/null
+    focus "$main"
+    key ctrl+w
+    focus "$viewer"
+    key Escape
+    focus "$main"
+    key F3
+    viewer=$(photo green)
+    echo "PASS  Closing the source tab restores the folder and photo in the active panel"
+
+    focus "$viewer"
+    key Left Insert Right Insert Delete
+    prompt=$(wait_window "^Warning$")
+    focus "$prompt"
+    key Escape
+    photo green >/dev/null
+    [[ -f "$profile/left/green.png" && -f "$profile/left/blue.png" ]]
+    echo "PASS  Cancelling deletion leaves the photo and session unchanged"
+
+    focus "$viewer"
+    key Delete
+    prompt=$(wait_window "^Warning$")
+    focus "$prompt"
+    key Return
+    viewer=$(photo red)
+    [[ ! -e "$profile/left/green.png" && -f "$profile/left/blue.png" ]]
+    echo "PASS  Trash removes only the displayed photo and advances to the next"
+
+    focus "$viewer"
+    key Escape
+    focus "$main"
+    key ctrl+z
+    for _ in $(seq 1 32); do
+        [[ -f "$profile/left/green.png" ]] && break
+        sleep .15
+    done
+    [[ -f "$profile/left/green.png" ]]
+    echo "PASS  The file manager Undo restores the Trashed photo"
+    key F5
+    "$root/dev/scripts/xfocus-top.sh" >/dev/null
+    key Return
+    for _ in $(seq 1 32); do
+        [[ -f "$profile/right/blue.png" ]] && break
+        sleep .15
+    done
+    [[ -f "$profile/right/blue.png" && ! -e "$profile/right/green.png" && ! -e "$profile/right/red.png" ]]
+    echo "PASS  The viewer mark survives closing and is used by file-manager copy"
+' bash "$root" "$build" "$profile" "$stage"

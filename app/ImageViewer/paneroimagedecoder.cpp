@@ -23,6 +23,8 @@ namespace
 // before letting a plugin decode, including plugins that scale after decode.
 constexpr qint64 MaxSourcePixels = 256LL * 1024 * 1024 / 8;
 constexpr int MaxPreviewSide = 2048;
+constexpr qint64 MaxAnimationBytes = 32LL * 1024 * 1024;
+constexpr int MaxAnimationFrames = 256;
 
 bool isSlow(const QString &path)
 {
@@ -46,6 +48,47 @@ PaneroImageFrame errorFrame(const QString &message, PaneroImageFrame::Status sta
     frame.error = message;
     return frame;
 }
+
+QImage displayFrame(QImage image, const QSize &bounds)
+{
+    if (image.colorSpace().isValid())
+        image.convertToColorSpace(QColorSpace::SRgb);
+    if (bounds.isEmpty())
+        return image;
+    if (image.width() > bounds.width() || image.height() > bounds.height())
+        image = image.scaled(bounds, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    return image.convertToFormat(image.hasAlphaChannel() ? QImage::Format_ARGB32_Premultiplied : QImage::Format_RGB32);
+}
+
+void readAnimation(QImageReader &reader, const QSize &bounds, PaneroImageFrame &frame)
+{
+    const int count = reader.imageCount();
+    if (count == 1 || count > MaxAnimationFrames)
+        return;
+    const QSize limit = bounds.boundedTo(QSize(640, 480));
+    const QImage first = displayFrame(frame.image, limit);
+    if (count > 0 && qint64(first.sizeInBytes()) * count > MaxAnimationBytes)
+        return;
+    QVector<QPair<QImage, int>> images{{first, qMax(20, reader.nextImageDelay())}};
+    qint64 bytes = first.sizeInBytes();
+    const int loops = reader.loopCount();
+    while (reader.canRead()) {
+        if (images.size() >= MaxAnimationFrames)
+            return;
+        QImage image = reader.read();
+        if (image.isNull())
+            return;
+        image = displayFrame(std::move(image), limit);
+        bytes += image.sizeInBytes();
+        if (bytes > MaxAnimationBytes)
+            return;
+        images.append({image, qMax(20, reader.nextImageDelay())});
+    }
+    if (images.size() > 1) {
+        frame.animation = images;
+        frame.loops = loops;
+    }
+}
 }
 
 PaneroImageDecoder::PaneroImageDecoder(QObject *parent)
@@ -68,18 +111,18 @@ PaneroImageDecoder::PaneroImageDecoder(QObject *parent)
 
 bool PaneroImageDecoder::Request::operator==(const Request &other) const
 {
-    return path == other.path && bounds == other.bounds && allowSlowRead == other.allowSlowRead;
+    return path == other.path && bounds == other.bounds && allowSlowRead == other.allowSlowRead && page == other.page;
 }
 
 void PaneroImageDecoder::show(const QString &path, const QSize &bounds, const QString &next,
-                             const QString &previous, bool allowSlowRead)
+                             const QString &previous, bool allowSlowRead, int page)
 {
     ++m_generation;
     m_visible.clear();
-    m_visible.append({path, bounds, allowSlowRead});
-    if (!bounds.isEmpty()) {
+    m_visible.append({path, bounds, allowSlowRead, page});
+    if (!bounds.isEmpty() && page == 0) {
         for (const QString &neighbour : {next, previous}) {
-            const Request request{neighbour, bounds, false};
+            const Request request{neighbour, bounds, false, 0};
             if (!neighbour.isEmpty() && neighbour != path && !m_visible.contains(request))
                 m_visible.append(request);
         }
@@ -113,7 +156,7 @@ void PaneroImageDecoder::startNext()
     m_activeGeneration = m_generation;
     const Request request = m_active;
     m_watcher.setFuture(QtConcurrent::run([request]() {
-        return decode(request.path, request.bounds, request.allowSlowRead);
+        return decode(request.path, request.bounds, request.allowSlowRead, request.page, !request.bounds.isEmpty());
     }));
 }
 
@@ -123,7 +166,8 @@ void PaneroImageDecoder::cacheFrame(const Request &request, const PaneroImageFra
         m_cache.append({request, frame});
 }
 
-PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bounds, bool allowSlowRead)
+PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bounds, bool allowSlowRead,
+                                          int page, bool playAnimation)
 {
     if (path.isEmpty())
         return errorFrame(i18n("No image selected."));
@@ -135,6 +179,11 @@ PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bo
     }
 
     QImageReader reader(path);
+    const QByteArray format = reader.format();
+    const int pageCount = format == QByteArrayLiteral("tiff") || format == QByteArrayLiteral("tif")
+        ? qMax(1, reader.imageCount()) : 1;
+    if (page < 0 || page >= pageCount || (page > 0 && !reader.jumpToImage(page)))
+        return errorFrame(i18n("This image page could not be read."));
     const QSize sourceSize = reader.size();
     if (sourceSize.isEmpty())
         return errorFrame(i18n("The image dimensions could not be read."));
@@ -142,6 +191,7 @@ PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bo
         return errorFrame(i18n("This image is too large to decode safely."), PaneroImageFrame::Status::TooLarge);
 
     PaneroImageFrame frame;
+    frame.pageCount = pageCount;
     reader.setAutoTransform(true);
     frame.originalSize = sourceSize;
     const bool swapsAxes = reader.transformation() & QImageIOHandler::TransformationRotate90;
@@ -161,12 +211,9 @@ PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bo
 
     if (!reader.read(&frame.image))
         return errorFrame(reader.errorString());
-    if (frame.image.colorSpace().isValid())
-        frame.image.convertToColorSpace(QColorSpace::SRgb);
-    if (!bounds.isEmpty()) {
-        const auto displayFormat = frame.image.hasAlphaChannel() ? QImage::Format_ARGB32_Premultiplied : QImage::Format_RGB32;
-        frame.image = frame.image.convertToFormat(displayFormat);
-    }
+    frame.image = displayFrame(std::move(frame.image), bounds);
+    if (playAnimation && !bounds.isEmpty() && reader.supportsAnimation())
+        readAnimation(reader, bounds, frame);
     frame.status = PaneroImageFrame::Status::Ready;
     return frame;
 }
