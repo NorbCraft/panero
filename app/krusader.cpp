@@ -308,8 +308,13 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
                 settings.sync();
             };
             QMenu *size = menu.addMenu(i18n("Icon Size"));
-            for (int pixels : {16, 22, 32}) {
-                QAction *action = size->addAction(i18n("%1 px", pixels));
+            const QList<QPair<int, QString>> sizes{
+                {16, i18nc("toolbar icon size", "Small (16 px)")},
+                {22, i18nc("toolbar icon size", "Medium (22 px)")},
+                {32, i18nc("toolbar icon size", "Large (32 px)")}};
+            for (const auto &option : sizes) {
+                const int pixels = option.first;
+                QAction *action = size->addAction(option.second);
                 action->setCheckable(true);
                 action->setChecked(bar->iconSize().width() == pixels);
                 connect(action, &QAction::triggered, bar, [bar, pixels, save]() {

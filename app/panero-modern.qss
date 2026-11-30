@@ -48,7 +48,7 @@ MediaButton {
 KUrlNavigator { margin: 2px 0; }
 
 /* compact tabs and a flat function-key bar */
-PanelTabBar::tab { border: none; padding: 4px 14px; margin: 3px 2px 0 0; border-radius: 7px; background: transparent; color: #8a9199; }
+PanelTabBar::tab { border: none; padding: 6px 14px; margin: 3px 2px 0 0; border-radius: 7px; background: transparent; color: #8a9199; }
 PanelTabBar::tab:selected { background: palette(base); color: palette(text); border: 1px solid palette(midlight); }
 KFnKeys QPushButton { border: none; border-radius: 7px; padding: 5px 2px; background: transparent; color: palette(window-text); }
 KFnKeys QPushButton:hover { background: palette(base); }
@@ -65,7 +65,7 @@ QStatusBar { border: none; }
 QStatusBar QLabel { padding: 2px 8px; color: #8a9199; }
 
 /* @panero-colors: the active panel's bottom row in the accent colour */
-ListPanelFrame { border: none; border-radius: 7px; padding: 1px 8px; margin-top: 2px; }
+ListPanelFrame { border: none; border-radius: 7px; padding: 0 8px; margin-top: 1px; }
 ListPanelFrame[active="true"] { background: palette(highlight); }
 ListPanelFrame[active="true"] QLabel, ListPanelFrame[active="true"] QToolButton { color: palette(highlighted-text); }
 ListPanelFrame[active="false"] { background: transparent; }

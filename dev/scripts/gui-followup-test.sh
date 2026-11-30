@@ -20,7 +20,7 @@ export QT_QPA_PLATFORM=xcb PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW
 unset WAYLAND_DISPLAY SESSION_MANAGER
 xvfb-run -a -s '-screen 0 1400x900x24' dbus-run-session -- bash -euo pipefail -c '
     out=$1; profile=$2; root=$3; stage=$4
-    "$stage/usr/bin/panero" --left="$profile/Left" --right="$profile/Right" >"$out/app.log" 2>&1 &
+    "$stage/usr/bin/panero" --debug --left="$profile/Left" --right="$profile/Right" >"$out/app.log" 2>&1 &
     app=$!
     trap "kill $app 2>/dev/null || true; wait $app 2>/dev/null || true" EXIT
     for _ in $(seq 1 40); do
@@ -60,4 +60,14 @@ xvfb-run -a -s '-screen 0 1400x900x24' dbus-run-session -- bash -euo pipefail -c
     grep -q "ui: toolbar icon size=32" "$out/app.log"
     grep -qx "IconSize=32" "$profile/config/panerorc"
     echo "PASS  Toolbar icon size is available in the context menu and persisted"
+
+    grep -q "Panero tabs: left 1 shown false" "$out/app.log"
+    grep -q "Panero tabs: right 1 shown false" "$out/app.log"
+    xdotool key ctrl+t
+    sleep .8
+    grep -q "Panero tabs: left 2 shown true" "$out/app.log"
+    xdotool key ctrl+w
+    sleep .8
+    grep "Panero tabs: left" "$out/app.log" | tail -1 | grep -q "1 shown false"
+    echo "PASS  The tab strip opens for two tabs and hides again for one"
 ' bash "$out" "$profile" "$root" "$stage"

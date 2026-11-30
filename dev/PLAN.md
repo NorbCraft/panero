@@ -483,19 +483,22 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
       decoration against the reference. Verify the icon, double-click,
       scaling, clipboard, and browser drag-and-drop before selecting a default.
 - [ ] Use the toolbar Home artwork at the correct size on drive buttons
-      and the file icon theme's Home folder in pins and the tree. Label
-      toolbar sizes Small, Medium and Large.
+      and the file icon theme's Home folder in pins and the tree.
+- [x] Label toolbar sizes Small, Medium and Large.
 - [ ] Combine file and cloud progress in Jobs. Run work in the background,
       show Jobs once for a user-started copy or move, and make the queue
       setting's wording clear.
-- [ ] Make tabs slightly taller and show the strip only when a panel has
+- [x] Make tabs slightly taller and show the strip only when a panel has
       multiple tabs. Keep the path row's new-tab button available. Slim the
-      totals bar. Make the last breadcrumb and trailing area edit the path.
+      totals bar.
+- [ ] Make the last breadcrumb and trailing area edit the path.
       Keep the right Pinned Folders menu and remove the left Places menu,
       Up, Root and Folder History buttons from the path row.
 - [ ] Match the folder tree's background to the file list's normal row.
       Update hidden folders immediately from the toolbar's Show Hidden Files
       action and remove the tree's separate hidden-folder control.
+- [ ] Update the older GUI look test's single-tab assumptions and coordinates
+      for the new path row before building the next candidate.
 - [ ] Preserve the selected folder artwork under thumbnail overlays. Load
       cloud image thumbnails asynchronously in Thumbnail View.
 - [ ] Owner retests the next candidate, including Google Drive sign-in and

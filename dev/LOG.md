@@ -933,3 +933,15 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   path controls, tree background and folder preview overlays.
 - Updated Phase 20 and D-030 for review. This turn changed documentation.
   The next package and photo-viewer implementation await the owner.
+
+## 2026-11-30 — First test.3 follow-up checkpoint
+
+- At the owner's request, started a small implementation pass before their
+  usage reset. Added named toolbar sizes, hid the tab strip in single-tab
+  panels, kept the path-row New Tab action and made tabs slightly taller.
+  Reduced the totals bar's vertical padding.
+- The incremental Linux build and four isolated GUI checks passed. The
+  tab check verified that each strip starts hidden, appears for two tabs,
+  and hides again upon closing the second tab. The older GUI look test
+  still assumes visible single-tab strips and needs path-row coordinates
+  updated as part of the next pass. No package was produced for this checkpoint.
