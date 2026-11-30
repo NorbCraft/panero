@@ -8,6 +8,7 @@
 
 // QtCore
 #include <QDebug>
+#include <QTimer>
 #include <QUrl>
 // QtWidgets
 #include <QComboBox>
@@ -366,7 +367,7 @@ void JobMan::manageJob(KrJob *job, StartMode startMode)
 
     updateUI();
     if (isTransfer(job) && !usesCloud(job))
-        m_jobsAction->popup();
+        QTimer::singleShot(0, m_jobsAction, &PaneroJobsAction::popup);
 }
 
 void JobMan::manageStartedJob(KrJob *krJob, KJob *kJob)
@@ -375,7 +376,7 @@ void JobMan::manageStartedJob(KrJob *krJob, KJob *kJob)
     slotKJobStarted(kJob);
     updateUI();
     if (isTransfer(krJob) && !usesCloud(krJob))
-        m_jobsAction->popup();
+        QTimer::singleShot(0, m_jobsAction, &PaneroJobsAction::popup);
 }
 
 // #### protected slots

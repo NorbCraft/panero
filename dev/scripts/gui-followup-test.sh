@@ -9,6 +9,8 @@ out="$root/build/verify-followup"
 profile=$(mktemp -d /tmp/panero-followup.XXXXXX)
 trap 'rm -rf "$profile"' EXIT
 mkdir -p "$out" "$profile"/{config,cache,data,run,Left,Right,Draft}
+mkdir -p "$profile/Draft/Preview Folder"
+convert -size 80x80 xc:'#e51a7c' "$profile/Draft/Preview Folder/swatch.png"
 chmod 700 "$profile/run"
 printf '%s\n' 'fixture' >"$profile/Left/test.txt"
 printf '%s\n' 'fixture' >"$profile/Right/test.txt"
@@ -52,6 +54,13 @@ xvfb-run -a -s '-screen 0 1400x900x24' dbus-run-session -- bash -euo pipefail -c
     xdotool getwindowname "$win" | grep -q "^Draft"
     echo "PASS  Enter applies the edited path"
 
+    import -window root "$out/breadcrumb.png"
+    xdotool mousemove "$((X+666))" "$((Y+71))" click 1
+    sleep .5
+    grep -q "ui: path editing panel=right editable=1" "$out/app.log"
+    xdotool mousemove "$((X+400))" "$((Y+250))" click 1
+    echo "PASS  Clicking the current folder name opens the path editor"
+
     xdotool mousemove "$((X+96))" "$((Y+27))" click 3
     sleep .5
     import -window root "$out/toolbar-menu.png"
@@ -70,4 +79,15 @@ xvfb-run -a -s '-screen 0 1400x900x24' dbus-run-session -- bash -euo pipefail -c
     sleep .8
     grep "Panero tabs: left" "$out/app.log" | tail -1 | grep -q "1 shown false"
     echo "PASS  The tab strip opens for two tabs and hides again for one"
+
+    xdotool key alt+shift+t
+    for _ in $(seq 1 16); do
+        sleep .4
+        import -window root "$out/folder-overlay.png"
+        if convert "$out/folder-overlay.png" -format %c histogram:info: | grep -i "#E51A7C" >/dev/null; then
+            echo "PASS  Folder artwork shows an overlay from its contents"
+            exit 0
+        fi
+    done
+    exit 1
 ' bash "$out" "$profile" "$root" "$stage"

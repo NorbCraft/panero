@@ -248,7 +248,7 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     urlNavigator->setPlacesSelectorVisible(false);
     urlNavigator->installEventFilter(this);
     for (QWidget *child : urlNavigator->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
-        if (child->inherits("KUrlNavigatorButton"))
+        if (child->inherits("KDEPrivate::KUrlNavigatorButton"))
             child->installEventFilter(this);
     }
     urlNavigator->setWhatsThis(i18n("Name of folder where you are. You can also "
@@ -646,11 +646,11 @@ bool ListPanel::eventFilter(QObject * watched, QEvent * e)
     // The expanding edit toggle already handles the space after the last crumb.
     if (urlNavigator && watched == urlNavigator && e->type() == QEvent::ChildPolished) {
         QObject *child = static_cast<QChildEvent *>(e)->child();
-        if (child->inherits("KUrlNavigatorButton"))
+        if (child->inherits("KDEPrivate::KUrlNavigatorButton"))
             child->installEventFilter(this);
     }
     if (urlNavigator && !urlNavigator->isUrlEditable() && watched->parent() == urlNavigator
-        && watched->inherits("KUrlNavigatorButton") && e->type() == QEvent::MouseButtonRelease) {
+        && watched->inherits("KDEPrivate::KUrlNavigatorButton") && e->type() == QEvent::MouseButtonRelease) {
         auto *button = qobject_cast<QWidget *>(watched);
         const auto *mouse = static_cast<QMouseEvent *>(e);
         if (button && mouse->button() == Qt::LeftButton && mouse->modifiers() == Qt::NoModifier
@@ -658,7 +658,7 @@ bool ListPanel::eventFilter(QObject * watched, QEvent * e)
             const QLayout *layout = urlNavigator->layout();
             for (int index = layout->indexOf(button) + 1; index < layout->count(); ++index) {
                 const QWidget *next = layout->itemAt(index)->widget();
-                if (next && next->isVisible() && next->inherits("KUrlNavigatorButton"))
+                if (next && next->isVisible() && next->inherits("KDEPrivate::KUrlNavigatorButton"))
                     return false;
             }
             editLocation();

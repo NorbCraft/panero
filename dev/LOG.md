@@ -966,3 +966,8 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   Use that system frame for the Zorin candidate and preserve an explicit
   native Wayland platform choice. The disposable cloud fixture displayed
   its image thumbnail and confirmed the backend upload contents.
+- The first candidate build was stopped while compiling so it would include
+  two GUI corrections. The Jobs popover now waits for the confirmation dialog
+  to close, and the final breadcrumb filter matches the actual KF5 button.
+  All six focused GUI checks passed, including last-crumb editing and the
+  folder overlay. Build test.4 from the corrected commit.
