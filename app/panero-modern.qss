@@ -74,6 +74,8 @@ ListPanelFrame[active="false"] QLabel { color: palette(window-text); }
 /* copy/move progress in the bottom row */
 #panero_job_row QProgressBar { border: none; border-radius: 3px; background: palette(midlight); }
 #panero_job_row QProgressBar::chunk { border-radius: 3px; background: palette(highlight); }
+QProgressBar#panero_activity_progress { border: none; border-radius: 3px; background: palette(midlight); }
+QProgressBar#panero_activity_progress::chunk { border-radius: 3px; background: palette(highlight); }
 ListPanelFrame[active="true"] #panero_job_row QProgressBar { background: rgba(255, 255, 255, 70); }
 ListPanelFrame[active="true"] #panero_job_row QProgressBar::chunk { background: palette(highlighted-text); }
 /* @end */

@@ -462,7 +462,7 @@ void PaneroJobsAction::setProgress(int percent, int jobs)
     m_jobs = jobs;
     const QIcon icon = ringIcon(percent, jobs);
     setIcon(icon);
-    const QString tip = jobs == 0 ? i18n("No file operations")
+    const QString tip = jobs == 0 ? i18n("Show transfer activity")
                                   : i18np("1 file operation running - %2 %", "%1 file operations running - %2 %", jobs, percent);
     setToolTip(tip);
     for (QWidget *w : createdWidgets()) {

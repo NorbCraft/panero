@@ -91,6 +91,18 @@ sleep 1
 shot 02-cloud-copy-jobs
 check "copy from cloud opens Jobs" grep -Eq 'ui: jobs recent=[0-9]+ active=[0-9]+' "$DEVHOME/cloud-run.log"
 check "copy from cloud reached the other panel" cmp "$DATA/zz-jobs-fixture.txt" "$DEVHOME/zz-jobs-fixture.txt"
+check "all activity shows both file and cloud results" grep -Eq 'ui: activity filter=0 file-recent=[1-9][0-9]* cloud-recent=[1-9]' "$DEVHOME/cloud-run.log"
+select_activity() {
+  xdotool mousemove $((X+1274)) $((Y+59)) click 1
+  sleep .3
+  xdotool key "$@" Return
+  sleep .5
+}
+select_activity Home Down
+check "file filter hides cloud results" grep -Eq 'ui: activity filter=1 file-recent=[1-9][0-9]* cloud-recent=0' "$DEVHOME/cloud-run.log"
+select_activity End
+check "drive filter shows only that cloud's results" grep -Eq 'ui: activity filter=2 file-recent=0 cloud-recent=[1-9]' "$DEVHOME/cloud-run.log"
+shot 02-jobs-drive-filter
 xdotool key Escape
 
 # the panel shows the drive: focus it, Backspace (up) must stay in the drive

@@ -581,3 +581,15 @@ Decisions:
   upload measurements and byte deltas from the offline download worker.
 - Zorin's system frame receives the app icon metadata but offers no app
   icon slot. Keep the system controls the owner approved.
+
+## D-033 — Combined activity and Linux 0.1.2 release (2026-11-30, owner)
+
+- Use one Activity list under Jobs, with All activity, File jobs and a
+  filter for each configured cloud drive. A manual copy or move reveals
+  its file job even if a cloud filter was selected. Cloud work stays quiet.
+  Show upload and download rates, percentages, and confirmed results in
+  the same view. Keep the offline file queue accessible from its job row.
+- Publish Linux 0.1.2 after the release checks. Then remove the installed
+  app and clear its active profile so the owner can test the first-run
+  setup. Preserve user files and archive the profile privately so cached
+  cloud content can be recovered. Photo-viewer work has its own next prompt.

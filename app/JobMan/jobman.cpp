@@ -25,6 +25,7 @@
 #include <kio_version.h>
 
 #include "krjob.h"
+#include "paneroactivityrow.h"
 #include "panerojobwindow.h"
 #include "paneroundo.h"
 #include "../krglobal.h"
@@ -51,37 +52,35 @@ public:
     JobMenuAction(KrJob *krJob, QObject *parent, KJob *kJob = nullptr)
         : QWidgetAction(parent), m_krJob(krJob)
     {
-        QWidget *container = new QWidget();
-        auto *layout = new QGridLayout(container);
+        m_row = new PaneroActivityRow();
         // Panero: what and where in words; a click shows the job's progress window
-        m_description = new QLabel(PaneroJobWindow::summary(krJob));
+        m_description = m_row->name;
+        m_description->setText(PaneroJobWindow::summary(krJob));
         m_description->setToolTip(i18n("Click to show the progress window"));
         m_description->setCursor(Qt::PointingHandCursor);
         m_description->installEventFilter(this);
-        m_progressBar = new QProgressBar();
-        layout->addWidget(m_description, 0, 0, 1, 4);
-        layout->addWidget(m_progressBar, 1, 0);
+        m_row->setProgress(krJob->percent());
 
         m_showButton = new QPushButton();
         m_showButton->setIcon(Icon("view-visible"));
         m_showButton->setToolTip(i18n("Show the progress window"));
         connect(m_showButton, &QPushButton::clicked, this, [this]() { requestShow(); });
-        layout->addWidget(m_showButton, 1, 3);
 
         m_pauseResumeButton = new QPushButton();
         updatePauseResumeButton();
         connect(m_pauseResumeButton, &QPushButton::clicked, this,
               &JobMenuAction::slotPauseResumeButtonClicked);
-        layout->addWidget(m_pauseResumeButton, 1, 1);
+        m_row->controls->addWidget(m_pauseResumeButton);
 
         m_cancelButton = new QPushButton();
         m_cancelButton->setIcon(Icon("remove"));
         m_cancelButton->setToolTip(i18n("Cancel Job"));
         connect(m_cancelButton, &QPushButton::clicked,
                 this, &JobMenuAction::slotCancelButtonClicked);
-        layout->addWidget(m_cancelButton, 1, 2);
+        m_row->controls->addWidget(m_cancelButton);
+        m_row->controls->addWidget(m_showButton);
 
-        setDefaultWidget(container);
+        setDefaultWidget(m_row);
 
         if (kJob) {
             slotStarted(kJob);
@@ -140,25 +139,36 @@ protected slots:
 
         if (!field2.first.isEmpty() && !field1.first.isEmpty()) {
             // NOTE: tooltips for QAction items in menu are not shown
-            m_progressBar->setToolTip(QString("%1: %2").arg(field1.first, field1.second));
+            m_row->progress->setToolTip(QString("%1: %2").arg(field1.first, field1.second));
         }
     }
 
-    void slotPercent(KJob *, unsigned long percent) { m_progressBar->setValue(static_cast<int>(percent)); }
+    void slotPercent(KJob *job, unsigned long percent)
+    {
+        m_row->setProgress(static_cast<int>(percent));
+        const auto total = job->totalAmount(KJob::Bytes);
+        if (m_krJob && m_krJob->isRunning() && total > 0) {
+            m_row->detail->setText(i18nc("file job bytes transferred", "%1 of %2",
+                                       KIO::convertSize(job->processedAmount(KJob::Bytes)), KIO::convertSize(total)));
+            m_row->detail->show();
+        }
+    }
 
     void slotSpeed(KJob *, unsigned long bytesPerSecond)
     {
         if (!m_krJob || m_krJob->isPaused() || bytesPerSecond == 0) {
-            m_progressBar->resetFormat();
+            m_row->rate->clear();
             return;
         }
-        m_progressBar->setFormat(i18nc("file operation progress and speed", "%p% · %1/s", KIO::convertSize(bytesPerSecond)));
+        m_row->rate->setText(i18nc("file transfer speed", "%1/s", KIO::convertSize(bytesPerSecond)));
     }
 
     void updatePauseResumeButton()
     {
-        if (m_krJob->isPaused())
-            m_progressBar->resetFormat();
+        if (m_krJob->isPaused() || !m_krJob->isRunning())
+            m_row->rate->clear();
+        m_row->detail->setText(m_krJob->isRunning() ? QString() : m_krJob->isPaused() ? i18n("Paused") : i18n("Queued"));
+        m_row->detail->setVisible(!m_krJob->isRunning());
         m_pauseResumeButton->setIcon(Icon(
             m_krJob->isRunning() ? "media-playback-pause" :
             m_krJob->isPaused() ? "media-playback-start" : "chronometer-start"));
@@ -172,7 +182,7 @@ protected slots:
         // NOTE: m_job may already set to NULL now
         if(!job->error()) {
             // percent signal is not reliable, set manually
-            m_progressBar->setValue(100);
+            m_row->setProgress(100);
         }
     }
 
@@ -229,7 +239,7 @@ private:
     KrJob *m_krJob;
 
     QLabel *m_description;
-    QProgressBar *m_progressBar;
+    PaneroActivityRow *m_row;
     QPushButton *m_pauseResumeButton;
     QPushButton *m_cancelButton;
     QPushButton *m_showButton;
@@ -250,7 +260,7 @@ JobMan::JobMan(QObject *parent) : QObject(parent), m_messageBox(nullptr)
 
     auto *menu = new QMenu(krMainWindow);
     menu->setObjectName(QStringLiteral("panero_jobs_menu"));
-    menu->setMinimumWidth(360);
+    menu->setMinimumWidth(480);
     // make scrollable if menu is too long
     menu->setStyleSheet("QMenu { menu-scrollable: 1; }");
     m_controlAction->setMenu(menu);
@@ -258,7 +268,25 @@ JobMan::JobMan(QObject *parent) : QObject(parent), m_messageBox(nullptr)
     // Panero: the jobs button on the main toolbar; the active job
     // list is followed by Pause All, queue mode and Undo
     m_jobsAction = new PaneroJobsAction(menu, this);
-    m_noJobsAction = new QAction(i18n("No file operations"), this);
+    auto *header = new QWidget(menu);
+    auto *headerLayout = new QHBoxLayout(header);
+    headerLayout->setContentsMargins(12, 7, 12, 7);
+    auto *activityTitle = new QLabel(i18n("Activity"), header);
+    QFont titleFont = activityTitle->font();
+    titleFont.setBold(true);
+    activityTitle->setFont(titleFont);
+    headerLayout->addWidget(activityTitle, 1);
+    m_activityFilter = new QComboBox(header);
+    m_activityFilter->setAccessibleName(i18n("Filter activity"));
+    m_activityFilter->addItem(i18n("All activity"), QString());
+    m_activityFilter->addItem(i18n("File jobs"), QStringLiteral("file-jobs"));
+    headerLayout->addWidget(m_activityFilter);
+    auto *headerAction = new QWidgetAction(menu);
+    headerAction->setDefaultWidget(header);
+    menu->addAction(headerAction);
+    connect(m_activityFilter, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &JobMan::slotUpdateControlAction);
+
+    m_noJobsAction = new QAction(i18n("No active transfers"), this);
     m_noJobsAction->setEnabled(false);
     menu->addAction(m_noJobsAction);
     menu->addSeparator();
@@ -267,6 +295,7 @@ JobMan::JobMan(QObject *parent) : QObject(parent), m_messageBox(nullptr)
     connect(m_pauseAllAction, &QAction::triggered, this, &JobMan::slotControlActionTriggered);
     menu->addAction(m_pauseAllAction);
     m_recentMenu = menu->addMenu(i18n("Recent"));
+    m_recentMenu->setToolTipsVisible(true);
     m_recentMenu->menuAction()->setVisible(false);
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
         connect(menu, &QMenu::aboutToShow, this, [this]() {
@@ -371,8 +400,11 @@ void JobMan::manageJob(KrJob *job, StartMode startMode)
     }
 
     updateUI();
-    if (isTransfer(job))
+    if (isTransfer(job)) {
+        if (m_activityFilter->currentIndex() > 1)
+            m_activityFilter->setCurrentIndex(0);
         QTimer::singleShot(0, m_jobsAction, &PaneroJobsAction::popup);
+    }
 }
 
 void JobMan::manageStartedJob(KrJob *krJob, KJob *kJob)
@@ -380,8 +412,11 @@ void JobMan::manageStartedJob(KrJob *krJob, KJob *kJob)
     managePrivate(krJob, kJob);
     slotKJobStarted(kJob);
     updateUI();
-    if (isTransfer(krJob))
+    if (isTransfer(krJob)) {
+        if (m_activityFilter->currentIndex() > 1)
+            m_activityFilter->setCurrentIndex(0);
         QTimer::singleShot(0, m_jobsAction, &PaneroJobsAction::popup);
+    }
 }
 
 // #### protected slots
@@ -399,7 +434,10 @@ void JobMan::slotKJobStarted(KJob *job)
 void JobMan::slotControlActionTriggered()
 {
     if (m_jobs.isEmpty()) {
-        m_recentMenu->clear();
+        for (QAction *record : m_recentMenu->actions()) {
+            if (!record->property("cloudActivityDrive").isValid())
+                delete record;
+        }
         slotUpdateControlAction();
         return;
     }
@@ -472,13 +510,34 @@ void JobMan::slotTerminated(KrJob *krJob)
 
 void JobMan::slotUpdateControlAction()
 {
-    bool entries = false;
-    const QList<QAction *> actions = m_controlAction->menu()->actions();
-    for (QAction *a : actions)
-        entries = entries || dynamic_cast<JobMenuAction *>(a);
-    m_recentMenu->menuAction()->setVisible(!m_recentMenu->isEmpty());
-    m_controlAction->setEnabled(entries || !m_recentMenu->isEmpty());
-    m_noJobsAction->setVisible(!entries);
+    const QString filter = m_activityFilter->currentData().toString();
+    const bool fileJobs = m_activityFilter->currentIndex() < 2;
+    for (QAction *action : m_jobActions)
+        action->setVisible(fileJobs);
+    bool recentVisible = false;
+    int fileResults = 0;
+    int cloudResults = 0;
+    for (QAction *action : m_recentMenu->actions()) {
+        const QVariant drive = action->property("cloudActivityDrive");
+        const bool visible = drive.isValid() ? filter.isEmpty() || drive.toString() == filter : fileJobs;
+        action->setVisible(visible);
+        recentVisible = recentVisible || visible;
+        if (visible)
+            ++(drive.isValid() ? cloudResults : fileResults);
+    }
+    m_recentMenu->menuAction()->setVisible(recentVisible);
+    m_controlAction->setEnabled(!m_jobActions.isEmpty() || !m_recentMenu->actions().isEmpty());
+    m_pauseAllAction->setVisible(fileJobs && !m_jobActions.isEmpty());
+    m_noJobsAction->setVisible((!fileJobs || m_jobActions.isEmpty()) && m_cloudActivityCount == 0);
+    if (m_controlAction->menu()->isVisible() && qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: activity filter=%d file-recent=%d cloud-recent=%d\n",
+                m_activityFilter->currentIndex(), fileResults, cloudResults);
+}
+
+void JobMan::setCloudActivityCount(int count)
+{
+    m_cloudActivityCount = count;
+    slotUpdateControlAction();
 }
 
 void JobMan::slotUndoTextChange(const QString &text)
@@ -517,7 +576,7 @@ void JobMan::managePrivate(KrJob *job, KJob *kJob)
     connect(menuAction, &QObject::destroyed, this, &JobMan::slotUpdateControlAction);
     connect(menuAction, &JobMenuAction::showRequested, this, &JobMan::showJobWindow);
     // newest job first
-    m_controlAction->menu()->insertAction(m_controlAction->menu()->actions().value(0, m_noJobsAction), menuAction);
+    m_controlAction->menu()->insertAction(m_controlAction->menu()->actions().value(1, m_noJobsAction), menuAction);
     cleanupMenu();
 
     // Panero: Krusader's progress window for every job (D-022)
@@ -541,9 +600,11 @@ void JobMan::showJobWindow(KrJob *krJob)
 }
 
 void JobMan::cleanupMenu() {
-    const QList<QAction *> actions = m_recentMenu->actions();
-    for (int i = MAX_OLD_MENU_ACTIONS; i < actions.size(); ++i)
-        delete actions.at(i);
+    int files = 0;
+    for (QAction *action : m_recentMenu->actions()) {
+        if (!action->property("cloudActivityDrive").isValid() && ++files > MAX_OLD_MENU_ACTIONS)
+            delete action;
+    }
 }
 
 void JobMan::updateUI()
@@ -567,7 +628,7 @@ void JobMan::updateUI()
     const bool running = jobsAreRunning();
     // Panero: the jobs button with its progress ring
     m_jobsAction->setProgress(hasJobs ? totalPercent / m_jobs.length() : 0, m_jobs.length());
-    m_pauseAllAction->setVisible(hasJobs);
+    m_pauseAllAction->setVisible(hasJobs && m_activityFilter->currentIndex() < 2);
     m_pauseAllAction->setText(running ? i18n("Pause All Jobs") : i18n("Resume All Jobs"));
     m_pauseAllAction->setIcon(Icon(running ? "media-playback-pause" : "media-playback-start"));
     m_controlAction->setIcon(Icon(

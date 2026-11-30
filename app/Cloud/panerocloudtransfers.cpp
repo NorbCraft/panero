@@ -6,23 +6,23 @@
 
 #include "panerocloud.h"
 #include "panerocloudutils.h"
+#include "../JobMan/paneroactivityrow.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPointer>
 #include <QMenu>
 #include <QPushButton>
-#include <QScrollBar>
 #include <QSet>
 #include <QSignalBlocker>
 #include <QTimer>
-#include <QTreeWidget>
-#include <QVBoxLayout>
+#include <QToolButton>
 #include <QWidgetAction>
 #include <algorithm>
 
@@ -34,7 +34,7 @@ namespace PaneroCloudTransfers
 bool Row::operator==(const Row &other) const
 {
     return name == other.name && state == other.state && bytes == other.bytes
-        && total == other.total && details == other.details;
+        && total == other.total && bytesPerSecond == other.bytesPerSecond && details == other.details;
 }
 
 namespace
@@ -62,7 +62,8 @@ class Transfers : public QObject
 {
 public:
     explicit Transfers(QObject *parent);
-    void attach(QMenu *menu);
+    void attach(QMenu *menu, QComboBox *filter, QAction *anchor, QMenu *recent,
+                std::function<void(int)> countChanged);
     quint64 begin(const QString &remote, std::function<void()> cancel);
     void setOffline(quint64 id, const QList<Row> &rows);
     void finish(quint64 id, const Row &result);
@@ -77,19 +78,39 @@ private:
     void poll();
     void updateDrive(const QString &id, const QJsonObject &data);
     void addRecent(const QString &id, const Row &row);
-    void render();
-    void addRow(QTreeWidgetItem *group, const Row &row);
+    void render(bool preparingToShow = false);
+    void updateDriveChoices();
+    void updateCard(const QString &key, const QString &drive, const Row &row, quint64 offline = 0);
+    void updateQueueMenu(QMenu *menu, quint64 offline);
+
+    struct Download {
+        QString drive;
+        QList<Row> rows;
+        QElapsedTimer sample;
+        qint64 previousBytes = 0;
+        qint64 bytesPerSecond = 0;
+        std::function<void()> cancel;
+    };
+
+    struct Card {
+        QWidgetAction *action;
+        PaneroActivityRow *row;
+        QMenu *queueMenu;
+        QPushButton *cancel;
+    };
 
     QTimer m_timer;
-    QPointer<QWidget> m_panel;
+    QPointer<QMenu> m_menu;
+    QMenu *m_recentMenu = nullptr;
     QComboBox *m_filter = nullptr;
-    QTreeWidget *m_tree = nullptr;
+    QAction *m_anchor = nullptr;
+    std::function<void(int)> m_countChanged;
     QHash<QString, Drive> m_drives;
     QSet<QString> m_polling;
     QHash<QString, QString> m_labels;
-    QList<QPair<QString, Row>> m_recent;
-    QHash<quint64, QPair<QString, QList<Row>>> m_offline;
-    QHash<quint64, std::function<void()>> m_cancelOffline;
+    QList<QAction *> m_recent;
+    QHash<quint64, Download> m_offline;
+    QHash<QString, Card> m_cards;
     quint64 m_nextOffline = 0;
 };
 
@@ -107,38 +128,34 @@ Transfers::Transfers(QObject *parent) : QObject(parent)
     m_timer.start();
 }
 
-void Transfers::attach(QMenu *menu)
+void Transfers::attach(QMenu *menu, QComboBox *filter, QAction *anchor, QMenu *recent,
+                       std::function<void(int)> countChanged)
 {
-    m_panel = new QWidget(menu);
-    m_panel->setMinimumSize(500, 280);
-    auto *layout = new QVBoxLayout(m_panel);
-    m_filter = new QComboBox(m_panel);
-    m_filter->setAccessibleName(i18n("Cloud drive"));
-    layout->addWidget(m_filter);
-    m_tree = new QTreeWidget(m_panel);
-    m_tree->setHeaderLabels({i18n("File"), i18n("Status"), i18n("Progress"), QString()});
-    m_tree->setUniformRowHeights(true);
-    m_tree->setColumnWidth(0, 225);
-    m_tree->setColumnWidth(1, 120);
-    m_tree->setColumnWidth(2, 65);
-    layout->addWidget(m_tree);
-    auto *action = new QWidgetAction(menu);
-    action->setDefaultWidget(m_panel);
-    menu->addAction(action);
+    m_menu = menu;
+    m_filter = filter;
+    m_anchor = anchor;
+    m_recentMenu = recent;
+    m_countChanged = std::move(countChanged);
     connect(menu, &QMenu::aboutToShow, this, [this]() {
         m_timer.setInterval(1000);
         poll();
-        QTimer::singleShot(0, this, [this]() { render(); });
+        render(true);
     });
     connect(menu, &QMenu::aboutToHide, this, [this]() { m_timer.setInterval(5000); });
     connect(m_filter, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() { render(); });
+    poll();
+    render();
 }
 
 quint64 Transfers::begin(const QString &remote, std::function<void()> cancel)
 {
     const quint64 id = ++m_nextOffline;
-    m_offline.insert(id, qMakePair(QStringLiteral("rclone:") + remote, QList<Row>{{i18n("Make Available Offline"), Scanning, 0, -1, {}}}));
-    m_cancelOffline.insert(id, std::move(cancel));
+    Download download;
+    download.drive = QStringLiteral("rclone:") + remote;
+    download.rows = {{i18n("Make Available Offline"), Scanning, 0, -1, {}}};
+    download.sample.start();
+    download.cancel = std::move(cancel);
+    m_offline.insert(id, download);
     render();
     return id;
 }
@@ -146,18 +163,28 @@ quint64 Transfers::begin(const QString &remote, std::function<void()> cancel)
 void Transfers::setOffline(quint64 id, const QList<Row> &rows)
 {
     auto it = m_offline.find(id);
-    if (it == m_offline.end() || it->second == rows)
+    if (it == m_offline.end() || rows.isEmpty())
         return;
-    it->second = rows;
+    QList<Row> measured = rows;
+    const qint64 age = it->sample.elapsed();
+    if (age >= 650) {
+        const qint64 bytes = measured.first().bytes;
+        it->bytesPerSecond = qMax<qint64>(0, qint64(1000.0 * (bytes - it->previousBytes) / age));
+        it->previousBytes = bytes;
+        it->sample.restart();
+    }
+    measured.first().bytesPerSecond = it->bytesPerSecond;
+    if (it->rows == measured)
+        return;
+    it->rows = measured;
     render();
 }
 
 void Transfers::finish(quint64 id, const Row &result)
 {
-    m_cancelOffline.remove(id);
     const auto job = m_offline.take(id);
-    if (!job.first.isEmpty())
-        addRecent(job.first, result);
+    if (!job.drive.isEmpty())
+        addRecent(job.drive, result);
     if (qEnvironmentVariableIsSet("PANERO_CLOUD_TRANSFER_TRACE"))
         qInfo() << "Panero offline download completion:" << (result.state == AvailableOffline ? "available" : "unfinished");
     render();
@@ -182,9 +209,17 @@ void Transfers::poll()
 
 void Transfers::addRecent(const QString &id, const Row &row)
 {
-    m_recent.prepend(qMakePair(id, row));
+    if (!m_menu)
+        return;
+    auto *action = new QAction(i18nc("cloud transfer history", "%1 — %2 · %3", row.name, stateText(row.state), m_labels.value(id, id)),
+                               m_recentMenu);
+    action->setEnabled(false);
+    action->setProperty("cloudActivityDrive", id);
+    action->setToolTip(row.details);
+    m_recentMenu->insertAction(m_recentMenu->actions().value(0), action);
+    m_recent.prepend(action);
     while (m_recent.size() > RecentLimit)
-        m_recent.removeLast();
+        delete m_recent.takeLast();
 }
 
 void Transfers::updateDrive(const QString &id, const QJsonObject &data)
@@ -198,11 +233,13 @@ void Transfers::updateDrive(const QString &id, const QJsonObject &data)
         return;
     }
 
-    QHash<QString, qint64> progress;
+    QHash<QString, QPair<qint64, qint64>> progress;
     const auto moving = data.value(QStringLiteral("core/stats")).toObject().value(QStringLiteral("transferring")).toArray();
     for (const auto &value : moving) {
         const auto transfer = value.toObject();
-        progress.insert(transfer.value(QStringLiteral("name")).toString(), qint64(transfer.value(QStringLiteral("bytes")).toDouble()));
+        const double rate = transfer.value(QStringLiteral("speedAvg")).toDouble(transfer.value(QStringLiteral("speed")).toDouble());
+        progress.insert(transfer.value(QStringLiteral("name")).toString(),
+                        qMakePair(qint64(transfer.value(QStringLiteral("bytes")).toDouble()), qint64(qMax(0.0, rate))));
     }
 
     QSet<QString> queuedNames;
@@ -215,8 +252,10 @@ void Transfers::updateDrive(const QString &id, const QJsonObject &data)
             continue;
         const bool uploading = item.value(QStringLiteral("uploading")).toBool();
         const State state = uploading ? Uploading : item.value(QStringLiteral("tries")).toInt() > 0 ? Retrying : WaitingUpload;
-        const qint64 bytes = uploading ? progress.value(name, -1) : 0;
-        queue.append(Row{name, state, bytes, qint64(item.value(QStringLiteral("size")).toDouble(-1)), {}});
+        const auto sample = progress.value(name, qMakePair(qint64(-1), qint64(0)));
+        Row row{name, state, uploading ? sample.first : 0, qint64(item.value(QStringLiteral("size")).toDouble(-1)), {}};
+        row.bytesPerSecond = uploading ? sample.second : 0;
+        queue.append(row);
         queuedNames.insert(name);
     }
 
@@ -264,120 +303,158 @@ void Transfers::updateDrive(const QString &id, const QJsonObject &data)
     }
 }
 
-void Transfers::addRow(QTreeWidgetItem *group, const Row &row)
+void Transfers::updateDriveChoices()
 {
-    QString progress;
-    if (row.total > 0 && row.bytes >= 0) {
-        const int percent = qBound(0, int(100.0 * row.bytes / row.total), 100);
-        progress = i18nc("transfer percentage", "%1%", percent);
-    }
-    auto *item = new QTreeWidgetItem(group, {row.name, stateText(row.state), progress});
-    item->setToolTip(0, row.name);
-    item->setToolTip(1, row.details);
-}
-
-void Transfers::render()
-{
-    if (!m_panel || !m_panel->isVisible())
-        return;
-    const auto cloud = PaneroCloud::instance();
     QStringList ids;
-    for (const auto &entry : cloud->entries())
-        ids.append(entry.id);
-    for (const auto &record : m_recent) {
-        if (!ids.contains(record.first))
-            ids.append(record.first);
+    for (const auto &entry : PaneroCloud::instance()->entries()) {
+        if (entry.isRclone())
+            ids.append(entry.id);
+    }
+    for (const auto *record : m_recent) {
+        const QString id = record->property("cloudActivityDrive").toString();
+        if (!ids.contains(id))
+            ids.append(id);
     }
     for (const auto &job : m_offline) {
-        if (!ids.contains(job.first))
-            ids.append(job.first);
+        if (!ids.contains(job.drive))
+            ids.append(job.drive);
     }
     std::sort(ids.begin(), ids.end(), [this](const QString &a, const QString &b) {
         return m_labels.value(a, a).localeAwareCompare(m_labels.value(b, b)) < 0;
     });
+    bool changed = m_filter->count() != ids.size() + 2;
+    for (int i = 0; !changed && i < ids.size(); ++i) {
+        changed = m_filter->itemData(i + 2).toString() != ids.at(i)
+            || m_filter->itemText(i + 2) != m_labels.value(ids.at(i), ids.at(i));
+    }
+    if (!changed)
+        return;
+    const QString previous = m_filter->currentData().toString();
+    const QSignalBlocker blocker(m_filter);
+    while (m_filter->count() > 2)
+        m_filter->removeItem(m_filter->count() - 1);
+    for (const QString &id : ids)
+        m_filter->addItem(m_labels.value(id, id), id);
+    m_filter->setCurrentIndex(qMax(0, m_filter->findData(previous)));
+}
+
+void Transfers::updateQueueMenu(QMenu *menu, quint64 offline)
+{
+    const auto job = m_offline.constFind(offline);
+    const QList<Row> rows = job == m_offline.cend() ? QList<Row>{} : job->rows.mid(1);
+    auto actions = menu->actions();
+    while (actions.size() > rows.size())
+        delete actions.takeLast();
+    for (int i = 0; i < rows.size(); ++i) {
+        const Row &row = rows.at(i);
+        QAction *action = actions.value(i);
+        if (!action) {
+            action = menu->addAction(QString());
+            action->setEnabled(false);
+        }
+        action->setText(i18nc("offline queue entry", "%1 — %2", row.name, stateText(row.state)));
+    }
+}
+
+void Transfers::updateCard(const QString &key, const QString &drive, const Row &row, quint64 offline)
+{
+    auto found = m_cards.find(key);
+    if (found == m_cards.end()) {
+        auto *action = new QWidgetAction(m_menu);
+        auto *widget = new PaneroActivityRow;
+        auto *queueMenu = offline ? new QMenu(widget) : nullptr;
+        QPushButton *cancel = nullptr;
+        if (queueMenu) {
+            queueMenu->setStyleSheet(QStringLiteral("QMenu { menu-scrollable: 1; }"));
+            auto *queueButton = new QToolButton(widget);
+            queueButton->setText(i18n("Files"));
+            queueButton->setMenu(queueMenu);
+            queueButton->setPopupMode(QToolButton::InstantPopup);
+            widget->controls->addWidget(queueButton);
+            connect(queueMenu, &QMenu::aboutToShow, this, [this, queueMenu, offline]() { updateQueueMenu(queueMenu, offline); });
+            cancel = new QPushButton(i18n("Cancel"), widget);
+            widget->controls->addWidget(cancel);
+            connect(cancel, &QPushButton::clicked, this, [this, offline, cancel]() {
+                auto job = m_offline.find(offline);
+                if (job == m_offline.end())
+                    return;
+                auto stop = std::move(job->cancel);
+                cancel->setEnabled(false);
+                if (stop)
+                    stop();
+            });
+        }
+        action->setDefaultWidget(widget);
+        m_menu->insertAction(m_anchor, action);
+        found = m_cards.insert(key, Card{action, widget, queueMenu, cancel});
+    }
+    auto *widget = found->row;
+    widget->name->setText(row.name);
+    widget->name->setToolTip(row.name);
+    QStringList detail{stateText(row.state), m_labels.value(drive, drive)};
+    KFormat format;
+    if (row.total > 0 && row.bytes >= 0) {
+        detail.append(i18nc("bytes transferred out of a total", "%1 of %2", format.formatByteSize(row.bytes), format.formatByteSize(row.total)));
+    }
+    widget->detail->setText(detail.join(QStringLiteral(" · ")));
+    widget->detail->setToolTip(row.details);
+    widget->rate->setText(row.bytesPerSecond > 0 ? i18nc("cloud transfer speed", "%1/s", format.formatByteSize(row.bytesPerSecond)) : QString());
+    if (row.bytesPerSecond > 0 && qEnvironmentVariableIsSet("PANERO_CLOUD_TRANSFER_TRACE"))
+        qInfo() << "Panero activity cloud rate:" << (offline ? "download" : "upload") << row.bytesPerSecond;
+    widget->setProgress(row.total > 0 && row.bytes >= 0 ? qBound(0, int(100.0 * row.bytes / row.total), 100) : -1);
+    if (found->cancel)
+        found->cancel->setEnabled(bool(m_offline.constFind(offline)->cancel));
+    if (found->queueMenu && found->queueMenu->isVisible())
+        updateQueueMenu(found->queueMenu, offline);
+}
+
+void Transfers::render(bool preparingToShow)
+{
+    if (!m_menu || (!preparingToShow && !m_menu->isVisible()))
+        return;
+    updateDriveChoices();
     const QString filter = m_filter->currentData().toString();
-    bool filterChanged = m_filter->count() != ids.size() + 1;
-    for (int i = 0; !filterChanged && i < ids.size(); ++i) {
-        filterChanged = m_filter->itemData(i + 1).toString() != ids.at(i)
-            || m_filter->itemText(i + 1) != m_labels.value(ids.at(i), ids.at(i));
-    }
-    if (filterChanged) {
-        const QSignalBlocker blocker(m_filter);
-        m_filter->clear();
-        m_filter->addItem(i18n("All clouds"), QString());
-        for (const QString &id : ids)
-            m_filter->addItem(m_labels.value(id, id), id);
-        m_filter->setCurrentIndex(qMax(0, m_filter->findData(filter)));
-    }
-    QSet<QString> expandedRecent;
-    QSet<QString> foldedDrives;
-    for (int i = 0; i < m_tree->topLevelItemCount(); ++i) {
-        const auto *group = m_tree->topLevelItem(i);
-        const QString id = group->data(0, Qt::UserRole).toString();
-        if (!group->isExpanded())
-            foldedDrives.insert(id);
-        for (int j = 0; j < group->childCount(); ++j) {
-            const auto *child = group->child(j);
-            if (child->data(0, Qt::UserRole).toBool() && child->isExpanded())
-                expandedRecent.insert(id);
-        }
-    }
-    const int scroll = m_tree->verticalScrollBar()->value();
-    m_tree->setUpdatesEnabled(false);
-    m_tree->clear();
-    if (ids.isEmpty())
-        new QTreeWidgetItem(m_tree, {i18n("No cloud drives configured")});
-    for (const QString &id : ids) {
-        if (!filter.isEmpty() && ids.contains(filter) && id != filter)
+    const auto matches = [&filter](const QString &id) { return filter.isEmpty() || filter == id; };
+    QSet<QString> active;
+    for (auto drive = m_drives.cbegin(); drive != m_drives.cend(); ++drive) {
+        if (!matches(drive.key()))
             continue;
-        auto *group = new QTreeWidgetItem(m_tree, {m_labels.value(id, id)});
-        group->setData(0, Qt::UserRole, id);
-        const auto entry = cloud->entry(id);
-        const auto drive = m_drives.value(id);
-        if (entry.isServer()) {
-            group->setText(1, i18n("File operations in Jobs"));
-        } else if (cloud->isMounting(id)) {
-            group->setText(1, i18n("Connecting"));
-        } else if (!cloud->isMounted(id)) {
-            group->setText(1, i18n("Disconnected"));
-        } else if (!drive.statusAvailable) {
-            group->setText(1, i18n("Upload status unavailable"));
+        for (const Row &row : drive->queue) {
+            const QString key = QStringLiteral("upload:") + drive.key() + QLatin1Char('\n') + row.name;
+            active.insert(key);
+            updateCard(key, drive.key(), row);
         }
-        for (const Row &row : drive.queue)
-            addRow(group, row);
-        for (auto job = m_offline.cbegin(); job != m_offline.cend(); ++job) {
-            if (job.value().first != id || job.value().second.isEmpty())
-                continue;
-            for (const Row &row : job.value().second)
-                addRow(group, row);
-            const quint64 transfer = job.key();
-            if (m_cancelOffline.contains(transfer)) {
-                auto *cancel = new QPushButton(i18n("Cancel"), m_tree);
-                m_tree->setItemWidget(group->child(group->childCount() - job.value().second.size()), 3, cancel);
-                connect(cancel, &QPushButton::clicked, this, [this, transfer, cancel]() {
-                    cancel->setEnabled(false);
-                    const auto stop = m_cancelOffline.take(transfer);
-                    if (stop)
-                        stop();
-                });
-            }
-        }
-        QTreeWidgetItem *recent = nullptr;
-        for (const auto &record : m_recent) {
-            if (record.first != id)
-                continue;
-            if (!recent) {
-                recent = new QTreeWidgetItem(group, {i18n("Recent")});
-                recent->setData(0, Qt::UserRole, true);
-            }
-            addRow(recent, record.second);
-        }
-        if (recent)
-            recent->setExpanded(expandedRecent.contains(id));
-        group->setExpanded(!foldedDrives.contains(id));
     }
-    m_tree->verticalScrollBar()->setValue(scroll);
-    m_tree->setUpdatesEnabled(true);
+    for (auto job = m_offline.cbegin(); job != m_offline.cend(); ++job) {
+        if (job->rows.isEmpty() || !matches(job->drive))
+            continue;
+        const QString key = QStringLiteral("offline:") + QString::number(job.key());
+        active.insert(key);
+        updateCard(key, job->drive, job->rows.first(), job.key());
+    }
+    for (auto card = m_cards.begin(); card != m_cards.end();) {
+        if (active.contains(card.key())) {
+            ++card;
+        } else {
+            m_menu->removeAction(card->action);
+            card->action->deleteLater();
+            card = m_cards.erase(card);
+        }
+    }
+    m_anchor->setText(i18n("No active transfers"));
+    auto *cloud = PaneroCloud::instance();
+    if (m_filter->currentIndex() >= 2 && active.isEmpty()) {
+        if (cloud->isMounting(filter)) {
+            m_anchor->setText(i18n("Connecting…"));
+        } else if (!cloud->isMounted(filter)) {
+            m_anchor->setText(i18n("Drive disconnected"));
+        } else if (!m_drives.value(filter).statusAvailable) {
+            m_anchor->setText(i18n("Upload status unavailable"));
+        }
+    }
+    m_countChanged(active.size());
+    if (m_menu->isVisible() && qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo() << "Panero activity cloud cards:" << m_filter->currentIndex() << active.size();
 }
 
 Transfers *transfers()
@@ -387,9 +464,10 @@ Transfers *transfers()
 }
 } // namespace
 
-void addToJobsMenu(QMenu *jobsMenu)
+void addToJobsMenu(QMenu *jobsMenu, QComboBox *filter, QAction *anchor, QMenu *recent,
+                   std::function<void(int)> countChanged)
 {
-    transfers()->attach(jobsMenu->addMenu(i18n("Cloud Transfers")));
+    transfers()->attach(jobsMenu, filter, anchor, recent, std::move(countChanged));
 }
 
 quint64 beginOffline(const QString &remote, std::function<void()> cancel)

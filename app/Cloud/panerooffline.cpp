@@ -460,7 +460,6 @@ struct PrefetchState {
     std::atomic<bool> cancel{false};
     std::atomic<bool> done{false};
     std::atomic<int> files{0};
-    std::atomic<int> filesDone{0};
     std::atomic<qint64> bytes{0};
     std::atomic<qint64> bytesDone{0};
     std::atomic<int> failed{0};
@@ -575,7 +574,6 @@ void PaneroOffline::makeAvailableOffline(QWidget *parent, const QStringList &loc
                 QMutexLocker lock(&state->rowsMutex);
                 state->rows[i].state = ok ? AvailableOffline : state->cancel ? Canceled : Failed;
             }
-            ++state->filesDone;
         }
         state->done = true;
     });

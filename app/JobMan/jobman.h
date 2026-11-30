@@ -21,6 +21,7 @@
 #include <KWidgetsAddons/KToolBarPopupAction>
 
 class KrJob;
+class QComboBox;
 class PaneroJobWindow;
 class PaneroJobsAction;
 
@@ -73,6 +74,10 @@ public:
     QAction *undoAction() const { return m_undoAction; }
     /// Panero: the jobs button for the main toolbar (progress ring, job list)
     QAction *jobsAction() const;
+    QComboBox *activityFilter() const { return m_activityFilter; }
+    QAction *activityAnchor() const { return m_noJobsAction; }
+    QMenu *activityRecentMenu() const { return m_recentMenu; }
+    void setCloudActivityCount(int count);
 
     /** Wait for all jobs to terminate (blocking!).
      *
@@ -130,11 +135,13 @@ private:
     QAction *m_undoAction;
 
     PaneroJobsAction *m_jobsAction;
+    QComboBox *m_activityFilter;
     QAction *m_noJobsAction;
     QAction *m_pauseAllAction;
     QMenu *m_recentMenu;
     QHash<KrJob *, QAction *> m_jobActions;
     QHash<KrJob *, QPointer<PaneroJobWindow>> m_windows;
+    int m_cloudActivityCount = 0;
 
     QMessageBox *m_messageBox;
     bool m_autoCloseMessageBox;

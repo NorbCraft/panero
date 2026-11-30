@@ -128,7 +128,7 @@ shot auto-jobs-menu
 xdotool key Escape
 BX=$((X + ${PANERO_JOBS_BUTTON_X:-1159}))
 xdotool mousemove "$BX" $((Y+27)) click 1; sleep .3
-xdotool mousemove $((BX-110)) $((Y+60)) click 1; sleep .3
+xdotool mousemove $((BX-110)) $((Y+96)) click 1; sleep .3
 "$ROOT/dev/scripts/xfocus-top.sh" "Copying many"; xdotool key alt+p; sleep 1.5
 check "progress window shown on demand for a long copy" viewable "Copying many"
 shot progress-window-paused
@@ -141,7 +141,7 @@ convert "$SHOTS/jobs-button.png" -crop 460x60+$((X+900))+$((Y)) "$SHOTS/jobs-but
 xdotool mousemove "$BX" $((Y+27)) click 1; sleep 1.2
 shot jobs-menu
 # first entry: the job's description label (a click shows the window)
-xdotool mousemove $((BX-110)) $((Y+60)) click 1; sleep 1.5
+xdotool mousemove $((BX-110)) $((Y+96)) click 1; sleep 1.5
 check "jobs menu entry reopened the progress window" viewable "Copying many"
 shot progress-window-reopened
 "$ROOT/dev/scripts/xfocus-top.sh" "Copying many"; xdotool key alt+r; sleep 0.5; k Escape; sleep 0.5
