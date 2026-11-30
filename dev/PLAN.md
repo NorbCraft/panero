@@ -492,11 +492,12 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
       multiple tabs. Keep the path row's new-tab button available. Slim the
       totals bar.
 - [ ] Make the last breadcrumb and trailing area edit the path.
-      Keep the right Pinned Folders menu and remove the left Places menu,
+- [x] Keep the right Pinned Folders menu and remove the left Places menu,
       Up, Root and Folder History buttons from the path row.
-- [ ] Match the folder tree's background to the file list's normal row.
+- [x] Match the folder tree's background to the file list's normal row.
       Update hidden folders immediately from the toolbar's Show Hidden Files
       action and remove the tree's separate hidden-folder control.
+- [ ] Retest the hidden-folder toggle on an already expanded cloud tree.
 - [ ] Update the older GUI look test's single-tab assumptions and coordinates
       for the new path row before building the next candidate.
 - [ ] Preserve the selected folder artwork under thumbnail overlays. Load

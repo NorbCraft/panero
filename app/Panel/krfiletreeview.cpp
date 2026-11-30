@@ -11,6 +11,7 @@
 #include "panelfunc.h"
 
 #include "../defaults.h"
+#include "../kractions.h"
 #include "../krglobal.h"
 #include "../icon.h"
 #include "../FileSystem/filesystemprovider.h"
@@ -31,6 +32,7 @@
 
 #include <KFileItemListProperties>
 #include <KJobWidgets>
+#include <KToggleAction>
 #include <KUrlMimeData>
 
 #include <KI18n/KLocalizedString>
@@ -174,6 +176,15 @@ KrFileTreeView::KrFileTreeView(QWidget *parent)
     mProxyModel->setSourceModel(mSourceModel);
     setModel(mProxyModel);
 
+    KDirLister *dirLister = mSourceModel->dirLister();
+    dirLister->setShowingDotFiles(KConfigGroup(krConfig, "Look&Feel").readEntry("Show Hidden", _ShowHidden));
+    if (KrActions::actToggleHidden) {
+        connect(KrActions::actToggleHidden, &QAction::toggled, this, [dirLister](bool show) {
+            dirLister->setShowingDotFiles(show);
+            dirLister->emitChanges();
+        });
+    }
+
     mFilePlacesModel = new KFilePlacesModel(this);
 
     setItemDelegate(new TreeItemDelegate(this));
@@ -308,10 +319,6 @@ void KrFileTreeView::showHeaderContextMenu()
     detailAction->setCheckable(true);
     detailAction->setChecked(!briefMode());
     detailAction->setToolTip(i18n("Show columns with details"));
-    QAction *showHiddenAction = popup.addAction(i18n("Show Hidden Folders"));
-    showHiddenAction->setCheckable(true);
-    showHiddenAction->setChecked(mSourceModel->dirLister()->showingDotFiles());
-    showHiddenAction->setToolTip(i18n("Show folders starting with a dot"));
 
     popup.addSeparator();
     auto *rootActionGroup = new QActionGroup(this);
@@ -338,10 +345,6 @@ void KrFileTreeView::showHeaderContextMenu()
     QAction *triggeredAction = popup.exec(QCursor::pos());
     if (triggeredAction == detailAction) {
         setBriefMode(!detailAction->isChecked());
-    } else if (triggeredAction == showHiddenAction) {
-        KDirLister *dirLister = mSourceModel->dirLister();
-        dirLister->setShowingDotFiles(showHiddenAction->isChecked());
-        dirLister->emitChanges();
     } else if (triggeredAction && triggeredAction->actionGroup() == rootActionGroup) {
         setTree(startFromCurrentAction->isChecked(), startFromPlaceAction->isChecked());
     }
@@ -494,7 +497,6 @@ void KrFileTreeView::saveSettings(KConfigGroup cfg) const
 {
     KConfigGroup group = KConfigGroup(&cfg, "TreeView");
     group.writeEntry("BriefMode", briefMode());
-    group.writeEntry("ShowHiddenFolders", mSourceModel->dirLister()->showingDotFiles());
     group.writeEntry("StartFromCurrent", mStartTreeFromCurrent);
     group.writeEntry("StartFromPlace", mStartTreeFromPlace);
 }
@@ -503,7 +505,6 @@ void KrFileTreeView::restoreSettings(const KConfigGroup &cfg)
 {
     const KConfigGroup group = KConfigGroup(&cfg, "TreeView");
     setBriefMode(group.readEntry("BriefMode", true));
-    mSourceModel->dirLister()->setShowingDotFiles(group.readEntry("ShowHiddenFolders", false));
     setTree(group.readEntry("StartFromCurrent", false),
                 group.readEntry("StartFromPlace", false));
 }

@@ -945,3 +945,12 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   and hides again upon closing the second tab. The older GUI look test
   still assumes visible single-tab strips and needs path-row coordinates
   updated as part of the next pass. No package was produced for this checkpoint.
+
+- Started the navigation pass. Hidden folders now use the main Hidden Files
+  action and immediately reapply the directory lister's filter. The folder
+  tree uses the normal row background. The left Places button and the Up,
+  Root and Folder History controls are hidden from the path row.
+- The navigation build and all four isolated GUI checks passed. In a
+  disposable Home tree, the hidden folder disappeared and reappeared on
+  successive Hidden Files toggles while the selected folder stayed put.
+  The cloud-tree variant and current-crumb click still need a test.

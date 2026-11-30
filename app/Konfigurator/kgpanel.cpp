@@ -570,11 +570,10 @@ void KgPanel::setupButtonsTab()
         {"Look&Feel",  "Media Button Visible",  true,    i18n("Show Media Button"), true ,  i18n("The media button will be visible.") },
         {"Look&Feel",  "Back Button Visible",  false,      i18n("Show Back Button"),     true ,  "Goes back in history." },
         {"Look&Feel",  "Forward Button Visible",  false,   i18n("Show Forward Button"),     true ,  "Goes forward in history." },
-        {"Look&Feel",  "History Button Visible",  true,    i18n("Show History Button"), true ,  i18n("The history button will be visible.") },
         {"Look&Feel",  "Bookmarks Button Visible",  true,    i18n("Show Bookmarks Button"), true ,  i18n("The bookmarks button will be visible.") },
         {"Look&Feel", "Panel Toolbar visible", _PanelToolBar, i18n("Show Panel Toolbar"), true,   i18n("The panel toolbar will be visible.") },
     };
-    buttonsCheckboxes = createCheckBoxGroup(1, 0, buttonsParams, 7/*count*/, tab, PAGE_PANELTOOLBAR);
+    buttonsCheckboxes = createCheckBoxGroup(1, 0, buttonsParams, sizeof(buttonsParams) / sizeof(*buttonsParams), tab, PAGE_PANELTOOLBAR);
     connect(buttonsCheckboxes->find("Panel Toolbar visible"), &KonfiguratorCheckBox::stateChanged, this, &KgPanel::slotEnablePanelToolbar);
     tabLayout->addWidget(buttonsCheckboxes, 0, Qt::Alignment());
     // Panero: the drive list button is set with the drive buttons
@@ -586,9 +585,7 @@ void KgPanel::setupButtonsTab()
     KONFIGURATOR_CHECKBOX_PARAM panelToolbarButtonsParams[] = {
         //   cfg_class    cfg_name                default             text                       restart tooltip
         {"Look&Feel",  "Equal Button Visible", _cdOther,   i18n("Equal button (=)"), true ,  i18n("Changes the panel folder to the other panel folder.") },
-        {"Look&Feel",  "Up Button Visible",    _cdUp,      i18n("Up button (..)"),  true ,  i18n("Changes the panel folder to the parent folder.") },
         {"Look&Feel",  "Home Button Visible",  _cdHome,    i18n("Home button (~)"), true ,  i18n("Changes the panel folder to the home folder.") },
-        {"Look&Feel",  "Root Button Visible",  _cdRoot,    i18n("Root button (/)"), true ,  i18n("Changes the panel folder to the root folder.") },
         {"Look&Feel",  "SyncBrowse Button Visible",  _syncBrowseButton,    i18n("Toggle-button for sync-browsing"), true ,  i18n("Each folder change in the panel is also performed in the other panel.") },
     };
     panelToolbarButtonsCheckboxes = createCheckBoxGroup(1, 0, panelToolbarButtonsParams,
@@ -854,9 +851,7 @@ void KgPanel::slotRemoveMountpoint() {
 void KgPanel::slotEnablePanelToolbar()
 {
     bool enableTB = buttonsCheckboxes->find("Panel Toolbar visible")->isChecked();
-    panelToolbarButtonsCheckboxes->find("Root Button Visible")->setEnabled(enableTB);
     panelToolbarButtonsCheckboxes->find("Home Button Visible")->setEnabled(enableTB);
-    panelToolbarButtonsCheckboxes->find("Up Button Visible")->setEnabled(enableTB);
     panelToolbarButtonsCheckboxes->find("Equal Button Visible")->setEnabled(enableTB);
     panelToolbarButtonsCheckboxes->find("SyncBrowse Button Visible")->setEnabled(enableTB);
 }

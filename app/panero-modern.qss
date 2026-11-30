@@ -54,7 +54,8 @@ KFnKeys QPushButton { border: none; border-radius: 7px; padding: 5px 2px; backgr
 KFnKeys QPushButton:hover { background: palette(base); }
 
 /* sidebar: lists on the window background, rounded selection */
-#panero_navigation_dock QListWidget, #panero_navigation_dock KrFileTreeView { border: none; background: palette(window); }
+#panero_navigation_dock QListWidget { border: none; background: palette(window); }
+#panero_navigation_dock KrFileTreeView { border: none; background: palette(base); }
 #panero_navigation_dock QListWidget::item, #panero_navigation_dock KrFileTreeView::item { border-radius: 7px; }
 #panero_navigation_dock QListWidget::item:selected, #panero_navigation_dock KrFileTreeView::item:selected {
     background: palette(highlight); color: palette(highlighted-text);

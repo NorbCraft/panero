@@ -245,6 +245,7 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
 
     // url input field
     urlNavigator = new KUrlNavigator(new KFilePlacesModel(this), QUrl(), this);
+    urlNavigator->setPlacesSelectorVisible(false);
     urlNavigator->setWhatsThis(i18n("Name of folder where you are. You can also "
                                     "enter name of desired location to move there. "
                                     "Use of Net protocols like ftp or fish is possible."));
@@ -739,20 +740,18 @@ void ListPanel::setButtons()
     mediaButton->setVisible(group.readEntry("Media Button Visible", true));
     backButton->setVisible(group.readEntry("Back Button Visible", false));
     forwardButton->setVisible(group.readEntry("Forward Button Visible", false));
-    historyButton->setVisible(group.readEntry("History Button Visible", true));
+    historyButton->hide();
     bookmarksButton->setVisible(group.readEntry("Bookmarks Button Visible", true));
     otherPanelButton->setVisible(group.readEntry("Other Panel Button Visible", true));
+    cdRootButton->hide();
+    cdUpButton->hide();
 
     if (group.readEntry("Panel Toolbar visible", _PanelToolBar)) {
-        cdRootButton->setVisible(group.readEntry("Root Button Visible", _cdRoot));
         cdHomeButton->setVisible(group.readEntry("Home Button Visible", _cdHome));
-        cdUpButton->setVisible(group.readEntry("Up Button Visible", _cdUp));
         cdOtherButton->setVisible(group.readEntry("Equal Button Visible", _cdOther));
         syncBrowseButton->setVisible(group.readEntry("SyncBrowse Button Visible", _syncBrowseButton));
     } else {
-        cdRootButton->hide();
         cdHomeButton->hide();
-        cdUpButton->hide();
         cdOtherButton->hide();
         syncBrowseButton->hide();
     }

@@ -710,30 +710,24 @@ QMenu *PaneroNavigationDock::createTreeOptionsMenu(QWidget *parent)
         a->setCheckable(true);
         group->addAction(a);
     }
-    menu->addSeparator();
-    QAction *hidden = menu->addAction(i18n("Show Hidden Folders"));
-    hidden->setCheckable(true);
     menu->setToolTipsVisible(true);
 
-    connect(menu, &QMenu::aboutToShow, this, [this, home, root, hidden]() {
+    connect(menu, &QMenu::aboutToShow, this, [this, home, root]() {
         const KConfigGroup g = treeConfig();
         const bool fromRoot = !g.readEntry("StartFromPlace", true) && !g.readEntry("StartFromCurrent", false);
         root->setChecked(fromRoot);
         home->setChecked(!fromRoot);
-        hidden->setChecked(g.readEntry("ShowHiddenFolders", false));
     });
-    auto apply = [this, root, hidden]() {
+    auto apply = [this, root]() {
         KConfigGroup g = treeConfig();
         g.writeEntry("StartFromPlace", !root->isChecked());
         g.writeEntry("StartFromCurrent", false);
-        g.writeEntry("ShowHiddenFolders", hidden->isChecked());
         g.writeEntry("BriefMode", true);
         m_tree->restoreSettings(KConfigGroup(krConfig, "Panero Navigation Tree"));
         if (m_currentUrl.isValid())
             m_tree->setCurrentUrl(m_currentUrl);
     };
     connect(group, &QActionGroup::triggered, this, apply);
-    connect(hidden, &QAction::triggered, this, apply);
     return menu;
 }
 
