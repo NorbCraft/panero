@@ -503,7 +503,7 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Preserve the selected folder artwork under thumbnail overlays. Load
       cloud image thumbnails asynchronously in Thumbnail View.
 - [x] Build `panero_0.1.2~test.4-1_amd64.deb` and verify its copy in Downloads.
-- [~] Finish Ubuntu installation, upgrade, coexistence and removal checks
+- [x] Finish Ubuntu installation, upgrade, coexistence and removal checks
       for the exact test.4 package.
 - [ ] Owner retests the next candidate, including Google Drive sign-in and
       safe removal of a spare USB device. Resume photo-viewer work after

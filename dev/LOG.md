@@ -992,3 +992,7 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
 - Copied `panero_0.1.2~test.4-1_amd64.deb` to Downloads and verified it
   byte for byte. SHA-256
   `504b168ebd1ff39d70f7349b76e234f2e412b89335b2388ebfb34fb9f98571cf`.
+- All 114 Ubuntu package checks passed with zero failures or skips. Clean
+  installation, coexistence with Krusader, upgrade from test.3 with settings
+  preserved, removal and purge passed. The owner's manual check is the
+  remaining checkpoint for publication and photo-viewer work.
