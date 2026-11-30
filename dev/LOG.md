@@ -876,9 +876,39 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   toolbar icon size, path focus, slimmer status rows, drive properties,
   Jobs history, and slow Google mount handling. A synthetic rclone mount
   will check that upload completion comes from rclone's transfer result.
-- The staged build passed 17/17 CTest suites, the slow-path restart test
+- The staged build passed 17/17 CTest suites, the cloud restart test
   (5/5), and the isolated cloud window test. The test wrote a file to the
   FUSE cache, watched it queue and reach `Uploaded`, then verified the
   stand-in backend's contents. The path editor and toolbar sizing
   regression passed all three checks. Build the next candidate as
   `0.1.2~test.3-1`.
+
+## 2026-11-30 — 0.1.2 test.3 Linux candidate
+
+- Built from `7c74083bc`. GitHub Linux CI passed (run `46370235824`),
+  Ubuntu packaging passed all 16 CTest suites, and Lintian reported
+  no errors or warnings with the repository overrides.
+- The extracted package passed the path and toolbar checks (3/3),
+  the Jobs regression (16/16), Quick View including multi-page PDF
+  scrolling (36/36), and five cloud checks with a local rclone alias.
+  The cloud checks verified the backend's uploaded contents and a
+  completed Make Available Offline download. The first Jobs run hit
+  the edge of the menu in the test harness. The script now clicks
+  inside the action and exits nonzero on failures.
+- A simulated Google Drive mount took 17.2 seconds and passed all
+  six tests, including restoration of the cloud tree. The private
+  mount namespace attempt rejected FUSE. The successful run used a
+  local development binary with a disposable rclone fixture. Actual
+  Google Drive connectivity is pending the owner's retest.
+- In a private GNOME Wayland session Panero selected the GNOME
+  decoration, and two title-bar double-clicks issued maximize and
+  restore requests. Real USB removal awaits the owner's retest.
+- The exact package passed all 114 Ubuntu package checks with zero
+  failures, exceptions or skips. Clean installation, coexistence with
+  Krusader, upgrade from test.2 with settings preserved, removal and
+  purge all passed. The qt5ct appearance checks passed 3/3.
+- Copied `panero_0.1.2~test.3-1_amd64.deb` to Downloads and verified
+  byte-for-byte equality. SHA-256
+  `e47c060840351da2aeef478eaee7ddfca03879929394ed92c2722ef3bc4a32d6`.
+  The package version identifies test.3. The About dialog still says
+  0.1.1 during the test round. The photo-viewer checkpoint is pending.

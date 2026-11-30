@@ -41,7 +41,7 @@ check() { # name, command...
 }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-jobs-XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
@@ -135,7 +135,7 @@ BX=$((X + ${PANERO_JOBS_BUTTON_X:-1121}))
 xdotool mousemove "$BX" $((Y+27)) click 1; sleep 1.2
 shot jobs-menu
 # first entry: the job's description label (a click shows the window)
-xdotool mousemove $((BX-150)) $((Y+60)) click 1; sleep 1.5
+xdotool mousemove $((BX-110)) $((Y+60)) click 1; sleep 1.5
 check "jobs menu entry reopened the progress window" viewable "Copying many"
 shot progress-window-reopened
 "$ROOT/dev/scripts/xfocus-top.sh" "Copying many"; xdotool key alt+r; sleep 0.5; k Escape; sleep 0.5
@@ -153,3 +153,4 @@ kill $APID 2>/dev/null; sleep 1; kill $XPID 2>/dev/null
 rm -rf "$XDG_RUNTIME_DIR" "$OPS"
 echo "notices:"; cat "$NOTES"
 echo "RESULT: $PASS passed, $FAIL failed (log $LOG, screenshots $SHOTS)" | tee -a "$LOG"
+[[ $FAIL == 0 ]]

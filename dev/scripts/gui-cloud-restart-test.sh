@@ -28,6 +28,9 @@ LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local
+if [[ -n ${PANERO_TEST_MIN_CLOUD_MOUNT_MS:-} ]]; then
+    export PANERO_CLOUD_TRACE=1
+fi
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 MNT="$XDG_RUNTIME_DIR/panero-cloud/TestDrive"
 CFG="$XDG_CONFIG_HOME/panerorc"
@@ -44,10 +47,14 @@ dbus-run-session -- bash -c '
   printf "%s" "panero-test-keyring" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
   gnome-keyring-daemon --start --components=secrets >/dev/null
   exec "$0"' "$STAGE/usr/bin/panero" >"$DEVHOME/run.log" 2>&1 & APID=$!
-for i in $(seq 1 40); do mountpoint -q "$MNT" && break; sleep 0.5; done
+for i in $(seq 1 60); do mountpoint -q "$MNT" && break; sleep 0.5; done
 sleep 4
 shot 01-after-start
 check "Panero connected the drive by itself" mountpoint -q "$MNT"
+if [[ -n ${PANERO_TEST_MIN_CLOUD_MOUNT_MS:-} ]]; then
+    check "drive mounted after the old deadline" awk -v minimum="$PANERO_TEST_MIN_CLOUD_MOUNT_MS" \
+        '/Panero cloud mount ready after/ && $6 >= minimum { ok=1 } END { exit !ok }' "$DEVHOME/run.log"
+fi
 check "no error pop-up" test -z "$(xdotool search --onlyvisible --name '^Error' 2>/dev/null)"
 MAIN=$(xdotool search --onlyvisible --class panero 2>/dev/null | while read w; do n=$(xdotool getwindowname $w); case "$n" in *Panero*) echo $w;; esac; done | head -1)
 # the window title names the active panel's folder: activate the left panel

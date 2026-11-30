@@ -463,17 +463,19 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Owner passed cloud tree restoration, drive button settings and PDF
       Quick View in test.2. The folder artwork differs between the tree and
       file panels. The owner prefers the panel artwork.
-- [ ] Align the folder tree and pinned folders with the panel artwork,
+- [x] Align the folder tree and pinned folders with the panel artwork,
       including Home. Restore toolbar icon size, add a thin window frame,
-      fix path edit focus, slim the totals bar and review the hover row.
-- [ ] Investigate Google Drive's slow connection and 15-second mount
-      deadline. Check Properties, Safe Remove and the disk editor entry
-      on eligible drive buttons.
+      fix path edit focus, slim the totals bar and hide the hover row by default.
+- [x] Extend Google Drive's cancellable mount wait and report slow connections.
+      Add drive properties and improve errors from safe removal. Keep the
+      existing disk editor entry for eligible drives.
 - [x] Owner approved the Cloud Transfers and Jobs proposal and confirmed
       that folder surfaces should use the file panel's Home artwork.
 - [x] Owner approved the GNOME-style Wayland title-bar proposal and the
       follow-up implementation.
-- [~] Implement Cloud Transfers, Jobs history and the approved desktop fixes.
-      Verify them in isolated Linux tests before building the next candidate.
-- [ ] Build a follow-up Linux package for the owner. Resume photo-viewer
-      work after the owner's retest. Publication awaits owner approval.
+- [x] Implement Cloud Transfers, Jobs history and the approved desktop fixes.
+      Verify them in isolated Linux tests and check the candidate package.
+- [x] Build `panero_0.1.2~test.3-1_amd64.deb` and verify the copy in Downloads.
+- [ ] Owner retests the candidate, including Google Drive sign-in and safe
+      removal of a spare USB device. Resume photo-viewer work after the
+      owner's confirmation. Publication awaits owner approval.
