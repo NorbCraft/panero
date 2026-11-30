@@ -9,10 +9,10 @@ stage="${PANERO_TEST_STAGE:-$build/stage}"
 [ -x "$stage/usr/bin/panero" ] || { echo "Stage the app in $stage first." >&2; exit 2; }
 
 profile=$(mktemp -d /tmp/panero-viewer-panel.XXXXXX)
-trap 'rm -rf "$profile"' EXIT
+trap 'chmod u+w "$profile/blocked" 2>/dev/null || true; rm -rf "$profile"' EXIT
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 chmod 700 "$profile"
-mkdir -p "$profile"/{data,cache,left,right,multiframe}
+mkdir -p "$profile"/{data,cache,left,right,multiframe,single,blocked,panero-cloud/fixture}
 kwriteconfig5 --file "$profile/config/panerorc" --group Advanced --key "Confirm Delete" true
 for color in red green blue; do
     convert -size 500x300 "xc:$color" "$profile/left/$color.png"
@@ -23,6 +23,9 @@ done
 printf 'plain text\n' >"$profile/left/note.txt"
 convert -delay 40 -size 160x120 xc:red xc:blue -loop 0 "$profile/multiframe/animated.gif"
 convert -size 160x120 xc:green xc:yellow "$profile/multiframe/pages.tiff"
+cp "$profile/left/blue.png" "$profile/single/last.png"
+cp "$profile/left/blue.png" "$profile/blocked/locked.png"
+cp "$profile/left/blue.png" "$profile/panero-cloud/fixture/remote.png"
 export HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data"
 export XDG_CACHE_HOME="$profile/cache" XDG_RUNTIME_DIR="$profile"
 export XDG_DATA_DIRS="$stage/usr/share:/usr/local/share:/usr/share"
@@ -221,4 +224,69 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     done
     [[ -f "$profile/right/blue.png" && ! -e "$profile/right/green.png" && ! -e "$profile/right/red.png" ]]
     echo "PASS  The viewer mark survives closing and is used by file-manager copy"
+
+    left_folder() {
+        focus "$main"
+        key Escape
+        xdotool mousemove "$((X+490))" "$((Y+175))" click 1 >/dev/null
+        key ctrl+l
+        xdotool type --clearmodifiers "$1" >/dev/null
+        key Return
+        sleep .6
+        key Home Down F3
+    }
+
+    left_folder "$profile/single"
+    viewer=$(photo last)
+    focus "$viewer"
+    key Delete
+    prompt=$(wait_window "^Warning$")
+    focus "$prompt"
+    key Return
+    for _ in $(seq 1 32); do
+        [[ ! -e "$profile/single/last.png" ]] && break
+        sleep .15
+    done
+    [[ ! -e "$profile/single/last.png" ]]
+    sleep .5
+    ! xdotool search --onlyvisible --name "^last\.png .*Panero Image Viewer$" >/dev/null 2>&1
+    echo "PASS  Trashing the last photo closes the empty viewer"
+
+    left_folder "$profile/blocked"
+    viewer=$(photo locked)
+    chmod a-w "$profile/blocked"
+    focus "$viewer"
+    key Insert Delete
+    prompt=$(wait_window "^Warning$")
+    focus "$prompt"
+    key Return
+    sleep 1
+    [[ -f "$profile/blocked/locked.png" ]]
+    photo locked >/dev/null
+    chmod u+w "$profile/blocked"
+    echo "PASS  A failed Trash job leaves the photo in the viewer"
+    focus "$viewer"
+    key Escape
+
+    left_folder "$profile/panero-cloud/fixture"
+    viewer=$(photo remote)
+    focus "$viewer"
+    key Delete
+    prompt=$(wait_window "^Delete Photo$")
+    focus "$prompt"
+    key Return
+    [[ -f "$profile/panero-cloud/fixture/remote.png" ]]
+    photo remote >/dev/null
+    echo "PASS  Permanent deletion on a slow path defaults to Cancel"
+    focus "$viewer"
+    key i
+    ! xdotool search --onlyvisible --name "^Image Properties$" >/dev/null 2>&1
+    key Return
+    sleep .5
+    key i
+    info=$(wait_window "^Image Properties$")
+    import -window "$info" "$build/imageviewer-properties.png"
+    focus "$info"
+    key Escape
+    echo "PASS  Image Properties opens only after the remote photo is explicitly loaded"
 ' bash "$root" "$build" "$profile" "$stage"

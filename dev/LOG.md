@@ -1154,3 +1154,13 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   applied in the viewer drive the panel's copy selection. Cancelling Trash
   leaves the session unchanged, accepting moves only the displayed photo,
   and the file manager Undo restores it.
+- The final marks and Trash checks also passed for a failed operation, the
+  final photo and a slow path where permanent deletion defaults to Cancel.
+  Set the X11 viewer class before the window is mapped so the window
+  manager sees the distinct class from the start.
+- Added asynchronous Image Properties and verified EXIF, IPTC, XMP and
+  ICC against known fixture values. The test originally set its temporary
+  runtime after the mount-path cache was initialized. Seeding it before
+  the first metadata read corrected the fixture. The viewer's Info action
+  stays unavailable until a remote image is explicitly loaded. The panel
+  test passed all 18 checks.

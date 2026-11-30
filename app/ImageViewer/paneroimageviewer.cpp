@@ -6,6 +6,7 @@
 
 #include "paneroimageviewer.h"
 #include "paneroimagecanvas.h"
+#include "paneroimageinfo.h"
 #include "panerothumbstrip.h"
 
 #include <KConfigGroup>
@@ -122,6 +123,8 @@ PaneroImageViewer::PaneroImageViewer(const QStringList &paths, int current)
     auto *spacer = new QWidget(m_toolbar);
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     m_toolbar->addWidget(spacer);
+    m_info = m_toolbar->addAction(QIcon::fromTheme(QStringLiteral("dialog-information")), i18n("Info"));
+    m_info->setShortcut(QKeySequence(Qt::Key_I));
     m_toolbar->addSeparator();
     m_delete = m_toolbar->addAction(QIcon::fromTheme(QStringLiteral("user-trash")), i18n("Delete"));
     m_delete->setShortcut(QKeySequence(Qt::Key_Delete));
@@ -157,6 +160,10 @@ PaneroImageViewer::PaneroImageViewer(const QStringList &paths, int current)
     connect(m_previous, &QAction::triggered, this, [this]() { browse(-1); });
     connect(m_next, &QAction::triggered, this, [this]() { browse(1); });
     connect(m_mark, &QAction::triggered, this, [this]() { toggleMark(m_current); });
+    connect(m_info, &QAction::triggered, this, [this]() {
+        if (m_current >= 0 && m_originalSize.isValid())
+            openPaneroImageInfo(m_paths.at(m_current), m_allowSlowRead, this);
+    });
     connect(m_delete, &QAction::triggered, this, [this]() {
         if (m_current < 0 || !m_pendingDelete.isEmpty())
             return;
@@ -215,8 +222,6 @@ void PaneroImageViewer::showViewer()
     const QString previousDesktopId = QGuiApplication::desktopFileName();
     QGuiApplication::setDesktopFileName(QLatin1String(viewerDesktopId));
     winId();
-    show();
-    QGuiApplication::setDesktopFileName(previousDesktopId);
 #ifdef PANERO_HAVE_VIEWER_XCB
     if (QGuiApplication::platformName() == QLatin1String("xcb")) {
         QGuiApplication::sync();
@@ -238,6 +243,8 @@ void PaneroImageViewer::showViewer()
         xcb_disconnect(connection);
     }
 #endif
+    show();
+    QGuiApplication::setDesktopFileName(previousDesktopId);
 }
 
 void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
@@ -284,6 +291,7 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
     if (frame.status == PaneroImageFrame::Status::Ready) {
         m_originalSize = frame.originalSize;
         m_loadedSize = frame.image.size();
+        updateFileActions();
         m_pageLabel->parentWidget()->setVisible(frame.pageCount > 1);
         m_pageLabel->setText(i18n("Page %1 of %2", m_page + 1, frame.pageCount));
         m_previousPage->setEnabled(m_page > 0);
@@ -379,6 +387,7 @@ void PaneroImageViewer::updateFileActions()
     m_mark->setEnabled(m_current >= 0);
     m_mark->setChecked(m_current >= 0 && m_marked.contains(m_paths.at(m_current)));
     m_delete->setEnabled(m_current >= 0 && m_pendingDelete.isEmpty());
+    m_info->setEnabled(m_current >= 0 && m_originalSize.isValid());
 }
 
 void PaneroImageViewer::finishDelete(const QString &path, bool removed)

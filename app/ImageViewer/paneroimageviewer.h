@@ -74,6 +74,7 @@ private:
     QAction *m_thumbnails = nullptr;
     QAction *m_mark = nullptr;
     QAction *m_delete = nullptr;
+    QAction *m_info = nullptr;
     QToolButton *m_previousPage = nullptr;
     QToolButton *m_nextPage = nullptr;
     QLabel *m_pageLabel = nullptr;

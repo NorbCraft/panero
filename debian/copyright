@@ -14,7 +14,7 @@ Comment: Panero is an independent fork of Krusader. It is not affiliated with
  /usr/share/doc/panero/LICENSING.md(.gz); the license texts used by the
  source tree are installed in /usr/share/doc/panero/LICENSES/.
  .
- All runtime libraries (Qt 5, KDE Frameworks 5, glibc, zlib, libacl, ...) come
+ All runtime libraries (Qt 5, KDE Frameworks 5, Exiv2, glibc, zlib, libacl, ...) come
  from separate Ubuntu packages and are not included in this package.
 
 Files: *

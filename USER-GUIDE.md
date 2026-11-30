@@ -188,6 +188,20 @@ Multi Rename). The patterns are Total Commander's:
 - With **KRename** installed, *Open in KRename* hands the files over for its
   extras (photo, music and PDF data, copy or move while renaming).
 
+## Image Viewer
+
+Press **F3**, **Enter**, or double-click a supported image to open it in a
+separate window. The viewer follows the panel's current sort and filter.
+Use the arrows or wheel to browse, or use **Space** and **Backspace** to
+wrap around the ends of the list. **F11** toggles full screen. **Esc** exits
+full screen or returns to the last photo in its panel.
+
+Use **Insert** or **Mark** to mark photos for file-manager operations.
+**Delete** acts on the displayed photo. The file manager's **Ctrl+Z**
+restores a photo moved to the Trash. **I** opens Image Properties with
+the metadata available for the photo. To read a remote photo, press
+**Enter** or click **Load image**.
+
 ## Views
 
 - **Details**: sortable columns; the **Ext** column shows extensions

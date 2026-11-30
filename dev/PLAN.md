@@ -437,10 +437,10 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
       GIF playback and TIFF page navigation pass. Touch and trackpad
       handling are implemented. Return after closing the source tab passes.
       Verify tab reordering and live Wayland taskbar behavior.
-- [~] M2 Marks and Trash. Panel sync, cancel, single-photo deletion and
-      Undo pass. Verify the last-photo and failed/no-Trash cases.
-- [ ] M3 Info and metadata (Exiv2).
-- [ ] M8 Date Taken column (branch feature/date-taken).
+- [x] M2 Marks and Trash. Panel sync, cancel, failed deletion,
+      permanent-delete default, last-photo handling and Undo pass.
+- [x] M3 Info and metadata (Exiv2). Metadata fixture and remote permission tests pass.
+- [~] M8 Date Taken column (branch feature/date-taken).
 - [ ] M9a Packaging; "Open with" desktop entry; release 0.2.0.
 - [ ] M4 Editor: Tone.
 - [ ] M5 Crop & Rotate (M5b Fixed Size with upscaling).
