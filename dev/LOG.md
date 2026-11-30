@@ -846,3 +846,23 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   choosing the recovery path.
 - Discuss the proposal first. The owner wants to retest the follow-up
   package before continuing the viewer.
+
+## 2026-11-30 — Follow-up approved, title-bar proposal requested
+
+- The owner approved the Cloud Transfers, Jobs and other proposed UI
+  changes. For Home, the file panel's existing Home-folder artwork is
+  the reference for the tree, pins and other folder surfaces. The
+  toolbar Home action keeps its own artwork.
+- The owner reports a slow Google Drive connection and suspects the
+  timeout. Panero has a 15-second mount deadline. Earlier Google folder
+  reads took 17–35 seconds, so slow startup is plausible. Separate mount
+  time from initial listing, report a specific rclone failure if one is
+  available, and test a longer cancellable wait for a slow connection.
+- The owner requested a title-bar proposal before implementation. The
+  current Zorin Wayland session advertises neither server decoration
+  protocol used by Qt 5. GNOME is set to toggle maximize on double-click.
+  Panero loads Qt 5's Bradient decoration, whose title area starts a
+  move and has no double-click handler. Propose testing the distro's
+  GNOME-style Qt 5 decoration for Panero on this desktop. Keep the thin
+  in-window border separate. XWayland is an alternative for a title bar
+  drawn by the desktop.

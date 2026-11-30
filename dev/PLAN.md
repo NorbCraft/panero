@@ -466,8 +466,12 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [ ] Align the folder tree and pinned folders with the panel artwork,
       including Home. Restore toolbar icon size, add a thin window frame,
       fix path edit focus, slim the totals bar and review the hover row.
-- [ ] Investigate Google Drive and check Properties, Safe Remove and
-      the disk editor entry on eligible drive buttons.
-- [ ] Confirm the cloud transfer and Jobs proposal, then implement it.
+- [ ] Investigate Google Drive's slow connection and 15-second mount
+      deadline. Check Properties, Safe Remove and the disk editor entry
+      on eligible drive buttons.
+- [x] Owner approved the Cloud Transfers and Jobs proposal and confirmed
+      that folder surfaces should use the file panel's Home artwork.
+- [ ] Review the title-bar proposal with the owner before implementing the
+      follow-up. Then implement the approved Cloud Transfers and Jobs work.
 - [ ] Build a follow-up Linux package for the owner. Resume photo-viewer
       work after the owner's retest. Publication awaits owner approval.
