@@ -1144,6 +1144,7 @@ void PaneroCloud::mount(const Entry &e)
     auto *m = new Mount;
     m->dir = dir;
     m->started = QDateTime::currentMSecsSinceEpoch();
+    m->timeoutMs = m_mountTimeoutMs > 0 ? m_mountTimeoutMs : (e.rcloneType == QLatin1String("drive") ? 60000 : 15000);
     m->process = new ChildProcess(this);
     m->poll = new QTimer(this);
     m->poll->setInterval(POLL_INTERVAL_MS);
@@ -1235,27 +1236,83 @@ void PaneroCloud::pollMount(const QString &id)
     if (isMountPoint(m->dir)) {
         m->mounted = true;
         m->poll->stop();
+        if (qEnvironmentVariableIsSet("PANERO_CLOUD_TRACE"))
+            qInfo() << "Panero cloud mount ready after" << QDateTime::currentMSecsSinceEpoch() - m->started << "ms";
         rebuildEntries();
         addPlace(id);
         readTree(id);
         emit mounted(id, QUrl::fromLocalFile(m->dir));
         return;
     }
-    if (QDateTime::currentMSecsSinceEpoch() - m->started > m_mountTimeoutMs) {
-        m->poll->stop();
-        m->stopping = true;
+    const qint64 elapsed = QDateTime::currentMSecsSinceEpoch() - m->started;
+    if (elapsed >= m->timeoutMs) {
         QString message = i18n("The cloud drive did not respond in time.");
         const QString details = PaneroCloudUtils::rcloneErrorSummary(m->stderrTail.join(QLatin1Char('\n')));
         if (!details.isEmpty())
             message += QLatin1String("\n\n") + details;
-        m->process->terminate();
-        if (!m->process->waitForFinished(3000))
-            m->process->kill();
-        // finished() may already have cleaned up
-        if (m_mounts.value(id) == m)
-            finishMount(id);
-        emit mountFailed(id, message);
+        stopConnecting(id, message);
+    } else if (elapsed >= 15000 && !m->slowNoticeSent) {
+        m->slowNoticeSent = true;
+        emit mountTakingLonger(id);
     }
+}
+
+void PaneroCloud::readTransferStatus(const QString &id, QObject *context,
+                                     const std::function<void(const QJsonObject &)> &done) const
+{
+    const Mount *m = m_mounts.value(id);
+    if (!isMounted(id) || !m->rc.isValid()) {
+        done({});
+        return;
+    }
+    struct Response {
+        QJsonObject values;
+        int remaining = 3;
+        bool failed = false;
+    };
+    const auto response = std::make_shared<Response>();
+    const QPointer<QProcess> process(m->process);
+    const QString cache = PaneroRclone::cacheDir(id.mid(7)) + QStringLiteral("/vfs/");
+    response->values.insert(QStringLiteral("cache"), cache);
+    const QStringList methods{QStringLiteral("vfs/queue"), QStringLiteral("core/stats"), QStringLiteral("core/transferred")};
+    for (const QString &method : methods) {
+        PaneroRc::call(m->rc, method, {}, context, [this, id, method, process, response, done](int status, const QJsonObject &body) {
+            response->failed = response->failed || status != 200;
+            response->values.insert(method, body);
+            if (--response->remaining == 0) {
+                const Mount *current = m_mounts.value(id);
+                if (response->failed || !process || !current || current->process != process || !isMounted(id))
+                    done({});
+                else
+                    done(response->values);
+            }
+        }, 2500);
+    }
+}
+
+void PaneroCloud::cancelMount(const QString &id)
+{
+    stopConnecting(id, i18n("Cancelled."));
+}
+
+void PaneroCloud::stopConnecting(const QString &id, const QString &message)
+{
+    Mount *m = m_mounts.value(id);
+    if (!m || m->mounted || m->stopping)
+        return;
+    m->poll->stop();
+    m->stopping = true;
+    m->stopMessage = message;
+    auto *process = m->process;
+    if (process->state() == QProcess::NotRunning) {
+        mountProcessFinished(id, process->exitCode());
+        return;
+    }
+    QTimer::singleShot(3000, process, [process]() {
+        if (process->state() != QProcess::NotRunning)
+            process->kill();
+    });
+    process->terminate();
 }
 
 void PaneroCloud::mountProcessFinished(const QString &id, int exitCode)
@@ -1271,10 +1328,13 @@ void PaneroCloud::mountProcessFinished(const QString &id, int exitCode)
         if (message.isEmpty())
             message = exitCode == -1 ? i18n("rclone could not be started.") : i18n("rclone ended unexpectedly (exit code %1).", exitCode);
     }
-    if (stopping && !wasMounted)
-        return; // pollMount() timeout path handles it
+    if (stopping && !wasMounted) {
+        message = m->stopMessage;
+        if (message.isEmpty())
+            return; // synchronous unmount is already cleaning up
+    }
     finishMount(id);
-    if (!stopping && !wasMounted)
+    if (!wasMounted)
         emit mountFailed(id, message);
     else if (wasMounted)
         emit unmounted(id);

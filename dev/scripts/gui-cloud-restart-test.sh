@@ -5,7 +5,7 @@
 # Window test (Xvfb, temporary HOME, a local folder as the "cloud" through an
 # rclone alias): Panero starts with a panel on a folder of a cloud drive that is
 # not connected (as after closing Panero with a cloud folder open). Panero must
-# connect the drive and show the folder, without an error (D-024).
+# connect the drive and show the folder and its tree, without an error.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-cloud-restart"
@@ -13,7 +13,7 @@ rm -rf "$PANERO_DEV_HOME"; "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
 DEVHOME="$PANERO_DEV_HOME"
 DATA="$ROOT/build/dev-cloud-restart-data"
 SHOTS="$ROOT/build/cloud-restart-shots"
-rm -rf "$DATA" "$SHOTS"; mkdir -p "$DATA/Documents" "$SHOTS"
+rm -rf "$DATA" "$SHOTS"; mkdir -p "$DATA/Documents" "$DATA/TreeReady" "$DATA/.TreeHidden" "$SHOTS"
 for f in Documents/report-2026.txt Documents/notes.txt; do head -c 1500 /dev/urandom > "$DATA/$f"; done
 mkdir -p "$DEVHOME/config/panero/cloud"; chmod 700 "$DEVHOME/config/panero/cloud"
 printf '[TestDrive]\ntype = alias\nremote = %s\n' "$DATA" > "$DEVHOME/config/panero/cloud/rclone.conf"
@@ -23,13 +23,22 @@ check() { local name="$1"; shift
   if "$@"; then echo "PASS  $name"; PASS=$((PASS+1)); else echo "FAIL  $name"; FAIL=$((FAIL+1)); fi; }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local
+if [[ -n ${PANERO_TEST_MIN_CLOUD_MOUNT_MS:-} ]]; then
+    export PANERO_CLOUD_TRACE=1
+fi
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 MNT="$XDG_RUNTIME_DIR/panero-cloud/TestDrive"
+CFG="$XDG_CONFIG_HOME/panerorc"
+kwriteconfig5 --file "$CFG" --group Startup --key 'Left Side Is Active' true
+kwriteconfig5 --file "$CFG" --group Startup --group 'Left Tab Bar' --key ActiveTab 0
+kwriteconfig5 --file "$CFG" --group Startup --group 'Left Tab Bar' --group Tabs --group Tab0 --key Url "file://$MNT/Documents"
+kwriteconfig5 --file "$CFG" --group 'Panero Navigation' --key Visible true
+kwriteconfig5 --file "$CFG" --group 'Look&Feel' --key 'Show Hidden' false
 check "the drive is not connected before the start" bash -c "! mountpoint -q '$MNT'"
 DISP=":$((80 + RANDOM % 9))"
 Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
@@ -38,11 +47,15 @@ sleep 1; export DISPLAY="$DISP"
 dbus-run-session -- bash -c '
   printf "%s" "panero-test-keyring" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
   gnome-keyring-daemon --start --components=secrets >/dev/null
-  exec "$0" --left="$1" --right="$2"' "$STAGE/usr/bin/panero" "$MNT/Documents" "$DEVHOME" >"$DEVHOME/run.log" 2>&1 & APID=$!
-for i in $(seq 1 40); do mountpoint -q "$MNT" && break; sleep 0.5; done
+  exec "$0"' "$STAGE/usr/bin/panero" >"$DEVHOME/run.log" 2>&1 & APID=$!
+for i in $(seq 1 60); do mountpoint -q "$MNT" && break; sleep 0.5; done
 sleep 4
 shot 01-after-start
 check "Panero connected the drive by itself" mountpoint -q "$MNT"
+if [[ -n ${PANERO_TEST_MIN_CLOUD_MOUNT_MS:-} ]]; then
+    check "drive mounted after the old deadline" awk -v minimum="$PANERO_TEST_MIN_CLOUD_MOUNT_MS" \
+        '/Panero cloud mount ready after/ && $6 >= minimum { ok=1 } END { exit !ok }' "$DEVHOME/run.log"
+fi
 check "no error pop-up" test -z "$(xdotool search --onlyvisible --name '^Error' 2>/dev/null)"
 MAIN=$(xdotool search --onlyvisible --class panero 2>/dev/null | while read w; do n=$(xdotool getwindowname $w); case "$n" in *Panero*) echo $w;; esac; done | head -1)
 # the window title names the active panel's folder: activate the left panel
@@ -50,6 +63,24 @@ eval $(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')
 xdotool mousemove $((M_X+400)) $((M_Y+300)) click 1; sleep 1.5
 check "the left panel shows the cloud folder (title: $(xdotool getwindowname "$MAIN" 2>/dev/null))" \
   bash -c "xdotool getwindowname '$MAIN' | grep -q '^Documents'"
+xdotool mousemove $((M_X+82)) $((M_Y+369)) click 1; sleep 2
+shot 02-folder-tree
+check "the restored cloud tree opens a sibling folder" \
+  bash -c "xdotool getwindowname '$MAIN' | grep -q '^TreeReady'"
+xdotool key alt+period; sleep .7
+tree_hidden_reachable() {
+  for row in 345 369 393; do
+    xdotool mousemove $((M_X+100)) $((M_Y+row)) click 1; sleep .6
+    if xdotool getwindowname "$MAIN" | grep -q '^\.TreeHidden'; then
+      return 0
+    fi
+  done
+  return 1
+}
+check "hidden cloud folder appears immediately in the existing tree" tree_hidden_reachable
+xdotool mousemove $((M_X+150)) $((M_Y+370)) click 1
+xdotool key alt+period; sleep .7
+check "hidden cloud folder disappears immediately from the tree" test "$(tree_hidden_reachable; echo $?)" = 1
 for p in $(pgrep -P "$APID" -x panero); do kill "$p"; done; sleep 3
 for p in $(pgrep -f "^[^ ]*rclone[^ ]* .*$MNT"); do kill $p; done
 fusermount3 -u "$MNT" 2>/dev/null; kill $XPID 2>/dev/null

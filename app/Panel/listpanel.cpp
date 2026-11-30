@@ -29,6 +29,7 @@
 #include <QImage>
 // QtWidgets
 #include <QHBoxLayout>
+#include <QAbstractScrollArea>
 #include <QFrame>
 #include <QMenu>
 #include <QSplitter>
@@ -244,6 +245,12 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
 
     // url input field
     urlNavigator = new KUrlNavigator(new KFilePlacesModel(this), QUrl(), this);
+    urlNavigator->setPlacesSelectorVisible(false);
+    urlNavigator->installEventFilter(this);
+    for (QWidget *child : urlNavigator->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+        if (child->inherits("KDEPrivate::KUrlNavigatorButton"))
+            child->installEventFilter(this);
+    }
     urlNavigator->setWhatsThis(i18n("Name of folder where you are. You can also "
                                     "enter name of desired location to move there. "
                                     "Use of Net protocols like ftp or fish is possible."));
@@ -255,7 +262,11 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     urlNavigator->setShowFullPath(group.readEntry("Navigator Full Path", true));
     connect(urlNavigator, &KUrlNavigator::returnPressed, this, [=]() { slotFocusOnMe(); });
     connect(urlNavigator, &KUrlNavigator::urlChanged, this, &ListPanel::slotNavigatorUrlChanged);
-    connect(urlNavigator->editor()->lineEdit(), &QLineEdit::editingFinished, this, &ListPanel::resetNavigatorMode);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        connect(urlNavigator, &KUrlNavigator::editableStateChanged, this, [this](bool editable) {
+            fprintf(stderr, "ui: path editing panel=%s editable=%d\n", isLeft() ? "left" : "right", editable ? 1 : 0);
+        });
+    }
     connect(urlNavigator, &KUrlNavigator::tabRequested, this, [=](const QUrl &url) { ListPanel::duplicateTab(url); });
     connect(urlNavigator, &KUrlNavigator::urlsDropped, this, QOverload<const QUrl &, QDropEvent *>::of(&ListPanel::handleDrop));
     ADD_WIDGET(urlNavigator);
@@ -304,11 +315,6 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     cancelQuickSizeCalcButton->setIcon(Icon("dialog-cancel"));
     cancelQuickSizeCalcButton->setToolTip(i18n("Cancel folder space calculation"));
     ADD_WIDGET(cancelQuickSizeCalcButton);
-
-    // make sure to reserve enough vertical space for the progress indicator to become visible
-    quickSizeCalcProgress->adjustSize();
-    cancelQuickSizeCalcButton->adjustSize();
-    totals->setMinimumHeight(std::max(quickSizeCalcProgress->height(), cancelQuickSizeCalcButton->height()));
 
     // progress indicator for the preview job
     // (Panero: copy/move progress is in the jobs' windows and the jobs button, D-022)
@@ -543,6 +549,8 @@ void ListPanel::createView()
     sidebarSplitter->insertWidget(sidebarPosition() < 2 ? 1 : 0, view->widget());
 
     view->widget()->installEventFilter(this);
+    if (auto *scroll = qobject_cast<QAbstractScrollArea *>(view->widget()))
+        scroll->viewport()->installEventFilter(this);
 
     connect(view->op(), &KrViewOperator::quickCalcSpace, func, &ListPanelFunc::quickCalcSpace);
     connect(view->op(), &KrViewOperator::goHome, func, &ListPanelFunc::home);
@@ -634,9 +642,40 @@ void ListPanel::setProperties(int prop)
 
 bool ListPanel::eventFilter(QObject * watched, QEvent * e)
 {
+    // KF5 creates and reuses its breadcrumb buttons as the location changes.
+    // The expanding edit toggle already handles the space after the last crumb.
+    if (urlNavigator && watched == urlNavigator && e->type() == QEvent::ChildPolished) {
+        QObject *child = static_cast<QChildEvent *>(e)->child();
+        if (child->inherits("KDEPrivate::KUrlNavigatorButton"))
+            child->installEventFilter(this);
+    }
+    if (urlNavigator && !urlNavigator->isUrlEditable() && watched->parent() == urlNavigator
+        && watched->inherits("KDEPrivate::KUrlNavigatorButton") && e->type() == QEvent::MouseButtonRelease) {
+        auto *button = qobject_cast<QWidget *>(watched);
+        const auto *mouse = static_cast<QMouseEvent *>(e);
+        if (button && mouse->button() == Qt::LeftButton && mouse->modifiers() == Qt::NoModifier
+            && button->rect().contains(mouse->pos())) {
+            const QLayout *layout = urlNavigator->layout();
+            for (int index = layout->indexOf(button) + 1; index < layout->count(); ++index) {
+                const QWidget *next = layout->itemAt(index)->widget();
+                if (next && next->isVisible() && next->inherits("KDEPrivate::KUrlNavigatorButton"))
+                    return false;
+            }
+            editLocation();
+            return true;
+        }
+    }
+    if (view && e->type() == QEvent::MouseButtonPress) {
+        auto *scroll = qobject_cast<QAbstractScrollArea *>(view->widget());
+        if (watched == view->widget() || (scroll && watched == scroll->viewport()))
+            resetNavigatorMode();
+    }
     if(view && watched == view->widget()) {
-        if(e->type() == QEvent::FocusIn && this != ACTIVE_PANEL && !isHidden())
-            slotFocusOnMe();
+        if(e->type() == QEvent::FocusIn) {
+            resetNavigatorMode();
+            if (this != ACTIVE_PANEL && !isHidden())
+                slotFocusOnMe();
+        }
         else if(e->type() == QEvent::ShortcutOverride) {
             auto *ke = dynamic_cast<QKeyEvent*>(e);
             if(ke->key() == Qt::Key_Escape && ke->modifiers() == Qt::NoModifier) {
@@ -729,20 +768,18 @@ void ListPanel::setButtons()
     mediaButton->setVisible(group.readEntry("Media Button Visible", true));
     backButton->setVisible(group.readEntry("Back Button Visible", false));
     forwardButton->setVisible(group.readEntry("Forward Button Visible", false));
-    historyButton->setVisible(group.readEntry("History Button Visible", true));
+    historyButton->hide();
     bookmarksButton->setVisible(group.readEntry("Bookmarks Button Visible", true));
     otherPanelButton->setVisible(group.readEntry("Other Panel Button Visible", true));
+    cdRootButton->hide();
+    cdUpButton->hide();
 
     if (group.readEntry("Panel Toolbar visible", _PanelToolBar)) {
-        cdRootButton->setVisible(group.readEntry("Root Button Visible", _cdRoot));
         cdHomeButton->setVisible(group.readEntry("Home Button Visible", _cdHome));
-        cdUpButton->setVisible(group.readEntry("Up Button Visible", _cdUp));
         cdOtherButton->setVisible(group.readEntry("Equal Button Visible", _cdOther));
         syncBrowseButton->setVisible(group.readEntry("SyncBrowse Button Visible", _syncBrowseButton));
     } else {
-        cdRootButton->hide();
         cdHomeButton->hide();
-        cdUpButton->hide();
         cdOtherButton->hide();
         syncBrowseButton->hide();
     }
@@ -844,6 +881,7 @@ void ListPanel::slotFocusOnMe(bool focus)
         // in case a new url was entered but not refreshed to,
         // reset url navigator to the current url
         setNavigatorUrl(virtualPath());
+        resetNavigatorMode();
         view->prepareForPassive();
     }
 
@@ -1512,15 +1550,10 @@ void ListPanel::slotNavigatorUrlChanged(const QUrl &url)
 
 void ListPanel::resetNavigatorMode()
 {
-    if (isNavigatorEditModeSet())
+    if (!urlNavigator->isUrlEditable() || isNavigatorEditModeSet())
         return;
-
-    // set to "navigate" mode if url wasn't changed
-    if (urlNavigator->uncommittedUrl().matches(virtualPath(), QUrl::StripTrailingSlash)) {
-        // NOTE: this also sets focus to the navigator
-        urlNavigator->setUrlEditable(false);
-        slotFocusOnMe();
-    }
+    urlNavigator->editor()->setUrl(urlNavigator->locationUrl());
+    urlNavigator->setUrlEditable(false);
 }
 
 int ListPanel::sidebarPosition() const

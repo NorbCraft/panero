@@ -85,8 +85,8 @@ QString shownField(const QString &value)
 }
 } // namespace
 
-PaneroJobWindow::PaneroJobWindow(KrJob *job, QWidget *parent)
-    : QDialog(parent, Qt::Window), m_job(job)
+PaneroJobWindow::PaneroJobWindow(KrJob *job, QWidget *parent, bool background)
+    : QDialog(parent, Qt::Window), m_job(job), m_background(background)
 {
     setObjectName(QStringLiteral("panero_job_window"));
     setAttribute(Qt::WA_ShowWithoutActivating); // keep typing in the panels
@@ -310,6 +310,7 @@ void PaneroJobWindow::togglePause()
 void PaneroJobWindow::keepInBackground()
 {
     m_background = true;
+    m_notifyInBackground = true;
     m_showTimer->stop();
     hide();
 }
@@ -339,7 +340,7 @@ void PaneroJobWindow::terminated()
 {
     m_timer->stop();
     m_showTimer->stop();
-    if (m_background && !m_cancelled) {
+    if (m_background && m_notifyInBackground && !m_cancelled) {
         const int error = m_kjob ? m_kjob->error() : 0;
         if (error != KJob::KilledJobError) {
             const bool failed = error != 0;
@@ -402,6 +403,19 @@ PaneroJobsAction::PaneroJobsAction(QMenu *menu, QObject *parent)
     setProgress(0, 0);
 }
 
+void PaneroJobsAction::popup()
+{
+    if (m_menu->isVisible())
+        return;
+    for (QWidget *widget : createdWidgets()) {
+        auto *button = qobject_cast<QToolButton *>(widget);
+        if (button && button->isVisible()) {
+            button->showMenu();
+            return;
+        }
+    }
+}
+
 QIcon PaneroJobsAction::ringIcon(int percent, int jobs)
 {
     const QIcon base = Icon(QStringLiteral("edit-copy"));
@@ -448,7 +462,7 @@ void PaneroJobsAction::setProgress(int percent, int jobs)
     m_jobs = jobs;
     const QIcon icon = ringIcon(percent, jobs);
     setIcon(icon);
-    const QString tip = jobs == 0 ? i18n("No file operations")
+    const QString tip = jobs == 0 ? i18n("Show transfer activity")
                                   : i18np("1 file operation running - %2 %", "%1 file operations running - %2 %", jobs, percent);
     setToolTip(tip);
     for (QWidget *w : createdWidgets()) {

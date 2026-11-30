@@ -4,7 +4,7 @@
      NOTE: Always update the version in the gui tag below if you make changes to the menu bar and its actions!
            This will trigger an update of the ~/.local/share/kxmlgui5/krusader/krusaderui.rc file next time
            user opens the application: the menu bar will be replaced with the new version, toolbars updated.  -->
-<gui version="36" name="panero" >
+<gui version="38" name="panero" >
  <MenuBar>
   <Menu name="file" >
    <text>&amp;File</text>
@@ -81,6 +81,7 @@
    <Action name="panero toggle navigation" />
    <Action name="panero one panel" />
    <Action name="panero quick view" />
+   <Action name="options_show_statusbar" />
    <Separator/>
    <Action name="changeremoteencoding" />
    <Separator/>
@@ -140,7 +141,6 @@
      <Action name="toggle show jobbar" />
      <Action name="toggle actions toolbar"/>
    </Menu>
-   <Action name="options_show_statusbar" />
    <Action name="toggle fn bar" />
    <Action name="toggle terminal emulator" />
    <Action name="toggle command line" />

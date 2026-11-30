@@ -38,7 +38,7 @@ public:
     void setCurrentUrl(const QUrl &url);
 
     /// Panero defaults: folder icon size and row height
-    enum { IconSize = 22, RowHeight = 24 };
+    enum { IconSize = 16, RowHeight = 24 };
 
     void saveSettings(KConfigGroup cfg) const;
     void restoreSettings(const KConfigGroup &cfg);
@@ -71,6 +71,7 @@ private:
     KFilePlacesModel *mFilePlacesModel;
     QUrl mCurrentUrl;
     QUrl mCurrentTreeBase;
+    QUrl mPendingMountUrl;
 
     bool mStartTreeFromCurrent; // NAND...
     bool mStartTreeFromPlace;

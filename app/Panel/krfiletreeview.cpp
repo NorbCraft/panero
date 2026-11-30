@@ -11,6 +11,7 @@
 #include "panelfunc.h"
 
 #include "../defaults.h"
+#include "../kractions.h"
 #include "../krglobal.h"
 #include "../icon.h"
 #include "../FileSystem/filesystemprovider.h"
@@ -26,9 +27,12 @@
 #include <QMenu>
 #include <QMimeData>
 #include <QProxyStyle>
+#include "../FileSystem/panerospecialfolders.h"
+#include "../icon.h"
 
 #include <KFileItemListProperties>
 #include <KJobWidgets>
+#include <KToggleAction>
 #include <KUrlMimeData>
 
 #include <KI18n/KLocalizedString>
@@ -64,6 +68,15 @@ public:
 
     QVariant data(const QModelIndex &index, int role) const override
     {
+#ifndef Q_OS_WIN
+        if (role == Qt::DecorationRole && index.isValid() && index.column() == Name) {
+            const KFileItem item = itemForIndex(index);
+            if (item.isDir()) {
+                const QString special = PaneroSpecialFolders::iconName(item.localPath());
+                return QVariant::fromValue(QIcon(Icon(special.isEmpty() ? QStringLiteral("inode-directory") : special)));
+            }
+        }
+#endif
         if (index.isValid() && (role == Qt::DecorationRole || role == Qt::ToolTipRole || role == ChildCountRole
                                 || (role == Qt::DisplayRole && index.column() == Type))
             && isSlow(index)) {
@@ -163,6 +176,15 @@ KrFileTreeView::KrFileTreeView(QWidget *parent)
     mProxyModel->setSourceModel(mSourceModel);
     setModel(mProxyModel);
 
+    KDirLister *dirLister = mSourceModel->dirLister();
+    dirLister->setShowingDotFiles(KConfigGroup(krConfig, "Look&Feel").readEntry("Show Hidden", _ShowHidden));
+    if (KrActions::actToggleHidden) {
+        connect(KrActions::actToggleHidden, &QAction::toggled, this, [dirLister](bool show) {
+            dirLister->setShowingDotFiles(show);
+            dirLister->emitChanges();
+        });
+    }
+
     mFilePlacesModel = new KFilePlacesModel(this);
 
     setItemDelegate(new TreeItemDelegate(this));
@@ -201,6 +223,28 @@ void KrFileTreeView::setCurrentUrl(const QUrl &url)
     if (!url.isValid() || url.isEmpty()) // Panero: a new tab without a folder yet
         return;
     mCurrentUrl = url;
+    if (url.isLocalFile()) {
+        if (mPendingMountUrl == url)
+            return;
+        mPendingMountUrl = url;
+        // The panel can announce a restored URL before the cloud drive is
+        // connected. Listing it then can cache an empty root with no watcher
+        // to update it. Follow the latest location once the mount is ready.
+        if (PaneroSlowPaths::ensureMounted(url.toLocalFile(), this, [this, url](bool ok) {
+                if (mPendingMountUrl != url)
+                    return;
+                mPendingMountUrl.clear();
+                if (ok && mCurrentUrl == url) {
+                    if (mCurrentTreeBase.isLocalFile()
+                        && PaneroSlowPaths::isCloudRoot(mCurrentTreeBase.toLocalFile()))
+                        mCurrentTreeBase.clear();
+                    setCurrentUrl(url);
+                }
+            })) {
+            return;
+        }
+    }
+    mPendingMountUrl.clear();
     if (mStartTreeFromCurrent) {
         setTreeRoot(url);
     } else {
@@ -275,10 +319,6 @@ void KrFileTreeView::showHeaderContextMenu()
     detailAction->setCheckable(true);
     detailAction->setChecked(!briefMode());
     detailAction->setToolTip(i18n("Show columns with details"));
-    QAction *showHiddenAction = popup.addAction(i18n("Show Hidden Folders"));
-    showHiddenAction->setCheckable(true);
-    showHiddenAction->setChecked(mSourceModel->dirLister()->showingDotFiles());
-    showHiddenAction->setToolTip(i18n("Show folders starting with a dot"));
 
     popup.addSeparator();
     auto *rootActionGroup = new QActionGroup(this);
@@ -305,10 +345,6 @@ void KrFileTreeView::showHeaderContextMenu()
     QAction *triggeredAction = popup.exec(QCursor::pos());
     if (triggeredAction == detailAction) {
         setBriefMode(!detailAction->isChecked());
-    } else if (triggeredAction == showHiddenAction) {
-        KDirLister *dirLister = mSourceModel->dirLister();
-        dirLister->setShowingDotFiles(showHiddenAction->isChecked());
-        dirLister->emitChanges();
     } else if (triggeredAction && triggeredAction->actionGroup() == rootActionGroup) {
         setTree(startFromCurrentAction->isChecked(), startFromPlaceAction->isChecked());
     }
@@ -453,14 +489,14 @@ void KrFileTreeView::setTreeRoot(const QUrl &rootBase)
     // Panero: no KDirWatch on a cloud/network mount (it stats, statfs()es and
     // adds inotify watches there in the GUI thread, each waiting for the drive)
     mSourceModel->dirLister()->setAutoUpdate(!(rootBase.isLocalFile() && PaneroSlowPaths::isSlowPath(rootBase.toLocalFile())));
-    mSourceModel->dirLister()->openUrl(mCurrentTreeBase);
+    const bool cloudRoot = rootBase.isLocalFile() && PaneroSlowPaths::isCloudRoot(rootBase.toLocalFile());
+    mSourceModel->dirLister()->openUrl(rootBase, cloudRoot ? KCoreDirLister::Reload : KCoreDirLister::NoFlags);
 }
 
 void KrFileTreeView::saveSettings(KConfigGroup cfg) const
 {
     KConfigGroup group = KConfigGroup(&cfg, "TreeView");
     group.writeEntry("BriefMode", briefMode());
-    group.writeEntry("ShowHiddenFolders", mSourceModel->dirLister()->showingDotFiles());
     group.writeEntry("StartFromCurrent", mStartTreeFromCurrent);
     group.writeEntry("StartFromPlace", mStartTreeFromPlace);
 }
@@ -469,7 +505,6 @@ void KrFileTreeView::restoreSettings(const KConfigGroup &cfg)
 {
     const KConfigGroup group = KConfigGroup(&cfg, "TreeView");
     setBriefMode(group.readEntry("BriefMode", true));
-    mSourceModel->dirLister()->setShowingDotFiles(group.readEntry("ShowHiddenFolders", false));
     setTree(group.readEntry("StartFromCurrent", false),
                 group.readEntry("StartFromPlace", false));
 }

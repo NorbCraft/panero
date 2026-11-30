@@ -12,8 +12,12 @@
 #include <QVector>
 #include <QHash>
 #include <QTimer>
+#include <QFutureWatcher>
 // QtGui
+#include <QImage>
 #include <QPixmap>
+#include <atomic>
+#include <memory>
 
 #include <KIO/PreviewJob>
 #include <KIOCore/KFileItem>
@@ -45,9 +49,13 @@ protected:
     ~KrPreviewJob() override;
     void scheduleItem(KrViewItem *item);
     void removeItem(KrViewItem *item);
+    void finishItem(KrViewItem *item, const QPixmap &preview);
+    void startFolderPreview(KrViewItem *item, int size);
 
     void sort();
     bool doKill() override;
+    QFutureWatcher<QList<QImage>> *_folderJob = nullptr;
+    std::shared_ptr<std::atomic_bool> _cancelFolder;
 };
 
 #endif // __krpreviewjob__

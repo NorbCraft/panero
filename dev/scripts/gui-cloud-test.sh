@@ -20,6 +20,8 @@ rm -rf "$DATA" "$SHOTS"; mkdir -p "$DATA/Documents/Reports" "$DATA/Photos" "$SHO
 for f in Documents/a.txt Documents/Reports/r1.txt Photos/p1.jpg Photos/p2.jpg notes.txt; do
   head -c 2000 /dev/urandom > "$DATA/$f"
 done
+convert -size 100x100 xc:'#e51a7c' "$DATA/cloud-preview.png"
+printf '%s\n' 'Panero cloud copy fixture' > "$DATA/zz-jobs-fixture.txt"
 mkdir -p "$DEVHOME/config/panero/cloud"; chmod 700 "$DEVHOME/config/panero/cloud"
 printf '[TestDrive]\ntype = alias\nremote = %s\n' "$DATA" > "$DEVHOME/config/panero/cloud/rclone.conf"
 chmod 600 "$DEVHOME/config/panero/cloud/rclone.conf"
@@ -32,11 +34,12 @@ check() { # name, command...
 }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
+       PANERO_CLOUD_TRANSFER_TRACE=1 PANERO_UI_TRACE=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 MNT="$XDG_RUNTIME_DIR/panero-cloud/TestDrive"
 DISP=":$((80 + RANDOM % 9))"
@@ -57,6 +60,50 @@ for i in $(seq 1 40); do mountpoint -q "$MNT" && break; sleep 0.5; done
 sleep 3
 shot 02-opened
 check "drive mounted" mountpoint -q "$MNT"
+
+# A local FUSE write and a backend upload are separate events.
+printf '%s\n' "Panero writeback fixture" > "$MNT/transfer-check.txt"
+for _ in $(seq 1 80); do
+  grep -q 'Panero cloud writeback completion: uploaded' "$DEVHOME/cloud-run.log" && break
+  sleep .25
+done
+check "cloud status reports the confirmed upload" grep -q 'Panero cloud writeback completion: uploaded' "$DEVHOME/cloud-run.log"
+check "the backend received the complete contents" grep -qx 'Panero writeback fixture' "$DATA/transfer-check.txt"
+
+# Explicit Thumbnail View loads the cloud image in a worker.
+xdotool mousemove $((X+1000)) $((Y+400)) click 1
+xdotool key alt+shift+t
+for _ in $(seq 1 18); do
+  sleep .5
+  shot 02-cloud-thumbnail
+  convert "$SHOTS/02-cloud-thumbnail.png" -format %c histogram:info: | grep -qi '#E51A7C' && break
+done
+check "visible cloud image is rendered as a thumbnail" bash -c 'convert "$1" -format %c histogram:info: | grep -i "#E51A7C" >/dev/null' bash "$SHOTS/02-cloud-thumbnail.png"
+xdotool key alt+shift+d
+sleep 1
+
+# An explicit file copy opens the same Jobs popover on a cloud drive.
+xdotool key End F5
+sleep .8
+"$ROOT/dev/scripts/xfocus-top.sh"
+xdotool key Return
+sleep 1
+shot 02-cloud-copy-jobs
+check "copy from cloud opens Jobs" grep -Eq 'ui: jobs recent=[0-9]+ active=[0-9]+' "$DEVHOME/cloud-run.log"
+check "copy from cloud reached the other panel" cmp "$DATA/zz-jobs-fixture.txt" "$DEVHOME/zz-jobs-fixture.txt"
+check "all activity shows both file and cloud results" grep -Eq 'ui: activity filter=0 file-recent=[1-9][0-9]* cloud-recent=[1-9]' "$DEVHOME/cloud-run.log"
+select_activity() {
+  xdotool mousemove $((X+1274)) $((Y+59)) click 1
+  sleep .3
+  xdotool key "$@" Return
+  sleep .5
+}
+select_activity Home Down
+check "file filter hides cloud results" grep -Eq 'ui: activity filter=1 file-recent=[1-9][0-9]* cloud-recent=0' "$DEVHOME/cloud-run.log"
+select_activity End
+check "drive filter shows only that cloud's results" grep -Eq 'ui: activity filter=2 file-recent=0 cloud-recent=[1-9]' "$DEVHOME/cloud-run.log"
+shot 02-jobs-drive-filter
+xdotool key Escape
 
 # the panel shows the drive: focus it, Backspace (up) must stay in the drive
 xdotool mousemove $((X+1000)) $((Y+500)) click 1; sleep 0.5

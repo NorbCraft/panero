@@ -6,6 +6,8 @@
 #     the cursor moves over a folder, a photo, an animated GIF, code, Latin-1
 #     text, a zip, a PDF, a WAV and a binary file; each must show its page.
 #  2. Fast cursor movement loads only the item where the cursor stops.
+#     Switching between syntax-highlighted HTML, an image and a short
+#     log must also keep working after the HTML text blocks are replaced.
 #  3. Tab moves the focus into the viewer, Esc back; Ctrl+Q again shows the
 #     right panel exactly as before (screenshot comparison of that half).
 #  4. Cloud rule: a "cloud drive" folder (Panero's mount base below
@@ -60,17 +62,18 @@ with zipfile.ZipFile(os.path.join(d, "5-archive.zip"), "w") as z:
     z.writestr("docs/readme.txt", "hello from the zip\n")
     z.writestr("docs/manual.txt", "x" * 5000)
     z.writestr("image/data.bin", os.urandom(2048))
-# a small PDF with two pages, written by hand
+# a three-page PDF with distinguishable content and a landscape middle page
 objs = []
 objs.append(b"<< /Type /Catalog /Pages 2 0 R >>")
-objs.append(b"<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>")
-def page(contents):
-    return b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents %d 0 R /Resources << /Font << /F1 7 0 R >> >> >>" % contents
+objs.append(b"<< /Type /Pages /Kids [3 0 R 5 0 R 7 0 R] /Count 3 >>")
+def page(contents, width=595, height=842):
+    return b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Contents %d 0 R /Resources << /Font << /F1 9 0 R >> >> >>" % (width, height, contents)
 def stream(text):
-    s = b"0.15 0.35 0.75 rg 50 600 495 180 re f BT /F1 40 Tf 1 1 1 rg 80 680 Td (" + text + b") Tj ET"
+    s = b"0.15 0.35 0.75 rg 50 200 495 180 re f BT /F1 40 Tf 1 1 1 rg 80 280 Td (" + text + b") Tj ET"
     return b"<< /Length %d >>\nstream\n" % len(s) + s + b"\nendstream"
 objs.append(page(4)); objs.append(stream(b"Panero Quick View"))
-objs.append(page(6)); objs.append(stream(b"Page two"))
+objs.append(page(6, 842, 595)); objs.append(stream(b"Page two"))
+objs.append(page(8)); objs.append(stream(b"Last page"))
 objs.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
 out = b"%PDF-1.4\n"
 offsets = []
@@ -89,10 +92,20 @@ w.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(i / 10))) for i in 
 w.close()
 EOF
 head -c 5000 /dev/urandom > "$L/8-data.bin"
+{
+  printf '%s\n' '<!doctype html>' '<html><style>'
+  for i in $(seq 1 400); do
+    printf '.item-%s { color: #369; }\n' "$i"
+  done
+  printf '%s\n' '</style><body>' '<!-- Multi-line HTML comment' '     with a closing line. -->' '</body></html>'
+} > "$L/9a-preview.html"
+cp "$L/1-photo.jpg" "$L/9b-preview.jpg"
+printf '%s\n' 'Short transfer log' 'Complete' > "$L/9c-preview.log"
 for i in 1 2 3; do echo "right $i" > "$DATA/R/right file $i.txt"; done
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
+LIBS=$(ldd "$STAGE/usr/bin/panero")
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-qv-run.XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
@@ -120,6 +133,13 @@ wait_page() { # page item: up to 8 s
   for _ in $(seq 1 40); do page_is "$1" "$2" && return 0; sleep 0.2; done
   return 1
 }
+wait_rendered() {
+  for _ in $(seq 1 40); do
+    grep -q "quickview: pdf rendered page=$1 item=6-doc.pdf" "$RUNLOG" && return 0
+    sleep 0.2
+  done
+  return 1
+}
 start() { # left folder, strace?
   : > "$RUNLOG"
   if [[ "${2:-}" == strace ]]; then
@@ -143,6 +163,7 @@ start "$L"
 shot 00-panels
 k ctrl+q; sleep 1
 check "Quick View opens" grep -q 'quickview: opened' "$RUNLOG"
+check "it opens on the right from the left file list" grep -q 'opened source=left preview=right' "$RUNLOG"
 shot 01-parent
 k Down; check "folder: size and largest items" wait_page folder 0-Project; sleep 1.5; shot 02-folder
 check "folder: calculation finished" grep -q 'quickview: folder done item=0-Project files=2 folders=1' "$RUNLOG"
@@ -151,17 +172,29 @@ k Down; check "animated GIF" wait_page image 2-anim.gif; sleep 0.5; shot 04-gif
 k Down; check "code" wait_page text 3-code.cpp; sleep 0.5; shot 05-code
 k Down; check "Latin-1 text" wait_page text 4-notes.txt; sleep 0.5; shot 06-latin1
 k Down; check "zip contents" wait_page archive 5-archive.zip; sleep 0.5; shot 07-zip
-if strings "$STAGE/usr/bin/panero" | grep -q -i 'poppler' || ldd "$STAGE/usr/bin/panero" | grep -q poppler-qt5; then
+if [[ "$LIBS" == *libpoppler-qt5* ]]; then
   k Down; check "PDF page" wait_page pdf 6-doc.pdf; sleep 0.5; shot 08-pdf
+  check "PDF starts without rendering the other pages" bash -c "! grep -q 'pdf rendered page=' '$RUNLOG'"
+  xdotool mousemove $((X+950)) $((Y+392)) click --repeat 5 --delay 70 5
+  check "wheel scroll renders the next page" wait_rendered 2
+  shot 08-pdf-scrolled
+  k Tab; k ctrl+End
+  check "the final page renders when reached" wait_rendered 3
+  shot 08-pdf-last
+  k Escape
 else
   k Down; check "PDF (no Poppler: file info)" wait_page info 6-doc.pdf; shot 08-pdf-info
 fi
-if ldd "$STAGE/usr/bin/panero" | grep -q Qt5Multimedia; then
+if [[ "$LIBS" == *libQt5Multimedia* ]]; then
   k Down; check "WAV player" wait_page media 7-sound.wav; sleep 0.5; shot 09-wav
 else
   k Down; check "WAV (no Qt Multimedia: file info)" wait_page info 7-sound.wav; shot 09-wav-info
 fi
 k Down; check "binary: file info" wait_page info 8-data.bin; shot 10-binary
+k Down; check "HTML source opens" wait_page text 9a-preview.html
+k Down; check "image after HTML opens" wait_page image 9b-preview.jpg
+k Down; check "short log replaces the HTML preview safely" wait_page text 9c-preview.log
+k Up; k Up; check "HTML still opens on the way back" wait_page text 9a-preview.html
 
 # ---- fast movement: only where the cursor stops is loaded
 before=$(lines)
@@ -192,6 +225,24 @@ echo "right panel pixels changed: $diff" >> "$LOG"
 check "right panel restored" test "${diff%.*}" -lt 200
 k ctrl+q; sleep 0.5; k ctrl+q; sleep 0.5
 check "toggle twice works" bash -c "tail -2 '$RUNLOG' | grep -q 'quickview: closed'"
+xdotool mousemove $((X+820)) $((Y+194)) click 1
+k ctrl+q
+check "it opens on the right from the right file list" grep -q 'opened source=right preview=right' "$RUNLOG"
+shot 12b-right-source
+k ctrl+q
+k ctrl+alt+o
+k ctrl+q
+check "it opens on the right with only the right file list kept" bash -c "grep 'quickview: opened' '$RUNLOG' | tail -1 | grep -q 'source=right preview=right'"
+k ctrl+q
+k ctrl+alt+o
+k ctrl+alt+r
+shot 12c-vertical-before
+k ctrl+q
+shot 12d-vertical-preview
+grep -E 'quickview: (opened|closed)' "$RUNLOG" > "$SHOTS/trace-layout.txt"
+check "it opens on the right from a vertical split" bash -c "grep 'quickview: opened' '$RUNLOG' | tail -1 | grep -q 'source=right preview=right'"
+k ctrl+q
+k ctrl+alt+r
 stop
 
 # ================= phase 2: cloud rule (GUI thread never opens the file)

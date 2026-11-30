@@ -10,6 +10,7 @@
 #include <QIcon>
 #include <QList>
 #include <QObject>
+#include <QPair>
 #include <QPointer>
 #include <QUrl>
 #include <QWidget>
@@ -83,6 +84,9 @@ public:
     /// "icon" (icon only), "short" (short name), "beside" (name beside the
     /// icon, default) or "under" (name under the icon) ("Drive Button Text")
     static QString textInSettings();
+    static QList<QPair<int, QString>> iconSizeOptions();
+    static QList<QPair<QString, QString>> textOptions();
+    static void saveAppearance(int iconSize, const QString &text);
     /// the short name of a drive: "C:" on Windows, otherwise the first word of
     /// its name (at most 10 characters)
     static QString shortName(const PaneroDrive &drive);
@@ -95,7 +99,7 @@ private:
     void updateVisibility();
     void updateChecked();
     void open(const PaneroDrive &drive);
-    void showMenu(const PaneroDrive &drive, QToolButton *button, const QPoint &pos);
+    void showMenu(PaneroDrive drive, QToolButton *button, const QPoint &pos);
     /// Windows: network drives, Network Locations and "Open Network Path..."
     void showNetworkMenu(QToolButton *button);
     ListPanel *m_panel;

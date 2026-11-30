@@ -11,20 +11,25 @@ specific to Panero.
   Refresh, Compare, Pack, Unpack, Search, Trash, Hidden Files, Details |
   Thumbnails, **One Panel**, then **Quick View** (an eye in a panel,
   **Ctrl+Q**, previews the file under the cursor). At the right edge are
-  **Quick Settings** (cogwheel) and **Menu** (☰). Right-click the toolbar
+  **Jobs**, **Quick Settings** (cogwheel)
+  and **Menu** (☰). Right-click the toolbar
   to change the icon size or show text. One setting
   changes all buttons. To move the toolbar, uncheck *Lock Toolbar Positions* in
   that menu and drag the dotted grip.
+- **Jobs** shows one activity list with file operations and cloud transfers
+  on Linux. Use **All activity**, **File jobs**, or a drive name to filter the
+  list and its **Recent** results. Copy or move opens Jobs once and runs in
+  the background. Active jobs show progress and speed when available. Click
+  a file job for details or use its pause and cancel buttons. **Run File Jobs
+  One at a Time** queues new file jobs until the current one finishes.
 - **Menu** (☰) holds all menus (File, Edit, Go, View, ..., Help). If you prefer
   the classic menu bar (Alt+letter navigation), choose **Menus: Menu bar** in
   Settings > Appearance.
 - The window title shows the active panel's folder ("Projects — Panero").
-- **Tabs** sit at the top of each panel and are always shown, also with one
-  tab. **+** right after the last tab (or a double click on the free space
-  next to the tabs) opens a new tab, **Ctrl+T** a copy of the current one; a
-  **middle click** on a tab
-  closes it; right-click a tab for its menu. Tabs at the bottom, or only from
-  the second tab on: Settings > Advanced > Panel > Tabs.
+- **Tabs** appear when a panel has more than one tab. With one tab, **+**
+  sits in the path row. When the strip is visible, **+** and double-clicking
+  the strip's empty space open a new tab. **Ctrl+T** duplicates the current
+  tab. Middle-click a tab to close it or right-click for its menu.
 - **The other panel's folder**: the arrow button in each path bar shows the
   other panel's folder in this panel (**Ctrl+=**); right-click it (or use its
   small menu) to show this folder in the other panel (**Ctrl+Shift+=**).
@@ -46,9 +51,9 @@ specific to Panero.
   Network Locations and Open Network Path...). A click opens the drive in
   that panel; the drive the panel is on is highlighted. Right-click: Open in
   Other Panel, Safely Remove / Eject, Hide This Button, Show Hidden Buttons.
-  Settings > Drives & Cloud sets their **icon size** (small 16 px, medium
-  22 px, large 32 px) and **text** (icon only, short name, name beside or
-  under the icon); the full name is always in the tooltip.
+  Set **Icon Size** (16, 22 or 32 px) and **Text** (icon only, short name,
+  name beside or under the icon) in the right-click menu on Linux or in
+  Settings > Drives & Cloud. The full name is always in the tooltip.
 - Column headers: **^** sorted ascending (A to Z, small to large, old to new),
   **v** descending; click a header to sort or to turn the order round.
 - **Sort button** (arrow with lines, in each panel's path row; also *Sort By*
@@ -113,8 +118,9 @@ remembers the choice.
 - The function-key bar becomes **Rename F2 · Edit F4 · Copy · Cut · Paste**
   (the clipboard, Ctrl+C/X/V) **· New Folder F7 · Trash F8 · Terminal F9 ·
   Quick View** (Ctrl+Q).
-- **Quick View** shows the file under the cursor **beside the list** (the
-  window is split while it is on); off again, the window has one panel.
+- **Quick View** shows the file under the cursor on the right from either
+  source panel. Closing it restores the previous panel layout. Scroll through
+  a PDF or use the page number to jump directly to any page.
 - **F5 / F6** (Copy / Move to Folder...) ask where to: type a folder (with
   completion and a browse button) or pick one of your **pinned** folders, the
   **recent** ones (the last folders used here, the hidden panel's folder and
@@ -208,7 +214,7 @@ menu) is a short popup; every change applies at once:
 
 - **Light / Dark / System** (System follows the desktop's light/dark setting;
   only Panero is affected).
-- **Icons** (Linux): **Papirus** (the default, shipped with yellow folders), the
+- **Icons** (Linux): **Papirus** (the default, shipped with blue folders), the
   desktop's icon theme or **Windows 11** (the Win11 icon theme, also shipped).
   They change the icons of files, folders and drives; with Papirus, the other
   icons stay the desktop's. Light and dark follow Panero's look. Choosing an
@@ -324,13 +330,18 @@ appears once you have defined a user action.
 
 ## Offline files
 
+- **Jobs** shows queued uploads and confirmed results by drive.
+  It also shows the file queue and progress for **Make Available Offline**.
+  An offline badge indicates a local copy. The upload is complete when
+  **Recent** shows **Uploaded**.
+
 - Files you open from a cloud drive stay **available on this device**
   (green check outline) for up to 30 days, within a size limit; others are
   **online-only** (cloud badge) and are downloaded when you open them. A
   **folder** gets the green check when everything inside it is on this device.
 - Right-click files or folders of a cloud drive:
-  - **Make Available Offline**: downloads them now (folders: everything
-    inside), in the background with a progress window.
+  - **Make Available Offline**: downloads them in the background. Check
+    progress and cancel from **Jobs**. The **Files** button shows the queue.
   - **Free Up Space**: removes the downloaded copies from this computer; the
     files stay in the cloud. Files with changes that are not uploaded yet are
     never removed.

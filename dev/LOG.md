@@ -761,3 +761,306 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   custom-colour settings still use the existing configuration.
 - Verified the pinned archive, yellow folder aliases at all shipped sizes
   in both themes, the Home alias, and the absence of broken links.
+
+## 2026-11-29 — Linux 0.1.2 test build
+
+- The owner reported that the cloud panel opens after restart but its folder
+  tree is missing. They asked for drive-button size and text in the right-click
+  menu and for full-document PDF preview.
+- Prepare a test package from the 0.1.1 release baseline with the yellow
+  Papirus default. Keep the in-progress image viewer on its feature branch.
+- The owner subsequently chose blue and asked to keep the icon designs.
+  The package will use blue in light and dark at every folder icon size.
+  Quick View stays on the right from either panel (D-028).
+- Reproduced an empty tree with the old build by restoring a disconnected
+  rclone alias from the saved tab configuration. The corrected build loaded
+  the tree and opened a sibling folder from it (5/5).
+- The first host CTest run found two assertions for the old Papirus cache
+  name, plus AppStream URL and KIO socket errors in the restricted session.
+  Updated the assertions and ran in an isolated D-Bus session with a short
+  runtime path. All 17 host suites passed. The package build will also
+  exercise Poppler, which the host development build lacks.
+- The first package passed all 16 container suites and rendered all three
+  pages of a mixed-orientation PDF in Xvfb. The layout test exposed a
+  separate issue when closing Quick View in one-panel mode. The hidden
+  panel reported a size of zero, which made it collapse on restoration.
+  Save and restore the splitter's full state to preserve the hidden side.
+- The staged fix kept Quick View on the right in two-panel, one-panel
+  and vertical layouts. The drive-menu test also verified both bars and
+  saved settings using clicks on the submenu choices. Rebuild the
+  candidate as `0.1.2~test.2-1` with the splitter correction.
+- The cloud freeze test completed without a main-thread FUSE wait. An
+  initial panel suite lost its Xvfb display at restart. A fresh run on the
+  corrected staged build passed all 63 checks. The PDF and splitter
+  changes are also on `feature/image-viewer` (merge 5a7dbd46c).
+- Built `0.1.2~test.2-1` from ce2ef1e2c on Ubuntu 24.04 amd64.
+  All 16 container CTest suites passed. Lintian had no errors or warnings
+  with the repository overrides. The exact package passed 36/36 Quick
+  View checks, including PDF wheel scrolling and its last page, and 5/5
+  cloud-restart checks. The staged appearance suite passed 29/29 and the
+  dedicated cloud security suite passed 16/16.
+- The existing GitHub release title is `0.1.1`, as requested. The
+  0.1.2 candidate is for manual testing before any publication.
+
+## 2026-11-30 — 0.1.2 Linux candidate ready for manual testing
+
+- The exact package passed all 114 clean-container checks with zero
+  failures, known exceptions or skips. These covered installation,
+  coexistence with Krusader in both orders, upgrade from released 0.1.1
+  with configuration preserved, removal and purge. The separate qt5ct
+  appearance suite passed 3/3.
+- Copied `panero_0.1.2~test.2-1_amd64.deb` to Downloads and verified
+  byte-for-byte equality. SHA-256
+  `69dbf9d71a997ba9a358a3417d33b4191c7e2ce09b2e941afbdc469f4ec071a8`.
+  The Debian package reports the test version and the app reports 0.1.1.
+- Linux CI passed for the packaged commit ce2ef1e2c (run 46297279343)
+  and its integration into the viewer branch, 5a7dbd46c (run 46297465065).
+  The separate image viewer remains in development on that branch.
+- Owner checks: reconnect a real cloud folder at startup and browse its
+  sidebar tree, set drive icon size and text and restart, scroll a
+  multipage PDF from either source panel, and check blue Papirus
+  folders including the small special icons. Wait for owner approval
+  before publishing 0.1.2.
+
+## 2026-11-30 — Owner's test.2 results and follow-up proposal
+
+- The owner passed the restart, drive menu and PDF checks. They want the
+  file panels' folder artwork in the tree and a file-theme Home icon in
+  the pins and panels. The toolbar Home control has its own artwork.
+- The next test round also covers toolbar icon size, a thin window frame,
+  returning from path edit to breadcrumbs when clicking a list, a slimmer
+  totals bar and drive context actions. Proposed hiding the separate hover
+  status row by default and offering it in View.
+- Proposed one Cloud Transfers button for all providers, grouped by
+  provider, with upload queue and progress from rclone's private mount
+  control socket. Use separate states for local availability and confirmed
+  upload. Show per-file queue and progress for Make Available Offline,
+  with a short session-only list of recent results. Keep Jobs reachable
+  when idle and retain Keep in Background for local operations.
+- The drive menu already delegates eligible local actions to the system
+  disk tools. Verify Properties and safe removal on real USB devices in
+  the follow-up, and show cached connection details for cloud drives.
+- Google Drive fails in the owner's use. The local journal had no
+  matching error category. rclone documents the shared Google client
+  ID retirement. Confirm the actual mount or sign-in failure before
+  choosing the recovery path.
+- Discuss the proposal first. The owner wants to retest the follow-up
+  package before continuing the viewer.
+
+## 2026-11-30 — Follow-up approved, title-bar proposal requested
+
+- The owner approved the Cloud Transfers, Jobs and other proposed UI
+  changes. For Home, the file panel's existing Home-folder artwork is
+  the reference for the tree, pins and other folder surfaces. The
+  toolbar Home action keeps its own artwork.
+- The owner reports a slow Google Drive connection and suspects the
+  timeout. Panero has a 15-second mount deadline. Earlier Google folder
+  reads took 17–35 seconds, so slow startup is plausible. Separate mount
+  time from initial listing, report a specific rclone failure if one is
+  available, and test a longer cancellable wait for a slow connection.
+- The owner requested a title-bar proposal before implementation. The
+  current Zorin Wayland session advertises neither server decoration
+  protocol used by Qt 5. GNOME is set to toggle maximize on double-click.
+  Panero loads Qt 5's Bradient decoration, whose title area starts a
+  move and has no double-click handler. Propose testing the distro's
+  GNOME-style Qt 5 decoration for Panero on this desktop. Keep the thin
+  in-window border separate. XWayland is an alternative for a title bar
+  drawn by the desktop.
+
+## 2026-11-30 — Follow-up implementation
+
+- The owner approved the title-bar recommendation and asked for all the
+  follow-up fixes. Work stays on `feature/0.1.2`. Their manual retest is
+  the checkpoint before starting the next viewer work.
+- The first staged build will verify file-list artwork in the sidebar,
+  toolbar icon size, path focus, slimmer status rows, drive properties,
+  Jobs history, and slow Google mount handling. A synthetic rclone mount
+  will check that upload completion comes from rclone's transfer result.
+- The staged build passed 17/17 CTest suites, the cloud restart test
+  (5/5), and the isolated cloud window test. The test wrote a file to the
+  FUSE cache, watched it queue and reach `Uploaded`, then verified the
+  stand-in backend's contents. The path editor and toolbar sizing
+  regression passed all three checks. Build the next candidate as
+  `0.1.2~test.3-1`.
+
+## 2026-11-30 — 0.1.2 test.3 Linux candidate
+
+- Built from `7c74083bc`. GitHub Linux CI passed (run `46370235824`),
+  Ubuntu packaging passed all 16 CTest suites, and Lintian reported
+  no errors or warnings with the repository overrides.
+- The extracted package passed the path and toolbar checks (3/3),
+  the Jobs regression (16/16), Quick View including multi-page PDF
+  scrolling (36/36), and five cloud checks with a local rclone alias.
+  The cloud checks verified the backend's uploaded contents and a
+  completed Make Available Offline download. The first Jobs run hit
+  the edge of the menu in the test harness. The script now clicks
+  inside the action and exits nonzero on failures.
+- A simulated Google Drive mount took 17.2 seconds and passed all
+  six tests, including restoration of the cloud tree. The private
+  mount namespace attempt rejected FUSE. The successful run used a
+  local development binary with a disposable rclone fixture. Actual
+  Google Drive connectivity is pending the owner's retest.
+- In a private GNOME Wayland session Panero selected the GNOME
+  decoration, and two title-bar double-clicks issued maximize and
+  restore requests. Real USB removal awaits the owner's retest.
+- The exact package passed all 114 Ubuntu package checks with zero
+  failures, exceptions or skips. Clean installation, coexistence with
+  Krusader, upgrade from test.2 with settings preserved, removal and
+  purge all passed. The qt5ct appearance checks passed 3/3.
+- Copied `panero_0.1.2~test.3-1_amd64.deb` to Downloads and verified
+  byte-for-byte equality. SHA-256
+  `e47c060840351da2aeef478eaee7ddfca03879929394ed92c2722ef3bc4a32d6`.
+  The package version identifies test.3. The About dialog still says
+  0.1.1 during the test round. The photo-viewer checkpoint is pending.
+
+## 2026-11-30 — Review of test.3 feedback
+
+- The owner confirmed title-bar double-click maximize and reported that the
+  border controls still differ from the Zorin reference and the Panero logo
+  is absent. Panero already supplies its window icon. Appearance and icon
+  visibility in the system frame still need testing on Zorin.
+- The Home drive button enlarges a 16 px pixmap for Medium and Large. Pins
+  resolve Home through the toolbar's active icon theme. The follow-up must
+  request the drive artwork at its rendered size and resolve pinned Home
+  through the selected file icon theme.
+- The cloud status currently opens a dialog and offline prefetch has a
+  separate progress window. Job Queue Mode defaults off and controls
+  whether ordinary file jobs start immediately or wait their turn. The
+  cloud backend manages its own queue. Record the unified Jobs proposal.
+- The cloud image thumbnail gap is the explicit slow-path exclusion in the
+  preview scheduler. The folder tree reads a separate hidden-folder setting.
+  The follow-up plan covers both changes, alongside tabs, toolbar sizing,
+  path controls, tree background and folder preview overlays.
+- Updated Phase 20 and D-030 for review. This turn changed documentation.
+  The next package and photo-viewer implementation await the owner.
+
+## 2026-11-30 — First test.3 follow-up checkpoint
+
+- At the owner's request, started a small implementation pass before their
+  usage reset. Added named toolbar sizes, hid the tab strip in single-tab
+  panels, kept the path-row New Tab action and made tabs slightly taller.
+  Reduced the totals bar's vertical padding.
+- The incremental Linux build and four isolated GUI checks passed. The
+  tab check verified that each strip starts hidden, appears for two tabs,
+  and hides again upon closing the second tab. The older GUI look test
+  still assumes visible single-tab strips and needs path-row coordinates
+  updated as part of the next pass. No package was produced for this checkpoint.
+
+- Started the navigation pass. Hidden folders now use the main Hidden Files
+  action and immediately reapply the directory lister's filter. The folder
+  tree uses the normal row background. The left Places button and the Up,
+  Root and Folder History controls are hidden from the path row.
+- The navigation build and all four isolated GUI checks passed. In a
+  disposable Home tree, the hidden folder disappeared and reappeared on
+  successive Hidden Files toggles while the selected folder stayed put.
+  The cloud-tree variant and current-crumb click still need a test.
+
+## 2026-11-30 — Remaining test.3 follow-up
+
+- The owner requested the remaining fixes and a Linux test package before any
+  release. The photo viewer remains on hold. The Home artwork, path editor,
+  Jobs and thumbnail changes are being checked in the staged build. Compare
+  the native and system title bars before settling the candidate behavior.
+- The Zorin XWayland frame has the reference round controls and the expected
+  rounded corners. It omits the app icon despite the X11 icon metadata.
+  Use that system frame for the Zorin candidate and preserve an explicit
+  native Wayland platform choice. The disposable cloud fixture displayed
+  its image thumbnail and confirmed the backend upload contents.
+- The first candidate build was stopped while compiling so it would include
+  two GUI corrections. The Jobs popover now waits for the confirmation dialog
+  to close, and the final breadcrumb filter matches the actual KF5 button.
+  All six focused GUI checks passed, including last-crumb editing and the
+  folder overlay. Build test.4 from the corrected commit.
+
+## 2026-11-30 — Test.4 candidate verification
+
+- Built the Linux candidate from `06ce9593c`. All 16 container CTest suites
+  passed. GitHub CI passed for the same commit (run `46409039843`).
+- Jobs passed 18 checks. The automatic Jobs popover opened once and the
+  separate details window opened on demand. The cloud fixture confirmed
+  upload contents, a visible image thumbnail, and a background offline
+  download. The cloud submenu appeared inside Jobs. The reconnect suite
+  passed seven checks, including immediate show/hide of a cloud folder.
+- The layout regression required new click positions after the single-tab
+  changes. Twenty assertions passed in the recalibrated run, followed by
+  all ten path and other-panel assertions in the corrected phase rerun.
+- Test.4 passed the six focused GUI checks and all 36 Quick View checks,
+  including multipage PDF, in the extracted package. The live Zorin test
+  used the default system frame and maximized and restored on double-click.
+- The extracted package also passed the cloud reconnect suite (7/7) and
+  cloud image and upload checks (5/5). Lintian reported no errors or warnings.
+- Copied `panero_0.1.2~test.4-1_amd64.deb` to Downloads and verified it
+  byte for byte. SHA-256
+  `504b168ebd1ff39d70f7349b76e234f2e412b89335b2388ebfb34fb9f98571cf`.
+- All 114 Ubuntu package checks passed with zero failures or skips. Clean
+  installation, coexistence with Krusader, upgrade from test.3 with settings
+  preserved, removal and purge passed. The owner's manual check is the
+  remaining checkpoint for publication and photo-viewer work.
+
+## 2026-11-30 — Folder previews and Jobs follow-up
+
+- The owner approved the Zorin frame appearance, reported that Jobs stayed
+  closed after a copy or move, and asked for larger photo-only folder
+  previews and cloud status mockups. The previous Jobs path excluded file
+  transfers involving a cloud mount. Remove that exclusion for user file
+  operations and open through the toolbar button's normal menu path.
+- Adding the copy/move rate to the existing job row. The proposed cloud
+  redesign and cloud speeds await the owner's choice in D-032. The title-bar
+  helper in the active system has no icon slot. Running staged Linux checks.
+- The Linux build passed. The focused GUI checks passed (6/6), the large
+  thumbnail smoke test displayed two photos, and the Jobs suite passed
+  (18/18). The disposable cloud fixture passed (7/7), including opening
+  Jobs and checking the copied contents for a file from the cloud.
+- Rendered the three cloud-status mockups and checked tab switching,
+  pause/resume, drive and activity filters, the separate Cloud button,
+  and a 340 px layout in an isolated browser. The design selection remains
+  open. The folder and file-job fixes are in the staged development build.
+
+## 2026-11-30 — Combined activity and release authorized
+
+- The owner chose the combined Jobs view and authorized the Linux release.
+  They also requested a clean reinstall experience after release. Keep
+  the photo viewer for their next prompt. Implement the common progress
+  rows, filters, cloud measurements and recent results before testing.
+- Reproduced the owner's Detailed View crash with the installed test.4
+  build and the mockup directory under GDB. The GUI thread faults in
+  `QTextBlock::position()` from a queued `rehighlightBlock()` call after
+  previewing an HTML file and then replacing the text with a log file.
+  Destroy the old syntax highlighter before replacing the text so its queued
+  callbacks are discarded. Attach a new highlighter to code previews.
+  [KDE bug 528753](https://bugs.kde.org/show_bug.cgi?id=528753) describes the
+  same stale-block mechanism. Run the reproducer and the GUI suites with
+  syntax highlighting enabled before release.
+- Paused at the owner's request. The combined Jobs changes and Quick View
+  fix are in the working tree. CMake can find KF5 Syntax Highlighting in
+  the extracted development packages. The patched binary has not been
+  built or tested. Resume by enabling the packaged viewer dependencies,
+  repeating the arrow-key reproducer, and running the Jobs, cloud, Quick
+  View and first-start checks. Release and profile reset are still pending.
+- Resumed with KF5 Syntax Highlighting, Poppler-Qt5 and Qt Multimedia
+  enabled. The patched build survived 128 arrow presses through the same
+  mockup directory under GDB. Added a separate fixture for the transition
+  from HTML to an image to a short log. All 17 CTest suites passed using
+  an isolated offscreen display and AppStream URL access. The first run
+  lacked a Qt display and network access for AppStream, and passed on
+  retry with those prerequisites in place.
+- The staged Quick View suite passed 40/40 (including PDF scrolling and
+  cloud previews on demand). Navigation and folder thumbnails passed 6/6,
+  file Jobs passed 18/18, and the disposable rclone drive passed 10/10.
+  Jobs showed both histories together and filtered them by File jobs and
+  drive. A fresh profile opened the Welcome to Panero assistant.
+- GitHub rejected the saved NorbCraft CLI credential (HTTP 401). Asked
+  the owner to restore the sign-in, as documented in the environment
+  setup. Continue local package verification while publishing is pending.
+- The cloud security suite passed 16/16 with the isolated keyring and local
+  FUSE drive. Preparing the Ubuntu 24.04 package from committed source.
+- The cloud rate check passed 5/5 with a disposable alias capped at
+  1 MiB/s. Jobs displayed both upload and download speeds, the upload
+  reached the backend, and Make Available Offline completed in the
+  background. The earlier runs did not throttle the mount because the
+  test wrapper missed rclone's leading options. The offline menu click
+  was also corrected to use screen coordinates.
+- NorbCraft authentication was restored. Pushed the release changes and
+  opened PR #24. The live Jobs screenshot showed low contrast on the
+  transferred-byte and drive labels, so use the theme's normal label
+  colour for those details.

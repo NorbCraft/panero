@@ -14,6 +14,7 @@ set(Cloud_SRCS
     panerocloudrevoke.cpp
     panerocloudsetup.cpp
     panerooffline.cpp
+    panerocloudtransfers.cpp
     panerocloud.cpp
     paneroaddclouddialog.cpp
     paneroofflinedialog.cpp

@@ -133,6 +133,10 @@ public:
 
     /// Mount folders of the mounted remotes (remote name -> folder).
     QHash<QString, QString> mountDirs() const;
+    /// Nonblocking upload telemetry from this mount's private control socket.
+    /// An empty snapshot means that status is unavailable.
+    void readTransferStatus(const QString &id, QObject *context,
+                            const std::function<void(const QJsonObject &)> &done) const;
 
     // ---- opening ----------------------------------------------------------
     /// Server: its KIO url. rclone: the local mount url if mounted, else an invalid url
@@ -145,10 +149,11 @@ public:
     bool isMounting(const QString &id) const;
     QString mountPath(const QString &id) const;
     void unmount(const QString &id);
+    void cancelMount(const QString &id);
     /// Unmounts everything Panero mounted (blocking, a few seconds at most). Call on shutdown.
     void unmountAll();
 
-    /// Timeout of the mount detection (default 15 s).
+    /// Override the provider's mount deadline in isolated tests.
     void setMountTimeout(int ms) { m_mountTimeoutMs = ms; }
 
 signals:
@@ -156,6 +161,7 @@ signals:
     void mounted(const QString &id, const QUrl &localUrl);
     void mountFailed(const QString &id, const QString &message);
     void unmounted(const QString &id);
+    void mountTakingLonger(const QString &id);
 
 private:
     explicit PaneroCloud(QObject *parent = nullptr);
@@ -166,6 +172,9 @@ private:
         QTimer *poll = nullptr;
         QString dir;
         qint64 started = 0;
+        int timeoutMs = 0;
+        bool slowNoticeSent = false;
+        QString stopMessage;
         bool mounted = false;
         bool stopping = false;
         bool readingTree = false;
@@ -180,6 +189,7 @@ private:
     void watchConfigFile();
     void cancelAsyncRefresh();
     void pollMount(const QString &id);
+    void stopConnecting(const QString &id, const QString &message);
     void mountProcessFinished(const QString &id, int exitCode);
     void finishMount(const QString &id);
     static bool isMountPoint(const QString &dir);
@@ -200,7 +210,7 @@ private:
     QFileSystemWatcher *m_watcher = nullptr;
     QTimer *m_refreshTimer = nullptr;
     QHash<QString, Mount *> m_mounts;
-    int m_mountTimeoutMs = 15000;
+    int m_mountTimeoutMs = 0; // test override; the default depends on the provider
     KFilePlacesModel *m_places = nullptr;
 };
 

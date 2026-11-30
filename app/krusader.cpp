@@ -14,6 +14,7 @@
 #include "Panel/paneroappearance.h"
 
 #include <QFile>
+#include <QMenu>
 #include <QProcess>
 #include <QToolButton>
 #include <KConfigWidgets/KHamburgerMenu>
@@ -297,6 +298,55 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
 
         const KConfigGroup cfgToolbar(krConfig, "Main Toolbar");
         toolBar()->applySettings(cfgToolbar);
+        toolBar()->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(toolBar(), &QWidget::customContextMenuRequested, this, [this](const QPoint &position) {
+            KToolBar *bar = toolBar();
+            QMenu menu(bar);
+            const auto save = [bar]() {
+                KConfigGroup settings(krConfig, "Main Toolbar");
+                bar->saveSettings(settings);
+                settings.sync();
+            };
+            QMenu *size = menu.addMenu(i18n("Icon Size"));
+            const QList<QPair<int, QString>> sizes{
+                {16, i18nc("toolbar icon size", "Small (16 px)")},
+                {22, i18nc("toolbar icon size", "Medium (22 px)")},
+                {32, i18nc("toolbar icon size", "Large (32 px)")}};
+            for (const auto &option : sizes) {
+                const int pixels = option.first;
+                QAction *action = size->addAction(option.second);
+                action->setCheckable(true);
+                action->setChecked(bar->iconSize().width() == pixels);
+                connect(action, &QAction::triggered, bar, [bar, pixels, save]() {
+                    bar->setIconDimensions(pixels);
+                    save();
+                    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                        fprintf(stderr, "ui: toolbar icon size=%d\n", bar->iconSize().width());
+                });
+            }
+            QMenu *text = menu.addMenu(i18n("Text Position"));
+            const QList<QPair<Qt::ToolButtonStyle, QString>> styles{
+                {Qt::ToolButtonIconOnly, i18n("Icons Only")},
+                {Qt::ToolButtonTextOnly, i18n("Text Only")},
+                {Qt::ToolButtonTextBesideIcon, i18n("Text Beside Icons")},
+                {Qt::ToolButtonTextUnderIcon, i18n("Text Under Icons")}};
+            for (const auto &option : styles) {
+                QAction *action = text->addAction(option.second);
+                action->setCheckable(true);
+                action->setChecked(bar->toolButtonStyle() == option.first);
+                connect(action, &QAction::triggered, bar, [bar, option, save]() {
+                    bar->setToolButtonStyle(option.first);
+                    save();
+                });
+            }
+            QAction *lock = menu.addAction(i18n("Lock Toolbar Positions"));
+            lock->setCheckable(true);
+            lock->setChecked(KToolBar::toolBarsLocked());
+            connect(lock, &QAction::toggled, bar, &KToolBar::setToolBarsLocked);
+            if (auto *configure = actionCollection()->action(QStringLiteral("options_configure_toolbars")))
+                menu.addAction(configure);
+            menu.exec(bar->mapToGlobal(position));
+        });
 
         const KConfigGroup cfgJobBar(krConfig, "Job Toolbar");
         toolBar("jobToolBar")->applySettings(cfgJobBar);
@@ -323,7 +373,9 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
         // restore toolbars position and visibility
         restoreState(startupGroup.readEntry("State", QByteArray()));
 
-        statusBar()->setVisible(startupGroup.readEntry("Show status bar", _ShowStatusBar));
+        const bool hoverDetails = startupGroup.readEntry("Show Hover Details", _ShowStatusBar);
+        statusBar()->setVisible(hoverDetails);
+        KrActions::actShowStatusBar->setChecked(hoverDetails);
         if (QAction *showMenubar = actionCollection()->action(KStandardAction::name(KStandardAction::ShowMenubar)))
             showMenubar->setChecked(startupGroup.readEntry("Show menubar", false));
         // Panero: the menu button at the end of the toolbar replaces the menu bar (D-013)
@@ -510,7 +562,7 @@ void Krusader::saveSettings() {
     cfg = krConfig->group("Startup");
     // save toolbar visibility and position
     cfg.writeEntry("State", saveState());
-    cfg.writeEntry("Show status bar", statusBar()->isVisible());
+    cfg.writeEntry("Show Hover Details", statusBar()->isVisible());
     cfg.writeEntry("Show menubar", !menuBar()->isHidden());
 
     // save panel and window settings

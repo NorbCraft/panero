@@ -112,7 +112,7 @@ private Q_SLOTS:
     void fileIconLayer()
     {
         const QString layer = PaneroIconThemes::fileIconLayer(QStringLiteral("Papirus"), QStringLiteral("TestDesktop"));
-        QCOMPARE(layer, QStringLiteral("panero-files-Papirus-TestDesktop"));
+        QCOMPARE(layer, QStringLiteral("panero-files-Papirus-2-TestDesktop"));
         QIcon::setThemeName(layer);
         // files, folders and drives from Papirus, the rest from the desktop's theme
         const QPixmap folder = QIcon::fromTheme(QStringLiteral("folder")).pixmap(16, 16);
@@ -210,7 +210,7 @@ private Q_SLOTS:
         // a new desktop theme becomes the base of the file icon layer
         QIcon::setThemeName(QStringLiteral("OtherDesktop"));
         PaneroAppearance::instance()->guard();
-        QCOMPARE(QIcon::themeName(), QStringLiteral("panero-files-Papirus-OtherDesktop"));
+        QCOMPARE(QIcon::themeName(), QStringLiteral("panero-files-Papirus-2-OtherDesktop"));
         // another style (qt5ct-style, the desktop's)
         auto fusion = []() {
             const QStyle *style = QApplication::style();

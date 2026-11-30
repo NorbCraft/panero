@@ -41,11 +41,12 @@ check() { # name, command...
 }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-jobs-XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_DEBUG_JOBS=1 PANERO_JOB_WINDOW_DELAY=0
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_DEBUG_JOBS=1 PANERO_JOB_WINDOW_DELAY=0 \
+       PANERO_UI_TRACE=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 DISP=":$((70 + RANDOM % 9))"
 Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
@@ -75,7 +76,7 @@ k Home
 
 # 1. mark one.txt and two.txt, F5: copied, then the marks are gone (F8 trashes only the cursor row)
 k Home; for i in 1 2 3 4 5; do k Down; done; k Insert; k End; k Insert
-dlg F5; k Return; sleep 2; main
+dlg F5; k Return; sleep 2; k Escape; main
 check "F5 copied both marked files" test -f "$OPS/R/one.txt" -a -f "$OPS/R/two.txt"
 shot after-f5
 k Home; for i in 1 2 3 4 5 6 7; do k Down; done   # three.txt
@@ -88,7 +89,7 @@ check "Ctrl+Z restored the trashed file" test -f "$OPS/L/three.txt"
 
 # 3. move and undo
 k Home; for i in 1 2 3 4; do k Down; done   # mv.txt
-dlg F6; k Return; sleep 2; main
+dlg F6; k Return; sleep 2; k Escape; main
 check "F6 moved mv.txt" test -f "$OPS/R/mv.txt" -a ! -e "$OPS/L/mv.txt"
 k ctrl+z; sleep 2.5; main
 check "Ctrl+Z undid the move" test -f "$OPS/L/mv.txt" -a ! -e "$OPS/R/mv.txt"
@@ -115,26 +116,32 @@ shot space-folder-size
 convert "$SHOTS/space-folder-size.png" -crop 700x260+$((X))+$((Y+120)) "$SHOTS/space-folder-size-crop.png" 2>/dev/null
 k space; sleep 0.5   # unmark again
 
-# 7. long copy: progress window, pause, keep in background, jobs button and menu, reopen,
-#    resume, notice at the end. PANERO_JOB_WINDOW_DELAY=0 shows the window at once and the
-#    copy is paused right away, so the steps do not race a fast disk.
+# 7. long copy: Jobs opens once, and details are available on demand. Pause
+#    early so reopening the details window does not race a fast disk.
 N="${PANERO_JOBS_TEST_FILES:-12000}"
 k Home; k Down   # many
 dlg F5; xdotool key Return; sleep 0.4
+check "Jobs opened for the new copy" grep -Eq 'ui: jobs recent=[0-9]+ active=1' "$DEVHOME/jobs-run.log"
+check "copy starts without a separate progress window" bash -c "$(declare -f viewable); ! viewable 'Copying many'"
+shot auto-jobs-menu
+# Close the automatic popover, then open from the toolbar and request details.
+xdotool key Escape
+BX=$((X + ${PANERO_JOBS_BUTTON_X:-1159}))
+xdotool mousemove "$BX" $((Y+27)) click 1; sleep .3
+xdotool mousemove $((BX-110)) $((Y+96)) click 1; sleep .3
 "$ROOT/dev/scripts/xfocus-top.sh" "Copying many"; xdotool key alt+p; sleep 1.5
-check "progress window shown for a long copy" viewable "Copying many"
+check "progress window shown on demand for a long copy" viewable "Copying many"
 shot progress-window-paused
 check "copy paused (not all files copied yet)" test "$(ls "$OPS/R/many" 2>/dev/null | wc -l)" -lt "$N"
 "$ROOT/dev/scripts/xfocus-top.sh" "Copying many"; k Escape; sleep 0.8
 check "Keep in Background hides the window" bash -c "$(declare -f viewable); ! viewable 'Copying many'"
 shot jobs-button
 convert "$SHOTS/jobs-button.png" -crop 460x60+$((X+900))+$((Y)) "$SHOTS/jobs-button-crop.png" 2>/dev/null
-# the jobs button: left of the colours (gear) and menu buttons at the right end of the toolbar
-BX=$((X + ${PANERO_JOBS_BUTTON_X:-1159}))
+# the jobs button: left of Quick Settings and the application menu
 xdotool mousemove "$BX" $((Y+27)) click 1; sleep 1.2
 shot jobs-menu
 # first entry: the job's description label (a click shows the window)
-xdotool mousemove $((BX-150)) $((Y+60)) click 1; sleep 1.5
+xdotool mousemove $((BX-110)) $((Y+96)) click 1; sleep 1.5
 check "jobs menu entry reopened the progress window" viewable "Copying many"
 shot progress-window-reopened
 "$ROOT/dev/scripts/xfocus-top.sh" "Copying many"; xdotool key alt+r; sleep 0.5; k Escape; sleep 0.5
@@ -143,8 +150,13 @@ sleep 3
 check "long copy completed after Resume" test "$(ls "$OPS/R/many" | wc -l)" -ge "$N"
 check "notice when the background job ended" grep -q "File operation finished" "$NOTES"
 shot after-background-job
+xdotool mousemove "$BX" $((Y+27)) click 1
+sleep .5
+check "Jobs is reachable after completion and contains recent results" \
+  grep -Eq 'ui: jobs recent=[1-9][0-9]* active=0' "$DEVHOME/jobs-run.log"
 
 kill $APID 2>/dev/null; sleep 1; kill $XPID 2>/dev/null
 rm -rf "$XDG_RUNTIME_DIR" "$OPS"
 echo "notices:"; cat "$NOTES"
 echo "RESULT: $PASS passed, $FAIL failed (log $LOG, screenshots $SHOTS)" | tee -a "$LOG"
+[[ $FAIL == 0 ]]

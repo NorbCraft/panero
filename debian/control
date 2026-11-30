@@ -78,6 +78,7 @@ Recommends: ffmpegthumbs,
             kio-extras,
             libqt5multimedia5-plugins,
             packagekit,
+            qgnomeplatform-qt5,
             qt5-image-formats-plugins,
 # Optional helpers detected at runtime (mirrors the Ubuntu krusader package's
 # Suggests with noble package names). KDiff3 stays optional by design: when

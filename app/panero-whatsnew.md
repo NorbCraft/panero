@@ -4,6 +4,20 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.1.2
+
+- **Jobs** brings file operations and cloud transfers into one Activity view.
+  Filter by file jobs or a drive, check transfer speeds, and see recent results.
+- **Cloud browsing** restores the folder tree on reconnect. Show Hidden Files
+  updates the tree immediately, and Thumbnail View can preview cloud images.
+- **Quick View** stays on the right, scrolls through every PDF page, and fixes
+  a crash when switching between previews with the arrow keys. Folder
+  thumbnails show a larger photo when pictures are available.
+- **A more compact file browser** hides the strip for single tabs, lets you
+  edit the path from the current folder name, and gives toolbar and drive
+  buttons Small, Medium and Large icons.
+- **Zorin** uses the system title bar with double-click maximize and restore.
+
 ## 0.1.1
 
 - **Linux appearance:** Panero bundles Inter and Papirus and keeps its

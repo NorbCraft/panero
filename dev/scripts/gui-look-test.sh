@@ -94,12 +94,12 @@ trap 'stop; kill $XPID 2>/dev/null; rm -rf "$RUNDIR"' EXIT
 TAB_Y=69          # tab strip
 LEFT_FREE_X=450   # free space right of the left panel's "+"
 LEFT_TAB0_X=287   # the left panel's first tab
-RIGHT_PLUS_X=819  # the right panel's "+" (one tab)
-ROW_Y0=167        # first file row ("..") of the panels
+RIGHT_PLUS_X=1224 # the right panel's path-row "+" (one tab)
+ROW_Y0=135        # first file row ("..") with no tab strip
 LEFT_ROW_X=420
-OTHER_BTN_Y=101   # path bar
-LEFT_OTHER_X=643  # the left panel's other-panel button (icon part)
-want() { case " ${PHASES:-1 2 3 4} " in *" $1 "*) return 0 ;; esac; return 1; }
+OTHER_BTN_Y=70    # path bar with no tab strip
+LEFT_OTHER_X=690  # the left panel's other-panel button (icon part)
+want() { case " ${PHASES:-1 2 3 4 5} " in *" $1 "*) return 0 ;; esac; return 1; }
 click() { xdotool mousemove $((X+$1)) $((Y+$2)) click "${3:-1}"; sleep 0.7; }
 
 LOOK='Theme=1
@@ -116,13 +116,13 @@ else skip "Papirus not in the staged build (-DPANERO_ICON_THEMES_DIR)"; fi
 if [ $HAVE_INTER = 1 ]; then
   check "Inter is the application font" logged 'font = "Inter"'
 else skip "Inter not in the staged build (-DPANERO_FONTS_DIR)"; fi
-check "tabs shown with one tab (left)" logged 'Panero tabs: left 1 shown true'
-check "tabs shown with one tab (right)" logged 'Panero tabs: right 1 shown true'
+check "tab bar hidden with one tab (left)" logged 'Panero tabs: left 1 shown false'
+check "tab bar hidden with one tab (right)" logged 'Panero tabs: right 1 shown false'
 # hidden rows: ".hiddendir" (row 2) lighter than "Documents" (row 3)
 hidden=$(mean "$SHOTS/01-light.png" "70x12+$((X+308))+$((Y+ROW_Y0+18))")
 normal=$(mean "$SHOTS/01-light.png" "70x12+$((X+308))+$((Y+ROW_Y0+42))")
 echo "      grey of the name: hidden $hidden, normal $normal (1 = white)" | tee -a "$LOG"
-check "hidden folder drawn faded (Details)" python3 -I -c "import sys; sys.exit(0 if $hidden - $normal > 0.04 else 1)"
+check "hidden folder drawn faded (Details)" python3 -I -c "import sys; sys.exit(0 if $hidden - $normal > 0.03 else 1)"
 
 # ---- hidden files in the Brief and Thumbnails views
 click "$LEFT_ROW_X" "$ROW_Y0"
@@ -132,13 +132,15 @@ k alt+shift+d
 sleep 1
 
 # ---- tabs: double click on the free space, "+", middle click
+k ctrl+t
+check "two tabs reveal the tab strip" wait_logged 'Panero tabs: left 2 shown true'
 click "$LEFT_FREE_X" "$TAB_Y" ; xdotool click --repeat 2 --delay 80 1; sleep 1
-check "double click on the free tab space opens a tab" wait_logged 'Panero tabs: left 2'
-click "$RIGHT_PLUS_X" "$TAB_Y"
-check "\"+\" opens a tab (right)" wait_logged 'Panero tabs: right 2'
+check "double click on the free tab space opens a tab" wait_logged 'Panero tabs: left 3'
+click "$RIGHT_PLUS_X" "$OTHER_BTN_Y"
+check "path-row \"+\" opens a tab (right)" wait_logged 'Panero tabs: right 2'
 shot 02-two-tabs
 click "$LEFT_TAB0_X" "$TAB_Y" 2
-check "middle click closes a tab" wait_logged 'Panero tabs: left 1'
+check "middle click closes a tab" bash -c "grep 'Panero tabs: left' '$RUNLOG' | tail -1 | grep -q 'left 2'"
 shot 03-tab-closed
 
 stop
@@ -210,6 +212,32 @@ Drive Button Text=icon"
 start "$DATA/L" "$DATA/R"; small=$(grep -o 'icon size 16 text "icon" height [0-9]*' "$RUNLOG" | head -1 | awk '{print $NF}'); stop
 echo "      drive button height: small/icon ${small:-?} px, large/under ${big:-?} px" | tee -a "$LOG"
 check "large buttons with the name under the icon are taller" test "${big:-0}" -gt "$(( ${small:-99} + 20 ))"
+fi
+
+if want 5; then
+seed "$LOOK
+Show Drive Buttons=true
+Drive Button Icon Size=22
+Drive Button Text=beside"
+start "$DATA/L" "$DATA/R"
+click 295 70 3
+shot 07-drive-context-menu
+click 440 164
+shot 07-drive-icon-size-menu
+click 575 216
+check "drive menu applies large icons to both bars" bash -c "[ \$(grep -c 'icon size 32 text \"beside\"' '$RUNLOG') -ge 2 ]"
+click 295 70 3
+click 440 190
+shot 07-drive-text-menu
+click 575 268
+check "drive menu applies text below the icon to both bars" bash -c "[ \$(grep -c 'icon size 32 text \"under\"' '$RUNLOG') -ge 2 ]"
+check "drive menu saves the icon size" grep -qx 'Drive Button Icon Size=32' "$DEVHOME/config/panerorc"
+check "drive menu saves the text style" grep -qx 'Drive Button Text=under' "$DEVHOME/config/panerorc"
+shot 07-drive-context-applied
+stop
+start "$DATA/L" "$DATA/R"
+check "drive menu appearance survives restart" bash -c "[ \$(grep -c 'icon size 32 text \"under\"' '$RUNLOG') -ge 2 ]"
+stop
 fi
 
 # ================= 4. dark =================

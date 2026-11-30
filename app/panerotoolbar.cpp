@@ -121,8 +121,7 @@ void PaneroToolBar::migrateLayout()
             }
         }
     }
-    // saved icon size / text position of the old layout
-    KSharedConfig::openConfig()->deleteGroup(QStringLiteral("Main Toolbar"));
+    // Preserve the icon size when refreshing the toolbar action layout.
     KSharedConfig::openConfig()->deleteGroup(QStringLiteral("View Toolbar"));
     // saved toolbar positions/rows of the old layout (window state)
     KConfigGroup startup(KSharedConfig::openConfig(), QStringLiteral("Startup"));

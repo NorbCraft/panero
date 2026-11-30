@@ -14,6 +14,7 @@
 // QtWidgets
 #include <QGridLayout>
 #include <QLayout>
+#include <QByteArray>
 #include <QPushButton>
 #include <QSplitter>
 #include <QWidget>
@@ -73,6 +74,9 @@ public:
     /// Shows or hides the panels for the current mode (after the active side,
     /// Quick View or the full-screen terminal changed).
     void updatePanelVisibility();
+    /// Temporarily places the active file list on the left of Quick View.
+    /// A null source restores the ordinary split and panel order.
+    void setQuickViewLayout(PanelManager *source);
 
 public slots:
     void slotSetActiveManager(PanelManager *manager);
@@ -107,6 +111,9 @@ private:
     TerminalDock *_terminalDock; // docking widget for terminal emulator
     QSplitter *horiz_splitter, *vert_splitter;
     QList<int> verticalSplitterSizes;
+    QByteArray m_quickViewRestoreState;
+    QList<int> m_quickViewRestoreSizes;
+    Qt::Orientation m_quickViewRestoreOrientation = Qt::Horizontal;
     PanelManager *activeMng, *leftMng, *rightMng; // saving them for panel swaps
     QGridLayout *mainLayout, *terminal_layout;
     bool _onePanel = false;

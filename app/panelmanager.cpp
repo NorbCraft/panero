@@ -101,8 +101,7 @@ PanelManager::PanelManager(QWidget *parent, KrMainWindow* mainWindow, bool left)
 void PanelManager::tabsCountChanged()
 {
     const KConfigGroup cfg(krConfig, "Look&Feel");
-    // Panero (D-024): the tab bar is always shown, also with one tab
-    const bool showTabbar = !_overlay && (_tabbar->count() > 1 || cfg.readEntry("Show Tab Bar On Single Tab", true));
+    const bool showTabbar = !_overlay && _tabbar->count() > 1;
     const bool showNewButton = showTabbar && cfg.readEntry("Show New Tab Button", true);
     const bool showCloseButtons = showTabbar && cfg.readEntry("Show Close Tab Buttons", true);
 
@@ -110,7 +109,7 @@ void PanelManager::tabsCountChanged()
     _newTab->setVisible(showNewButton);
     for (int i = 0; i < _tabbar->count(); ++i) {
         if (ListPanel *panel = tabAt(i))
-            panel->setNewTabButtonVisible(!showTabbar && cfg.readEntry("Show New Tab Button", true));
+            panel->setNewTabButtonVisible(!_overlay && !showTabbar && cfg.readEntry("Show New Tab Button", true));
     }
 
     // disable close button if only 1 tab is left

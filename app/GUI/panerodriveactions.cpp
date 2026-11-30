@@ -9,6 +9,8 @@
 #include "../icon.h"
 
 #include <KI18n/KLocalizedString>
+#include <KCoreAddons/KFormat>
+#include <KWidgetsAddons/KMessageBox>
 #include <KIOCore/KMountPoint>
 #include <KIOWidgets/KPropertiesDialog>
 #include <Solid/Block>
@@ -17,6 +19,7 @@
 #include <Solid/OpticalDrive>
 #include <Solid/StorageAccess>
 #include <Solid/StorageDrive>
+#include <Solid/StorageVolume>
 
 #include <QDir>
 #include <QMenu>
@@ -92,6 +95,19 @@ int PaneroDriveActions::addTo(QMenu *menu, const QString &udi, const QString &mo
             KPropertiesDialog::showDialog(url, parent);
         });
         ++added;
+    } else if (!mounted) {
+        if (const auto *info = volume.as<Solid::StorageVolume>()) {
+            const QString volumeLabel = info->label();
+            const QString fileSystem = info->fsType();
+            const QString size = KFormat().formatByteSize(double(info->size()));
+            QPointer<QWidget> parent = dialogParent;
+            menu->addAction(Icon(QStringLiteral("document-properties")), i18n("Properties"), menu, [=]() {
+                KMessageBox::information(parent, i18n("<p><b>%1</b></p><p>%2 · %3</p><p>Not mounted</p>",
+                                                       volumeLabel.toHtmlEscaped(), fileSystem.toHtmlEscaped(), size.toHtmlEscaped()),
+                                         i18n("Properties"));
+            });
+            ++added;
+        }
     }
 
     if (access) {
@@ -105,10 +121,24 @@ int PaneroDriveActions::addTo(QMenu *menu, const QString &udi, const QString &mo
             ++added;
         } else if (!optical) {
             menu->addAction(Icon(removable ? QStringLiteral("media-eject") : QStringLiteral("media-unmount")),
-                            removable ? i18n("Safely Remove") : i18n("Unmount"), menu, [udi]() {
-                                if (auto *a = Solid::Device(udi).as<Solid::StorageAccess>())
-                                    a->teardown();
-                            });
+                            removable ? i18n("Safely Remove") : i18n("Unmount"), menu, [udi, dialogParent]() {
+            auto *access = Solid::Device(udi).as<Solid::StorageAccess>();
+            if (!access || !access->isAccessible())
+                return;
+            auto *request = new QObject(dialogParent);
+            QPointer<QWidget> parent(dialogParent);
+            QObject::connect(access, &Solid::StorageAccess::teardownDone, request,
+                             [request, parent](Solid::ErrorType error, const QVariant &details, const QString &) {
+                request->deleteLater();
+                if (error != Solid::NoError)
+                    KMessageBox::error(parent, i18n("The drive could not be unmounted. %1", details.toString()));
+            });
+            QObject::connect(access, &QObject::destroyed, request, &QObject::deleteLater);
+            if (!access->teardown()) {
+                request->deleteLater();
+                KMessageBox::error(parent, i18n("The drive could not be unmounted."));
+            }
+        });
             ++added;
         }
         if (optical) {

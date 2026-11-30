@@ -493,3 +493,103 @@ Decisions:
 - Releases after 0.1.1 use Papirus with yellow folder artwork by default on
   Linux, in both light and dark variants. Users can still select another theme
   or a custom folder colour.
+
+## D-027 — Blue Papirus folders at every size (2026-11-29, owner)
+
+- Supersedes D-026. The owner later chose blue for Papirus folders and asked
+  to keep the icon designs. Use upstream blue folder artwork in both themes
+  and tint the 16 px special folder shapes to the same blue.
+
+## D-028 — Quick View on the right (2026-11-29, owner)
+
+- Quick View stays on the right when opened from either panel. The source
+  list goes on the left during preview. Closing restores the original split.
+
+## D-029 — Linux follow-up after test.2 (2026-11-30, owner)
+
+- One Cloud Transfers button for all cloud drives. Show upload and offline
+  download progress on demand and distinguish an uploaded file from a cached
+  one. Keep Jobs accessible with a collapsed, session-only list of 10 results.
+- The browsing panel's compact folder artwork is the reference for the
+  tree and pins, including Home. Keep the dedicated toolbar Home action.
+- Use the distro GNOME-style Qt Wayland decoration for Panero on compatible
+  desktops with the plugin. Add a thin frame inside Panero's windows, restore
+  toolbar icon sizing, and make the separate hover row opt-in.
+
+## D-030 — Linux follow-up after test.3 (2026-11-30, owner feedback and proposals)
+
+- The reference is the owner's Zorin window controls and Panero logo in the
+  title bar. The owner confirmed double-click maximize. Proposed: compare
+  the system-drawn frame under XWayland with the current Qt Wayland decoration
+  on Zorin. Check whether the desktop displays the window icon, then verify
+  double-click, scaling, clipboard and browser drag-and-drop before changing
+  the launcher default. If the system frame lacks the logo or introduces a
+  regression, review the Wayland decoration option with the owner.
+- Drive-button Home uses the toolbar Home artwork at the requested size.
+  Pins and the tree use the file icon theme's Home folder. Check the initial
+  Yellow setup and the Standard setting at every drive-button size. Main
+  toolbar sizes are Small (16 px), Medium (22 px), and Large (32 px).
+- Proposed: replace the separate Cloud Transfers button and progress window
+  from D-029 with a cloud section in the existing Jobs popover. Keep per-drive
+  queues, percentages when known and confirmed outcomes. Cloud uploads and
+  offline downloads run in the background, including Make Available Offline.
+  Local copy and move run in the background and reveal Jobs once when a
+  user-started operation is submitted. Existing prompts for file conflicts
+  still collect user decisions. Rename Job Queue Mode to Run File Jobs One
+  at a Time. This setting applies to the file-job queue and starts off.
+- The owner revised D-024's single-tab behavior. Show the strip for multiple
+  tabs and make tabs slightly taller. Keep a New Tab button in the path row
+  for a single tab. Make the selected-files totals bar slightly thinner.
+- Clicking the current folder name or the empty part of the path field opens
+  the path editor for copy and paste. Clicking a parent crumb still navigates.
+  Keep the sidebar pins and the right Pinned Folders menu. Remove the left
+  Places menu and the path row's Up, Root and Folder History buttons.
+- The tree background matches the file list's normal, lighter row and uses
+  the same Show Hidden Files setting. Apply the toggle immediately to the
+  open tree, including cloud folders, and remove its independent setting.
+- Folder contents appear as overlays on the active theme's folder icon.
+  Proposed cloud thumbnail exception to D-022: Thumbnail View may load
+  visible image previews through bounded background work. Prefer cached
+  data, limit queued reads and cancel work on navigation. Normal browsing
+  continues to use file type icons for online-only files.
+
+## D-031 — System frame on Zorin (2026-11-30, candidate)
+
+- The live Zorin session's XWayland frame matches the supplied minimize,
+  maximize and close controls. Use it by default on Zorin when XWayland is
+  available and the launcher has no explicit Qt platform override. Other
+  GNOME Wayland sessions retain D-029's native Wayland decoration logic.
+- The system frame on this desktop omits the application logo even though
+  Panero supplies it in the X11 window metadata. Review the missing logo,
+  fractional scaling and the Zen/Firefox drop workflow with the owner
+  before publication. An explicit `QT_QPA_PLATFORM=wayland` selects the
+  native alternative for comparison.
+
+## D-032 — Test.4 follow-up on previews and transfers (2026-11-30)
+
+- Folder previews are for photos in Thumbnail View. Show one larger image
+  on the themed folder at ordinary sizes and two at larger sizes. Skip
+  document/archive placeholders and draw the crops directly on the folder.
+- Starting a user-requested file copy or move reveals the normal Jobs
+  popover once, including transfers to and from a cloud drive. Background
+  cloud write-back and Make Available Offline keep their independent,
+  quiet behavior. Show the copy/move rate in Jobs when KIO reports it.
+- Cloud layout proposals for owner review: the recommended Files and Cloud
+  tabs under Jobs, one combined Activity feed, or a separate Cloud toolbar
+  button. For the tabbed design, use one drive filter starting at All clouds.
+  Show direction, rate, percentage and confirmed results. Use rclone's live
+  upload measurements and byte deltas from the offline download worker.
+- Zorin's system frame receives the app icon metadata but offers no app
+  icon slot. Keep the system controls the owner approved.
+
+## D-033 — Combined activity and Linux 0.1.2 release (2026-11-30, owner)
+
+- Use one Activity list under Jobs, with All activity, File jobs and a
+  filter for each configured cloud drive. A manual copy or move reveals
+  its file job even if a cloud filter was selected. Cloud work stays quiet.
+  Show upload and download rates, percentages, and confirmed results in
+  the same view. Keep the offline file queue accessible from its job row.
+- Publish Linux 0.1.2 after the release checks. Then remove the installed
+  app and clear its active profile so the owner can test the first-run
+  setup. Preserve user files and archive the profile privately so cached
+  cloud content can be recovered. Photo-viewer work has its own next prompt.

@@ -448,3 +448,73 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Release 0.1.1. Published the tested assets and verified their checksums.
 
 **Continue with `dev/handoff/NEXT-STEPS-0.1.1.md`** (step-by-step).
+
+## Phase 20 — Linux 0.1.2 test build (branch feature/0.1.2)
+
+- [x] Start from released 0.1.1.
+- [x] Use blue Papirus folder icons at every size, including distinct
+      16 px special folders (D-027).
+- [x] Restore the folder tree when the last cloud folder reconnects.
+- [x] Expose drive-button icon size and text in the drive-button context menu.
+- [x] Show the full PDF in Quick View, with pages rendered as needed.
+- [x] Keep Quick View on the right from either source panel.
+- [x] Verify the corrected Linux test package and copy
+      `panero_0.1.2~test.2-1_amd64.deb` to Downloads.
+- [x] Owner passed cloud tree restoration, drive button settings and PDF
+      Quick View in test.2. The folder artwork differs between the tree and
+      file panels. The owner prefers the panel artwork.
+- [x] Align the folder tree and pinned folders with the panel artwork,
+      including Home. Restore toolbar icon size, add a thin window frame,
+      fix path edit focus, slim the totals bar and hide the hover row by default.
+- [x] Extend Google Drive's cancellable mount wait and report slow connections.
+      Add drive properties and improve errors from safe removal. Keep the
+      existing disk editor entry for eligible drives.
+- [x] Owner approved the Cloud Transfers and Jobs proposal and confirmed
+      that folder surfaces should use the file panel's Home artwork.
+- [x] Owner approved the GNOME-style Wayland title-bar proposal and the
+      follow-up implementation.
+- [x] Implement Cloud Transfers, Jobs history and the approved desktop fixes.
+      Verify them in isolated Linux tests and check the candidate package.
+- [x] Build `panero_0.1.2~test.3-1_amd64.deb` and verify the copy in Downloads.
+- [x] Record test.3 feedback. Title-bar double-click works on the owner's
+      desktop. The window controls and missing title-bar icon still need work.
+- [x] Owner requested implementation of the remaining test.3 follow-up.
+- [x] Match the reference controls with Zorin's system-drawn title bar (D-031).
+- [ ] Owner checks the title bar, including the desktop's missing window logo,
+      scaling, clipboard, and browser drag-and-drop before publication.
+- [x] Use the toolbar Home artwork at the correct size on drive buttons
+      and the file icon theme's Home folder in pins and the tree.
+- [x] Label toolbar sizes Small, Medium and Large.
+- [x] Combine file and cloud progress in Jobs. Run work in the background,
+      show Jobs once for a user-started copy or move, and make the queue
+      setting's wording clear.
+- [x] Make tabs slightly taller and show the strip only when a panel has
+      multiple tabs. Keep the path row's new-tab button available. Slim the
+      totals bar.
+- [x] Make the last breadcrumb and trailing area edit the path.
+- [x] Keep the right Pinned Folders menu and remove the left Places menu,
+      Up, Root and Folder History buttons from the path row.
+- [x] Match the folder tree's background to the file list's normal row.
+      Update hidden folders immediately from the toolbar's Show Hidden Files
+      action and remove the tree's separate hidden-folder control.
+- [x] Retest the hidden-folder toggle on an already expanded cloud tree.
+- [x] Update the older GUI look test's single-tab assumptions and coordinates
+      for the new path row before building the next candidate.
+- [x] Preserve the selected folder artwork under thumbnail overlays. Load
+      cloud image thumbnails asynchronously in Thumbnail View.
+- [x] Build `panero_0.1.2~test.4-1_amd64.deb` and verify its copy in Downloads.
+- [x] Finish Ubuntu installation, upgrade, coexistence and removal checks
+      for the exact test.4 package.
+- [x] Refine photo-only folder overlays and reveal Jobs for manually started
+      copies and moves, including cloud destinations (D-032). Show file-job speed.
+- [x] Prepare tabbed, combined, and separate Cloud button mockups for review.
+- [x] Owner selects Combined activity and authorizes the Linux 0.1.2 release.
+- [x] Implement the combined Jobs view, cloud speeds, and per-drive filters.
+- [x] Fix and verify the Quick View crash seen when using the arrow keys
+      in Detailed View.
+- [x] Verify the combined view and fresh setup in the staged Linux build.
+- [~] Build and verify the 0.1.2-1 package in clean Ubuntu containers.
+- [ ] Push, verify Linux CI, and publish 0.1.2.
+- [ ] Purge the installed Panero package and reset its active user profile.
+      Keep user files and any cloud cache recoverable for the fresh-install test.
+- [ ] Wait for the owner's separate photo-viewer prompt.

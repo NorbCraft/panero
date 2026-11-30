@@ -362,9 +362,9 @@ protected:
     KrViewOperator *_operator;
     bool _focused;
     int _fileIconSize;
+    void updatePreviews();
 
 private:
-    void updatePreviews();
     void saveSortMode(KConfigGroup &group);
     void restoreSortMode(KConfigGroup &group);
 
