@@ -1,0 +1,72 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#ifndef PANEROIMAGEDECODER_H
+#define PANEROIMAGEDECODER_H
+
+#include <QFutureWatcher>
+#include <QImage>
+#include <QObject>
+#include <QVector>
+
+struct PaneroImageFrame {
+    enum class Status { Ready, NeedsExplicitLoad, TooLarge, Error };
+
+    Status status = Status::Error;
+    QImage image;
+    QSize originalSize;
+    QString error;
+};
+
+/**
+ * Decodes the current image first, then at most its two neighbours, without
+ * reading files on the GUI thread. Replacing the selection discards queued
+ * work and suppresses a stale result if a codec is already decoding it.
+ */
+class PaneroImageDecoder : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit PaneroImageDecoder(QObject *parent = nullptr);
+
+    /// Empty bounds request the original resolution and disable prefetch.
+    void show(const QString &path, const QSize &bounds,
+              const QString &next = QString(), const QString &previous = QString(), bool allowSlowRead = false);
+
+    /// Derives the display frame from a local file. Call from a worker.
+    static PaneroImageFrame decode(const QString &path, const QSize &bounds, bool allowSlowRead = false);
+
+Q_SIGNALS:
+    void frameReady(const QString &path, const PaneroImageFrame &frame);
+
+private:
+    struct Request {
+        QString path;
+        QSize bounds;
+        bool allowSlowRead;
+        bool operator==(const Request &other) const;
+    };
+
+    struct CachedFrame {
+        Request request;
+        PaneroImageFrame frame;
+    };
+
+    void startNext();
+    void cacheFrame(const Request &request, const PaneroImageFrame &frame);
+
+    QFutureWatcher<PaneroImageFrame> m_watcher;
+    QVector<Request> m_visible;
+    QVector<Request> m_pending;
+    QVector<CachedFrame> m_cache;
+    Request m_active{};
+    quint64 m_generation = 0;
+    quint64 m_activeGeneration = 0;
+    bool m_running = false;
+};
+
+#endif // PANEROIMAGEDECODER_H

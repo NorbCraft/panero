@@ -762,6 +762,37 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
 - Verified the pinned archive, yellow folder aliases at all shipped sizes
   in both themes, the Home alias, and the absence of broken links.
 
+## 2026-11-29 — Image Viewer M0 foundation
+
+- Brought the 0.1.1 release baseline onto `feature/image-viewer`. The new
+  image module shares its canvas with Quick View and decodes on workers.
+  The current image is queued before its neighbours. Older selections
+  discard their remaining work and ignore an in-flight result.
+- The decoder applies EXIF orientation and converts embedded profiles to
+  sRGB for display. Qt 5 lacks the planned allocation-limit API, so the
+  decoder checks the declared dimensions before reading pixels. Recognized
+  cloud paths, including symlink targets, require an explicit load.
+- Verified against an isolated copy of the tagged Linux source.
+  CTest passed 18/18, including all eight EXIF orientations, the size
+  guard, explicit remote reads and stale selections. Quick View passed
+  29/29. The Xvfb harness decoded 499 synthetic fixtures and rejected
+  the deliberately truncated JPEG, with a longest GUI timer gap of
+  6.70 ms in that run. The repeatable test saves a screenshot in build/.
+
+## 2026-11-29 — Image Viewer M1 panel integration
+
+- Added the first read-only viewer window. Double-click, Enter and F3
+  open supported local images in the panel's current sort and filter
+  order. The window has a bounded thumbnail cache, zoom, full screen
+  and the approved teal icon. Closing restores the source panel cursor.
+  The create-time Wayland app ID and X11 window class are set separately.
+- The isolated build passed the initial Xvfb checks for both panels,
+  Quick View enabled, filtered browsing, keyboard wrap, full screen,
+  cursor return and the distinct X11 window class.
+- M1 remains in progress. Multi-frame decoding, touch gestures, the
+  remaining panel return cases and the live Wayland taskbar check still
+  need work. Marks and Trash remain M2.
+
 ## 2026-11-29 — Linux 0.1.2 test build
 
 - The owner reported that the cloud panel opens after restart but its folder
@@ -801,6 +832,16 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   dedicated cloud security suite passed 16/16.
 - The existing GitHub release title is `0.1.1`, as requested. The
   0.1.2 candidate is for manual testing before any publication.
+
+## 2026-11-29 — Image Viewer picks up Linux test-build fixes
+
+- The combined pre-merge viewer build passed 18 CTest suites and all seven
+  viewer panel checks. The 500-image harness decoded 499 and rejected the
+  deliberately truncated fixture, with a longest GUI timer gap of 7.80 ms.
+  Linux CI run 46294183798 passed.
+- The viewer branch picks up the 0.1.2 candidate changes. The shared image
+  canvas remains in the image module, and Quick View uses the new PDF view.
+  See Phase 20 for the stable test package and Phase 18 for viewer work.
 
 ## 2026-11-30 — 0.1.2 Linux candidate ready for manual testing
 
@@ -1090,3 +1131,11 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   a private state-directory backup. Verified that the active settings,
   application data and cache paths are clear. The system package purge
   is awaiting Linux administrator authorization.
+
+## 2026-11-30 — Image Viewer resumes from released 0.1.2
+
+- The owner requested a fresh branch from current Panero. Created
+  `feature/0.2.0-image-viewer` from main at ebe930eb7 and integrated the
+  original viewer foundation from ea5eccfab. Resolved documentation
+  conflicts keeping both the released 0.1.2 and viewer records. Verify the
+  merged baseline before continuing M1 and the remaining 0.2.0 milestones.

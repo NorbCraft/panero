@@ -423,6 +423,30 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
       3c882dd80, release run 45587307079 (Windows GUI job re-run once: a
       Quick View timing flake, the test now waits up to 6 s).
 
+## Phase 18 — Panero Image Viewer (D-023; branch feature/0.2.0-image-viewer)
+
+Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
+`dev/handoff/IMAGE-VIEWER-START.md`. Release 0.2.0 = M0–M3 + M8 + M9a;
+0.3.0 = M4–M7 + M9b.
+
+- [x] Plan, decisions (D-023), references and start guide on the branch.
+- [x] Start a new branch at the released 0.1.2 main and integrate the
+      existing viewer foundation.
+- [x] M0 Foundation: shared canvas, decoder queue, harness and fixtures.
+- [~] M1 Viewer window, panel entry points, thumbnails, zoom and X11 identity
+      implemented. Continue with multi-frame images, touch gestures,
+      additional return cases and the live Wayland taskbar check.
+- [ ] M2 Marks and Trash.
+- [ ] M3 Info and metadata (Exiv2).
+- [ ] M8 Date Taken column (branch feature/date-taken).
+- [ ] M9a Packaging; "Open with" desktop entry; release 0.2.0.
+- [ ] M4 Editor: Tone.
+- [ ] M5 Crop & Rotate (M5b Fixed Size with upscaling).
+- [ ] M6 Save (staged, Replace via Trash, RAW sidecar, HEIC as JPEG).
+- [ ] M7 Paste Previous Edit.
+- [ ] M9b Packaging; release 0.3.0.
+- [ ] M10 Photo view.
+
 ## Phase 19 — Panero 0.1.1 (D-024; Linux only; branch feature/0.1.1)
 
 - [x] Fixes: cloud reconnect at start (gui-cloud-restart-test.sh); Quick
@@ -520,4 +544,4 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
       settings, old installers and any cloud cache recoverable in a private
       backup.
 - [~] Purge the installed Panero package and verify the reinstall checkpoint.
-- [ ] Wait for the owner's separate photo-viewer prompt.
+- [x] Owner requested image viewer implementation on a new branch.

@@ -5,8 +5,8 @@ affiliated with or endorsed by KDE or the Krusader maintainers.
 
 If you are an agent (or a human) picking this work up, read in this order:
 
-0. **Current work (2026-11-29): `dev/handoff/NEXT-STEPS-0.1.1.md`** — finish
-   0.1.1 step by step, then the image viewer.
+0. **Current work: `dev/handoff/IMAGE-VIEWER-START.md`** — implement the 0.2.0
+   viewer from the released 0.1.2 baseline. See Phase 18 in `dev/PLAN.md`.
 
 1. `dev/handoff/PANERO_AGENT_PROMPT.md` — the authoritative requirements
    (plus `dev/handoff/START-HERE.md` and `dev/handoff/references/`).
@@ -18,6 +18,9 @@ If you are an agent (or a human) picking this work up, read in this order:
 5. `dev/ENVIRONMENT.md` — build/test machine baseline, required tools,
    how to reproduce the build, GitHub access setup.
 6. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
+
+**Image viewer work** (branch `feature/image-viewer`): start with
+`dev/handoff/IMAGE-VIEWER-START.md`, then `dev/IMAGE-VIEWER-PLAN.md`.
 
 ## Working rules
 

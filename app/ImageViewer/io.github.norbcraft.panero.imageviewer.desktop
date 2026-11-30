@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Panero Image Viewer
+Exec=panero
+Icon=io.github.norbcraft.panero.imageviewer
+Terminal=false
+NoDisplay=true
+Categories=Graphics;Viewer;
+StartupWMClass=io.github.norbcraft.panero.imageviewer

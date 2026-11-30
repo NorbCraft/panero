@@ -113,3 +113,8 @@ ecm_add_test(panerosettingsarchivetest.cpp ../app/Help/panerosettingsarchive.cpp
     TEST_NAME panerosettingsarchivetest
     LINK_LIBRARIES Qt5::Test Qt5::Core KF5::Archive KF5::I18n)
 target_include_directories(panerosettingsarchivetest PRIVATE ${CMAKE_SOURCE_DIR}/app/Help)
+
+# Image Viewer (D-023): orientation, allocation guard, deferred reads and stale selections.
+ecm_add_test(paneroimagedecodertest.cpp ../app/ImageViewer/harness/fixtures.cpp
+    TEST_NAME paneroimagedecodertest
+    LINK_LIBRARIES ImageViewerData Qt5::Test)

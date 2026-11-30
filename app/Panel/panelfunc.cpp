@@ -72,6 +72,8 @@
 #include "../kractions.h"
 #include "../defaults.h"
 #include "../abstractpanelmanager.h"
+#include "../ImageViewer/paneroimageviewer.h"
+#include "../panelmanager.h"
 #include "../krservices.h"
 #include "../Archive/krarchandler.h"
 #include "../Archive/packjob.h"
@@ -551,7 +553,9 @@ void ListPanelFunc::view()
         KMessageBox::error(nullptr, i18n("No permissions to view this file."));
         return;
     }
-    // call KViewer.
+    // Panero: supported images open in the separate viewer.
+    if (openImageViewer(fileName))
+        return;
     KrViewer::view(files()->getUrl(fileName));
     // nothing more to it!
 }
@@ -1177,7 +1181,73 @@ QUrl ListPanelFunc::browsableArchivePath(const QString &filename)
 // this is done when you double click on a file
 void ListPanelFunc::execute(const QString& name)
 {
-    openFileNameInternal(name, true);
+    if (!openImageViewer(name))
+        openFileNameInternal(name, true);
+}
+
+bool ListPanelFunc::openImageViewer(const QString &name)
+{
+    const FileItem *item = files()->getFileItem(name);
+    if (!item || item->isDir() || !item->isReadable())
+        return false;
+
+    const QUrl url = files()->getUrl(name);
+    if (!url.isLocalFile() || !PaneroImageViewer::supportsPath(url.toLocalFile()))
+        return false;
+
+    // Snapshot the view's sort and filter order, without opening any files.
+    QStringList images;
+    for (KrViewItem *entry = panel->view->getFirst(); entry; entry = panel->view->getNext(entry)) {
+        const auto *file = files()->getFileItem(entry->name());
+        if (!file || file->isDir())
+            continue;
+        const QUrl candidate = files()->getUrl(entry->name());
+        if (candidate.isLocalFile() && PaneroImageViewer::supportsPath(candidate.toLocalFile()))
+            images.append(candidate.toLocalFile());
+    }
+    const int start = images.indexOf(url.toLocalFile());
+    if (start < 0)
+        return false;
+
+    auto *viewer = new PaneroImageViewer(images, start);
+    const QPointer<ListPanel> source(panel);
+    const QUrl folder = panel->virtualPath();
+    auto *mainView = MAIN_VIEW;
+    connect(viewer, &PaneroImageViewer::finished, mainView, [source, mainView, folder](const QStringList &paths, int row) {
+        if (QCoreApplication::closingDown())
+            return;
+        ListPanel *target = source ? source.data() : mainView->activePanel()->gui;
+        auto *manager = static_cast<PanelManager *>(target->manager());
+        for (int i = 0; i < manager->tabCount(); ++i) {
+            if (manager->tabAt(i) == target) {
+                mainView->slotSetActiveManager(manager);
+                manager->setActiveTab(i);
+                break;
+            }
+        }
+
+        if (!target->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
+            target->func->openUrl(folder, QUrl::fromLocalFile(paths.at(row)).fileName());
+        } else {
+            // Choose the closest remaining photo in the original session order.
+            KrViewItem *current = nullptr;
+            for (int distance = 0; distance < paths.size() && !current; ++distance) {
+                for (int index : {row + distance, row - distance}) {
+                    if (index >= 0 && index < paths.size()) {
+                        current = target->view->findItemByUrl(QUrl::fromLocalFile(paths.at(index)));
+                        if (current)
+                            break;
+                    }
+                }
+            }
+            if (current)
+                target->view->setCurrentKrViewItem(current);
+        }
+        target->slotFocusOnMe();
+        target->view->widget()->setFocus();
+    });
+    viewer->showViewer();
+    return true;
 }
 
 void ListPanelFunc::pack()
