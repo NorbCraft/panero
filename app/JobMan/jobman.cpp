@@ -20,6 +20,7 @@
 
 #include <KConfigCore/KSharedConfig>
 #include <KI18n/KLocalizedString>
+#include <KIO/Global>
 #include <KIOWidgets/KIO/FileUndoManager>
 #include <kio_version.h>
 
@@ -28,7 +29,6 @@
 #include "paneroundo.h"
 #include "../krglobal.h"
 #include "../icon.h"
-#include "../FileSystem/paneroslowpaths.h"
 
 #include <QEvent>
 #include <QToolButton>
@@ -41,14 +41,6 @@ bool isTransfer(const KrJob *job)
     return job->type() == KrJob::Copy || job->type() == KrJob::Move;
 }
 
-bool usesCloud(const KrJob *job)
-{
-    const auto inCloud = [](const QUrl &url) {
-        return url.isLocalFile() && PaneroSlowPaths::isCloudRoot(PaneroSlowPaths::mountRoot(url.toLocalFile()));
-    };
-    const auto sources = job->sources();
-    return inCloud(job->destination()) || std::any_of(sources.cbegin(), sources.cend(), inCloud);
-}
 }
 
 /** The menu action entry for a job in the popup menu.*/
@@ -154,8 +146,19 @@ protected slots:
 
     void slotPercent(KJob *, unsigned long percent) { m_progressBar->setValue(static_cast<int>(percent)); }
 
+    void slotSpeed(KJob *, unsigned long bytesPerSecond)
+    {
+        if (!m_krJob || m_krJob->isPaused() || bytesPerSecond == 0) {
+            m_progressBar->resetFormat();
+            return;
+        }
+        m_progressBar->setFormat(i18nc("file operation progress and speed", "%p% · %1/s", KIO::convertSize(bytesPerSecond)));
+    }
+
     void updatePauseResumeButton()
     {
+        if (m_krJob->isPaused())
+            m_progressBar->resetFormat();
         m_pauseResumeButton->setIcon(Icon(
             m_krJob->isRunning() ? "media-playback-pause" :
             m_krJob->isPaused() ? "media-playback-start" : "chronometer-start"));
@@ -210,6 +213,8 @@ private slots:
     {
         connect(job, &KJob::description, this, &JobMenuAction::slotDescription);
         connect(job, SIGNAL(percent(KJob*,ulong)), this, SLOT(slotPercent(KJob*,ulong)));
+        if (isTransfer(m_krJob))
+            connect(job, &KJob::speed, this, &JobMenuAction::slotSpeed);
         connect(job, &KJob::suspended, this, &JobMenuAction::updatePauseResumeButton);
         connect(job, &KJob::resumed, this, &JobMenuAction::updatePauseResumeButton);
         connect(job, &KJob::result, this, &JobMenuAction::slotResult);
@@ -366,7 +371,7 @@ void JobMan::manageJob(KrJob *job, StartMode startMode)
     }
 
     updateUI();
-    if (isTransfer(job) && !usesCloud(job))
+    if (isTransfer(job))
         QTimer::singleShot(0, m_jobsAction, &PaneroJobsAction::popup);
 }
 
@@ -375,7 +380,7 @@ void JobMan::manageStartedJob(KrJob *krJob, KJob *kJob)
     managePrivate(krJob, kJob);
     slotKJobStarted(kJob);
     updateUI();
-    if (isTransfer(krJob) && !usesCloud(krJob))
+    if (isTransfer(krJob))
         QTimer::singleShot(0, m_jobsAction, &PaneroJobsAction::popup);
 }
 

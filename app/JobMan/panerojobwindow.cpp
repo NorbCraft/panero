@@ -408,8 +408,9 @@ void PaneroJobsAction::popup()
     if (m_menu->isVisible())
         return;
     for (QWidget *widget : createdWidgets()) {
-        if (widget->isVisible()) {
-            m_menu->popup(widget->mapToGlobal(QPoint(0, widget->height())));
+        auto *button = qobject_cast<QToolButton *>(widget);
+        if (button && button->isVisible()) {
+            button->showMenu();
             return;
         }
     }

@@ -564,3 +564,20 @@ Decisions:
   fractional scaling and the Zen/Firefox drop workflow with the owner
   before publication. An explicit `QT_QPA_PLATFORM=wayland` selects the
   native alternative for comparison.
+
+## D-032 — Test.4 follow-up on previews and transfers (2026-11-30)
+
+- Folder previews are for photos in Thumbnail View. Show one larger image
+  on the themed folder at ordinary sizes and two at larger sizes. Skip
+  document/archive placeholders and draw the crops directly on the folder.
+- Starting a user-requested file copy or move reveals the normal Jobs
+  popover once, including transfers to and from a cloud drive. Background
+  cloud write-back and Make Available Offline keep their independent,
+  quiet behavior. Show the copy/move rate in Jobs when KIO reports it.
+- Cloud layout proposals for owner review: the recommended Files and Cloud
+  tabs under Jobs, one combined Activity feed, or a separate Cloud toolbar
+  button. For the tabbed design, use one drive filter starting at All clouds.
+  Show direction, rate, percentage and confirmed results. Use rclone's live
+  upload measurements and byte deltas from the offline download worker.
+- Zorin's system frame receives the app icon metadata but offers no app
+  icon slot. Keep the system controls the owner approved.

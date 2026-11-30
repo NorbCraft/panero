@@ -23,6 +23,7 @@
 #include <QImageReader>
 #include <QMimeDatabase>
 #include <QPainter>
+#include <QPainterPath>
 #include <QtConcurrentRun>
 
 #define ASSERT(what) if(!(what)) abort();
@@ -93,37 +94,45 @@ void KrPreviewJob::finishItem(KrViewItem *vi, const QPixmap &preview)
 void KrPreviewJob::startFolderPreview(KrViewItem *item, int size)
 {
     const QString path = item->getFileItem()->getUrl().toLocalFile();
-    auto *watcher = new QFutureWatcher<FolderTiles>(this);
+    auto *watcher = new QFutureWatcher<QList<QImage>>(this);
     _folderJob = watcher;
     _cancelFolder = std::make_shared<std::atomic_bool>(false);
     const auto cancelled = _cancelFolder;
-    connect(watcher, &QFutureWatcher<FolderTiles>::finished, this, [this, watcher, item, size]() {
-        const FolderTiles tiles = watcher->result();
+    connect(watcher, &QFutureWatcher<QList<QImage>>::finished, this, [this, watcher, item, size]() {
+        const QList<QImage> photos = watcher->result();
         _folderJob = nullptr;
         _cancelFolder.reset();
         watcher->deleteLater();
         QPixmap preview;
-        if (!tiles.isEmpty()) {
+        if (!photos.isEmpty()) {
             auto *file = const_cast<FileItem *>(item->getFileItem());
             preview = Icon(file->getIcon(), Icon(QStringLiteral("inode-directory"))).pixmap(size);
             QPainter painter(&preview);
+            painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
             const qreal ratio = preview.devicePixelRatio();
-            const int tile = qMax(10, qRound(preview.width() / ratio * .24));
-            int x = qRound(preview.width() / ratio - tile * tiles.size()) / 2;
-            const int y = qRound(preview.height() / ratio * .60);
-            for (const auto &entry : tiles) {
-                const QRect card(x, y, tile + 1, tile + 1);
-                painter.fillRect(card, Qt::white);
-                const QRect inset = card.adjusted(1, 1, -1, -1);
-                if (entry.first.isNull()) {
-                    Icon(entry.second, Icon(QStringLiteral("unknown"))).paint(&painter, inset);
-                } else {
-                    const QImage image = entry.first.scaled(inset.size() * ratio, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-                    const QSize display = image.size() / ratio;
-                    const QRect target(inset.center() - QPoint(display.width() / 2, display.height() / 2), display);
-                    painter.drawImage(target, image);
-                }
-                x += tile;
+            const qreal w = preview.width() / ratio;
+            const qreal h = preview.height() / ratio;
+            const auto drawPhoto = [&](const QImage &photo, const QRectF &frame) {
+                const qreal radius = w * 0.025;
+                const qreal scale = qMax(frame.width() / photo.width(), frame.height() / photo.height());
+                const QSizeF crop(frame.width() / scale, frame.height() / scale);
+                const QRectF source((photo.width() - crop.width()) / 2, (photo.height() - crop.height()) / 2,
+                                    crop.width(), crop.height());
+                QPainterPath clip;
+                clip.addRoundedRect(frame, radius, radius);
+                painter.save();
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(QColor(0, 0, 0, 44));
+                painter.drawRoundedRect(frame.translated(0, w * 0.018), radius, radius);
+                painter.setClipPath(clip);
+                painter.drawImage(frame, photo, source);
+                painter.restore();
+            };
+            if (photos.size() > 1) {
+                drawPhoto(photos.at(1), QRectF(w * 0.49, h * 0.43, w * 0.36, h * 0.35));
+                drawPhoto(photos.first(), QRectF(w * 0.14, h * 0.48, w * 0.53, h * 0.38));
+            } else {
+                drawPhoto(photos.first(), QRectF(w * 0.17, h * 0.45, w * 0.66, h * 0.40));
             }
         }
         finishItem(item, preview);
@@ -132,26 +141,28 @@ void KrPreviewJob::startFolderPreview(KrViewItem *item, int size)
         else
             _timer.start();
     });
-    watcher->setFuture(QtConcurrent::run([path, cancelled]() {
-        FolderTiles tiles;
+    watcher->setFuture(QtConcurrent::run([path, size, cancelled]() {
+        QList<QImage> photos;
         QDirIterator files(path, QDir::Files | QDir::NoSymLinks | QDir::Readable);
         const QMimeDatabase mime;
-        while (!*cancelled && tiles.size() < 3 && files.hasNext()) {
+        const int photoLimit = size >= 112 ? 2 : 1;
+        for (int scanned = 0; scanned < 512 && !*cancelled && photos.size() < photoLimit && files.hasNext(); ++scanned) {
             const QString file = files.next();
             const QMimeType type = mime.mimeTypeForFile(file, QMimeDatabase::MatchExtension);
-            QImage image;
-            if (type.name().startsWith(QLatin1String("image/")) && files.fileInfo().size() <= 32 * 1024 * 1024) {
-                QImageReader reader(file);
-                const QSize dimensions = reader.size();
-                if (dimensions.isValid() && qint64(dimensions.width()) * dimensions.height() <= 48 * 1024 * 1024) {
-                    reader.setScaledSize(dimensions.scaled(128, 128, Qt::KeepAspectRatio));
-                    reader.setAutoTransform(true);
-                    image = reader.read();
-                }
-            }
-            tiles.append(qMakePair(image, type.iconName()));
+            if (!type.name().startsWith(QLatin1String("image/")) || files.fileInfo().size() > 32 * 1024 * 1024)
+                continue;
+            QImageReader reader(file);
+            const QSize dimensions = reader.size();
+            if (dimensions.isEmpty() || qint64(dimensions.width()) * dimensions.height() > 48 * 1024 * 1024)
+                continue;
+            const QSize scaled = dimensions.scaled(size * 2, size * 2, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+            reader.setScaledSize(dimensions.boundedTo(scaled));
+            reader.setAutoTransform(true);
+            const QImage image = reader.read();
+            if (!image.isNull())
+                photos.append(image);
         }
-        return tiles;
+        return photos;
     }));
 }
 

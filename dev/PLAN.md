@@ -505,6 +505,11 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Build `panero_0.1.2~test.4-1_amd64.deb` and verify its copy in Downloads.
 - [x] Finish Ubuntu installation, upgrade, coexistence and removal checks
       for the exact test.4 package.
+- [x] Refine photo-only folder overlays and reveal Jobs for manually started
+      copies and moves, including cloud destinations (D-032). Show file-job speed.
+- [x] Prepare tabbed, combined, and separate Cloud button mockups for review.
+- [ ] Owner selects a Cloud Transfers popover design. Implement cloud speed
+      and the selected layout together.
 - [ ] Owner retests the next candidate, including Google Drive sign-in and
       safe removal of a spare USB device. Resume photo-viewer work after
       the owner's confirmation. Publication awaits owner approval.

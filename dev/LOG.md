@@ -996,3 +996,22 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   installation, coexistence with Krusader, upgrade from test.3 with settings
   preserved, removal and purge passed. The owner's manual check is the
   remaining checkpoint for publication and photo-viewer work.
+
+## 2026-11-30 — Folder previews and Jobs follow-up
+
+- The owner approved the Zorin frame appearance, reported that Jobs stayed
+  closed after a copy or move, and asked for larger photo-only folder
+  previews and cloud status mockups. The previous Jobs path excluded file
+  transfers involving a cloud mount. Remove that exclusion for user file
+  operations and open through the toolbar button's normal menu path.
+- Adding the copy/move rate to the existing job row. The proposed cloud
+  redesign and cloud speeds await the owner's choice in D-032. The title-bar
+  helper in the active system has no icon slot. Running staged Linux checks.
+- The Linux build passed. The focused GUI checks passed (6/6), the large
+  thumbnail smoke test displayed two photos, and the Jobs suite passed
+  (18/18). The disposable cloud fixture passed (7/7), including opening
+  Jobs and checking the copied contents for a file from the cloud.
+- Rendered the three cloud-status mockups and checked tab switching,
+  pause/resume, drive and activity filters, the separate Cloud button,
+  and a 340 px layout in an isolated browser. The design selection remains
+  open. The folder and file-job fixes are in the staged development build.

@@ -10,6 +10,9 @@ profile=$(mktemp -d /tmp/panero-followup.XXXXXX)
 trap 'rm -rf "$profile"' EXIT
 mkdir -p "$out" "$profile"/{config,cache,data,run,Left,Right,Draft}
 mkdir -p "$profile/Draft/Preview Folder"
+for name in invoice.txt list.csv notes.md draft.txt; do
+    printf '%s\n' 'fixture' > "$profile/Draft/Preview Folder/$name"
+done
 convert -size 80x80 xc:'#e51a7c' "$profile/Draft/Preview Folder/swatch.png"
 chmod 700 "$profile/run"
 printf '%s\n' 'fixture' >"$profile/Left/test.txt"
@@ -85,7 +88,7 @@ xvfb-run -a -s '-screen 0 1400x900x24' dbus-run-session -- bash -euo pipefail -c
         sleep .4
         import -window root "$out/folder-overlay.png"
         if convert "$out/folder-overlay.png" -format %c histogram:info: | grep -i "#E51A7C" >/dev/null; then
-            echo "PASS  Folder artwork shows an overlay from its contents"
+            echo "PASS  Folder artwork shows a photo even with other file types present"
             exit 0
         fi
     done

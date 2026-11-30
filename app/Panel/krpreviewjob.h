@@ -54,8 +54,7 @@ protected:
 
     void sort();
     bool doKill() override;
-    using FolderTiles = QList<QPair<QImage, QString>>;
-    QFutureWatcher<FolderTiles> *_folderJob = nullptr;
+    QFutureWatcher<QList<QImage>> *_folderJob = nullptr;
     std::shared_ptr<std::atomic_bool> _cancelFolder;
 };
 
