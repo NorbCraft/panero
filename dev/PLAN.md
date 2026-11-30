@@ -497,12 +497,14 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Match the folder tree's background to the file list's normal row.
       Update hidden folders immediately from the toolbar's Show Hidden Files
       action and remove the tree's separate hidden-folder control.
-- [ ] Retest the hidden-folder toggle on an already expanded cloud tree.
-- [ ] Update the older GUI look test's single-tab assumptions and coordinates
+- [x] Retest the hidden-folder toggle on an already expanded cloud tree.
+- [x] Update the older GUI look test's single-tab assumptions and coordinates
       for the new path row before building the next candidate.
 - [x] Preserve the selected folder artwork under thumbnail overlays. Load
       cloud image thumbnails asynchronously in Thumbnail View.
-- [~] Verify and copy the Linux test.4 package to Downloads.
+- [x] Build `panero_0.1.2~test.4-1_amd64.deb` and verify its copy in Downloads.
+- [~] Finish Ubuntu installation, upgrade, coexistence and removal checks
+      for the exact test.4 package.
 - [ ] Owner retests the next candidate, including Google Drive sign-in and
       safe removal of a spare USB device. Resume photo-viewer work after
       the owner's confirmation. Publication awaits owner approval.

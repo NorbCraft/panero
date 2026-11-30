@@ -971,3 +971,24 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   to close, and the final breadcrumb filter matches the actual KF5 button.
   All six focused GUI checks passed, including last-crumb editing and the
   folder overlay. Build test.4 from the corrected commit.
+
+## 2026-11-30 — Test.4 candidate verification
+
+- Built the Linux candidate from `06ce9593c`. All 16 container CTest suites
+  passed. GitHub CI passed for the same commit (run `46409039843`).
+- Jobs passed 18 checks. The automatic Jobs popover opened once and the
+  separate details window opened on demand. The cloud fixture confirmed
+  upload contents, a visible image thumbnail, and a background offline
+  download. The cloud submenu appeared inside Jobs. The reconnect suite
+  passed seven checks, including immediate show/hide of a cloud folder.
+- The layout regression required new click positions after the single-tab
+  changes. Twenty assertions passed in the recalibrated run, followed by
+  all ten path and other-panel assertions in the corrected phase rerun.
+- Test.4 passed the six focused GUI checks and all 36 Quick View checks,
+  including multipage PDF, in the extracted package. The live Zorin test
+  used the default system frame and maximized and restored on double-click.
+- The extracted package also passed the cloud reconnect suite (7/7) and
+  cloud image and upload checks (5/5). Lintian reported no errors or warnings.
+- Copied `panero_0.1.2~test.4-1_amd64.deb` to Downloads and verified it
+  byte for byte. SHA-256
+  `504b168ebd1ff39d70f7349b76e234f2e412b89335b2388ebfb34fb9f98571cf`.
