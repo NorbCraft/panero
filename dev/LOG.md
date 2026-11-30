@@ -1054,3 +1054,13 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   setup. Continue local package verification while publishing is pending.
 - The cloud security suite passed 16/16 with the isolated keyring and local
   FUSE drive. Preparing the Ubuntu 24.04 package from committed source.
+- The cloud rate check passed 5/5 with a disposable alias capped at
+  1 MiB/s. Jobs displayed both upload and download speeds, the upload
+  reached the backend, and Make Available Offline completed in the
+  background. The earlier runs did not throttle the mount because the
+  test wrapper missed rclone's leading options. The offline menu click
+  was also corrected to use screen coordinates.
+- NorbCraft authentication was restored. Pushed the release changes and
+  opened PR #24. The live Jobs screenshot showed low contrast on the
+  transferred-byte and drive labels, so use the theme's normal label
+  colour for those details.

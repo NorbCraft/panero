@@ -36,7 +36,6 @@ public:
         detail = new QLabel(this);
         detail->setTextFormat(Qt::PlainText);
         detail->setWordWrap(true);
-        detail->setForegroundRole(QPalette::Mid);
         layout->addWidget(detail);
 
         controls = new QHBoxLayout();
