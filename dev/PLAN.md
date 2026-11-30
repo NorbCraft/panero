@@ -474,10 +474,12 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
 ## Phase 20 — Linux 0.1.2 test build (branch feature/0.1.2)
 
 - [x] Start from released 0.1.1.
-- [ ] Use blue Papirus folder icons at every size, including distinct
+- [x] Use blue Papirus folder icons at every size, including distinct
       16 px special folders (D-027).
-- [ ] Restore the folder tree when the last cloud folder reconnects.
-- [ ] Expose drive-button icon size and text in the drive-button context menu.
-- [ ] Show the full PDF in Quick View, with pages rendered as needed.
-- [ ] Keep Quick View on the right from either source panel.
-- [ ] Build, verify and copy the Linux test package to Downloads for the owner.
+- [x] Restore the folder tree when the last cloud folder reconnects.
+- [x] Expose drive-button icon size and text in the drive-button context menu.
+- [x] Show the full PDF in Quick View, with pages rendered as needed.
+- [x] Keep Quick View on the right from either source panel.
+- [x] Verify the corrected Linux test package and copy
+      `panero_0.1.2~test.2-1_amd64.deb` to Downloads.
+- [ ] Owner tests the package and approves publication before a release.

@@ -830,3 +830,23 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
 - The viewer branch picks up the 0.1.2 candidate changes. The shared image
   canvas remains in the image module, and Quick View uses the new PDF view.
   See Phase 20 for the stable test package and Phase 18 for viewer work.
+
+## 2026-11-30 — 0.1.2 Linux candidate ready for manual testing
+
+- The exact package passed all 114 clean-container checks with zero
+  failures, known exceptions or skips. These covered installation,
+  coexistence with Krusader in both orders, upgrade from released 0.1.1
+  with configuration preserved, removal and purge. The separate qt5ct
+  appearance suite passed 3/3.
+- Copied `panero_0.1.2~test.2-1_amd64.deb` to Downloads and verified
+  byte-for-byte equality. SHA-256
+  `69dbf9d71a997ba9a358a3417d33b4191c7e2ce09b2e941afbdc469f4ec071a8`.
+  The Debian package reports the test version and the app reports 0.1.1.
+- Linux CI passed for the packaged commit ce2ef1e2c (run 46297279343)
+  and its integration into the viewer branch, 5a7dbd46c (run 46297465065).
+  The separate image viewer remains in development on that branch.
+- Owner checks: reconnect a real cloud folder at startup and browse its
+  sidebar tree, set drive icon size and text and restart, scroll a
+  multipage PDF from either source panel, and check blue Papirus
+  folders including the small special icons. Wait for owner approval
+  before publishing 0.1.2.
