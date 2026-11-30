@@ -356,9 +356,10 @@ jobs:
             echo "::error::release $TAG already exists; delete it first or release a new tag"; exit 1
           fi
           flags=()
-          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          title="$VERSION"
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); title="Panero $VERSION"; fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Panero $VERSION" --notes-file assets/release-notes.md "${flags[@]}" \
+            --title "$title" --notes-file assets/release-notes.md "${flags[@]}" \
             assets/release/*
 
       - name: Verify the published assets

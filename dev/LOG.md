@@ -1015,3 +1015,42 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   pause/resume, drive and activity filters, the separate Cloud button,
   and a 340 px layout in an isolated browser. The design selection remains
   open. The folder and file-job fixes are in the staged development build.
+
+## 2026-11-30 — Combined activity and release authorized
+
+- The owner chose the combined Jobs view and authorized the Linux release.
+  They also requested a clean reinstall experience after release. Keep
+  the photo viewer for their next prompt. Implement the common progress
+  rows, filters, cloud measurements and recent results before testing.
+- Reproduced the owner's Detailed View crash with the installed test.4
+  build and the mockup directory under GDB. The GUI thread faults in
+  `QTextBlock::position()` from a queued `rehighlightBlock()` call after
+  previewing an HTML file and then replacing the text with a log file.
+  Destroy the old syntax highlighter before replacing the text so its queued
+  callbacks are discarded. Attach a new highlighter to code previews.
+  [KDE bug 528753](https://bugs.kde.org/show_bug.cgi?id=528753) describes the
+  same stale-block mechanism. Run the reproducer and the GUI suites with
+  syntax highlighting enabled before release.
+- Paused at the owner's request. The combined Jobs changes and Quick View
+  fix are in the working tree. CMake can find KF5 Syntax Highlighting in
+  the extracted development packages. The patched binary has not been
+  built or tested. Resume by enabling the packaged viewer dependencies,
+  repeating the arrow-key reproducer, and running the Jobs, cloud, Quick
+  View and first-start checks. Release and profile reset are still pending.
+- Resumed with KF5 Syntax Highlighting, Poppler-Qt5 and Qt Multimedia
+  enabled. The patched build survived 128 arrow presses through the same
+  mockup directory under GDB. Added a separate fixture for the transition
+  from HTML to an image to a short log. All 17 CTest suites passed using
+  an isolated offscreen display and AppStream URL access. The first run
+  lacked a Qt display and network access for AppStream, and passed on
+  retry with those prerequisites in place.
+- The staged Quick View suite passed 40/40 (including PDF scrolling and
+  cloud previews on demand). Navigation and folder thumbnails passed 6/6,
+  file Jobs passed 18/18, and the disposable rclone drive passed 10/10.
+  Jobs showed both histories together and filtered them by File jobs and
+  drive. A fresh profile opened the Welcome to Panero assistant.
+- GitHub rejected the saved NorbCraft CLI credential (HTTP 401). Asked
+  the owner to restore the sign-in, as documented in the environment
+  setup. Continue local package verification while publishing is pending.
+- The cloud security suite passed 16/16 with the isolated keyring and local
+  FUSE drive. Preparing the Ubuntu 24.04 package from committed source.

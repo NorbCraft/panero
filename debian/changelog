@@ -1,3 +1,15 @@
+panero (0.1.2-1) noble; urgency=medium
+
+  * Combine file jobs and cloud transfers into one filterable Activity view.
+    Show transfer rates and keep confirmed recent results in the same popup.
+  * Restore the folder tree on cloud reconnect, share the hidden-files toggle,
+    and allow cloud image thumbnails in Thumbnail View.
+  * Add multipage PDF Quick View, photo folder previews, compact path and tab
+    controls, and adjustable toolbar and drive-button icons.
+  * Use the system title bar on Zorin and improve drive contextual actions.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Mon, 30 Nov 2026 14:30:00 +0100
+
 panero (0.1.1-1) noble; urgency=medium
 
   * Bundle Inter and Papirus, and keep Panero's appearance under qt5ct.

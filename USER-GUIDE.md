@@ -16,11 +16,12 @@ specific to Panero.
   to change the icon size or show text. One setting
   changes all buttons. To move the toolbar, uncheck *Lock Toolbar Positions* in
   that menu and drag the dotted grip.
-- **Jobs** shows active file operations, a **Recent** submenu with up to 10
-  results, and **Cloud Transfers** on Linux. A local copy or move opens Jobs
-  once and runs in the background. Click an active file job for details or
-  use its pause and cancel buttons. **Run File Jobs One at a Time** queues
-  new file jobs until the current one finishes.
+- **Jobs** shows one activity list with file operations and cloud transfers
+  on Linux. Use **All activity**, **File jobs**, or a drive name to filter the
+  list and its **Recent** results. Copy or move opens Jobs once and runs in
+  the background. Active jobs show progress and speed when available. Click
+  a file job for details or use its pause and cancel buttons. **Run File Jobs
+  One at a Time** queues new file jobs until the current one finishes.
 - **Menu** (☰) holds all menus (File, Edit, Go, View, ..., Help). If you prefer
   the classic menu bar (Alt+letter navigation), choose **Menus: Menu bar** in
   Settings > Appearance.
@@ -329,10 +330,10 @@ appears once you have defined a user action.
 
 ## Offline files
 
-- **Jobs → Cloud Transfers** shows queued uploads and confirmed results by drive.
+- **Jobs** shows queued uploads and confirmed results by drive.
   It also shows the file queue and progress for **Make Available Offline**.
   An offline badge indicates a local copy. The upload is complete when
-  **Cloud Transfers** shows **Uploaded**.
+  **Recent** shows **Uploaded**.
 
 - Files you open from a cloud drive stay **available on this device**
   (green check outline) for up to 30 days, within a size limit; others are
@@ -340,7 +341,7 @@ appears once you have defined a user action.
   **folder** gets the green check when everything inside it is on this device.
 - Right-click files or folders of a cloud drive:
   - **Make Available Offline**: downloads them in the background. Check
-    progress and cancel from **Jobs → Cloud Transfers**.
+    progress and cancel from **Jobs**. The **Files** button shows the queue.
   - **Free Up Space**: removes the downloaded copies from this computer; the
     files stay in the cloud. Files with changes that are not uploaded yet are
     never removed.

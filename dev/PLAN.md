@@ -508,8 +508,13 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Refine photo-only folder overlays and reveal Jobs for manually started
       copies and moves, including cloud destinations (D-032). Show file-job speed.
 - [x] Prepare tabbed, combined, and separate Cloud button mockups for review.
-- [ ] Owner selects a Cloud Transfers popover design. Implement cloud speed
-      and the selected layout together.
-- [ ] Owner retests the next candidate, including Google Drive sign-in and
-      safe removal of a spare USB device. Resume photo-viewer work after
-      the owner's confirmation. Publication awaits owner approval.
+- [x] Owner selects Combined activity and authorizes the Linux 0.1.2 release.
+- [x] Implement the combined Jobs view, cloud speeds, and per-drive filters.
+- [x] Fix and verify the Quick View crash seen when using the arrow keys
+      in Detailed View.
+- [x] Verify the combined view and fresh setup in the staged Linux build.
+- [~] Build and verify the 0.1.2-1 package in clean Ubuntu containers.
+- [ ] Push, verify Linux CI, and publish 0.1.2.
+- [ ] Purge the installed Panero package and reset its active user profile.
+      Keep user files and any cloud cache recoverable for the fresh-install test.
+- [ ] Wait for the owner's separate photo-viewer prompt.
