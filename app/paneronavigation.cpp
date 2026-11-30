@@ -75,6 +75,7 @@ const char *PIN_GROUP = "Panero Pins";
 const int UrlRole = Qt::UserRole + 1;
 const int UdiRole = Qt::UserRole + 2;
 const int DriveLabelRole = Qt::UserRole + 3;
+const QSize CloudIconSize(22, 22);
 
 QString iconForUrl(const QUrl &url)
 {
@@ -86,7 +87,7 @@ QString iconForUrl(const QUrl &url)
         return special; // Home, Documents, Downloads, ...
     if (path == QLatin1String("/"))
         return QStringLiteral("drive-harddisk-root");
-    return QStringLiteral("folder");
+    return QStringLiteral("inode-directory");
 }
 
 QLabel *sectionLabel(const QString &text, QWidget *parent)
@@ -196,7 +197,7 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     m_cloud->setUniformItemSizes(true);
     m_cloud->setMinimumHeight(30);
     m_cloud->setFrameShape(QFrame::NoFrame);
-    m_cloud->setIconSize(QSize(KrFileTreeView::IconSize, KrFileTreeView::IconSize));
+    m_cloud->setIconSize(CloudIconSize);
     connect(m_cloud, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
         openCloudEntry(PaneroCloud::instance()->entry(item->data(UrlRole).toString()));
     });
@@ -207,6 +208,10 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     cloudLayout->addWidget(m_cloud, 1);
     auto *cloud = PaneroCloud::instance();
     connect(cloud, &PaneroCloud::entriesChanged, this, &PaneroNavigationDock::loadCloud);
+    connect(cloud, &PaneroCloud::mountTakingLonger, this, [this, cloud](const QString &id) {
+        if (m_connecting && id == m_pendingCloud)
+            m_connecting->setLabelText(i18n("Still connecting to %1…", cloud->entry(id).label));
+    });
     connect(cloud, &PaneroCloud::mounted, this, [this](const QString &id, const QUrl &url) {
         if (m_connecting && id == m_pendingCloud) {
             m_connecting->disconnect(this);
@@ -229,6 +234,8 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
             m_pendingCloud.clear();
             updateCloudHighlight();
         }
+        if (message == i18n("Cancelled."))
+            return;
         const QString remote = id.startsWith(QLatin1String("rclone:")) ? id.mid(7) : QString();
         if (wasPending && !remote.isEmpty() && !PaneroOffline::instance()->pins(remote).isEmpty()
             && QFileInfo(PaneroOffline::mirrorRoot(remote)).isDir()) {
@@ -258,7 +265,7 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     m_cloud->setUniformItemSizes(true);
     m_cloud->setMinimumHeight(30);
     m_cloud->setFrameShape(QFrame::NoFrame);
-    m_cloud->setIconSize(QSize(KrFileTreeView::IconSize, KrFileTreeView::IconSize));
+    m_cloud->setIconSize(CloudIconSize);
     connect(m_cloud, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
         openUrlInActivePanel(item->data(UrlRole).toUrl());
     });
@@ -444,7 +451,7 @@ void PaneroNavigationDock::openCloudEntry(const PaneroCloud::Entry &entry)
         connect(m_connecting.data(), &QProgressDialog::canceled, this, [this, id]() {
             if (m_pendingCloud == id)
                 m_pendingCloud.clear();
-            PaneroCloud::instance()->unmount(id);
+            PaneroCloud::instance()->cancelMount(id);
         });
     }
 }

@@ -36,6 +36,7 @@
 #include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
 #include <KCoreAddons/KFormat>
+#include <KWidgetsAddons/KMessageBox>
 #include <KI18n/KLocalizedString>
 #include <KIOCore/KMountPoint>
 #include <KIOCore/KProtocolInfo>
@@ -525,7 +526,16 @@ void PaneroDriveBar::rebuild()
         b->setCheckable(true);
         b->setFocusPolicy(Qt::NoFocus);
         b->setIconSize(QSize(iconSize, iconSize));
-        b->setIcon(d.icon);
+        if (d.kind == PaneroDrive::Home) {
+            // Use the same artwork as the compact file-list Home folder.
+            const QPixmap home = d.icon.pixmap(QSize(16, 16));
+            const int pixels = qMax(1, qRound(iconSize * home.devicePixelRatio()));
+            QPixmap scaled = home.scaled(pixels, pixels, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            scaled.setDevicePixelRatio(home.devicePixelRatio());
+            b->setIcon(scaled.isNull() ? d.icon : QIcon(scaled));
+        } else {
+            b->setIcon(d.icon);
+        }
         // the full name is always in the tooltip
         const QString toolTip = d.toolTip.startsWith(d.label) ? d.toolTip : d.label + QLatin1Char('\n') + d.toolTip;
         if (text == QLatin1String("icon")) {
@@ -658,6 +668,17 @@ void PaneroDriveBar::showMenu(PaneroDrive drive, QToolButton *button, const QPoi
             unmount = menu.addAction(Icon(QStringLiteral("media-eject")), i18n("Safely Remove"));
     }
 #else
+    if (drive.kind == PaneroDrive::Cloud) {
+        menu.addAction(Icon(QStringLiteral("document-properties")), i18n("Properties"), &menu, [this, drive]() {
+            const auto *cloud = PaneroCloud::instance();
+            const auto entry = cloud->entry(drive.cloudId);
+            const QString state = entry.isServer() ? i18n("Configured server")
+                : cloud->isMounted(entry.id) ? i18n("Connected")
+                : cloud->isMounting(entry.id) ? i18n("Connecting") : i18n("Disconnected");
+            KMessageBox::information(this, i18n("<p><b>%1</b></p><p>%2</p>", drive.label.toHtmlEscaped(), state.toHtmlEscaped()),
+                                     i18n("Properties"));
+        });
+    }
     // Properties, Mount/Unmount, Safely Remove, Eject, Format or Edit in Disks (D-022)
     if (drive.kind == PaneroDrive::System || drive.kind == PaneroDrive::Home || drive.kind == PaneroDrive::Volume
         || drive.kind == PaneroDrive::Network) {

@@ -7,6 +7,9 @@
 */
 
 #include "kractions.h"
+#ifndef Q_OS_WIN
+#include "Cloud/panerocloudtransfers.h"
+#endif
 #include "panerowording.h"
 
 // QtWidgets
@@ -192,6 +195,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     krusaderApp->actionCollection()->addAction("toggle actions toolbar", actShowActionsToolBar);
 
     actShowStatusBar = KStandardAction::showStatusbar(SLOTS, SLOT(updateStatusbarVisibility()), krusaderApp->actionCollection());
+    actShowStatusBar->setText(i18n("Show Hover Details"));
     // Panero: Ctrl+Q is Quick View (Total Commander, D-022); F10 and Alt+F4 quit
     krusaderApp->actionCollection()->setDefaultShortcuts(KStandardAction::quit(krusaderApp, SLOT(quit()), krusaderApp->actionCollection()), {});
     PaneroQuickViewController::setupActions(krusaderApp->actionCollection(), krusaderApp);
@@ -367,6 +371,10 @@ void KrActions::setupActions(Krusader *krusaderApp)
     krusaderApp->actionCollection()->setDefaultShortcut(actJobUndo, Qt::CTRL + Qt::Key_Z);
     // Panero (D-022): the jobs button with its progress ring (main toolbar, shown while jobs run)
     krusaderApp->actionCollection()->addAction("panero jobs", krJobMan->jobsAction());
+#ifndef Q_OS_WIN
+    krusaderApp->actionCollection()->addAction("panero cloud transfers",
+        PaneroCloudTransfers::createAction(Icon(QStringLiteral("folder-cloud")), krusaderApp));
+#endif
     // after an undo the panels show the result also where no folder watcher runs (cloud folders)
     QObject::connect(PaneroUndo::self(), &PaneroUndo::undone, krusaderApp, []() {
         if (!MAIN_VIEW)

@@ -36,7 +36,7 @@ STAGE="$ROOT/build/stage"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local +       PANERO_CLOUD_TRANSFER_TRACE=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 MNT="$XDG_RUNTIME_DIR/panero-cloud/TestDrive"
 DISP=":$((80 + RANDOM % 9))"
@@ -57,6 +57,15 @@ for i in $(seq 1 40); do mountpoint -q "$MNT" && break; sleep 0.5; done
 sleep 3
 shot 02-opened
 check "drive mounted" mountpoint -q "$MNT"
+
+# A local FUSE write and a backend upload are separate events.
+printf '%s\n' "Panero writeback fixture" > "$MNT/transfer-check.txt"
+for _ in $(seq 1 80); do
+  grep -q 'Panero cloud writeback completion: uploaded' "$DEVHOME/cloud-run.log" && break
+  sleep .25
+done
+check "cloud status reports the confirmed upload" grep -q 'Panero cloud writeback completion: uploaded' "$DEVHOME/cloud-run.log"
+check "the backend received the complete contents" grep -qx 'Panero writeback fixture' "$DATA/transfer-check.txt"
 
 # the panel shows the drive: focus it, Backspace (up) must stay in the drive
 xdotool mousemove $((X+1000)) $((Y+500)) click 1; sleep 0.5

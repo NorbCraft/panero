@@ -232,10 +232,9 @@ JobMan::JobMan(QObject *parent) : QObject(parent), m_messageBox(nullptr)
     menu->setStyleSheet("QMenu { menu-scrollable: 1; }");
     m_controlAction->setMenu(menu);
 
-    // Panero (D-022): the jobs button on the main toolbar, shown while jobs exist; the job
+    // Panero: the jobs button on the main toolbar; the active job
     // list is followed by Pause All, queue mode and Undo
     m_jobsAction = new PaneroJobsAction(menu, this);
-    m_jobsAction->setVisible(false);
     m_noJobsAction = new QAction(i18n("No file operations"), this);
     m_noJobsAction->setEnabled(false);
     menu->addAction(m_noJobsAction);
@@ -244,6 +243,13 @@ JobMan::JobMan(QObject *parent) : QObject(parent), m_messageBox(nullptr)
     m_pauseAllAction->setVisible(false);
     connect(m_pauseAllAction, &QAction::triggered, this, &JobMan::slotControlActionTriggered);
     menu->addAction(m_pauseAllAction);
+    m_recentMenu = menu->addMenu(i18n("Recent"));
+    m_recentMenu->menuAction()->setVisible(false);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        connect(menu, &QMenu::aboutToShow, this, [this]() {
+            fprintf(stderr, "ui: jobs recent=%d active=%d\n", m_recentMenu->actions().size(), m_jobs.size());
+        });
+    }
 
     // progress bar action
     m_progressBar = new QProgressBar();
@@ -366,16 +372,8 @@ void JobMan::slotKJobStarted(KJob *job)
 void JobMan::slotControlActionTriggered()
 {
     if (m_jobs.isEmpty()) {
-        // clear the list of finished jobs (the footer stays)
-        const QList<QAction *> actions = m_controlAction->menu()->actions();
-        for (QAction *action : actions) {
-            if (dynamic_cast<JobMenuAction *>(action)) {
-                m_controlAction->menu()->removeAction(action);
-                action->deleteLater();
-            }
-        }
-        m_controlAction->setEnabled(false);
-        m_noJobsAction->setVisible(true);
+        m_recentMenu->clear();
+        slotUpdateControlAction();
         return;
     }
 
@@ -415,6 +413,18 @@ void JobMan::slotTerminated(KrJob *krJob)
 
     m_jobs.removeAll(krJob);
     m_windows.remove(krJob);
+    if (QAction *action = m_jobActions.take(krJob)) {
+        m_controlAction->menu()->removeAction(action);
+        action->deleteLater();
+    }
+    const KJob *job = krJob->kioJob();
+    const QString result = !job || job->error() == KJob::KilledJobError ? i18n("Canceled")
+        : job->error() ? i18n("Failed") : i18n("Completed");
+    auto *history = new QAction(i18n("%1 — %2", PaneroJobWindow::summary(krJob), result), m_recentMenu);
+    history->setEnabled(false);
+    if (job && job->error())
+        history->setToolTip(job->errorString());
+    m_recentMenu->insertAction(m_recentMenu->actions().value(0), history);
 
     // NOTE: ignoring queue mode here. We assume that if queue mode is turned off, the user created
     // jobs which were not already started with a "queue" option and still wants queue behaviour.
@@ -430,6 +440,7 @@ void JobMan::slotTerminated(KrJob *krJob)
 
     updateUI();
     cleanupMenu();
+    slotUpdateControlAction();
 }
 
 void JobMan::slotUpdateControlAction()
@@ -438,7 +449,8 @@ void JobMan::slotUpdateControlAction()
     const QList<QAction *> actions = m_controlAction->menu()->actions();
     for (QAction *a : actions)
         entries = entries || dynamic_cast<JobMenuAction *>(a);
-    m_controlAction->setEnabled(entries);
+    m_recentMenu->menuAction()->setVisible(!m_recentMenu->isEmpty());
+    m_controlAction->setEnabled(entries || !m_recentMenu->isEmpty());
     m_noJobsAction->setVisible(!entries);
 }
 
@@ -474,6 +486,7 @@ void JobMan::slotUpdateMessageBox()
 void JobMan::managePrivate(KrJob *job, KJob *kJob)
 {
     auto *menuAction = new JobMenuAction(job, m_controlAction, kJob);
+    m_jobActions.insert(job, menuAction);
     connect(menuAction, &QObject::destroyed, this, &JobMan::slotUpdateControlAction);
     connect(menuAction, &JobMenuAction::showRequested, this, &JobMan::showJobWindow);
     // newest job first
@@ -501,25 +514,9 @@ void JobMan::showJobWindow(KrJob *krJob)
 }
 
 void JobMan::cleanupMenu() {
-    const QList<QAction *> actions = m_controlAction->menu()->actions();
-    auto jobEntries = [this]() {
-        int n = 0;
-        const QList<QAction *> all = m_controlAction->menu()->actions();
-        for (QAction *a : all)
-            n += dynamic_cast<JobMenuAction *>(a) ? 1 : 0;
-        return n;
-    };
-    // newest entries are on top: drop finished ones from the bottom
-    for (auto it = actions.crbegin(); it != actions.crend(); ++it) {
-        QAction *action = *it;
-        if (jobEntries() <= MAX_OLD_MENU_ACTIONS)
-            break;
-        auto *jobAction = dynamic_cast<JobMenuAction *>(action);
-        if (jobAction && jobAction->isDone()) {
-            m_controlAction->menu()->removeAction(action);
-            action->deleteLater();
-        }
-    }
+    const QList<QAction *> actions = m_recentMenu->actions();
+    for (int i = MAX_OLD_MENU_ACTIONS; i < actions.size(); ++i)
+        delete actions.at(i);
 }
 
 void JobMan::updateUI()
@@ -542,7 +539,6 @@ void JobMan::updateUI()
 
     const bool running = jobsAreRunning();
     // Panero: the jobs button with its progress ring
-    m_jobsAction->setVisible(hasJobs);
     m_jobsAction->setProgress(hasJobs ? totalPercent / m_jobs.length() : 0, m_jobs.length());
     m_pauseAllAction->setVisible(hasJobs);
     m_pauseAllAction->setText(running ? i18n("Pause All Jobs") : i18n("Resume All Jobs"));

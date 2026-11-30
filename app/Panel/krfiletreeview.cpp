@@ -26,6 +26,8 @@
 #include <QMenu>
 #include <QMimeData>
 #include <QProxyStyle>
+#include "../FileSystem/panerospecialfolders.h"
+#include "../icon.h"
 
 #include <KFileItemListProperties>
 #include <KJobWidgets>
@@ -64,6 +66,15 @@ public:
 
     QVariant data(const QModelIndex &index, int role) const override
     {
+#ifndef Q_OS_WIN
+        if (role == Qt::DecorationRole && index.isValid() && index.column() == Name) {
+            const KFileItem item = itemForIndex(index);
+            if (item.isDir()) {
+                const QString special = PaneroSpecialFolders::iconName(item.localPath());
+                return QVariant::fromValue(QIcon(Icon(special.isEmpty() ? QStringLiteral("inode-directory") : special)));
+            }
+        }
+#endif
         if (index.isValid() && (role == Qt::DecorationRole || role == Qt::ToolTipRole || role == ChildCountRole
                                 || (role == Qt::DisplayRole && index.column() == Type))
             && isSlow(index)) {

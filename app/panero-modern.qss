@@ -17,6 +17,7 @@ QFrame#panero_view_mode QToolButton { border-radius: 7px; }
 QToolBar::handle:horizontal { width: 8px; margin: 8px 3px; border-left: 2px dotted palette(shadow); border-right: 2px dotted palette(shadow); }
 QToolBar::handle:vertical { height: 8px; margin: 3px 8px; border-top: 2px dotted palette(shadow); border-bottom: 2px dotted palette(shadow); }
 QMainWindow::separator { width: 6px; height: 6px; background: transparent; }
+QMainWindow { border: 1px solid palette(mid); }
 
 /* panels as rounded cards; the active panel's card is outlined */
 KrInterDetailedView, KrInterThumbnailView, KrInterBriefView {
@@ -64,7 +65,7 @@ QStatusBar { border: none; }
 QStatusBar QLabel { padding: 2px 8px; color: #8a9199; }
 
 /* @panero-colors: the active panel's bottom row in the accent colour */
-ListPanelFrame { border: none; border-radius: 7px; padding: 2px 8px; margin-top: 3px; }
+ListPanelFrame { border: none; border-radius: 7px; padding: 1px 8px; margin-top: 2px; }
 ListPanelFrame[active="true"] { background: palette(highlight); }
 ListPanelFrame[active="true"] QLabel, ListPanelFrame[active="true"] QToolButton { color: palette(highlighted-text); }
 ListPanelFrame[active="false"] { background: transparent; }

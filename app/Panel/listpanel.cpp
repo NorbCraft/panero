@@ -29,6 +29,7 @@
 #include <QImage>
 // QtWidgets
 #include <QHBoxLayout>
+#include <QAbstractScrollArea>
 #include <QFrame>
 #include <QMenu>
 #include <QSplitter>
@@ -255,7 +256,11 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     urlNavigator->setShowFullPath(group.readEntry("Navigator Full Path", true));
     connect(urlNavigator, &KUrlNavigator::returnPressed, this, [=]() { slotFocusOnMe(); });
     connect(urlNavigator, &KUrlNavigator::urlChanged, this, &ListPanel::slotNavigatorUrlChanged);
-    connect(urlNavigator->editor()->lineEdit(), &QLineEdit::editingFinished, this, &ListPanel::resetNavigatorMode);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        connect(urlNavigator, &KUrlNavigator::editableStateChanged, this, [this](bool editable) {
+            fprintf(stderr, "ui: path editing panel=%s editable=%d\n", isLeft() ? "left" : "right", editable ? 1 : 0);
+        });
+    }
     connect(urlNavigator, &KUrlNavigator::tabRequested, this, [=](const QUrl &url) { ListPanel::duplicateTab(url); });
     connect(urlNavigator, &KUrlNavigator::urlsDropped, this, QOverload<const QUrl &, QDropEvent *>::of(&ListPanel::handleDrop));
     ADD_WIDGET(urlNavigator);
@@ -304,11 +309,6 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     cancelQuickSizeCalcButton->setIcon(Icon("dialog-cancel"));
     cancelQuickSizeCalcButton->setToolTip(i18n("Cancel folder space calculation"));
     ADD_WIDGET(cancelQuickSizeCalcButton);
-
-    // make sure to reserve enough vertical space for the progress indicator to become visible
-    quickSizeCalcProgress->adjustSize();
-    cancelQuickSizeCalcButton->adjustSize();
-    totals->setMinimumHeight(std::max(quickSizeCalcProgress->height(), cancelQuickSizeCalcButton->height()));
 
     // progress indicator for the preview job
     // (Panero: copy/move progress is in the jobs' windows and the jobs button, D-022)
@@ -543,6 +543,8 @@ void ListPanel::createView()
     sidebarSplitter->insertWidget(sidebarPosition() < 2 ? 1 : 0, view->widget());
 
     view->widget()->installEventFilter(this);
+    if (auto *scroll = qobject_cast<QAbstractScrollArea *>(view->widget()))
+        scroll->viewport()->installEventFilter(this);
 
     connect(view->op(), &KrViewOperator::quickCalcSpace, func, &ListPanelFunc::quickCalcSpace);
     connect(view->op(), &KrViewOperator::goHome, func, &ListPanelFunc::home);
@@ -634,9 +636,17 @@ void ListPanel::setProperties(int prop)
 
 bool ListPanel::eventFilter(QObject * watched, QEvent * e)
 {
+    if (view && e->type() == QEvent::MouseButtonPress) {
+        auto *scroll = qobject_cast<QAbstractScrollArea *>(view->widget());
+        if (watched == view->widget() || (scroll && watched == scroll->viewport()))
+            resetNavigatorMode();
+    }
     if(view && watched == view->widget()) {
-        if(e->type() == QEvent::FocusIn && this != ACTIVE_PANEL && !isHidden())
-            slotFocusOnMe();
+        if(e->type() == QEvent::FocusIn) {
+            resetNavigatorMode();
+            if (this != ACTIVE_PANEL && !isHidden())
+                slotFocusOnMe();
+        }
         else if(e->type() == QEvent::ShortcutOverride) {
             auto *ke = dynamic_cast<QKeyEvent*>(e);
             if(ke->key() == Qt::Key_Escape && ke->modifiers() == Qt::NoModifier) {
@@ -844,6 +854,7 @@ void ListPanel::slotFocusOnMe(bool focus)
         // in case a new url was entered but not refreshed to,
         // reset url navigator to the current url
         setNavigatorUrl(virtualPath());
+        resetNavigatorMode();
         view->prepareForPassive();
     }
 
@@ -1512,15 +1523,10 @@ void ListPanel::slotNavigatorUrlChanged(const QUrl &url)
 
 void ListPanel::resetNavigatorMode()
 {
-    if (isNavigatorEditModeSet())
+    if (!urlNavigator->isUrlEditable() || isNavigatorEditModeSet())
         return;
-
-    // set to "navigate" mode if url wasn't changed
-    if (urlNavigator->uncommittedUrl().matches(virtualPath(), QUrl::StripTrailingSlash)) {
-        // NOTE: this also sets focus to the navigator
-        urlNavigator->setUrlEditable(false);
-        slotFocusOnMe();
-    }
+    urlNavigator->editor()->setUrl(urlNavigator->locationUrl());
+    urlNavigator->setUrlEditable(false);
 }
 
 int ListPanel::sidebarPosition() const

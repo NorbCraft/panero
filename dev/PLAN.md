@@ -471,7 +471,9 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
       on eligible drive buttons.
 - [x] Owner approved the Cloud Transfers and Jobs proposal and confirmed
       that folder surfaces should use the file panel's Home artwork.
-- [ ] Review the title-bar proposal with the owner before implementing the
-      follow-up. Then implement the approved Cloud Transfers and Jobs work.
+- [x] Owner approved the GNOME-style Wayland title-bar proposal and the
+      follow-up implementation.
+- [~] Implement Cloud Transfers, Jobs history and the approved desktop fixes.
+      Verify them in isolated Linux tests before building the next candidate.
 - [ ] Build a follow-up Linux package for the owner. Resume photo-viewer
       work after the owner's retest. Publication awaits owner approval.

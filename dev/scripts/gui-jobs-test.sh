@@ -45,7 +45,8 @@ STAGE="$ROOT/build/stage"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-jobs-XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_DEBUG_JOBS=1 PANERO_JOB_WINDOW_DELAY=0
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_DEBUG_JOBS=1 PANERO_JOB_WINDOW_DELAY=0 \
+       PANERO_UI_TRACE=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 DISP=":$((70 + RANDOM % 9))"
 Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
@@ -129,8 +130,8 @@ check "copy paused (not all files copied yet)" test "$(ls "$OPS/R/many" 2>/dev/n
 check "Keep in Background hides the window" bash -c "$(declare -f viewable); ! viewable 'Copying many'"
 shot jobs-button
 convert "$SHOTS/jobs-button.png" -crop 460x60+$((X+900))+$((Y)) "$SHOTS/jobs-button-crop.png" 2>/dev/null
-# the jobs button: left of the colours (gear) and menu buttons at the right end of the toolbar
-BX=$((X + ${PANERO_JOBS_BUTTON_X:-1159}))
+# the jobs button: left of Cloud Transfers, the colours (gear) and menu buttons
+BX=$((X + ${PANERO_JOBS_BUTTON_X:-1121}))
 xdotool mousemove "$BX" $((Y+27)) click 1; sleep 1.2
 shot jobs-menu
 # first entry: the job's description label (a click shows the window)
@@ -143,6 +144,10 @@ sleep 3
 check "long copy completed after Resume" test "$(ls "$OPS/R/many" | wc -l)" -ge "$N"
 check "notice when the background job ended" grep -q "File operation finished" "$NOTES"
 shot after-background-job
+xdotool mousemove "$BX" $((Y+27)) click 1
+sleep .5
+check "Jobs is reachable after completion and contains recent results" \
+  grep -Eq 'ui: jobs recent=[1-9][0-9]* active=0' "$DEVHOME/jobs-run.log"
 
 kill $APID 2>/dev/null; sleep 1; kill $XPID 2>/dev/null
 rm -rf "$XDG_RUNTIME_DIR" "$OPS"

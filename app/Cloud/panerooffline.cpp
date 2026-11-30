@@ -6,6 +6,7 @@
 
 #include "panerooffline.h"
 #include "panerocloud.h"
+#include "panerocloudtransfers.h"
 #include "panerocloudutils.h"
 #include "panerorclone.h"
 #include "../FileSystem/panerocloudfiles.h"
@@ -18,6 +19,9 @@
 #include <QEventLoop>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QPointer>
 #include <QPainter>
 #include <QPainterPath>
 #include <QProcess>
@@ -451,6 +455,8 @@ namespace
 {
 /// Shared state of a background "make available offline" run.
 struct PrefetchState {
+    QMutex rowsMutex;
+    QList<PaneroCloudTransfers::Row> rows;
     std::atomic<bool> cancel{false};
     std::atomic<bool> done{false};
     std::atomic<int> files{0};
@@ -494,6 +500,8 @@ void PaneroOffline::makeAvailableOffline(QWidget *parent, const QStringList &loc
     const QString mountDir = PaneroCloud::instance()->mountDirs().value(remote);
 
     auto state = std::make_shared<PrefetchState>();
+    using namespace PaneroCloudTransfers;
+    const quint64 transferId = beginOffline(remote);
     auto *progress = new QProgressDialog(i18n("Looking for files..."), i18n("Cancel"), 0, 1000, parent);
     progress->setWindowTitle(i18n("Make Available Offline"));
     progress->setAttribute(Qt::WA_DeleteOnClose);
@@ -539,8 +547,22 @@ void PaneroOffline::makeAvailableOffline(QWidget *parent, const QStringList &loc
             state->done = true;
             return;
         }
+        QList<Row> rows;
+        rows.reserve(files.size());
+        for (int i = 0; i < files.size(); ++i) {
+            rows.append(Row{files.at(i).mid(mountDir.length() + 1),
+                            WaitingDownload, 0, sizes.at(i), {}});
+        }
+        {
+            QMutexLocker lock(&state->rowsMutex);
+            state->rows = std::move(rows);
+        }
         QByteArray buffer(1024 * 1024, Qt::Uninitialized);
         for (int i = 0; i < files.size() && !state->cancel; ++i) {
+            {
+                QMutexLocker lock(&state->rowsMutex);
+                state->rows[i].state = Downloading;
+            }
             QFile f(files.at(i));
             bool ok = f.open(QIODevice::ReadOnly);
             qint64 read = 0;
@@ -552,37 +574,61 @@ void PaneroOffline::makeAvailableOffline(QWidget *parent, const QStringList &loc
                     break;
                 read += n;
                 state->bytesDone += n;
+                QMutexLocker lock(&state->rowsMutex);
+                state->rows[i].bytes = read;
             }
-            if (!ok)
+            ok = ok && read >= sizes.at(i);
+            if (!ok && !state->cancel)
                 ++state->failed;
-            state->bytesDone += qMax<qint64>(0, sizes.at(i) - read); // keep the total consistent
+            {
+                QMutexLocker lock(&state->rowsMutex);
+                state->rows[i].state = ok ? AvailableOffline : state->cancel ? Canceled : Failed;
+            }
             ++state->filesDone;
         }
         state->done = true;
     });
 
-    auto *timer = new QTimer(progress);
-    connect(timer, &QTimer::timeout, this, [this, timer, progress, state, remote, limit, parent]() {
-        if (state->files > 0 || state->done) {
+    auto *timer = new QTimer(this);
+    const QPointer<QProgressDialog> dialog(progress);
+    const QPointer<QWidget> dialogParent(parent);
+    connect(timer, &QTimer::timeout, this, [this, timer, dialog, state, remote, limit, dialogParent, transferId]() {
+        if (state->files > 0 && !state->done) {
+            QList<Row> rows;
+            {
+                QMutexLocker lock(&state->rowsMutex);
+                rows = state->rows;
+            }
+            rows.prepend(Row{i18np("Make Available Offline (%1 file)", "Make Available Offline (%1 files)", int(state->files)),
+                             Downloading, state->bytesDone, state->bytes, {}});
+            updateOffline(transferId, rows);
+        }
+        if (dialog && (state->files > 0 || state->done)) {
             const qint64 total = qMax<qint64>(1, state->bytes);
-            progress->setValue(int(1000 * state->bytesDone / total));
-            progress->setLabelText(i18n("Downloading file %1 of %2 (%3 of %4)...", state->filesDone + (state->done ? 0 : 1), int(state->files),
+            dialog->setValue(int(1000 * qMin(qint64(state->bytesDone), total) / total));
+            dialog->setLabelText(i18n("Downloading file %1 of %2 (%3 of %4)...", state->filesDone + (state->done ? 0 : 1), int(state->files),
                                         QLocale().formattedDataSize(state->bytesDone), QLocale().formattedDataSize(state->bytes)));
         }
         if (!state->done)
             return;
         timer->stop();
+        timer->deleteLater();
         invalidateStates();
         emit changed(remote);
-        progress->close();
+        const PaneroCloudTransfers::State result =
+            state->cancel ? Canceled : state->tooLarge || state->failed > 0 ? Failed : AvailableOffline;
+        endOffline(transferId, Row{i18np("Make Available Offline (%1 file)", "Make Available Offline (%1 files)", int(state->files)),
+                                   result, state->bytesDone, state->bytes, {}});
+        if (dialog)
+            dialog->close();
         if (state->tooLarge)
-            KMessageBox::information(parent,
+            KMessageBox::information(dialogParent,
                                      i18n("The files need %1, more than the space for opened files of this drive (%2). Raise the limit in "
                                           "Offline Files... or choose fewer files.",
                                           QLocale().formattedDataSize(state->bytes), QLocale().formattedDataSize(limit)),
                                      i18n("Make Available Offline"));
         else if (state->failed > 0)
-            KMessageBox::information(parent, i18np("1 file could not be downloaded.", "%1 files could not be downloaded.", int(state->failed)),
+            KMessageBox::information(dialogParent, i18np("1 file could not be downloaded.", "%1 files could not be downloaded.", int(state->failed)),
                                      i18n("Make Available Offline"));
     });
     timer->start(200);

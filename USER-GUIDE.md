@@ -11,10 +11,14 @@ specific to Panero.
   Refresh, Compare, Pack, Unpack, Search, Trash, Hidden Files, Details |
   Thumbnails, **One Panel**, then **Quick View** (an eye in a panel,
   **Ctrl+Q**, previews the file under the cursor). At the right edge are
-  **Quick Settings** (cogwheel) and **Menu** (☰). Right-click the toolbar
+  **Jobs**, **Cloud Transfers** (Linux), **Quick Settings** (cogwheel)
+  and **Menu** (☰). Right-click the toolbar
   to change the icon size or show text. One setting
   changes all buttons. To move the toolbar, uncheck *Lock Toolbar Positions* in
   that menu and drag the dotted grip.
+- **Jobs** opens the active file operations and a **Recent** submenu with
+  up to 10 results from this session. **Keep in Background** closes a copy
+  progress window. Use Jobs to reopen the progress window.
 - **Menu** (☰) holds all menus (File, Edit, Go, View, ..., Help). If you prefer
   the classic menu bar (Alt+letter navigation), choose **Menus: Menu bar** in
   Settings > Appearance.
@@ -324,6 +328,11 @@ appears once you have defined a user action.
   more. The client secret is stored encrypted like your sign-in.
 
 ## Offline files
+
+- **Cloud Transfers** shows queued uploads and confirmed results by drive.
+  It also shows the file queue and progress for **Make Available Offline**.
+  An offline badge indicates a local copy. The upload is complete when
+  **Cloud Transfers** shows **Uploaded**.
 
 - Files you open from a cloud drive stay **available on this device**
   (green check outline) for up to 30 days, within a size limit; others are

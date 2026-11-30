@@ -504,3 +504,14 @@ Decisions:
 
 - Quick View stays on the right when opened from either panel. The source
   list goes on the left during preview. Closing restores the original split.
+
+## D-029 — Linux follow-up after test.2 (2026-11-30, owner)
+
+- One Cloud Transfers button for all cloud drives. Show upload and offline
+  download progress on demand and distinguish an uploaded file from a cached
+  one. Keep Jobs accessible with a collapsed, session-only list of 10 results.
+- The browsing panel's compact folder artwork is the reference for the
+  tree and pins, including Home. Keep the dedicated toolbar Home action.
+- Use the distro GNOME-style Qt Wayland decoration for Panero on compatible
+  desktops with the plugin. Add a thin frame inside Panero's windows, restore
+  toolbar icon sizing, and make the separate hover row opt-in.

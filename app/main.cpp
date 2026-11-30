@@ -99,6 +99,24 @@ void openTabsRemote(QStringList tabs, bool left, const QString& appName)
 
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_LINUX
+    // Pick the distro's decoration only for native Wayland GNOME sessions.
+    // Qt loads it when it creates the first decorated Wayland window.
+    const auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':'));
+    const QString platform = qEnvironmentVariable("QT_QPA_PLATFORM");
+    if (qEnvironmentVariableIsEmpty("QT_WAYLAND_DECORATION")
+        && (platform.isEmpty() || platform.startsWith(QLatin1String("wayland")))
+        && !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")
+        && desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive)) {
+        const auto paths = QCoreApplication::libraryPaths();
+        for (const QString &path : paths) {
+            if (QFile::exists(path + QStringLiteral("/wayland-decoration-client/libqgnomeplatformdecoration.so"))) {
+                qputenv("QT_WAYLAND_DECORATION", "gnome");
+                break;
+            }
+        }
+    }
+#endif
     // Panero: PANERO_TEST_PROFILE=1 keeps settings and data apart from the
     // user's (QStandardPaths test mode: ~/.qttest on Linux, %LOCALAPPDATA%\qttest
     // on Windows). GUI tests on a real machine use it; it must come before any

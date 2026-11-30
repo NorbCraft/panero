@@ -132,6 +132,8 @@ private:
     PaneroJobsAction *m_jobsAction;
     QAction *m_noJobsAction;
     QAction *m_pauseAllAction;
+    QMenu *m_recentMenu;
+    QHash<KrJob *, QAction *> m_jobActions;
     QHash<KrJob *, QPointer<PaneroJobWindow>> m_windows;
 
     QMessageBox *m_messageBox;

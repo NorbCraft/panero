@@ -19,7 +19,7 @@
 // Show Cmd Line
 #define _ShowCmdline      false
 // Show status bar
-#define _ShowStatusBar    true
+#define _ShowStatusBar    false
 // Show actions tool bar
 #define _ShowActionsToolBar true
 // Show tool bar

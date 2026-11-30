@@ -866,3 +866,19 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   GNOME-style Qt 5 decoration for Panero on this desktop. Keep the thin
   in-window border separate. XWayland is an alternative for a title bar
   drawn by the desktop.
+
+## 2026-11-30 — Follow-up implementation
+
+- The owner approved the title-bar recommendation and asked for all the
+  follow-up fixes. Work stays on `feature/0.1.2`. Their manual retest is
+  the checkpoint before starting the next viewer work.
+- The first staged build will verify file-list artwork in the sidebar,
+  toolbar icon size, path focus, slimmer status rows, drive properties,
+  Jobs history, and slow Google mount handling. A synthetic rclone mount
+  will check that upload completion comes from rclone's transfer result.
+- The staged build passed 17/17 CTest suites, the slow-path restart test
+  (5/5), and the isolated cloud window test. The test wrote a file to the
+  FUSE cache, watched it queue and reach `Uploaded`, then verified the
+  stand-in backend's contents. The path editor and toolbar sizing
+  regression passed all three checks. Build the next candidate as
+  `0.1.2~test.3-1`.
