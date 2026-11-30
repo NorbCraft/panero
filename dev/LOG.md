@@ -821,3 +821,28 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   multipage PDF from either source panel, and check blue Papirus
   folders including the small special icons. Wait for owner approval
   before publishing 0.1.2.
+
+## 2026-11-30 — Owner's test.2 results and follow-up proposal
+
+- The owner passed the restart, drive menu and PDF checks. They want the
+  file panels' folder artwork in the tree and a file-theme Home icon in
+  the pins and panels. The toolbar Home control has its own artwork.
+- The next test round also covers toolbar icon size, a thin window frame,
+  returning from path edit to breadcrumbs when clicking a list, a slimmer
+  totals bar and drive context actions. Proposed hiding the separate hover
+  status row by default and offering it in View.
+- Proposed one Cloud Transfers button for all providers, grouped by
+  provider, with upload queue and progress from rclone's private mount
+  control socket. Use separate states for local availability and confirmed
+  upload. Show per-file queue and progress for Make Available Offline,
+  with a short session-only list of recent results. Keep Jobs reachable
+  when idle and retain Keep in Background for local operations.
+- The drive menu already delegates eligible local actions to the system
+  disk tools. Verify Properties and safe removal on real USB devices in
+  the follow-up, and show cached connection details for cloud drives.
+- Google Drive fails in the owner's use. The local journal had no
+  matching error category. rclone documents the shared Google client
+  ID retirement. Confirm the actual mount or sign-in failure before
+  choosing the recovery path.
+- Discuss the proposal first. The owner wants to retest the follow-up
+  package before continuing the viewer.

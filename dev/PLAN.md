@@ -460,4 +460,14 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Keep Quick View on the right from either source panel.
 - [x] Verify the corrected Linux test package and copy
       `panero_0.1.2~test.2-1_amd64.deb` to Downloads.
-- [ ] Owner tests the package and approves publication before a release.
+- [x] Owner passed cloud tree restoration, drive button settings and PDF
+      Quick View in test.2. The folder artwork differs between the tree and
+      file panels. The owner prefers the panel artwork.
+- [ ] Align the folder tree and pinned folders with the panel artwork,
+      including Home. Restore toolbar icon size, add a thin window frame,
+      fix path edit focus, slim the totals bar and review the hover row.
+- [ ] Investigate Google Drive and check Properties, Safe Remove and
+      the disk editor entry on eligible drive buttons.
+- [ ] Confirm the cloud transfer and Jobs proposal, then implement it.
+- [ ] Build a follow-up Linux package for the owner. Resume photo-viewer
+      work after the owner's retest. Publication awaits owner approval.
