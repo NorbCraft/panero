@@ -18,7 +18,6 @@
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QIcon>
-#include <QImageReader>
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
@@ -64,8 +63,7 @@ QIcon markIcon(const QWidget *widget)
 
 bool PaneroImageViewer::supportsPath(const QString &path)
 {
-    static const QList<QByteArray> formats = QImageReader::supportedImageFormats();
-    return formats.contains(QFileInfo(path).suffix().toLower().toLatin1());
+    return PaneroImageDecoder::supportsPath(path);
 }
 
 PaneroImageViewer::PaneroImageViewer(const QStringList &paths, int current)

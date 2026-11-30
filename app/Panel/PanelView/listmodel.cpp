@@ -7,6 +7,7 @@
 */
 
 #include "listmodel.h"
+#include "../../ImageViewer/paneroimagedecoder.h"
 
 #include "krinterview.h"
 #include "krviewproperties.h"
@@ -18,6 +19,7 @@
 
 #include <KConfigCore/KSharedConfig>
 #include <KI18n/KLocalizedString>
+#include <QtConcurrentRun>
 
 ListModel::ListModel(KrInterView *view)
     : QAbstractListModel(nullptr), _extensionEnabled(true), _view(view), _dummyFileItem(nullptr), _ready(false),
@@ -25,6 +27,24 @@ ListModel::ListModel(KrInterView *view)
 {
     KConfigGroup grpSvr(krConfig, "Look&Feel");
     _defaultFont = grpSvr.readEntry("Filelist Font", _FilelistFont);
+    _dateTakenTimer.setSingleShot(true);
+    _dateTakenTimer.setInterval(60);
+    connect(&_dateTakenTimer, &QTimer::timeout, this, &ListModel::loadDateTaken);
+    connect(&_dateTakenTask, &QFutureWatcher<CaptureTimes>::finished, this, [this]() {
+        _dateTakenRunning = false;
+        if (_cancelDateTaken->load()) {
+            queueDateTaken();
+            return;
+        }
+        _dateTaken = _dateTakenTask.result();
+        if (lastSortOrder() == KrViewProperties::DateTaken)
+            sort();
+        else if (rowCount() > 0)
+            Q_EMIT dataChanged(index(0, KrViewProperties::DateTaken),
+                               index(rowCount() - 1, KrViewProperties::DateTaken));
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: date taken ready rows=%d dated=%d", rowCount(), _dateTaken.size());
+    });
 }
 
 void ListModel::populate(const QList<FileItem *> &files, FileItem *dummy)
@@ -42,13 +62,21 @@ void ListModel::populate(const QList<FileItem *> &files, FileItem *dummy)
         }
         emit layoutChanged();
     }
+    queueDateTaken();
 }
 
 ListModel::~ListModel()
-= default;
+{
+    if (_cancelDateTaken)
+        _cancelDateTaken->store(true);
+}
 
 void ListModel::clear(bool emitLayoutChanged)
 {
+    _dateTaken.clear();
+    _dateTakenTimer.stop();
+    if (_cancelDateTaken)
+        _cancelDateTaken->store(true);
     if(!_fileItems.count())
         return;
 
@@ -154,6 +182,15 @@ QVariant ListModel::data(const QModelIndex& index, int role) const
         }
         case KrViewProperties::Accessed: {
             return fileitem == _dummyFileItem ? QVariant() : dateText(fileitem->getAccessTime());
+        }
+        case KrViewProperties::DateTaken: {
+            const auto time = _dateTaken.constFind(fileitem->getUrl().toLocalFile());
+            if (time == _dateTaken.cend())
+                return {};
+            QString display = QLocale().toString(time->clockTime, QLocale::ShortFormat);
+            if (role == Qt::ToolTipRole && !time->fraction.isEmpty())
+                display += QStringLiteral(" · ") + i18n("Fractional second: 0.%1", time->fraction);
+            return display;
         }
         case KrViewProperties::Permissions: {
             if (fileitem == _dummyFileItem)
@@ -269,7 +306,10 @@ bool ListModel::setData(const QModelIndex & index, const QVariant & value, int r
 
 void ListModel::sort(int column, Qt::SortOrder order)
 {
+    const int previousColumn = lastSortOrder();
     _view->sortModeUpdated(column, order);
+    if (previousColumn != lastSortOrder())
+        queueDateTaken();
 
     if(lastSortOrder() == KrViewProperties::NoColumn)
         return;
@@ -310,6 +350,7 @@ void ListModel::sort(int column, Qt::SortOrder order)
 
 QModelIndex ListModel::addItem(FileItem *fileitem)
 {
+    queueDateTaken();
     emit layoutAboutToBeChanged();
 
     if (lastSortOrder() == KrViewProperties::NoColumn) {
@@ -358,6 +399,8 @@ void ListModel::removeItem(FileItem *fileItem)
     beginRemoveRows(QModelIndex(), rowToRemove, rowToRemove);
 
     _fileItems.removeAt(rowToRemove);
+    _dateTaken.remove(fileItem->getUrl().toLocalFile());
+    queueDateTaken();
 
     _fileItemNdx.remove(fileItem);
     _nameNdx.remove(fileItem->getName());
@@ -385,6 +428,7 @@ QVariant ListModel::headerData(int section, Qt::Orientation orientation, int rol
     case KrViewProperties::Modified: return i18nc("File property", "Modified");
     case KrViewProperties::Changed: return i18nc("File property", "Changed");
     case KrViewProperties::Accessed: return i18nc("File property", "Accessed");
+    case KrViewProperties::DateTaken: return i18nc("File property", "Date Taken");
     case KrViewProperties::Permissions: return i18nc("File property", "Perms");
     case KrViewProperties::KrPermissions: return i18nc("File property", "rwx");
     case KrViewProperties::Owner: return i18nc("File property", "Owner");
@@ -468,6 +512,65 @@ QString ListModel::nameWithoutExtension(const FileItem *fileItem, bool checkEnab
 const QModelIndex &ListModel::indexFromUrl(const QUrl &url)
 {
     return _urlNdx[url];
+}
+
+void ListModel::setDateTakenVisible(bool visible)
+{
+    if (_dateTakenVisible == visible)
+        return;
+    _dateTakenVisible = visible;
+    queueDateTaken();
+}
+
+void ListModel::queueDateTaken()
+{
+    if (_cancelDateTaken)
+        _cancelDateTaken->store(true);
+    if (_dateTakenVisible || lastSortOrder() == KrViewProperties::DateTaken)
+        _dateTakenTimer.start();
+    else
+        _dateTakenTimer.stop();
+}
+
+void ListModel::loadDateTaken()
+{
+    if (_dateTakenRunning)
+        return;
+    struct Photo {
+        QString path;
+        qint64 size;
+        qint64 modifiedSeconds;
+    };
+    QVector<Photo> photos;
+    for (const FileItem *file : qAsConst(_fileItems)) {
+        if (file->isDir() || !file->getUrl().isLocalFile())
+            continue;
+        const QString path = file->getUrl().toLocalFile();
+        if (PaneroImageDecoder::supportsPath(path))
+            photos.append({path, qint64(file->getSize()), qint64(file->getModificationTime())});
+    }
+
+    _dateTakenRunning = true;
+    _cancelDateTaken = std::make_shared<std::atomic_bool>(false);
+    const auto cancelled = _cancelDateTaken;
+    _dateTakenTask.setFuture(QtConcurrent::run([photos, cancelled]() {
+        CaptureTimes results;
+        for (const Photo &photo : photos) {
+            if (cancelled->load())
+                break;
+            const auto time = PaneroImageMetadata::captureForListing(photo.path, photo.size, photo.modifiedSeconds);
+            if (time.isValid())
+                results.insert(photo.path, time);
+        }
+        return results;
+    }));
+}
+
+QVariant ListModel::customSortData(FileItem *file) const
+{
+    if (lastSortOrder() == KrViewProperties::DateTaken)
+        return QVariant::fromValue(_dateTaken.value(file->getUrl().toLocalFile()));
+    return {};
 }
 
 KrSort::Sorter ListModel::createSorter()

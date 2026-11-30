@@ -202,6 +202,11 @@ restores a photo moved to the Trash. **I** opens Image Properties with
 the metadata available for the photo. To read a remote photo, press
 **Enter** or click **Load image**.
 
+To show **Date Taken** in Detailed View, right-click a column heading and
+select it. You can also sort by **Date Taken** from the Sort button. The
+order uses the camera's clock and fractional seconds. Files without a
+capture date follow the dated photos, ordered by Modified.
+
 ## Views
 
 - **Details**: sortable columns; the **Ext** column shows extensions

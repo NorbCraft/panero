@@ -27,7 +27,13 @@ namespace
 struct CachedProperties {
     Properties properties;
 };
+struct CachedCapture {
+    CaptureTime capture;
+    qint64 size;
+    qint64 modifiedSeconds;
+};
 QCache<QString, CachedProperties> cache(64);
+QCache<QString, CachedCapture> captureCache(8192);
 QMutex cacheLock;
 
 bool isSlow(const QString &path)
@@ -188,7 +194,19 @@ Properties read(const QString &path, bool allowSlowRead)
 #endif
     QMutexLocker lock(&cacheLock);
     cache.insert(key, new CachedProperties{result});
+    captureCache.insert(key, new CachedCapture{result.capture, fileSize, modified.toSecsSinceEpoch()});
     return result;
+}
+
+CaptureTime captureForListing(const QString &path, qint64 size, qint64 modifiedSeconds)
+{
+    {
+        QMutexLocker lock(&cacheLock);
+        const auto *cached = captureCache.object(path);
+        if (cached && cached->size == size && cached->modifiedSeconds == modifiedSeconds)
+            return cached->capture;
+    }
+    return read(path).capture;
 }
 
 int compareCaptureTime(const CaptureTime &left, const CaptureTime &right)

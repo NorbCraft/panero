@@ -31,6 +31,7 @@ QList<Column> columns()
             {KrViewProperties::Ext, i18nc("sort by", "Extension")},
             {KrViewProperties::Size, i18nc("sort by", "Size")},
             {KrViewProperties::Modified, i18nc("sort by", "Modified")},
+            {KrViewProperties::DateTaken, i18nc("sort by", "Date Taken")},
             {KrViewProperties::Type, i18nc("sort by", "Type")}};
 }
 

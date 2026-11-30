@@ -194,7 +194,7 @@ run_theme() { # light|dark, full checks?
       check "thumbnails: Sort button sorts by size" bash -c "grep 'ui: sort=' '$RUNLOG' | tail -1 | grep -q 'sort=Size, ascending first=..|sub folder|a.txt|script.sh|archive.zip|notes.bin'"
     fi
     xdotool mousemove $pos click 1; sleep 0.8
-    k Down Down Down Down Down Down Down Return; sleep 0.8   # ..., Ascending, Descending
+    k Down Down Down Down Down Down Down Down Return; sleep 0.8   # ..., Ascending, Descending
     if [ "$full" = yes ]; then
       check "thumbnails: descending" bash -c "grep 'ui: sort=' '$RUNLOG' | tail -1 | grep -q 'sort=Size, descending first=..|sub folder|photo.jpg|notes.bin'"
     fi
@@ -203,7 +203,7 @@ run_theme() { # light|dark, full checks?
     xdotool mousemove $pos click 1; sleep 0.5
     k Down Return
     xdotool mousemove $pos click 1; sleep 0.5
-    k Down Down Down Down Down Down Return
+    k Down Down Down Down Down Down Down Return
   else
     check "[$theme] sort button position traced" false
   fi
