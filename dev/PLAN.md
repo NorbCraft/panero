@@ -513,8 +513,11 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
 - [x] Fix and verify the Quick View crash seen when using the arrow keys
       in Detailed View.
 - [x] Verify the combined view and fresh setup in the staged Linux build.
-- [~] Build and verify the 0.1.2-1 package in clean Ubuntu containers.
-- [ ] Push, verify Linux CI, and publish 0.1.2.
-- [ ] Purge the installed Panero package and reset its active user profile.
-      Keep user files and any cloud cache recoverable for the fresh-install test.
+- [x] Build and verify the 0.1.2-1 package in clean Ubuntu containers.
+- [x] Push the release changes and verify Linux CI on PR #24.
+- [x] Merge, tag, publish and verify the stable Linux 0.1.2 release.
+- [x] Reset the active Panero profile for the fresh-install test. Keep
+      settings, old installers and any cloud cache recoverable in a private
+      backup.
+- [~] Purge the installed Panero package and verify the reinstall checkpoint.
 - [ ] Wait for the owner's separate photo-viewer prompt.
