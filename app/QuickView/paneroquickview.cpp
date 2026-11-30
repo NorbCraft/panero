@@ -305,9 +305,6 @@ QWidget *PaneroQuickView::buildTextPage()
     m_findBar->hide();
     l->addWidget(m_findBar);
 
-#ifdef PANERO_HAVE_SYNTAX
-    m_highlighter = new KSyntaxHighlighting::SyntaxHighlighter(m_text->document());
-#endif
     return page;
 }
 
@@ -796,7 +793,9 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
     case Kind::Text: {
         const TextResult &t = r->text;
 #ifdef PANERO_HAVE_SYNTAX
-        m_highlighter->setDefinition(KSyntaxHighlighting::Definition());
+        // Destruction removes queued rehighlights that refer to the old text blocks.
+        delete m_highlighter;
+        m_highlighter = nullptr;
 #endif
         m_text->setPlainText(t.text);
         bool code = false;
@@ -804,12 +803,13 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
         const bool dark = palette().color(QPalette::Base).lightness() < 128;
         const KSyntaxHighlighting::Theme theme = syntaxRepository()->defaultTheme(dark ? KSyntaxHighlighting::Repository::DarkTheme
                                                                                         : KSyntaxHighlighting::Repository::LightTheme);
-        m_highlighter->setTheme(theme);
         KSyntaxHighlighting::Definition def = syntaxRepository()->definitionForFileName(m_item.name);
         if (!def.isValid())
             def = syntaxRepository()->definitionForMimeType(r->mime);
         code = def.isValid() && def.name() != QLatin1String("None");
         if (code && t.text.size() <= HighlightLimit) {
+            m_highlighter = new KSyntaxHighlighting::SyntaxHighlighter(m_text->document());
+            m_highlighter->setTheme(theme);
             m_highlighter->setDefinition(def);
             m_text->setThemeColors(QColor::fromRgba(theme.editorColor(KSyntaxHighlighting::Theme::BackgroundColor)),
                                    QColor::fromRgba(theme.textColor(KSyntaxHighlighting::Theme::Normal)));

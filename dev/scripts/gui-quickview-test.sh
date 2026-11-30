@@ -6,6 +6,8 @@
 #     the cursor moves over a folder, a photo, an animated GIF, code, Latin-1
 #     text, a zip, a PDF, a WAV and a binary file; each must show its page.
 #  2. Fast cursor movement loads only the item where the cursor stops.
+#     Switching between syntax-highlighted HTML, an image and a short
+#     log must also keep working after the HTML text blocks are replaced.
 #  3. Tab moves the focus into the viewer, Esc back; Ctrl+Q again shows the
 #     right panel exactly as before (screenshot comparison of that half).
 #  4. Cloud rule: a "cloud drive" folder (Panero's mount base below
@@ -90,6 +92,15 @@ w.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(i / 10))) for i in 
 w.close()
 EOF
 head -c 5000 /dev/urandom > "$L/8-data.bin"
+{
+  printf '%s\n' '<!doctype html>' '<html><style>'
+  for i in $(seq 1 400); do
+    printf '.item-%s { color: #369; }\n' "$i"
+  done
+  printf '%s\n' '</style><body>' '<!-- Multi-line HTML comment' '     with a closing line. -->' '</body></html>'
+} > "$L/9a-preview.html"
+cp "$L/1-photo.jpg" "$L/9b-preview.jpg"
+printf '%s\n' 'Short transfer log' 'Complete' > "$L/9c-preview.log"
 for i in 1 2 3; do echo "right $i" > "$DATA/R/right file $i.txt"; done
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -180,6 +191,10 @@ else
   k Down; check "WAV (no Qt Multimedia: file info)" wait_page info 7-sound.wav; shot 09-wav-info
 fi
 k Down; check "binary: file info" wait_page info 8-data.bin; shot 10-binary
+k Down; check "HTML source opens" wait_page text 9a-preview.html
+k Down; check "image after HTML opens" wait_page image 9b-preview.jpg
+k Down; check "short log replaces the HTML preview safely" wait_page text 9c-preview.log
+k Up; k Up; check "HTML still opens on the way back" wait_page text 9a-preview.html
 
 # ---- fast movement: only where the cursor stops is loaded
 before=$(lines)
