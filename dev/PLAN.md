@@ -44,8 +44,10 @@ and 10).
         `bootstrap-host.sh`;
   - [x] decision status index in `dev/DECISIONS.md`; `AGENTS.md` reading
         order; `dev/ENVIRONMENT.md` reduced to the machine baseline.
-- [ ] V0 Large-image fixtures and benchmark baseline; fix C1 (size limits)
+- [x] V0 Large-image fixtures and benchmark baseline; fix C1 (size limits)
       and H5 (prefetch reuse); decode at displayed size × device pixel ratio.
+      Numbers: `dev/TEST-REPORT.md`. The editor's own 32 MP save limit
+      stays until the render engine (V4).
 - [ ] V1 Viewer controller/session/edit session/render engine (no visible change).
 - [ ] V2 Real-build UI prototypes; owner chooses (D-037). Confirm the
       Q5 and Q8 note interpretations (`dev/OPEN-QUESTIONS.md`).
@@ -62,13 +64,13 @@ section 5; fixed in the phase named):
 
 | ID | Problem | Phase |
 |---|---|---|
-| C1 | photos above 33.5 megapixels do not open | V0 |
+| C1 | ~~photos above 33.5 megapixels do not open~~ fixed in V0; the editor still cannot save above 32 MP | V4 |
 | C2 | editor too slow at full-screen sizes (2.1 s per straighten step, 14 s export at 24 MP) | V4 |
 | H1 | rotating enters Edit mode and needs a save dialog | V3 |
 | H2 | straightening crops and re-zooms at every step; range only ±15° | V4 |
 | H3 | the viewer launcher without a file exits at once | V3 |
-| H4 | preview decoded without the device pixel ratio (soft on HiDPI) | V0 |
-| H5 | a prefetched photo is decoded again when browsing quickly | V0 |
+| H4 | View mode fixed in V0 (previews in device pixels, up to 4096 px); the edit preview stays at 2048/1600 px | V4 |
+| H5 | ~~a prefetched photo is decoded again when browsing quickly~~ fixed in V0 | — |
 | H6 | tone adjustments work on gamma-encoded values (harsh clipping) | V4 |
 | H7 | Edit mode ends when switching photos | V4 |
 | H8 | the viewer window is not raised or activated when reused | V3 |

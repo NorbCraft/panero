@@ -58,6 +58,10 @@ private:
     void openPhoto(int row, bool allowSlowRead = false, int page = 0);
     void browse(int step, bool wrap = false);
     void display(const PaneroImageFrame &frame);
+    /// Decode bounds for the photo area in device pixels (HiDPI aware).
+    QSize previewBounds() const;
+    /// Requests a sharper preview after the photo area grew.
+    void refinePreview();
     void updateStatus();
     void toggleFullScreen();
     void positionExitControl();
@@ -118,6 +122,7 @@ private:
     QToolButton *m_nextPage = nullptr;
     QLabel *m_pageLabel = nullptr;
     QTimer *m_animationTimer = nullptr;
+    QTimer *m_refineTimer = nullptr;
     QVector<QPair<QImage, int>> m_animation;
     int m_animationFrame = 0;
     int m_loopsLeft = 0;
@@ -153,6 +158,7 @@ private:
     bool m_waiting = false;
     bool m_allowSlowRead = false;
     bool m_requestedFull = false;
+    bool m_refining = false;
     bool m_showInfo = false;
 };
 

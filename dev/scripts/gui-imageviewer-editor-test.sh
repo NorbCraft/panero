@@ -39,7 +39,7 @@ cleanup() {
     wait "$owner" 2>/dev/null || true
     if [[ $status != 0 ]]; then
         tail -14 "$profile/app.log" >&2
-        rg -A5 '^\[Image Viewer' "$profile/config/panerorc" >&2 || true
+        grep -A5 -E '^\[Image Viewer' "$profile/config/panerorc" >&2 || true
     fi
 }
 trap cleanup EXIT
@@ -55,7 +55,7 @@ wait_window() {
 }
 wait_log() {
     for _ in {1..50}; do
-        if rg -q "$1" "$profile/app.log"; then return; fi
+        if grep -qE "$1" "$profile/app.log"; then return; fi
         sleep .12
     done
     printf 'FAIL  Missing trace %s\n' "$1" >&2
@@ -66,9 +66,9 @@ viewer=$(wait_window '^first\.png .*Panero Image Viewer$')
 xdotool windowfocus "$viewer"
 wait_log 'decoded png'
 key ctrl+shift+f
-rg -q '^Show Thumbnails=false$' "$profile/config/panerorc"
+grep -qE '^Show Thumbnails=false$' "$profile/config/panerorc"
 key ctrl+shift+f
-rg -q '^Show Thumbnails=true$' "$profile/config/panerorc"
+grep -qE '^Show Thumbnails=true$' "$profile/config/panerorc"
 echo 'PASS  The bottom photo strip toggles and remembers its visibility'
 
 key i
@@ -145,8 +145,8 @@ eval "$(xdotool getwindowgeometry --shell "$config")"
 key space
 xdotool mousemove --window "$config" 142 "$((HEIGHT - 61))" click 1
 key Return
-rg -q '^Hidden=previous$' "$profile/config/panerorc"
-rg -q '^Order=next,previous,' "$profile/config/panerorc"
+grep -qE '^Hidden=previous$' "$profile/config/panerorc"
+grep -qE '^Order=next,previous,' "$profile/config/panerorc"
 echo 'PASS  Viewer toolbar button visibility and order are saved'
 
 xdotool windowfocus "$viewer"
@@ -186,11 +186,11 @@ if [[ -d "$profile/codecs" ]]; then
     }
 
     launch_photo "$profile/codecs/camera.cr2" cr2
-    dimensions=$(rg -o 'decoded cr2 [0-9]+x[0-9]+' "$profile/app.log" | tail -1 | cut -d' ' -f3)
+    dimensions=$(grep -oE 'decoded cr2 [0-9]+x[0-9]+' "$profile/app.log" | tail -1 | cut -d' ' -f3)
     key ctrl+bracketright
     save_photo Return
     wait_log 'image edit saved camera.cr2.xmp'
-    rg -q 'panero:Recipe' "$profile/codecs/camera.cr2.xmp"
+    grep -qE 'panero:Recipe' "$profile/codecs/camera.cr2.xmp"
     close_editor
 
     launch_photo "$profile/codecs/camera.cr2" cr2
@@ -202,7 +202,7 @@ if [[ -d "$profile/codecs" ]]; then
     echo 'PASS  RAW saves an XMP sidecar and reloads the rotation for JPEG export'
 
     launch_photo "$profile/codecs/heic.heic" heic
-    dimensions=$(rg -o 'decoded heic [0-9]+x[0-9]+' "$profile/app.log" | tail -1 | cut -d' ' -f3)
+    dimensions=$(grep -oE 'decoded heic [0-9]+x[0-9]+' "$profile/app.log" | tail -1 | cut -d' ' -f3)
     key ctrl+bracketright
     save_photo Return
     wait_log 'image edit saved heic-edited.jpg'

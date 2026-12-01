@@ -31,7 +31,13 @@ struct PaneroImageFrame {
 /**
  * Decodes the current image first, then at most its two neighbours, without
  * reading files on the GUI thread. Replacing the selection discards queued
- * work and suppresses a stale result if a codec is already decoding it.
+ * work. A decode already running is kept when its image is still wanted
+ * (for example the prefetched neighbour the user moves to) and dropped
+ * otherwise.
+ *
+ * Memory: the decoded image may use at most decodeBudget() bytes. Previews
+ * of larger photos still open when the codec can decode at a reduced size
+ * (JPEG); a full-resolution request then gets the largest size that fits.
  */
 class PaneroImageDecoder : public QObject
 {
@@ -41,6 +47,14 @@ public:
     explicit PaneroImageDecoder(QObject *parent = nullptr);
     static bool supportsPath(const QString &path);
     void forget(const QString &path);
+
+    /// Size of the preview frame decoded for @p bounds (device pixels):
+    /// fitted inside the bounds and capped, never enlarged.
+    static QSize previewSize(const QSize &originalSize, const QSize &bounds);
+
+    /// Largest decoded image in bytes; tests may lower it.
+    static qint64 decodeBudget();
+    static void setDecodeBudget(qint64 bytes);
 
     /// Number of decodes started by decode() in this process (tests, benchmarks).
     static int decodeCount();
@@ -72,14 +86,14 @@ private:
 
     void startNext();
     void cacheFrame(const Request &request, const PaneroImageFrame &frame);
+    /// True when @p done delivers the image @p wanted asks for.
+    static bool covers(const Request &done, const Request &wanted);
 
     QFutureWatcher<PaneroImageFrame> m_watcher;
     QVector<Request> m_visible;
     QVector<Request> m_pending;
     QVector<CachedFrame> m_cache;
     Request m_active{};
-    quint64 m_generation = 0;
-    quint64 m_activeGeneration = 0;
     bool m_running = false;
 };
 

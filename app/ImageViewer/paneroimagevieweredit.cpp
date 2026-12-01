@@ -443,7 +443,12 @@ void PaneroImageViewer::startPreview()
     const auto recipe = m_editing ? m_editor->recipe() : m_editSource.sidecar;
     const bool crop = m_editing && m_editor->showingCrop();
     m_previewWatcher.setFuture(QtConcurrent::run([image, recipe, crop]() {
-        return PaneroImageOps::apply(image, recipe, crop, QSize(1600, 1600));
+        // Panero: View mode now decodes up to 4096 px; the per-event edit
+        // pipeline keeps its former 2048 px base until the render engine
+        // replaces it (dev/REVIEW-2026-12.md C2, phase V4).
+        const QImage base = image.width() > 2048 || image.height() > 2048
+            ? image.scaled(QSize(2048, 2048), Qt::KeepAspectRatio, Qt::SmoothTransformation) : image;
+        return PaneroImageOps::apply(base, recipe, crop, QSize(1600, 1600));
     }));
 }
 

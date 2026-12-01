@@ -194,6 +194,10 @@ PaneroImageViewer::PaneroImageViewer(const QStringList &paths, int current)
     m_animationTimer = new QTimer(this);
     m_animationTimer->setSingleShot(true);
     connect(m_animationTimer, &QTimer::timeout, this, &PaneroImageViewer::advanceAnimation);
+    m_refineTimer = new QTimer(this);
+    m_refineTimer->setSingleShot(true);
+    m_refineTimer->setInterval(200);
+    connect(m_refineTimer, &QTimer::timeout, this, &PaneroImageViewer::refinePreview);
 
     connect(m_previous, &QAction::triggered, this, [this]() { browse(-1); });
     connect(m_next, &QAction::triggered, this, [this]() { browse(1); });
@@ -228,7 +232,7 @@ PaneroImageViewer::PaneroImageViewer(const QStringList &paths, int current)
     connect(m_canvas, &PaneroImageCanvas::zoomChanged, this, [this]() {
         updateStatus();
         if (!m_editing && !m_editSource.hasSidecar && m_animation.isEmpty() && !m_canvas->isFitted() && !m_requestedFull && m_originalSize.isValid()
-            && m_loadedSize.width() < m_originalSize.width() * m_canvas->effectiveZoom()) {
+            && m_loadedSize.width() < m_originalSize.width() * m_canvas->effectiveZoom() * devicePixelRatioF()) {
             m_requestedFull = true;
             m_decoder.show(m_paths.at(m_current), QSize(), {}, {}, m_allowSlowRead, m_page);
         }
@@ -320,6 +324,8 @@ void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
     m_waiting = false;
     m_allowSlowRead = allowSlowRead;
     m_requestedFull = false;
+    m_refining = false;
+    m_refineTimer->stop();
     m_originalSize = QSize();
     m_loadedSize = QSize();
     m_pageLabel->parentWidget()->hide();
@@ -332,7 +338,29 @@ void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
     updateInfo();
     setWindowTitle(i18n("%1 — Panero Image Viewer", QFileInfo(m_paths.at(row)).fileName()));
     updateStatus();
-    m_decoder.show(m_paths.at(row), size(), m_paths.value(row + 1), m_paths.value(row - 1), allowSlowRead, page);
+    m_decoder.show(m_paths.at(row), previewBounds(), m_paths.value(row + 1), m_paths.value(row - 1), allowSlowRead, page);
+}
+
+QSize PaneroImageViewer::previewBounds() const
+{
+    // The photo area before the first layout is unknown; the window is an upper bound.
+    const QSize logical = isVisible() ? m_pages->size() : size();
+    return (QSizeF(logical.expandedTo(QSize(320, 240))) * devicePixelRatioF()).toSize();
+}
+
+void PaneroImageViewer::refinePreview()
+{
+    if (m_editing || m_editSource.hasSidecar || m_requestedFull || m_refining || !m_animation.isEmpty()
+        || !m_originalSize.isValid() || m_pages->currentWidget() != m_canvas || m_current < 0 || m_current >= m_paths.size())
+        return;
+    const QSize bounds = previewBounds();
+    // Only a clearly larger frame is worth a new decode.
+    const QSize wanted = PaneroImageDecoder::previewSize(m_originalSize, bounds);
+    if (wanted.width() <= m_loadedSize.width() * 1.1 && wanted.height() <= m_loadedSize.height() * 1.1)
+        return;
+    m_refining = true;
+    m_decoder.show(m_paths.at(m_current), bounds, m_paths.value(m_current + 1), m_paths.value(m_current - 1),
+                   m_allowSlowRead, m_page);
 }
 
 void PaneroImageViewer::browse(int step, bool wrap)
@@ -360,11 +388,14 @@ void PaneroImageViewer::choosePhoto(int row)
 
 void PaneroImageViewer::display(const PaneroImageFrame &frame)
 {
-    if (m_requestedFull) {
+    if (m_requestedFull || m_refining) {
         if (!m_editing && !m_editSource.hasSidecar && frame.status == PaneroImageFrame::Status::Ready) {
             m_loadedSize = frame.image.size();
+            if (m_refining)
+                m_baseImage = frame.image;
             m_canvas->replaceFrame(frame.image);
         }
+        m_refining = false;
         return;
     }
     if (frame.status == PaneroImageFrame::Status::Ready) {
@@ -566,6 +597,8 @@ void PaneroImageViewer::positionExitControl()
 void PaneroImageViewer::resizeEvent(QResizeEvent *event)
 {
     QMainWindow::resizeEvent(event);
+    if (m_refineTimer)
+        m_refineTimer->start();
     if (m_exitFullScreen && m_exitFullScreen->isVisible())
         positionExitControl();
 }

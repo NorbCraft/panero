@@ -289,15 +289,15 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     echo "PASS  Permanent deletion on a slow path defaults to Cancel"
     focus "$viewer"
     key i
-    ! rg -q "image properties ready remote.png" "$profile/panero.log"
+    ! grep -qE "image properties ready remote.png" "$profile/panero.log"
     key Return
     sleep .5
     key i
     for _ in $(seq 1 30); do
-        rg -q "image properties ready remote.png" "$profile/panero.log" && break
+        grep -qE "image properties ready remote.png" "$profile/panero.log" && break
         sleep .15
     done
-    rg -q "image properties ready remote.png" "$profile/panero.log"
+    grep -qE "image properties ready remote.png" "$profile/panero.log"
     import -window "$viewer" "$build/imageviewer-properties.png"
     echo "PASS  The Info pane reads remote properties only after explicit loading"
 ' bash "$root" "$build" "$profile" "$stage"

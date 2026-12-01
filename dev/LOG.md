@@ -1310,3 +1310,30 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   cleanup (Q12).
 - Verified: `bash -n` on `bootstrap-host.sh`; `git grep` finds no active
   reference to the moved paths. Next: V0.
+
+## 2026-12-01 — V0: large photos, prefetch reuse, HiDPI previews (Claude Opus)
+
+- Decoder (C1): the 33.5 MP source limit is replaced by a 1 GiB budget for
+  the decoded image. JPEG and SVG decode at reduced size, so their
+  previews always fit; a full-resolution request that would exceed the
+  budget gets the largest size that fits. Other codecs (PNG, TIFF, HEIC,
+  …) decode every pixel even when asked for a scaled size, so their full
+  size counts; Qt's PNG handler advertises ScaledSize but decodes fully,
+  which is why `supportsOption()` is not used.
+- Decoder (H5): a decode that is still running for a photo in the new
+  selection is kept and its result used, instead of being discarded and
+  queued again.
+- Previews follow the photo area in device pixels (×devicePixelRatio),
+  capped at 4096 px instead of 2048 px; after a resize the viewer fetches
+  a sharper frame (200 ms debounce). The zoom check for loading full
+  resolution includes the device pixel ratio. The editor keeps its former
+  2048 px base until V4, so editing does not get slower.
+- Harness: `--generate-large` (24/45/100 MP, orientation 6, Display P3,
+  12-photo series) and `--bench`. Before/after numbers in
+  `dev/TEST-REPORT.md`: 45 and 100 MP photos open; fast browsing needs one
+  decode per photo (was 1.92) and waits 139 ms (was 257 ms).
+- Two viewer window tests used `rg` (ripgrep), which is not installed on
+  the development host; they now use `grep -E`.
+- Verified: ctest 20/20 (decoder tests: camera-sized photo, budget,
+  preview size, prefetch reuse); window tests gui-imageviewer, -panel,
+  -open-with, -editor, gui-panel (63), gui-quickview (40), gui-date-taken.

@@ -76,6 +76,78 @@ private Q_SLOTS:
         QCOMPARE(frame.status, PaneroImageFrame::Status::TooLarge);
     }
 
+    void cameraSizedPhotoOpens()
+    {
+        // 45 megapixels (Nikon Z8, Canon R5 class); refused before the memory budget (C1).
+        QImage image(8256, 5504, QImage::Format_Grayscale8);
+        image.fill(128);
+        const QString path = m_dir.filePath(QStringLiteral("camera45.jpg"));
+        QVERIFY(image.save(path, "JPEG", 80));
+        image = QImage();
+        const auto preview = PaneroImageDecoder::decode(path, QSize(3840, 1600));
+        QCOMPARE(preview.status, PaneroImageFrame::Status::Ready);
+        QCOMPARE(preview.originalSize, QSize(8256, 5504));
+        QCOMPARE(preview.image.size(), QSize(2400, 1600));
+    }
+
+    void decodeBudget()
+    {
+        QImage image(2000, 1000, QImage::Format_RGB32);
+        image.fill(Qt::darkCyan);
+        const QString jpeg = m_dir.filePath(QStringLiteral("budget.jpg"));
+        const QString png = m_dir.filePath(QStringLiteral("budget.png"));
+        QVERIFY(image.save(jpeg, "JPEG", 90));
+        QVERIFY(image.save(png, "PNG"));
+
+        // 2000 x 1000 x 4 bytes = 8 MB; allow 2 MB.
+        PaneroImageDecoder::setDecodeBudget(2 * 1024 * 1024);
+        const auto full = PaneroImageDecoder::decode(jpeg, QSize());
+        QCOMPARE(full.status, PaneroImageFrame::Status::Ready);
+        QCOMPARE(full.originalSize, QSize(2000, 1000));
+        QVERIFY(qint64(full.image.width()) * full.image.height() * 4 <= 2 * 1024 * 1024);
+        QVERIFY(full.image.width() >= 900);
+        QCOMPARE(PaneroImageDecoder::decode(jpeg, QSize(400, 400)).image.size(), QSize(400, 200));
+        // PNG cannot decode at a reduced size: every pixel would be read.
+        QCOMPARE(PaneroImageDecoder::decode(png, QSize(400, 400)).status, PaneroImageFrame::Status::TooLarge);
+        PaneroImageDecoder::setDecodeBudget(0);
+        QCOMPARE(PaneroImageDecoder::decode(png, QSize(400, 400)).status, PaneroImageFrame::Status::Ready);
+    }
+
+    void previewSize()
+    {
+        QCOMPARE(PaneroImageDecoder::previewSize(QSize(6000, 4000), QSize(3840, 1600)), QSize(2400, 1600));
+        QCOMPARE(PaneroImageDecoder::previewSize(QSize(16000, 4000), QSize(20000, 20000)), QSize(4096, 1024));
+        QCOMPARE(PaneroImageDecoder::previewSize(QSize(800, 600), QSize(3840, 1600)), QSize(800, 600));
+        QCOMPARE(PaneroImageDecoder::previewSize(QSize(800, 600), QSize()), QSize(800, 600));
+    }
+
+    void prefetchIsReused()
+    {
+        // Moving to the neighbour whose prefetch is running must not decode it again (H5).
+        QStringList paths;
+        for (int i = 0; i < 3; ++i) {
+            const QString path = m_dir.filePath(QStringLiteral("browse%1.png").arg(i));
+            QVERIFY(writeImage(path));
+            paths << path;
+        }
+        PaneroImageDecoder decoder;
+        QStringList shown;
+        connect(&decoder, &PaneroImageDecoder::frameReady, this, [&](const QString &path, const PaneroImageFrame &frame) {
+            QCOMPARE(frame.status, PaneroImageFrame::Status::Ready);
+            shown << path;
+            // Like a user pressing the arrow key the moment a photo appears.
+            if (path == paths.at(0))
+                decoder.show(paths.at(1), QSize(64, 64), paths.at(2), paths.at(0));
+        });
+        const int start = PaneroImageDecoder::decodeCount();
+        decoder.show(paths.at(0), QSize(64, 64), paths.at(1));
+        QTRY_COMPARE(shown, (QStringList{paths.at(0), paths.at(1)}));
+        QTRY_COMPARE(PaneroImageDecoder::decodeCount() - start, 3);
+        QTest::qWait(100);
+        QCOMPARE(PaneroImageDecoder::decodeCount() - start, 3);
+        QCOMPARE(shown.size(), 2);
+    }
+
     void animatedPng()
     {
         // Three synthetic frames: red canvas, blue corner disposed to the
