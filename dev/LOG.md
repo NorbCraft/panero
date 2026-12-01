@@ -1172,3 +1172,28 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   name ties, the undated tail in both directions and browsing a directory
   of 2,000 dated photos. The remote cache test verifies a slow path has no
   date until the user authorizes reading it. Open With integration follows.
+
+## 2026-12-01 — Viewer launches from Open With
+
+- Both Linux checks passed on Date Taken PR #26. Merged it into
+  `feature/0.2.0-image-viewer` at d81a6e31b.
+- Added the viewer desktop entry and an image-only startup path with
+  D-Bus forwarding. Fixed a missing include and reran the launcher test
+  outside the restricted D-Bus sandbox. GDB traced a crash after the last
+  standalone window closed to Jobs widget actions being destroyed after
+  Qt's widget style. Destroy Jobs before QApplication. Launch, folder
+  order, multi-file order, process reuse and standalone exit now pass.
+- Added a bounded APNG reader alongside GIF, WebP and multipage TIFF.
+  Running the animation fixtures and remaining viewer-window tests, then
+  building a Linux development package. Prepared six codec fixtures with
+  generated images and the checksum-verified CC0 Raw.Pixls.US EOS 350D
+  sample. The RAW fixture stays outside Git.
+- The final stage passed all 19 CTest suites, including animated WebP and
+  APNG disposal, and 19 viewer panel checks, including source tab
+  reordering. The five Open With checks passed. Show in Panero restored
+  the marked photo and the separate cursor photo in the active panel.
+  Corrected the test expectation to accept either active panel's copy
+  destination. Headless GNOME reported distinct app IDs for the manager
+  and viewer in one process.
+- Prepared `0.2.0~dev.1-1` for clean Ubuntu package checks and owner review.
+  Version and release metadata identify this as a development build.

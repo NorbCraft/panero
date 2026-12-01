@@ -4,6 +4,14 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.2.0-dev.1
+
+- **Image Viewer** opens from F3, Enter, double-click or your desktop's
+  Open With menu. Browse photos, zoom, go full screen and see image properties.
+- **Mark photos** to carry the selection back to the file manager. Delete
+  moves the displayed photo to the Trash where it is available.
+- **Date Taken** is available in the Sort menu and as a separate Details column.
+
 ## 0.1.2
 
 - **Jobs** brings file operations and cloud transfers into one Activity view.

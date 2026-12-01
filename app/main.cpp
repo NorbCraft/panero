@@ -19,6 +19,8 @@
 #include <QDebug>
 #include <QDir>
 #include <QEventLoop>
+#include <QFileInfo>
+#include <QPointer>
 #include <QStandardPaths>
 // QtGui
 #include <QPixmap>
@@ -29,6 +31,7 @@
 #include <QApplication>
 #include <QSplashScreen>
 #include <QTimer>
+#include <memory>
 
 #include <KCoreAddons/KAboutData>
 #include <KConfigCore/KSharedConfig>
@@ -44,20 +47,80 @@
 #include "krslots.h"
 #include "krusader.h"
 #include "icon.h"
+#include "krglobal.h"
 #include "krusaderversion.h"
 #include "krusaderview.h"
 #include "panelmanager.h"
 #include "paneroimport.h"
+#include "paneroimageviewerservice.h"
 #include "panerotoolbar.h"
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE)
 #include "Cloud/panerocloud.h"
 #endif
 #include "Panel/paneroappearance.h"
+#include "Panel/listpanel.h"
+#include "Panel/panelfunc.h"
+#include "Panel/krpanel.h"
+#include "Panel/PanelView/krview.h"
+#include "Panel/PanelView/krviewitem.h"
+#include "JobMan/jobman.h"
 #include "GUI/panerodialogplacement.h"
 #include "Dialogs/panerofirststart.h"
 #include "Help/panerohelp.h"
 
 static const char *description = I18N_NOOP("Panero\nTwin-panel file manager, an independent fork of Krusader");
+static const char imageViewerObject[] = "/ImageViewer";
+
+static void registerFileManagerObjects(QDBusConnection &dbus, const QString &name, Krusader *manager)
+{
+    const QString instance = QStringLiteral("/Instances/") + name;
+    const auto registerObject = [&dbus](const QString &path, QObject *object) {
+        if (!dbus.registerObject(path, object, QDBusConnection::ExportScriptableSlots))
+            qWarning() << "Could not register Panero D-Bus object" << path << dbus.lastError();
+    };
+    registerObject(instance, manager);
+    registerObject(instance + QStringLiteral("/left_manager"), LEFT_MNG);
+    registerObject(instance + QStringLiteral("/right_manager"), RIGHT_MNG);
+}
+
+static void revealViewedPhoto(const QString &path, const QSet<QString> &marks)
+{
+    if (!MAIN_VIEW)
+        return;
+    const QUrl photo = QUrl::fromLocalFile(path);
+    const QUrl folder = QUrl::fromLocalFile(QFileInfo(path).path());
+    ListPanel *panel = MAIN_VIEW->activePanel()->gui;
+    if (panel->isLocked() && !panel->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
+        panel->manager()->newTab(folder);
+        panel = MAIN_VIEW->activePanel()->gui;
+    }
+
+    const auto selectPhoto = [panel, photo, marks]() {
+        for (const QString &marked : marks) {
+            if (KrViewItem *item = panel->view->findItemByUrl(QUrl::fromLocalFile(marked)))
+                item->setSelected(true);
+        }
+        if (KrViewItem *item = panel->view->findItemByUrl(photo))
+            panel->view->setCurrentKrViewItem(item);
+        panel->slotFocusOnMe();
+        panel->view->widget()->setFocus();
+    };
+    if (panel->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
+        selectPhoto();
+    } else {
+        auto connection = std::make_shared<QMetaObject::Connection>();
+        *connection = QObject::connect(panel, &ListPanel::pathChanged, panel, [panel, folder, selectPhoto, connection](const QUrl &current) {
+            if (current.matches(folder, QUrl::StripTrailingSlash)) {
+                QObject::disconnect(*connection);
+                QTimer::singleShot(0, panel, selectPhoto);
+            }
+        });
+        panel->func->openUrl(folder, photo.fileName());
+    }
+    krMainWindow->show();
+    krMainWindow->raise();
+    krMainWindow->activateWindow();
+}
 
 static void handleCrash(const int signal)
 {
@@ -284,7 +347,8 @@ int main(int argc, char *argv[])
     parser.addOption(QCommandLineOption(QStringList() << QLatin1String("right"), i18n("Start right panel at <path>"), QLatin1String("path")));
     parser.addOption(QCommandLineOption(QStringList() << QLatin1String("profile"), i18n("Load this profile on startup"), QLatin1String("panel-profile")));
     parser.addOption(QCommandLineOption(QStringList() << "d" << QLatin1String("debug"), i18n("Enable debug output")));
-    parser.addPositionalArgument(QLatin1String("url"), i18n("URL to open"));
+    parser.addOption(QCommandLineOption(QStringLiteral("image-viewer"), i18n("Open image files in Panero Image Viewer")));
+    parser.addPositionalArgument(QLatin1String("url"), i18n("URL to open, or image files with --image-viewer"), QStringLiteral("[URL|FILE...]"));
 
     // check for command line arguments
     parser.process(app);
@@ -311,7 +375,8 @@ int main(int argc, char *argv[])
 
     // Windows has no D-Bus session bus: single-instance mode and remote control are
     // not available there, everything else works without it.
-    const bool haveDBus = QDBusConnection::sessionBus().isConnected();
+    QDBusConnection dbus = QDBusConnection::sessionBus();
+    const bool haveDBus = dbus.isConnected();
 #ifndef Q_OS_WIN
     if (!haveDBus) {
         fprintf(stderr, "Cannot connect to the D-BUS session bus.\n"
@@ -319,6 +384,68 @@ int main(int argc, char *argv[])
                 "\teval `dbus-launch --auto-syntax`\n");
     }
 #endif
+
+    PaneroImageViewerService imageViewer;
+    if (parser.isSet("image-viewer")) {
+        QStringList paths;
+        const QDir base = QDir::current();
+        for (const QString &file : parser.positionalArguments())
+            paths.append(QDir::cleanPath(base.absoluteFilePath(file)));
+        const QString service = QStringLiteral(PANERO_APP_ID);
+        const QString object = QLatin1String(imageViewerObject);
+        const bool ownsService = haveDBus && dbus.registerService(service);
+        if (haveDBus && !ownsService) {
+            QDBusInterface remote(service, object, QStringLiteral(PANERO_APP_ID ".ImageViewer"), dbus);
+            const QDBusReply<bool> opened = remote.call(QStringLiteral("openImages"), paths);
+            if (opened.isValid() && opened.value()) {
+                KStartupInfo::appStarted();
+                return 0;
+            }
+        }
+        if (ownsService && !dbus.registerObject(object, &imageViewer, QDBusConnection::ExportScriptableSlots))
+            qWarning() << "Could not register the Panero image viewer" << dbus.lastError();
+
+        krConfig = KSharedConfig::openConfig().data();
+        PaneroAppearance::instance()->apply();
+        // Jobs owns widget actions. Destroy them before QApplication tears down styles.
+        std::unique_ptr<JobMan> viewerJobs(new JobMan(nullptr));
+        krJobMan = viewerJobs.get();
+        app.setQuitOnLastWindowClosed(false);
+        QPointer<Krusader> manager;
+        QObject::connect(&imageViewer, &PaneroImageViewerService::idle, &app, [&app, &manager]() {
+            if (!manager)
+                app.quit();
+        });
+        QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app,
+            [&app, &manager, &parser, &dbus, haveDBus, &appName](const QString &path, const QSet<QString> &marks) {
+                if (!manager) {
+                    PaneroToolBar::migrateLayout();
+                    PaneroToolBar::migrateSettings();
+                    PaneroFirstStart::runOnFirstStart();
+                    Krusader::AppName = appName;
+                    manager = new Krusader(parser);
+                    app.setQuitOnLastWindowClosed(true);
+                    if (haveDBus)
+                        registerFileManagerObjects(dbus, appName, manager);
+#ifndef Q_OS_WIN
+                    PaneroCloud::instance()->setPlacesEnabled(true);
+#endif
+                }
+                revealViewedPhoto(path, marks);
+            });
+        if (!imageViewer.openImages(paths)) {
+            qWarning().noquote() << i18n("Pass at least one supported image file to --image-viewer.");
+            return 2;
+        }
+        const int result = app.exec();
+#ifndef Q_OS_WIN
+        if (manager) {
+            PaneroCloud::instance()->unmountAll();
+            PaneroCloud::instance()->setPlacesEnabled(false);
+        }
+#endif
+        return result;
+    }
 
     if (singleInstanceMode && haveDBus) {
         QDBusInterface remoteApp(QStringLiteral(PANERO_APP_ID), "/Instances/" + appName,
@@ -388,21 +515,14 @@ int main(int argc, char *argv[])
     // Panero: result of a settings import; What's New once after an update (D-024)
     PaneroHelp::afterStart(krusader, newProfile);
 
-    QDBusConnection dbus = QDBusConnection::sessionBus();
     if (haveDBus) {
-    if (!dbus.interface()->isServiceRegistered(QStringLiteral(PANERO_APP_ID)) && !dbus.registerService(QStringLiteral(PANERO_APP_ID))) {
-        fprintf(stderr, "DBus Error: %s, %s\n", dbus.lastError().name().toLocal8Bit().constData(), dbus.lastError().message().toLocal8Bit().constData());
+        if (!dbus.interface()->isServiceRegistered(QStringLiteral(PANERO_APP_ID)) && !dbus.registerService(QStringLiteral(PANERO_APP_ID)))
+            qWarning() << "Could not register the Panero D-Bus service" << dbus.lastError();
+        registerFileManagerObjects(dbus, appName, krusader);
+        if (!dbus.registerObject(QLatin1String(imageViewerObject), &imageViewer, QDBusConnection::ExportScriptableSlots))
+            qWarning() << "Could not register the Panero image viewer" << dbus.lastError();
     }
-    if (!dbus.registerObject("/Instances/" + appName, krusader, QDBusConnection::ExportScriptableSlots)) {
-        fprintf(stderr, "DBus Error: %s, %s\n", dbus.lastError().name().toLocal8Bit().constData(), dbus.lastError().message().toLocal8Bit().constData());
-    }
-    if (!dbus.registerObject("/Instances/" + appName + "/left_manager", LEFT_MNG, QDBusConnection::ExportScriptableSlots)) {
-        fprintf(stderr, "DBus Error: %s, %s\n", dbus.lastError().name().toLocal8Bit().constData(), dbus.lastError().message().toLocal8Bit().constData());
-    }
-    if (!dbus.registerObject("/Instances/" + appName + "/right_manager", RIGHT_MNG, QDBusConnection::ExportScriptableSlots)) {
-        fprintf(stderr, "DBus Error: %s, %s\n", dbus.lastError().name().toLocal8Bit().constData(), dbus.lastError().message().toLocal8Bit().constData());
-    }
-    }
+    QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app, &revealViewedPhoto);
 
     // catching SIGTERM, SIGHUP, SIGINT
     std::signal(SIGTERM, handleExitSignal);

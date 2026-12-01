@@ -179,6 +179,15 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     key Right
     photo green >/dev/null
     focus "$main"
+    key ctrl+shift+Prior
+    key ctrl+Next
+    focus "$viewer"
+    key Escape
+    focus "$main"
+    key F3
+    viewer=$(photo green)
+    echo "PASS  Closing the viewer follows its reordered source tab"
+    focus "$main"
     key ctrl+w
     focus "$viewer"
     key Escape

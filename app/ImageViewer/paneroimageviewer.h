@@ -30,6 +30,7 @@ public:
     static bool supportsPath(const QString &path);
     explicit PaneroImageViewer(const QStringList &paths, int current);
     void showViewer();
+    void enableShowInManager();
     void setMarkedPhotos(const QSet<QString> &marks);
     const QSet<QString> &markedPhotos() const { return m_marked; }
     void finishDelete(const QString &path, bool removed);
@@ -38,6 +39,7 @@ Q_SIGNALS:
     void finished(const QStringList &paths, int current);
     void markChanged(const QString &path, bool marked);
     void deleteRequested(const QString &path);
+    void showInManager(const QString &path, const QSet<QString> &marks);
 
 protected:
     void closeEvent(QCloseEvent *event) override;

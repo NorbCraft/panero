@@ -433,17 +433,19 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
 - [x] Start a new branch at the released 0.1.2 main and integrate the
       existing viewer foundation.
 - [x] M0 Foundation: shared canvas, decoder queue, harness and fixtures.
-- [~] M1 Viewer window, panel entry points, thumbnails, zoom and X11 identity.
-      GIF playback and TIFF page navigation pass. Touch and trackpad
-      handling are implemented. Return after closing the source tab passes.
-      Verify tab reordering and live Wayland taskbar behavior.
+- [x] M1 Viewer window, panel entry points, thumbnails, zoom and desktop identity.
+      GIF, WebP, APNG and TIFF checks pass. Tab reordering and closure pass.
+      Headless GNOME reports distinct Wayland app IDs.
+- [ ] Owner checks the taskbar, Alt+Tab and physical touch or trackpad gestures
+      on Zorin during the development-build review.
 - [x] M2 Marks and Trash. Panel sync, cancel, failed deletion,
       permanent-delete default, last-photo handling and Undo pass.
 - [x] M3 Info and metadata (Exiv2). Metadata fixture and remote permission tests pass.
 - [x] M8 Date Taken column (branch feature/date-taken). Camera-clock
       order, name ties, undated entries and a 2,000-image folder pass.
-- [~] M9a Packaging and "Open with" desktop entry. Keep the 0.2.0 release
-      for owner review after a Linux test build.
+- [x] M9a Open With desktop entry and D-Bus forwarding. Verify standalone,
+      multiple-file, and running-instance opens plus Show in Panero.
+- [~] Build and test `0.2.0~dev.1-1` on Linux. Keep stable 0.2.0 for owner review.
 - [ ] M4 Editor: Tone.
 - [ ] M5 Crop & Rotate (M5b Fixed Size with upscaling).
 - [ ] M6 Save (staged, Replace via Trash, RAW sidecar, HEIC as JPEG).

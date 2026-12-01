@@ -10,6 +10,7 @@ qtbase5-dev
 libxcb1-dev
 libexiv2-dev
 qtbase5-dev-tools
+qt5-image-formats-plugins
 libkf5archive-dev
 libkf5bookmarks-dev
 libkf5codecs-dev

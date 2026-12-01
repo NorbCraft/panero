@@ -70,6 +70,7 @@ set(krusader_SRCS
     krslots.cpp
     krdebuglogger.cpp
     paneroimport.cpp
+    paneroimageviewerservice.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp
     panerotoolbar.cpp

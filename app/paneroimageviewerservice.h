@@ -1,0 +1,36 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#ifndef PANEROIMAGEVIEWERSERVICE_H
+#define PANEROIMAGEVIEWERSERVICE_H
+
+#include <QObject>
+#include <QSet>
+#include <QStringList>
+
+class PaneroImageViewerService : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", PANERO_APP_ID ".ImageViewer")
+
+public:
+    using QObject::QObject;
+
+public Q_SLOTS:
+    Q_SCRIPTABLE bool openImages(const QStringList &files);
+
+Q_SIGNALS:
+    void showInManager(const QString &path, const QSet<QString> &marks);
+    void idle();
+
+private:
+    void showWindow(const QStringList &paths, const QString &first);
+    void checkIdle();
+    int m_windows = 0;
+    int m_pending = 0;
+};
+
+#endif // PANEROIMAGEVIEWERSERVICE_H

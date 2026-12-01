@@ -245,6 +245,16 @@ void PaneroImageViewer::showViewer()
     QGuiApplication::setDesktopFileName(previousDesktopId);
 }
 
+void PaneroImageViewer::enableShowInManager()
+{
+    auto *show = new QAction(QIcon::fromTheme(QStringLiteral("system-file-manager")), i18n("Show in Panero"), m_toolbar);
+    m_toolbar->insertAction(m_info, show);
+    connect(show, &QAction::triggered, this, [this]() {
+        if (m_current >= 0)
+            Q_EMIT showInManager(m_paths.at(m_current), m_marked);
+    });
+}
+
 void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
 {
     m_current = row;
@@ -289,6 +299,9 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
     if (frame.status == PaneroImageFrame::Status::Ready) {
         m_originalSize = frame.originalSize;
         m_loadedSize = frame.image.size();
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: image viewer decoded %s %dx%d", qPrintable(QFileInfo(m_paths.at(m_current)).suffix()),
+                  m_originalSize.width(), m_originalSize.height());
         updateFileActions();
         m_pageLabel->parentWidget()->setVisible(frame.pageCount > 1);
         m_pageLabel->setText(i18n("Page %1 of %2", m_page + 1, frame.pageCount));

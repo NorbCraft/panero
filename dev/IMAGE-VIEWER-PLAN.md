@@ -453,7 +453,7 @@ never the owner's files or Trash.
 | EXIF kept; capture-time sorting | save fixtures, read back with Exiv2; panel sort test |
 | Corrupt files, huge images, bounded loading | truncated JPEG, 20,000 px PNG; memory and queue assertions |
 | Failed save keeps the original | read-only folder and forced disk-full; checksum before/after |
-| Codecs in the installed package | `dev/scripts/test-deb.sh` in a clean Ubuntu 24.04 container |
+| Codecs in the installed package | `dev/scripts/test-deb.sh --image-fixtures <dir>` in a clean Ubuntu 24.04 container |
 | RAW | CC0 samples (e.g. from raw.pixls.us): Canon CR2 + CR3, Nikon NEF, Sony ARW, Fujifilm RAF, DNG, plus an iPhone HEIC — downloaded by the test script with a SHA-256 check, **not committed** |
 
 Window tests follow the existing `dev/scripts/gui-*-test.sh` (Xvfb, xdotool,
@@ -461,6 +461,12 @@ screenshots, temporary HOME). Headless GNOME Shell command used for the app
 id check: `gnome-shell --headless --wayland --no-x11 --virtual-monitor
 1024x768 --wayland-display <name>` inside `dbus-run-session`, with a short
 `XDG_RUNTIME_DIR` (Unix socket paths are limited to 108 characters).
+
+For the codec check, supply small `photo.heic`, `photo.avif`, `photo.jxl`,
+`photo.tiff` and `photo.webp` images generated from a solid-colour PNG
+with ImageMagick and `cjxl`. The CC0 [Raw.Pixls.US EOS 350D fixture](https://raw.pixls.us/getfile.php/758/nice/Canon%20-%20EOS%20350D%20-%20RAW%20%283%3A2%29.CR2)
+goes in the same folder as `photo.cr2`. Verify its SHA-256
+`8cbb84e04d93b005fe082da9c954122a612b5281af00aa088d767850f343fd38`.
 
 ## 14. Versions, branches, records
 
@@ -471,7 +477,8 @@ id check: `gnome-shell --headless --wayland --no-x11 --virtual-monitor
   (`set(VERSION …)`), `debian/changelog` and
   `app/io.github.norbcraft.panero.metainfo.xml`. Test builds from the branch:
   `0.2.0~dev.N` (Debian sorts `~` before the release, so 0.2.0 replaces them).
-- **Branches:** `feature/image-viewer` (this work, from preview 13);
+- **Branches:** `feature/0.2.0-image-viewer` (current work, based on the
+  released 0.1.2 with the original `feature/image-viewer` foundation);
   `feature/date-taken` for M8. Merge `main` into them when preview 13 or
   later fixes land there. The owner decides when to merge into `main` and
   release; do not merge, tag or publish releases unless asked.

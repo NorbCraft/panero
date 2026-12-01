@@ -1,3 +1,12 @@
+panero (0.2.0~dev.1-1) noble; urgency=medium
+
+  * Add a separate image viewer with panel browsing, zoom, full screen,
+    animated images and multipage TIFF.
+  * Add marking, Trash and image properties. Sort photos by Date Taken.
+  * Register Panero Image Viewer in desktop Open With menus.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 01 Dec 2026 02:10:00 +0100
+
 panero (0.1.2-1) noble; urgency=medium
 
   * Combine file jobs and cloud transfers into one filterable Activity view.
