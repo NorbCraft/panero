@@ -5,7 +5,7 @@
 The Image Viewer uses the approved teal C2 icon in
 `app/icons/panero/panero-image-viewer.svg`. It is derived from the small
 Panero icon and follows the same GPL-2.0-or-later license. The original
-viewer icon and approval references are under `dev/handoff/image-viewer/`.
+viewer icon and approval references are under `dev/archive/handoff/image-viewer/`.
 
 | File | Purpose |
 |---|---|
@@ -21,7 +21,7 @@ Raster exports are generated with `dev/scripts/render-icons.sh`
 
 - The owner selected **icon concept A** (blue/teal split twin-panel folder)
   during a design conversation. That concept raster,
-  `dev/handoff/references/icon-a-reference.png`, was **AI generated** and
+  `dev/archive/handoff/references/icon-a-reference.png`, was **AI generated** and
   serves only as visual direction.
 - The final SVGs were drawn from scratch as plain geometry (rounded rectangles,
   one tab curve, linear gradients, a mask for the split) by the implementation

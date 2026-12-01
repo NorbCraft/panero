@@ -4,7 +4,7 @@ Living document; every entry states where and how it was verified. "Xvfb" means
 an X11 virtual framebuffer on the build host (Zorin OS 18.1), with an isolated
 profile (`dev/scripts/run-dev.sh`), driven by xdotool. "Host desktop" means the
 owner's real Zorin OS 18.1 GNOME Wayland session. Packaging/clean-system results
-are in `dev/TEST-REPORT-packaging.md`.
+are in `dev/archive/TEST-REPORT-packaging.md`.
 
 ## Environments
 
@@ -48,7 +48,7 @@ are in `dev/TEST-REPORT-packaging.md`.
 | KDiff3 install (isolated) | `dev/scripts/test-kdiff3-install.sh` in clean ubuntu:24.04 with own system bus, polkitd, packagekitd, Panero from the .deb: **allow** → kdiff3 installed from the Ubuntu archive, comparison resumed (`kdiff3 .../A/same name ü.txt .../B/same name ü.txt`); **deny** → nothing installed, no error (cancel); **broken sources** → "package not found" guidance with Retry | container | pass |
 | ISO images | after backport (kio_iso QCoreApplication + vnd.efi.iso): genisoimage test image listed and read via Panero's worker | backport agent, host | pass |
 | Backports | 39 upstream fixes; rebuild warning-clean, ctest 4/4, GUI file-operation test 17/17 on the combined branch | host | pass |
-| Packaging | see `dev/TEST-REPORT-packaging.md`: lintian clean (justified overrides only); install, coexistence with krusader both orders, upgrade, remove/purge: 83 pass / 0 fail / 1 known (ISO, fixed by the backport) | container | pass |
+| Packaging | see `dev/archive/TEST-REPORT-packaging.md`: lintian clean (justified overrides only); install, coexistence with krusader both orders, upgrade, remove/purge: 83 pass / 0 fail / 1 known (ISO, fixed by the backport) | container | pass |
 | Wayland | starts via XWayland (Qt 5 default on GNOME) and natively (`QT_QPA_PLATFORM=wayland`) | host desktop | pass |
 
 ## Release v0.1.0-preview.1 (published 2026-11-17)

@@ -1,11 +1,17 @@
 # Panero Image Viewer — specification and implementation plan
 
-Status: **approved for implementation** (owner, 2026-11-25; decisions in
-`dev/DECISIONS.md` **D-023**). Working branch: `feature/0.2.0-image-viewer`,
-based on 0.1.2 main with the original viewer foundation integrated.
-Progress: `dev/PLAN.md` Phase 18. Start guide for the
-implementing agent: `dev/handoff/IMAGE-VIEWER-START.md`. Visual references
-and the approved icon: `dev/handoff/image-viewer/`.
+> **Partly superseded (2026-12-01).** The viewer and editor are being
+> redesigned per `dev/REVIEW-2026-12.md` (D-035, D-036). Where the two
+> differ, the review and the decisions after D-034 win. This file remains
+> the reference for formats, metadata, Date Taken, marks and the panel
+> integration that the redesign keeps.
+
+Status: approved for implementation (owner, 2026-11-25; decisions in
+`dev/DECISIONS.md` **D-023**), implemented on `feature/0.2.0-image-viewer`
+and `feature/0.3.0-image-editor`. Progress until 0.3.0~dev.1:
+`dev/archive/PLAN-history.md` Phase 18. Original start guide:
+`dev/archive/handoff/IMAGE-VIEWER-START.md`. Visual references and the
+approved icon: `dev/archive/handoff/image-viewer/`.
 
 This file is self-contained: it restates everything agreed with the owner,
 so no earlier prompt is needed. If something here conflicts with code you
@@ -490,7 +496,7 @@ goes in the same folder as `photo.cr2`. Verify its SHA-256
   `dev/LOG.md` (append); decisions in `dev/DECISIONS.md`; user-facing docs in
   `USER-GUIDE.md`; release notes in `dev/release-notes/v0.2.0.md`.
 - **In the product:** `app/ImageViewer/`, the icon (moved from
-  `dev/handoff/image-viewer/icon/` with provenance), the `.desktop` file,
+  `dev/archive/handoff/image-viewer/icon/` with provenance), the `.desktop` file,
   generated fixtures and tests, Exiv2 in `debian/control` and
   `debian/copyright` notes, translatable strings via KI18n (`i18n()`).
   **Not in commits:** mockup sources, prototype scripts, binaries, private

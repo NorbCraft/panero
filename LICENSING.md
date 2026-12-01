@@ -45,7 +45,7 @@ bundled assets and runtime dependencies is in
 | User-interface translations | `po/*/panero.po` | GPL-2.0-or-later | KDE translators (named in each file) |
 | Colour schemes, keymaps, user action examples, UI layout files | `app/*.color`, `app/*.keymap*`, `app/*.rc`, `app/layout.xml`, `app/useraction_examples.xml` | GPL-2.0-or-later | Krusader Krew; Panero contributors for renamed/edited files |
 | Panero tests, packaging, CI, scripts, user guide, development documents | `autotests/`, `debian/`, `.github/`, `dev/`, `*.md` (incl. `USER-GUIDE.md`) | GPL-2.0-or-later | Panero contributors |
-| Development hand-off material | `dev/handoff/` | GPL-2.0-or-later | Panero project owner (the icon concept image in it is AI generated) |
+| Development hand-off material | `dev/archive/handoff/` | GPL-2.0-or-later | Panero project owner (the icon concept image in it is AI generated) |
 | rclone (bundled program for cloud drives, unmodified upstream build) | not in the source tree; pinned in `dev/rclone/` | MIT (`LICENSES/MIT.txt`); the Go modules compiled into it carry their own free licenses (see note 4) | Nick Craig-Wood and the rclone contributors |
 | Papirus icon theme (Linux package: Papirus and Papirus-Dark, files/folders/drives only, unchanged icons; Panero's default file icons) | not in the source tree; release and SHA-256 pinned in `dev/icons/papirus.sha256` | GPL-3.0 (see note 6) | Papirus Development Team |
 | Win11 icon theme (Linux package, an icon option) | not in the source tree; commit and SHA-256 pinned in `dev/icons/win11.sha256` | GPL-3.0 (see note 6) | yeyushengfan258 and contributors |

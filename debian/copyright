@@ -145,7 +145,7 @@ Comment: rclone (https://rclone.org), shipped as the verified upstream binary
  own free software license, are listed in
  /usr/share/doc/panero/rclone/dependencies.txt.
 
-Files: dev/handoff/*
+Files: dev/archive/handoff/*
 Copyright: 2026 Panero project owner
 License: GPL-2+
 Comment: Requirements and visual references supplied by the project owner;

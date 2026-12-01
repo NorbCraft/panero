@@ -80,7 +80,7 @@ Files: AGENTS.md CLAUDE.md README.md USER-GUIDE.md LICENSING.md dev/*.md
 Copyright: 2026 Panero contributors
 License: GPL-2.0-or-later
 
-Files: dev/handoff/*
+Files: dev/archive/handoff/*
 Copyright: 2026 Panero project owner
 License: GPL-2.0-or-later
 Comment: Requirements and visual references supplied by the project owner for
