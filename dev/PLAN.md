@@ -48,9 +48,17 @@ and 10).
       and H5 (prefetch reuse); decode at displayed size × device pixel ratio.
       Numbers: `dev/TEST-REPORT.md`. The editor's own 32 MP save limit
       stays until the render engine (V4).
-- [ ] V1 Viewer controller/session/edit session/render engine (no visible change).
-- [ ] V2 Real-build UI prototypes; owner chooses (D-037). Confirm the
+- [x] V1 Viewer controller/session/edit session/render engine (no visible change).
+- [~] V2 Real-build UI prototypes; owner chooses (D-037). Confirm the
       Q5 and Q8 note interpretations (`dev/OPEN-QUESTIONS.md`).
+  - [x] View mode: three layouts (labels, header, floating) with the
+        settled parts (zoom toggle, title, theme background, strip),
+        screenshots by `dev/scripts/make-viewer-prototypes.sh`, decision
+        page https://claude.ai/artifact/PPr2tS6f8mMbMVfne1M4NS
+        (db doc `decisions/viewer-layout-v2`).
+  - [ ] Owner chooses the layout and confirms the two notes.
+  - [ ] Owner installs `libturbojpeg0-dev` (lossless rotation, Q11).
+  - [ ] Edit mode and crop tool prototypes (before V4).
 - [ ] V3 View mode redesign and direct rotation → `0.2.0~dev.2` test package.
 - [ ] V4 Editor core (render engine, tone model, crop/straighten, unified
       Edit mode) → `0.3.0~dev.2` test package.
@@ -74,7 +82,7 @@ section 5; fixed in the phase named):
 | H6 | tone adjustments work on gamma-encoded values (harsh clipping) | V4 |
 | H7 | Edit mode ends when switching photos | V4 |
 | H8 | the viewer window is not raised or activated when reused | V3 |
-| H9 | marks and delete logic duplicated; one very large viewer class | V1 |
+| H9 | ~~marks and delete logic duplicated~~ one controller since V1; the window class is still large | V3/V4 |
 | M1–M15, L1–L8 | medium and low findings | per the review |
 
 Elsewhere:

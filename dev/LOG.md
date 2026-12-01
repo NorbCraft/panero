@@ -1337,3 +1337,40 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
 - Verified: ctest 20/20 (decoder tests: camera-sized photo, budget,
   preview size, prefetch reuse); window tests gui-imageviewer, -panel,
   -open-with, -editor, gui-panel (63), gui-quickview (40), gui-date-taken.
+
+## 2026-12-02 — V1 structure and V2 View mode prototypes (Claude Opus)
+
+- V1 (no visible change): `PaneroViewerController` (app/) opens every
+  viewer window for the panel and for Open With and owns deletion, marks,
+  return to the panel, Show in Panero and Undo; the two copies in
+  `panelfunc.cpp` and `paneroimageviewerservice.cpp` are gone.
+  `PaneroViewerSession` (photo list, current, marks, pending delete,
+  closest-photo order) and `PaneroEditSession` (recipe, undo history,
+  dirty state) have no widgets and unit tests
+  (`paneroviewersessiontest`). Edit previews run on
+  `PaneroRenderEngine`'s own pool; the application-wide event filter is
+  installed only while editing. Verified: ctest 21/21, all four viewer
+  window tests unchanged, gui-panel 63, gui-quickview 40, gui-jobs 18,
+  gui-date-taken; CI green on the pushed branch.
+- V2 View mode prototypes in the real build. Settled parts in every
+  layout: Fit ⇄ 100% zoom button with a menu (100% = one photo pixel per
+  device pixel; Fit never enlarges beyond it), title `photo.jpg — Panero`,
+  canvas on the theme's window colour, square rounded thumbnails without
+  names, chevron above the strip, F/F11 full screen, toolbar options in
+  the right-click menu, Crop inside Edit. A fitted photo no longer shows
+  a one-pixel scroll bar. `PANERO_VIEWER_PROTOTYPE=labels|header|floating`
+  selects a layout for the comparison only.
+- Icons: Qt 5 does not recolour `-symbolic` icons, and Zorin's symbolic
+  icons are dark grey in its dark variant too, so the viewer uses regular
+  freedesktop names. Rotate, zoom, full screen, crop and chevron icons
+  were added to the Panero Line set from lucide-static 0.460.0
+  (`dev/scripts/make-line-icons.sh`, reproduces the existing icons byte
+  for byte).
+- Window tests: the viewer's X11 WM_NAME is the bare file name while
+  _NET_WM_NAME carries "— Panero"; the patterns accept both. The toolbar
+  options test right-clicks the toolbar.
+- Screenshots: `dev/scripts/make-viewer-prototypes.sh` (Zorin's bundled
+  wallpapers as photos, not committed). Decision page:
+  https://claude.ai/artifact/PPr2tS6f8mMbMVfne1M4NS.
+- Blocked: lossless JPEG rotation needs `libturbojpeg0-dev` (owner,
+  sudo). Waiting for the owner's layout choice before V3.
