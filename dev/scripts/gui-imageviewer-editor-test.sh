@@ -13,6 +13,12 @@ chmod 700 "$profile/run"
 convert -size 120x80 gradient:red-blue "$profile/photos/first.png"
 convert -size 100x60 gradient:yellow-green "$profile/photos/second.png"
 sha256sum "$profile"/photos/*.png >"$profile/original.sha256"
+if [[ -n ${PANERO_EDITOR_CODEC_FIXTURES:-} ]]; then
+    mkdir "$profile/codecs"
+    cp -- "$PANERO_EDITOR_CODEC_FIXTURES/photo.cr2" "$profile/codecs/camera.cr2"
+    cp -- "$PANERO_EDITOR_CODEC_FIXTURES/photo.heic" "$profile/codecs/heic.heic"
+    sha256sum "$profile/codecs/camera.cr2" "$profile/codecs/heic.heic" >"$profile/codec-originals.sha256"
+fi
 
 export HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data"
 export XDG_CACHE_HOME="$profile/cache" XDG_RUNTIME_DIR="$profile/run"
@@ -151,4 +157,89 @@ for _ in {1..40}; do
 done
 ! kill -0 "$owner" 2>/dev/null
 wait "$owner"
+
+if [[ -d "$profile/codecs" ]]; then
+    launch_photo() {
+        local path=$1 trace=$2
+        "$bin" --image-viewer "$path" >"$profile/app.log" 2>&1 &
+        owner=$!
+        viewer=$(wait_window "^${path##*/} .*Panero Image Viewer$")
+        xdotool windowfocus "$viewer"
+        wait_log "image viewer decoded $trace "
+        sleep .6
+    }
+    save_photo() {
+        key ctrl+s
+        save=$(wait_window '^Save Edited Photo$')
+        xdotool windowfocus "$save"
+        key "$@"
+    }
+    close_editor() {
+        xdotool windowfocus "$viewer"
+        key Escape Escape
+        for _ in {1..50}; do
+            kill -0 "$owner" 2>/dev/null || break
+            sleep .12
+        done
+        ! kill -0 "$owner" 2>/dev/null
+        wait "$owner"
+    }
+
+    launch_photo "$profile/codecs/camera.cr2" cr2
+    dimensions=$(rg -o 'decoded cr2 [0-9]+x[0-9]+' "$profile/app.log" | tail -1 | cut -d' ' -f3)
+    key ctrl+bracketright
+    save_photo Return
+    wait_log 'image edit saved camera.cr2.xmp'
+    rg -q 'panero:Recipe' "$profile/codecs/camera.cr2.xmp"
+    close_editor
+
+    launch_photo "$profile/codecs/camera.cr2" cr2
+    key e
+    save_photo Home Down Return
+    wait_log 'image edit saved camera-edited.jpg'
+    [[ "$(identify -format '%wx%h' "$profile/codecs/camera-edited.jpg")" == "${dimensions#*x}x${dimensions%x*}" ]]
+    close_editor
+    echo 'PASS  RAW saves an XMP sidecar and reloads the rotation for JPEG export'
+
+    launch_photo "$profile/codecs/heic.heic" heic
+    dimensions=$(rg -o 'decoded heic [0-9]+x[0-9]+' "$profile/app.log" | tail -1 | cut -d' ' -f3)
+    key ctrl+bracketright
+    save_photo Return
+    wait_log 'image edit saved heic-edited.jpg'
+    [[ "$(identify -format '%wx%h' "$profile/codecs/heic-edited.jpg")" == "${dimensions#*x}x${dimensions%x*}" ]]
+    sha256sum -c "$profile/codec-originals.sha256" >/dev/null
+    close_editor
+    echo 'PASS  HEIC exports an edited JPEG and leaves the original unchanged'
+fi
+
+if [[ -n ${PANERO_EDITOR_FULL_TEST_DIR:-} || -n ${PANERO_EDITOR_READONLY_TEST_DIR:-} ]]; then
+    "$bin" --image-viewer "$profile/photos/first.png" >"$profile/app.log" 2>&1 &
+    owner=$!
+    viewer=$(wait_window '^first\.png .*Panero Image Viewer$')
+    xdotool windowfocus "$viewer"
+    wait_log 'image viewer decoded png 120x80'
+    key ctrl+bracketright
+    for path in "${PANERO_EDITOR_FULL_TEST_DIR:-}" "${PANERO_EDITOR_READONLY_TEST_DIR:-}"; do
+        [[ -n $path ]] || continue
+        xdotool windowfocus "$viewer"
+        key ctrl+s
+        save=$(wait_window '^Save Edited Photo$')
+        xdotool windowfocus "$save"
+        key Tab ctrl+a
+        xdotool type --clearmodifiers "$path/unwritable-edit.jpg"
+        key Return
+        warning=$(wait_window '^Could Not Save Photo$')
+        xdotool windowfocus "$warning"
+        key Return
+        xdotool windowfocus "$viewer"
+        key Escape
+        prompt=$(wait_window '^Unsaved Edits$')
+        xdotool windowfocus "$prompt"
+        key Escape
+        head -1 "$profile/original.sha256" | sha256sum -c - >/dev/null
+        [[ ! -e "$path/unwritable-edit.jpg" ]]
+        [[ -z $(find "$path" -maxdepth 1 -name '.panero-image.*' -print -quit) ]]
+        printf 'PASS  An unwritable destination (%s) keeps the photo byte-identical and the edit open\n' "${path##*/}"
+    done
+fi
 X11

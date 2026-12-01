@@ -150,11 +150,17 @@ dev/scripts/run-dev.sh --xvfb     # headless
 # window tests (Xvfb, temporary HOME, screenshots under build/)
 DESTDIR=$PWD/build/stage cmake --install build     # the tests run build/stage
 dev/scripts/gui-quickview-test.sh                  # example; see all dev/scripts/gui-*-test.sh
+dev/scripts/gui-imageviewer-editor-test.sh
 
 # package (Docker, clean ubuntu:24.04) and package tests
 dev/scripts/build-deb.sh --out /tmp/panero-deb
 dev/scripts/test-deb.sh --deb /tmp/panero-deb/panero_*.deb
 ```
+
+For editor codec checks, set `PANERO_EDITOR_CODEC_FIXTURES` to the licensed
+fixture directory from the viewer plan. To check a failed save, set
+`PANERO_EDITOR_FULL_TEST_DIR` and `PANERO_EDITOR_READONLY_TEST_DIR` to full
+and read-only tmpfs mounts inside a private mount namespace.
 
 - Test window programs under **Xvfb with `QT_QPA_PLATFORM=xcb`** like the
   existing scripts; the owner's desktop is **Wayland**, so also check the

@@ -1243,3 +1243,24 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   reloaded pixel dimensions are those of the edit.
 - Started building `0.3.0~dev.1-1` from `feature/0.3.0-image-editor`.
   The earlier viewer test package stays available for comparison.
+
+## 2026-12-01 — Editor package verification
+
+- Built `panero_0.3.0~dev.1-1_amd64.deb` from 809c60947 in the pinned
+  Ubuntu 24.04 image. All 19 container CTest suites passed and Lintian
+  reported no errors or warnings. [Linux CI](https://github.com/NorbCraft/panero/actions/runs/46579218123)
+  passed for the same source commit.
+- All nine editor desktop checks passed against the extracted package.
+  The Canon CR2 recipe was saved to XMP, restored on reopening, and
+  exported to JPEG at the rotated dimensions. The HEIC fixture exported
+  to JPEG. Both original files retained their checksums.
+- Clean Ubuntu install passed 96 checks. Upgrade from `0.2.0~dev.1-1`
+  passed 7 checks, including preservation of user settings.
+- Tested the packaged editor against two private 64 KiB tmpfs mounts in
+  a separate mount namespace. The full and read-only destinations both
+  produced an error, retained the edit and original bytes, and left no
+  partial output. The temporary mounts disappeared when the test ended.
+- Copied the package to `~/Downloads/panero_0.3.0~dev.1-1_amd64.deb` and
+  verified SHA-256
+  `70978add3dc34a9a96726b629bb0074780cbfd5169e66d91e571620669194097`.
+  Owner review is the next checkpoint before stable 0.3.0.

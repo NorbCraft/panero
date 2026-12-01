@@ -452,11 +452,13 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
       distinct zoom/full-screen icons and a configurable viewer toolbar.
 - [x] M4 Editor: Tone and Before comparison.
 - [x] M5 Crop & Rotate (M5b Fixed Size with upscaling).
-- [~] M6 Save (staged, Replace via Trash, RAW sidecar, HEIC as JPEG).
-      Local copy and Trash replacement verified. Confirm RAW and HEIC export
-      with the development package. A full-filesystem fault test remains.
+- [x] M6 Save (staged, Replace via Trash, RAW sidecar, HEIC as JPEG).
+      The packaged editor passed both local write-failure tests and actual
+      Canon CR2 and HEIC exports.
 - [x] M7 Paste Previous Edit.
-- [~] M9b Build `0.3.0~dev.1-1` for Linux review. Stable release awaits owner approval.
+- [x] M9b Linux review package `0.3.0~dev.1-1` in `~/Downloads`.
+      Clean install and upgrade passed 103 checks.
+- [ ] Owner reviews the editor development package before stable 0.3.0.
 - [ ] M10 Photo view.
 
 ## Phase 19 — Panero 0.1.1 (D-024; Linux only; branch feature/0.1.1)
