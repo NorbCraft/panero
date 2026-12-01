@@ -14,6 +14,7 @@
 #include <QColorSpace>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QAtomicInt>
 #include <QTransform>
 #include <QtConcurrentRun>
 
@@ -27,6 +28,8 @@ constexpr qint64 MaxSourcePixels = 256LL * 1024 * 1024 / 8;
 constexpr int MaxPreviewSide = 2048;
 constexpr qint64 MaxAnimationBytes = 32LL * 1024 * 1024;
 constexpr int MaxAnimationFrames = 256;
+
+QAtomicInt decodesStarted(0);
 
 bool isSlow(const QString &path)
 {
@@ -116,6 +119,11 @@ bool PaneroImageDecoder::supportsPath(const QString &path)
     static const QList<QByteArray> formats = QImageReader::supportedImageFormats();
     const QByteArray suffix = QFileInfo(path).suffix().toLower().toLatin1();
     return suffix == QByteArrayLiteral("apng") || formats.contains(suffix);
+}
+
+int PaneroImageDecoder::decodeCount()
+{
+    return decodesStarted.loadAcquire();
 }
 
 bool PaneroImageDecoder::Request::operator==(const Request &other) const
@@ -233,6 +241,7 @@ PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bo
         }
     }
 
+    decodesStarted.fetchAndAddOrdered(1);
     if (!reader.read(&frame.image))
         return errorFrame(reader.errorString());
     if (orientation != QImageIOHandler::TransformationNone) {

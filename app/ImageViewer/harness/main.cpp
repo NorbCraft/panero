@@ -6,6 +6,7 @@
 
 #include "../paneroimagecanvas.h"
 #include "../paneroimagedecoder.h"
+#include "bench.h"
 #include "fixtures.h"
 
 #include <KLocalizedString>
@@ -174,7 +175,9 @@ int main(int argc, char **argv)
     parser.addPositionalArgument(QStringLiteral("folder"), i18n("Folder of synthetic images."));
     const QCommandLineOption generate(QStringLiteral("generate"), i18n("Generate 500 fixtures in the folder."));
     const QCommandLineOption verify(QStringLiteral("verify"), i18n("Browse the generated folder and check the decoding results."));
-    parser.addOptions({generate, verify});
+    const QCommandLineOption generateLarge(QStringLiteral("generate-large"), i18n("Generate camera-sized photos for the benchmark in the folder."));
+    const QCommandLineOption bench(QStringLiteral("bench"), i18n("Measure decoding and browsing with the photos in the folder."));
+    parser.addOptions({generate, verify, generateLarge, bench});
     parser.process(app);
 
     const QStringList args = parser.positionalArguments();
@@ -186,6 +189,15 @@ int main(int argc, char **argv)
         qCritical() << i18n("Could not generate fixtures. Use an empty folder with all test image codecs installed.");
         return 1;
     }
+
+    if (parser.isSet(generateLarge)) {
+        if (generateLargeFixtures(args.first()))
+            return 0;
+        qCritical() << i18n("Could not generate the photos. Use an empty folder.");
+        return 1;
+    }
+    if (parser.isSet(bench))
+        return runDecoderBench(args.first());
 
     ViewerHarness window(args.first(), parser.isSet(verify));
     window.show();

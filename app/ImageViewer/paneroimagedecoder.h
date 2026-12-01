@@ -42,6 +42,9 @@ public:
     static bool supportsPath(const QString &path);
     void forget(const QString &path);
 
+    /// Number of decodes started by decode() in this process (tests, benchmarks).
+    static int decodeCount();
+
     /// Empty bounds request the original resolution and disable prefetch.
     void show(const QString &path, const QSize &bounds,
               const QString &next = QString(), const QString &previous = QString(), bool allowSlowRead = false, int page = 0);

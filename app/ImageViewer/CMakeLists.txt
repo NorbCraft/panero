@@ -40,7 +40,7 @@ install(FILES ../icons/panero/panero-image-viewer.svg
     RENAME io.github.norbcraft.panero.imageviewer.svg)
 
 if(BUILD_TESTING)
-    add_executable(imageviewer-harness harness/main.cpp harness/fixtures.cpp)
+    add_executable(imageviewer-harness harness/main.cpp harness/fixtures.cpp harness/bench.cpp)
     target_link_libraries(imageviewer-harness ImageViewer Qt5::Concurrent KF5::I18n)
     if(panero_exiv2_target)
         include(ECMAddTests)
