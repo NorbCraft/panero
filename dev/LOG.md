@@ -1197,3 +1197,25 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   and viewer in one process.
 - Prepared `0.2.0~dev.1-1` for clean Ubuntu package checks and owner review.
   Version and release metadata identify this as a development build.
+
+## 2026-12-01 — Linux image viewer development package
+
+- Built `panero_0.2.0~dev.1-1_amd64.deb` from 4282dcf67 in Ubuntu 24.04.
+  The build passed 18 CTest suites and Lintian reported no errors or warnings.
+  [Linux CI](https://github.com/NorbCraft/panero/actions/runs/46551476335)
+  passed for the same source commit.
+- Ran the desktop tests against the extracted package: Open With (5),
+  viewer and panel integration (19), Date Taken (3), Quick View (40) and
+  general panel regression (63). The panel test accepts an explicit staging
+  directory and expects Date Taken in the Sort By submenu.
+- The clean Ubuntu install passed all 96 checks. The installed binary
+  decoded HEIC, AVIF, JPEG XL, TIFF, WebP and a Canon CR2 RAW image.
+  The Krusader coexistence test passed all 13 checks in both install orders.
+- Upgrade from 0.1.2 passed all 7 checks, including preservation of user
+  settings. Removal and purge passed all 8 checks. Across the four package
+  scenarios, 124 checks passed with zero failures or skips.
+- Copied the package to `~/Downloads/panero_0.2.0~dev.1-1_amd64.deb` and
+  verified its SHA-256
+  `e7bd4f03afeb27a71ad0312c2a21b0d92096c61b11de2d7e8ceb01eb6a537710`.
+  The owner's Zorin review of taskbar switching, Alt+Tab and physical
+  touch or trackpad gestures is the next checkpoint before stable 0.2.0.

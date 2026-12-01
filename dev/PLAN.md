@@ -445,7 +445,8 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
       order, name ties, undated entries and a 2,000-image folder pass.
 - [x] M9a Open With desktop entry and D-Bus forwarding. Verify standalone,
       multiple-file, and running-instance opens plus Show in Panero.
-- [~] Build and test `0.2.0~dev.1-1` on Linux. Keep stable 0.2.0 for owner review.
+- [x] Build and test `0.2.0~dev.1-1` on Linux. All 124 Ubuntu package checks
+      and 130 desktop regression checks passed. The package is in `~/Downloads`.
 - [ ] M4 Editor: Tone.
 - [ ] M5 Crop & Rotate (M5b Fixed Size with upscaling).
 - [ ] M6 Save (staged, Replace via Trash, RAW sidecar, HEIC as JPEG).

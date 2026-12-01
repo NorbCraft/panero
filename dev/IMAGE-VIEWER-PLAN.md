@@ -397,7 +397,7 @@ One process; no helper process.
 
 Each milestone ends with tests passing, `dev/PLAN.md` / `dev/LOG.md` updated,
 and screenshots for the owner. Commit in small, reviewable steps; push to
-`feature/image-viewer`. Test builds are versioned `0.2.0~dev.N` (section 14).
+`feature/0.2.0-image-viewer`. Test builds are versioned `0.2.0~dev.N` (section 14).
 
 | | Content | Done when |
 |---|---|---|
