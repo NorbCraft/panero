@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Panero contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-add_library(ImageViewerData STATIC paneroimagedecoder.cpp paneroimagemetadata.cpp)
+find_package(ZLIB REQUIRED)
+add_library(ImageViewerData STATIC paneroimagedecoder.cpp paneroimagemetadata.cpp paneroapng.cpp)
 target_link_libraries(ImageViewerData
     PUBLIC Qt5::Gui
-    PRIVATE Qt5::Concurrent KF5::I18n PaneroSlowPaths PaneroCloudFiles
+    PRIVATE Qt5::Concurrent KF5::I18n PaneroSlowPaths PaneroCloudFiles ZLIB::ZLIB
 )
 
 find_package(exiv2 CONFIG QUIET)

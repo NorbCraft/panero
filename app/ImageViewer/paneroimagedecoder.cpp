@@ -5,6 +5,7 @@
 */
 
 #include "paneroimagedecoder.h"
+#include "paneroapng.h"
 
 #include "../FileSystem/panerocloudfiles.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -112,7 +113,8 @@ PaneroImageDecoder::PaneroImageDecoder(QObject *parent)
 bool PaneroImageDecoder::supportsPath(const QString &path)
 {
     static const QList<QByteArray> formats = QImageReader::supportedImageFormats();
-    return formats.contains(QFileInfo(path).suffix().toLower().toLatin1());
+    const QByteArray suffix = QFileInfo(path).suffix().toLower().toLatin1();
+    return suffix == QByteArrayLiteral("apng") || formats.contains(suffix);
 }
 
 bool PaneroImageDecoder::Request::operator==(const Request &other) const
@@ -218,8 +220,12 @@ PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bo
     if (!reader.read(&frame.image))
         return errorFrame(reader.errorString());
     frame.image = displayFrame(std::move(frame.image), bounds);
-    if (playAnimation && !bounds.isEmpty() && reader.supportsAnimation())
-        readAnimation(reader, bounds, frame);
+    if (playAnimation && !bounds.isEmpty()) {
+        if (reader.supportsAnimation())
+            readAnimation(reader, bounds, frame);
+        else if (format == QByteArrayLiteral("png"))
+            loadPaneroApng(path, bounds, frame);
+    }
     frame.status = PaneroImageFrame::Status::Ready;
     return frame;
 }

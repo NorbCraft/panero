@@ -76,6 +76,49 @@ private Q_SLOTS:
         QCOMPARE(frame.status, PaneroImageFrame::Status::TooLarge);
     }
 
+    void animatedPng()
+    {
+        // Three synthetic frames: red canvas, blue corner disposed to the
+        // previous canvas, then green at the top left.
+        const auto data = QByteArray::fromBase64(
+            "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAACGFjVEwAAAADAAAAAiDj2+wAAAAaZmNUTAAA"
+            "AAAAAAAEAAAABAAAAAAAAAAAAAEAGQAASRIeyAAAABJJREFUeJxj+M/A8B8ZM5AuAAA8QB/h4IF3tAAAABpm"
+            "Y1RMAAAAAQAAAAIAAAACAAAAAgAAAAIAAQAZAgCQguGXAAAAFGZkQVQAAAACeJxjYGD4/x+CoQwAP9IH+dYA"
+            "wU0AAAAaZmNUTAAAAAMAAAABAAAAAQAAAAAAAAAAAAEAGQABRf0kUgAAABFmZEFUAAAABHicY2D4z/AfAAQBA"
+            "f+aJaIqAAAAAElFTkSuQmCC");
+        QFile file(m_dir.filePath(QStringLiteral("animation.apng")));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(data), qint64(data.size()));
+        file.close();
+        const auto frame = PaneroImageDecoder::decode(file.fileName(), QSize(20, 20), false, 0, true);
+        QCOMPARE(frame.status, PaneroImageFrame::Status::Ready);
+        QCOMPARE(frame.animation.size(), 3);
+        QCOMPARE(frame.loops, 1);
+        QCOMPARE(frame.animation.at(0).first.pixelColor(3, 3), QColor(Qt::red));
+        QCOMPARE(frame.animation.at(1).first.pixelColor(3, 3), QColor(Qt::blue));
+        QCOMPARE(frame.animation.at(2).first.pixelColor(3, 3), QColor(Qt::red));
+        QCOMPARE(frame.animation.at(2).first.pixelColor(0, 0), QColor(Qt::green));
+    }
+
+    void animatedWebP()
+    {
+        if (!PaneroImageDecoder::supportsPath(QStringLiteral("file.webp")))
+            QSKIP("The Qt WebP plugin is unavailable.");
+        const auto data = QByteArray::fromBase64(
+            "UklGRsAAAABXRUJQVlA4WAoAAAACAAAACwAABwAAQU5JTQYAAAD/////AABBTk1GSAAAAAAAAAAAAAsAAAcAAPoAAAJ"
+            "WUDggMAAAANABAJ0BKgwACAACADQloAJ0ugH4AAOwAP7wxAv/ILlhdcjX/yA/5Af8gP/48gAAAEFOTUZEAAAAAAAA"
+            "AAAACwAABwAA+gAAAFZQOCAsAAAAlAEAnQEqDAAIAAAANCWgAnS6AAOYAP75k2//kB//kB//kB//ID/iF3sgMAA=");
+        QFile file(m_dir.filePath(QStringLiteral("animation.webp")));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(data), qint64(data.size()));
+        file.close();
+        const auto frame = PaneroImageDecoder::decode(file.fileName(), QSize(20, 20), false, 0, true);
+        QCOMPARE(frame.status, PaneroImageFrame::Status::Ready);
+        QCOMPARE(frame.animation.size(), 2);
+        QVERIFY(frame.animation.at(0).first.pixelColor(5, 5).red() > 200);
+        QVERIFY(frame.animation.at(1).first.pixelColor(5, 5).blue() > 200);
+    }
+
 #ifndef Q_OS_WIN
     void cloudRequiresExplicitRead()
     {
