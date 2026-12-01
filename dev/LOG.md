@@ -1164,3 +1164,11 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   the first metadata read corrected the fixture. The viewer's Info action
   stays unavailable until a remote image is explicitly loaded. The panel
   test passed all 18 checks.
+- Started M8 on `feature/date-taken` from the viewer metadata milestone.
+  The column and sort action use the directory model's cached file details
+  for an asynchronous metadata scan. On slow paths, only photos already
+  read with permission can supply capture times.
+- The Date Taken GUI test passed. It covers conflicting offsets, subseconds,
+  name ties, the undated tail in both directions and browsing a directory
+  of 2,000 dated photos. The remote cache test verifies a slow path has no
+  date until the user authorizes reading it. Open With integration follows.

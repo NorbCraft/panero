@@ -440,8 +440,10 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
 - [x] M2 Marks and Trash. Panel sync, cancel, failed deletion,
       permanent-delete default, last-photo handling and Undo pass.
 - [x] M3 Info and metadata (Exiv2). Metadata fixture and remote permission tests pass.
-- [~] M8 Date Taken column (branch feature/date-taken).
-- [ ] M9a Packaging; "Open with" desktop entry; release 0.2.0.
+- [x] M8 Date Taken column (branch feature/date-taken). Camera-clock
+      order, name ties, undated entries and a 2,000-image folder pass.
+- [~] M9a Packaging and "Open with" desktop entry. Keep the 0.2.0 release
+      for owner review after a Linux test build.
 - [ ] M4 Editor: Tone.
 - [ ] M5 Crop & Rotate (M5b Fixed Size with upscaling).
 - [ ] M6 Save (staged, Replace via Trash, RAW sidecar, HEIC as JPEG).

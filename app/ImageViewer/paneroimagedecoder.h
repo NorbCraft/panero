@@ -35,6 +35,7 @@ class PaneroImageDecoder : public QObject
 
 public:
     explicit PaneroImageDecoder(QObject *parent = nullptr);
+    static bool supportsPath(const QString &path);
 
     /// Empty bounds request the original resolution and disable prefetch.
     void show(const QString &path, const QSize &bounds,

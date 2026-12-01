@@ -8,6 +8,7 @@
 #define PANEROIMAGEMETADATA_H
 
 #include <QDateTime>
+#include <QMetaType>
 #include <QSize>
 #include <QString>
 #include <QVector>
@@ -44,8 +45,12 @@ struct Properties {
 
 /// Run on a worker. Remote paths are read only for an explicitly loaded photo.
 Properties read(const QString &path, bool allowSlowRead = false);
+/// Worker-side directory scan. On slow paths, only returns an existing cache entry.
+CaptureTime captureForListing(const QString &path, qint64 size, qint64 modifiedSeconds);
 /// Camera clock ordering ignores the UTC offset. Fractions compare digit by digit.
 int compareCaptureTime(const CaptureTime &left, const CaptureTime &right);
 }
+
+Q_DECLARE_METATYPE(PaneroImageMetadata::CaptureTime)
 
 #endif // PANEROIMAGEMETADATA_H

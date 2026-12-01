@@ -11,6 +11,7 @@
 #include <QColorSpace>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QImage>
 #include <QTemporaryDir>
 #include <QTest>
@@ -66,7 +67,11 @@ private Q_SLOTS:
         const QString path = m_runtime.filePath(QStringLiteral("panero-cloud/fixture/camera.jpg"));
         QVERIFY(createPhoto(path));
         QVERIFY(!PaneroImageMetadata::read(path).capture.isValid());
+        const QFileInfo file(path);
+        const qint64 modified = file.lastModified().toSecsSinceEpoch();
+        QVERIFY(!PaneroImageMetadata::captureForListing(path, file.size(), modified).isValid());
         QVERIFY(PaneroImageMetadata::read(path, true).capture.isValid());
+        QVERIFY(PaneroImageMetadata::captureForListing(path, file.size(), modified).isValid());
     }
 #endif
 

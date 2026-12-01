@@ -109,6 +109,12 @@ PaneroImageDecoder::PaneroImageDecoder(QObject *parent)
     });
 }
 
+bool PaneroImageDecoder::supportsPath(const QString &path)
+{
+    static const QList<QByteArray> formats = QImageReader::supportedImageFormats();
+    return formats.contains(QFileInfo(path).suffix().toLower().toLatin1());
+}
+
 bool PaneroImageDecoder::Request::operator==(const Request &other) const
 {
     return path == other.path && bounds == other.bounds && allowSlowRead == other.allowSlowRead && page == other.page;
