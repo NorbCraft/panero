@@ -94,9 +94,10 @@ double PaneroImageCanvas::displayScale() const
     // the loaded frame may be smaller than the original (big photos are scaled down)
     const double frameToOriginal = m_originalSize.width() > 0 ? double(m_originalSize.width()) / m_image.width() : 1.0;
     if (m_fit) {
+        // Fit never enlarges beyond 100% (one photo pixel per device pixel).
         const QSize area = viewport()->size();
         const double fit = qMin(double(area.width()) / m_originalSize.width(), double(area.height()) / m_originalSize.height());
-        return qMin(1.0, fit) * frameToOriginal;
+        return qMin(1.0 / devicePixelRatioF(), fit) * frameToOriginal;
     }
     return m_zoom * frameToOriginal;
 }
@@ -106,6 +107,19 @@ double PaneroImageCanvas::effectiveZoom() const
     if (m_image.isNull() || m_originalSize.width() <= 0)
         return 1.0;
     return displayScale() * m_image.width() / m_originalSize.width();
+}
+
+int PaneroImageCanvas::zoomPercent() const
+{
+    return qRound(effectiveZoom() * devicePixelRatioF() * 100);
+}
+
+bool PaneroImageCanvas::fitsAtActualSize() const
+{
+    if (!m_originalSize.isValid())
+        return true;
+    const QSizeF device = QSizeF(viewport()->size()) * devicePixelRatioF();
+    return m_originalSize.width() <= device.width() && m_originalSize.height() <= device.height();
 }
 
 void PaneroImageCanvas::zoomBy(double factor)
@@ -128,10 +142,21 @@ void PaneroImageCanvas::setFit()
     emit zoomChanged();
 }
 
+void PaneroImageCanvas::setZoomPercent(int percent)
+{
+    if (m_image.isNull() || percent <= 0)
+        return;
+    m_fit = false;
+    m_zoom = percent / 100.0 / devicePixelRatioF();
+    updateScrollBars();
+    viewport()->update();
+    emit zoomChanged();
+}
+
 void PaneroImageCanvas::setActualSize()
 {
     m_fit = false;
-    m_zoom = 1.0;
+    m_zoom = 1.0 / devicePixelRatioF();
     updateScrollBars();
     viewport()->update();
     emit zoomChanged();
@@ -142,8 +167,9 @@ void PaneroImageCanvas::updateScrollBars()
     const double s = displayScale();
     const QSize shown(qRound(m_image.width() * s), qRound(m_image.height() * s));
     const QSize area = viewport()->size();
-    horizontalScrollBar()->setRange(0, qMax(0, shown.width() - area.width()));
-    verticalScrollBar()->setRange(0, qMax(0, shown.height() - area.height()));
+    // A fitted photo never scrolls; rounding could otherwise add a one-pixel range and a scroll bar.
+    horizontalScrollBar()->setRange(0, m_fit ? 0 : qMax(0, shown.width() - area.width()));
+    verticalScrollBar()->setRange(0, m_fit ? 0 : qMax(0, shown.height() - area.height()));
     horizontalScrollBar()->setPageStep(area.width());
     verticalScrollBar()->setPageStep(area.height());
     horizontalScrollBar()->setSingleStep(24);

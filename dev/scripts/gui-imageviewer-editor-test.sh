@@ -62,7 +62,7 @@ wait_log() {
     return 1
 }
 
-viewer=$(wait_window '^first\.png .*Panero Image Viewer$')
+viewer=$(wait_window '^first\.png( .*Panero)?$')
 xdotool windowfocus "$viewer"
 wait_log 'decoded png'
 key ctrl+shift+f
@@ -74,11 +74,11 @@ echo 'PASS  The bottom photo strip toggles and remembers its visibility'
 key i
 wait_log 'image properties ready first.png'
 key Right
-wait_window '^second\.png .*Panero Image Viewer$' >/dev/null
+wait_window '^second\.png( .*Panero)?$' >/dev/null
 wait_log 'image properties ready second.png'
 import -window "$viewer" "$shots/imageviewer-info-pane.png"
 key i Left
-wait_window '^first\.png .*Panero Image Viewer$' >/dev/null
+wait_window '^first\.png( .*Panero)?$' >/dev/null
 echo 'PASS  Info stays open while browsing and follows the selected photo'
 
 key ctrl+bracketright
@@ -108,7 +108,7 @@ echo 'PASS  Rotate, undo and redo save a copy while leaving both originals byte-
 
 xdotool windowfocus "$viewer"
 key Escape Right
-wait_window '^second\.png .*Panero Image Viewer$' >/dev/null
+wait_window '^second\.png( .*Panero)?$' >/dev/null
 key e
 sleep .35
 key ctrl+shift+v ctrl+s
@@ -135,7 +135,7 @@ trashed=$(find "$XDG_DATA_HOME/Trash/files" -type f -name second.png -print -qui
 echo 'PASS  Replace Original installs the edit and keeps the original in the private Trash'
 
 xdotool windowfocus "$viewer"
-xdotool mousemove --window "$viewer" 25 36 click 1
+xdotool mousemove --window "$viewer" 25 36 click 3
 sleep .2
 key Down Down Down Return
 config=$(wait_window '^Configure Image Viewer Toolbar$')
@@ -163,7 +163,7 @@ if [[ -d "$profile/codecs" ]]; then
         local path=$1 trace=$2
         "$bin" --image-viewer "$path" >"$profile/app.log" 2>&1 &
         owner=$!
-        viewer=$(wait_window "^${path##*/} .*Panero Image Viewer$")
+        viewer=$(wait_window "^${path##*/}( .*Panero)?$")
         xdotool windowfocus "$viewer"
         wait_log "image viewer decoded $trace "
         sleep .6
@@ -215,7 +215,7 @@ fi
 if [[ -n ${PANERO_EDITOR_FULL_TEST_DIR:-} || -n ${PANERO_EDITOR_READONLY_TEST_DIR:-} ]]; then
     "$bin" --image-viewer "$profile/photos/first.png" >"$profile/app.log" 2>&1 &
     owner=$!
-    viewer=$(wait_window '^first\.png .*Panero Image Viewer$')
+    viewer=$(wait_window '^first\.png( .*Panero)?$')
     xdotool windowfocus "$viewer"
     wait_log 'image viewer decoded png 120x80'
     key ctrl+bracketright

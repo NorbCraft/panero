@@ -33,9 +33,16 @@ public:
     bool isFitted() const { return m_fit; }
     /// on-screen size / original size
     double effectiveZoom() const;
+    /// Zoom in percent of device pixels: 100 shows one photo pixel per
+    /// screen pixel, also on HiDPI screens.
+    int zoomPercent() const;
+    /// True when the whole photo already fits at 100%, so Fit and 100% look the same.
+    bool fitsAtActualSize() const;
     void zoomBy(double factor);
     void setFit();
     void setActualSize();
+    /// Shows the photo at @p percent of its device-pixel size.
+    void setZoomPercent(int percent);
     void setWheelMode(WheelMode mode) { m_wheelMode = mode; }
     void setCrop(const QRectF &rect, bool grid, double ratio);
 

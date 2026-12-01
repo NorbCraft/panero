@@ -14,6 +14,7 @@
 #include <QIcon>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QSet>
 #include <QStyledItemDelegate>
 #include <QStyleOptionButton>
@@ -22,6 +23,16 @@
 
 namespace
 {
+constexpr int Cell = 76; // square thumbnail, logical pixels
+constexpr int Gap = 6;
+
+/// The centre square of @p image, so thumbnails fill their cell.
+QImage squareCrop(const QImage &image)
+{
+    const int side = qMin(image.width(), image.height());
+    return image.copy((image.width() - side) / 2, (image.height() - side) / 2, side, side);
+}
+
 class Thumbnails : public QAbstractListModel
 {
 public:
@@ -36,7 +47,7 @@ public:
             m_requested.remove(row);
             const auto frame = m_watcher.result();
             if (frame.status == PaneroImageFrame::Status::Ready)
-                m_icons.insert(row, new QIcon(QPixmap::fromImage(frame.image)));
+                m_icons.insert(row, new QIcon(QPixmap::fromImage(squareCrop(frame.image))));
             else
                 m_unavailable.setBit(row);
             const QModelIndex item = index(row);
@@ -58,7 +69,7 @@ public:
         const int row = index.row();
         if (role == Qt::CheckStateRole && !m_marks.isEmpty())
             return m_marks.contains(m_paths.at(row)) ? Qt::Checked : Qt::Unchecked;
-        if (role == Qt::DisplayRole || role == Qt::ToolTipRole)
+        if (role == Qt::ToolTipRole)
             return QFileInfo(m_paths.at(row)).fileName();
         if (role == Qt::DecorationRole) {
             if (const QIcon *cached = m_icons.object(row))
@@ -94,7 +105,8 @@ private:
         m_active = m_pending.takeFirst();
         const QString path = m_paths.at(m_active);
         m_watcher.setFuture(QtConcurrent::run([path]() {
-            return PaneroImageDecoder::decode(path, QSize(96, 62));
+            // Large enough to fill a square cell on HiDPI screens.
+            return PaneroImageDecoder::decode(path, QSize(256, 256));
         }));
     }
 
@@ -112,29 +124,26 @@ class ThumbnailDelegate : public QStyledItemDelegate
 {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
-
     QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override
     {
-        return QSize(118, 86);
+        return QSize(Cell + Gap, Cell + Gap);
     }
-
     void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
     {
-        const QRect box = option.rect.adjusted(1, 1, -1, -1);
-        const QRect picture(box.left() + 6, box.top() + 3, box.width() - 12, 62);
-        const QRect caption(box.left() + 6, picture.bottom() + 1, box.width() - 12, box.bottom() - picture.bottom());
+        const QRect picture = pictureRect(option.rect);
         const QIcon icon = index.data(Qt::DecorationRole).value<QIcon>();
-
         painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        QPainterPath rounded;
+        rounded.addRoundedRect(QRectF(picture), 6, 6);
+        painter->fillPath(rounded, option.palette.color(QPalette::AlternateBase));
+        painter->setClipPath(rounded);
         icon.paint(painter, picture);
-        painter->setFont(option.font);
-        painter->setPen(option.palette.color(QPalette::Text));
-        painter->drawText(caption, Qt::AlignCenter,
-            option.fontMetrics.elidedText(index.data().toString(), Qt::ElideMiddle, caption.width()));
+        painter->setClipping(false);
         if (option.state & QStyle::State_Selected) {
-            painter->setPen(QPen(option.palette.color(QPalette::Highlight), 2));
+            painter->setPen(QPen(option.palette.color(QPalette::Highlight), 2.5));
             painter->setBrush(Qt::NoBrush);
-            painter->drawRoundedRect(box, 4, 4);
+            painter->drawRoundedRect(QRectF(picture).adjusted(-1.5, -1.5, 1.5, 1.5), 7, 7);
         }
         const QVariant checked = index.data(Qt::CheckStateRole);
         if (checked.isValid()) {
@@ -147,10 +156,13 @@ public:
         }
         painter->restore();
     }
-
+    static QRect pictureRect(const QRect &item)
+    {
+        return QRect(item.left() + Gap / 2, item.top() + Gap / 2, Cell, Cell);
+    }
     static QRect checkboxRect(const QRect &item)
     {
-        return QRect(item.left() + 6, item.top() + 5, 18, 18);
+        return QRect(item.left() + Gap / 2 + 4, item.top() + Gap / 2 + 4, 18, 18);
     }
 };
 }
@@ -165,10 +177,11 @@ PaneroThumbStrip::PaneroThumbStrip(const QStringList &paths, QWidget *parent)
     setLayoutMode(QListView::Batched);
     setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
     setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    setIconSize(QSize(96, 62));
-    setGridSize(QSize(120, 89));
-    setFixedHeight(110);
-    setTextElideMode(Qt::ElideMiddle);
+    setIconSize(QSize(Cell, Cell));
+    setGridSize(QSize(Cell + Gap, Cell + Gap));
+    setFrameShape(QFrame::NoFrame);
+    setSpacing(0);
+    setFixedHeight(Cell + Gap + 14);
     setPhotos(paths);
     setItemDelegate(new ThumbnailDelegate(this));
     connect(this, &QListView::clicked, this, [this](const QModelIndex &index) {

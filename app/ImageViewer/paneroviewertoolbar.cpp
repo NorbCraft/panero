@@ -18,6 +18,7 @@
 #include <QPushButton>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWidgetAction>
 
 namespace
 {
@@ -47,15 +48,7 @@ PaneroViewerToolbar::PaneroViewerToolbar(QWidget *parent)
     const int appliedSize = iconSizes.contains(size) ? size : defaultSize;
     setIconSize(QSize(appliedSize, appliedSize));
     setToolButtonStyle(buttonStyles.contains(Qt::ToolButtonStyle(style)) ? Qt::ToolButtonStyle(style) : defaultStyle);
-    auto *options = new QToolButton(this);
-    options->setIcon(QIcon::fromTheme(QStringLiteral("configure"), QIcon::fromTheme(QStringLiteral("preferences-system"))));
-    options->setAutoRaise(true);
-    options->setToolTip(i18n("Image Viewer Toolbar Options"));
-    options->setAccessibleName(options->toolTip());
-    connect(options, &QToolButton::clicked, this, [this, options]() {
-        showOptions(options->mapTo(this, QPoint(0, options->height())));
-    });
-    addWidget(options);
+    // Options are in the toolbar's right-click menu (no extra button, 5.12).
 }
 
 QAction *PaneroViewerToolbar::addCommand(const QString &id, const QIcon &icon, const QString &label)
@@ -63,6 +56,17 @@ QAction *PaneroViewerToolbar::addCommand(const QString &id, const QIcon &icon, c
     auto *command = new QAction(icon, label, parentWidget());
     command->setObjectName(id);
     parentWidget()->addAction(command);
+    m_commands.append(command);
+    return command;
+}
+
+QAction *PaneroViewerToolbar::addWidgetCommand(const QString &id, const QIcon &icon, const QString &label, QWidget *widget)
+{
+    auto *command = new QWidgetAction(parentWidget());
+    command->setIcon(icon);
+    command->setText(label);
+    command->setObjectName(id);
+    command->setDefaultWidget(widget);
     m_commands.append(command);
     return command;
 }

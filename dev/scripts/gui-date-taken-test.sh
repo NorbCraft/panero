@@ -73,7 +73,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     photo() {
         local window
         for _ in $(seq 1 55); do
-            window=$(xdotool search --onlyvisible --name "^$1\.jpg .*Panero Image Viewer$" 2>/dev/null | tail -1 || true)
+            window=$(xdotool search --onlyvisible --name "^$1\.jpg( .*Panero)?$" 2>/dev/null | tail -1 || true)
             if [[ -n "$window" ]]; then printf "%s\n" "$window"; return 0; fi
             sleep .12
         done

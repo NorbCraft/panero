@@ -59,7 +59,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
 
     focus() { xdotool windowfocus "$1" >/dev/null; }
     key() { xdotool key --clearmodifiers "$@" >/dev/null; sleep 0.2; }
-    photo() { wait_window "^$1\\.png .*Panero Image Viewer$"; }
+    photo() { wait_window "^$1\\.png( .*Panero)?$"; }
     main=$(wait_window "^panero$" --class)
     focus "$main"
     eval "$("$root/dev/scripts/xwin.sh")"
@@ -137,7 +137,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     key Return
     xdotool mousemove "$((X+490))" "$((Y+175))" click 1 >/dev/null
     key Home Down F3
-    viewer=$(wait_window "^animated\.gif .*Panero Image Viewer$")
+    viewer=$(wait_window "^animated\.gif( .*Panero)?$")
     focus "$viewer"
     frame_color() {
         import -window "$viewer" -crop 1x1+500+295 -depth 8 rgb:- | od -An -tx1 | tr -d " \n"
@@ -156,7 +156,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     echo "PASS  GIF playback changes the visible frame"
 
     key Right
-    viewer=$(wait_window "^pages\.tiff .*Panero Image Viewer$")
+    viewer=$(wait_window "^pages\.tiff( .*Panero)?$")
     sleep .5
     [[ "$(frame_color)" == 008000 ]]
     key ctrl+Next
@@ -258,7 +258,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     done
     [[ ! -e "$profile/single/last.png" ]]
     sleep .5
-    ! xdotool search --onlyvisible --name "^last\.png .*Panero Image Viewer$" >/dev/null 2>&1
+    ! xdotool search --onlyvisible --name "^last\.png( .*Panero)?$" >/dev/null 2>&1
     echo "PASS  Trashing the last photo closes the empty viewer"
 
     left_folder "$profile/blocked"

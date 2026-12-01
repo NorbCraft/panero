@@ -41,7 +41,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
         tail -20 "$profile/app.log" >&2
         return 1
     }
-    photo() { wait_window --name "^$1\.png .*Panero Image Viewer$"; }
+    photo() { wait_window --name "^$1\.png( .*Panero)?$"; }
     close_viewer() { xdotool windowfocus "$1" key Escape >/dev/null; sleep .22; }
     cd "$profile/photos"
     "$bin" --image-viewer green.png >"$profile/app.log" 2>&1 &

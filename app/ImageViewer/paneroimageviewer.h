@@ -74,6 +74,12 @@ private:
     void updateInfo();
     void choosePhoto(int row);
     void setupEditor(QVBoxLayout *layout);
+    /// A Fit ⇄ 100% button with a zoom menu; every copy shows the same state.
+    QToolButton *createZoomButton(QWidget *parent);
+    void updateZoomButtons();
+    /// Prototype layouts for the owner's choice (V2); removed in V3.
+    void applyPrototype();
+    void positionOverlays();
     void beginEdit(bool crop);
     void endEdit();
     bool confirmLeave(const std::function<void()> &afterSave);
@@ -103,6 +109,20 @@ private:
     QAction *m_next = nullptr;
     QAction *m_mark = nullptr;
     QAction *m_delete = nullptr;
+    QAction *m_fullScreen = nullptr;
+    QAction *m_zoomFit = nullptr;
+    QAction *m_zoomActual = nullptr;
+    QAction *m_zoomDouble = nullptr;
+    QAction *m_zoomIn = nullptr;
+    QAction *m_zoomOut = nullptr;
+    QList<QToolButton *> m_zoomButtons;
+    QWidget *m_stripHandle = nullptr;
+    QToolBar *m_header = nullptr;
+    QLabel *m_headerTitle = nullptr;
+    QWidget *m_floatingBar = nullptr;
+    QWidget *m_floatingTitleBox = nullptr;
+    QLabel *m_floatingTitle = nullptr;
+    bool m_classicChrome = true;
     QAction *m_info = nullptr;
     QAction *m_view = nullptr;
     QAction *m_edit = nullptr;

@@ -192,11 +192,16 @@ void PaneroImageViewer::setupEditor(QVBoxLayout *layout)
     auto addCommand = [this](const char *id, const char *icon, const QString &name) {
         return m_toolbar->addCommand(QLatin1String(id), QIcon::fromTheme(QLatin1String(icon)), name);
     };
-    m_view = addCommand("view", "view-preview", i18n("View"));
+    m_rotateLeft = addCommand("rotate-left", "object-rotate-left", i18n("Rotate Left"));
+    m_rotateRight = addCommand("rotate-right", "object-rotate-right", i18n("Rotate Right"));
     m_edit = addCommand("edit", "document-edit", i18n("Edit"));
-    m_crop = addCommand("crop", "transform-crop", i18n("Crop"));
-    m_rotateLeft = addCommand("rotate-left", "object-rotate-left", i18n("90° Left"));
-    m_rotateRight = addCommand("rotate-right", "object-rotate-right", i18n("90° Right"));
+    m_view = addCommand("view", "view-preview", i18n("View"));
+    m_view->setVisible(false); // only while editing
+    // Crop is part of Edit mode (5.11); C stays its shortcut.
+    m_crop = new QAction(QIcon::fromTheme(QStringLiteral("transform-crop")), i18n("Crop"), this);
+    addAction(m_crop);
+    m_rotateLeft->setToolTip(i18n("Rotate left (Ctrl+[)"));
+    m_rotateRight->setToolTip(i18n("Rotate right (Ctrl+])"));
     m_edit->setShortcut(QKeySequence(Qt::Key_E));
     m_crop->setShortcut(QKeySequence(Qt::Key_C));
     m_rotateLeft->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_BracketLeft));
@@ -313,6 +318,7 @@ void PaneroImageViewer::beginEdit(bool crop)
         m_editor->start(m_originalSize, m_editSource.sidecar);
         m_editor->setHistogramImage(m_baseImage);
         m_editing = true;
+        m_view->setVisible(true);
         // Edit shortcuts must win over focused sliders and spin boxes, which
         // consume Ctrl+Z; filter application events only while editing (M9).
         qApp->installEventFilter(this);
@@ -331,6 +337,7 @@ void PaneroImageViewer::endEdit()
     if (!m_editing)
         return;
     m_editing = false;
+    m_view->setVisible(false);
     qApp->removeEventFilter(this);
     m_pasteEdit->setEnabled(false);
     m_editDisplaySize = QSize();
