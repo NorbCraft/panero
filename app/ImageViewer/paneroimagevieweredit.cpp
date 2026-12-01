@@ -6,6 +6,7 @@
 
 #include "paneroimageviewer.h"
 #include "paneroeditorpanel.h"
+#include "panerorenderengine.h"
 #include "paneroimagecanvas.h"
 #include "panerothumbstrip.h"
 #include "paneroviewertoolbar.h"
@@ -167,7 +168,7 @@ void PaneroImageViewer::setupEditor(QVBoxLayout *layout)
     m_editorDock = new QDockWidget(i18n("Edit Photo"), this);
     m_editorDock->setFeatures(QDockWidget::NoDockWidgetFeatures);
     m_editorDock->setTitleBarWidget(new QWidget(m_editorDock));
-    m_editor = new PaneroEditorPanel(m_editorDock);
+    m_editor = new PaneroEditorPanel(new PaneroEditSession(this), m_editorDock);
     m_editorDock->setWidget(m_editor);
     addDockWidget(Qt::LeftDockWidgetArea, m_editorDock);
     m_editorDock->hide();
@@ -225,7 +226,7 @@ void PaneroImageViewer::setupEditor(QVBoxLayout *layout)
     connect(&m_sourceWatcher, &QFutureWatcher<PaneroImageSave::Source>::finished, this, [this]() {
         m_inspecting = false;
         if (m_inspectionRevision != m_photoRevision) {
-            if (m_canEdit && (m_editing || PaneroImageSave::isRaw(m_paths.at(m_current))))
+            if (m_canEdit && (m_editing || PaneroImageSave::isRaw(m_session->currentPath())))
                 inspectSource();
             return;
         }
@@ -291,7 +292,6 @@ void PaneroImageViewer::setupEditor(QVBoxLayout *layout)
         }
         finishSave(outcome);
     });
-    qApp->installEventFilter(this);
 }
 
 void PaneroImageViewer::inspectSource()
@@ -300,7 +300,7 @@ void PaneroImageViewer::inspectSource()
         return;
     m_inspecting = true;
     m_inspectionRevision = m_photoRevision;
-    const auto path = m_paths.at(m_current);
+    const auto path = m_session->currentPath();
     const bool allowSlowRead = m_allowSlowRead;
     m_sourceWatcher.setFuture(QtConcurrent::run([path, allowSlowRead]() { return PaneroImageSave::inspect(path, allowSlowRead); }));
 }
@@ -313,6 +313,9 @@ void PaneroImageViewer::beginEdit(bool crop)
         m_editor->start(m_originalSize, m_editSource.sidecar);
         m_editor->setHistogramImage(m_baseImage);
         m_editing = true;
+        // Edit shortcuts must win over focused sliders and spin boxes, which
+        // consume Ctrl+Z; filter application events only while editing (M9).
+        qApp->installEventFilter(this);
         m_canvas->setWheelMode(PaneroImageCanvas::WheelMode::Scroll);
         m_editorDock->setVisible(!isFullScreen());
         m_editBar->setVisible(!isFullScreen());
@@ -328,6 +331,7 @@ void PaneroImageViewer::endEdit()
     if (!m_editing)
         return;
     m_editing = false;
+    qApp->removeEventFilter(this);
     m_pasteEdit->setEnabled(false);
     m_editDisplaySize = QSize();
     m_before = false;
@@ -442,7 +446,7 @@ void PaneroImageViewer::startPreview()
     const auto image = m_baseImage;
     const auto recipe = m_editing ? m_editor->recipe() : m_editSource.sidecar;
     const bool crop = m_editing && m_editor->showingCrop();
-    m_previewWatcher.setFuture(QtConcurrent::run([image, recipe, crop]() {
+    m_previewWatcher.setFuture(PaneroRenderEngine::instance().run([image, recipe, crop]() {
         // Panero: View mode now decodes up to 4096 px; the per-event edit
         // pipeline keeps its former 2048 px base until the render engine
         // replaces it (dev/REVIEW-2026-12.md C2, phase V4).
@@ -472,7 +476,7 @@ void PaneroImageViewer::saveEdit(const std::function<void()> &afterSave)
     const auto geometry = PaneroImageOps::geometrySize(m_originalSize, recipe);
     const auto output = recipe.fixedPixels.isEmpty() ? PaneroImageOps::cropPixels(geometry, recipe.crop).size() : recipe.fixedPixels;
     PaneroImageSave::Options options;
-    if (!saveOptions(this, m_paths.at(m_current), m_editSource, output, options))
+    if (!saveOptions(this, m_session->currentPath(), m_editSource, output, options))
         return;
     m_afterSave = afterSave;
     if (options.replace) {
@@ -508,7 +512,7 @@ void PaneroImageViewer::finishSave(const PaneroImageSave::Result &result)
 
     m_previousEdit = m_editor->recipe();
     m_previousEditSize = m_originalSize;
-    m_previousEditName = QFileInfo(m_paths.at(m_current)).fileName();
+    m_previousEditName = QFileInfo(m_session->currentPath()).fileName();
     if (m_saveOptions.sidecar) {
         m_editSource.hasSidecar = true;
         m_editSource.sidecar = m_previousEdit;
@@ -518,10 +522,10 @@ void PaneroImageViewer::finishSave(const PaneroImageSave::Result &result)
         qInfo("ui: image edit saved %s", qPrintable(QFileInfo(result.path).fileName()));
     if (m_saveOptions.replace) {
         endEdit();
-        m_decoder.forget(m_paths.at(m_current));
-        m_strip->setPhotos(m_paths);
-        m_strip->setMarks(m_marked);
-        openPhoto(m_current, m_allowSlowRead);
+        m_decoder.forget(m_session->currentPath());
+        m_strip->setPhotos(m_session->paths());
+        m_strip->setMarks(m_session->marks());
+        openPhoto(m_session->current(), m_allowSlowRead);
     }
     if (next)
         next();

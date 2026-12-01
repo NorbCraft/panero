@@ -9,6 +9,7 @@
 
 #include "paneroimagedecoder.h"
 #include "paneroimagesaver.h"
+#include "paneroviewersession.h"
 
 #include <QMainWindow>
 #include <QSet>
@@ -35,11 +36,12 @@ class PaneroImageViewer : public QMainWindow
 
 public:
     static bool supportsPath(const QString &path);
-    explicit PaneroImageViewer(const QStringList &paths, int current);
+    /// Shows the photos of @p session, which must outlive the window.
+    explicit PaneroImageViewer(PaneroViewerSession *session);
     void showViewer();
     void enableShowInManager();
     void setMarkedPhotos(const QSet<QString> &marks);
-    const QSet<QString> &markedPhotos() const { return m_marked; }
+    const QSet<QString> &markedPhotos() const { return m_session->marks(); }
     void finishDelete(const QString &path, bool removed);
 
 Q_SIGNALS:
@@ -85,10 +87,7 @@ private:
     void runSave(const PaneroImageSave::Options &options);
     void finishSave(const PaneroImageSave::Result &result);
 
-    QStringList m_paths;
-    QSet<QString> m_marked;
-    QString m_pendingDelete;
-    int m_current;
+    PaneroViewerSession *m_session;
     PaneroImageDecoder m_decoder;
     PaneroImageCanvas *m_canvas = nullptr;
     PaneroThumbStrip *m_strip = nullptr;

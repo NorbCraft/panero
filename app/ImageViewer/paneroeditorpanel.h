@@ -8,6 +8,7 @@
 #define PANEROEDITORPANEL_H
 
 #include "paneroeditrecipe.h"
+#include "paneroeditsession.h"
 
 #include <QWidget>
 
@@ -25,16 +26,17 @@ class PaneroEditorPanel : public QWidget
     Q_OBJECT
 
 public:
-    explicit PaneroEditorPanel(QWidget *parent);
+    /// Shows and changes @p session, which outlives the panel's controls.
+    PaneroEditorPanel(PaneroEditSession *session, QWidget *parent);
     void start(const QSize &source, const PaneroEditRecipe &recipe = PaneroEditRecipe());
     void selectCrop(bool crop);
     bool showingCrop() const;
     bool grid() const;
     double ratio() const;
-    const PaneroEditRecipe &recipe() const { return m_recipe; }
-    bool dirty() const { return !(m_recipe == m_saved); }
-    bool canUndo() const { return m_position > 0; }
-    bool canRedo() const { return m_position + 1 < m_history.size(); }
+    const PaneroEditRecipe &recipe() const { return m_session->recipe(); }
+    bool dirty() const { return m_session->dirty(); }
+    bool canUndo() const { return m_session->canUndo(); }
+    bool canRedo() const { return m_session->canRedo(); }
     void markSaved();
     void undo();
     void redo();
@@ -56,10 +58,7 @@ private:
     QSize fixedSize() const;
 
     QSize m_source;
-    PaneroEditRecipe m_recipe;
-    PaneroEditRecipe m_saved;
-    QVector<PaneroEditRecipe> m_history;
-    int m_position = 0;
+    PaneroEditSession *m_session;
     bool m_updating = false;
 
     QTabWidget *m_tabs;

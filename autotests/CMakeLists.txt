@@ -114,6 +114,11 @@ ecm_add_test(panerosettingsarchivetest.cpp ../app/Help/panerosettingsarchive.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Core KF5::Archive KF5::I18n)
 target_include_directories(panerosettingsarchivetest PRIVATE ${CMAKE_SOURCE_DIR}/app/Help)
 
+# Image Viewer: photo session (marks, deletion, return to the panel) and edit history.
+ecm_add_test(paneroviewersessiontest.cpp
+    TEST_NAME paneroviewersessiontest
+    LINK_LIBRARIES ImageViewerData Qt5::Test)
+
 # Image Viewer (D-023): orientation, memory budget, deferred reads, prefetch reuse and stale selections.
 ecm_add_test(paneroimagedecodertest.cpp ../app/ImageViewer/harness/fixtures.cpp
     TEST_NAME paneroimagedecodertest

@@ -73,6 +73,7 @@
 #include "../defaults.h"
 #include "../abstractpanelmanager.h"
 #include "../ImageViewer/paneroimageviewer.h"
+#include "../paneroviewercontroller.h"
 #include "../panelmanager.h"
 #include "../krservices.h"
 #include "../Archive/krarchandler.h"
@@ -1223,82 +1224,8 @@ bool ListPanelFunc::openImageViewer(const QString &name)
     if (start < 0)
         return false;
 
-    auto *viewer = new PaneroImageViewer(images, start);
-    const QPointer<ListPanel> source(panel);
-    const QUrl folder = panel->virtualPath();
-    auto *mainView = MAIN_VIEW;
-    const auto syncMarks = [source, viewer, folder]() {
-        if (!source || !source->virtualPath().matches(folder, QUrl::StripTrailingSlash))
-            return;
-        QSet<QString> marks;
-        for (const QUrl &selected : source->view->selectedUrls())
-            marks.insert(selected.toLocalFile());
-        viewer->setMarkedPhotos(marks);
-    };
-    syncMarks();
-    connect(panel->view->op(), &KrViewOperator::selectionChanged, viewer, syncMarks);
-    connect(viewer, &PaneroImageViewer::markChanged, viewer, [source](const QString &path, bool marked) {
-        if (source) {
-            if (KrViewItem *item = source->view->findItemByUrl(QUrl::fromLocalFile(path)))
-                item->setSelected(marked);
-        }
-    });
-    connect(viewer, &PaneroImageViewer::deleteRequested, viewer, [source, mainView, viewer](const QString &path) {
-        const QUrl target = QUrl::fromLocalFile(path);
-        const bool trash = !PaneroSlowPaths::isSlowPath(path);
-        const QPointer<PaneroImageViewer> alive(viewer);
-        if (!confirmImageDeletion(viewer, target.fileName(), trash)) {
-            if (alive)
-                alive->finishDelete(path, false);
-            return;
-        }
-        if (!alive)
-            return;
-        ListPanelFunc *owner = source ? source->func : mainView->activePanel()->gui->func;
-        // A single photo, independent of the marks and the file manager cursor.
-        KrJob *job = owner->files()->createDeleteJob({target}, trash);
-        connect(job, &KrJob::terminated, viewer, [viewer, path](KrJob *finishedJob) {
-            KJob *result = finishedJob->kioJob();
-            viewer->finishDelete(path, result && !result->error());
-        });
-        krJobMan->manageJob(job);
-    });
-    connect(viewer, &PaneroImageViewer::finished, mainView, [source, mainView, folder](const QStringList &paths, int row) {
-        if (QCoreApplication::closingDown())
-            return;
-        ListPanel *target = source ? source.data() : mainView->activePanel()->gui;
-        auto *manager = static_cast<PanelManager *>(target->manager());
-        for (int i = 0; i < manager->tabCount(); ++i) {
-            if (manager->tabAt(i) == target) {
-                mainView->slotSetActiveManager(manager);
-                manager->setActiveTab(i);
-                break;
-            }
-        }
-
-        if (paths.isEmpty()) {
-            Q_EMIT target->signalStatus(i18n("No photos remain in the viewer."));
-        } else if (!target->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
-            target->func->openUrl(folder, QUrl::fromLocalFile(paths.at(row)).fileName());
-        } else {
-            // Choose the closest remaining photo in the original session order.
-            KrViewItem *current = nullptr;
-            for (int distance = 0; distance < paths.size() && !current; ++distance) {
-                for (int index : {row + distance, row - distance}) {
-                    if (index >= 0 && index < paths.size()) {
-                        current = target->view->findItemByUrl(QUrl::fromLocalFile(paths.at(index)));
-                        if (current)
-                            break;
-                    }
-                }
-            }
-            if (current)
-                target->view->setCurrentKrViewItem(current);
-        }
-        target->slotFocusOnMe();
-        target->view->widget()->setFocus();
-    });
-    viewer->showViewer();
+    // Panero: marks, deletion and returning to this panel (D-023, H9).
+    PaneroViewerController::open(images, start, panel);
     return true;
 }
 

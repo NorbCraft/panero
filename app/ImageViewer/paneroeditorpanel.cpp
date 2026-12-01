@@ -149,8 +149,9 @@ QScrollArea *scrollable(QWidget *page)
 }
 }
 
-PaneroEditorPanel::PaneroEditorPanel(QWidget *parent)
+PaneroEditorPanel::PaneroEditorPanel(PaneroEditSession *session, QWidget *parent)
     : QWidget(parent)
+    , m_session(session)
     , m_tabs(new QTabWidget(this))
 {
     setMinimumWidth(255);
@@ -163,7 +164,7 @@ PaneroEditorPanel::PaneroEditorPanel(QWidget *parent)
     m_histogram = new PaneroHistogram(tone);
     toneLayout->addRow(m_histogram);
     m_histogram->edited = [this](const PaneroTone &tone, bool committed) {
-        auto recipe = m_recipe;
+        auto recipe = m_session->recipe();
         recipe.tone = tone;
         change(recipe, committed);
     };
@@ -190,7 +191,7 @@ PaneroEditorPanel::PaneroEditorPanel(QWidget *parent)
     auto *resetTone = new QPushButton(i18n("Reset Tone"), tone);
     toneLayout->addRow(resetTone);
     connect(resetTone, &QPushButton::clicked, this, [this]() {
-        auto recipe = m_recipe;
+        auto recipe = m_session->recipe();
         recipe.tone = PaneroTone();
         change(recipe);
     });
@@ -258,14 +259,14 @@ PaneroEditorPanel::PaneroEditorPanel(QWidget *parent)
     connect(right, &QPushButton::clicked, this, [this]() { rotate(1); });
     connect(m_flipHorizontal, &QCheckBox::toggled, this, [this](bool on) {
         if (!m_updating) {
-            auto recipe = m_recipe;
+            auto recipe = m_session->recipe();
             recipe.flipHorizontal = on;
             change(recipe);
         }
     });
     connect(m_flipVertical, &QCheckBox::toggled, this, [this](bool on) {
         if (!m_updating) {
-            auto recipe = m_recipe;
+            auto recipe = m_session->recipe();
             recipe.flipVertical = on;
             change(recipe);
         }
@@ -273,15 +274,15 @@ PaneroEditorPanel::PaneroEditorPanel(QWidget *parent)
     connect(m_straighten, &QSlider::valueChanged, this, [this](int value) {
         if (!m_updating) {
             m_straighten->setToolTip(i18n("%1°", value / 10.0));
-            auto recipe = m_recipe;
+            auto recipe = m_session->recipe();
             recipe.straighten = value;
             change(recipe, !m_straighten->isSliderDown());
         }
     });
-    connect(m_straighten, &QSlider::sliderReleased, this, [this]() { change(m_recipe); });
+    connect(m_straighten, &QSlider::sliderReleased, this, [this]() { change(recipe()); });
     connect(resetCrop, &QPushButton::clicked, this, [this]() {
         auto recipe = PaneroEditRecipe();
-        recipe.tone = m_recipe.tone;
+        recipe.tone = m_session->recipe().tone;
         m_updating = true;
         m_ratio->setCurrentIndex(0);
         m_updating = false;
@@ -305,19 +306,17 @@ void PaneroEditorPanel::addToneSlider(QFormLayout *layout, const QString &name, 
             return;
         if (slider->isSliderDown())
             QToolTip::showText(QCursor::pos(), label, slider);
-        auto recipe = m_recipe;
+        auto recipe = m_session->recipe();
         recipe.tone.*field = value;
         change(recipe, !slider->isSliderDown());
     });
-    connect(slider, &QSlider::sliderReleased, this, [this]() { change(m_recipe); });
+    connect(slider, &QSlider::sliderReleased, this, [this]() { change(recipe()); });
 }
 
 void PaneroEditorPanel::start(const QSize &source, const PaneroEditRecipe &recipe)
 {
     m_source = source;
-    m_recipe = m_saved = recipe;
-    m_history = {recipe};
-    m_position = 0;
+    m_session->start(recipe);
     m_updating = true;
     m_ratio->setCurrentIndex(recipe.fixedPixels.isEmpty() ? 0 : m_ratio->count() - 1);
     m_unit->setCurrentIndex(0);
@@ -358,24 +357,20 @@ double PaneroEditorPanel::ratio() const
 
 void PaneroEditorPanel::markSaved()
 {
-    m_saved = m_recipe;
+    m_session->markSaved();
     Q_EMIT changed();
 }
 
 void PaneroEditorPanel::undo()
 {
-    if (canUndo()) {
-        --m_position;
+    if (m_session->undo())
         restoreHistoryEntry();
-    }
 }
 
 void PaneroEditorPanel::redo()
 {
-    if (canRedo()) {
-        ++m_position;
+    if (m_session->redo())
         restoreHistoryEntry();
-    }
 }
 
 void PaneroEditorPanel::paste(const PaneroEditRecipe &recipe)
@@ -386,15 +381,14 @@ void PaneroEditorPanel::paste(const PaneroEditRecipe &recipe)
 
 void PaneroEditorPanel::restoreHistoryEntry()
 {
-    m_recipe = m_history.at(m_position);
     m_updating = true;
-    m_ratio->setCurrentIndex(m_recipe.fixedPixels.isEmpty() ? 0 : m_ratio->count() - 1);
-    if (!m_recipe.fixedPixels.isEmpty()) {
+    m_ratio->setCurrentIndex(recipe().fixedPixels.isEmpty() ? 0 : m_ratio->count() - 1);
+    if (!recipe().fixedPixels.isEmpty()) {
         m_unit->setCurrentIndex(0);
-        m_width->setValue(m_recipe.fixedPixels.width());
-        m_height->setValue(m_recipe.fixedPixels.height());
-        if (m_recipe.dpi)
-            m_dpi->setValue(m_recipe.dpi);
+        m_width->setValue(recipe().fixedPixels.width());
+        m_height->setValue(recipe().fixedPixels.height());
+        if (recipe().dpi)
+            m_dpi->setValue(recipe().dpi);
     }
     m_updating = false;
     updateControls();
@@ -403,7 +397,7 @@ void PaneroEditorPanel::restoreHistoryEntry()
 
 void PaneroEditorPanel::rotate(int step)
 {
-    auto recipe = m_recipe;
+    auto recipe = m_session->recipe();
     recipe.turns = (recipe.turns + step + 4) % 4;
     qSwap(recipe.flipHorizontal, recipe.flipVertical);
     const auto rect = recipe.crop;
@@ -416,7 +410,7 @@ void PaneroEditorPanel::rotate(int step)
 
 void PaneroEditorPanel::setCrop(const QRectF &crop, bool committed)
 {
-    auto recipe = m_recipe;
+    auto recipe = m_session->recipe();
     recipe.crop = crop;
     change(recipe, committed);
 }
@@ -428,12 +422,7 @@ void PaneroEditorPanel::setHistogramImage(const QImage &image)
 
 void PaneroEditorPanel::change(const PaneroEditRecipe &recipe, bool committed)
 {
-    m_recipe = recipe;
-    if (committed && !m_history.isEmpty() && !(recipe == m_history.at(m_position))) {
-        m_history.resize(m_position + 1);
-        m_history.append(recipe);
-        ++m_position;
-    }
+    m_session->change(recipe, committed);
     updateControls();
     Q_EMIT changed();
 }
@@ -442,11 +431,11 @@ void PaneroEditorPanel::updateControls()
 {
     m_updating = true;
     for (const auto &slider : qAsConst(m_toneSliders))
-        slider.first->setValue(m_recipe.tone.*(slider.second));
-    m_histogram->setTone(m_recipe.tone);
-    m_straighten->setValue(m_recipe.straighten);
-    m_flipHorizontal->setChecked(m_recipe.flipHorizontal);
-    m_flipVertical->setChecked(m_recipe.flipVertical);
+        slider.first->setValue(recipe().tone.*(slider.second));
+    m_histogram->setTone(recipe().tone);
+    m_straighten->setValue(recipe().straighten);
+    m_flipHorizontal->setChecked(recipe().flipHorizontal);
+    m_flipVertical->setChecked(recipe().flipVertical);
     const bool fixed = m_ratio->currentData().toDouble() == -2;
     m_fixed->setVisible(fixed);
     const bool physicalUnits = m_unit->currentIndex() > 0;
@@ -460,9 +449,9 @@ void PaneroEditorPanel::updateCropSize()
 {
     if (m_source.isEmpty())
         return;
-    const QSize geometry = PaneroImageOps::geometrySize(m_source, m_recipe);
-    const QSize crop = PaneroImageOps::cropPixels(geometry, m_recipe.crop).size();
-    const QSize result = m_recipe.fixedPixels.isEmpty() ? crop : m_recipe.fixedPixels;
+    const QSize geometry = PaneroImageOps::geometrySize(m_source, recipe());
+    const QSize crop = PaneroImageOps::cropPixels(geometry, recipe().crop).size();
+    const QSize result = recipe().fixedPixels.isEmpty() ? crop : recipe().fixedPixels;
     if (!PaneroImageOps::validSize(result)) {
         m_output->setText(i18n("The requested output is too large."));
         return;
@@ -471,8 +460,8 @@ void PaneroEditorPanel::updateCropSize()
     const double upscale = qMax(double(result.width()) / crop.width(), double(result.height()) / crop.height());
     if (upscale > 1.01) {
         text += QLatin1Char('\n') + i18n("Upscale: %1×", QLocale().toString(upscale, 'f', 2));
-        if (m_recipe.dpi)
-            text += QLatin1Char('\n') + i18n("Effective DPI: %1", qRound(m_recipe.dpi / upscale));
+        if (recipe().dpi)
+            text += QLatin1Char('\n') + i18n("Effective DPI: %1", qRound(recipe().dpi / upscale));
     }
     m_output->setText(text);
 }
@@ -481,7 +470,7 @@ void PaneroEditorPanel::changeRatio()
 {
     if (m_updating)
         return;
-    auto recipe = m_recipe;
+    auto recipe = m_session->recipe();
     const bool fixed = m_ratio->currentData().toDouble() == -2;
     recipe.fixedPixels = fixed ? fixedSize() : QSize();
     recipe.dpi = fixed && m_unit->currentIndex() > 0 ? m_dpi->value() : 0;

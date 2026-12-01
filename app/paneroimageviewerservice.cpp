@@ -5,22 +5,14 @@
 */
 
 #include "paneroimageviewerservice.h"
-#include "FileSystem/filesystem.h"
 #include "FileSystem/paneroslowpaths.h"
 #include "ImageViewer/paneroimageviewer.h"
 #include "JobMan/krjob.h"
-#include "JobMan/paneroundo.h"
-#include "Panel/listpanel.h"
-#include "Panel/panelfunc.h"
-#include "Panel/krpanel.h"
-#include "krglobal.h"
-#include "krusaderview.h"
+#include "paneroviewercontroller.h"
 
-#include <QAction>
 #include <QDir>
 #include <QFileInfo>
 #include <QFutureWatcher>
-#include <QPointer>
 #include <QtConcurrentRun>
 
 bool PaneroImageViewerService::openImages(const QStringList &files)
@@ -70,42 +62,20 @@ bool PaneroImageViewerService::openImages(const QStringList &files)
 void PaneroImageViewerService::showWindow(const QStringList &paths, const QString &first)
 {
     ++m_windows;
-    auto *viewer = new PaneroImageViewer(paths, paths.indexOf(first));
-    viewer->enableShowInManager();
-    connect(viewer, &PaneroImageViewer::showInManager, this, &PaneroImageViewerService::showInManager);
-    connect(viewer, &QObject::destroyed, this, [this]() { --m_windows; checkIdle(); });
-    auto *undo = PaneroUndo::self();
-    auto *undoAction = new QAction(undo->undoText(), viewer);
-    undoAction->setShortcut(QKeySequence::Undo);
-    undoAction->setEnabled(undo->isUndoAvailable());
-    viewer->addAction(undoAction);
-    connect(undoAction, &QAction::triggered, undo, &PaneroUndo::undo);
-    connect(undo, &PaneroUndo::undoAvailable, undoAction, &QAction::setEnabled);
-    connect(viewer, &PaneroImageViewer::deleteRequested, this, [this, viewer](const QString &path) {
-        const QUrl url = QUrl::fromLocalFile(path);
-        const bool trash = !PaneroSlowPaths::isSlowPath(path);
-        const QPointer<PaneroImageViewer> alive(viewer);
-        if (!ListPanelFunc::confirmImageDeletion(viewer, url.fileName(), trash)) {
-            if (alive)
-                alive->finishDelete(path, false);
-            return;
-        }
-        if (!alive)
-            return;
+    auto *controller = PaneroViewerController::open(paths, paths.indexOf(first));
+    connect(controller, &PaneroViewerController::showInManager, this, &PaneroImageViewerService::showInManager);
+    // Stay alive until deletions started from the window have finished.
+    connect(controller, &PaneroViewerController::jobStarted, this, [this](KrJob *job) {
         ++m_pending;
-        KrJob *job = MAIN_VIEW
-            ? MAIN_VIEW->activePanel()->gui->func->files()->createDeleteJob({url}, trash)
-            : KrJob::createDeleteJob({url}, trash);
-        connect(job, &KrJob::terminated, this, [this, alive, path](KrJob *finishedJob) {
+        connect(job, &KrJob::terminated, this, [this]() {
             --m_pending;
-            KJob *result = finishedJob->kioJob();
-            if (alive)
-                alive->finishDelete(path, result && !result->error());
             checkIdle();
         });
-        krJobMan->manageJob(job);
     });
-    viewer->showViewer();
+    connect(controller->window(), &QObject::destroyed, this, [this]() {
+        --m_windows;
+        checkIdle();
+    });
 }
 
 void PaneroImageViewerService::checkIdle()

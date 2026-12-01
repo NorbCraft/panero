@@ -71,6 +71,7 @@ set(krusader_SRCS
     krdebuglogger.cpp
     paneroimport.cpp
     paneroimageviewerservice.cpp
+    paneroviewercontroller.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp
     panerotoolbar.cpp

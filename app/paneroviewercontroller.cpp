@@ -1,0 +1,145 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#include "paneroviewercontroller.h"
+
+#include "FileSystem/filesystem.h"
+#include "FileSystem/paneroslowpaths.h"
+#include "ImageViewer/paneroimageviewer.h"
+#include "ImageViewer/paneroviewersession.h"
+#include "JobMan/jobman.h"
+#include "JobMan/krjob.h"
+#include "JobMan/paneroundo.h"
+#include "Panel/PanelView/krview.h"
+#include "Panel/PanelView/krviewitem.h"
+#include "Panel/listpanel.h"
+#include "Panel/panelfunc.h"
+#include "krglobal.h"
+#include "krusaderview.h"
+#include "panelmanager.h"
+
+#include <KLocalizedString>
+#include <QAction>
+#include <QCoreApplication>
+
+PaneroViewerController *PaneroViewerController::open(const QStringList &paths, int start, ListPanel *source)
+{
+    auto *controller = new PaneroViewerController(paths, start, source);
+    controller->m_window->showViewer();
+    return controller;
+}
+
+PaneroViewerController::PaneroViewerController(const QStringList &paths, int start, ListPanel *source)
+{
+    m_session = new PaneroViewerSession(paths, start, this);
+    m_window = new PaneroImageViewer(m_session);
+    // The window deletes itself when closed and takes the controller with it.
+    setParent(m_window);
+    connect(m_window, &PaneroImageViewer::deleteRequested, this, &PaneroViewerController::deletePhoto);
+    if (source)
+        connectPanel(source);
+    else
+        connectStandalone();
+}
+
+void PaneroViewerController::connectPanel(ListPanel *source)
+{
+    m_source = source;
+    m_folder = source->virtualPath();
+    syncMarksFromPanel();
+    connect(source->view->op(), &KrViewOperator::selectionChanged, this, &PaneroViewerController::syncMarksFromPanel);
+    connect(m_window, &PaneroImageViewer::markChanged, this, &PaneroViewerController::markInPanel);
+    connect(m_window, &PaneroImageViewer::finished, this, &PaneroViewerController::returnToPanel);
+}
+
+void PaneroViewerController::connectStandalone()
+{
+    m_window->enableShowInManager();
+    connect(m_window, &PaneroImageViewer::showInManager, this, &PaneroViewerController::showInManager);
+    auto *undo = PaneroUndo::self();
+    auto *undoAction = new QAction(undo->undoText(), m_window);
+    undoAction->setShortcut(QKeySequence::Undo);
+    undoAction->setEnabled(undo->isUndoAvailable());
+    m_window->addAction(undoAction);
+    connect(undoAction, &QAction::triggered, undo, &PaneroUndo::undo);
+    connect(undo, &PaneroUndo::undoAvailable, undoAction, &QAction::setEnabled);
+}
+
+void PaneroViewerController::syncMarksFromPanel()
+{
+    if (!m_source || !m_source->virtualPath().matches(m_folder, QUrl::StripTrailingSlash))
+        return;
+    QSet<QString> marks;
+    for (const QUrl &selected : m_source->view->selectedUrls())
+        marks.insert(selected.toLocalFile());
+    m_window->setMarkedPhotos(marks);
+}
+
+void PaneroViewerController::markInPanel(const QString &path, bool marked)
+{
+    if (!m_source)
+        return;
+    if (KrViewItem *item = m_source->view->findItemByUrl(QUrl::fromLocalFile(path)))
+        item->setSelected(marked);
+}
+
+void PaneroViewerController::deletePhoto(const QString &path)
+{
+    const QUrl target = QUrl::fromLocalFile(path);
+    const bool trash = !PaneroSlowPaths::isSlowPath(path);
+    // The confirmation runs a nested event loop; the window may close meanwhile.
+    const QPointer<PaneroViewerController> alive(this);
+    const bool confirmed = ListPanelFunc::confirmImageDeletion(m_window, target.fileName(), trash);
+    if (!alive)
+        return;
+    if (!confirmed) {
+        m_window->finishDelete(path, false);
+        return;
+    }
+    // A single photo, independent of the panel's marks and cursor.
+    ListPanelFunc *owner = m_source ? m_source->func : (MAIN_VIEW ? MAIN_VIEW->activePanel()->gui->func : nullptr);
+    KrJob *job = owner ? owner->files()->createDeleteJob({target}, trash) : KrJob::createDeleteJob({target}, trash);
+    const QPointer<PaneroImageViewer> window(m_window);
+    connect(job, &KrJob::terminated, this, [window, path](KrJob *finishedJob) {
+        KJob *result = finishedJob->kioJob();
+        if (window)
+            window->finishDelete(path, result && !result->error());
+    });
+    Q_EMIT jobStarted(job);
+    krJobMan->manageJob(job);
+}
+
+void PaneroViewerController::returnToPanel()
+{
+    if (QCoreApplication::closingDown() || !MAIN_VIEW)
+        return;
+    ListPanel *target = m_source ? m_source.data() : MAIN_VIEW->activePanel()->gui;
+    auto *manager = static_cast<PanelManager *>(target->manager());
+    for (int i = 0; i < manager->tabCount(); ++i) {
+        if (manager->tabAt(i) == target) {
+            MAIN_VIEW->slotSetActiveManager(manager);
+            manager->setActiveTab(i);
+            break;
+        }
+    }
+
+    const QStringList &paths = m_session->paths();
+    if (paths.isEmpty()) {
+        Q_EMIT target->signalStatus(i18n("No photos remain in the viewer."));
+    } else if (!target->virtualPath().matches(m_folder, QUrl::StripTrailingSlash)) {
+        target->func->openUrl(m_folder, QUrl::fromLocalFile(m_session->currentPath()).fileName());
+    } else {
+        // The closest remaining photo in the viewer's order.
+        for (const QString &path : m_session->byDistanceFrom(m_session->current())) {
+            if (KrViewItem *item = target->view->findItemByUrl(QUrl::fromLocalFile(path))) {
+                target->view->setCurrentKrViewItem(item);
+                break;
+            }
+        }
+    }
+    target->slotFocusOnMe();
+    target->view->widget()->setFocus();
+}
