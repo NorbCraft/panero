@@ -79,7 +79,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     viewer=$(photo green)
     xdotool windowfocus "$viewer" key Insert Right >/dev/null
     photo red >/dev/null
-    xdotool mousemove --window "$viewer" 820 15 click 1 >/dev/null
+    xdotool key --clearmodifiers ctrl+Return >/dev/null
     main=$(wait_window --class "^panero$")
     [[ "$(xdotool getwindowpid "$main")" == "$owner" ]]
     sleep .8

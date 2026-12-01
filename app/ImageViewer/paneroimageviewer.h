@@ -8,19 +8,26 @@
 #define PANEROIMAGEVIEWER_H
 
 #include "paneroimagedecoder.h"
+#include "paneroimagesaver.h"
 
 #include <QMainWindow>
 #include <QSet>
 #include <QStringList>
+#include <functional>
 
 class PaneroImageCanvas;
 class PaneroThumbStrip;
+class PaneroImageInfo;
+class PaneroViewerToolbar;
+class PaneroEditorPanel;
 class QAction;
+class QDockWidget;
 class QLabel;
 class QStackedWidget;
 class QToolBar;
 class QToolButton;
 class QTimer;
+class QVBoxLayout;
 
 class PaneroImageViewer : public QMainWindow
 {
@@ -43,6 +50,7 @@ Q_SIGNALS:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void changeEvent(QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
@@ -57,6 +65,21 @@ private:
     void advanceAnimation();
     void toggleMark(int row);
     void updateFileActions();
+    void updateInfo();
+    void choosePhoto(int row);
+    void setupEditor(QVBoxLayout *layout);
+    void beginEdit(bool crop);
+    void endEdit();
+    bool confirmLeave(const std::function<void()> &afterSave);
+    bool editorKeyEvent(QEvent *event);
+    void setBefore(bool before);
+    void inspectSource();
+    void refreshEditor();
+    void startPreview();
+    void setSaving(bool saving);
+    void saveEdit(const std::function<void()> &afterSave = {});
+    void runSave(const PaneroImageSave::Options &options);
+    void finishSave(const PaneroImageSave::Result &result);
 
     QStringList m_paths;
     QSet<QString> m_marked;
@@ -68,15 +91,29 @@ private:
     QStackedWidget *m_pages = nullptr;
     QWidget *m_messagePage = nullptr;
     QLabel *m_message = nullptr;
-    QToolBar *m_toolbar = nullptr;
+    PaneroViewerToolbar *m_toolbar = nullptr;
+    PaneroImageInfo *m_infoPane = nullptr;
+    QToolButton *m_stripToggle = nullptr;
     QToolButton *m_load = nullptr;
     QToolButton *m_exitFullScreen = nullptr;
     QAction *m_previous = nullptr;
     QAction *m_next = nullptr;
-    QAction *m_thumbnails = nullptr;
     QAction *m_mark = nullptr;
     QAction *m_delete = nullptr;
     QAction *m_info = nullptr;
+    QAction *m_view = nullptr;
+    QAction *m_edit = nullptr;
+    QAction *m_crop = nullptr;
+    QAction *m_rotateLeft = nullptr;
+    QAction *m_rotateRight = nullptr;
+    QAction *m_pasteEdit = nullptr;
+    QAction *m_undoEdit = nullptr;
+    QAction *m_redoEdit = nullptr;
+    QAction *m_saveEdit = nullptr;
+    QToolBar *m_editBar = nullptr;
+    QToolButton *m_beforeButton = nullptr;
+    QDockWidget *m_editorDock = nullptr;
+    PaneroEditorPanel *m_editor = nullptr;
     QToolButton *m_previousPage = nullptr;
     QToolButton *m_nextPage = nullptr;
     QLabel *m_pageLabel = nullptr;
@@ -87,9 +124,36 @@ private:
     int m_page = 0;
     QSize m_originalSize;
     QSize m_loadedSize;
+    QImage m_baseImage;
+    QImage m_editedPreview;
+    QSize m_editDisplaySize;
+    qint64 m_openedBytes = -1;
+    QDateTime m_openedModified;
+    bool m_canEdit = false;
+    bool m_editing = false;
+    bool m_before = false;
+    bool m_haveSource = false;
+    bool m_inspecting = false;
+    bool m_saving = false;
+    bool m_previewRunning = false;
+    bool m_replaceFinishing = false;
+    quint64 m_photoRevision = 0;
+    quint64 m_inspectionRevision = 0;
+    quint64 m_previewRevision = 0;
+    quint64 m_renderingRevision = 0;
+    PaneroImageSave::Source m_editSource;
+    PaneroImageSave::Options m_saveOptions;
+    PaneroEditRecipe m_previousEdit;
+    QSize m_previousEditSize;
+    QString m_previousEditName;
+    QFutureWatcher<PaneroImageSave::Source> m_sourceWatcher;
+    QFutureWatcher<QImage> m_previewWatcher;
+    QFutureWatcher<PaneroImageSave::Result> m_saveWatcher;
+    std::function<void()> m_afterSave;
     bool m_waiting = false;
     bool m_allowSlowRead = false;
     bool m_requestedFull = false;
+    bool m_showInfo = false;
 };
 
 #endif // PANEROIMAGEVIEWER_H

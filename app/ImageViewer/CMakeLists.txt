@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 find_package(ZLIB REQUIRED)
-add_library(ImageViewerData STATIC paneroimagedecoder.cpp paneroimagemetadata.cpp paneroapng.cpp)
+add_library(ImageViewerData STATIC paneroimagedecoder.cpp paneroimagemetadata.cpp paneroapng.cpp paneroeditrecipe.cpp paneroimagesaver.cpp)
 target_link_libraries(ImageViewerData
     PUBLIC Qt5::Gui
     PRIVATE Qt5::Concurrent KF5::I18n PaneroSlowPaths PaneroCloudFiles ZLIB::ZLIB
@@ -22,8 +22,9 @@ if(panero_exiv2_target)
     kde_target_enable_exceptions(ImageViewerData PRIVATE)
 endif()
 
-add_library(ImageViewer STATIC paneroimagecanvas.cpp paneroimageviewer.cpp panerothumbstrip.cpp paneroimageinfo.cpp)
-target_link_libraries(ImageViewer PUBLIC Qt5::Widgets ImageViewerData PRIVATE KF5::ConfigCore KF5::I18n Qt5::Concurrent)
+add_library(ImageViewer STATIC paneroimagecanvas.cpp paneroimageviewer.cpp panerothumbstrip.cpp paneroimageinfo.cpp
+    paneroviewertoolbar.cpp paneroeditorpanel.cpp paneroimagevieweredit.cpp)
+target_link_libraries(ImageViewer PUBLIC Qt5::Widgets ImageViewerData PRIVATE KF5::ConfigCore KF5::I18n KF5::KIOWidgets Qt5::Concurrent)
 
 if(UNIX AND NOT APPLE)
     find_package(XCB QUIET COMPONENTS XCB)
@@ -47,5 +48,8 @@ if(BUILD_TESTING)
         ecm_add_test(../../autotests/paneroimagemetadatatest.cpp
             LINK_LIBRARIES Qt5::Test ImageViewerData ${panero_exiv2_target})
         kde_target_enable_exceptions(paneroimagemetadatatest PRIVATE)
+        ecm_add_test(../../autotests/paneroimageedittest.cpp
+            LINK_LIBRARIES Qt5::Test ImageViewerData ${panero_exiv2_target})
+        kde_target_enable_exceptions(paneroimageedittest PRIVATE)
     endif()
 endif()

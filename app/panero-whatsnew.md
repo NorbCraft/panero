@@ -4,6 +4,16 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.3.0-dev.1
+
+- **Edit photos** with exposure, levels, colour, crop, rotation and fixed
+  output sizes. Hold Before to compare with the original.
+- **Save a Copy** keeps the original photo. For RAW, save an XMP recipe or
+  export a JPEG.
+- **Image Properties** follows the current photo in a side pane. The viewer
+  toolbar has its own icon size, label and button options. The photo strip
+  toggle is at the bottom of the window.
+
 ## 0.2.0-dev.1
 
 - **Image Viewer** opens from F3, Enter, double-click or your desktop's

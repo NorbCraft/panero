@@ -1219,3 +1219,27 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   `e7bd4f03afeb27a71ad0312c2a21b0d92096c61b11de2d7e8ceb01eb6a537710`.
   The owner's Zorin review of taskbar switching, Alt+Tab and physical
   touch or trackpad gestures is the next checkpoint before stable 0.2.0.
+
+## 2026-12-01 — Viewer review and editing
+
+- Started D-034 from the Linux development build. The owner's feedback
+  moves the strip control below the photos and makes Info a side pane.
+  The viewer toolbar gets independent appearance and action settings.
+  Continue with the editor milestones in Phase 18.
+- Connected the Tone and Crop & Rotate tabs to a shared 16-bit recipe.
+  Implemented the save dialog, staged output and read-back, local Trash
+  replacement, and XMP sidecar round trips. The editor tests found that Qt
+  dropped embedded ICC data during EXIF quarter-turns. Apply orientation
+  while retaining the profile, then verify the profile after writing.
+- The targeted editor test passed all cases. Running the isolated Linux
+  test suites and desktop tests before building a review package.
+- The Linux host passed 20 CTest suites and the ImageMagick Lanczos
+  comparison. Open With (5), viewer panels (19), Date Taken (3) and
+  Quick View (40) passed against the staged build.
+- The viewer/editor desktop test passed seven checks. It verified the
+  bottom toggle, live Info, Before, rotation with Undo/Redo, copy export,
+  Paste Previous Edit, Trash replacement and persisted toolbar order.
+  Fixed stale previews after replacing a photo and checked that the
+  reloaded pixel dimensions are those of the edit.
+- Started building `0.3.0~dev.1-1` from `feature/0.3.0-image-editor`.
+  The earlier viewer test package stays available for comparison.

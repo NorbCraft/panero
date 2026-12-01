@@ -31,7 +31,7 @@ export XDG_CACHE_HOME="$profile/cache" XDG_RUNTIME_DIR="$profile"
 export XDG_DATA_DIRS="$stage/usr/share:/usr/local/share:/usr/share"
 export PANERO_PLUGIN_DIR
 PANERO_PLUGIN_DIR=$(find "$stage/usr/lib" -type d -path '*/panero/plugins' -print -quit)
-export QT_QPA_PLATFORM=xcb PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW=1
+export QT_QPA_PLATFORM=xcb PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW=1 PANERO_UI_TRACE=1
 unset WAYLAND_DISPLAY SESSION_MANAGER
 
 xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c '
@@ -289,13 +289,15 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     echo "PASS  Permanent deletion on a slow path defaults to Cancel"
     focus "$viewer"
     key i
-    ! xdotool search --onlyvisible --name "^Image Properties$" >/dev/null 2>&1
+    ! rg -q "image properties ready remote.png" "$profile/panero.log"
     key Return
     sleep .5
     key i
-    info=$(wait_window "^Image Properties$")
-    import -window "$info" "$build/imageviewer-properties.png"
-    focus "$info"
-    key Escape
-    echo "PASS  Image Properties opens only after the remote photo is explicitly loaded"
+    for _ in $(seq 1 30); do
+        rg -q "image properties ready remote.png" "$profile/panero.log" && break
+        sleep .15
+    done
+    rg -q "image properties ready remote.png" "$profile/panero.log"
+    import -window "$viewer" "$build/imageviewer-properties.png"
+    echo "PASS  The Info pane reads remote properties only after explicit loading"
 ' bash "$root" "$build" "$profile" "$stage"

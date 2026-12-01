@@ -8,17 +8,19 @@
 #include "paneroimagemetadata.h"
 
 #include <KLocalizedString>
-#include <QDialog>
-#include <QDialogButtonBox>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QFutureWatcher>
 #include <QHeaderView>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
+#include <QScrollArea>
 #include <QStackedWidget>
+#include <QStyle>
 #include <QTabWidget>
 #include <QTreeWidget>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <QtConcurrentRun>
 
@@ -111,7 +113,11 @@ QTabWidget *propertiesTabs(const QString &path, const Properties &properties)
         addField(form, i18n("Created"), locale.toString(properties.created, QLocale::ShortFormat));
     addField(form, i18n("Colour profile"), properties.profileName);
     addField(form, i18n("Colour space"), properties.profileSpace);
-    tabs->addTab(general, i18n("General"));
+    auto *scroll = new QScrollArea;
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setWidget(general);
+    tabs->addTab(scroll, i18n("General"));
 
     if (!properties.exif.isEmpty())
         tabs->addTab(tagTree(properties.exif, true), QStringLiteral("EXIF"));
@@ -130,29 +136,73 @@ QTabWidget *propertiesTabs(const QString &path, const Properties &properties)
 }
 }
 
-void openPaneroImageInfo(const QString &path, bool allowSlowRead, QWidget *parent)
+PaneroImageInfo::PaneroImageInfo(QWidget *parent)
+    : QDockWidget(i18n("Image Properties"), parent)
+    , m_pages(new QStackedWidget(this))
+    , m_message(new QLabel(m_pages))
 {
-    auto *dialog = new QDialog(parent);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setWindowTitle(i18n("Image Properties"));
-    dialog->resize(580, 420);
-    auto *layout = new QVBoxLayout(dialog);
-    auto *pages = new QStackedWidget(dialog);
-    auto *loading = new QLabel(i18n("Reading image properties…"), pages);
-    loading->setAlignment(Qt::AlignCenter);
-    pages->addWidget(loading);
-    layout->addWidget(pages);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
-    layout->addWidget(buttons);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
-
-    auto *watcher = new QFutureWatcher<PaneroImageMetadata::Properties>(dialog);
-    QObject::connect(watcher, &QFutureWatcher<PaneroImageMetadata::Properties>::finished, dialog, [watcher, pages, path]() {
-        auto *tabs = propertiesTabs(path, watcher->result());
-        pages->addWidget(tabs);
-        pages->setCurrentWidget(tabs);
-        watcher->deleteLater();
+    setFeatures(DockWidgetClosable);
+    setAllowedAreas(Qt::RightDockWidgetArea);
+    auto *header = new QWidget(this);
+    auto *headerLayout = new QHBoxLayout(header);
+    headerLayout->setContentsMargins(8, 2, 4, 2);
+    headerLayout->addWidget(new QLabel(i18n("Image Properties"), header), 1);
+    auto *close = new QToolButton(header);
+    close->setAutoRaise(true);
+    close->setIcon(QIcon::fromTheme(QStringLiteral("window-close"), style()->standardIcon(QStyle::SP_TitleBarCloseButton)));
+    close->setToolTip(i18n("Close Image Properties"));
+    close->setAccessibleName(close->toolTip());
+    headerLayout->addWidget(close);
+    connect(close, &QToolButton::clicked, this, &QDockWidget::close);
+    setTitleBarWidget(header);
+    m_message->setAlignment(Qt::AlignCenter);
+    m_message->setWordWrap(true);
+    m_pages->setMinimumWidth(255);
+    m_pages->addWidget(m_message);
+    setWidget(m_pages);
+    connect(&m_reader, &QFutureWatcher<Properties>::finished, this, [this]() {
+        m_reading = false;
+        if (m_readRevision != m_revision) {
+            startRead();
+            return;
+        }
+        m_tabs = propertiesTabs(m_path, m_reader.result());
+        for (int tab = 0; tab < m_tabs->count(); ++tab) {
+            if (m_tabs->tabText(tab) == m_tabName)
+                m_tabs->setCurrentIndex(tab);
+        }
+        m_pages->addWidget(m_tabs);
+        m_pages->setCurrentWidget(m_tabs);
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: image properties ready %s", qPrintable(QFileInfo(m_path).fileName()));
     });
-    watcher->setFuture(QtConcurrent::run([path, allowSlowRead]() { return PaneroImageMetadata::read(path, allowSlowRead); }));
-    dialog->open();
+}
+
+void PaneroImageInfo::setPhoto(const QString &path, bool allowSlowRead)
+{
+    if (path == m_path && allowSlowRead == m_allowSlowRead && (m_tabs || m_reading))
+        return;
+    m_path = path;
+    m_allowSlowRead = allowSlowRead;
+    ++m_revision;
+    m_pages->setCurrentWidget(m_message);
+    if (m_tabs) {
+        m_tabName = m_tabs->tabText(m_tabs->currentIndex());
+        delete m_tabs;
+        m_tabs = nullptr;
+    }
+    m_message->setText(path.isEmpty() ? i18n("Properties appear after the image is loaded.") : i18n("Reading image properties…"));
+    if (!m_reading)
+        startRead();
+}
+
+void PaneroImageInfo::startRead()
+{
+    if (m_path.isEmpty())
+        return;
+    const QString path = m_path;
+    const bool allowSlowRead = m_allowSlowRead;
+    m_readRevision = m_revision;
+    m_reading = true;
+    m_reader.setFuture(QtConcurrent::run([path, allowSlowRead]() { return PaneroImageMetadata::read(path, allowSlowRead); }));
 }

@@ -110,7 +110,10 @@ bool renderFrame(const QByteArray &header, const QByteArray &prefix, const Frame
 void loadPaneroApng(const QString &path, const QSize &bounds, PaneroImageFrame &result)
 {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly) || file.size() > MaxAnimationBytes || !hasAnimation(file) || !file.seek(8))
+    if (!file.open(QIODevice::ReadOnly) || !hasAnimation(file))
+        return;
+    result.canEdit = false;
+    if (file.size() > MaxAnimationBytes || !file.seek(8))
         return;
     const QByteArray chunks = file.read(MaxAnimationBytes);
     QByteArray ihdr;

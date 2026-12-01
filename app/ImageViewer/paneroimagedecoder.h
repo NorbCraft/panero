@@ -8,6 +8,7 @@
 #define PANEROIMAGEDECODER_H
 
 #include <QFutureWatcher>
+#include <QDateTime>
 #include <QImage>
 #include <QObject>
 #include <QVector>
@@ -22,6 +23,9 @@ struct PaneroImageFrame {
     QVector<QPair<QImage, int>> animation;
     int loops = 0;
     int pageCount = 1;
+    bool canEdit = false;
+    qint64 sourceBytes = -1;
+    QDateTime sourceModified;
 };
 
 /**
@@ -36,6 +40,7 @@ class PaneroImageDecoder : public QObject
 public:
     explicit PaneroImageDecoder(QObject *parent = nullptr);
     static bool supportsPath(const QString &path);
+    void forget(const QString &path);
 
     /// Empty bounds request the original resolution and disable prefetch.
     void show(const QString &path, const QSize &bounds,
@@ -43,7 +48,7 @@ public:
 
     /// Derives the display frame from a local file. Call from a worker.
     static PaneroImageFrame decode(const QString &path, const QSize &bounds, bool allowSlowRead = false,
-                                   int page = 0, bool playAnimation = false);
+                                   int page = 0, bool playAnimation = false, bool preserveProfile = false);
 
 Q_SIGNALS:
     void frameReady(const QString &path, const PaneroImageFrame &frame);

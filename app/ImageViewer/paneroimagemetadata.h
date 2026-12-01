@@ -13,6 +13,8 @@
 #include <QString>
 #include <QVector>
 
+struct PaneroEditRecipe;
+
 namespace PaneroImageMetadata
 {
 struct Tag {
@@ -49,6 +51,10 @@ Properties read(const QString &path, bool allowSlowRead = false);
 CaptureTime captureForListing(const QString &path, qint64 size, qint64 modifiedSeconds);
 /// Camera clock ordering ignores the UTC offset. Fractions compare digit by digit.
 int compareCaptureTime(const CaptureTime &left, const CaptureTime &right);
+bool copyForEdit(const QString &original, const QString &output, const QSize &pixels);
+bool writeProfile(const QString &path, const QByteArray &profile);
+bool readRecipe(const QString &path, PaneroEditRecipe &recipe);
+bool writeRecipe(const QString &path, const PaneroEditRecipe &recipe);
 }
 
 Q_DECLARE_METATYPE(PaneroImageMetadata::CaptureTime)

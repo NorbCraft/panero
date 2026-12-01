@@ -199,8 +199,23 @@ full screen or returns to the last photo in its panel.
 Use **Insert** or **Mark** to mark photos for file-manager operations.
 **Delete** acts on the displayed photo. The file manager's **Ctrl+Z**
 restores a photo moved to the Trash. **I** opens Image Properties with
-the metadata available for the photo. To read a remote photo, press
-**Enter** or click **Load image**.
+the metadata available for the photo. The pane follows you as you browse.
+Press **I** again or close the pane when you're finished. To read a remote
+photo, press **Enter** or click **Load image**.
+
+Use **Hide Photo Strip** or **Show Photo Strip** at the bottom of the viewer
+to toggle the thumbnails. **Ctrl+Shift+F** does the same. Right-click the
+viewer toolbar or open its options to choose an icon size and text position.
+**Configure Toolbar** lets you show, hide and reorder the buttons.
+
+**E** opens the Tone editor and **C** opens Crop & Rotate. Both use the same
+Undo and Redo history. Hold **Before** or **\** to see the original. Use
+**Ctrl+S** to save. Save a Copy is the default for ordinary photos. Where
+Replace Original is offered, the original goes to the Trash. For RAW,
+Save RAW Edit keeps the adjustments in an XMP sidecar, and Export JPEG
+writes a new photo. **Paste Previous Edit** applies the last saved recipe
+from this viewer window to a different photo. Unsaved changes prompt you
+to save, discard, or stay when you leave editing.
 
 Choose **Panero Image Viewer** from another application's **Open With**
 menu. Opening one local image lets you browse its folder by name. Opening

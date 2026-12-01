@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Panero contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+stage="${PANERO_TEST_STAGE:-$root/build/stage}"
+profile=$(mktemp -d /tmp/panero-image-edit.XXXXXX)
+trap 'rm -rf "$profile"' EXIT
+PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
+mkdir -p "$profile"/{photos,cache,data,run}
+chmod 700 "$profile/run"
+convert -size 120x80 gradient:red-blue "$profile/photos/first.png"
+convert -size 100x60 gradient:yellow-green "$profile/photos/second.png"
+sha256sum "$profile"/photos/*.png >"$profile/original.sha256"
+
+export HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data"
+export XDG_CACHE_HOME="$profile/cache" XDG_RUNTIME_DIR="$profile/run"
+export XDG_DATA_DIRS="$stage/usr/share:/usr/local/share:/usr/share"
+export PANERO_PLUGIN_DIR
+PANERO_PLUGIN_DIR=$(find "$stage/usr/lib" -type d -path '*/panero/plugins' -print -quit)
+export QT_QPA_PLATFORM=xcb PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW=1 PANERO_UI_TRACE=1
+unset WAYLAND_DISPLAY SESSION_MANAGER
+
+xvfb-run -a -s '-screen 0 1450x1000x24' dbus-run-session -- bash -euo pipefail -s -- \
+    "$stage/usr/bin/panero" "$profile" "$root/build" <<'X11'
+bin=$1; profile=$2; shots=$3
+"$bin" --image-viewer "$profile/photos/first.png" "$profile/photos/second.png" >"$profile/app.log" 2>&1 &
+owner=$!
+cleanup() {
+    status=$?
+    kill "$owner" 2>/dev/null || true
+    wait "$owner" 2>/dev/null || true
+    if [[ $status != 0 ]]; then
+        tail -14 "$profile/app.log" >&2
+        rg -A5 '^\[Image Viewer' "$profile/config/panerorc" >&2 || true
+    fi
+}
+trap cleanup EXIT
+key() { xdotool key --clearmodifiers "$@"; sleep .2; }
+wait_window() {
+    for _ in {1..50}; do
+        window=$(xdotool search --onlyvisible --name "$1" 2>/dev/null | tail -1 || true)
+        if [[ -n $window ]]; then printf '%s\n' "$window"; return; fi
+        sleep .15
+    done
+    printf 'FAIL  No window matched %s\n' "$1" >&2
+    return 1
+}
+wait_log() {
+    for _ in {1..50}; do
+        if rg -q "$1" "$profile/app.log"; then return; fi
+        sleep .12
+    done
+    printf 'FAIL  Missing trace %s\n' "$1" >&2
+    return 1
+}
+
+viewer=$(wait_window '^first\.png .*Panero Image Viewer$')
+xdotool windowfocus "$viewer"
+wait_log 'decoded png'
+key ctrl+shift+f
+rg -q '^Show Thumbnails=false$' "$profile/config/panerorc"
+key ctrl+shift+f
+rg -q '^Show Thumbnails=true$' "$profile/config/panerorc"
+echo 'PASS  The bottom photo strip toggles and remembers its visibility'
+
+key i
+wait_log 'image properties ready first.png'
+key Right
+wait_window '^second\.png .*Panero Image Viewer$' >/dev/null
+wait_log 'image properties ready second.png'
+import -window "$viewer" "$shots/imageviewer-info-pane.png"
+key i Left
+wait_window '^first\.png .*Panero Image Viewer$' >/dev/null
+echo 'PASS  Info stays open while browsing and follows the selected photo'
+
+key ctrl+bracketright
+sleep .4
+import -window "$viewer" "$shots/imageviewer-editor.png"
+xdotool keydown backslash
+sleep .25
+import -window "$viewer" "$profile/before.png"
+xdotool keyup backslash
+sleep .25
+import -window "$viewer" "$profile/after.png"
+[[ "$(compare -metric AE "$profile/before.png" "$profile/after.png" null: 2>&1 || true)" != 0 ]]
+echo 'PASS  Holding Before and releasing it changes the displayed photo'
+key Escape
+prompt=$(wait_window '^Unsaved Edits$')
+xdotool windowfocus "$prompt"
+key Escape
+xdotool windowfocus "$viewer"
+key ctrl+z ctrl+shift+z ctrl+s
+save=$(wait_window '^Save Edited Photo$')
+xdotool windowfocus "$save"
+key Return
+wait_log 'image edit saved first-edited.jpg'
+[[ "$(identify -format '%wx%h' "$profile/photos/first-edited.jpg")" == 80x120 ]]
+sha256sum -c "$profile/original.sha256" >/dev/null
+echo 'PASS  Rotate, undo and redo save a copy while leaving both originals byte-identical'
+
+xdotool windowfocus "$viewer"
+key Escape Right
+wait_window '^second\.png .*Panero Image Viewer$' >/dev/null
+key e
+sleep .35
+key ctrl+shift+v ctrl+s
+save=$(wait_window '^Save Edited Photo$')
+xdotool windowfocus "$save"
+key Return
+wait_log 'image edit saved second-edited.jpg'
+[[ "$(identify -format '%wx%h' "$profile/photos/second-edited.jpg")" == 60x100 ]]
+echo 'PASS  Paste Previous Edit applies the saved recipe to a different photo'
+
+xdotool windowfocus "$viewer"
+key Escape ctrl+bracketright
+sleep .2
+key ctrl+s
+save=$(wait_window '^Save Edited Photo$')
+xdotool windowfocus "$save"
+key Home Down Return
+wait_log 'image edit saved second.png'
+wait_log 'image viewer decoded png 60x100'
+[[ "$(identify -format '%wx%h' "$profile/photos/second.png")" == 60x100 ]]
+old_checksum=$(sed -n '2s/ .*//p' "$profile/original.sha256")
+trashed=$(find "$XDG_DATA_HOME/Trash/files" -type f -name second.png -print -quit)
+[[ "$(sha256sum "$trashed" | cut -d' ' -f1)" == "$old_checksum" ]]
+echo 'PASS  Replace Original installs the edit and keeps the original in the private Trash'
+
+xdotool windowfocus "$viewer"
+xdotool mousemove --window "$viewer" 25 36 click 1
+sleep .2
+key Down Down Down Return
+config=$(wait_window '^Configure Image Viewer Toolbar$')
+xdotool windowfocus "$config"
+import -window "$config" "$shots/imageviewer-toolbar-options.png"
+eval "$(xdotool getwindowgeometry --shell "$config")"
+key space
+xdotool mousemove --window "$config" 142 "$((HEIGHT - 61))" click 1
+key Return
+rg -q '^Hidden=previous$' "$profile/config/panerorc"
+rg -q '^Order=next,previous,' "$profile/config/panerorc"
+echo 'PASS  Viewer toolbar button visibility and order are saved'
+
+xdotool windowfocus "$viewer"
+key Escape
+for _ in {1..40}; do
+    kill -0 "$owner" 2>/dev/null || break
+    sleep .12
+done
+! kill -0 "$owner" 2>/dev/null
+wait "$owner"
+X11

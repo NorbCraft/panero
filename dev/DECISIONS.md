@@ -645,3 +645,14 @@ Decisions:
   app and clear its active profile so the owner can test the first-run
   setup. Preserve user files and archive the profile privately so cached
   cloud content can be recovered. Photo-viewer work has its own next prompt.
+
+## D-034 — Image viewer review and editor (2026-12-01, owner)
+
+- Move the photo thumbnail strip toggle to the bottom of the viewer, with
+  explicit Show and Hide labels. Keep Info in a closable side pane that
+  follows the current photo while open.
+- Give the viewer toolbar its own icon-size, label and action-order options.
+  Fit scales the photo inside the window. Full Screen changes the window;
+  give them different symbols.
+- Continue with the editor in D-023. Use ACDSee's documented Filmstrip and
+  Properties pane behavior as interaction references within Panero's design.

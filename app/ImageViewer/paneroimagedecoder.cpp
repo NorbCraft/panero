@@ -14,6 +14,7 @@
 #include <QColorSpace>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QTransform>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -122,6 +123,13 @@ bool PaneroImageDecoder::Request::operator==(const Request &other) const
     return path == other.path && bounds == other.bounds && allowSlowRead == other.allowSlowRead && page == other.page;
 }
 
+void PaneroImageDecoder::forget(const QString &path)
+{
+    m_cache.erase(std::remove_if(m_cache.begin(), m_cache.end(), [&path](const CachedFrame &entry) {
+        return entry.request.path == path;
+    }), m_cache.end());
+}
+
 void PaneroImageDecoder::show(const QString &path, const QSize &bounds, const QString &next,
                              const QString &previous, bool allowSlowRead, int page)
 {
@@ -175,7 +183,7 @@ void PaneroImageDecoder::cacheFrame(const Request &request, const PaneroImageFra
 }
 
 PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bounds, bool allowSlowRead,
-                                          int page, bool playAnimation)
+                                          int page, bool playAnimation, bool preserveProfile)
 {
     if (path.isEmpty())
         return errorFrame(i18n("No image selected."));
@@ -199,10 +207,18 @@ PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bo
         return errorFrame(i18n("This image is too large to decode safely."), PaneroImageFrame::Status::TooLarge);
 
     PaneroImageFrame frame;
+    const QFileInfo original(path);
+    frame.sourceBytes = original.size();
+    frame.sourceModified = original.lastModified();
     frame.pageCount = pageCount;
-    reader.setAutoTransform(true);
+    frame.canEdit = pageCount == 1 && QFileInfo(path).suffix().compare(QStringLiteral("apng"), Qt::CaseInsensitive) != 0
+        && (!reader.supportsAnimation() || reader.imageCount() == 1);
+    // Qt 5's automatic quarter-turn can drop the image's colour space.
+    // Keep the embedded profile with the oriented pixels for preview and export.
+    reader.setAutoTransform(false);
+    const auto orientation = reader.transformation();
     frame.originalSize = sourceSize;
-    const bool swapsAxes = reader.transformation() & QImageIOHandler::TransformationRotate90;
+    const bool swapsAxes = orientation & QImageIOHandler::TransformationRotate90;
     if (swapsAxes)
         frame.originalSize.transpose();
 
@@ -219,12 +235,23 @@ PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bo
 
     if (!reader.read(&frame.image))
         return errorFrame(reader.errorString());
-    frame.image = displayFrame(std::move(frame.image), bounds);
+    if (orientation != QImageIOHandler::TransformationNone) {
+        const auto colorSpace = frame.image.colorSpace();
+        const auto rotate = QTransform().rotate(swapsAxes ? 90 : 0);
+        const auto mirror = QTransform::fromScale(orientation & QImageIOHandler::TransformationMirror ? -1 : 1,
+                                                  orientation & QImageIOHandler::TransformationFlip ? -1 : 1);
+        frame.image = frame.image.transformed(mirror * rotate);
+        frame.image.setColorSpace(colorSpace);
+    }
+    if (!preserveProfile)
+        frame.image = displayFrame(std::move(frame.image), bounds);
     if (playAnimation && !bounds.isEmpty()) {
         if (reader.supportsAnimation())
             readAnimation(reader, bounds, frame);
         else if (format == QByteArrayLiteral("png"))
             loadPaneroApng(path, bounds, frame);
+        if (!frame.animation.isEmpty())
+            frame.canEdit = false;
     }
     frame.status = PaneroImageFrame::Status::Ready;
     return frame;

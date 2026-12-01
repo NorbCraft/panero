@@ -5,6 +5,7 @@
 */
 
 #include "paneroimagemetadata.h"
+#include "paneroeditrecipe.h"
 
 #include "../FileSystem/panerocloudfiles.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -13,11 +14,17 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QMutex>
+#include <QSaveFile>
 #include <QtEndian>
+
+#include <utility>
 
 #ifdef PANERO_HAVE_EXIV2
 #include <exiv2/exiv2.hpp>
+#include <exiv2/xmpsidecar.hpp>
 #endif
 
 namespace PaneroImageMetadata
@@ -42,6 +49,25 @@ bool isSlow(const QString &path)
 }
 
 #ifdef PANERO_HAVE_EXIV2
+void initializeExiv2()
+{
+    static const bool initialized = []() {
+        static QMutex xmpLock;
+        const bool ok = Exiv2::XmpParser::initialize([](void *data, bool lock) {
+            auto *mutex = static_cast<QMutex *>(data);
+            if (lock)
+                mutex->lock();
+            else
+                mutex->unlock();
+        }, &xmpLock);
+#if !EXIV2_TEST_VERSION(0, 28, 0)
+        Exiv2::enableBMFF(true);
+#endif
+        return ok;
+    }();
+    Q_UNUSED(initialized);
+}
+
 quint32 readU32(const QByteArray &profile, int at)
 {
     return qFromBigEndian<quint32>(profile.constData() + at);
@@ -128,11 +154,7 @@ QVector<Tag> tags(const Data &data, const Exiv2::ExifData *exif = nullptr)
 
 void readExiv2(const QString &path, Properties &result)
 {
-    // Exiv2 0.27 requires opt-in to BMFF for HEIF/CR3.
-#if !EXIV2_TEST_VERSION(0, 28, 0)
-    static const bool bmffEnabled = Exiv2::enableBMFF(true);
-    Q_UNUSED(bmffEnabled);
-#endif
+    initializeExiv2();
     try {
         auto image = Exiv2::ImageFactory::open(QFile::encodeName(path).toStdString());
         if (!image.get())
@@ -144,10 +166,11 @@ void readExiv2(const QString &path, Properties &result)
         result.iptc = tags(image->iptcData());
         result.xmp = tags(image->xmpData());
         if (image->iccProfileDefined()) {
-            const auto *data = image->iccProfile();
 #if EXIV2_TEST_VERSION(0, 28, 0)
-            const QByteArray profile(reinterpret_cast<const char *>(data->c_data()), int(data->size()));
+            const auto &data = image->iccProfile();
+            const QByteArray profile(data.c_str(), int(data.size()));
 #else
+            const auto *data = image->iccProfile();
             const QByteArray profile(reinterpret_cast<const char *>(data->pData_), int(data->size_));
 #endif
             result.hasProfile = profile.size() >= 128;
@@ -214,5 +237,212 @@ int compareCaptureTime(const CaptureTime &left, const CaptureTime &right)
     if (left.clockTime != right.clockTime)
         return left.clockTime < right.clockTime ? -1 : 1;
     return QString::compare(left.fraction, right.fraction, Qt::CaseSensitive);
+}
+
+bool copyForEdit(const QString &original, const QString &output, const QSize &pixels)
+{
+#ifdef PANERO_HAVE_EXIV2
+    try {
+        initializeExiv2();
+        auto source = Exiv2::ImageFactory::open(QFile::encodeName(original).toStdString());
+        if (!source.get())
+            return true; // Qt-only format with no Exiv2 metadata.
+        auto target = Exiv2::ImageFactory::open(QFile::encodeName(output).toStdString());
+        if (!target.get())
+            return false;
+        source->readMetadata();
+        target->readMetadata();
+        if (!source->exifData().empty() && (target->checkMode(Exiv2::mdExif) & Exiv2::amWrite)) {
+            auto exif = target->exifData();
+            const QStringList storageTags{
+                QStringLiteral("NewSubfileType"), QStringLiteral("SubfileType"), QStringLiteral("BitsPerSample"),
+                QStringLiteral("Compression"), QStringLiteral("PhotometricInterpretation"), QStringLiteral("StripOffsets"),
+                QStringLiteral("SamplesPerPixel"), QStringLiteral("RowsPerStrip"), QStringLiteral("StripByteCounts"),
+                QStringLiteral("PlanarConfiguration"), QStringLiteral("TileWidth"), QStringLiteral("TileLength"),
+                QStringLiteral("TileOffsets"), QStringLiteral("TileByteCounts"), QStringLiteral("SubIFDs"),
+                QStringLiteral("JPEGInterchangeFormat"), QStringLiteral("JPEGInterchangeFormatLength"), QStringLiteral("ImageWidth"),
+                QStringLiteral("ImageLength"), QStringLiteral("SampleFormat"), QStringLiteral("ExtraSamples"),
+                QStringLiteral("Predictor"), QStringLiteral("FillOrder"), QStringLiteral("YCbCrSubSampling")
+            };
+            for (const auto &tag : source->exifData()) {
+                const auto group = tag.groupName();
+                if (group == "Thumbnail" || group.find("SubImage") == 0 ||
+                    (group == "Image" && storageTags.contains(QString::fromStdString(tag.tagName()))))
+                    continue;
+                exif[tag.key()].setValue(&tag.value());
+            }
+            exif["Exif.Image.Orientation"] = uint16_t(1);
+            exif["Exif.Photo.PixelXDimension"] = uint32_t(pixels.width());
+            exif["Exif.Photo.PixelYDimension"] = uint32_t(pixels.height());
+            target->setExifData(exif);
+        } else if (!source->exifData().empty()) {
+            return false;
+        }
+        if (!source->iptcData().empty()) {
+            if (!(target->checkMode(Exiv2::mdIptc) & Exiv2::amWrite))
+                return false;
+            target->setIptcData(source->iptcData());
+        }
+        if (!source->xmpData().empty()) {
+            if (!(target->checkMode(Exiv2::mdXmp) & Exiv2::amWrite))
+                return false;
+            auto xmp = source->xmpData();
+            for (const auto *key : {"Xmp.tiff.Orientation", "Xmp.tiff.ImageWidth", "Xmp.tiff.ImageLength",
+                                    "Xmp.exif.PixelXDimension", "Xmp.exif.PixelYDimension"}) {
+                auto tag = xmp.findKey(Exiv2::XmpKey(key));
+                if (tag != xmp.end()) {
+                    const auto name = QString::fromLatin1(key);
+                    *tag = name.endsWith(QStringLiteral("Orientation")) ? "1" :
+                        QByteArray::number(name.endsWith(QStringLiteral("Width")) || name.endsWith(QStringLiteral("XDimension"))
+                                           ? pixels.width() : pixels.height()).toStdString();
+                }
+            }
+            target->setXmpData(xmp);
+        }
+        target->writeMetadata();
+        return true;
+    } catch (const std::exception &) {
+        return false;
+    }
+#else
+    Q_UNUSED(original);
+    Q_UNUSED(output);
+    Q_UNUSED(pixels);
+    return false;
+#endif
+}
+
+bool writeProfile(const QString &path, const QByteArray &profile)
+{
+#ifdef PANERO_HAVE_EXIV2
+    try {
+        initializeExiv2();
+        auto image = Exiv2::ImageFactory::open(QFile::encodeName(path).toStdString());
+        if (!image.get())
+            return false;
+        image->readMetadata();
+        Exiv2::DataBuf buffer(reinterpret_cast<const Exiv2::byte *>(profile.constData()), profile.size());
+#if EXIV2_TEST_VERSION(0, 28, 0)
+        image->setIccProfile(std::move(buffer));
+#else
+        image->setIccProfile(buffer);
+#endif
+        image->writeMetadata();
+        return true;
+    } catch (const std::exception &) {
+        return false;
+    }
+#else
+    Q_UNUSED(path);
+    Q_UNUSED(profile);
+    return false;
+#endif
+}
+
+#ifdef PANERO_HAVE_EXIV2
+namespace
+{
+const char recipeKey[] = "Xmp.panero.Recipe";
+
+void registerRecipeNamespace()
+{
+    static const bool registered = []() {
+        initializeExiv2();
+        Exiv2::XmpProperties::registerNs("https://github.com/NorbCraft/panero/ns/edit/1.0/", "panero");
+        return true;
+    }();
+    Q_UNUSED(registered);
+}
+
+bool readXmp(const QString &path, Exiv2::XmpData &data)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 4 * 1024 * 1024)
+        return false;
+    return Exiv2::XmpParser::decode(data, file.readAll().toStdString()) == 0;
+}
+}
+#endif
+
+bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
+{
+#ifdef PANERO_HAVE_EXIV2
+    try {
+        registerRecipeNamespace();
+        Exiv2::XmpData data;
+        if (!readXmp(path, data))
+            return false;
+        const auto item = data.findKey(Exiv2::XmpKey(recipeKey));
+        if (item == data.end())
+            return false;
+        const auto values = QJsonDocument::fromJson(QByteArray::fromStdString(item->toString())).array();
+        if (values.size() != 20 || values.at(0).toInt() != 1)
+            return false;
+        auto number = [&values](int index, int low, int high) {
+            return qBound(low, values.at(index).toInt(), high);
+        };
+        PaneroEditRecipe decoded;
+        decoded.tone.exposure = number(1, -40, 40);
+        decoded.tone.contrast = number(2, -100, 100);
+        decoded.tone.saturation = number(3, -100, 100);
+        decoded.tone.warmth = number(4, -100, 100);
+        decoded.tone.tint = number(5, -100, 100);
+        decoded.tone.black = number(6, 0, 98);
+        decoded.tone.midtone = number(7, decoded.tone.black + 1, 99);
+        decoded.tone.white = number(8, decoded.tone.midtone + 1, 100);
+        decoded.turns = number(9, 0, 3);
+        decoded.flipHorizontal = values.at(10).toBool();
+        decoded.flipVertical = values.at(11).toBool();
+        decoded.straighten = number(12, -150, 150);
+        decoded.crop = QRectF(values.at(13).toDouble(), values.at(14).toDouble(),
+                             values.at(15).toDouble(), values.at(16).toDouble());
+        decoded.crop &= QRectF(0, 0, 1, 1);
+        if (decoded.crop.isEmpty())
+            return false;
+        const QSize fixed(values.at(17).toInt(), values.at(18).toInt());
+        if (PaneroImageOps::validSize(fixed))
+            decoded.fixedPixels = fixed;
+        decoded.dpi = number(19, 0, 2400);
+        recipe = decoded;
+        return true;
+    } catch (const std::exception &) {
+        return false;
+    }
+#else
+    Q_UNUSED(path);
+    Q_UNUSED(recipe);
+    return false;
+#endif
+}
+
+bool writeRecipe(const QString &path, const PaneroEditRecipe &recipe)
+{
+#ifdef PANERO_HAVE_EXIV2
+    try {
+        registerRecipeNamespace();
+        Exiv2::XmpData data;
+        if (QFileInfo::exists(path) && !readXmp(path, data))
+            return false;
+        const QJsonArray values{1, recipe.tone.exposure, recipe.tone.contrast, recipe.tone.saturation,
+                               recipe.tone.warmth, recipe.tone.tint, recipe.tone.black, recipe.tone.midtone,
+                               recipe.tone.white, recipe.turns, recipe.flipHorizontal, recipe.flipVertical, recipe.straighten,
+                               recipe.crop.x(), recipe.crop.y(), recipe.crop.width(), recipe.crop.height(),
+                               recipe.fixedPixels.width(), recipe.fixedPixels.height(), recipe.dpi};
+        data[recipeKey] = QJsonDocument(values).toJson(QJsonDocument::Compact).toStdString();
+        std::string encoded;
+        if (Exiv2::XmpParser::encode(encoded, data) != 0)
+            return false;
+        QSaveFile output(path);
+        if (!output.open(QIODevice::WriteOnly) || output.write(encoded.data(), qint64(encoded.size())) != qint64(encoded.size()))
+            return false;
+        return output.commit();
+    } catch (const std::exception &) {
+        return false;
+    }
+#else
+    Q_UNUSED(path);
+    Q_UNUSED(recipe);
+    return false;
+#endif
 }
 }

@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.0-dev.1" date="2026-12-01" type="development">
+      <description>
+        <p>Photo editing with tone, crop, rotate and fixed sizing, plus a configurable viewer toolbar and a persistent properties pane.</p>
+      </description>
+    </release>
     <release version="0.2.0-dev.1" date="2026-12-01" type="development">
       <description>
         <p>Separate image viewer with marking, Trash, image properties, Date Taken sorting and desktop Open With.</p>

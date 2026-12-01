@@ -5,8 +5,9 @@ affiliated with or endorsed by KDE or the Krusader maintainers.
 
 If you are an agent (or a human) picking this work up, read in this order:
 
-0. **Current work: `dev/handoff/IMAGE-VIEWER-START.md`** — implement the 0.2.0
-   viewer from the released 0.1.2 baseline. See Phase 18 in `dev/PLAN.md`.
+0. **Current work: `dev/handoff/IMAGE-VIEWER-START.md`** — viewer feedback
+   and the 0.3.0 editor on `feature/0.3.0-image-editor`. See Phase 18 in
+   `dev/PLAN.md`.
 
 1. `dev/handoff/PANERO_AGENT_PROMPT.md` — the authoritative requirements
    (plus `dev/handoff/START-HERE.md` and `dev/handoff/references/`).

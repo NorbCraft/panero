@@ -71,7 +71,8 @@ them even where your usual style differs.
   **ask the owner** (keep working on what is clear); record answers in
   `dev/DECISIONS.md` and the plan's open questions.
 - **Small, reviewable commits** with clear messages (what and why), pushed to
-  `feature/0.2.0-image-viewer` (Date Taken: `feature/date-taken`). Do not merge
+  `feature/0.2.0-image-viewer` for the viewer and `feature/0.3.0-image-editor`
+  for the editor (Date Taken: `feature/date-taken`). Do not merge
   into `main`, tag or publish releases unless the owner asks.
 - **Do not rewrite or reformat unrelated code.** Krusader's code is kept
   close to upstream; when you change it, keep the change minimal and mark it
@@ -158,7 +159,7 @@ dev/scripts/test-deb.sh --deb /tmp/panero-deb/panero_*.deb
 - Test window programs under **Xvfb with `QT_QPA_PLATFORM=xcb`** like the
   existing scripts; the owner's desktop is **Wayland**, so also check the
   taskbar identity in a headless GNOME Shell (plan section 10.5 / 13).
-- CI: pushing to `feature/0.2.0-image-viewer` runs `ci.yml` (Linux). Pull requests
+- CI: pushing a `feature/` branch runs `ci.yml` (Linux). Pull requests
   to `main` also run `windows.yml`. Use `[skip ci]` in commit messages that
   only change documents.
 - Windows locally: `dev/windows/README.md` (MSYS2 UCRT64). An optional
@@ -168,10 +169,11 @@ dev/scripts/test-deb.sh --deb /tmp/panero-deb/panero_*.deb
 
 ## 5. How to resume
 
-1. Use `feature/0.2.0-image-viewer`, which starts from released 0.1.2 and
-   includes the foundation from `feature/image-viewer`.
+1. Use `feature/0.3.0-image-editor` for the D-034 viewer feedback and editor.
+   It starts from `feature/0.2.0-image-viewer`, which incorporates the
+   foundation from `feature/image-viewer` on released 0.1.2.
 2. Read Phase 18 in `dev/PLAN.md` and the latest entries in `dev/LOG.md` for
    the completed checks and the development package version.
-3. Use the development package for the owner's Zorin review of the viewer
-   taskbar entry, Alt+Tab and physical gestures. The owner decides when to
-   publish stable 0.2.0.
+3. Use the development package for the owner's Zorin review of the editor,
+   viewer taskbar entry, Alt+Tab and physical gestures. The owner decides
+   when to publish a stable release.

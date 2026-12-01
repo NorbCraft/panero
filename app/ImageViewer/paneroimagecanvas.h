@@ -10,6 +10,7 @@
 #include <QAbstractScrollArea>
 #include <QImage>
 #include <QPoint>
+#include <QRectF>
 
 class QBuffer;
 class QMovie;
@@ -35,11 +36,14 @@ public:
     void zoomBy(double factor);
     void setFit();
     void setActualSize();
+    void setWheelMode(WheelMode mode) { m_wheelMode = mode; }
+    void setCrop(const QRectF &rect, bool grid, double ratio);
 
 signals:
     void zoomChanged();
     void browseRequested(int step);
     void closeRequested();
+    void cropMoved(const QRectF &rect, bool committed);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -72,7 +76,14 @@ private:
     QPoint m_touchScroll;
     QPoint m_scrollGesture;
     bool m_gestureBrowsed = false;
-    const WheelMode m_wheelMode;
+    WheelMode m_wheelMode;
+    QRectF m_crop;
+    QRectF m_cropStart;
+    QPointF m_cropOrigin;
+    Qt::Edges m_cropEdges;
+    double m_cropRatio = 0;
+    bool m_cropDrag = false;
+    bool m_cropGrid = false;
 };
 
 #endif // PANEROIMAGECANVAS_H

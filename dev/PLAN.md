@@ -423,11 +423,12 @@ a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
       3c882dd80, release run 45587307079 (Windows GUI job re-run once: a
       Quick View timing flake, the test now waits up to 6 s).
 
-## Phase 18 — Panero Image Viewer (D-023; branch feature/0.2.0-image-viewer)
+## Phase 18 — Panero Image Viewer and Editor (D-023, D-034)
 
 Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
 `dev/handoff/IMAGE-VIEWER-START.md`. Release 0.2.0 = M0–M3 + M8 + M9a;
-0.3.0 = M4–M7 + M9b.
+0.3.0 = M4–M7 + M9b. The editor review build starts on
+`feature/0.3.0-image-editor` from the 0.2.0 viewer review branch.
 
 - [x] Plan, decisions (D-023), references and start guide on the branch.
 - [x] Start a new branch at the released 0.1.2 main and integrate the
@@ -447,11 +448,15 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
       multiple-file, and running-instance opens plus Show in Panero.
 - [x] Build and test `0.2.0~dev.1-1` on Linux. All 124 Ubuntu package checks
       and 130 desktop regression checks passed. The package is in `~/Downloads`.
-- [ ] M4 Editor: Tone.
-- [ ] M5 Crop & Rotate (M5b Fixed Size with upscaling).
-- [ ] M6 Save (staged, Replace via Trash, RAW sidecar, HEIC as JPEG).
-- [ ] M7 Paste Previous Edit.
-- [ ] M9b Packaging; release 0.3.0.
+- [x] D-034 viewer review: bottom thumbnail strip toggle, persistent Info pane,
+      distinct zoom/full-screen icons and a configurable viewer toolbar.
+- [x] M4 Editor: Tone and Before comparison.
+- [x] M5 Crop & Rotate (M5b Fixed Size with upscaling).
+- [~] M6 Save (staged, Replace via Trash, RAW sidecar, HEIC as JPEG).
+      Local copy and Trash replacement verified. Confirm RAW and HEIC export
+      with the development package. A full-filesystem fault test remains.
+- [x] M7 Paste Previous Edit.
+- [~] M9b Build `0.3.0~dev.1-1` for Linux review. Stable release awaits owner approval.
 - [ ] M10 Photo view.
 
 ## Phase 19 — Panero 0.1.1 (D-024; Linux only; branch feature/0.1.1)

@@ -10,6 +10,7 @@
 #include <QKeyEvent>
 #include <QMovie>
 #include <QPainter>
+#include <QPainterPath>
 #include <QScrollBar>
 #include <QTouchEvent>
 #include <QWheelEvent>
@@ -180,6 +181,37 @@ void PaneroImageCanvas::paintEvent(QPaintEvent *)
     }
     p.setRenderHint(QPainter::SmoothPixmapTransform, displayScale() < 2.0);
     p.drawImage(target, m_image);
+    if (m_crop.isEmpty())
+        return;
+    const QRectF box(target.x() + m_crop.x() * target.width(), target.y() + m_crop.y() * target.height(),
+                     m_crop.width() * target.width(), m_crop.height() * target.height());
+    QPainterPath shaded;
+    shaded.addRect(target);
+    shaded.addRect(box);
+    p.fillPath(shaded, QColor(0, 0, 0, 140));
+    p.setPen(QPen(Qt::white, 1));
+    p.drawRect(box);
+    if (m_cropGrid) {
+        for (int third = 1; third <= 2; ++third) {
+            const double x = box.left() + box.width() * third / 3;
+            const double y = box.top() + box.height() * third / 3;
+            p.drawLine(QPointF(x, box.top()), QPointF(x, box.bottom()));
+            p.drawLine(QPointF(box.left(), y), QPointF(box.right(), y));
+        }
+    }
+    for (const QPointF &corner : {box.topLeft(), box.topRight(), box.bottomLeft(), box.bottomRight()}) {
+        p.fillRect(QRectF(corner - QPointF(4, 4), QSizeF(8, 8)), Qt::white);
+    }
+}
+
+void PaneroImageCanvas::setCrop(const QRectF &rect, bool grid, double ratio)
+{
+    m_crop = rect;
+    m_cropGrid = grid;
+    m_cropRatio = ratio;
+    if (rect.isEmpty())
+        m_cropDrag = false;
+    viewport()->update();
 }
 
 void PaneroImageCanvas::resizeEvent(QResizeEvent *event)
@@ -293,6 +325,23 @@ void PaneroImageCanvas::keyPressEvent(QKeyEvent *event)
 void PaneroImageCanvas::mousePressEvent(QMouseEvent *event)
 {
     setFocus(Qt::MouseFocusReason);
+    if (!m_crop.isEmpty() && event->button() == Qt::LeftButton) {
+        const QRectF target = imageRect();
+        const QPointF cursor = event->localPos() - target.topLeft();
+        m_cropOrigin = QPointF(cursor.x() / target.width(), cursor.y() / target.height());
+        m_cropStart = m_crop;
+        m_cropEdges = {};
+        if (qAbs(m_cropOrigin.x() - m_crop.left()) * target.width() < 12)
+            m_cropEdges |= Qt::LeftEdge;
+        else if (qAbs(m_cropOrigin.x() - m_crop.right()) * target.width() < 12)
+            m_cropEdges |= Qt::RightEdge;
+        if (qAbs(m_cropOrigin.y() - m_crop.top()) * target.height() < 12)
+            m_cropEdges |= Qt::TopEdge;
+        else if (qAbs(m_cropOrigin.y() - m_crop.bottom()) * target.height() < 12)
+            m_cropEdges |= Qt::BottomEdge;
+        m_cropDrag = m_crop.contains(m_cropOrigin) || m_cropEdges != Qt::Edges();
+        return;
+    }
     if (event->button() == Qt::LeftButton) {
         m_dragging = true;
         m_dragStart = event->pos();
@@ -303,6 +352,42 @@ void PaneroImageCanvas::mousePressEvent(QMouseEvent *event)
 
 void PaneroImageCanvas::mouseMoveEvent(QMouseEvent *event)
 {
+    if (m_cropDrag) {
+        const auto target = imageRect();
+        const auto cursor = event->localPos() - target.topLeft();
+        const QPointF delta = QPointF(cursor.x() / target.width(), cursor.y() / target.height()) - m_cropOrigin;
+        auto rect = m_cropStart;
+        const double minWidth = qMin(0.02, rect.width());
+        const double minHeight = qMin(0.02, rect.height());
+        if (m_cropEdges == Qt::Edges()) {
+            rect.translate(qBound(-rect.left(), delta.x(), 1 - rect.right()), qBound(-rect.top(), delta.y(), 1 - rect.bottom()));
+        } else {
+            if (m_cropEdges.testFlag(Qt::LeftEdge))
+                rect.setLeft(qBound(0.0, rect.left() + delta.x(), rect.right() - minWidth));
+            if (m_cropEdges.testFlag(Qt::RightEdge))
+                rect.setRight(qBound(rect.left() + minWidth, rect.right() + delta.x(), 1.0));
+            if (m_cropEdges.testFlag(Qt::TopEdge))
+                rect.setTop(qBound(0.0, rect.top() + delta.y(), rect.bottom() - minHeight));
+            if (m_cropEdges.testFlag(Qt::BottomEdge))
+                rect.setBottom(qBound(rect.top() + minHeight, rect.bottom() + delta.y(), 1.0));
+            if (m_cropRatio > 0) {
+                const double width = qMin(rect.width(), rect.height() * m_cropRatio);
+                const double height = width / m_cropRatio;
+                if (m_cropEdges.testFlag(Qt::LeftEdge))
+                    rect.setLeft(rect.right() - width);
+                else
+                    rect.setWidth(width);
+                if (m_cropEdges.testFlag(Qt::TopEdge))
+                    rect.setTop(rect.bottom() - height);
+                else
+                    rect.setHeight(height);
+            }
+        }
+        m_crop = rect;
+        viewport()->update();
+        Q_EMIT cropMoved(rect, false);
+        return;
+    }
     if (!m_dragging)
         return;
     const QPoint d = event->pos() - m_dragStart;
@@ -313,6 +398,10 @@ void PaneroImageCanvas::mouseMoveEvent(QMouseEvent *event)
 
 void PaneroImageCanvas::mouseReleaseEvent(QMouseEvent *)
 {
+    if (m_cropDrag) {
+        m_cropDrag = false;
+        Q_EMIT cropMoved(m_crop, true);
+    }
     m_dragging = false;
     viewport()->unsetCursor();
 }

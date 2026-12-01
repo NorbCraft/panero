@@ -1,3 +1,14 @@
+panero (0.3.0~dev.1-1) noble; urgency=medium
+
+  * Add a photo editor with tone, levels, crop, rotate, fixed sizing and
+    shared undo history.
+  * Save verified copies, offer local replacement through Trash, and save
+    RAW edits in an XMP sidecar.
+  * Add a persistent image properties pane and a configurable viewer
+    toolbar. Toggle the photo strip from the bottom of the window.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 01 Dec 2026 06:00:00 +0100
+
 panero (0.2.0~dev.1-1) noble; urgency=medium
 
   * Add a separate image viewer with panel browsing, zoom, full screen,

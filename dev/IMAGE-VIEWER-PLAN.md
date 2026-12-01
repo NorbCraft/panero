@@ -76,11 +76,12 @@ the other types it already handles. The viewer is a separate window.
 Layout **C** (reference `01-toolbar-and-tone.jpg`), with Panero's Qt styling
 and Panero's icon set, in light and dark.
 
-- **Toolbar order:** Previous / Next → Mark (checkbox) / Thumbnails →
+- **Toolbar order:** Previous / Next → Mark (checkbox) →
   Fit / 100% / Full Screen → View / Edit / Crop / 90° Left / 90° Right, then
   at the far right **Info** and, separated, **Delete**. At small widths the
   toolbar becomes compact; actions that do not fit go into an overflow
-  menu — every action stays reachable.
+  menu — every action stays reachable. D-034 adds viewer-specific icon
+  size, labels and button visibility and order.
 - **Browsing:** the plain mouse wheel browses (down = next); **Ctrl+wheel**
   zooms toward the pointer. **Space** = next, **Backspace** = previous.
   Previous/Next buttons, arrow keys (Left/Right) and the wheel **stop** at
@@ -91,7 +92,7 @@ and Panero's icon set, in light and dark.
   orientation is always applied.
 - **Thumbnail strip** at the bottom: thumbnails with file names, a **blue
   frame** on the current photo, the current thumbnail kept **centred** as the
-  strip scrolls, can be hidden with the Thumbnails button; the last
+  strip scrolls, with Show/Hide Photo Strip at the bottom (D-034); the last
   show/hide choice is remembered.
 - **Full screen:** toolbar button and **F11**; hides the normal window chrome
   (and toolbar/strip, which reappear on mouse movement near the edge or
@@ -226,7 +227,8 @@ recipe** and one **Undo/Redo** history.
 
 ## 7. Info and metadata
 
-- **Info** opens a tabbed properties view (reference `05-exif-and-save.jpg`):
+- **Info** opens a tabbed side pane that follows the current photo until
+  closed (D-034):
   **General** (file name, folder, pixel size, format, file size, colour
   space/profile name, dates), then **EXIF**, **IPTC**, **XMP**, **ICC** tabs
   when the photo has that data.
@@ -476,8 +478,10 @@ goes in the same folder as `photo.cr2`. Verify its SHA-256
   editor; **1.0.0** = official release. The version is in `CMakeLists.txt`
   (`set(VERSION …)`), `debian/changelog` and
   `app/io.github.norbcraft.panero.metainfo.xml`. Test builds from the branch:
-  `0.2.0~dev.N` (Debian sorts `~` before the release, so 0.2.0 replaces them).
-- **Branches:** `feature/0.2.0-image-viewer` (current work, based on the
+  `0.2.0~dev.N` for the viewer and `0.3.0~dev.N` for the editor. Debian
+  sorts `~` before the matching stable release.
+- **Branches:** `feature/0.3.0-image-editor` for the D-034 feedback and
+  editing milestones, based on `feature/0.2.0-image-viewer` (based on the
   released 0.1.2 with the original `feature/image-viewer` foundation);
   `feature/date-taken` for M8. Merge `main` into them when preview 13 or
   later fixes land there. The owner decides when to merge into `main` and
