@@ -5,7 +5,12 @@ bottom section.
 
 ## Open
 
-_(none)_
+- **Q5 note "keep the last time option" (D-036).** Assumed: the save
+  button remembers the last choice (Save copy or Replace original) and its
+  settings; the first save defaults to Save copy. Confirm at V2.
+- **Q8 note "opens panero" (D-036).** Assumed: launching the viewer
+  without a photo opens Panero (the file manager) rather than an empty
+  viewer. Confirm at V2.
 
 ## Resolved (asked and answered 2026-11-17)
 

@@ -656,3 +656,56 @@ Decisions:
   give them different symbols.
 - Continue with the editor in D-023. Use ACDSee's documented Filmstrip and
   Properties pane behavior as interaction references within Panero's design.
+
+## D-035 — Development principles and the December 2026 review (2026-12-01, owner)
+
+- The owner set seven development principles for all current and future
+  work: intuitive, modern, responsive, consistent, reliable, maintainable
+  and cross-distribution. The wording is in `AGENTS.md` ("Development
+  principles"). Plans and reviews measure their recommendations against
+  them.
+- Development continues with Claude Code (mainly Opus) after the GPT-6.2
+  period (0.1.1 integration, 0.1.2 and the viewer/editor branches).
+- Before further viewer work: a review of everything since Preview 13, a
+  repository and documentation cleanup, and a viewer redesign plan
+  (`dev/REVIEW-2026-12.md`). The 0.2.0/0.3.0 development builds stay as
+  references; `v0.1.2` stays the recoverable baseline. No implementation
+  of the redesign before the owner approves the plan.
+
+## D-036 — Owner answers to the December 2026 review (2026-12-01, owner)
+
+The owner approved `dev/REVIEW-2026-12.md` with these answers (questions in
+its section 12):
+
+- **Q1 Release order:** 0.2.0 = redesigned viewer first, then 0.3.0 editor.
+- **Q12 Cleanup:** documentation restructure only. No local cleanup
+  (worktrees, local branches, build caches stay). Do not modify the
+  repository history; keep the repository tidy from now on.
+- **Q11 libturbojpeg:** yes, add it (lossless JPEG rotation).
+- **Q2 HEIC, AVIF, lossy WebP, JPEG XL rotation:** Rotate opens Edit with
+  the turn staged; the result is saved as a copy.
+- **Q3 JPEG not MCU-aligned:** lossless where the transform is perfect,
+  otherwise change only the EXIF Orientation tag.
+- **Q5 Save default:** "Save copy" is the main button, "Replace original
+  (original to Trash)" is in its menu. Owner note: "keep the last time
+  option". Interpretation until the owner says otherwise: the save button
+  remembers the choice used last time (and its format/quality settings);
+  the first save defaults to "Save copy".
+- **Q4 Unsaved edits when switching photos:** compact prompt Save copy /
+  Discard / Cancel; Edit mode stays active.
+- **Q6 Zoom:** one Fit ⇄ 100% toggle with a zoom menu.
+- **Q7 Photo background:** follows the light/dark theme (not the
+  recommendation). Full screen stays black.
+- **Q8 Launcher:** independently launchable. Owner note: "opens panero".
+  Interpretation to confirm at the prototype stage (V2): launching the
+  viewer without a photo opens Panero (the file manager) instead of an
+  empty viewer window, so the pinned icon is never a dead end.
+- **Q13 Window title:** `photo.jpg — Panero`.
+- **Q9 Extra adjustments:** Auto (tone and white balance), Vibrance and
+  Sharpen. No noise reduction.
+- **Q10 Histogram:** interactive zones replacing the levels handles.
+- Defaults not objected to: straighten ±45° in 0.1° steps, edit panel on
+  the right, "Temperature" with white balance expanded, double-click
+  resets a slider, `F` for full screen, double-click in full screen
+  leaves it, work on `feature/viewer-redesign`.
+- The UI prototype choice (phase V2) will be recorded as D-037.

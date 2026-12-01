@@ -5,9 +5,12 @@ affiliated with or endorsed by KDE or the Krusader maintainers.
 
 If you are an agent (or a human) picking this work up, read in this order:
 
-0. **Current work: `dev/handoff/IMAGE-VIEWER-START.md`** — viewer feedback
-   and the 0.3.0 editor on `feature/0.3.0-image-editor`. See Phase 18 in
-   `dev/PLAN.md`.
+0. **Current work: `dev/REVIEW-2026-12.md`** — code review, repository
+   cleanup and the image viewer redesign (Phase 21 in `dev/PLAN.md`).
+   Approved with the owner's answers in D-036; implementation runs on
+   branch `feature/viewer-redesign`.
+   The earlier viewer handoff, `dev/handoff/IMAGE-VIEWER-START.md`, still
+   holds the build/test conventions until `CONTRIBUTING.md` exists.
 
 1. `dev/handoff/PANERO_AGENT_PROMPT.md` — the authoritative requirements
    (plus `dev/handoff/START-HERE.md` and `dev/handoff/references/`).
@@ -19,6 +22,30 @@ If you are an agent (or a human) picking this work up, read in this order:
 5. `dev/ENVIRONMENT.md` — build/test machine baseline, required tools,
    how to reproduce the build, GitHub access setup.
 6. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
+
+## Development principles (owner, 2026-12-01, D-035)
+
+Every plan, change and review is measured against these. When two conflict,
+say so and let the owner decide.
+
+- **Intuitive:** functions are discoverable, predictable and understandable
+  without documentation.
+- **Modern:** Panero feels like a contemporary desktop application, not a
+  modified legacy one.
+- **Responsive:** interactions feel immediate. Never block the GUI thread;
+  avoid unnecessary processing, visible delays and stutter. Measure.
+- **Consistent:** one design language, interaction pattern, terminology and
+  architecture across Panero.
+- **Reliable:** file integrity, safe operations, predictable behaviour and
+  stability come before new features. Never report success before an
+  operation has succeeded.
+- **Maintainable:** clean, modular, understandable code over quick patches
+  and unnecessary complexity. Prefer fewer well-built features.
+- **Cross-distribution:** Zorin OS is the primary environment, but do not
+  depend on its specific appearance or desktop behaviour.
+
+Panero is meant to grow as an open-source project: write code and documents
+so another developer or agent can continue without the chat history.
 
 ## Working rules
 

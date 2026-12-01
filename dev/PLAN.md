@@ -558,4 +558,27 @@ Specification: `dev/IMAGE-VIEWER-PLAN.md`. Start guide:
       settings, old installers and any cloud cache recoverable in a private
       backup.
 - [~] Purge the installed Panero package and verify the reinstall checkpoint.
+      (Open since 0.1.2; confirm with the owner whether it is still needed.)
 - [x] Owner requested image viewer implementation on a new branch.
+
+## Phase 21 — Review, cleanup and viewer redesign (D-035; plan: dev/REVIEW-2026-12.md)
+
+Owner request 2026-12-01: review everything after Preview 13, clean up the
+repository and documentation, and redesign the image viewer. Findings
+(C1/C2 critical, H1–H9 high, …) and phases are in `dev/REVIEW-2026-12.md`.
+
+- [x] R0 Record the development principles (`AGENTS.md`, D-035).
+- [x] R0 Review the changes since Preview 13; measure the editor and decoder.
+- [x] R0 Write the review and implementation plan with questions Q1–Q13.
+- [x] Owner answers Q1–Q13 and approves the plan (D-036).
+- [ ] R1 Documentation and repository cleanup (CONTRIBUTING.md,
+      dev/ARCHITECTURE.md, dev/archive/, PLAN.md rewrite, decision index).
+- [ ] V0 Large-image fixtures and benchmark baseline; fix C1 (size limits)
+      and H5 (prefetch reuse); decode at displayed size × device pixel ratio.
+- [ ] V1 Viewer controller/session/edit session/render engine (no visible change).
+- [ ] V2 Real-build UI prototypes; owner chooses (D-037).
+- [ ] V3 View mode redesign and direct rotation → 0.2.0 test package.
+- [ ] V4 Editor core (render engine, tone model, crop/straighten, unified
+      Edit mode) → 0.3.0 test package.
+- [ ] V5 Additions approved in Q9/Q10.
+- [ ] V6 Release preparation; publish only after the owner's approval.

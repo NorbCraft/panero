@@ -1264,3 +1264,25 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   verified SHA-256
   `70978add3dc34a9a96726b629bb0074780cbfd5169e66d91e571620669194097`.
   Owner review is the next checkpoint before stable 0.3.0.
+
+## 2026-12-01 — Review since Preview 13 and viewer redesign plan (Claude Opus)
+
+- Owner asked for a review of 0.1.1, 0.1.2 and the viewer/editor branches,
+  a repository/documentation cleanup and a viewer redesign plan, and set
+  seven development principles (recorded in `AGENTS.md`, D-035).
+- Read the whole viewer/editor code and reviewed the file-manager changes
+  for GUI-thread I/O, threading, file safety and desktop specifics. No
+  GUI-thread blocking calls were added since Preview 13.
+- Measured with the project's own `libImageViewerData.a` (RelWithDebInfo,
+  16 threads): a straighten step takes 376 ms with a 1000 px preview base
+  and 2,116 ms with the 2048 px base a maximized window gets on the
+  owner's 3840×1600 display; a tone step 27 ms / 713 ms; a 24 MP export
+  with straighten 14.2 s. Decoding a 24 MP JPEG: 46–120 ms (not the
+  bottleneck).
+- Confirmed that photos above 33.5 MP (45.4 MP, 48.8 MP tested) do not
+  open (`MaxSourcePixels` in the decoder). The pinned viewer launcher
+  exits with status 2 because it passes no file.
+- Wrote `dev/REVIEW-2026-12.md` (findings by priority, retain/replace
+  table, documentation structure, viewer architecture, UI proposal,
+  phases, test strategy, questions Q1–Q13) and Phase 21 in `PLAN.md`.
+  No product code changed. Next: owner decisions, then R1/V0.
