@@ -2,6 +2,51 @@
 
 Format: `D-NNN — title (date, status)`. Supersede rather than edit.
 
+## Index
+
+Status as of 2026-12-01. "Partly superseded" means the later decision
+replaces only the parts named; the rest still applies. Update this table
+when a new decision supersedes an older one.
+
+| Decision | Subject | Status |
+|---|---|---|
+| D-001 | Base on Krusader 2.8.1 (Qt5/KF5) | active (confirmed by D-007) |
+| D-002 | Standalone GitHub repository | active |
+| D-003 | Version mapping | partly superseded: asset names by D-010; version numbers since 0.1.1 by D-023/D-024 |
+| D-004 | Repository layout | active (archive folder added 2026-12-01) |
+| D-005 | Tests | active |
+| D-006 | Test isolation | active |
+| D-007 | Base 2.8.1 plus backported upstream fixes | active |
+| D-008 | Rebranding scope | active |
+| D-009 | Commander input model | active |
+| D-010 | Packaging and release mechanics | active |
+| D-011 | kde-cli-tools only suggested | active |
+| D-012 | Toolbar and sidebar refinements | partly superseded by D-013 (toolbar) |
+| D-013 | Preview 3 look and toolbar | active |
+| D-014 | Preview 4 (cloud, Quick Settings) | partly superseded by D-016 (rclone) |
+| D-015 | Windows toolchain | active |
+| D-016 | Safe cloud sign-in | partly superseded by D-017 (Google Drive client ID) |
+| D-017 | Smooth cloud browsing | partly superseded by D-018 (watcher, revalidation) |
+| D-018 | No drive access from the GUI thread on cloud drives | active |
+| D-019 | Preview 11 scope | active |
+| D-020 | Preview 12 | active |
+| D-021 | Explorer menu timing | superseded the same day (shipped in preview 12) |
+| D-022 | Preview 13 | active |
+| D-023 | Panero Image Viewer | partly superseded: versions by D-024; viewer UI by D-034 and the redesign (D-035, D-036) |
+| D-024 | Panero 0.1.1 | partly superseded by D-025 (no apt repository) |
+| D-025 | 0.1.1 follow-up answers | active |
+| D-026 | Yellow Papirus folders | superseded by D-027 |
+| D-027 | Blue Papirus folders | active |
+| D-028 | Quick View on the right | active |
+| D-029 | Linux follow-up after test.2 | active (Zorin frame: D-031) |
+| D-030 | Linux follow-up after test.3 | active |
+| D-031 | System frame on Zorin | active (candidate; owner check of the logo still open) |
+| D-032 | Test.4 follow-up on previews and transfers | active |
+| D-033 | Combined activity; Linux 0.1.2 release | active |
+| D-034 | Image viewer review and editor | partly superseded by D-036 (redesign: toolbar options, strip toggle) |
+| D-035 | Development principles; December 2026 review | active |
+| D-036 | Owner answers to the December 2026 review | active |
+
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
 - Target: Zorin OS 18.1 = Ubuntu 24.04 "noble" base (verified on the

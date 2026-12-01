@@ -27,15 +27,9 @@ if [[ -z "$TARGET_USER" || "$TARGET_USER" == root ]]; then
   exit 1
 fi
 
-BUILD=(build-essential cmake ninja-build extra-cmake-modules gettext pkg-config
-       ccache clang-format gdb)
-QT_KF5=(qtbase5-dev qtbase5-dev-tools
-        libkf5archive-dev libkf5bookmarks-dev libkf5codecs-dev libkf5completion-dev
-        libkf5coreaddons-dev libkf5config-dev libkf5crash-dev libkf5doctools-dev libkf5iconthemes-dev
-        libkf5itemviews-dev libkf5kio-dev libkf5notifications-dev libkf5parts-dev
-        libkf5solid-dev libkf5textwidgets-dev libkf5wallet-dev libkf5widgetsaddons-dev
-        libkf5windowsystem-dev libkf5xmlgui-dev libkf5guiaddons-dev libkf5i18n-dev
-        libacl1-dev libattr1-dev zlib1g-dev)
+# Build and test packages: the single list in dev/build-deps.txt (also used by CI).
+mapfile -t BUILD < <(grep -v '^#' "$(dirname "$(readlink -f "$0")")/../build-deps.txt" | grep -v '^[[:space:]]*$')
+DEVTOOLS=(ccache clang-format gdb)
 PACKAGING=(debhelper devscripts lintian fakeroot equivs licensecheck reuse)
 ICONS=(inkscape librsvg2-bin imagemagick scour)
 GUITEST=(xvfb xauth xdotool x11-utils kdiff3 packagekit packagekit-tools
@@ -47,7 +41,7 @@ apt-get update
 
 echo "==> Installing packages"
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-  "${BUILD[@]}" "${QT_KF5[@]}" "${PACKAGING[@]}" "${ICONS[@]}" "${GUITEST[@]}" "${TOOLS[@]}"
+  "${BUILD[@]}" "${DEVTOOLS[@]}" "${PACKAGING[@]}" "${ICONS[@]}" "${GUITEST[@]}" "${TOOLS[@]}"
 
 echo "==> Adding $TARGET_USER to the docker group"
 if getent group docker >/dev/null; then

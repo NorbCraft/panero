@@ -5,23 +5,24 @@ affiliated with or endorsed by KDE or the Krusader maintainers.
 
 If you are an agent (or a human) picking this work up, read in this order:
 
-0. **Current work: `dev/REVIEW-2026-12.md`** — code review, repository
-   cleanup and the image viewer redesign (Phase 21 in `dev/PLAN.md`).
-   Approved with the owner's answers in D-036; implementation runs on
-   branch `feature/viewer-redesign`.
-   The earlier viewer handoff, `dev/handoff/IMAGE-VIEWER-START.md`, still
-   holds the build/test conventions until `CONTRIBUTING.md` exists.
+1. `README.md` — what Panero is, installing, building.
+2. `dev/PLAN.md` — where things stand, priorities, the current phase,
+   known problems and the backlog. Source of truth for "what is next".
+3. `dev/ARCHITECTURE.md` — processes, modules (Krusader's and Panero's),
+   the rules every module follows, where to add things.
+4. `CONTRIBUTING.md` — build, test, package; code conventions; branches,
+   commits and releases; keeping the records.
+5. `dev/DECISIONS.md` — decisions and why, with a status index. Do not
+   silently reverse one; add a new entry that supersedes it.
+6. `dev/LOG.md` — chronological work log (newest at the bottom). Append
+   to it.
+7. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
 
-1. `dev/handoff/PANERO_AGENT_PROMPT.md` — the authoritative requirements
-   (plus `dev/handoff/START-HERE.md` and `dev/handoff/references/`).
-2. `dev/PLAN.md` — phased plan with status checkboxes. Source of truth for
-   "what is done / what is next".
-3. `dev/LOG.md` — chronological work log (newest at the bottom). Append to it.
-4. `dev/DECISIONS.md` — decisions taken and why. Do not silently reverse one;
-   add a new entry that supersedes it.
-5. `dev/ENVIRONMENT.md` — build/test machine baseline, required tools,
-   how to reproduce the build, GitHub access setup.
-6. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
+Current work: the image viewer redesign in `dev/REVIEW-2026-12.md`
+(Phase 21 of the plan; approved with the owner's answers in D-036) on
+branch `feature/viewer-redesign`. Machine baseline and GitHub access:
+`dev/ENVIRONMENT.md`. Historical material (the original brief, completed
+plans): `dev/archive/`.
 
 ## Development principles (owner, 2026-12-01, D-035)
 

@@ -492,7 +492,7 @@ goes in the same folder as `photo.cr2`. Verify its SHA-256
   `feature/date-taken` for M8. Merge `main` into them when preview 13 or
   later fixes land there. The owner decides when to merge into `main` and
   release; do not merge, tag or publish releases unless asked.
-- **Records:** progress in `dev/PLAN.md` Phase 18 (tick the boxes) and
+- **Records:** progress in `dev/PLAN.md` (Phase 18 until 2026-12-01: `dev/archive/PLAN-history.md`) (tick the boxes) and
   `dev/LOG.md` (append); decisions in `dev/DECISIONS.md`; user-facing docs in
   `USER-GUIDE.md`; release notes in `dev/release-notes/v0.2.0.md`.
 - **In the product:** `app/ImageViewer/`, the icon (moved from

@@ -1,65 +1,44 @@
-# Build / test environment
+# Development machine
 
-## Implementation host (checked 2026-11-17)
+The machine Panero is developed and tested on, and the one-time setup
+steps. Building, testing and packaging: `CONTRIBUTING.md`.
+
+## Main host (checked 2026-12-01)
 
 | Item | Value |
 |---|---|
-| OS | Zorin OS 18.1 (`VERSION_CODENAME=noble`, Ubuntu 24.04 base) — this host **is** the target platform |
-| Arch / CPU / RAM / disk | x86_64, 16 threads, 31 GiB, ~750 GiB free |
-| Session | Wayland, `XDG_CURRENT_DESKTOP=zorin:GNOME` |
-| Krusader | distro `2:2.8.1-0ubuntu3` installed; owner has a real `~/.config/krusaderrc` — **never modify it** |
-| sudo | requires password (non-interactive agent cannot use it directly) |
-| Docker | installed, but user not in `docker` group (socket permission denied) |
-| libvirt/qemu | user in `libvirt` group; `qemu-system-x86_64` present |
+| OS | Zorin OS 18.1 (Ubuntu 24.04 "noble" base), the primary target platform |
+| Hardware | x86_64, 16 threads, 31 GiB RAM; a 3840×1600 monitor |
+| Session | GNOME on Wayland (`zorin:GNOME`); Panero runs through XWayland there by default (D-031) |
+| Krusader | distro `2:2.8.1-0ubuntu3` installed; the owner's `~/.config/krusaderrc` is real — **never modify it** |
+| sudo | needs the owner's password; privileged steps are batched into one script for the owner |
+| Docker | available (user in the `docker` group) for clean-container package builds and tests |
+| libvirt/qemu | available (user in the `libvirt` group); a Windows 11 VM for Windows rounds (`dev/windows/vm.sh`) |
+| Tools | `gh`, CMake, Ninja, GCC, Xvfb, xdotool, ImageMagick, lintian, reuse, rsvg-convert, KDiff3 (installed by `dev/scripts/bootstrap-host.sh`) |
 
-### Tool inventory
+Window tests run under Xvfb with `QT_QPA_PLATFORM=xcb`. The owner's desktop
+is Wayland, so Wayland-specific behaviour (app ID, activation) is checked
+in a headless GNOME Shell and reported as such.
 
-Present: `git`, `make`, `dpkg-buildpackage`, `docker` (no access yet),
-`qemu-system-x86_64`, `jq`, `curl`, `python3`, `desktop-file-validate`,
-`appstreamcli`, `code`.
+## One-time setup on a new machine
 
-Missing (to install): `gh`, `cmake`, `ninja`, `g++`, ECM + Qt5/KF5 `-dev`
-packages (`apt-get build-dep krusader` equivalent), `debhelper`, `devscripts`
-(`debuild`), `lintian`, `licensecheck`, `reuse`, `inkscape`/`rsvg-convert`
-(icon export), `xvfb`/`xvfb-run`, `xdotool`, `imagemagick` (screenshots),
-`clang-format`, `kdiff3` (test environment), `packagekit-tools` (`pkcon`,
-to exercise the PackageKit install path).
-
-### VS Code extensions
-
-None are required by the agent (it works through the CLI). Optional for a
-human working in the repo: `ms-vscode.cmake-tools`, `llvm-vs-code-extensions.vscode-clangd`
-(or `ms-vscode.cpptools`), `github.vscode-github-actions`. Not installed
-unless the owner asks.
-
-## Setup steps (status in dev/PLAN.md Phase 0)
-
-1. Toolchain install — owner runs once: `sudo bash dev/scripts/bootstrap-host.sh`
-   (distro packages only; also adds the user to the `docker` group).
-   Then log out/in and restart VS Code so the agent process gets the group.
-2. GitHub access — owner runs once in their own terminal:
+1. Clone and add the upstream remote (`CONTRIBUTING.md` section 1).
+2. Toolchain, as the owner, once:
+   `sudo bash dev/scripts/bootstrap-host.sh` (distribution packages only;
+   it also adds the user to the `docker` group). Log out and in again so
+   the group applies.
+3. GitHub access, as the owner, in their own terminal:
    `gh auth login --hostname github.com --git-protocol https --web --scopes workflow`
-   (browser device-code flow; token stored by gh in the GNOME keyring), then
-   `gh auth setup-git` so `git push` over HTTPS uses gh's credentials.
-   The `workflow` scope is needed to push `.github/workflows/*`.
-   Verify with `gh auth status`. No tokens in chat or in the repo.
-3. Git identity — set **per repository only** (done 2026-11-17):
-   `git config user.name "Norbert Szabo"`,
-   `git config user.email "349977413+NorbCraft@users.noreply.github.com"`.
-   On a new machine, repeat these two commands after cloning.
+   (browser device-code flow; the token stays in the desktop keyring),
+   then `gh auth setup-git`. The `workflow` scope is needed to push
+   `.github/workflows/*`. Check with `gh auth status`. No tokens in chat
+   or in the repository.
+4. Commit identity, per repository only:
 
-## Continuing on another machine
+   ```bash
+   git config user.name "Norbert Szabo"
+   git config user.email "349977413+NorbCraft@users.noreply.github.com"
+   ```
 
-```bash
-git clone https://github.com/NorbCraft/panero.git && cd panero
-git remote add upstream https://invent.kde.org/utilities/krusader.git
-git fetch upstream --tags
-git config user.name "Norbert Szabo"
-git config user.email "349977413+NorbCraft@users.noreply.github.com"
-sudo bash dev/scripts/bootstrap-host.sh   # Ubuntu 24.04 / Zorin 18 based hosts
-```
-Then read `AGENTS.md`.
-
-## Reproducing the baseline build
-
-_To be filled in Phase 1._
+Optional VS Code extensions for a human: `ms-vscode.cmake-tools`,
+`llvm-vs-code-extensions.vscode-clangd`, `github.vscode-github-actions`.

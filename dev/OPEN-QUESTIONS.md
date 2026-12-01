@@ -16,7 +16,8 @@ bottom section.
 
 - **Q1 — Local repository location.** → Repository root is
   `~/Projects/panero` itself (no nested `panero/` folder). The
-  handoff folder was moved to `dev/handoff/`.
+  handoff folder was moved to `dev/handoff/` (since 2026-12-01
+  `dev/archive/handoff/`).
 - **Q2 — Commit e-mail.** → GitHub no-reply address
   `349977413+NorbCraft@users.noreply.github.com`, name "Norbert Szabo",
   configured per repository only.

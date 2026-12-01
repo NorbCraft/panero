@@ -1286,3 +1286,27 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   table, documentation structure, viewer architecture, UI proposal,
   phases, test strategy, questions Q1–Q13) and Phase 21 in `PLAN.md`.
   No product code changed. Next: owner decisions, then R1/V0.
+
+## 2026-12-01 — Owner answers; R1 documentation restructure (Claude Opus)
+
+- The owner approved the review plan with the answers recorded as D-036
+  (Q7: background follows the theme; Q12: documentation only). The notes
+  on Q5 ("keep the last time option") and Q8 ("opens panero") are
+  interpreted in D-036 and listed in `dev/OPEN-QUESTIONS.md` for
+  confirmation at the prototype stage (V2).
+- Branch `feature/viewer-redesign` created from `feature/0.3.0-image-editor`.
+- R1: completed plans, the original brief and handoff material moved to
+  `dev/archive/` with `git mv` (licence and provenance paths updated). New
+  `CONTRIBUTING.md`, `dev/ARCHITECTURE.md` and a short `dev/PLAN.md`
+  (state, priorities, Phase 21, known problems, backlog). Decision status
+  index in `dev/DECISIONS.md`. `AGENTS.md` now gives a reading order;
+  `dev/ENVIRONMENT.md` describes only the machine and one-time setup.
+- One dependency list: README and `bootstrap-host.sh` now read
+  `dev/build-deps.txt` like CI (bootstrap had its own list without Exiv2,
+  Poppler, syntax highlighting and Qt Multimedia).
+- Deviations from REVIEW 6.3: `dev/TEST-REPORT.md` stays active (it is the
+  living report and receives the V0 measurements); `dev/mockups/` stays
+  because `dev/scripts/make-mockups.sh` reads its configurations. No local
+  cleanup (Q12).
+- Verified: `bash -n` on `bootstrap-host.sh`; `git grep` finds no active
+  reference to the moved paths. Next: V0.

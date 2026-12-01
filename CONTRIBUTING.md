@@ -1,0 +1,174 @@
+# Contributing to Panero
+
+This file covers how to build, test and package Panero, the code
+conventions and how changes reach a release. What Panero is: `README.md`.
+How the code is organised: `dev/ARCHITECTURE.md`. What is being worked on:
+`dev/PLAN.md`.
+
+Every change is measured against the development principles in `AGENTS.md`
+(intuitive, modern, responsive, consistent, reliable, maintainable,
+cross-distribution).
+
+## 1. Setting up
+
+Ubuntu 24.04 or a derivative (Zorin OS 18 is the primary target).
+
+```bash
+git clone https://github.com/NorbCraft/panero.git && cd panero
+git remote add upstream https://invent.kde.org/utilities/krusader.git
+git fetch upstream --tags
+sudo apt install $(grep -v '^#' dev/build-deps.txt)
+```
+
+`dev/build-deps.txt` is the one list of build and test packages. CI and
+`dev/scripts/bootstrap-host.sh` read it. `bootstrap-host.sh` also installs
+the tools for packaging and window tests (Docker, xdotool, ImageMagick,
+lintian) and is what the main development machine uses; see
+`dev/ENVIRONMENT.md`.
+
+Set the commit identity per repository, never globally.
+
+## 2. Build, run, test
+
+```bash
+# configure and build (Ninja, RelWithDebInfo)
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=ON
+cmake --build build -j"$(nproc)"
+
+# unit tests: offscreen, with a throw-away HOME
+(cd build && QT_QPA_PLATFORM=offscreen HOME=$(mktemp -d) ctest --output-on-failure)
+
+# run Panero with its own profile in build/dev-home (never your real settings)
+dev/scripts/run-dev.sh            # on the desktop
+dev/scripts/run-dev.sh --xvfb     # headless
+
+# window tests: Xvfb, temporary HOME, screenshots under build/
+DESTDIR=$PWD/build/stage cmake --install build     # the tests run build/stage
+dev/scripts/gui-panel-test.sh                      # one of dev/scripts/gui-*-test.sh
+```
+
+Window tests drive the stage install with `xdotool` under Xvfb and
+`QT_QPA_PLATFORM=xcb`. The scripts most often needed:
+
+| Area | Scripts |
+|---|---|
+| panels, marks, file operations | `gui-panel-test.sh`, `gui-fileops-test.sh`, `gui-jobs-test.sh` |
+| Quick View, Date Taken | `gui-quickview-test.sh`, `gui-date-taken-test.sh` |
+| image viewer and editor | `gui-imageviewer-test.sh`, `gui-imageviewer-panel-test.sh`, `gui-imageviewer-open-with-test.sh`, `gui-imageviewer-editor-test.sh` |
+| cloud drives (no real accounts) | `gui-cloud-test.sh`, `gui-cloud-freeze-test.sh`, `gui-cloud-restart-test.sh` |
+| settings, dialogs, look | `gui-settings-test.sh`, `gui-dialog-test.sh`, `gui-look-test.sh`, `gui-help-test.sh` |
+
+Editor codec checks need licensed photo fixtures: set
+`PANERO_EDITOR_CODEC_FIXTURES` to their directory. Failed-save checks use
+`PANERO_EDITOR_FULL_TEST_DIR` and `PANERO_EDITOR_READONLY_TEST_DIR` (full
+and read-only tmpfs mounts in a private mount namespace).
+
+Keep test output short (`| tail`, `| grep`) and run long suites in the
+background.
+
+## 3. Packaging
+
+```bash
+dev/scripts/build-deb.sh --out /tmp/panero-deb                # clean ubuntu:24.04 container
+dev/scripts/build-deb.sh --worktree --version 0.2.0~dev.2-1   # test build from the working tree
+dev/scripts/test-deb.sh --deb /tmp/panero-deb/panero_*.deb --old-deb <previous.deb>
+```
+
+`build-deb.sh` runs `dpkg-buildpackage` (including the unit tests) and
+lintian. `test-deb.sh` installs into fresh containers and checks install,
+coexistence with the distro `krusader` package, upgrade and remove/purge.
+A container test is not a desktop test: test packages also get a short
+manual check on Zorin by the owner.
+
+Versions are semantic (D-023, D-024): 0.2.0 image viewer, 0.3.0 editor,
+1.0.0 the first official release. Test packages use `<next>~dev.N-1`.
+
+## 4. Code conventions
+
+- **Language:** C++11 only (`gnu++11`, set by ECM's
+  `KDE_COMPILERSETTINGS_LEVEL 5.68`). No `std::optional`, structured
+  bindings, `if (init; cond)` or generic lambdas. Use Qt containers and
+  idioms like the surrounding code.
+- **Krusader code stays close to upstream.** Keep changes to it minimal and
+  mark each with a `// Panero: …` comment that says why
+  (`grep -rn "// Panero:" app | head` shows examples). Do not reformat
+  unrelated code.
+- **Panero's own code** lives in `panero*.cpp/.h` files with `Panero…`
+  classes, camelCase methods, `m_` members and include guards like the
+  neighbouring files. Self-contained features get their own directory
+  with a data library, a widget library, unit tests and a window test
+  (`app/QuickView/` is the model).
+- **New files** start with an SPDX header:
+
+  ```
+  /*
+      SPDX-FileCopyrightText: 2026 Panero contributors
+
+      SPDX-License-Identifier: GPL-2.0-or-later
+  */
+  ```
+
+- **User-visible text** goes through KI18n (`i18n()`, `i18nc()`,
+  `i18np()`). Short, plain wording that names things the way users know
+  them. Platform wording (Trash vs Recycle Bin) uses
+  `PANERO_TEXT(linux, windows)` from `app/panerowording.h`.
+- **Threading (D-018):** the GUI thread never waits for a disk on cloud or
+  network paths. Check `PaneroSlowPaths::isSlowPath(path)` before any
+  file access in the GUI thread. Decoding, metadata, thumbnails, saving
+  and other heavy work run in worker threads (`QtConcurrent` and
+  `QFutureWatcher`, with a generation counter so late results are
+  dropped). Cloud files are never read automatically; the user asks.
+- **File safety:** never report success before an operation has
+  succeeded. Writes go to a temporary file in the target folder, are
+  flushed and verified, then renamed over the target. An original that
+  is replaced goes to the Trash first.
+- **Windows must keep compiling.** Prefer Qt APIs to POSIX; put platform
+  code under `#ifdef Q_OS_WIN`. Windows-specific work waits for a
+  "Windows round".
+- **Dependencies:** ask the owner before adding one. A new build
+  dependency goes into `debian/control`, `dev/build-deps.txt` and, for
+  licences, `debian/copyright` and `LICENSING.md`.
+
+## 5. Tests that come with a change
+
+- Logic gets unit tests in `autotests/` (`ecm_add_test`, offscreen).
+- Visible behaviour gets a window test, extending the closest
+  `dev/scripts/gui-*-test.sh`.
+- Performance-sensitive code gets a measurement before and after the
+  change, recorded in `dev/TEST-REPORT.md`.
+- Tests use temporary `HOME`/`XDG_*` directories and generated or
+  licensed fixtures. Never the owner's real files, settings
+  (`~/.config/panerorc`, `~/.config/krusaderrc`, `~/.local/share/krusader`)
+  or Trash. Cloud tests use only a `test-panero` folder at the top of a
+  drive and delete exactly the files they created.
+- Stop only processes the test started (by PID); never a broad
+  `pkill`/`killall`.
+- After any change in shared code, run the panel suites too
+  (`gui-panel-test.sh`, `gui-quickview-test.sh`, `gui-fileops-test.sh`).
+
+## 6. Branches, commits, releases
+
+- Work on a `feature/…` branch. Pushing it runs `ci.yml` (Linux build and
+  tests). Pull requests to `main` also run `windows.yml`.
+- Small commits; the message says what changed and why. Documentation-only
+  commits carry `[skip ci]`.
+- Never rewrite published history: no force-push, no rebase of pushed
+  branches, tags stay.
+- Merging into `main`, tagging and publishing a release happen only when
+  the owner asks. `release.yml` builds and publishes on a `v*` tag.
+  Release notes go in `dev/release-notes/`.
+- Only the `NorbCraft/panero` repository is in scope. No pull requests or
+  issues against KDE/Krusader.
+
+## 7. Keeping the records
+
+At the end of each work session, and before any long-running step:
+
+- tick or add items in `dev/PLAN.md`;
+- append to `dev/LOG.md`: date, what changed, how it was verified, what is
+  open;
+- record product decisions in `dev/DECISIONS.md` (supersede, never edit
+  an old entry) and questions for the owner in `dev/OPEN-QUESTIONS.md`.
+
+Never commit credentials, tokens, private keys, personal paths or data,
+downloaded camera samples or build outputs.

@@ -125,6 +125,7 @@ Comment: The headers state "This file is distributed under the same license
 
 Files: AGENTS.md
        CLAUDE.md
+       CONTRIBUTING.md
        LICENSING.md
        README.md
        USER-GUIDE.md
