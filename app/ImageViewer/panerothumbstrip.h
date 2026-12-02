@@ -16,7 +16,10 @@ class PaneroThumbStrip : public QListView
 
 public:
     explicit PaneroThumbStrip(const QStringList &paths, QWidget *parent = nullptr);
+    /// Thumbnails already made are kept (for example after a delete).
     void setPhotos(const QStringList &paths);
+    /// The photo at @p path changed on disk: its thumbnail is made again.
+    void refreshPhoto(const QString &path);
     void setCurrentPhoto(int row);
     void setMarks(const QSet<QString> &marks);
 

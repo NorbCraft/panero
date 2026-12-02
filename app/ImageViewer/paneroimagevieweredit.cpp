@@ -9,6 +9,7 @@
 #include "panerorenderengine.h"
 #include "paneroimagecanvas.h"
 #include "panerothumbstrip.h"
+#include "paneroviewerchrome.h"
 #include "paneroviewertoolbar.h"
 
 #include <KIO/CopyJob>
@@ -30,7 +31,6 @@
 #include <QPushButton>
 #include <QShortcut>
 #include <QSpinBox>
-#include <QStatusBar>
 #include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -188,32 +188,42 @@ void PaneroImageViewer::setupEditor(QVBoxLayout *layout)
     m_redoEdit = m_editBar->addAction(QIcon::fromTheme(QStringLiteral("edit-redo")), i18n("Redo"));
     m_saveEdit = m_editBar->addAction(QIcon::fromTheme(QStringLiteral("document-save-as")), i18n("Save…"));
 
-    auto addCommand = [this](const char *id, const char *icon, const QString &name) {
-        return m_toolbar->addCommand(QLatin1String(id), QIcon::fromTheme(QLatin1String(icon)), name);
-    };
-    m_rotateLeft = addCommand("rotate-left", "object-rotate-left", i18n("Rotate Left"));
-    m_rotateRight = addCommand("rotate-right", "object-rotate-right", i18n("Rotate Right"));
-    m_edit = addCommand("edit", "document-edit", i18n("Edit"));
-    m_view = addCommand("view", "view-preview", i18n("View"));
-    m_view->setVisible(false); // only while editing
-    // Crop is part of Edit mode (5.11); C stays its shortcut.
-    m_crop = new QAction(QIcon::fromTheme(QStringLiteral("transform-crop")), i18n("Crop"), this);
-    addAction(m_crop);
-    m_rotateLeft->setToolTip(i18n("Rotate left (Ctrl+[)"));
-    m_rotateRight->setToolTip(i18n("Rotate right (Ctrl+])"));
-    m_edit->setShortcut(QKeySequence(Qt::Key_E));
-    m_crop->setShortcut(QKeySequence(Qt::Key_C));
+    using Group = PaneroViewerToolbar::Group;
+    m_rotateLeft = m_toolbar->addCommand(QStringLiteral("rotate-left"), Group::Changing, QIcon::fromTheme(QStringLiteral("object-rotate-left")),
+                                         i18n("Rotate Left"));
+    m_rotateRight = m_toolbar->addCommand(QStringLiteral("rotate-right"), Group::Changing,
+                                          QIcon::fromTheme(QStringLiteral("object-rotate-right")), i18n("Rotate Right"));
     m_rotateLeft->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_BracketLeft));
     m_rotateRight->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_BracketRight));
+    // Edit is the bar's main button; while editing it reads Done.
+    m_edit = new QAction(QIcon::fromTheme(QStringLiteral("document-edit")), i18n("Edit"), this);
+    m_edit->setShortcut(QKeySequence(Qt::Key_E));
+    addAction(m_edit);
+    auto *editButton = new QToolButton(m_toolbar);
+    editButton->setDefaultAction(m_edit);
+    editButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    editButton->setStyleSheet(QStringLiteral(
+        "QToolButton { background: palette(highlight); color: palette(highlighted-text); border: none;"
+        " border-radius: 6px; padding: 4px 14px; margin: 0 2px; }"
+        " QToolButton:hover { background: palette(highlight); border: 1px solid palette(highlighted-text); }"
+        " QToolButton:disabled { background: palette(mid); color: palette(window); }"));
+    m_toolbar->addWidgetCommand(QStringLiteral("edit"), Group::Changing, m_edit->icon(), i18n("Edit"), editButton);
+    // Crop is part of Edit mode (5.11); C stays its shortcut.
+    m_crop = new QAction(QIcon::fromTheme(QStringLiteral("transform-crop")), i18n("Crop"), this);
+    m_crop->setShortcut(QKeySequence(Qt::Key_C));
+    addAction(m_crop);
 
-    connect(m_view, &QAction::triggered, this, [this]() {
+    connect(m_edit, &QAction::triggered, this, [this]() {
+        if (!m_editing) {
+            beginEdit(false);
+            return;
+        }
         if (confirmLeave([this]() { endEdit(); }))
             endEdit();
     });
-    connect(m_edit, &QAction::triggered, this, [this]() { beginEdit(false); });
     connect(m_crop, &QAction::triggered, this, [this]() { beginEdit(true); });
-    connect(m_rotateLeft, &QAction::triggered, this, [this]() { beginEdit(true); m_editor->rotate(-1); });
-    connect(m_rotateRight, &QAction::triggered, this, [this]() { beginEdit(true); m_editor->rotate(1); });
+    connect(m_rotateLeft, &QAction::triggered, this, [this]() { rotatePhoto(-1); });
+    connect(m_rotateRight, &QAction::triggered, this, [this]() { rotatePhoto(1); });
     connect(m_editor, &PaneroEditorPanel::changed, this, &PaneroImageViewer::refreshEditor);
     connect(m_canvas, &PaneroImageCanvas::cropMoved, m_editor, &PaneroEditorPanel::setCrop);
     connect(m_beforeButton, &QToolButton::pressed, this, [this]() { setBefore(true); });
@@ -224,7 +234,7 @@ void PaneroImageViewer::setupEditor(QVBoxLayout *layout)
     connect(m_saveEdit, &QAction::triggered, this, [this]() { saveEdit(); });
     connect(m_pasteEdit, &QAction::triggered, this, [this]() {
         m_editor->paste(PaneroImageOps::adapt(m_previousEdit, m_previousEditSize, m_originalSize));
-        statusBar()->showMessage(i18n("Edits pasted from %1", m_previousEditName), 3000);
+        m_notice->showMessage(i18n("Edits pasted from %1", m_previousEditName));
     });
 
     connect(&m_sourceWatcher, &QFutureWatcher<PaneroImageSave::Source>::finished, this, [this]() {
@@ -237,6 +247,20 @@ void PaneroImageViewer::setupEditor(QVBoxLayout *layout)
         m_editSource = m_sourceWatcher.result();
         m_haveSource = !m_editSource.path.isEmpty();
         updateFileActions();
+        // Turns pressed while the photo was being inspected.
+        int waiting = 0;
+        for (int i = m_rotations.size() - 1; i >= 0; --i) {
+            if (m_rotations.at(i).source.path.isEmpty()) {
+                waiting += m_rotations.at(i).turns;
+                m_rotations.removeAt(i);
+            }
+        }
+        if (waiting % 4 && m_haveSource) {
+            rotatePhoto(waiting % 4);
+        } else if (waiting % 4) {
+            beginEdit(true);
+            m_editor->rotate(waiting % 4);
+        }
         if (m_editSource.hasSidecar && !m_editing) {
             ++m_previewRevision;
             startPreview();
@@ -325,7 +349,10 @@ void PaneroImageViewer::beginEdit(bool crop)
         m_editor->start(m_originalSize, m_editSource.sidecar);
         m_editor->setHistogramImage(m_baseImage);
         m_editing = true;
-        m_view->setVisible(true);
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: image edit started");
+        m_edit->setText(i18n("Done"));
+        m_edit->setToolTip(i18n("Leave Edit (Esc)"));
         // Edit shortcuts must win over focused sliders and spin boxes, which
         // consume Ctrl+Z; filter application events only while editing (M9).
         qApp->installEventFilter(this);
@@ -344,7 +371,8 @@ void PaneroImageViewer::endEdit()
     if (!m_editing)
         return;
     m_editing = false;
-    m_view->setVisible(false);
+    m_edit->setText(i18n("Edit"));
+    m_edit->setToolTip(i18n("Edit this photo (E)"));
     qApp->removeEventFilter(this);
     m_pasteEdit->setEnabled(false);
     m_editDisplaySize = QSize();
@@ -429,6 +457,8 @@ void PaneroImageViewer::setBefore(bool before)
 void PaneroImageViewer::changeEvent(QEvent *event)
 {
     QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange && m_titleDetail)
+        updateTitleColours();
     if (event->type() == QEvent::ActivationChange && !isActiveWindow())
         setBefore(false);
 }
@@ -508,7 +538,7 @@ void PaneroImageViewer::runSave(const PaneroImageSave::Options &options)
     const auto recipe = m_editor->recipe();
     const auto source = m_editSource;
     const bool allow = m_allowSlowRead;
-    statusBar()->showMessage(i18n("Saving photo…"));
+    m_notice->showBusy(i18n("Saving photo…"));
     m_saveWatcher.setFuture(QtConcurrent::run([source, options, recipe, allow]() {
         return PaneroImageSave::save(source, options, recipe, allow);
     }));
@@ -520,6 +550,7 @@ void PaneroImageViewer::finishSave(const PaneroImageSave::Result &result)
     auto next = std::move(m_afterSave);
     m_afterSave = {};
     if (!result.error.isEmpty()) {
+        m_notice->dismiss();
         QMessageBox::warning(this, i18n("Could Not Save Photo"), result.error);
         return;
     }
@@ -537,11 +568,10 @@ void PaneroImageViewer::finishSave(const PaneroImageSave::Result &result)
     if (m_saveOptions.replace) {
         endEdit();
         m_decoder.forget(m_session->currentPath());
-        m_strip->setPhotos(m_session->paths());
-        m_strip->setMarks(m_session->marks());
+        m_strip->refreshPhoto(m_session->currentPath());
         openPhoto(m_session->current(), m_allowSlowRead);
     }
     if (next)
         next();
-    statusBar()->showMessage(i18n("Saved %1", QFileInfo(result.path).fileName()), 4000);
+    m_notice->showMessage(i18n("Saved %1", QFileInfo(result.path).fileName()));
 }

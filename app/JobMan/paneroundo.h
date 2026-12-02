@@ -12,6 +12,8 @@
 #include <QObject>
 #include <QVector>
 
+#include <functional>
+
 /**
  * Undo for file operations (Ctrl+Z, D-022). KIO's FileUndoManager records copy, move,
  * rename, new folder and move to Trash (KrJob, DefaultFileSystem) and undoes them;
@@ -31,6 +33,10 @@ public:
 
     /// Items Panero moved to the Windows Recycle Bin, as one undo step.
     void recordRecycled(const QList<PaneroRecycleBin::Item> &items);
+    /// One of Panero's own changes as an undo step, for example a photo turned
+    /// in the image viewer. @p text is the menu wording ("Und&o: Rotate"),
+    /// @p undo starts reverting it.
+    void recordCommand(const QString &text, const std::function<void()> &undo);
 
 public Q_SLOTS:
     void undo();
@@ -52,7 +58,11 @@ private:
     struct Entry {
         bool kio = true;
         QList<PaneroRecycleBin::Item> items;
+        QString text;
+        std::function<void()> command;
     };
+    /// the newest of Panero's own entries, if it is the next to undo
+    const Entry *ownTop() const;
     QVector<Entry> m_stack;
     bool m_lastAvailable = false;
     QString m_lastText;

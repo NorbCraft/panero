@@ -53,7 +53,8 @@ and 10).
       confirmed the Q5 and Q8 notes (D-037).
   - [x] View mode: three layouts (labels, header, floating) with the
         settled parts (zoom toggle, title, theme background, strip),
-        screenshots by `dev/scripts/make-viewer-prototypes.sh`, decision
+        screenshots by `dev/scripts/make-viewer-prototypes.sh` (now
+        `make-viewer-screenshots.sh`), decision
         page https://claude.ai/artifact/PPr2tS6f8mMbMVfne1M4NS
         (db doc `decisions/viewer-layout-v2`).
   - [x] Owner chooses the layout and confirms the two notes (D-037).
@@ -61,17 +62,17 @@ and 10).
         headers from `libturbojpeg0-dev` (or `dev/scripts/local-sdk.sh`).
   - [ ] Edit mode and crop tool prototypes (moved to the start of V4).
 - [~] V3 View mode redesign and direct rotation → `0.2.0~dev.2` test package.
-  - [ ] Header bar as the only layout (D-037 order), prototype code
+  - [x] Header bar as the only layout (D-037 order), prototype code
         removed, notices over the photo instead of the status bar,
         context menu on the photo, tooltips with shortcuts.
-  - [ ] Full screen: black, floating controls that hide after 2 s,
+  - [x] Full screen: black, floating controls that hide after 2 s,
         double-click leaves full screen.
-  - [ ] Safe write sequence (fsync, read-back, unchanged check, Trash
+  - [x] Safe write sequence (fsync, read-back, unchanged check, Trash
         copy before an atomic rename) for Replace original (M5).
-  - [ ] Direct rotation: lossless JPEG (TurboJPEG), Orientation-tag
+  - [x] Direct rotation: lossless JPEG (TurboJPEG), Orientation-tag
         fallback, pixel-exact PNG/TIFF/BMP/lossless WebP, Edit for the
         rest (Q2); Ctrl+Z through Panero's Undo.
-  - [ ] Strip: shared thumbnail cache, no reload after delete (M6).
+  - [x] Strip: shared thumbnail cache, no reload after delete (M6).
   - [ ] Launcher without a photo opens Panero in Pictures (N8, H3);
         window activation (H8).
   - [ ] Window tests, screenshots, `0.2.0~dev.2` package.

@@ -336,7 +336,6 @@ void PaneroImageCanvas::keyPressEvent(QKeyEvent *event)
         zoomBy(0.8);
         return;
     case Qt::Key_0:
-    case Qt::Key_F:
         setFit();
         return;
     case Qt::Key_1:

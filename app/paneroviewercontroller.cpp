@@ -24,6 +24,7 @@
 #include <KLocalizedString>
 #include <QAction>
 #include <QCoreApplication>
+#include <QFileInfo>
 
 PaneroViewerController *PaneroViewerController::open(const QStringList &paths, int start, ListPanel *source)
 {
@@ -39,6 +40,20 @@ PaneroViewerController::PaneroViewerController(const QStringList &paths, int sta
     // The window deletes itself when closed and takes the controller with it.
     setParent(m_window);
     connect(m_window, &PaneroImageViewer::deleteRequested, this, &PaneroViewerController::deletePhoto);
+    // Panero's one Undo (Ctrl+Z), from the panel and from Open With alike;
+    // a photo turned in the viewer is one of its steps.
+    auto *undo = PaneroUndo::self();
+    auto *undoAction = new QAction(QIcon::fromTheme(QStringLiteral("edit-undo")), undo->undoText(), m_window);
+    undoAction->setShortcut(QKeySequence::Undo);
+    undoAction->setEnabled(undo->isUndoAvailable());
+    connect(undoAction, &QAction::triggered, undo, &PaneroUndo::undo);
+    connect(undo, &PaneroUndo::undoAvailable, undoAction, &QAction::setEnabled);
+    connect(undo, &PaneroUndo::undoTextChanged, undoAction, &QAction::setText);
+    m_window->setUndoAction(undoAction);
+    connect(m_window, &PaneroImageViewer::photoRotated, this, [](const QString &path, int turns, const PaneroImageSave::Source &after) {
+        PaneroUndo::self()->recordCommand(i18nc("@action undo", "Und&o: Rotate %1", QFileInfo(path).fileName()),
+                                          [after, turns]() { PaneroImageViewer::undoRotation(after, turns); });
+    });
     if (source)
         connectPanel(source);
     else
@@ -59,13 +74,6 @@ void PaneroViewerController::connectStandalone()
 {
     m_window->enableShowInManager();
     connect(m_window, &PaneroImageViewer::showInManager, this, &PaneroViewerController::showInManager);
-    auto *undo = PaneroUndo::self();
-    auto *undoAction = new QAction(undo->undoText(), m_window);
-    undoAction->setShortcut(QKeySequence::Undo);
-    undoAction->setEnabled(undo->isUndoAvailable());
-    m_window->addAction(undoAction);
-    connect(undoAction, &QAction::triggered, undo, &PaneroUndo::undo);
-    connect(undo, &PaneroUndo::undoAvailable, undoAction, &QAction::setEnabled);
 }
 
 void PaneroViewerController::syncMarksFromPanel()

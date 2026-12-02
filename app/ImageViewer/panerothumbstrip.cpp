@@ -6,9 +6,10 @@
 
 #include "panerothumbstrip.h"
 #include "paneroimagedecoder.h"
+#include "panerothumbnailcache.h"
 
 #include <QAbstractListModel>
-#include <QBitArray>
+#include <QApplication>
 #include <QCache>
 #include <QFileInfo>
 #include <QIcon>
@@ -20,6 +21,8 @@
 #include <QStyleOptionButton>
 #include <QTimer>
 #include <QtConcurrentRun>
+
+#include <functional>
 
 namespace
 {
@@ -36,22 +39,28 @@ QImage squareCrop(const QImage &image)
 class Thumbnails : public QAbstractListModel
 {
 public:
-    Thumbnails(const QStringList &paths, QObject *parent)
+    /// @p visible tells whether a row is on screen (or close to it).
+    Thumbnails(const QStringList &paths, const std::function<bool(int)> &visible, QObject *parent)
         : QAbstractListModel(parent)
         , m_paths(paths)
-        , m_unavailable(paths.size())
+        , m_visible(visible)
     {
-        connect(&m_watcher, &QFutureWatcher<PaneroImageFrame>::finished, this, [this]() {
-            const int row = m_active;
-            m_active = -1;
-            m_requested.remove(row);
-            const auto frame = m_watcher.result();
-            if (frame.status == PaneroImageFrame::Status::Ready)
-                m_icons.insert(row, new QIcon(QPixmap::fromImage(squareCrop(frame.image))));
-            else
-                m_unavailable.setBit(row);
-            const QModelIndex item = index(row);
-            Q_EMIT dataChanged(item, item, {Qt::DecorationRole});
+        // Square thumbnails at the screen's resolution, about 32 MB at most.
+        m_pixmaps.setMaxCost(32 * 1024);
+        connect(&m_watcher, &QFutureWatcher<QImage>::finished, this, [this]() {
+            const QString path = m_active;
+            m_active.clear();
+            m_requested.remove(path);
+            const QImage image = m_watcher.result();
+            if (image.isNull()) {
+                m_unavailable.insert(path);
+            } else {
+                const qreal ratio = qApp->devicePixelRatio();
+                QPixmap pixmap = QPixmap::fromImage(squareCrop(image).scaled(QSize(Cell, Cell) * ratio, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+                pixmap.setDevicePixelRatio(ratio);
+                m_pixmaps.insert(path, new QPixmap(pixmap), pixmap.width() * pixmap.height() * 4 / 1024 + 1);
+            }
+            changed(path);
             loadNext();
         });
     }
@@ -66,26 +75,40 @@ public:
         if (!index.isValid())
             return {};
 
-        const int row = index.row();
+        const QString &path = m_paths.at(index.row());
         if (role == Qt::CheckStateRole && !m_marks.isEmpty())
-            return m_marks.contains(m_paths.at(row)) ? Qt::Checked : Qt::Unchecked;
+            return m_marks.contains(path) ? Qt::Checked : Qt::Unchecked;
         if (role == Qt::ToolTipRole)
-            return QFileInfo(m_paths.at(row)).fileName();
+            return QFileInfo(path).fileName();
         if (role == Qt::DecorationRole) {
-            if (const QIcon *cached = m_icons.object(row))
+            if (const QPixmap *cached = m_pixmaps.object(path))
                 return *cached;
-            if (!m_unavailable.testBit(row) && m_requested.size() < 24 && !m_requested.contains(row)) {
-                m_requested.insert(row);
+            if (!m_unavailable.contains(path) && m_requested.size() < 24 && !m_requested.contains(path)) {
+                m_requested.insert(path);
                 // Let the view finish painting before starting another decode.
                 auto *self = const_cast<Thumbnails *>(this);
-                QTimer::singleShot(0, self, [self, row]() {
-                    self->m_pending.append(row);
+                QTimer::singleShot(0, self, [self, path]() {
+                    self->m_pending.append(path);
                     self->loadNext();
                 });
             }
             return QIcon::fromTheme(QStringLiteral("image-x-generic"));
         }
         return {};
+    }
+
+    void setPaths(const QStringList &paths)
+    {
+        beginResetModel();
+        m_paths = paths;
+        endResetModel();
+    }
+
+    void refresh(const QString &path)
+    {
+        m_pixmaps.remove(path);
+        m_unavailable.remove(path);
+        changed(path);
     }
 
     void setMarks(const QSet<QString> &marks)
@@ -98,26 +121,47 @@ public:
     }
 
 private:
-    void loadNext()
+    void changed(const QString &path)
     {
-        if (m_active >= 0 || m_pending.isEmpty())
-            return;
-        m_active = m_pending.takeFirst();
-        const QString path = m_paths.at(m_active);
-        m_watcher.setFuture(QtConcurrent::run([path]() {
-            // Large enough to fill a square cell on HiDPI screens.
-            return PaneroImageDecoder::decode(path, QSize(256, 256));
-        }));
+        const int row = m_paths.indexOf(path);
+        if (row >= 0)
+            Q_EMIT dataChanged(index(row), index(row), {Qt::DecorationRole});
     }
 
-    const QStringList m_paths;
+    void loadNext()
+    {
+        while (m_active.isEmpty() && !m_pending.isEmpty()) {
+            const QString path = m_pending.takeFirst();
+            const int row = m_paths.indexOf(path);
+            // Scrolled away (or deleted) since it was asked for: asked again when shown.
+            if (row < 0 || !m_visible(row)) {
+                m_requested.remove(path);
+                continue;
+            }
+            m_active = path;
+            m_watcher.setFuture(QtConcurrent::run([path]() {
+                // The shared cache first; a thumbnail made here is shared too.
+                const QImage cached = PaneroThumbnailCache::load(path);
+                if (!cached.isNull())
+                    return cached;
+                const auto frame = PaneroImageDecoder::decode(path, QSize(PaneroThumbnailCache::Size, PaneroThumbnailCache::Size));
+                if (frame.status != PaneroImageFrame::Status::Ready)
+                    return QImage();
+                PaneroThumbnailCache::store(path, frame.image);
+                return frame.image;
+            }));
+        }
+    }
+
+    QStringList m_paths;
+    std::function<bool(int)> m_visible;
     QSet<QString> m_marks;
-    QBitArray m_unavailable;
-    mutable QSet<int> m_requested;
-    mutable QCache<int, QIcon> m_icons{64};
-    QList<int> m_pending;
-    int m_active = -1;
-    QFutureWatcher<PaneroImageFrame> m_watcher;
+    QSet<QString> m_unavailable;
+    mutable QSet<QString> m_requested;
+    mutable QCache<QString, QPixmap> m_pixmaps;
+    QStringList m_pending;
+    QString m_active;
+    QFutureWatcher<QImage> m_watcher;
 };
 
 class ThumbnailDelegate : public QStyledItemDelegate
@@ -131,14 +175,17 @@ public:
     void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
     {
         const QRect picture = pictureRect(option.rect);
-        const QIcon icon = index.data(Qt::DecorationRole).value<QIcon>();
+        const QVariant decoration = index.data(Qt::DecorationRole);
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         QPainterPath rounded;
         rounded.addRoundedRect(QRectF(picture), 6, 6);
         painter->fillPath(rounded, option.palette.color(QPalette::AlternateBase));
         painter->setClipPath(rounded);
-        icon.paint(painter, picture);
+        if (decoration.userType() == QMetaType::QPixmap)
+            painter->drawPixmap(picture, decoration.value<QPixmap>());
+        else
+            decoration.value<QIcon>().paint(painter, picture.adjusted(Cell / 4, Cell / 4, -Cell / 4, -Cell / 4));
         painter->setClipping(false);
         if (option.state & QStyle::State_Selected) {
             painter->setPen(QPen(option.palette.color(QPalette::Highlight), 2.5));
@@ -191,13 +238,19 @@ PaneroThumbStrip::PaneroThumbStrip(const QStringList &paths, QWidget *parent)
 
 void PaneroThumbStrip::setPhotos(const QStringList &paths)
 {
-    QAbstractItemModel *oldModel = model();
-    QItemSelectionModel *oldSelection = selectionModel();
-    setModel(new Thumbnails(paths, this));
-    if (oldSelection)
-        oldSelection->deleteLater();
-    if (oldModel)
-        oldModel->deleteLater();
+    if (auto *thumbnails = static_cast<Thumbnails *>(model())) {
+        thumbnails->setPaths(paths);
+        return;
+    }
+    setModel(new Thumbnails(paths, [this](int row) {
+        const QRect near = viewport()->rect().adjusted(-2 * Cell, 0, 2 * Cell, 0);
+        return near.intersects(visualRect(model()->index(row, 0)));
+    }, this));
+}
+
+void PaneroThumbStrip::refreshPhoto(const QString &path)
+{
+    static_cast<Thumbnails *>(model())->refresh(path);
 }
 
 void PaneroThumbStrip::setMarks(const QSet<QString> &marks)

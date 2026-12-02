@@ -8,6 +8,7 @@
 #define PANEROIMAGEVIEWER_H
 
 #include "paneroimagedecoder.h"
+#include "paneroimagerotate.h"
 #include "paneroimagesaver.h"
 #include "paneroviewersession.h"
 
@@ -21,6 +22,8 @@ class PaneroThumbStrip;
 class PaneroImageInfo;
 class PaneroViewerToolbar;
 class PaneroEditorPanel;
+class PaneroFloatingPanel;
+class PaneroViewerNotice;
 class QAction;
 class QDockWidget;
 class QLabel;
@@ -43,12 +46,22 @@ public:
     void setMarkedPhotos(const QSet<QString> &marks);
     const QSet<QString> &markedPhotos() const { return m_session->marks(); }
     void finishDelete(const QString &path, bool removed);
+    /// Panero's Undo (Ctrl+Z), also offered after a rotation.
+    void setUndoAction(QAction *undo);
+    /// A photo changed on disk outside this window (an undone rotation):
+    /// every viewer showing it reloads it.
+    static void photoChanged(const QString &path);
+    /// Turns @p after back by @p quarterTurns on a worker (Undo of a rotation).
+    static void undoRotation(const PaneroImageSave::Source &after, int quarterTurns);
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
     void markChanged(const QString &path, bool marked);
     void deleteRequested(const QString &path);
     void showInManager(const QString &path, const QSet<QString> &marks);
+    /// The photo at @p path was turned by @p quarterTurns and saved; @p after
+    /// is its new state on disk.
+    void photoRotated(const QString &path, int quarterTurns, const PaneroImageSave::Source &after);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -66,7 +79,6 @@ private:
     void refinePreview();
     void updateStatus();
     void toggleFullScreen();
-    void positionExitControl();
     void loadRemotePhoto();
     void advanceAnimation();
     void toggleMark(int row);
@@ -74,12 +86,24 @@ private:
     void updateInfo();
     void choosePhoto(int row);
     void setupEditor(QVBoxLayout *layout);
+    QWidget *createTitle();
+    void updateTitleColours();
     /// A Fit ⇄ 100% button with a zoom menu; every copy shows the same state.
     QToolButton *createZoomButton(QWidget *parent);
     void updateZoomButtons();
-    /// Prototype layouts for the owner's choice (V2); removed in V3.
-    void applyPrototype();
-    void positionOverlays();
+    void setupFullScreen();
+    void positionFullScreenControls();
+    /// Full screen: shows the floating controls and the cursor, or hides them.
+    void showControls(bool shown);
+    void showPhotoMenu(const QPoint &globalPosition);
+    void copyImage();
+    void copyPath();
+    /// Rotate in View mode: turns and saves the file directly when that keeps
+    /// its quality, otherwise opens Edit with the turn staged (D-036 Q2).
+    void rotatePhoto(int quarterTurns);
+    void startNextRotation();
+    void finishRotation();
+    void reloadIfShowing(const QString &path);
     void beginEdit(bool crop);
     void endEdit();
     bool confirmLeave(const std::function<void()> &afterSave);
@@ -104,7 +128,6 @@ private:
     PaneroImageInfo *m_infoPane = nullptr;
     QToolButton *m_stripToggle = nullptr;
     QToolButton *m_load = nullptr;
-    QToolButton *m_exitFullScreen = nullptr;
     QAction *m_previous = nullptr;
     QAction *m_next = nullptr;
     QAction *m_mark = nullptr;
@@ -115,16 +138,25 @@ private:
     QAction *m_zoomDouble = nullptr;
     QAction *m_zoomIn = nullptr;
     QAction *m_zoomOut = nullptr;
+    QAction *m_copyImage = nullptr;
+    QAction *m_copyPath = nullptr;
+    QAction *m_showInManager = nullptr;
+    QAction *m_undo = nullptr;
     QList<QToolButton *> m_zoomButtons;
     QWidget *m_stripHandle = nullptr;
-    QToolBar *m_header = nullptr;
-    QLabel *m_headerTitle = nullptr;
-    QWidget *m_floatingBar = nullptr;
-    QWidget *m_floatingTitleBox = nullptr;
-    QLabel *m_floatingTitle = nullptr;
-    bool m_classicChrome = true;
+    QWidget *m_title = nullptr;
+    QLabel *m_titleName = nullptr;
+    QLabel *m_titleDetail = nullptr;
+    PaneroViewerNotice *m_notice = nullptr;
+    PaneroFloatingPanel *m_fullScreenTitle = nullptr;
+    QLabel *m_fullScreenName = nullptr;
+    PaneroFloatingPanel *m_fullScreenBar = nullptr;
+    PaneroFloatingPanel *m_fullScreenPrevious = nullptr;
+    PaneroFloatingPanel *m_fullScreenNext = nullptr;
+    QTimer *m_controlsTimer = nullptr;
+    bool m_controlsShown = true;
+    bool m_wasMaximized = false;
     QAction *m_info = nullptr;
-    QAction *m_view = nullptr;
     QAction *m_edit = nullptr;
     QAction *m_crop = nullptr;
     QAction *m_rotateLeft = nullptr;
@@ -137,6 +169,7 @@ private:
     QToolButton *m_beforeButton = nullptr;
     QDockWidget *m_editorDock = nullptr;
     PaneroEditorPanel *m_editor = nullptr;
+    QWidget *m_pageControls = nullptr;
     QToolButton *m_previousPage = nullptr;
     QToolButton *m_nextPage = nullptr;
     QLabel *m_pageLabel = nullptr;
@@ -174,6 +207,15 @@ private:
     QFutureWatcher<QImage> m_previewWatcher;
     QFutureWatcher<PaneroImageSave::Result> m_saveWatcher;
     std::function<void()> m_afterSave;
+    struct PendingRotation {
+        QString path;
+        PaneroImageSave::Source source;
+        int turns; // an aggregate (C++11)
+    };
+    QList<PendingRotation> m_rotations; ///< waiting, in order; the first runs
+    bool m_rotating = false;
+    bool m_closeAfterRotation = false;
+    QFutureWatcher<PaneroImageRotate::Result> m_rotateWatcher;
     bool m_waiting = false;
     bool m_allowSlowRead = false;
     bool m_requestedFull = false;

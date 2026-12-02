@@ -81,6 +81,9 @@ key i Left
 wait_window '^first\.png( .*Panero)?$' >/dev/null
 echo 'PASS  Info stays open while browsing and follows the selected photo'
 
+# Rotate turns the photo itself in View mode; inside Edit it turns the edit.
+key e
+sleep .3
 key ctrl+bracketright
 sleep .4
 import -window "$viewer" "$shots/imageviewer-editor.png"
@@ -120,7 +123,9 @@ wait_log 'image edit saved second-edited.jpg'
 echo 'PASS  Paste Previous Edit applies the saved recipe to a different photo'
 
 xdotool windowfocus "$viewer"
-key Escape ctrl+bracketright
+key Escape e
+sleep .3
+key ctrl+bracketright
 sleep .2
 key ctrl+s
 save=$(wait_window '^Save Edited Photo$')
@@ -135,7 +140,7 @@ trashed=$(find "$XDG_DATA_HOME/Trash/files" -type f -name second.png -print -qui
 echo 'PASS  Replace Original installs the edit and keeps the original in the private Trash'
 
 xdotool windowfocus "$viewer"
-xdotool mousemove --window "$viewer" 25 36 click 3
+xdotool mousemove --window "$viewer" 25 16 click 3
 sleep .2
 key Down Down Down Return
 config=$(wait_window '^Configure Image Viewer Toolbar$')
@@ -145,8 +150,9 @@ eval "$(xdotool getwindowgeometry --shell "$config")"
 key space
 xdotool mousemove --window "$config" 142 "$((HEIGHT - 61))" click 1
 key Return
-grep -qE '^Hidden=previous$' "$profile/config/panerorc"
-grep -qE '^Order=next,previous,' "$profile/config/panerorc"
+# Open With window: Show in Panero is the first button (D-037 order).
+grep -qE '^Hidden=show-in-panero$' "$profile/config/panerorc"
+grep -qE '^Order=previous,show-in-panero,next,mark,delete,title,' "$profile/config/panerorc"
 echo 'PASS  Viewer toolbar button visibility and order are saved'
 
 xdotool windowfocus "$viewer"

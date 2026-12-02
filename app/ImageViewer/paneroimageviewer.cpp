@@ -9,15 +9,25 @@
 #include "paneroimageinfo.h"
 #include "paneroeditorpanel.h"
 #include "panerothumbstrip.h"
+#include "paneroviewerchrome.h"
 #include "paneroviewertoolbar.h"
 
+#include <KAcceleratorManager>
 #include <KConfigGroup>
+#include <KFileItemActions>
+#include <KFileItemListProperties>
 #include <KLocalizedString>
 #include <KSharedConfig>
 
 #include <QApplication>
+#include <QClipboard>
 #include <QCloseEvent>
+#include <QDir>
 #include <QFileInfo>
+#include <QMessageBox>
+#include <QMimeData>
+#include <QTransform>
+#include <QtConcurrentRun>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
@@ -26,7 +36,6 @@
 #include <QPainter>
 #include <QShortcut>
 #include <QStackedWidget>
-#include <QStatusBar>
 #include <QStyleOptionButton>
 #include <QTimer>
 #include <QToolBar>
@@ -66,6 +75,30 @@ QIcon markIcon(const QWidget *widget)
     return result;
 }
 
+/// Tooltips name the shortcut (5.12).
+void describe(QAction *action, const QString &tip)
+{
+    const QKeySequence key = action->shortcut();
+    action->setToolTip(key.isEmpty() ? tip : i18nc("@info:tooltip command (shortcut)", "%1 (%2)", tip, key.toString(QKeySequence::NativeText)));
+}
+
+QToolButton *actionButton(QAction *action, QWidget *parent, int iconSize = 20)
+{
+    auto *button = new QToolButton(parent);
+    button->setDefaultAction(action);
+    button->setAutoRaise(true);
+    button->setIconSize(QSize(iconSize, iconSize));
+    return button;
+}
+
+/// Groups of the header bar, left to right (D-037).
+const QStringList headerOrder{
+    QStringLiteral("show-in-panero"), QStringLiteral("previous"), QStringLiteral("next"),
+    QStringLiteral("mark"), QStringLiteral("delete"),
+    QStringLiteral("title"),
+    QStringLiteral("zoom"), QStringLiteral("full-screen"),
+    QStringLiteral("rotate-left"), QStringLiteral("rotate-right"), QStringLiteral("edit"),
+    QStringLiteral("info")};
 }
 
 bool PaneroImageViewer::supportsPath(const QString &path)
@@ -82,6 +115,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     auto *central = new QWidget(this);
     auto *layout = new QVBoxLayout(central);
     layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
     m_pages = new QStackedWidget(central);
     m_canvas = new PaneroImageCanvas(m_pages, PaneroImageCanvas::WheelMode::Browse);
     m_messagePage = new QWidget(m_pages);
@@ -99,60 +133,79 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     messageLayout->addStretch();
     m_pages->addWidget(m_canvas);
     m_pages->addWidget(m_messagePage);
+    m_pages->installEventFilter(this);
     layout->addWidget(m_pages, 1);
     m_strip = new PaneroThumbStrip(m_session->paths(), central);
     layout->addWidget(m_strip);
     setCentralWidget(central);
+    m_notice = new PaneroViewerNotice(m_pages, central);
 
+    // The header bar (D-037): one slim bar, no status bar.
     m_toolbar = new PaneroViewerToolbar(this);
-    addToolBar(m_toolbar);
-    auto addCommand = [this](const char *id, const char *icon, const QString &label) {
-        return m_toolbar->addCommand(QLatin1String(id), QIcon::fromTheme(QLatin1String(icon)), label);
+    m_toolbar->setDefaultOrder(headerOrder);
+    addToolBar(Qt::TopToolBarArea, m_toolbar);
+    using Group = PaneroViewerToolbar::Group;
+    auto addCommand = [this](const char *id, Group group, const char *icon, const QString &label) {
+        return m_toolbar->addCommand(QLatin1String(id), group, QIcon::fromTheme(QLatin1String(icon)), label);
     };
-    m_previous = addCommand("previous", "go-previous", i18n("Previous"));
-    m_next = addCommand("next", "go-next", i18n("Next"));
+    m_previous = addCommand("previous", Group::Folder, "go-previous", i18n("Previous Photo"));
+    m_next = addCommand("next", Group::Folder, "go-next", i18n("Next Photo"));
     m_previous->setShortcut(QKeySequence(Qt::Key_Left));
     m_next->setShortcut(QKeySequence(Qt::Key_Right));
-    m_mark = m_toolbar->addCommand(QStringLiteral("mark"), markIcon(this), i18n("Mark"));
+    m_mark = m_toolbar->addCommand(QStringLiteral("mark"), Group::Sorting, markIcon(this), i18n("Mark"));
     m_mark->setCheckable(true);
     m_mark->setShortcut(QKeySequence(Qt::Key_Insert));
     m_mark->setAutoRepeat(false);
-    m_toolbar->addWidgetCommand(QStringLiteral("zoom"), QIcon::fromTheme(QStringLiteral("zoom-fit-best")), i18n("Zoom"),
+    m_delete = addCommand("delete", Group::Sorting, "user-trash", i18n("Move to Trash"));
+    m_delete->setShortcut(QKeySequence(Qt::Key_Delete));
+    m_delete->setAutoRepeat(false);
+    m_toolbar->addWidgetCommand(QStringLiteral("title"), Group::Title, QIcon::fromTheme(QStringLiteral("image-x-generic")),
+                                i18n("Photo Name and Details"), createTitle());
+    m_toolbar->addWidgetCommand(QStringLiteral("zoom"), Group::Viewing, QIcon::fromTheme(QStringLiteral("zoom-fit-best")), i18n("Zoom"),
                                 createZoomButton(m_toolbar));
+    m_fullScreen = addCommand("full-screen", Group::Viewing, "view-fullscreen", i18n("Full Screen"));
+    m_fullScreen->setShortcuts({QKeySequence(Qt::Key_F), QKeySequence(Qt::Key_F11)});
     setupEditor(layout);
-    m_info = addCommand("info", "dialog-information", i18n("Info"));
+    m_info = addCommand("info", Group::Details, "dialog-information", i18n("Info"));
     m_info->setShortcut(QKeySequence(Qt::Key_I));
     m_info->setCheckable(true);
     m_infoPane = new PaneroImageInfo(this);
     addDockWidget(Qt::RightDockWidgetArea, m_infoPane);
     m_infoPane->hide();
-    m_delete = addCommand("delete", "user-trash", i18n("Delete"));
-    m_delete->setShortcut(QKeySequence(Qt::Key_Delete));
-    m_delete->setAutoRepeat(false);
-    m_fullScreen = addCommand("full-screen", "view-fullscreen", i18n("Full Screen"));
-    m_fullScreen->setShortcuts({QKeySequence(Qt::Key_F), QKeySequence(Qt::Key_F11)});
-    m_exitFullScreen = new QToolButton(this);
-    m_exitFullScreen->setText(i18n("Exit Full Screen"));
-    m_exitFullScreen->hide();
+    m_copyImage = new QAction(QIcon::fromTheme(QStringLiteral("edit-copy")), i18n("Copy Image"), this);
+    m_copyImage->setShortcut(QKeySequence::Copy);
+    m_copyPath = new QAction(i18n("Copy Path"), this);
+    m_copyPath->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_C));
+    addActions({m_copyImage, m_copyPath});
+    describe(m_previous, i18n("Previous photo"));
+    describe(m_next, i18n("Next photo"));
+    describe(m_mark, i18n("Mark this photo; marked photos are selected in the file manager"));
+    describe(m_delete, i18n("Move this photo to the Trash"));
+    describe(m_fullScreen, i18n("Full screen"));
+    describe(m_edit, i18n("Edit this photo"));
+    describe(m_info, i18n("Show the photo's details"));
 
-    auto *pageControls = new QWidget(this);
-    auto *pageLayout = new QHBoxLayout(pageControls);
+    m_pageControls = new QWidget(m_title);
+    auto *pageLayout = new QHBoxLayout(m_pageControls);
     pageLayout->setContentsMargins(0, 0, 0, 0);
-    m_previousPage = new QToolButton(pageControls);
+    m_previousPage = new QToolButton(m_pageControls);
     m_previousPage->setIcon(QIcon::fromTheme(QStringLiteral("go-previous")));
+    m_previousPage->setAutoRaise(true);
     m_previousPage->setAccessibleName(i18n("Previous page"));
-    m_previousPage->setToolTip(m_previousPage->accessibleName());
+    m_previousPage->setToolTip(i18n("Previous page (Ctrl+PgUp)"));
     m_previousPage->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_PageUp));
-    m_pageLabel = new QLabel(pageControls);
-    m_nextPage = new QToolButton(pageControls);
+    m_pageLabel = new QLabel(m_pageControls);
+    m_nextPage = new QToolButton(m_pageControls);
     m_nextPage->setIcon(QIcon::fromTheme(QStringLiteral("go-next")));
+    m_nextPage->setAutoRaise(true);
     m_nextPage->setAccessibleName(i18n("Next page"));
-    m_nextPage->setToolTip(m_nextPage->accessibleName());
+    m_nextPage->setToolTip(i18n("Next page (Ctrl+PgDown)"));
     m_nextPage->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_PageDown));
     pageLayout->addWidget(m_previousPage);
     pageLayout->addWidget(m_pageLabel);
     pageLayout->addWidget(m_nextPage);
-    statusBar()->addPermanentWidget(pageControls);
+    m_title->layout()->addWidget(m_pageControls);
+    m_pageControls->hide();
     // A chevron centred above the strip shows or hides it (5.5).
     m_stripHandle = new QWidget(central);
     auto *handleLayout = new QHBoxLayout(m_stripHandle);
@@ -174,15 +227,16 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     handleLayout->addStretch();
     layout->insertWidget(layout->indexOf(m_strip), m_stripHandle);
     connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F), this), &QShortcut::activated, this, [this]() {
-        if (m_stripToggle->isVisible())
-            m_stripToggle->click();
+        m_stripToggle->click();
     });
     auto updateStrip = [this](bool shown) {
-        m_strip->setVisible(shown && !isFullScreen());
+        m_strip->setVisible(shown && (!isFullScreen() || m_controlsShown));
         m_stripToggle->setIcon(shown ? QIcon::fromTheme(QStringLiteral("pan-down-symbolic"), QIcon::fromTheme(QStringLiteral("go-down")))
                                      : QIcon::fromTheme(QStringLiteral("pan-up-symbolic"), QIcon::fromTheme(QStringLiteral("go-up"))));
         m_stripToggle->setToolTip(shown ? i18n("Hide photo strip (Ctrl+Shift+F)") : i18n("Show photo strip (Ctrl+Shift+F)"));
         m_stripToggle->setAccessibleName(shown ? i18n("Hide Photo Strip") : i18n("Show Photo Strip"));
+        if (isFullScreen())
+            positionFullScreenControls();
     };
     m_stripToggle->setChecked(viewerSettings().readEntry("Show Thumbnails", true));
     updateStrip(m_stripToggle->isChecked());
@@ -216,19 +270,28 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     });
     connect(m_delete, &QAction::triggered, this, [this]() {
         const QString path = m_session->currentPath();
-        if (m_editing || !m_session->beginDelete(path))
+        if (m_editing || m_rotating || !m_session->beginDelete(path))
             return;
         updateFileActions();
         Q_EMIT deleteRequested(path);
     });
     connect(m_fullScreen, &QAction::triggered, this, &PaneroImageViewer::toggleFullScreen);
-    connect(m_exitFullScreen, &QToolButton::clicked, this, &PaneroImageViewer::toggleFullScreen);
+    connect(m_copyImage, &QAction::triggered, this, &PaneroImageViewer::copyImage);
+    connect(m_copyPath, &QAction::triggered, this, &PaneroImageViewer::copyPath);
     connect(m_strip, &PaneroThumbStrip::photoChosen, this, [this](int row) {
         choosePhoto(row);
     });
     connect(m_strip, &PaneroThumbStrip::markRequested, this, &PaneroImageViewer::toggleMark);
     connect(m_canvas, &PaneroImageCanvas::browseRequested, this, [this](int step) { browse(step); });
-    connect(m_canvas, &PaneroImageCanvas::closeRequested, this, &PaneroImageViewer::close);
+    // A double-click closes the viewer; in full screen it only leaves full screen.
+    connect(m_canvas, &PaneroImageCanvas::closeRequested, this, [this]() {
+        if (isFullScreen())
+            toggleFullScreen();
+        else
+            close();
+    });
+    m_canvas->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_canvas, &QWidget::customContextMenuRequested, this, [this]() { showPhotoMenu(QCursor::pos()); });
     connect(m_canvas, &PaneroImageCanvas::zoomChanged, this, [this]() {
         updateStatus();
         updateZoomButtons();
@@ -242,6 +305,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     connect(&m_decoder, &PaneroImageDecoder::frameReady, this, [this](const QString &, const PaneroImageFrame &frame) {
         display(frame);
     });
+    connect(&m_rotateWatcher, &QFutureWatcher<PaneroImageRotate::Result>::finished, this, &PaneroImageViewer::finishRotation);
     connect(new QShortcut(QKeySequence(Qt::Key_Space), this), &QShortcut::activated, this, [this]() { browse(1, true); });
     connect(new QShortcut(QKeySequence(Qt::Key_Backspace), this), &QShortcut::activated, this, [this]() { browse(-1, true); });
     connect(new QShortcut(QKeySequence(Qt::Key_Escape), this), &QShortcut::activated, this, [this]() {
@@ -258,9 +322,13 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     connect(new QShortcut(QKeySequence(Qt::Key_Enter), this), &QShortcut::activated, this, &PaneroImageViewer::loadRemotePhoto);
 
     m_toolbar->restoreCommands();
+    // Labels such as Fit, Edit and Undo get no keyboard underline.
+    KAcceleratorManager::setNoAccel(m_toolbar);
+    KAcceleratorManager::setNoAccel(m_notice);
     // The photo sits on the window colour of the light or dark theme (Q7).
     m_canvas->viewport()->setBackgroundRole(QPalette::Window);
-    applyPrototype();
+    setupFullScreen();
+    updateTitleColours();
     openPhoto(m_session->current());
 }
 
@@ -297,10 +365,13 @@ void PaneroImageViewer::showViewer()
 
 void PaneroImageViewer::enableShowInManager()
 {
-    auto *show = m_toolbar->addCommand(QStringLiteral("show-in-panero"), QIcon::fromTheme(QStringLiteral("system-file-manager")), i18n("Show in Panero"));
-    show->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return));
+    m_showInManager = m_toolbar->addCommand(QStringLiteral("show-in-panero"), PaneroViewerToolbar::Group::Folder,
+                                            QIcon::fromTheme(QStringLiteral("io.github.norbcraft.panero"), QIcon::fromTheme(QStringLiteral("system-file-manager"))),
+                                            i18n("Show in Panero"));
+    m_showInManager->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return));
+    describe(m_showInManager, i18n("Show this photo in Panero"));
     m_toolbar->restoreCommands();
-    connect(show, &QAction::triggered, this, [this]() {
+    connect(m_showInManager, &QAction::triggered, this, [this]() {
         auto showManager = [this]() {
             endEdit();
             Q_EMIT showInManager(m_session->currentPath(), m_session->marks());
@@ -308,6 +379,12 @@ void PaneroImageViewer::enableShowInManager()
         if (m_session->current() >= 0 && confirmLeave(showManager))
             showManager();
     });
+}
+
+void PaneroImageViewer::setUndoAction(QAction *undo)
+{
+    m_undo = undo;
+    addAction(undo);
 }
 
 void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
@@ -322,6 +399,11 @@ void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
     m_editSource = PaneroImageSave::Source();
     m_session->setCurrent(row);
     m_page = page;
+    // Turns still waiting for the previous photo's inspection were not shown.
+    for (int i = m_rotations.size() - 1; i >= 0; --i) {
+        if (m_rotations.at(i).source.path.isEmpty())
+            m_rotations.removeAt(i);
+    }
     m_animationTimer->stop();
     m_animation.clear();
     m_waiting = false;
@@ -331,7 +413,7 @@ void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
     m_refineTimer->stop();
     m_originalSize = QSize();
     m_loadedSize = QSize();
-    m_pageLabel->parentWidget()->hide();
+    m_pageControls->hide();
     m_canvas->clear();
     m_load->hide();
     m_message->setText(i18n("Opening image…"));
@@ -415,7 +497,7 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
                   m_originalSize.width(), m_originalSize.height());
         updateFileActions();
         updateInfo();
-        m_pageLabel->parentWidget()->setVisible(frame.pageCount > 1);
+        m_pageControls->setVisible(frame.pageCount > 1);
         m_pageLabel->setText(i18n("Page %1 of %2", m_page + 1, frame.pageCount));
         m_previousPage->setEnabled(m_page > 0);
         m_nextPage->setEnabled(m_page + 1 < frame.pageCount);
@@ -426,7 +508,8 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
         m_canvas->setImage(m_animation.isEmpty() ? frame.image : m_animation.first().first, frame.originalSize);
         if (!m_animation.isEmpty())
             m_animationTimer->start(m_animation.first().second);
-        if (m_canEdit && PaneroImageSave::isRaw(m_session->currentPath()))
+        // Also decides how Rotate works for this photo (in place or in Edit).
+        if (m_canEdit)
             inspectSource();
         m_canvas->setFocus();
         return;
@@ -456,8 +539,14 @@ void PaneroImageViewer::advanceAnimation()
 
 bool PaneroImageViewer::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_pages && (event->type() == QEvent::Resize || event->type() == QEvent::Move))
-        positionOverlays();
+    if (watched == m_pages && isFullScreen() && (event->type() == QEvent::Resize || event->type() == QEvent::Move))
+        positionFullScreenControls();
+    if (watched == m_canvas->viewport() && isFullScreen() && event->type() == QEvent::MouseMove) {
+        if (m_controlsShown)
+            m_controlsTimer->start();
+        else
+            showControls(true);
+    }
     if (editorKeyEvent(event))
         return true;
     if (watched == m_beforeButton && event->type() == QEvent::UngrabMouse)
@@ -475,28 +564,19 @@ void PaneroImageViewer::updateStatus()
     if (m_session->current() < 0)
         return;
     const QString name = QFileInfo(m_session->currentPath()).fileName();
-    const QString marks = i18n("%1 marked", m_session->marks().size());
-    if (m_headerTitle || m_floatingTitle) {
-        QString detail = i18n("%1 of %2", m_session->current() + 1, m_session->count());
-        if (m_originalSize.isValid())
-            detail = i18n("%1 · %2 × %3", detail, m_originalSize.width(), m_originalSize.height());
-        if (!m_session->marks().isEmpty())
-            detail = i18n("%1 · %2", detail, marks);
-        const QString text = QStringLiteral("<b>%1</b>&nbsp;&nbsp;<span style=\"color: palette(placeholder-text)\">%2</span>")
-                                 .arg(name.toHtmlEscaped(), detail.toHtmlEscaped());
-        for (QLabel *label : {m_headerTitle, m_floatingTitle}) {
-            if (label)
-                label->setText(text);
-        }
-        positionOverlays();
-    }
-    if (!m_originalSize.isValid()) {
-        statusBar()->showMessage(i18n("%1 · %2 of %3 · %4", name, m_session->current() + 1, m_session->count(), marks));
-        return;
-    }
-    statusBar()->showMessage(i18n("%1 · %2 × %3 · %4 of %5 · %6% · %7",
-        name, m_originalSize.width(), m_originalSize.height(), m_session->current() + 1, m_session->count(),
-        qRound(m_canvas->effectiveZoom() * 100), marks));
+    QString detail = i18n("%1 of %2", m_session->current() + 1, m_session->count());
+    if (m_originalSize.isValid())
+        detail = i18nc("@info position · pixel size", "%1 · %2 × %3", detail, m_originalSize.width(), m_originalSize.height());
+    if (!m_session->marks().isEmpty())
+        detail = i18nc("@info details · marks", "%1 · %2", detail, i18np("1 marked", "%1 marked", m_session->marks().size()));
+    // Long names are shortened in the middle; the tooltip has the whole name.
+    const int room = qMax(120, width() / 3);
+    m_titleName->setText(m_titleName->fontMetrics().elidedText(name, Qt::ElideMiddle, room));
+    m_titleName->setToolTip(name);
+    m_titleDetail->setText(detail);
+    m_fullScreenName->setText(i18nc("@info name  details", "%1   %2", name, i18n("%1 of %2", m_session->current() + 1, m_session->count())));
+    if (isFullScreen())
+        positionFullScreenControls();
 }
 
 void PaneroImageViewer::setMarkedPhotos(const QSet<QString> &marks)
@@ -520,17 +600,35 @@ void PaneroImageViewer::toggleMark(int row)
 
 void PaneroImageViewer::updateFileActions()
 {
+    const bool havePhoto = m_session->current() >= 0;
     m_previous->setEnabled(m_session->current() > 0);
-    m_next->setEnabled(m_session->current() >= 0 && m_session->current() < m_session->count() - 1);
-    m_mark->setEnabled(m_session->current() >= 0);
-    m_mark->setChecked(m_session->current() >= 0 && m_session->marks().contains(m_session->currentPath()));
-    m_delete->setEnabled(!m_editing && m_session->current() >= 0 && !m_session->deletePending());
-    m_info->setEnabled(m_showInfo || (m_session->current() >= 0 && m_originalSize.isValid()));
+    m_next->setEnabled(havePhoto && m_session->current() < m_session->count() - 1);
+    m_mark->setEnabled(havePhoto);
+    m_mark->setChecked(havePhoto && m_session->marks().contains(m_session->currentPath()));
+    m_delete->setEnabled(!m_editing && !m_rotating && havePhoto && !m_session->deletePending());
+    m_info->setEnabled(m_showInfo || (havePhoto && m_originalSize.isValid()));
+    m_copyImage->setEnabled(havePhoto && m_originalSize.isValid());
+    m_copyPath->setEnabled(havePhoto);
+    m_fullScreen->setEnabled(!m_editing);
     const bool editable = m_canEdit && !m_saving && !m_session->deletePending() &&
         (m_haveSource || !PaneroImageSave::isRaw(m_session->pathAt(m_session->current())));
-    for (auto *action : {m_edit, m_crop, m_rotateLeft, m_rotateRight})
+    for (auto *action : {m_crop, m_rotateLeft, m_rotateRight})
         action->setEnabled(editable);
-    m_view->setEnabled(m_editing && !m_saving);
+    m_edit->setEnabled(m_editing ? !m_saving : editable && !m_rotating);
+    // Rotate says whether it saves the photo directly or opens Edit (Q2).
+    QString how;
+    if (m_editing)
+        how = i18n("Turns the photo in the edit.");
+    else if (m_haveSource && m_editSource.rotateInPlace)
+        how = i18n("The photo is saved turned, without quality loss. Undo with Ctrl+Z.");
+    else if (m_haveSource)
+        how = m_editSource.rotateReason;
+    describe(m_rotateLeft, i18n("Rotate left"));
+    describe(m_rotateRight, i18n("Rotate right"));
+    if (!how.isEmpty()) {
+        m_rotateLeft->setToolTip(m_rotateLeft->toolTip() + QLatin1Char('\n') + how);
+        m_rotateRight->setToolTip(m_rotateRight->toolTip() + QLatin1Char('\n') + how);
+    }
 }
 
 void PaneroImageViewer::updateInfo()
@@ -575,73 +673,178 @@ void PaneroImageViewer::loadRemotePhoto()
 
 void PaneroImageViewer::toggleFullScreen()
 {
+    auto *layout = static_cast<QVBoxLayout *>(centralWidget()->layout());
+    const QList<QWidget *> controls{m_fullScreenTitle, m_fullScreenBar, m_fullScreenPrevious, m_fullScreenNext};
     if (isFullScreen()) {
-        showNormal();
-        m_toolbar->setVisible(m_classicChrome);
-        if (m_header)
-            m_header->show();
-        if (m_floatingBar) {
-            m_floatingBar->show();
-            m_floatingTitleBox->show();
-        }
-        m_editBar->setVisible(m_editing);
-        m_editorDock->setVisible(m_editing);
+        if (m_wasMaximized)
+            showMaximized();
+        else
+            showNormal();
+        m_controlsTimer->stop();
+        for (QWidget *control : controls)
+            control->hide();
+        m_canvas->viewport()->setMouseTracking(false);
+        m_canvas->viewport()->unsetCursor();
+        m_canvas->viewport()->setPalette(QPalette());
+        m_canvas->viewport()->setBackgroundRole(QPalette::Window);
+        m_strip->viewport()->setPalette(QPalette());
+        m_strip->viewport()->setBackgroundRole(QPalette::Window);
+        m_controlsShown = true;
+        m_toolbar->show();
+        layout->addWidget(m_strip);
+        m_stripHandle->show();
         m_strip->setVisible(m_stripToggle->isChecked());
         m_infoPane->setVisible(m_showInfo);
-        statusBar()->setVisible(m_classicChrome);
-        m_exitFullScreen->hide();
+        m_notice->setBottomMargin(0);
+        m_fullScreen->setText(i18n("Full Screen"));
+        m_fullScreen->setIcon(QIcon::fromTheme(QStringLiteral("view-fullscreen")));
+        describe(m_fullScreen, i18n("Full screen"));
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: full screen off");
+        return;
+    }
+    if (m_editing)
+        return;
+    m_wasMaximized = isMaximized();
+    showFullScreen();
+    m_toolbar->hide();
+    m_stripHandle->hide();
+    m_infoPane->hide();
+    // The strip floats over the photo, so hiding it does not move the photo.
+    layout->removeWidget(m_strip);
+    // Full screen is black in both themes (Q7).
+    QPalette black = m_canvas->viewport()->palette();
+    black.setColor(QPalette::Window, Qt::black);
+    m_canvas->viewport()->setPalette(black);
+    m_strip->viewport()->setPalette(black);
+    m_canvas->viewport()->setMouseTracking(true);
+    m_fullScreen->setText(i18n("Exit Full Screen"));
+    m_fullScreen->setIcon(QIcon::fromTheme(QStringLiteral("view-restore")));
+    describe(m_fullScreen, i18n("Exit full screen"));
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: full screen on");
+    showControls(true);
+}
+
+void PaneroImageViewer::setupFullScreen()
+{
+    QWidget *area = centralWidget();
+    m_fullScreenTitle = new PaneroFloatingPanel(area);
+    auto *titleLayout = new QHBoxLayout(m_fullScreenTitle);
+    titleLayout->setContentsMargins(14, 8, 14, 8);
+    m_fullScreenName = new QLabel(m_fullScreenTitle);
+    m_fullScreenName->setTextFormat(Qt::PlainText);
+    titleLayout->addWidget(m_fullScreenName);
+
+    m_fullScreenBar = new PaneroFloatingPanel(area);
+    auto *barLayout = new QHBoxLayout(m_fullScreenBar);
+    barLayout->setContentsMargins(8, 4, 8, 4);
+    barLayout->setSpacing(2);
+    barLayout->addWidget(createZoomButton(m_fullScreenBar));
+    barLayout->addSpacing(6);
+    barLayout->addWidget(actionButton(m_rotateLeft, m_fullScreenBar));
+    barLayout->addWidget(actionButton(m_rotateRight, m_fullScreenBar));
+    barLayout->addSpacing(6);
+    barLayout->addWidget(actionButton(m_fullScreen, m_fullScreenBar));
+
+    auto arrow = [area](QAction *action) {
+        auto *panel = new PaneroFloatingPanel(area, 24);
+        auto *panelLayout = new QHBoxLayout(panel);
+        panelLayout->setContentsMargins(4, 4, 4, 4);
+        panelLayout->addWidget(actionButton(action, panel, 28));
+        return panel;
+    };
+    m_fullScreenPrevious = arrow(m_previous);
+    m_fullScreenNext = arrow(m_next);
+    KAcceleratorManager::setNoAccel(m_fullScreenBar);
+    for (QWidget *control : {static_cast<QWidget *>(m_fullScreenTitle), static_cast<QWidget *>(m_fullScreenBar),
+                             static_cast<QWidget *>(m_fullScreenPrevious), static_cast<QWidget *>(m_fullScreenNext)})
+        control->hide();
+
+    // Controls and the cursor hide after 2 s without mouse movement (M4).
+    m_controlsTimer = new QTimer(this);
+    m_controlsTimer->setSingleShot(true);
+    m_controlsTimer->setInterval(2000);
+    connect(m_controlsTimer, &QTimer::timeout, this, [this]() {
+        const bool busy = QApplication::activePopupWidget() || m_fullScreenBar->underMouse() || m_fullScreenTitle->underMouse()
+            || m_fullScreenPrevious->underMouse() || m_fullScreenNext->underMouse() || m_strip->underMouse();
+        if (busy)
+            m_controlsTimer->start();
+        else
+            showControls(false);
+    });
+    m_canvas->viewport()->installEventFilter(this);
+}
+
+void PaneroImageViewer::showControls(bool shown)
+{
+    if (!isFullScreen())
+        return;
+    m_controlsShown = shown;
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: full screen controls %s", shown ? "shown" : "hidden");
+    for (QWidget *control : {static_cast<QWidget *>(m_fullScreenTitle), static_cast<QWidget *>(m_fullScreenBar),
+                             static_cast<QWidget *>(m_fullScreenPrevious), static_cast<QWidget *>(m_fullScreenNext)})
+        control->setVisible(shown);
+    m_strip->setVisible(shown && m_stripToggle->isChecked());
+    if (shown) {
+        m_canvas->viewport()->unsetCursor();
+        positionFullScreenControls();
+        m_controlsTimer->start();
     } else {
-        showFullScreen();
-        m_toolbar->hide();
-        if (m_header)
-            m_header->hide();
-        if (m_floatingBar) {
-            m_floatingBar->hide();
-            m_floatingTitleBox->hide();
-        }
-        m_editBar->hide();
-        m_editorDock->hide();
-        m_strip->hide();
-        m_infoPane->hide();
-        statusBar()->hide();
-        positionExitControl();
-        m_exitFullScreen->show();
-        m_exitFullScreen->raise();
+        m_canvas->viewport()->setCursor(Qt::BlankCursor);
+        m_notice->setBottomMargin(0);
     }
 }
 
-namespace
+void PaneroImageViewer::positionFullScreenControls()
 {
-/// The rounded, slightly translucent panel behind floating controls.
-class FloatingPanel : public QWidget
-{
-public:
-    using QWidget::QWidget;
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        QColor fill = palette().color(QPalette::Window);
-        fill.setAlpha(235);
-        QColor border = palette().color(QPalette::WindowText);
-        border.setAlpha(40);
-        painter.setPen(QPen(border, 1));
-        painter.setBrush(fill);
-        painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+    const QRect area = m_pages->geometry();
+    const int margin = 16;
+    m_fullScreenTitle->adjustSize();
+    m_fullScreenTitle->move(area.left() + margin, area.top() + margin);
+    m_fullScreenBar->adjustSize();
+    m_fullScreenBar->move(area.right() - m_fullScreenBar->width() - margin, area.top() + margin);
+    const int stripHeight = m_strip->isVisible() ? m_strip->height() : 0;
+    for (QWidget *arrow : {static_cast<QWidget *>(m_fullScreenPrevious), static_cast<QWidget *>(m_fullScreenNext)}) {
+        arrow->adjustSize();
+        const int x = arrow == m_fullScreenPrevious ? area.left() + margin : area.right() - arrow->width() - margin;
+        arrow->move(x, area.top() + (area.height() - stripHeight - arrow->height()) / 2);
     }
-};
-
-QToolButton *actionButton(QAction *action, QWidget *parent, Qt::ToolButtonStyle style = Qt::ToolButtonIconOnly)
-{
-    auto *button = new QToolButton(parent);
-    button->setDefaultAction(action);
-    button->setAutoRaise(true);
-    button->setIconSize(QSize(20, 20));
-    button->setToolButtonStyle(style);
-    return button;
+    if (m_strip->isVisible()) {
+        m_strip->setGeometry(area.left(), area.bottom() - m_strip->height() + 1, area.width(), m_strip->height());
+        m_strip->raise();
+    }
+    m_notice->setBottomMargin(stripHeight);
+    for (QWidget *control : {static_cast<QWidget *>(m_fullScreenTitle), static_cast<QWidget *>(m_fullScreenBar),
+                             static_cast<QWidget *>(m_fullScreenPrevious), static_cast<QWidget *>(m_fullScreenNext)})
+        control->raise();
 }
+
+QWidget *PaneroImageViewer::createTitle()
+{
+    m_title = new QWidget(m_toolbar);
+    auto *row = new QHBoxLayout(m_title);
+    row->setContentsMargins(8, 0, 8, 0);
+    row->setSpacing(10);
+    m_titleName = new QLabel(m_title);
+    m_titleName->setTextFormat(Qt::PlainText);
+    QFont bold = m_titleName->font();
+    bold.setBold(true);
+    m_titleName->setFont(bold);
+    m_titleDetail = new QLabel(m_title);
+    m_titleDetail->setTextFormat(Qt::PlainText);
+    row->addWidget(m_titleName);
+    row->addWidget(m_titleDetail);
+    return m_title;
+}
+
+void PaneroImageViewer::updateTitleColours()
+{
+    // The details are quieter than the name, in light and dark themes.
+    QPalette quiet = palette();
+    quiet.setColor(QPalette::WindowText, palette().color(QPalette::PlaceholderText));
+    m_titleDetail->setPalette(quiet);
 }
 
 QToolButton *PaneroImageViewer::createZoomButton(QWidget *parent)
@@ -665,11 +868,12 @@ QToolButton *PaneroImageViewer::createZoomButton(QWidget *parent)
     }
     auto *button = new QToolButton(parent);
     button->setPopupMode(QToolButton::MenuButtonPopup);
-    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    // Text only: theme zoom icons often look like the full screen icon.
+    button->setToolButtonStyle(Qt::ToolButtonTextOnly);
     button->setAutoRaise(true);
-    button->setIconSize(QSize(20, 20));
-    button->setIcon(QIcon::fromTheme(QStringLiteral("zoom-fit-best")));
+    button->setMinimumWidth(button->fontMetrics().horizontalAdvance(QStringLiteral("1600%")) + 28);
     button->setAccessibleName(i18n("Zoom"));
+    KAcceleratorManager::setNoAccel(button);
     auto *menu = new QMenu(button);
     menu->addActions({m_zoomFit, m_zoomActual, m_zoomDouble});
     menu->addSeparator();
@@ -702,107 +906,23 @@ void PaneroImageViewer::updateZoomButtons()
     }
 }
 
-void PaneroImageViewer::applyPrototype()
-{
-    // Prototype layouts for the owner's choice (dev/REVIEW-2026-12.md V2,
-    // D-037). The chosen one becomes the only layout in V3.
-    const QByteArray look = qgetenv("PANERO_VIEWER_PROTOTYPE");
-    if (look == "labels") {
-        m_toolbar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        m_toolbar->setIconSize(QSize(20, 20));
-        return;
-    }
-    if (look != "header" && look != "floating")
-        return;
-    m_classicChrome = false;
-    m_toolbar->hide();
-    statusBar()->hide();
-    if (look == "header") {
-        m_header = new QToolBar(i18n("Photo"), this);
-        m_header->setObjectName(QStringLiteral("imageViewerHeader"));
-        m_header->setMovable(false);
-        m_header->setFloatable(false);
-        m_header->setIconSize(QSize(20, 20));
-        m_header->setToolButtonStyle(Qt::ToolButtonIconOnly);
-        m_header->addActions({m_previous, m_next});
-        m_header->addSeparator();
-        m_header->addAction(m_mark);
-        auto *left = new QWidget(m_header);
-        left->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        m_header->addWidget(left);
-        m_headerTitle = new QLabel(m_header);
-        m_headerTitle->setAlignment(Qt::AlignCenter);
-        m_header->addWidget(m_headerTitle);
-        auto *right = new QWidget(m_header);
-        right->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        m_header->addWidget(right);
-        m_header->addWidget(createZoomButton(m_header));
-        m_header->addActions({m_rotateLeft, m_rotateRight});
-        auto *edit = actionButton(m_edit, m_header, Qt::ToolButtonTextBesideIcon);
-        edit->setAutoRaise(false);
-        edit->setStyleSheet(QStringLiteral("QToolButton { background: palette(highlight); color: palette(highlighted-text);"
-                                           " border: none; border-radius: 6px; padding: 4px 12px; }"));
-        m_header->addWidget(edit);
-        m_header->addSeparator();
-        m_header->addActions({m_info, m_delete, m_fullScreen});
-        addToolBar(Qt::TopToolBarArea, m_header);
-        return;
-    }
-    // Floating controls over the photo.
-    auto *bar = new FloatingPanel(centralWidget());
-    auto *barLayout = new QHBoxLayout(bar);
-    barLayout->setContentsMargins(8, 4, 8, 4);
-    barLayout->setSpacing(2);
-    for (QAction *action : {m_previous, m_next, m_mark})
-        barLayout->addWidget(actionButton(action, bar));
-    barLayout->addSpacing(8);
-    barLayout->addWidget(createZoomButton(bar));
-    for (QAction *action : {m_rotateLeft, m_rotateRight, m_edit})
-        barLayout->addWidget(actionButton(action, bar));
-    barLayout->addSpacing(8);
-    for (QAction *action : {m_info, m_delete, m_fullScreen})
-        barLayout->addWidget(actionButton(action, bar));
-    m_floatingBar = bar;
-    auto *title = new FloatingPanel(centralWidget());
-    auto *titleLayout = new QHBoxLayout(title);
-    titleLayout->setContentsMargins(12, 6, 12, 6);
-    m_floatingTitle = new QLabel(title);
-    titleLayout->addWidget(m_floatingTitle);
-    m_floatingTitleBox = title;
-    m_pages->installEventFilter(this);
-    positionOverlays();
-}
-
-void PaneroImageViewer::positionOverlays()
-{
-    if (!m_floatingBar)
-        return;
-    const QRect area = m_pages->geometry();
-    m_floatingBar->adjustSize();
-    m_floatingBar->move(area.center().x() - m_floatingBar->width() / 2, area.bottom() - m_floatingBar->height() - 16);
-    m_floatingBar->raise();
-    m_floatingTitleBox->adjustSize();
-    m_floatingTitleBox->move(area.left() + 16, area.top() + 16);
-    m_floatingTitleBox->raise();
-}
-
-void PaneroImageViewer::positionExitControl()
-{
-    m_exitFullScreen->adjustSize();
-    m_exitFullScreen->move(width() - m_exitFullScreen->width() - 12, 12);
-}
-
 void PaneroImageViewer::resizeEvent(QResizeEvent *event)
 {
     QMainWindow::resizeEvent(event);
     if (m_refineTimer)
         m_refineTimer->start();
-    if (m_exitFullScreen && m_exitFullScreen->isVisible())
-        positionExitControl();
+    if (m_titleName)
+        updateStatus();
 }
 
 void PaneroImageViewer::closeEvent(QCloseEvent *event)
 {
+    // A rotation being saved finishes first; the window closes after it.
+    if (m_rotating || !m_rotations.isEmpty()) {
+        m_closeAfterRotation = true;
+        event->ignore();
+        return;
+    }
     if (!confirmLeave([this]() { close(); })) {
         event->ignore();
         return;
@@ -810,4 +930,220 @@ void PaneroImageViewer::closeEvent(QCloseEvent *event)
     QMainWindow::closeEvent(event);
     if (event->isAccepted())
         Q_EMIT finished(m_session->paths(), m_session->current());
+}
+
+void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
+{
+    if (m_session->current() < 0 || m_pages->currentWidget() != m_canvas)
+        return;
+    QMenu menu(this);
+    KAcceleratorManager::setNoAccel(&menu);
+    if (!m_canvas->fitsAtActualSize())
+        menu.addAction(m_canvas->isFitted() ? m_zoomActual : m_zoomFit);
+    if (m_editing) {
+        menu.addSeparator();
+        menu.addActions({m_undoEdit, m_redoEdit});
+        menu.addSeparator();
+        menu.addActions({m_rotateLeft, m_rotateRight});
+        menu.addSeparator();
+        menu.addActions({m_saveEdit, m_edit});
+        menu.exec(globalPosition);
+        return;
+    }
+    menu.addActions({m_rotateLeft, m_rotateRight, m_edit, m_fullScreen});
+    menu.addSeparator();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: photo menu shown");
+    // Open With, as in the file manager (the viewer itself is left out).
+    KFileItemActions openWith(&menu);
+    openWith.setParentWidget(this);
+    openWith.setItemListProperties(KFileItemListProperties(KFileItemList{KFileItem(QUrl::fromLocalFile(m_session->currentPath()))}));
+    openWith.insertOpenWithActionsTo(nullptr, &menu, QStringList{QLatin1String(viewerDesktopId)});
+    if (m_showInManager)
+        menu.addAction(m_showInManager);
+    menu.addSeparator();
+    menu.addActions({m_copyImage, m_copyPath});
+    if (m_undo && m_undo->isEnabled()) {
+        menu.addSeparator();
+        menu.addAction(m_undo);
+    }
+    menu.addSeparator();
+    menu.addActions({m_delete, m_info});
+    menu.exec(globalPosition);
+}
+
+void PaneroImageViewer::copyPath()
+{
+    if (m_session->current() < 0)
+        return;
+    QApplication::clipboard()->setText(QDir::toNativeSeparators(m_session->currentPath()));
+    m_notice->showMessage(i18n("Path copied"));
+}
+
+void PaneroImageViewer::copyImage()
+{
+    if (m_session->current() < 0)
+        return;
+    // The whole photo at full size, decoded on a worker; with the file's
+    // address, so pasting into a folder copies the file itself.
+    const QString path = m_session->currentPath();
+    const bool allowSlowRead = m_allowSlowRead;
+    m_notice->showBusy(i18n("Copying the image…"));
+    auto *watcher = new QFutureWatcher<PaneroImageFrame>(this);
+    connect(watcher, &QFutureWatcher<PaneroImageFrame>::finished, this, [this, watcher, path]() {
+        const PaneroImageFrame frame = watcher->result();
+        watcher->deleteLater();
+        if (frame.status != PaneroImageFrame::Status::Ready) {
+            m_notice->showMessage(i18n("The image could not be copied."));
+            return;
+        }
+        auto *data = new QMimeData;
+        data->setImageData(frame.image);
+        data->setUrls({QUrl::fromLocalFile(path)});
+        QApplication::clipboard()->setMimeData(data);
+        m_notice->showMessage(i18n("Image copied"));
+    });
+    watcher->setFuture(QtConcurrent::run([path, allowSlowRead]() { return PaneroImageDecoder::decode(path, QSize(), allowSlowRead); }));
+}
+
+void PaneroImageViewer::rotatePhoto(int quarterTurns)
+{
+    if (m_editing) {
+        m_editor->rotate(quarterTurns);
+        return;
+    }
+    const QString path = m_session->currentPath();
+    if (!m_canEdit || m_saving || path.isEmpty() || m_session->deletePending() || m_pages->currentWidget() != m_canvas)
+        return;
+    if (!m_haveSource) {
+        // How to rotate is known a moment after the photo opens; the turn waits.
+        m_rotations.append({path, PaneroImageSave::Source(), quarterTurns});
+        inspectSource();
+        return;
+    }
+    if (!m_editSource.rotateInPlace) {
+        // HEIC, AVIF, lossy WebP, RAW, read-only…: Edit with the turn staged,
+        // saved as a copy (D-036 Q2).
+        beginEdit(true);
+        m_editor->rotate(quarterTurns);
+        if (!m_editSource.rotateReason.isEmpty())
+            m_notice->showMessage(m_editSource.rotateReason);
+        return;
+    }
+    // Show the turn at once; the file is turned and saved on a worker.
+    m_baseImage = m_baseImage.transformed(QTransform().rotate(90 * quarterTurns));
+    if (quarterTurns % 2) {
+        m_originalSize.transpose();
+        m_loadedSize.transpose();
+    }
+    m_canvas->setImage(m_baseImage, m_originalSize);
+    updateStatus();
+    auto source = m_editSource;
+    source.size = m_openedBytes;
+    source.modified = m_openedModified;
+    if (!m_rotations.isEmpty() && m_rotations.last().path == path && m_rotations.last().source.path == source.path)
+        m_rotations.last().turns += quarterTurns;
+    else
+        m_rotations.append({path, source, quarterTurns});
+    startNextRotation();
+}
+
+void PaneroImageViewer::startNextRotation()
+{
+    while (!m_rotating && !m_rotations.isEmpty()) {
+        const PendingRotation next = m_rotations.first();
+        if (next.source.path.isEmpty())
+            return; // waits for the photo's inspection
+        if (next.turns % 4 == 0) {
+            m_rotations.removeFirst();
+            continue;
+        }
+        m_rotating = true;
+        updateFileActions();
+        m_notice->showBusy(i18n("Saving the rotated photo…"));
+        m_rotateWatcher.setFuture(QtConcurrent::run([next]() { return PaneroImageRotate::rotate(next.source, next.turns); }));
+    }
+    if (!m_rotating && m_closeAfterRotation)
+        close();
+}
+
+void PaneroImageViewer::finishRotation()
+{
+    const PendingRotation done = m_rotations.takeFirst();
+    const PaneroImageRotate::Result result = m_rotateWatcher.result();
+    m_rotating = false;
+    const bool current = done.path == m_session->currentPath();
+    if (!result.error.isEmpty()) {
+        // Nothing was written; later turns of the same photo are dropped too.
+        for (int i = m_rotations.size() - 1; i >= 0; --i) {
+            if (m_rotations.at(i).path == done.path)
+                m_rotations.removeAt(i);
+        }
+        m_notice->dismiss();
+        if (current)
+            reloadIfShowing(done.path);
+        updateFileActions();
+        QMessageBox::warning(this, i18n("Could Not Rotate Photo"),
+                             i18n("%1 was not changed.\n%2", QFileInfo(done.path).fileName(), result.error));
+        startNextRotation();
+        return;
+    }
+    for (PendingRotation &later : m_rotations) {
+        if (later.path == done.path)
+            later.source = result.after;
+    }
+    if (current) {
+        m_editSource = result.after;
+        m_haveSource = !result.after.path.isEmpty();
+        m_openedBytes = result.after.size;
+        m_openedModified = result.after.modified;
+    }
+    m_decoder.forget(done.path);
+    m_strip->refreshPhoto(done.path);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: image rotated %s by %d (%d)", qPrintable(QFileInfo(done.path).fileName()), done.turns, int(result.applied));
+    Q_EMIT photoRotated(done.path, done.turns, result.after);
+    updateFileActions();
+    if (m_rotations.isEmpty()) {
+        const QString text = i18n("Rotated and saved");
+        if (m_undo)
+            m_notice->showMessage(text, i18n("Undo"), [this]() { m_undo->trigger(); });
+        else
+            m_notice->showMessage(text);
+    }
+    startNextRotation();
+}
+
+void PaneroImageViewer::reloadIfShowing(const QString &path)
+{
+    m_decoder.forget(path);
+    m_strip->refreshPhoto(path);
+    if (path != m_session->currentPath() || m_editing || m_rotating)
+        return;
+    openPhoto(m_session->current(), m_allowSlowRead, m_page);
+}
+
+void PaneroImageViewer::photoChanged(const QString &path)
+{
+    for (QWidget *window : QApplication::topLevelWidgets()) {
+        if (auto *viewer = qobject_cast<PaneroImageViewer *>(window))
+            viewer->reloadIfShowing(path);
+    }
+}
+
+void PaneroImageViewer::undoRotation(const PaneroImageSave::Source &after, int quarterTurns)
+{
+    auto *watcher = new QFutureWatcher<PaneroImageRotate::Result>(qApp);
+    const QString path = after.path;
+    connect(watcher, &QFutureWatcher<PaneroImageRotate::Result>::finished, qApp, [watcher, path]() {
+        const auto result = watcher->result();
+        watcher->deleteLater();
+        if (!result.error.isEmpty()) {
+            QMessageBox::warning(QApplication::activeWindow(), i18n("Could Not Undo the Rotation"),
+                                 i18n("%1 was not changed.\n%2", QFileInfo(path).fileName(), result.error));
+            return;
+        }
+        photoChanged(path);
+    });
+    watcher->setFuture(QtConcurrent::run([after, quarterTurns]() { return PaneroImageRotate::rotate(after, -quarterTurns); }));
 }

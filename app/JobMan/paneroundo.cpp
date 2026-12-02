@@ -59,6 +59,18 @@ void PaneroUndo::recordRecycled(const QList<PaneroRecycleBin::Item> &items)
     update();
 }
 
+void PaneroUndo::recordCommand(const QString &text, const std::function<void()> &undo)
+{
+    Entry entry;
+    entry.kio = false;
+    entry.text = text;
+    entry.command = undo;
+    m_stack.append(entry);
+    if (m_stack.size() > MaxEntries)
+        m_stack.removeFirst();
+    update();
+}
+
 void PaneroUndo::dropStaleMarkers()
 {
     // FileUndoManager drops commands itself (a failed undo)
@@ -66,16 +78,21 @@ void PaneroUndo::dropStaleMarkers()
         m_stack.removeLast();
 }
 
-bool PaneroUndo::ownOnTop() const
+const PaneroUndo::Entry *PaneroUndo::ownTop() const
 {
     // stale markers (FileUndoManager has nothing left) are skipped
     for (int i = m_stack.size() - 1; i >= 0; --i) {
         if (!m_stack.at(i).kio)
-            return true;
+            return &m_stack.at(i);
         if (KIO::FileUndoManager::self()->isUndoAvailable())
-            return false;
+            return nullptr;
     }
-    return false;
+    return nullptr;
+}
+
+bool PaneroUndo::ownOnTop() const
+{
+    return ownTop() != nullptr;
 }
 
 bool PaneroUndo::isUndoAvailable() const
@@ -85,8 +102,11 @@ bool PaneroUndo::isUndoAvailable() const
 
 QString PaneroUndo::undoText() const
 {
-    if (ownOnTop())
+    if (const Entry *own = ownTop()) {
+        if (own->command)
+            return own->text;
         return PANERO_TEXT(i18nc("@action undo", "Und&o: Move to Trash"), i18nc("@action undo", "Und&o: Move to Recycle Bin"));
+    }
     KIO::FileUndoManager *manager = KIO::FileUndoManager::self();
     return manager->isUndoAvailable() ? manager->undoText() : i18nc("@action", "&Undo");
 }
@@ -108,6 +128,13 @@ void PaneroUndo::update()
 void PaneroUndo::undo()
 {
     dropStaleMarkers();
+    if (!m_stack.isEmpty() && !m_stack.last().kio && m_stack.last().command) {
+        const auto command = m_stack.takeLast().command;
+        update();
+        command();
+        emit undone();
+        return;
+    }
     if (!m_stack.isEmpty() && !m_stack.last().kio) {
         const QList<PaneroRecycleBin::Item> items = m_stack.takeLast().items;
         QStringList errors;
