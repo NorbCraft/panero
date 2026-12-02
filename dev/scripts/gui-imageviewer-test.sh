@@ -11,7 +11,8 @@ harness="$build/bin/imageviewer-harness"
 [ -x "$harness" ] || { echo "Build imageviewer-harness with BUILD_TESTING=ON first." >&2; exit 2; }
 
 profile=$(mktemp -d /tmp/panero-viewer.XXXXXX)
-trap 'rm -rf "$profile"' EXIT
+# Xvfb may still write Mesa's shader cache while it exits; retry once.
+trap 'rm -rf "$profile" 2>/dev/null || { sleep 1; rm -rf "$profile"; }' EXIT
 mkdir -p "$profile"/{config,data,cache,images}
 unset WAYLAND_DISPLAY SESSION_MANAGER
 export HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data"

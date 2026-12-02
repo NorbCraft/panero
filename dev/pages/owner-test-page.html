@@ -1,0 +1,421 @@
+<title>Panero Editor Preview Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one reading column; screenshots with a theme switch; install card; a checklist where each row gets a verdict; decision cards; sticky action bar. */
+:root {
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --fg: #18202c;
+  --muted: #5a6577;
+  --line: #d9dfe8;
+  --accent: #2563c9;
+  --accent-soft: #e6eefb;
+  --rec: #1d7a4a;
+  --rec-soft: #e3f3ea;
+  --bad: #b3261e;
+  --bad-soft: #fbe9e7;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161d; --surface: #1a2029; --fg: #e6eaf1; --muted: #9aa5b6; --line: #2c3442;
+    --accent: #6b9cf0; --accent-soft: #1f2c44; --rec: #5cc38c; --rec-soft: #183126; --bad: #f08a80; --bad-soft: #3a1d1b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161d; --surface: #1a2029; --fg: #e6eaf1; --muted: #9aa5b6; --line: #2c3442;
+  --accent: #6b9cf0; --accent-soft: #1f2c44; --rec: #5cc38c; --rec-soft: #183126; --bad: #f08a80; --bad-soft: #3a1d1b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 120px;
+}
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 28px; }
+header { display: grid; gap: 10px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: 30px; line-height: 1.15; margin: 0; font-weight: 700; text-wrap: balance; }
+.lead { margin: 0; color: var(--muted); max-width: 72ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.fact { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.fact b { font-family: var(--font-mono); font-weight: 500; color: var(--rec); margin-right: 6px; }
+section.group { display: grid; gap: 12px; }
+section.group > h2 { font-size: 13px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 0; font-weight: 600; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: transparent; padding: 6px 12px; font-weight: 500; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.seg-label { font-size: 13px; color: var(--muted); margin-right: 6px; }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.shots .wide { grid-column: 1 / -1; }
+.shots.three { grid-template-columns: 1fr 1fr 1fr; }
+.shot { display: grid; gap: 6px; min-width: 0; }
+.shot a { display: block; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); }
+.shot img { display: block; width: 100%; height: auto; aspect-ratio: 1440 / 900; }
+.shot span { font-size: 13px; color: var(--muted); }
+.hint { font-size: 13px; color: var(--muted); margin: 0; }
+.cmd { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.cmd code { flex: 1 1 360px; min-width: 0; overflow-x: auto; white-space: nowrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
+.check { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.check:first-of-type { border-top: 0; padding-top: 0; }
+.check .what { min-width: 0; }
+.check .what b { display: block; font-weight: 600; }
+.check .what span { color: var(--muted); font-size: 13.5px; }
+.verdict button[data-v="works"][aria-pressed="true"] { background: var(--rec); }
+.verdict button[data-v="problem"][aria-pressed="true"] { background: var(--bad); }
+.verdict button[data-v="skip"][aria-pressed="true"] { background: var(--muted); }
+.check .note { grid-column: 1 / -1; }
+.q { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 12px; }
+.q-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.qid { font-family: var(--font-mono); font-size: 12px; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 1px 7px; }
+.q h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.q p.ctx { margin: 0; color: var(--muted); font-size: 14px; max-width: 75ch; }
+.opts { display: grid; gap: 8px; }
+.opt { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.opt:hover { border-color: var(--accent); }
+.opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.opt input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--accent); }
+.opt input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opt .lbl { font-weight: 600; }
+.opt .det { display: block; color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+.tag { display: inline-block; margin-left: 8px; font-size: 11.5px; font-weight: 600; color: var(--rec); background: var(--rec-soft); border-radius: 999px; padding: 0 8px; vertical-align: 1px; }
+.note { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--fg); font: inherit; font-size: 14px; padding: 7px 10px; }
+.note::placeholder { color: var(--muted); }
+.note:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+textarea { width: 100%; min-height: 90px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--fg); font: inherit; padding: 8px 10px; resize: vertical; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--line);
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.bar-in { max-width: 1040px; margin: 0 auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.status { flex: 1 1 220px; color: var(--muted); font-size: 13.5px; min-width: 0; }
+.count { font-family: var(--font-mono); font-size: 12.5px; }
+button { font: inherit; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.seg button, .verdict button { padding: 6px 12px; font-weight: 500; }
+.seg button[aria-pressed="true"], .verdict button[aria-pressed="true"] { color: #fff; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .6; cursor: default; }
+#summaryBox { width: 100%; min-height: 160px; font-family: var(--font-mono); font-size: 12.5px; }
+code { font-family: var(--font-mono); font-size: 13px; }
+@media (max-width: 680px) { h1 { font-size: 25px; } .shots { grid-template-columns: 1fr; } .check { grid-template-columns: 1fr; } .card, .q { padding: 14px; } }
+@media (prefers-reduced-motion: no-preference) { .opt { transition: border-color .12s, background-color .12s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Panero image viewer · your V3.1 notes and the new editor · test build 0.3.0~dev.2 · 2026-12-02</div>
+    <h1>Test the fixes, try the new editor</h1>
+    <p class="lead">This build has everything you marked last time (double-click goes back to Panero, saved copies in the strip, aligned header buttons, full screen with all commands and its own photo strip) and the first part of the new editor: new light and colour controls, a panel on the right, Resize in pixels, per cent, cm, mm or inches, and the editor stays open on the next photo. The crop tool's rework comes next. Mark each item, and choose the editor's layout below. Nothing is published.</p>
+    <div class="facts" aria-label="Facts about this build">
+      <span class="fact"><b>16 ms</b>per slider step at 4K (was about 2 s)</span>
+      <span class="fact"><b>0.4 s</b>to save a 24 MP photo (was 14 s)</span>
+      <span class="fact"><b>64 window checks</b>pass, RAW and HEIC included</span>
+    </div>
+  </header>
+
+  <section class="group" aria-labelledby="shots-h">
+    <h2 id="shots-h">What it looks like</h2>
+    <div class="card">
+      <div class="shots">
+        <div class="shot"><a data-src="img/editor-adjust.jpg" target="_blank" rel="noopener"><img alt="Edit mode: Cancel on the left, the tools Adjust, Crop and Resize in the middle of the top bar, Before, Undo, Redo, Paste and Save on the right; the panel on the right with a histogram and the sliders Exposure to Saturation" width="1440" height="900"></a><span>Adjust: light and colour, the photo follows at once</span></div>
+        <div class="shot"><a data-src="img/editor-dark.jpg" target="_blank" rel="noopener"><img alt="The same editor in the dark theme" width="1440" height="900"></a><span>The same in the dark theme</span></div>
+        <div class="shot"><a data-src="img/editor-crop.jpg" target="_blank" rel="noopener"><img alt="Crop: aspect ratio chips Free, Original, 1:1, 4:3, 3:2, 16:9, 5:4, Landscape or Portrait, the angle slider, rotate and flip buttons and the thirds grid" width="1440" height="900"></a><span>Crop: ratios, Landscape/Portrait, angle up to 45°</span></div>
+        <div class="shot"><a data-src="img/editor-resize.jpg" target="_blank" rel="noopener"><img alt="Resize: Unit Pixels, Width 3000, Height 2000, the saved size and an Original Size button" width="1440" height="900"></a><span>Resize: pixels, per cent, cm, mm or inches</span></div>
+        <div class="shot wide"><a data-src="img/header.jpg" target="_blank" rel="noopener"><img alt="Two header bars: labels under icons, all buttons the same height, Zoom with a magnifier and Fit with its arrow inside the button, Edit in blue; below the dark theme with labels beside icons" width="1440" height="130"></a><span>Header bar with labels under icons (top) and beside icons (dark): one height, the zoom arrow inside its button</span></div>
+        <div class="shot wide"><a data-src="img/fullscreen.jpg" target="_blank" rel="noopener"><img alt="Full screen: the name at the top left, the floating bar expanded to all commands at the top right, and the photo strip at the bottom under a small chevron" width="1440" height="340"></a><span>Full screen: the bar expanded to all commands, and the photo strip shown with the chevron</span></div>
+      </div>
+      <p class="hint">Screenshots of this build under Xvfb. Click one to open it full size.</p>
+    </div>
+  </section>
+
+  <section class="group" aria-labelledby="layouts-h">
+    <h2 id="layouts-h">Three layouts for the editor</h2>
+    <div class="card">
+      <div class="shots three">
+        <div class="shot"><a data-src="img/layout-a.jpg" target="_blank" rel="noopener"><img alt="Layout A: an edit bar with Cancel, Before, Undo, Redo, Paste on the left and Save on the right; the tools Adjust, Crop, Resize at the top of the panel" width="1440" height="900"></a><span><b>A</b> · Edit bar, tools at the top of the panel</span></div>
+        <div class="shot"><a data-src="img/layout-b.jpg" target="_blank" rel="noopener"><img alt="Layout B: Cancel on the left, the tools Adjust, Crop, Resize in the middle of the top bar, Before, Undo, Redo, Paste and Save on the right" width="1440" height="900"></a><span><b>B</b> · Tools in the middle of the top bar (this build)</span></div>
+        <div class="shot"><a data-src="img/layout-c.jpg" target="_blank" rel="noopener"><img alt="Layout C: the window's normal top bar stays with Edit reading Done; the panel has the tools at the top and Before, Undo, Redo, Cancel and Save at its bottom" width="1440" height="900"></a><span><b>C</b> · Normal top bar; everything in the panel</span></div>
+      </div>
+      <p class="hint">All three are in this build. To try A or C, close Panero and start it from a terminal with <code>PANERO_EDIT_LAYOUT=header panero</code> (A) or <code>PANERO_EDIT_LAYOUT=panel panero</code> (C). Choose below; the other two are then removed.</p>
+    </div>
+  </section>
+
+  <section class="group" aria-labelledby="install-h">
+    <h2 id="install-h">Install</h2>
+    <div class="card">
+      <div class="cmd"><code id="installCmd">sudo apt install ~/Projects/panero/dist/panero_0.3.0~dev.2-1_amd64.deb</code><button type="button" id="copyCmd">Copy</button></div>
+      <p class="hint">A normal upgrade over 0.2.0~dev.3 (and over the old 0.3.0~dev.1). Close Panero first; your settings stay. The viewer-only build <code>panero_0.2.0~dev.4-1_amd64.deb</code> is in the same folder: it is what becomes 0.2.0, with the same viewer code as this build.</p>
+    </div>
+  </section>
+
+  <section class="group" aria-labelledby="checks-h">
+    <h2 id="checks-h">Try these <span class="count" id="checkCount"></span></h2>
+    <div class="card" id="checks"></div>
+  </section>
+
+  <div id="groups"></div>
+
+  <section class="group" aria-labelledby="end-h">
+    <h2 id="end-h">Anything else</h2>
+    <div class="q">
+      <label for="general" class="ctx" style="color:var(--muted);font-size:14px">Other notes (look, wording, speed, what the editor should do next, other ideas for Advanced):</label>
+      <textarea id="general" placeholder="Optional"></textarea>
+    </div>
+  </section>
+
+  <section class="group" id="summarySection" hidden aria-labelledby="sum-h">
+    <h2 id="sum-h">Summary to paste into the chat</h2>
+    <div class="q"><textarea id="summaryBox" readonly></textarea></div>
+  </section>
+</div>
+
+<div class="bar">
+  <div class="bar-in">
+    <div class="status" id="status" role="status">Loading saved answers…</div>
+    <button type="button" id="copyBtn">Copy summary</button>
+    <button type="button" id="submitBtn" class="primary">Submit</button>
+  </div>
+</div>
+
+<script>
+const CHECKS = [
+  { id: "F1", what: "Double-click the photo", how: "Opened from Panero: the viewer closes and the photo is selected in Panero. Opened from Nautilus: Panero starts (or comes to the front) showing the photo. The middle click (or F) is for full screen." },
+  { id: "F2", what: "A saved copy in the strip", how: "Edit, Save a Copy…: the copy appears right after the original in the strip, also when you saved it in another folder. The viewer stays on your photo; Show in the message goes to the copy." },
+  { id: "F3", what: "Header buttons with labels under icons", how: "Right-click the top bar › Text Position › Text Under Icons: all buttons have the same height, Zoom shows a magnifier over Fit/100% with its arrow inside the button, Edit stays blue. Try the other text positions too." },
+  { id: "F4", what: "The photo strip in full screen", how: "Full screen starts without the strip, whatever the window shows. The chevron at the bottom (or Ctrl+Shift+F) shows it; full screen remembers that, separately from the window." },
+  { id: "F5", what: "All commands in full screen", how: "The chevron on the left of the top-right bar expands the bar to the left with all buttons of the top bar (in your order). It stays expanded next time; the chevron makes it short again." },
+  { id: "F6", what: "The arrows in full screen", how: "Pointing at the left/right arrows shows a round highlight, no box." },
+  { id: "E1", what: "Sliders", how: "Drag, or click the value to type one, or use the arrow keys (Shift: bigger steps). Double-click resets a slider. The wheel changes a slider only when you are not scrolling the panel." },
+  { id: "E2", what: "How the photo looks", how: "Try Exposure +, Highlights − on a bright sky, Shadows + on a dark area, Temperature, Vibrance. Colours should stay natural and bright parts should roll off instead of clipping hard. Hold Before (or \\) to compare." },
+  { id: "E3", what: "Speed", how: "The photo follows the sliders at once, also full screen. Saving a copy of a large photo takes about a second." },
+  { id: "E4", what: "Crop page", how: "Ratios Free, Original, 1:1, 4:3, 3:2, 16:9, 5:4 with Landscape/Portrait; the angle up to ±45° in 0.1° steps; rotate and flip. (The frame and handles on the photo are reworked next.)" },
+  { id: "E5", what: "Resize", how: "Choose a unit (pixels, per cent, cm, mm, inches), type a width or a height; the other follows the crop's proportions. For cm/mm/in set the resolution. Info shows the saved photo's size." },
+  { id: "E6", what: "Next photo while editing", how: "With the editor open, press → or click the strip: the editor stays open on the next photo. With unsaved changes the save window asks first." },
+  { id: "T4", what: "Your own RAW photo (when you have one)", how: "Rotate opens Edit. Save Edit keeps the changes next to the RAW file; Export a Copy… writes a JPEG. The RAW file never changes." },
+  { id: "T12", what: "Large camera photos (when you have one)", how: "They open quickly, look sharp at 100%, rotate in about a second; the editor saves photos up to 64 megapixels." }
+];
+
+const QUESTIONS = [
+  { group: "Decisions", id: "L1", title: "The editor's layout",
+    ctx: "The three layouts above. They differ only in where the tools and the Cancel/Save buttons sit; the panel's controls are the same.",
+    options: [
+      { v: "b", label: "B · Tools in the middle of the top bar", det: "Like the Photos apps of Windows and macOS: the tool you work with is always visible at the top; the panel is all controls; Cancel left, Save right.", rec: true },
+      { v: "a", label: "A · Edit bar, tools at the top of the panel", det: "The tools sit next to their controls; the top bar holds Cancel, Before, Undo, Redo and Save." },
+      { v: "c", label: "C · Normal top bar, everything in the panel", det: "The window looks as in View mode (Edit reads Done); Cancel and Save are at the bottom of the panel. More buttons in the top bar do nothing while editing." } ] },
+  { group: "Decisions", id: "S1", title: "Advanced in the save window: remove the location?",
+    ctx: "You asked what else belongs in Advanced (R9). The most useful addition: a checkbox that removes the GPS location from the saved photo, for photos you share. The rest of the metadata stays.",
+    options: [
+      { v: "a", label: "Add “Remove location (GPS)”, off by default", det: "One checkbox under “Keep metadata”, for this save only.", rec: true },
+      { v: "b", label: "No, Advanced is enough as it is", det: "" } ] },
+  { group: "Decisions", id: "S2", title: "Advanced: keep the file's date?",
+    ctx: "A saved photo gets today's date as its file date. The date the photo was taken (EXIF) stays either way, and Panero can sort by it (Date Taken column).",
+    options: [
+      { v: "b", label: "No, a changed file shows today's date", det: "As now. File managers that sort by date show the edited photo as new.", rec: true },
+      { v: "a", label: "Add “Keep the original file date”", det: "A checkbox in Advanced; Replace Original and copies keep the original's modification date." } ] },
+  { group: "Decisions", id: "V1", title: "Making 0.2.0",
+    ctx: "0.2.0 is the viewer without the new editor. Its build 0.2.0~dev.4 has the same viewer code as this 0.3.0~dev.2 build.",
+    options: [
+      { v: "a", label: "When F1–F6 work here, make 0.2.0 from 0.2.0~dev.4", det: "Tag v0.2.0 on that build's commit and build the package locally. Nothing is published.", rec: true },
+      { v: "b", label: "I will install 0.2.0~dev.4 and check it first", det: "" } ] }
+];
+
+const DOC_PATH = "decisions/viewer-v3-2-editor";
+const LOCAL_KEY = "panero-viewer-v3-2-editor";
+const statusEl = document.getElementById("status");
+let docRef = null, saveTimer = null, ready = false;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+document.querySelectorAll(".shot a").forEach(a => { a.href = a.dataset.src; a.querySelector("img").src = a.dataset.src; });
+
+document.getElementById("copyCmd").addEventListener("click", () => {
+  const code = document.getElementById("installCmd");
+  const select = () => { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); statusEl.textContent = "Command selected. Copy it with Ctrl+C."; };
+  try { navigator.clipboard.writeText(code.textContent).then(() => { statusEl.textContent = "Install command copied."; }, select); } catch (e) { select(); }
+});
+
+const VERDICTS = [["works", "Works"], ["problem", "Problem"], ["skip", "Not tried"]];
+function renderChecks() {
+  const box = document.getElementById("checks");
+  CHECKS.forEach(c => {
+    const row = el("div", "check");
+    const what = el("div", "what");
+    const b = el("b", null, c.id + "  " + c.what); what.appendChild(b);
+    what.appendChild(el("span", null, c.how));
+    const seg = el("span", "seg verdict");
+    seg.setAttribute("role", "group"); seg.setAttribute("aria-label", c.id + " result"); seg.dataset.id = c.id;
+    VERDICTS.forEach(([v, label]) => {
+      const btn = el("button", null, label); btn.type = "button"; btn.dataset.v = v; btn.setAttribute("aria-pressed", "false");
+      btn.addEventListener("click", () => { setVerdict(c.id, btn.getAttribute("aria-pressed") === "true" ? "" : v); scheduleSave(); });
+      seg.appendChild(btn);
+    });
+    const note = document.createElement("input");
+    note.type = "text"; note.className = "note"; note.id = c.id + "-note"; note.placeholder = "What happened? (optional)";
+    note.setAttribute("aria-label", c.id + " note"); note.hidden = true;
+    note.addEventListener("input", scheduleSave);
+    row.appendChild(what); row.appendChild(seg); row.appendChild(note);
+    box.appendChild(row);
+  });
+}
+function verdictOf(id) { const p = document.querySelector('.verdict[data-id="' + id + '"] button[aria-pressed="true"]'); return p ? p.dataset.v : ""; }
+function setVerdict(id, v) {
+  document.querySelectorAll('.verdict[data-id="' + id + '"] button').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  const note = document.getElementById(id + "-note");
+  note.hidden = !(v === "problem" || note.value);
+  updateCount();
+}
+function updateCount() {
+  const done = CHECKS.filter(c => verdictOf(c.id)).length;
+  const problems = CHECKS.filter(c => verdictOf(c.id) === "problem").length;
+  document.getElementById("checkCount").textContent = "· " + done + " of " + CHECKS.length + " marked" + (problems ? ", " + problems + " with problems" : "");
+}
+
+function renderQuestions() {
+  const groupsEl = document.getElementById("groups");
+  const byGroup = new Map();
+  QUESTIONS.forEach(q => { if (!byGroup.has(q.group)) byGroup.set(q.group, []); byGroup.get(q.group).push(q); });
+  for (const [name, qs] of byGroup) {
+    const sec = el("section", "group"); sec.appendChild(el("h2", null, name));
+    qs.forEach(q => {
+      const card = el("div", "q");
+      card.setAttribute("role", "radiogroup"); card.setAttribute("aria-labelledby", q.id + "-title");
+      const head = el("div", "q-head");
+      const h3 = el("h3", null, q.title); h3.id = q.id + "-title";
+      head.appendChild(el("span", "qid", q.id)); head.appendChild(h3);
+      card.appendChild(head);
+      card.appendChild(el("p", "ctx", q.ctx));
+      const opts = el("div", "opts");
+      q.options.forEach(o => {
+        const lab = el("label", "opt");
+        const input = document.createElement("input");
+        input.type = "radio"; input.name = q.id; input.value = o.v; input.id = q.id + "-" + o.v; input.checked = !!o.rec;
+        input.addEventListener("change", scheduleSave);
+        const txt = el("span");
+        txt.appendChild(el("span", "lbl", o.label));
+        if (o.rec) txt.appendChild(el("span", "tag", "Recommended"));
+        txt.appendChild(el("span", "det", o.det));
+        lab.appendChild(input); lab.appendChild(txt); opts.appendChild(lab);
+      });
+      card.appendChild(opts);
+      const note = document.createElement("input");
+      note.type = "text"; note.className = "note"; note.id = q.id + "-note"; note.placeholder = "Note (optional)";
+      note.setAttribute("aria-label", q.id + " note"); note.addEventListener("input", scheduleSave);
+      card.appendChild(note);
+      sec.appendChild(card);
+    });
+    groupsEl.appendChild(sec);
+  }
+  document.getElementById("general").addEventListener("input", scheduleSave);
+}
+
+function collect() {
+  const checks = {};
+  CHECKS.forEach(c => { checks[c.id] = { verdict: verdictOf(c.id), note: document.getElementById(c.id + "-note").value.trim() }; });
+  const answers = {};
+  QUESTIONS.forEach(q => {
+    const picked = document.querySelector('input[name="' + q.id + '"]:checked');
+    answers[q.id] = { choice: picked ? picked.value : "", note: document.getElementById(q.id + "-note").value.trim() };
+  });
+  return { checks, answers, general: document.getElementById("general").value.trim() };
+}
+
+function apply(state) {
+  if (!state) return;
+  if (state.checks) CHECKS.forEach(c => {
+    const a = state.checks[c.id]; if (!a) return;
+    document.getElementById(c.id + "-note").value = a.note || "";
+    setVerdict(c.id, a.verdict || "");
+  });
+  if (state.answers) QUESTIONS.forEach(q => {
+    const a = state.answers[q.id]; if (!a) return;
+    document.querySelectorAll('input[name="' + q.id + '"]').forEach(i => { i.checked = i.value === a.choice; });
+    document.getElementById(q.id + "-note").value = a.note || "";
+  });
+  document.getElementById("general").value = state.general || "";
+}
+
+function summary() {
+  const s = collect();
+  const names = { works: "works", problem: "PROBLEM", skip: "not tried", "": "not marked" };
+  const lines = ["Panero 0.2.0~dev.3 test (fixes from V3)"];
+  CHECKS.forEach(c => { const a = s.checks[c.id]; lines.push(c.id + " " + c.what + ": " + names[a.verdict] + (a.note ? " — " + a.note : "")); });
+  QUESTIONS.forEach(q => {
+    const a = s.answers[q.id];
+    const o = q.options.find(x => x.v === a.choice);
+    lines.push(q.id + " " + q.title + ": " + (o ? "(" + o.v + ") " + o.label + (o.rec ? "" : " [not the recommendation]") : "no answer") + (a.note ? " — note: " + a.note : ""));
+  });
+  if (s.general) lines.push("Notes: " + s.general);
+  return lines.join("\n");
+}
+
+function local(write, value) {
+  try { if (write) localStorage.setItem(LOCAL_KEY, JSON.stringify(value)); else return JSON.parse(localStorage.getItem(LOCAL_KEY) || "null"); } catch (e) { return null; }
+}
+
+function scheduleSave() {
+  if (!ready) return;
+  local(true, collect());
+  if (!docRef) { statusEl.textContent = "Kept in this browser. Use Copy summary to send your results."; return; }
+  clearTimeout(saveTimer);
+  statusEl.textContent = "Saving draft…";
+  saveTimer = setTimeout(() => save(false), 700);
+}
+
+async function save(submitted) {
+  const state = collect(); local(true, state);
+  if (!docRef) { statusEl.textContent = "Saving is not available here. Use Copy summary and paste it into the chat."; return false; }
+  try {
+    await docRef.set(Object.assign({}, state, { submitted: !!submitted, updatedAt: new Date().toISOString(), summary: summary() }));
+    statusEl.textContent = submitted ? "Submitted. Claude can read your results now." : "Draft saved.";
+    return true;
+  } catch (e) {
+    statusEl.textContent = "Could not save (" + ((e && e.code) || "error") + "). Use Copy summary instead.";
+    return false;
+  }
+}
+
+function showSummary() {
+  const box = document.getElementById("summaryBox");
+  box.value = summary();
+  document.getElementById("summarySection").hidden = false;
+  return box;
+}
+
+document.getElementById("submitBtn").addEventListener("click", async (ev) => {
+  const b = ev.currentTarget; b.disabled = true;
+  const ok = await save(true);
+  if (!ok) showSummary();
+  b.disabled = false;
+});
+
+document.getElementById("copyBtn").addEventListener("click", () => {
+  const text = summary();
+  const fallback = () => { const box = showSummary(); box.focus(); box.select(); statusEl.textContent = "Summary selected below. Copy it with Ctrl+C."; };
+  try { navigator.clipboard.writeText(text).then(() => { statusEl.textContent = "Summary copied. Paste it into the chat."; }, fallback); } catch (e) { fallback(); }
+});
+
+renderChecks();
+renderQuestions();
+updateCount();
+const saved = local(false); if (saved) apply(saved);
+
+(async () => {
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; ready = true; statusEl.textContent = "Saved results could not be loaded. You can still mark items and copy the summary."; }, 10000);
+  try {
+    const db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+    if (db) {
+      docRef = db.doc(DOC_PATH);
+      const snap = await docRef.get();
+      if (!timedOut && snap.exists) apply(snap.data());
+    }
+  } catch (e) { docRef = null; }
+  clearTimeout(timer);
+  ready = true;
+  if (!timedOut) statusEl.textContent = docRef ? "Mark each item as you try it. Changes save as a draft; press Submit when done." : "Results stay in this browser. Use Copy summary to send them.";
+})();
+</script>

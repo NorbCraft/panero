@@ -248,3 +248,16 @@ build) are in `dev/archive/LOG-history.md`.
   numbers in PLAN.
 - Next: prototype screenshots and one page for the owner (dev.4 checks,
   editor layout choice, Advanced save options); then the crop tool rework.
+
+## 2026-12-02 — Owner page for 0.3.0~dev.2 (Claude Opus)
+
+- Version 0.3.0-dev.2 (3b81bbf7e; What's New order fixed in c1ab91abe
+  after the package build's `PaneroWhatsNewTest` caught it). Tagged
+  `v0.2.0-dev.4` on f13cf56e7.
+- Window tests on the final code: view 10, open-with 6, editor 12, panel
+  19, settings 17 (64 checks), gui-imageviewer-test (its cleanup now
+  retries once: Xvfb can still write Mesa's shader cache into the
+  profile while it exits, which failed `rm -rf` under load).
+- Owner page https://claude.ai/artifact/2dUjm8c1eabvNtfoNB4Mo7 (db doc
+  `decisions/viewer-v3-2-editor`), made from the new template
+  `dev/pages/owner-test-page.html` (CONTRIBUTING §7).

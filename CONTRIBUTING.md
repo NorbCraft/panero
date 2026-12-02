@@ -174,5 +174,10 @@ At the end of each work session, and before any long-running step:
 - record product decisions in `dev/DECISIONS.md` (supersede, never edit
   an old entry) and questions for the owner in `dev/OPEN-QUESTIONS.md`.
 
+Test builds and decisions go to the owner on one page: start from
+`dev/pages/owner-test-page.html` and change only its data (header text,
+screenshots, `CHECKS`, `QUESTIONS`, `DOC_PATH`, `LOCAL_KEY`). The answers
+are stored in the page's database document named by `DOC_PATH`.
+
 Never commit credentials, tokens, private keys, personal paths or data,
 downloaded camera samples or build outputs.

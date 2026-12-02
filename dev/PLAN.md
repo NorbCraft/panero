@@ -106,9 +106,13 @@ and 10).
   - [x] Full screen: own strip setting (hidden by default, remembered),
         strip chevron, bar expanding to all header commands, round arrows.
   - [x] Usage: old log entries archived, shorter reading order (D-039).
-  - [ ] Package `0.2.0~dev.4`, tag `v0.2.0-dev.4`, owner test together
-        with the V4 editor prototypes (one page). On approval the build
-        becomes 0.2.0 (tag, local package).
+  - [x] Package `0.2.0~dev.4` (from f13cf56e7; test-deb 118/0/1 after a
+        rerun, the first run hit a DNS outage), tag `v0.2.0-dev.4`.
+  - [ ] Owner tests `0.3.0~dev.2` (same viewer code plus the editor) on
+        https://claude.ai/artifact/2dUjm8c1eabvNtfoNB4Mo7 (db doc
+        `decisions/viewer-v3-2-editor`): checks F1–F6, E1–E6, T4/T12;
+        decisions L1 editor layout, S1/S2 Advanced options, V1 making
+        0.2.0 from `v0.2.0-dev.4`.
 - [~] V4 Editor core (render engine, tone model, crop/straighten, unified
       Edit mode, Resize with px/%/cm/mm/in) → `0.3.0~dev.2` test package.
       Starts with screenshot prototypes on a decision page (D-038 D2); the
@@ -132,8 +136,9 @@ and 10).
         cursors, move by dragging inside, fine grid while dragging, Enter or
         double-click applies, Esc reverts the crop tool's changes.
   - [ ] Above 64 MP: a tiled export (100 MP photos).
-  - [ ] Remove the two layouts the owner does not choose; package
-        `0.3.0~dev.2` after the crop tool.
+  - [~] Package `0.3.0~dev.2` (editor preview, all three layouts) for
+        the owner's test; tag `v0.3.0-dev.2`.
+  - [ ] Remove the two layouts the owner does not choose (L1).
 - [ ] V5 Auto (tone, white balance), Vibrance, Sharpen, histogram zones.
 - [ ] V6 Release preparation; publish only after the owner's approval.
 
