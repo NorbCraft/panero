@@ -457,33 +457,45 @@ bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
         if (item == data.end())
             return false;
         const auto values = QJsonDocument::fromJson(QByteArray::fromStdString(item->toString())).array();
-        if (values.size() != 20 || values.at(0).toInt() != 1)
+        const int version = values.at(0).toInt();
+        // Version 1 (0.3.0~dev.1) had levels instead of Whites and Blacks.
+        if (!((version == 1 && values.size() == 20) || (version == 2 && values.size() == 21)))
             return false;
         auto number = [&values](int index, int low, int high) {
             return qBound(low, values.at(index).toInt(), high);
         };
         PaneroEditRecipe decoded;
-        decoded.tone.exposure = number(1, -40, 40);
-        decoded.tone.contrast = number(2, -100, 100);
-        decoded.tone.saturation = number(3, -100, 100);
-        decoded.tone.warmth = number(4, -100, 100);
-        decoded.tone.tint = number(5, -100, 100);
-        decoded.tone.black = number(6, 0, 98);
-        decoded.tone.midtone = number(7, decoded.tone.black + 1, 99);
-        decoded.tone.white = number(8, decoded.tone.midtone + 1, 100);
-        decoded.turns = number(9, 0, 3);
-        decoded.flipHorizontal = values.at(10).toBool();
-        decoded.flipVertical = values.at(11).toBool();
-        decoded.straighten = number(12, -150, 150);
-        decoded.crop = QRectF(values.at(13).toDouble(), values.at(14).toDouble(),
-                             values.at(15).toDouble(), values.at(16).toDouble());
+        int next = 1;
+        if (version == 1) {
+            decoded.tone.exposure = number(1, -40, 40) * 10;
+            decoded.tone.contrast = number(2, -100, 100);
+            decoded.tone.saturation = number(3, -100, 100);
+            decoded.tone.temperature = number(4, -100, 100);
+            decoded.tone.tint = number(5, -100, 100);
+            decoded.tone.blacks = -qBound(0, number(6, 0, 98) * 5, 100);
+            decoded.tone.whites = qBound(0, (100 - number(8, 2, 100)) * 5, 100);
+            next = 9;
+        } else {
+            int *fields[] = {&decoded.tone.exposure, &decoded.tone.contrast, &decoded.tone.highlights, &decoded.tone.shadows,
+                             &decoded.tone.whites, &decoded.tone.blacks, &decoded.tone.temperature, &decoded.tone.tint,
+                             &decoded.tone.vibrance, &decoded.tone.saturation};
+            for (int *field : fields) {
+                *field = number(next, field == &decoded.tone.exposure ? -400 : -100, field == &decoded.tone.exposure ? 400 : 100);
+                ++next;
+            }
+        }
+        decoded.turns = number(next, 0, 3);
+        decoded.flipHorizontal = values.at(next + 1).toBool();
+        decoded.flipVertical = values.at(next + 2).toBool();
+        decoded.straighten = number(next + 3, -450, 450);
+        decoded.crop = QRectF(values.at(next + 4).toDouble(), values.at(next + 5).toDouble(),
+                             values.at(next + 6).toDouble(), values.at(next + 7).toDouble());
         decoded.crop &= QRectF(0, 0, 1, 1);
         if (decoded.crop.isEmpty())
             return false;
-        const QSize fixed(values.at(17).toInt(), values.at(18).toInt());
-        if (PaneroImageOps::validSize(fixed))
-            decoded.fixedPixels = fixed;
-        decoded.dpi = number(19, 0, 2400);
+        // Version 1 stored a fixed width and height (the crop had their ratio).
+        decoded.resizeWidth = number(next + 8, 0, 32768);
+        decoded.dpi = number(version == 1 ? 19 : next + 9, 0, 2400);
         recipe = decoded;
         return true;
     } catch (const std::exception &) {
@@ -504,11 +516,12 @@ bool writeRecipe(const QString &path, const PaneroEditRecipe &recipe)
         Exiv2::XmpData data;
         if (QFileInfo::exists(path) && !readXmp(path, data))
             return false;
-        const QJsonArray values{1, recipe.tone.exposure, recipe.tone.contrast, recipe.tone.saturation,
-                               recipe.tone.warmth, recipe.tone.tint, recipe.tone.black, recipe.tone.midtone,
-                               recipe.tone.white, recipe.turns, recipe.flipHorizontal, recipe.flipVertical, recipe.straighten,
+        const auto &tone = recipe.tone;
+        const QJsonArray values{2, tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.whites, tone.blacks,
+                               tone.temperature, tone.tint, tone.vibrance, tone.saturation,
+                               recipe.turns, recipe.flipHorizontal, recipe.flipVertical, recipe.straighten,
                                recipe.crop.x(), recipe.crop.y(), recipe.crop.width(), recipe.crop.height(),
-                               recipe.fixedPixels.width(), recipe.fixedPixels.height(), recipe.dpi};
+                               recipe.resizeWidth, recipe.dpi};
         data[recipeKey] = QJsonDocument(values).toJson(QJsonDocument::Compact).toStdString();
         std::string encoded;
         if (Exiv2::XmpParser::encode(encoded, data) != 0)

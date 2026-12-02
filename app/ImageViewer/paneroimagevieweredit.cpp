@@ -6,12 +6,14 @@
 
 #include "paneroimageviewer.h"
 #include "paneroeditorpanel.h"
+#include "paneroeditwidgets.h"
 #include "panerorenderengine.h"
 #include "paneroimagecanvas.h"
 #include "panerothumbstrip.h"
 #include "paneroviewerchrome.h"
 #include "paneroviewertoolbar.h"
 
+#include <KAcceleratorManager>
 #include <KIO/CopyJob>
 #include <KLocalizedString>
 #include <KSharedConfig>
@@ -44,6 +46,20 @@ enum SaveAnswer { Cancel = QDialog::Rejected, Save = QDialog::Accepted, Discard 
 KConfigGroup viewerSettings()
 {
     return KConfigGroup(KSharedConfig::openConfig(), "Image Viewer");
+}
+
+enum class EditLayout { Header, Tools, Panel };
+
+/// Edit mode prototypes (V4, D-038 D2): PANERO_EDIT_LAYOUT=header|tools|panel.
+/// The owner's choice replaces this switch.
+EditLayout editLayout()
+{
+    const QByteArray chosen = qgetenv("PANERO_EDIT_LAYOUT");
+    if (chosen == "header")
+        return EditLayout::Header;
+    if (chosen == "panel")
+        return EditLayout::Panel;
+    return EditLayout::Tools;
 }
 
 QByteArray formatForSuffix(const QString &suffix)
@@ -122,7 +138,7 @@ bool chooseCopy(QWidget *parent, const QString &path, const PaneroImageSave::Sou
 /// metadata are kept unless changed under Advanced. The default button is
 /// the choice made last time (N5).
 SaveAnswer askSave(QWidget *parent, const QString &path, const PaneroImageSave::Source &source, bool leaving, bool canSave,
-                   PaneroImageSave::Options &options)
+                   const QString &blocked, PaneroImageSave::Options &options)
 {
     QDialog dialog(parent);
     dialog.setWindowTitle(i18n("Save Edited Photo"));
@@ -155,7 +171,7 @@ SaveAnswer askSave(QWidget *parent, const QString &path, const PaneroImageSave::
         explanation->setText(source.replaceReason + QLatin1Char(' ') + i18n("Save a Copy asks for a folder and a name."));
     }
     if (!canSave)
-        explanation->setText(i18n("The photo is not ready to be saved yet."));
+        explanation->setText(blocked.isEmpty() ? i18n("The photo is not ready to be saved yet.") : blocked);
     texts->addWidget(question);
     texts->addWidget(explanation);
     top->addLayout(texts, 1);
@@ -221,7 +237,6 @@ SaveAnswer askSave(QWidget *parent, const QString &path, const PaneroImageSave::
     auto finish = [&](bool replacing) {
         options.quality = quality->value();
         options.keepMetadata = metadata->isChecked() && options.format != "heic";
-        options.resize = QSize();
         auto config = viewerSettings();
         config.writeEntry("Save Choice", replacing ? QStringLiteral("replace") : QStringLiteral("copy"));
         config.sync();
@@ -252,31 +267,122 @@ SaveAnswer askSave(QWidget *parent, const QString &path, const PaneroImageSave::
 }
 }
 
-void PaneroImageViewer::setupEditor(QVBoxLayout *layout)
+void PaneroImageViewer::setupEditor()
 {
     m_editorDock = new QDockWidget(i18n("Edit Photo"), this);
     m_editorDock->setFeatures(QDockWidget::NoDockWidgetFeatures);
     m_editorDock->setTitleBarWidget(new QWidget(m_editorDock));
     m_editor = new PaneroEditorPanel(new PaneroEditSession(this), m_editorDock);
     m_editorDock->setWidget(m_editor);
-    addDockWidget(Qt::LeftDockWidgetArea, m_editorDock);
+    KAcceleratorManager::setNoAccel(m_editor);
+    // The panel sits on the right, like in most photo editors (D-036).
+    addDockWidget(Qt::RightDockWidgetArea, m_editorDock);
     m_editorDock->hide();
 
-    m_editBar = new QToolBar(i18n("Photo Editing"), this);
-    m_editBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    layout->insertWidget(0, m_editBar);
-    m_editBar->hide();
-    m_pasteEdit = m_editBar->addAction(QIcon::fromTheme(QStringLiteral("edit-paste")), i18n("Paste Previous Edit"));
+    m_cancelEdit = new QAction(QIcon::fromTheme(QStringLiteral("dialog-cancel"), QIcon::fromTheme(QStringLiteral("window-close"))),
+                               i18n("Cancel"), this);
+    m_cancelEdit->setToolTip(i18n("Leave Edit; asks first when there are changes (Esc)"));
+    m_pasteEdit = new QAction(QIcon::fromTheme(QStringLiteral("edit-paste")), i18n("Paste Previous Edit"), this);
     m_pasteEdit->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_V));
+    m_pasteEdit->setToolTip(i18n("Paste the last saved edit onto this photo (Ctrl+Shift+V)"));
     m_pasteEdit->setEnabled(false);
     addAction(m_pasteEdit);
-    m_beforeButton = new QToolButton(m_editBar);
+    m_undoEdit = new QAction(QIcon::fromTheme(QStringLiteral("edit-undo")), i18n("Undo"), this);
+    m_undoEdit->setToolTip(i18n("Undo (Ctrl+Z)"));
+    m_redoEdit = new QAction(QIcon::fromTheme(QStringLiteral("edit-redo")), i18n("Redo"), this);
+    m_redoEdit->setToolTip(i18n("Redo (Ctrl+Shift+Z)"));
+    m_saveEdit = new QAction(QIcon::fromTheme(QStringLiteral("document-save-as")), i18n("Save…"), this);
+    m_saveEdit->setToolTip(i18n("Save the edited photo (Ctrl+S)"));
+    auto flat = [](QAction *action, QWidget *parent, Qt::ToolButtonStyle style) {
+        auto *button = new QToolButton(parent);
+        button->setDefaultAction(action);
+        button->setAutoRaise(true);
+        button->setIconSize(QSize(20, 20));
+        button->setToolButtonStyle(style);
+        return button;
+    };
+    m_beforeButton = new QToolButton(this);
     m_beforeButton->setText(i18n("Before"));
-    m_beforeButton->setToolTip(i18n("Hold to see the original image (\\)"));
-    m_editBar->addWidget(m_beforeButton);
-    m_undoEdit = m_editBar->addAction(QIcon::fromTheme(QStringLiteral("edit-undo")), i18n("Undo"));
-    m_redoEdit = m_editBar->addAction(QIcon::fromTheme(QStringLiteral("edit-redo")), i18n("Redo"));
-    m_saveEdit = m_editBar->addAction(QIcon::fromTheme(QStringLiteral("document-save-as")), i18n("Save…"));
+    m_beforeButton->setAutoRaise(true);
+    m_beforeButton->setToolTip(i18n("Hold to see the original photo (\\)"));
+    auto *save = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, this);
+    save->setDefaultAction(m_saveEdit);
+    save->setIconSize(QSize(20, 20));
+    save->applyStyle(Qt::ToolButtonTextOnly);
+
+    const EditLayout arrangement = editLayout();
+    if (arrangement == EditLayout::Panel) {
+        // C: the window's header stays; the panel ends with Before, Undo,
+        // Redo, Cancel and Save.
+        auto *footer = new QWidget(m_editor);
+        auto *rows = new QVBoxLayout(footer);
+        rows->setContentsMargins(14, 6, 14, 12);
+        auto *history = new QHBoxLayout;
+        m_beforeButton->setParent(footer);
+        history->addWidget(m_beforeButton);
+        history->addStretch();
+        for (QAction *action : {m_undoEdit, m_redoEdit, m_pasteEdit})
+            history->addWidget(flat(action, footer, Qt::ToolButtonIconOnly));
+        auto *finish = new QHBoxLayout;
+        finish->addWidget(flat(m_cancelEdit, footer, Qt::ToolButtonTextBesideIcon));
+        finish->addStretch();
+        save->setParent(footer);
+        finish->addWidget(save);
+        rows->addLayout(history);
+        rows->addLayout(finish);
+        m_editor->setFooter(footer);
+    } else {
+        // A and B: an edit header replaces the window's header while editing.
+        m_editBar = new QToolBar(i18n("Photo Editing"), this);
+        m_editBar->setObjectName(QStringLiteral("imageEditBar"));
+        m_editBar->setMovable(false);
+        m_editBar->setFloatable(false);
+        m_editBar->setContextMenuPolicy(Qt::PreventContextMenu);
+        m_editBar->setContentsMargins(6, 2, 6, 2);
+        addToolBar(Qt::TopToolBarArea, m_editBar);
+        m_editBar->hide();
+        auto space = [this](bool expanding) {
+            auto *gap = new QWidget(m_editBar);
+            if (expanding)
+                gap->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+            else
+                gap->setFixedWidth(16);
+            return gap;
+        };
+        m_editBar->addWidget(flat(m_cancelEdit, m_editBar, Qt::ToolButtonTextBesideIcon));
+        if (arrangement == EditLayout::Tools) {
+            // B: the tools in the middle of the header.
+            m_editBar->addWidget(space(true));
+            m_editTools = new PaneroSegmented(m_editBar);
+            m_editTools->addOption(i18n("Adjust"), i18n("Light and colour"));
+            m_editTools->addOption(i18n("Crop"), i18n("Crop, straighten, rotate and flip (C)"));
+            m_editTools->addOption(i18n("Resize"), i18n("The size of the saved photo"));
+            m_editTools->setMinimumWidth(300);
+            m_editBar->addWidget(m_editTools);
+            m_editor->setToolSwitchVisible(false);
+            connect(m_editTools, &PaneroSegmented::currentChanged, this, [this](int index) {
+                m_editor->selectTool(PaneroEditorPanel::Tool(index));
+            });
+            connect(m_editor, &PaneroEditorPanel::toolChanged, m_editTools, [this](PaneroEditorPanel::Tool tool) {
+                m_editTools->setCurrent(int(tool));
+            });
+            m_editBar->addWidget(space(true));
+        } else {
+            m_editBar->addWidget(space(false));
+        }
+        m_beforeButton->setParent(m_editBar);
+        m_editBar->addWidget(m_beforeButton);
+        for (QAction *action : {m_undoEdit, m_redoEdit, m_pasteEdit})
+            m_editBar->addWidget(flat(action, m_editBar, Qt::ToolButtonIconOnly));
+        m_editBar->addWidget(space(arrangement == EditLayout::Header));
+        save->setParent(m_editBar);
+        m_editBar->addWidget(save);
+        KAcceleratorManager::setNoAccel(m_editBar);
+    }
+    connect(m_cancelEdit, &QAction::triggered, this, [this]() {
+        if (confirmLeave([this]() { endEdit(); }))
+            endEdit();
+    });
 
     using Group = PaneroViewerToolbar::Group;
     m_rotateLeft = m_toolbar->addCommand(QStringLiteral("rotate-left"), Group::Changing, QIcon::fromTheme(QStringLiteral("object-rotate-left")),
@@ -356,19 +462,22 @@ void PaneroImageViewer::setupEditor(QVBoxLayout *layout)
         if (m_editing)
             refreshEditor();
     });
-    connect(&m_previewWatcher, &QFutureWatcher<QImage>::finished, this, [this]() {
+    connect(&m_previewWatcher, &QFutureWatcher<PaneroEditPreview>::finished, this, [this]() {
         m_previewRunning = false;
+        const PaneroEditPreview preview = m_previewWatcher.result();
+        // The geometry stage is kept for the next tone change.
+        if (!preview.geometry.isNull())
+            m_previewCache = preview;
         if (m_renderingRevision != m_previewRevision) {
             startPreview();
             return;
         }
-        auto rendered = m_previewWatcher.result();
+        const QImage &rendered = preview.image;
         if (rendered.isNull())
             return;
-        const auto recipe = m_editing ? m_editor->recipe() : m_editSource.sidecar;
+        const auto &recipe = preview.recipe;
         const auto geometry = PaneroImageOps::geometrySize(m_originalSize, recipe);
-        const QSize logicalSize = m_editing && m_editor->showingCrop() ? geometry
-            : recipe.fixedPixels.isEmpty() ? PaneroImageOps::cropPixels(geometry, recipe.crop).size() : recipe.fixedPixels;
+        const QSize logicalSize = preview.crop ? geometry : PaneroImageOps::outputSize(m_originalSize, recipe);
         m_editedPreview = rendered;
         if (!m_before) {
             if (m_editing)
@@ -448,7 +557,11 @@ void PaneroImageViewer::beginEdit(bool crop)
         qApp->installEventFilter(this);
         m_canvas->setWheelMode(PaneroImageCanvas::WheelMode::Scroll);
         m_editorDock->show();
-        m_editBar->show();
+        if (m_editBar) {
+            m_toolbar->hide();
+            m_editBar->show();
+        }
+        m_previewCache = PaneroEditPreview();
         inspectSource();
     }
     m_editor->selectCrop(crop);
@@ -469,7 +582,11 @@ void PaneroImageViewer::endEdit()
     m_before = false;
     ++m_previewRevision;
     m_editorDock->hide();
-    m_editBar->hide();
+    if (m_editBar) {
+        m_editBar->hide();
+        m_toolbar->show();
+    }
+    m_previewCache = PaneroEditPreview();
     m_canvas->setCrop({}, false, 0);
     m_canvas->setWheelMode(PaneroImageCanvas::WheelMode::Browse);
     m_canvas->setImage(m_baseImage, m_originalSize);
@@ -550,7 +667,7 @@ void PaneroImageViewer::refreshEditor()
         return;
     const auto recipe = m_editor->recipe();
     const auto geometry = PaneroImageOps::geometrySize(m_originalSize, recipe);
-    const auto pixels = recipe.fixedPixels.isEmpty() ? PaneroImageOps::cropPixels(geometry, recipe.crop).size() : recipe.fixedPixels;
+    const auto pixels = PaneroImageOps::outputSize(m_originalSize, recipe);
     const bool crop = m_editor->showingCrop() && !m_before && !m_saving;
     m_canvas->setCrop(crop ? recipe.crop : QRectF(), m_editor->grid(),
                       geometry.isEmpty() ? 0 : m_editor->ratio() * geometry.height() / geometry.width());
@@ -558,6 +675,8 @@ void PaneroImageViewer::refreshEditor()
     m_undoEdit->setEnabled(!m_saving && m_editor->canUndo());
     m_redoEdit->setEnabled(!m_saving && m_editor->canRedo());
     m_saveEdit->setEnabled(!m_saving && m_haveSource && PaneroImageOps::validSize(pixels));
+    m_saveEdit->setToolTip(PaneroImageOps::validSize(pixels) ? i18n("Save the edited photo (Ctrl+S)")
+                                                             : i18n("Larger than 64 megapixels: crop it or make it smaller with Resize"));
     ++m_previewRevision;
     startPreview();
 }
@@ -571,13 +690,35 @@ void PaneroImageViewer::startPreview()
     const auto image = m_baseImage;
     const auto recipe = m_editing ? m_editor->recipe() : m_editSource.sidecar;
     const bool crop = m_editing && m_editor->showingCrop();
-    m_previewWatcher.setFuture(PaneroRenderEngine::instance().run([image, recipe, crop]() {
-        // Panero: View mode now decodes up to 4096 px; the per-event edit
-        // pipeline keeps its former 2048 px base until the render engine
-        // replaces it (dev/REVIEW-2026-12.md C2, phase V4).
-        const QImage base = image.width() > 2048 || image.height() > 2048
-            ? image.scaled(QSize(2048, 2048), Qt::KeepAspectRatio, Qt::SmoothTransformation) : image;
-        return PaneroImageOps::apply(base, recipe, crop, QSize(1600, 1600));
+    // Rendered at the photo area's size in device pixels (H4), at most 4096.
+    const QSize limit = previewBounds().boundedTo(QSize(4096, 4096));
+    // A tone change reuses the turned, cropped and scaled photo (C2).
+    PaneroEditPreview reuse;
+    if (!m_previewCache.geometry.isNull() && m_previewCache.baseKey == image.cacheKey() && m_previewCache.crop == crop
+        && m_previewCache.limit == limit && m_previewCache.recipe.sameGeometry(recipe))
+        reuse = m_previewCache;
+    m_previewWatcher.setFuture(PaneroRenderEngine::instance().run([image, recipe, crop, limit, reuse]() {
+        PaneroEditPreview preview;
+        preview.recipe = recipe;
+        preview.crop = crop;
+        preview.limit = limit;
+        preview.baseKey = image.cacheKey();
+        if (!reuse.geometry.isNull()) {
+            preview.geometry = reuse.geometry;
+        } else {
+            // Work at about the shown size: scale the photo down first, with
+            // room for the crop (the part shown is enlarged).
+            const QSize oriented = recipe.turns % 2 ? image.size().transposed() : image.size();
+            const QRectF part = crop ? QRectF(0, 0, 1, 1) : recipe.crop;
+            const double needed = qMax(limit.width() / qMax(1.0, part.width() * oriented.width()),
+                                       limit.height() / qMax(1.0, part.height() * oriented.height()));
+            const double scale = qMin(1.0, needed * 1.15);
+            const QImage base = scale < 1 ? image.scaled(image.size() * scale, Qt::KeepAspectRatio, Qt::SmoothTransformation) : image;
+            preview.geometry = PaneroImageOps::geometry(base, recipe, crop, limit);
+        }
+        preview.image = preview.geometry;
+        PaneroImageOps::applyTone(preview.image, recipe.tone);
+        return preview;
     }));
 }
 
@@ -585,7 +726,8 @@ void PaneroImageViewer::setSaving(bool saving)
 {
     m_saving = saving;
     m_editor->setEnabled(!saving);
-    m_editBar->setEnabled(!saving);
+    if (m_editBar)
+        m_editBar->setEnabled(!saving);
     if (saving)
         m_canvas->setCrop({}, false, 0);
     updateFileActions();
@@ -598,7 +740,11 @@ bool PaneroImageViewer::saveEdit(const std::function<void()> &afterSave, bool le
         return false;
     setBefore(false);
     PaneroImageSave::Options options;
-    switch (askSave(this, m_session->currentPath(), m_editSource, leaving, m_saveEdit->isEnabled(), options)) {
+    const bool tooLarge = !PaneroImageOps::validSize(PaneroImageOps::outputSize(m_originalSize, m_editor->recipe()));
+    const QString blocked = tooLarge ? i18n("The edited photo would be larger than 64 megapixels, which the editor cannot save yet. "
+                                            "Crop it or make it smaller with Resize.")
+                                     : QString();
+    switch (askSave(this, m_session->currentPath(), m_editSource, leaving, m_saveEdit->isEnabled(), blocked, options)) {
     case Discard:
         return true;
     case Cancel:

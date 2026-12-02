@@ -14,23 +14,45 @@
 
 class QCheckBox;
 class QComboBox;
-class QFormLayout;
+class QDoubleSpinBox;
 class QLabel;
-class QSlider;
 class QSpinBox;
-class QTabWidget;
+class QStackedWidget;
+class QVBoxLayout;
 class PaneroHistogram;
+class PaneroSegmented;
+class PaneroSlider;
+class PaneroChip;
 
+/**
+ * The editor's panel on the right (dev/REVIEW-2026-12.md 8.2): the tools
+ * Adjust, Crop and Resize, each on its own page. It shows and changes an
+ * edit session; the window renders the result.
+ */
 class PaneroEditorPanel : public QWidget
 {
     Q_OBJECT
 
 public:
+    enum class Tool { Adjust, Crop, Resize };
+
     /// Shows and changes @p session, which outlives the panel's controls.
     PaneroEditorPanel(PaneroEditSession *session, QWidget *parent);
     void start(const QSize &source, const PaneroEditRecipe &recipe = PaneroEditRecipe());
-    void selectCrop(bool crop);
-    bool showingCrop() const;
+    void selectTool(Tool tool);
+    Tool tool() const;
+    void selectCrop(bool crop)
+    {
+        selectTool(crop ? Tool::Crop : Tool::Adjust);
+    }
+    bool showingCrop() const
+    {
+        return tool() == Tool::Crop;
+    }
+    /// The panel's own tool switch; a layout may show it elsewhere instead.
+    void setToolSwitchVisible(bool visible);
+    /// Adds @p footer below the tools (for example Cancel and Save).
+    void setFooter(QWidget *footer);
     bool grid() const;
     double ratio() const;
     const PaneroEditRecipe &recipe() const { return m_session->recipe(); }
@@ -42,39 +64,50 @@ public:
     void redo();
     void paste(const PaneroEditRecipe &recipe);
     void rotate(int step);
+    void flip(bool horizontal);
     void setCrop(const QRectF &crop, bool committed);
     void setHistogramImage(const QImage &image);
 
 Q_SIGNALS:
     void changed();
+    void toolChanged(PaneroEditorPanel::Tool tool);
 
 private:
-    void addToneSlider(QFormLayout *layout, const QString &name, int min, int max, int PaneroTone::*field, bool ev = false);
+    QWidget *createAdjustPage();
+    QWidget *createCropPage();
+    QWidget *createResizePage();
+    PaneroSlider *addToneSlider(QVBoxLayout *layout, const QString &name, int PaneroTone::*field, int minimum = -100,
+                                int maximum = 100);
     void change(const PaneroEditRecipe &recipe, bool committed = true);
     void updateControls();
-    void updateCropSize();
-    void changeRatio();
-    void restoreHistoryEntry();
-    QSize fixedSize() const;
+    void updateResize();
+    void chooseRatio(int chip);
+    void applyResize(double width, double height, bool fromHeight);
+    QSize cropSize() const;
 
     QSize m_source;
     PaneroEditSession *m_session;
     bool m_updating = false;
 
-    QTabWidget *m_tabs;
+    PaneroSegmented *m_tools;
+    QStackedWidget *m_pages;
+    QVBoxLayout *m_layout;
     PaneroHistogram *m_histogram;
-    QVector<QPair<QSlider *, int PaneroTone::*>> m_toneSliders;
-    QComboBox *m_ratio;
+    QVector<QPair<PaneroSlider *, int PaneroTone::*>> m_toneSliders;
+    QList<PaneroChip *> m_ratioChips;
+    QList<double> m_ratios;
+    int m_ratioChip = 0;
+    bool m_portrait = false;
+    PaneroSegmented *m_orientation;
     QCheckBox *m_grid;
-    QCheckBox *m_flipHorizontal;
-    QCheckBox *m_flipVertical;
-    QSlider *m_straighten;
-    QWidget *m_fixed;
-    QSpinBox *m_width;
-    QSpinBox *m_height;
-    QSpinBox *m_dpi;
+    PaneroSlider *m_straighten;
+    QLabel *m_cropInfo;
+    QDoubleSpinBox *m_width;
+    QDoubleSpinBox *m_height;
     QComboBox *m_unit;
-    QLabel *m_output;
+    QSpinBox *m_resolution;
+    QWidget *m_resolutionRow;
+    QLabel *m_resizeInfo;
 };
 
 #endif

@@ -180,6 +180,22 @@ xdotool windowfocus "$viewer"
 key ctrl+z Escape
 echo 'PASS  The save window remembers Replace Original as its default'
 
+# Edit stays open with its tool on the next photo (H7, D-036 Q4).
+xdotool windowfocus "$viewer"
+key c
+wait_log 'image edit started'
+started=$(grep -c 'image edit started' "$profile/app.log")
+key Left
+for _ in {1..50}; do
+    (( $(grep -c 'image edit started' "$profile/app.log") > started )) && break
+    sleep .12
+done
+(( $(grep -c 'image edit started' "$profile/app.log") > started ))
+sleep .4
+import -window "$viewer" "$shots/imageviewer-edit-next-photo.png"
+key Escape
+echo 'PASS  Edit stays open when moving to another photo'
+
 xdotool windowfocus "$viewer"
 xdotool mousemove --window "$viewer" 25 16 click 3
 sleep .2

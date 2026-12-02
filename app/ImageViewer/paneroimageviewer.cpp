@@ -169,7 +169,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     m_toolbar->addWidgetCommand(QStringLiteral("zoom"), Group::Viewing, zoom->icon(), i18n("Zoom"), zoom);
     m_fullScreen = addCommand("full-screen", Group::Viewing, "view-fullscreen", i18n("Full Screen"));
     m_fullScreen->setShortcuts({QKeySequence(Qt::Key_F), QKeySequence(Qt::Key_F11)});
-    setupEditor(layout);
+    setupEditor();
     m_info = addCommand("info", Group::Details, "dialog-information", i18n("Info"));
     m_info->setShortcut(QKeySequence(Qt::Key_I));
     m_info->setCheckable(true);
@@ -468,12 +468,17 @@ void PaneroImageViewer::choosePhoto(int row)
     if (row == m_session->current() || row < 0 || row >= m_session->count())
         return;
     // The row is looked up again: saving first may add a copy before it.
+    // Edit stays open with the same tool on the next photo (H7, Q4).
     const QString path = m_session->pathAt(row);
-    auto next = [this, path]() {
+    const int tool = m_editing ? int(m_editor->tool()) : -1;
+    auto next = [this, path, tool]() {
         endEdit();
         const int target = m_session->paths().indexOf(path);
-        if (target >= 0)
+        if (target >= 0) {
+            // Set first: a prefetched photo is shown within openPhoto().
+            m_resumeTool = tool;
             openPhoto(target);
+        }
     };
     if (confirmLeave(next))
         next();
@@ -520,8 +525,16 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
         if (m_canEdit)
             inspectSource();
         m_canvas->setFocus();
+        if (m_resumeTool >= 0) {
+            const auto tool = PaneroEditorPanel::Tool(m_resumeTool);
+            m_resumeTool = -1;
+            beginEdit(tool == PaneroEditorPanel::Tool::Crop);
+            if (m_editing && tool == PaneroEditorPanel::Tool::Resize)
+                m_editor->selectTool(tool);
+        }
         return;
     }
+    m_resumeTool = -1;
 
     m_waiting = frame.status == PaneroImageFrame::Status::NeedsExplicitLoad;
     m_load->setVisible(m_waiting);
@@ -742,7 +755,8 @@ void PaneroImageViewer::setImmersive(bool immersive)
         m_strip->viewport()->setPalette(QPalette());
         m_strip->viewport()->setBackgroundRole(QPalette::Window);
         m_controlsShown = true;
-        m_toolbar->show();
+        // While editing, the edit header stands in for the window's header.
+        m_toolbar->setVisible(!(m_editing && m_editBar));
         statusBar()->show();
         layout->addWidget(m_strip);
         m_stripHandle->show();

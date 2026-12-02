@@ -5,6 +5,7 @@
 */
 
 #include "bench.h"
+#include "../paneroeditrecipe.h"
 #include "../paneroimagedecoder.h"
 #include "../paneroimagerotate.h"
 
@@ -17,6 +18,7 @@
 #include <QImageReader>
 #include <QTemporaryDir>
 #include <QTextStream>
+#include <QThread>
 #include <QTimer>
 
 #include <algorithm>
@@ -232,6 +234,43 @@ int runDecoderBench(const QString &folder)
             : right.applied == PaneroImageRotate::Applied::OrientationTag ? QStringLiteral("Orientation tag") : QStringLiteral("re-encoded");
         out << "| " << QFileInfo(path).fileName() << " | " << rightMs << " ms | " << (back.error.isEmpty() ? QString::number(backMs) + QStringLiteral(" ms") : back.error)
             << " | " << method << " |\n";
+        out.flush();
+    }
+
+    // The editor (V4): a typical edit with a 2.5° straighten. The preview
+    // renders its geometry once and then only the tone while a slider moves.
+    PaneroEditRecipe recipe;
+    recipe.tone.exposure = 30;
+    recipe.tone.contrast = 15;
+    recipe.tone.shadows = 20;
+    recipe.tone.temperature = 10;
+    recipe.tone.vibrance = 15;
+    recipe.straighten = 25;
+    recipe.crop = QRectF(0.05, 0.05, 0.9, 0.9);
+    out << "\n| Photo | Export (full size) | Preview geometry 3840×1600 | Preview tone step | Threads |\n|---|---|---|---|---|\n";
+    for (const QString &path : photos) {
+        const PaneroImageFrame frame = PaneroImageDecoder::decode(path, QSize(), false);
+        if (frame.status != PaneroImageFrame::Status::Ready)
+            continue;
+        QElapsedTimer timer;
+        timer.start();
+        const QImage exported = PaneroImageOps::apply(frame.image, recipe);
+        const qint64 exportMs = timer.restart();
+        const QImage base = frame.image.scaled(wide * 1.15, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        const QImage geometry = PaneroImageOps::geometry(base, recipe, false, wide);
+        const qint64 geometryMs = timer.restart();
+        QVector<qint64> steps;
+        for (int step = 0; step < 5; ++step) {
+            QImage toned = geometry;
+            recipe.tone.exposure += 5;
+            timer.restart();
+            PaneroImageOps::applyTone(toned, recipe.tone);
+            steps.append(timer.elapsed());
+        }
+        std::sort(steps.begin(), steps.end());
+        out << "| " << QFileInfo(path).fileName() << " | "
+            << (exported.isNull() ? QStringLiteral("over the editing limit") : QStringLiteral("%1 ms").arg(exportMs)) << " | " << geometryMs
+            << " ms | " << steps.at(steps.size() / 2) << " ms | " << QThread::idealThreadCount() << " |\n";
         out.flush();
     }
     return 0;

@@ -37,7 +37,6 @@ struct Source {
 struct Options {
     QString path;
     QByteArray format;
-    QSize resize;
     int quality = 100;
     bool keepMetadata = true;
     bool replace = false;

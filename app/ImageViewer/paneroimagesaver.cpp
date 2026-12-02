@@ -211,16 +211,14 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
         result.error = frame.error.isEmpty() ? i18n("The original image could not be read.") : frame.error;
         return result;
     }
-    auto exportRecipe = recipe;
-    if (!options.resize.isEmpty())
-        exportRecipe.fixedPixels = options.resize;
+    const auto &exportRecipe = recipe;
     const auto profile = frame.image.colorSpace();
     if (profile.isValid())
         frame.image.convertToColorSpace(QColorSpace::SRgb);
     auto edited = PaneroImageOps::apply(frame.image, exportRecipe);
     frame.image = QImage();
     if (edited.isNull()) {
-        result.error = i18n("The requested output size exceeds the editing limit.");
+        result.error = i18n("The edited photo would be larger than 64 megapixels, which the editor cannot save yet.");
         return result;
     }
     if (profile.isValid())

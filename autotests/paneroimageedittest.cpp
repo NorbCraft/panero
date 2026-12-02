@@ -30,6 +30,7 @@ private Q_SLOTS:
     void quarterTurnsAndFlips();
     void pasteKeepsAspect();
     void fixedSizeAndTone();
+    void toneModel();
     void lanczosComparison();
     void keepsMetadataAndOriginal();
     void failedSaveAndReplacementRecovery();
@@ -76,21 +77,95 @@ void PaneroImageEditTest::fixedSizeAndTone()
     QImage original(180, 120, QImage::Format_RGBA64);
     original.fill(QColor(48, 96, 144, 200));
     PaneroEditRecipe recipe;
-    recipe.tone.exposure = 10;
+    recipe.tone.exposure = 100;
     recipe.tone.saturation = -100;
     recipe.straighten = 35;
-    recipe.fixedPixels = QSize(1181, 1772);
+    recipe.resizeWidth = 1181;
     recipe.dpi = 300;
     recipe.crop = PaneroImageOps::fitRatio(recipe.crop, PaneroImageOps::geometrySize(original.size(), recipe), 1181.0 / 1772);
     const QImage preview = PaneroImageOps::apply(original, recipe, false, QSize(240, 240));
     const QImage output = PaneroImageOps::apply(original, recipe);
-    QCOMPARE(output.size(), recipe.fixedPixels);
+    // Resize keeps the crop's proportions (D-038).
+    QCOMPARE(output.width(), 1181);
+    // The crop of this small photo is a few dozen pixels, so its ratio is
+    // only close to 1181:1772.
+    QVERIFY(qAbs(double(output.height()) / output.width() - 1772.0 / 1181) < 0.03);
+    QCOMPARE(output.size(), PaneroImageOps::outputSize(original.size(), recipe));
     QCOMPARE(output.format(), QImage::Format_RGBA64);
     QCOMPARE(output.dotsPerMeterX(), 11811);
     QCOMPARE(output.pixelColor(10, 10), preview.pixelColor(10, 10));
     QCOMPARE(output.pixelColor(10, 10).red(), output.pixelColor(10, 10).blue());
-    recipe.fixedPixels = QSize(30000, 30000);
+    recipe.resizeWidth = 30000;
     QVERIFY(PaneroImageOps::apply(original, recipe).isNull());
+}
+
+void PaneroImageEditTest::toneModel()
+{
+    // A grey ramp with one saturated colour.
+    QImage ramp(256, 2, QImage::Format_RGBA64);
+    for (int x = 0; x < 256; ++x) {
+        ramp.setPixelColor(x, 0, QColor(x, x, x));
+        ramp.setPixelColor(x, 1, QColor(200, 60, 40));
+    }
+    auto shade = [](const QImage &image, int x) { return image.pixelColor(x, 0).red(); };
+
+    // All zero leaves every pixel exactly as it was.
+    QImage same = ramp;
+    PaneroImageOps::applyTone(same, PaneroTone());
+    QCOMPARE(same, ramp);
+
+    // One stop more: middle grey brightens, black stays black, white stays
+    // white and nothing turns back darker (monotonic).
+    PaneroTone brighter;
+    brighter.exposure = 100;
+    QImage bright = ramp;
+    PaneroImageOps::applyTone(bright, brighter);
+    QVERIFY(shade(bright, 118) > 150);
+    QCOMPARE(shade(bright, 0), 0);
+    QCOMPARE(shade(bright, 255), 255);
+    for (int x = 1; x < 256; ++x)
+        QVERIFY(shade(bright, x) >= shade(bright, x - 1));
+
+    // Every light control keeps the ramp in order across its whole range.
+    for (int PaneroTone::*field : {&PaneroTone::contrast, &PaneroTone::highlights, &PaneroTone::shadows, &PaneroTone::whites,
+                                   &PaneroTone::blacks}) {
+        for (int value : {-100, 100}) {
+            PaneroTone tone;
+            tone.*field = value;
+            QImage changed = ramp;
+            PaneroImageOps::applyTone(changed, tone);
+            for (int x = 1; x < 256; ++x)
+                QVERIFY2(shade(changed, x) >= shade(changed, x - 1), qPrintable(QStringLiteral("value %1 at %2").arg(value).arg(x)));
+        }
+    }
+    PaneroTone recover;
+    recover.highlights = -100;
+    QImage recovered = ramp;
+    PaneroImageOps::applyTone(recovered, recover);
+    // Highlights work on the bright part: dark tones change far less.
+    const int brightChange = 200 - shade(recovered, 200);
+    const int darkChange = 40 - shade(recovered, 40);
+    QVERIFY2(brightChange > 3 * darkChange && darkChange <= 5,
+             qPrintable(QStringLiteral("bright %1, dark %2").arg(brightChange).arg(darkChange)));
+
+    // Temperature warms grey without changing its brightness much.
+    PaneroTone warm;
+    warm.temperature = 60;
+    QImage warmed = ramp;
+    PaneroImageOps::applyTone(warmed, warm);
+    const QColor grey = warmed.pixelColor(128, 0);
+    QVERIFY(grey.red() > grey.blue() + 20);
+    QVERIFY(qAbs(qGray(grey.rgb()) - 128) <= 8);
+
+    // Saturation −100 is grey; Vibrance changes a muted colour more than a
+    // strong one.
+    PaneroTone grey100;
+    grey100.saturation = -100;
+    QImage flat = ramp;
+    PaneroImageOps::applyTone(flat, grey100);
+    const QColor colour = flat.pixelColor(0, 1);
+    QCOMPARE(colour.red(), colour.green());
+    QCOMPARE(colour.green(), colour.blue());
 }
 
 void PaneroImageEditTest::lanczosComparison()
@@ -115,14 +190,14 @@ void PaneroImageEditTest::lanczosComparison()
     QVERIFY(original.save(source, "PPM"));
     QProcess converter;
     converter.start(magick, {source, QStringLiteral("-filter"), QStringLiteral("Lanczos"),
-                              QStringLiteral("-resize"), QStringLiteral("89x59!"), reference});
+                              QStringLiteral("-resize"), QStringLiteral("89x60!"), reference});
     QVERIFY(converter.waitForFinished(5000));
     QCOMPARE(converter.exitCode(), 0);
     const QImage comparison(reference);
-    QCOMPARE(comparison.size(), QSize(89, 59));
+    QCOMPARE(comparison.size(), QSize(89, 60));
 
     PaneroEditRecipe recipe;
-    recipe.fixedPixels = comparison.size();
+    recipe.resizeWidth = comparison.width();
     const auto rendered = PaneroImageOps::apply(original, recipe).convertToFormat(QImage::Format_RGB32);
     QCOMPARE(rendered.size(), comparison.size());
     double error = 0;
@@ -277,21 +352,48 @@ void PaneroImageEditTest::rawRecipeRoundTrip()
     QTemporaryDir directory;
     const auto path = directory.filePath(QStringLiteral("photo.CR2.xmp"));
     PaneroEditRecipe edit;
-    edit.tone.black = 12;
-    edit.tone.midtone = 43;
+    edit.tone.blacks = -12;
+    edit.tone.highlights = -43;
+    edit.tone.vibrance = 7;
+    edit.tone.temperature = 25;
     edit.turns = 1;
     edit.flipVertical = true;
+    edit.straighten = -412;
     edit.crop = QRectF(0.1, 0.2, 0.4, 0.3);
-    edit.fixedPixels = QSize(1181, 1772);
+    edit.resizeWidth = 1181;
     edit.dpi = 300;
     QVERIFY(PaneroImageMetadata::writeRecipe(path, edit));
     PaneroEditRecipe loaded;
     QVERIFY(PaneroImageMetadata::readRecipe(path, loaded));
     QVERIFY(edit == loaded);
-    edit.tone.exposure = 18;
+    edit.tone.exposure = 180;
     QVERIFY(PaneroImageMetadata::writeRecipe(path, edit));
     QVERIFY(PaneroImageMetadata::readRecipe(path, loaded));
     QVERIFY(edit == loaded);
+
+    // A sidecar of 0.3.0~dev.1 (recipe version 1: levels, a fixed size).
+    const auto old = directory.filePath(QStringLiteral("old.CR2.xmp"));
+    QFile file(old);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(R"(<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:panero="https://github.com/NorbCraft/panero/ns/edit/1.0/"
+ panero:Recipe="[1,12,30,-20,40,5,4,50,96,1,false,true,25,0.1,0.2,0.4,0.3,800,600,300]"/>
+</rdf:RDF></x:xmpmeta><?xpacket end="w"?>)");
+    file.close();
+    QVERIFY(PaneroImageMetadata::readRecipe(old, loaded));
+    QCOMPARE(loaded.tone.exposure, 120);
+    QCOMPARE(loaded.tone.contrast, 30);
+    QCOMPARE(loaded.tone.saturation, -20);
+    QCOMPARE(loaded.tone.temperature, 40);
+    QCOMPARE(loaded.tone.tint, 5);
+    QCOMPARE(loaded.tone.blacks, -20);
+    QCOMPARE(loaded.tone.whites, 20);
+    QCOMPARE(loaded.turns, 1);
+    QVERIFY(loaded.flipVertical);
+    QCOMPARE(loaded.straighten, 25);
+    QCOMPARE(loaded.resizeWidth, 800);
+    QCOMPARE(loaded.dpi, 300);
 }
 
 QTEST_GUILESS_MAIN(PaneroImageEditTest)

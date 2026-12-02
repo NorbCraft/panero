@@ -24,6 +24,7 @@ class PaneroViewerToolbar;
 class PaneroEditorPanel;
 class PaneroFloatingPanel;
 class PaneroHeaderButton;
+class PaneroSegmented;
 class PaneroViewerNotice;
 class QAction;
 class QDockWidget;
@@ -33,6 +34,17 @@ class QToolBar;
 class QToolButton;
 class QTimer;
 class QVBoxLayout;
+
+/// A rendered edit preview with its geometry stage, which later tone
+/// changes reuse (V4: only the fast tone step runs while a slider moves).
+struct PaneroEditPreview {
+    QImage geometry;
+    QImage image;
+    PaneroEditRecipe recipe;
+    qint64 baseKey = 0;
+    QSize limit;
+    bool crop = false;
+};
 
 class PaneroImageViewer : public QMainWindow
 {
@@ -100,7 +112,7 @@ private:
     void updateFileActions();
     void updateInfo();
     void choosePhoto(int row);
-    void setupEditor(QVBoxLayout *layout);
+    void setupEditor();
     void createStatusLine();
     void updateTitleColours();
     /// A Fit ⇄ 100% button with a zoom menu; every copy shows the same state.
@@ -190,6 +202,9 @@ private:
     QAction *m_redoEdit = nullptr;
     QAction *m_saveEdit = nullptr;
     QToolBar *m_editBar = nullptr;
+    QAction *m_cancelEdit = nullptr;
+    PaneroSegmented *m_editTools = nullptr;
+    PaneroEditPreview m_previewCache;
     QToolButton *m_beforeButton = nullptr;
     QDockWidget *m_editorDock = nullptr;
     PaneroEditorPanel *m_editor = nullptr;
@@ -212,6 +227,8 @@ private:
     QDateTime m_openedModified;
     bool m_canEdit = false;
     bool m_editing = false;
+    /// Edit stays open on the next photo (H7): the tool to reopen, or -1.
+    int m_resumeTool = -1;
     bool m_before = false;
     bool m_haveSource = false;
     bool m_inspecting = false;
@@ -228,7 +245,7 @@ private:
     QSize m_previousEditSize;
     QString m_previousEditName;
     QFutureWatcher<PaneroImageSave::Source> m_sourceWatcher;
-    QFutureWatcher<QImage> m_previewWatcher;
+    QFutureWatcher<PaneroEditPreview> m_previewWatcher;
     QFutureWatcher<PaneroImageSave::Result> m_saveWatcher;
     std::function<void()> m_afterSave;
     struct PendingRotation {
