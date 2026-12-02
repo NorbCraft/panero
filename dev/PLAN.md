@@ -173,7 +173,14 @@ and 10).
         wheel only for a clicked slider or field.
   - [x] Noise Reduction and Colour Noise (recipe sidecar v5).
   - [x] Saves above 64 MP in bands, up to 256 MP (C1 for the editor).
-  - [~] Package `0.3.0~dev.5` and the owner's test page.
+  - [x] Package `dist/panero_0.3.0~dev.5-1_amd64.deb` (from 2bc307ff7;
+        tests in the build pass, lintian clean, test-deb 118/0/1), tag
+        `v0.3.0-dev.5`.
+  - [ ] Owner tests `0.3.0~dev.5` on
+        https://claude.ai/artifact/Ri1aNjNo5StoujNtCjftL9 (db doc
+        `decisions/viewer-v5-1-candidate`): checks H1, C6, I1, Z1–Z3, W1,
+        N2, N3, T12, T4; decisions V2 (make 0.3.0 from this build), D3
+        (Clarity/Dehaze).
 - [ ] V6 Release preparation; publish only after the owner's approval.
   - [x] Draft release notes `dev/release-notes/v0.3.0.md`.
   - [ ] Owner approves a `0.3.0~dev.N` build; then version 0.3.0, What's

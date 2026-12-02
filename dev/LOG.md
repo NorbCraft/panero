@@ -378,3 +378,16 @@ build) are in `dev/archive/LOG-history.md`.
 - Tests: unit 21/21 suites (15 edit test functions); editor 11/11, view
   10/10 window tests. Screenshot script: `CUSTOM_AT`, Resize at x 926.
 - Draft release notes `dev/release-notes/v0.3.0.md` for V6.
+- Window tests on the final code: open-with 6/6, panel 19/19,
+  gui-imageviewer-test (0 unexpected errors).
+- Package `0.3.0~dev.5` from 2bc307ff7 (lintian 0 E/W, test-deb 118/0/1),
+  tag `v0.3.0-dev.5`. Owner page
+  https://claude.ai/artifact/Ri1aNjNo5StoujNtCjftL9 (db doc
+  `decisions/viewer-v5-1-candidate`).
+- Still not pushed (the session's permission check refused the push):
+  branches `feature/viewer-redesign`, `release/0.2.0`; tags `v0.2.0`,
+  `v0.3.0-dev.3` to `v0.3.0-dev.5`.
+- Next session: the owner's answers; if V2 = a, make 0.3.0 from
+  `v0.3.0-dev.5` like 0.2.0 (D-040): branch `release/0.3.0`, version,
+  one What's New section, metainfo, changelog, final notes from the
+  draft, tag `v0.3.0`, package, test-deb; local only.
