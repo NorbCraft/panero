@@ -49,7 +49,9 @@ public:
 signals:
     void zoomChanged();
     void browseRequested(int step);
-    void closeRequested();
+    /// A double-click in View mode, or a middle click (the viewer decides
+    /// whether the middle click is enabled): switch full screen.
+    void fullScreenRequested(bool middleClick);
     void cropMoved(const QRectF &rect, bool committed);
 
 protected:

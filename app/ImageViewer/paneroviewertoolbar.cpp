@@ -20,6 +20,8 @@
 #include <QVBoxLayout>
 #include <QWidgetAction>
 
+#include <algorithm>
+
 namespace
 {
 // The header bar's own group (D-037): its default order applies once to
@@ -37,7 +39,9 @@ const QList<Qt::ToolButtonStyle> buttonStyles{
 const auto defaultSize = 20;
 const auto defaultStyle = Qt::ToolButtonIconOnly;
 const char groupProperty[] = "paneroGroup";
-const auto titleId = QStringLiteral("title");
+const auto spaceId = QStringLiteral("space");
+// Until 0.2.0~dev.3 the photo's name sat where the space is now.
+const auto formerTitleId = QStringLiteral("title");
 }
 
 PaneroViewerToolbar::PaneroViewerToolbar(QWidget *parent)
@@ -79,6 +83,21 @@ QAction *PaneroViewerToolbar::addWidgetCommand(const QString &id, Group group, c
     return command;
 }
 
+void PaneroViewerToolbar::addSpaceCommand()
+{
+    addWidgetCommand(spaceId, Group::Space, QIcon::fromTheme(QStringLiteral("distribute-horizontal-x")), i18n("Space"),
+                     new QWidget(this));
+}
+
+QStringList PaneroViewerToolbar::savedList(const char *key, const QStringList &fallback) const
+{
+    QStringList ids = settings().readEntry(key, fallback);
+    std::replace(ids.begin(), ids.end(), formerTitleId, spaceId);
+    if (qstrcmp(key, "Hidden") == 0)
+        ids.removeAll(spaceId);
+    return ids;
+}
+
 QAction *PaneroViewerToolbar::addSpacer(bool expanding)
 {
     auto *spacer = new QWidget(this);
@@ -95,9 +114,8 @@ QAction *PaneroViewerToolbar::addSpacer(bool expanding)
 
 void PaneroViewerToolbar::restoreCommands()
 {
-    const auto config = settings();
-    QStringList order = config.readEntry("Order", m_defaultOrder);
-    const auto hidden = config.readEntry("Hidden", QStringList());
+    QStringList order = savedList("Order", m_defaultOrder);
+    const auto hidden = savedList("Hidden", {});
     for (auto *command : m_commands) {
         removeAction(command);
         if (!order.contains(command->objectName()))
@@ -106,7 +124,7 @@ void PaneroViewerToolbar::restoreCommands()
     qDeleteAll(m_spacers);
     m_spacers.clear();
     int previousGroup = -1;
-    bool titlePlaced = false;
+    bool spacePlaced = false;
     for (const QString &id : order) {
         QAction *command = nullptr;
         for (auto *candidate : qAsConst(m_commands)) {
@@ -115,34 +133,23 @@ void PaneroViewerToolbar::restoreCommands()
         }
         if (!command)
             continue;
-        const bool title = id == titleId;
-        if (hidden.contains(id)) {
-            // Without the title, the commands after its place still go right.
-            if (title) {
-                addSpacer(true);
-                titlePlaced = true;
-                previousGroup = -1;
-            }
+        if (id == spaceId) {
+            addSpacer(true);
+            spacePlaced = true;
+            previousGroup = -1;
             continue;
         }
+        if (hidden.contains(id))
+            continue;
         const int group = command->property(groupProperty).toInt();
-        if (title) {
-            addSpacer(true);
-        } else if (previousGroup >= 0 && group != previousGroup) {
+        if (previousGroup >= 0 && group != previousGroup)
             addSpacer(false);
-        }
         addAction(command);
         if (auto *button = widgetForAction(command))
             button->installEventFilter(this);
-        if (title) {
-            addSpacer(true);
-            titlePlaced = true;
-            previousGroup = -1;
-        } else {
-            previousGroup = group;
-        }
+        previousGroup = group;
     }
-    if (!titlePlaced)
+    if (!spacePlaced)
         addSpacer(true);
 }
 
@@ -196,7 +203,7 @@ void PaneroViewerToolbar::configureCommands()
     dialog.setWindowTitle(i18n("Configure Image Viewer Toolbar"));
     dialog.resize(360, 440);
     auto *layout = new QVBoxLayout(&dialog);
-    auto *hint = new QLabel(i18n("Check the buttons to show and move them to change their order. Buttons above the photo name sit on the left, the others on the right."), &dialog);
+    auto *hint = new QLabel(i18n("Check the buttons to show and move them to change their order. Buttons above the space sit on the left, the others on the right."), &dialog);
     hint->setWordWrap(true);
     layout->addWidget(hint);
     auto *list = new QListWidget(&dialog);
@@ -213,14 +220,17 @@ void PaneroViewerToolbar::configureCommands()
                 if (action->objectName() == id) {
                     auto *item = new QListWidgetItem(action->icon(), action->text(), list);
                     item->setData(Qt::UserRole, id);
-                    item->setCheckState(hidden.contains(id) ? Qt::Unchecked : Qt::Checked);
+                    if (id == spaceId)
+                        item->setFlags(item->flags() & ~Qt::ItemIsUserCheckable);
+                    else
+                        item->setCheckState(hidden.contains(id) ? Qt::Unchecked : Qt::Checked);
                     break;
                 }
             }
         }
         list->setCurrentRow(0);
     };
-    populate(config.readEntry("Order", m_defaultOrder), config.readEntry("Hidden", QStringList()));
+    populate(savedList("Order", m_defaultOrder), savedList("Hidden", {}));
     list->setFocus();
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::RestoreDefaults, &dialog);
     auto move = [list](int offset) {
@@ -257,7 +267,7 @@ void PaneroViewerToolbar::configureCommands()
         const auto *item = list->item(row);
         const auto id = item->data(Qt::UserRole).toString();
         order.append(id);
-        if (item->checkState() == Qt::Unchecked)
+        if (id != spaceId && item->checkState() == Qt::Unchecked)
             hidden.append(id);
     }
     config.writeEntry("Order", order);

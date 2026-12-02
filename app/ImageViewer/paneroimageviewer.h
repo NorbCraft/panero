@@ -79,6 +79,9 @@ private:
     void refinePreview();
     void updateStatus();
     void toggleFullScreen();
+    /// Viewing in full screen: black, the bars hidden, floating controls
+    /// that hide after 2 s. Off while editing in full screen.
+    void setImmersive(bool immersive);
     void loadRemotePhoto();
     void advanceAnimation();
     void toggleMark(int row);
@@ -86,7 +89,7 @@ private:
     void updateInfo();
     void choosePhoto(int row);
     void setupEditor(QVBoxLayout *layout);
-    QWidget *createTitle();
+    void createStatusLine();
     void updateTitleColours();
     /// A Fit ⇄ 100% button with a zoom menu; every copy shows the same state.
     QToolButton *createZoomButton(QWidget *parent);
@@ -113,7 +116,9 @@ private:
     void refreshEditor();
     void startPreview();
     void setSaving(bool saving);
-    void saveEdit(const std::function<void()> &afterSave = {});
+    /// Opens the save window; @p leaving adds Discard Edits. Returns true
+    /// only when the edits were discarded (the caller may leave at once).
+    bool saveEdit(const std::function<void()> &afterSave = {}, bool leaving = false);
     void runSave(const PaneroImageSave::Options &options);
     void finishSave(const PaneroImageSave::Result &result);
 
@@ -144,9 +149,8 @@ private:
     QAction *m_undo = nullptr;
     QList<QToolButton *> m_zoomButtons;
     QWidget *m_stripHandle = nullptr;
-    QWidget *m_title = nullptr;
-    QLabel *m_titleName = nullptr;
-    QLabel *m_titleDetail = nullptr;
+    QLabel *m_statusName = nullptr;
+    QLabel *m_statusDetail = nullptr;
     PaneroViewerNotice *m_notice = nullptr;
     PaneroFloatingPanel *m_fullScreenTitle = nullptr;
     QLabel *m_fullScreenName = nullptr;
@@ -155,6 +159,7 @@ private:
     PaneroFloatingPanel *m_fullScreenNext = nullptr;
     QTimer *m_controlsTimer = nullptr;
     bool m_controlsShown = true;
+    bool m_immersive = false;
     bool m_wasMaximized = false;
     QAction *m_info = nullptr;
     QAction *m_edit = nullptr;

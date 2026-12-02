@@ -350,6 +350,10 @@ void PaneroImageCanvas::keyPressEvent(QKeyEvent *event)
 void PaneroImageCanvas::mousePressEvent(QMouseEvent *event)
 {
     setFocus(Qt::MouseFocusReason);
+    if (event->button() == Qt::MiddleButton) {
+        Q_EMIT fullScreenRequested(true);
+        return;
+    }
     if (!m_crop.isEmpty() && event->button() == Qt::LeftButton) {
         const QRectF target = imageRect();
         const QPointF cursor = event->localPos() - target.topLeft();
@@ -435,9 +439,11 @@ void PaneroImageCanvas::mouseDoubleClickEvent(QMouseEvent *event)
 {
     if (m_wheelMode == WheelMode::Browse) {
         if (event->button() == Qt::LeftButton)
-            Q_EMIT closeRequested();
+            Q_EMIT fullScreenRequested(false);
         return;
     }
+    if (event->button() != Qt::LeftButton)
+        return;
     if (m_fit)
         setActualSize();
     else

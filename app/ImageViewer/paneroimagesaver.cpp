@@ -154,6 +154,20 @@ PaneroImageSave::Source PaneroImageSave::inspect(const QString &path, bool allow
     source.canReplace = !source.raw && !source.heic && !source.replaceFormat.isEmpty() &&
         !slowPath(path) && !slowPath(source.path) && volume.isValid() && dataRoot.isValid() &&
         !volume.isReadOnly() && volume.device() == dataRoot.device() && QFileInfo(file.path()).isWritable();
+    if (source.raw)
+        source.replaceReason = i18n("RAW files are never changed.");
+    else if (source.heic)
+        source.replaceReason = i18n("HEIC photos cannot be replaced without losing their metadata.");
+    else if (source.replaceFormat.isEmpty())
+        source.replaceReason = i18n("%1 photos can only be saved as a copy.", file.suffix().toUpper());
+    else if (slowPath(path) || slowPath(source.path))
+        source.replaceReason = i18n("Photos in network and cloud folders can only be saved as a copy.");
+    else if (!volume.isValid() || volume.isReadOnly() || !QFileInfo(file.path()).isWritable())
+        source.replaceReason = i18n("The photo's folder is read-only.");
+    else if (!source.canReplace)
+        source.replaceReason = i18n("The Trash is on another drive, so the original could not be kept there.");
+#else
+    source.replaceReason = i18n("Replace Original is not available on Windows yet.");
 #endif
     const auto rotation = PaneroImageRotate::plan(source);
     source.rotateInPlace = rotation.inPlace;

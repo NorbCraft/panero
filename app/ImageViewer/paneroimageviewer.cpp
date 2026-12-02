@@ -11,6 +11,7 @@
 #include "panerothumbstrip.h"
 #include "paneroviewerchrome.h"
 #include "paneroviewertoolbar.h"
+#include "../panerowording.h"
 
 #include <KAcceleratorManager>
 #include <KConfigGroup>
@@ -36,6 +37,7 @@
 #include <QPainter>
 #include <QShortcut>
 #include <QStackedWidget>
+#include <QStatusBar>
 #include <QStyleOptionButton>
 #include <QTimer>
 #include <QToolBar>
@@ -95,7 +97,7 @@ QToolButton *actionButton(QAction *action, QWidget *parent, int iconSize = 20)
 const QStringList headerOrder{
     QStringLiteral("show-in-panero"), QStringLiteral("previous"), QStringLiteral("next"),
     QStringLiteral("mark"), QStringLiteral("delete"),
-    QStringLiteral("title"),
+    QStringLiteral("space"),
     QStringLiteral("zoom"), QStringLiteral("full-screen"),
     QStringLiteral("rotate-left"), QStringLiteral("rotate-right"), QStringLiteral("edit"),
     QStringLiteral("info")};
@@ -148,19 +150,23 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     auto addCommand = [this](const char *id, Group group, const char *icon, const QString &label) {
         return m_toolbar->addCommand(QLatin1String(id), group, QIcon::fromTheme(QLatin1String(icon)), label);
     };
-    m_previous = addCommand("previous", Group::Folder, "go-previous", i18n("Previous Photo"));
-    m_next = addCommand("next", Group::Folder, "go-next", i18n("Next Photo"));
+    // Short labels (owner, V3 test): the tooltips say more.
+    m_previous = addCommand("previous", Group::Folder, "go-previous", i18n("Previous"));
+    m_next = addCommand("next", Group::Folder, "go-next", i18n("Next"));
     m_previous->setShortcut(QKeySequence(Qt::Key_Left));
     m_next->setShortcut(QKeySequence(Qt::Key_Right));
     m_mark = m_toolbar->addCommand(QStringLiteral("mark"), Group::Sorting, markIcon(this), i18n("Mark"));
     m_mark->setCheckable(true);
     m_mark->setShortcut(QKeySequence(Qt::Key_Insert));
     m_mark->setAutoRepeat(false);
-    m_delete = addCommand("delete", Group::Sorting, "user-trash", i18n("Move to Trash"));
+    // "Delete" means gone for good on Linux desktops; this moves to the Trash.
+    m_delete = addCommand("delete", Group::Sorting, "user-trash", PANERO_TEXT(i18n("Trash"), i18n("Delete")));
     m_delete->setShortcut(QKeySequence(Qt::Key_Delete));
     m_delete->setAutoRepeat(false);
-    m_toolbar->addWidgetCommand(QStringLiteral("title"), Group::Title, QIcon::fromTheme(QStringLiteral("image-x-generic")),
-                                i18n("Photo Name and Details"), createTitle());
+    // The photo's name and details are in the status line at the bottom; the
+    // window title has the name too (owner, V3 test). The space keeps the
+    // left and right groups apart.
+    m_toolbar->addSpaceCommand();
     m_toolbar->addWidgetCommand(QStringLiteral("zoom"), Group::Viewing, QIcon::fromTheme(QStringLiteral("zoom-fit-best")), i18n("Zoom"),
                                 createZoomButton(m_toolbar));
     m_fullScreen = addCommand("full-screen", Group::Viewing, "view-fullscreen", i18n("Full Screen"));
@@ -180,12 +186,13 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     describe(m_previous, i18n("Previous photo"));
     describe(m_next, i18n("Next photo"));
     describe(m_mark, i18n("Mark this photo; marked photos are selected in the file manager"));
-    describe(m_delete, i18n("Move this photo to the Trash"));
+    describe(m_delete, PANERO_TEXT(i18n("Move this photo to the Trash"), i18n("Move this photo to the Recycle Bin")));
     describe(m_fullScreen, i18n("Full screen"));
     describe(m_edit, i18n("Edit this photo"));
     describe(m_info, i18n("Show the photo's details"));
 
-    m_pageControls = new QWidget(m_title);
+    createStatusLine();
+    m_pageControls = new QWidget(statusBar());
     auto *pageLayout = new QHBoxLayout(m_pageControls);
     pageLayout->setContentsMargins(0, 0, 0, 0);
     m_previousPage = new QToolButton(m_pageControls);
@@ -204,7 +211,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     pageLayout->addWidget(m_previousPage);
     pageLayout->addWidget(m_pageLabel);
     pageLayout->addWidget(m_nextPage);
-    m_title->layout()->addWidget(m_pageControls);
+    statusBar()->addPermanentWidget(m_pageControls);
     m_pageControls->hide();
     // A chevron centred above the strip shows or hides it (5.5).
     m_stripHandle = new QWidget(central);
@@ -230,12 +237,12 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
         m_stripToggle->click();
     });
     auto updateStrip = [this](bool shown) {
-        m_strip->setVisible(shown && (!isFullScreen() || m_controlsShown));
+        m_strip->setVisible(shown && (!m_immersive || m_controlsShown));
         m_stripToggle->setIcon(shown ? QIcon::fromTheme(QStringLiteral("pan-down-symbolic"), QIcon::fromTheme(QStringLiteral("go-down")))
                                      : QIcon::fromTheme(QStringLiteral("pan-up-symbolic"), QIcon::fromTheme(QStringLiteral("go-up"))));
         m_stripToggle->setToolTip(shown ? i18n("Hide photo strip (Ctrl+Shift+F)") : i18n("Show photo strip (Ctrl+Shift+F)"));
         m_stripToggle->setAccessibleName(shown ? i18n("Hide Photo Strip") : i18n("Show Photo Strip"));
-        if (isFullScreen())
+        if (m_immersive)
             positionFullScreenControls();
     };
     m_stripToggle->setChecked(viewerSettings().readEntry("Show Thumbnails", true));
@@ -262,10 +269,10 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     connect(m_info, &QAction::toggled, this, [this](bool shown) {
         m_showInfo = shown;
         updateInfo();
-        m_infoPane->setVisible(shown && !isFullScreen());
+        m_infoPane->setVisible(shown && !m_immersive);
     });
     connect(m_infoPane, &QDockWidget::visibilityChanged, this, [this](bool shown) {
-        if (!shown && isVisible() && !isFullScreen() && m_infoPane->isHidden())
+        if (!shown && isVisible() && !m_immersive && m_infoPane->isHidden())
             m_info->setChecked(false);
     });
     connect(m_delete, &QAction::triggered, this, [this]() {
@@ -283,12 +290,11 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     });
     connect(m_strip, &PaneroThumbStrip::markRequested, this, &PaneroImageViewer::toggleMark);
     connect(m_canvas, &PaneroImageCanvas::browseRequested, this, [this](int step) { browse(step); });
-    // A double-click closes the viewer; in full screen it only leaves full screen.
-    connect(m_canvas, &PaneroImageCanvas::closeRequested, this, [this]() {
-        if (isFullScreen())
+    // A double-click, and a middle click unless it is turned off in the
+    // settings, switches full screen wherever the viewer was opened from (T9).
+    connect(m_canvas, &PaneroImageCanvas::fullScreenRequested, this, [this](bool middleClick) {
+        if (!middleClick || viewerSettings().readEntry("Middle Click Full Screen", true))
             toggleFullScreen();
-        else
-            close();
     });
     m_canvas->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_canvas, &QWidget::customContextMenuRequested, this, [this]() { showPhotoMenu(QCursor::pos()); });
@@ -539,9 +545,9 @@ void PaneroImageViewer::advanceAnimation()
 
 bool PaneroImageViewer::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_pages && isFullScreen() && (event->type() == QEvent::Resize || event->type() == QEvent::Move))
+    if (watched == m_pages && m_immersive && (event->type() == QEvent::Resize || event->type() == QEvent::Move))
         positionFullScreenControls();
-    if (watched == m_canvas->viewport() && isFullScreen() && event->type() == QEvent::MouseMove) {
+    if (watched == m_canvas->viewport() && m_immersive && event->type() == QEvent::MouseMove) {
         if (m_controlsShown)
             m_controlsTimer->start();
         else
@@ -570,12 +576,12 @@ void PaneroImageViewer::updateStatus()
     if (!m_session->marks().isEmpty())
         detail = i18nc("@info details · marks", "%1 · %2", detail, i18np("1 marked", "%1 marked", m_session->marks().size()));
     // Long names are shortened in the middle; the tooltip has the whole name.
-    const int room = qMax(120, width() / 3);
-    m_titleName->setText(m_titleName->fontMetrics().elidedText(name, Qt::ElideMiddle, room));
-    m_titleName->setToolTip(name);
-    m_titleDetail->setText(detail);
+    const int room = qMax(120, width() / 2);
+    m_statusName->setText(m_statusName->fontMetrics().elidedText(name, Qt::ElideMiddle, room));
+    m_statusName->setToolTip(name);
+    m_statusDetail->setText(detail);
     m_fullScreenName->setText(i18nc("@info name  details", "%1   %2", name, i18n("%1 of %2", m_session->current() + 1, m_session->count())));
-    if (isFullScreen())
+    if (m_immersive)
         positionFullScreenControls();
 }
 
@@ -673,15 +679,42 @@ void PaneroImageViewer::loadRemotePhoto()
 
 void PaneroImageViewer::toggleFullScreen()
 {
-    auto *layout = static_cast<QVBoxLayout *>(centralWidget()->layout());
-    const QList<QWidget *> controls{m_fullScreenTitle, m_fullScreenBar, m_fullScreenPrevious, m_fullScreenNext};
     if (isFullScreen()) {
+        setImmersive(false);
         if (m_wasMaximized)
             showMaximized();
         else
             showNormal();
+        m_fullScreen->setText(i18n("Full Screen"));
+        m_fullScreen->setIcon(QIcon::fromTheme(QStringLiteral("view-fullscreen")));
+        describe(m_fullScreen, i18n("Full screen"));
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: full screen off");
+        return;
+    }
+    m_wasMaximized = isMaximized();
+    showFullScreen();
+    m_fullScreen->setText(i18n("Exit Full Screen"));
+    m_fullScreen->setIcon(QIcon::fromTheme(QStringLiteral("view-restore")));
+    describe(m_fullScreen, i18n("Exit full screen"));
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: full screen on%s", m_editing ? " (editing)" : "");
+    // Edit keeps its panel, bars and the status line in full screen; only
+    // viewing hides them behind the floating controls.
+    if (!m_editing)
+        setImmersive(true);
+}
+
+void PaneroImageViewer::setImmersive(bool immersive)
+{
+    if (m_immersive == immersive)
+        return;
+    m_immersive = immersive;
+    auto *layout = static_cast<QVBoxLayout *>(centralWidget()->layout());
+    if (!immersive) {
         m_controlsTimer->stop();
-        for (QWidget *control : controls)
+        for (QWidget *control : {static_cast<QWidget *>(m_fullScreenTitle), static_cast<QWidget *>(m_fullScreenBar),
+                                 static_cast<QWidget *>(m_fullScreenPrevious), static_cast<QWidget *>(m_fullScreenNext)})
             control->hide();
         m_canvas->viewport()->setMouseTracking(false);
         m_canvas->viewport()->unsetCursor();
@@ -691,23 +724,16 @@ void PaneroImageViewer::toggleFullScreen()
         m_strip->viewport()->setBackgroundRole(QPalette::Window);
         m_controlsShown = true;
         m_toolbar->show();
+        statusBar()->show();
         layout->addWidget(m_strip);
         m_stripHandle->show();
         m_strip->setVisible(m_stripToggle->isChecked());
         m_infoPane->setVisible(m_showInfo);
         m_notice->setBottomMargin(0);
-        m_fullScreen->setText(i18n("Full Screen"));
-        m_fullScreen->setIcon(QIcon::fromTheme(QStringLiteral("view-fullscreen")));
-        describe(m_fullScreen, i18n("Full screen"));
-        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-            qInfo("ui: full screen off");
         return;
     }
-    if (m_editing)
-        return;
-    m_wasMaximized = isMaximized();
-    showFullScreen();
     m_toolbar->hide();
+    statusBar()->hide();
     m_stripHandle->hide();
     m_infoPane->hide();
     // The strip floats over the photo, so hiding it does not move the photo.
@@ -718,11 +744,6 @@ void PaneroImageViewer::toggleFullScreen()
     m_canvas->viewport()->setPalette(black);
     m_strip->viewport()->setPalette(black);
     m_canvas->viewport()->setMouseTracking(true);
-    m_fullScreen->setText(i18n("Exit Full Screen"));
-    m_fullScreen->setIcon(QIcon::fromTheme(QStringLiteral("view-restore")));
-    describe(m_fullScreen, i18n("Exit full screen"));
-    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-        qInfo("ui: full screen on");
     showControls(true);
 }
 
@@ -778,7 +799,7 @@ void PaneroImageViewer::setupFullScreen()
 
 void PaneroImageViewer::showControls(bool shown)
 {
-    if (!isFullScreen())
+    if (!m_immersive)
         return;
     m_controlsShown = shown;
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
@@ -821,22 +842,22 @@ void PaneroImageViewer::positionFullScreenControls()
         control->raise();
 }
 
-QWidget *PaneroImageViewer::createTitle()
+void PaneroImageViewer::createStatusLine()
 {
-    m_title = new QWidget(m_toolbar);
-    auto *row = new QHBoxLayout(m_title);
-    row->setContentsMargins(8, 0, 8, 0);
-    row->setSpacing(10);
-    m_titleName = new QLabel(m_title);
-    m_titleName->setTextFormat(Qt::PlainText);
-    QFont bold = m_titleName->font();
+    // The status line (owner, V3 test): the photo's name, then its position,
+    // pixel size and the number of marked photos in a quieter colour. Pages
+    // of a multi-page photo are on its right.
+    auto *status = statusBar();
+    status->setSizeGripEnabled(false);
+    m_statusName = new QLabel(status);
+    m_statusName->setTextFormat(Qt::PlainText);
+    QFont bold = m_statusName->font();
     bold.setBold(true);
-    m_titleName->setFont(bold);
-    m_titleDetail = new QLabel(m_title);
-    m_titleDetail->setTextFormat(Qt::PlainText);
-    row->addWidget(m_titleName);
-    row->addWidget(m_titleDetail);
-    return m_title;
+    m_statusName->setFont(bold);
+    m_statusDetail = new QLabel(status);
+    m_statusDetail->setTextFormat(Qt::PlainText);
+    status->addWidget(m_statusName);
+    status->addWidget(m_statusDetail, 1);
 }
 
 void PaneroImageViewer::updateTitleColours()
@@ -844,7 +865,11 @@ void PaneroImageViewer::updateTitleColours()
     // The details are quieter than the name, in light and dark themes.
     QPalette quiet = palette();
     quiet.setColor(QPalette::WindowText, palette().color(QPalette::PlaceholderText));
-    m_titleDetail->setPalette(quiet);
+    m_statusDetail->setPalette(quiet);
+    // Some styles draw status bar text dimmed; the name stays plain text.
+    QPalette plain = palette();
+    plain.setColor(QPalette::WindowText, palette().color(QPalette::WindowText));
+    m_statusName->setPalette(plain);
 }
 
 QToolButton *PaneroImageViewer::createZoomButton(QWidget *parent)
@@ -911,7 +936,7 @@ void PaneroImageViewer::resizeEvent(QResizeEvent *event)
     QMainWindow::resizeEvent(event);
     if (m_refineTimer)
         m_refineTimer->start();
-    if (m_titleName)
+    if (m_statusName)
         updateStatus();
 }
 

@@ -62,6 +62,19 @@ wait_log() {
     return 1
 }
 
+# Save a Copy asks for the folder and name; @p 1 replaces the proposed path.
+copy_as() {
+    local dialog
+    dialog=$(wait_window '^Save a Copy$')
+    xdotool windowfocus "$dialog"
+    sleep .3
+    if [[ -n ${1:-} ]]; then
+        key ctrl+a
+        xdotool type --clearmodifiers "$1"
+    fi
+    key Return
+}
+
 viewer=$(wait_window '^first\.png( .*Panero)?$')
 xdotool windowfocus "$viewer"
 wait_log 'decoded png'
@@ -84,7 +97,7 @@ echo 'PASS  Info stays open while browsing and follows the selected photo'
 # Rotate turns the photo itself in View mode; inside Edit it turns the edit.
 key e
 sleep .3
-key ctrl+bracketright
+key ctrl+r
 sleep .4
 import -window "$viewer" "$shots/imageviewer-editor.png"
 xdotool keydown backslash
@@ -95,17 +108,22 @@ sleep .25
 import -window "$viewer" "$profile/after.png"
 [[ "$(compare -metric AE "$profile/before.png" "$profile/after.png" null: 2>&1 || true)" != 0 ]]
 echo 'PASS  Holding Before and releasing it changes the displayed photo'
+# Leaving with changes opens the save window (with Discard Edits); Esc stays.
 key Escape
-prompt=$(wait_window '^Unsaved Edits$')
+prompt=$(wait_window '^Save Edited Photo$')
 xdotool windowfocus "$prompt"
+sleep .3
+import -window "$prompt" "$shots/imageviewer-save-window.png"
 key Escape
 xdotool windowfocus "$viewer"
 key ctrl+z ctrl+shift+z ctrl+s
 save=$(wait_window '^Save Edited Photo$')
 xdotool windowfocus "$save"
+# The first default is Save a Copy; the copy keeps the PNG format.
 key Return
-wait_log 'image edit saved first-edited.jpg'
-[[ "$(identify -format '%wx%h' "$profile/photos/first-edited.jpg")" == 80x120 ]]
+copy_as
+wait_log 'image edit saved first-edited.png'
+[[ "$(identify -format '%wx%h' "$profile/photos/first-edited.png")" == 80x120 ]]
 sha256sum -c "$profile/original.sha256" >/dev/null
 echo 'PASS  Rotate, undo and redo save a copy while leaving both originals byte-identical'
 
@@ -118,19 +136,20 @@ key ctrl+shift+v ctrl+s
 save=$(wait_window '^Save Edited Photo$')
 xdotool windowfocus "$save"
 key Return
-wait_log 'image edit saved second-edited.jpg'
-[[ "$(identify -format '%wx%h' "$profile/photos/second-edited.jpg")" == 60x100 ]]
+copy_as
+wait_log 'image edit saved second-edited.png'
+[[ "$(identify -format '%wx%h' "$profile/photos/second-edited.png")" == 60x100 ]]
 echo 'PASS  Paste Previous Edit applies the saved recipe to a different photo'
 
 xdotool windowfocus "$viewer"
 key Escape e
 sleep .3
-key ctrl+bracketright
+key ctrl+r
 sleep .2
 key ctrl+s
 save=$(wait_window '^Save Edited Photo$')
 xdotool windowfocus "$save"
-key Home Down Return
+key alt+r
 wait_log 'image edit saved second.png'
 wait_log 'image viewer decoded png 60x100'
 [[ "$(identify -format '%wx%h' "$profile/photos/second.png")" == 60x100 ]]
@@ -138,6 +157,21 @@ old_checksum=$(sed -n '2s/ .*//p' "$profile/original.sha256")
 trashed=$(find "$XDG_DATA_HOME/Trash/files" -type f -name second.png -print -quit)
 [[ "$(sha256sum "$trashed" | cut -d' ' -f1)" == "$old_checksum" ]]
 echo 'PASS  Replace Original installs the edit and keeps the original in the private Trash'
+grep -qE '^Save Choice=replace$' "$profile/config/panerorc"
+xdotool windowfocus "$viewer"
+key e
+sleep .3
+key ctrl+r
+sleep .2
+key ctrl+s
+save=$(wait_window '^Save Edited Photo$')
+xdotool windowfocus "$save"
+sleep .3
+import -window "$save" "$shots/imageviewer-save-remembered.png"
+key Escape
+xdotool windowfocus "$viewer"
+key ctrl+z Escape
+echo 'PASS  The save window remembers Replace Original as its default'
 
 xdotool windowfocus "$viewer"
 xdotool mousemove --window "$viewer" 25 16 click 3
@@ -152,7 +186,7 @@ xdotool mousemove --window "$config" 142 "$((HEIGHT - 61))" click 1
 key Return
 # Open With window: Show in Panero is the first button (D-037 order).
 grep -qE '^Hidden=show-in-panero$' "$profile/config/panerorc"
-grep -qE '^Order=previous,show-in-panero,next,mark,delete,title,' "$profile/config/panerorc"
+grep -qE '^Order=previous,show-in-panero,next,mark,delete,space,' "$profile/config/panerorc"
 echo 'PASS  Viewer toolbar button visibility and order are saved'
 
 xdotool windowfocus "$viewer"
@@ -193,15 +227,16 @@ if [[ -d "$profile/codecs" ]]; then
 
     launch_photo "$profile/codecs/camera.cr2" cr2
     dimensions=$(grep -oE 'decoded cr2 [0-9]+x[0-9]+' "$profile/app.log" | tail -1 | cut -d' ' -f3)
-    key ctrl+bracketright
-    save_photo Return
+    key ctrl+r
+    save_photo alt+s
     wait_log 'image edit saved camera.cr2.xmp'
     grep -qE 'panero:Recipe' "$profile/codecs/camera.cr2.xmp"
     close_editor
 
     launch_photo "$profile/codecs/camera.cr2" cr2
     key e
-    save_photo Home Down Return
+    save_photo alt+x
+    copy_as
     wait_log 'image edit saved camera-edited.jpg'
     [[ "$(identify -format '%wx%h' "$profile/codecs/camera-edited.jpg")" == "${dimensions#*x}x${dimensions%x*}" ]]
     close_editor
@@ -209,8 +244,9 @@ if [[ -d "$profile/codecs" ]]; then
 
     launch_photo "$profile/codecs/heic.heic" heic
     dimensions=$(grep -oE 'decoded heic [0-9]+x[0-9]+' "$profile/app.log" | tail -1 | cut -d' ' -f3)
-    key ctrl+bracketright
-    save_photo Return
+    key ctrl+r
+    save_photo alt+c
+    copy_as
     wait_log 'image edit saved heic-edited.jpg'
     [[ "$(identify -format '%wx%h' "$profile/codecs/heic-edited.jpg")" == "${dimensions#*x}x${dimensions%x*}" ]]
     sha256sum -c "$profile/codec-originals.sha256" >/dev/null
@@ -224,22 +260,21 @@ if [[ -n ${PANERO_EDITOR_FULL_TEST_DIR:-} || -n ${PANERO_EDITOR_READONLY_TEST_DI
     viewer=$(wait_window '^first\.png( .*Panero)?$')
     xdotool windowfocus "$viewer"
     wait_log 'image viewer decoded png 120x80'
-    key ctrl+bracketright
+    key ctrl+r
     for path in "${PANERO_EDITOR_FULL_TEST_DIR:-}" "${PANERO_EDITOR_READONLY_TEST_DIR:-}"; do
         [[ -n $path ]] || continue
         xdotool windowfocus "$viewer"
         key ctrl+s
         save=$(wait_window '^Save Edited Photo$')
         xdotool windowfocus "$save"
-        key Tab ctrl+a
-        xdotool type --clearmodifiers "$path/unwritable-edit.jpg"
-        key Return
+        key alt+c
+        copy_as "$path/unwritable-edit.jpg"
         warning=$(wait_window '^Could Not Save Photo$')
         xdotool windowfocus "$warning"
         key Return
         xdotool windowfocus "$viewer"
         key Escape
-        prompt=$(wait_window '^Unsaved Edits$')
+        prompt=$(wait_window '^Save Edited Photo$')
         xdotool windowfocus "$prompt"
         key Escape
         head -1 "$profile/original.sha256" | sha256sum -c - >/dev/null

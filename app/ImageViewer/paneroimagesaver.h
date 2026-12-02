@@ -24,6 +24,8 @@ struct Source {
     bool raw = false;
     bool heic = false;
     bool canReplace = false;
+    /// Why Replace Original is not offered (empty when it is).
+    QString replaceReason;
     bool hasSidecar = false;
     PaneroEditRecipe sidecar;
     /// Rotate turns the file itself (PaneroImageRotate); otherwise it opens
@@ -36,7 +38,7 @@ struct Options {
     QString path;
     QByteArray format;
     QSize resize;
-    int quality = 92;
+    int quality = 100;
     bool keepMetadata = true;
     bool replace = false;
     bool sidecar = false;

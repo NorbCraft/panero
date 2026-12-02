@@ -5,7 +5,8 @@
 # View mode of the redesigned image viewer (dev/REVIEW-2026-12.md V3) in the
 # staged build under Xvfb with a throw-away home: direct lossless rotation
 # and its Undo, Edit for photos that cannot turn in place, the shared
-# thumbnail cache, the photo's context menu and full screen.
+# thumbnail cache, the photo's context menu, full screen (double-click,
+# middle click) and Edit in full screen.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -87,7 +88,7 @@ done
 import -window "$viewer" "$shots/imageviewer-view.png"
 echo 'PASS  The strip stores its thumbnails in the shared thumbnail cache'
 
-key ctrl+bracketright
+key ctrl+r
 wait_log 'image rotated photo\.jpg by 1 \(1\)'
 [[ "$(size "$photos/photo.jpg")" == 480x640 ]]
 [[ "$(differs "$photos/photo.jpg" <(convert "$profile/original.jpg" -rotate 90 png:-))" == 0 ]]
@@ -101,7 +102,7 @@ wait_log 'decoded jpg 640x480' 2
 [[ "$(compare -metric AE "$photos/photo.jpg" "$profile/original.jpg" null: 2>&1 || true)" == 0 ]]
 echo 'PASS  Ctrl+Z turns it back to exactly the original pixels'
 
-key ctrl+bracketleft ctrl+bracketleft
+key ctrl+l ctrl+l
 wait_log 'image rotated photo\.jpg'  2
 for _ in {1..40}; do
     (( $(grep -cE 'image rotated photo\.jpg' "$profile/app.log") >= 3 )) && break
@@ -117,7 +118,7 @@ key Right
 wait_window '^lossy\.webp( .*Panero)?$' >/dev/null
 wait_log 'decoded webp'
 sleep .3
-key ctrl+bracketright
+key ctrl+r
 wait_log 'image edit started'
 sleep .3
 import -window "$viewer" "$shots/imageviewer-rotate-in-edit.png"
@@ -149,14 +150,28 @@ kill -0 "$owner"
 xdotool search --onlyvisible --name '^lossy\.webp( .*Panero)?$' >/dev/null
 echo 'PASS  A double-click leaves full screen and keeps the viewer open'
 
+viewer=$(wait_window '^lossy\.webp( .*Panero)?$')
+xdotool windowfocus "$viewer"
+xdotool mousemove --window "$viewer" 600 420 click --repeat 2 --delay 80 1
+wait_log 'full screen on' 2
+sleep .4
+xdotool mousemove 725 500 click 2
+wait_log 'full screen off' 2
+echo 'PASS  A double-click in the window enters full screen and a middle click leaves it'
+
 xdotool windowfocus "$(wait_window '^lossy\.webp( .*Panero)?$')"
 key f
-wait_log 'full screen on' 2
+wait_log 'full screen on' 3
 key e
-wait_log 'full screen off' 2
 wait_log 'image edit started' 2
+sleep .5
+import -window root "$shots/imageviewer-edit-fullscreen.png"
+(( $(grep -c 'full screen off' "$profile/app.log") == 2 ))
 key Escape
-echo 'PASS  Edit leaves full screen first'
+wait_log 'full screen off' 3
+key Escape
+sleep .4
+echo 'PASS  Edit stays in full screen with its panel; Esc leaves full screen, then Edit'
 
 key Escape
 for _ in {1..40}; do

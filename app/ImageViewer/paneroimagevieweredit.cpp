@@ -14,19 +14,20 @@
 
 #include <KIO/CopyJob>
 #include <KLocalizedString>
+#include <KSharedConfig>
+#include <KConfigGroup>
 
 #include <QApplication>
 #include <QCheckBox>
-#include <QComboBox>
 #include <QDialog>
-#include <QDialogButtonBox>
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QHBoxLayout>
 #include <QImageWriter>
 #include <QKeyEvent>
-#include <QLineEdit>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QShortcut>
@@ -38,127 +39,216 @@
 
 namespace
 {
-bool saveOptions(QWidget *parent, const QString &path, const PaneroImageSave::Source &source,
-                 const QSize &pixels, PaneroImageSave::Options &options)
+enum SaveAnswer { Cancel = QDialog::Rejected, Save = QDialog::Accepted, Discard };
+
+KConfigGroup viewerSettings()
+{
+    return KConfigGroup(KSharedConfig::openConfig(), "Image Viewer");
+}
+
+QByteArray formatForSuffix(const QString &suffix)
+{
+    const QString lower = suffix.toLower();
+    if (lower == QLatin1String("jpg") || lower == QLatin1String("jpeg"))
+        return "jpeg";
+    if (lower == QLatin1String("png"))
+        return "png";
+    if (lower == QLatin1String("tif") || lower == QLatin1String("tiff"))
+        return "tiff";
+    if (lower == QLatin1String("heic") || lower == QLatin1String("heif"))
+        return "heic";
+    return {};
+}
+
+/// Save a Copy asks for the folder and the name; the extension sets the
+/// format. A copy never overwrites a file: an existing name gets a number.
+bool chooseCopy(QWidget *parent, const QString &path, const PaneroImageSave::Source &source, QString *chosen, QByteArray *format)
+{
+    struct Kind {
+        QByteArray format;
+        QString filter;
+        QString suffix;
+    };
+    const auto supported = QImageWriter::supportedImageFormats();
+    QList<Kind> kinds{{"jpeg", i18n("JPEG image (*.jpg *.jpeg)"), QStringLiteral("jpg")}};
+    if (!source.raw) {
+        if (supported.contains("png"))
+            kinds.append({"png", i18n("PNG image (*.png)"), QStringLiteral("png")});
+        if (supported.contains("tiff"))
+            kinds.append({"tiff", i18n("TIFF image (*.tif *.tiff)"), QStringLiteral("tif")});
+        if (source.heic && supported.contains("heic"))
+            kinds.append({"heic", i18n("HEIC image, without metadata (*.heic)"), QStringLiteral("heic")});
+    }
+    // The copy keeps the photo's own format where Panero writes it, else JPEG.
+    const QByteArray own = source.raw ? QByteArray() : formatForSuffix(QString::fromLatin1(source.replaceFormat));
+    int initial = 0;
+    for (int i = 0; i < kinds.size(); ++i) {
+        if (kinds.at(i).format == own)
+            initial = i;
+    }
+    QStringList filters;
+    for (const auto &kind : kinds)
+        filters.append(kind.filter);
+    QString filter = kinds.at(initial).filter;
+    const QFileInfo original(path);
+    QString name = original.absolutePath() + QLatin1Char('/') + original.completeBaseName() + QStringLiteral("-edited.")
+        + kinds.at(initial).suffix;
+    while (true) {
+        name = QFileDialog::getSaveFileName(parent, i18n("Save a Copy"), name, filters.join(QStringLiteral(";;")), &filter,
+                                            QFileDialog::DontConfirmOverwrite);
+        if (name.isEmpty())
+            return false;
+        const int selected = qMax(0, filters.indexOf(filter));
+        if (QFileInfo(name).suffix().isEmpty())
+            name += QLatin1Char('.') + kinds.at(selected).suffix;
+        const QByteArray wanted = formatForSuffix(QFileInfo(name).suffix());
+        for (const auto &kind : kinds) {
+            if (!wanted.isEmpty() && kind.format == wanted) {
+                *chosen = name;
+                *format = wanted;
+                return true;
+            }
+        }
+        QStringList names;
+        for (const auto &kind : kinds)
+            names.append(QLatin1Char('.') + kind.suffix);
+        QMessageBox::warning(parent, i18n("Save a Copy"),
+                             i18n("Panero can save this copy as %1. Choose one of these extensions.", names.join(QStringLiteral(", "))));
+    }
+}
+
+/// The one save window of Edit (owner, V3 test): Replace Original, Save a
+/// Copy, Cancel and, when leaving Edit, Discard Edits. Quality 100% and the
+/// metadata are kept unless changed under Advanced. The default button is
+/// the choice made last time (N5).
+SaveAnswer askSave(QWidget *parent, const QString &path, const PaneroImageSave::Source &source, bool leaving, bool canSave,
+                   PaneroImageSave::Options &options)
 {
     QDialog dialog(parent);
     dialog.setWindowTitle(i18n("Save Edited Photo"));
-    auto *form = new QFormLayout(&dialog);
-    auto *mode = new QComboBox(&dialog);
-    if (source.raw)
-        mode->addItem(i18n("Save RAW Edit"), QStringLiteral("recipe"));
-    mode->addItem(source.raw ? i18n("Export JPEG") : i18n("Save a Copy"), QStringLiteral("copy"));
-    if (source.canReplace)
-        mode->addItem(i18n("Replace Original (Move Original to Trash)"), QStringLiteral("replace"));
-    form->addRow(i18n("Save as"), mode);
-
-    auto *name = new QLineEdit(&dialog);
-    name->setMinimumWidth(310);
-    auto *browse = new QPushButton(i18n("Browse…"), &dialog);
-    auto *location = new QWidget(&dialog);
-    auto *row = new QHBoxLayout(location);
-    row->setContentsMargins(0, 0, 0, 0);
-    row->addWidget(name, 1);
-    row->addWidget(browse);
-    form->addRow(i18n("File"), location);
-    auto *format = new QComboBox(&dialog);
-    const auto supported = QImageWriter::supportedImageFormats();
-    format->addItem(QStringLiteral("JPEG"), QByteArray("jpeg"));
-    if (!source.raw) {
-        if (supported.contains("png"))
-            format->addItem(QStringLiteral("PNG"), QByteArray("png"));
-        if (supported.contains("tiff"))
-            format->addItem(QStringLiteral("TIFF"), QByteArray("tiff"));
-        if (source.heic && supported.contains("heic"))
-            format->addItem(i18n("HEIC (without metadata)"), QByteArray("heic"));
+    auto *layout = new QVBoxLayout(&dialog);
+    layout->setSpacing(12);
+    auto *top = new QHBoxLayout;
+    top->setSpacing(14);
+    auto *icon = new QLabel(&dialog);
+    icon->setPixmap(QIcon::fromTheme(QStringLiteral("document-save")).pixmap(48, 48));
+    icon->setAlignment(Qt::AlignTop);
+    top->addWidget(icon);
+    auto *texts = new QVBoxLayout;
+    const QString fileName = QFileInfo(path).fileName();
+    auto *question = new QLabel(i18n("Save the changes to %1?", fileName), &dialog);
+    question->setTextFormat(Qt::PlainText);
+    question->setWordWrap(true);
+    QFont bold = question->font();
+    bold.setBold(true);
+    question->setFont(bold);
+    auto *explanation = new QLabel(&dialog);
+    explanation->setTextFormat(Qt::PlainText);
+    explanation->setWordWrap(true);
+    if (source.raw) {
+        explanation->setText(i18n("RAW files are never changed. Save Edit keeps the changes in a small file next to the photo "
+                                  "(%1.xmp); Export a Copy saves the edited photo as a JPEG.", fileName));
+    } else if (source.canReplace) {
+        explanation->setText(i18n("Replace Original keeps the file name and moves the original to the Trash. "
+                                  "Save a Copy asks for a folder and a name."));
+    } else {
+        explanation->setText(source.replaceReason + QLatin1Char(' ') + i18n("Save a Copy asks for a folder and a name."));
     }
-    form->addRow(i18n("Format"), format);
-    auto *quality = new QSpinBox(&dialog);
+    if (!canSave)
+        explanation->setText(i18n("The photo is not ready to be saved yet."));
+    texts->addWidget(question);
+    texts->addWidget(explanation);
+    top->addLayout(texts, 1);
+    layout->addLayout(top);
+
+    // Advanced: quality and metadata, for this save only.
+    auto *more = new QToolButton(&dialog);
+    more->setText(i18n("Advanced"));
+    more->setCheckable(true);
+    more->setAutoRaise(true);
+    more->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    more->setArrowType(Qt::RightArrow);
+    layout->addWidget(more, 0, Qt::AlignLeft);
+    auto *advanced = new QWidget(&dialog);
+    auto *form = new QFormLayout(advanced);
+    form->setContentsMargins(24, 0, 0, 0);
+    auto *quality = new QSpinBox(advanced);
     quality->setRange(1, 100);
-    quality->setValue(92);
+    quality->setValue(100);
     quality->setSuffix(QStringLiteral("%"));
-    form->addRow(i18n("Quality"), quality);
-    auto *metadata = new QCheckBox(i18n("Keep EXIF, IPTC and XMP metadata"), &dialog);
+    quality->setToolTip(i18n("For JPEG and HEIC. 100% keeps the most detail; lower values make smaller files."));
+    form->addRow(i18n("Quality:"), quality);
+    auto *metadata = new QCheckBox(i18n("Keep EXIF, IPTC and XMP metadata"), advanced);
     metadata->setChecked(true);
-    form->addRow(metadata);
-    auto *resize = new QCheckBox(i18n("Resize output"), &dialog);
-    form->addRow(resize);
-    auto *width = new QSpinBox(&dialog);
-    auto *height = new QSpinBox(&dialog);
-    auto *sizeRow = new QHBoxLayout;
-    for (auto *spin : {width, height}) {
-        spin->setRange(1, 32768);
-        spin->setSuffix(i18n(" px"));
-        sizeRow->addWidget(spin);
+    form->addRow(QString(), metadata);
+    advanced->hide();
+    layout->addWidget(advanced);
+    QObject::connect(more, &QToolButton::toggled, &dialog, [&dialog, more, advanced](bool shown) {
+        more->setArrowType(shown ? Qt::DownArrow : Qt::RightArrow);
+        advanced->setVisible(shown);
+        dialog.adjustSize();
+    });
+
+    auto *buttons = new QHBoxLayout;
+    QPushButton *discard = nullptr;
+    if (leaving) {
+        discard = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-delete-remove"), QIcon::fromTheme(QStringLiteral("edit-delete"))),
+                                  i18n("&Discard Edits"), &dialog);
+        buttons->addWidget(discard);
     }
-    width->setAccessibleName(i18n("Width"));
-    height->setAccessibleName(i18n("Height"));
-    width->setValue(pixels.width());
-    height->setValue(pixels.height());
-    form->addRow(sizeRow);
+    buttons->addStretch();
+    auto *cancel = new QPushButton(QIcon::fromTheme(QStringLiteral("dialog-cancel")), i18n("Cancel"), &dialog);
+    auto *copy = new QPushButton(QIcon::fromTheme(QStringLiteral("document-save-as")),
+                                 source.raw ? i18n("E&xport a Copy…") : i18n("Save a &Copy…"), &dialog);
+    auto *replace = new QPushButton(QIcon::fromTheme(QStringLiteral("document-save")),
+                                    source.raw ? i18n("&Save Edit") : i18n("&Replace Original"), &dialog);
+    for (auto *button : {cancel, copy, replace})
+        buttons->addWidget(button);
+    layout->addLayout(buttons);
+    copy->setEnabled(canSave);
+    replace->setEnabled(canSave && (source.raw || source.canReplace));
+    if (!source.raw && !source.canReplace)
+        replace->setToolTip(source.replaceReason);
+    for (auto *button : {static_cast<QPushButton *>(discard), cancel, copy, replace}) {
+        if (button)
+            button->setAutoDefault(false);
+    }
+    QPushButton *preferred = viewerSettings().readEntry("Save Choice", QString()) == QLatin1String("replace") && replace->isEnabled()
+        ? replace : copy->isEnabled() ? copy : cancel;
+    preferred->setDefault(true);
+    preferred->setFocus();
 
-    const QFileInfo original(path);
-    auto extension = [format]() {
-        const auto selected = format->currentData().toByteArray();
-        return selected == "jpeg" ? QStringLiteral("jpg") : QString::fromLatin1(selected);
-    };
-    QString copy = original.absolutePath() + QLatin1Char('/') + original.completeBaseName() + QStringLiteral("-edited.jpg");
-    auto refresh = [&]() {
-        const QString selected = mode->currentData().toString();
-        const bool exporting = selected == QStringLiteral("copy");
-        const bool replacing = selected == QStringLiteral("replace");
-        const bool writingImage = exporting || replacing;
-        const QByteArray outputFormat = replacing ? source.replaceFormat : format->currentData().toByteArray();
-        name->setText(exporting ? copy : replacing ? source.path : path + QStringLiteral(".xmp"));
-        name->setReadOnly(!exporting);
-        browse->setEnabled(exporting);
-        format->setEnabled(exporting && !source.raw);
-        quality->setEnabled(writingImage && (outputFormat == "jpeg" || outputFormat == "heic"));
-        metadata->setEnabled(writingImage && outputFormat != "heic");
-        resize->setEnabled(writingImage);
-        width->setEnabled(writingImage && resize->isChecked());
-        height->setEnabled(writingImage && resize->isChecked());
-    };
-    QObject::connect(mode, QOverload<int>::of(&QComboBox::currentIndexChanged), &dialog, refresh);
-    QObject::connect(format, QOverload<int>::of(&QComboBox::currentIndexChanged), &dialog, [&]() {
-        const QFileInfo chosen(copy);
-        copy = chosen.absolutePath() + QLatin1Char('/') + chosen.completeBaseName() + QLatin1Char('.') + extension();
-        refresh();
-    });
-    QObject::connect(resize, &QCheckBox::toggled, &dialog, refresh);
-    QObject::connect(name, &QLineEdit::textEdited, &dialog, [&](const QString &text) { copy = text; });
-    QObject::connect(browse, &QPushButton::clicked, &dialog, [&]() {
-        const auto selected = QFileDialog::getSaveFileName(&dialog, i18n("Save Edited Photo"), copy, QString(),
-                                                           nullptr, QFileDialog::DontConfirmOverwrite);
-        if (!selected.isEmpty()) {
-            copy = selected;
-            refresh();
-        }
-    });
-    refresh();
-
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
-    form->addRow(buttons);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&]() {
-        const QString selected = mode->currentData().toString();
-        options.sidecar = selected == QStringLiteral("recipe");
-        options.replace = selected == QStringLiteral("replace");
-        options.path = name->text().trimmed();
-        options.format = options.replace ? source.replaceFormat : format->currentData().toByteArray();
+    auto finish = [&](bool replacing) {
         options.quality = quality->value();
         options.keepMetadata = metadata->isChecked() && options.format != "heic";
-        options.resize = resize->isChecked() && !options.sidecar ? QSize(width->value(), height->value()) : QSize();
-        if (options.path.isEmpty() || !QFileInfo(options.path).isAbsolute() ||
-            (!options.resize.isEmpty() && !PaneroImageOps::validSize(options.resize))) {
-            QMessageBox::warning(&dialog, i18n("Save Edited Photo"), i18n("Choose a full file path and a supported output size."));
-            return;
-        }
-        if (!options.sidecar && !options.replace && QFileInfo(options.path).suffix().isEmpty())
-            options.path += QLatin1Char('.') + extension();
-        dialog.accept();
+        options.resize = QSize();
+        auto config = viewerSettings();
+        config.writeEntry("Save Choice", replacing ? QStringLiteral("replace") : QStringLiteral("copy"));
+        config.sync();
+        dialog.done(Save);
+    };
+    QObject::connect(cancel, &QPushButton::clicked, &dialog, &QDialog::reject);
+    if (discard)
+        QObject::connect(discard, &QPushButton::clicked, &dialog, [&dialog]() { dialog.done(Discard); });
+    QObject::connect(replace, &QPushButton::clicked, &dialog, [&]() {
+        options.sidecar = source.raw;
+        options.replace = !source.raw;
+        options.path = source.raw ? path + QStringLiteral(".xmp") : source.path;
+        options.format = source.raw ? QByteArray() : source.replaceFormat;
+        finish(true);
     });
-    return dialog.exec() == QDialog::Accepted;
+    QObject::connect(copy, &QPushButton::clicked, &dialog, [&]() {
+        QString chosen;
+        QByteArray format;
+        if (!chooseCopy(&dialog, path, source, &chosen, &format))
+            return;
+        options.sidecar = false;
+        options.replace = false;
+        options.path = chosen;
+        options.format = format;
+        finish(false);
+    });
+    return SaveAnswer(dialog.exec());
 }
 }
 
@@ -193,8 +283,10 @@ void PaneroImageViewer::setupEditor(QVBoxLayout *layout)
                                          i18n("Rotate Left"));
     m_rotateRight = m_toolbar->addCommand(QStringLiteral("rotate-right"), Group::Changing,
                                           QIcon::fromTheme(QStringLiteral("object-rotate-right")), i18n("Rotate Right"));
-    m_rotateLeft->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_BracketLeft));
-    m_rotateRight->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_BracketRight));
+    // Letters exist on every keyboard layout; brackets need AltGr on many
+    // (German, Hungarian…). Ctrl+L and Ctrl+R as in Gwenview (owner, V3 test).
+    m_rotateLeft->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
+    m_rotateRight->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
     // Edit is the bar's main button; while editing it reads Done.
     m_edit = new QAction(QIcon::fromTheme(QStringLiteral("document-edit")), i18n("Edit"), this);
     m_edit->setShortcut(QKeySequence(Qt::Key_E));
@@ -345,9 +437,8 @@ void PaneroImageViewer::beginEdit(bool crop)
 {
     if (!m_canEdit || m_saving)
         return;
-    // Edit needs its panel and bar: it leaves full screen first.
-    if (!m_editing && isFullScreen())
-        toggleFullScreen();
+    // Edit keeps full screen but needs its panel and bars (owner, V3 test).
+    setImmersive(false);
     if (!m_editing) {
         m_editor->start(m_originalSize, m_editSource.sidecar);
         m_editor->setHistogramImage(m_baseImage);
@@ -360,8 +451,8 @@ void PaneroImageViewer::beginEdit(bool crop)
         // consume Ctrl+Z; filter application events only while editing (M9).
         qApp->installEventFilter(this);
         m_canvas->setWheelMode(PaneroImageCanvas::WheelMode::Scroll);
-        m_editorDock->setVisible(!isFullScreen());
-        m_editBar->setVisible(!isFullScreen());
+        m_editorDock->show();
+        m_editBar->show();
         inspectSource();
     }
     m_editor->selectCrop(crop);
@@ -389,6 +480,8 @@ void PaneroImageViewer::endEdit()
     if (m_editSource.hasSidecar)
         startPreview();
     updateFileActions();
+    if (isFullScreen())
+        setImmersive(true);
 }
 
 bool PaneroImageViewer::confirmLeave(const std::function<void()> &afterSave)
@@ -397,18 +490,7 @@ bool PaneroImageViewer::confirmLeave(const std::function<void()> &afterSave)
         return false;
     if (!m_editing || !m_editor->dirty())
         return true;
-    QMessageBox prompt(QMessageBox::Question, i18n("Unsaved Edits"), i18n("Save the changes to this photo?"), QMessageBox::NoButton, this);
-    auto *save = prompt.addButton(QMessageBox::Save);
-    auto *discard = prompt.addButton(QMessageBox::Discard);
-    auto *stay = prompt.addButton(i18n("Stay"), QMessageBox::RejectRole);
-    prompt.setDefaultButton(stay);
-    prompt.setEscapeButton(stay);
-    prompt.exec();
-    if (prompt.clickedButton() == discard)
-        return true;
-    if (prompt.clickedButton() == save)
-        saveEdit(afterSave);
-    return false;
+    return saveEdit(afterSave, true);
 }
 
 bool PaneroImageViewer::editorKeyEvent(QEvent *event)
@@ -460,7 +542,7 @@ void PaneroImageViewer::setBefore(bool before)
 void PaneroImageViewer::changeEvent(QEvent *event)
 {
     QMainWindow::changeEvent(event);
-    if (event->type() == QEvent::PaletteChange && m_titleDetail)
+    if (event->type() == QEvent::PaletteChange && m_statusDetail)
         updateTitleColours();
     if (event->type() == QEvent::ActivationChange && !isActiveWindow())
         setBefore(false);
@@ -514,17 +596,20 @@ void PaneroImageViewer::setSaving(bool saving)
     refreshEditor();
 }
 
-void PaneroImageViewer::saveEdit(const std::function<void()> &afterSave)
+bool PaneroImageViewer::saveEdit(const std::function<void()> &afterSave, bool leaving)
 {
-    if (!m_editing || !m_saveEdit->isEnabled())
-        return;
+    if (!m_editing || m_saving || (!leaving && !m_saveEdit->isEnabled()))
+        return false;
     setBefore(false);
-    const auto &recipe = m_editor->recipe();
-    const auto geometry = PaneroImageOps::geometrySize(m_originalSize, recipe);
-    const auto output = recipe.fixedPixels.isEmpty() ? PaneroImageOps::cropPixels(geometry, recipe.crop).size() : recipe.fixedPixels;
     PaneroImageSave::Options options;
-    if (!saveOptions(this, m_session->currentPath(), m_editSource, output, options))
-        return;
+    switch (askSave(this, m_session->currentPath(), m_editSource, leaving, m_saveEdit->isEnabled(), options)) {
+    case Discard:
+        return true;
+    case Cancel:
+        return false;
+    case Save:
+        break;
+    }
     m_afterSave = afterSave;
     if (options.replace) {
         m_editSource.size = m_openedBytes;
@@ -532,6 +617,7 @@ void PaneroImageViewer::saveEdit(const std::function<void()> &afterSave)
     }
     setSaving(true);
     runSave(options);
+    return false;
 }
 
 void PaneroImageViewer::runSave(const PaneroImageSave::Options &options)
