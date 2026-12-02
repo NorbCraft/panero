@@ -44,3 +44,9 @@ panero: extra-license-file [usr/share/doc/panero/papirus-icon-theme/COPYING.gz]
 panero: extra-license-file [usr/share/doc/panero/win11-icon-theme/COPYING.gz]
 panero: extra-license-file [usr/share/panero/icons/Win11/COPYING]
 panero: extra-license-file [usr/share/panero/icons/Win11-dark/COPYING]
+
+# libjpeg-turbo's TurboJPEG library is linked statically for lossless JPEG
+# rotation (D-037: users must not need extra libraries), with its symbols
+# hidden so it cannot clash with the system libjpeg. Its copyright file is
+# installed as /usr/share/doc/panero/libjpeg-turbo/copyright.
+panero: embedded-library libjpeg [usr/bin/panero]
