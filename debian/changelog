@@ -1,3 +1,13 @@
+panero (0.2.0-1) noble; urgency=medium
+
+  * Release 0.2.0: the redesigned image viewer (header bar, direct lossless
+    rotation with undo, photos up to 100 megapixels, full screen with
+    hiding controls, double-click back to Panero, one save window that
+    keeps quality and metadata, saved copies in the photo strip). Same
+    code as the tested 0.2.0~dev.4. Local build; not published yet.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 19:00:00 +0100
+
 panero (0.2.0~dev.4-1) noble; urgency=medium
 
   * Image viewer fixes from the owner's test: a double-click on the photo
