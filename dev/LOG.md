@@ -261,3 +261,9 @@ build) are in `dev/archive/LOG-history.md`.
 - Owner page https://claude.ai/artifact/2dUjm8c1eabvNtfoNB4Mo7 (db doc
   `decisions/viewer-v3-2-editor`), made from the new template
   `dev/pages/owner-test-page.html` (CONTRIBUTING §7).
+- Package `0.3.0~dev.2` rebuilt from e12489ad1 after test-deb flagged the
+  metainfo release order (appstreamcli: releases-not-in-order); now
+  test-deb 118/0/1, lintian without E/W; tagged `v0.3.0-dev.2`. CI green
+  on e12489ad1.
+- Next session: the owner's answers on the page, then the crop tool rework
+  (H2) in the chosen layout; remove the other two layouts.

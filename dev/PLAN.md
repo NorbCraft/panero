@@ -136,8 +136,9 @@ and 10).
         cursors, move by dragging inside, fine grid while dragging, Enter or
         double-click applies, Esc reverts the crop tool's changes.
   - [ ] Above 64 MP: a tiled export (100 MP photos).
-  - [~] Package `0.3.0~dev.2` (editor preview, all three layouts) for
-        the owner's test; tag `v0.3.0-dev.2`.
+  - [x] Package `dist/panero_0.3.0~dev.2-1_amd64.deb` (editor preview,
+        all three layouts; built from e12489ad1, test-deb 118/0/1, lintian
+        clean), tag `v0.3.0-dev.2`.
   - [ ] Remove the two layouts the owner does not choose (L1).
 - [ ] V5 Auto (tone, white balance), Vibrance, Sharpen, histogram zones.
 - [ ] V6 Release preparation; publish only after the owner's approval.
