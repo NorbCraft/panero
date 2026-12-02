@@ -3,28 +3,28 @@
   SPDX-FileCopyrightText: 2026 Panero contributors
   SPDX-License-Identifier: GPL-2.0-or-later
 
-  Simplified Panero icon for 16-24 px: wider split, no sheen.
-  See dev/ICON-PROVENANCE.md.
+  Panero Image Viewer: the Panero icon's shape in the viewer's teal with a
+  photo on top (owner, 2026-12-02). See dev/ICON-PROVENANCE.md.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <title>Panero Image Viewer</title>
   <defs>
-    <linearGradient id="back" x1="16" y1="0" x2="240" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#096479"/>
-      <stop offset="1" stop-color="#25b9a7"/>
-    </linearGradient>
-    <mask id="split" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
-      <rect width="256" height="256" fill="#fff"/>
-      <rect x="118" y="72" width="20" height="156" fill="#000"/>
-    </mask>
+    <clipPath id="backLeft"><rect width="128.0" height="256"/></clipPath>
+    <clipPath id="backRight"><rect x="128.0" width="128.0" height="256"/></clipPath>
   </defs>
-  <path mask="url(#split)" fill="url(#back)" d="M32 28H88A12 12 0 0 1 97.6 32.8L106 44H224A16 16 0 0 1 240 60V212A16 16 0 0 1 224 228H32A16 16 0 0 1 16 212V44A16 16 0 0 1 32 28Z"/>
-  <path fill="#087f93" d="M32 72H118V228H32A16 16 0 0 1 16 212V88A16 16 0 0 1 32 72Z"/>
-  <path fill="#44dfb9" d="M138 72H224A16 16 0 0 1 240 88V212A16 16 0 0 1 224 228H138Z"/>
-
-    <g transform="translate(250 240) scale(1.17) translate(-250 -240)">
-      <rect x="103" y="123" width="147" height="117" rx="15" fill="#f1fcff" stroke="#183654" stroke-width="8"/>
-      <rect x="116" y="136" width="121" height="79" rx="6" fill="#23507d"/>
-      <circle cx="208" cy="157" r="11" fill="#f1fcff"/><path d="M121 207 150 167 175 191 193 177 231 207V215H121Z" fill="#69e1d9"/>
-    </g>
+  <!-- the drawing fills about 86 %% of the icon like other application icons -->
+  <g transform="translate(128 128) scale(1.15) translate(-128 -125)">
+  <!-- folder back with tab, one flat colour per side -->
+  <path clip-path="url(#backLeft)" fill="#086273" d="M44 44H86.5A10 10 0 0 1 94.6 48.1L102.4 59A12 12 0 0 0 112.2 64H212A12 12 0 0 1 224 76V194A12 12 0 0 1 212 206H44A12 12 0 0 1 32 194V56A12 12 0 0 1 44 44Z"/>
+  <path clip-path="url(#backRight)" fill="#26a493" d="M44 44H86.5A10 10 0 0 1 94.6 48.1L102.4 59A12 12 0 0 0 112.2 64H212A12 12 0 0 1 224 76V194A12 12 0 0 1 212 206H44A12 12 0 0 1 32 194V56A12 12 0 0 1 44 44Z"/>
+  <!-- twin front panels; the gap between them shows the split -->
+  <path fill="#087f93" d="M44 76H126.5V206H44A12 12 0 0 1 32 194V88A12 12 0 0 1 44 76Z"/>
+  <path fill="#44dfb9" d="M129.5 76H212A12 12 0 0 1 224 88V194A12 12 0 0 1 212 206H129.5Z"/>
+  </g>
+  <!-- the photo -->
+  <g transform="translate(250 240) scale(1.17) translate(-250 -240)">
+    <rect x="103" y="123" width="147" height="117" rx="15" fill="#f1fcff" stroke="#183654" stroke-width="8"/>
+    <rect x="116" y="136" width="121" height="79" rx="6" fill="#23507d"/>
+    <circle cx="208" cy="157" r="11" fill="#f1fcff"/><path d="M121 207 150 167 175 191 193 177 231 207V215H121Z" fill="#69e1d9"/>
+  </g>
 </svg>
