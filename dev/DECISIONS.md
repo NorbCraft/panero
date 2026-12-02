@@ -46,6 +46,7 @@ when a new decision supersedes an older one.
 | D-034 | Image viewer review and editor | partly superseded by D-036 (redesign: toolbar options, strip toggle) |
 | D-035 | Development principles; December 2026 review | active |
 | D-036 | Owner answers to the December 2026 review | active |
+| D-037 | View mode layout (header bar), the V2 notes, static TurboJPEG | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -754,3 +755,45 @@ its section 12):
   resets a slider, `F` for full screen, double-click in full screen
   leaves it, work on `feature/viewer-redesign`.
 - The UI prototype choice (phase V2) will be recorded as D-037.
+
+## D-037 — View mode layout and the V2 notes (2026-12-02, owner)
+
+The owner answered the layout page
+(https://claude.ai/artifact/PPr2tS6f8mMbMVfne1M4NS):
+
+- **L1 Layout:** B, the header bar. One slim bar replaces the toolbar and
+  the status bar. The status bar's information moves into the bar's title
+  (name, position, pixel size, marks); messages appear as short notices
+  over the photo.
+- **Owner note on the buttons:** "please rearrange the toolbar icons in a
+  meaningful order". Default order, grouped left to right by what the
+  user is doing:
+  - *Moving through the folder and sorting it:* Show in Panero (Open With
+    windows only), Previous, Next, then Mark and Move to Trash. Marking and
+    deleting are the two culling decisions, next to the arrows that move on.
+  - *What you are looking at:* the photo name and details, centred.
+  - *How you look at it:* Zoom (Fit ⇄ 100% with a menu), Full Screen.
+  - *Changing the photo:* Rotate Left, Rotate Right, Edit (the highlighted
+    main button).
+  - *Details:* Info, at the edge where its pane opens.
+  Groups are separated by space, not lines. The order and visible buttons
+  stay configurable (right-click → Configure Toolbar). The settings live in
+  a new group (`Image Viewer Header`), so the new order applies once to
+  everyone, including users of the earlier development builds.
+- **N5 (Q5 note):** confirmed: the save button remembers the last choice
+  (Save copy or Replace original) and its settings; the first save
+  defaults to Save copy.
+- **N8 (Q8 note):** confirmed: launching the image viewer without a photo
+  opens Panero, the file manager, in the Pictures folder (home if there is
+  none).
+- **I1 Icons:** the viewer follows Panero's icon setting (desktop icons by
+  default, Panero Line when chosen).
+- **Owner note on libraries:** "If you need some libraries you can install
+  it. Take care just that the user who will use panero should not
+  externally download more libraries." TurboJPEG (D-036 Q11) is therefore
+  linked statically from `libturbojpeg0-dev` with its symbols hidden: it is
+  a build dependency only and the package gains no runtime dependency. A
+  development machine without sudo can extract the development packages
+  into a local folder (`dev/scripts/local-sdk.sh`).
+- The owner likes decisions as a page with options for the next step;
+  continue to prepare one at each decision point.

@@ -5,20 +5,14 @@ bottom section.
 
 ## Open
 
-Asked on the layout page https://claude.ai/artifact/PPr2tS6f8mMbMVfne1M4NS
-(answers in its db doc `decisions/viewer-layout-v2`), 2026-12-02:
+None.
 
-- **L1 Viewer layout:** A toolbar with labels / B header bar
-  (recommended) / C floating controls.
-- **N5 Q5 note "keep the last time option" (D-036).** Assumed: the save
-  button remembers the last choice (Save copy or Replace original) and its
-  settings; the first save defaults to Save copy. Alternative: keep the
-  original's modification time on saved photos.
-- **N8 Q8 note "opens panero" (D-036).** Assumed: launching the viewer
-  without a photo opens Panero (the file manager) in Pictures rather than
-  an empty viewer.
-- **I1 Icons:** the viewer follows Panero's icon setting (recommended) or
-  always uses Panero Line.
+## Resolved (layout page, answered 2026-12-02, D-037)
+
+- **L1 Viewer layout:** B, the header bar.
+- **N5 Q5 note:** the save button remembers the last choice.
+- **N8 Q8 note:** launching without a photo opens Panero in Pictures.
+- **I1 Icons:** the viewer follows Panero's icon setting.
 
 ## Resolved (asked and answered 2026-11-17)
 

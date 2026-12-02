@@ -49,17 +49,32 @@ and 10).
       Numbers: `dev/TEST-REPORT.md`. The editor's own 32 MP save limit
       stays until the render engine (V4).
 - [x] V1 Viewer controller/session/edit session/render engine (no visible change).
-- [~] V2 Real-build UI prototypes; owner chooses (D-037). Confirm the
-      Q5 and Q8 note interpretations (`dev/OPEN-QUESTIONS.md`).
+- [x] V2 Real-build UI prototypes; owner chose the header bar and
+      confirmed the Q5 and Q8 notes (D-037).
   - [x] View mode: three layouts (labels, header, floating) with the
         settled parts (zoom toggle, title, theme background, strip),
         screenshots by `dev/scripts/make-viewer-prototypes.sh`, decision
         page https://claude.ai/artifact/PPr2tS6f8mMbMVfne1M4NS
         (db doc `decisions/viewer-layout-v2`).
-  - [ ] Owner chooses the layout and confirms the two notes.
-  - [ ] Owner installs `libturbojpeg0-dev` (lossless rotation, Q11).
-  - [ ] Edit mode and crop tool prototypes (before V4).
-- [ ] V3 View mode redesign and direct rotation → `0.2.0~dev.2` test package.
+  - [x] Owner chooses the layout and confirms the two notes (D-037).
+  - [x] TurboJPEG: linked statically, no runtime dependency (D-037);
+        headers from `libturbojpeg0-dev` (or `dev/scripts/local-sdk.sh`).
+  - [ ] Edit mode and crop tool prototypes (moved to the start of V4).
+- [~] V3 View mode redesign and direct rotation → `0.2.0~dev.2` test package.
+  - [ ] Header bar as the only layout (D-037 order), prototype code
+        removed, notices over the photo instead of the status bar,
+        context menu on the photo, tooltips with shortcuts.
+  - [ ] Full screen: black, floating controls that hide after 2 s,
+        double-click leaves full screen.
+  - [ ] Safe write sequence (fsync, read-back, unchanged check, Trash
+        copy before an atomic rename) for Replace original (M5).
+  - [ ] Direct rotation: lossless JPEG (TurboJPEG), Orientation-tag
+        fallback, pixel-exact PNG/TIFF/BMP/lossless WebP, Edit for the
+        rest (Q2); Ctrl+Z through Panero's Undo.
+  - [ ] Strip: shared thumbnail cache, no reload after delete (M6).
+  - [ ] Launcher without a photo opens Panero in Pictures (N8, H3);
+        window activation (H8).
+  - [ ] Window tests, screenshots, `0.2.0~dev.2` package.
 - [ ] V4 Editor core (render engine, tone model, crop/straighten, unified
       Edit mode) → `0.3.0~dev.2` test package.
 - [ ] V5 Auto (tone, white balance), Vibrance, Sharpen, histogram zones.
