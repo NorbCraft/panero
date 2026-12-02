@@ -47,6 +47,7 @@ when a new decision supersedes an older one.
 | D-035 | Development principles; December 2026 review | active |
 | D-036 | Owner answers to the December 2026 review | active |
 | D-037 | View mode layout (header bar), the V2 notes, static TurboJPEG | active |
+| D-038 | V3 test results; save window; releases stay local until the owner publishes | active (T9 proposal awaits the owner's check) |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -797,3 +798,65 @@ The owner answered the layout page
   into a local folder (`dev/scripts/local-sdk.sh`).
 - The owner likes decisions as a page with options for the next step;
   continue to prepare one at each decision point.
+
+## D-038 — V3 test results, the save window and local releases (2026-12-02, owner)
+
+The owner tested `0.2.0~dev.2` (page
+https://claude.ai/artifact/8xHu562ZDtWqYZ16M266CS). T1, T3, T5–T8 and T10
+work. Changes, built into `0.2.0~dev.3`:
+
+- **T2 Rotate shortcuts:** Ctrl+[ and Ctrl+] need AltGr on German and
+  many other layouts. Now **Ctrl+L** and **Ctrl+R** (letters exist on
+  every layout; Gwenview uses the same keys).
+- **T9 Double-click:** a double-click closed the viewer, which surprised
+  the owner when the viewer was opened from Nautilus. The owner asked for
+  a simple workflow without a separate manager; the viewer is mainly used
+  from Panero. Proposal, built for the owner's check: the viewer behaves
+  the same wherever it was opened from. A double-click on the photo
+  switches full screen; a middle click does the same (owner note), with an
+  option in Settings › Mouse & keys (`Image Viewer/Middle Click Full
+  Screen`, on by default). Esc leaves full screen, then Edit, then closes
+  the viewer. Show in Panero (Ctrl+Enter) goes to the file manager.
+- **T11 Saving:** one save window for Save… (Ctrl+S) and for leaving Edit
+  with changes: *Discard Edits* (only when leaving), *Cancel*, *Save a
+  Copy…* and *Replace Original*. Save a Copy asks for the folder and the
+  name; the extension sets the format and the proposed copy keeps the
+  photo's format (a PNG stays PNG, others become JPEG). A copy never
+  overwrites a file. Quality is 100% and the metadata is kept; *Advanced*
+  changes both for one save. The default button is the last choice (N5).
+  When Replace is not possible the window says why. RAW photos show *Save
+  Edit* (the XMP sidecar) and *Export a Copy…*. The output resize is gone
+  from saving: resizing belongs in Edit, with units px, %, cm, mm and in
+  (V4 prototypes).
+- **Owner notes:** full screen works in Edit (the panel, bars and status
+  line stay; viewing in full screen keeps the floating controls). The
+  photo's name and details move from the header bar to a status line at
+  the bottom (supersedes that part of D-037; the window title has the
+  name too and the header has room to grow); the header keeps a movable
+  space between its left and right buttons. Shorter labels: *Previous*,
+  *Next*, *Trash*. On Linux desktops "Delete" means gone for good, and
+  this button moves the photo to the Trash; on Windows the label is
+  *Delete*, as Windows calls moving to the Recycle Bin.
+- **T4, T12:** the owner has no RAW photo or large camera photo at hand.
+  They are on the list of checks that wait for sample files (`dev/PLAN.md`).
+- **D2:** the editor starts with screenshot prototypes (V4).
+- **D1 Releases:** the owner asked whether publishing so many versions
+  makes sense (13 previews and two releases in ten days) and proposed to
+  build and test locally and publish only when the work is far enough,
+  keeping version tags. Agreed:
+  - Every build the owner tests stays local (`dist/`), is versioned
+    `X.Y.Z~dev.N-1` and gets an annotated tag `vX.Y.Z-dev.N` on the
+    commit it was built from. No GitHub release.
+  - A version the owner approves gets its number, a changelog entry and
+    the tag `vX.Y.Z`; its package is built locally. Still not published.
+  - Publishing (a GitHub release with packages and notes covering
+    everything since the last published version, 0.1.2) happens only when
+    the owner says so: Actions › Release › Run workflow with the tag and
+    *publish*. Pushing a tag no longer publishes (`release.yml` lost its
+    tag trigger).
+  - Versions only increase. The old `0.3.0~dev.1` (editor branch) stays a
+    reference; installing a `0.2.0` build over it needs
+    `--allow-downgrades` once.
+  - For 0.2.0 (D1 answer a): once the owner approves a `0.2.0~dev.N`
+    build, it becomes 0.2.0 by tag, locally.
+

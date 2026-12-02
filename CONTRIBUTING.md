@@ -81,7 +81,8 @@ A container test is not a desktop test: test packages also get a short
 manual check on Zorin by the owner.
 
 Versions are semantic (D-023, D-024): 0.2.0 image viewer, 0.3.0 editor,
-1.0.0 the first official release. Test packages use `<next>~dev.N-1`.
+1.0.0 the first official release. Test packages use `<next>~dev.N-1` and
+are tagged `v<next>-dev.N` (D-038).
 
 ## 4. Code conventions
 
@@ -154,9 +155,12 @@ Versions are semantic (D-023, D-024): 0.2.0 image viewer, 0.3.0 editor,
   commits carry `[skip ci]`.
 - Never rewrite published history: no force-push, no rebase of pushed
   branches, tags stay.
-- Merging into `main`, tagging and publishing a release happen only when
-  the owner asks. `release.yml` builds and publishes on a `v*` tag.
-  Release notes go in `dev/release-notes/`.
+- Releases stay local until the owner publishes (D-038): every test build
+  gets an annotated tag `vX.Y.Z-dev.N`, an approved version the tag
+  `vX.Y.Z`; their packages are built locally (`dist/`). Publishing a GitHub
+  release, and merging into `main`, happen only when the owner asks:
+  Actions › Release › Run workflow with the tag and *publish*. Pushing a
+  tag does not publish. Release notes go in `dev/release-notes/`.
 - Only the `NorbCraft/panero` repository is in scope. No pull requests or
   issues against KDE/Krusader.
 

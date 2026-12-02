@@ -197,18 +197,20 @@ wrap around the ends of the list. **Esc** returns to the last photo in its
 panel.
 
 The bar at the top has, from left to right: **Previous** and **Next**;
-**Mark** and **Move to Trash**; the photo's name, position and size in the
-middle; **Zoom** and **Full Screen**; **Rotate Left**, **Rotate Right** and
-**Edit**; and **Info**. Tooltips show each button's shortcut. Right-click the
-bar to choose an icon size and text position, or **Configure Toolbar** to
-show, hide and reorder the buttons.
+**Mark** and **Trash**; then, on the right, **Zoom** and **Full Screen**;
+**Rotate Left**, **Rotate Right** and **Edit**; and **Info**. Tooltips show
+each button's shortcut. Right-click the bar to choose an icon size and text
+position, or **Configure Toolbar** to show, hide and reorder the buttons
+(buttons above *Space* sit on the left). The status line at the bottom
+shows the photo's name, its position in the list, its size in pixels and
+how many photos are marked.
 
 Click **Zoom** to switch between **Fit** and **100%** (one photo pixel per
 screen pixel, also on HiDPI screens), or use its arrow for more sizes. **0**
 fits the photo and **1** shows it at 100%. When the whole photo already fits
 at 100%, the button says **100%** and opens the menu.
 
-**Rotate Left** (**Ctrl+[**) and **Rotate Right** (**Ctrl+]**) turn the
+**Rotate Left** (**Ctrl+L**) and **Rotate Right** (**Ctrl+R**) turn the
 photo and save it at once, without quality loss: JPEG photos are turned
 without being decoded, and PNG, TIFF, BMP and lossless WebP photos are kept
 pixel for pixel. A short message says when the photo is saved. **Ctrl+Z**
@@ -223,26 +225,40 @@ The pane follows you as you browse. To read a remote photo, press **Enter**
 or click **Load image**.
 
 Right-click the photo for zoom, rotate, Edit, Full Screen, **Open With**,
-**Copy Image** (**Ctrl+C**), **Copy Path** (**Ctrl+Alt+C**), Undo, Move to
-Trash and Info.
+**Copy Image** (**Ctrl+C**), **Copy Path** (**Ctrl+Alt+C**), Undo, Trash
+and Info.
 
-**F** or **F11** shows the photo full screen on black. The controls and the
-mouse pointer hide after two seconds and come back when you move the mouse.
-Double-click or press **Esc** to leave full screen.
+**F**, **F11**, a double-click or a middle click on the photo shows it full
+screen on black. The controls and the mouse pointer hide after two seconds
+and come back when you move the mouse. Do the same again, or press
+**Esc**, to leave full screen. The middle click can be turned off in
+Settings › Mouse & keys.
 
 The chevron above the photo strip hides or shows the thumbnails
 (**Ctrl+Shift+F**). The strip shares its thumbnails with other programs
 through the system's thumbnail cache.
 
 **E** opens the editor and **C** its crop tool; the **Edit** button then
-reads **Done**. Rotating while editing turns the edit. Hold **Before** or
-**\** to see the original. Use **Ctrl+S** to save. Save a Copy is the
-default for ordinary photos. Where Replace Original is offered, a copy of
-the original goes to the Trash and the photo is replaced in one step. For
-RAW, Save RAW Edit keeps the adjustments in an XMP sidecar, and Export JPEG
-writes a new photo. **Paste Previous Edit** applies the last saved recipe
-from this viewer window to a different photo. Unsaved changes prompt you to
-save, discard, or stay when you leave editing.
+reads **Done**. Full screen works while editing too and keeps the editing
+controls. Rotating while editing turns the edit. Hold **Before** or **\**
+to see the original.
+
+**Ctrl+S** (or **Save…**) opens the save window; so does **Done** or **Esc**
+when there are unsaved changes, with **Discard Edits** added:
+
+- **Replace Original** keeps the file name. A copy of the original goes to
+  the Trash first, and the photo is replaced in one step.
+- **Save a Copy…** asks for the folder and the name. The extension
+  chooses the format (JPEG, PNG or TIFF); the proposed name keeps the
+  photo's own format where possible. A copy never overwrites a file.
+- **Cancel** returns to editing.
+
+Photos are saved at 100% quality with their metadata (EXIF, IPTC, XMP);
+**Advanced** changes this for one save. The button you chose last time is
+the default. For RAW photos, **Save Edit** keeps the adjustments in a small
+XMP file next to the photo and **Export a Copy…** writes a JPEG; the RAW
+file itself is never changed. **Paste Previous Edit** applies the last saved
+recipe from this viewer window to a different photo.
 
 Choose **Panero Image Viewer** from another application's **Open With**
 menu. Opening one local image lets you browse its folder by name. Opening

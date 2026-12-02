@@ -1,3 +1,15 @@
+panero (0.2.0~dev.3-1) noble; urgency=medium
+
+  * Image viewer fixes from the owner's test: one save window (Replace
+    Original, Save a Copy with a file dialog, Cancel, Discard Edits) with
+    100% quality and metadata by default and the last choice remembered.
+  * Double-click and middle click switch full screen (option in Settings);
+    full screen works in Edit; rotate on Ctrl+L and Ctrl+R; the photo's
+    name and details move to a status line. Development build, not a
+    release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 13:26:39 +0100
+
 panero (0.2.0~dev.2-1) noble; urgency=medium
 
   * Redesign the image viewer: one header bar, notices over the photo, a

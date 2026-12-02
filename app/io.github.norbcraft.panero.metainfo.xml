@@ -42,6 +42,11 @@
         <p>Photo editing with tone, crop, rotate and fixed sizing, plus a configurable viewer toolbar and a persistent properties pane.</p>
       </description>
     </release>
+    <release version="0.2.0-dev.3" date="2026-12-02" type="development">
+      <description>
+        <p>Image viewer fixes from testing: one save window with full quality and metadata by default, full screen by double or middle click and in Edit, Ctrl+L/Ctrl+R rotation and a status line.</p>
+      </description>
+    </release>
     <release version="0.2.0-dev.2" date="2026-12-02" type="development">
       <description>
         <p>Redesigned image viewer: a header bar, direct lossless rotation with undo, large and HiDPI photos, a photo context menu and an auto-hiding full screen.</p>

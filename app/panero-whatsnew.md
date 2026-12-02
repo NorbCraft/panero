@@ -14,6 +14,15 @@ Text above the first section (this note) is not shown.
   toolbar has its own icon size, label and button options. The photo strip
   toggle is at the bottom of the window.
 
+## 0.2.0-dev.3
+
+- **Saving is simpler.** One window: Replace Original, Save a Copy (choose
+  the folder and name), Cancel, or Discard Edits. Photos keep 100% quality
+  and their metadata; Advanced changes this.
+- **Double-click or middle-click** the photo for full screen, also while
+  editing. Rotate with **Ctrl+L** and **Ctrl+R** on every keyboard layout.
+- The photo's name and details are in a status line at the bottom.
+
 ## 0.2.0-dev.2
 
 - **A cleaner image viewer.** One bar at the top: browse, mark and delete on

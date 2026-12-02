@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-01)
+## Where things stand (2026-12-02)
 
 - **Released:** Linux 0.1.2 (2026-11-30), tag `v0.1.2`, the recoverable
   baseline. Windows was last released with preview 13.
@@ -14,10 +14,11 @@ development build) is in `dev/archive/PLAN-history.md`.
   (editor, branch `feature/0.3.0-image-editor`).
 - **Active branch:** `feature/viewer-redesign` (from
   `feature/0.3.0-image-editor`).
-- **Test build:** `0.2.0~dev.2` (V3 View mode) for the owner's test; the
-  results come back through https://claude.ai/artifact/8xHu562ZDtWqYZ16M266CS
-  (db doc `decisions/viewer-v3-test`): a checklist and decisions D1 (release
-  0.2.0 after approval) and D2 (editor prototypes first).
+- **Test build:** `0.2.0~dev.3` (fixes from the owner's V3 test, D-038)
+  for the owner's test. `0.2.0~dev.2` was tested (results in D-038).
+- **Releases stay local** until the owner publishes (D-038): test builds
+  are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
+  publishes nothing.
 - **Platform:** Linux only until the owner asks for a Windows round; the
   Windows build must keep compiling.
 
@@ -27,8 +28,8 @@ development build) is in `dev/archive/PLAN-history.md`.
    open, direct rotation, modern View mode, launcher and activation.
 2. **0.3.0: editor** (V4–V5): fast render engine, new tone model,
    crop/straighten, unified Edit mode, Auto, Vibrance, Sharpen.
-3. **Release preparation** for each (V6). Nothing is published until the
-   owner has tested and approved the package.
+3. **Release preparation** for each (V6). An approved version is tagged
+   and built locally; publishing happens only when the owner says so.
 4. Later: the backlog below, then 1.0.0.
 
 ## Phase 21 — Review, cleanup and viewer redesign (D-035, D-036)
@@ -80,11 +81,36 @@ and 10).
   - [x] Launcher without a photo opens Panero in Pictures (N8, H3);
         window activation (H8).
   - [x] Window tests, screenshots, `0.2.0~dev.2` package (dist/, 2026-12-02).
-  - [ ] Owner tests the package (page https://claude.ai/artifact/8xHu562ZDtWqYZ16M266CS).
+  - [x] Owner tests the package (page https://claude.ai/artifact/8xHu562ZDtWqYZ16M266CS);
+        results and answers in D-038.
+- [~] V3.1 Fixes from the owner's test (D-038) → `0.2.0~dev.3` test package.
+  - [x] Rotate on Ctrl+L / Ctrl+R (T2).
+  - [x] Double-click and middle click switch full screen; middle click
+        can be turned off in Settings › Mouse & keys (T9, owner check).
+  - [x] Full screen in Edit; status line at the bottom instead of the
+        header title; labels Previous, Next, Trash.
+  - [x] One save window: Discard Edits, Cancel, Save a Copy…, Replace
+        Original; 100% quality and metadata by default, Advanced; the last
+        choice is the default (T11, N5).
+  - [x] Release workflow runs only by hand; test builds get tags (D-038).
+  - [ ] Owner tests `0.2.0~dev.3`; on approval it becomes 0.2.0 (tag,
+        local package).
 - [ ] V4 Editor core (render engine, tone model, crop/straighten, unified
-      Edit mode) → `0.3.0~dev.2` test package.
+      Edit mode, Resize with px/%/cm/mm/in) → `0.3.0~dev.2` test package.
+      Starts with screenshot prototypes on a decision page (D-038 D2).
 - [ ] V5 Auto (tone, white balance), Vibrance, Sharpen, histogram zones.
 - [ ] V6 Release preparation; publish only after the owner's approval.
+
+## Checks waiting for sample files
+
+The owner checks these when the files are at hand (D-038):
+
+- T4: rotating the owner's own RAW photo (and HEIC, lossy WebP) opens
+  Edit; Save Edit writes the XMP sidecar, Export a Copy a JPEG. (Covered
+  with a CR2 fixture in `gui-imageviewer-editor-test.sh`.)
+- T12: large camera photos (24–100 MP) open quickly, zoom to 100% stays
+  sharp, rotation saves within about a second (bench: 324 ms at 24 MP,
+  1.3 s at 100 MP).
 
 ## Known problems
 
