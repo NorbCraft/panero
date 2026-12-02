@@ -14,6 +14,14 @@ Text above the first section (this note) is not shown.
   toolbar has its own icon size, label and button options. The photo strip
   toggle is at the bottom of the window.
 
+## 0.3.0-dev.2
+
+- **A new photo editor.** Adjust light and colour with Exposure,
+  Contrast, Highlights, Shadows, Whites, Blacks, Temperature, Tint,
+  Vibrance and Saturation; the photo follows the sliders at once.
+- **Resize** the saved photo in pixels, per cent, cm, mm or inches.
+- The editor stays open when you move to the next photo.
+
 ## 0.2.0-dev.4
 
 - **Double-click the photo to go back to Panero**; the middle click (or F)

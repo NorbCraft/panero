@@ -244,13 +244,28 @@ The chevron above the photo strip hides or shows the thumbnails
 (**Ctrl+Shift+F**). The strip shares its thumbnails with other programs
 through the system's thumbnail cache.
 
-**E** opens the editor and **C** its crop tool; the **Edit** button then
-reads **Done**. Full screen works while editing too and keeps the editing
-controls. Rotating while editing turns the edit. Hold **Before** or **\**
-to see the original.
+**E** opens the editor and **C** its crop tool. The editor's panel on the
+right has three tools:
 
-**Ctrl+S** (or **Save…**) opens the save window; so does **Done** or **Esc**
-when there are unsaved changes, with **Discard Edits** added:
+- **Adjust:** Exposure (in stops), Contrast, Highlights, Shadows, Whites
+  and Blacks; Temperature, Tint, Vibrance and Saturation. Drag a slider,
+  click its value to type one, use the arrow keys (Shift for bigger
+  steps), or double-click it to reset it. The mouse wheel changes a slider
+  only when you are not scrolling the panel.
+- **Crop:** aspect ratios (Free, Original, 1:1, 4:3, 3:2, 16:9, 5:4) in
+  landscape or portrait, the angle (up to 45° in 0.1° steps), rotate and
+  flip.
+- **Resize:** the size of the saved photo in pixels, per cent,
+  centimetres, millimetres or inches (with the resolution in ppi). Width
+  and height keep the crop's proportions.
+
+Full screen works while editing too and keeps the editing controls.
+Rotating while editing turns the edit. Hold **Before** or **\** to see the
+original. Moving to another photo keeps the editor open; if the photo has
+unsaved changes, the save window asks first.
+
+**Ctrl+S** (or **Save…**) opens the save window; so does **Cancel** or
+**Esc** when there are unsaved changes, with **Discard Edits** added:
 
 - **Replace Original** keeps the file name. A copy of the original goes to
   the Trash first, and the photo is replaced in one step.

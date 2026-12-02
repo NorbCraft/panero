@@ -1,3 +1,14 @@
+panero (0.3.0~dev.2-1) noble; urgency=medium
+
+  * Editor preview: a new light and colour model (Exposure in stops,
+    Contrast, Highlights, Shadows, Whites, Blacks, Temperature, Tint,
+    Vibrance, Saturation) with fast previews; a panel on the right with
+    Adjust, Crop and Resize (pixels, per cent, cm, mm, inches); the editor
+    stays open on the next photo. Includes the 0.2.0~dev.4 viewer fixes.
+    Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 17:17:00 +0100
+
 panero (0.2.0~dev.4-1) noble; urgency=medium
 
   * Image viewer fixes from the owner's test: a double-click on the photo
