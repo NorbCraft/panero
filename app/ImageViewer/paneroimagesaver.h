@@ -26,6 +26,10 @@ struct Source {
     bool canReplace = false;
     bool hasSidecar = false;
     PaneroEditRecipe sidecar;
+    /// Rotate turns the file itself (PaneroImageRotate); otherwise it opens
+    /// Edit, for the reason given.
+    bool rotateInPlace = false;
+    QString rotateReason;
 };
 
 struct Options {
@@ -41,8 +45,8 @@ struct Options {
 struct Result {
     QString path;
     QString error;
+    /// For Replace original: the verified file that will take the original's place.
     QSharedPointer<QTemporaryFile> staged;
-    QSharedPointer<QTemporaryFile> rollback;
     bool sourceChanged = false;
     Source currentSource;
 };
@@ -51,7 +55,23 @@ Source inspect(const QString &path, bool allowSlowRead);
 bool isRaw(const QString &path);
 bool changed(const Source &source);
 Result save(const Source &source, const Options &options, const PaneroEditRecipe &recipe, bool allowSlowRead);
-Result finishReplace(Result result, const QString &trashError);
+/// Replace original, after the original was copied to the Trash: commits
+/// the staged file (see commit()).
+Result finishReplace(Result result, const Source &source);
+
+/// A hidden temporary file in @p folder for staging a write; it is removed
+/// unless commit() moves it into place.
+QSharedPointer<QTemporaryFile> stage(const QString &folder);
+/// Flushes a written file to the storage device (fsync).
+bool syncFile(const QString &path);
+/// The last steps of every in-place write (dev/REVIEW-2026-12.md 7.5). The
+/// staged file must be complete and verified. Flushes it to disk, checks that
+/// the original has not changed since @p source was read, gives the staged
+/// file the original's permissions and extended attributes (tags, ratings),
+/// renames it over the original in one step and flushes the folder. The
+/// original's path never disappears; on failure the original is untouched.
+/// Returns an error message, or an empty string on success.
+QString commit(QTemporaryFile &staged, const Source &source, bool *sourceChanged = nullptr);
 }
 
 #endif

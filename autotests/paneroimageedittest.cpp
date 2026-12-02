@@ -9,6 +9,7 @@
 #include "../app/ImageViewer/paneroimagesaver.h"
 
 #include <QColorSpace>
+#include <QDir>
 #include <QFile>
 #include <QImageReader>
 #include <QProcess>
@@ -17,6 +18,9 @@
 #include <QTemporaryFile>
 #include <QtTest>
 #include <exiv2/exiv2.hpp>
+#ifdef Q_OS_LINUX
+#include <sys/xattr.h>
+#endif
 
 class PaneroImageEditTest : public QObject
 {
@@ -29,6 +33,7 @@ private Q_SLOTS:
     void lanczosComparison();
     void keepsMetadataAndOriginal();
     void failedSaveAndReplacementRecovery();
+    void replaceKeepsThePathAndAttributes();
     void rawRecipeRoundTrip();
 };
 
@@ -212,11 +217,59 @@ void PaneroImageEditTest::failedSaveAndReplacementRecovery()
     QVERIFY2(prepared.error.isEmpty(), qPrintable(prepared.error));
     QVERIFY(prepared.staged);
     QCOMPARE(read(path), original);
-    QVERIFY(QFile::rename(path, directory.filePath(QStringLiteral("original.png")))); // Simulate the Trash move.
-    QVERIFY(QFile::remove(prepared.staged->fileName())); // Force the final rename to fail.
-    const auto recovered = PaneroImageSave::finishReplace(prepared, {});
-    QVERIFY(!recovered.error.isEmpty());
+    // A commit that cannot complete leaves the original untouched.
+    QVERIFY(QFile::remove(prepared.staged->fileName()));
+    const auto failedCommit = PaneroImageSave::finishReplace(prepared, PaneroImageSave::inspect(path, false));
+    QVERIFY(!failedCommit.error.isEmpty());
     QCOMPARE(read(path), original);
+
+    // Another program changes the photo between preparing and committing.
+    const auto opened = PaneroImageSave::inspect(path, false);
+    prepared = PaneroImageSave::save(opened, options, recipe, false);
+    QVERIFY2(prepared.error.isEmpty(), qPrintable(prepared.error));
+    QImage other(81, 60, QImage::Format_RGB32);
+    other.fill(Qt::blue);
+    QVERIFY(other.save(path, "PNG"));
+    const auto edited = read(path);
+    const auto late = PaneroImageSave::finishReplace(prepared, opened);
+    QVERIFY(late.sourceChanged);
+    QCOMPARE(read(path), edited);
+}
+
+void PaneroImageEditTest::replaceKeepsThePathAndAttributes()
+{
+    QTemporaryDir directory;
+    const auto path = directory.filePath(QStringLiteral("photo.png"));
+    QImage image(80, 60, QImage::Format_RGB32);
+    image.fill(Qt::red);
+    QVERIFY(image.save(path, "PNG"));
+    const auto permissions = QFile::ReadOwner | QFile::WriteOwner | QFile::ReadUser | QFile::WriteUser | QFile::ReadGroup;
+    QVERIFY(QFile::setPermissions(path, permissions));
+#ifdef Q_OS_LINUX
+    const bool tagged = ::setxattr(QFile::encodeName(path).constData(), "user.xdg.tags", "holiday", 7, 0) == 0;
+#endif
+    const auto source = PaneroImageSave::inspect(path, false);
+    PaneroImageSave::Options options;
+    options.replace = true;
+    options.format = "png";
+    PaneroEditRecipe recipe;
+    recipe.turns = 1;
+    auto prepared = PaneroImageSave::save(source, options, recipe, false);
+    QVERIFY2(prepared.error.isEmpty(), qPrintable(prepared.error));
+    QVERIFY(QFileInfo::exists(path)); // the original stays until the rename
+    const auto done = PaneroImageSave::finishReplace(prepared, source);
+    QVERIFY2(done.error.isEmpty(), qPrintable(done.error));
+    QCOMPARE(QImageReader(path).size(), QSize(60, 80));
+    QCOMPARE(QFile::permissions(path), permissions);
+#ifdef Q_OS_LINUX
+    if (tagged) {
+        char value[16] = {};
+        QCOMPARE(::getxattr(QFile::encodeName(path).constData(), "user.xdg.tags", value, sizeof(value)), ssize_t(7));
+        QCOMPARE(QByteArray(value), QByteArray("holiday"));
+    }
+#endif
+    // Nothing staged is left behind.
+    QCOMPARE(QDir(directory.path()).entryList(QDir::Files | QDir::Hidden), QStringList{QStringLiteral("photo.png")});
 }
 
 void PaneroImageEditTest::rawRecipeRoundTrip()

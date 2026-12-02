@@ -5,6 +5,12 @@ Source: https://github.com/NorbCraft/panero
 Comment: Panero is an independent fork of Krusader. It is not affiliated with
  or endorsed by KDE or the Krusader maintainers.
  .
+ The panero program contains libjpeg-turbo's TurboJPEG library (statically
+ linked for lossless JPEG rotation; Copyright 1991-2020 Thomas G. Lane, Guido
+ Vollbeding, 2009-2023 D. R. Commander and others; IJG, BSD-3-clause and Zlib
+ licences). Its full copyright file is installed as
+ /usr/share/doc/panero/libjpeg-turbo/copyright.
+ .
  Panero is based on Krusader 2.8.1 (https://krusader.org/,
  https://invent.kde.org/utilities/krusader) and, like Krusader, is
  distributed under the GNU General Public License version 2 or (at your

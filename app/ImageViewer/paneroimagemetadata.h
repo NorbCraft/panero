@@ -52,6 +52,15 @@ CaptureTime captureForListing(const QString &path, qint64 size, qint64 modifiedS
 /// Camera clock ordering ignores the UTC offset. Fractions compare digit by digit.
 int compareCaptureTime(const CaptureTime &left, const CaptureTime &right);
 bool copyForEdit(const QString &original, const QString &output, const QSize &pixels);
+/// The EXIF Orientation (1–8) of @p path; 1 when it has none or cannot be read.
+int orientation(const QString &path);
+/// A numeric EXIF tag (for example "Exif.Image.PhotometricInterpretation"),
+/// or @p fallback when it is missing or unreadable.
+int exifNumber(const QString &path, const char *key, int fallback);
+/// Sets the EXIF Orientation of @p path (and the XMP copy when there is one).
+/// After the pixels were turned, @p pixels is their new size: the pixel
+/// dimensions follow and the stale EXIF thumbnail is removed.
+bool setOrientation(const QString &path, int orientation, const QSize &pixels = QSize());
 bool writeProfile(const QString &path, const QByteArray &profile);
 bool readRecipe(const QString &path, PaneroEditRecipe &recipe);
 bool writeRecipe(const QString &path, const PaneroEditRecipe &recipe);

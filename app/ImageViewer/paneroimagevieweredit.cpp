@@ -12,7 +12,6 @@
 #include "paneroviewertoolbar.h"
 
 #include <KIO/CopyJob>
-#include <KIO/FileUndoManager>
 #include <KLocalizedString>
 
 #include <QApplication>
@@ -272,13 +271,21 @@ void PaneroImageViewer::setupEditor(QVBoxLayout *layout)
     connect(&m_saveWatcher, &QFutureWatcher<PaneroImageSave::Result>::finished, this, [this]() {
         const auto outcome = m_saveWatcher.result();
         if (!m_replaceFinishing && !outcome.staged.isNull()) {
-            auto *job = KIO::trash(QUrl::fromLocalFile(outcome.path), KIO::HideProgressInfo);
-            KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Trash, {QUrl::fromLocalFile(outcome.path)},
-                                                    QUrl(QStringLiteral("trash:/")), job);
+            // Replace original (7.5): a copy of the original goes to the Trash
+            // first; the original's path never disappears.
+            auto *job = KIO::copy(QUrl::fromLocalFile(outcome.path), QUrl(QStringLiteral("trash:/")), KIO::HideProgressInfo);
             connect(job, &KJob::result, this, [this, outcome](KJob *job) {
+                if (job->error()) {
+                    auto failed = outcome;
+                    failed.staged.clear();
+                    failed.error = i18n("The original photo could not be copied to the Trash, so it was not replaced.")
+                        + QLatin1Char('\n') + job->errorString();
+                    finishSave(failed);
+                    return;
+                }
                 m_replaceFinishing = true;
-                const auto error = job->error() ? job->errorString() : QString();
-                m_saveWatcher.setFuture(QtConcurrent::run([outcome, error]() { return PaneroImageSave::finishReplace(outcome, error); }));
+                const auto source = m_editSource;
+                m_saveWatcher.setFuture(QtConcurrent::run([outcome, source]() { return PaneroImageSave::finishReplace(outcome, source); }));
             });
             return;
         }

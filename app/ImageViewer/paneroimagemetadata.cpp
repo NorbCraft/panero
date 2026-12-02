@@ -312,6 +312,87 @@ bool copyForEdit(const QString &original, const QString &output, const QSize &pi
 #endif
 }
 
+int exifNumber(const QString &path, const char *key, int fallback)
+{
+#ifdef PANERO_HAVE_EXIV2
+    try {
+        initializeExiv2();
+        auto image = Exiv2::ImageFactory::open(QFile::encodeName(path).toStdString());
+        if (!image.get())
+            return fallback;
+        image->readMetadata();
+        const auto &exif = image->exifData();
+        const auto tag = exif.findKey(Exiv2::ExifKey(key));
+        if (tag == exif.end() || tag->count() < 1)
+            return fallback;
+#if EXIV2_TEST_VERSION(0, 28, 0)
+        return int(tag->toInt64());
+#else
+        return int(tag->toLong());
+#endif
+    } catch (const std::exception &) {
+        return fallback;
+    }
+#else
+    Q_UNUSED(path);
+    Q_UNUSED(key);
+    return fallback;
+#endif
+}
+
+int orientation(const QString &path)
+{
+    const int value = exifNumber(path, "Exif.Image.Orientation", 1);
+    return value >= 1 && value <= 8 ? value : 1;
+}
+
+bool setOrientation(const QString &path, int orientation, const QSize &pixels)
+{
+#ifdef PANERO_HAVE_EXIV2
+    try {
+        initializeExiv2();
+        auto image = Exiv2::ImageFactory::open(QFile::encodeName(path).toStdString());
+        if (!image.get() || !(image->checkMode(Exiv2::mdExif) & Exiv2::amWrite))
+            return false;
+        image->readMetadata();
+        auto exif = image->exifData();
+        exif["Exif.Image.Orientation"] = uint16_t(orientation);
+        if (pixels.isValid()) {
+            for (const auto *key : {"Exif.Photo.PixelXDimension", "Exif.Photo.PixelYDimension"}) {
+                if (exif.findKey(Exiv2::ExifKey(key)) != exif.end())
+                    exif[key] = uint32_t(QByteArray(key).endsWith("XDimension") ? pixels.width() : pixels.height());
+            }
+            Exiv2::ExifThumb(exif).erase();
+        }
+        image->setExifData(exif);
+        auto xmp = image->xmpData();
+        if (!xmp.empty() && (image->checkMode(Exiv2::mdXmp) & Exiv2::amWrite)) {
+            auto tag = xmp.findKey(Exiv2::XmpKey("Xmp.tiff.Orientation"));
+            if (tag != xmp.end())
+                *tag = QByteArray::number(orientation).toStdString();
+            if (pixels.isValid()) {
+                for (const auto *key : {"Xmp.tiff.ImageWidth", "Xmp.tiff.ImageLength", "Xmp.exif.PixelXDimension", "Xmp.exif.PixelYDimension"}) {
+                    auto entry = xmp.findKey(Exiv2::XmpKey(key));
+                    const QByteArray name(key);
+                    if (entry != xmp.end())
+                        *entry = QByteArray::number(name.endsWith("Width") || name.endsWith("XDimension") ? pixels.width() : pixels.height()).toStdString();
+                }
+            }
+            image->setXmpData(xmp);
+        }
+        image->writeMetadata();
+        return true;
+    } catch (const std::exception &) {
+        return false;
+    }
+#else
+    Q_UNUSED(path);
+    Q_UNUSED(orientation);
+    Q_UNUSED(pixels);
+    return false;
+#endif
+}
+
 bool writeProfile(const QString &path, const QByteArray &profile)
 {
 #ifdef PANERO_HAVE_EXIV2
