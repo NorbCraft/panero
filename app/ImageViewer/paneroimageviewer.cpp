@@ -244,6 +244,12 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     m_fullScreenStrip = viewerSettings().readEntry("Full Screen Thumbnails", false);
     m_barExpanded = viewerSettings().readEntry("Full Screen Bar Expanded", false);
     connect(m_stripToggle, &QToolButton::toggled, this, [this](bool shown) {
+        // In full screen the chevron above the strip is full screen's own.
+        if (m_immersive) {
+            if (shown != m_fullScreenStrip)
+                toggleFullScreenStrip();
+            return;
+        }
         updateStrip();
         auto config = viewerSettings();
         config.writeEntry("Show Thumbnails", shown);
@@ -763,6 +769,11 @@ void PaneroImageViewer::setImmersive(bool immersive)
         // While editing, the edit header stands in for the window's header.
         m_toolbar->setVisible(!(m_editing && m_editBar));
         statusBar()->show();
+        {
+            const QSignalBlocker quiet(m_stripToggle);
+            m_stripToggle->setChecked(viewerSettings().readEntry("Show Thumbnails", true));
+        }
+        m_stripHandle->setPalette(QPalette());
         placeStrip();
         m_stripHandle->show();
         updateStrip();
@@ -771,18 +782,20 @@ void PaneroImageViewer::setImmersive(bool immersive)
     }
     m_toolbar->hide();
     statusBar()->hide();
-    m_stripHandle->hide();
-    // A shown strip sits below the photo, which fits the space above it
-    // (owner, V4 test); it stays while the other controls hide.
+    // A shown strip sits below the photo, which fits the space above it, with
+    // the chevron above it as in the window (owner, 0.3.0~dev.2/3 tests); it
+    // stays while the other controls hide.
     placeStrip();
     // Full screen is black in both themes (Q7).
     QPalette black = m_canvas->viewport()->palette();
     black.setColor(QPalette::Window, Qt::black);
     m_canvas->viewport()->setPalette(black);
     m_strip->viewport()->setPalette(black);
+    m_stripHandle->setPalette(black);
     m_canvas->viewport()->setMouseTracking(true);
     setBarExpanded(m_barExpanded);
     showControls(true);
+    updateStrip();
 }
 
 QList<QWidget *> PaneroImageViewer::floatingControls() const
@@ -803,6 +816,13 @@ void PaneroImageViewer::placeStrip()
 
 void PaneroImageViewer::updateStrip()
 {
+    if (m_immersive) {
+        const QSignalBlocker quiet(m_stripToggle);
+        m_stripToggle->setChecked(m_fullScreenStrip);
+        m_stripHandle->setVisible(m_fullScreenStrip);
+        if (m_fullScreenStripPanel)
+            m_fullScreenStripPanel->setVisible(m_controlsShown && !m_fullScreenStrip);
+    }
     const bool wanted = m_immersive ? m_fullScreenStrip : m_stripToggle->isChecked();
     m_strip->setVisible(wanted);
     const bool shown = m_stripToggle->isChecked();
@@ -980,6 +1000,8 @@ void PaneroImageViewer::showControls(bool shown)
         qInfo("ui: full screen controls %s", shown ? "shown" : "hidden");
     for (QWidget *control : floatingControls())
         control->setVisible(shown);
+    // With the strip shown, its own chevron bar stands in for this one.
+    m_fullScreenStripPanel->setVisible(shown && !m_fullScreenStrip);
     if (shown) {
         m_canvas->viewport()->unsetCursor();
         positionFullScreenControls();

@@ -213,8 +213,9 @@ at 100%, the button says **100%** and opens the menu.
 **Rotate Left** (**Ctrl+L**) and **Rotate Right** (**Ctrl+R**) turn the
 photo and save it at once, without quality loss: JPEG photos are turned
 without being decoded, and PNG, TIFF, BMP and lossless WebP photos are kept
-pixel for pixel. A short message says when the photo is saved. **Ctrl+Z**
-turns it back. HEIC, AVIF, lossy WebP, JPEG XL and RAW photos, animations,
+pixel for pixel. A short message says when the photo is saved. The photo
+keeps its file date (one second later, so thumbnails and backups notice
+the change). **Ctrl+Z** turns it back. HEIC, AVIF, lossy WebP, JPEG XL and RAW photos, animations,
 and photos in read-only, network or cloud folders open in **Edit** with the
 turn ready, so you can save a turned copy. The tooltip says which applies.
 
@@ -235,7 +236,7 @@ full screen. The middle click can be turned off in Settings › Mouse & keys.
 In full screen, the chevron on the left of the top-right bar shows all
 commands of the header bar; the chevron at the bottom (or
 **Ctrl+Shift+F**) shows the photo strip below the photo, which then fits
-the space above it. Full screen remembers both, separately from the
+the space above it; the chevron above the strip hides it again. Full screen remembers both, separately from the
 window, and starts without the strip.
 
 A double-click on the photo goes back to Panero: the viewer closes and
@@ -250,18 +251,25 @@ through the system's thumbnail cache.
 the middle and **Cancel** and **Save…** on the right; the panel on the
 right shows the chosen tool:
 
-- **Adjust:** the histogram (click **Histogram** to fold it away), then
-  Exposure (in stops), Contrast, Highlights, Shadows, Whites
-  and Blacks; Temperature, Tint, Vibrance and Saturation. Drag a slider,
+- **Adjust:** the histogram (click **Histogram** to fold it away) with
+  three handles under it: the black point, the midtones and the white
+  point. They move the Blacks, Exposure and Whites sliders; double-click a
+  handle to reset it. Then Exposure (in stops), Contrast, Highlights,
+  Shadows, Whites and Blacks, with **Auto Light** above them; Temperature,
+  Tint, Vibrance and Saturation, with **Auto Colour** above them; and
+  **Sharpen** under Detail. Auto only sets the sliders, so you see what it
+  changed, and **Ctrl+Z** takes it back. Drag a slider,
   click its value to type one, use the arrow keys (Shift for bigger
   steps), or double-click it to reset it. The mouse wheel changes a slider
   only when you are not scrolling the panel.
 - **Crop:** the whole photo is shown with the frame on it. Drag a corner
   or a side of the frame to resize it, or drag inside it to move it; the
   frame always stays on the photo. Aspect ratios (Free, Original, 1:1,
-  4:3, 3:2, 16:9, 5:4) in landscape or portrait. **Angle** straightens the
+  4:3, 3:2, 16:9, 5:4) in landscape or portrait, or **Custom** with your
+  own width and height. **Angle** straightens the
   photo by up to 45° in 0.1° steps: the photo turns under the frame, which
-  becomes only as much smaller as needed. Rotate and flip. **Apply Crop**,
+  becomes only as much smaller as needed. **Rotate Left**, **Rotate
+  Right**, **Mirror** and **Upside Down**. **Apply Crop**,
   **Enter** or a double-click in the frame crops the photo; **Esc** undoes
   what you changed since you opened the crop tool (and leaves the editor
   if you opened it with **C** only to crop).
@@ -271,8 +279,7 @@ right shows the chosen tool:
 
 Full screen works while editing too and keeps the editing controls.
 Rotating while editing turns the edit. Hold **Compare** or **\** to see
-the original photo; a short click on Compare keeps the original shown
-until you click it again. Moving to another photo keeps the editor open; if the photo has
+the original photo. Moving to another photo keeps the editor open; if the photo has
 unsaved changes, the save window asks first.
 
 **Ctrl+S** (or **Save…**) opens the save window; so does **Cancel** or

@@ -11,6 +11,7 @@
 #include <QColorSpace>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QImageReader>
 #include <QImageWriter>
 #include <QStandardPaths>
@@ -127,12 +128,19 @@ void PaneroImageRotateTest::jpegTurnsLosslessly()
     QTemporaryDir directory;
     const QString path = directory.filePath(QStringLiteral("photo.jpg"));
     QVERIFY(pattern(QSize(64, 48)).save(path, "JPEG", 92));
+    const QDateTime taken(QDate(2023, 5, 6), QTime(7, 8, 9));
+    {
+        QFile dated(path);
+        QVERIFY(dated.open(QIODevice::ReadOnly) && dated.setFileTime(taken, QFileDevice::FileModificationTime));
+    }
     const QImage original = stored(path);
     auto source = PaneroImageSave::inspect(path, false);
     QVERIFY2(source.rotateInPlace, qPrintable(source.rotateReason));
 
     auto result = PaneroImageRotate::rotate(source, 1);
     QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    // The file date stays, one second later (D-041).
+    QCOMPARE(QFileInfo(path).lastModified(), taken.addSecs(1));
     QCOMPARE(result.applied, PaneroImageRotate::Applied::Pixels);
     QCOMPARE(QImageReader(path).size(), QSize(48, 64)); // the stored pixels turned
     QCOMPARE(PaneroImageMetadata::orientation(path), 1);

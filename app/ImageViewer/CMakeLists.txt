@@ -55,6 +55,12 @@ install(FILES io.github.norbcraft.panero.imageviewer.desktop DESTINATION ${KDE_I
 install(FILES ../icons/panero/panero-image-viewer.svg
     DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps
     RENAME io.github.norbcraft.panero.imageviewer.svg)
+# Raster sizes as for Panero's icon (dev/scripts/render-icons.sh).
+foreach(size 16 22 24 32 48 64 128 256)
+    install(FILES ../icons/panero/${size}-apps-io.github.norbcraft.panero.imageviewer.png
+        DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/${size}x${size}/apps
+        RENAME io.github.norbcraft.panero.imageviewer.png)
+endforeach()
 
 if(BUILD_TESTING)
     add_executable(imageviewer-harness harness/main.cpp harness/fixtures.cpp harness/bench.cpp)

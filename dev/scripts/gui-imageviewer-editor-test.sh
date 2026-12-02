@@ -201,6 +201,7 @@ frame=$(grep 'ui: crop frame' "$profile/app.log" | tail -1 | awk '{print $(NF-3)
 read -r fx fy fw fh <<<"$frame"
 (( fw > 40 && fh > 40 ))
 import -window "$viewer" "$shots/imageviewer-crop-tool.png"
+renders=$(grep -c 'ui: edit preview shown' "$profile/app.log")
 xdotool mousemove --window "$viewer" $((fx + 1)) $((fy + 1)) mousedown 1
 for step in 1 2 3 4 5 6; do
     xdotool mousemove --window "$viewer" $((fx + 1 + step * fw / 16)) $((fy + 1 + step * fh / 16))
@@ -210,6 +211,8 @@ sleep .2
 import -window "$viewer" "$shots/imageviewer-crop-drag.png"
 xdotool mouseup 1
 sleep .3
+# Moving the frame (like the angle) only redraws: no new rendering (C2).
+(( $(grep -c 'ui: edit preview shown' "$profile/app.log") == renders ))
 key Return
 wait_log 'ui: crop applied'
 applied=$(grep 'ui: crop applied' "$profile/app.log" | tail -1 | awk '{print $NF}')
@@ -221,7 +224,7 @@ sleep .3
 key Escape
 wait_log 'ui: crop cancelled'
 [[ "$(grep 'ui: crop cancelled' "$profile/app.log" | tail -1 | awk '{print $NF}')" == "$applied" ]]
-echo "PASS  The crop frame's corner drags, Enter applies ($applied) and Esc cancels only the tool's changes"
+echo "PASS  The crop frame's corner drags without new rendering, Enter applies ($applied) and Esc cancels only the tool's changes"
 key ctrl+z Escape
 
 xdotool windowfocus "$viewer"

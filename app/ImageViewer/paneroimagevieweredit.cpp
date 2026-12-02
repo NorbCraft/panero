@@ -303,15 +303,15 @@ void PaneroImageViewer::setupEditor()
         button->setToolButtonStyle(style);
         return button;
     };
-    // Compare (owner, V4 test: "Before" was unclear): hold to see the
-    // original, or click once to keep it shown; a label on the photo says so.
+    // Compare (owner, V4 test: "Before" was unclear): the original shows
+    // while the button is held (D-041), with a label on the photo.
     m_beforeButton = new QToolButton(this);
     m_beforeButton->setText(i18n("Compare"));
     m_beforeButton->setIcon(QIcon::fromTheme(QStringLiteral("view-split-left-right"), QIcon::fromTheme(QStringLiteral("document-compare"))));
     m_beforeButton->setIconSize(QSize(20, 20));
     m_beforeButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_beforeButton->setAutoRaise(true);
-    m_beforeButton->setToolTip(i18n("Hold, or click, to compare with the original photo (\\)"));
+    m_beforeButton->setToolTip(i18n("Hold to see the original photo (\\)"));
     auto *save = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, this);
     save->setDefaultAction(m_saveEdit);
     save->setIconSize(QSize(20, 20));
@@ -399,29 +399,8 @@ void PaneroImageViewer::setupEditor()
     connect(m_editor, &PaneroEditorPanel::changed, this, &PaneroImageViewer::refreshEditor);
     connect(m_canvas, &PaneroImageCanvas::cropMoved, m_editor, &PaneroEditorPanel::setCrop);
     connect(m_canvas, &PaneroImageCanvas::cropApplied, m_editor, &PaneroEditorPanel::applyCrop);
-    connect(m_beforeButton, &QToolButton::pressed, this, [this]() {
-        if (m_beforeLatched) {
-            // The click that ends a kept comparison.
-            m_beforeIgnoreRelease = true;
-            setBefore(false);
-            return;
-        }
-        m_beforePressed.start();
-        setBefore(true);
-    });
-    connect(m_beforeButton, &QToolButton::released, this, [this]() {
-        if (m_beforeIgnoreRelease) {
-            m_beforeIgnoreRelease = false;
-            return;
-        }
-        if (m_beforePressed.isValid() && m_beforePressed.elapsed() < 350) {
-            setBefore(true);
-            m_beforeLatched = true;
-            showBeforeBadge(true);
-        } else {
-            setBefore(false);
-        }
-    });
+    connect(m_beforeButton, &QToolButton::pressed, this, [this]() { setBefore(true); });
+    connect(m_beforeButton, &QToolButton::released, this, [this]() { setBefore(false); });
     m_beforeButton->installEventFilter(this);
     connect(m_undoEdit, &QAction::triggered, m_editor, &PaneroEditorPanel::undo);
     connect(m_redoEdit, &QAction::triggered, m_editor, &PaneroEditorPanel::redo);
@@ -476,10 +455,9 @@ void PaneroImageViewer::setupEditor()
         if (rendered.isNull())
             return;
         const auto &recipe = preview.recipe;
-        // The crop tool shows the whole straightened photo.
-        const QSize logicalSize = preview.crop
-            ? PaneroImageOps::canvasArea(PaneroImageOps::orientedSize(m_originalSize, recipe), recipe.straighten).size()
-            : PaneroImageOps::outputSize(m_originalSize, recipe);
+        // The crop tool shows the whole turned photo, level.
+        const QSize logicalSize = preview.crop ? PaneroImageOps::orientedSize(m_originalSize, recipe)
+                                               : PaneroImageOps::outputSize(m_originalSize, recipe);
         m_editedPreview = rendered;
         if (!m_before) {
             if (m_editing)
@@ -488,6 +466,15 @@ void PaneroImageViewer::setupEditor()
                 m_canvas->replaceFrame(rendered);
             else
                 m_canvas->setImage(rendered, logicalSize);
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                qInfo("ui: edit preview shown %s", preview.crop ? "level for the crop tool" : "edited");
+            m_haveShown = true;
+            m_shownRecipe = recipe;
+            m_shownCrop = preview.crop;
+            m_shownLimit = preview.limit;
+            m_shownBase = preview.baseKey;
+            if (m_editing)
+                updateCropFrame();
         }
         m_editDisplaySize = logicalSize;
     });
@@ -550,6 +537,10 @@ void PaneroImageViewer::beginEdit(bool crop)
         m_cropOnly = crop;
         m_editor->start(m_originalSize, m_editSource.sidecar);
         m_editor->setHistogramImage(m_baseImage);
+        // Auto measures a small copy; the photo's proportions are kept.
+        m_editor->setAutoSource(m_baseImage.width() > 512 || m_baseImage.height() > 512
+                                    ? m_baseImage.scaled(512, 512, Qt::KeepAspectRatio, Qt::FastTransformation)
+                                    : m_baseImage);
         m_editing = true;
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
             qInfo("ui: image edit started");
@@ -581,6 +572,8 @@ void PaneroImageViewer::endEdit()
     m_pasteEdit->setEnabled(false);
     m_editDisplaySize = QSize();
     m_before = false;
+    m_haveShown = false;
+    m_shownCrop = false;
     ++m_previewRevision;
     m_editorDock->hide();
     m_editBar->hide();
@@ -647,13 +640,13 @@ bool PaneroImageViewer::editorKeyEvent(QEvent *event)
 
 void PaneroImageViewer::setBefore(bool before)
 {
-    if (!before)
-        m_beforeLatched = false;
     if (!m_editing || m_before == before)
         return;
     m_before = before;
     showBeforeBadge(before);
     if (before) {
+        m_haveShown = false;
+        m_shownCrop = false;
         m_canvas->setCropFrame({});
         m_canvas->setFitMargin(0);
         m_canvas->setImage(m_baseImage, m_originalSize);
@@ -677,7 +670,7 @@ void PaneroImageViewer::showBeforeBadge(bool shown)
         m_beforeBadge->setStyleSheet(QStringLiteral("QLabel { background: rgba(0, 0, 0, 175); color: white; border-radius: 13px;"
                                                     " padding: 5px 14px; }"));
     }
-    m_beforeBadge->setText(m_beforeLatched ? i18n("Original photo · click Compare to see your edits") : i18n("Original photo"));
+    m_beforeBadge->setText(i18n("Original photo"));
     m_beforeBadge->adjustSize();
     m_beforeBadge->move((m_canvas->width() - m_beforeBadge->width()) / 2, 14);
     m_beforeBadge->show();
@@ -700,19 +693,7 @@ void PaneroImageViewer::refreshEditor()
     const auto recipe = m_editor->recipe();
     const auto geometry = PaneroImageOps::orientedSize(m_originalSize, recipe);
     const auto pixels = PaneroImageOps::outputSize(m_originalSize, recipe);
-    const bool crop = m_editor->showingCrop() && !m_before && !m_saving;
-    PaneroCropFrame frame;
-    if (crop) {
-        frame.crop = recipe.crop;
-        frame.oriented = geometry;
-        frame.straighten = recipe.straighten;
-        frame.ratio = m_editor->ratio();
-        frame.grid = m_editor->grid();
-        frame.fineGrid = m_editor->straightening();
-    }
-    // The crop tool leaves room around the photo for the handles (8.2).
-    m_canvas->setFitMargin(crop ? 40 : 0);
-    m_canvas->setCropFrame(frame);
+    updateCropFrame();
     m_pasteEdit->setEnabled(!m_saving && m_previousEditSize.isValid());
     m_undoEdit->setEnabled(!m_saving && m_editor->canUndo());
     m_redoEdit->setEnabled(!m_saving && m_editor->canRedo());
@@ -723,17 +704,57 @@ void PaneroImageViewer::refreshEditor()
     startPreview();
 }
 
+void PaneroImageViewer::updateCropFrame()
+{
+    // The frame waits for the level photo the crop tool draws turned, so the
+    // cropped photo is never shown as if it were the whole one.
+    const auto &recipe = m_editor->recipe();
+    const bool crop = m_editing && m_editor->showingCrop() && !m_before && !m_saving && m_shownCrop;
+    PaneroCropFrame frame;
+    if (crop) {
+        frame.crop = recipe.crop;
+        frame.oriented = PaneroImageOps::orientedSize(m_originalSize, recipe);
+        frame.straighten = recipe.straighten;
+        frame.ratio = m_editor->ratio();
+        frame.grid = m_editor->grid();
+        frame.fineGrid = m_editor->straightening();
+    }
+    // The crop tool leaves room around the photo for the handles (8.2).
+    m_canvas->setFitMargin(crop ? 40 : 0);
+    m_canvas->setCropFrame(frame);
+}
+
+PaneroEditRecipe PaneroImageViewer::previewRecipe(bool crop) const
+{
+    auto recipe = m_editing ? m_editor->recipe() : m_editSource.sidecar;
+    if (crop) {
+        // The crop tool shows the whole turned photo, level; the canvas
+        // straightens it and draws the frame.
+        recipe.straighten = 0;
+        recipe.crop = QRectF(0, 0, 1, 1);
+        recipe.resizeWidth = 0;
+    }
+    return recipe;
+}
+
 void PaneroImageViewer::startPreview()
 {
     if (m_previewRunning || m_baseImage.isNull() || (!m_editing && !m_editSource.hasSidecar))
         return;
-    m_previewRunning = true;
-    m_renderingRevision = m_previewRevision;
     const auto image = m_baseImage;
-    const auto recipe = m_editing ? m_editor->recipe() : m_editSource.sidecar;
     const bool crop = m_editing && m_editor->showingCrop();
+    const auto recipe = previewRecipe(crop);
     // Rendered at the photo area's size in device pixels (H4), at most 4096.
     const QSize limit = previewBounds().boundedTo(QSize(4096, 4096));
+    // Nothing to render when the photo shown is already this one (moving
+    // the crop frame or the angle).
+    if (m_haveShown && m_shownRecipe == recipe && m_shownCrop == crop && m_shownLimit == limit
+        && m_shownBase == image.cacheKey()) {
+        updateCropFrame();
+        return;
+    }
+    m_previewRunning = true;
+    m_renderingRevision = m_previewRevision;
     // A tone change reuses the turned, cropped and scaled photo (C2).
     PaneroEditPreview reuse;
     if (!m_previewCache.geometry.isNull() && m_previewCache.baseKey == image.cacheKey() && m_previewCache.crop == crop
@@ -760,6 +781,7 @@ void PaneroImageViewer::startPreview()
         }
         preview.image = preview.geometry;
         PaneroImageOps::applyTone(preview.image, recipe.tone);
+        PaneroImageOps::applySharpen(preview.image, recipe.sharpen);
         return preview;
     }));
 }

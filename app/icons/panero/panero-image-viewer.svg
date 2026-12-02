@@ -3,23 +3,16 @@
   SPDX-FileCopyrightText: 2026 Panero contributors
   SPDX-License-Identifier: GPL-2.0-or-later
 
-  Panero Image Viewer: the Panero icon's shape in the viewer's teal with a
-  photo on top (owner, 2026-12-02). See dev/ICON-PROVENANCE.md.
+  Panero Image Viewer: the Panero icon's shape in teal, one front without
+  the split, and a photo on top (owner, 2026-12-02, D-041).
+  Plain paths only (no clip paths or masks): Qt's SVG renderer, which draws
+  window icons, ignores them.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <title>Panero Image Viewer</title>
-  <defs>
-    <clipPath id="backLeft"><rect width="128.0" height="256"/></clipPath>
-    <clipPath id="backRight"><rect x="128.0" width="128.0" height="256"/></clipPath>
-  </defs>
-  <!-- the drawing fills about 86 %% of the icon like other application icons -->
   <g transform="translate(128 128) scale(1.15) translate(-128 -125)">
-  <!-- folder back with tab, one flat colour per side -->
-  <path clip-path="url(#backLeft)" fill="#086273" d="M44 44H86.5A10 10 0 0 1 94.6 48.1L102.4 59A12 12 0 0 0 112.2 64H212A12 12 0 0 1 224 76V194A12 12 0 0 1 212 206H44A12 12 0 0 1 32 194V56A12 12 0 0 1 44 44Z"/>
-  <path clip-path="url(#backRight)" fill="#26a493" d="M44 44H86.5A10 10 0 0 1 94.6 48.1L102.4 59A12 12 0 0 0 112.2 64H212A12 12 0 0 1 224 76V194A12 12 0 0 1 212 206H44A12 12 0 0 1 32 194V56A12 12 0 0 1 44 44Z"/>
-  <!-- twin front panels; the gap between them shows the split -->
-  <path fill="#087f93" d="M44 76H126.5V206H44A12 12 0 0 1 32 194V88A12 12 0 0 1 44 76Z"/>
-  <path fill="#44dfb9" d="M129.5 76H212A12 12 0 0 1 224 88V194A12 12 0 0 1 212 206H129.5Z"/>
+    <path fill="#086273" d="M44 44H86.5A10 10 0 0 1 94.6 48.1L102.4 59A12 12 0 0 0 112.2 64H212A12 12 0 0 1 224 76V194A12 12 0 0 1 212 206H44A12 12 0 0 1 32 194V56A12 12 0 0 1 44 44Z"/>
+    <path fill="#1aa79b" d="M44 76H212A12 12 0 0 1 224 88V194A12 12 0 0 1 212 206H44A12 12 0 0 1 32 194V88A12 12 0 0 1 44 76Z"/>
   </g>
   <!-- the photo -->
   <g transform="translate(250 240) scale(1.17) translate(-250 -240)">

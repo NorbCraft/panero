@@ -10,10 +10,13 @@
 #include "paneroeditrecipe.h"
 #include "paneroeditsession.h"
 
+#include <QFutureWatcher>
 #include <QWidget>
 
 class QCheckBox;
 class QComboBox;
+class QHBoxLayout;
+class QToolButton;
 class QDoubleSpinBox;
 class QLabel;
 class QSpinBox;
@@ -71,6 +74,8 @@ public:
     void flip(bool horizontal);
     void setCrop(const QRectF &crop, bool committed);
     void setHistogramImage(const QImage &image);
+    /// A smaller copy of the photo, for Auto Light and Auto Colour.
+    void setAutoSource(const QImage &image);
 
 Q_SIGNALS:
     void changed();
@@ -88,6 +93,8 @@ private:
     void chooseRatio(int chip);
     void applyResize(double width, double height, bool fromHeight);
     void applyScale(double percent);
+    QHBoxLayout *autoRow(const QString &title, const QString &name, const QString &tip, bool colour, QWidget *page);
+    void runAuto(bool colour);
     QSize cropSize() const;
     QSize orientedSize() const;
 
@@ -117,6 +124,13 @@ private:
     QDoubleSpinBox *m_width;
     QDoubleSpinBox *m_height;
     QDoubleSpinBox *m_scale;
+    PaneroSlider *m_sharpen;
+    QWidget *m_customRow;
+    QSpinBox *m_customWidth;
+    QSpinBox *m_customHeight;
+    QList<QToolButton *> m_autoButtons;
+    QImage m_autoSource;
+    QFutureWatcher<PaneroTone> m_autoWatcher;
     QList<QWidget *> m_sizeRows;
     QList<QWidget *> m_scaleRow;
     QComboBox *m_unit;

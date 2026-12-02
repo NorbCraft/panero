@@ -264,7 +264,10 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
     if (options.keepFileDate && source.modified.isValid()) {
         // Before the rename, so the file never shows today's date (S2).
         QFile dated(staged->fileName());
-        if (!dated.open(QIODevice::ReadOnly) || !dated.setFileTime(source.modified, QFileDevice::FileModificationTime)) {
+        // Replacing keeps the date one second later, so thumbnail caches and
+        // backup tools still see that the file changed (D-041).
+        const QDateTime date = options.replace ? source.modified.addSecs(1) : source.modified;
+        if (!dated.open(QIODevice::ReadOnly) || !dated.setFileTime(date, QFileDevice::FileModificationTime)) {
             result.error = i18n("The original file date could not be kept.");
             return result;
         }

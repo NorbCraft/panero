@@ -14,6 +14,8 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QMouseEvent>
+#include <QtConcurrentRun>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QLabel>
@@ -28,17 +30,25 @@
 #include <QVBoxLayout>
 
 #include <cmath>
+#include <functional>
 
-/// The photo's brightness distribution (the interactive zones follow in V5).
+/// The photo's brightness distribution with three handles under it (owner,
+/// D-041 H1): the black point, the midtones and the white point. They move
+/// the Blacks, Exposure and Whites sliders, so handles and sliders agree.
 class PaneroHistogram : public QWidget
 {
 public:
+    std::function<void(const PaneroTone &, bool)> edited;
+
     explicit PaneroHistogram(QWidget *parent)
         : QWidget(parent)
     {
-        setMinimumHeight(104);
+        setMinimumHeight(122);
+        setMouseTracking(true);
         setAccessibleName(i18n("Histogram"));
-        setToolTip(i18n("How many pixels of the edited photo have each brightness, from black on the left to white on the right."));
+        setToolTip(i18n("How many pixels of the edited photo have each brightness, from black on the left to white on the right. "
+                        "Drag the handles below it: black point (Blacks), midtones (Exposure) and white point (Whites); "
+                        "double-click a handle to reset it."));
     }
     void setImage(const QImage &image)
     {
@@ -53,25 +63,125 @@ public:
         }
         update();
     }
+    void setTone(const PaneroTone &tone)
+    {
+        m_tone = tone;
+        update();
+    }
 
 protected:
+    enum Handle { None = -1, Black, Middle, White };
+
+    QRectF graph() const
+    {
+        return QRectF(rect()).adjusted(0.5, 0.5, -0.5, -18.5);
+    }
+    QRectF track() const
+    {
+        const QRectF g = graph();
+        return QRectF(g.left() + 6, g.bottom() + 3, g.width() - 12, 14);
+    }
+    /// Where each handle sits, 0…1 along the track.
+    double position(int handle) const
+    {
+        switch (handle) {
+        case Black:
+            return qBound(0.0, -m_tone.blacks / 100.0, 1.0) * 0.25;
+        case Middle:
+            return qBound(0.25, 0.5 - m_tone.exposure / 200.0 * 0.25, 0.75);
+        default:
+            return 1 - qBound(0.0, m_tone.whites / 100.0, 1.0) * 0.25;
+        }
+    }
+    PaneroTone toneAt(int handle, double fraction) const
+    {
+        PaneroTone tone = m_tone;
+        if (handle == Black)
+            tone.blacks = -qRound(qBound(0.0, fraction, 0.25) / 0.25 * 100);
+        else if (handle == Middle)
+            tone.exposure = qRound((0.5 - qBound(0.25, fraction, 0.75)) / 0.25 * 200);
+        else
+            tone.whites = qRound(qBound(0.0, 1 - fraction, 0.25) / 0.25 * 100);
+        return tone;
+    }
+    int handleAt(const QPointF &point) const
+    {
+        const QRectF t = track();
+        if (point.y() < t.top() - 6)
+            return None;
+        int best = None;
+        double distance = 10;
+        for (int handle : {Black, Middle, White}) {
+            const double d = qAbs(point.x() - (t.left() + position(handle) * t.width()));
+            if (d < distance) {
+                distance = d;
+                best = handle;
+            }
+        }
+        return best;
+    }
+    double fractionAt(const QPointF &point) const
+    {
+        const QRectF t = track();
+        return (point.x() - t.left()) / qMax(1.0, t.width());
+    }
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        m_drag = handleAt(event->localPos());
+    }
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        if (m_drag == None) {
+            if (handleAt(event->localPos()) != None)
+                setCursor(Qt::SizeHorCursor);
+            else
+                unsetCursor();
+            return;
+        }
+        m_tone = toneAt(m_drag, fractionAt(event->localPos()));
+        update();
+        if (edited)
+            edited(m_tone, false);
+    }
+    void mouseReleaseEvent(QMouseEvent *) override
+    {
+        if (m_drag != None && edited)
+            edited(m_tone, true);
+        m_drag = None;
+    }
+    void mouseDoubleClickEvent(QMouseEvent *event) override
+    {
+        const int handle = handleAt(event->localPos());
+        if (handle == None)
+            return;
+        if (handle == Black)
+            m_tone.blacks = 0;
+        else if (handle == Middle)
+            m_tone.exposure = 0;
+        else
+            m_tone.whites = 0;
+        m_drag = None;
+        update();
+        if (edited)
+            edited(m_tone, true);
+    }
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
-        const QRectF graph = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        const QRectF frameRect = graph();
         QColor frame = palette().color(QPalette::WindowText);
         frame.setAlpha(40);
         QColor back = palette().color(QPalette::WindowText);
         back.setAlpha(12);
         painter.setPen(QPen(frame, 1));
         painter.setBrush(back);
-        painter.drawRoundedRect(graph, 6, 6);
+        painter.drawRoundedRect(frameRect, 6, 6);
         int peak = 1;
         for (int value : qAsConst(m_bins))
             peak = qMax(peak, value);
         QPainterPath area;
-        const QRectF inner = graph.adjusted(4, 6, -4, -2);
+        const QRectF inner = frameRect.adjusted(4, 6, -4, -2);
         area.moveTo(inner.bottomLeft());
         for (int i = 0; i < m_bins.size(); ++i) {
             const double x = inner.left() + inner.width() * i / (m_bins.size() - 1);
@@ -84,10 +194,29 @@ protected:
         painter.setPen(Qt::NoPen);
         painter.setBrush(fill);
         painter.drawPath(area);
+        // The handles: triangles pointing up at the histogram.
+        const QRectF t = track();
+        QColor line = palette().color(QPalette::WindowText);
+        line.setAlpha(60);
+        painter.setPen(QPen(line, 1));
+        painter.drawLine(QPointF(t.left(), t.top() + 1), QPointF(t.right(), t.top() + 1));
+        const QColor fills[3] = {QColor(24, 24, 26), QColor(128, 128, 128), QColor(250, 250, 248)};
+        QColor outline = palette().color(QPalette::WindowText);
+        outline.setAlpha(170);
+        for (int handle : {Black, Middle, White}) {
+            const double x = t.left() + position(handle) * t.width();
+            QPolygonF triangle;
+            triangle << QPointF(x, t.top() + 1) << QPointF(x - 6, t.bottom()) << QPointF(x + 6, t.bottom());
+            painter.setPen(QPen(outline, 1));
+            painter.setBrush(fills[handle]);
+            painter.drawPolygon(triangle);
+        }
     }
 
 private:
     QVector<int> m_bins;
+    PaneroTone m_tone;
+    int m_drag = None;
 };
 
 namespace
@@ -110,17 +239,6 @@ QVBoxLayout *pageLayout(QWidget *page)
     layout->setContentsMargins(14, 4, 14, 14);
     layout->setSpacing(6);
     return layout;
-}
-
-QToolButton *iconButton(const QString &icon, const QString &tip, QWidget *parent)
-{
-    auto *button = new QToolButton(parent);
-    button->setIcon(QIcon::fromTheme(icon));
-    button->setIconSize(QSize(20, 20));
-    button->setAutoRaise(true);
-    button->setToolTip(tip);
-    button->setAccessibleName(tip);
-    return button;
 }
 
 enum Unit { Pixels, Percent, Centimetres, Millimetres, Inches };
@@ -175,6 +293,11 @@ QWidget *PaneroEditorPanel::createAdjustPage()
     layout->addLayout(topRow);
     m_histogram = new PaneroHistogram(page);
     layout->addWidget(m_histogram);
+    m_histogram->edited = [this](const PaneroTone &tone, bool committed) {
+        auto recipe = m_session->recipe();
+        recipe.tone = tone;
+        change(recipe, committed);
+    };
     auto showHistogram = [this, histogramToggle](bool shown) {
         histogramToggle->setArrowType(shown ? Qt::DownArrow : Qt::RightArrow);
         m_histogram->setVisible(shown);
@@ -194,7 +317,9 @@ QWidget *PaneroEditorPanel::createAdjustPage()
         change(recipe);
     });
 
-    layout->addWidget(paneroSectionTitle(i18n("Light"), page));
+    layout->addLayout(autoRow(i18n("Light"), i18n("Auto Light"),
+                              i18n("Set Exposure, Highlights, Shadows, Whites and Blacks for this photo. "
+                                   "The sliders show what changed; Undo takes it back."), false, page));
     auto *exposure = addToneSlider(layout, i18n("Exposure"), &PaneroTone::exposure, -400, 400);
     exposure->setSteps(5, 50);
     exposure->setFormat(2);
@@ -207,15 +332,80 @@ QWidget *PaneroEditorPanel::createAdjustPage()
     addToneSlider(layout, i18n("Blacks"), &PaneroTone::blacks)->setToolTip(i18n("The black point: lower makes the darkest parts deeper."));
 
     // White balance is expanded by default; Warmth is now Temperature (D-036).
-    layout->addWidget(paneroSectionTitle(i18n("Colour"), page));
+    layout->addLayout(autoRow(i18n("Colour"), i18n("Auto Colour"),
+                              i18n("Set Temperature and Tint so the photo's grey parts look neutral, with a little Vibrance "
+                                   "for muted photos. Undo takes it back."), true, page));
     addToneSlider(layout, i18n("Temperature"), &PaneroTone::temperature)
         ->setGradient({QColor(58, 120, 230), QColor(200, 200, 200), QColor(240, 170, 40)});
     addToneSlider(layout, i18n("Tint"), &PaneroTone::tint)->setGradient({QColor(60, 175, 80), QColor(200, 200, 200), QColor(200, 70, 200)});
     addToneSlider(layout, i18n("Vibrance"), &PaneroTone::vibrance)->setToolTip(i18n("Strengthens muted colours more than strong ones."));
     addToneSlider(layout, i18n("Saturation"), &PaneroTone::saturation)
         ->setGradient({QColor(140, 140, 140), QColor(170, 150, 140), QColor(232, 88, 52)});
+
+    layout->addWidget(paneroSectionTitle(i18n("Detail"), page));
+    m_sharpen = new PaneroSlider(i18n("Sharpen"), 0, 100, page);
+    m_sharpen->setToolTip(i18n("Crisper edges and fine detail in the saved photo. Judge it at 100% zoom."));
+    layout->addWidget(m_sharpen);
+    connect(m_sharpen, &PaneroSlider::valueChanged, this, [this](int value, bool committed) {
+        if (m_updating)
+            return;
+        auto recipe = m_session->recipe();
+        recipe.sharpen = value;
+        change(recipe, committed);
+    });
+    connect(&m_autoWatcher, &QFutureWatcher<PaneroTone>::finished, this, [this]() {
+        for (auto *button : qAsConst(m_autoButtons))
+            button->setEnabled(true);
+        auto recipe = m_session->recipe();
+        recipe.tone = m_autoWatcher.result();
+        change(recipe);
+    });
     layout->addStretch();
     return page;
+}
+
+QHBoxLayout *PaneroEditorPanel::autoRow(const QString &title, const QString &name, const QString &tip, bool colour, QWidget *page)
+{
+    auto *row = new QHBoxLayout;
+    row->addWidget(paneroSectionTitle(title, page));
+    row->addStretch();
+    auto *button = new QToolButton(page);
+    button->setText(name);
+    button->setIcon(QIcon::fromTheme(QStringLiteral("tools-wizard"), QIcon::fromTheme(QStringLiteral("games-config-tiles"))));
+    button->setIconSize(QSize(16, 16));
+    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    button->setAutoRaise(true);
+    button->setToolTip(tip);
+    row->addWidget(button);
+    m_autoButtons.append(button);
+    connect(button, &QToolButton::clicked, this, [this, colour]() { runAuto(colour); });
+    return row;
+}
+
+void PaneroEditorPanel::setAutoSource(const QImage &image)
+{
+    m_autoSource = image;
+}
+
+void PaneroEditorPanel::runAuto(bool colour)
+{
+    if (m_autoWatcher.isRunning() || m_autoSource.isNull())
+        return;
+    for (auto *button : qAsConst(m_autoButtons))
+        button->setEnabled(false);
+    // The cropped, turned photo without tone; measured off the GUI thread.
+    auto recipe = m_session->recipe();
+    const QImage source = m_autoSource;
+    const PaneroTone tone = recipe.tone;
+    recipe.tone = PaneroTone();
+    recipe.resizeWidth = 0;
+    recipe.sharpen = 0;
+    // The auto source is a smaller copy of the photo, so the crop is fitted to it.
+    recipe.crop = PaneroImageOps::fitInside(PaneroImageOps::orientedSize(source.size(), recipe), recipe.straighten, recipe.crop);
+    m_autoWatcher.setFuture(QtConcurrent::run([source, recipe, tone, colour]() {
+        const QImage cropped = PaneroImageOps::geometry(source, recipe, false, QSize(256, 256));
+        return colour ? PaneroImageOps::autoColour(cropped, tone) : PaneroImageOps::autoLight(cropped, tone);
+    }));
 }
 
 PaneroSlider *PaneroEditorPanel::addToneSlider(QVBoxLayout *layout, const QString &name, int PaneroTone::*field, int minimum, int maximum)
@@ -241,8 +431,9 @@ QWidget *PaneroEditorPanel::createCropPage()
     auto *chips = new QGridLayout;
     chips->setSpacing(6);
     const QStringList names{i18n("Free"), i18n("Original"), QStringLiteral("1:1"), QStringLiteral("4:3"), QStringLiteral("3:2"),
-                            QStringLiteral("16:9"), QStringLiteral("5:4")};
-    m_ratios = {0, -1, 1, 4.0 / 3, 3.0 / 2, 16.0 / 9, 5.0 / 4};
+                            QStringLiteral("16:9"), QStringLiteral("5:4"), i18n("Custom")};
+    // −2 is Custom: the ratio typed below the chips (owner, 0.3.0~dev.3).
+    m_ratios = {0, -1, 1, 4.0 / 3, 3.0 / 2, 16.0 / 9, 5.0 / 4, -2};
     for (int i = 0; i < names.size(); ++i) {
         auto *chip = new PaneroChip(names.at(i), page);
         chip->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -251,6 +442,29 @@ QWidget *PaneroEditorPanel::createCropPage()
         connect(chip, &QToolButton::clicked, this, [this, i]() { chooseRatio(i); });
     }
     layout->addLayout(chips);
+    m_customRow = new QWidget(page);
+    auto *custom = new QHBoxLayout(m_customRow);
+    custom->setContentsMargins(0, 0, 0, 0);
+    m_customWidth = new QSpinBox(m_customRow);
+    m_customHeight = new QSpinBox(m_customRow);
+    for (auto *spin : {m_customWidth, m_customHeight}) {
+        spin->setRange(1, 1000);
+        spin->setKeyboardTracking(false);
+        connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this]() {
+            if (!m_updating && m_ratioChip == m_ratios.indexOf(-2))
+                chooseRatio(m_ratioChip);
+        });
+    }
+    m_customWidth->setValue(5);
+    m_customHeight->setValue(7);
+    m_customWidth->setAccessibleName(i18n("Custom ratio width"));
+    m_customHeight->setAccessibleName(i18n("Custom ratio height"));
+    custom->addWidget(new QLabel(i18n("Ratio:"), m_customRow));
+    custom->addWidget(m_customWidth, 1);
+    custom->addWidget(new QLabel(QStringLiteral(":"), m_customRow));
+    custom->addWidget(m_customHeight, 1);
+    m_customRow->hide();
+    layout->addWidget(m_customRow);
     // Landscape or portrait for the chosen ratio.
     m_orientation = new PaneroSegmented(page);
     m_orientation->addOption(i18n("Landscape"));
@@ -283,15 +497,29 @@ QWidget *PaneroEditorPanel::createCropPage()
         m_changingAngle = false;
     });
 
+    // Labelled buttons: the icons alone were unclear (owner, 0.3.0~dev.3).
     layout->addWidget(paneroSectionTitle(i18n("Rotate and flip"), page));
-    auto *turns = new QHBoxLayout;
-    auto *left = iconButton(QStringLiteral("object-rotate-left"), i18n("Rotate left (Ctrl+L)"), page);
-    auto *right = iconButton(QStringLiteral("object-rotate-right"), i18n("Rotate right (Ctrl+R)"), page);
-    auto *flipH = iconButton(QStringLiteral("object-flip-horizontal"), i18n("Flip horizontally"), page);
-    auto *flipV = iconButton(QStringLiteral("object-flip-vertical"), i18n("Flip vertically"), page);
-    for (auto *button : {left, right, flipH, flipV})
-        turns->addWidget(button);
-    turns->addStretch();
+    auto *turns = new QGridLayout;
+    turns->setSpacing(4);
+    auto turnButton = [page](const QString &icon, const QString &text, const QString &tip) {
+        auto *button = new QToolButton(page);
+        button->setIcon(QIcon::fromTheme(icon));
+        button->setIconSize(QSize(18, 18));
+        button->setText(text);
+        button->setToolTip(tip);
+        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        button->setAutoRaise(true);
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        return button;
+    };
+    auto *left = turnButton(QStringLiteral("object-rotate-left"), i18n("Rotate Left"), i18n("Turn the photo a quarter to the left (Ctrl+L)"));
+    auto *right = turnButton(QStringLiteral("object-rotate-right"), i18n("Rotate Right"), i18n("Turn the photo a quarter to the right (Ctrl+R)"));
+    auto *flipH = turnButton(QStringLiteral("object-flip-horizontal"), i18n("Mirror"), i18n("Flip left and right"));
+    auto *flipV = turnButton(QStringLiteral("object-flip-vertical"), i18n("Upside Down"), i18n("Flip top and bottom"));
+    turns->addWidget(left, 0, 0);
+    turns->addWidget(right, 0, 1);
+    turns->addWidget(flipH, 1, 0);
+    turns->addWidget(flipV, 1, 1);
     layout->addLayout(turns);
     connect(left, &QToolButton::clicked, this, [this]() { rotate(-1); });
     connect(right, &QToolButton::clicked, this, [this]() { rotate(1); });
@@ -328,6 +556,7 @@ QWidget *PaneroEditorPanel::createCropPage()
         recipe.tone = m_session->recipe().tone;
         recipe.resizeWidth = m_session->recipe().resizeWidth;
         recipe.dpi = m_session->recipe().dpi;
+        recipe.sharpen = m_session->recipe().sharpen;
         m_ratioChip = 0;
         m_portrait = m_source.height() > m_source.width();
         change(recipe);
@@ -508,6 +737,9 @@ double PaneroEditorPanel::ratio() const
     double ratio = m_ratios.value(m_ratioChip);
     if (ratio == 0)
         return 0;
+    // Custom: as typed, width to height.
+    if (ratio < -1.5)
+        return double(m_customWidth->value()) / m_customHeight->value();
     if (ratio < 0) {
         const QSize photo = m_source;
         ratio = double(qMax(photo.width(), photo.height())) / qMax(1, qMin(photo.width(), photo.height()));
@@ -627,7 +859,11 @@ void PaneroEditorPanel::updateControls()
     for (int i = 0; i < m_ratioChips.size(); ++i)
         m_ratioChips.at(i)->setChecked(i == m_ratioChip);
     m_orientation->setCurrent(m_portrait ? 1 : 0);
-    m_orientation->setEnabled(m_ratioChip != 0 && m_ratios.value(m_ratioChip) != 1);
+    const double chosen = m_ratios.value(m_ratioChip);
+    m_orientation->setEnabled(m_ratioChip != 0 && chosen != 1 && chosen > -1.5);
+    m_customRow->setVisible(chosen < -1.5);
+    m_sharpen->setValue(recipe().sharpen);
+    m_histogram->setTone(recipe().tone);
     m_updating = false;
     if (!m_source.isEmpty()) {
         const QSize crop = cropSize();

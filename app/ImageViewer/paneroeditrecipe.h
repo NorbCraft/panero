@@ -46,6 +46,8 @@ struct PaneroEditRecipe {
     /// the crop's aspect ratio. 0 keeps the crop's own size.
     int resizeWidth = 0;
     int dpi = 0; ///< resolution written to the file; 0 keeps the photo's
+    /// Sharpen (V5): 0…100, an unsharp mask on the finished photo.
+    int sharpen = 0;
     bool operator==(const PaneroEditRecipe &other) const;
     /// True when only the tone differs (the geometry stage can be reused).
     bool sameGeometry(const PaneroEditRecipe &other) const;
@@ -84,6 +86,16 @@ QImage geometry(const QImage &image, const PaneroEditRecipe &recipe, bool showCr
                 const QSize &limit = QSize());
 /// Applies @p tone to an RGBA64 image in place, on all cores.
 void applyTone(QImage &image, const PaneroTone &tone);
+/// Sharpens an RGBA64 image in place (unsharp mask, radius about one
+/// pixel); @p amount 0…100.
+void applySharpen(QImage &image, int amount);
+/// Auto Light (V5): @p tone with Exposure, Highlights, Shadows, Whites and
+/// Blacks chosen for @p image (the cropped photo before tone); the other
+/// fields stay. Only sets the sliders, so every change can be seen and undone.
+PaneroTone autoLight(const QImage &image, const PaneroTone &tone);
+/// Auto Colour (V5): @p tone with Temperature and Tint that make the
+/// photo's mid-tones neutral on average, and some Vibrance for muted photos.
+PaneroTone autoColour(const QImage &image, const PaneroTone &tone);
 QImage apply(const QImage &image, const PaneroEditRecipe &recipe, bool showCropCanvas = false,
              const QSize &limit = QSize());
 }

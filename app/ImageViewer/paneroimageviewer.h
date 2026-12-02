@@ -140,6 +140,8 @@ private:
     bool editorKeyEvent(QEvent *event);
     void setBefore(bool before);
     void showBeforeBadge(bool shown);
+    void updateCropFrame();
+    PaneroEditRecipe previewRecipe(bool crop) const;
     void inspectSource();
     void refreshEditor();
     void startPreview();
@@ -237,10 +239,12 @@ private:
     /// Edit was opened for the crop tool (C, or a turn that needs Edit) and
     /// no other tool was used: Esc then also leaves Edit.
     bool m_cropOnly = false;
-    /// A short click on Compare keeps the original shown until the next click.
-    bool m_beforeLatched = false;
-    bool m_beforeIgnoreRelease = false;
-    QElapsedTimer m_beforePressed;
+    /// What the canvas shows of the edit (startPreview skips a render of the same).
+    bool m_haveShown = false;
+    bool m_shownCrop = false;
+    PaneroEditRecipe m_shownRecipe;
+    QSize m_shownLimit;
+    qint64 m_shownBase = 0;
     QLabel *m_beforeBadge = nullptr;
     bool m_haveSource = false;
     bool m_inspecting = false;

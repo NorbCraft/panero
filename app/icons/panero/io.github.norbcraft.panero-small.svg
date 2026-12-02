@@ -4,19 +4,13 @@
   SPDX-License-Identifier: GPL-2.0-or-later
 
   Simplified Panero icon for 16-24 px: wider split. See dev/ICON-PROVENANCE.md.
+  Plain paths only (no clip paths or masks): Qt's SVG renderer, which draws
+  window icons, ignores them.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <title>Panero (small)</title>
-  <defs>
-    <clipPath id="backLeft"><rect width="128.0" height="256"/></clipPath>
-    <clipPath id="backRight"><rect x="128.0" width="128.0" height="256"/></clipPath>
-  </defs>
-  <g>
-  <!-- folder back with tab, one flat colour per side -->
-  <path clip-path="url(#backLeft)" fill="#0f4fc8" d="M32 28H88A12 12 0 0 1 97.6 32.8L106 44H224A16 16 0 0 1 240 60V212A16 16 0 0 1 224 228H32A16 16 0 0 1 16 212V44A16 16 0 0 1 32 28Z"/>
-  <path clip-path="url(#backRight)" fill="#0d9fb2" d="M32 28H88A12 12 0 0 1 97.6 32.8L106 44H224A16 16 0 0 1 240 60V212A16 16 0 0 1 224 228H32A16 16 0 0 1 16 212V44A16 16 0 0 1 32 28Z"/>
-  <!-- twin front panels; the gap between them shows the split -->
+  <path fill="#0f4fc8" d="M32 28H88A12 12 0 0 1 97.6 32.8L106 44H118V228H32A16 16 0 0 1 16 212V44A16 16 0 0 1 32 28Z"/>
+  <path fill="#0d9fb2" d="M138 44H224A16 16 0 0 1 240 60V212A16 16 0 0 1 224 228H138Z"/>
   <path fill="#1468f5" d="M32 72H118V228H32A16 16 0 0 1 16 212V88A16 16 0 0 1 32 72Z"/>
   <path fill="#12c9cf" d="M138 72H224A16 16 0 0 1 240 88V212A16 16 0 0 1 224 228H138Z"/>
-  </g>
 </svg>

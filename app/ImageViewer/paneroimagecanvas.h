@@ -13,10 +13,13 @@
 #include <QRectF>
 
 class QBuffer;
+class QPainter;
 class QMovie;
 
 /// What the crop tool shows over the photo (dev/REVIEW-2026-12.md 8.2). The
-/// canvas then shows the whole straightened photo (PaneroImageOps::canvasArea).
+/// canvas's image is then the level turned photo (no straightening), which
+/// the canvas turns by @c straighten while drawing; the whole straightened
+/// photo fits the view (PaneroImageOps::canvasArea).
 struct PaneroCropFrame {
     QRectF crop; ///< in units of the turned photo (PaneroEditRecipe::crop)
     QSize oriented; ///< the turned photo in pixels
@@ -92,6 +95,7 @@ private:
     void zoomAt(double factor, const QPointF &position);
     void updateScrollBars();
     void stopMovie();
+    void paintCrop(QPainter &p);
     QRectF cropBox() const; ///< the crop frame on screen
     QPointF toCrop(const QPointF &position) const; ///< screen → crop units
     Qt::Edges cropHit(const QPointF &position, bool *inside) const;

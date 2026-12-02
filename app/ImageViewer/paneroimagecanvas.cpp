@@ -165,6 +165,12 @@ void PaneroImageCanvas::setActualSize()
 
 void PaneroImageCanvas::updateScrollBars()
 {
+    if (!m_frame.isEmpty()) {
+        // The crop tool always fits the turned photo.
+        horizontalScrollBar()->setRange(0, 0);
+        verticalScrollBar()->setRange(0, 0);
+        return;
+    }
     const double s = displayScale();
     const QSize shown(qRound(m_image.width() * s), qRound(m_image.height() * s));
     const QSize area = viewport()->size();
@@ -179,6 +185,15 @@ void PaneroImageCanvas::updateScrollBars()
 
 QRectF PaneroImageCanvas::imageRect() const
 {
+    if (!m_frame.isEmpty()) {
+        // The crop tool: the area of the turned photo, fitted with its margin.
+        const QSize content = PaneroImageOps::canvasArea(m_frame.oriented, m_frame.straighten).size();
+        const QSizeF area = QSizeF(viewport()->size()) - QSizeF(2 * m_fitMargin, 2 * m_fitMargin);
+        const double scale = qMin(1.0 / devicePixelRatioF(),
+                                  qMin(qMax(1.0, area.width()) / content.width(), qMax(1.0, area.height()) / content.height()));
+        const QSizeF shown(content.width() * scale, content.height() * scale);
+        return QRectF(QPointF((viewport()->width() - shown.width()) / 2, (viewport()->height() - shown.height()) / 2), shown);
+    }
     const double scale = displayScale();
     const QSizeF shown(m_image.width() * scale, m_image.height() * scale);
     const QSize area = viewport()->size();
@@ -193,6 +208,21 @@ void PaneroImageCanvas::paintEvent(QPaintEvent *)
     if (m_image.isNull())
         return;
     const QRectF target = imageRect();
+    if (!m_frame.isEmpty()) {
+        // The crop tool shows the level photo turned while drawing, so a new
+        // angle needs no new rendering (owner, 0.3.0~dev.3: straightening lagged).
+        const QRect area = PaneroImageOps::canvasArea(m_frame.oriented, m_frame.straighten);
+        const double scale = target.width() / qMax(1, area.width());
+        const QSizeF photo(m_frame.oriented.width() * scale, m_frame.oriented.height() * scale);
+        p.save();
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.translate(target.center());
+        p.rotate(m_frame.straighten / 10.0);
+        p.drawImage(QRectF(QPointF(-photo.width() / 2, -photo.height() / 2), photo), m_image);
+        p.restore();
+        paintCrop(p);
+        return;
+    }
     if (m_image.hasAlphaChannel()) {
         // checkerboard behind transparent images
         const int cell = 8;
@@ -208,8 +238,10 @@ void PaneroImageCanvas::paintEvent(QPaintEvent *)
     }
     p.setRenderHint(QPainter::SmoothPixmapTransform, displayScale() < 2.0);
     p.drawImage(target, m_image);
-    if (m_frame.isEmpty())
-        return;
+}
+
+void PaneroImageCanvas::paintCrop(QPainter &p)
+{
     const QRectF box = cropBox();
     p.setRenderHint(QPainter::Antialiasing);
     // Outside the frame dimmed but visible, also the straightened photo's corners.
@@ -435,6 +467,7 @@ void PaneroImageCanvas::setCropFrame(const PaneroCropFrame &frame)
         m_trackingBeforeCrop = viewport()->hasMouseTracking();
         viewport()->setMouseTracking(true);
     }
+    updateScrollBars();
     viewport()->update();
 }
 

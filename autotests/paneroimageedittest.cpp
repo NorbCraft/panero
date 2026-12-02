@@ -30,6 +30,7 @@ private Q_SLOTS:
     void quarterTurnsAndFlips();
     void pasteKeepsAspect();
     void cropStaysOnTurnedPhoto();
+    void autoAndSharpen();
     void fixedSizeAndTone();
     void toneModel();
     void lanczosComparison();
@@ -130,6 +131,52 @@ void PaneroImageEditTest::cropStaysOnTurnedPhoto()
         const QColor colour = saved.pixelColor(corner);
         QVERIFY2(colour.alpha() == 255 && colour.red() > 250 && colour.green() < 5, qPrintable(colour.name(QColor::HexArgb)));
     }
+}
+
+void PaneroImageEditTest::autoAndSharpen()
+{
+    // A dark, blue photo: Auto Light brightens it, Auto Colour warms it.
+    QImage dark(200, 150, QImage::Format_RGB32);
+    for (int y = 0; y < dark.height(); ++y)
+        for (int x = 0; x < dark.width(); ++x)
+            dark.setPixel(x, y, qRgb(10 + x / 8, 14 + x / 6, 30 + x / 4 + y / 10));
+    const PaneroTone light = PaneroImageOps::autoLight(dark, PaneroTone());
+    QVERIFY2(light.exposure > 50, qPrintable(QString::number(light.exposure)));
+    QVERIFY(light.exposure <= 200);
+    const PaneroTone colour = PaneroImageOps::autoColour(dark, PaneroTone());
+    QVERIFY2(colour.temperature > 10, qPrintable(QString::number(colour.temperature)));
+    // Both keep the other fields.
+    PaneroTone kept;
+    kept.saturation = 33;
+    kept.vibrance = 5;
+    QCOMPARE(PaneroImageOps::autoLight(dark, kept).saturation, 33);
+    QCOMPARE(PaneroImageOps::autoColour(dark, kept).vibrance, 5);
+    // A bright photo gets less exposure; a balanced grey ramp almost none.
+    QImage bright = dark;
+    bright.invertPixels();
+    QVERIFY(PaneroImageOps::autoLight(bright, PaneroTone()).exposure < 0);
+    QImage ramp(256, 64, QImage::Format_RGB32);
+    for (int x = 0; x < 256; ++x)
+        for (int y = 0; y < 64; ++y)
+            ramp.setPixel(x, y, qRgb(x, x, x));
+    const PaneroTone neutral = PaneroImageOps::autoLight(ramp, PaneroTone());
+    QVERIFY2(qAbs(neutral.exposure) <= 40, qPrintable(QString::number(neutral.exposure)));
+    QVERIFY(qAbs(PaneroImageOps::autoColour(ramp, PaneroTone()).temperature) <= 2);
+
+    // Sharpen raises the contrast at an edge and leaves flat areas alone.
+    QImage edge(40, 20, QImage::Format_RGBA64);
+    edge.fill(QColor(100, 100, 100));
+    for (int y = 0; y < 20; ++y)
+        for (int x = 20; x < 40; ++x)
+            edge.setPixelColor(x, y, QColor(160, 160, 160));
+    QImage sharp = edge;
+    PaneroImageOps::applySharpen(sharp, 60);
+    QVERIFY(sharp.pixelColor(19, 10).red() < 100);
+    QVERIFY(sharp.pixelColor(20, 10).red() > 160);
+    QCOMPARE(sharp.pixelColor(5, 10).red(), 100);
+    PaneroEditRecipe recipe;
+    recipe.sharpen = 60;
+    QCOMPARE(PaneroImageOps::apply(edge, recipe).pixelColor(20, 10), sharp.pixelColor(20, 10));
 }
 
 void PaneroImageEditTest::fixedSizeAndTone()
@@ -445,6 +492,7 @@ void PaneroImageEditTest::rawRecipeRoundTrip()
     edit.crop = QRectF(0.1, 0.2, 0.4, 0.3);
     edit.resizeWidth = 1181;
     edit.dpi = 300;
+    edit.sharpen = 35;
     QVERIFY(PaneroImageMetadata::writeRecipe(path, edit));
     PaneroEditRecipe loaded;
     QVERIFY(PaneroImageMetadata::readRecipe(path, loaded));

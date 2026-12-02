@@ -24,7 +24,7 @@ bool PaneroTone::operator==(const PaneroTone &other) const
 
 bool PaneroEditRecipe::operator==(const PaneroEditRecipe &other) const
 {
-    return tone == other.tone && sameGeometry(other);
+    return tone == other.tone && sharpen == other.sharpen && sameGeometry(other);
 }
 
 bool PaneroEditRecipe::sameGeometry(const PaneroEditRecipe &other) const
@@ -617,5 +617,207 @@ QImage PaneroImageOps::apply(const QImage &image, const PaneroEditRecipe &recipe
 {
     QImage output = geometry(image, recipe, showCropCanvas, limit);
     applyTone(output, recipe.tone);
+    applySharpen(output, recipe.sharpen);
     return output;
+}
+
+void PaneroImageOps::applySharpen(QImage &image, int amount)
+{
+    if (amount <= 0 || image.isNull() || image.width() < 3 || image.height() < 3)
+        return;
+    if (image.format() != QImage::Format_RGBA64)
+        image = image.convertToFormat(QImage::Format_RGBA64);
+    // A 3×3 binomial blur of the original rows; each output row reads only
+    // the copy, so rows can run in parallel.
+    const QImage source = image.copy();
+    const float strength = amount / 100.0f * 1.6f;
+    const int width = image.width();
+    const int height = image.height();
+    uchar *bits = image.bits();
+    const qsizetype stride = image.bytesPerLine();
+    QVector<int> rows(height);
+    std::iota(rows.begin(), rows.end(), 0);
+    QtConcurrent::blockingMap(rows, [&](int y) {
+        const QRgba64 *lines[3] = {line(source, qMax(0, y - 1)), line(source, y), line(source, qMin(height - 1, y + 1))};
+        auto *target = reinterpret_cast<QRgba64 *>(bits + y * stride);
+        for (int x = 0; x < width; ++x) {
+            const int left = qMax(0, x - 1);
+            const int right = qMin(width - 1, x + 1);
+            float blur[3] = {0, 0, 0};
+            static constexpr float weights[3] = {1, 2, 1};
+            for (int row = 0; row < 3; ++row) {
+                const QRgba64 a = lines[row][left], b = lines[row][x], c = lines[row][right];
+                const float w = weights[row];
+                blur[0] += w * (a.red() + 2.0f * b.red() + c.red());
+                blur[1] += w * (a.green() + 2.0f * b.green() + c.green());
+                blur[2] += w * (a.blue() + 2.0f * b.blue() + c.blue());
+            }
+            const QRgba64 centre = lines[1][x];
+            auto sharp = [strength](float value, float blurred) {
+                return quint16(qBound(0.0f, value + strength * (value - blurred / 16), 65535.0f));
+            };
+            target[x] = QRgba64::fromRgba64(sharp(centre.red(), blur[0]), sharp(centre.green(), blur[1]),
+                                            sharp(centre.blue(), blur[2]), centre.alpha());
+        }
+    });
+}
+
+namespace
+{
+/// Brightness percentiles (0…1, sRGB-coded luminance) of @p image after @p tone.
+struct Spread {
+    double low = 0; ///< 0.5 %
+    double middle = 0.5;
+    double high = 1; ///< 99.5 %
+    double bright = 0; ///< share above 0.95
+    double dark = 0; ///< share below 0.08
+};
+
+Spread spread(const QImage &image, const PaneroTone &tone)
+{
+    QImage toned = image;
+    PaneroImageOps::applyTone(toned, tone);
+    const QImage pixels = toned.convertToFormat(QImage::Format_RGB32);
+    QVector<int> bins(256, 0);
+    int total = 0;
+    for (int y = 0; y < pixels.height(); ++y) {
+        const auto *row = reinterpret_cast<const QRgb *>(pixels.constScanLine(y));
+        for (int x = 0; x < pixels.width(); ++x) {
+            ++bins[qBound(0, qRound(0.2126 * qRed(row[x]) + 0.7152 * qGreen(row[x]) + 0.0722 * qBlue(row[x])), 255)];
+            ++total;
+        }
+    }
+    Spread result;
+    if (total == 0)
+        return result;
+    auto at = [&](double share) {
+        int seen = 0;
+        for (int i = 0; i < 256; ++i) {
+            seen += bins.at(i);
+            if (seen >= share * total)
+                return i / 255.0;
+        }
+        return 1.0;
+    };
+    result.low = at(0.005);
+    result.middle = at(0.5);
+    result.high = at(0.995);
+    int bright = 0;
+    int dark = 0;
+    for (int i = 0; i < 256; ++i) {
+        if (i > 242)
+            bright += bins.at(i);
+        if (i < 20)
+            dark += bins.at(i);
+    }
+    result.bright = double(bright) / total;
+    result.dark = double(dark) / total;
+    return result;
+}
+
+QImage analysisCopy(const QImage &image)
+{
+    QImage small = image.width() > 256 || image.height() > 256 ? image.scaled(256, 256, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                                                               : image;
+    return small.convertToFormat(QImage::Format_RGBA64);
+}
+
+/// The value in [@p low, @p high] where @p rising(value) crosses @p target,
+/// for a rising function.
+template<typename Rising>
+int solve(int low, int high, double target, Rising rising)
+{
+    for (int i = 0; i < 9 && low < high; ++i) {
+        const int middle = (low + high) / 2;
+        if (rising(middle) < target)
+            low = middle + 1;
+        else
+            high = middle;
+    }
+    return low;
+}
+}
+
+PaneroTone PaneroImageOps::autoLight(const QImage &image, const PaneroTone &current)
+{
+    PaneroTone tone = current;
+    tone.exposure = tone.highlights = tone.shadows = tone.whites = tone.blacks = 0;
+    if (image.isNull())
+        return tone;
+    const QImage small = analysisCopy(image);
+    // Exposure brings the middle brightness near a mid grey, at most ±2 stops.
+    tone.exposure = solve(-200, 200, 0.46, [&](int value) {
+        PaneroTone probe = tone;
+        probe.exposure = value;
+        return spread(small, probe).middle;
+    });
+    // Large bright or dark areas get their detail back.
+    Spread now = spread(small, tone);
+    tone.highlights = -qBound(0, qRound(now.bright * 300), 60);
+    tone.shadows = qBound(0, qRound(now.dark * 250), 45);
+    now = spread(small, tone);
+    // The brightest and darkest pixels reach white and black.
+    if (now.high < 0.94)
+        tone.whites = solve(0, 80, 0.95, [&](int value) {
+            PaneroTone probe = tone;
+            probe.whites = value;
+            return spread(small, probe).high;
+        });
+    if (now.low > 0.05)
+        tone.blacks = -solve(0, 80, -0.03, [&](int value) {
+            PaneroTone probe = tone;
+            probe.blacks = -value;
+            return -spread(small, probe).low;
+        });
+    return tone;
+}
+
+PaneroTone PaneroImageOps::autoColour(const QImage &image, const PaneroTone &current)
+{
+    PaneroTone tone = current;
+    tone.temperature = tone.tint = 0;
+    if (image.isNull())
+        return tone;
+    const QImage small = analysisCopy(image);
+    const LinearTables &tables = linearTables();
+    // The average of the mid-tones (grey world), weighted to the less
+    // colourful pixels, which are most likely neutral in the scene.
+    double sum[3] = {0, 0, 0};
+    double weightSum = 0;
+    double purity = 0;
+    int counted = 0;
+    for (int y = 0; y < small.height(); ++y) {
+        const auto *row = reinterpret_cast<const QRgba64 *>(small.constScanLine(y));
+        for (int x = 0; x < small.width(); ++x) {
+            const double r = tables.toLinear.at(row[x].red());
+            const double g = tables.toLinear.at(row[x].green());
+            const double b = tables.toLinear.at(row[x].blue());
+            const double luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            if (luminance < 0.02 || luminance > 0.85)
+                continue;
+            const double high = std::max({r, g, b});
+            const double low = std::min({r, g, b});
+            const double colourful = high > 0 ? (high - low) / high : 0;
+            purity += colourful;
+            ++counted;
+            const double weight = 1 - colourful;
+            sum[0] += r * weight;
+            sum[1] += g * weight;
+            sum[2] += b * weight;
+            weightSum += weight;
+        }
+    }
+    if (weightSum <= 0 || sum[0] <= 0 || sum[1] <= 0 || sum[2] <= 0)
+        return tone;
+    // applyTone's gains: red/blue = e^(2·warm), green/√(red·blue) = e^(−1.5·magenta).
+    // Three quarters of the full correction keeps a sunset warm.
+    const double warm = 0.5 * std::log(sum[2] / sum[0]) * 0.75;
+    const double magenta = (2.0 / 3.0) * std::log(sum[1] / std::sqrt(sum[0] * sum[2])) * 0.75;
+    tone.temperature = qBound(-100, qRound(warm / 0.35 * 100), 100);
+    tone.tint = qBound(-100, qRound(magenta / 0.25 * 100), 100);
+    // Muted photos get a little more colour.
+    const double meanPurity = counted ? purity / counted : 1;
+    if (current.vibrance == 0)
+        tone.vibrance = meanPurity < 0.15 ? 20 : meanPurity < 0.3 ? 10 : 0;
+    return tone;
 }

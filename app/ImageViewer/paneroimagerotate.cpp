@@ -368,6 +368,17 @@ Result rotate(const PaneroImageSave::Source &source, int quarterTurns)
         result.error = i18n("The rotated photo failed its read-back check.");
         return result;
     }
+    // A turned photo keeps its file date (owner, D-041), so sorting by date
+    // does not move it. One second later than before: thumbnail caches and
+    // backup tools notice a changed file by its time (D-041).
+    if (source.modified.isValid()) {
+        QFile dated(staged->fileName());
+        if (!dated.open(QIODevice::ReadOnly)
+            || !dated.setFileTime(source.modified.addSecs(1), QFileDevice::FileModificationTime)) {
+            result.error = i18n("The rotated photo could not keep its file date.");
+            return result;
+        }
+    }
     result.error = PaneroImageSave::commit(*staged, source, &result.sourceChanged);
     if (!result.error.isEmpty())
         return result;
