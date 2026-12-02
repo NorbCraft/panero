@@ -14,8 +14,8 @@ development build) is in `dev/archive/PLAN-history.md`.
   (editor, branch `feature/0.3.0-image-editor`).
 - **Active branch:** `feature/viewer-redesign` (from
   `feature/0.3.0-image-editor`).
-- **Test build:** `0.2.0~dev.4` (fixes from the owner's V3.1 test, D-039)
-  for the owner's test. `0.2.0~dev.3` (tag `v0.2.0-dev.3`) was tested
+- **Test builds:** `0.2.0~dev.4` (fixes from the owner's V3.1 test, D-039)
+  and the editor preview `0.3.0~dev.2` (V4 so far) for the owner's test. `0.2.0~dev.3` (tag `v0.2.0-dev.3`) was tested
   (results in D-039).
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
@@ -113,6 +113,27 @@ and 10).
       Edit mode, Resize with px/%/cm/mm/in) → `0.3.0~dev.2` test package.
       Starts with screenshot prototypes on a decision page (D-038 D2); the
       owner reviews them with `0.2.0~dev.4` (D-039).
+  - [x] Tone model v2 in linear light (Exposure in stops, Contrast,
+        Highlights, Shadows, Whites, Blacks, Temperature, Tint, Vibrance,
+        Saturation); recipe v2 in the XMP sidecar, v1 migrated (H6).
+  - [x] Render: geometry and tone stages, cached geometry for previews,
+        parallel orient/Lanczos/tone. Bench (16 threads): tone step ~16 ms
+        at 3840 px, preview geometry ~80 ms, 24 MP export ~0.4 s (was
+        14 s); editor saves up to 64 MP (C2; C1 for the editor up to 64 MP).
+  - [x] Panel on the right: Adjust / Crop / Resize; new sliders (value
+        field, default mark, colour tracks, double-click reset, careful
+        wheel); aspect chips + Landscape/Portrait; straighten ±45° in 0.1°;
+        Resize in px, %, cm, mm, in keeping the crop's proportions.
+  - [x] Edit stays open on the next photo (H7).
+  - [x] Three edit header prototypes, switch `PANERO_EDIT_LAYOUT=header|
+        tools|panel` (default tools); owner chooses (decision page).
+  - [ ] Crop tool rework (H2, 8.2): whole rotated photo visible, frame
+        axis-aligned and kept inside the photo, eight handles with resize
+        cursors, move by dragging inside, fine grid while dragging, Enter or
+        double-click applies, Esc reverts the crop tool's changes.
+  - [ ] Above 64 MP: a tiled export (100 MP photos).
+  - [ ] Remove the two layouts the owner does not choose; package
+        `0.3.0~dev.2` after the crop tool.
 - [ ] V5 Auto (tone, white balance), Vibrance, Sharpen, histogram zones.
 - [ ] V6 Release preparation; publish only after the owner's approval.
 

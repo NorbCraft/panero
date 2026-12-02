@@ -224,3 +224,27 @@ build) are in `dev/archive/LOG-history.md`.
   the decision index and the latest log entries only.
 - Next: package `0.2.0~dev.4`, then the V4 editor prototypes; one page
   for the owner with both.
+
+## 2026-12-02 — V4 editor core, first part (Claude Opus)
+
+- Package `0.2.0~dev.4` built from f13cf56e7 (lintian clean); the first
+  test-deb run failed only on a DNS outage in the remove scenario
+  (archive.ubuntu.com unresolvable), rerun separately.
+- 4fa447a53: tone model v2 in linear light (`PaneroImageOps::applyTone`:
+  LUTs for sRGB↔linear and the light curve, white balance as linear gains,
+  hue-preserving gamut handling, exposure shoulder that reaches white,
+  monotonic Highlights/Shadows bumps x(1−x)³ / x³(1−x)); recipe v2 with
+  `resizeWidth` instead of a fixed size, XMP recipe version 2 (v1 read and
+  migrated); `PaneroImageOps::geometry()` + cached geometry in
+  `PaneroEditPreview`; parallel orient/resample/tone (raw row pointers,
+  `QImage::scanLine` is not thread-safe); 64 MP editor limit.
+- New `paneroeditwidgets.{h,cpp}` (PaneroSlider, PaneroChip,
+  PaneroSegmented, section titles) and a rewritten `PaneroEditorPanel`
+  (Adjust/Crop/Resize, dock on the right); edit header layouts A/B/C via
+  `PANERO_EDIT_LAYOUT`; Edit stays open on the next photo (the resume flag
+  is set before `openPhoto`, which can show a prefetched photo at once).
+- Tests: unit 22/22 (new `toneModel`, v1 sidecar migration), editor
+  window test 12/12 (new: Edit on the next photo), view 10/10. Bench
+  numbers in PLAN.
+- Next: prototype screenshots and one page for the owner (dev.4 checks,
+  editor layout choice, Advanced save options); then the crop tool rework.
