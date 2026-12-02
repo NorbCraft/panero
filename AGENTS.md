@@ -12,10 +12,12 @@ If you are an agent (or a human) picking this work up, read in this order:
    the rules every module follows, where to add things.
 4. `CONTRIBUTING.md` — build, test, package; code conventions; branches,
    commits and releases; keeping the records.
-5. `dev/DECISIONS.md` — decisions and why, with a status index. Do not
+5. `dev/DECISIONS.md` — decisions and why, with a status index. Read the
+   index and the entries the plan names, not the whole file. Do not
    silently reverse one; add a new entry that supersedes it.
-6. `dev/LOG.md` — chronological work log (newest at the bottom). Append
-   to it.
+6. `dev/LOG.md` — chronological work log (newest at the bottom). Read the
+   latest entries and append to it; older ones are in
+   `dev/archive/LOG-history.md`.
 7. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
 
 Current work: the image viewer redesign in `dev/REVIEW-2026-12.md`

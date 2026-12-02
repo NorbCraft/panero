@@ -47,7 +47,8 @@ when a new decision supersedes an older one.
 | D-035 | Development principles; December 2026 review | active |
 | D-036 | Owner answers to the December 2026 review | active |
 | D-037 | View mode layout (header bar), the V2 notes, static TurboJPEG | active |
-| D-038 | V3 test results; save window; releases stay local until the owner publishes | active (T9 proposal awaits the owner's check) |
+| D-038 | V3 test results; save window; releases stay local until the owner publishes | active; T9 double-click superseded by D-039 |
+| D-039 | V3.1 test results: double-click back to Panero, saved copies in the strip, full screen strip and bar, test-build tags | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -859,4 +860,51 @@ work. Changes, built into `0.2.0~dev.3`:
     `--allow-downgrades` once.
   - For 0.2.0 (D1 answer a): once the owner approves a `0.2.0~dev.N`
     build, it becomes 0.2.0 by tag, locally.
+
+## D-039 — V3.1 test results (2026-12-02, owner)
+
+The owner tested `0.2.0~dev.3` (page
+https://claude.ai/artifact/N2gSZNniBxUwF8qQrEovcy). R1 (Ctrl+L/R), R3
+(middle click), R4 (full screen in Edit), R5 (status line), R6 (short
+labels), R7 (save window) and R10 (remembered choice) work. T4 and T12
+still wait for sample files. Changes, on `feature/viewer-redesign` after
+`v0.2.0-dev.3`:
+
+- **R2 / D1 = b, double-click:** "I never asked for double-click full
+  screen." A double-click on the photo goes back to Panero: the viewer
+  closes and Panero shows the photo (opened from a panel: that panel, with
+  the photo selected; opened from elsewhere: Panero starts if needed).
+  Supersedes the T9 proposal of D-038. The middle click keeps switching
+  full screen (setting in Settings › Mouse & keys); F and F11 too.
+- **R8 Save a Copy:** the copy joins the viewer's photos right after its
+  original, wherever it was saved, and the viewer stays on the photo being
+  edited. The notice "Saved name.jpg" has a *Show* button.
+- **R9 Advanced:** works; the owner asks what else belongs there. Question
+  on the next decision page.
+- **D2 = a:** the button is called *Trash* (Windows: *Delete*).
+- **D3 = a:** every test build gets an annotated tag `vX.Y.Z-dev.N`;
+  publishing only when the owner says so. `v0.2.0-dev.3` is on 2aefc9950
+  (the first commit whose `release.yml` no longer publishes on a tag
+  push; never tag an earlier commit). The owner asked to check the workflow
+  for avoidable token use without losing quality: the work log before the
+  review moved to `dev/archive/LOG-history.md`, `AGENTS.md` asks for the
+  decision index and the latest log entries only, and the test pages are
+  generated from one template.
+- **Header bar with labels under icons:** every button has the same
+  height. Edit (accent) and Zoom are drawn in one piece and follow the
+  bar's text position; their symbols (pencil, magnifier) are drawn by
+  Panero, since theme icons differ between distributions. Theme icons
+  smaller than the bar's size are centred, so labels line up.
+- **Menu arrow:** the zoom menu's chevron sits inside the button with one
+  hover shape (no separate arrow box).
+- **Full screen:** the photo strip has its own state, hidden by default
+  whatever the window shows, remembered (`Full Screen Thumbnails`); a
+  chevron at the bottom (or Ctrl+Shift+F) shows it. The floating bar has a
+  chevron on its left that expands it to the left with all of the
+  header's commands in the user's order (remembered, `Full Screen Bar
+  Expanded`); the name moves below the bar if they would overlap. Info
+  works in full screen. The previous/next arrows are round buttons with a
+  round hover, no boxes.
+- **Next:** the owner continues in this session with the editor (V4) and
+  reviews everything together at the end; open decisions go on one page.
 

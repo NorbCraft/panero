@@ -10,6 +10,7 @@ current; the active documents are listed in `AGENTS.md`.
 | `handoff/references/` | visual references supplied with the brief (provenance: `dev/PROVENANCE.md`, `dev/ICON-PROVENANCE.md`) |
 | `handoff/NEXT-STEPS-0.1.1.md` | step plan for 0.1.1 (done) |
 | `handoff/IMAGE-VIEWER-START.md`, `handoff/image-viewer/` | start guide and approved visual references for the first viewer implementation (D-023); its conventions now live in `CONTRIBUTING.md` |
+| `LOG-history.md` | the work log from 2026-11-17 to the 2026-12-01 review; the current log is `dev/LOG.md` |
 | `TEST-REPORT-packaging.md` | packaging test report for preview 1 |
 | `CLOUD-RESEARCH.md` | cloud storage research of 2026-11-20 (D-014, D-016) |
 

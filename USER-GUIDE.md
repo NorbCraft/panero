@@ -228,11 +228,17 @@ Right-click the photo for zoom, rotate, Edit, Full Screen, **Open With**,
 **Copy Image** (**Ctrl+C**), **Copy Path** (**Ctrl+Alt+C**), Undo, Trash
 and Info.
 
-**F**, **F11**, a double-click or a middle click on the photo shows it full
-screen on black. The controls and the mouse pointer hide after two seconds
-and come back when you move the mouse. Do the same again, or press
-**Esc**, to leave full screen. The middle click can be turned off in
-Settings › Mouse & keys.
+**F**, **F11** or a middle click on the photo shows it full screen on
+black. The controls and the mouse pointer hide after two seconds and come
+back when you move the mouse. Do the same again, or press **Esc**, to leave
+full screen. The middle click can be turned off in Settings › Mouse & keys.
+In full screen, the chevron on the left of the top-right bar shows all
+commands of the header bar; the chevron at the bottom (or
+**Ctrl+Shift+F**) shows the photo strip. Full screen remembers both,
+separately from the window, and starts without the strip.
+
+A double-click on the photo goes back to Panero: the viewer closes and
+Panero shows the photo, starting if needed.
 
 The chevron above the photo strip hides or shows the thumbnails
 (**Ctrl+Shift+F**). The strip shares its thumbnails with other programs
@@ -250,7 +256,9 @@ when there are unsaved changes, with **Discard Edits** added:
   the Trash first, and the photo is replaced in one step.
 - **Save a Copy…** asks for the folder and the name. The extension
   chooses the format (JPEG, PNG or TIFF); the proposed name keeps the
-  photo's own format where possible. A copy never overwrites a file.
+  photo's own format where possible. A copy never overwrites a file. The
+  copy joins the viewer's photos next to the original; **Show** in the
+  message goes to it.
 - **Cancel** returns to editing.
 
 Photos are saved at 100% quality with their metadata (EXIF, IPTC, XMP);

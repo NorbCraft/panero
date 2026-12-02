@@ -1,3 +1,13 @@
+panero (0.2.0~dev.4-1) noble; urgency=medium
+
+  * Image viewer fixes from the owner's test: a double-click on the photo
+    goes back to Panero; full screen has its own photo strip setting and a
+    bar that expands to all commands; saved copies join the photo strip;
+    header buttons keep one height with labels under icons. Development
+    build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 16:51:32 +0100
+
 panero (0.2.0~dev.3-1) noble; urgency=medium
 
   * Image viewer fixes from the owner's test: one save window (Replace

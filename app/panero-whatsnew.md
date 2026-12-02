@@ -14,6 +14,15 @@ Text above the first section (this note) is not shown.
   toolbar has its own icon size, label and button options. The photo strip
   toggle is at the bottom of the window.
 
+## 0.2.0-dev.4
+
+- **Double-click the photo to go back to Panero**; the middle click (or F)
+  is for full screen.
+- **Full screen:** show all commands with the chevron on the left of the
+  bar, and the photo strip with the chevron at the bottom.
+- **Saved copies** appear in the photo strip next to the original.
+- Header buttons line up with labels under the icons.
+
 ## 0.2.0-dev.3
 
 - **Saving is simpler.** One window: Replace Original, Save a Copy (choose

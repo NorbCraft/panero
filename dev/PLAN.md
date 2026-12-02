@@ -14,8 +14,9 @@ development build) is in `dev/archive/PLAN-history.md`.
   (editor, branch `feature/0.3.0-image-editor`).
 - **Active branch:** `feature/viewer-redesign` (from
   `feature/0.3.0-image-editor`).
-- **Test build:** `0.2.0~dev.3` (fixes from the owner's V3 test, D-038)
-  for the owner's test. `0.2.0~dev.2` was tested (results in D-038).
+- **Test build:** `0.2.0~dev.4` (fixes from the owner's V3.1 test, D-039)
+  for the owner's test. `0.2.0~dev.3` (tag `v0.2.0-dev.3`) was tested
+  (results in D-039).
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -95,14 +96,23 @@ and 10).
   - [x] Release workflow runs only by hand; test builds get tags (D-038).
   - [x] Package `dist/panero_0.2.0~dev.3-1_amd64.deb` (built from
         2aefc9950; test-deb 118/0/1, lintian clean).
-  - [ ] Owner tests `0.2.0~dev.3` (page https://claude.ai/artifact/N2gSZNniBxUwF8qQrEovcy, db doc
-        `decisions/viewer-v3-1-test`): checks R1–R10, T4/T12 when files
-        are at hand, D1 double-click, D2 Trash label, D3 tags for test
-        builds. After D3, tag `v0.2.0-dev.3` on 2aefc9950 (not yet tagged);
-        on approval the build becomes 0.2.0 (tag, local package).
-- [ ] V4 Editor core (render engine, tone model, crop/straighten, unified
+  - [x] Owner tests `0.2.0~dev.3` (page https://claude.ai/artifact/N2gSZNniBxUwF8qQrEovcy):
+        results and answers in D-039; tagged `v0.2.0-dev.3` on 2aefc9950.
+- [~] V3.2 Fixes from the owner's V3.1 test (D-039) → `0.2.0~dev.4`.
+  - [x] Double-click goes back to Panero (D1 b); middle click full screen.
+  - [x] Saved copy joins the strip after its original, no switch (R8).
+  - [x] Header buttons one height with labels under icons; Edit and Zoom
+        drawn in one piece; zoom chevron inside the button.
+  - [x] Full screen: own strip setting (hidden by default, remembered),
+        strip chevron, bar expanding to all header commands, round arrows.
+  - [x] Usage: old log entries archived, shorter reading order (D-039).
+  - [ ] Package `0.2.0~dev.4`, tag `v0.2.0-dev.4`, owner test together
+        with the V4 editor prototypes (one page). On approval the build
+        becomes 0.2.0 (tag, local package).
+- [~] V4 Editor core (render engine, tone model, crop/straighten, unified
       Edit mode, Resize with px/%/cm/mm/in) → `0.3.0~dev.2` test package.
-      Starts with screenshot prototypes on a decision page (D-038 D2).
+      Starts with screenshot prototypes on a decision page (D-038 D2); the
+      owner reviews them with `0.2.0~dev.4` (D-039).
 - [ ] V5 Auto (tone, white balance), Vibrance, Sharpen, histogram zones.
 - [ ] V6 Release preparation; publish only after the owner's approval.
 
