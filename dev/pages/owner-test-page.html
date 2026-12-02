@@ -223,6 +223,7 @@ const QUESTIONS = [
       { v: "b", label: "I will install 0.2.0~dev.4 and check it first", det: "" } ] }
 ];
 
+const SUMMARY_TITLE = "Panero 0.3.0~dev.2 test (editor, part 1)";
 const DOC_PATH = "decisions/viewer-v3-2-editor";
 const LOCAL_KEY = "panero-viewer-v3-2-editor";
 const statusEl = document.getElementById("status");
@@ -341,7 +342,7 @@ function apply(state) {
 function summary() {
   const s = collect();
   const names = { works: "works", problem: "PROBLEM", skip: "not tried", "": "not marked" };
-  const lines = ["Panero 0.2.0~dev.3 test (fixes from V3)"];
+  const lines = [SUMMARY_TITLE];
   CHECKS.forEach(c => { const a = s.checks[c.id]; lines.push(c.id + " " + c.what + ": " + names[a.verdict] + (a.note ? " — " + a.note : "")); });
   QUESTIONS.forEach(q => {
     const a = s.answers[q.id];

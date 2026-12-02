@@ -145,7 +145,14 @@ and 10).
   - [x] Package `dist/panero_0.3.0~dev.2-1_amd64.deb` (editor preview,
         all three layouts; built from e12489ad1, test-deb 118/0/1, lintian
         clean), tag `v0.3.0-dev.2`.
-  - [~] Package `0.3.0~dev.3` and the owner's test page.
+  - [x] Package `dist/panero_0.3.0~dev.3-1_amd64.deb` (from ffbe1af7f;
+        tests in the build pass, lintian clean, test-deb 118/0/1), tag
+        `v0.3.0-dev.3`.
+  - [ ] Owner tests `0.3.0~dev.3` on
+        https://claude.ai/artifact/P2fjLRukH9tVoStufVvwfo (db doc
+        `decisions/viewer-v4-crop`): checks C1–C4, E5, E7–E9, S1, S2, F2,
+        F4, I1, T4/T12; decisions H1 (adjusting under the histogram), A1
+        (Auto), I2 (viewer icon gap).
 - [ ] V5 Auto (tone, white balance; owner asked again, D-040), adjusting
       under the histogram (levels handles or zones: question on the
       0.3.0~dev.3 page), Vibrance, Sharpen.

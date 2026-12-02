@@ -308,3 +308,13 @@ build) are in `dev/archive/LOG-history.md`.
   `ADVANCED_AT` give the control positions at 1440×900.
 - A parallel session (file manager usability review) edits PLAN and LOG
   in the same working tree; only this session's lines were committed.
+- Package `0.3.0~dev.3` from ffbe1af7f (tests in the build pass, lintian
+  0 E/W, test-deb 118/0/1), tag `v0.3.0-dev.3`. ctest locally: all pass
+  except `appstreamtest`, which validates the system's installed
+  `/usr/share/metainfo` copy (from the owner's 0.3.0~dev.2 package), not
+  the build; the staged file validates.
+- Owner page https://claude.ai/artifact/P2fjLRukH9tVoStufVvwfo (db doc
+  `decisions/viewer-v4-crop`); the template's summary heading is now the
+  data constant `SUMMARY_TITLE`.
+- Next session: read the owner's answers, record them, then V5 (Auto,
+  adjusting under the histogram as chosen in H1, Vibrance, Sharpen).
