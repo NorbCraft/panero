@@ -80,5 +80,12 @@ so another developer or agent can continue without the chat history.
   `docs/prompts_history.md` and `docs/windows preview build response`.
 - Linux only until the owner asks for a "Windows round"; the Windows VM
   rules are in the header of `dev/windows/vm.sh`.
+- Sessions (owner, 2026-12-02): planning sessions (architecture, reviews,
+  decisions) and implementation sessions (one per phase or fix round) are
+  separate and each starts fresh (`/clear`). Keep `dev/PLAN.md` and
+  `dev/LOG.md` current so the next session needs nothing from the chat. At
+  each switch point (phase done, decision page or test build delivered,
+  topic change) tell the owner and give a ready-to-paste prompt for the
+  next session.
 - Questions for the owner: a short list of options with one recommendation
   each (the owner likes a page or file to tick the answers in).
