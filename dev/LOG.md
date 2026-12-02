@@ -343,3 +343,14 @@ build) are in `dev/archive/LOG-history.md`.
   viewer installs PNG sizes (`render-icons.sh`, CMake loop).
 - Tests: unit 21/21 suites (new `autoAndSharpen`; rotation keeps the
   date; sidecar v4 round trip); editor 11/11 and view 10/10 window tests.
+  Also open-with 6/6, panel 19/19, gui-imageviewer-test (0 unexpected
+  errors).
+- Package `0.3.0~dev.4` from e46aa22ee (lintian 0 E/W, test-deb 118/0/1),
+  tag `v0.3.0-dev.4`. Owner page
+  https://claude.ai/artifact/XisHNcxvjJTwF4LECQG3TG (db doc
+  `decisions/viewer-v5-auto`).
+- Not pushed: the push of branches and tags was refused by the session's
+  permission check; `feature/viewer-redesign`, `release/0.2.0` and the
+  tags `v0.2.0`, `v0.3.0-dev.3`, `v0.3.0-dev.4` are local only.
+- Next session: the owner's answers (R2 date, N1 next step), then per N1
+  the tiled export above 64 MP and V6, or more editing.

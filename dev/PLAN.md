@@ -160,7 +160,14 @@ and 10).
   - [x] Rotation keeps the file date (one second later); full screen
         strip chevron on the strip's bar; icons without clip paths, viewer
         icon PNG sizes and no split.
-  - [~] Package `0.3.0~dev.4` and the owner's test page.
+  - [x] Package `dist/panero_0.3.0~dev.4-1_amd64.deb` (from e46aa22ee;
+        tests in the build pass, lintian clean, test-deb 118/0/1), tag
+        `v0.3.0-dev.4`.
+  - [ ] Owner tests `0.3.0~dev.4` on
+        https://claude.ai/artifact/XisHNcxvjJTwF4LECQG3TG (db doc
+        `decisions/viewer-v5-auto`): checks C2, E7, H1, A1, A2, D1, C5, C6,
+        R1, F4, I1, T4/T12; decisions R2 (which date a turned photo keeps),
+        N1 (next: finish 0.3.0 or more editing).
 - [ ] V6 Release preparation; publish only after the owner's approval.
 
 ## Checks waiting for sample files
