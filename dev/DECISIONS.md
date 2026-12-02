@@ -49,7 +49,8 @@ when a new decision supersedes an older one.
 | D-037 | View mode layout (header bar), the V2 notes, static TurboJPEG | active |
 | D-038 | V3 test results; save window; releases stay local until the owner publishes | active; T9 double-click superseded by D-039 |
 | D-039 | V3.1 test results: double-click back to Panero, saved copies in the strip, full screen strip and bar, test-build tags | active; R8 copies in other folders superseded by D-040 |
-| D-040 | 0.3.0~dev.2 test: editor layout B, 0.2.0 made, crop tool, Advanced GPS and file date, version order | active |
+| D-040 | 0.3.0~dev.2 test: editor layout B, 0.2.0 made, crop tool, Advanced GPS and file date, version order | active; Compare click-to-keep superseded by D-041 |
+| D-041 | 0.3.0~dev.3 test: histogram handles, Auto Light/Colour, Sharpen, fast straightening, rotation keeps the date, viewer icon | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -970,4 +971,52 @@ and T12 still wait for sample files. Built into `0.3.0~dev.3`:
   In testing: 0.3.0, test builds `0.3.0~dev.N` (this one dev.3). No more
   `0.2.0~dev` builds; viewer-only fixes would be 0.2.1. AppStream needs
   `~dev` spelling in the metainfo, so 0.2.0 sorts after its test builds.
+
+## D-041 — 0.3.0~dev.3 test results and V5 (2026-12-02, owner)
+
+The owner tested `0.3.0~dev.3` (page
+https://claude.ai/artifact/P2fjLRukH9tVoStufVvwfo, db doc
+`decisions/viewer-v4-crop`). C1, C3, C4, E5, E8, S1, S2 and F2 work; T4
+and T12 still wait for sample files. Built into `0.3.0~dev.4`:
+
+- **C2, straightening:** "slugish and laggy", and the checkerboard in the
+  turned photo's corners is not wanted. The crop tool now renders the
+  turned photo level once; the canvas turns it while drawing, so moving
+  the angle or the frame renders nothing new. The corners outside the
+  photo are the plain grey of the view.
+- **E7, Compare:** the original shows only while the button (or `\`) is
+  held; the click-to-keep of D-040 is removed.
+- **H1 = a, histogram:** three handles under the histogram, black point,
+  midtones and white point. The owner: the Blacks, Exposure and Whites
+  sliders work "perfect"; the handles move those sliders (black handle:
+  Blacks 0…−100 over the first quarter; midtones: Exposure ±2 stops over
+  the middle half, left brightens; white handle: Whites 0…100 over the
+  last quarter). Double-click resets a handle.
+- **A1 = b, Auto:** *Auto Light* above the light sliders (Exposure to the
+  middle grey, Highlights/Shadows for large bright or dark areas,
+  Whites/Blacks so the ends reach white and black) and *Auto Colour*
+  above the colour sliders (grey-world white balance at three quarters
+  strength, some Vibrance for muted photos). They only set sliders,
+  measure a small copy of the cropped photo off the GUI thread and are
+  one undo step each.
+- **Sharpen** (planned for V5): a Detail section with one slider; unsharp
+  mask on the finished photo; recipe sidecar version 4.
+- **Crop notes:** a *Custom* ratio (width : height typed by the owner);
+  the rotate and flip icons were confusing: labelled buttons *Rotate
+  Left*, *Rotate Right*, *Mirror*, *Upside Down*.
+- **Rotation note** ("if we rotate the image, the original image take
+  should be kept", read as the file date): a turned photo keeps its file
+  date, one second later than before. The exact date would make thumbnail
+  caches (which compare modification times) keep showing the unturned
+  photo and backup tools that compare time and size skip it. The same
+  applies to Replace Original with *Keep the original file date*. The date
+  taken (EXIF) was already kept. Question on the next page whether this
+  is what the owner meant.
+- **F4:** with the strip shown in full screen, the chevron is on the
+  strip's own bar above it, as in the window, not over the photo.
+- **I1, I2 = b, icons:** the viewer icon was blank in the taskbar. Qt's
+  SVG renderer (used for window icons) ignores clip paths and masks; the
+  icons are now drawn with plain paths only, and the viewer installs PNG
+  sizes like Panero. The viewer icon has no split: one teal front with
+  the photo.
 

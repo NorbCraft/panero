@@ -3,9 +3,11 @@
 ## Final asset
 
 The Image Viewer uses the teal icon in
-`app/icons/panero/panero-image-viewer.svg`: exactly the Panero icon's shape
-in the viewer's colours with a photo on top (owner, 2026-12-02; it was
-derived from the small icon before). Both icons are flat, one colour per
+`app/icons/panero/panero-image-viewer.svg`: the Panero icon's shape in teal
+with one front (no split) and a photo on top (owner, D-041; it was derived
+from the small icon before). All icons use plain paths only: Qt's SVG
+renderer, which draws window icons, ignores clip paths and masks. The
+viewer icon also has PNG exports (`<size>-apps-io.github.norbcraft.panero.imageviewer.png`). Both icons are flat, one colour per
 side, without the earlier sheen and gradients. It follows the same
 GPL-2.0-or-later license. The original
 viewer icon and approval references are under `dev/archive/handoff/image-viewer/`.

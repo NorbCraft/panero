@@ -1,3 +1,15 @@
+panero (0.3.0~dev.4-1) noble; urgency=medium
+
+  * Editor: Auto Light and Auto Colour, histogram handles for Blacks,
+    Exposure and Whites, Sharpen; smooth straightening (the crop tool
+    turns the photo while drawing); a custom crop ratio; labelled rotate
+    and flip buttons; Compare only while held.
+  * A turned photo keeps its file date; full screen strip chevron on the
+    strip's bar; icons drawn without clip paths, viewer icon PNG sizes.
+    Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 20:30:00 +0100
+
 panero (0.3.0~dev.3-1) noble; urgency=medium
 
   * Editor: a new crop tool (the whole straightened photo visible, the

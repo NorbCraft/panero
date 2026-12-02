@@ -4,6 +4,16 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.3.0-dev.4
+
+- **Auto Light and Auto Colour** set the sliders for the photo; you see
+  what changed and Undo takes it back.
+- **Histogram handles** for the black point, midtones and white point.
+- **Sharpen** for crisper detail.
+- Straightening is smooth now. Crop has a **Custom** ratio and clearly
+  labelled rotate and flip buttons.
+- A turned photo keeps its file date.
+
 ## 0.3.0-dev.3
 
 - **A new crop tool.** The whole photo stays visible; drag the frame's

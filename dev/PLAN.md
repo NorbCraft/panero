@@ -15,8 +15,8 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **In testing:** 0.3.0 (the editor). Test builds `0.3.0~dev.N` only;
   numbers only grow (D-040, CONTRIBUTING §3).
 - **Active branch:** `feature/viewer-redesign`.
-- **Test build:** `0.3.0~dev.3` (crop tool and the owner's 0.3.0~dev.2
-  findings) for the owner's test.
+- **Test build:** `0.3.0~dev.4` (V5 and the owner's 0.3.0~dev.3
+  findings, D-041) for the owner's test.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -148,14 +148,19 @@ and 10).
   - [x] Package `dist/panero_0.3.0~dev.3-1_amd64.deb` (from ffbe1af7f;
         tests in the build pass, lintian clean, test-deb 118/0/1), tag
         `v0.3.0-dev.3`.
-  - [ ] Owner tests `0.3.0~dev.3` on
-        https://claude.ai/artifact/P2fjLRukH9tVoStufVvwfo (db doc
-        `decisions/viewer-v4-crop`): checks C1–C4, E5, E7–E9, S1, S2, F2,
-        F4, I1, T4/T12; decisions H1 (adjusting under the histogram), A1
-        (Auto), I2 (viewer icon gap).
-- [ ] V5 Auto (tone, white balance; owner asked again, D-040), adjusting
-      under the histogram (levels handles or zones: question on the
-      0.3.0~dev.3 page), Vibrance, Sharpen.
+  - [x] Owner tests `0.3.0~dev.3` on
+        https://claude.ai/artifact/P2fjLRukH9tVoStufVvwfo: results and
+        answers in D-041.
+- [~] V5 (D-041) → `0.3.0~dev.4`.
+  - [x] Smooth straightening (the canvas turns the level photo), no
+        checkerboard; Compare only while held.
+  - [x] Histogram handles (Blacks, Exposure, Whites); Auto Light and Auto
+        Colour; Sharpen (recipe sidecar v4). Vibrance existed since V4.
+  - [x] Custom crop ratio; labelled rotate and flip buttons.
+  - [x] Rotation keeps the file date (one second later); full screen
+        strip chevron on the strip's bar; icons without clip paths, viewer
+        icon PNG sizes and no split.
+  - [~] Package `0.3.0~dev.4` and the owner's test page.
 - [ ] V6 Release preparation; publish only after the owner's approval.
 
 ## Checks waiting for sample files

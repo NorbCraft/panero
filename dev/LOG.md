@@ -318,3 +318,28 @@ build) are in `dev/archive/LOG-history.md`.
   data constant `SUMMARY_TITLE`.
 - Next session: read the owner's answers, record them, then V5 (Auto,
   adjusting under the histogram as chosen in H1, Vibrance, Sharpen).
+
+## 2026-12-02 — V5 and the owner's 0.3.0~dev.3 findings (Claude Opus)
+
+- Owner results from db doc `decisions/viewer-v4-crop` recorded as D-041
+  (H1 = a handles, A1 = b two Auto buttons, I2 = b no split).
+- 1a51e8cce: in the crop tool the preview renders the level turned photo
+  (`previewRecipe(crop)`: no straighten, full crop, no resize) and the
+  canvas rotates it in `paintEvent`; `startPreview` skips a render when
+  the shown recipe, crop flag, limit and base are unchanged, and
+  `updateCropFrame()` waits for the level photo before showing the frame.
+  The editor window test checks that dragging the frame renders nothing
+  (`ui: edit preview shown` trace).
+- `PaneroImageOps::autoLight/autoColour` (bisection on the real tone
+  model over a 256 px copy; grey world inverted from `applyTone`'s
+  gains) run in a `QFutureWatcher` in the panel; `applySharpen` (3×3
+  unsharp mask, parallel rows) in export and preview; recipe v4 (22
+  values). `PaneroHistogram` draws and drags the three handles.
+- Rotation and Replace with "keep file date" set the original time + 1 s
+  on the staged file before the commit (thumbnail caches compare
+  modification times; rsync compares time and size).
+- Taskbar icon: Qt's SVG renderer ignores `clip-path`/`mask` (checked
+  with a small QImageReader program); icons are plain paths now, and the
+  viewer installs PNG sizes (`render-icons.sh`, CMake loop).
+- Tests: unit 21/21 suites (new `autoAndSharpen`; rotation keeps the
+  date; sidecar v4 round trip); editor 11/11 and view 10/10 window tests.
