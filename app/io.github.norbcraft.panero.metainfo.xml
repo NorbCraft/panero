@@ -37,32 +37,37 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.3.0-dev.2" date="2026-12-02" type="development">
+    <release version="0.3.0~dev.2" date="2026-12-02" type="development">
       <description>
         <p>Editor preview: new light and colour controls in linear light, fast previews, Resize in pixels, per cent, cm, mm and inches, and the editor stays open on the next photo.</p>
       </description>
     </release>
-    <release version="0.3.0-dev.1" date="2026-12-01" type="development">
+    <release version="0.3.0~dev.1" date="2026-12-01" type="development">
       <description>
         <p>Photo editing with tone, crop, rotate and fixed sizing, plus a configurable viewer toolbar and a persistent properties pane.</p>
       </description>
     </release>
-    <release version="0.2.0-dev.4" date="2026-12-02" type="development">
+    <release version="0.2.0" date="2026-12-02">
+      <description>
+        <p>A redesigned image viewer: one header bar, direct lossless rotation with undo, large and HiDPI photos, full screen with hiding controls, one save window that keeps quality and metadata, and a double-click back to Panero.</p>
+      </description>
+    </release>
+    <release version="0.2.0~dev.4" date="2026-12-02" type="development">
       <description>
         <p>Image viewer fixes from testing: double-click goes back to Panero, full screen with all commands and its own photo strip setting, saved copies in the strip, aligned header buttons.</p>
       </description>
     </release>
-    <release version="0.2.0-dev.3" date="2026-12-02" type="development">
+    <release version="0.2.0~dev.3" date="2026-12-02" type="development">
       <description>
         <p>Image viewer fixes from testing: one save window with full quality and metadata by default, full screen by double or middle click and in Edit, Ctrl+L/Ctrl+R rotation and a status line.</p>
       </description>
     </release>
-    <release version="0.2.0-dev.2" date="2026-12-02" type="development">
+    <release version="0.2.0~dev.2" date="2026-12-02" type="development">
       <description>
         <p>Redesigned image viewer: a header bar, direct lossless rotation with undo, large and HiDPI photos, a photo context menu and an auto-hiding full screen.</p>
       </description>
     </release>
-    <release version="0.2.0-dev.1" date="2026-12-01" type="development">
+    <release version="0.2.0~dev.1" date="2026-12-01" type="development">
       <description>
         <p>Separate image viewer with marking, Trash, image properties, Date Taken sorting and desktop Open With.</p>
       </description>

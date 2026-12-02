@@ -22,43 +22,24 @@ Text above the first section (this note) is not shown.
   toolbar has its own icon size, label and button options. The photo strip
   toggle is at the bottom of the window.
 
-## 0.2.0-dev.4
+## 0.2.0
 
-- **Double-click the photo to go back to Panero**; the middle click (or F)
-  is for full screen.
-- **Full screen:** show all commands with the chevron on the left of the
-  bar, and the photo strip with the chevron at the bottom.
-- **Saved copies** appear in the photo strip next to the original.
-- Header buttons line up with labels under the icons.
-
-## 0.2.0-dev.3
-
-- **Saving is simpler.** One window: Replace Original, Save a Copy (choose
-  the folder and name), Cancel, or Discard Edits. Photos keep 100% quality
-  and their metadata; Advanced changes this.
-- **Double-click or middle-click** the photo for full screen, also while
-  editing. Rotate with **Ctrl+L** and **Ctrl+R** on every keyboard layout.
-- The photo's name and details are in a status line at the bottom.
-
-## 0.2.0-dev.2
-
-- **A cleaner image viewer.** One bar at the top: browse, mark and delete on
-  the left, the photo's name in the middle, zoom, rotate and Edit on the right.
-- **Rotate saves at once** without losing quality, and **Ctrl+Z** turns the
-  photo back. Photos that cannot be turned in place open in Edit.
-- **Large photos** up to 100 megapixels open quickly, and previews are sharp
-  on large and HiDPI screens.
-- **Full screen** shows the photo on black; the controls hide after two
-  seconds. Right-click the photo for Open With, Copy Image and more.
-- Starting the image viewer without a photo opens Panero in Pictures.
-
-## 0.2.0-dev.1
-
-- **Image Viewer** opens from F3, Enter, double-click or your desktop's
-  Open With menu. Browse photos, zoom, go full screen and see image properties.
-- **Mark photos** to carry the selection back to the file manager. Delete
-  moves the displayed photo to the Trash where it is available.
-- **Date Taken** is available in the Sort menu and as a separate Details column.
+- **A new image viewer.** Open photos from F3, Enter, a double-click or
+  your desktop's Open With menu. One bar at the top: browse, mark and
+  trash on the left, zoom, rotate and Edit on the right; the name and
+  details are in a status line at the bottom.
+- **Rotate saves at once** without losing quality (**Ctrl+L**,
+  **Ctrl+R**), and **Ctrl+Z** turns the photo back.
+- **Large photos** up to 100 megapixels open quickly and stay sharp on
+  HiDPI screens.
+- **Full screen** (F, F11 or a middle click) shows the photo on black; the
+  controls hide after two seconds. The chevrons show all commands and the
+  photo strip.
+- **Double-click the photo** to go back to Panero with the photo selected.
+- **Edit** photos (light, colour, crop, rotation). One save window: Replace
+  Original or Save a Copy, at full quality with the metadata kept; saved
+  copies join the photo strip.
+- **Date Taken** is in the Sort menu and as a Details column.
 
 ## 0.1.2
 

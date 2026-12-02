@@ -28,7 +28,7 @@ the Software installer, or install it from a terminal (this resolves
 dependencies from the Ubuntu/Zorin archives):
 
 ```bash
-sudo apt install ./panero_0.1.2-1_amd64.deb
+sudo apt install ./panero_0.2.0-1_amd64.deb
 ```
 
 Panero installs next to an existing Krusader without touching its files or its
