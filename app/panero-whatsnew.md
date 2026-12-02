@@ -4,6 +4,14 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.3.0-dev.2
+
+- **A new photo editor.** Adjust light and colour with Exposure,
+  Contrast, Highlights, Shadows, Whites, Blacks, Temperature, Tint,
+  Vibrance and Saturation; the photo follows the sliders at once.
+- **Resize** the saved photo in pixels, per cent, cm, mm or inches.
+- The editor stays open when you move to the next photo.
+
 ## 0.3.0-dev.1
 
 - **Edit photos** with exposure, levels, colour, crop, rotation and fixed
@@ -13,14 +21,6 @@ Text above the first section (this note) is not shown.
 - **Image Properties** follows the current photo in a side pane. The viewer
   toolbar has its own icon size, label and button options. The photo strip
   toggle is at the bottom of the window.
-
-## 0.3.0-dev.2
-
-- **A new photo editor.** Adjust light and colour with Exposure,
-  Contrast, Highlights, Shadows, Whites, Blacks, Temperature, Tint,
-  Vibrance and Saturation; the photo follows the sliders at once.
-- **Resize** the saved photo in pixels, per cent, cm, mm or inches.
-- The editor stays open when you move to the next photo.
 
 ## 0.2.0-dev.4
 
