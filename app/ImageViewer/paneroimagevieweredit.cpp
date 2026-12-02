@@ -288,17 +288,13 @@ void PaneroImageViewer::setupEditor(QVBoxLayout *layout)
     m_rotateLeft->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
     m_rotateRight->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
     // Edit is the bar's main button; while editing it reads Done.
-    m_edit = new QAction(QIcon::fromTheme(QStringLiteral("document-edit")), i18n("Edit"), this);
+    m_edit = new QAction(paneroUniformIcon(QIcon::fromTheme(QStringLiteral("document-edit"))), i18n("Edit"), this);
     m_edit->setShortcut(QKeySequence(Qt::Key_E));
     addAction(m_edit);
-    auto *editButton = new QToolButton(m_toolbar);
+    // The accent button follows the bar's text position like its neighbours.
+    auto *editButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, m_toolbar);
     editButton->setDefaultAction(m_edit);
-    editButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    editButton->setStyleSheet(QStringLiteral(
-        "QToolButton { background: palette(highlight); color: palette(highlighted-text); border: none;"
-        " border-radius: 6px; padding: 4px 14px; margin: 0 2px; }"
-        " QToolButton:hover { background: palette(highlight); border: 1px solid palette(highlighted-text); }"
-        " QToolButton:disabled { background: palette(mid); color: palette(window); }"));
+    editButton->follow(m_toolbar);
     m_toolbar->addWidgetCommand(QStringLiteral("edit"), Group::Changing, m_edit->icon(), i18n("Edit"), editButton);
     // Crop is part of Edit mode (5.11); C stays its shortcut.
     m_crop = new QAction(QIcon::fromTheme(QStringLiteral("transform-crop")), i18n("Crop"), this);
@@ -660,7 +656,32 @@ void PaneroImageViewer::finishSave(const PaneroImageSave::Result &result)
         m_strip->refreshPhoto(m_session->currentPath());
         openPhoto(m_session->current(), m_allowSlowRead);
     }
+    // A copy joins the photos next to its original, wherever it was saved;
+    // the viewer stays on the photo being edited (owner, V3.1 test).
+    const bool copy = !m_saveOptions.replace && !m_saveOptions.sidecar;
+    if (copy)
+        addSavedCopy(result.path);
     if (next)
         next();
-    m_notice->showMessage(i18n("Saved %1", QFileInfo(result.path).fileName()));
+    const QString saved = result.path;
+    if (copy && m_session->currentPath() != saved)
+        m_notice->showMessage(i18n("Saved %1", QFileInfo(saved).fileName()), i18n("Show"), [this, saved]() {
+            choosePhoto(m_session->paths().indexOf(saved));
+        });
+    else
+        m_notice->showMessage(i18n("Saved %1", QFileInfo(saved).fileName()));
+}
+
+void PaneroImageViewer::addSavedCopy(const QString &path)
+{
+    if (m_session->current() < 0 || m_session->paths().contains(path))
+        return;
+    m_session->insertAfter(m_session->current(), path);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: saved copy added %s", qPrintable(QFileInfo(path).fileName()));
+    m_strip->setPhotos(m_session->paths());
+    m_strip->setMarks(m_session->marks());
+    m_strip->setCurrentPhoto(m_session->current());
+    updateFileActions();
+    updateStatus();
 }

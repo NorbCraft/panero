@@ -167,4 +167,9 @@ void PaneroViewerController::returnToPanel()
     }
     target->slotFocusOnMe();
     target->view->widget()->setFocus();
+    // Closing the viewer (Esc or a double-click) goes back to Panero.
+    if (krMainWindow) {
+        krMainWindow->raise();
+        krMainWindow->activateWindow();
+    }
 }

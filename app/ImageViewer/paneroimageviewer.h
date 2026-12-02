@@ -23,6 +23,7 @@ class PaneroImageInfo;
 class PaneroViewerToolbar;
 class PaneroEditorPanel;
 class PaneroFloatingPanel;
+class PaneroHeaderButton;
 class PaneroViewerNotice;
 class QAction;
 class QDockWidget;
@@ -79,6 +80,17 @@ private:
     void refinePreview();
     void updateStatus();
     void toggleFullScreen();
+    /// Closes the viewer and shows the photo in Panero (double-click).
+    void returnToPanero();
+    /// Shows or hides the strip; full screen has its own state (owner, V3.1).
+    void updateStrip();
+    void toggleFullScreenStrip();
+    /// The full screen bar shows a few commands, or all of the header's.
+    void setBarExpanded(bool expanded);
+    void buildFullScreenCommands();
+    QList<QWidget *> floatingControls() const;
+    /// A saved copy joins the photos after the current one (owner, V3.1).
+    void addSavedCopy(const QString &path);
     /// Viewing in full screen: black, the bars hidden, floating controls
     /// that hide after 2 s. Off while editing in full screen.
     void setImmersive(bool immersive);
@@ -92,7 +104,7 @@ private:
     void createStatusLine();
     void updateTitleColours();
     /// A Fit ⇄ 100% button with a zoom menu; every copy shows the same state.
-    QToolButton *createZoomButton(QWidget *parent);
+    PaneroHeaderButton *createZoomButton(QWidget *parent);
     void updateZoomButtons();
     void setupFullScreen();
     void positionFullScreenControls();
@@ -157,6 +169,13 @@ private:
     PaneroFloatingPanel *m_fullScreenBar = nullptr;
     PaneroFloatingPanel *m_fullScreenPrevious = nullptr;
     PaneroFloatingPanel *m_fullScreenNext = nullptr;
+    PaneroFloatingPanel *m_fullScreenStripPanel = nullptr;
+    QToolButton *m_fullScreenStripToggle = nullptr;
+    QToolButton *m_fullScreenExpand = nullptr;
+    QWidget *m_fullScreenBasic = nullptr;
+    QWidget *m_fullScreenMore = nullptr;
+    bool m_fullScreenStrip = false;
+    bool m_barExpanded = false;
     QTimer *m_controlsTimer = nullptr;
     bool m_controlsShown = true;
     bool m_immersive = false;

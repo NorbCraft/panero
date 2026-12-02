@@ -11,9 +11,9 @@
 
 /**
  * The image viewer's header bar (D-037): commands in groups, separated by
- * space, with the photo title centred between them. Users can reorder and
- * hide commands (right-click → Configure Toolbar); commands before the title
- * sit on the left, the rest on the right.
+ * space. Users can reorder and hide commands (right-click → Configure
+ * Toolbar); commands before the space sit on the left, the rest on the
+ * right.
  */
 class PaneroViewerToolbar : public QToolBar
 {
@@ -31,6 +31,9 @@ public:
     /// The order before the user changes it; commands not listed follow.
     void setDefaultOrder(const QStringList &ids) { m_defaultOrder = ids; }
     void restoreCommands();
+    /// The shown commands in the user's order without the space; a null
+    /// entry marks the gap between two groups (the full screen bar).
+    QList<QAction *> visibleCommands() const;
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

@@ -445,7 +445,7 @@ KgPaneroMouse::KgPaneroMouse(bool first, QWidget *parent)
                                     mouseBox));
     form->addRow(QString(), createCheckBox(QStringLiteral("Image Viewer"), QStringLiteral("Middle Click Full Screen"), true,
                                            i18n("Middle-click in the image viewer switches full screen"), mouseBox, false,
-                                           i18n("A double-click on the photo always switches full screen.")));
+                                           i18n("A double-click on the photo goes back to Panero.")));
 
     QGroupBox *keysBox = addGroup(i18n("Keyboard"), &form);
     auto *shortcuts = new QPushButton(QIcon::fromTheme(QStringLiteral("configure-shortcuts")), i18n("Keyboard Shortcuts..."), keysBox);

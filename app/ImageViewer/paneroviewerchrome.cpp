@@ -6,11 +6,252 @@
 
 #include "paneroviewerchrome.h"
 
+#include <QAction>
 #include <QEvent>
 #include <QHBoxLayout>
+#include <QIconEngine>
 #include <QLabel>
 #include <QPainter>
+#include <QPainterPath>
+#include <QStyleOptionToolButton>
+#include <QToolBar>
 #include <QToolButton>
+
+namespace
+{
+class UniformIconEngine : public QIconEngine
+{
+public:
+    explicit UniformIconEngine(const QIcon &icon)
+        : m_icon(icon)
+    {
+    }
+    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State state) override
+    {
+        m_icon.paint(painter, rect, Qt::AlignCenter, mode, state);
+    }
+    QSize actualSize(const QSize &size, QIcon::Mode, QIcon::State) override
+    {
+        return size;
+    }
+    QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state) override
+    {
+        QPixmap result(size);
+        result.fill(Qt::transparent);
+        QPainter painter(&result);
+        m_icon.paint(&painter, QRect(QPoint(0, 0), size), Qt::AlignCenter, mode, state);
+        return result;
+    }
+    QIconEngine *clone() const override
+    {
+        return new UniformIconEngine(m_icon);
+    }
+
+private:
+    QIcon m_icon;
+};
+
+/// The header buttons draw their own symbol in the text colour: a pencil
+/// (Edit) or a magnifier (Zoom). Theme icons differ between distributions
+/// and some are coloured, which cannot take the accent's text colour.
+void drawSymbol(QPainter *painter, PaneroHeaderButton::Kind kind, const QRect &box, const QColor &ink)
+{
+    painter->save();
+    painter->translate(box.topLeft());
+    painter->scale(box.width() / 24.0, box.height() / 24.0);
+    painter->setPen(QPen(ink, 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter->setBrush(Qt::NoBrush);
+    QPainterPath path;
+    if (kind == PaneroHeaderButton::Kind::Accent) {
+        path.moveTo(15, 4.5);
+        path.lineTo(19.5, 9);
+        path.lineTo(8.5, 20);
+        path.lineTo(3.8, 20.2);
+        path.lineTo(4, 15.5);
+        path.closeSubpath();
+        path.moveTo(12.6, 6.9);
+        path.lineTo(17.1, 11.4);
+    } else {
+        path.addEllipse(QPointF(10.5, 10.5), 6.2, 6.2);
+        path.moveTo(15.2, 15.2);
+        path.lineTo(20, 20);
+    }
+    painter->drawPath(path);
+    painter->restore();
+}
+}
+
+QIcon paneroUniformIcon(const QIcon &icon)
+{
+    return icon.isNull() ? icon : QIcon(new UniformIconEngine(icon));
+}
+
+PaneroFlatButton::PaneroFlatButton(QAction *action, QWidget *parent, int iconSize, int radius)
+    : QToolButton(parent)
+    , m_radius(radius)
+{
+    if (action)
+        setDefaultAction(action);
+    // Hover repaints only for auto-raise buttons.
+    setAutoRaise(true);
+    setIconSize(QSize(iconSize, iconSize));
+    setToolButtonStyle(Qt::ToolButtonIconOnly);
+    setFocusPolicy(Qt::NoFocus);
+}
+
+QSize PaneroFlatButton::sizeHint() const
+{
+    const int side = iconSize().width() + 12;
+    return QSize(side, side);
+}
+
+void PaneroFlatButton::paintEvent(QPaintEvent *)
+{
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    const QColor ink = palette().color(QPalette::WindowText);
+    QColor fill = Qt::transparent;
+    if (isEnabled() && isDown()) {
+        fill = ink;
+        fill.setAlpha(70);
+    } else if (isEnabled() && underMouse()) {
+        fill = ink;
+        fill.setAlpha(35);
+    } else if (isChecked()) {
+        fill = palette().color(QPalette::Highlight);
+        fill.setAlpha(90);
+    }
+    if (fill.alpha() > 0) {
+        const QRectF box = QRectF(rect()).adjusted(1, 1, -1, -1);
+        const qreal radius = qMin<qreal>(m_radius, box.height() / 2);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(fill);
+        painter.drawRoundedRect(box, radius, radius);
+    }
+    const QRect target = QStyle::alignedRect(layoutDirection(), Qt::AlignCenter, iconSize(), rect());
+    icon().paint(&painter, target, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled, isChecked() ? QIcon::On : QIcon::Off);
+}
+
+PaneroHeaderButton::PaneroHeaderButton(Kind kind, QWidget *parent)
+    : QToolButton(parent)
+    , m_kind(kind)
+{
+    setAutoRaise(true);
+    if (kind == Kind::Menu)
+        setPopupMode(QToolButton::MenuButtonPopup);
+    applyStyle(Qt::ToolButtonIconOnly);
+}
+
+void PaneroHeaderButton::follow(QToolBar *bar)
+{
+    setIconSize(bar->iconSize());
+    applyStyle(bar->toolButtonStyle());
+    connect(bar, &QToolBar::iconSizeChanged, this, [this](const QSize &size) {
+        setIconSize(size);
+        updateGeometry();
+    });
+    connect(bar, &QToolBar::toolButtonStyleChanged, this, &PaneroHeaderButton::applyStyle);
+}
+
+void PaneroHeaderButton::applyStyle(Qt::ToolButtonStyle style)
+{
+    setToolButtonStyle(style == Qt::ToolButtonIconOnly || style == Qt::ToolButtonFollowStyle ? Qt::ToolButtonTextOnly : style);
+    updateGeometry();
+}
+
+QSize PaneroHeaderButton::sizeHint() const
+{
+    QSize size = QToolButton::sizeHint();
+    // As tall as the bar's icon buttons, also when only text is shown.
+    QStyleOptionToolButton option;
+    initStyleOption(&option);
+    option.toolButtonStyle = Qt::ToolButtonIconOnly;
+    const QSize iconButton = style()->sizeFromContents(QStyle::CT_ToolButton, &option, iconSize(), this);
+    size.setHeight(qMax(size.height(), iconButton.height()));
+    // The accent pill needs room around its text.
+    if (m_kind == Kind::Accent)
+        size.rwidth() += 20;
+    return size.expandedTo(minimumSize());
+}
+
+void PaneroHeaderButton::paintEvent(QPaintEvent *)
+{
+    QStyleOptionToolButton option;
+    initStyleOption(&option);
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    const bool down = option.state & QStyle::State_Sunken;
+    const bool hover = isEnabled() && (option.state & QStyle::State_MouseOver);
+    QColor ink = palette().color(isEnabled() ? QPalette::Active : QPalette::Disabled, QPalette::WindowText);
+    QColor fill = Qt::transparent;
+    if (m_kind == Kind::Accent) {
+        fill = palette().color(isEnabled() ? QPalette::Highlight : QPalette::Mid);
+        if (down)
+            fill = fill.darker(115);
+        else if (hover)
+            fill = fill.lighter(112);
+        ink = palette().color(isEnabled() ? QPalette::HighlightedText : QPalette::Window);
+    } else if (down || hover) {
+        fill = ink;
+        fill.setAlpha(down ? 60 : 28);
+    }
+    // One shape for the whole button, menu part included (owner, V3.1 test).
+    const QRectF box = QRectF(rect()).adjusted(2, 2, -2, -2);
+    if (fill.alpha() > 0) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(fill);
+        painter.drawRoundedRect(box, 6, 6);
+    }
+    if ((option.state & QStyle::State_HasFocus) && (option.state & QStyle::State_KeyboardFocusChange)) {
+        painter.setPen(QPen(palette().color(QPalette::Highlight), 1.5));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRoundedRect(box.adjusted(0.75, 0.75, -0.75, -0.75), 6, 6);
+    }
+
+    QRect content = rect().adjusted(4, 2, -4, -2);
+    QRect menuArea;
+    if (m_kind == Kind::Menu) {
+        menuArea = style()->subControlRect(QStyle::CC_ToolButton, &option, QStyle::SC_ToolButtonMenu, this);
+        content.setRight(qMin(content.right(), menuArea.left() + 2));
+    }
+    const Qt::ToolButtonStyle buttonStyle = toolButtonStyle();
+    const bool withIcon = buttonStyle == Qt::ToolButtonTextUnderIcon || buttonStyle == Qt::ToolButtonTextBesideIcon;
+    const QFontMetrics metrics = fontMetrics();
+    const QString label = text();
+    const int textWidth = metrics.horizontalAdvance(label);
+    const QSize iconBox = iconSize();
+    int lineCentre = content.center().y();
+    painter.setPen(ink);
+    if (withIcon && buttonStyle == Qt::ToolButtonTextUnderIcon) {
+        const int total = iconBox.height() + 4 + metrics.height();
+        const int top = content.top() + (content.height() - total) / 2;
+        drawSymbol(&painter, m_kind, QRect(QPoint(content.left() + (content.width() - iconBox.width()) / 2, top), iconBox), ink);
+        painter.setPen(ink);
+        const QRect line(content.left(), top + iconBox.height() + 4, content.width(), metrics.height());
+        painter.drawText(line, Qt::AlignHCenter | Qt::AlignVCenter | Qt::TextHideMnemonic, label);
+        lineCentre = line.center().y();
+    } else if (withIcon) {
+        const int total = iconBox.width() + 6 + textWidth;
+        const int left = content.left() + (content.width() - total) / 2;
+        drawSymbol(&painter, m_kind, QRect(QPoint(left, content.top() + (content.height() - iconBox.height()) / 2), iconBox), ink);
+        painter.setPen(ink);
+        painter.drawText(QRect(left + iconBox.width() + 6, content.top(), textWidth + 2, content.height()),
+                         Qt::AlignLeft | Qt::AlignVCenter | Qt::TextHideMnemonic, label);
+    } else {
+        painter.drawText(content, Qt::AlignCenter | Qt::TextHideMnemonic, label);
+    }
+    if (menuArea.isValid()) {
+        // A small chevron inside the button instead of a separate arrow box.
+        const QPointF centre(menuArea.center().x() - 1, lineCentre + 1);
+        QPainterPath chevron;
+        chevron.moveTo(centre + QPointF(-3.5, -2));
+        chevron.lineTo(centre + QPointF(0, 1.5));
+        chevron.lineTo(centre + QPointF(3.5, -2));
+        painter.setPen(QPen(ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawPath(chevron);
+    }
+}
 
 PaneroFloatingPanel::PaneroFloatingPanel(QWidget *parent, int radius)
     : QWidget(parent)

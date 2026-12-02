@@ -33,6 +33,9 @@ public:
     QString pathAt(int row) const { return m_paths.value(row); }
     bool isValidRow(int row) const { return row >= 0 && row < m_paths.size(); }
     void setCurrent(int row);
+    /// Adds @p path after @p row (a saved copy) and returns its row; the
+    /// current photo stays the same. A path already present is not added.
+    int insertAfter(int row, const QString &path);
 
     const QSet<QString> &marks() const { return m_marks; }
     bool isMarked(int row) const { return isValidRow(row) && m_marks.contains(m_paths.at(row)); }

@@ -49,9 +49,10 @@ public:
 signals:
     void zoomChanged();
     void browseRequested(int step);
-    /// A double-click in View mode, or a middle click (the viewer decides
-    /// whether the middle click is enabled): switch full screen.
-    void fullScreenRequested(bool middleClick);
+    /// A left double-click on the photo while browsing (goes back to Panero).
+    void photoDoubleClicked();
+    /// A middle click (switches full screen unless turned off).
+    void middleClicked();
     void cropMoved(const QRectF &rect, bool committed);
 
 protected:

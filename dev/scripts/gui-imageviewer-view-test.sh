@@ -5,8 +5,9 @@
 # View mode of the redesigned image viewer (dev/REVIEW-2026-12.md V3) in the
 # staged build under Xvfb with a throw-away home: direct lossless rotation
 # and its Undo, Edit for photos that cannot turn in place, the shared
-# thumbnail cache, the photo's context menu, full screen (double-click,
-# middle click) and Edit in full screen.
+# thumbnail cache, the photo's context menu, full screen (middle click, its
+# own strip setting) and Edit in full screen. The double-click that goes
+# back to Panero is in gui-imageviewer-open-with-test.sh.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -143,21 +144,32 @@ xdotool mousemove_relative 30 20
 wait_log 'full screen controls shown' 2
 echo 'PASS  Full screen controls hide after 2 s and return when the mouse moves'
 
-xdotool mousemove 725 500 click --repeat 2 --delay 80 1
+# The window shows its strip; full screen starts without it and remembers
+# its own choice (owner, V3.1 test).
+! grep -q 'full screen strip' "$profile/app.log"
+key ctrl+shift+f
+wait_log 'full screen strip shown'
+grep -q '^Full Screen Thumbnails=true$' "$profile/config/panerorc"
+sleep .4
+import -window root "$shots/imageviewer-fullscreen-strip.png"
+key ctrl+shift+f
+wait_log 'full screen strip hidden'
+grep -q '^Show Thumbnails=true$' "$profile/config/panerorc" || ! grep -q '^Show Thumbnails=' "$profile/config/panerorc"
+echo 'PASS  Full screen has its own photo strip setting, hidden by default'
+
+xdotool mousemove 725 500 click 2
 wait_log 'full screen off'
 sleep .3
 kill -0 "$owner"
 xdotool search --onlyvisible --name '^lossy\.webp( .*Panero)?$' >/dev/null
-echo 'PASS  A double-click leaves full screen and keeps the viewer open'
-
 viewer=$(wait_window '^lossy\.webp( .*Panero)?$')
 xdotool windowfocus "$viewer"
-xdotool mousemove --window "$viewer" 600 420 click --repeat 2 --delay 80 1
+xdotool mousemove --window "$viewer" 600 420 click 2
 wait_log 'full screen on' 2
 sleep .4
 xdotool mousemove 725 500 click 2
 wait_log 'full screen off' 2
-echo 'PASS  A double-click in the window enters full screen and a middle click leaves it'
+echo 'PASS  A middle click enters and leaves full screen'
 
 xdotool windowfocus "$(wait_window '^lossy\.webp( .*Panero)?$')"
 key f

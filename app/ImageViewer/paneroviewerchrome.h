@@ -8,12 +8,13 @@
 #define PANEROVIEWERCHROME_H
 
 #include <QTimer>
+#include <QToolButton>
 #include <QWidget>
 
 #include <functional>
 
 class QLabel;
-class QToolButton;
+class QToolBar;
 
 /// A rounded, slightly translucent panel in the theme's window colour for
 /// controls over the photo; readable in light and dark themes and over black.
@@ -28,6 +29,51 @@ protected:
 private:
     int m_radius;
 };
+
+/// A flat button for floating controls: no frame, a rounded highlight on
+/// hover and press (a circle when @p radius is at least half its height).
+class PaneroFlatButton : public QToolButton
+{
+public:
+    PaneroFlatButton(QAction *action, QWidget *parent, int iconSize = 20, int radius = 6);
+    QSize sizeHint() const override;
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+
+private:
+    int m_radius;
+};
+
+/**
+ * A header bar button drawn in one piece (owner, V3.1 test): Edit with the
+ * accent colour, or Zoom with its menu chevron inside the button. Both
+ * follow the bar's icon size and text position, so every button of the bar
+ * has the same height. Without icons the button shows its text, because
+ * Edit is the main command and the zoom level is the information.
+ */
+class PaneroHeaderButton : public QToolButton
+{
+public:
+    enum class Kind { Accent, Menu };
+    PaneroHeaderButton(Kind kind, QWidget *parent);
+    /// Follows @p bar's icon size and text position from now on.
+    void follow(QToolBar *bar);
+    /// Applies a text position; icons-only shows the text.
+    void applyStyle(Qt::ToolButtonStyle style);
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override { return sizeHint(); }
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+
+private:
+    Kind m_kind;
+};
+
+/// An icon that always gives a pixmap of the requested size (smaller theme
+/// sizes are centred), so labels under icons line up in the header bar.
+QIcon paneroUniformIcon(const QIcon &icon);
 
 /**
  * Short messages over the bottom of the photo, since the header bar layout

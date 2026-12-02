@@ -88,6 +88,23 @@ private Q_SLOTS:
         QCOMPARE(session.byDistanceFrom(4).size(), 5);
     }
 
+    void savedCopyJoinsAfterTheOriginal()
+    {
+        PaneroViewerSession session(photos(), 2);
+        // The copy follows the photo being edited; the current photo stays.
+        QCOMPARE(session.insertAfter(2, QStringLiteral("/2-edited.jpg")), 3);
+        QCOMPARE(session.current(), 2);
+        QCOMPARE(session.pathAt(3), QStringLiteral("/2-edited.jpg"));
+        QCOMPARE(session.pathAt(4), QStringLiteral("/3.jpg"));
+        // A copy of an earlier photo moves the current row on by one.
+        QCOMPARE(session.insertAfter(0, QStringLiteral("/other/0-edited.jpg")), 1);
+        QCOMPARE(session.current(), 3);
+        QCOMPARE(session.currentPath(), QStringLiteral("/2.jpg"));
+        // A path already shown is not added twice.
+        QCOMPARE(session.insertAfter(4, QStringLiteral("/2-edited.jpg")), 4);
+        QCOMPARE(session.count(), 7);
+    }
+
     void editHistory()
     {
         PaneroEditSession edit;

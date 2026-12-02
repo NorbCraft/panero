@@ -5,6 +5,7 @@
 */
 
 #include "paneroviewertoolbar.h"
+#include "paneroviewerchrome.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -63,7 +64,8 @@ PaneroViewerToolbar::PaneroViewerToolbar(QWidget *parent)
 
 QAction *PaneroViewerToolbar::addCommand(const QString &id, Group group, const QIcon &icon, const QString &label)
 {
-    auto *command = new QAction(icon, label, parentWidget());
+    // Labels under icons line up even when a theme lacks the icon size.
+    auto *command = new QAction(paneroUniformIcon(icon), label, parentWidget());
     command->setObjectName(id);
     command->setProperty(groupProperty, int(group));
     parentWidget()->addAction(command);
@@ -151,6 +153,32 @@ void PaneroViewerToolbar::restoreCommands()
     }
     if (!spacePlaced)
         addSpacer(true);
+}
+
+QList<QAction *> PaneroViewerToolbar::visibleCommands() const
+{
+    QStringList order = savedList("Order", m_defaultOrder);
+    const auto hidden = savedList("Hidden", {});
+    for (auto *command : m_commands) {
+        if (!order.contains(command->objectName()))
+            order.append(command->objectName());
+    }
+    QList<QAction *> result;
+    int previousGroup = -1;
+    for (const QString &id : qAsConst(order)) {
+        if (id == spaceId || hidden.contains(id))
+            continue;
+        for (auto *command : m_commands) {
+            if (command->objectName() != id)
+                continue;
+            const int group = command->property(groupProperty).toInt();
+            if (previousGroup >= 0 && group != previousGroup)
+                result.append(nullptr);
+            result.append(command);
+            previousGroup = group;
+        }
+    }
+    return result;
 }
 
 bool PaneroViewerToolbar::eventFilter(QObject *watched, QEvent *event)

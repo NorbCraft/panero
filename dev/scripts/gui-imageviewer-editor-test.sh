@@ -127,8 +127,15 @@ wait_log 'image edit saved first-edited.png'
 sha256sum -c "$profile/original.sha256" >/dev/null
 echo 'PASS  Rotate, undo and redo save a copy while leaving both originals byte-identical'
 
+# The copy joins the photos after its original; the viewer stays on the
+# photo being edited (owner, V3.1 test).
+wait_log 'saved copy added first-edited.png'
+xdotool search --onlyvisible --name '^first\.png( .*Panero)?$' >/dev/null
 xdotool windowfocus "$viewer"
 key Escape Right
+wait_window '^first-edited\.png( .*Panero)?$' >/dev/null
+echo 'PASS  A saved copy is added next to its original without switching to it'
+key Right
 wait_window '^second\.png( .*Panero)?$' >/dev/null
 key e
 sleep .35

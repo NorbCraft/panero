@@ -351,7 +351,7 @@ void PaneroImageCanvas::mousePressEvent(QMouseEvent *event)
 {
     setFocus(Qt::MouseFocusReason);
     if (event->button() == Qt::MiddleButton) {
-        Q_EMIT fullScreenRequested(true);
+        Q_EMIT middleClicked();
         return;
     }
     if (!m_crop.isEmpty() && event->button() == Qt::LeftButton) {
@@ -439,7 +439,7 @@ void PaneroImageCanvas::mouseDoubleClickEvent(QMouseEvent *event)
 {
     if (m_wheelMode == WheelMode::Browse) {
         if (event->button() == Qt::LeftButton)
-            Q_EMIT fullScreenRequested(false);
+            Q_EMIT photoDoubleClicked();
         return;
     }
     if (event->button() != Qt::LeftButton)

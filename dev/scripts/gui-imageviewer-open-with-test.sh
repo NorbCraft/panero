@@ -101,6 +101,22 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     echo "PASS  Show in Panero opens the file manager and transfers the viewer marks"
     cleanup
 
+    "$bin" --left="$profile/left" --right="$profile/right" --image-viewer "$profile/photos/green.png" >"$profile/app.log" 2>&1 &
+    owner=$!
+    viewer=$(photo green)
+    sleep .6
+    eval "$(xdotool getwindowgeometry --shell "$viewer")"
+    xdotool mousemove "$((X + WIDTH / 2))" "$((Y + HEIGHT / 2))" click --repeat 2 --delay 80 1 >/dev/null
+    main=$(wait_window --class "^panero$")
+    [[ "$(xdotool getwindowpid "$main")" == "$owner" ]]
+    for _ in $(seq 1 30); do
+        xdotool search --onlyvisible --name "^green\.png( .*Panero)?$" >/dev/null 2>&1 || break
+        sleep .15
+    done
+    ! xdotool search --onlyvisible --name "^green\.png( .*Panero)?$" >/dev/null 2>&1
+    echo "PASS  A double-click on the photo goes back to Panero and closes the viewer"
+    cleanup
+
     "$bin" --left="$profile/left" --right="$profile/right" >"$profile/app.log" 2>&1 &
     owner=$!
     main=$(wait_window --class "^panero$")

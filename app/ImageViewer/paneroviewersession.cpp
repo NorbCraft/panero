@@ -19,6 +19,20 @@ void PaneroViewerSession::setCurrent(int row)
         m_current = row;
 }
 
+int PaneroViewerSession::insertAfter(int row, const QString &path)
+{
+    const int existing = m_paths.indexOf(path);
+    if (existing >= 0)
+        return existing;
+    const int at = isValidRow(row) ? row + 1 : m_paths.size();
+    m_paths.insert(at, path);
+    if (m_current >= at)
+        ++m_current;
+    else if (m_current < 0)
+        m_current = at;
+    return at;
+}
+
 void PaneroViewerSession::setMarks(const QSet<QString> &marks)
 {
     m_marks.clear();
