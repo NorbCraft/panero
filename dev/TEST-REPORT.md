@@ -159,8 +159,53 @@ in device pixels, prefetch reuse):
 - Previews on a 3840×1600 photo area are 2400 px instead of 2048 px at the
   same cost; on HiDPI screens they follow the scale factor.
 
+## Image viewer redesign: V3 View mode (2026-12-02)
+
+Build `0.2.0-dev.2` on the development machine (`dev/ENVIRONMENT.md`).
+
+Direct rotation (`imageviewer-harness --bench`, a copy of each fixture
+turned right and back with the whole safe write sequence: transform,
+metadata, fsync, read-back check, rename, folder fsync; the panel window
+tests were running at the same time):
+
+| Photo | Rotate right (saved) | Rotate back | Method |
+|---|---|---|---|
+| photo-24mp.jpg | 324 ms | 397 ms | lossless pixels |
+| orient6-24mp.jpg | 378 ms | 434 ms | lossless pixels |
+| photo-45mp.jpg | 595 ms | 676 ms | lossless pixels |
+| photo-100mp.jpg | 1272 ms | 1467 ms | lossless pixels |
+| p3-12mp.jpg | 65 ms | 65 ms | Orientation tag (not block-aligned) |
+
+The turn is shown at once; "Rotated and saved" appears when the file is
+committed. Before V3, Rotate opened Edit and needed the save dialog.
+
+Unit tests (ctest 22/22): rotation round trips give identical pixels,
+four turns return the original, the unaligned fallback leaves the
+compressed data untouched, metadata and the Display P3 profile survive,
+16-bit PNG turns exactly, lossy WebP, RAW and read-only folders go to
+Edit, a changed photo is refused, a failed or late commit leaves the
+original intact, permissions and `user.xdg.tags` survive Replace
+original, the shared thumbnail is invalidated by a rotation.
+
+Window tests (Xvfb): `gui-imageviewer-view-test.sh` (8 checks: shared
+thumbnail cache, lossless rotation verified with ImageMagick, Ctrl+Z to
+identical pixels, quick queued turns without leftovers, Edit for lossy
+WebP, photo menu, full-screen controls hiding after 2 s, double-click
+leaving full screen); the four existing viewer tests and Date Taken.
+`gui-imageviewer-activation-test.sh` runs GNOME Shell 46 (Mutter) as the
+X11 window manager of a private Xvfb display: the launcher without a photo
+opens "Pictures — Panero", and a photo opened from another focused
+application comes to the front. A control run without the startup id was
+also focused by Mutter in this setup, so the test confirms activation but
+cannot show the token is required there; the token matters for stricter
+focus-stealing prevention (KWin) and Wayland clients.
+
+TurboJPEG: `nm -D` on `panero` lists no `jpeg_`/`tj` symbols (126 local),
+so the static copy cannot clash with the system libjpeg Qt loads.
+
 ## Not yet verified (open)
 
 - Preview 3 installed on the owner's Zorin host (owner installed preview 2; launcher and About worked, toolbar issue fixed in preview 3).
 - Unmounted/removable drive behaviour of pins and the drive selector (no removable media attached on the build host).
 - Native X11 (Xorg) session: only XWayland and Xvfb are covered (owner decision Q7).
+- V3 on the owner's desktop: window activation from Nautilus Open With and the dock, the viewer launcher, full screen on a real monitor, HiDPI 100%.

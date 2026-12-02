@@ -193,34 +193,63 @@ Multi Rename). The patterns are Total Commander's:
 Press **F3**, **Enter**, or double-click a supported image to open it in a
 separate window. The viewer follows the panel's current sort and filter.
 Use the arrows or wheel to browse, or use **Space** and **Backspace** to
-wrap around the ends of the list. **F11** toggles full screen. **Esc** exits
-full screen or returns to the last photo in its panel.
+wrap around the ends of the list. **Esc** returns to the last photo in its
+panel.
+
+The bar at the top has, from left to right: **Previous** and **Next**;
+**Mark** and **Move to Trash**; the photo's name, position and size in the
+middle; **Zoom** and **Full Screen**; **Rotate Left**, **Rotate Right** and
+**Edit**; and **Info**. Tooltips show each button's shortcut. Right-click the
+bar to choose an icon size and text position, or **Configure Toolbar** to
+show, hide and reorder the buttons.
+
+Click **Zoom** to switch between **Fit** and **100%** (one photo pixel per
+screen pixel, also on HiDPI screens), or use its arrow for more sizes. **0**
+fits the photo and **1** shows it at 100%. When the whole photo already fits
+at 100%, the button says **100%** and opens the menu.
+
+**Rotate Left** (**Ctrl+[**) and **Rotate Right** (**Ctrl+]**) turn the
+photo and save it at once, without quality loss: JPEG photos are turned
+without being decoded, and PNG, TIFF, BMP and lossless WebP photos are kept
+pixel for pixel. A short message says when the photo is saved. **Ctrl+Z**
+turns it back. HEIC, AVIF, lossy WebP, JPEG XL and RAW photos, animations,
+and photos in read-only, network or cloud folders open in **Edit** with the
+turn ready, so you can save a turned copy. The tooltip says which applies.
 
 Use **Insert** or **Mark** to mark photos for file-manager operations.
-**Delete** acts on the displayed photo. The file manager's **Ctrl+Z**
-restores a photo moved to the Trash. **I** opens Image Properties with
-the metadata available for the photo. The pane follows you as you browse.
-Press **I** again or close the pane when you're finished. To read a remote
-photo, press **Enter** or click **Load image**.
+**Delete** moves the displayed photo to the Trash, and **Ctrl+Z** restores
+it. **I** opens Image Properties with the metadata available for the photo.
+The pane follows you as you browse. To read a remote photo, press **Enter**
+or click **Load image**.
 
-Use **Hide Photo Strip** or **Show Photo Strip** at the bottom of the viewer
-to toggle the thumbnails. **Ctrl+Shift+F** does the same. Right-click the
-viewer toolbar or open its options to choose an icon size and text position.
-**Configure Toolbar** lets you show, hide and reorder the buttons.
+Right-click the photo for zoom, rotate, Edit, Full Screen, **Open With**,
+**Copy Image** (**Ctrl+C**), **Copy Path** (**Ctrl+Alt+C**), Undo, Move to
+Trash and Info.
 
-**E** opens the Tone editor and **C** opens Crop & Rotate. Both use the same
-Undo and Redo history. Hold **Before** or **\** to see the original. Use
-**Ctrl+S** to save. Save a Copy is the default for ordinary photos. Where
-Replace Original is offered, the original goes to the Trash. For RAW,
-Save RAW Edit keeps the adjustments in an XMP sidecar, and Export JPEG
+**F** or **F11** shows the photo full screen on black. The controls and the
+mouse pointer hide after two seconds and come back when you move the mouse.
+Double-click or press **Esc** to leave full screen.
+
+The chevron above the photo strip hides or shows the thumbnails
+(**Ctrl+Shift+F**). The strip shares its thumbnails with other programs
+through the system's thumbnail cache.
+
+**E** opens the editor and **C** its crop tool; the **Edit** button then
+reads **Done**. Rotating while editing turns the edit. Hold **Before** or
+**\** to see the original. Use **Ctrl+S** to save. Save a Copy is the
+default for ordinary photos. Where Replace Original is offered, a copy of
+the original goes to the Trash and the photo is replaced in one step. For
+RAW, Save RAW Edit keeps the adjustments in an XMP sidecar, and Export JPEG
 writes a new photo. **Paste Previous Edit** applies the last saved recipe
-from this viewer window to a different photo. Unsaved changes prompt you
-to save, discard, or stay when you leave editing.
+from this viewer window to a different photo. Unsaved changes prompt you to
+save, discard, or stay when you leave editing.
 
 Choose **Panero Image Viewer** from another application's **Open With**
 menu. Opening one local image lets you browse its folder by name. Opening
 several images keeps the order they were passed in. **Show in Panero**
 opens the folder and applies the viewer's marks to the file panel.
+Starting **Panero Image Viewer** from the application menu or a pinned icon
+without a photo opens Panero in your Pictures folder.
 
 To show **Date Taken** in Detailed View, right-click a column heading and
 select it. You can also sort by **Date Taken** from the Sort button. The

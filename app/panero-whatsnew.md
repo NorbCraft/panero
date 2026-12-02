@@ -4,6 +4,18 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.2.0-dev.2
+
+- **A cleaner image viewer.** One bar at the top: browse, mark and delete on
+  the left, the photo's name in the middle, zoom, rotate and Edit on the right.
+- **Rotate saves at once** without losing quality, and **Ctrl+Z** turns the
+  photo back. Photos that cannot be turned in place open in Edit.
+- **Large photos** up to 100 megapixels open quickly, and previews are sharp
+  on large and HiDPI screens.
+- **Full screen** shows the photo on black; the controls hide after two
+  seconds. Right-click the photo for Open With, Copy Image and more.
+- Starting the image viewer without a photo opens Panero in Pictures.
+
 ## 0.3.0-dev.1
 
 - **Edit photos** with exposure, levels, colour, crop, rotation and fixed

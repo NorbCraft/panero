@@ -1374,3 +1374,45 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   https://claude.ai/artifact/PPr2tS6f8mMbMVfne1M4NS.
 - Blocked: lossless JPEG rotation needs `libturbojpeg0-dev` (owner,
   sudo). Waiting for the owner's layout choice before V3.
+
+## 2026-12-02 — V3 View mode, direct rotation, launcher and activation (Claude Opus)
+
+- Owner answered the layout page (D-037): header bar; the save button
+  remembers the last choice; the launcher without a photo opens Panero in
+  Pictures; icons follow Panero's setting; buttons in a meaningful order;
+  users must not have to download extra libraries. Sudo needs a password,
+  so development packages come from `dev/scripts/local-sdk.sh` (unpacked
+  into `build/sdk`, nothing installed); TurboJPEG is linked statically
+  with hidden symbols, so the package gains no runtime dependency.
+- Data layer: `PaneroImageSave::commit()` (fsync, unchanged check,
+  permissions, `user.*` xattrs and ACL, one rename, folder fsync); Replace
+  original copies the original to the Trash first (M5). `PaneroImageRotate`
+  (TurboJPEG perfect transforms, Orientation-tag fallback, pixel-exact
+  re-encode for PNG/BMP/TIFF/lossless WebP, Edit for the rest).
+  `PaneroThumbnailCache` (freedesktop large thumbnails; QImageReader::text()
+  cannot read keys with a colon, so the texts come from the decoded image).
+- View mode: the header bar is the only layout (prototype code removed);
+  groups Folder | Sorting | Title | Viewing | Changing | Details; settings
+  in the new group `Image Viewer Header`; Edit is the accent button and
+  reads Done while editing; notices over the photo replace the status bar;
+  photo context menu with KFileItemActions Open With; full screen black
+  with floating controls that hide after 2 s; strip keyed by path, shared
+  cache, HiDPI pixmaps, off-screen requests skipped (M6). Rotation shows
+  the turn at once, queues quick turns, waits before closing, and records
+  each turn in `PaneroUndo` (new own-command entries); Undo is offered in
+  panel windows too. The zoom button is text-only (the theme's zoom and
+  full screen icons looked alike) and labels get no accelerators.
+- N8/H3: `panero --image-viewer` without photos starts the file manager in
+  Pictures. H8: the forwarding process reads DESKTOP_STARTUP_ID /
+  XDG_ACTIVATION_TOKEN before QApplication (Qt's xcb plugin removes it)
+  and calls `openImagesActivated`; the running instance applies it.
+- Tests: ctest 22/22 (new `paneroimagerotatetest`); all viewer window
+  tests incl. the new view and activation tests; numbers in
+  `dev/TEST-REPORT.md`. The activation test runs `gnome-shell --x11` on a
+  private Xvfb: a headless Wayland shell needs systemd user units for
+  Xwayland, and it starts in the Activities overview (Escape leaves it).
+  Running gnome-shell with the inherited environment loads Zorin's
+  extensions; the test clears the environment. The document portal of
+  such a session mounts `run/doc`, which the test unmounts.
+- Version `0.2.0-dev.2` (below the installed `0.3.0~dev.1`, so installing
+  the test package is a downgrade).

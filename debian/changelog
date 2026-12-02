@@ -1,3 +1,17 @@
+panero (0.2.0~dev.2-1) noble; urgency=medium
+
+  * Redesign the image viewer: one header bar, notices over the photo, a
+    context menu, and full screen with controls that hide.
+  * Rotate photos directly and without quality loss (TurboJPEG, linked
+    statically), undoable with Ctrl+Z; other formats rotate in Edit.
+  * Open photos up to 100 megapixels, decode previews for HiDPI screens and
+    reuse prefetched photos. Replace originals in one verified rename.
+  * Share strip thumbnails through the freedesktop thumbnail cache. The
+    viewer launcher without a photo opens Panero in Pictures; new viewer
+    windows come to the front. Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 10:00:00 +0100
+
 panero (0.3.0~dev.1-1) noble; urgency=medium
 
   * Add a photo editor with tone, levels, crop, rotate, fixed sizing and

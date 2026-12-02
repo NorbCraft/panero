@@ -65,7 +65,7 @@ Upstream files at the repository root (`README`, `AUTHORS`, `CREDITS`,
 | `app/GUI/` | `panerodialogplacement`, `panerodriveactions`, `panerodrivefilter` | dialog placement, drive menus |
 | `app/Help/` | `panerohelp`, `panerowhatsnew*`, `paneroshortcutsdialog`, `paneroreportproblem`, `panerosettings{archive,transfer}` | help, What's New, shortcuts, problem report, settings export and import |
 | `app/QuickView/` | `QuickViewData` (decoding, no widgets) and `QuickView` (widgets) | Quick View pane (D-022, D-028); the model for a self-contained module |
-| `app/ImageViewer/` | `ImageViewerData`: decoder, metadata (Exiv2), APNG, edit recipe, saver. `ImageViewer`: canvas, viewer window, thumbnail strip, info pane, toolbar, editor panel. `harness/`: fixtures and a test harness | image viewer and editor (D-023, D-034; redesign: `dev/REVIEW-2026-12.md`) |
+| `app/ImageViewer/` | `ImageViewerData`: decoder, metadata (Exiv2), APNG, edit recipe, saver (safe write sequence), rotation (TurboJPEG, static), shared thumbnail cache, viewer/edit sessions, render engine. `ImageViewer`: canvas, viewer window, header bar, notices and floating panels, thumbnail strip, info pane, editor panel. `harness/`: fixtures, test harness, benchmark | image viewer and editor (D-023, D-034; redesign: `dev/REVIEW-2026-12.md`) |
 | `app/icons/` | the Panero app icons and the "Panero Line" toolbar icons | rendered by `dev/scripts/render-icons.sh` |
 | `app/windows/`, `app/compat/`, `dev/windows/` | Windows build support | portable ZIP and installer (D-015, D-020) |
 
@@ -121,6 +121,12 @@ the current photo and prefetches neighbours in a worker pool;
 canvas shows the frame; the strip and the info pane follow the current
 photo. Edits are a non-destructive `PaneroEditRecipe` that is always
 applied to the original; `PaneroImageSave` writes the result safely.
+Every in-place write (Replace original, direct rotation) ends in
+`PaneroImageSave::commit()`: fsync, unchanged check, permissions and
+extended attributes, one rename, folder fsync. `PaneroImageRotate` turns
+JPEGs losslessly with TurboJPEG (linked statically, D-037) or changes the
+Orientation tag; each saved turn is an entry of `PaneroUndo`. The strip
+reads and writes the freedesktop thumbnail cache (`PaneroThumbnailCache`).
 Marks and deletions are reported back to the panel. The redesign in
 `dev/REVIEW-2026-12.md` section 7 splits this into a controller, a
 session, an edit session and a render engine.

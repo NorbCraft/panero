@@ -42,6 +42,11 @@
         <p>Photo editing with tone, crop, rotate and fixed sizing, plus a configurable viewer toolbar and a persistent properties pane.</p>
       </description>
     </release>
+    <release version="0.2.0-dev.2" date="2026-12-02" type="development">
+      <description>
+        <p>Redesigned image viewer: a header bar, direct lossless rotation with undo, large and HiDPI photos, a photo context menu and an auto-hiding full screen.</p>
+      </description>
+    </release>
     <release version="0.2.0-dev.1" date="2026-12-01" type="development">
       <description>
         <p>Separate image viewer with marking, Trash, image properties, Date Taken sorting and desktop Open With.</p>

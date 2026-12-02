@@ -6,6 +6,7 @@
 
 #include "bench.h"
 #include "../paneroimagedecoder.h"
+#include "../paneroimagerotate.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -14,6 +15,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QTemporaryDir>
 #include <QTextStream>
 #include <QTimer>
 
@@ -208,6 +210,29 @@ int runDecoderBench(const QString &folder)
                 << QString::number(run.medianMs, 'f', 0) << " ms | " << QString::number(run.maxMs, 'f', 0) << " ms |\n";
             out.flush();
         }
+    }
+    // Direct rotation in View mode (V3): a copy of each photo is turned right
+    // and back, with the whole safe write sequence (fsync, read-back, rename).
+    QTemporaryDir work(QDir(folder).filePath(QStringLiteral("rotate-XXXXXX")));
+    out << "\n| Photo | Rotate right (saved) | Rotate back | Method |\n|---|---|---|---|\n";
+    for (const QString &path : photos) {
+        if (QImageReader::imageFormat(path) != "jpeg")
+            continue;
+        const QString copy = work.filePath(QFileInfo(path).fileName());
+        QFile::remove(copy);
+        QFile::copy(path, copy);
+        QElapsedTimer timer;
+        timer.start();
+        const auto right = PaneroImageRotate::rotate(PaneroImageSave::inspect(copy, false), 1);
+        const qint64 rightMs = timer.restart();
+        const auto back = PaneroImageRotate::rotate(right.after, -1);
+        const qint64 backMs = timer.elapsed();
+        const QString method = !right.error.isEmpty() ? right.error
+            : right.applied == PaneroImageRotate::Applied::Pixels ? QStringLiteral("lossless pixels")
+            : right.applied == PaneroImageRotate::Applied::OrientationTag ? QStringLiteral("Orientation tag") : QStringLiteral("re-encoded");
+        out << "| " << QFileInfo(path).fileName() << " | " << rightMs << " ms | " << (back.error.isEmpty() ? QString::number(backMs) + QStringLiteral(" ms") : back.error)
+            << " | " << method << " |\n";
+        out.flush();
     }
     return 0;
 }
