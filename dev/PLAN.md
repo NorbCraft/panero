@@ -14,6 +14,9 @@ development build) is in `dev/archive/PLAN-history.md`.
   (editor, branch `feature/0.3.0-image-editor`).
 - **Active branch:** `feature/viewer-redesign` (from
   `feature/0.3.0-image-editor`).
+- **Test build:** `0.2.0~dev.2` (V3 View mode) for the owner's test; the
+  results come back through https://claude.ai/artifact/ (V3 test page, db
+  doc `decisions/viewer-v3-test`).
 - **Platform:** Linux only until the owner asks for a Windows round; the
   Windows build must keep compiling.
 
@@ -90,16 +93,17 @@ section 5; fixed in the phase named):
 |---|---|---|
 | C1 | ~~photos above 33.5 megapixels do not open~~ fixed in V0; the editor still cannot save above 32 MP | V4 |
 | C2 | editor too slow at full-screen sizes (2.1 s per straighten step, 14 s export at 24 MP) | V4 |
-| H1 | rotating enters Edit mode and needs a save dialog | V3 |
+| H1 | ~~rotating enters Edit mode and needs a save dialog~~ direct lossless rotation since V3 | — |
 | H2 | straightening crops and re-zooms at every step; range only ±15° | V4 |
-| H3 | the viewer launcher without a file exits at once | V3 |
+| H3 | ~~the viewer launcher without a file exits at once~~ opens Panero in Pictures (V3) | — |
 | H4 | View mode fixed in V0 (previews in device pixels, up to 4096 px); the edit preview stays at 2048/1600 px | V4 |
 | H5 | ~~a prefetched photo is decoded again when browsing quickly~~ fixed in V0 | — |
 | H6 | tone adjustments work on gamma-encoded values (harsh clipping) | V4 |
 | H7 | Edit mode ends when switching photos | V4 |
-| H8 | the viewer window is not raised or activated when reused | V3 |
+| H8 | ~~the viewer window is not raised or activated when reused~~ raised and activated, launch token forwarded (V3) | — |
 | H9 | ~~marks and delete logic duplicated~~ one controller since V1; the window class is still large | V3/V4 |
-| M1–M15, L1–L8 | medium and low findings | per the review |
+| M3–M7 | ~~zoom, full screen controls, Replace Original sequence, strip, title~~ fixed in V2/V3 | — |
+| M1–M15, L1–L8 | other medium and low findings | per the review |
 
 Elsewhere:
 

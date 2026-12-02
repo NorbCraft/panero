@@ -345,6 +345,9 @@ void PaneroImageViewer::beginEdit(bool crop)
 {
     if (!m_canEdit || m_saving)
         return;
+    // Edit needs its panel and bar: it leaves full screen first.
+    if (!m_editing && isFullScreen())
+        toggleFullScreen();
     if (!m_editing) {
         m_editor->start(m_originalSize, m_editSource.sidecar);
         m_editor->setHistogramImage(m_baseImage);

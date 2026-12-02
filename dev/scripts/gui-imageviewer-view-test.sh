@@ -150,6 +150,14 @@ xdotool search --onlyvisible --name '^lossy\.webp( .*Panero)?$' >/dev/null
 echo 'PASS  A double-click leaves full screen and keeps the viewer open'
 
 xdotool windowfocus "$(wait_window '^lossy\.webp( .*Panero)?$')"
+key f
+wait_log 'full screen on' 2
+key e
+wait_log 'full screen off' 2
+wait_log 'image edit started' 2
+key Escape
+echo 'PASS  Edit leaves full screen first'
+
 key Escape
 for _ in {1..40}; do
     kill -0 "$owner" 2>/dev/null || break
