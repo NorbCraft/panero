@@ -9,7 +9,8 @@
 #
 #   dev/scripts/make-viewer-screenshots.sh OUTDIR PHOTO-DIR
 #   PHOTO-DIR holds JPEG photos to show; they are copied, never changed.
-#   Screenshots are named view-<light|dark>.png and fullscreen-<theme>.png;
+#   Screenshots are named view-<light|dark>.png, fullscreen-<theme>.png and
+#   save-<theme>.png (Edit with the save window open);
 #   with ICONS=line in the environment Panero's line icon set is used and
 #   the names end in -line.
 set -euo pipefail
@@ -77,6 +78,23 @@ CFG
     xdotool key --clearmodifiers f; sleep 1
     xdotool mousemove 800 500; sleep .5
     import -window root +repage "$OUT/fullscreen-$theme${ICONS:+-$ICONS}.png"
+    # The save window: leave full screen, turn the photo in Edit, Ctrl+S.
+    xdotool key --clearmodifiers f; sleep 1
+    xdotool windowmove "$window" 0 0 windowsize "$window" 1440 900; sleep .5
+    xdotool key --clearmodifiers e; sleep 1
+    xdotool key --clearmodifiers ctrl+r; sleep 1
+    xdotool key --clearmodifiers ctrl+s
+    save=""
+    for _ in $(seq 1 40); do
+      save=$(xdotool search --onlyvisible --name '^Save Edited Photo$' 2>/dev/null | tail -1 || true)
+      [[ -n "$save" ]] && break
+      sleep 0.25
+    done
+    if [[ -n "$save" ]]; then
+      eval "$(xdotool getwindowgeometry --shell "$save")"
+      xdotool windowmove "$save" $(( (1440 - WIDTH) / 2 )) 300; sleep .6
+      import -window root -crop 1440x900+0+0 +repage "$OUT/save-$theme${ICONS:+-$ICONS}.png"
+    fi
     pkill -P "$APID" -x panero 2>/dev/null || true
     wait "$APID" 2>/dev/null || true
     echo "shot $theme${ICONS:+-$ICONS}"

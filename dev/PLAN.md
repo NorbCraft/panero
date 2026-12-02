@@ -93,8 +93,13 @@ and 10).
         Original; 100% quality and metadata by default, Advanced; the last
         choice is the default (T11, N5).
   - [x] Release workflow runs only by hand; test builds get tags (D-038).
-  - [ ] Owner tests `0.2.0~dev.3`; on approval it becomes 0.2.0 (tag,
-        local package).
+  - [x] Package `dist/panero_0.2.0~dev.3-1_amd64.deb` (built from
+        2aefc9950; test-deb 118/0/1, lintian clean).
+  - [ ] Owner tests `0.2.0~dev.3` (page https://claude.ai/artifact/N2gSZNniBxUwF8qQrEovcy, db doc
+        `decisions/viewer-v3-1-test`): checks R1–R10, T4/T12 when files
+        are at hand, D1 double-click, D2 Trash label, D3 tags for test
+        builds. After D3, tag `v0.2.0-dev.3` on 2aefc9950 (not yet tagged);
+        on approval the build becomes 0.2.0 (tag, local package).
 - [ ] V4 Editor core (render engine, tone model, crop/straighten, unified
       Edit mode, Resize with px/%/cm/mm/in) → `0.3.0~dev.2` test package.
       Starts with screenshot prototypes on a decision page (D-038 D2).

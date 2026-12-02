@@ -1428,3 +1428,34 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
 - Bumping the version while window tests ran made dev-seed-config.sh
   seed a newer "Last Version Seen" than the staged binary, so What's New
   covered the windows: re-stage after changing the version.
+
+## 2026-12-02 — V3.1: fixes from the owner's V3 test (0.2.0~dev.3)
+
+- The owner tested 0.2.0~dev.2 and pasted the page summary (D-038). Built:
+  Ctrl+L/Ctrl+R rotation (brackets need AltGr on German layouts);
+  double-click and middle click switch full screen instead of closing the
+  viewer (middle click: Settings › Mouse & keys, `Image Viewer/Middle
+  Click Full Screen`); full screen in Edit (`setImmersive()` separates the
+  window state from the black, chrome-less viewing layout); a status line
+  with the name and details instead of the header title, and a movable
+  `space` item in the header (saved `title` entries are mapped to it);
+  labels Previous, Next, Trash; one save window (`askSave()`) replacing
+  the Unsaved Edits prompt and the old save dialog, with a file dialog for
+  copies, 100% quality, metadata kept, Advanced, the last choice as the
+  default (`Image Viewer/Save Choice`, N5) and `Source::replaceReason`.
+  The output resize left the save path; resizing moves into Edit (V4).
+- `release.yml` no longer runs on tag pushes: test builds get tags
+  (`vX.Y.Z-dev.N`) and nothing is published until the owner runs the
+  workflow with *publish* (D-038, CONTRIBUTING §6). Earlier commits still
+  carry the old trigger, so tags must only go on commits from 2aefc9950 on
+  (tagging 0.2.0~dev.2 afterwards would publish it).
+- Window tests: view 10/10 (double-click enters full screen, middle click
+  leaves, Edit stays in full screen), editor 10/10 with the CR2/HEIC
+  fixtures (save window, Save a Copy through the GTK file dialog, Replace,
+  remembered default); imageviewer, panel and open-with tests pass;
+  ctest 22/22. `make-viewer-screenshots.sh` also shoots the save window.
+- Package `0.2.0~dev.3` built from 2aefc9950: 21/21 tests in the build,
+  lintian clean, test-deb 118/0/1. Owner page:
+  https://claude.ai/artifact/N2gSZNniBxUwF8qQrEovcy (db doc
+  `decisions/viewer-v3-1-test`). The tag `v0.2.0-dev.3` waits for the
+  owner's D3 answer (tags are never removed once pushed).

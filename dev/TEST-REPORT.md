@@ -213,6 +213,28 @@ keeping the user configuration, remove and purge). The owner's path
 0.3.0~dev.1 → 0.2.0~dev.2 with `--allow-downgrades` installs and runs.
 Window regression suites: gui-panel 63, gui-quickview 40, gui-jobs 18.
 
+## Image viewer redesign: V3.1 fixes (2026-12-02)
+
+Build `0.2.0-dev.3` (D-038) on the development machine.
+
+Window tests (Xvfb): `gui-imageviewer-view-test.sh` 10/10 (Ctrl+R/Ctrl+L
+rotation, a double-click in the window enters full screen and a middle
+click leaves it, Edit stays in full screen with its panel, Esc leaves full
+screen and then Edit); `gui-imageviewer-editor-test.sh` 10/10 with the CR2
+and HEIC fixtures (leaving Edit opens the save window, Save a Copy through
+the GTK file dialog keeps PNG as PNG, Replace Original keeps the original in
+the Trash, the save window remembers Replace Original, RAW Save Edit and
+Export a Copy, HEIC export); `gui-imageviewer-test.sh`, the panel and Open
+With viewer tests, and `gui-settings-test.sh` 17/17 (the middle-click
+option on Mouse & keys). Unit tests: ctest 22/22.
+
+Package `panero_0.2.0~dev.3-1_amd64.deb` (`build-deb.sh`, clean
+ubuntu:24.04 container, built from 2aefc9950): 21/21 unit tests during the
+build, lintian without errors or warnings. `test-deb.sh` with 0.1.2 as the
+old package: 118 passed, 0 failed, 1 skipped (install, coexistence with
+krusader, upgrade 0.1.2 → 0.2.0~dev.3 keeping the configuration, remove
+and purge).
+
 ## Not yet verified (open)
 
 - Preview 3 installed on the owner's Zorin host (owner installed preview 2; launcher and About worked, toolbar issue fixed in preview 3).
