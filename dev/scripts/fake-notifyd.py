@@ -40,7 +40,11 @@ class Server(dbus.service.Object):
 
 
 DBusGMainLoop(set_as_default=True)
-if not dbus.SessionBus().get_unique_name():
+bus = dbus.SessionBus()
+if not bus.get_unique_name():
     sys.exit(1)
-Server(dbus.SessionBus())
-GLib.MainLoop().run()
+loop = GLib.MainLoop()
+# Exit with the test's D-Bus session instead of lingering after it.
+bus.call_on_disconnection(lambda connection: loop.quit())
+Server(bus)
+loop.run()
