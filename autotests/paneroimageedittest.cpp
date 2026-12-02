@@ -29,6 +29,7 @@ class PaneroImageEditTest : public QObject
 private Q_SLOTS:
     void quarterTurnsAndFlips();
     void pasteKeepsAspect();
+    void cropStaysOnTurnedPhoto();
     void fixedSizeAndTone();
     void toneModel();
     void lanczosComparison();
@@ -72,6 +73,65 @@ void PaneroImageEditTest::pasteKeepsAspect()
     QVERIFY(qAbs(pasted.crop.center().y() - 0.5) < 0.00001);
 }
 
+void PaneroImageEditTest::cropStaysOnTurnedPhoto()
+{
+    const QSizeF photo(3000, 2000);
+    const QRectF full(0, 0, 1, 1);
+    // Level: the whole photo; turned: the photo no longer covers its box.
+    QVERIFY(PaneroImageOps::cropInside(photo, 0, full));
+    QVERIFY(!PaneroImageOps::cropInside(photo, 50, full));
+    QVERIFY(!PaneroImageOps::cropInside(photo, 0, QRectF(0.5, 0, 0.6, 1)));
+
+    // Turning shrinks the frame only as needed, about its centre, keeping its proportions.
+    for (int angle : {-450, -123, -5, 7, 100, 450}) {
+        const QRectF fitted = PaneroImageOps::fitInside(photo, angle, full);
+        QVERIFY(PaneroImageOps::cropInside(photo, angle, fitted));
+        QVERIFY(qAbs(fitted.center().x() - 0.5) < 1e-9 && qAbs(fitted.center().y() - 0.5) < 1e-9);
+        QVERIFY(qAbs(fitted.width() / fitted.height() - 1) < 1e-9);
+        // As large as it can be: 0.1 % larger does not fit.
+        const QRectF larger(fitted.center() - QPointF(fitted.width(), fitted.height()) * 0.5005, fitted.size() * 1.001);
+        QVERIFY(!PaneroImageOps::cropInside(photo, angle, larger));
+    }
+    // An off-centre frame keeps its centre when that is on the photo.
+    const QRectF corner(0.6, 0.6, 0.4, 0.4);
+    const QRectF moved = PaneroImageOps::fitInside(photo, 30, corner);
+    QVERIFY(PaneroImageOps::cropInside(photo, 30, moved));
+    QVERIFY(qAbs(moved.center().x() - 0.8) < 1e-9 && qAbs(moved.center().y() - 0.8) < 1e-9);
+    // A frame of a fixed ratio is the largest of that ratio on the turned photo.
+    const QRectF square = PaneroImageOps::largestCrop(photo, 30, 1.0);
+    QVERIFY(qAbs(square.width() * photo.width() - square.height() * photo.height()) < 1e-6);
+    QVERIFY(PaneroImageOps::cropInside(photo, 30, square));
+
+    // Dragging stops where the frame would leave the photo.
+    const QRectF start = PaneroImageOps::fitInside(photo, 80, QRectF(0.3, 0.3, 0.4, 0.4));
+    const QRectF dragged = PaneroImageOps::limitCrop(photo, 80, start, start.adjusted(0, 0, 5, 0));
+    QVERIFY(PaneroImageOps::cropInside(photo, 80, dragged));
+    QVERIFY(dragged.right() > start.right());
+    QVERIFY(!PaneroImageOps::cropInside(photo, 80, dragged.adjusted(0, 0, 0.001, 0)));
+    QCOMPARE(dragged.left(), start.left());
+
+    // The crop canvas shows the whole turned photo; outside it is transparent.
+    QImage image(60, 40, QImage::Format_RGB32);
+    image.fill(Qt::red);
+    PaneroEditRecipe recipe;
+    recipe.straighten = 200;
+    const QRect canvas = PaneroImageOps::canvasArea(image.size(), recipe.straighten);
+    QVERIFY(canvas.width() > 60 && canvas.height() > 40);
+    const QImage shown = PaneroImageOps::geometry(image, recipe, true);
+    QCOMPARE(shown.size(), canvas.size());
+    QCOMPARE(shown.pixelColor(0, 0).alpha(), 0);
+    QCOMPARE(shown.pixelColor(shown.width() / 2, shown.height() / 2).red(), 255);
+    // The saved photo has no transparent or outside pixels.
+    recipe.crop = PaneroImageOps::largestCrop(image.size(), recipe.straighten, 0);
+    const QImage saved = PaneroImageOps::apply(image, recipe);
+    QCOMPARE(saved.size(), PaneroImageOps::outputSize(image.size(), recipe));
+    for (const QPoint &corner : {QPoint(0, 0), QPoint(saved.width() - 1, 0), QPoint(0, saved.height() - 1),
+                                 QPoint(saved.width() - 1, saved.height() - 1)}) {
+        const QColor colour = saved.pixelColor(corner);
+        QVERIFY2(colour.alpha() == 255 && colour.red() > 250 && colour.green() < 5, qPrintable(colour.name(QColor::HexArgb)));
+    }
+}
+
 void PaneroImageEditTest::fixedSizeAndTone()
 {
     QImage original(180, 120, QImage::Format_RGBA64);
@@ -82,7 +142,7 @@ void PaneroImageEditTest::fixedSizeAndTone()
     recipe.straighten = 35;
     recipe.resizeWidth = 1181;
     recipe.dpi = 300;
-    recipe.crop = PaneroImageOps::fitRatio(recipe.crop, PaneroImageOps::geometrySize(original.size(), recipe), 1181.0 / 1772);
+    recipe.crop = PaneroImageOps::largestCrop(PaneroImageOps::orientedSize(original.size(), recipe), recipe.straighten, 1181.0 / 1772);
     const QImage preview = PaneroImageOps::apply(original, recipe, false, QSize(240, 240));
     const QImage output = PaneroImageOps::apply(original, recipe);
     // Resize keeps the crop's proportions (D-038).
@@ -228,9 +288,17 @@ void PaneroImageEditTest::keepsMetadataAndOriginal()
     exiv->exifData()["Exif.Photo.DateTimeOriginal"] = "2024:08:23 10:11:12";
     exiv->iptcData()["Iptc.Application2.Caption"] = "Test caption";
     exiv->xmpData()["Xmp.dc.creator"] = "Panero Test";
+    exiv->exifData()["Exif.GPSInfo.GPSLatitudeRef"] = "N";
+    exiv->exifData()["Exif.GPSInfo.GPSLatitude"] = "47/1 30/1 0/1";
+    exiv->xmpData()["Xmp.exif.GPSLatitude"] = "47,30.0N";
     exiv->writeMetadata();
     QVERIFY(PaneroImageMetadata::writeProfile(path, profile.iccProfile()));
     QCOMPARE(QImage(path).colorSpace(), profile);
+    const QDateTime taken(QDate(2024, 8, 23), QTime(18, 0));
+    {
+        QFile dated(path);
+        QVERIFY(dated.open(QIODevice::ReadOnly) && dated.setFileTime(taken, QFileDevice::FileModificationTime));
+    }
     const auto original = QFileInfo(path).size();
 
     PaneroImageSave::Options options;
@@ -256,6 +324,21 @@ void PaneroImageEditTest::keepsMetadataAndOriginal()
     exiv = Exiv2::ImageFactory::open(QFile::encodeName(result.path).toStdString());
     exiv->readMetadata();
     QCOMPARE(exiv->exifData()["Exif.Image.Orientation"].toString(), std::string("1"));
+    QVERIFY(exiv->exifData().findKey(Exiv2::ExifKey("Exif.GPSInfo.GPSLatitude")) != exiv->exifData().end());
+    QVERIFY(QFileInfo(result.path).lastModified() > taken.addDays(1));
+
+    // Advanced (D-040): without the location, with the original's file date.
+    options.removeLocation = true;
+    options.keepFileDate = true;
+    const auto shared = PaneroImageSave::save(PaneroImageSave::inspect(path, false), options, recipe, false);
+    QVERIFY2(shared.error.isEmpty(), qPrintable(shared.error));
+    QCOMPARE(QFileInfo(shared.path).lastModified(), taken);
+    exiv = Exiv2::ImageFactory::open(QFile::encodeName(shared.path).toStdString());
+    exiv->readMetadata();
+    for (const auto &tag : exiv->exifData())
+        QVERIFY2(tag.groupName() != "GPSInfo", tag.key().c_str());
+    QVERIFY(exiv->xmpData().findKey(Exiv2::XmpKey("Xmp.exif.GPSLatitude")) == exiv->xmpData().end());
+    QCOMPARE(exiv->exifData()["Exif.Photo.DateTimeOriginal"].toString(), std::string("2024:08:23 10:11:12"));
 }
 
 void PaneroImageEditTest::failedSaveAndReplacementRecovery()

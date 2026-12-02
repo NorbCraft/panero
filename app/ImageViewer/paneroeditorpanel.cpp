@@ -7,7 +7,9 @@
 #include "paneroeditorpanel.h"
 #include "paneroeditwidgets.h"
 
+#include <KConfigGroup>
 #include <KLocalizedString>
+#include <KSharedConfig>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -34,7 +36,7 @@ public:
     explicit PaneroHistogram(QWidget *parent)
         : QWidget(parent)
     {
-        setMinimumHeight(72);
+        setMinimumHeight(104);
         setAccessibleName(i18n("Histogram"));
         setToolTip(i18n("How many pixels of the edited photo have each brightness, from black on the left to white on the right."));
     }
@@ -144,41 +146,48 @@ PaneroEditorPanel::PaneroEditorPanel(PaneroEditSession *session, QWidget *parent
     , m_session(session)
 {
     setMinimumWidth(290);
-    m_layout = new QVBoxLayout(this);
-    m_layout->setContentsMargins(0, 10, 0, 0);
-    m_layout->setSpacing(6);
-    m_tools = new PaneroSegmented(this);
-    m_tools->addOption(i18n("Adjust"), i18n("Light and colour"));
-    m_tools->addOption(i18n("Crop"), i18n("Crop, straighten, rotate and flip (C)"));
-    m_tools->addOption(i18n("Resize"), i18n("The size of the saved photo"));
-    auto *toolRow = new QHBoxLayout;
-    toolRow->setContentsMargins(14, 0, 14, 4);
-    toolRow->addWidget(m_tools);
-    m_layout->addLayout(toolRow);
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 10, 0, 0);
+    layout->setSpacing(6);
     m_pages = new QStackedWidget(this);
     m_pages->addWidget(scrollable(createAdjustPage()));
     m_pages->addWidget(scrollable(createCropPage()));
     m_pages->addWidget(scrollable(createResizePage()));
-    m_layout->addWidget(m_pages, 1);
-    connect(m_tools, &PaneroSegmented::currentChanged, this, [this](int index) {
-        m_pages->setCurrentIndex(index);
-        Q_EMIT toolChanged(Tool(index));
-        Q_EMIT changed();
-    });
+    layout->addWidget(m_pages, 1);
 }
 
 QWidget *PaneroEditorPanel::createAdjustPage()
 {
     auto *page = new QWidget;
     auto *layout = pageLayout(page);
-    m_histogram = new PaneroHistogram(page);
-    layout->addWidget(m_histogram);
+    // The histogram folds away; the choice is remembered (owner, V4 test).
+    auto *histogramToggle = new QToolButton(page);
+    histogramToggle->setText(i18n("Histogram"));
+    histogramToggle->setAutoRaise(true);
+    histogramToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    histogramToggle->setToolTip(i18n("Show or hide the histogram"));
     auto *reset = new QPushButton(i18n("Reset"), page);
     reset->setToolTip(i18n("Set light and colour back to the original"));
-    auto *resetRow = new QHBoxLayout;
-    resetRow->addStretch();
-    resetRow->addWidget(reset);
-    layout->addLayout(resetRow);
+    auto *topRow = new QHBoxLayout;
+    topRow->addWidget(histogramToggle);
+    topRow->addStretch();
+    topRow->addWidget(reset);
+    layout->addLayout(topRow);
+    m_histogram = new PaneroHistogram(page);
+    layout->addWidget(m_histogram);
+    auto showHistogram = [this, histogramToggle](bool shown) {
+        histogramToggle->setArrowType(shown ? Qt::DownArrow : Qt::RightArrow);
+        m_histogram->setVisible(shown);
+    };
+    const bool histogramShown = KConfigGroup(KSharedConfig::openConfig(), "Image Viewer").readEntry("Edit Histogram", true);
+    showHistogram(histogramShown);
+    connect(histogramToggle, &QToolButton::clicked, this, [this, showHistogram]() {
+        const bool shown = !m_histogram->isVisibleTo(m_histogram->parentWidget());
+        showHistogram(shown);
+        KConfigGroup config(KSharedConfig::openConfig(), "Image Viewer");
+        config.writeEntry("Edit Histogram", shown);
+        config.sync();
+    });
     connect(reset, &QPushButton::clicked, this, [this]() {
         auto recipe = m_session->recipe();
         recipe.tone = PaneroTone();
@@ -261,9 +270,17 @@ QWidget *PaneroEditorPanel::createCropPage()
     connect(m_straighten, &PaneroSlider::valueChanged, this, [this](int value, bool committed) {
         if (m_updating)
             return;
+        // The photo turns under the frame; the frame shrinks only as much as
+        // needed to stay on the photo and keeps its centre and proportions.
         auto recipe = m_session->recipe();
+        if (m_straightenBase.isEmpty())
+            m_straightenBase = recipe.crop;
         recipe.straighten = value;
+        recipe.crop = PaneroImageOps::fitInside(orientedSize(), value, m_straightenBase);
+        m_straightening = !committed;
+        m_changingAngle = true;
         change(recipe, committed);
+        m_changingAngle = false;
     });
 
     layout->addWidget(paneroSectionTitle(i18n("Rotate and flip"), page));
@@ -288,12 +305,24 @@ QWidget *PaneroEditorPanel::createCropPage()
     m_cropInfo = new QLabel(page);
     m_cropInfo->setWordWrap(true);
     layout->addWidget(m_cropInfo);
+    auto *hint = new QLabel(i18n("Drag the frame or its handles. Enter or a double-click in the frame applies the crop; Esc undoes "
+                                 "the changes made here."), page);
+    hint->setWordWrap(true);
+    QPalette quiet = hint->palette();
+    quiet.setColor(QPalette::WindowText, hint->palette().color(QPalette::PlaceholderText));
+    hint->setPalette(quiet);
+    layout->addWidget(hint);
     auto *reset = new QPushButton(i18n("Reset"), page);
     reset->setToolTip(i18n("Undo the crop, the angle, the turns and the flips"));
-    auto *resetRow = new QHBoxLayout;
-    resetRow->addStretch();
-    resetRow->addWidget(reset);
-    layout->addLayout(resetRow);
+    auto *apply = new QPushButton(QIcon::fromTheme(QStringLiteral("dialog-ok-apply")), i18n("Apply Crop"), page);
+    apply->setToolTip(i18n("Crop the photo and go back to Adjust (Enter)"));
+    apply->setDefault(true);
+    auto *buttons = new QHBoxLayout;
+    buttons->addWidget(reset);
+    buttons->addStretch();
+    buttons->addWidget(apply);
+    layout->addLayout(buttons);
+    connect(apply, &QPushButton::clicked, this, &PaneroEditorPanel::applyCrop);
     connect(reset, &QPushButton::clicked, this, [this]() {
         auto recipe = PaneroEditRecipe();
         recipe.tone = m_session->recipe().tone;
@@ -315,10 +344,16 @@ QWidget *PaneroEditorPanel::createResizePage()
     auto *form = new QFormLayout;
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     m_unit = new QComboBox(page);
-    m_unit->addItems({i18n("Pixels"), i18n("Per cent"), i18n("Centimetres"), i18n("Millimetres"), i18n("Inches")});
+    m_unit->addItems({i18n("Pixels"), i18n("Percent"), i18n("Centimetres"), i18n("Millimetres"), i18n("Inches")});
     m_width = new QDoubleSpinBox(page);
     m_height = new QDoubleSpinBox(page);
-    for (auto *spin : {m_width, m_height}) {
+    // In percent both sides scale alike, so there is one field (owner, V4 test).
+    m_scale = new QDoubleSpinBox(page);
+    m_scale->setDecimals(1);
+    m_scale->setSingleStep(5);
+    m_scale->setSuffix(QStringLiteral(" %"));
+    m_scale->setToolTip(i18n("The saved photo's size in percent of the crop; the proportions stay."));
+    for (auto *spin : {m_width, m_height, m_scale}) {
         spin->setRange(0.01, 99999);
         spin->setKeyboardTracking(false);
         spin->setAccelerated(true);
@@ -330,8 +365,14 @@ QWidget *PaneroEditorPanel::createResizePage()
     m_resolution->setKeyboardTracking(false);
     m_resolution->setToolTip(i18n("Pixels per inch: how large the photo prints. It is saved in the file."));
     form->addRow(i18n("Unit:"), m_unit);
-    form->addRow(i18n("Width:"), m_width);
-    form->addRow(i18n("Height:"), m_height);
+    auto *widthLabel = new QLabel(i18n("Width:"), page);
+    auto *heightLabel = new QLabel(i18n("Height:"), page);
+    auto *scaleLabel = new QLabel(i18n("Scale:"), page);
+    form->addRow(widthLabel, m_width);
+    form->addRow(heightLabel, m_height);
+    form->addRow(scaleLabel, m_scale);
+    m_sizeRows = {widthLabel, m_width, heightLabel, m_height};
+    m_scaleRow = {scaleLabel, m_scale};
     auto *resolutionLabel = new QLabel(i18n("Resolution:"), page);
     form->addRow(resolutionLabel, m_resolution);
     m_resolutionRow = resolutionLabel;
@@ -364,6 +405,10 @@ QWidget *PaneroEditorPanel::createResizePage()
         if (!m_updating)
             applyResize(0, value, true);
     });
+    connect(m_scale, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this](double value) {
+        if (!m_updating)
+            applyScale(value);
+    });
     connect(m_resolution, QOverload<int>::of(&QSpinBox::valueChanged), this, [this]() {
         if (m_updating)
             return;
@@ -383,9 +428,16 @@ void PaneroEditorPanel::start(const QSize &source, const PaneroEditRecipe &recip
 {
     m_source = source;
     m_ratioChip = 0;
-    const QSize geometry = PaneroImageOps::geometrySize(source, recipe);
-    m_portrait = geometry.height() > geometry.width();
-    m_session->start(recipe);
+    const QSize oriented = PaneroImageOps::orientedSize(source, recipe);
+    m_portrait = oriented.height() > oriented.width();
+    auto fitted = recipe;
+    // A frame from an older sidecar or another photo is made to fit.
+    fitted.crop = PaneroImageOps::fitInside(oriented, recipe.straighten, recipe.crop);
+    m_straightenBase = QRectF();
+    m_straightening = false;
+    m_session->start(fitted);
+    m_cropStart = fitted;
+    m_cropStartStep = 0;
     m_updating = true;
     m_unit->setCurrentIndex(Pixels);
     if (recipe.dpi > 0)
@@ -396,9 +448,14 @@ void PaneroEditorPanel::start(const QSize &source, const PaneroEditRecipe &recip
 
 void PaneroEditorPanel::selectTool(Tool tool)
 {
-    m_tools->setCurrent(int(tool));
+    if (tool == Tool::Crop && this->tool() != Tool::Crop) {
+        m_cropStart = m_session->recipe();
+        m_cropStartStep = m_session->position();
+    }
+    m_straightening = false;
     m_pages->setCurrentIndex(int(tool));
     Q_EMIT toolChanged(tool);
+    Q_EMIT changed();
 }
 
 PaneroEditorPanel::Tool PaneroEditorPanel::tool() const
@@ -406,14 +463,39 @@ PaneroEditorPanel::Tool PaneroEditorPanel::tool() const
     return Tool(m_pages->currentIndex());
 }
 
-void PaneroEditorPanel::setToolSwitchVisible(bool visible)
+void PaneroEditorPanel::applyCrop()
 {
-    m_tools->setVisible(visible);
+    if (tool() != Tool::Crop)
+        return;
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: crop applied %dx%d", cropSize().width(), cropSize().height());
+    selectTool(Tool::Adjust);
 }
 
-void PaneroEditorPanel::setFooter(QWidget *footer)
+void PaneroEditorPanel::cancelCrop()
 {
-    m_layout->addWidget(footer);
+    if (tool() != Tool::Crop)
+        return;
+    // The tool's steps are forgotten, as if it had not been opened; after an
+    // undo past its start, only its geometry is set back.
+    m_straightenBase = QRectF();
+    if (m_session->position() >= m_cropStartStep && m_session->revertTo(m_cropStartStep)
+        && m_session->recipe() == m_cropStart) {
+        updateControls();
+        Q_EMIT changed();
+    } else {
+        auto recipe = m_session->recipe();
+        recipe.crop = m_cropStart.crop;
+        recipe.turns = m_cropStart.turns;
+        recipe.flipHorizontal = m_cropStart.flipHorizontal;
+        recipe.flipVertical = m_cropStart.flipVertical;
+        recipe.straighten = m_cropStart.straighten;
+        if (!(recipe == m_session->recipe()))
+            change(recipe);
+    }
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: crop cancelled %dx%d", cropSize().width(), cropSize().height());
+    selectTool(Tool::Adjust);
 }
 
 bool PaneroEditorPanel::grid() const
@@ -440,9 +522,9 @@ void PaneroEditorPanel::chooseRatio(int chip)
     for (int i = 0; i < m_ratioChips.size(); ++i)
         m_ratioChips.at(i)->setChecked(i == chip);
     auto recipe = m_session->recipe();
-    // The largest frame of that ratio, centred.
+    // The largest frame of that ratio on the turned photo, centred.
     if (ratio() > 0)
-        recipe.crop = PaneroImageOps::fitRatio(QRectF(0, 0, 1, 1), PaneroImageOps::geometrySize(m_source, recipe), ratio());
+        recipe.crop = PaneroImageOps::largestCrop(orientedSize(), recipe.straighten, ratio());
     change(recipe);
 }
 
@@ -454,6 +536,7 @@ void PaneroEditorPanel::markSaved()
 
 void PaneroEditorPanel::undo()
 {
+    m_straightenBase = QRectF();
     if (m_session->undo()) {
         updateControls();
         Q_EMIT changed();
@@ -462,6 +545,7 @@ void PaneroEditorPanel::undo()
 
 void PaneroEditorPanel::redo()
 {
+    m_straightenBase = QRectF();
     if (m_session->redo()) {
         updateControls();
         Q_EMIT changed();
@@ -516,6 +600,9 @@ void PaneroEditorPanel::setHistogramImage(const QImage &image)
 
 void PaneroEditorPanel::change(const PaneroEditRecipe &recipe, bool committed)
 {
+    // A frame changed by anything but the angle is the new base for turning.
+    if (!m_changingAngle && recipe.crop != m_session->recipe().crop)
+        m_straightenBase = QRectF();
     m_session->change(recipe, committed);
     updateControls();
     Q_EMIT changed();
@@ -523,7 +610,12 @@ void PaneroEditorPanel::change(const PaneroEditRecipe &recipe, bool committed)
 
 QSize PaneroEditorPanel::cropSize() const
 {
-    return PaneroImageOps::cropPixels(PaneroImageOps::geometrySize(m_source, recipe()), recipe().crop).size();
+    return PaneroImageOps::cropArea(m_source, recipe()).size();
+}
+
+QSize PaneroEditorPanel::orientedSize() const
+{
+    return PaneroImageOps::orientedSize(m_source, recipe());
 }
 
 void PaneroEditorPanel::updateControls()
@@ -555,15 +647,17 @@ void PaneroEditorPanel::updateResize()
     const bool physical = unit >= Centimetres;
     m_resolution->setVisible(physical);
     m_resolutionRow->setVisible(physical);
+    for (QWidget *row : qAsConst(m_sizeRows))
+        row->setVisible(unit != Percent);
+    for (QWidget *row : qAsConst(m_scaleRow))
+        row->setVisible(unit == Percent);
     const int decimals = unit == Pixels ? 0 : unit == Millimetres || unit == Percent ? 1 : 2;
     for (auto *spin : {m_width, m_height}) {
         spin->setDecimals(decimals);
         spin->setSingleStep(unit == Pixels ? 10 : unit == Percent ? 5 : unit == Millimetres ? 1 : 0.1);
-        spin->setSuffix(unit == Percent ? QStringLiteral(" %") : QString());
     }
     if (unit == Percent) {
-        m_width->setValue(100.0 * output.width() / qMax(1, crop.width()));
-        m_height->setValue(100.0 * output.height() / qMax(1, crop.height()));
+        m_scale->setValue(100.0 * output.width() / qMax(1, crop.width()));
     } else {
         const double perUnit = pixelsPerUnit(unit, m_resolution->value());
         m_width->setValue(output.width() / perUnit);
@@ -587,17 +681,23 @@ void PaneroEditorPanel::applyResize(double width, double height, bool fromHeight
     const QSize crop = cropSize();
     if (crop.isEmpty())
         return;
-    double pixels;
-    if (unit == Percent)
-        pixels = fromHeight ? height / 100.0 * crop.height() * crop.width() / crop.height() : width / 100.0 * crop.width();
-    else {
-        const double perUnit = pixelsPerUnit(unit, m_resolution->value());
-        pixels = fromHeight ? height * perUnit * crop.width() / crop.height() : width * perUnit;
-    }
+    const double perUnit = pixelsPerUnit(unit, m_resolution->value());
+    const double pixels = fromHeight ? height * perUnit * crop.width() / crop.height() : width * perUnit;
     auto recipe = m_session->recipe();
     const int resized = qMax(1, qRound(pixels));
     recipe.resizeWidth = resized == crop.width() ? 0 : resized;
     if (unit >= Centimetres)
         recipe.dpi = m_resolution->value();
+    change(recipe);
+}
+
+void PaneroEditorPanel::applyScale(double percent)
+{
+    const QSize crop = cropSize();
+    if (crop.isEmpty())
+        return;
+    auto recipe = m_session->recipe();
+    const int resized = qMax(1, qRound(percent / 100.0 * crop.width()));
+    recipe.resizeWidth = resized == crop.width() ? 0 : resized;
     change(recipe);
 }

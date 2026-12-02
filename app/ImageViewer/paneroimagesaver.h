@@ -39,6 +39,10 @@ struct Options {
     QByteArray format;
     int quality = 100;
     bool keepMetadata = true;
+    /// Leaves out the GPS location when keeping the metadata.
+    bool removeLocation = false;
+    /// The saved file gets the original's modification time.
+    bool keepFileDate = false;
     bool replace = false;
     bool sidecar = false;
 };

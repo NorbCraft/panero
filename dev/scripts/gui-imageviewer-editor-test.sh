@@ -107,7 +107,7 @@ xdotool keyup backslash
 sleep .25
 import -window "$viewer" "$profile/after.png"
 [[ "$(compare -metric AE "$profile/before.png" "$profile/after.png" null: 2>&1 || true)" != 0 ]]
-echo 'PASS  Holding Before and releasing it changes the displayed photo'
+echo 'PASS  Holding Compare (backslash) and releasing it changes the displayed photo'
 # Leaving with changes opens the save window (with Discard Edits); Esc stays.
 key Escape
 prompt=$(wait_window '^Save Edited Photo$')
@@ -193,8 +193,36 @@ done
 (( $(grep -c 'image edit started' "$profile/app.log") > started ))
 sleep .4
 import -window "$viewer" "$shots/imageviewer-edit-next-photo.png"
-key Escape
 echo 'PASS  Edit stays open when moving to another photo'
+
+# The crop tool (H2, D-040): drag a corner of the frame, Enter applies; Esc
+# undoes only what was changed since the tool was opened.
+frame=$(grep 'ui: crop frame' "$profile/app.log" | tail -1 | awk '{print $(NF-3), $(NF-2), $(NF-1), $NF}')
+read -r fx fy fw fh <<<"$frame"
+(( fw > 40 && fh > 40 ))
+import -window "$viewer" "$shots/imageviewer-crop-tool.png"
+xdotool mousemove --window "$viewer" $((fx + 1)) $((fy + 1)) mousedown 1
+for step in 1 2 3 4 5 6; do
+    xdotool mousemove --window "$viewer" $((fx + 1 + step * fw / 16)) $((fy + 1 + step * fh / 16))
+    sleep .05
+done
+sleep .2
+import -window "$viewer" "$shots/imageviewer-crop-drag.png"
+xdotool mouseup 1
+sleep .3
+key Return
+wait_log 'ui: crop applied'
+applied=$(grep 'ui: crop applied' "$profile/app.log" | tail -1 | awk '{print $NF}')
+(( ${applied%x*} < fw && ${applied#*x} < fh ))
+key c
+sleep .3
+xdotool mousemove --window "$viewer" $((fx + fw / 2)) $((fy + fh / 2)) mousedown 1 mousemove --window "$viewer" $((fx + fw / 2 + 15)) $((fy + fh / 2)) mouseup 1
+sleep .3
+key Escape
+wait_log 'ui: crop cancelled'
+[[ "$(grep 'ui: crop cancelled' "$profile/app.log" | tail -1 | awk '{print $NF}')" == "$applied" ]]
+echo "PASS  The crop frame's corner drags, Enter applies ($applied) and Esc cancels only the tool's changes"
+key ctrl+z Escape
 
 xdotool windowfocus "$viewer"
 xdotool mousemove --window "$viewer" 25 16 click 3

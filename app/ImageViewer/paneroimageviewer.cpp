@@ -312,7 +312,13 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     connect(new QShortcut(QKeySequence(Qt::Key_Space), this), &QShortcut::activated, this, [this]() { browse(1, true); });
     connect(new QShortcut(QKeySequence(Qt::Key_Backspace), this), &QShortcut::activated, this, [this]() { browse(-1, true); });
     connect(new QShortcut(QKeySequence(Qt::Key_Escape), this), &QShortcut::activated, this, [this]() {
-        if (isFullScreen())
+        // In the crop tool Esc first undoes the tool's changes (8.2).
+        if (m_editing && m_editor->showingCrop()) {
+            const bool leave = m_cropOnly;
+            m_editor->cancelCrop();
+            if (leave && confirmLeave([this]() { endEdit(); }))
+                endEdit();
+        } else if (isFullScreen())
             toggleFullScreen();
         else if (m_editing) {
             if (confirmLeave([this]() { endEdit(); }))
@@ -743,7 +749,6 @@ void PaneroImageViewer::setImmersive(bool immersive)
     if (m_immersive == immersive)
         return;
     m_immersive = immersive;
-    auto *layout = static_cast<QVBoxLayout *>(centralWidget()->layout());
     if (!immersive) {
         m_controlsTimer->stop();
         for (QWidget *control : floatingControls())
@@ -758,7 +763,7 @@ void PaneroImageViewer::setImmersive(bool immersive)
         // While editing, the edit header stands in for the window's header.
         m_toolbar->setVisible(!(m_editing && m_editBar));
         statusBar()->show();
-        layout->addWidget(m_strip);
+        placeStrip();
         m_stripHandle->show();
         updateStrip();
         m_notice->setBottomMargin(0);
@@ -767,8 +772,9 @@ void PaneroImageViewer::setImmersive(bool immersive)
     m_toolbar->hide();
     statusBar()->hide();
     m_stripHandle->hide();
-    // The strip floats over the photo, so hiding it does not move the photo.
-    layout->removeWidget(m_strip);
+    // A shown strip sits below the photo, which fits the space above it
+    // (owner, V4 test); it stays while the other controls hide.
+    placeStrip();
     // Full screen is black in both themes (Q7).
     QPalette black = m_canvas->viewport()->palette();
     black.setColor(QPalette::Window, Qt::black);
@@ -784,10 +790,21 @@ QList<QWidget *> PaneroImageViewer::floatingControls() const
     return {m_fullScreenTitle, m_fullScreenBar, m_fullScreenPrevious, m_fullScreenNext, m_fullScreenStripPanel};
 }
 
+void PaneroImageViewer::placeStrip()
+{
+    auto *layout = static_cast<QVBoxLayout *>(centralWidget()->layout());
+    const bool docked = !m_immersive || m_fullScreenStrip;
+    const bool inLayout = layout->indexOf(m_strip) >= 0;
+    if (docked && !inLayout)
+        layout->addWidget(m_strip);
+    else if (!docked && inLayout)
+        layout->removeWidget(m_strip);
+}
+
 void PaneroImageViewer::updateStrip()
 {
     const bool wanted = m_immersive ? m_fullScreenStrip : m_stripToggle->isChecked();
-    m_strip->setVisible(wanted && (!m_immersive || m_controlsShown));
+    m_strip->setVisible(wanted);
     const bool shown = m_stripToggle->isChecked();
     m_stripToggle->setIcon(chevronIcon(!shown));
     m_stripToggle->setToolTip(shown ? i18n("Hide photo strip (Ctrl+Shift+F)") : i18n("Show photo strip (Ctrl+Shift+F)"));
@@ -809,6 +826,7 @@ void PaneroImageViewer::toggleFullScreenStrip()
     config.sync();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: full screen strip %s", m_fullScreenStrip ? "shown" : "hidden");
+    placeStrip();
     showControls(true);
     updateStrip();
 }
@@ -962,7 +980,6 @@ void PaneroImageViewer::showControls(bool shown)
         qInfo("ui: full screen controls %s", shown ? "shown" : "hidden");
     for (QWidget *control : floatingControls())
         control->setVisible(shown);
-    m_strip->setVisible(shown && m_fullScreenStrip);
     if (shown) {
         m_canvas->viewport()->unsetCursor();
         positionFullScreenControls();
@@ -985,20 +1002,16 @@ void PaneroImageViewer::positionFullScreenControls()
     if (area.left() + margin + m_fullScreenTitle->width() + margin > m_fullScreenBar->x())
         titleTop = m_fullScreenBar->geometry().bottom() + 8;
     m_fullScreenTitle->move(area.left() + margin, titleTop);
-    const int stripHeight = m_strip->isVisible() ? m_strip->height() : 0;
+    // The photo area ends above a shown strip (placeStrip()).
     for (QWidget *arrow : {static_cast<QWidget *>(m_fullScreenPrevious), static_cast<QWidget *>(m_fullScreenNext)}) {
         arrow->adjustSize();
         const int x = arrow == m_fullScreenPrevious ? area.left() + margin : area.right() - arrow->width() - margin;
-        arrow->move(x, area.top() + (area.height() - stripHeight - arrow->height()) / 2);
-    }
-    if (m_strip->isVisible()) {
-        m_strip->setGeometry(area.left(), area.bottom() - m_strip->height() + 1, area.width(), m_strip->height());
-        m_strip->raise();
+        arrow->move(x, area.top() + (area.height() - arrow->height()) / 2);
     }
     m_fullScreenStripPanel->adjustSize();
     m_fullScreenStripPanel->move(area.center().x() - m_fullScreenStripPanel->width() / 2,
-                                 area.bottom() - stripHeight - m_fullScreenStripPanel->height() - 8);
-    m_notice->setBottomMargin(stripHeight + m_fullScreenStripPanel->height() + 8);
+                                 area.bottom() - m_fullScreenStripPanel->height() - 8);
+    m_notice->setBottomMargin(m_fullScreenStripPanel->height() + 8);
     for (QWidget *control : floatingControls())
         control->raise();
 }

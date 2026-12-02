@@ -12,6 +12,7 @@
 #include "paneroimagesaver.h"
 #include "paneroviewersession.h"
 
+#include <QElapsedTimer>
 #include <QMainWindow>
 #include <QSet>
 #include <QStringList>
@@ -96,6 +97,8 @@ private:
     void returnToPanero();
     /// Shows or hides the strip; full screen has its own state (owner, V3.1).
     void updateStrip();
+    /// The strip below the photo, or out of the layout in full screen without it.
+    void placeStrip();
     void toggleFullScreenStrip();
     /// The full screen bar shows a few commands, or all of the header's.
     void setBarExpanded(bool expanded);
@@ -136,6 +139,7 @@ private:
     bool confirmLeave(const std::function<void()> &afterSave);
     bool editorKeyEvent(QEvent *event);
     void setBefore(bool before);
+    void showBeforeBadge(bool shown);
     void inspectSource();
     void refreshEditor();
     void startPreview();
@@ -230,6 +234,14 @@ private:
     /// Edit stays open on the next photo (H7): the tool to reopen, or -1.
     int m_resumeTool = -1;
     bool m_before = false;
+    /// Edit was opened for the crop tool (C, or a turn that needs Edit) and
+    /// no other tool was used: Esc then also leaves Edit.
+    bool m_cropOnly = false;
+    /// A short click on Compare keeps the original shown until the next click.
+    bool m_beforeLatched = false;
+    bool m_beforeIgnoreRelease = false;
+    QElapsedTimer m_beforePressed;
+    QLabel *m_beforeBadge = nullptr;
     bool m_haveSource = false;
     bool m_inspecting = false;
     bool m_saving = false;

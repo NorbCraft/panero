@@ -53,3 +53,14 @@ void PaneroEditSession::markSaved()
     m_saved = m_recipe;
     Q_EMIT changed();
 }
+
+bool PaneroEditSession::revertTo(int position)
+{
+    if (position < 0 || position >= m_history.size())
+        return false;
+    m_position = position;
+    m_recipe = m_history.at(position);
+    m_history.resize(position + 1);
+    Q_EMIT changed();
+    return true;
+}

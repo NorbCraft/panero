@@ -234,8 +234,9 @@ back when you move the mouse. Do the same again, or press **Esc**, to leave
 full screen. The middle click can be turned off in Settings › Mouse & keys.
 In full screen, the chevron on the left of the top-right bar shows all
 commands of the header bar; the chevron at the bottom (or
-**Ctrl+Shift+F**) shows the photo strip. Full screen remembers both,
-separately from the window, and starts without the strip.
+**Ctrl+Shift+F**) shows the photo strip below the photo, which then fits
+the space above it. Full screen remembers both, separately from the
+window, and starts without the strip.
 
 A double-click on the photo goes back to Panero: the viewer closes and
 Panero shows the photo, starting if needed.
@@ -244,24 +245,34 @@ The chevron above the photo strip hides or shows the thumbnails
 (**Ctrl+Shift+F**). The strip shares its thumbnails with other programs
 through the system's thumbnail cache.
 
-**E** opens the editor and **C** its crop tool. The editor's panel on the
-right has three tools:
+**E** opens the editor and **C** its crop tool. The editor's top bar has
+**Compare**, Undo, Redo and Paste Previous Edit on the left, the tools in
+the middle and **Cancel** and **Save…** on the right; the panel on the
+right shows the chosen tool:
 
-- **Adjust:** Exposure (in stops), Contrast, Highlights, Shadows, Whites
+- **Adjust:** the histogram (click **Histogram** to fold it away), then
+  Exposure (in stops), Contrast, Highlights, Shadows, Whites
   and Blacks; Temperature, Tint, Vibrance and Saturation. Drag a slider,
   click its value to type one, use the arrow keys (Shift for bigger
   steps), or double-click it to reset it. The mouse wheel changes a slider
   only when you are not scrolling the panel.
-- **Crop:** aspect ratios (Free, Original, 1:1, 4:3, 3:2, 16:9, 5:4) in
-  landscape or portrait, the angle (up to 45° in 0.1° steps), rotate and
-  flip.
-- **Resize:** the size of the saved photo in pixels, per cent,
-  centimetres, millimetres or inches (with the resolution in ppi). Width
-  and height keep the crop's proportions.
+- **Crop:** the whole photo is shown with the frame on it. Drag a corner
+  or a side of the frame to resize it, or drag inside it to move it; the
+  frame always stays on the photo. Aspect ratios (Free, Original, 1:1,
+  4:3, 3:2, 16:9, 5:4) in landscape or portrait. **Angle** straightens the
+  photo by up to 45° in 0.1° steps: the photo turns under the frame, which
+  becomes only as much smaller as needed. Rotate and flip. **Apply Crop**,
+  **Enter** or a double-click in the frame crops the photo; **Esc** undoes
+  what you changed since you opened the crop tool (and leaves the editor
+  if you opened it with **C** only to crop).
+- **Resize:** the size of the saved photo in pixels, percent (one Scale
+  value), centimetres, millimetres or inches (with the resolution in ppi).
+  Width and height keep the crop's proportions.
 
 Full screen works while editing too and keeps the editing controls.
-Rotating while editing turns the edit. Hold **Before** or **\** to see the
-original. Moving to another photo keeps the editor open; if the photo has
+Rotating while editing turns the edit. Hold **Compare** or **\** to see
+the original photo; a short click on Compare keeps the original shown
+until you click it again. Moving to another photo keeps the editor open; if the photo has
 unsaved changes, the save window asks first.
 
 **Ctrl+S** (or **Save…**) opens the save window; so does **Cancel** or
@@ -271,13 +282,16 @@ unsaved changes, the save window asks first.
   the Trash first, and the photo is replaced in one step.
 - **Save a Copy…** asks for the folder and the name. The extension
   chooses the format (JPEG, PNG or TIFF); the proposed name keeps the
-  photo's own format where possible. A copy never overwrites a file. The
-  copy joins the viewer's photos next to the original; **Show** in the
-  message goes to it.
+  photo's own format where possible. A copy never overwrites a file. A
+  copy saved in the photo's folder joins the viewer's photos next to the
+  original (**Show** in the message goes to it); a copy saved elsewhere
+  does not, so the photo strip keeps showing this folder.
 - **Cancel** returns to editing.
 
 Photos are saved at 100% quality with their metadata (EXIF, IPTC, XMP);
-**Advanced** changes this for one save. The button you chose last time is
+**Advanced** changes this for one save, can leave out the location (GPS)
+for photos you share, and can give the saved file the original's file
+date instead of today's (this choice is remembered). The button you chose last time is
 the default. For RAW photos, **Save Edit** keeps the adjustments in a small
 XMP file next to the photo and **Export a Copy…** writes a JPEG; the RAW
 file itself is never changed. **Paste Previous Edit** applies the last saved

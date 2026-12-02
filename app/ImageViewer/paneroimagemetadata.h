@@ -51,7 +51,7 @@ Properties read(const QString &path, bool allowSlowRead = false);
 CaptureTime captureForListing(const QString &path, qint64 size, qint64 modifiedSeconds);
 /// Camera clock ordering ignores the UTC offset. Fractions compare digit by digit.
 int compareCaptureTime(const CaptureTime &left, const CaptureTime &right);
-bool copyForEdit(const QString &original, const QString &output, const QSize &pixels);
+bool copyForEdit(const QString &original, const QString &output, const QSize &pixels, bool removeLocation = false);
 /// The EXIF Orientation (1–8) of @p path; 1 when it has none or cannot be read.
 int orientation(const QString &path);
 /// A numeric EXIF tag (for example "Exif.Image.PhotometricInterpretation"),

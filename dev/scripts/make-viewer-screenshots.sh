@@ -2,15 +2,17 @@
 # SPDX-FileCopyrightText: 2026 Panero contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Screenshots of the image viewer's View mode (the header bar, D-037) from
-# the real application: runs the staged build under Xvfb with a throw-away
-# home, opens a folder of photos and saves one screenshot per theme, plus
-# full screen.
+# Screenshots of the image viewer (the header bar, D-037; the editor, D-040)
+# from the real application: runs the staged build under Xvfb with a
+# throw-away home, opens a folder of photos and saves screenshots per theme.
 #
 #   dev/scripts/make-viewer-screenshots.sh OUTDIR PHOTO-DIR
 #   PHOTO-DIR holds JPEG photos to show; they are copied, never changed.
-#   Screenshots are named view-<light|dark>.png, fullscreen-<theme>.png and
-#   save-<theme>.png (Edit with the save window open);
+#   Screenshots are named view-<light|dark>.png, fullscreen-<theme>.png,
+#   fullscreen-strip-<theme>.png (the strip shown, controls hidden),
+#   edit-<theme>.png (Adjust), compare-<theme>.png, crop-<theme>.png (a
+#   dragged frame on a straightened photo), resize-<theme>.png (percent) and
+#   save-<theme>.png (the save window with Advanced open);
 #   with ICONS=line in the environment Panero's line icon set is used and
 #   the names end in -line.
 set -euo pipefail
@@ -23,7 +25,7 @@ DEMO="$(mktemp -d /tmp/panero-viewer-shots.XXXXXX)"
 mkdir -p "$DEMO/home/Pictures" "$OUT"
 export HOME="$DEMO/home" XDG_CONFIG_HOME="$DEMO/home/.config" XDG_DATA_HOME="$DEMO/home/.local/share" \
        XDG_CACHE_HOME="$DEMO/home/.cache" XDG_RUNTIME_DIR="$DEMO/runtime" GIO_USE_VFS=local QT_QPA_PLATFORM=xcb \
-       PANERO_NO_WHATS_NEW=1
+       PANERO_NO_WHATS_NEW=1 PANERO_UI_TRACE=1
 mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME"
 chmod 700 "$XDG_RUNTIME_DIR"
 unset WAYLAND_DISPLAY
@@ -78,11 +80,46 @@ CFG
     xdotool key --clearmodifiers f; sleep 1
     xdotool mousemove 800 500; sleep .5
     import -window root +repage "$OUT/fullscreen-$theme${ICONS:+-$ICONS}.png"
-    # The save window: leave full screen, turn the photo in Edit, Ctrl+S.
+    # Full screen with the strip shown: it stays below the photo when the
+    # controls hide.
+    xdotool key --clearmodifiers ctrl+shift+f; sleep 3.2
+    import -window root +repage "$OUT/fullscreen-strip-$theme${ICONS:+-$ICONS}.png"
+    xdotool key --clearmodifiers ctrl+shift+f; sleep .3
     xdotool key --clearmodifiers f; sleep 1
     xdotool windowmove "$window" 0 0 windowsize "$window" 1440 900; sleep .5
-    xdotool key --clearmodifiers e; sleep 1
-    xdotool key --clearmodifiers ctrl+r; sleep 1
+    shot() { import -window root -crop 1440x900+0+0 +repage "$OUT/$1-$theme${ICONS:+-$ICONS}.png"; }
+    click() { xdotool mousemove "$1" "$2" click 1; sleep "${3:-.6}"; }
+    # Edit: Adjust, then Compare held.
+    xdotool key --clearmodifiers e; sleep 1.2
+    xdotool mousemove 1500 980; sleep .3
+    shot edit
+    xdotool keydown backslash; sleep .6
+    shot compare
+    xdotool keyup backslash; sleep .5
+    # Crop: straighten, then drag the frame's corner.
+    xdotool key --clearmodifiers c; sleep 1.2
+    if [[ -n ${ANGLE_AT:-} ]]; then
+      read -r ax ay <<<"$ANGLE_AT"
+      xdotool mousemove "$ax" "$ay" mousedown 1; sleep .2
+      for step in 1 2 3 4 5 6; do xdotool mousemove $((ax + step * 4)) "$ay"; sleep .1; done
+      xdotool mouseup 1; sleep 1.2
+    fi
+    read -r fx fy fw fh <<<"$(grep 'ui: crop frame' "$DEMO/$theme.log" | tail -1 | awk '{print $(NF-3), $(NF-2), $(NF-1), $NF}')"
+    xdotool mousemove $((fx + 2)) $((fy + 2)) mousedown 1; sleep .2
+    for step in 1 2 3 4 5 6; do xdotool mousemove $((fx + 2 + step * fw / 40)) $((fy + 2 + step * fh / 40)); sleep .08; done
+    sleep .4
+    shot crop
+    xdotool mouseup 1; sleep .8
+    xdotool key --clearmodifiers Return; sleep 1.2
+    if [[ -n ${RESIZE_AT:-} ]]; then
+      read -r rx ry ux uy <<<"$RESIZE_AT"
+      click "$rx" "$ry" 1
+      # Unit: Percent.
+      click "$ux" "$uy" .6
+      xdotool key --clearmodifiers Down Return; sleep .8
+      xdotool mousemove 1500 980; sleep .3
+      shot resize
+    fi
     xdotool key --clearmodifiers ctrl+s
     save=""
     for _ in $(seq 1 40); do
@@ -92,8 +129,15 @@ CFG
     done
     if [[ -n "$save" ]]; then
       eval "$(xdotool getwindowgeometry --shell "$save")"
-      xdotool windowmove "$save" $(( (1440 - WIDTH) / 2 )) 300; sleep .6
-      import -window root -crop 1440x900+0+0 +repage "$OUT/save-$theme${ICONS:+-$ICONS}.png"
+      xdotool windowmove "$save" $(( (1440 - WIDTH) / 2 )) 260; sleep .6
+      if [[ -n ${ADVANCED_AT:-} ]]; then
+        eval "$(xdotool getwindowgeometry --shell "$save")"
+        read -r dx dy <<<"$ADVANCED_AT"
+        click $((X + dx)) $((Y + dy)) .8
+        eval "$(xdotool getwindowgeometry --shell "$save")"
+        xdotool windowmove "$save" $(( (1440 - WIDTH) / 2 )) 260; sleep .6
+      fi
+      shot save
     fi
     pkill -P "$APID" -x panero 2>/dev/null || true
     wait "$APID" 2>/dev/null || true

@@ -26,8 +26,9 @@ class PaneroChip;
 
 /**
  * The editor's panel on the right (dev/REVIEW-2026-12.md 8.2): the tools
- * Adjust, Crop and Resize, each on its own page. It shows and changes an
- * edit session; the window renders the result.
+ * Adjust, Crop and Resize, each on its own page; the edit header switches
+ * between them (layout B, D-040). It shows and changes an edit session; the
+ * window renders the result.
  */
 class PaneroEditorPanel : public QWidget
 {
@@ -49,12 +50,15 @@ public:
     {
         return tool() == Tool::Crop;
     }
-    /// The panel's own tool switch; a layout may show it elsewhere instead.
-    void setToolSwitchVisible(bool visible);
-    /// Adds @p footer below the tools (for example Cancel and Save).
-    void setFooter(QWidget *footer);
     bool grid() const;
+    /// The crop ratio, width/height in pixels; 0 when free.
     double ratio() const;
+    /// True while the Angle slider is dragged (the canvas shows a fine grid).
+    bool straightening() const { return m_straightening; }
+    /// Ends the crop tool keeping its changes (Enter, a double-click, Apply).
+    void applyCrop();
+    /// Ends the crop tool undoing its changes since it was opened (Esc).
+    void cancelCrop();
     const PaneroEditRecipe &recipe() const { return m_session->recipe(); }
     bool dirty() const { return m_session->dirty(); }
     bool canUndo() const { return m_session->canUndo(); }
@@ -83,16 +87,24 @@ private:
     void updateResize();
     void chooseRatio(int chip);
     void applyResize(double width, double height, bool fromHeight);
+    void applyScale(double percent);
     QSize cropSize() const;
+    QSize orientedSize() const;
 
     QSize m_source;
     PaneroEditSession *m_session;
     bool m_updating = false;
 
-    PaneroSegmented *m_tools;
     QStackedWidget *m_pages;
-    QVBoxLayout *m_layout;
     PaneroHistogram *m_histogram;
+    /// The recipe when the crop tool was opened (Esc returns to it).
+    PaneroEditRecipe m_cropStart;
+    int m_cropStartStep = 0;
+    /// The frame before the angle changed: each angle fits this frame, so
+    /// turning back restores it.
+    QRectF m_straightenBase;
+    bool m_straightening = false;
+    bool m_changingAngle = false;
     QVector<QPair<PaneroSlider *, int PaneroTone::*>> m_toneSliders;
     QList<PaneroChip *> m_ratioChips;
     QList<double> m_ratios;
@@ -104,6 +116,9 @@ private:
     QLabel *m_cropInfo;
     QDoubleSpinBox *m_width;
     QDoubleSpinBox *m_height;
+    QDoubleSpinBox *m_scale;
+    QList<QWidget *> m_sizeRows;
+    QList<QWidget *> m_scaleRow;
     QComboBox *m_unit;
     QSpinBox *m_resolution;
     QWidget *m_resolutionRow;

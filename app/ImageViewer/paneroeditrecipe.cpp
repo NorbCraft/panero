@@ -42,22 +42,35 @@ constexpr int maxSide = 32768;
 constexpr qint64 maxPixels = 64LL * 1024 * 1024;
 
 struct Rotation {
-    QSize size;
     double cosine;
     double sine;
 };
 
-Rotation rotation(const QSize &source, const PaneroEditRecipe &recipe)
+Rotation rotation(int straighten)
 {
-    const QSize oriented = recipe.turns % 2 ? source.transposed() : source;
-    const double radians = qDegreesToRadians(recipe.straighten / 10.0);
-    const double cosine = std::cos(radians);
-    const double sine = std::sin(radians);
-    const double aspect = double(oriented.width()) / oriented.height();
-    const double scale = 1.0 / (cosine + std::abs(sine) * qMax(aspect, 1 / aspect));
-    const QSize safe(qMax(1, int(oriented.width() * scale)), qMax(1, int(oriented.height() * scale)));
-    return {safe, cosine, sine};
+    const double radians = qDegreesToRadians(straighten / 10.0);
+    return {std::cos(radians), std::sin(radians)};
 }
+
+QSize orientedOf(const QSize &source, const PaneroEditRecipe &recipe)
+{
+    return recipe.turns % 2 ? source.transposed() : source;
+}
+
+/// The point @p p of the output (pixels of the oriented photo's box, origin
+/// at its centre) in the unrotated photo's coordinates.
+QPointF unrotate(const QPointF &p, const Rotation &r)
+{
+    return QPointF(p.x() * r.cosine + p.y() * r.sine, p.y() * r.cosine - p.x() * r.sine);
+}
+
+QPointF rotate(const QPointF &p, const Rotation &r)
+{
+    return QPointF(p.x() * r.cosine - p.y() * r.sine, p.x() * r.sine + p.y() * r.cosine);
+}
+
+/// Slack for rounding: a frame touching the photo's edge counts as inside.
+constexpr double edgeSlack = 1e-6;
 
 struct Sample {
     double r = 0;
@@ -117,15 +130,19 @@ QRgba64 bicubic(const QImage &image, double x, double y)
     return sum.pixel();
 }
 
-QImage orient(const QImage &source, const PaneroEditRecipe &recipe, const Rotation &geometry, const QRect &crop)
+QImage orient(const QImage &source, const PaneroEditRecipe &recipe, const QRect &area, bool clear)
 {
-    QImage output(crop.size(), QImage::Format_RGBA64);
+    QImage output(area.size(), QImage::Format_RGBA64);
     if (output.isNull())
         return {};
     output.setColorSpace(source.colorSpace());
-    const QSize oriented = recipe.turns % 2 ? source.size().transposed() : source.size();
-    const QPointF outputCenter((geometry.size.width() - 1) / 2.0, (geometry.size.height() - 1) / 2.0);
-    const QPointF sourceCenter((oriented.width() - 1) / 2.0, (oriented.height() - 1) / 2.0);
+    const Rotation turn = rotation(recipe.straighten);
+    const QSize oriented = orientedOf(source.size(), recipe);
+    // The output is rotated about the oriented photo's centre; @p area is in
+    // the photo's pixels and may reach beyond it (the crop canvas).
+    const QPointF center((oriented.width() - 1) / 2.0, (oriented.height() - 1) / 2.0);
+    const double maxX = oriented.width() - 0.5;
+    const double maxY = oriented.height() - 0.5;
     // Rows in parallel; output rows are addressed directly (scanLine() of
     // a shared QImage is not thread-safe), the source is only read.
     uchar *bits = output.bits();
@@ -135,10 +152,11 @@ QImage orient(const QImage &source, const PaneroEditRecipe &recipe, const Rotati
     QtConcurrent::blockingMap(rows, [&](int y) {
         auto *target = reinterpret_cast<QRgba64 *>(bits + y * stride);
         for (int x = 0; x < output.width(); ++x) {
-            const QPointF relative = QPointF(crop.x() + x, crop.y() + y) - outputCenter;
-            QPointF point(relative.x() * geometry.cosine + relative.y() * geometry.sine,
-                          relative.y() * geometry.cosine - relative.x() * geometry.sine);
-            point += sourceCenter;
+            QPointF point = unrotate(QPointF(area.x() + x, area.y() + y) - center, turn) + center;
+            if (clear && (point.x() < -0.5 || point.y() < -0.5 || point.x() > maxX || point.y() > maxY)) {
+                target[x] = QRgba64::fromRgba64(0, 0, 0, 0);
+                continue;
+            }
             if (recipe.flipHorizontal)
                 point.setX(oriented.width() - 1 - point.x());
             if (recipe.flipVertical)
@@ -150,7 +168,8 @@ QImage orient(const QImage &source, const PaneroEditRecipe &recipe, const Rotati
             default: break;
             }
             target[x] = recipe.straighten ? bicubic(source, point.x(), point.y())
-                                         : line(source, qRound(point.y()))[qRound(point.x())];
+                                          : line(source, qBound(0, qRound(point.y()), source.height() - 1))
+                                                [qBound(0, qRound(point.x()), source.width() - 1)];
         }
     });
     return output;
@@ -393,25 +412,138 @@ QImage resize(const QImage &source, const QSize &target)
 }
 }
 
-QSize PaneroImageOps::geometrySize(const QSize &source, const PaneroEditRecipe &recipe)
+QSize PaneroImageOps::orientedSize(const QSize &source, const PaneroEditRecipe &recipe)
 {
-    return source.isEmpty() ? QSize() : rotation(source, recipe).size;
+    return source.isEmpty() ? QSize() : orientedOf(source, recipe);
 }
 
-QRect PaneroImageOps::cropPixels(const QSize &geometry, const QRectF &crop)
+QRect PaneroImageOps::canvasArea(const QSize &oriented, int straighten)
 {
-    const int left = qBound(0, qRound(crop.left() * geometry.width()), geometry.width() - 1);
-    const int top = qBound(0, qRound(crop.top() * geometry.height()), geometry.height() - 1);
-    const int right = qBound(left + 1, qRound(crop.right() * geometry.width()), geometry.width());
-    const int bottom = qBound(top + 1, qRound(crop.bottom() * geometry.height()), geometry.height());
+    if (oriented.isEmpty())
+        return {};
+    const Rotation r = rotation(straighten);
+    const double width = oriented.width() * std::abs(r.cosine) + oriented.height() * std::abs(r.sine);
+    const double height = oriented.width() * std::abs(r.sine) + oriented.height() * std::abs(r.cosine);
+    // Whole pixels around the photo's centre, so the photo itself is not resampled when level.
+    const int padX = qMax(0, int(std::ceil((width - oriented.width()) / 2 - 1e-9)));
+    const int padY = qMax(0, int(std::ceil((height - oriented.height()) / 2 - 1e-9)));
+    return QRect(-padX, -padY, oriented.width() + 2 * padX, oriented.height() + 2 * padY);
+}
+
+bool PaneroImageOps::cropInside(const QSizeF &oriented, int straighten, const QRectF &crop)
+{
+    if (oriented.isEmpty() || crop.isEmpty())
+        return false;
+    const Rotation r = rotation(straighten);
+    const QPointF center(0.5, 0.5);
+    const double halfW = 0.5 * oriented.width() * (1 + edgeSlack);
+    const double halfH = 0.5 * oriented.height() * (1 + edgeSlack);
+    for (const QPointF &corner : {crop.topLeft(), crop.topRight(), crop.bottomLeft(), crop.bottomRight()}) {
+        const QPointF relative = corner - center;
+        const QPointF p = unrotate(QPointF(relative.x() * oriented.width(), relative.y() * oriented.height()), r);
+        if (std::abs(p.x()) > halfW || std::abs(p.y()) > halfH)
+            return false;
+    }
+    return true;
+}
+
+QRectF PaneroImageOps::fitInside(const QSizeF &oriented, int straighten, const QRectF &crop)
+{
+    if (oriented.isEmpty() || crop.isEmpty())
+        return crop;
+    if (cropInside(oriented, straighten, crop))
+        return crop;
+    const Rotation r = rotation(straighten);
+    const double w = oriented.width();
+    const double h = oriented.height();
+    // In pixels around the photo's centre.
+    QPointF middle((crop.center().x() - 0.5) * w, (crop.center().y() - 0.5) * h);
+    QPointF level = unrotate(middle, r);
+    // A centre outside the photo moves onto it first.
+    const double inset = 0.49;
+    if (std::abs(level.x()) > inset * w || std::abs(level.y()) > inset * h) {
+        level = QPointF(qBound(-inset * w, level.x(), inset * w), qBound(-inset * h, level.y(), inset * h));
+        middle = rotate(level, r);
+    }
+    const double a = crop.width() * w / 2;
+    const double b = crop.height() * h / 2;
+    // Each corner middle + k·(±a, ±b) must stay inside: |u| ≤ w/2, |v| ≤ h/2.
+    double k = 1.0;
+    for (int sx : {-1, 1}) {
+        for (int sy : {-1, 1}) {
+            const QPointF step = unrotate(QPointF(sx * a, sy * b), r);
+            if (std::abs(step.x()) > 1e-12)
+                k = qMin(k, (w / 2 - (step.x() > 0 ? level.x() : -level.x())) / std::abs(step.x()));
+            if (std::abs(step.y()) > 1e-12)
+                k = qMin(k, (h / 2 - (step.y() > 0 ? level.y() : -level.y())) / std::abs(step.y()));
+        }
+    }
+    k = qMax(k, 1e-4);
+    const QSizeF size(crop.width() * k, crop.height() * k);
+    const QPointF centre(0.5 + middle.x() / w, 0.5 + middle.y() / h);
+    return QRectF(centre - QPointF(size.width() / 2, size.height() / 2), size);
+}
+
+QRectF PaneroImageOps::largestCrop(const QSizeF &oriented, int straighten, double ratio)
+{
+    QRectF full(0, 0, 1, 1);
+    if (ratio > 0 && !oriented.isEmpty()) {
+        // The largest frame of that ratio in the level photo; turning then shrinks it about the centre.
+        const double relative = ratio * oriented.height() / oriented.width();
+        const double width = qMin(1.0, relative);
+        const double height = width / relative;
+        full = QRectF(0.5 - width / 2, 0.5 - height / 2, width, height);
+    }
+    return fitInside(oriented, straighten, full);
+}
+
+QRectF PaneroImageOps::limitCrop(const QSizeF &oriented, int straighten, const QRectF &from, const QRectF &to)
+{
+    if (cropInside(oriented, straighten, to))
+        return to;
+    if (!cropInside(oriented, straighten, from))
+        return fitInside(oriented, straighten, from);
+    // The corners move in straight lines and the photo is convex, so the
+    // frames that fit form one stretch of the way: find its end.
+    auto at = [&](double t) {
+        return QRectF(from.left() + (to.left() - from.left()) * t, from.top() + (to.top() - from.top()) * t,
+                      from.width() + (to.width() - from.width()) * t, from.height() + (to.height() - from.height()) * t);
+    };
+    double low = 0;
+    double high = 1;
+    for (int i = 0; i < 24; ++i) {
+        const double middle = (low + high) / 2;
+        if (cropInside(oriented, straighten, at(middle)))
+            low = middle;
+        else
+            high = middle;
+    }
+    return at(low);
+}
+
+QRect PaneroImageOps::cropPixels(const QSize &oriented, const QRectF &crop)
+{
+    // Rounded inwards (with a little tolerance), so a frame on the photo's edge takes no pixel from outside.
+    const int left = int(std::ceil(crop.left() * oriented.width() - 0.01));
+    const int top = int(std::ceil(crop.top() * oriented.height() - 0.01));
+    const int right = qMax(left + 1, int(std::floor(crop.right() * oriented.width() + 0.01)));
+    const int bottom = qMax(top + 1, int(std::floor(crop.bottom() * oriented.height() + 0.01)));
     return QRect(left, top, right - left, bottom - top);
 }
 
-QRectF PaneroImageOps::fitRatio(const QRectF &crop, const QSize &geometry, double ratio)
+QRect PaneroImageOps::cropArea(const QSize &source, const PaneroEditRecipe &recipe)
 {
-    if (ratio <= 0 || geometry.isEmpty())
+    const QSize oriented = orientedSize(source, recipe);
+    if (oriented.isEmpty())
+        return {};
+    return cropPixels(oriented, fitInside(oriented, recipe.straighten, recipe.crop));
+}
+
+QRectF PaneroImageOps::fitRatio(const QRectF &crop, const QSize &oriented, double ratio)
+{
+    if (ratio <= 0 || oriented.isEmpty())
         return crop;
-    const double relative = ratio * geometry.height() / geometry.width();
+    const double relative = ratio * oriented.height() / oriented.width();
     const double width = qMin(crop.width(), crop.height() * relative);
     const double height = width / relative;
     return QRectF(crop.center() - QPointF(width / 2, height / 2), QSizeF(width, height));
@@ -420,13 +552,21 @@ QRectF PaneroImageOps::fitRatio(const QRectF &crop, const QSize &geometry, doubl
 PaneroEditRecipe PaneroImageOps::adapt(const PaneroEditRecipe &recipe, const QSize &oldSize, const QSize &newSize)
 {
     auto result = recipe;
-    if (recipe.crop == QRectF(0, 0, 1, 1) ||
-        qint64(oldSize.width()) * newSize.height() == qint64(newSize.width()) * oldSize.height())
+    if (qint64(oldSize.width()) * newSize.height() == qint64(newSize.width()) * oldSize.height())
         return result;
-    const auto oldGeometry = geometrySize(oldSize, recipe);
-    const auto newGeometry = geometrySize(newSize, recipe);
-    const double ratio = recipe.crop.width() * oldGeometry.width() / (recipe.crop.height() * oldGeometry.height());
-    result.crop = fitRatio(QRectF(0, 0, 1, 1), newGeometry, ratio);
+    const QSize oldOriented = orientedSize(oldSize, recipe);
+    const QSize newOriented = orientedSize(newSize, recipe);
+    // An uncropped edit stays uncropped.
+    const QRectF whole = largestCrop(oldOriented, recipe.straighten, 0);
+    const QRectF old = fitInside(oldOriented, recipe.straighten, recipe.crop);
+    if (qAbs(old.left() - whole.left()) < 1e-6 && qAbs(old.top() - whole.top()) < 1e-6
+        && qAbs(old.width() - whole.width()) < 1e-6 && qAbs(old.height() - whole.height()) < 1e-6) {
+        result.crop = largestCrop(newOriented, recipe.straighten, 0);
+        return result;
+    }
+    // Another shape: the largest frame of the edit's crop ratio.
+    const QRect pixels = cropPixels(oldOriented, old);
+    result.crop = largestCrop(newOriented, recipe.straighten, double(pixels.width()) / pixels.height());
     return result;
 }
 
@@ -440,7 +580,7 @@ QSize PaneroImageOps::outputSize(const QSize &source, const PaneroEditRecipe &re
 {
     if (source.isEmpty())
         return {};
-    const QSize crop = cropPixels(geometrySize(source, recipe), recipe.crop).size();
+    const QSize crop = cropArea(source, recipe).size();
     if (recipe.resizeWidth <= 0 || recipe.resizeWidth == crop.width())
         return crop;
     return QSize(recipe.resizeWidth, qMax(1, qRound(double(recipe.resizeWidth) * crop.height() / crop.width())));
@@ -450,12 +590,13 @@ QImage PaneroImageOps::geometry(const QImage &image, const PaneroEditRecipe &rec
 {
     if (image.isNull())
         return {};
-    const auto geometry = rotation(image.size(), recipe);
-    const QRect crop = showCropCanvas ? QRect(QPoint(), geometry.size) : cropPixels(geometry.size, recipe.crop);
+    const QSize oriented = orientedSize(image.size(), recipe);
+    // The crop canvas is the whole turned photo; outside it is transparent.
+    const QRect area = showCropCanvas ? canvasArea(oriented, recipe.straighten) : cropArea(image.size(), recipe);
     auto source = image.convertToFormat(QImage::Format_RGBA64);
     if (source.isNull())
         return {};
-    auto output = orient(source, recipe, geometry, crop);
+    auto output = orient(source, recipe, area, showCropCanvas && recipe.straighten);
     source = QImage();
     if (output.isNull())
         return {};

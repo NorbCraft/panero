@@ -15,6 +15,21 @@
 class QBuffer;
 class QMovie;
 
+/// What the crop tool shows over the photo (dev/REVIEW-2026-12.md 8.2). The
+/// canvas then shows the whole straightened photo (PaneroImageOps::canvasArea).
+struct PaneroCropFrame {
+    QRectF crop; ///< in units of the turned photo (PaneroEditRecipe::crop)
+    QSize oriented; ///< the turned photo in pixels
+    int straighten = 0; ///< tenths of a degree
+    double ratio = 0; ///< width/height in pixels; 0: free
+    bool grid = true; ///< thirds
+    bool fineGrid = false; ///< a fine grid for straightening
+    bool isEmpty() const
+    {
+        return crop.isEmpty() || oriented.isEmpty();
+    }
+};
+
 /// Shared image canvas: fits big images into the panel, zoom with Ctrl+wheel,
 /// + / - / 0 (fit) / 1 (100 %), drag to pan. Animated GIF/WebP play.
 class PaneroImageCanvas : public QAbstractScrollArea
@@ -44,7 +59,10 @@ public:
     /// Shows the photo at @p percent of its device-pixel size.
     void setZoomPercent(int percent);
     void setWheelMode(WheelMode mode) { m_wheelMode = mode; }
-    void setCrop(const QRectF &rect, bool grid, double ratio);
+    /// Shows the crop frame; an empty frame ends the crop tool.
+    void setCropFrame(const PaneroCropFrame &frame);
+    /// Space kept around a fitted photo (the crop tool's handles).
+    void setFitMargin(int margin);
 
 signals:
     void zoomChanged();
@@ -54,6 +72,8 @@ signals:
     /// A middle click (switches full screen unless turned off).
     void middleClicked();
     void cropMoved(const QRectF &rect, bool committed);
+    /// A double-click inside the crop frame.
+    void cropApplied();
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -72,6 +92,11 @@ private:
     void zoomAt(double factor, const QPointF &position);
     void updateScrollBars();
     void stopMovie();
+    QRectF cropBox() const; ///< the crop frame on screen
+    QPointF toCrop(const QPointF &position) const; ///< screen → crop units
+    Qt::Edges cropHit(const QPointF &position, bool *inside) const;
+    void updateCropCursor(const QPointF &position);
+    QRectF dragCrop(const QPointF &position) const;
 
     QImage m_image;
     QSize m_originalSize;
@@ -87,13 +112,14 @@ private:
     QPoint m_scrollGesture;
     bool m_gestureBrowsed = false;
     WheelMode m_wheelMode;
-    QRectF m_crop;
+    PaneroCropFrame m_frame;
     QRectF m_cropStart;
     QPointF m_cropOrigin;
     Qt::Edges m_cropEdges;
-    double m_cropRatio = 0;
     bool m_cropDrag = false;
-    bool m_cropGrid = false;
+    bool m_trackingBeforeCrop = false;
+    int m_fitMargin = 0;
+    QRect m_tracedBox;
 };
 
 #endif // PANEROIMAGECANVAS_H

@@ -242,7 +242,7 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
     edited = QImage();
     staged->close();
 
-    if (options.keepMetadata && !PaneroImageMetadata::copyForEdit(source.path, staged->fileName(), pixels)) {
+    if (options.keepMetadata && !PaneroImageMetadata::copyForEdit(source.path, staged->fileName(), pixels, options.removeLocation)) {
         result.error = i18n("The image metadata could not be kept. Choose a different format or clear Keep Metadata.");
         return result;
     }
@@ -261,6 +261,14 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
         return result;
     }
     verified = QImage();
+    if (options.keepFileDate && source.modified.isValid()) {
+        // Before the rename, so the file never shows today's date (S2).
+        QFile dated(staged->fileName());
+        if (!dated.open(QIODevice::ReadOnly) || !dated.setFileTime(source.modified, QFileDevice::FileModificationTime)) {
+            result.error = i18n("The original file date could not be kept.");
+            return result;
+        }
+    }
 
     if (options.replace) {
         // The original stays in place: it is copied to the Trash and then

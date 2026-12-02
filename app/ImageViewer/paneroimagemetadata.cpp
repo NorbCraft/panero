@@ -239,7 +239,7 @@ int compareCaptureTime(const CaptureTime &left, const CaptureTime &right)
     return QString::compare(left.fraction, right.fraction, Qt::CaseSensitive);
 }
 
-bool copyForEdit(const QString &original, const QString &output, const QSize &pixels)
+bool copyForEdit(const QString &original, const QString &output, const QSize &pixels, bool removeLocation)
 {
 #ifdef PANERO_HAVE_EXIV2
     try {
@@ -269,6 +269,8 @@ bool copyForEdit(const QString &original, const QString &output, const QSize &pi
                 if (group == "Thumbnail" || group.find("SubImage") == 0 ||
                     (group == "Image" && storageTags.contains(QString::fromStdString(tag.tagName()))))
                     continue;
+                if (removeLocation && (group == "GPSInfo" || tag.key() == "Exif.Image.GPSTag"))
+                    continue;
                 exif[tag.key()].setValue(&tag.value());
             }
             exif["Exif.Image.Orientation"] = uint16_t(1);
@@ -287,6 +289,14 @@ bool copyForEdit(const QString &original, const QString &output, const QSize &pi
             if (!(target->checkMode(Exiv2::mdXmp) & Exiv2::amWrite))
                 return false;
             auto xmp = source->xmpData();
+            if (removeLocation) {
+                for (auto item = xmp.begin(); item != xmp.end();) {
+                    if (item->key().rfind("Xmp.exif.GPS", 0) == 0)
+                        item = xmp.erase(item);
+                    else
+                        ++item;
+                }
+            }
             for (const auto *key : {"Xmp.tiff.Orientation", "Xmp.tiff.ImageWidth", "Xmp.tiff.ImageLength",
                                     "Xmp.exif.PixelXDimension", "Xmp.exif.PixelYDimension"}) {
                 auto tag = xmp.findKey(Exiv2::XmpKey(key));
@@ -308,6 +318,7 @@ bool copyForEdit(const QString &original, const QString &output, const QSize &pi
     Q_UNUSED(original);
     Q_UNUSED(output);
     Q_UNUSED(pixels);
+    Q_UNUSED(removeLocation);
     return false;
 #endif
 }
@@ -459,7 +470,11 @@ bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
         const auto values = QJsonDocument::fromJson(QByteArray::fromStdString(item->toString())).array();
         const int version = values.at(0).toInt();
         // Version 1 (0.3.0~dev.1) had levels instead of Whites and Blacks.
-        if (!((version == 1 && values.size() == 20) || (version == 2 && values.size() == 21)))
+        // Version 3 (0.3.0~dev.3) has the layout of 2; its crop is in units
+        // of the turned photo, where 1 and 2 measured it in the largest level
+        // frame of a straightened photo. Such old frames are made to fit when
+        // used (PaneroImageOps::cropArea); only test builds wrote them.
+        if (!((version == 1 && values.size() == 20) || ((version == 2 || version == 3) && values.size() == 21)))
             return false;
         auto number = [&values](int index, int low, int high) {
             return qBound(low, values.at(index).toInt(), high);
@@ -490,7 +505,8 @@ bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
         decoded.straighten = number(next + 3, -450, 450);
         decoded.crop = QRectF(values.at(next + 4).toDouble(), values.at(next + 5).toDouble(),
                              values.at(next + 6).toDouble(), values.at(next + 7).toDouble());
-        decoded.crop &= QRectF(0, 0, 1, 1);
+        // A straightened frame may reach beyond 0…1, never by a whole photo.
+        decoded.crop &= QRectF(-1, -1, 3, 3);
         if (decoded.crop.isEmpty())
             return false;
         // Version 1 stored a fixed width and height (the crop had their ratio).
@@ -517,7 +533,7 @@ bool writeRecipe(const QString &path, const PaneroEditRecipe &recipe)
         if (QFileInfo::exists(path) && !readXmp(path, data))
             return false;
         const auto &tone = recipe.tone;
-        const QJsonArray values{2, tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.whites, tone.blacks,
+        const QJsonArray values{3, tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.whites, tone.blacks,
                                tone.temperature, tone.tint, tone.vibrance, tone.saturation,
                                recipe.turns, recipe.flipHorizontal, recipe.flipVertical, recipe.straighten,
                                recipe.crop.x(), recipe.crop.y(), recipe.crop.width(), recipe.crop.height(),

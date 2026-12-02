@@ -36,6 +36,10 @@ public:
     void change(const PaneroEditRecipe &recipe, bool committed = true);
     bool undo();
     bool redo();
+    /// The undo step the edit is at (0: where it started).
+    int position() const { return m_position; }
+    /// Goes back to step @p position and forgets the steps after it.
+    bool revertTo(int position);
     void markSaved();
 
 Q_SIGNALS:

@@ -33,7 +33,10 @@ struct PaneroTone {
 
 struct PaneroEditRecipe {
     PaneroTone tone;
-    // Crop is relative to the image after rotation, flips and straightening.
+    /// The frame, axis-aligned, in units of the turned photo (its width and
+    /// height are 1). Straightening turns the photo about its centre under
+    /// the frame, so a frame may reach beyond 0…1 but always lies inside the
+    /// turned photo (PaneroImageOps::cropInside).
     QRectF crop = QRectF(0, 0, 1, 1);
     int turns = 0;
     bool flipHorizontal = false;
@@ -50,11 +53,29 @@ struct PaneroEditRecipe {
 
 namespace PaneroImageOps
 {
-QSize geometrySize(const QSize &source, const PaneroEditRecipe &recipe);
-QRect cropPixels(const QSize &geometry, const QRectF &crop);
+/// The photo after its quarter turns: the frame of reference of the crop.
+QSize orientedSize(const QSize &source, const PaneroEditRecipe &recipe);
+/// The whole straightened photo in the oriented photo's pixels (it reaches
+/// beyond the photo's box when turned): what the crop tool shows.
+QRect canvasArea(const QSize &oriented, int straighten);
+/// True when all of @p crop lies on the photo turned by @p straighten.
+bool cropInside(const QSizeF &oriented, int straighten, const QRectF &crop);
+/// @p crop made only as much smaller as needed to lie on the photo, about
+/// its centre and keeping its proportions (its centre moves onto the photo first).
+QRectF fitInside(const QSizeF &oriented, int straighten, const QRectF &crop);
+/// The largest centred frame with @p ratio (width/height in pixels; 0: the
+/// photo's own) that lies on the turned photo.
+QRectF largestCrop(const QSizeF &oriented, int straighten, double ratio);
+/// The frame furthest on the way from @p from (inside) to @p to that is inside.
+QRectF limitCrop(const QSizeF &oriented, int straighten, const QRectF &from, const QRectF &to);
+/// @p crop in pixels of the oriented photo, rounded inwards.
+QRect cropPixels(const QSize &oriented, const QRectF &crop);
+/// The pixels the recipe keeps (its crop made to fit), in the oriented photo's pixels.
+QRect cropArea(const QSize &source, const PaneroEditRecipe &recipe);
 /// The saved photo's size: the crop, or the Resize width at the crop's ratio.
 QSize outputSize(const QSize &source, const PaneroEditRecipe &recipe);
-QRectF fitRatio(const QRectF &crop, const QSize &geometry, double ratio);
+/// The largest frame with @p ratio inside @p crop, centred on it.
+QRectF fitRatio(const QRectF &crop, const QSize &oriented, double ratio);
 PaneroEditRecipe adapt(const PaneroEditRecipe &recipe, const QSize &oldSize, const QSize &newSize);
 bool validSize(const QSize &size);
 /// Turns, flips, straightens, crops and resizes; no tone. @p limit bounds

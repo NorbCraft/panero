@@ -152,10 +152,17 @@ wait_log 'full screen strip shown'
 grep -q '^Full Screen Thumbnails=true$' "$profile/config/panerorc"
 sleep .4
 import -window root "$shots/imageviewer-fullscreen-strip.png"
+# The shown strip stays below the photo when the controls hide (owner, V4 test).
+wait_log 'full screen controls hidden' 2
+sleep .3
+import -window "$viewer" "$profile/strip-idle.png"
+[[ "$(convert "$profile/strip-idle.png" -gravity South -crop 100%x60+0+0 +repage -format '%[max]' info:)" != 0 ]]
+xdotool mousemove_relative 10 10
+wait_log 'full screen controls shown' 3
 key ctrl+shift+f
 wait_log 'full screen strip hidden'
 grep -q '^Show Thumbnails=true$' "$profile/config/panerorc" || ! grep -q '^Show Thumbnails=' "$profile/config/panerorc"
-echo 'PASS  Full screen has its own photo strip setting, hidden by default'
+echo 'PASS  Full screen has its own photo strip setting, hidden by default; a shown strip stays below the photo'
 
 xdotool mousemove 725 500 click 2
 wait_log 'full screen off'
