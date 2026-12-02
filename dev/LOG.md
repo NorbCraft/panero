@@ -1416,3 +1416,15 @@ Branch `feature/packaging` (rebased on `main` `bfa10f64b`).
   such a session mounts `run/doc`, which the test unmounts.
 - Version `0.2.0-dev.2` (below the installed `0.3.0~dev.1`, so installing
   the test package is a downgrade).
+- Regression suites after V3: gui-panel 63/63, gui-quickview 40/40,
+  gui-jobs 18/18. Two test-infrastructure problems found on the way:
+  the Jobs and Quick View tests killed only the dbus-run-session wrapper,
+  so every run left a session dbus-daemon (and fake-notifyd) behind, and
+  the 12000-file copy finished before the Jobs test could pause it once
+  the cache was warm (KIO also waits up to 25 s for the missing
+  org.kde.kuiserver in the test session). Both scripts now stop their
+  process tree by PID; the copy has 40000 files. Leftover `/tmp/panero-*`
+  test folders from the stray daemons were removed.
+- Bumping the version while window tests ran made dev-seed-config.sh
+  seed a newer "Last Version Seen" than the staged binary, so What's New
+  covered the windows: re-stage after changing the version.
