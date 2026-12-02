@@ -354,3 +354,27 @@ build) are in `dev/archive/LOG-history.md`.
   tags `v0.2.0`, `v0.3.0-dev.3`, `v0.3.0-dev.4` are local only.
 - Next session: the owner's answers (R2 date, N1 next step), then per N1
   the tiled export above 64 MP and V6, or more editing.
+
+## 2026-12-02 — V5.1: the owner's 0.3.0~dev.4 findings, saves above 64 MP (Claude Opus)
+
+- Owner results from db doc `decisions/viewer-v5-auto` recorded as D-042
+  (R2 = a, N1 = a: finish 0.3.0).
+- 7c3fa027c: `PaneroImageOps::render()` saves above 64 MP in bands of 512
+  rows (18-row overlap for the colour blur, bilateral and sharpen); the
+  `SourceView` in `orient()` reads RGB32/ARGB32(premultiplied)/RGBA64
+  directly, so `geometry()` no longer copies the whole photo to 16 bits.
+  Unit test `bandsMatchWholePhoto` (7-row bands, ≤1 level). Bench on
+  `build/fixtures-large/photo-100mp.jpg`: export 2.1 s, process peak RSS
+  0.87 GB (`/usr/bin/time -v`, decode included).
+- `applyNoise` (5×5 bilateral on Rec. 709 luminance with a range LUT,
+  two box blurs of the colour differences) in the cached pre-tone stage
+  (`sameGeometry` includes it); recipe v5 (24 values).
+- RGB histogram (additive on a dark field); `paneroStyleField()`; panel
+  event filter sends the wheel of unfocused fields and lists to the
+  scroll area; `PaneroSlider::wheelEvent` needs focus. Canvas `zoomAt()`
+  for Ctrl+wheel in every mode, `zoomBy()` around the view's middle;
+  edit header zoom (−, `createZoomButton`, +); the edit preview limit is
+  6144 px when not fitted (`zoomChanged` re-renders once per limit).
+- Tests: unit 21/21 suites (15 edit test functions); editor 11/11, view
+  10/10 window tests. Screenshot script: `CUSTOM_AT`, Resize at x 926.
+- Draft release notes `dev/release-notes/v0.3.0.md` for V6.

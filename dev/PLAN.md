@@ -15,8 +15,9 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **In testing:** 0.3.0 (the editor). Test builds `0.3.0~dev.N` only;
   numbers only grow (D-040, CONTRIBUTING §3).
 - **Active branch:** `feature/viewer-redesign`.
-- **Test build:** `0.3.0~dev.4` (V5 and the owner's 0.3.0~dev.3
-  findings, D-041) for the owner's test.
+- **Test build:** `0.3.0~dev.5` (the owner's 0.3.0~dev.4 findings, noise
+  reduction, saves above 64 MP; D-042) for the owner's test and the
+  decision to make 0.3.0 from it.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -141,7 +142,7 @@ and 10).
         Percent with one Scale field, copies in other folders, full screen
         strip below the photo, Advanced: remove GPS, keep file date; flat
         icons.
-  - [ ] Above 64 MP: a tiled export (100 MP photos).
+  - [x] Above 64 MP: saved in bands (D-042).
   - [x] Package `dist/panero_0.3.0~dev.2-1_amd64.deb` (editor preview,
         all three layouts; built from e12489ad1, test-deb 118/0/1, lintian
         clean), tag `v0.3.0-dev.2`.
@@ -163,12 +164,21 @@ and 10).
   - [x] Package `dist/panero_0.3.0~dev.4-1_amd64.deb` (from e46aa22ee;
         tests in the build pass, lintian clean, test-deb 118/0/1), tag
         `v0.3.0-dev.4`.
-  - [ ] Owner tests `0.3.0~dev.4` on
-        https://claude.ai/artifact/XisHNcxvjJTwF4LECQG3TG (db doc
-        `decisions/viewer-v5-auto`): checks C2, E7, H1, A1, A2, D1, C5, C6,
-        R1, F4, I1, T4/T12; decisions R2 (which date a turned photo keeps),
-        N1 (next: finish 0.3.0 or more editing).
+  - [x] Owner tests `0.3.0~dev.4` on
+        https://claude.ai/artifact/XisHNcxvjJTwF4LECQG3TG: results and
+        answers in D-042 (N1 = a: finish 0.3.0).
+- [~] V5.1 (D-042) → `0.3.0~dev.5`.
+  - [x] RGB histogram; Panero-style fields; viewer icon two colours.
+  - [x] Zoom in Edit (buttons, at the pointer, full-detail preview);
+        wheel only for a clicked slider or field.
+  - [x] Noise Reduction and Colour Noise (recipe sidecar v5).
+  - [x] Saves above 64 MP in bands, up to 256 MP (C1 for the editor).
+  - [~] Package `0.3.0~dev.5` and the owner's test page.
 - [ ] V6 Release preparation; publish only after the owner's approval.
+  - [x] Draft release notes `dev/release-notes/v0.3.0.md`.
+  - [ ] Owner approves a `0.3.0~dev.N` build; then version 0.3.0, What's
+        New (one section), metainfo, changelog, tag `v0.3.0`, package,
+        test-deb (as for 0.2.0, D-040). Still local.
 
 ## Checks waiting for sample files
 
@@ -188,15 +198,15 @@ section 5; fixed in the phase named):
 
 | ID | Problem | Phase |
 |---|---|---|
-| C1 | ~~photos above 33.5 megapixels do not open~~ fixed in V0; the editor still cannot save above 32 MP | V4 |
-| C2 | editor too slow at full-screen sizes (2.1 s per straighten step, 14 s export at 24 MP) | V4 |
+| C1 | ~~photos above 33.5 megapixels do not open; the editor cannot save above 32 MP~~ fixed in V0 and V5.1 (256 MP in bands) | — |
+| C2 | ~~editor too slow at full-screen sizes~~ fixed in V4 (tone step 16 ms, 24 MP export 0.4 s) | — |
 | H1 | ~~rotating enters Edit mode and needs a save dialog~~ direct lossless rotation since V3 | — |
-| H2 | straightening crops and re-zooms at every step; range only ±15° | V4 |
+| H2 | ~~straightening crops and re-zooms at every step; range only ±15°~~ fixed in V4/V5 | — |
 | H3 | ~~the viewer launcher without a file exits at once~~ opens Panero in Pictures (V3) | — |
-| H4 | View mode fixed in V0 (previews in device pixels, up to 4096 px); the edit preview stays at 2048/1600 px | V4 |
+| H4 | ~~edit preview at 2048/1600 px~~ screen size, full detail when zoomed (V4, V5.1) | — |
 | H5 | ~~a prefetched photo is decoded again when browsing quickly~~ fixed in V0 | — |
-| H6 | tone adjustments work on gamma-encoded values (harsh clipping) | V4 |
-| H7 | Edit mode ends when switching photos | V4 |
+| H6 | ~~tone adjustments work on gamma-encoded values~~ linear light since V4 | — |
+| H7 | ~~Edit mode ends when switching photos~~ fixed in V4 | — |
 | H8 | ~~the viewer window is not raised or activated when reused~~ raised and activated, launch token forwarded (V3) | — |
 | H9 | ~~marks and delete logic duplicated~~ one controller since V1; the window class is still large | V3/V4 |
 | M3–M7 | ~~zoom, full screen controls, Replace Original sequence, strip, title~~ fixed in V2/V3 | — |

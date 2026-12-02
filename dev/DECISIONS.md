@@ -50,7 +50,8 @@ when a new decision supersedes an older one.
 | D-038 | V3 test results; save window; releases stay local until the owner publishes | active; T9 double-click superseded by D-039 |
 | D-039 | V3.1 test results: double-click back to Panero, saved copies in the strip, full screen strip and bar, test-build tags | active; R8 copies in other folders superseded by D-040 |
 | D-040 | 0.3.0~dev.2 test: editor layout B, 0.2.0 made, crop tool, Advanced GPS and file date, version order | active; Compare click-to-keep superseded by D-041 |
-| D-041 | 0.3.0~dev.3 test: histogram handles, Auto Light/Colour, Sharpen, fast straightening, rotation keeps the date, viewer icon | active |
+| D-041 | 0.3.0~dev.3 test: histogram handles, Auto Light/Colour, Sharpen, fast straightening, rotation keeps the date, viewer icon | active; viewer icon colours superseded by D-042 |
+| D-042 | 0.3.0~dev.4 test: RGB histogram, zoom in Edit, wheel rules, noise reduction, saves above 64 MP, finish 0.3.0 | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1019,4 +1020,45 @@ and T12 still wait for sample files. Built into `0.3.0~dev.4`:
   icons are now drawn with plain paths only, and the viewer installs PNG
   sizes like Panero. The viewer icon has no split: one teal front with
   the photo.
+
+## D-042 — 0.3.0~dev.4 test results; finishing 0.3.0 (2026-12-02, owner)
+
+The owner tested `0.3.0~dev.4` (page
+https://claude.ai/artifact/XisHNcxvjJTwF4LECQG3TG, db doc
+`decisions/viewer-v5-auto`). C2, E7, A1, A2, D1, C5, R1 and F4 work; T4
+and T12 still wait for sample files. Built into `0.3.0~dev.5`:
+
+- **R2 = a:** a turned photo keeps its file date, one second later.
+- **H1, histogram display:** "should be similar to Photoshop or
+  Lightroom". Red, green and blue (256 levels each) are drawn adding up
+  on a dark field, so overlaps show cyan, magenta, yellow and grey; the
+  scale ignores the pure black and pure white bars, whose clipping spikes
+  would flatten the rest (they are cut off at the top).
+- **C6, number fields:** Panero's field style (no arrows, rounded, accent
+  border while typing) for the custom ratio and the Resize fields.
+- **I1:** the viewer icon gets its two teal colours back, still without
+  the gap (I2 = b).
+- **Zoom in Edit** (owner note): −, the zoom level (Fit/100%, menu) and +
+  in the edit header. Ctrl+wheel zooms at the pointer in View and Edit
+  (the photo's point under the pointer stays); + and − zoom around the
+  middle of the view. Zoomed in, the edit preview is rendered in full
+  detail (up to 6144 px a side), so 100% and Sharpen show real pixels.
+- **Wheel in the panel** (owner note: scrolling past a slider changed
+  it): the wheel scrolls the panel; a slider, number field or list takes
+  the wheel only after it was clicked (has the focus), while the pointer
+  is on it, and not while the panel is scrolling. Lightroom Classic lets
+  any hovered slider take the wheel; the owner asked to avoid that.
+- **Noise reduction** (owner note): *Noise Reduction* (brightness,
+  edge-preserving) and *Colour Noise* under Sharpen, before the tone
+  stage; recipe sidecar version 5. Asked for other detail tools: the
+  Detail panel of Lightroom has exactly sharpening and noise reduction;
+  Clarity, Texture and Dehaze sit in its Presence panel. Question on the
+  next page (recommendation: Clarity after 0.3.0).
+- **N1 = a, finish 0.3.0:** saving above 64 megapixels (C1 for the
+  editor) is done: photos up to 256 MP are rendered in bands of 512 rows
+  with an 18-row overlap for the filters, reading the decoded photo as
+  it is; a large photo made smaller is scaled by Qt's area-averaging
+  scaler before tone and sharpening. Bench: 100 MP in 2.1 s, 0.87 GB peak
+  for the process. Next is V6 (release preparation); the next page asks
+  whether 0.3.0 is made from `0.3.0~dev.5`.
 

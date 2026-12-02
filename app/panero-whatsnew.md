@@ -4,6 +4,15 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.3.0-dev.5
+
+- **Noise Reduction** and **Colour Noise** under Sharpen.
+- **Zoom while editing:** −, the zoom level and + in the top bar; Ctrl and
+  the mouse wheel zoom where the pointer is.
+- The histogram shows red, green and blue like other photo editors.
+- Scrolling the panel no longer changes a slider by accident.
+- Photos up to 256 megapixels can be saved.
+
 ## 0.3.0-dev.4
 
 - **Auto Light and Auto Colour** set the sliders for the photo; you see
