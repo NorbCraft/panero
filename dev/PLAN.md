@@ -15,8 +15,9 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **Active branch:** `feature/viewer-redesign` (from
   `feature/0.3.0-image-editor`).
 - **Test build:** `0.2.0~dev.2` (V3 View mode) for the owner's test; the
-  results come back through https://claude.ai/artifact/ (V3 test page, db
-  doc `decisions/viewer-v3-test`).
+  results come back through https://claude.ai/artifact/8xHu562ZDtWqYZ16M266CS
+  (db doc `decisions/viewer-v3-test`): a checklist and decisions D1 (release
+  0.2.0 after approval) and D2 (editor prototypes first).
 - **Platform:** Linux only until the owner asks for a Windows round; the
   Windows build must keep compiling.
 
@@ -78,7 +79,8 @@ and 10).
   - [x] Strip: shared thumbnail cache, no reload after delete (M6).
   - [x] Launcher without a photo opens Panero in Pictures (N8, H3);
         window activation (H8).
-  - [ ] Window tests, screenshots, `0.2.0~dev.2` package.
+  - [x] Window tests, screenshots, `0.2.0~dev.2` package (dist/, 2026-12-02).
+  - [ ] Owner tests the package (page https://claude.ai/artifact/8xHu562ZDtWqYZ16M266CS).
 - [ ] V4 Editor core (render engine, tone model, crop/straighten, unified
       Edit mode) → `0.3.0~dev.2` test package.
 - [ ] V5 Auto (tone, white balance), Vibrance, Sharpen, histogram zones.
