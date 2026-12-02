@@ -216,6 +216,9 @@ int main(int argc, char *argv[])
     if (!qEnvironmentVariableIsEmpty("PANERO_PLUGIN_DIR"))
         QCoreApplication::addLibraryPath(qEnvironmentVariable("PANERO_PLUGIN_DIR"));
 
+    // Qt's xcb plugin takes DESKTOP_STARTUP_ID out of the environment when
+    // the application starts; a viewer launch forwards it (H8).
+    const QString launchToken = qEnvironmentVariable("XDG_ACTIVATION_TOKEN", qEnvironmentVariable("DESKTOP_STARTUP_ID"));
     QApplication app(argc, argv);
     KLocalizedString::setApplicationDomain("panero");
 
@@ -385,8 +388,16 @@ int main(int argc, char *argv[])
     }
 #endif
 
+    // The image viewer's launcher without a photo opens Panero in Pictures,
+    // so the pinned icon is never a dead end (D-037, N8).
+    const bool viewerWithoutPhotos = parser.isSet("image-viewer") && parser.positionalArguments().isEmpty();
+    if (viewerWithoutPhotos) {
+        const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+        url = QFileInfo(pictures).isDir() ? pictures : QDir::homePath();
+    }
+
     PaneroImageViewerService imageViewer;
-    if (parser.isSet("image-viewer")) {
+    if (parser.isSet("image-viewer") && !viewerWithoutPhotos) {
         QStringList paths;
         const QDir base = QDir::current();
         for (const QString &file : parser.positionalArguments())
@@ -396,9 +407,15 @@ int main(int argc, char *argv[])
         const bool ownsService = haveDBus && dbus.registerService(service);
         if (haveDBus && !ownsService) {
             QDBusInterface remote(service, object, QStringLiteral(PANERO_APP_ID ".ImageViewer"), dbus);
-            const QDBusReply<bool> opened = remote.call(QStringLiteral("openImages"), paths);
+            // The running Panero shows the window; it gets this launch's
+            // token so the window may come to the front (H8).
+            const QString &token = launchToken;
+            QDBusReply<bool> opened = remote.call(QStringLiteral("openImagesActivated"), paths, token);
+            if (!opened.isValid()) // a Panero from before the token was passed
+                opened = remote.call(QStringLiteral("openImages"), paths);
             if (opened.isValid() && opened.value()) {
-                KStartupInfo::appStarted();
+                if (token.isEmpty())
+                    KStartupInfo::appStarted();
                 return 0;
             }
         }

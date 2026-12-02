@@ -73,7 +73,7 @@ and 10).
         fallback, pixel-exact PNG/TIFF/BMP/lossless WebP, Edit for the
         rest (Q2); Ctrl+Z through Panero's Undo.
   - [x] Strip: shared thumbnail cache, no reload after delete (M6).
-  - [ ] Launcher without a photo opens Panero in Pictures (N8, H3);
+  - [x] Launcher without a photo opens Panero in Pictures (N8, H3);
         window activation (H8).
   - [ ] Window tests, screenshots, `0.2.0~dev.2` package.
 - [ ] V4 Editor core (render engine, tone model, crop/straighten, unified

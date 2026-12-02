@@ -22,14 +22,31 @@
 #include "panelmanager.h"
 
 #include <KLocalizedString>
+#include <KStartupInfo>
+#include <KWindowSystem>
 #include <QAction>
+#include <QGuiApplication>
+#include <QWindow>
 #include <QCoreApplication>
 #include <QFileInfo>
 
-PaneroViewerController *PaneroViewerController::open(const QStringList &paths, int start, ListPanel *source)
+PaneroViewerController *PaneroViewerController::open(const QStringList &paths, int start, ListPanel *source,
+                                                     const QString &activationToken)
 {
     auto *controller = new PaneroViewerController(paths, start, source);
-    controller->m_window->showViewer();
+    PaneroImageViewer *window = controller->m_window;
+    window->showViewer();
+    // The window comes to the front and takes the focus (H8). A launch from
+    // another process passes its token, so focus-stealing prevention lets
+    // the window through as the answer to the user's click.
+    if (!activationToken.isEmpty()) {
+        if (QGuiApplication::platformName() == QLatin1String("wayland"))
+            KWindowSystem::setCurrentXdgActivationToken(activationToken);
+        else if (QGuiApplication::platformName() == QLatin1String("xcb"))
+            KStartupInfo::setNewStartupId(window->windowHandle(), activationToken.toUtf8());
+    }
+    window->raise();
+    window->activateWindow();
     return controller;
 }
 

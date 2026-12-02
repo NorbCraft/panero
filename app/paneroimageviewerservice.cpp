@@ -17,6 +17,11 @@
 
 bool PaneroImageViewerService::openImages(const QStringList &files)
 {
+    return openImagesActivated(files, QString());
+}
+
+bool PaneroImageViewerService::openImagesActivated(const QStringList &files, const QString &activationToken)
+{
     QStringList paths;
     for (const QString &file : files) {
         if (QDir::isAbsolutePath(file) && PaneroImageViewer::supportsPath(file))
@@ -28,17 +33,17 @@ bool PaneroImageViewerService::openImages(const QStringList &files)
 
     const QString first = paths.first();
     if (files.size() > 1 || PaneroSlowPaths::isSlowPath(first)) {
-        showWindow(paths, first);
+        showWindow(paths, first, activationToken);
         return true;
     }
 
     ++m_pending;
     auto *watcher = new QFutureWatcher<QStringList>(this);
-    connect(watcher, &QFutureWatcher<QStringList>::finished, this, [this, watcher, first]() {
+    connect(watcher, &QFutureWatcher<QStringList>::finished, this, [this, watcher, first, activationToken]() {
         --m_pending;
         const auto images = watcher->result();
         watcher->deleteLater();
-        showWindow(images, first);
+        showWindow(images, first, activationToken);
     });
     watcher->setFuture(QtConcurrent::run([first]() {
         const QFileInfo file(first);
@@ -59,10 +64,10 @@ bool PaneroImageViewerService::openImages(const QStringList &files)
     return true;
 }
 
-void PaneroImageViewerService::showWindow(const QStringList &paths, const QString &first)
+void PaneroImageViewerService::showWindow(const QStringList &paths, const QString &first, const QString &activationToken)
 {
     ++m_windows;
-    auto *controller = PaneroViewerController::open(paths, paths.indexOf(first));
+    auto *controller = PaneroViewerController::open(paths, paths.indexOf(first), nullptr, activationToken);
     connect(controller, &PaneroViewerController::showInManager, this, &PaneroImageViewerService::showInManager);
     // Stay alive until deletions started from the window have finished.
     connect(controller, &PaneroViewerController::jobStarted, this, [this](KrJob *job) {

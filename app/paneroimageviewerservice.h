@@ -21,13 +21,16 @@ public:
 
 public Q_SLOTS:
     Q_SCRIPTABLE bool openImages(const QStringList &files);
+    /// As openImages(); @p activationToken (the launch's X11 startup id or
+    /// Wayland activation token) lets the new window come to the front.
+    Q_SCRIPTABLE bool openImagesActivated(const QStringList &files, const QString &activationToken);
 
 Q_SIGNALS:
     void showInManager(const QString &path, const QSet<QString> &marks);
     void idle();
 
 private:
-    void showWindow(const QStringList &paths, const QString &first);
+    void showWindow(const QStringList &paths, const QString &first, const QString &activationToken);
     void checkIdle();
     int m_windows = 0;
     int m_pending = 0;

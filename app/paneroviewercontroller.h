@@ -35,7 +35,11 @@ public:
     /// follow that panel and closing the window returns its cursor to the
     /// last photo. Without one (Open With), the window offers Show in Panero
     /// and Undo of file operations.
-    static PaneroViewerController *open(const QStringList &paths, int start, ListPanel *source = nullptr);
+    /// Opens a viewer window in front. @p activationToken is the launch's X11
+    /// startup id or Wayland activation token when another process asked for
+    /// the window (Open With while Panero runs, H8).
+    static PaneroViewerController *open(const QStringList &paths, int start, ListPanel *source = nullptr,
+                                        const QString &activationToken = QString());
 
     PaneroImageViewer *window() const { return m_window; }
 
