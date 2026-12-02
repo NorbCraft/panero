@@ -13,6 +13,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QAbstractSpinBox>
 #include <QLineEdit>
 #include <QLocale>
 #include <QMouseEvent>
@@ -298,8 +299,10 @@ void PaneroSlider::keyPressEvent(QKeyEvent *event)
 
 void PaneroSlider::wheelEvent(QWheelEvent *event)
 {
-    // While the panel scrolls, the wheel keeps scrolling it (5.4).
-    if (scrollClock().isValid() && scrollClock().elapsed() < 400) {
+    // The wheel scrolls the panel; it changes a slider only after the slider
+    // was clicked (it has the focus), and not while the panel is scrolling
+    // (owner, 0.3.0~dev.4: scrolling past a slider changed it).
+    if (!hasFocus() || (scrollClock().isValid() && scrollClock().elapsed() < 400)) {
         event->ignore();
         return;
     }
@@ -429,6 +432,18 @@ void PaneroSegmented::paintEvent(QPaintEvent *)
     painter.setPen(QPen(border, 1));
     painter.setBrush(fill);
     painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+}
+
+void paneroStyleField(QAbstractSpinBox *field)
+{
+    // Panero's value fields: no arrows, a rounded field, the accent when
+    // typing; the arrow keys still step (owner, 0.3.0~dev.4).
+    field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    field->setFocusPolicy(Qt::StrongFocus);
+    field->setStyleSheet(QStringLiteral("QAbstractSpinBox { border: 1px solid palette(mid); border-radius: 6px; padding: 4px 8px;"
+                                        " background: palette(base); min-height: 18px; }"
+                                        " QAbstractSpinBox:hover { border-color: palette(dark); }"
+                                        " QAbstractSpinBox:focus { border: 2px solid palette(highlight); padding: 3px 7px; }"));
 }
 
 QLabel *paneroSectionTitle(const QString &text, QWidget *parent)

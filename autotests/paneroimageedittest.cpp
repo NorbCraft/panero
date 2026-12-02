@@ -31,6 +31,8 @@ private Q_SLOTS:
     void pasteKeepsAspect();
     void cropStaysOnTurnedPhoto();
     void autoAndSharpen();
+    void noiseReduction();
+    void bandsMatchWholePhoto();
     void fixedSizeAndTone();
     void toneModel();
     void lanczosComparison();
@@ -177,6 +179,88 @@ void PaneroImageEditTest::autoAndSharpen()
     PaneroEditRecipe recipe;
     recipe.sharpen = 60;
     QCOMPARE(PaneroImageOps::apply(edge, recipe).pixelColor(20, 10), sharp.pixelColor(20, 10));
+}
+
+void PaneroImageEditTest::noiseReduction()
+{
+    // Grey with noise on the left, a clean step to white on the right.
+    QImage photo(80, 60, QImage::Format_RGBA64);
+    quint32 seed = 7;
+    auto noise = [&seed]() {
+        seed = seed * 1664525u + 1013904223u;
+        return int(seed >> 24) % 21 - 10;
+    };
+    for (int y = 0; y < 60; ++y)
+        for (int x = 0; x < 80; ++x) {
+            const int base = x < 60 ? 110 : 240;
+            photo.setPixelColor(x, y, QColor(qBound(0, base + noise(), 255), qBound(0, base + noise(), 255), qBound(0, base + noise(), 255)));
+        }
+    auto spread = [](const QImage &image, bool colourOnly) {
+        double sum = 0, squares = 0;
+        int n = 0;
+        for (int y = 5; y < 55; ++y)
+            for (int x = 5; x < 50; ++x) {
+                const QColor c = image.pixelColor(x, y);
+                const double v = colourOnly ? c.red() - c.green() : 0.2126 * c.red() + 0.7152 * c.green() + 0.0722 * c.blue();
+                sum += v;
+                squares += v * v;
+                ++n;
+            }
+        return std::sqrt(squares / n - (sum / n) * (sum / n));
+    };
+    QImage smooth = photo;
+    PaneroImageOps::applyNoise(smooth, 80, 0);
+    QVERIFY2(spread(smooth, false) < spread(photo, false) * 0.6, qPrintable(QString::number(spread(smooth, false))));
+    // The edge between grey and white stays sharp.
+    QVERIFY(smooth.pixelColor(59, 30).red() < 140 && smooth.pixelColor(60, 30).red() > 210);
+    QImage clean = photo;
+    PaneroImageOps::applyNoise(clean, 0, 80);
+    QVERIFY2(spread(clean, true) < spread(photo, true) * 0.5, qPrintable(QString::number(spread(clean, true))));
+    // Brightness stays: colour noise reduction does not lighten or darken.
+    QVERIFY(qAbs(spread(clean, false) - spread(photo, false)) < spread(photo, false));
+    PaneroEditRecipe recipe;
+    recipe.noise = 80;
+    QCOMPARE(PaneroImageOps::apply(photo, recipe).pixelColor(20, 20), smooth.pixelColor(20, 20));
+}
+
+void PaneroImageEditTest::bandsMatchWholePhoto()
+{
+    // Large photos are saved in bands (D-042); the bands must give the same
+    // pixels as the whole photo, filters and straightening included.
+    QImage photo(97, 71, QImage::Format_RGB32);
+    quint32 seed = 3;
+    for (int y = 0; y < photo.height(); ++y)
+        for (int x = 0; x < photo.width(); ++x) {
+            seed = seed * 1664525u + 1013904223u;
+            photo.setPixel(x, y, qRgb((x * 5 + int(seed >> 28)) & 255, (y * 3 + int(seed >> 26)) & 255, (x * y) & 255));
+        }
+    PaneroEditRecipe recipe;
+    recipe.turns = 1;
+    recipe.straighten = 37;
+    recipe.crop = PaneroImageOps::fitInside(PaneroImageOps::orientedSize(photo.size(), recipe), recipe.straighten, QRectF(0.1, 0.05, 0.8, 0.85));
+    recipe.tone.exposure = 40;
+    recipe.tone.shadows = 30;
+    recipe.noise = 50;
+    recipe.colourNoise = 100;
+    recipe.sharpen = 40;
+    const QImage whole = PaneroImageOps::apply(photo, recipe).convertToFormat(QImage::Format_RGB32);
+    const QImage banded = PaneroImageOps::render(photo, recipe, 7);
+    QCOMPARE(banded.format(), QImage::Format_RGB32);
+    QCOMPARE(banded.size(), whole.size());
+    int worst = 0;
+    for (int y = 0; y < whole.height(); ++y)
+        for (int x = 0; x < whole.width(); ++x) {
+            const QRgb a = whole.pixel(x, y), b = banded.pixel(x, y);
+            worst = qMax(worst, qMax(qAbs(qRed(a) - qRed(b)), qMax(qAbs(qGreen(a) - qGreen(b)), qAbs(qBlue(a) - qBlue(b)))));
+        }
+    QVERIFY2(worst <= 1, qPrintable(QString::number(worst)));
+    // Made smaller: close to the whole-photo result.
+    recipe.resizeWidth = 30;
+    const QImage small = PaneroImageOps::render(photo, recipe, 7);
+    QCOMPARE(small.size(), PaneroImageOps::outputSize(photo.size(), recipe));
+    // Up to 64 MP the whole-photo path is used unchanged.
+    recipe.resizeWidth = 0;
+    QCOMPARE(PaneroImageOps::render(photo, recipe), PaneroImageOps::apply(photo, recipe));
 }
 
 void PaneroImageEditTest::fixedSizeAndTone()
@@ -493,6 +577,8 @@ void PaneroImageEditTest::rawRecipeRoundTrip()
     edit.resizeWidth = 1181;
     edit.dpi = 300;
     edit.sharpen = 35;
+    edit.noise = 20;
+    edit.colourNoise = 45;
     QVERIFY(PaneroImageMetadata::writeRecipe(path, edit));
     PaneroEditRecipe loaded;
     QVERIFY(PaneroImageMetadata::readRecipe(path, loaded));

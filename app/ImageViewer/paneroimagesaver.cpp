@@ -215,10 +215,12 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
     const auto profile = frame.image.colorSpace();
     if (profile.isValid())
         frame.image.convertToColorSpace(QColorSpace::SRgb);
-    auto edited = PaneroImageOps::apply(frame.image, exportRecipe);
+    // Photos above 64 megapixels are rendered in bands (D-042).
+    auto edited = PaneroImageOps::render(frame.image, exportRecipe);
     frame.image = QImage();
     if (edited.isNull()) {
-        result.error = i18n("The edited photo would be larger than 64 megapixels, which the editor cannot save yet.");
+        result.error = i18n("The edited photo would be larger than 256 megapixels, or larger than its crop above 64 megapixels; "
+                            "the editor cannot save it. Crop it or make it smaller with Resize.");
         return result;
     }
     if (profile.isValid())

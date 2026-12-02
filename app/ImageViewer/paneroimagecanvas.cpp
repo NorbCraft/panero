@@ -125,6 +125,12 @@ bool PaneroImageCanvas::fitsAtActualSize() const
 
 void PaneroImageCanvas::zoomBy(double factor)
 {
+    // + and − keep the middle of the view where it is.
+    zoomAt(factor, QPointF(viewport()->width() / 2.0, viewport()->height() / 2.0));
+}
+
+void PaneroImageCanvas::zoomTo(double factor)
+{
     if (m_image.isNull())
         return;
     const double current = effectiveZoom();
@@ -494,24 +500,25 @@ void PaneroImageCanvas::zoomAt(double factor, const QPointF &position)
 {
     if (m_image.isNull())
         return;
+    // The photo's point under @p position stays there (owner, 0.3.0~dev.4).
     const QPointF point = (position - imageRect().topLeft()) / displayScale();
-    zoomBy(factor);
+    zoomTo(factor);
+    const QRectF shown = imageRect();
     const QPointF offset = point * displayScale() - position;
-    horizontalScrollBar()->setValue(qRound(offset.x()));
-    verticalScrollBar()->setValue(qRound(offset.y()));
+    if (shown.width() > viewport()->width())
+        horizontalScrollBar()->setValue(qRound(offset.x()));
+    if (shown.height() > viewport()->height())
+        verticalScrollBar()->setValue(qRound(offset.y()));
+    viewport()->update();
 }
 
 void PaneroImageCanvas::wheelEvent(QWheelEvent *event)
 {
     const int delta = event->angleDelta().y();
     if (event->modifiers() & Qt::ControlModifier) {
-        if (delta != 0) {
-            const double factor = delta > 0 ? 1.25 : 0.8;
-            if (m_wheelMode == WheelMode::Browse)
-                zoomAt(factor, event->position());
-            else
-                zoomBy(factor);
-        }
+        // Ctrl+wheel zooms at the pointer, in View and in Edit.
+        if (delta != 0)
+            zoomAt(delta > 0 ? 1.25 : 0.8, event->position());
         event->accept();
         return;
     }

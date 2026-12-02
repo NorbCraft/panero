@@ -13,6 +13,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDoubleSpinBox>
 #include <QMouseEvent>
 #include <QtConcurrentRun>
@@ -46,19 +47,25 @@ public:
         setMinimumHeight(122);
         setMouseTracking(true);
         setAccessibleName(i18n("Histogram"));
-        setToolTip(i18n("How many pixels of the edited photo have each brightness, from black on the left to white on the right. "
+        setToolTip(i18n("How many pixels of the edited photo have each brightness in red, green and blue, from black on the "
+                        "left to white on the right; grey where all three overlap. "
                         "Drag the handles below it: black point (Blacks), midtones (Exposure) and white point (Whites); "
                         "double-click a handle to reset it."));
     }
     void setImage(const QImage &image)
     {
-        m_bins.fill(0, 128);
+        // Red, green and blue, 256 levels each, as in Lightroom and Photoshop.
+        for (auto &bins : m_bins)
+            bins.fill(0, 256);
         if (!image.isNull()) {
-            const auto pixels = image.scaled(QSize(192, 192), Qt::KeepAspectRatio).convertToFormat(QImage::Format_RGB32);
+            const auto pixels = image.scaled(QSize(320, 320), Qt::KeepAspectRatio).convertToFormat(QImage::Format_RGB32);
             for (int y = 0; y < pixels.height(); ++y) {
                 const auto *row = reinterpret_cast<const QRgb *>(pixels.constScanLine(y));
-                for (int x = 0; x < pixels.width(); ++x)
-                    ++m_bins[qGray(row[x]) * 127 / 255];
+                for (int x = 0; x < pixels.width(); ++x) {
+                    ++m_bins[0][qRed(row[x])];
+                    ++m_bins[1][qGreen(row[x])];
+                    ++m_bins[2][qBlue(row[x])];
+                }
             }
         }
         update();
@@ -170,30 +177,44 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         const QRectF frameRect = graph();
-        QColor frame = palette().color(QPalette::WindowText);
-        frame.setAlpha(40);
-        QColor back = palette().color(QPalette::WindowText);
-        back.setAlpha(12);
-        painter.setPen(QPen(frame, 1));
-        painter.setBrush(back);
-        painter.drawRoundedRect(frameRect, 6, 6);
-        int peak = 1;
-        for (int value : qAsConst(m_bins))
-            peak = qMax(peak, value);
-        QPainterPath area;
-        const QRectF inner = frameRect.adjusted(4, 6, -4, -2);
-        area.moveTo(inner.bottomLeft());
-        for (int i = 0; i < m_bins.size(); ++i) {
-            const double x = inner.left() + inner.width() * i / (m_bins.size() - 1);
-            area.lineTo(x, inner.bottom() - inner.height() * std::sqrt(double(m_bins.at(i)) / peak));
-        }
-        area.lineTo(inner.bottomRight());
-        area.closeSubpath();
-        QColor fill = palette().color(QPalette::WindowText);
-        fill.setAlpha(110);
+        // A dark field in both themes, where the channels add up to grey and
+        // white like in photo editors.
         painter.setPen(Qt::NoPen);
-        painter.setBrush(fill);
-        painter.drawPath(area);
+        painter.setBrush(QColor(30, 31, 34));
+        painter.drawRoundedRect(frameRect, 6, 6);
+        const QRectF inner = frameRect.adjusted(3, 6, -3, -3);
+        painter.setPen(QPen(QColor(255, 255, 255, 22), 1));
+        for (int quarter = 1; quarter < 4; ++quarter) {
+            const double x = inner.left() + inner.width() * quarter / 4;
+            painter.drawLine(QPointF(x, inner.top()), QPointF(x, inner.bottom()));
+        }
+        // The tallest bar between pure black and pure white sets the scale,
+        // so a clipping spike does not flatten the rest; spikes are cut off.
+        int peak = 1;
+        for (const auto &bins : m_bins)
+            for (int i = 1; i < bins.size() - 1; ++i)
+                peak = qMax(peak, bins.at(i));
+        const QColor colours[3] = {QColor(235, 64, 64, 210), QColor(64, 205, 90, 210), QColor(70, 120, 250, 210)};
+        painter.setCompositionMode(QPainter::CompositionMode_Plus);
+        painter.setPen(Qt::NoPen);
+        for (int channel = 0; channel < 3; ++channel) {
+            const auto &bins = m_bins[channel];
+            if (bins.isEmpty())
+                continue;
+            QPainterPath area;
+            area.moveTo(inner.bottomLeft());
+            for (int i = 0; i < bins.size(); ++i) {
+                // A light smoothing over three levels, as the editors show.
+                const double value = (bins.value(i - 1, bins.at(i)) + 2.0 * bins.at(i) + bins.value(i + 1, bins.at(i))) / 4;
+                const double x = inner.left() + inner.width() * i / (bins.size() - 1);
+                area.lineTo(x, inner.bottom() - inner.height() * qMin(1.0, value / peak));
+            }
+            area.lineTo(inner.bottomRight());
+            area.closeSubpath();
+            painter.setBrush(colours[channel]);
+            painter.drawPath(area);
+        }
+        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
         // The handles: triangles pointing up at the histogram.
         const QRectF t = track();
         QColor line = palette().color(QPalette::WindowText);
@@ -214,7 +235,7 @@ protected:
     }
 
 private:
-    QVector<int> m_bins;
+    QVector<int> m_bins[3];
     PaneroTone m_tone;
     int m_drag = None;
 };
@@ -272,6 +293,30 @@ PaneroEditorPanel::PaneroEditorPanel(PaneroEditSession *session, QWidget *parent
     m_pages->addWidget(scrollable(createCropPage()));
     m_pages->addWidget(scrollable(createResizePage()));
     layout->addWidget(m_pages, 1);
+    // Fields and lists take the wheel only after a click, like the sliders;
+    // otherwise it scrolls the panel (owner, 0.3.0~dev.4).
+    const auto fields = findChildren<QAbstractSpinBox *>();
+    for (auto *field : fields)
+        field->installEventFilter(this);
+    const auto lists = findChildren<QComboBox *>();
+    for (auto *list : lists) {
+        list->setFocusPolicy(Qt::StrongFocus);
+        list->installEventFilter(this);
+    }
+}
+
+bool PaneroEditorPanel::eventFilter(QObject *watched, QEvent *event)
+{
+    auto *widget = qobject_cast<QWidget *>(watched);
+    if (event->type() == QEvent::Wheel && widget && !widget->hasFocus()) {
+        for (QWidget *up = widget->parentWidget(); up; up = up->parentWidget()) {
+            if (auto *area = qobject_cast<QScrollArea *>(up)) {
+                QCoreApplication::sendEvent(area->verticalScrollBar(), event);
+                return true;
+            }
+        }
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 QWidget *PaneroEditorPanel::createAdjustPage()
@@ -353,6 +398,22 @@ QWidget *PaneroEditorPanel::createAdjustPage()
         recipe.sharpen = value;
         change(recipe, committed);
     });
+    // Noise reduction (owner, 0.3.0~dev.4), as in Lightroom's Detail panel.
+    m_noise = new PaneroSlider(i18n("Noise Reduction"), 0, 100, page);
+    m_noise->setToolTip(i18n("Smooths grain in even areas such as skies and skin, keeping edges. Judge it at 100% zoom."));
+    layout->addWidget(m_noise);
+    m_colourNoise = new PaneroSlider(i18n("Colour Noise"), 0, 100, page);
+    m_colourNoise->setToolTip(i18n("Removes coloured speckles, common in photos taken in low light."));
+    layout->addWidget(m_colourNoise);
+    for (auto *slider : {m_noise, m_colourNoise}) {
+        connect(slider, &PaneroSlider::valueChanged, this, [this, slider](int value, bool committed) {
+            if (m_updating)
+                return;
+            auto recipe = m_session->recipe();
+            (slider == m_noise ? recipe.noise : recipe.colourNoise) = value;
+            change(recipe, committed);
+        });
+    }
     connect(&m_autoWatcher, &QFutureWatcher<PaneroTone>::finished, this, [this]() {
         for (auto *button : qAsConst(m_autoButtons))
             button->setEnabled(true);
@@ -400,6 +461,7 @@ void PaneroEditorPanel::runAuto(bool colour)
     recipe.tone = PaneroTone();
     recipe.resizeWidth = 0;
     recipe.sharpen = 0;
+    recipe.noise = recipe.colourNoise = 0;
     // The auto source is a smaller copy of the photo, so the crop is fitted to it.
     recipe.crop = PaneroImageOps::fitInside(PaneroImageOps::orientedSize(source.size(), recipe), recipe.straighten, recipe.crop);
     m_autoWatcher.setFuture(QtConcurrent::run([source, recipe, tone, colour]() {
@@ -448,6 +510,8 @@ QWidget *PaneroEditorPanel::createCropPage()
     m_customWidth = new QSpinBox(m_customRow);
     m_customHeight = new QSpinBox(m_customRow);
     for (auto *spin : {m_customWidth, m_customHeight}) {
+        paneroStyleField(spin);
+        spin->setAlignment(Qt::AlignCenter);
         spin->setRange(1, 1000);
         spin->setKeyboardTracking(false);
         connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this]() {
@@ -557,6 +621,8 @@ QWidget *PaneroEditorPanel::createCropPage()
         recipe.resizeWidth = m_session->recipe().resizeWidth;
         recipe.dpi = m_session->recipe().dpi;
         recipe.sharpen = m_session->recipe().sharpen;
+        recipe.noise = m_session->recipe().noise;
+        recipe.colourNoise = m_session->recipe().colourNoise;
         m_ratioChip = 0;
         m_portrait = m_source.height() > m_source.width();
         change(recipe);
@@ -583,6 +649,7 @@ QWidget *PaneroEditorPanel::createResizePage()
     m_scale->setSuffix(QStringLiteral(" %"));
     m_scale->setToolTip(i18n("The saved photo's size in percent of the crop; the proportions stay."));
     for (auto *spin : {m_width, m_height, m_scale}) {
+        paneroStyleField(spin);
         spin->setRange(0.01, 99999);
         spin->setKeyboardTracking(false);
         spin->setAccelerated(true);
@@ -592,6 +659,7 @@ QWidget *PaneroEditorPanel::createResizePage()
     m_resolution->setValue(300);
     m_resolution->setSuffix(i18nc("@item:valuesuffix pixels per inch", " ppi"));
     m_resolution->setKeyboardTracking(false);
+    paneroStyleField(m_resolution);
     m_resolution->setToolTip(i18n("Pixels per inch: how large the photo prints. It is saved in the file."));
     form->addRow(i18n("Unit:"), m_unit);
     auto *widthLabel = new QLabel(i18n("Width:"), page);
@@ -863,6 +931,8 @@ void PaneroEditorPanel::updateControls()
     m_orientation->setEnabled(m_ratioChip != 0 && chosen != 1 && chosen > -1.5);
     m_customRow->setVisible(chosen < -1.5);
     m_sharpen->setValue(recipe().sharpen);
+    m_noise->setValue(recipe().noise);
+    m_colourNoise->setValue(recipe().colourNoise);
     m_histogram->setTone(recipe().tone);
     m_updating = false;
     if (!m_source.isEmpty()) {
@@ -906,7 +976,7 @@ void PaneroEditorPanel::updateResize()
                                           QLocale().toString(output.height() * 2.54 / recipe().dpi, 'f', 1), recipe().dpi);
     if (output.width() > crop.width())
         text += QLatin1Char('\n') + i18n("Larger than the cropped photo: the extra pixels are interpolated.");
-    if (!PaneroImageOps::validSize(output))
+    if (!PaneroImageOps::savableSize(output))
         text = i18n("This size is too large to save.");
     m_resizeInfo->setText(text);
 }

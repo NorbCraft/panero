@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <numeric>
 
 bool PaneroTone::operator==(const PaneroTone &other) const
@@ -31,15 +32,18 @@ bool PaneroEditRecipe::sameGeometry(const PaneroEditRecipe &other) const
 {
     return crop == other.crop && turns == other.turns && flipHorizontal == other.flipHorizontal
         && flipVertical == other.flipVertical && straighten == other.straighten
-        && resizeWidth == other.resizeWidth && dpi == other.dpi;
+        && resizeWidth == other.resizeWidth && dpi == other.dpi
+        // Noise reduction belongs to the stage before the tone.
+        && noise == other.noise && colourNoise == other.colourNoise;
 }
 
 namespace
 {
 constexpr int maxSide = 32768;
-// About 1.5 GB at the peak of a save (V4: 61 MP cameras fit; larger photos
-// need a tiled export).
+// Whole-image processing in 16 bits per channel: about 1.5 GB at the peak.
 constexpr qint64 maxPixels = 64LL * 1024 * 1024;
+// Larger photos are saved in bands (render()); the decoder opens up to 256 MP.
+constexpr qint64 maxSavePixels = 256LL * 1024 * 1024;
 
 struct Rotation {
     double cosine;
@@ -116,28 +120,80 @@ double cubic(double x)
     return 0;
 }
 
-QRgba64 bicubic(const QImage &image, double x, double y)
+/// Reads a decoded photo's pixels as 16-bit RGBA without converting the
+/// whole photo first: 8-bit photos stay 8-bit in memory (D-042).
+struct SourceView {
+    enum Kind { Wide, Narrow, NarrowPremultiplied };
+    const uchar *bits = nullptr;
+    qsizetype stride = 0;
+    int width = 0;
+    int height = 0;
+    Kind kind = Wide;
+
+    QRgba64 at(int x, int y) const
+    {
+        const uchar *row = bits + qsizetype(y) * stride;
+        switch (kind) {
+        case Narrow:
+            return QRgba64::fromArgb32(reinterpret_cast<const QRgb *>(row)[x]);
+        case NarrowPremultiplied:
+            return QRgba64::fromArgb32(reinterpret_cast<const QRgb *>(row)[x]).unpremultiplied();
+        default:
+            return reinterpret_cast<const QRgba64 *>(row)[x];
+        }
+    }
+};
+
+/// @p image in a format SourceView reads; converts only other formats.
+QImage readable(const QImage &image)
+{
+    switch (image.format()) {
+    case QImage::Format_RGB32:
+    case QImage::Format_ARGB32:
+    case QImage::Format_ARGB32_Premultiplied:
+    case QImage::Format_RGBA64:
+        return image;
+    default:
+        return image.convertToFormat(QImage::Format_RGBA64);
+    }
+}
+
+SourceView view(const QImage &image)
+{
+    SourceView v;
+    v.bits = image.constBits();
+    v.stride = image.bytesPerLine();
+    v.width = image.width();
+    v.height = image.height();
+    v.kind = image.format() == QImage::Format_RGBA64           ? SourceView::Wide
+        : image.format() == QImage::Format_ARGB32_Premultiplied ? SourceView::NarrowPremultiplied
+                                                                : SourceView::Narrow;
+    return v;
+}
+
+QRgba64 bicubic(const SourceView &image, double x, double y)
 {
     const int left = int(std::floor(x));
     const int top = int(std::floor(y));
     Sample sum;
     for (int dy = -1; dy <= 2; ++dy) {
-        const auto *pixels = line(image, qBound(0, top + dy, image.height() - 1));
+        const int row = qBound(0, top + dy, image.height - 1);
         const double vertical = cubic(y - top - dy);
         for (int dx = -1; dx <= 2; ++dx)
-            sum.add(pixels[qBound(0, left + dx, image.width() - 1)], vertical * cubic(x - left - dx));
+            sum.add(image.at(qBound(0, left + dx, image.width - 1), row), vertical * cubic(x - left - dx));
     }
     return sum.pixel();
 }
 
-QImage orient(const QImage &source, const PaneroEditRecipe &recipe, const QRect &area, bool clear)
+QImage orient(const QImage &image, const PaneroEditRecipe &recipe, const QRect &area, bool clear)
 {
     QImage output(area.size(), QImage::Format_RGBA64);
     if (output.isNull())
         return {};
-    output.setColorSpace(source.colorSpace());
+    output.setColorSpace(image.colorSpace());
+    const SourceView source = view(image);
     const Rotation turn = rotation(recipe.straighten);
-    const QSize oriented = orientedOf(source.size(), recipe);
+    const QSize oriented = orientedOf(image.size(), recipe);
     // The output is rotated about the oriented photo's centre; @p area is in
     // the photo's pixels and may reach beyond it (the crop canvas).
     const QPointF center((oriented.width() - 1) / 2.0, (oriented.height() - 1) / 2.0);
@@ -162,14 +218,14 @@ QImage orient(const QImage &source, const PaneroEditRecipe &recipe, const QRect 
             if (recipe.flipVertical)
                 point.setY(oriented.height() - 1 - point.y());
             switch (recipe.turns) {
-            case 1: point = QPointF(point.y(), source.height() - 1 - point.x()); break;
-            case 2: point = QPointF(source.width() - 1 - point.x(), source.height() - 1 - point.y()); break;
-            case 3: point = QPointF(source.width() - 1 - point.y(), point.x()); break;
+            case 1: point = QPointF(point.y(), source.height - 1 - point.x()); break;
+            case 2: point = QPointF(source.width - 1 - point.x(), source.height - 1 - point.y()); break;
+            case 3: point = QPointF(source.width - 1 - point.y(), point.x()); break;
             default: break;
             }
             target[x] = recipe.straighten ? bicubic(source, point.x(), point.y())
-                                          : line(source, qBound(0, qRound(point.y()), source.height() - 1))
-                                                [qBound(0, qRound(point.x()), source.width() - 1)];
+                                          : source.at(qBound(0, qRound(point.x()), source.width - 1),
+                                                      qBound(0, qRound(point.y()), source.height - 1));
         }
     });
     return output;
@@ -570,6 +626,12 @@ PaneroEditRecipe PaneroImageOps::adapt(const PaneroEditRecipe &recipe, const QSi
     return result;
 }
 
+bool PaneroImageOps::savableSize(const QSize &size)
+{
+    return !size.isEmpty() && size.width() <= maxSide && size.height() <= maxSide
+           && qint64(size.width()) * size.height() <= maxSavePixels;
+}
+
 bool PaneroImageOps::validSize(const QSize &size)
 {
     return !size.isEmpty() && size.width() <= maxSide && size.height() <= maxSide
@@ -593,11 +655,10 @@ QImage PaneroImageOps::geometry(const QImage &image, const PaneroEditRecipe &rec
     const QSize oriented = orientedSize(image.size(), recipe);
     // The crop canvas is the whole turned photo; outside it is transparent.
     const QRect area = showCropCanvas ? canvasArea(oriented, recipe.straighten) : cropArea(image.size(), recipe);
-    auto source = image.convertToFormat(QImage::Format_RGBA64);
+    const QImage source = readable(image);
     if (source.isNull())
         return {};
     auto output = orient(source, recipe, area, showCropCanvas && recipe.straighten);
-    source = QImage();
     if (output.isNull())
         return {};
     QSize desired = output.size();
@@ -616,9 +677,119 @@ QImage PaneroImageOps::geometry(const QImage &image, const PaneroEditRecipe &rec
 QImage PaneroImageOps::apply(const QImage &image, const PaneroEditRecipe &recipe, bool showCropCanvas, const QSize &limit)
 {
     QImage output = geometry(image, recipe, showCropCanvas, limit);
+    applyNoise(output, recipe.noise, recipe.colourNoise);
     applyTone(output, recipe.tone);
     applySharpen(output, recipe.sharpen);
     return output;
+}
+
+void PaneroImageOps::applyNoise(QImage &image, int luminance, int colour)
+{
+    if ((luminance <= 0 && colour <= 0) || image.isNull())
+        return;
+    if (image.format() != QImage::Format_RGBA64)
+        image = image.convertToFormat(QImage::Format_RGBA64);
+    const int width = image.width();
+    const int height = image.height();
+    const qsizetype size = qsizetype(width) * height;
+    // Brightness and two colour differences (Rec. 709), 0…1.
+    QVector<float> lum(size), blue(size), red(size);
+    uchar *bits = image.bits();
+    const qsizetype stride = image.bytesPerLine();
+    QVector<int> rows(height);
+    std::iota(rows.begin(), rows.end(), 0);
+    QtConcurrent::blockingMap(rows, [&](int y) {
+        const auto *pixels = reinterpret_cast<const QRgba64 *>(bits + y * stride);
+        for (int x = 0; x < width; ++x) {
+            const float r = pixels[x].red() / 65535.0f, g = pixels[x].green() / 65535.0f, b = pixels[x].blue() / 65535.0f;
+            const float yy = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+            const qsizetype i = qsizetype(y) * width + x;
+            lum[i] = yy;
+            blue[i] = b - yy;
+            red[i] = r - yy;
+        }
+    });
+    if (colour > 0) {
+        // Colour: two box blurs of the colour differences (close to a Gaussian).
+        const int radius = 1 + colour * 6 / 100;
+        QVector<float> scratch(size);
+        auto blur = [&](QVector<float> &plane) {
+            for (int pass = 0; pass < 2; ++pass) {
+                QtConcurrent::blockingMap(rows, [&](int y) {
+                    const float *in = plane.constData() + qsizetype(y) * width;
+                    float *out = scratch.data() + qsizetype(y) * width;
+                    double sum = 0;
+                    for (int x = -radius; x <= radius; ++x)
+                        sum += in[qBound(0, x, width - 1)];
+                    for (int x = 0; x < width; ++x) {
+                        out[x] = float(sum / (2 * radius + 1));
+                        sum += in[qMin(width - 1, x + radius + 1)] - in[qMax(0, x - radius)];
+                    }
+                });
+                QVector<int> columns(width);
+                std::iota(columns.begin(), columns.end(), 0);
+                QtConcurrent::blockingMap(columns, [&](int x) {
+                    double sum = 0;
+                    for (int y = -radius; y <= radius; ++y)
+                        sum += scratch.at(qsizetype(qBound(0, y, height - 1)) * width + x);
+                    for (int y = 0; y < height; ++y) {
+                        plane[qsizetype(y) * width + x] = float(sum / (2 * radius + 1));
+                        sum += scratch.at(qsizetype(qMin(height - 1, y + radius + 1)) * width + x)
+                            - scratch.at(qsizetype(qMax(0, y - radius)) * width + x);
+                    }
+                });
+            }
+        };
+        blur(blue);
+        blur(red);
+    }
+    QVector<float> smooth;
+    if (luminance > 0) {
+        // Brightness: a 5×5 bilateral filter; neighbours much brighter or
+        // darker (an edge) count little, so edges stay sharp.
+        const float range = 0.012f + luminance / 100.0f * 0.06f;
+        const float mix = qMin(1.0f, luminance / 40.0f);
+        float spatial[5][5];
+        for (int dy = -2; dy <= 2; ++dy)
+            for (int dx = -2; dx <= 2; ++dx)
+                spatial[dy + 2][dx + 2] = std::exp(-(dx * dx + dy * dy) / (2 * 1.5f * 1.5f));
+        // exp(−d²/2σ²) for d in 0…1 in 1024 steps.
+        QVector<float> rangeWeight(1025);
+        for (int i = 0; i <= 1024; ++i) {
+            const float d = i / 1024.0f;
+            rangeWeight[i] = std::exp(-(d * d) / (2 * range * range));
+        }
+        smooth.resize(size);
+        QtConcurrent::blockingMap(rows, [&](int y) {
+            for (int x = 0; x < width; ++x) {
+                const float centre = lum.at(qsizetype(y) * width + x);
+                float sum = 0, weights = 0;
+                for (int dy = -2; dy <= 2; ++dy) {
+                    const float *row = lum.constData() + qsizetype(qBound(0, y + dy, height - 1)) * width;
+                    for (int dx = -2; dx <= 2; ++dx) {
+                        const float value = row[qBound(0, x + dx, width - 1)];
+                        const float w = spatial[dy + 2][dx + 2] * rangeWeight.at(qMin(1024, int(std::abs(value - centre) * 1024)));
+                        sum += w * value;
+                        weights += w;
+                    }
+                }
+                smooth[qsizetype(y) * width + x] = centre + (sum / weights - centre) * mix;
+            }
+        });
+    }
+    const QVector<float> &finalLum = luminance > 0 ? smooth : lum;
+    QtConcurrent::blockingMap(rows, [&](int y) {
+        auto *pixels = reinterpret_cast<QRgba64 *>(bits + y * stride);
+        for (int x = 0; x < width; ++x) {
+            const qsizetype i = qsizetype(y) * width + x;
+            const float yy = finalLum.at(i);
+            const float r = yy + red.at(i);
+            const float b = yy + blue.at(i);
+            const float g = (yy - 0.2126f * r - 0.0722f * b) / 0.7152f;
+            auto code = [](float v) { return quint16(qBound(0.0f, v * 65535.0f + 0.5f, 65535.0f)); };
+            pixels[x] = QRgba64::fromRgba64(code(r), code(g), code(b), pixels[x].alpha());
+        }
+    });
 }
 
 void PaneroImageOps::applySharpen(QImage &image, int amount)
@@ -820,4 +991,94 @@ PaneroTone PaneroImageOps::autoColour(const QImage &image, const PaneroTone &cur
     if (current.vibrance == 0)
         tone.vibrance = meanPurity < 0.15 ? 20 : meanPurity < 0.3 ? 10 : 0;
     return tone;
+}
+
+namespace
+{
+/// Rows a band needs beyond its own for the filters after it: the colour
+/// noise blur (2 × 7), the noise filter (2) and Sharpen (1).
+constexpr int bandMargin = 18;
+
+void storeRow(const QRgba64 *from, QImage &to, int y)
+{
+    uchar *row = to.scanLine(y);
+    const int width = to.width();
+    switch (to.format()) {
+    case QImage::Format_RGBA64:
+        std::memcpy(row, from, size_t(width) * sizeof(QRgba64));
+        break;
+    case QImage::Format_ARGB32:
+        for (int x = 0; x < width; ++x)
+            reinterpret_cast<QRgb *>(row)[x] = from[x].toArgb32();
+        break;
+    default:
+        for (int x = 0; x < width; ++x)
+            reinterpret_cast<QRgb *>(row)[x] = 0xff000000u | (from[x].toArgb32() & 0xffffffu);
+        break;
+    }
+}
+}
+
+QImage PaneroImageOps::render(const QImage &image, const PaneroEditRecipe &recipe, int bandRows)
+{
+    if (image.isNull())
+        return {};
+    const QRect crop = cropArea(image.size(), recipe);
+    const QSize output = outputSize(image.size(), recipe);
+    const bool large = qint64(image.width()) * image.height() > maxPixels || qint64(crop.width()) * crop.height() > maxPixels
+        || !validSize(output);
+    if (!large && bandRows <= 0)
+        return apply(image, recipe);
+    if (!savableSize(output) || !savableSize(crop.size()))
+        return {};
+    const QImage source = readable(image);
+    // The result keeps the photo's depth: 16-bit photos stay 16-bit.
+    const QImage::Format format = source.format() == QImage::Format_RGBA64 ? QImage::Format_RGBA64
+        : source.hasAlphaChannel()                                         ? QImage::Format_ARGB32
+                                                                            : QImage::Format_RGB32;
+    const bool resized = output != crop.size();
+    if (resized && qint64(output.width()) * output.height() > qint64(crop.width()) * crop.height())
+        return {}; // enlarging beyond 64 megapixels is not supported
+    // Without a resize the bands are finished in place; with one, the turned
+    // and cropped photo is made first, then made smaller and finished whole.
+    PaneroEditRecipe stage = recipe;
+    stage.resizeWidth = 0;
+    QImage result(crop.size(), format);
+    if (result.isNull())
+        return {};
+    result.setColorSpace(source.colorSpace());
+    const int rows = bandRows > 0 ? bandRows : 512;
+    for (int top = 0; top < crop.height(); top += rows) {
+        const int bottom = qMin(crop.height(), top + rows);
+        const int from = resized ? top : qMax(0, top - bandMargin);
+        const int to = resized ? bottom : qMin(crop.height(), bottom + bandMargin);
+        QImage band = orient(source, stage, QRect(crop.x(), crop.y() + from, crop.width(), to - from), false);
+        if (band.isNull())
+            return {};
+        if (!resized) {
+            // The band carries bandMargin rows of its neighbours, so the
+            // filters give its own rows exactly what the whole photo would.
+            applyNoise(band, recipe.noise, recipe.colourNoise);
+            applyTone(band, recipe.tone);
+            applySharpen(band, recipe.sharpen);
+        }
+        for (int y = top; y < bottom; ++y)
+            storeRow(reinterpret_cast<const QRgba64 *>(band.constScanLine(y - from)), result, y);
+    }
+    if (resized) {
+        // Qt's smooth scaling averages areas, which suits shrinking; the
+        // smaller photo is then finished in one piece.
+        result = result.scaled(output, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        if (result.isNull() || !validSize(output))
+            return {};
+        result = result.convertToFormat(QImage::Format_RGBA64);
+        applyNoise(result, recipe.noise, recipe.colourNoise);
+        applyTone(result, recipe.tone);
+        applySharpen(result, recipe.sharpen);
+    }
+    if (recipe.dpi > 0) {
+        result.setDotsPerMeterX(qRound(recipe.dpi / 0.0254));
+        result.setDotsPerMeterY(result.dotsPerMeterX());
+    }
+    return result;
 }

@@ -257,11 +257,13 @@ right shows the chosen tool:
   handle to reset it. Then Exposure (in stops), Contrast, Highlights,
   Shadows, Whites and Blacks, with **Auto Light** above them; Temperature,
   Tint, Vibrance and Saturation, with **Auto Colour** above them; and
-  **Sharpen** under Detail. Auto only sets the sliders, so you see what it
+  under Detail **Sharpen**, **Noise Reduction** (grain in even areas,
+  edges kept) and **Colour Noise** (coloured speckles from low light). Auto only sets the sliders, so you see what it
   changed, and **Ctrl+Z** takes it back. Drag a slider,
   click its value to type one, use the arrow keys (Shift for bigger
-  steps), or double-click it to reset it. The mouse wheel changes a slider
-  only when you are not scrolling the panel.
+  steps), or double-click it to reset it. The mouse wheel scrolls the
+  panel; it changes a slider or a field only after you clicked it, while
+  the pointer is on it.
 - **Crop:** the whole photo is shown with the frame on it. Drag a corner
   or a side of the frame to resize it, or drag inside it to move it; the
   frame always stays on the photo. Aspect ratios (Free, Original, 1:1,
@@ -279,7 +281,10 @@ right shows the chosen tool:
 
 Full screen works while editing too and keeps the editing controls.
 Rotating while editing turns the edit. Hold **Compare** or **\** to see
-the original photo. Moving to another photo keeps the editor open; if the photo has
+the original photo. The top bar's **−**, zoom level and **+** zoom while
+editing; **Ctrl** and the mouse wheel zoom at the pointer, **+** and **−**
+around the middle of the view. Zoomed in, the photo is shown in full
+detail. Photos of any size up to 256 megapixels can be saved. Moving to another photo keeps the editor open; if the photo has
 unsaved changes, the save window asks first.
 
 **Ctrl+S** (or **Save…**) opens the save window; so does **Cancel** or

@@ -337,6 +337,16 @@ void PaneroImageViewer::setupEditor()
     m_editBar->addWidget(m_beforeButton);
     for (QAction *action : {m_undoEdit, m_redoEdit, m_pasteEdit})
         m_editBar->addWidget(flat(action, m_editBar, Qt::ToolButtonIconOnly));
+    // Zoom while editing (owner, 0.3.0~dev.4): −, the zoom level (Fit or
+    // 100% on a click, more in its menu), +.
+    auto *zoomGap = new QWidget(m_editBar);
+    zoomGap->setFixedWidth(12);
+    m_editBar->addWidget(zoomGap);
+    PaneroHeaderButton *zoom = createZoomButton(m_editBar);
+    zoom->applyStyle(Qt::ToolButtonTextOnly);
+    m_editBar->addWidget(flat(m_zoomOut, m_editBar, Qt::ToolButtonIconOnly));
+    m_editBar->addWidget(zoom);
+    m_editBar->addWidget(flat(m_zoomIn, m_editBar, Qt::ToolButtonIconOnly));
     m_editBar->addWidget(stretch());
     m_editTools = new PaneroSegmented(m_editBar);
     m_editTools->addOption(i18n("Adjust"), i18n("Light and colour"));
@@ -399,6 +409,13 @@ void PaneroImageViewer::setupEditor()
     connect(m_editor, &PaneroEditorPanel::changed, this, &PaneroImageViewer::refreshEditor);
     connect(m_canvas, &PaneroImageCanvas::cropMoved, m_editor, &PaneroEditorPanel::setCrop);
     connect(m_canvas, &PaneroImageCanvas::cropApplied, m_editor, &PaneroEditorPanel::applyCrop);
+    // Zoomed in, the edit preview is rendered in full detail (startPreview).
+    connect(m_canvas, &PaneroImageCanvas::zoomChanged, this, [this]() {
+        if (m_editing && !m_before && !m_editor->showingCrop()) {
+            ++m_previewRevision;
+            startPreview();
+        }
+    });
     connect(m_beforeButton, &QToolButton::pressed, this, [this]() { setBefore(true); });
     connect(m_beforeButton, &QToolButton::released, this, [this]() { setBefore(false); });
     m_beforeButton->installEventFilter(this);
@@ -697,9 +714,9 @@ void PaneroImageViewer::refreshEditor()
     m_pasteEdit->setEnabled(!m_saving && m_previousEditSize.isValid());
     m_undoEdit->setEnabled(!m_saving && m_editor->canUndo());
     m_redoEdit->setEnabled(!m_saving && m_editor->canRedo());
-    m_saveEdit->setEnabled(!m_saving && m_haveSource && PaneroImageOps::validSize(pixels));
-    m_saveEdit->setToolTip(PaneroImageOps::validSize(pixels) ? i18n("Save the edited photo (Ctrl+S)")
-                                                             : i18n("Larger than 64 megapixels: crop it or make it smaller with Resize"));
+    m_saveEdit->setEnabled(!m_saving && m_haveSource && PaneroImageOps::savableSize(pixels));
+    m_saveEdit->setToolTip(PaneroImageOps::savableSize(pixels) ? i18n("Save the edited photo (Ctrl+S)")
+                                                               : i18n("Larger than 256 megapixels: crop it or make it smaller with Resize"));
     ++m_previewRevision;
     startPreview();
 }
@@ -744,8 +761,10 @@ void PaneroImageViewer::startPreview()
     const auto image = m_baseImage;
     const bool crop = m_editing && m_editor->showingCrop();
     const auto recipe = previewRecipe(crop);
-    // Rendered at the photo area's size in device pixels (H4), at most 4096.
-    const QSize limit = previewBounds().boundedTo(QSize(4096, 4096));
+    // Rendered at the photo area's size in device pixels (H4), at most 4096;
+    // zoomed in, in full detail up to 6144 pixels a side, so 100% and
+    // Sharpen show real pixels.
+    const QSize limit = !crop && !m_canvas->isFitted() ? QSize(6144, 6144) : previewBounds().boundedTo(QSize(4096, 4096));
     // Nothing to render when the photo shown is already this one (moving
     // the crop frame or the angle).
     if (m_haveShown && m_shownRecipe == recipe && m_shownCrop == crop && m_shownLimit == limit
@@ -778,6 +797,8 @@ void PaneroImageViewer::startPreview()
             const double scale = qMin(1.0, needed * 1.15);
             const QImage base = scale < 1 ? image.scaled(image.size() * scale, Qt::KeepAspectRatio, Qt::SmoothTransformation) : image;
             preview.geometry = PaneroImageOps::geometry(base, recipe, crop, limit);
+            // Noise reduction is part of the cached stage before the tone.
+            PaneroImageOps::applyNoise(preview.geometry, recipe.noise, recipe.colourNoise);
         }
         preview.image = preview.geometry;
         PaneroImageOps::applyTone(preview.image, recipe.tone);
@@ -803,8 +824,8 @@ bool PaneroImageViewer::saveEdit(const std::function<void()> &afterSave, bool le
         return false;
     setBefore(false);
     PaneroImageSave::Options options;
-    const bool tooLarge = !PaneroImageOps::validSize(PaneroImageOps::outputSize(m_originalSize, m_editor->recipe()));
-    const QString blocked = tooLarge ? i18n("The edited photo would be larger than 64 megapixels, which the editor cannot save yet. "
+    const bool tooLarge = !PaneroImageOps::savableSize(PaneroImageOps::outputSize(m_originalSize, m_editor->recipe()));
+    const QString blocked = tooLarge ? i18n("The edited photo would be larger than 256 megapixels, which the editor cannot save. "
                                             "Crop it or make it smaller with Resize.")
                                      : QString();
     switch (askSave(this, m_session->currentPath(), m_editSource, leaving, m_saveEdit->isEnabled(), blocked, options)) {

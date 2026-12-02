@@ -474,9 +474,10 @@ bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
         // of the turned photo, where 1 and 2 measured it in the largest level
         // frame of a straightened photo. Such old frames are made to fit when
         // used (PaneroImageOps::cropArea); only test builds wrote them.
-        // Version 4 (0.3.0~dev.4) adds Sharpen at the end.
+        // Version 4 (0.3.0~dev.4) adds Sharpen at the end, version 5
+        // (0.3.0~dev.5) Noise Reduction and Colour Noise.
         if (!((version == 1 && values.size() == 20) || ((version == 2 || version == 3) && values.size() == 21)
-              || (version == 4 && values.size() == 22)))
+              || (version == 4 && values.size() == 22) || (version == 5 && values.size() == 24)))
             return false;
         auto number = [&values](int index, int low, int high) {
             return qBound(low, values.at(index).toInt(), high);
@@ -516,6 +517,10 @@ bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
         decoded.dpi = number(version == 1 ? 19 : next + 9, 0, 2400);
         if (version >= 4)
             decoded.sharpen = number(next + 10, 0, 100);
+        if (version >= 5) {
+            decoded.noise = number(next + 11, 0, 100);
+            decoded.colourNoise = number(next + 12, 0, 100);
+        }
         recipe = decoded;
         return true;
     } catch (const std::exception &) {
@@ -537,11 +542,11 @@ bool writeRecipe(const QString &path, const PaneroEditRecipe &recipe)
         if (QFileInfo::exists(path) && !readXmp(path, data))
             return false;
         const auto &tone = recipe.tone;
-        const QJsonArray values{4, tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.whites, tone.blacks,
+        const QJsonArray values{5, tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.whites, tone.blacks,
                                tone.temperature, tone.tint, tone.vibrance, tone.saturation,
                                recipe.turns, recipe.flipHorizontal, recipe.flipVertical, recipe.straighten,
                                recipe.crop.x(), recipe.crop.y(), recipe.crop.width(), recipe.crop.height(),
-                               recipe.resizeWidth, recipe.dpi, recipe.sharpen};
+                               recipe.resizeWidth, recipe.dpi, recipe.sharpen, recipe.noise, recipe.colourNoise};
         data[recipeKey] = QJsonDocument(values).toJson(QJsonDocument::Compact).toStdString();
         std::string encoded;
         if (Exiv2::XmpParser::encode(encoded, data) != 0)

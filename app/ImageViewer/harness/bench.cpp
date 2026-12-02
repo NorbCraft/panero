@@ -254,7 +254,8 @@ int runDecoderBench(const QString &folder)
             continue;
         QElapsedTimer timer;
         timer.start();
-        const QImage exported = PaneroImageOps::apply(frame.image, recipe);
+        // What a save does: whole up to 64 MP, in bands above (D-042).
+        const QImage exported = PaneroImageOps::render(frame.image, recipe);
         const qint64 exportMs = timer.restart();
         const QImage base = frame.image.scaled(wide * 1.15, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         const QImage geometry = PaneroImageOps::geometry(base, recipe, false, wide);

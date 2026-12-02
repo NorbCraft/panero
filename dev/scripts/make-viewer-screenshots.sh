@@ -104,6 +104,10 @@ CFG
       for step in 1 2 3 4 5 6; do xdotool mousemove $((ax + step * 4)) "$ay"; sleep .1; done
       xdotool mouseup 1; sleep 1.2
     fi
+    if [[ -n ${CUSTOM_AT:-} ]]; then
+      read -r cx cy <<<"$CUSTOM_AT"
+      click "$cx" "$cy" 1.2
+    fi
     read -r fx fy fw fh <<<"$(grep 'ui: crop frame' "$DEMO/$theme.log" | tail -1 | awk '{print $(NF-3), $(NF-2), $(NF-1), $NF}')"
     xdotool mousemove $((fx + 2)) $((fy + 2)) mousedown 1; sleep .2
     for step in 1 2 3 4 5 6; do xdotool mousemove $((fx + 2 + step * fw / 40)) $((fy + 2 + step * fh / 40)); sleep .08; done

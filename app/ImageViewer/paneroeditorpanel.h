@@ -77,6 +77,9 @@ public:
     /// A smaller copy of the photo, for Auto Light and Auto Colour.
     void setAutoSource(const QImage &image);
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 Q_SIGNALS:
     void changed();
     void toolChanged(PaneroEditorPanel::Tool tool);
@@ -125,6 +128,8 @@ private:
     QDoubleSpinBox *m_height;
     QDoubleSpinBox *m_scale;
     PaneroSlider *m_sharpen;
+    PaneroSlider *m_noise;
+    PaneroSlider *m_colourNoise;
     QWidget *m_customRow;
     QSpinBox *m_customWidth;
     QSpinBox *m_customHeight;

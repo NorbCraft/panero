@@ -93,6 +93,7 @@ private:
     double displayScale() const; ///< frame pixels -> screen pixels
     QRectF imageRect() const;
     void zoomAt(double factor, const QPointF &position);
+    void zoomTo(double factor);
     void updateScrollBars();
     void stopMovie();
     void paintCrop(QPainter &p);

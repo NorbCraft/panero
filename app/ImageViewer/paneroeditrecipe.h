@@ -48,6 +48,9 @@ struct PaneroEditRecipe {
     int dpi = 0; ///< resolution written to the file; 0 keeps the photo's
     /// Sharpen (V5): 0…100, an unsharp mask on the finished photo.
     int sharpen = 0;
+    /// Noise reduction (D-042): 0…100 each, before the tone stage.
+    int noise = 0; ///< brightness noise, edge-preserving
+    int colourNoise = 0; ///< colour blotches
     bool operator==(const PaneroEditRecipe &other) const;
     /// True when only the tone differs (the geometry stage can be reused).
     bool sameGeometry(const PaneroEditRecipe &other) const;
@@ -79,13 +82,19 @@ QSize outputSize(const QSize &source, const PaneroEditRecipe &recipe);
 /// The largest frame with @p ratio inside @p crop, centred on it.
 QRectF fitRatio(const QRectF &crop, const QSize &oriented, double ratio);
 PaneroEditRecipe adapt(const PaneroEditRecipe &recipe, const QSize &oldSize, const QSize &newSize);
+/// True when the whole-photo path can make an image this size (64 MP).
 bool validSize(const QSize &size);
+/// True when the editor can save an image this size (256 MP, in bands).
+bool savableSize(const QSize &size);
 /// Turns, flips, straightens, crops and resizes; no tone. @p limit bounds
 /// the result (previews).
 QImage geometry(const QImage &image, const PaneroEditRecipe &recipe, bool showCropCanvas = false,
                 const QSize &limit = QSize());
 /// Applies @p tone to an RGBA64 image in place, on all cores.
 void applyTone(QImage &image, const PaneroTone &tone);
+/// Reduces noise in an RGBA64 image in place: @p luminance smooths
+/// brightness noise and keeps edges, @p colour smooths colour blotches.
+void applyNoise(QImage &image, int luminance, int colour);
 /// Sharpens an RGBA64 image in place (unsharp mask, radius about one
 /// pixel); @p amount 0…100.
 void applySharpen(QImage &image, int amount);
@@ -98,6 +107,13 @@ PaneroTone autoLight(const QImage &image, const PaneroTone &tone);
 PaneroTone autoColour(const QImage &image, const PaneroTone &tone);
 QImage apply(const QImage &image, const PaneroEditRecipe &recipe, bool showCropCanvas = false,
              const QSize &limit = QSize());
+/// The saved photo: apply() for photos up to 64 megapixels; larger ones in
+/// bands of @p bandRows rows (default 512), reading the decoded photo as it
+/// is, so a 100 MP photo needs about the photo and the result in memory.
+/// Larger results keep 8 bits per channel unless the photo has 16; a resize
+/// that makes a large photo smaller uses Qt's area-averaging scaler.
+/// @p bandRows > 0 forces bands (tests). Null when too large (256 MP).
+QImage render(const QImage &image, const PaneroEditRecipe &recipe, int bandRows = 0);
 }
 
 #endif

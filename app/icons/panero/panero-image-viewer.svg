@@ -3,16 +3,18 @@
   SPDX-FileCopyrightText: 2026 Panero contributors
   SPDX-License-Identifier: GPL-2.0-or-later
 
-  Panero Image Viewer: the Panero icon's shape in teal, one front without
-  the split, and a photo on top (owner, 2026-12-02, D-041).
+  Panero Image Viewer: the Panero icon's shape in its two teal colours with
+  no gap between the halves, and a photo on top (owner, D-041, D-042).
   Plain paths only (no clip paths or masks): Qt's SVG renderer, which draws
   window icons, ignores them.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <title>Panero Image Viewer</title>
   <g transform="translate(128 128) scale(1.15) translate(-128 -125)">
-    <path fill="#086273" d="M44 44H86.5A10 10 0 0 1 94.6 48.1L102.4 59A12 12 0 0 0 112.2 64H212A12 12 0 0 1 224 76V194A12 12 0 0 1 212 206H44A12 12 0 0 1 32 194V56A12 12 0 0 1 44 44Z"/>
-    <path fill="#1aa79b" d="M44 76H212A12 12 0 0 1 224 88V194A12 12 0 0 1 212 206H44A12 12 0 0 1 32 194V88A12 12 0 0 1 44 76Z"/>
+    <path fill="#075a69" d="M44 44H86.5A10 10 0 0 1 94.6 48.1L102.4 59A12 12 0 0 0 112.2 64H128V206H44A12 12 0 0 1 32 194V56A12 12 0 0 1 44 44Z"/>
+    <path fill="#22a08f" d="M128 64H212A12 12 0 0 1 224 76V194A12 12 0 0 1 212 206H128Z"/>
+    <path fill="#087f93" d="M44 76H128V206H44A12 12 0 0 1 32 194V88A12 12 0 0 1 44 76Z"/>
+    <path fill="#44dfb9" d="M128 76H212A12 12 0 0 1 224 88V194A12 12 0 0 1 212 206H128Z"/>
   </g>
   <!-- the photo -->
   <g transform="translate(250 240) scale(1.17) translate(-250 -240)">

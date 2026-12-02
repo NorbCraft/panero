@@ -15,14 +15,15 @@
 
 class QButtonGroup;
 class QLabel;
+class QAbstractSpinBox;
 class QLineEdit;
 
 /**
  * The editor's slider (dev/REVIEW-2026-12.md 8.2): the name and a value
  * field (click to type) above a track with a mark at the default value.
  * Double-click resets it; arrow keys step (Shift: ten steps); the wheel
- * changes only a slider under the pointer, and not while the panel around
- * it is scrolling. Colour tracks show what the slider does (blue → amber).
+ * changes it only after it was clicked, while the pointer is on it and
+ * the panel is not scrolling; otherwise the wheel scrolls the panel. Colour tracks show what the slider does (blue → amber).
  */
 class PaneroSlider : public QWidget
 {
@@ -124,5 +125,7 @@ private:
 
 /// A small heading in the editor's panel ("LIGHT", "COLOUR").
 QLabel *paneroSectionTitle(const QString &text, QWidget *parent);
+/// Styles a number field the Panero way (no arrows, rounded, accent focus).
+void paneroStyleField(QAbstractSpinBox *field);
 
 #endif // PANEROEDITWIDGETS_H
