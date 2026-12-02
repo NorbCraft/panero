@@ -37,14 +37,14 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.3.0-dev.1" date="2026-12-01" type="development">
-      <description>
-        <p>Photo editing with tone, crop, rotate and fixed sizing, plus a configurable viewer toolbar and a persistent properties pane.</p>
-      </description>
-    </release>
     <release version="0.3.0-dev.2" date="2026-12-02" type="development">
       <description>
         <p>Editor preview: new light and colour controls in linear light, fast previews, Resize in pixels, per cent, cm, mm and inches, and the editor stays open on the next photo.</p>
+      </description>
+    </release>
+    <release version="0.3.0-dev.1" date="2026-12-01" type="development">
+      <description>
+        <p>Photo editing with tone, crop, rotate and fixed sizing, plus a configurable viewer toolbar and a persistent properties pane.</p>
       </description>
     </release>
     <release version="0.2.0-dev.4" date="2026-12-02" type="development">
