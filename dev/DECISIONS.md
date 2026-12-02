@@ -48,7 +48,8 @@ when a new decision supersedes an older one.
 | D-036 | Owner answers to the December 2026 review | active |
 | D-037 | View mode layout (header bar), the V2 notes, static TurboJPEG | active |
 | D-038 | V3 test results; save window; releases stay local until the owner publishes | active; T9 double-click superseded by D-039 |
-| D-039 | V3.1 test results: double-click back to Panero, saved copies in the strip, full screen strip and bar, test-build tags | active |
+| D-039 | V3.1 test results: double-click back to Panero, saved copies in the strip, full screen strip and bar, test-build tags | active; R8 copies in other folders superseded by D-040 |
+| D-040 | 0.3.0~dev.2 test: editor layout B, 0.2.0 made, crop tool, Advanced GPS and file date, version order | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -907,4 +908,66 @@ still wait for sample files. Changes, on `feature/viewer-redesign` after
   round hover, no boxes.
 - **Next:** the owner continues in this session with the editor (V4) and
   reviews everything together at the end; open decisions go on one page.
+
+## D-040 — 0.3.0~dev.2 test results and 0.2.0 (2026-12-02, owner)
+
+The owner tested `0.3.0~dev.2` (page
+https://claude.ai/artifact/2dUjm8c1eabvNtfoNB4Mo7, db doc
+`decisions/viewer-v3-2-editor`). F1, F3, F5, F6, E1–E3 and E6 work; T4
+and T12 still wait for sample files. Built into `0.3.0~dev.3`:
+
+- **L1 = b, editor layout:** the tools in the middle of the edit header.
+  Layouts A and C and `PANERO_EDIT_LAYOUT` are removed. The owner could
+  not try A and C because the page gave no ready command: owner pages
+  give copy-paste commands for every variant to try.
+- **Cancel on the right** (owner note, accepted): Cancel sits next to Save
+  where Edit was, so a mistaken Edit is closed without crossing the
+  window. Compare, Undo, Redo and Paste are on the left.
+- **Before → Compare** (owner: unclear for new users): hold to see the
+  original, or a short click keeps it shown until the next click; a label
+  "Original photo" on the photo says what is shown. `\` still works.
+- **Histogram:** larger and folds away (`Edit Histogram`, remembered).
+  The owner asked for adjusting under the histogram again and for Auto
+  (colour and tone); both are V5 work, with a question on the next page.
+- **E4, crop tool (H2, review 8.2):** the frame is stored in units of the
+  turned photo, so straightening turns the photo under the frame instead
+  of re-cropping. The crop tool shows the whole straightened photo with
+  room for the handles; the frame stays axis-aligned and on the photo,
+  shrinks only as much as an angle needs and grows back when the angle
+  returns; eight handles with resize cursors, drag inside to move, white
+  lines on a dark edge (contrast on light photos), a fine grid while
+  straightening. **Apply Crop**, Enter or a double-click in the frame
+  applies; Esc undoes the tool's steps since it was opened, and also
+  leaves Edit when Edit was opened only for the crop tool (C, or a turn
+  that needs Edit). Recipe sidecar version 3; version 1/2 frames of
+  straightened photos (written only by test builds) are fitted when used.
+- **E5:** *Percent* (one word); in percent there is one *Scale* field.
+- **F2:** a copy saved in another folder no longer joins the strip (the
+  strip shows the photo's folder); the notice names the folder. Copies in
+  the same folder join as in D-039.
+- **F4:** in full screen a shown strip sits below the photo, which fits
+  the space above it, and stays while the other controls hide.
+- **S1 = a:** Advanced has *Remove the location (GPS)*, off for every
+  save (EXIF GPS IFD and `Xmp.exif.GPS*`).
+- **S2:** the owner chose b but wrote "add in advanced the option to keep
+  original file date and remember the last choice". The note is followed:
+  *Keep the original file date*, off by default, the last choice
+  remembered (`Save Keep File Date`). The date taken (EXIF) is kept either
+  way.
+- **Icons:** the Panero icon is flat in two colours (no sheen or
+  gradients); the image viewer icon has exactly its shape in teal with the
+  photo on top. Whether the viewer keeps the thin split is a question on
+  the next page (built: the same split as Panero).
+- **V1 = a, 0.2.0:** made from `v0.2.0-dev.4` (f13cf56e7) on branch
+  `release/0.2.0`: version, What's New (one 0.2.0 section), metainfo,
+  changelog, `dev/release-notes/v0.2.0.md`; tag `v0.2.0` on f81bd1563;
+  package `dist/panero_0.2.0-1_amd64.deb` (test-deb 118/0/1). Not
+  published. F2 and F4 were marked "works, but": their refinements are
+  in 0.3.0 (a 0.2.1 only if the owner wants them in the viewer alone).
+  The branch is merged into the 0.3.0 line.
+- **Version order** (owner: "keep it consistent"): from now on one line
+  of numbers that only grows. Published: 0.1.2. Approved, local: 0.2.0.
+  In testing: 0.3.0, test builds `0.3.0~dev.N` (this one dev.3). No more
+  `0.2.0~dev` builds; viewer-only fixes would be 0.2.1. AppStream needs
+  `~dev` spelling in the metainfo, so 0.2.0 sorts after its test builds.
 

@@ -4,6 +4,16 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.3.0-dev.3
+
+- **A new crop tool.** The whole photo stays visible; drag the frame's
+  corners or sides, or move it. Straightening turns the photo under the
+  frame. Enter, a double-click or Apply Crop crops; Esc cancels.
+- **Compare** shows the original photo: hold it, or click it once.
+- Resize in **percent** with one Scale value. The histogram folds away.
+- Save a copy **without the GPS location**, or with the original file date.
+- In full screen, a shown photo strip sits below the photo.
+
 ## 0.3.0-dev.2
 
 - **A new photo editor.** Adjust light and colour with Exposure,

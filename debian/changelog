@@ -1,3 +1,16 @@
+panero (0.3.0~dev.3-1) noble; urgency=medium
+
+  * Editor: a new crop tool (the whole straightened photo visible, the
+    frame kept on the photo with eight handles, Enter or a double-click
+    applies, Esc cancels); Compare instead of Before; Cancel next to Save;
+    a folding histogram; resize in percent with one Scale value.
+  * Save window: remove the GPS location, keep the original file date.
+  * Viewer: copies saved in another folder stay out of the strip; the
+    full screen strip sits below the photo. Flat two-colour icons.
+    Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 19:30:00 +0100
+
 panero (0.3.0~dev.2-1) noble; urgency=medium
 
   * Editor preview: a new light and colour model (Exposure in stops,

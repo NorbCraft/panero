@@ -82,7 +82,10 @@ manual check on Zorin by the owner.
 
 Versions are semantic (D-023, D-024): 0.2.0 image viewer, 0.3.0 editor,
 1.0.0 the first official release. Test packages use `<next>~dev.N-1` and
-are tagged `v<next>-dev.N` (D-038).
+are tagged `v<next>-dev.N` (D-038). Numbers only grow (D-040): test builds
+belong to the next unreleased version only (now 0.3.0); a fix for an
+approved version alone is `X.Y.Z+1`. In the metainfo, development builds
+are spelled `X.Y.Z~dev.N` so AppStream sorts `X.Y.Z` after them.
 
 ## 4. Code conventions
 

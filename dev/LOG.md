@@ -267,3 +267,44 @@ build) are in `dev/archive/LOG-history.md`.
   on e12489ad1.
 - Next session: the owner's answers on the page, then the crop tool rework
   (H2) in the chosen layout; remove the other two layouts.
+
+## 2026-12-02 — 0.2.0, crop tool, the owner's 0.3.0~dev.2 findings (Claude Opus)
+
+- Owner results for `0.3.0~dev.2` read from the page's db doc
+  `decisions/viewer-v3-2-editor`; recorded as D-040 (L1 = B, S1 = a, S2
+  per the owner's note: keep-file-date option, remembered; V1 = a).
+- 0.2.0: branch `release/0.2.0` from `v0.2.0-dev.4`, commit f81bd1563
+  (version, one What's New section, metainfo with `~dev` spelling so
+  AppStream sorts 0.2.0 after its test builds, changelog, release notes,
+  README), tag `v0.2.0`, package `dist/panero_0.2.0-1_amd64.deb` built
+  from the tag (tests in the build pass, lintian 0 E/W), test-deb 118/0/1
+  with the 0.1.2 upgrade. Merged into `feature/viewer-redesign`. Not
+  published; tags not pushed yet.
+- d318a08c5 crop tool (H2): `PaneroEditRecipe::crop` is now in units of
+  the turned photo (was: of the largest level frame); new
+  `PaneroImageOps::orientedSize/canvasArea/cropInside/fitInside/
+  largestCrop/limitCrop/cropArea`; `geometrySize` is gone. The crop
+  canvas renders the whole straightened photo with transparent corners;
+  `PaneroCropFrame` drives the canvas (handles, cursors, limits by
+  bisection along the drag, size label, `ui: crop frame` trace).
+  `PaneroEditSession::revertTo` lets Esc forget the tool's steps.
+  Pasting an uncropped edit onto another shape stays uncropped (caught
+  by the editor window test).
+- Same commit: layout B only, Cancel next to Save, Compare (hold or
+  click, label on the photo), folding histogram, Percent with one Scale
+  field, copies in other folders stay out of the strip, the full screen
+  strip is placed in the layout below the photo (`placeStrip()`),
+  Advanced: remove GPS (EXIF GPS IFD, `Xmp.exif.GPS*`), keep file date
+  (set on the staged file before the rename). a417ec308: flat icons.
+- Tests: unit 12/12 (new `cropStaysOnTurnedPhoto`, GPS and file date in
+  `keepsMetadataAndOriginal`); window tests on the staged build: editor
+  11/11 (new crop step), view 10/10 (strip stays below the photo when the
+  controls hide), open-with 6/6, panel 19/19, gui-imageviewer-test (499
+  decoded, 0 unexpected errors). Remember to re-stage
+  (`DESTDIR=$PWD/build/stage cmake --install build`) before window tests.
+- `make-viewer-screenshots.sh` now also shoots Edit, Compare, the crop
+  tool (straightened, frame dragged), Resize in percent, the save window
+  with Advanced and the full screen strip; `ANGLE_AT`, `RESIZE_AT` and
+  `ADVANCED_AT` give the control positions at 1440×900.
+- A parallel session (file manager usability review) edits PLAN and LOG
+  in the same working tree; only this session's lines were committed.

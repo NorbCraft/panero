@@ -7,16 +7,16 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Where things stand (2026-12-02)
 
-- **Released:** Linux 0.1.2 (2026-11-30), tag `v0.1.2`, the recoverable
+- **Published:** Linux 0.1.2 (2026-11-30), tag `v0.1.2`, the recoverable
   baseline. Windows was last released with preview 13.
-- **Development builds (references, not releases):** `0.2.0~dev.1`
-  (image viewer, branch `feature/0.2.0-image-viewer`) and `0.3.0~dev.1`
-  (editor, branch `feature/0.3.0-image-editor`).
-- **Active branch:** `feature/viewer-redesign` (from
-  `feature/0.3.0-image-editor`).
-- **Test builds:** `0.2.0~dev.4` (fixes from the owner's V3.1 test, D-039)
-  and the editor preview `0.3.0~dev.2` (V4 so far) for the owner's test. `0.2.0~dev.3` (tag `v0.2.0-dev.3`) was tested
-  (results in D-039).
+- **Approved, local:** 0.2.0 (the redesigned viewer, D-040): tag `v0.2.0`
+  on branch `release/0.2.0` (merged into the active branch), package
+  `dist/panero_0.2.0-1_amd64.deb`. Not published.
+- **In testing:** 0.3.0 (the editor). Test builds `0.3.0~dev.N` only;
+  numbers only grow (D-040, CONTRIBUTING §3).
+- **Active branch:** `feature/viewer-redesign`.
+- **Test build:** `0.3.0~dev.3` (crop tool and the owner's 0.3.0~dev.2
+  findings) for the owner's test.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -108,13 +108,14 @@ and 10).
   - [x] Usage: old log entries archived, shorter reading order (D-039).
   - [x] Package `0.2.0~dev.4` (from f13cf56e7; test-deb 118/0/1 after a
         rerun, the first run hit a DNS outage), tag `v0.2.0-dev.4`.
-  - [ ] Owner tests `0.3.0~dev.2` (same viewer code plus the editor) on
-        https://claude.ai/artifact/2dUjm8c1eabvNtfoNB4Mo7 (db doc
-        `decisions/viewer-v3-2-editor`): checks F1–F6, E1–E6, T4/T12;
-        decisions L1 editor layout, S1/S2 Advanced options, V1 making
-        0.2.0 from `v0.2.0-dev.4`.
+  - [x] Owner tests `0.3.0~dev.2` on
+        https://claude.ai/artifact/2dUjm8c1eabvNtfoNB4Mo7: results and
+        answers in D-040.
+- [x] 0.2.0 from `v0.2.0-dev.4` (D-040 V1): tag `v0.2.0`, package
+      `dist/panero_0.2.0-1_amd64.deb` (21/21 tests in the build, lintian
+      clean, test-deb 118/0/1 with the upgrade from 0.1.2). Not published.
 - [~] V4 Editor core (render engine, tone model, crop/straighten, unified
-      Edit mode, Resize with px/%/cm/mm/in) → `0.3.0~dev.2` test package.
+      Edit mode, Resize with px/%/cm/mm/in) → `0.3.0~dev.2`, `0.3.0~dev.3`.
       Starts with screenshot prototypes on a decision page (D-038 D2); the
       owner reviews them with `0.2.0~dev.4` (D-039).
   - [x] Tone model v2 in linear light (Exposure in stops, Contrast,
@@ -129,18 +130,25 @@ and 10).
         wheel); aspect chips + Landscape/Portrait; straighten ±45° in 0.1°;
         Resize in px, %, cm, mm, in keeping the crop's proportions.
   - [x] Edit stays open on the next photo (H7).
-  - [x] Three edit header prototypes, switch `PANERO_EDIT_LAYOUT=header|
-        tools|panel` (default tools); owner chooses (decision page).
-  - [ ] Crop tool rework (H2, 8.2): whole rotated photo visible, frame
+  - [x] Three edit header prototypes; owner chose B (D-040), A and C
+        removed; Cancel next to Save.
+  - [x] Crop tool rework (H2, 8.2): whole rotated photo visible, frame
         axis-aligned and kept inside the photo, eight handles with resize
-        cursors, move by dragging inside, fine grid while dragging, Enter or
-        double-click applies, Esc reverts the crop tool's changes.
+        cursors, move by dragging inside, fine grid while straightening,
+        Apply Crop/Enter/double-click applies, Esc reverts the tool's steps
+        (D-040). Recipe sidecar v3.
+  - [x] Owner's 0.3.0~dev.2 findings (D-040): Compare, folding histogram,
+        Percent with one Scale field, copies in other folders, full screen
+        strip below the photo, Advanced: remove GPS, keep file date; flat
+        icons.
   - [ ] Above 64 MP: a tiled export (100 MP photos).
   - [x] Package `dist/panero_0.3.0~dev.2-1_amd64.deb` (editor preview,
         all three layouts; built from e12489ad1, test-deb 118/0/1, lintian
         clean), tag `v0.3.0-dev.2`.
-  - [ ] Remove the two layouts the owner does not choose (L1).
-- [ ] V5 Auto (tone, white balance), Vibrance, Sharpen, histogram zones.
+  - [~] Package `0.3.0~dev.3` and the owner's test page.
+- [ ] V5 Auto (tone, white balance; owner asked again, D-040), adjusting
+      under the histogram (levels handles or zones: question on the
+      0.3.0~dev.3 page), Vibrance, Sharpen.
 - [ ] V6 Release preparation; publish only after the owner's approval.
 
 ## Checks waiting for sample files
