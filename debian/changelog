@@ -1,3 +1,18 @@
+panero (0.4.0~dev.1-1) noble; urgency=medium
+
+  * Toward the first public beta (D-045): one-page welcome with three ways
+    of working; first window at its default size; Name column keeps its
+    width; delete safety (no question for the Trash, explicit permanent
+    deletion, always asked where there is no Trash); wording catalogue
+    (Compress/Extract, Mark, status bar, US English); Panero Line icons and
+    check badges by default; hidden files hidden and XDG folders pinned for
+    new profiles; English interface by default; Help opens the user guide;
+    new cloud badge, also on thumbnails; cloud photos load in the viewer;
+    phones (MTP, AFC) in the drive list and the sidebar. Development build,
+    not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Thu, 03 Dec 2026 12:00:00 +0100
+
 panero (0.3.0-1) noble; urgency=medium
 
   * Release 0.3.0: the photo editor in the image viewer (light and colour

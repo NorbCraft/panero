@@ -107,9 +107,9 @@ void KrInterDetailedView::doRestoreSettings(KConfigGroup grp)
         hideColumn(KrViewProperties::Group);
         hideColumn(KrViewProperties::Changed);
         hideColumn(KrViewProperties::Accessed);
-#ifdef Q_OS_WIN
-        hideColumn(KrViewProperties::KrPermissions); // Unix rwx bits mean nothing on Windows
-#endif
+        // Panero: no rwx column for new profiles (Windows: the bits mean nothing there; Linux,
+        // D-045 B21: it takes the room the names need); the header's menu shows it again
+        hideColumn(KrViewProperties::KrPermissions);
         headerView->resizeSection(KrViewProperties::Ext, QFontMetrics(_viewFont).horizontalAdvance("tar.bz2  "));
         headerView->resizeSection(KrViewProperties::KrPermissions, QFontMetrics(_viewFont).horizontalAdvance("rwx  "));
         headerView->resizeSection(KrViewProperties::Size, QFontMetrics(_viewFont).horizontalAdvance("9") * 10);
@@ -374,8 +374,34 @@ void KrInterDetailedView::recalculateColumnSizes()
     if (sum != header()->width()) {
         int delta = sum - header()->width();
         int nameSize = header()->sectionSize(KrViewProperties::Name);
-        if (nameSize - delta > 20)
+        // Panero: the Name column keeps room for about 14 characters; in a narrow panel the
+        // other columns give way instead (upstream left Name at ~20 px, so no name was
+        // visible in a small first window; UX-1, D-045)
+        const int minName = qMax(header()->minimumSectionSize(), QFontMetrics(_viewFont).horizontalAdvance(QLatin1Char('x')) * 14);
+        if (nameSize - delta >= minName) {
             header()->resizeSection(KrViewProperties::Name, nameSize - delta);
+            return;
+        }
+        static bool shrinking = false; // resizeSection() calls back into this function
+        if (shrinking)
+            return;
+        shrinking = true;
+        int others = 0;
+        for (int i = 0; i != _model->columnCount(); i++) {
+            if (i != KrViewProperties::Name && !isColumnHidden(i))
+                others += header()->sectionSize(i);
+        }
+        const int excess = sum - nameSize + minName - header()->width();
+        if (excess > 0 && others > 0) {
+            for (int i = 0; i != _model->columnCount(); i++) {
+                if (i == KrViewProperties::Name || isColumnHidden(i))
+                    continue;
+                const int size = header()->sectionSize(i);
+                header()->resizeSection(i, qMax(header()->minimumSectionSize(), size - excess * size / others));
+            }
+        }
+        header()->resizeSection(KrViewProperties::Name, minName);
+        shrinking = false;
     }
 }
 

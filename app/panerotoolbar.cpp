@@ -174,8 +174,19 @@ void PaneroToolBar::migrateSettings()
         }
         appearance.deleteEntry("Drive Button Labels");
     }
-    if (version < 7) {
-        panero.writeEntry("Settings Version", 7);
+    if (version < 8) {
+        // 0.4.0 (D-045): Panero Line is the default icon set; until now the settings dialog
+        // saved "System" as an empty value, which is no explicit choice
+        KConfigGroup appearance(KSharedConfig::openConfig(), QStringLiteral("Panero Appearance"));
+        if (appearance.hasKey("Icon Set") && appearance.readEntry("Icon Set", QString()).isEmpty())
+            appearance.deleteEntry("Icon Set");
+        // the check badge on marked files is on by default now (B20); "off" saved by a dialog
+        // before was the old default, not a choice
+        if (appearance.hasKey("Mark Indicator") && !appearance.readEntry("Mark Indicator", true))
+            appearance.deleteEntry("Mark Indicator");
+    }
+    if (version < 8) {
+        panero.writeEntry("Settings Version", 8);
         panero.sync();
     }
 }

@@ -126,7 +126,7 @@ public:
 
     /** Ask user for confirmation before deleting files. Returns only confirmed files.*/
     static QList<QUrl> confirmDeletion(const QList<QUrl> &urls, bool moveToTrash,
-                                       bool virtualFS, bool showPath);
+                                       bool virtualFS, bool showPath, bool trashUnavailable = false);
     static bool confirmImageDeletion(QWidget *parent, const QString &name, bool moveToTrash);
 
 protected slots:

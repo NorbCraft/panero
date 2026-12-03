@@ -317,7 +317,7 @@ QWidget *PaneroEditorPanel::createAdjustPage()
     histogramToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     histogramToggle->setToolTip(i18n("Show or hide the histogram"));
     auto *reset = new QPushButton(i18n("Reset"), page);
-    reset->setToolTip(i18n("Set light and colour back to the original"));
+    reset->setToolTip(i18n("Set light and color back to the original"));
     auto *topRow = new QHBoxLayout;
     topRow->addWidget(histogramToggle);
     topRow->addStretch();
@@ -364,13 +364,13 @@ QWidget *PaneroEditorPanel::createAdjustPage()
     addToneSlider(layout, i18n("Blacks"), &PaneroTone::blacks)->setToolTip(i18n("The black point: lower makes the darkest parts deeper."));
 
     // White balance is expanded by default; Warmth is now Temperature (D-036).
-    layout->addLayout(autoRow(i18n("Colour"), i18n("Auto Colour"),
-                              i18n("Set Temperature and Tint so the photo's grey parts look neutral, with a little Vibrance "
+    layout->addLayout(autoRow(i18n("Color"), i18n("Auto Color"),
+                              i18n("Set Temperature and Tint so the photo's gray parts look neutral, with a little Vibrance "
                                    "for muted photos. Undo takes it back."), true, page));
     addToneSlider(layout, i18n("Temperature"), &PaneroTone::temperature)
         ->setGradient({QColor(58, 120, 230), QColor(200, 200, 200), QColor(240, 170, 40)});
     addToneSlider(layout, i18n("Tint"), &PaneroTone::tint)->setGradient({QColor(60, 175, 80), QColor(200, 200, 200), QColor(200, 70, 200)});
-    addToneSlider(layout, i18n("Vibrance"), &PaneroTone::vibrance)->setToolTip(i18n("Strengthens muted colours more than strong ones."));
+    addToneSlider(layout, i18n("Vibrance"), &PaneroTone::vibrance)->setToolTip(i18n("Strengthens muted colors more than strong ones."));
     addToneSlider(layout, i18n("Saturation"), &PaneroTone::saturation)
         ->setGradient({QColor(140, 140, 140), QColor(170, 150, 140), QColor(232, 88, 52)});
 
@@ -389,8 +389,8 @@ QWidget *PaneroEditorPanel::createAdjustPage()
     m_noise = new PaneroSlider(i18n("Noise Reduction"), 0, 100, page);
     m_noise->setToolTip(i18n("Smooths grain in even areas such as skies and skin, keeping edges. Judge it at 100% zoom."));
     layout->addWidget(m_noise);
-    m_colourNoise = new PaneroSlider(i18n("Colour Noise"), 0, 100, page);
-    m_colourNoise->setToolTip(i18n("Removes coloured speckles, common in photos taken in low light."));
+    m_colourNoise = new PaneroSlider(i18n("Color Noise"), 0, 100, page);
+    m_colourNoise->setToolTip(i18n("Removes colored speckles, common in photos taken in low light."));
     layout->addWidget(m_colourNoise);
     for (auto *slider : {m_noise, m_colourNoise}) {
         connect(slider, &PaneroSlider::valueChanged, this, [this, slider](int value, bool committed) {

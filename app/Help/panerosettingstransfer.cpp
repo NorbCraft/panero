@@ -145,7 +145,7 @@ void exportSettings(QWidget *parent)
         text += QStringLiteral("</ul><p>%1</p>").arg(cloudNote());
         layout->addWidget(wrapped(text, &dialog));
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &dialog);
-        QPushButton *save = buttons->addButton(i18n("&Export..."), QDialogButtonBox::AcceptRole);
+        QPushButton *save = buttons->addButton(i18n("&Export…"), QDialogButtonBox::AcceptRole);
         save->setIcon(QIcon::fromTheme(QStringLiteral("document-export")));
         save->setDefault(true);
         save->setEnabled(!items.isEmpty());

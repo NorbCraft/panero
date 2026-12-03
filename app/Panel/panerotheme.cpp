@@ -184,7 +184,7 @@ bool alternatingRows()
 
 bool markIndicator()
 {
-    return group().readEntry("Mark Indicator", false); // Panero: red marks, no badge
+    return group().readEntry("Mark Indicator", true); // Panero: red marks with a check badge (D-045 B20)
 }
 
 int configuredRowHeight()

@@ -109,7 +109,7 @@ Panel > Selection Mode**.
 ## One panel
 
 **One Panel** on the toolbar (also **View > One Panel**, **Ctrl+Alt+O**, and a
-page of the first-start assistant) shows one file list instead of two; Panero
+page of the welcome page) shows one file list instead of two; Panero
 remembers the choice.
 
 - The panel you were working in stays; the other one (with its tabs and drive
@@ -392,7 +392,7 @@ Changing the look, icons or folder colour asks to **restart** Panero.
 
 **First-start assistant**: new users choose the look, drive buttons, the Cloud
 section, **one or two panels** and the mouse selection before the window
-opens; **Help > First-Start Assistant** shows it again.
+opens; **Help > Welcome Page** shows it again.
 
 **Pinned folders = bookmarks**: Krusader's bookmarks are copied into the
 Pinned list once (the bookmarks file is kept, with a backup

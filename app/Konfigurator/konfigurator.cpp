@@ -21,7 +21,7 @@
 #include <QScreen>
 
 #include <KConfigCore/KSharedConfig>
-#include <KConfigWidgets/KHelpClient>
+#include "../Help/paneroguide.h"
 #include <KI18n/KLocalizedString>
 #include <KWidgetsAddons/KMessageBox>
 
@@ -45,7 +45,7 @@ Konfigurator::Konfigurator(bool f, const QString &startPage) : KPageDialog((QWid
         firstTime(f), internalCall(false), sizeX(-1), sizeY(-1)
 {
     // Panero: one Settings window - Panero's pages first, Krusader's under "Advanced" (D-022)
-    setWindowTitle(i18n("Panero Settings"));
+    setWindowTitle(i18n("Settings")); // Panero: the window adds "— Panero" (WD-5)
     setWindowModality(Qt::ApplicationModal);
     setFaceType(KPageDialog::Tree);
 
@@ -287,6 +287,7 @@ void Konfigurator::slotRestoreDefaults()
 
 void Konfigurator::slotShowHelp()
 {
-    KHelpClient::invokeHelp(QStringLiteral("konfigurator"));
+    // Panero: the user guide, not Krusader's handbook (UX-9, D-045 B17)
+    PaneroGuide::open(QStringLiteral("quick-settings-and-settings"));
 }
 

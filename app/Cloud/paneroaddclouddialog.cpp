@@ -130,7 +130,7 @@ public:
         row->addWidget(m_open);
         row->addStretch();
         layout->addLayout(row);
-        m_status = new QLabel(i18n("Starting..."), this);
+        m_status = new QLabel(i18n("Starting…"), this);
         m_status->setWordWrap(true);
         layout->addWidget(m_status);
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
@@ -177,14 +177,14 @@ public:
                 m_authUrl = PaneroCloudUtils::parseAuthUrl(m_stderr);
                 if (m_authUrl.isValid()) {
                     m_open->setEnabled(true);
-                    m_status->setText(i18n("Waiting for the sign-in to finish..."));
+                    m_status->setText(i18n("Waiting for the sign-in to finish…"));
                 }
             }
             if (!m_gotCode && m_stderr.contains(QLatin1String("Got code"))) {
                 // the browser part is done; rclone's helper has closed
                 m_gotCode = true;
                 m_open->setEnabled(false);
-                m_status->setText(i18n("Signed in. Finishing the setup..."));
+                m_status->setText(i18n("Signed in. Finishing the setup…"));
                 m_finishTimer.start();
             }
         });
@@ -288,8 +288,8 @@ QList<PaneroAddCloudDialog::Provider> PaneroAddCloudDialog::providers()
         {QStringLiteral("pcloud"), i18n("pCloud"), {QStringLiteral("pcloud"), QStringLiteral("folder-cloud")}, Kind::OAuth},
         {QStringLiteral("box"), i18n("Box"), {QStringLiteral("box"), QStringLiteral("folder-cloud")}, Kind::OAuth},
         {QStringLiteral("webdav"), i18n("Nextcloud / WebDAV"), {QStringLiteral("goa-account-owncloud"), QStringLiteral("nextcloud"), QStringLiteral("folder-cloud")}, Kind::WebDav},
-        {QString(), i18n("Import from rclone..."), {QStringLiteral("document-import")}, Kind::Import},
-        {QString(), i18n("Other services..."), {QStringLiteral("utilities-terminal")}, Kind::Other},
+        {QString(), i18n("Import from rclone…"), {QStringLiteral("document-import")}, Kind::Import},
+        {QString(), i18n("Other services…"), {QStringLiteral("utilities-terminal")}, Kind::Other},
     };
 }
 
@@ -571,7 +571,7 @@ void PaneroAddCloudDialog::providerChanged()
         m_name->setText(suggestedName(p.title));
     QPushButton *ok = m_buttons->button(QDialogButtonBox::Ok);
     ok->setVisible(p.kind != Kind::Other);
-    ok->setText(p.kind == Kind::OAuth ? i18n("Sign In...") : p.kind == Kind::Import ? i18n("Import") : i18n("Connect"));
+    ok->setText(p.kind == Kind::OAuth ? i18n("Sign In…") : p.kind == Kind::Import ? i18n("Import") : i18n("Connect"));
     m_buttons->button(QDialogButtonBox::Cancel)->setText(p.kind == Kind::Other ? i18n("Close") : i18n("Cancel"));
     updateState();
 }
@@ -715,7 +715,7 @@ bool PaneroAddCloudDialog::runImport()
     }
     for (const QString &r : cloud->remoteNames()) {
         if (PaneroOffline::instance()->isBusy(r)) {
-            m_error->setText(i18n("Offline files are being synchronised. Try again in a moment."));
+            m_error->setText(i18n("Offline files are being synchronized. Try again in a moment."));
             m_error->animatedShow();
             return false;
         }
@@ -792,7 +792,7 @@ void PaneroAddCloudDialog::connectClicked()
     }
 
     // the checks below take a few seconds: show that something happens
-    QProgressDialog busy(i18n("Setting up %1...", p.title), QString(), 0, 0, this);
+    QProgressDialog busy(i18n("Setting up %1…", p.title), QString(), 0, 0, this);
     busy.setWindowTitle(i18n("Add Cloud"));
     busy.setWindowModality(Qt::WindowModal);
     busy.setCancelButton(nullptr);
@@ -810,7 +810,7 @@ void PaneroAddCloudDialog::connectClicked()
     }
 
     if (p.type == QLatin1String("onedrive")) {
-        busy.setLabelText(i18n("Finding your OneDrive..."));
+        busy.setLabelText(i18n("Finding your OneDrive…"));
         // rclone takes the first drive Microsoft lists; for some personal
         // accounts that one cannot be opened - use the account's main drive
         QString driveError;
@@ -832,12 +832,12 @@ void PaneroAddCloudDialog::connectClicked()
         }
     }
 
-    busy.setLabelText(i18n("Testing the connection to %1...", label));
+    busy.setLabelText(i18n("Testing the connection to %1…", label));
     QString verifyError;
     const bool verified = PaneroCloudSetup::verifyRemote(remote, &verifyError);
     QString identity, idError;
     if (verified && p.kind == Kind::OAuth) {
-        busy.setLabelText(i18n("Checking which account is signed in..."));
+        busy.setLabelText(i18n("Checking which account is signed in…"));
         identity = PaneroCloudRevoke::accountIdentity(remote, p.type, &idError);
     }
     busy.close();

@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0~dev.1" date="2026-12-03" type="development">
+      <description>
+        <p>Toward the first public beta: a one-page welcome, clearer wording, Panero Line icons by default, safer deleting, cloud badges on thumbnails, browsing cloud photos in the viewer, and phones in the drive list and sidebar.</p>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-03">
       <description>
         <p>A photo editor in the image viewer: light and colour in linear light with Auto Light and Auto Colour, a histogram with handles, Sharpen and noise reduction, a crop tool with straightening, resize, zoom while editing, and saving up to 256 megapixels with the metadata kept.</p>

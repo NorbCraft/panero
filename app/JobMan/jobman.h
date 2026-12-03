@@ -146,7 +146,6 @@ private:
     QMessageBox *m_messageBox;
     bool m_autoCloseMessageBox;
 
-    static const QString sDefaultToolTip;
 };
 
 #endif // JOBMAN_H

@@ -181,7 +181,7 @@ bool useShellIcons(bool isDir)
     if (setting < 0) {
         const KConfigGroup look(krConfig ? KConfigGroup(krConfig, PaneroTheme::GROUP)
                                          : KConfigGroup(KSharedConfig::openConfig(), PaneroTheme::GROUP));
-        const bool line = look.readEntry("Icon Set", QString()) == QLatin1String("line");
+        const bool line = look.readEntry("Icon Set", QStringLiteral("line")) == QLatin1String("line");
         const bool folderColor = PaneroTheme::readColor(look.readEntry("Folder Color", QString())).isValid();
         setting = line ? 0 : (folderColor ? 1 : 3);
     }

@@ -4,13 +4,32 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.4.0-dev.1
+
+- **A new welcome page** asks one question: two panels, two panels in
+  commander style (right-click marks), or one panel. Change it any time
+  in Quick Settings (the gear button).
+- **Safer deleting.** Moving to the Trash no longer asks (Ctrl+Z brings
+  files back). Deleting permanently says so, and where there is no Trash
+  (servers, archives) Panero always asks and the key bar says Delete.
+- **Phones** appear in the drive list and in a new **Devices** section of
+  the sidebar (unlock the phone and choose File transfer).
+- **Cloud photos** open in the viewer and you can browse them; the next
+  photo is fetched ahead. Thumbnails show the cloud badge too.
+- **Clearer words and icons:** Compress and Extract, Mark instead of
+  Select, a status bar with files, folders and marks, Panero Line icons by
+  default, hidden files hidden, Documents, Downloads and Pictures pinned.
+- The interface is in English for the beta (Settings › Appearance can
+  switch to the incomplete translations). Help › User Guide opens the
+  guide online.
+
 ## 0.3.0
 
-- **A photo editor in the image viewer.** Press **E**: light and colour
+- **A photo editor in the image viewer.** Press **E**: light and color
   (Exposure, Contrast, Highlights, Shadows, Whites, Blacks, Temperature,
-  Tint, Vibrance, Saturation), **Auto Light** and **Auto Colour**, and a
+  Tint, Vibrance, Saturation), **Auto Light** and **Auto Color**, and a
   histogram with handles for the black point, midtones and white point.
-- **Detail:** Sharpen, Noise Reduction and Colour Noise.
+- **Detail:** Sharpen, Noise Reduction and Color Noise.
 - **Crop** keeps the whole photo visible: drag the frame, pick a ratio
   (or Custom), straighten up to 45°, rotate and flip. Enter applies, Esc
   cancels.

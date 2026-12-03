@@ -34,6 +34,8 @@
 #include <memory>
 
 #include <KCoreAddons/KAboutData>
+#include <KConfigCore/KConfig>
+#include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
 #include <KCrash/KCrash>
 #include <KI18n/KLocalizedString>
@@ -219,8 +221,30 @@ int main(int argc, char *argv[])
     // Qt's xcb plugin takes DESKTOP_STARTUP_ID out of the environment when
     // the application starts; a viewer launch forwards it (H8).
     const QString launchToken = qEnvironmentVariable("XDG_ACTIVATION_TOKEN", qEnvironmentVariable("DESKTOP_STARTUP_ID"));
+
+    // Panero (D-045 B06): the beta's interface is English. Panero's own texts are not
+    // translated yet, so a translated desktop showed half the interface in English.
+    // Settings › Appearance › "Use the system language" brings the incomplete translations
+    // back. LANGUAGE is set only while Qt and KDE load their translations and restored
+    // before any program is started, so editors and terminals keep the user's language.
+    const bool hadLanguage = qEnvironmentVariableIsSet("LANGUAGE");
+    const QByteArray userLanguage = qgetenv("LANGUAGE");
+    const bool englishOnly = !KConfig(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                                          + QStringLiteral("/panerorc"),
+                                      KConfig::SimpleConfig)
+                                  .group("Panero Appearance")
+                                  .readEntry("Use System Language", false);
+    if (englishOnly)
+        qputenv("LANGUAGE", "en_US");
     QApplication app(argc, argv);
     KLocalizedString::setApplicationDomain("panero");
+    if (englishOnly) {
+        KLocalizedString::setLanguages({QStringLiteral("en_US")});
+        if (hadLanguage)
+            qputenv("LANGUAGE", userLanguage);
+        else
+            qunsetenv("LANGUAGE");
+    }
 
     // init icon theme
     qDebug() << "System icon theme:" << QIcon::themeName();

@@ -405,6 +405,11 @@ void PaneroImageViewer::setUndoAction(QAction *undo)
 
 void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
 {
+    // Panero (D-045): photos in cloud and network folders load when they are shown, as in
+    // Windows: opening the viewer on a photo, or moving to the next one, is the user's
+    // request to read it (the drive keeps or frees the copy as its setting says). The next
+    // photo is fetched ahead. Panels, thumbnails and Quick View still never read them.
+    allowSlowRead = true;
     ++m_photoRevision;
     ++m_previewRevision;
     m_baseImage = QImage();

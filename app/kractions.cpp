@@ -11,6 +11,7 @@
 #include "Cloud/panerocloudtransfers.h"
 #endif
 #include "panerowording.h"
+#include "krservices.h"
 
 // QtWidgets
 #include <QMenu>
@@ -204,7 +205,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     KStandardAction::keyBindings(krusaderApp->guiFactory(), SLOT(configureShortcuts()), krusaderApp->actionCollection());
 
     // the toggle actions
-    NEW_KTOGGLEACTION(actToggleFnkeys, i18n("Show &FN Keys Bar"), nullptr, 0, SLOTS,  SLOT(toggleFnkeys()), "toggle fn bar");
+    NEW_KTOGGLEACTION(actToggleFnkeys, i18n("Show &Function Key Bar"), nullptr, 0, SLOTS,  SLOT(toggleFnkeys()), "toggle fn bar");
 
     NEW_KTOGGLEACTION(actToggleCmdline, i18n("Show &Command Line"), nullptr, 0, SLOTS, SLOT(toggleCmdline()), "toggle command line");
 
@@ -213,7 +214,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
 
     NEW_KTOGGLEACTION(actToggleHidden, i18n("Show &Hidden Files"), nullptr, Qt::ALT + Qt::Key_Period, SLOTS, SLOT(showHiddenFiles(bool)), "toggle hidden files");
 
-    NEW_KACTION(actSwapPanels, i18n("S&wap Panels"), nullptr, Qt::CTRL + Qt::Key_U, SLOTS, SLOT(swapPanels()), "swap panels");
+    NEW_KACTION(actSwapPanels, i18n("S&wap Folders"), nullptr, Qt::CTRL + Qt::Key_U, SLOTS, SLOT(swapPanels()), "swap panels");
 
     NEW_KACTION(actEmptyTrash, PANERO_TEXT(i18n("Empty Trash"), i18n("Empty Recycle Bin")), "trash-empty", 0, SLOTS, SLOT(emptyTrash()), "emptytrash");
 
@@ -235,22 +236,26 @@ void KrActions::setupActions(Krusader *krusaderApp)
     trashMenu->addAction(actOpenTrash);
     trashMenu->addAction(actEmptyTrash);
 
-    NEW_KACTION(actSwapSides, i18n("Sw&ap Sides"), nullptr, Qt::CTRL + Qt::SHIFT + Qt::Key_U, SLOTS, SLOT(toggleSwapSides()), "toggle swap sides");
+    NEW_KACTION(actSwapSides, i18n("Swap Panel &Positions"), nullptr, Qt::CTRL + Qt::SHIFT + Qt::Key_U, SLOTS, SLOT(toggleSwapSides()), "toggle swap sides");
     actToggleHidden->setChecked(KConfigGroup(krConfig, "Look&Feel").readEntry("Show Hidden", _ShowHidden));
 
     // and then the DONE actions
     NEW_KACTION(actCmdlinePopup, i18n("popup cmdline"), nullptr, Qt::CTRL + Qt::Key_Slash, SLOTS, SLOT(cmdlinePopup()), "cmdline popup");
 
 
-    NEW_KACTION(tmp, i18n("Start &Root Mode Panero"), "krusader_root", Qt::ALT + Qt::SHIFT + Qt::Key_K, SLOTS, SLOT(rootKrusader()), "root krusader");
+    NEW_KACTION(tmp, i18n("Open as &Administrator…"), "krusader_root", Qt::ALT + Qt::SHIFT + Qt::Key_K, SLOTS, SLOT(rootKrusader()), "root krusader");
+#ifdef KDESU_PATH
+    // Panero (UX-10): kdesu is only suggested (D-011); without it the entry could only fail
+    tmp->setVisible(KrServices::isExecutable(KDESU_PATH));
+#endif
     NEW_KACTION(actProfiles, i18n("Pro&files"), "user-identity", Qt::ALT + Qt::SHIFT + Qt::Key_L, MAIN_VIEW, SLOT(profiles()), "profile");
-    NEW_KACTION(actSplit, i18n("Sp&lit File..."), "split", Qt::CTRL + Qt::Key_P, SLOTS, SLOT(slotSplit()), "split");
-    NEW_KACTION(actCombine, i18n("Com&bine Files..."), "kr_combine", 0, SLOTS, SLOT(slotCombine()), "combine");
-    NEW_KACTION(actSelectNewerAndSingle, i18n("&Select Newer and Single"), nullptr, 0, SLOTS, SLOT(compareSetup()), "select_newer_and_single");
-    NEW_KACTION(actSelectNewer, i18n("Select &Newer"), nullptr, 0, SLOTS, SLOT(compareSetup()), "select_newer");
-    NEW_KACTION(actSelectSingle, i18n("Select &Single"), nullptr, 0, SLOTS, SLOT(compareSetup()), "select_single");
-    NEW_KACTION(actSelectDifferentAndSingle, i18n("Select Different &and Single"), nullptr, 0, SLOTS, SLOT(compareSetup()), "select_different_and_single");
-    NEW_KACTION(actSelectDifferent,  i18n("Select &Different"), nullptr, 0, SLOTS, SLOT(compareSetup()), "select_different");
+    NEW_KACTION(actSplit, i18n("Sp&lit File…"), "split", Qt::CTRL + Qt::Key_P, SLOTS, SLOT(slotSplit()), "split");
+    NEW_KACTION(actCombine, i18n("Com&bine Files…"), "kr_combine", 0, SLOTS, SLOT(slotCombine()), "combine");
+    NEW_KACTION(actSelectNewerAndSingle, i18n("Mark &Newer and Single"), nullptr, 0, SLOTS, SLOT(compareSetup()), "select_newer_and_single");
+    NEW_KACTION(actSelectNewer, i18n("Mark N&ewer"), nullptr, 0, SLOTS, SLOT(compareSetup()), "select_newer");
+    NEW_KACTION(actSelectSingle, i18n("Mark &Single"), nullptr, 0, SLOTS, SLOT(compareSetup()), "select_single");
+    NEW_KACTION(actSelectDifferentAndSingle, i18n("Mark Different &and Single"), nullptr, 0, SLOTS, SLOT(compareSetup()), "select_different_and_single");
+    NEW_KACTION(actSelectDifferent,  i18n("Mark &Different"), nullptr, 0, SLOTS, SLOT(compareSetup()), "select_different");
     actSelectNewerAndSingle->setCheckable(true);
     actSelectNewer->setCheckable(true);
     actSelectSingle->setCheckable(true);
@@ -286,19 +291,19 @@ void KrActions::setupActions(Krusader *krusaderApp)
         (*execTypeArray[ cmdExecMode ])->setChecked(true);
 
 
-    NEW_KACTION(actHomeTerminal, i18n("Start &Terminal"), "utilities-terminal", 0, SLOTS, SLOT(homeTerminal()), "terminal@home");
+    NEW_KACTION(actHomeTerminal, i18n("Open &Terminal"), "utilities-terminal", 0, SLOTS, SLOT(homeTerminal()), "terminal@home");
 
     actMountMan = krMtMan.action();
     krusaderApp->actionCollection()->addAction("mountman", actMountMan);
     krusaderApp->actionCollection()->setDefaultShortcut(actMountMan, Qt::ALT + Qt::Key_Slash);
 
-    NEW_KACTION(actFind, i18n("&Search..."), "system-search", Qt::CTRL + Qt::Key_S, SLOTS, SLOT(search()), "find");
-    NEW_KACTION(actLocate, i18n("&Locate..."), "edit-find", Qt::SHIFT + Qt::CTRL + Qt::Key_L, SLOTS, SLOT(locate()), "locate");
+    NEW_KACTION(actFind, i18n("&Search…"), "system-search", Qt::CTRL + Qt::Key_S, SLOTS, SLOT(search()), "find");
+    NEW_KACTION(actLocate, i18n("&Locate (File Index)…"), "edit-find", Qt::SHIFT + Qt::CTRL + Qt::Key_L, SLOTS, SLOT(locate()), "locate");
 #ifdef SYNCHRONIZER_ENABLED
-    NEW_KACTION(actSyncDirs, i18n("Synchronize Fol&ders..."), "folder-sync", Qt::CTRL + Qt::Key_Y, SLOTS, SLOT(slotSynchronizeDirs()), "sync dirs");
+    NEW_KACTION(actSyncDirs, i18n("Synchronize Fol&ders…"), "folder-sync", Qt::CTRL + Qt::Key_Y, SLOTS, SLOT(slotSynchronizeDirs()), "sync dirs");
 #endif
-    NEW_KACTION(actDiskUsage, i18n("D&isk Usage..."), "kr_diskusage", Qt::ALT + Qt::SHIFT + Qt::Key_S, SLOTS, SLOT(slotDiskUsage()), "disk usage");
-    NEW_KACTION(actKonfigurator, i18n("&Settings..."), "configure", KStandardShortcut::shortcut(KStandardShortcut::Preferences), SLOTS, SLOT(startKonfigurator()), "konfigurator");
+    NEW_KACTION(actDiskUsage, i18n("D&isk Usage…"), "kr_diskusage", Qt::ALT + Qt::SHIFT + Qt::Key_S, SLOTS, SLOT(slotDiskUsage()), "disk usage");
+    NEW_KACTION(actKonfigurator, i18n("&Settings…"), "configure", KStandardShortcut::shortcut(KStandardShortcut::Preferences), SLOTS, SLOT(startKonfigurator()), "konfigurator");
     // Panero: one Settings window (D-022), Ctrl+, as in most applications; KDE's Ctrl+Shift+, stays
     {
         QList<QKeySequence> settingsKeys = {QKeySequence(Qt::CTRL + Qt::Key_Comma)};
@@ -307,13 +312,13 @@ void KrActions::setupActions(Krusader *krusaderApp)
                 settingsKeys << key;
         krusaderApp->actionCollection()->setDefaultShortcuts(actKonfigurator, settingsKeys);
     }
-    auto *firstStart = new QAction(Icon("tools-wizard"), i18n("&First-Start Assistant..."), krusaderApp);
-    firstStart->setToolTip(i18n("Choose the look, drive buttons and mouse selection again"));
+    auto *firstStart = new QAction(Icon("tools-wizard"), i18n("&Welcome Page…"), krusaderApp);
+    firstStart->setToolTip(i18n("Choose the way of working and the appearance again"));
     krusaderApp->actionCollection()->addAction("panero first start", firstStart);
     QObject::connect(firstStart, &QAction::triggered, krusaderApp, [krusaderApp]() {
         PaneroFirstStart::showFromHelp(krusaderApp);
     });
-    actImportKrusader = new QAction(Icon("document-import"), i18n("Import &Krusader Settings..."), krusaderApp);
+    actImportKrusader = new QAction(Icon("document-import"), i18n("Import &Krusader Settings…"), krusaderApp);
     krusaderApp->actionCollection()->addAction("panero import krusader settings", actImportKrusader);
     QObject::connect(actImportKrusader, &QAction::triggered, krusaderApp, [krusaderApp]() {
         PaneroImport::requestImportFromMenu(krusaderApp);
@@ -327,20 +332,20 @@ void KrActions::setupActions(Krusader *krusaderApp)
         // a popup under the toolbar's gear (centred on the window from the menu)
         PaneroQuickSettings::popup(krusaderApp, krusaderApp->toolBar()->widgetForAction(actViewColors));
     });
-    NEW_KACTION(actSavePosition, i18n("Save &Position"), nullptr, 0, krusaderApp, SLOT(savePosition()), "save position");
-    NEW_KACTION(actCompare, i18n("Compare b&y Content..."), "kr_comparedirs", 0, SLOTS, SLOT(compareContent()), "compare");
-    NEW_KACTION(actMultiRename, i18n("Multi &Rename..."), "edit-rename", Qt::SHIFT + Qt::Key_F2, SLOTS, SLOT(multiRename()), "multirename");
+    NEW_KACTION(actSavePosition, i18n("Save Window &Layout"), nullptr, 0, krusaderApp, SLOT(savePosition()), "save position");
+    NEW_KACTION(actCompare, i18n("Compare b&y Content…"), "kr_comparedirs", 0, SLOTS, SLOT(compareContent()), "compare");
+    NEW_KACTION(actMultiRename, i18n("Multi-&Rename…"), "edit-rename", Qt::SHIFT + Qt::Key_F2, SLOTS, SLOT(multiRename()), "multirename");
     // Panero: Ctrl+M as in Total Commander (D-019); Shift+F2 stays
     krusaderApp->actionCollection()->setDefaultShortcuts(actMultiRename, {QKeySequence(Qt::CTRL + Qt::Key_M), QKeySequence(Qt::SHIFT + Qt::Key_F2)});
 
     NEW_KACTION(actAddBookmark, i18n("Pin Current Folder"), "bookmark-new", KStandardShortcut::addBookmark(), SLOTS, SLOT(addBookmark()), "add bookmark");
-    actAddBookmark->setToolTip(i18n("Add the active panel's folder to the Pinned list (Krusader: Add Bookmark)"));
+    actAddBookmark->setToolTip(i18n("Add the active panel's folder to the Pinned list"));
     NEW_KACTION(actVerticalMode, i18n("Vertical Mode"), "view-split-top-bottom", Qt::ALT + Qt::CTRL + Qt::Key_R, MAIN_VIEW, SLOT(toggleVerticalMode()), "toggle vertical mode");
     actUserMenu = new KActionMenu(i18n("User&actions"), krusaderApp);
     krusaderApp->actionCollection()->addAction("useractionmenu", actUserMenu);
-    NEW_KACTION(actManageUseractions, i18n("Manage User Actions..."), nullptr, 0, SLOTS, SLOT(manageUseractions()), "manage useractions");
+    NEW_KACTION(actManageUseractions, i18n("Manage User Actions…"), nullptr, 0, SLOTS, SLOT(manageUseractions()), "manage useractions");
 
-    actRemoteEncoding = new KrRemoteEncodingMenu(i18n("Select Remote Charset"), "character-set", krusaderApp->actionCollection());
+    actRemoteEncoding = new KrRemoteEncodingMenu(i18n("Remote Character Encoding"), "character-set", krusaderApp->actionCollection());
 
     actClosedTabsMenu = new RecentlyClosedTabsMenu(i18n("Recently Closed Tabs"), "edit-undo", krusaderApp->actionCollection());
     actClosedTabsMenu->setEnabled(false);
@@ -349,8 +354,8 @@ void KrActions::setupActions(Krusader *krusaderApp)
     actF10Quit->setToolTip(i18n("Quit Panero."));
 
     // Panero: Ctrl+Z is Undo (D-022); Popular URLs moved to Ctrl+Alt+Z
-    NEW_KACTION(actPopularUrls, i18n("Popular URLs..."), nullptr, Qt::CTRL + Qt::ALT + Qt::Key_Z, krusaderApp->popularUrls(), SLOT(showDialog()), "Popular_Urls");
-    NEW_KACTION(actSwitchFullScreenTE, i18n("Toggle Fullscreen Embedded Terminal"), nullptr,
+    NEW_KACTION(actPopularUrls, i18n("Frequent Folders…"), nullptr, Qt::CTRL + Qt::ALT + Qt::Key_Z, krusaderApp->popularUrls(), SLOT(showDialog()), "Popular_Urls");
+    NEW_KACTION(actSwitchFullScreenTE, i18n("Maximize Terminal"), nullptr,
                 Qt::CTRL + Qt::ALT + Qt::Key_F, MAIN_VIEW, SLOT(toggleFullScreenTerminalEmulator()),
                 "switch_fullscreen_te");
 

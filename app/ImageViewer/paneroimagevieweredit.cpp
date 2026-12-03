@@ -349,7 +349,7 @@ void PaneroImageViewer::setupEditor()
     m_editBar->addWidget(flat(m_zoomIn, m_editBar, Qt::ToolButtonIconOnly));
     m_editBar->addWidget(stretch());
     m_editTools = new PaneroSegmented(m_editBar);
-    m_editTools->addOption(i18n("Adjust"), i18n("Light and colour"));
+    m_editTools->addOption(i18n("Adjust"), i18n("Light and color"));
     m_editTools->addOption(i18n("Crop"), i18n("Crop, straighten, rotate and flip (C)"));
     m_editTools->addOption(i18n("Resize"), i18n("The size of the saved photo"));
     m_editTools->setMinimumWidth(300);

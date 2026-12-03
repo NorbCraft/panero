@@ -58,22 +58,19 @@ trap 'stop; kill $XPID 2>/dev/null' EXIT
 start --left="$DEVHOME" --right="$DEVHOME"
 waitwin '^Welcome to Panero$' 40
 check "first start (empty profile) opens the first-start assistant" test -n "$(win '^Welcome to Panero$')"
-shot 01-assistant-look
-key Return                                   # look: defaults -> Next
-shot 02-assistant-drives
-key space                                    # drive buttons on (first control of the page)
-shot 03-assistant-drives-on
-key Return; shot 03b-assistant-panel-mode    # keep the default two panels
-key Return; shot 04-assistant-mouse
-key Return; shot 05-assistant-done
+shot 01-welcome
+# D-045 B08/B09: one page, nothing preselected; Start stays disabled until a card is chosen
+key Return
+check "Start Panero waits for a way of working" test -n "$(win '^Welcome to Panero$')"
+eval "$(xdotool getwindowgeometry --shell "$(win '^Welcome to Panero$')")"
+xdotool mousemove $((X + 390)) $((Y + 150)) click 1; sleep 0.6   # the middle card: two panels, commander
+shot 02-welcome-commander
 key Return                                   # Start Panero
 sleep 8; shot 06-first-main-window
 main_ready() { [ -n "$(mainwin)" ] && [ -z "$(win '^Welcome to Panero$')" ]; }
-check "the main window opens after the assistant" main_ready
-check "the assistant is remembered (First Start Assistant Shown)" test "$(rcvalue Panero 'First Start Assistant Shown')" = true
-check "the assistant wrote the mouse selection (Panero mode 5)" test "$(rcvalue 'Look&Feel' 'Mouse Selection')" = 5
-echo "      Show Drive Buttons after the assistant: $(rcvalue 'Panero Appearance' 'Show Drive Buttons')"
-check "the assistant's drive buttons choice is stored" test "$(rcvalue 'Panero Appearance' 'Show Drive Buttons')" = true
+check "the main window opens after the welcome page" main_ready
+check "the welcome page is remembered (First Start Assistant Shown)" test "$(rcvalue Panero 'First Start Assistant Shown')" = true
+check "the commander card stores the mouse selection (Panero mode 5)" test "$(rcvalue 'Look&Feel' 'Mouse Selection')" = 5
 stop
 
 # ---- 2. returning user: no assistant; bookmarks imported into Pinned -------------------
@@ -116,9 +113,9 @@ key Escape; key Escape
 
 # ---- 4. Ctrl+, opens Settings; Drives & Cloud: drive buttons off, Apply ----------------
 key ctrl+comma; sleep 2
-waitwin '^Panero Settings' 10
-SET=$(win '^Panero Settings')
-check "Ctrl+, opens the Settings window (Panero Settings)" test -n "$SET"
+waitwin '^Settings' 10
+SET=$(win '^Settings')
+check "Ctrl+, opens the Settings window" test -n "$SET"
 shot 20-settings-appearance
 if [ -n "$SET" ]; then
   xdotool windowfocus --sync "$SET" 2>/dev/null
@@ -138,7 +135,7 @@ if [ -n "$SET" ]; then
   xdotool mousemove $((S_X+70)) $((S_Y+28+7*20)) click 1; sleep 1; shot 25-settings-advanced-colors
   key Escape; sleep 1
 fi
-check "the Settings window closes" test -z "$(win '^Panero Settings')"
+check "the Settings window closes" test -z "$(win '^Settings')"
 
 # ---- 5. the gear: Quick Settings popup, "All Settings..." opens Settings at Appearance ----
 MAIN=$(mainwin); eval "$(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')"
@@ -146,7 +143,7 @@ xdotool windowfocus --sync "$MAIN" 2>/dev/null
 xdotool mousemove $((M_X+M_WIDTH-26)) $((M_Y+50)) click 1; sleep 1.5   # gear (menu bar shown: last button, 2nd row)
 shot 30-quick-settings
 key alt+a; sleep 2.5
-check "Quick Settings > All Settings... opens the Settings window" waitwin '^Panero Settings' 6
+check "Quick Settings > All Settings... opens the Settings window" waitwin '^Settings' 6
 shot 31-all-settings-appearance
 key Escape; sleep 1
 

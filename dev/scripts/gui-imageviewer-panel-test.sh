@@ -288,10 +288,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     photo remote >/dev/null
     echo "PASS  Permanent deletion on a slow path defaults to Cancel"
     focus "$viewer"
-    key i
-    ! grep -qE "image properties ready remote.png" "$profile/panero.log"
-    key Return
-    sleep .5
+    # D-045: a cloud photo is read once it is shown (as in Windows); no Load step
     key i
     for _ in $(seq 1 30); do
         grep -qE "image properties ready remote.png" "$profile/panero.log" && break
@@ -299,5 +296,5 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     done
     grep -qE "image properties ready remote.png" "$profile/panero.log"
     import -window "$viewer" "$build/imageviewer-properties.png"
-    echo "PASS  The Info pane reads remote properties only after explicit loading"
+    echo "PASS  The Info pane shows a cloud photo's properties once the photo is shown"
 ' bash "$root" "$build" "$profile" "$stage"

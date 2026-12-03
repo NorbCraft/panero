@@ -26,6 +26,7 @@
 #include "Panel/krpanel.h"
 #include "Panel/listpanel.h"
 #include "Panel/panelfunc.h"
+#include "Panel/panerodrivebar.h"
 #ifdef Q_OS_WIN
 #include "FileSystem/panerocloudfiles.h"
 #include "Panel/panerowinshell.h"
@@ -111,7 +112,7 @@ PaneroNavigationDock *PaneroNavigationDock::instance()
 }
 
 PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
-    : QDockWidget(i18n("Navigation"), parent)
+    : QDockWidget(i18n("Sidebar"), parent)
 {
     setObjectName(QStringLiteral("panero_navigation_dock"));
     s_navigationDock = this;
@@ -151,6 +152,9 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     m_pins->setIconSize(QSize(KrFileTreeView::IconSize, KrFileTreeView::IconSize));
     m_pins->setMinimumHeight(40);
     m_pins->setFrameShape(QFrame::NoFrame);
+    // Panero: long names are shortened, never scrolled sideways (IC-5)
+    m_pins->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_pins->setTextElideMode(Qt::ElideRight);
     // folders dragged from the panels (or another file manager) are pinned
     m_pins->setAcceptDrops(true);
     m_pins->viewport()->setAcceptDrops(true);
@@ -178,12 +182,12 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     cloudAdd->setToolTip(i18n("Add a cloud drive or a server"));
     cloudAdd->setAccessibleName(i18n("Add cloud or server"));
     auto *cloudMenu = new QMenu(cloudAdd);
-    cloudMenu->addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud..."), this, [this]() {
+    cloudMenu->addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud…"), this, [this]() {
         PaneroAddCloudDialog dialog(this);
         if (dialog.exec() == QDialog::Accepted)
             openCloudEntry(dialog.createdEntry());
     });
-    cloudMenu->addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server..."), this, [this]() {
+    cloudMenu->addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server…"), this, [this]() {
         PaneroConnectServerDialog dialog(this);
         if (dialog.exec() == QDialog::Accepted)
             openCloudEntry(dialog.createdEntry());
@@ -197,6 +201,8 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     m_cloud->setUniformItemSizes(true);
     m_cloud->setMinimumHeight(30);
     m_cloud->setFrameShape(QFrame::NoFrame);
+    m_cloud->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); // Panero: IC-5
+    m_cloud->setTextElideMode(Qt::ElideRight);
     m_cloud->setIconSize(CloudIconSize);
     connect(m_cloud, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
         openCloudEntry(PaneroCloud::instance()->entry(item->data(UrlRole).toString()));
@@ -265,6 +271,8 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     m_cloud->setUniformItemSizes(true);
     m_cloud->setMinimumHeight(30);
     m_cloud->setFrameShape(QFrame::NoFrame);
+    m_cloud->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); // Panero: IC-5
+    m_cloud->setTextElideMode(Qt::ElideRight);
     m_cloud->setIconSize(CloudIconSize);
     connect(m_cloud, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
         openUrlInActivePanel(item->data(UrlRole).toUrl());
@@ -280,6 +288,36 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     connect(cloudTimer, &QTimer::timeout, this, &PaneroNavigationDock::loadCloud);
     cloudTimer->start();
 #endif
+
+    // Panero (D-045): connected phones, as the drive list shows them
+    m_devicesSection = new QWidget(m_splitter);
+    auto *devicesLayout = new QVBoxLayout(m_devicesSection);
+    devicesLayout->setContentsMargins(0, 0, 0, 0);
+    devicesLayout->setSpacing(2);
+    devicesLayout->addWidget(sectionLabel(i18n("Devices"), m_devicesSection));
+    m_devices = new QListWidget(m_devicesSection);
+    m_devices->setAccessibleName(i18n("Phones and other devices"));
+    m_devices->setUniformItemSizes(true);
+    m_devices->setMinimumHeight(30);
+    m_devices->setFrameShape(QFrame::NoFrame);
+    m_devices->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_devices->setTextElideMode(Qt::ElideRight);
+    m_devices->setIconSize(QSize(KrFileTreeView::IconSize, KrFileTreeView::IconSize));
+    connect(m_devices, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
+        const QString id = item->data(Qt::UserRole).toString();
+        for (const PaneroDrive &drive : PaneroDrives::instance()->drives()) {
+            if (drive.kind == PaneroDrive::Phone && drive.id == id) {
+                QPointer<PaneroNavigationDock> self(this);
+                PaneroDrives::resolvePhone(drive, this, [self](const QUrl &url) {
+                    if (self && url.isValid())
+                        self->openUrlInActivePanel(url);
+                });
+            }
+        }
+    });
+    devicesLayout->addWidget(m_devices, 1);
+    m_devicesSection->hide();
+    connect(PaneroDrives::instance(), &PaneroDrives::changed, this, &PaneroNavigationDock::loadDevices);
 
     // folder tree
     auto *treeSection = new QWidget(m_splitter);
@@ -306,11 +344,13 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
 
     m_splitter->addWidget(pinSection);
     m_splitter->addWidget(m_cloudSection);
+    m_splitter->addWidget(m_devicesSection);
     m_splitter->addWidget(treeSection);
     m_splitter->setStretchFactor(0, 0);
     m_splitter->setStretchFactor(1, 0);
-    m_splitter->setStretchFactor(2, 1);
-    m_splitter->setSizes({150, 90, 400});
+    m_splitter->setStretchFactor(2, 0);
+    m_splitter->setStretchFactor(3, 1);
+    m_splitter->setSizes({150, 90, 60, 400});
     layout->addWidget(m_splitter, 1);
 
     setWidget(content);
@@ -319,7 +359,21 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     setTitleBarWidget(new QWidget(this));
     loadPins();
     loadCloud();
+    loadDevices();
     connect(PaneroAppearance::instance(), &PaneroAppearance::settingsChanged, this, &PaneroNavigationDock::loadCloud);
+}
+
+void PaneroNavigationDock::loadDevices()
+{
+    m_devices->clear();
+    for (const PaneroDrive &drive : PaneroDrives::instance()->drives()) {
+        if (drive.kind != PaneroDrive::Phone)
+            continue;
+        auto *item = new QListWidgetItem(drive.icon, drive.label, m_devices);
+        item->setToolTip(drive.toolTip);
+        item->setData(Qt::UserRole, drive.id);
+    }
+    m_devicesSection->setVisible(m_devices->count() > 0);
 }
 
 #ifdef Q_OS_WIN
@@ -401,21 +455,21 @@ void PaneroNavigationDock::loadCloud()
                     problems += offline->status(e.rcloneRemote, p).error.isEmpty() ? 0 : 1;
                 tip += QLatin1Char('\n') + i18np("1 folder kept on this device", "%1 folders kept on this device", pins.count());
                 if (offline->isBusy(e.rcloneRemote))
-                    tip += QLatin1Char('\n') + i18n("Synchronising...");
+                    tip += QLatin1Char('\n') + i18n("Synchronizing…");
                 else if (problems)
-                    tip += QLatin1Char('\n') + i18np("1 folder could not be synchronised", "%1 folders could not be synchronised", problems);
+                    tip += QLatin1Char('\n') + i18np("1 folder could not be synchronised", "%1 folders could not be synchronized", problems);
             }
         }
         if (cloud->isMounted(e.id))
             tip += QLatin1Char('\n') + i18n("Connected");
         else if (cloud->isMounting(e.id))
-            tip += QLatin1Char('\n') + i18n("Connecting...");
+            tip += QLatin1Char('\n') + i18n("Connecting…");
         item->setToolTip(tip);
         if (cloud->isMounting(e.id))
             item->setText(i18nc("cloud entry while connecting", "%1 (connecting...)", e.label));
     }
     if (m_cloud->count() == 0) {
-        auto *hint = new QListWidgetItem(i18n("Add a cloud drive or server with +"), m_cloud);
+        auto *hint = new QListWidgetItem(i18n("Add a cloud drive with +"), m_cloud);
         hint->setFlags(Qt::NoItemFlags);
     }
     updateCloudHighlight();
@@ -442,7 +496,7 @@ void PaneroNavigationDock::openCloudEntry(const PaneroCloud::Entry &entry)
     // connecting takes a few seconds: a small window instead of a frozen look
     if (cloud->isMounting(entry.id)) {
         delete m_connecting;
-        m_connecting = new QProgressDialog(i18n("Connecting to %1...", entry.label), i18n("Cancel"), 0, 0, this);
+        m_connecting = new QProgressDialog(i18n("Connecting to %1…", entry.label), i18n("Cancel"), 0, 0, this);
         m_connecting->setWindowTitle(i18n("Cloud Drive"));
         m_connecting->setMinimumDuration(400);
         m_connecting->setAutoClose(false);
@@ -469,24 +523,24 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
         if (entry.isRclone()) {
             if (!PaneroOffline::instance()->pins(entry.rcloneRemote).isEmpty())
                 openOffline = menu.addAction(Icon(QStringLiteral("folder-download")), i18n("Open Offline Files"));
-            offlineFiles = menu.addAction(Icon(QStringLiteral("configure")), i18n("Offline Files..."));
+            offlineFiles = menu.addAction(Icon(QStringLiteral("configure")), i18n("Offline Files…"));
         }
         if (entry.isRclone() && cloud->isMounted(entry.id))
             disconnect = menu.addAction(Icon(QStringLiteral("media-eject")), i18n("Disconnect"));
-        rename = menu.addAction(Icon(QStringLiteral("edit-rename")), i18n("Rename..."));
+        rename = menu.addAction(Icon(QStringLiteral("edit-rename")), i18n("Rename…"));
         if (entry.isRclone() && entry.rcloneType == QLatin1String("drive"))
-            ownClient = menu.addAction(Icon(QStringLiteral("speedometer")), i18n("Use Own Google Client ID (Faster)..."));
+            ownClient = menu.addAction(Icon(QStringLiteral("speedometer")), i18n("Use Own Google Client ID (Faster)…"));
         menu.addSeparator();
-        remove = menu.addAction(Icon(QStringLiteral("list-remove")), entry.isRclone() ? i18n("Sign Out and Remove...") : i18n("Remove..."));
+        remove = menu.addAction(Icon(QStringLiteral("list-remove")), entry.isRclone() ? i18n("Sign Out and Remove…") : i18n("Remove…"));
         menu.addSeparator();
     }
-    QAction *addCloud = menu.addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud..."));
-    QAction *addServer = menu.addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server..."));
+    QAction *addCloud = menu.addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud…"));
+    QAction *addServer = menu.addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server…"));
     QAction *signOutAll = nullptr;
     for (const PaneroCloud::Entry &e : cloud->entries()) {
         if (e.isRclone()) {
             menu.addSeparator();
-            signOutAll = menu.addAction(Icon(QStringLiteral("system-log-out")), i18n("Sign Out of All Clouds..."));
+            signOutAll = menu.addAction(Icon(QStringLiteral("system-log-out")), i18n("Sign Out of All Clouds…"));
             break;
         }
     }
@@ -999,6 +1053,19 @@ void PaneroNavigationDock::loadPins()
             pin.label = drive.name;
             addPin(pin);
         }
+#else
+        // Linux (D-045 B10): the desktop's own Documents, Downloads and Pictures folders
+        // (their names come from user-dirs.dirs, so they are in the user's language)
+        for (const auto place : {QStandardPaths::DocumentsLocation, QStandardPaths::DownloadLocation,
+                                 QStandardPaths::PicturesLocation}) {
+            const QString path = QStandardPaths::writableLocation(place);
+            if (path.isEmpty() || QDir(path) == QDir::home() || !QFileInfo(path).isDir())
+                continue;
+            Pin pin;
+            pin.url = QUrl::fromLocalFile(path);
+            pin.label = QFileInfo(path).fileName();
+            addPin(pin);
+        }
 #endif
         importBookmarksOnce();
         return;
@@ -1021,15 +1088,19 @@ void PaneroNavigationDock::loadPins()
 
 namespace
 {
-void collectBookmarks(const QDomElement &parent, QList<QPair<QUrl, QString>> *out)
+void collectBookmarks(const QDomElement &parent, QList<QPair<QUrl, QString>> *out, const QString &prefix = QString())
 {
     for (QDomElement e = parent.firstChildElement(); !e.isNull(); e = e.nextSiblingElement()) {
         if (e.tagName() == QLatin1String("folder")) {
-            collectBookmarks(e, out); // Pinned is one flat list
+            // Pinned is one flat list; the group's name stays in front, so two "Reports"
+            // from different groups can be told apart (UX-13, D-045)
+            const QString group = e.firstChildElement(QStringLiteral("title")).text().trimmed();
+            collectBookmarks(e, out, group.isEmpty() ? prefix : prefix + group + QStringLiteral(" / "));
         } else if (e.tagName() == QLatin1String("bookmark") && e.hasAttribute(QStringLiteral("href"))) {
             const QUrl url = QUrl::fromUserInput(e.attribute(QStringLiteral("href")), QString(), QUrl::AssumeLocalFile);
+            const QString title = e.firstChildElement(QStringLiteral("title")).text();
             if (url.isValid() && !url.isRelative())
-                out->append({url, e.firstChildElement(QStringLiteral("title")).text()});
+                out->append({url, title.isEmpty() ? QString() : prefix + title});
         }
     }
 }
@@ -1136,7 +1207,7 @@ void PaneroNavigationDock::saveSettings() const
     g.writeEntry("Visible", isVisible());
     g.writeEntry("Width", width());
     m_tree->saveSettings(KConfigGroup(krConfig, "Panero Navigation Tree"));
-    g.writeEntry("Splitter", m_splitter->saveState());
+    g.writeEntry("Splitter Sections 4", m_splitter->saveState()); // Panero: with Devices (D-045)
 }
 
 void PaneroNavigationDock::restoreSettings()
@@ -1151,7 +1222,7 @@ void PaneroNavigationDock::restoreSettings()
         treeGroup.writeEntry("StartFromCurrent", false);
     }
     m_tree->restoreSettings(KConfigGroup(krConfig, "Panero Navigation Tree"));
-    const QByteArray splitter = g.readEntry("Splitter", QByteArray());
+    const QByteArray splitter = g.readEntry("Splitter Sections 4", QByteArray());
     if (!splitter.isEmpty())
         m_splitter->restoreState(splitter);
     // single name column (default): no header needed

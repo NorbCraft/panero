@@ -8,6 +8,8 @@
 #define PANERODRIVEBAR_H
 
 #include <QIcon>
+
+#include <functional>
 #include <QList>
 #include <QObject>
 #include <QPair>
@@ -23,7 +25,7 @@ class QFile;
 
 /// One drive button (D-019).
 struct PaneroDrive {
-    enum Kind { System, Home, Volume, Network, Cloud, NetworkPlaces };
+    enum Kind { System, Home, Volume, Network, Cloud, NetworkPlaces, Phone };
     Kind kind = Volume;
     QString id;      ///< stable id for "hide this button"
     QString label;
@@ -32,6 +34,8 @@ struct PaneroDrive {
     QUrl url;        ///< where a click goes; invalid while not mounted
     QString udi;     ///< Solid device (volumes)
     QString cloudId; ///< PaneroCloud entry (clouds)
+    QString protocol; ///< phones: "mtp" (Android) or "afc" (iPhone, photos)
+    QString serial;   ///< phones: the device's serial number, part of gvfs' mount name
     bool removable = false;
     bool optical = false;
     QString toolTip;
@@ -54,6 +58,14 @@ public:
     }
     /// Rebuild soon (several triggers in a row cause one rebuild).
     void scheduleRefresh();
+
+    /**
+     * Where a phone's files are (D-045): GNOME's gvfs mount of it when that exists
+     * (/run/user/<uid>/gvfs/mtp:host=…; the phone is then busy for other programs),
+     * otherwise KIO's mtp:/ or afc:/ worker. Looks in a worker thread; @p done runs in
+     * the GUI thread with the location.
+     */
+    static void resolvePhone(const PaneroDrive &phone, QObject *context, const std::function<void(const QUrl &)> &done);
 
 signals:
     void changed();

@@ -33,6 +33,7 @@
 #include "Panel/listpanel.h"
 #include "Panel/listpanelactions.h"
 #include "Panel/panelfunc.h"
+#include "FileSystem/filesystem.h"
 #include "GUI/kcmdline.h"
 #include "GUI/kfnkeys.h"
 #include "GUI/terminaldock.h"
@@ -191,7 +192,7 @@ void KrusaderView::updateOnePanelTexts()
     ListPanelActions *actions = krApp ? krApp->listPanelActions() : nullptr;
     if (!actions)
         return;
-    actions->actCopyF5->setText(_onePanel ? i18n("Copy to Folder...") : i18n("Copy to Other Panel"));
+    actions->actCopyF5->setText(_onePanel ? i18n("Copy to Folder…") : i18n("Copy to Other Panel"));
     actions->actMoveF6->setText(_onePanel ? i18n("Move to Folder...") : i18n("Move to Other Panel"));
     actions->actCopyF5->setToolTip(_onePanel ? i18n("Copy the files to a folder you choose.") : i18n("Copy file from one panel to the other."));
     actions->actMoveF6->setToolTip(_onePanel ? i18n("Move the files to a folder you choose.") : i18n("Move file from one panel to the other."));
@@ -256,6 +257,17 @@ void KrusaderView::updateCurrentActivePath()
     const QString path = activePanel()->gui->lastLocalPath();
 
     _cmdLine->setCurrent(path);
+    // Panero (UX-16): F5/F6 say where they copy or move to
+    if (ListPanel *other = activePanel()->gui->otherPanel()->gui) {
+        const QString target = other->virtualPath().toDisplayString(QUrl::PreferLocalFile);
+        if (QAction *copy = krApp->listPanelActions()->actCopyF5)
+            copy->setToolTip(i18n("Copy to %1", target));
+        if (QAction *move = krApp->listPanelActions()->actMoveF6)
+            move->setToolTip(i18n("Move to %1", target));
+    }
+    // Panero: the key bar says "Delete" where F8 cannot move to the Trash (RL-1, D-045 B16)
+    if (activePanel()->func && activePanel()->func->files())
+        _fnKeys->setTrashAvailable(activePanel()->func->files()->canMoveToTrash(QStringList()));
     emit activeLocationChanged(activePanel()->virtualPath(), activePanel()->gui->isLeft());
     KConfigGroup cfg = krConfig->group("General");
     if (_terminalDock->isInitialised() && cfg.readEntry("Send CDs", _SendCDs)) {

@@ -203,7 +203,7 @@ PaneroQuickView::PaneroQuickView(QWidget *parent)
     {
         auto *l = new QVBoxLayout(m_loadingPage);
         auto *label = wrapLabel(m_loadingPage);
-        label->setText(i18n("Loading..."));
+        label->setText(i18n("Loading…"));
         label->setForegroundRole(QPalette::PlaceholderText);
         l->addWidget(label);
     }
@@ -996,7 +996,7 @@ void PaneroQuickView::requestHex()
     const QString path = localPath();
     if (path.isEmpty())
         return;
-    m_hex->setPlainText(i18n("Loading..."));
+    m_hex->setPlainText(i18n("Loading…"));
     m_hex->show();
     runAsync(
         [path]() {
@@ -1022,8 +1022,8 @@ void PaneroQuickView::startFolderStats()
     m_folderStop->setText(i18n("Stop"));
     m_folderStop->show();
     m_folderList->clear();
-    m_folderSummary->setText(i18n("Calculating..."));
-    setDetails(i18n("calculating..."));
+    m_folderSummary->setText(i18n("Calculating…"));
+    setDetails(i18n("calculating…"));
     setPage(m_folderPage);
     auto cancel = m_cancel;
     QPointer<PaneroQuickView> self(this);
@@ -1054,7 +1054,7 @@ void PaneroQuickView::showFolderStats(const FolderStats &s)
     if (s.errors > 0)
         text += QStringLiteral("<p>%1</p>").arg(i18np("1 folder could not be read", "%1 folders could not be read", s.errors).toHtmlEscaped());
     if (!s.finished)
-        text += QStringLiteral("<p><i>%1</i></p>").arg(i18n("Calculating...").toHtmlEscaped());
+        text += QStringLiteral("<p><i>%1</i></p>").arg(i18n("Calculating…").toHtmlEscaped());
     m_folderSummary->setText(text);
     m_folderList->clear();
     for (const FolderEntry &e : s.largest) {

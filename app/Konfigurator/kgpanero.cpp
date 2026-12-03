@@ -177,10 +177,11 @@ KgPaneroAppearance::KgPaneroAppearance(bool first, QWidget *parent)
         m_font->hide();
     }
     m_iconSet = new QComboBox(lookBox);
-    m_iconSet->addItem(i18n("System icons"), QString());
     m_iconSet->addItem(i18n("Panero Line"), QStringLiteral("line"));
-    m_iconSet->setToolTip(i18n("Panero Line: thin line icons for the toolbar and sidebar. File icons come from the icon theme."));
-    form->addRow(i18n("Toolbar icons:"), m_iconSet);
+    m_iconSet->addItem(i18n("From the icon theme"), QStringLiteral("system"));
+    m_iconSet->setToolTip(i18n("Panero Line: thin line icons for the toolbar, sidebar and menus. File and folder icons "
+                               "come from the icon theme below."));
+    form->addRow(i18n("Toolbar and menu icons:"), m_iconSet);
     m_iconTheme = new QComboBox(lookBox);
     if (PaneroSettings::fillIconThemeCombo(m_iconTheme))
         form->addRow(i18n("Icon theme:"), m_iconTheme);
@@ -197,6 +198,12 @@ KgPaneroAppearance::KgPaneroAppearance(bool first, QWidget *parent)
     m_menuMode->addItem(i18n("Menu button (at the end of the toolbar)"), false);
     m_menuMode->addItem(i18n("Menu bar (Alt+letter works)"), true);
     form->addRow(i18n("Menus:"), m_menuMode);
+    // Panero (D-045 B06): English unless the user wants the incomplete translations
+    form->addRow(i18n("Language:"),
+                 createCheckBox(QStringLiteral("Panero Appearance"), QStringLiteral("Use System Language"), false,
+                                i18n("Use the system language (translations are incomplete)"), lookBox, true,
+                                i18n("Panero's own texts are not translated yet, so a translated interface is partly "
+                                     "English. Takes effect after a restart.")));
 
     // ---- colours of the file list (light and dark sets)
     auto *colorBox = new QGroupBox(i18n("File list colors"), widget());
@@ -320,7 +327,7 @@ void KgPaneroAppearance::defaults()
 {
     m_theme->setCurrentIndex(0);
     m_paneroStyle->setChecked(true);
-    m_iconSet->setCurrentIndex(0);
+    m_iconSet->setCurrentIndex(0); // Panero Line (D-045 B18)
     m_iconTheme->setCurrentIndex(qMax(0, m_iconTheme->findData(PaneroAppearance::defaultIconTheme())));
     m_font->setCurrentIndex(0);
     m_folderColor->setCurrentIndex(0);
@@ -358,7 +365,7 @@ KgPaneroPanels::KgPaneroPanels(bool first, QWidget *parent)
     form->addRow(i18n("Icon size:"), m_iconSize);
     form->addRow(QString(), createCheckBox(QString::fromLatin1(PaneroTheme::GROUP), QStringLiteral("Alternating Rows"), true,
                                            i18n("Alternating row backgrounds"), listBox));
-    form->addRow(QString(), createCheckBox(QString::fromLatin1(PaneroTheme::GROUP), QStringLiteral("Mark Indicator"), false,
+    form->addRow(QString(), createCheckBox(QString::fromLatin1(PaneroTheme::GROUP), QStringLiteral("Mark Indicator"), true,
                                            i18n("Show a check badge on marked files"), listBox));
     m_showHidden = new QCheckBox(i18n("Show hidden files"), listBox);
     m_showHidden->setToolTip(i18n("Also View > Show Hidden Files (Alt+.)"));

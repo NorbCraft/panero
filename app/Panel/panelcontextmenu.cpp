@@ -325,7 +325,7 @@ void PanelContextMenu::buildMenu(bool background)
             openWithMenu->addAction(Icon("utilities-terminal"),
                                i18n("Terminal"))->setData(QVariant(OPEN_TERM_ID));
         }
-        openWithMenu->addAction(i18n("Other..."))->setData(QVariant(CHOOSE_ID));
+        openWithMenu->addAction(i18n("Other…"))->setData(QVariant(CHOOSE_ID));
         QAction *openWithAction = addMenu(openWithMenu);
         openWithAction->setText(i18n("Open With"));
         openWithAction->setIcon(Icon("document-open"));
@@ -352,7 +352,7 @@ void PanelContextMenu::buildMenu(bool background)
 
     // --------- Panero's pack/unpack (D-024): next to the files, as in the file managers
     if (localFiles && !inTrash) {
-        addAction(Icon("archive-insert"), i18n("Compress..."))->setData(QVariant(COMPRESS_ID));
+        addAction(Icon("archive-insert"), i18n("Compress…"))->setData(QVariant(COMPRESS_ID));
         bool allArchives = true;
         for (FileItem *f : files)
             allArchives = allArchives && !f->isDir() && KrArcHandler::arcSupported(f->getMime());
@@ -457,7 +457,7 @@ void PanelContextMenu::buildMenu(bool background)
 #ifdef SYNCHRONIZER_ENABLED
     // --------- synchronize
     if (panel->view->numSelected()) {
-        addAction(i18n("Synchronize Selected Files..."))->setData(QVariant(SYNC_SELECTED_ID));
+        addAction(i18n("Synchronize Selected Files…"))->setData(QVariant(SYNC_SELECTED_ID));
     }
 #endif
     addSeparator();

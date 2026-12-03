@@ -26,7 +26,7 @@
 KrCalcSpaceDialog::KrCalcSpaceDialog(QWidget *parent, SizeCalculator *calculator)
     : QDialog(parent), m_calculator(calculator)
 {
-    setWindowTitle(i18n("Calculate Occupied Space"));
+    setWindowTitle(i18n("Calculate Folder Sizes"));
 
     auto *layout = new QVBoxLayout;
     setLayout(layout);

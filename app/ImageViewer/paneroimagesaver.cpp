@@ -253,7 +253,7 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
     if (profile.isValid() && verified.colorSpace() != profile) {
         verified = QImage();
         if (!PaneroImageMetadata::writeProfile(staged->fileName(), profile.iccProfile())) {
-            result.error = i18n("The embedded colour profile could not be kept in this format.");
+            result.error = i18n("The embedded color profile could not be kept in this format.");
             return result;
         }
         verified = readBack();

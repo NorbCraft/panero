@@ -86,28 +86,28 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     actHome = stdAction(KStandardAction::Home, _func, SLOT(home()));
 
     actCut = stdAction(KStandardAction::Cut, _func, SLOT(cut()));
-    actCut->setText(i18n("Cut to Clipboard"));
+    actCut->setText(i18n("Cut"));
     // removing alternative shift+del shortcut, it is used for the alternative delete files action
     QList<QKeySequence> cutShortcuts = actCut->shortcuts();
     cutShortcuts.removeAll(QKeySequence(Qt::SHIFT | Qt::Key_Delete));
     _mainWindow->actions()->setDefaultShortcuts(actCut, cutShortcuts);
     actCopy = stdAction(KStandardAction::Copy, _func, SLOT(copyToClipboard()));
-    actCopy->setText(i18n("Copy to Clipboard"));
+    actCopy->setText(i18n("Copy"));
     actPaste = stdAction(KStandardAction::Paste, _func, SLOT(pasteFromClipboard()));
-    actPaste->setText(i18n("Paste from Clipboard"));
+    actPaste->setText(i18n("Paste"));
 
     // Fn keys
     actRenameF2 = action(i18n("Rename"), "edit-rename", Qt::Key_F2, _func, SLOT(rename()) , "F2_Rename");
     actViewFileF3 = action(i18n("View File"), nullptr, Qt::Key_F3, _func, SLOT(view()), "F3_View");
     actEditFileF4 = action(i18n("Edit File"), nullptr, Qt::Key_F4, _func, SLOT(editFile()), "F4_Edit");
-    actNewFileShiftF4 = action(i18n("&New Text File..."), "document-new", Qt::SHIFT + Qt::Key_F4, _func, SLOT(askEditFile()), "edit_new_file");
+    actNewFileShiftF4 = action(i18n("&New Text File…"), "document-new", Qt::SHIFT + Qt::Key_F4, _func, SLOT(askEditFile()), "edit_new_file");
     actCopyF5 = action(i18n("Copy to Other Panel"), "edit-copy", Qt::Key_F5, _func, SLOT(copyFiles()) , "F5_Copy");
     actMoveF6 = action(i18n("Move to Other Panel"), "edit-move", Qt::Key_F6, _func, SLOT(moveFiles()) , "F6_Move");
-    actCopyDelayedF5 = action(i18n("Copy delayed..."), nullptr, Qt::SHIFT + Qt::Key_F5, _func, SLOT(copyFilesDelayed()) , "F5_Copy_Queue");
-    actMoveDelayedShiftF6 = action(i18n("Move delayed..."), nullptr, Qt::SHIFT + Qt::Key_F6, _func, SLOT(moveFilesDelayed()) , "F6_Move_Queue");
-    actNewFolderF7 = action(i18n("New Folder..."), "folder-new", Qt::Key_F7, _func, SLOT(mkdir()) , "F7_Mkdir");
-    actDeleteF8 = action(i18n("Delete"), "edit-delete", Qt::Key_F8, _func, SLOT(defaultDeleteFiles()) , "F8_Delete");
-    actTerminalF9 = action(i18n("Start Terminal Here"), "utilities-terminal", Qt::Key_F9, _func, SLOT(terminal()) , "F9_Terminal");
+    actCopyDelayedF5 = action(i18n("Copy Later…"), nullptr, Qt::SHIFT + Qt::Key_F5, _func, SLOT(copyFilesDelayed()) , "F5_Copy_Queue");
+    actMoveDelayedShiftF6 = action(i18n("Move Later…"), nullptr, Qt::SHIFT + Qt::Key_F6, _func, SLOT(moveFilesDelayed()) , "F6_Move_Queue");
+    actNewFolderF7 = action(i18n("New Folder…"), "folder-new", Qt::Key_F7, _func, SLOT(mkdir()) , "F7_Mkdir");
+    actDeleteF8 = action(i18n("Move to Trash"), "user-trash", Qt::Key_F8, _func, SLOT(defaultDeleteFiles()) , "F8_Delete");
+    actTerminalF9 = action(i18n("Open Terminal Here"), "utilities-terminal", Qt::Key_F9, _func, SLOT(terminal()) , "F9_Terminal");
     action(i18n("F3 View Dialog"), nullptr, Qt::SHIFT + Qt::Key_F3, _func, SLOT(viewDlg()), "F3_ViewDlg");
 
     // file operations
@@ -115,31 +115,31 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     QAction *actRightClickMenu = action(i18n("Right-click Menu"), nullptr, Qt::Key_Menu, _gui, SLOT(rightclickMenu()), "rightclick menu");
     _mainWindow->actions()->setDefaultShortcuts(actRightClickMenu,
         {QKeySequence(Qt::Key_Menu), QKeySequence(Qt::SHIFT + Qt::Key_F10)});
-    actProperties = action(i18n("&Properties..."), "document-properties", Qt::ALT + Qt::Key_Return, _func, SLOT(properties()), "properties");
-    actCompDirs = action(i18n("&Compare Folders"), "kr_comparedirs", Qt::ALT + Qt::SHIFT + Qt::Key_C, _gui, SLOT(compareDirs()), "compare dirs");
-    actCalculate = action(i18n("Calculate &Occupied Space"), "accessories-calculator", 0, _func, SLOT(calcSpace()), "calculate");
-    actPack = action(i18n("Pac&k..."), "archive-insert", Qt::ALT + Qt::SHIFT + Qt::Key_P, _func, SLOT(pack()), "pack");
-    actUnpack = action(i18n("&Unpack..."), "archive-extract", Qt::ALT + Qt::SHIFT + Qt::Key_U, _func, SLOT(unpack()), "unpack");
+    actProperties = action(i18n("&Properties…"), "document-properties", Qt::ALT + Qt::Key_Return, _func, SLOT(properties()), "properties");
+    actCompDirs = action(i18n("Mark &Differences"), "kr_comparedirs", Qt::ALT + Qt::SHIFT + Qt::Key_C, _gui, SLOT(compareDirs()), "compare dirs");
+    actCalculate = action(i18n("Calculate Folder &Sizes"), "accessories-calculator", 0, _func, SLOT(calcSpace()), "calculate");
+    actPack = action(i18n("Comp&ress…"), "archive-insert", Qt::ALT + Qt::SHIFT + Qt::Key_P, _func, SLOT(pack()), "pack");
+    actUnpack = action(i18n("E&xtract…"), "archive-extract", Qt::ALT + Qt::SHIFT + Qt::Key_U, _func, SLOT(unpack()), "unpack");
 #ifdef Q_OS_WIN
     // Panero (Windows): also Total Commander's Alt+F5 / Alt+F9
     _mainWindow->actions()->setDefaultShortcuts(actPack, {QKeySequence(Qt::ALT + Qt::SHIFT + Qt::Key_P), QKeySequence(Qt::ALT + Qt::Key_F5)});
     _mainWindow->actions()->setDefaultShortcuts(actUnpack, {QKeySequence(Qt::ALT + Qt::SHIFT + Qt::Key_U), QKeySequence(Qt::ALT + Qt::Key_F9)});
 #endif
-    actCreateChecksum = action(i18n("Create Checksum..."), "document-edit-sign", 0, _func, SLOT(createChecksum()), "create checksum");
-    actMatchChecksum = action(i18n("Verify Checksum..."), "document-edit-decrypt-verify", 0, _func, SLOT(matchChecksum()), "match checksum");
-    action(i18n("New Symlink..."), nullptr, Qt::CTRL + Qt::ALT + Qt::Key_S, _func, SLOT(krlink()), "new symlink");
+    actCreateChecksum = action(i18n("Create Checksum…"), "document-edit-sign", 0, _func, SLOT(createChecksum()), "create checksum");
+    actMatchChecksum = action(i18n("Verify Checksum…"), "document-edit-decrypt-verify", 0, _func, SLOT(matchChecksum()), "match checksum");
+    action(i18n("New Symlink…"), nullptr, Qt::CTRL + Qt::ALT + Qt::Key_S, _func, SLOT(krlink()), "new symlink");
     // Panero (D-024): the links left the right-click menu; File > Links has all three
-    action(i18n("New Hardlink..."), nullptr, 0, _func, SLOT(krlinkHard()), "new hardlink");
-    action(i18n("Redirect Link..."), nullptr, 0, _func, SLOT(redirectLink()), "redirect link");
+    action(i18n("New Hardlink…"), nullptr, 0, _func, SLOT(krlinkHard()), "new hardlink");
+    action(i18n("Redirect Link…"), nullptr, 0, _func, SLOT(redirectLink()), "redirect link");
     actTest = action(i18n("T&est Archive"), "archive-extract", Qt::ALT + Qt::SHIFT + Qt::Key_E, _func, SLOT(testArchive()), "test archives");
-    QAction *actAlternativeDelete = action(i18n("Alternative Delete"), "edit-delete", Qt::Key_Delete + Qt::CTRL, _func, SLOT(alternativeDeleteFiles()), "alternative delete");
+    QAction *actAlternativeDelete = action(i18n("Delete Permanently"), "edit-delete", Qt::Key_Delete + Qt::CTRL, _func, SLOT(alternativeDeleteFiles()), "alternative delete");
     // Panero (D-024): Shift+Del deletes permanently (after asking), as in the other file
     // managers - the right-click menu has no Delete entry any more; Ctrl+Del stays
     _mainWindow->actions()->setDefaultShortcuts(actAlternativeDelete,
         {QKeySequence(Qt::CTRL + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_Delete)});
 
     // navigation
-    actRoot = action(i18n("Root"), "folder-red", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");
+    actRoot = action(i18n("File System Root (/)"), "folder-red", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");
     actCdToOther = action(i18n("Go to Other Panel's Folder"), nullptr, Qt::CTRL + Qt::Key_Equal, _func, SLOT(cdToOtherPanel()), "cd to other panel");
     // Panero (D-024): the counterpart of Ctrl+= (as "Sync Panels", Alt+Shift+O)
     actSendToOther = action(i18n("Show This Folder in the Other Panel"), nullptr, Qt::CTRL + Qt::SHIFT + Qt::Key_Equal, _func,
@@ -150,8 +150,8 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
                                                       QKeySequence(Qt::CTRL + Qt::Key_Plus)));
     action(i18n("&Reload"), "view-refresh", Qt::CTRL + Qt::Key_R, _func, SLOT(reloadByUser()), "std_redisplay");
     actCancelRefresh = action(i18n("Cancel Refresh of View"), "dialog-cancel", 0, _gui, SLOT(cancelProgress()), "cancel refresh");
-    actFTPNewConnect = action(i18n("New Net &Connection..."), "network-connect", Qt::CTRL + Qt::Key_N, _func, SLOT(newFTPconnection()), "ftp new connection");
-    actFTPDisconnect = action(i18n("Disconnect &from Net"), "network-disconnect", Qt::SHIFT + Qt::CTRL + Qt::Key_D, _func, SLOT(FTPDisconnect()), "ftp disconnect");
+    actFTPNewConnect = action(i18n("&Connect to Server…"), "network-connect", Qt::CTRL + Qt::Key_N, _func, SLOT(newFTPconnection()), "ftp new connection");
+    actFTPDisconnect = action(i18n("&Disconnect"), "network-disconnect", Qt::SHIFT + Qt::CTRL + Qt::Key_D, _func, SLOT(FTPDisconnect()), "ftp disconnect");
     action(i18n("Sync Panels"), nullptr, Qt::ALT + Qt::SHIFT + Qt::Key_O, _func, SLOT(syncOtherPanel()), "sync panels");
     actJumpBack = action(i18n("Jump Back"), "go-jump", Qt::CTRL + Qt::Key_J, _gui, SLOT(jumpBack()), "jump_back");
     actSetJumpBack = action(i18n("Set Jump Back Point"), "go-jump-definition", Qt::CTRL + Qt::SHIFT + Qt::Key_J, _gui, SLOT(setJumpBack()), "set_jump_back");
@@ -174,9 +174,9 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
            this, SLOT(openRightMedia()), "right media");
 
     // quick search bar
-    action(i18n("Find in folder..."), nullptr, Qt::CTRL + Qt::Key_F, _gui, SLOT(showSearchBar()), "search bar");
-    action(i18n("Select in folder..."), nullptr, Qt::CTRL + Qt::SHIFT + Qt::Key_S, _gui, SLOT(showSearchBarSelection()), "search bar selection");
-    action(i18n("Filter in folder..."), nullptr, Qt::CTRL + Qt::Key_I, _gui, SLOT(showSearchBarFilter()), "search bar filter");
+    action(i18n("Find in This Folder…"), nullptr, Qt::CTRL + Qt::Key_F, _gui, SLOT(showSearchBar()), "search bar");
+    action(i18n("Mark in This Folder…"), nullptr, Qt::CTRL + Qt::SHIFT + Qt::Key_S, _gui, SLOT(showSearchBarSelection()), "search bar selection");
+    action(i18n("Filter This Folder…"), nullptr, Qt::CTRL + Qt::Key_I, _gui, SLOT(showSearchBarFilter()), "search bar filter");
 
     // and at last we can set the tool-tips
     actRoot->setToolTip(i18n("ROOT (/)"));

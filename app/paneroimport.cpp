@@ -102,6 +102,11 @@ bool importKrusaderSettings(const Paths &paths, QStringList *copied, QString *er
     KConfigGroup group(&imported, GROUP);
     group.writeEntry("Imported From Krusader", QDateTime::currentDateTime().toString(Qt::ISODate));
     group.writeEntry("Krusader Import Offered", true);
+    // Krusader shows hidden files unless told otherwise; Panero hides them by default
+    // (D-045 B10), so an import keeps Krusader's behaviour explicitly
+    KConfigGroup lookAndFeel(&imported, "Look&Feel");
+    if (!lookAndFeel.hasKey("Show Hidden"))
+        lookAndFeel.writeEntry("Show Hidden", true);
     imported.sync();
     return true;
 }
@@ -151,6 +156,11 @@ bool offerImportOnFirstRun(QWidget *parent)
     if (QFileInfo::exists(paths.paneroConfig) || !krusaderSettingsExist(paths))
         return false;
 
+    // Panero (D-045 B08): a new user decides on the welcome page (a checkbox there);
+    // automated runs without the welcome page still get this question
+    if (!parent && qEnvironmentVariableIsEmpty("PANERO_NO_FIRST_START_ASSISTANT"))
+        return false;
+
     const auto answer = KMessageBox::questionTwoActions(parent,
         i18n("<p>An existing Krusader configuration was found.</p>"
              "<p>Do you want Panero to start with a copy of your Krusader settings, "
@@ -170,6 +180,22 @@ bool offerImportOnFirstRun(QWidget *parent)
         KConfigGroup(&fresh, GROUP).writeEntry("Krusader Import Offered", true);
         fresh.sync();
     }
+    KSharedConfig::openConfig()->reparseConfiguration();
+    return ok;
+}
+
+bool canOfferOnWelcomePage()
+{
+    const Paths paths = defaultPaths();
+    return !QFileInfo::exists(paths.paneroConfig) && krusaderSettingsExist(paths);
+}
+
+bool importFromWelcomePage(QWidget *parent)
+{
+    const Paths paths = defaultPaths();
+    QString error;
+    const bool ok = importKrusaderSettings(paths, nullptr, &error);
+    reportResult(parent, ok, error);
     KSharedConfig::openConfig()->reparseConfiguration();
     return ok;
 }

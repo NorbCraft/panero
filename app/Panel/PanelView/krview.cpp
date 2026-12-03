@@ -397,8 +397,26 @@ QPixmap KrView::getIcon(FileItem *fileitem)
 {
     if(_previews) {
         QPixmap icon;
-        if(_previews->getPreview(fileitem, icon, _focused))
+        if(_previews->getPreview(fileitem, icon, _focused)) {
+#ifndef Q_OS_WIN
+            // Panero: thumbnails carry the cloud badge too (D-045); the decorated copy is cached
+            if (fileitem->getUrl().isLocalFile()) {
+                const PaneroOffline::State cloudState = PaneroOffline::instance()->state(
+                    fileitem->getUrl().toLocalFile(), qint64(fileitem->getSize()), fileitem->isDir());
+                if (cloudState != PaneroOffline::State::NotCloud) {
+                    const QString key = QStringLiteral("PREVIEW_CLOUD%1_%2").arg(int(cloudState)).arg(icon.cacheKey());
+                    QPixmap decorated;
+                    if (!QPixmapCache::find(key, &decorated)) {
+                        decorated = icon;
+                        PaneroOffline::decorate(decorated, cloudState);
+                        QPixmapCache::insert(key, decorated);
+                    }
+                    return decorated;
+                }
+            }
+#endif
             return icon;
+        }
     }
     return getIcon(fileitem, _focused, _fileIconSize);
 }
@@ -462,23 +480,30 @@ QString KrView::statistics()
     KIO::filesize_t size = calcSize();
     KIO::filesize_t selectedSize = calcSelectedSize();
     QString tmp;
+    // Panero (D-045 B13): the folder's total first, the marks after it:
+    // "11 items (4 files, 7 folders) · 19.6 KiB · 2 marked, 57 B"
     KConfigGroup grp(_config, "Look&Feel");
-    if(grp.readEntry("Show Size In Bytes", false)) {
-        tmp = i18nc("%1=number of selected items,%2=total number of items, \
-                    %3=filesize of selected items,%4=filesize in Bytes, \
-                    %5=filesize of all items in folder,%6=filesize in Bytes",
-                    "%1 out of %2, %3 (%4) out of %5 (%6)",
-                    numSelected(), _count, KIO::convertSize(selectedSize),
-                    KrPermHandler::parseSize(selectedSize),
-                    KIO::convertSize(size),
-                    KrPermHandler::parseSize(size));
-    } else {
-        tmp = i18nc("%1=number of selected items,%2=total number of items, \
-                    %3=filesize of selected items,%4=filesize of all items in folder",
-                    "%1 out of %2, %3 out of %4",
-                    numSelected(), _count, KIO::convertSize(selectedSize),
-                    KIO::convertSize(size));
-    }
+    const bool inBytes = grp.readEntry("Show Size In Bytes", false);
+    auto sizeText = [inBytes](KIO::filesize_t bytes) {
+        return inBytes ? i18nc("size (size in bytes)", "%1 (%2)", KIO::convertSize(bytes), KrPermHandler::parseSize(bytes))
+                       : KIO::convertSize(bytes);
+    };
+    const uint files = numFiles();
+    const uint dirs = numDirs();
+    if (_count == 0)
+        tmp = i18n("Empty folder");
+    else if (dirs == 0)
+        tmp = i18np("%1 file", "%1 files", files);
+    else if (files == 0)
+        tmp = i18np("%1 folder", "%1 folders", dirs);
+    else
+        tmp = i18nc("%1 = number of items, %2 = files, %3 = folders", "%1 items (%2, %3)", _count,
+                    i18np("%1 file", "%1 files", files), i18np("%1 folder", "%1 folders", dirs));
+    if (files > 0)
+        tmp += i18nc("separator in the status bar", " · ") + sizeText(size);
+    if (numSelected() > 0)
+        tmp += i18nc("separator in the status bar", " · ")
+            + i18nc("%1 = number of marked items, %2 = their size", "%1 marked, %2", numSelected(), sizeText(selectedSize));
 
     // notify if we're running a filtered view
     if (filter() != KrViewProperties::All)

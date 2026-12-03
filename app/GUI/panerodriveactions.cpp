@@ -158,7 +158,7 @@ int PaneroDriveActions::addTo(QMenu *menu, const QString &udi, const QString &mo
         const QString disks = QStandardPaths::findExecutable(QStringLiteral("gnome-disks"));
         const QString partitionManager = QStandardPaths::findExecutable(QStringLiteral("partitionmanager"));
         if (!disks.isEmpty() || !partitionManager.isEmpty()) {
-            menu->addAction(Icon(QStringLiteral("drive-harddisk")), i18n("Format or Edit in Disks..."), menu, [=]() {
+            menu->addAction(Icon(QStringLiteral("drive-harddisk")), i18n("Format or Edit in Disks…"), menu, [=]() {
                 if (!disks.isEmpty())
                     QProcess::startDetached(disks, {QStringLiteral("--block-device"), blockDevice});
                 else

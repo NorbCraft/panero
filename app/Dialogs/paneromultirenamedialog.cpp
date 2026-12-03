@@ -219,7 +219,7 @@ void PaneroMultiRenameDialog::buildUi()
     m_presets = new QComboBox(this);
     m_presets->setMinimumContentsLength(18);
     presetRow->addWidget(m_presets);
-    auto *savePreset = new QPushButton(Icon(QStringLiteral("document-save")), i18n("Save..."), this);
+    auto *savePreset = new QPushButton(Icon(QStringLiteral("document-save")), i18n("Save…"), this);
     m_deletePreset = new QPushButton(Icon(QStringLiteral("edit-delete")), i18n("Delete"), this);
     auto *reset = new QPushButton(Icon(QStringLiteral("edit-undo")), i18n("Reset"), this);
     reset->setToolTip(i18n("Back to [N] and [E], no search, no case change"));
@@ -520,8 +520,8 @@ void PaneroMultiRenameDialog::runNext()
         return;
     }
     const auto step = m_steps.at(m_next++);
-    m_status->setText(m_rollingBack ? i18n("Restoring the old names...")
-                                    : i18n("Renaming %1 of %2...", m_next, m_steps.size()));
+    m_status->setText(m_rollingBack ? i18n("Restoring the old names…")
+                                    : i18n("Renaming %1 of %2…", m_next, m_steps.size()));
     KIO::SimpleJob *job = KIO::rename(childUrl(m_folder, step.first), childUrl(m_folder, step.second), KIO::HideProgressInfo);
     m_job = job;
     connect(job, &KJob::result, this, [this, step](KJob *j) {

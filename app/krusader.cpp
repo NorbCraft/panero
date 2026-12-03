@@ -120,7 +120,7 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
 
     plzWait = new KrPleaseWaitHandler(this);
 
-    const bool runKonfig = versionControl();
+    versionControl(); // Panero: the first run no longer changes the start size (FS-1)
 
     QString message;
     switch (krConfig->accessMode()) {
@@ -222,8 +222,8 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
     {
         QAction *toggleNavigation = _navigationDock->toggleViewAction();
         toggleNavigation->setIcon(Icon(QStringLiteral("view-list-tree")));
-        toggleNavigation->setText(i18n("Folder &Tree and Pins"));
-        toggleNavigation->setToolTip(i18n("Show or hide the folder tree and pinned folders"));
+        toggleNavigation->setText(i18n("&Sidebar")); // Panero: one name (W-28)
+        toggleNavigation->setToolTip(i18n("Show or hide the sidebar: pinned folders, cloud drives and the folder tree"));
         actionCollection()->addAction(QStringLiteral("panero toggle navigation"), toggleNavigation);
         actionCollection()->addAction(QStringLiteral("panero sidebar button"),
                                       new PaneroSidebarButtonAction(toggleNavigation, this));
@@ -233,6 +233,7 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
         // Settings > Show Menubar; with the menu bar hidden, the menu button at the end
         // of the toolbar (KHamburgerMenu) offers the same menus
         KToggleAction *showMenubar = KStandardAction::showMenubar(nullptr, nullptr, actionCollection());
+        showMenubar->setText(i18n("Show &Menu Bar")); // Panero: W-40
         // Ctrl+M is Multi-Rename (D-019), not Show Menubar
         actionCollection()->setDefaultShortcuts(showMenubar, {});
         connect(showMenubar, &QAction::toggled, this, [this](bool on) { menuBar()->setVisible(on); });
@@ -245,7 +246,7 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
         // text colour (Zorin draws application-menu as a gear), else Breeze's
         // with the Panero Line icons the theme itself has the line icons
         auto lineIcons = []() {
-            return KConfigGroup(krConfig, "Panero Appearance").readEntry("Icon Set", QString()) == QLatin1String("line");
+            return KConfigGroup(krConfig, "Panero Appearance").readEntry("Icon Set", QStringLiteral("line")) == QLatin1String("line");
         };
         auto menuIcon = [menuButton, lineIcons]() {
             if (lineIcons()) {
@@ -396,12 +397,9 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
         viewerModuleGrp.writeEntry("FirstRun", false);
     }
 
-#ifdef Q_OS_WIN
-    // Windows: also on the first run (upstream skipped it and the window opened small)
+    // Panero: also on the first run (upstream skipped it, so the window opened at Qt's
+    // default size, about 840x600, where the Name column collapses; FS-1, D-045)
     {
-#else
-    if (!runKonfig) {
-#endif
         KConfigGroup cfg(krConfig, "Private");
         move(cfg.readEntry("Start Position", _StartPosition));
         resize(cfg.readEntry("Start Size", _StartSize));

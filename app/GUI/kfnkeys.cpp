@@ -86,8 +86,10 @@ PaneroFnButton::PaneroFnButton(QAction *action, const QString &word, const QStri
         setEnabled(action->isEnabled());
         connect(this, &QAbstractButton::clicked, action, &QAction::trigger);
         connect(action, &QAction::changed, this, [this]() {
-            if (m_action)
+            if (m_action) {
                 setEnabled(m_action->isEnabled());
+                setToolTip(m_action->toolTip()); // Panero: F5/F6 name the destination (UX-16)
+            }
             update();
         });
     }
@@ -237,16 +239,26 @@ void KFnKeys::setOnePanel(bool onePanel)
     rebuild();
 }
 
+void KFnKeys::setTrashAvailable(bool available)
+{
+    if (m_trashAvailable == available)
+        return;
+    m_trashAvailable = available;
+    rebuild();
+}
+
 void KFnKeys::rebuild()
 {
     qDeleteAll(m_buttons);
     m_buttons.clear();
 
     ListPanelActions *a = mainWindow->listPanelActions();
-    const bool toTrash = KConfigGroup(krConfig, "General").readEntry("Move To Trash", _MoveToTrash);
+    const bool toTrash = m_trashAvailable && KConfigGroup(krConfig, "General").readEntry("Move To Trash", _MoveToTrash);
     const QString trashWord = toTrash ? PANERO_TEXT(i18nc("function key", "Trash"), i18nc("function key", "Recycle Bin"))
                                       : i18nc("function key", "Delete");
     const QString trashIcon = toTrash ? QStringLiteral("user-trash") : QStringLiteral("edit-delete");
+    // Panero (W-15): the menus name what F8 and Shift+Del do here
+    a->actDeleteF8->setText(toTrash ? PANERO_TEXT(i18n("Move to Trash"), i18n("Move to Recycle Bin")) : i18n("Delete Permanently"));
 
     if (!m_onePanel) {
         // two panels (D-024, option B): F2-F9; no Quit (the window's close button, F10 still quits)

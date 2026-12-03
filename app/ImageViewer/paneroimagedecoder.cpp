@@ -215,7 +215,9 @@ void PaneroImageDecoder::show(const QString &path, const QSize &bounds, const QS
     m_visible.append({path, bounds, allowSlowRead, page});
     if (!bounds.isEmpty() && page == 0) {
         for (const QString &neighbour : {next, previous}) {
-            const Request request{neighbour, bounds, false, 0};
+            // Panero (D-045): the next photo is fetched ahead also from cloud and network
+            // folders when the shown one may be read; the previous one only when it is cheap
+            const Request request{neighbour, bounds, allowSlowRead && neighbour == next, 0};
             if (!neighbour.isEmpty() && neighbour != path && !m_visible.contains(request))
                 m_visible.append(request);
         }

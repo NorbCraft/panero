@@ -12,7 +12,8 @@
 #  3. one-panel mode: Ctrl+Alt+O hides the second panel, Quick View shows beside
 #     the files, F5 asks for a folder and copies there, the mode is remembered
 #  4. the Sort button in the thumbnail view sorts by size, descending
-#  5. Delete then Enter moves an image to the isolated Trash in both file views
+#  5. Delete moves an image to the isolated Trash in both file views without a
+#     question (D-045 B15); Shift+Delete asks "Delete Permanently" and Esc keeps it
 # Uses PANERO_UI_TRACE (the app prints what it shows) and screenshots
 # (build/panel-shots, light and dark). Uses the staged build (build/stage).
 #
@@ -91,30 +92,43 @@ entries() { lastline "menu $1" | sed 's/^.*ui: menu [a-z]*: //' | tr '|' '\n'; }
 has() { entries "$1" | grep -qx -- "$2"; }
 hasnt() { ! lastline "menu $1" | tr '|' '\n' | grep -q -- "$2"; }
 trash_with_enter() {
-  local view="$1" name="zz trash $1.jpg" warning
+  # Panero (D-045 B15): moving to the Trash asks nothing; Ctrl+Z brings the file back
+  local view="$1" name="zz trash $1.jpg" warning=""
   cp "$DATA/L/photo.jpg" "$DATA/L/$name" || return 1
   k ctrl+r
   k End
   xdotool key Delete
-  for _ in $(seq 1 20); do
-    warning=$(xdotool search --onlyvisible --name '^Warning$' | head -1)
-    [ -n "$warning" ] && break
-    sleep 0.2
-  done
-  [ -n "$warning" ] || return 1
-  "$ROOT/dev/scripts/xfocus-top.sh" Warning
-  shot "trash-confirm-$view"
-  k Return
   local trashed="$XDG_DATA_HOME/Trash/files/$name"
   for _ in $(seq 1 20); do
+    warning=$(xdotool search --onlyvisible --name '^Warning$' 2>/dev/null | head -1)
+    [ -n "$warning" ] && return 1
     if [ ! -e "$DATA/L/$name" ] && cmp -s "$DATA/L/photo.jpg" "$trashed"; then
-      "$ROOT/dev/scripts/xfocus-top.sh"
       shot "trash-after-$view"
       return 0
     fi
     sleep 0.2
   done
   return 1
+}
+permanent_delete_asks() {
+  # Shift+Delete names the permanent deletion; Esc (Cancel is the default) keeps the file
+  local name="zz keep.jpg" dialog=""
+  cp "$DATA/L/photo.jpg" "$DATA/L/$name" || return 1
+  k ctrl+r
+  k End
+  xdotool key shift+Delete
+  for _ in $(seq 1 20); do
+    dialog=$(xdotool search --onlyvisible --name '^Delete Permanently' 2>/dev/null | head -1)
+    [ -n "$dialog" ] && break
+    sleep 0.2
+  done
+  [ -n "$dialog" ] || return 1
+  "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"
+  shot "delete-permanently"
+  k Escape
+  sleep 0.5
+  "$ROOT/dev/scripts/xfocus-top.sh"
+  test -e "$DATA/L/$name" && rm -f "$DATA/L/$name" && k ctrl+r
 }
 
 run_theme() { # light|dark, full checks?
@@ -144,11 +158,11 @@ run_theme() { # light|dark, full checks?
     check "file menu: Copy to Other Panel" has file "Copy to Other Panel"
     check "file menu: Move to Other Panel" has file "Move to Other Panel"
     check "file menu: Rename" has file "Rename"
-    check "file menu: Compress..." has file "Compress..."
+    check "file menu: Compress…" has file "Compress…"
     check "file menu: Move to Trash" has file "Move to Trash"
     check "file menu: Copy Path" has file "Copy Path"
     check "file menu: Open Terminal Here" has file "Open Terminal Here"
-    check "file menu: Properties..." has file "Properties..."
+    check "file menu: Properties…" has file "Properties…"
     check "file menu: no Extract Here for a text file" hasnt file "Extract Here"
     menu Home Down Down Down; k Escape
     check "archive menu: Extract Here" has file "Extract Here"
@@ -166,9 +180,9 @@ run_theme() { # light|dark, full checks?
   shot "$theme-03-menu-background"; k Escape
   if [ "$full" = yes ]; then
     lastline "menu background" >> "$LOG"
-    check "background menu: New Folder..." has background "New Folder..."
-    check "background menu: New Text File..." has background "New Text File..."
-    check "background menu: Paste" has background "Paste from Clipboard"
+    check "background menu: New Folder…" has background "New Folder…"
+    check "background menu: New Text File…" has background "New Text File…"
+    check "background menu: Paste" has background "Paste"
     check "background menu: Show Hidden Files" bash -c "grep 'ui: menu background' '$RUNLOG' | tail -1 | grep -Eq 'Show Hidden Files \((on|off)\)'"
     check "background menu: Sort By submenu" bash -c "grep 'ui: menu background' '$RUNLOG' | tail -1 | grep -q 'Sort By >\[Name (on),Extension (off),Size (off),Modified (off),Date Taken (off),Type (off),---,Ascending (on),Descending (off),---,Folders First (on)\]'"
   fi
@@ -178,11 +192,12 @@ run_theme() { # light|dark, full checks?
   # ---- Sort button in the thumbnail view
   if [ "$full" = yes ]; then
     xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
-    check "Details: Delete then Enter moves the image to Trash" trash_with_enter Details
+    check "Details: Delete moves the image to Trash without a question" trash_with_enter Details
+    check "Details: Shift+Delete asks Delete Permanently, Esc keeps the file" permanent_delete_asks
   fi
   k alt+shift+t; sleep 2
   if [ "$full" = yes ]; then
-    check "Thumbnails: Delete then Enter moves the image to Trash" trash_with_enter Thumbnails
+    check "Thumbnails: Delete moves the image to Trash without a question" trash_with_enter Thumbnails
   fi
   local pos; pos=$(lastline "sort-button left" | awk '{print $4, $5}')
   echo "sort button: $pos" >> "$LOG"
@@ -228,7 +243,7 @@ run_theme() { # light|dark, full checks?
   shot "$theme-07-one-panel"
   if [ "$full" = yes ]; then
     menu Home Down Down; k Escape
-    check "one panel: menu offers Copy to Folder..." has file "Copy to Folder..."
+    check "one panel: menu offers Copy to Folder…" has file "Copy to Folder…"
     k Tab; sleep 0.5
     check "one panel: Tab does not show the hidden panel" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=0'"
   fi
@@ -283,10 +298,10 @@ rm -f "$DEVHOME/config/panerorc"
 : > "$RUNLOG"
 XDG_CURRENT_DESKTOP=GNOME dbus-run-session -- "$STAGE/usr/bin/panero" --left="$DATA/L" --right="$DATA/R" >>"$RUNLOG" 2>&1 & APID=$!
 sleep 6; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.5
-k alt+n; k alt+n; sleep 0.5
+# D-045: the welcome page; the first card (two panels) has the focus, Space chooses it
 shot "light-11-first-start-panels"
-k alt+n; k alt+n; k Return; sleep 5   # Start Panero (two panels chosen by default)
-check "first start: two panels by default" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=1'"
+k space; k Return; sleep 5   # Start Panero with two panels
+check "first start: the Two panels card gives two panels" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=1'"
 stop
 
 echo "RESULT: $PASS passed, $FAIL failed (log $LOG, screenshots $SHOTS)" | tee -a "$LOG"

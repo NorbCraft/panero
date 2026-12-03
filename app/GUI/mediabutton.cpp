@@ -15,13 +15,16 @@
 #include "../krglobal.h"
 #include "../icon.h"
 #include "panerodriveactions.h"
+#include "../Panel/panerodrivebar.h"
 #ifdef Q_OS_WIN
 #include "../Panel/panerowinshell.h"
 #include "../Panel/panerowinshellmenu.h"
+#include <QPointer>
 #include <QTimer>
 #endif
 
 static const QString windowsDrivePrefix = QStringLiteral("windrive:");
+static const QString phonePrefix = QStringLiteral("panerophone:"); // Panero: phones (D-045)
 #include "../MountMan/kmountman.h"
 
 // QtCore
@@ -219,6 +222,15 @@ void MediaButton::createMediaList()
         }
     }
 
+    // Panero (D-045): phones (MTP, iPhones' photos) from Panero's drive list
+    for (const PaneroDrive &drive : PaneroDrives::instance()->drives()) {
+        if (drive.kind != PaneroDrive::Phone)
+            continue;
+        QAction *act = popupMenu->addAction(drive.icon, drive.label);
+        act->setToolTip(drive.toolTip);
+        act->setData(QVariant(phonePrefix + drive.id));
+    }
+
     mountCheckerTimer.setSingleShot(true);
     mountCheckerTimer.start(1000);
 }
@@ -330,6 +342,19 @@ void MediaButton::slotPopupActivated(QAction *action)
         QString udi = action->data().toString();
         if (udi.startsWith(windowsDrivePrefix)) {
             emit openUrl(QUrl::fromLocalFile(udi.mid(windowsDrivePrefix.length())));
+            return;
+        }
+        if (udi.startsWith(phonePrefix)) {
+            const QString id = udi.mid(phonePrefix.length());
+            for (const PaneroDrive &drive : PaneroDrives::instance()->drives()) {
+                if (drive.kind == PaneroDrive::Phone && drive.id == id) {
+                    QPointer<MediaButton> self(this);
+                    PaneroDrives::resolvePhone(drive, this, [self](const QUrl &url) {
+                        if (self && url.isValid())
+                            emit self->openUrl(url);
+                    });
+                }
+            }
             return;
         }
         if (!udi.isEmpty()) {

@@ -751,7 +751,7 @@ bool PaneroOffline::unpin(QWidget *parent, const QString &remote, const QString 
         return false;
     QString error;
     // upload local changes first
-    QProgressDialog progress(i18n("Uploading changes of the local copy..."), QString(), 0, 0, parent);
+    QProgressDialog progress(i18n("Uploading changes of the local copy…"), QString(), 0, 0, parent);
     progress.setWindowModality(Qt::WindowModal);
     progress.setMinimumDuration(300);
     progress.setCancelButton(nullptr);
@@ -762,7 +762,7 @@ bool PaneroOffline::unpin(QWidget *parent, const QString &remote, const QString 
     if (!synced) {
         const auto answer = KMessageBox::warningTwoActions(
             parent,
-            i18n("<p>The local copy could not be synchronised:</p><p>%1</p><p>Changes made on this device may not be in the cloud "
+            i18n("<p>The local copy could not be synchronized:</p><p>%1</p><p>Changes made on this device may not be in the cloud "
                  "yet. Delete the local copy anyway?</p>",
                  error.toHtmlEscaped()),
             i18n("Free Up Space"), KGuiItem(i18n("Delete Anyway"), QStringLiteral("edit-delete")), KStandardGuiItem::cancel());
@@ -912,7 +912,7 @@ void PaneroOffline::startNext()
         if (root.isEmpty() || !mirrorBelongsTo(m_current.remote) || (canonical != root && !canonical.startsWith(root + QLatin1Char('/')))) {
             PinStatus &st = m_status[key(m_current.remote, m_current.pin)];
             st.syncing = false;
-            st.error = i18n("The local copy is not where Panero expects it; it was not synchronised.");
+            st.error = i18n("The local copy is not where Panero expects it; it was not synchronized.");
             emit changed(m_current.remote);
             QTimer::singleShot(0, this, &PaneroOffline::startNext);
             return;

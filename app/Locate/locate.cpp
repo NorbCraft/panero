@@ -675,7 +675,7 @@ void LocateDlg::updateButtons(bool locateIsRunning)
             feedStopButton->setIcon(Icon(QStringLiteral("process-stop")));
         } else {
             feedStopButton->setEnabled(true);
-            feedStopButton->setText(i18n("Feed to listbox"));
+            feedStopButton->setText(i18n("Show in Panel"));
             feedStopButton->setIcon(Icon(QStringLiteral("list-add")));
         }
     }

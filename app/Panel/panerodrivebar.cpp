@@ -33,6 +33,10 @@
 
 #include <memory>
 
+#ifndef Q_OS_WIN
+#include <unistd.h>
+#endif
+
 #include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
 #include <KCoreAddons/KFormat>
@@ -45,6 +49,7 @@
 #include <Solid/DeviceNotifier>
 #include <Solid/OpticalDisc>
 #include <Solid/OpticalDrive>
+#include <Solid/PortableMediaPlayer>
 #include <Solid/StorageAccess>
 #include <Solid/StorageDrive>
 #include <Solid/StorageVolume>
@@ -364,6 +369,33 @@ void PaneroDrives::refresh()
     });
     drives << volumes;
 
+    // Phones (D-045): Android over MTP and iPhones' photos over AFC, as udev reports them
+    // (libmtp's rules, usbmuxd); where the files are is decided when one is opened
+    for (const Solid::Device &dev : Solid::Device::listFromType(Solid::DeviceInterface::PortableMediaPlayer)) {
+        const auto *player = dev.as<Solid::PortableMediaPlayer>();
+        if (!player)
+            continue;
+        const QStringList protocols = player->supportedProtocols();
+        const QString protocol = protocols.contains(QLatin1String("mtp")) ? QStringLiteral("mtp")
+                                 : protocols.contains(QLatin1String("afc")) ? QStringLiteral("afc") : QString();
+        if (protocol.isEmpty())
+            continue;
+        PaneroDrive d;
+        d.kind = PaneroDrive::Phone;
+        d.udi = dev.udi();
+        d.protocol = protocol;
+        d.serial = player->driverHandle(protocol).toString();
+        d.id = QStringLiteral("phone:") + (d.serial.isEmpty() ? dev.udi() : d.serial);
+        d.label = !dev.product().isEmpty() ? dev.product() : dev.description();
+        d.icon = Icon(protocol == QLatin1String("afc") ? QStringLiteral("phone-apple-iphone") : QStringLiteral("smartphone"),
+                      Icon(QStringLiteral("phone")));
+        d.removable = true;
+        d.toolTip = protocol == QLatin1String("afc")
+            ? i18n("%1\niPhone or iPad: photos and videos (unlock it and choose Trust)", d.label)
+            : i18n("%1\nPhone: unlock it and choose \"File transfer\" on the phone", d.label);
+        drives << d;
+    }
+
     // other local mounts (no udisks device, e.g. from fstab) and network shares
     QList<PaneroDrive> network;
     for (auto it = mounts.constBegin(); it != mounts.constEnd(); ++it) {
@@ -426,6 +458,38 @@ void PaneroDrives::refresh()
     m_drives = drives;
     if (!same)
         emit changed();
+}
+
+void PaneroDrives::resolvePhone(const PaneroDrive &phone, QObject *context, const std::function<void(const QUrl &)> &done)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(phone)
+    Q_UNUSED(context)
+    done(QUrl()); // phones are not detected on Windows (Explorer shows them)
+#else
+    auto *watcher = new QFutureWatcher<QUrl>(context);
+    QObject::connect(watcher, &QFutureWatcher<QUrl>::finished, context, [watcher, done]() {
+        watcher->deleteLater();
+        done(watcher->result());
+    });
+    const QString protocol = phone.protocol;
+    const QString serial = phone.serial;
+    const QString label = phone.label;
+    watcher->setFuture(QtConcurrent::run([protocol, serial, label]() {
+        // gvfs names its mounts "mtp:host=<vendor>_<model>_<serial>" or "afc:host=<udid>"; its
+        // FUSE root lists them from gvfsd-fuse's memory (a user action, in a worker thread)
+        const QDir gvfs(QStringLiteral("/run/user/%1/gvfs").arg(getuid()));
+        const QStringList mounts = gvfs.entryList({protocol + QStringLiteral(":host=*")}, QDir::Dirs | QDir::NoDotAndDotDot);
+        for (const QString &name : mounts) {
+            if (mounts.size() == 1 || (!serial.isEmpty() && name.contains(serial)))
+                return QUrl::fromLocalFile(gvfs.absoluteFilePath(name));
+        }
+        // KIO's workers (kio-extras): mtp:/<device> and afc:/
+        if (protocol == QLatin1String("mtp"))
+            return QUrl(QStringLiteral("mtp:/") + label + QLatin1Char('/'));
+        return QUrl(QStringLiteral("afc:/"));
+    }));
+#endif
 }
 
 // ---- PaneroDriveBar ----------------------------------------------------------
@@ -619,6 +683,14 @@ void PaneroDriveBar::open(const PaneroDrive &drive)
         return;
     }
 #endif
+    if (drive.kind == PaneroDrive::Phone) {
+        QPointer<ListPanel> panel = m_panel;
+        PaneroDrives::resolvePhone(drive, this, [panel](const QUrl &url) {
+            if (panel && url.isValid())
+                panel->func->openUrl(url);
+        });
+        return;
+    }
     if (drive.url.isValid()) {
         m_panel->func->openUrl(drive.url);
         return;
@@ -784,7 +856,7 @@ void PaneroDriveBar::showNetworkMenu(QToolButton *button)
     }
     if (!menu.isEmpty())
         menu.addSeparator();
-    menu.addAction(Icon(QStringLiteral("network-connect")), i18n("Open Network Path..."), this, [this]() {
+    menu.addAction(Icon(QStringLiteral("network-connect")), i18n("Open Network Path…"), this, [this]() {
         bool ok = false;
         const QString path = QInputDialog::getText(this, i18n("Open Network Path"), i18n("Network path, for example \\\\server\\share:"),
                                                    QLineEdit::Normal, QStringLiteral("\\\\"), &ok).trimmed();

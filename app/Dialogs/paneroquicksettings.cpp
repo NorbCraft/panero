@@ -11,6 +11,7 @@
 #include "../krglobal.h"
 #include "../krslots.h"
 #include "../krusader.h"
+#include "../paneroonepanel.h"
 
 #include <QApplication>
 #include <QButtonGroup>
@@ -167,6 +168,34 @@ PaneroQuickSettings::PaneroQuickSettings(QWidget *window)
         PaneroSettings::applyLive();
     });
 
+    // ---- the way of working, as on the welcome page (D-045 B08): layout and mouse together
+    auto *work = new QComboBox(this);
+    work->addItem(i18n("Two panels"), QStringLiteral("two"));
+    work->addItem(i18n("Two panels, commander"), QStringLiteral("commander"));
+    work->addItem(i18n("One panel"), QStringLiteral("one"));
+    work->setToolTip(i18n("Two panels: click selects, right-click opens the menu. Commander: right-click marks, "
+                          "hold it for the menu. One panel: like Files or Explorer."));
+    const bool classicMouse = PaneroSettings::mouseSelection() == QLatin1String("0");
+    const bool onePanel = PaneroOnePanel::saved();
+    if (onePanel && !classicMouse) {
+        work->addItem(i18n("Custom"), QString()); // set in Settings (Mouse & Keys, one panel)
+        work->setCurrentIndex(3);
+    } else {
+        work->setCurrentIndex(onePanel ? 2 : (classicMouse ? 0 : 1));
+    }
+    m_form->insertRow(0, i18n("Work with:"), work);
+    connect(work, QOverload<int>::of(&QComboBox::activated), this, [work]() {
+        const QString choice = work->currentData().toString();
+        if (choice.isEmpty())
+            return;
+        const QString before = PaneroSettings::mouseSelection();
+        PaneroSettings::setMouseSelection(choice == QLatin1String("commander") ? QStringLiteral("5") : QStringLiteral("0"));
+        PaneroOnePanel::apply(choice == QLatin1String("one"));
+        krConfig->sync();
+        if (PaneroSettings::mouseSelection() != before)
+            PaneroSettings::recreatePanels();
+    });
+
 #ifdef Q_OS_WIN
     // Windows: Explorer's right-click menu (Panero's items on top) or Panero's own
     auto *rightClick = new QComboBox(this);
@@ -199,7 +228,7 @@ PaneroQuickSettings::PaneroQuickSettings(QWidget *window)
     line->setFrameShape(QFrame::HLine);
     line->setFrameShadow(QFrame::Sunken);
     m_layout->addWidget(line);
-    auto *all = new QPushButton(QIcon::fromTheme(QStringLiteral("configure")), i18n("&All Settings..."), this);
+    auto *all = new QPushButton(QIcon::fromTheme(QStringLiteral("configure")), i18n("&All Settings…"), this);
     all->setFlat(true);
     all->setToolTip(i18n("The Settings window (Ctrl+,)"));
     all->setStyleSheet(QStringLiteral("text-align: left; padding: 4px;"));

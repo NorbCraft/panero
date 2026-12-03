@@ -4,7 +4,7 @@
      NOTE: Always update the version in the gui tag below if you make changes to the menu bar and its actions!
            This will trigger an update of the ~/.local/share/kxmlgui5/krusader/krusaderui.rc file next time
            user opens the application: the menu bar will be replaced with the new version, toolbars updated.  -->
-<gui version="38" name="panero" >
+<gui version="39" name="panero" >
  <MenuBar>
   <Menu name="file" >
    <text>&amp;File</text>
@@ -52,7 +52,7 @@
    <Separator/>
    <Action name="compare dirs" />
    <Menu name="compare setup">
-     <text>Compare Se&amp;tup</text>
+     <text>Mark Differences &amp;By</text>
      <Action name="select_newer_and_single" />
      <Action name="select_single" />
      <Action name="select_newer" />
@@ -145,7 +145,7 @@
    <Action name="toggle terminal emulator" />
    <Action name="toggle command line" />
    <Menu name="command_execution_mode" >
-    <text>Command Execution &amp;Mode Setup</text>
+    <text>&amp;Run Commands In</text>
     <Action name="exec_start_and_forget" />
     <Action name="exec_collect_separate" />
     <Action name="exec_collect_together" />
@@ -207,15 +207,12 @@
   <text>Main Toolbar</text>
   <Action name="panero sidebar button" />
   <Separator name="separator_nav" />
-  <Action name="go_up" />
   <Action name="go_back" />
   <Action name="go_forward" />
+  <Action name="go_up" />
   <Action name="go_home" />
   <Action name="std_redisplay" />
   <Separator name="separator_0" />
-  <Action name="compare" />
-  <Action name="pack" />
-  <Action name="unpack" />
   <Action name="find" />
   <Separator name="separator_1" />
   <Action name="panero trash menu" />

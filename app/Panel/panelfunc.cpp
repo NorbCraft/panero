@@ -706,11 +706,11 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
     if (move) {
         operationText = fileNames.count() == 1
                             ? i18n("Move %1 to:", fileNames.first())
-                            : i18np("Move %1 file to:", "Move %1 files to:", fileNames.count());
+                            : i18np("Move %1 item to:", "Move %1 items to:", fileNames.count());
     } else {
         operationText = fileNames.count() == 1
                             ? i18n("Copy %1 to:", fileNames.first())
-                            : i18np("Copy %1 file to:", "Copy %1 files to:", fileNames.count());
+                            : i18np("Copy %1 item to:", "Copy %1 items to:", fileNames.count());
     }
 
     // Panero (D-024): one-panel mode has no other panel to copy to: ask for the folder
@@ -751,7 +751,7 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
     if (showDialog) {
         // ask the user for the copy/move dest
         const KChooseDir::ChooseResult result =
-            KChooseDir::getCopyDir(operationText, destination, panel->virtualPath());
+            KChooseDir::getCopyDir(operationText, destination, panel->virtualPath(), move);
         destination = result.url;
         if (destination.isEmpty())
             return ; // the user canceled
@@ -833,7 +833,7 @@ void ListPanelFunc::mkdir()
     QVBoxLayout layout;
     dialog.setLayout(&layout);
 
-    QLabel comboBoxLabel(i18n("Folder's name:"));
+    QLabel comboBoxLabel(i18n("New folder name:")); // Panero: W-60
     layout.addWidget(&comboBoxLabel);
 
     KrHistoryComboBox comboBox(&dialog);
@@ -842,6 +842,7 @@ void ListPanelFunc::mkdir()
     layout.addWidget(&comboBox);
 
     QDialogButtonBox buttonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel, &dialog);
+    buttonBox.button(QDialogButtonBox::Ok)->setText(i18n("Create")); // Panero: the button says what it does (W-60)
     layout.addWidget(&buttonBox);
 
     layout.setSizeConstraint(QLayout::SetFixedSize);
@@ -874,13 +875,9 @@ void ListPanelFunc::mkdir()
     comboBox.setHistoryItems(list);
     // ------------------------------------------------------------------------
 
-    // the suggested name is the complete name for the folders,
-    // while filenames are suggested without their extension
-    QString suggestedName = panel->getCurrentName();
-    if (!suggestedName.isEmpty() && !files()->getFileItem(suggestedName)->isDir())
-        suggestedName = QFileInfo(suggestedName).completeBaseName();
-
-    comboBox.setEditText(suggestedName);
+    // Panero (UX-5, W-60): an empty name; Krusader suggested the name of the file under the
+    // cursor, which surprised people. Earlier names stay in the drop-down.
+    comboBox.setEditText(QString());
     comboBox.lineEdit()->selectAll();
 
     // ask the name of the new folder
@@ -950,12 +947,15 @@ void ListPanelFunc::deleteFiles(bool moveToTrash)
         return;
 
     // move to trash: only if possible
-    moveToTrash = moveToTrash && files()->canMoveToTrash(fileNames);
+    // Panero: where the Trash is not available (servers, archives) the user is always told that
+    // the files are deleted permanently, whatever the confirmation settings (RL-1, D-045 B16)
+    const bool trashUnavailable = moveToTrash && !files()->canMoveToTrash(fileNames);
+    moveToTrash = moveToTrash && !trashUnavailable;
 
     // now ask the user if he/she is sure:
 
     const QList<QUrl> confirmedUrls = confirmDeletion(
-        files()->getUrls(fileNames), moveToTrash, isVFS, false);
+        files()->getUrls(fileNames), moveToTrash, isVFS, false, trashUnavailable);
 
     if (confirmedUrls.isEmpty())
         return; // nothing to delete
@@ -985,7 +985,8 @@ static bool confirmMoveToTrash(QWidget *parent, const QString &text, const QStri
 bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QString &name, bool moveToTrash)
 {
     if (moveToTrash) {
-        return !KConfigGroup(krConfig, "Advanced").readEntry("Confirm Delete", _ConfirmDelete)
+        // Panero: Ctrl+Z restores a trashed photo; the question is off by default (D-045 B15)
+        return !KConfigGroup(krConfig, "Advanced").readEntry("Confirm Trash", _ConfirmTrash)
             || confirmMoveToTrash(parent, PANERO_TEXT(i18n("Move this photo to the Trash?"),
                                                        i18n("Move this photo to the Recycle Bin?")), {name});
     }
@@ -997,7 +998,7 @@ bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QString &name, b
 }
 
 QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToTrash,
-                                           bool virtualFS, bool showPath)
+                                           bool virtualFS, bool showPath, bool trashUnavailable)
 {
     QStringList files;
     for (const QUrl& fileUrl : urls) {
@@ -1005,39 +1006,52 @@ QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToT
     }
 
     const KConfigGroup advancedGroup(krConfig, "Advanced");
-    if (advancedGroup.readEntry("Confirm Delete", _ConfirmDelete)) {
-        QString s; // text
-        KGuiItem b; // continue button
-
+    // Panero (D-045 B15, B16): moving to the Trash can be undone and asks only when "Confirm Trash"
+    // is on; permanent deletion says that it is permanent; where the Trash was asked for but is not
+    // available, the question always comes
+    const bool ask = moveToTrash ? advancedGroup.readEntry("Confirm Trash", _ConfirmTrash)
+                                 : (trashUnavailable || advancedGroup.readEntry("Confirm Delete", _ConfirmDelete));
+    if (ask) {
+        bool confirmed;
         if (moveToTrash) {
-            s = PANERO_TEXT(i18np("Do you really want to move this item to the trash?",
-                                  "Do you really want to move these %1 items to the trash?", files.count()),
-                            i18np("Do you really want to move this item to the Recycle Bin?",
-                                  "Do you really want to move these %1 items to the Recycle Bin?", files.count()));
-        } else if (virtualFS) {
-            s = i18np("<qt>Do you really want to delete this item <b>physically</b> (not just "
-                      "removing it from the virtual items)?</qt>",
-                      "<qt>Do you really want to delete these %1 items <b>physically</b> (not just "
-                      "removing them from the virtual items)?</qt>",
-                      files.count());
-            b = KStandardGuiItem::del();
+            const QString s = PANERO_TEXT(i18np("Move this item to the Trash?", "Move these %1 items to the Trash?", files.count()),
+                                          i18np("Move this item to the Recycle Bin?", "Move these %1 items to the Recycle Bin?", files.count()));
+            confirmed = confirmMoveToTrash(krMainWindow, s, files);
         } else {
-            s = i18np("Do you really want to delete this item?",
-                      "Do you really want to delete these %1 items?", files.count());
-            b = KStandardGuiItem::del();
+            QString s;
+            if (trashUnavailable) {
+                s = PANERO_TEXT(i18np("<qt>The Trash is not available here (a server or an archive).<br>"
+                                      "Delete this item <b>permanently</b>? This cannot be undone.</qt>",
+                                      "<qt>The Trash is not available here (a server or an archive).<br>"
+                                      "Delete these %1 items <b>permanently</b>? This cannot be undone.</qt>", files.count()),
+                                i18np("<qt>The Recycle Bin is not available here (a server or an archive).<br>"
+                                      "Delete this item <b>permanently</b>? This cannot be undone.</qt>",
+                                      "<qt>The Recycle Bin is not available here (a server or an archive).<br>"
+                                      "Delete these %1 items <b>permanently</b>? This cannot be undone.</qt>", files.count()));
+            } else if (virtualFS) {
+                s = i18np("<qt>Delete this file <b>permanently</b> from the disk, not only from these results? "
+                          "This cannot be undone.</qt>",
+                          "<qt>Delete these %1 files <b>permanently</b> from the disk, not only from these results? "
+                          "This cannot be undone.</qt>", files.count());
+            } else {
+                s = i18np("<qt>Delete this item <b>permanently</b>? This cannot be undone.</qt>",
+                          "<qt>Delete these %1 items <b>permanently</b>? This cannot be undone.</qt>", files.count());
+            }
+            const KGuiItem deleteItem(i18n("&Delete Permanently"), QStringLiteral("edit-delete"));
+            // the default button is Cancel (KMessageBox::Dangerous)
+            confirmed = KMessageBox::warningContinueCancelList(krMainWindow, s, files, i18n("Delete Permanently"), deleteItem,
+                                                               KStandardGuiItem::cancel(), QString(),
+                                                               KMessageBox::Notify | KMessageBox::Dangerous)
+                == KMessageBox::Continue;
         }
-
-        const bool confirmed = moveToTrash
-            ? confirmMoveToTrash(krMainWindow, s, files)
-            : KMessageBox::warningContinueCancelList(krMainWindow, s, files, i18n("Warning"),
-                                                     b) == KMessageBox::Continue;
         if (!confirmed) {
             return QList<QUrl>();
         }
     }
 
     // we want to warn the user about non-empty dir
-    const bool emptyDirVerify = advancedGroup.readEntry("Confirm Unempty Dir", _ConfirmUnemptyDir);
+    // Panero: only for permanent deletion; a trashed folder comes back with Undo (D-045 B15)
+    const bool emptyDirVerify = !moveToTrash && advancedGroup.readEntry("Confirm Unempty Dir", _ConfirmUnemptyDir);
 
     QList<QUrl> urlsMarkedForDeletion;
     if (emptyDirVerify) {

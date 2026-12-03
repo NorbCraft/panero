@@ -43,7 +43,7 @@ private:
 namespace PaneroToolBar
 {
 /// Version of the default toolbar layout shipped in paneroui.rc (the <gui version>).
-constexpr int LayoutVersion = 38;
+constexpr int LayoutVersion = 39; // 0.4.0: Back, Forward, Up; no Compare/Pack/Unpack (D-045 B19)
 
 /**
  * KXMLGUI keeps the toolbars of a user's local copy of paneroui.rc (written as soon

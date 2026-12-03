@@ -58,12 +58,10 @@
 #else
 #define _RenameSelectsExtension true
 #endif
-#ifdef Q_OS_WIN
-// Windows: hidden and system files stay hidden, as in Explorer and Total Commander
+// Panero: hidden and system files stay hidden, as in Explorer, Files, Dolphin and Total
+// Commander (Windows since D-020; Linux since D-045 B10; a Krusader import keeps Krusader's
+// "shown", see PaneroImport); Alt+. or Quick Settings shows them
 #define _ShowHidden     false
-#else
-#define _ShowHidden     true
-#endif
 // Sort By Extension ///
 #define _SortByExt      false
 // Case Sensative Sort /
@@ -138,7 +136,7 @@
 // Windows Terminal when installed, otherwise PowerShell (see KrSlots::runTerminal)
 #define _Terminal      "wt -d %d"
 #else
-#define _Terminal      "konsole --separate"
+#define _Terminal      "x-terminal-emulator" // Panero: the desktop's terminal, not KDE's Konsole (UX-11)
 #endif
 // Send CDs ///////////
 #define _SendCDs  true
@@ -154,7 +152,7 @@
 // Use Okteta as Hex viewer ///////
 #define _UseOktetaViewer false
 // Temp Directory /////
-#define _TempDirectory "/tmp/krusader.tmp"
+#define _TempDirectory "/tmp/panero.tmp" // Panero: not shared with Krusader (RL-5)
 // Classic Quicksearch
 #define _NewStyleQuicksearch true
 // Case Sensitive quick search, if _NewStyleQuicksearch is true
@@ -179,6 +177,8 @@
 #define _ConfirmUnemptyDir true
 // Confirm Delete /////       (for deleting files)
 #define _ConfirmDelete true
+// Panero: Confirm Trash //   (moving to the Trash can be undone: no question by default, D-045 B15)
+#define _ConfirmTrash false
 // Confirm Copy ///////       (for copying files)
 #define _ConfirmCopy   true
 // Confirm Move ///////       (for moving files)

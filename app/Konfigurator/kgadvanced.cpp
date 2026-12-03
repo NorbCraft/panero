@@ -7,6 +7,7 @@
 
 #include "kgadvanced.h"
 #include "../defaults.h"
+#include "../panerowording.h"
 
 // QtWidgets
 #include <QGridLayout>
@@ -62,15 +63,18 @@ KgAdvanced::KgAdvanced(bool first, QWidget* parent) :
 
     KONFIGURATOR_CHECKBOX_PARAM confirmations[] =
         //   cfg_class  cfg_name                default             text                                          restart ToolTip
-    {{"Advanced", "Confirm Unempty Dir",   _ConfirmUnemptyDir, i18n("Deleting non-empty folders"),       false,  ""},
-        {"Advanced", "Confirm Delete",        _ConfirmDelete,     i18n("Deleting files"),                   false,  ""},
+    {{"Advanced", "Confirm Unempty Dir",   _ConfirmUnemptyDir, i18n("Deleting non-empty folders permanently"), false,  ""},
+        // Panero: the Trash has its own question, off by default (D-045 B15); where there is no
+        // Trash, permanent deletion is always confirmed (B16)
+        {"Advanced", "Confirm Trash",         _ConfirmTrash,      PANERO_TEXT(i18n("Moving files to the Trash"), i18n("Moving files to the Recycle Bin")), false, ""},
+        {"Advanced", "Confirm Delete",        _ConfirmDelete,     i18n("Deleting files permanently"),       false,  ""},
         {"Advanced", "Confirm Copy",          _ConfirmCopy,       i18n("Copying files"),                    false,  ""},
         {"Advanced", "Confirm Move",          _ConfirmMove,       i18n("Moving files"),                     false,  ""},
-        {"Advanced", "Confirm Feed to Listbox",  _ConfirmFeedToListbox, i18n("Confirm feed to listbox"), false, i18n("Ask for a result name when feeding items to the listbox. By default the standard value is used.")},
-        {"Notification Messages", "Confirm Remove UserAction", true, i18n("Removing Useractions"), false,  ""}
+        {"Advanced", "Confirm Feed to Listbox",  _ConfirmFeedToListbox, i18n("Showing results in a panel"), false, i18n("Ask for a name when search results are shown in a panel. Otherwise a standard name is used.")},
+        {"Notification Messages", "Confirm Remove UserAction", true, i18n("Removing user actions"), false,  ""}
     };
 
-    KonfiguratorCheckBoxGroup *confWnd = createCheckBoxGroup(2, 0, confirmations, 6, confirmGrp);
+    KonfiguratorCheckBoxGroup *confWnd = createCheckBoxGroup(2, 0, confirmations, 7, confirmGrp);
 
     confirmGrid->addWidget(confWnd, 1, 0);
 

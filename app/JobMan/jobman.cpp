@@ -248,7 +248,6 @@ private:
 #include "jobman.moc" // required for class definitions with Q_OBJECT macro in implementation files
 
 
-const QString JobMan::sDefaultToolTip = i18n("No jobs");
 
 JobMan::JobMan(QObject *parent) : QObject(parent), m_messageBox(nullptr)
 {
@@ -305,7 +304,7 @@ JobMan::JobMan(QObject *parent) : QObject(parent), m_messageBox(nullptr)
 
     // progress bar action
     m_progressBar = new QProgressBar();
-    m_progressBar->setToolTip(sDefaultToolTip);
+    m_progressBar->setToolTip(i18n("No operations running")); // Panero: translated at runtime (WD-8)
     m_progressBar->setEnabled(false);
     // listen to clicks on progress bar
     m_progressBar->installEventFilter(this);
@@ -318,9 +317,9 @@ JobMan::JobMan(QObject *parent) : QObject(parent), m_messageBox(nullptr)
     // job queue mode action
     KConfigGroup cfg(krConfig, "JobManager");
     m_queueMode = cfg.readEntry("Queue Mode", false);
-    m_modeAction = new QAction(Icon("media-playlist-repeat"), i18n("Run File Jobs One at a Time"),
+    m_modeAction = new QAction(Icon("media-playlist-repeat"), i18n("Run Copy and Move One at a Time"),
                               krMainWindow);
-    m_modeAction->setToolTip(i18n("Wait for the current file job before starting the next one"));
+    m_modeAction->setToolTip(i18n("Wait for the running operation before starting the next one"));
     m_modeAction->setCheckable(true);
     m_modeAction->setChecked(m_queueMode);
     connect(m_modeAction, &QAction::toggled, this, [=](bool checked) mutable {
@@ -621,9 +620,9 @@ void JobMan::updateUI()
         m_progressBar->reset();
     }
     if (!hasJobs)
-        m_progressBar->setToolTip(i18n("No Jobs"));
+        m_progressBar->setToolTip(i18n("No operations running"));
     if (m_jobs.length() > 1)
-        m_progressBar->setToolTip(i18np("%1 Job", "%1 Jobs", m_jobs.length()));
+        m_progressBar->setToolTip(i18np("%1 operation", "%1 operations", m_jobs.length()));
 
     const bool running = jobsAreRunning();
     // Panero: the jobs button with its progress ring
