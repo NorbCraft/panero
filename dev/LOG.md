@@ -423,3 +423,22 @@ build) are in `dev/archive/LOG-history.md`.
 - Next session: the owner's answers; if R1 = a or b, make 0.3.0 from
   `v0.3.0-dev.6` like 0.2.0 (D-040) on `release/0.3.0`, merge it back
   into `main`; local only unless R1 = b.
+
+## 2026-12-03 — 0.3.0 made (Claude Opus)
+
+- Owner results from db doc `decisions/viewer-v6-release` recorded as
+  D-044: H1, E1, V1, F1, W1 work; R1 = a. Owner note: another review will
+  follow with small fixes, probably 0.3.1, which is to be released.
+- `release/0.3.0` from `v0.3.0-dev.6`: d03b7fde4 (version 0.3.0, one
+  What's New section, metainfo entry, changelog, final notes, README).
+  The first build's lintian found the 0.3.0 changelog date earlier than
+  dev.6; fixed by amending the unpushed commit and moving the unpushed
+  tag. Tag `v0.3.0`.
+- Package `dist/panero_0.3.0-1_amd64.deb`: 21/21 tests in the build,
+  lintian 0 E/W, test-deb 118/0/1 (upgrade from 0.1.2).
+- `release/0.3.0` merged into `main` (98a90a7e8). Phase 21 is done.
+- Not pushed: `main`, `feature/viewer-redesign`, `release/0.2.0`,
+  `release/0.3.0`; tags `v0.2.0`, `v0.3.0-dev.3` to `v0.3.0-dev.6`,
+  `v0.3.0`. Nothing published.
+- Next: the owner's review for 0.3.1; a planning session for the file
+  manager review if the owner wants one.

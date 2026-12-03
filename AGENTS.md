@@ -20,10 +20,10 @@ If you are an agent (or a human) picking this work up, read in this order:
    `dev/archive/LOG-history.md`.
 7. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
 
-Current work: the 0.3.0 release of the image viewer redesign in
-`dev/REVIEW-2026-12.md` (Phase 21 of the plan, D-036). The redesign is
-merged into `main` (D-043); 0.3.0 is made on `release/0.3.0` after the
-owner's test of `0.3.0~dev.6`. Later work: `dev/IMPROVEMENTS.md`.
+Current work: 0.3.0 (the image viewer redesign and editor, Phase 21) is
+made and merged into `main`, not yet published (D-044). Next is the
+owner's review with small fixes as 0.3.1, the version to be released.
+Later work: `dev/IMPROVEMENTS.md`.
 Machine baseline and GitHub access:
 `dev/ENVIRONMENT.md`. Historical material (the original brief, completed
 plans): `dev/archive/`.

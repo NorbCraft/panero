@@ -53,6 +53,7 @@ when a new decision supersedes an older one.
 | D-041 | 0.3.0~dev.3 test: histogram handles, Auto Light/Colour, Sharpen, fast straightening, rotation keeps the date, viewer icon | active; viewer icon colours superseded by D-042 |
 | D-042 | 0.3.0~dev.4 test: RGB histogram, zoom in Edit, wheel rules, noise reduction, saves above 64 MP, finish 0.3.0 | active; RGB histogram superseded by D-043 |
 | D-043 | 0.3.0~dev.5 test: brightness histogram, no more detail tools, merge into main, 0.3.0 after one more owner test | active |
+| D-044 | 0.3.0~dev.6 test: 0.3.0 made locally; next a review with small fixes as 0.3.1, to be released | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1088,3 +1089,18 @@ T12 (large camera photos) and T4 (own RAW photo) were not tried.
   what to improve later and new ideas: the histogram, the tests waiting
   for large and RAW photos, and preparing a photo for print at different
   sizes.
+
+## D-044 — 0.3.0~dev.6 test results; 0.3.0 made (2026-12-03, owner)
+
+The owner tested `0.3.0~dev.6`, built from `main` (page
+https://claude.ai/artifact/S7QnWSuwCaZBqLEPU9uiDu, db doc
+`decisions/viewer-v6-release`): the histogram (H1), the editor as a whole
+(E1), viewing (V1), the file manager (F1) and What's New (W1) work.
+
+- **R1 = a:** 0.3.0 is made from `0.3.0~dev.6` like 0.2.0 (D-040): branch
+  `release/0.3.0`, tag `v0.3.0`, package `panero_0.3.0-1`, merged into
+  `main`. Kept local; not published.
+- **Owner note:** "another review will come, probably with some small
+  fixes (probably 0.3.1), and that will be released. I am happy with how
+  it is working for now." So the next work is that review; 0.3.1 is the
+  version planned for publishing.

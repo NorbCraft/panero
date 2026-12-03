@@ -5,19 +5,21 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-02)
+## Where things stand (2026-12-03)
 
 - **Published:** Linux 0.1.2 (2026-11-30), tag `v0.1.2`, the recoverable
   baseline. Windows was last released with preview 13.
-- **Approved, local:** 0.2.0 (the redesigned viewer, D-040): tag `v0.2.0`
-  on branch `release/0.2.0` (merged into the active branch), package
-  `dist/panero_0.2.0-1_amd64.deb`. Not published.
-- **In testing:** 0.3.0 (the editor). Test builds `0.3.0~dev.N` only;
-  numbers only grow (D-040, CONTRIBUTING §3).
-- **Active branch:** `main`. The viewer redesign (`feature/viewer-redesign`,
-  0.2.0 and the 0.3.0 editor) was merged into it locally (D-043).
-- **Test build:** `0.3.0~dev.6` from `main` (brightness histogram, D-043),
-  the owner's test before 0.3.0 is made from it.
+- **Approved, local:** 0.2.0 (the redesigned viewer, D-040; tag `v0.2.0`,
+  branch `release/0.2.0`) and 0.3.0 (the editor, D-044; tag `v0.3.0`,
+  branch `release/0.3.0`), both merged into `main`; packages
+  `dist/panero_0.2.0-1_amd64.deb` and `dist/panero_0.3.0-1_amd64.deb`.
+  Not published: the owner plans one more review with small fixes as
+  0.3.1, and that version is to be released (D-044).
+- **Active branch:** `main`. Phase 21 is done. Nothing is pushed yet.
+- **Next:** the owner's next review (fixes for 0.3.1, test builds
+  `0.3.1~dev.N`); a plan from the file manager review
+  (`dev/UX-REVIEW-2026-12.md`) only in a planning session, not
+  implemented (owner, 2026-12-03); later work in `dev/IMPROVEMENTS.md`.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -26,13 +28,15 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **0.2.0: redesigned image viewer** (Phase 21, V0–V3): large photos
-   open, direct rotation, modern View mode, launcher and activation.
-2. **0.3.0: editor** (V4–V5): fast render engine, new tone model,
-   crop/straighten, unified Edit mode, Auto, Vibrance, Sharpen.
-3. **Release preparation** for each (V6). An approved version is tagged
-   and built locally; publishing happens only when the owner says so.
-4. Later: the backlog below, then 1.0.0.
+1. **0.3.1:** the fixes from the owner's next review, then release it
+   (publishing only when the owner says so).
+2. Planning from the file manager review (`dev/UX-REVIEW-2026-12.md`),
+   in its own session; nothing implemented from it without a plan and
+   the owner's answers.
+3. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
+
+Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
+(Phase 21, V0–V6).
 
 ## Phase 21 — Review, cleanup and viewer redesign (D-035, D-036)
 
@@ -186,16 +190,15 @@ and 10).
   - [x] Package `dist/panero_0.3.0~dev.6-1_amd64.deb` (from the merge
         commit dab7ae79f on `main`; tests in the build pass, lintian clean,
         test-deb 118/0/1), tag `v0.3.0-dev.6`.
-  - [ ] Owner tests `0.3.0~dev.6` on
-        https://claude.ai/artifact/S7QnWSuwCaZBqLEPU9uiDu (db doc
-        `decisions/viewer-v6-release`): checks H1, E1, V1, F1, W1;
-        decision R1 (make 0.3.0 from this build; publish or keep local).
-- [ ] V6 Release preparation; publish only after the owner's approval.
-  - [x] Draft release notes `dev/release-notes/v0.3.0.md`.
-  - [ ] Owner tests `0.3.0~dev.6` (from `main`) and approves it; then
-        version 0.3.0 on `release/0.3.0`, What's
-        New (one section), metainfo, changelog, tag `v0.3.0`, package,
-        test-deb (as for 0.2.0, D-040). Still local.
+  - [x] Owner tests `0.3.0~dev.6` on
+        https://claude.ai/artifact/S7QnWSuwCaZBqLEPU9uiDu: all checks
+        work; R1 = a (D-044).
+- [x] V6 Release preparation (D-044).
+  - [x] Release notes `dev/release-notes/v0.3.0.md`.
+  - [x] 0.3.0 from `v0.3.0-dev.6` on `release/0.3.0`: version, one What's
+        New section, metainfo, changelog, README; tag `v0.3.0`; package
+        `dist/panero_0.3.0-1_amd64.deb` (21/21 tests in the build, lintian
+        clean, test-deb 118/0/1); merged into `main`. Not published.
 
 ## Checks waiting for sample files
 
