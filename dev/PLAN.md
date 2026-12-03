@@ -271,7 +271,10 @@ Stage C — cloud and devices (D-045 owner notes):
       (top of the window), `PaneroDeleteQuestion` (real, movable, in use),
       `PANERO_ACTIVITY=a|b` (Activity flyout or window, sample data in
       `PaneroActivityData::sample()`); owner page with screenshots and
-      commands (see LOG). Waiting for the owner's choice (T1, D3, A1, F1, N1).
+      commands: https://claude.ai/artifact/2cFL49SiqnDqvbQmmPgkag (db doc
+      `decisions/beta-b5-prototypes`); package `dist/panero_0.4.0~dev.3-1_amd64.deb`,
+      tag `v0.4.0-dev.3`, test-deb 118/0/1. Waiting for the owner's choice
+      (T1, D3, A1, F1, N1) and checks S1, W1, B1, P1, V2, D2.
 - [ ] After the choice: make the chosen top the default (drop the other
       variants and the `paneroTop` style rules), build the chosen Activity
       with real data (KIO jobs, PaneroUndo, viewer/Quick View downloads,

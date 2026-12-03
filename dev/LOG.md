@@ -689,3 +689,20 @@ build) are in `dev/archive/LOG-history.md`.
   - make-mockups.sh: per-shot environment, `keys …` and `wait N` steps;
     `PANERO_MOCKUP` hides the machine's phones (privacy).
   - Screenshots: `dev/screenshots/b5-prototypes/`.
+- Tests: unit 22/22 locally (new `gioPhones`, theme default without the
+  badge). Window suites: panel 64/64, fileops 17/17, jobs 18/18, settings
+  18/18, dialog 5/5, quickview 41/41, help 35/35, imageviewer-panel 19/19
+  (tests now wait for the titles "Move to Trash" and "Delete Permanently";
+  two runs stopped at the known flaky F5 copy step with "Too many open
+  files" from leftover test buses, the third and fourth passed it).
+- Package `dist/panero_0.4.0~dev.3-1_amd64.deb` (21/21 tests in the
+  build, lintian without E/W, test-deb 118/0/1 with the upgrade from
+  0.4.0~dev.2), tag `v0.4.0-dev.3`. Owner page
+  https://claude.ai/artifact/2cFL49SiqnDqvbQmmPgkag (db doc
+  `decisions/beta-b5-prototypes`): checks S1, W1, B1, P1, V2, D2;
+  choices T1 (top: B recommended), D3 (delete question), A1 (Activity:
+  A flyout recommended), F1 (Panero as the system's file manager and
+  Open/Save dialog through xdg-desktop-portal: after the beta), N1.
+  Not pushed.
+- Next session: the owner's answers, then build the chosen top and
+  Activity for real (PLAN, after B5), test build, then Stage D (AppImage).
