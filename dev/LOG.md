@@ -407,3 +407,19 @@ build) are in `dev/archive/LOG-history.md`.
   draft no longer mentions the RGB histogram.
 - Tests: unit 21/21 suites (`ctest -E appstream`), editor window test
   11/11.
+- Local `main` was behind `origin/main` (0.1.2 release work, already in
+  the feature branch): fast-forwarded, then `feature/viewer-redesign`
+  merged with `--no-ff` (dab7ae79f; same tree as the branch). This
+  checkout is on `main` now; later work starts from `main`.
+- Package `0.3.0~dev.6` from dab7ae79f (21/21 tests in the build, lintian
+  0 E/W, test-deb 118/0/1), tag `v0.3.0-dev.6`. Owner page
+  https://claude.ai/artifact/S7QnWSuwCaZBqLEPU9uiDu (db doc
+  `decisions/viewer-v6-release`).
+- The owner's note: `dev/UX-REVIEW-2026-12.md` (another agent's file
+  manager review) is not to be implemented; at most a plan from it, in
+  its own planning session.
+- Not pushed: `main`, `feature/viewer-redesign`, `release/0.2.0`; tags
+  `v0.2.0`, `v0.3.0-dev.3` to `v0.3.0-dev.6`.
+- Next session: the owner's answers; if R1 = a or b, make 0.3.0 from
+  `v0.3.0-dev.6` like 0.2.0 (D-040) on `release/0.3.0`, merge it back
+  into `main`; local only unless R1 = b.

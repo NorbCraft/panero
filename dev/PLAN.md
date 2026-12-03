@@ -183,6 +183,13 @@ and 10).
   - [x] Histogram: one brightness curve again; a better one is on the
         improvements list (`dev/IMPROVEMENTS.md`).
   - [x] `feature/viewer-redesign` merged into `main` (local).
+  - [x] Package `dist/panero_0.3.0~dev.6-1_amd64.deb` (from the merge
+        commit dab7ae79f on `main`; tests in the build pass, lintian clean,
+        test-deb 118/0/1), tag `v0.3.0-dev.6`.
+  - [ ] Owner tests `0.3.0~dev.6` on
+        https://claude.ai/artifact/S7QnWSuwCaZBqLEPU9uiDu (db doc
+        `decisions/viewer-v6-release`): checks H1, E1, V1, F1, W1;
+        decision R1 (make 0.3.0 from this build; publish or keep local).
 - [ ] V6 Release preparation; publish only after the owner's approval.
   - [x] Draft release notes `dev/release-notes/v0.3.0.md`.
   - [ ] Owner tests `0.3.0~dev.6` (from `main`) and approves it; then
