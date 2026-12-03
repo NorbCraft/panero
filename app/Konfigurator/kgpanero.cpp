@@ -365,7 +365,7 @@ KgPaneroPanels::KgPaneroPanels(bool first, QWidget *parent)
     form->addRow(i18n("Icon size:"), m_iconSize);
     form->addRow(QString(), createCheckBox(QString::fromLatin1(PaneroTheme::GROUP), QStringLiteral("Alternating Rows"), true,
                                            i18n("Alternating row backgrounds"), listBox));
-    form->addRow(QString(), createCheckBox(QString::fromLatin1(PaneroTheme::GROUP), QStringLiteral("Mark Indicator"), true,
+    form->addRow(QString(), createCheckBox(QString::fromLatin1(PaneroTheme::GROUP), QStringLiteral("Mark Indicator"), false,
                                            i18n("Show a check badge on marked files"), listBox));
     m_showHidden = new QCheckBox(i18n("Show hidden files"), listBox);
     m_showHidden->setToolTip(i18n("Also View > Show Hidden Files (Alt+.)"));

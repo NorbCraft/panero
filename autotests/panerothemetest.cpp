@@ -46,7 +46,7 @@ private Q_SLOTS:
     {
         QVERIFY(PaneroTheme::usePaneroColors());
         QVERIFY(PaneroTheme::alternatingRows());
-        QVERIFY(PaneroTheme::markIndicator()); // check badge on by default (D-045 B20)
+        QVERIFY(!PaneroTheme::markIndicator()); // red marks without the check badge (D-047)
         QCOMPARE(PaneroTheme::configuredRowHeight(), 0);
         QCOMPARE(PaneroTheme::mode(), PaneroTheme::Mode::FollowSystem);
     }

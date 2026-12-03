@@ -193,8 +193,15 @@ void PaneroToolBar::migrateSettings()
         if (appearance.hasKey("Show Drive Buttons") && !appearance.readEntry("Show Drive Buttons", true))
             appearance.deleteEntry("Show Drive Buttons");
     }
-    if (version < 9) {
-        panero.writeEntry("Settings Version", 9);
+    if (version >= 1 && version < 10) {
+        // 0.4.0~dev.3 (D-047): red marks without the check badge by default; "on" was the
+        // default the settings dialog saved since 0.4.0~dev.1, not a choice
+        KConfigGroup appearance(KSharedConfig::openConfig(), QStringLiteral("Panero Appearance"));
+        if (appearance.hasKey("Mark Indicator") && appearance.readEntry("Mark Indicator", false))
+            appearance.deleteEntry("Mark Indicator");
+    }
+    if (version < 10) {
+        panero.writeEntry("Settings Version", 10);
         panero.sync();
     }
 }

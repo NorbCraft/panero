@@ -185,8 +185,9 @@ bool alternatingRows()
 
 bool markIndicator()
 {
-    // Panero: red marks with a check badge (D-045 B20); not with a classic click (D-046)
-    return group().readEntry("Mark Indicator", true) && !classicSelection();
+    // Panero: red marks only; the check badge is an option (D-047, after D-045 B20);
+    // never with a classic click (D-046)
+    return group().readEntry("Mark Indicator", false) && !classicSelection();
 }
 
 bool classicSelection()

@@ -54,9 +54,9 @@ when a new decision supersedes an older one.
 | D-042 | 0.3.0~dev.4 test: RGB histogram, zoom in Edit, wheel rules, noise reduction, saves above 64 MP, finish 0.3.0 | active; RGB histogram superseded by D-043 |
 | D-043 | 0.3.0~dev.5 test: brightness histogram, no more detail tools, merge into main, 0.3.0 after one more owner test | active |
 | D-044 | 0.3.0~dev.6 test: 0.3.0 made locally; next a review with small fixes as 0.3.1, to be released | partly superseded by D-045 (the next release is the 0.4.0 public beta, not 0.3.1) |
-| D-045 | Public beta: 0.4.0 "Public Beta", .deb + AppImage, first start, wording, Panero Line, delete safety, cloud photos, phones, look prototypes | active; supersedes D-009's default mouse mode for new profiles and D-014 I1's default icons; toolbar contents (B19) partly superseded by D-046 |
+| D-045 | Public beta: 0.4.0 "Public Beta", .deb + AppImage, first start, wording, Panero Line, delete safety, cloud photos, phones, look prototypes | active; supersedes D-009's default mouse mode for new profiles and D-014 I1's default icons; toolbar contents (B19) partly superseded by D-046; check badge default (B20) superseded by D-047 |
 | D-046 | 0.4.0~dev.1 test: classic selection in blue, drive buttons on, Compress/Extract on the toolbar, phones through gvfs or KIO by real name, Activity redesign for the beta, look prototypes next | active |
-| D-047 | 0.4.0~dev.2 test: gray selection in the inactive panel, a fourth way of working (one panel, commander), phone name from the phone, cloud strip thumbnails from what is already downloaded, B5 prototypes next | active |
+| D-047 | 0.4.0~dev.2 test: gray selection in the inactive panel, a fourth way of working (one panel, commander), phone name from the phone, cloud strip thumbnails from what is already downloaded, no check badge by default, B5 prototypes next | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1239,5 +1239,12 @@ Page https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   strip also gets the thumbnail of the photo fetched ahead and of photos
   already completely downloaded (rclone's cache); photos never downloaded
   keep the placeholder (a thumbnail would mean downloading the photo).
+- **Check badge (chat, same day):** in commander mode the red marks are
+  enough: no check badge on the icon by default (supersedes D-045 B20's
+  default; the option stays in Settings › Appearance). The value the
+  settings dialog saved since 0.4.0~dev.1 is dropped once (migration 10).
 - **N1 = a:** the B5 prototypes next.
+- **Question (chat):** can Panero replace the system's file handling, also
+  the Open and Save dialogs of other apps? Answered on the B5 page with an
+  overview; no decision yet.
 
