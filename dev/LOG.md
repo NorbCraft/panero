@@ -610,3 +610,29 @@ build) are in `dev/archive/LOG-history.md`.
   dialogs' new design (non-modal transient window with input blocking).
 - Version 0.4.0~dev.2 (What's New, metainfo, changelog); PLAN carries
   the B5 brief (top of the window, delete dialogs, two Activity designs).
+- Window tests for dev.2: unit 21/21; panel 64/64, fileops 17/17, jobs
+  18/18, settings 17/17, dialog 4/4, quickview 40/40, help 34/34,
+  imageviewer-panel 19/19 (one earlier run failed at the F5 copy step,
+  timing; the rerun passed), imageviewer-view and -editor pass. Test
+  changes: viewer tests pin `Show Drive Buttons=false` (their click
+  positions assume no drive bar; the view test writes it with printf,
+  kwriteconfig5 needs a session bus there) and expect the error after a
+  failed Trash; settings test expects drive buttons on. The drive-button
+  migration first also ran on brand-new profiles and removed the tests'
+  explicit "false": it now runs only for profiles with a settings
+  version (from before). Strip thumbnails from decoded frames only for
+  slow paths (local photos keep writing the shared thumbnail cache).
+- Harness note: in the long-lived review Xvfb (:57) the Return key stayed
+  down on the XTEST keyboard (`xinput query-state` showed key[36]=down,
+  most likely from `xdotool key --window <id> Return` to a dialog that
+  closed on the press). Auto-repeat then "pressed Enter" in every new
+  Panero: files opened by themselves, and the first-start window landed
+  in the parent folder. That was FS-2 in the review: a test artifact, as
+  the owner's X2 check showed. Use clicks or `xdotool keyup Return` and
+  check `xinput query-state "Virtual core XTEST keyboard"`.
+- Package `dist/panero_0.4.0~dev.2-1_amd64.deb` (21/21 tests in the
+  build, lintian without E/W, test-deb 118/0/1 with the upgrade from
+  0.3.0), tag `v0.4.0-dev.2`. Owner page
+  https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
+  `decisions/beta-dev2-test`). Not pushed.
+- Next session: the owner's dev.2 results, then B5 (brief in PLAN).

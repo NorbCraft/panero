@@ -254,7 +254,9 @@ Stage C — cloud and devices (D-045 owner notes):
 - [ ] Owner tests it on https://claude.ai/artifact/JME3X1niWs33q9mW7y6LWU
       (phones, cloud photos, the desktop look; N1/N2 for the prototypes).
 - [x] Owner tested `0.4.0~dev.1`: D-046.
-- [ ] Fix round → `0.4.0~dev.2` (D-046): classic selection in blue
+- [x] Fix round → `0.4.0~dev.2` (D-046; package and tag `v0.4.0-dev.2`,
+      test-deb 118/0/1; owner page
+      https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN): classic selection in blue
       without badge; drive buttons on; Compress/Extract on the toolbar
       (one panel: Extract asks where); radio bullets for size menus;
       phones through gvfs (`gio`) or KIO by real name; viewer Undo brings

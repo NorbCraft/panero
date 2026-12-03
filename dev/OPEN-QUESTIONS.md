@@ -5,10 +5,9 @@ bottom section.
 
 ## Open
 
-- **0.4.0~dev.1 test (asked 2026-12-03):** checks W1–U1 and the questions
-  N1 (what looks most outdated) and N2 (look prototypes or AppImage first)
-  on https://claude.ai/artifact/JME3X1niWs33q9mW7y6LWU (db doc
-  `decisions/beta-dev1-test`).
+- **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
+  https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
+  `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
 
 ## Resolved (public beta readiness page, answered 2026-12-03, D-045)
 
