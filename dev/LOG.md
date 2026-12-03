@@ -636,3 +636,56 @@ build) are in `dev/archive/LOG-history.md`.
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). Not pushed.
 - Next session: the owner's dev.2 results, then B5 (brief in PLAN).
+
+## 2026-12-03 — Owner's 0.4.0~dev.2 results (D-047); B5 prototypes; 0.4.0~dev.3 (Claude Opus)
+
+- Owner results from db doc `decisions/beta-dev2-test` (T1, M1, V1, D1
+  work; S1, P1, V2 problems; N1 = a) plus chat notes (no check badge on
+  red marks; how to reach the phone; a question about Panero as the
+  system's file dialogs). Recorded as D-047.
+- S1: classic selection in the inactive panel is gray (blend of row
+  background and text, `paneroColors()` keyed on `m_activePanel`). Quick
+  Settings lists "One panel, commander" instead of "Custom"; the welcome
+  page from Help keeps commander marking for one panel.
+- Check badge off by default (`PaneroTheme::markIndicator()`, Settings
+  checkbox default; settings migration 10 drops the saved "true").
+- P1 found on the owner's machine: "V2515" is udev's/gvfs' name before the
+  phone is opened; the phone's own name ("X300") comes from MTP. KDE's
+  kmtpd (inside kiod5, started ~11 h earlier, not by this session) held the
+  phone, so `gio mount` failed with "Unable to open MTP device". Now:
+  `PaneroDriveFilter::parseGioPhones()` reads gvfs' mount name and USB
+  device node; `PaneroDrives::kdeMtpPhones()` asks kmtpd over D-Bus
+  (Introspect of /modules only, no auto-start, so it never loads kmtpd)
+  for friendlyName by udi and device node; names are remembered in
+  "Panero Phones"; a phone kmtpd holds opens as `mtp:/<name>/`, also as a
+  fallback when `gio mount` fails. Verified with the owner's phone
+  connected (listing only): drive button and Devices say X300, a click
+  opens mtp:/X300 with "Internal shared storage". Unit test `gioPhones`.
+- V2: the decoder emits `neighbourReady` for the prefetched photo (strip
+  thumbnail); the strip reads cloud photos already complete in rclone's
+  cache (`PaneroSlowPaths::isAvailableLocally`, checked on the GUI thread,
+  it only stats the local cache). Others keep the placeholder.
+- B5 prototypes in the real build, all switchable:
+  - `PANERO_TOP=a|b|c` (`PaneroAppearance::topLook()`, main-window
+    properties `paneroTop`/`paneroB5` set in the Krusader constructor so
+    the style sheet rules in panero-modern.qss apply): A clean (path as a
+    rounded field with `WA_StyledBackground`, drive chips, no MediaButton
+    while drive buttons are on, soft toggles incl. the sidebar button),
+    B labelled commands (LowPriority actions stay icons; the view-mode,
+    jobs and sidebar widgets follow that rule), C per-panel Back/Forward/
+    Up (layout `panero:nav`, toolbar without them).
+  - `PaneroDeleteQuestion` (real, in use): Trash (when asked, "Do not ask
+    again"), Delete Permanently, no Trash here, search results; icon on a
+    tinted disc, title, consequence (red when permanent), item list with
+    icons by name, verb button; permanent defaults to Cancel. Non-modal
+    transient window with an application event filter that blocks input
+    to Panero's other windows (GNOME attaches modal dialogs; Panero runs
+    through XWayland on Zorin). Movability still to be confirmed on the
+    owner's desktop (D2 on the page).
+  - `PANERO_ACTIVITY=a|b` (`PaneroActivityView`): flyout under the
+    Activity button or a window; sample data (`PaneroActivityData::
+    sample()`); dev triggers `PANERO_DEV_ACTIVITY=<ms>` and
+    `PANERO_DEV_ACTIVITY_GRAB=<png>`.
+  - make-mockups.sh: per-shot environment, `keys …` and `wait N` steps;
+    `PANERO_MOCKUP` hides the machine's phones (privacy).
+  - Screenshots: `dev/screenshots/b5-prototypes/`.

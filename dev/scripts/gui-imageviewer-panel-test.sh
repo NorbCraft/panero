@@ -288,7 +288,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     viewer=$(photo remote)
     focus "$viewer"
     key Delete
-    prompt=$(wait_window "^Delete Photo$")
+    prompt=$(wait_window "^Delete Permanently")
     focus "$prompt"
     key Return
     [[ -f "$profile/panero-cloud/fixture/remote.png" ]]
