@@ -129,8 +129,9 @@ if [ -n "$SET" ]; then
   xdotool mousemove $((S_X+340)) $((S_Y+102)) click 1; sleep 0.8   # "Show drive buttons above each panel"
   shot 22-settings-drives-changed
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23-settings-applied   # Apply
-  check "Settings > Drives & Cloud: drive buttons switched off and applied" \
-    test "$(rcvalue 'Panero Appearance' 'Show Drive Buttons')" = false
+  # the welcome page no longer switches drive buttons on (D-045): the click turns them on
+  check "Settings > Drives & Cloud: drive buttons switched on and applied" \
+    test "$(rcvalue 'Panero Appearance' 'Show Drive Buttons')" = true
   xdotool mousemove $((S_X+60)) $((S_Y+28+4*20)) click 1; sleep 1; shot 24-settings-advanced
   xdotool mousemove $((S_X+70)) $((S_Y+28+7*20)) click 1; sleep 1; shot 25-settings-advanced-colors
   key Escape; sleep 1
@@ -138,7 +139,10 @@ fi
 check "the Settings window closes" test -z "$(win '^Settings')"
 
 # ---- 5. the gear: Quick Settings popup, "All Settings..." opens Settings at Appearance ----
-MAIN=$(mainwin); eval "$(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')"
+MAIN=$(mainwin)
+# the first start now opens the window at its default size (FS-1): keep it on the test screen
+xdotool windowsize "$MAIN" 1200 760 windowmove "$MAIN" 0 0; sleep 1
+eval "$(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')"
 xdotool windowfocus --sync "$MAIN" 2>/dev/null
 xdotool mousemove $((M_X+M_WIDTH-26)) $((M_Y+50)) click 1; sleep 1.5   # gear (menu bar shown: last button, 2nd row)
 shot 30-quick-settings

@@ -80,7 +80,7 @@ dlg F5; k Return; sleep 2; k Escape; main
 check "F5 copied both marked files" test -f "$OPS/R/one.txt" -a -f "$OPS/R/two.txt"
 shot after-f5
 k Home; for i in 1 2 3 4 5 6 7; do k Down; done   # three.txt
-dlg F8; k alt+t; sleep 2; main
+k F8; sleep 2; main   # Panero: no question for the Trash (D-045 B15)
 check "marks cleared after F5 (F8 took only the cursor file)" test ! -e "$OPS/L/three.txt" -a -f "$OPS/L/one.txt" -a -f "$OPS/L/two.txt"
 
 # 2. Ctrl+Z restores the trashed file

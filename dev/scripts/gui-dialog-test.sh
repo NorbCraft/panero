@@ -66,7 +66,7 @@ else
   check "New Folder dialog opened" false
 fi
 # right-click on the left panel's System drive button (the first button of the drive bar)
-SYS="$((M_X+305)) $((M_Y+101))"  # "System", first button of the left drive bar (below the tabs, D-024)
+SYS="$((M_X+305)) $((M_Y+71))"  # "System", first button of the left drive bar (the row below the toolbar)
 if [ -n "$SYS" ]; then
   xdotool mousemove $SYS click 3; sleep 1.5; shot 04-drive-menu
   MENU=$(xdotool search --onlyvisible --class panero 2>/dev/null | while read w; do n=$(xdotool getwindowname $w); [ -z "$n" ] && echo $w; done | tail -1)

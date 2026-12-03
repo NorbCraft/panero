@@ -21,8 +21,9 @@ If you are an agent (or a human) picking this work up, read in this order:
 7. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
 
 Current work: 0.3.0 (the image viewer redesign and editor, Phase 21) is
-released (D-044). Next is the first public beta (Phase 22): the review
-`dev/BETA-REVIEW-2026-12.md` waits for the owner's answers (B01–B27).
+released (D-044). Current: the first public beta 0.4.0 (Phase 22, D-045,
+branch `feature/public-beta`); review `dev/BETA-REVIEW-2026-12.md`,
+writing and design rules `dev/STYLE.md`.
 Later work: `dev/IMPROVEMENTS.md`.
 Machine baseline and GitHub access:
 `dev/ENVIRONMENT.md`. Historical material (the original brief, completed

@@ -15,15 +15,12 @@ development build) is in `dev/archive/PLAN-history.md`.
   branch `release/0.3.0`), both merged into `main`; packages
   `dist/panero_0.2.0-1_amd64.deb` and `dist/panero_0.3.0-1_amd64.deb`.
   0.3.0 was published at the owner's request (2026-12-03); 0.2.0 stays
-  a tag only (its changes are in 0.3.0). Small fixes from the owner's
-  next review go into 0.3.1.
-- **Active branch:** `main`. Phase 21 is done; branches and tags pushed.
-- **Next:** the owner's answers to the public beta readiness review
-  (`dev/BETA-REVIEW-2026-12.md`, decisions B01–B27 and desktop checks
-  X1–X6 on https://claude.ai/artifact/5Ez5CVEfSAxRZG7FF9YnBw, db doc
-  `decisions/beta-readiness`). The review recommends the first public
-  beta as 0.4.0 (B01) instead of a 0.3.1 fix release. Nothing from it
-  is implemented before the answers (owner, 2026-12-03).
+  a tag only (its changes are in 0.3.0). The next release is the 0.4.0
+  public beta (D-045), not 0.3.1.
+- **Active branch:** `feature/public-beta` (from `main`, not pushed). Phase 21 is done.
+- **Active work:** Phase 22, the first public beta 0.4.0 (D-045), on
+  branch `feature/public-beta`. Stages A–C are in the test build
+  `0.4.0~dev.1`; next the look prototypes (B5), then the AppImage.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -32,10 +29,8 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **Public beta (Phase 22):** the owner answers the beta review page;
-   then an implementation plan from the answers and the stages in
-   `dev/BETA-REVIEW-2026-12.md` section 15 (publishing only when the
-   owner says so).
+1. **Public beta (Phase 22, D-045):** the stages below; publishing only
+   when the owner says so.
 2. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
 
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
@@ -219,38 +214,44 @@ decisions: `dev/BETA-REVIEW-2026-12.md`; wording rows W-01…W-90:
 - Branch `feature/public-beta` from `main`; test builds `0.4.0~dev.N`.
 
 Stage A — blockers and bugs (B07, B15, B16, B17):
-- [ ] A1 First start on Linux applies the default window size (FS-1);
+- [x] A1 First start on Linux applies the default window size (FS-1);
       the Name column keeps a minimum width (UX-1).
-- [ ] A2 Delete safety: no Trash → always ask "Delete permanently?"
+- [x] A2 Delete safety: no Trash → always ask "Delete permanently?"
       with the explicit text, key bar "Delete" there (RL-1, B16); no
       question for the Trash by default; explicit permanent question
       (RL-2, B15).
-- [ ] A3 Window titles (WD-5), doubled tooltip shortcut (UX-8), "No jobs"
+- [x] A3 Window titles (WD-5), doubled tooltip shortcut (UX-8), "No jobs"
       (WD-8), sidebar scroll bars and cut text (IC-5), temp folder
       (RL-5), Help › User Guide on GitHub (UX-9, B17; X4: the handbook
       does nothing on Zorin).
 - FS-2 and UX-6 did not reproduce on the owner's desktop: no change.
 
 Stage B — first start, defaults, wording, look (B06, B08–B14, B18–B21):
-- [ ] B1 One-page first start with three ways of working, Appearance,
+- [x] B1 One-page first start with three ways of working, Appearance,
       More options, Krusader import checkbox; the choice in Quick
       Settings (FS-3, FS-4).
-- [ ] B2 New-profile defaults: pins Documents/Downloads/Pictures, hidden
+- [x] B2 New-profile defaults: pins Documents/Downloads/Pictures, hidden
       files off, check badge on, rwx hidden, Panero Line, toolbar
       without Compare/Pack/Unpack in the order Back, Forward, Up.
-- [ ] B3 Wording catalogue W-01…W-90, "Mark", US English, "…", status
+- [x] B3 Wording catalogue W-01…W-90, "Mark", US English, "…", status
       bar "11 items (4 files, 7 folders) · 19.6 KiB · 2 marked, 57 B";
       `dev/STYLE.md`.
-- [ ] B4 English interface for the beta; translations optional (B06).
+- [x] B4 English interface for the beta; translations optional (B06).
 - [ ] B5 Look refresh: 2–3 real-build prototypes on an owner page, then
       the chosen look.
 
 Stage C — cloud and devices (D-045 owner notes):
-- [ ] C1 Better cloud badge, also on thumbnails.
-- [ ] C2 Viewer on cloud drives: opening and browsing download the
+- [x] C1 Better cloud badge, also on thumbnails.
+- [x] C2 Viewer on cloud drives: opening and browsing download the
       photo, one ahead; no "Load image" per photo.
-- [ ] C3 Phones (MTP, AFC): drive list, drive buttons, sidebar
+- [x] C3 Phones (MTP, AFC): drive list, drive buttons, sidebar
       "Devices"; gvfs on GNOME-based desktops, KIO mtp on Plasma.
+
+- [~] Test build `0.4.0~dev.1` (A, B1–B4, C1–C3; also IC-4, UX-11, UX-13,
+      UX-16, RL-6): package and owner page; the owner checks phones (no
+      phone here), cloud photos and the desktop look.
+- Next session: B5 look prototypes (owner answers N1/N2 on the dev.1
+      page first), then Stage D.
 
 Stage D — AppImage (B03–B05): spike, KDE parts, integration, CI job,
 licence and source notes.

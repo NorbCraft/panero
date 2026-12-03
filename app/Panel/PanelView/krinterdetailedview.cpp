@@ -374,34 +374,14 @@ void KrInterDetailedView::recalculateColumnSizes()
     if (sum != header()->width()) {
         int delta = sum - header()->width();
         int nameSize = header()->sectionSize(KrViewProperties::Name);
-        // Panero: the Name column keeps room for about 14 characters; in a narrow panel the
-        // other columns give way instead (upstream left Name at ~20 px, so no name was
-        // visible in a small first window; UX-1, D-045)
+        // Panero: the Name column keeps room for about 14 characters; in a narrower panel the
+        // list scrolls sideways instead (upstream left Name at ~20 px, so no name was visible
+        // in a small first window; UX-1, D-045)
         const int minName = qMax(header()->minimumSectionSize(), QFontMetrics(_viewFont).horizontalAdvance(QLatin1Char('x')) * 14);
-        if (nameSize - delta >= minName) {
+        if (nameSize - delta >= minName)
             header()->resizeSection(KrViewProperties::Name, nameSize - delta);
-            return;
-        }
-        static bool shrinking = false; // resizeSection() calls back into this function
-        if (shrinking)
-            return;
-        shrinking = true;
-        int others = 0;
-        for (int i = 0; i != _model->columnCount(); i++) {
-            if (i != KrViewProperties::Name && !isColumnHidden(i))
-                others += header()->sectionSize(i);
-        }
-        const int excess = sum - nameSize + minName - header()->width();
-        if (excess > 0 && others > 0) {
-            for (int i = 0; i != _model->columnCount(); i++) {
-                if (i == KrViewProperties::Name || isColumnHidden(i))
-                    continue;
-                const int size = header()->sectionSize(i);
-                header()->resizeSection(i, qMax(header()->minimumSectionSize(), size - excess * size / others));
-            }
-        }
-        header()->resizeSection(KrViewProperties::Name, minName);
-        shrinking = false;
+        else if (nameSize < minName)
+            header()->resizeSection(KrViewProperties::Name, minName);
     }
 }
 

@@ -14,6 +14,7 @@ PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 chmod 700 "$profile"
 mkdir -p "$profile"/{data,cache,left,right,multiframe,single,blocked,panero-cloud/fixture}
 kwriteconfig5 --file "$profile/config/panerorc" --group Advanced --key "Confirm Delete" true
+kwriteconfig5 --file "$profile/config/panerorc" --group Advanced --key "Confirm Trash" true   # the Trash question is optional since D-045 B15
 for color in red green blue; do
     convert -size 500x300 "xc:$color" "$profile/left/$color.png"
 done
@@ -296,5 +297,5 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     done
     grep -qE "image properties ready remote.png" "$profile/panero.log"
     import -window "$viewer" "$build/imageviewer-properties.png"
-    echo "PASS  The Info pane shows a cloud photo's properties once the photo is shown"
+    echo "PASS  The Info pane shows the properties of a cloud photo once it is shown"
 ' bash "$root" "$build" "$profile" "$stage"

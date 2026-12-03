@@ -818,8 +818,10 @@ void Krusader::setupPaneroToolbarLabels()
     actionCollection()->addAction(QStringLiteral("panero view mode"), viewMode);
     actionCollection()->addAction(QStringLiteral("panero toolbar spacer"), new PaneroToolBarSpacer(this));
     if (QAction *hidden = actionCollection()->action(QStringLiteral("toggle hidden files"))) {
+        // Panero (IC-4): an open eye, pressed while hidden files are shown (the crossed eye
+        // read as "hidden" while they were visible)
         if (hidden->icon().isNull())
-            hidden->setIcon(Icon(QStringLiteral("view-hidden")));
+            hidden->setIcon(Icon(QStringLiteral("view-visible")));
     }
 }
 
