@@ -4,56 +4,23 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
-## 0.3.0-dev.6
+## 0.3.0
 
-- The histogram shows one brightness curve again.
-
-## 0.3.0-dev.5
-
-- **Noise Reduction** and **Colour Noise** under Sharpen.
-- **Zoom while editing:** −, the zoom level and + in the top bar; Ctrl and
-  the mouse wheel zoom where the pointer is.
-- The histogram shows red, green and blue like other photo editors.
-- Scrolling the panel no longer changes a slider by accident.
-- Photos up to 256 megapixels can be saved.
-
-## 0.3.0-dev.4
-
-- **Auto Light and Auto Colour** set the sliders for the photo; you see
-  what changed and Undo takes it back.
-- **Histogram handles** for the black point, midtones and white point.
-- **Sharpen** for crisper detail.
-- Straightening is smooth now. Crop has a **Custom** ratio and clearly
-  labelled rotate and flip buttons.
-- A turned photo keeps its file date.
-
-## 0.3.0-dev.3
-
-- **A new crop tool.** The whole photo stays visible; drag the frame's
-  corners or sides, or move it. Straightening turns the photo under the
-  frame. Enter, a double-click or Apply Crop crops; Esc cancels.
-- **Compare** shows the original photo: hold it, or click it once.
-- Resize in **percent** with one Scale value. The histogram folds away.
-- Save a copy **without the GPS location**, or with the original file date.
-- In full screen, a shown photo strip sits below the photo.
-
-## 0.3.0-dev.2
-
-- **A new photo editor.** Adjust light and colour with Exposure,
-  Contrast, Highlights, Shadows, Whites, Blacks, Temperature, Tint,
-  Vibrance and Saturation; the photo follows the sliders at once.
-- **Resize** the saved photo in pixels, per cent, cm, mm or inches.
-- The editor stays open when you move to the next photo.
-
-## 0.3.0-dev.1
-
-- **Edit photos** with exposure, levels, colour, crop, rotation and fixed
-  output sizes. Hold Before to compare with the original.
-- **Save a Copy** keeps the original photo. For RAW, save an XMP recipe or
-  export a JPEG.
-- **Image Properties** follows the current photo in a side pane. The viewer
-  toolbar has its own icon size, label and button options. The photo strip
-  toggle is at the bottom of the window.
+- **A photo editor in the image viewer.** Press **E**: light and colour
+  (Exposure, Contrast, Highlights, Shadows, Whites, Blacks, Temperature,
+  Tint, Vibrance, Saturation), **Auto Light** and **Auto Colour**, and a
+  histogram with handles for the black point, midtones and white point.
+- **Detail:** Sharpen, Noise Reduction and Colour Noise.
+- **Crop** keeps the whole photo visible: drag the frame, pick a ratio
+  (or Custom), straighten up to 45°, rotate and flip. Enter applies, Esc
+  cancels.
+- **Resize** in pixels, percent, cm, mm or inches.
+- Hold **Compare** to see the original. Zoom while editing with −, + or
+  Ctrl and the mouse wheel at the pointer. The editor stays open on the
+  next photo.
+- **Save** replaces the original or saves a copy, at full quality with
+  the metadata; Advanced can remove the GPS location and keep the file
+  date. Photos up to 256 megapixels.
 
 ## 0.2.0
 

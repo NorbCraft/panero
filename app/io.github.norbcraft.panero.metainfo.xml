@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.0" date="2026-12-03">
+      <description>
+        <p>A photo editor in the image viewer: light and colour in linear light with Auto Light and Auto Colour, a histogram with handles, Sharpen and noise reduction, a crop tool with straightening, resize, zoom while editing, and saving up to 256 megapixels with the metadata kept.</p>
+      </description>
+    </release>
     <release version="0.3.0~dev.6" date="2026-12-03" type="development">
       <description>
         <p>The histogram shows one brightness curve again. The 0.3.0 candidate.</p>
