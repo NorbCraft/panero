@@ -442,3 +442,15 @@ build) are in `dev/archive/LOG-history.md`.
   `v0.3.0`. Nothing published.
 - Next: the owner's review for 0.3.1; a planning session for the file
   manager review if the owner wants one.
+
+## 2026-12-03 — 0.3.0 published (Claude Opus)
+
+- The owner pushed `main` and asked to release 0.3.0 as it is. The other
+  branches and tags had not reached GitHub; pushed `feature/viewer-redesign`,
+  `release/0.2.0`, `release/0.3.0` and the tags `v0.2.0`,
+  `v0.3.0-dev.3` to `v0.3.0-dev.6`, `v0.3.0`.
+- Release workflow run 47062689003 (tag `v0.3.0`, publish, no Windows):
+  build and test of the .deb and publish succeeded. Release
+  https://github.com/NorbCraft/panero/releases/tag/v0.3.0 (not a
+  prerelease) with the .deb, source and licenses archives and SHA256SUMS.
+- Next: the owner's review for 0.3.1.

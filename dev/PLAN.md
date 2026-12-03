@@ -7,15 +7,17 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Where things stand (2026-12-03)
 
-- **Published:** Linux 0.1.2 (2026-11-30), tag `v0.1.2`, the recoverable
-  baseline. Windows was last released with preview 13.
+- **Published:** Linux 0.3.0 (2026-12-03, the image viewer and editor),
+  https://github.com/NorbCraft/panero/releases/tag/v0.3.0. Before it,
+  0.1.2 (2026-11-30). Windows was last released with preview 13.
 - **Approved, local:** 0.2.0 (the redesigned viewer, D-040; tag `v0.2.0`,
   branch `release/0.2.0`) and 0.3.0 (the editor, D-044; tag `v0.3.0`,
   branch `release/0.3.0`), both merged into `main`; packages
   `dist/panero_0.2.0-1_amd64.deb` and `dist/panero_0.3.0-1_amd64.deb`.
-  Not published: the owner plans one more review with small fixes as
-  0.3.1, and that version is to be released (D-044).
-- **Active branch:** `main`. Phase 21 is done. Nothing is pushed yet.
+  0.3.0 was published at the owner's request (2026-12-03); 0.2.0 stays
+  a tag only (its changes are in 0.3.0). Small fixes from the owner's
+  next review go into 0.3.1.
+- **Active branch:** `main`. Phase 21 is done; branches and tags pushed.
 - **Next:** the owner's next review (fixes for 0.3.1, test builds
   `0.3.1~dev.N`); a plan from the file manager review
   (`dev/UX-REVIEW-2026-12.md`) only in a planning session, not
