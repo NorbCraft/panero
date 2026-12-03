@@ -505,3 +505,68 @@ build) are in `dev/archive/LOG-history.md`.
   `rows`, `need` and `refs` fields (old pages unaffected).
 - Nothing committed in this session. Next: the owner's answers, then
   D-045 and the implementation plan (stages A–F).
+
+## 2026-12-03 — Owner answers (D-045); 0.4.0~dev.1 (Claude Opus)
+
+- Owner answers from db doc `decisions/beta-readiness`: all
+  recommendations except B13; desktop checks X1, X2, X3, X5 work on Zorin
+  (FS-2 and UX-6 were test-harness effects: no change), X4 Help ›
+  Handbook does nothing, X6 the start is unclear for new users and the
+  look outdated. Four follow-up answers in the chat (status bar "total,
+  then marked"; cloud photos in the viewer like Windows, one ahead;
+  phones with the drives and in a sidebar section; look prototypes first,
+  in the beta). New owner requests: a better cloud badge, the badge on
+  thumbnails, phones (MTP). Recorded as D-045; branch
+  `feature/public-beta`.
+- Stage A (ffbeb5901 records; 6b49bff65, eeeb70523 code): first start
+  applies the default window size on Linux; Name keeps a 14-character
+  minimum (a narrow panel scrolls sideways; a first version that shrank
+  the other columns left them cut off after the window grew, fixed);
+  `confirmDeletion` gets `trashUnavailable` (always asks, explicit text,
+  Cancel default) and the key bar reads Delete there (`KFnKeys::
+  setTrashAvailable` from `updateCurrentActivePath`); new "Confirm Trash"
+  setting (off) for panels and the viewer; "Confirm Unempty Dir" only for
+  permanent deletion; titles, tooltip, "No jobs", sidebar lists, temp
+  folder; Help › User Guide and the Settings Help buttons open
+  USER-GUIDE.md on GitHub (`app/Help/paneroguide.h`).
+- Stage B: `PaneroFirstStart` is a one-page QDialog with
+  `PaneroChoiceCard`s (no preselection, Start disabled until chosen; the
+  Krusader import is a checkbox, `PaneroImport::canOfferOnWelcomePage`);
+  Quick Settings "Work with:". Defaults: pins Documents/Downloads/
+  Pictures, `_ShowHidden` false (imports keep Krusader's true), check
+  badge on, rwx hidden, Panero Line ("system" is the explicit value;
+  settings migration 8 drops the old empty value and the old badge
+  "off"), toolbar layout 39. Wording catalogue applied (menus, dialogs,
+  status bar, US spelling and "…" in Panero's strings); English UI by
+  default (LANGUAGE=en_US only while Qt/KDE load their translations,
+  restored before any child process; Settings › Appearance › Language).
+  `dev/STYLE.md`.
+- Stage C: new cloud badge (white disc; Lucide cloud, green ring, filled
+  check), also on thumbnails (cached per pixmap and state); the viewer
+  reads cloud and network photos when shown and prefetches the next one;
+  phones: `PaneroDrive::Phone` from Solid PortableMediaPlayer (mtp/afc),
+  `PaneroDrives::resolvePhone` (gvfs FUSE mount if present, else
+  mtp:/<name> or afc:/) for drive buttons, the drive list and a sidebar
+  Devices section (splitter state key "Splitter Sections 4"). Not tested
+  with a real phone here.
+- Also: F5/F6 tooltips name the destination, grouped bookmarks keep the
+  group name ("Client A / Reports"), terminal default
+  x-terminal-emulator, report masks /media/<user>, open-eye hidden-files
+  icon. 0.4.0~dev.1 version, What's New, metainfo, changelog.
+- Tests: unit 21/21 (new `thumbnailBadges`; theme default). Window
+  suites on the final stage: panel 64/64, fileops 17/17, jobs 18/18,
+  settings 17/17, help 34/34, dialog 4/4, quickview 40/40, cloud 10/10,
+  imageviewer-panel 19/19, imageviewer-view and -editor pass, look pass.
+  Test changes: no Trash question (fileops, jobs, panel), Shift+Delete
+  check, welcome page, "Settings" title, fixed window geometry where the
+  tests clicked at fixed offsets, `Confirm Trash` on in the viewer test.
+- Package `dist/panero_0.4.0~dev.1-1_amd64.deb` from eeeb70523 (21/21
+  tests in the build, lintian without E/W, test-deb 118/0/1 with the
+  upgrade from 0.3.0 after its look checks accepted the Panero Line
+  theme prefix), tag `v0.4.0-dev.1`. Owner page
+  https://claude.ai/artifact/JME3X1niWs33q9mW7y6LWU (db doc
+  `decisions/beta-dev1-test`). Not pushed.
+- Next session: the owner's dev.1 results and N1/N2, then the look
+  prototypes (B5: 2–3 looks of the main window in the real build, shot
+  with `make-mockups.sh`/dev style sheets, on an owner page), then
+  Stage D (AppImage).

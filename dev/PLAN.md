@@ -238,7 +238,8 @@ Stage B — first start, defaults, wording, look (B06, B08–B14, B18–B21):
       `dev/STYLE.md`.
 - [x] B4 English interface for the beta; translations optional (B06).
 - [ ] B5 Look refresh: 2–3 real-build prototypes on an owner page, then
-      the chosen look.
+      the chosen look (next session; also the menu icons of IC-3 and the
+      sidebar button of IC-4).
 
 Stage C — cloud and devices (D-045 owner notes):
 - [x] C1 Better cloud badge, also on thumbnails.
@@ -247,9 +248,11 @@ Stage C — cloud and devices (D-045 owner notes):
 - [x] C3 Phones (MTP, AFC): drive list, drive buttons, sidebar
       "Devices"; gvfs on GNOME-based desktops, KIO mtp on Plasma.
 
-- [~] Test build `0.4.0~dev.1` (A, B1–B4, C1–C3; also IC-4, UX-11, UX-13,
-      UX-16, RL-6): package and owner page; the owner checks phones (no
-      phone here), cloud photos and the desktop look.
+- [x] Test build `0.4.0~dev.1` (A, B1–B4, C1–C3; also IC-4, UX-11, UX-13,
+      UX-16, RL-6): `dist/panero_0.4.0~dev.1-1_amd64.deb`, tag
+      `v0.4.0-dev.1`, test-deb 118/0/1.
+- [ ] Owner tests it on https://claude.ai/artifact/JME3X1niWs33q9mW7y6LWU
+      (phones, cloud photos, the desktop look; N1/N2 for the prototypes).
 - Next session: B5 look prototypes (owner answers N1/N2 on the dev.1
       page first), then Stage D.
 

@@ -310,8 +310,9 @@ look_run() { # log file, extra environment...
     grep 'Panero appearance' "$log" | sed 's/^.*# /    /' | head -n 8
 }
 look_run /tmp/look.log
-check "Panero uses Inter by default" grep -q 'Panero appearance: dark = false icon theme = "panero-files-Papirus-.*font = "Inter"' /tmp/look.log
-check "Panero uses Papirus for file icons by default" grep -q 'icon theme = "panero-files-Papirus-' /tmp/look.log
+# Panero Line (D-045 B18) puts its layer in front: "panero-line-light-panero-files-Papirus-…"
+check "Panero uses Inter by default" grep -Eq 'Panero appearance: dark = false icon theme = "(panero-line-(light|dark)-)?panero-files-Papirus-.*font = "Inter"' /tmp/look.log
+check "Panero uses Papirus for file icons by default" grep -Eq 'icon theme = "(panero-line-(light|dark)-)?panero-files-Papirus-' /tmp/look.log
 if apt_install qt5ct >/dev/null; then
     mkdir -p /tmp/qt5ct
     cat > /tmp/qt5ct/qt5ct.conf <<'QT5CT'
@@ -333,7 +334,7 @@ QT5CT
     check "qt5ct changed the look and Panero applied it again" grep -q 'Panero appearance: applied again after a platform theme change' /tmp/look-qt5ct.log
     last=$(grep 'Panero appearance: now ' /tmp/look-qt5ct.log | tail -n 1)
     check "with qt5ct: Inter, Papirus, Panero's light colours and Fusion stay" \
-        grep -q 'icon theme = "panero-files-Papirus-.*font = "Inter" window colour = "#f5f6f8" fusion = true' <<< "$last"
+        grep -Eq 'icon theme = "(panero-line-(light|dark)-)?panero-files-Papirus-.*font = "Inter" window colour = "#f5f6f8" fusion = true' <<< "$last"
     check "with qt5ct: no endless re-applying" bash -c "! grep -q 'keeps changing the look' /tmp/look-qt5ct.log"
     rm -rf /tmp/qt5ct
 else
