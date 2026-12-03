@@ -570,3 +570,43 @@ build) are in `dev/archive/LOG-history.md`.
   prototypes (B5: 2–3 looks of the main window in the real build, shot
   with `make-mockups.sh`/dev style sheets, on an owner page), then
   Stage D (AppImage).
+
+## 2026-12-03 — Owner's 0.4.0~dev.1 results (D-046); fix round 0.4.0~dev.2 (Claude Opus)
+
+- Owner results from db doc `decisions/beta-dev1-test` plus three chat
+  answers, recorded as D-046 (classic selection blue without badge; L2
+  icon size ignored until seen again; Activity redesign prototyped now
+  and built for the beta). Screenshots from the owner: KIO opened
+  mtp:/X300 for a phone udev calls "V2515" only after manual navigation;
+  the toolbar's Icon Size menu used checkboxes, the drive buttons' menu
+  bullets.
+- Fixes: `PaneroTheme::classicSelection()` (mouse mode not 5 or 2) gives
+  selected rows the accent background and white text and hides the badge;
+  the colour cache refreshes when the way of working changes. Drive
+  buttons on by default (settings migration 9 drops the old saved
+  "false"); toolbar layout 40 with Compress/Extract (Extract already asks
+  for the folder); exclusive action groups in the toolbar and viewer size
+  menus, "Text Position" in the drive menu too.
+- Phones: `PaneroDrives::gvfsPhones()` (not on KDE; `gio` present; gvfs's
+  MTP volume monitor registered or activatable) → `gio mount -li` names
+  the phones (activation_root mtp:// or afc://; retries while gvfs
+  catches up), opening runs `gio mount <uri>` and opens
+  /run/user/<uid>/gvfs/<scheme>:host=<host>; otherwise KIO: list mtp:/
+  and pick the only phone or the one with the label. A message explains
+  a phone that did not open (unlock, File transfer / Trust). Still needs
+  the owner's phones.
+- Viewer: `finishDelete` remembers trashed photos with their neighbour;
+  `PaneroUndo::undone` → `restoreTrashed()` puts them back
+  (`PaneroViewerSession::insertAt`) and shows the restored one; decoded
+  frames give the strip a thumbnail when it has none
+  (`PaneroThumbStrip::offerThumbnail`, cloud photos).
+- Archives: deleting inside a zip with krarc write support off failed
+  silently (KIO error never shown on Linux: `KrJob::connectStartedJob`
+  reported errors on Windows only). Now Delete and Trash jobs show the
+  error on Linux too; the krarc message says where to switch writing on.
+  Reproduced and verified under Xvfb.
+- Movable delete questions: GNOME attaches modal dialogs with a parent
+  and `PaneroDialogPlacement` parents every dialog; moved to B5 with the
+  dialogs' new design (non-modal transient window with input blocking).
+- Version 0.4.0~dev.2 (What's New, metainfo, changelog); PLAN carries
+  the B5 brief (top of the window, delete dialogs, two Activity designs).

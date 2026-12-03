@@ -139,16 +139,20 @@ void KrJob::start()
 
 void KrJob::connectStartedJob()
 {
-#ifdef Q_OS_WIN
-    // Windows: never fail silently (progress is hidden, so an unreported error went unnoticed)
+    // Panero: never fail silently. Progress is hidden, and deleting or trashing has no copy
+    // window that shows the error, so a refused delete (for example inside an archive)
+    // looked like success (D-046). Windows reports every failed job.
     connect(m_job, &KJob::result, this, [this](KJob *job) {
         if (job->error() && job->error() != KJob::KilledJobError) {
             qWarning() << "Panero job failed:" << job->error() << job->errorString();
+#ifndef Q_OS_WIN
+            if (m_type != Delete && m_type != Trash)
+                return; // the copy window and Activity show the others
+#endif
             if (job->uiDelegate() && !job->uiDelegate()->isAutoErrorHandlingEnabled())
                 job->uiDelegate()->showErrorMessage();
         }
     });
-#endif
     connect(m_job, &KIO::Job::finished, this, [=]() {
         emit terminated(this);
         deleteLater();

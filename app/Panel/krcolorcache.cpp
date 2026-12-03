@@ -383,16 +383,22 @@ static KrColorGroup paneroColors(const KrColorItemType &type)
     result.setBackground(stripe ? s.alternateBackground : s.background);
     result.setText(s.text);
     // "Transparent" marked background: marked rows keep the row background (red text only)
-    const bool markFill = s.markBackground.alpha() > 0;
+    bool markFill = s.markBackground.alpha() > 0;
     result.setHighlight(markFill ? s.markBackground : result.background());
     result.setHighlightedText(s.markForeground);
+    // Panero (D-046 W2): with a classic click the selection looks as in other apps
+    if (PaneroTheme::classicSelection()) {
+        markFill = true;
+        result.setHighlight(s.accent);
+        result.setHighlightedText(Qt::white);
+    }
     // "Transparent" cursor fill: the row keeps its own background, only the frame shows
     if (type.m_currentItem && type.m_activePanel && s.currentBackground.alpha() > 0) {
         if (type.m_selectedItem && !markFill) {
             result.setHighlight(s.currentBackground);
         } else if (type.m_selectedItem) {
             // keep the mark visible on the cursor row: blend mark and cursor fills
-            const QColor m = s.markBackground, c = s.currentBackground;
+            const QColor m = PaneroTheme::classicSelection() ? s.accent : s.markBackground, c = s.currentBackground;
             result.setHighlight(QColor((m.red() * 3 + c.red() * 2) / 5, (m.green() * 3 + c.green() * 2) / 5,
                                        (m.blue() * 3 + c.blue() * 2) / 5));
         } else {

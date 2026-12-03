@@ -16,6 +16,7 @@ stage="${PANERO_TEST_STAGE:-$root/build/stage}"
 profile=$(mktemp -d /tmp/panero-image-view.XXXXXX)
 trap 'rm -rf "$profile"' EXIT
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
+printf '\n[Panero Appearance]\nShow Drive Buttons=false\n' >> "$profile/config/panerorc"   # click positions assume no drive bar (D-046)
 mkdir -p "$profile"/{photos,cache,data,run}
 chmod 700 "$profile/run"
 # Not symmetric, so a turn in the wrong direction shows.

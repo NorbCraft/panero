@@ -40,7 +40,7 @@ KgArchives::KgArchives(bool first, QWidget* parent) :
     KONFIGURATOR_CHECKBOX_PARAM krarcOptions[] =
         //   cfg_class  cfg_name                  default           text                                          restart ToolTip
     {
-        {"kio_krarc", "EnableWrite", false, i18n("Enable Write Support"), false, i18n("Enable writing to archives using the krarc ioslave.")}
+        {"kio_krarc", "EnableWrite", false, i18n("Enable Write Support"), false, i18n("Delete, rename and add files inside archives (zip, tar, 7z…) directly.")}
     };
 
     KonfiguratorCheckBoxGroup *krarcCheckBoxes = createCheckBoxGroup(1, 0, krarcOptions, 1, krarcGrp);

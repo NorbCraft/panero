@@ -36,6 +36,7 @@ struct PaneroDrive {
     QString cloudId; ///< PaneroCloud entry (clouds)
     QString protocol; ///< phones: "mtp" (Android) or "afc" (iPhone, photos)
     QString serial;   ///< phones: the device's serial number, part of gvfs' mount name
+    QString activationUri; ///< phones through gvfs: "mtp://vivo_X300_…/" (D-046)
     bool removable = false;
     bool optical = false;
     QString toolTip;
@@ -70,9 +71,27 @@ public:
 signals:
     void changed();
 
+public:
+    /**
+     * Phones go through GNOME's gvfs (as Files does) on desktops that run it, and through
+     * KIO's mtp/afc workers elsewhere. Mixing both makes the phone busy for the other
+     * (KDE's MTP service and gvfs claim it), so Panero follows the desktop (D-046).
+     */
+    static bool gvfsPhones();
+
 private:
     PaneroDrives();
     void refresh();
+    /// Ask gvfs (`gio mount -li`) for phones; their names are the ones the phones give.
+    void scanGvfsPhones();
+    struct GvfsPhone {
+        QString name;
+        QString uri;
+    };
+    QList<GvfsPhone> m_gvfsPhones;
+    QString m_phoneSignature; ///< Solid's phones the last scan saw (rescans on a change)
+    bool m_scanning = false;
+    int m_scanRetries = 0;
     QList<PaneroDrive> m_drives;
     QTimer *m_debounce = nullptr;
     QFile *m_mountInfo = nullptr;

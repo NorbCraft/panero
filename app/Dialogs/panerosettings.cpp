@@ -261,7 +261,7 @@ bool showHidden()
 
 bool showDriveButtons()
 {
-    return look().readEntry("Show Drive Buttons", false);
+    return look().readEntry("Show Drive Buttons", true); // Panero: on by default (D-046)
 }
 
 bool showCloud()
@@ -425,6 +425,7 @@ void recreatePanels()
     if (!MAIN_VIEW || !ACTIVE_PANEL)
         return;
     KrSelectionMode::resetSelectionHandler();
+    KrColorCache::getColorCache().refreshColors(); // classic selection or red marks (D-046)
     const bool leftActive = ACTIVE_PANEL->gui->isLeft();
     MAIN_VIEW->leftManager()->slotRecreatePanels();
     MAIN_VIEW->rightManager()->slotRecreatePanels();

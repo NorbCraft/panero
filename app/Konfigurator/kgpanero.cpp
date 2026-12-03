@@ -556,7 +556,7 @@ bool KgPaneroDrives::save()
 
 void KgPaneroDrives::defaults()
 {
-    m_showDrives->setChecked(false);
+    m_showDrives->setChecked(true); // Panero: on by default (D-046)
     m_driveIconSize->setCurrentIndex(m_driveIconSize->findData(22));
     m_driveText->setCurrentIndex(m_driveText->findData(QStringLiteral("beside")));
     m_showCloud->setChecked(PANERO_CLOUD_DEFAULT);

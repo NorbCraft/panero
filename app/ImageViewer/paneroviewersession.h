@@ -36,6 +36,8 @@ public:
     /// Adds @p path after @p row (a saved copy) and returns its row; the
     /// current photo stays the same. A path already present is not added.
     int insertAfter(int row, const QString &path);
+    /// Puts @p path back at @p row (0 = first); returns its row (D-046: a photo restored from the Trash).
+    int insertAt(int row, const QString &path);
 
     const QSet<QString> &marks() const { return m_marks; }
     bool isMarked(int row) const { return isValidRow(row) && m_marks.contains(m_paths.at(row)); }

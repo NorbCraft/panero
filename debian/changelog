@@ -1,3 +1,15 @@
+panero (0.4.0~dev.2-1) noble; urgency=medium
+
+  * Fixes from the owner's 0.4.0~dev.1 test (D-046): blue selection
+    without check badges when a click selects; drive buttons on by default;
+    Compress and Extract on the toolbar; radio bullets in size menus;
+    phones through gvfs (gio) on GNOME-based desktops and through KIO by
+    their real names elsewhere; Undo brings a trashed photo back into the
+    viewer; strip thumbnails of loaded cloud photos; failed deletions and
+    Trash moves are reported. Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Thu, 03 Dec 2026 14:30:00 +0100
+
 panero (0.4.0~dev.1-1) noble; urgency=medium
 
   * Toward the first public beta (D-045): one-page welcome with three ways

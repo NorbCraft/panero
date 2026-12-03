@@ -15,6 +15,7 @@ chmod 700 "$profile"
 mkdir -p "$profile"/{data,cache,left,right,multiframe,single,blocked,panero-cloud/fixture}
 kwriteconfig5 --file "$profile/config/panerorc" --group Advanced --key "Confirm Delete" true
 kwriteconfig5 --file "$profile/config/panerorc" --group Advanced --key "Confirm Trash" true   # the Trash question is optional since D-045 B15
+kwriteconfig5 --file "$profile/config/panerorc" --group "Panero Appearance" --key "Show Drive Buttons" false   # click positions assume no drive bar (on by default since D-046)
 for color in red green blue; do
     convert -size 500x300 "xc:$color" "$profile/left/$color.png"
 done
@@ -271,10 +272,15 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     focus "$prompt"
     key Return
     sleep 1
+    # D-046: a failed Trash move is reported, never silent
+    error=$(wait_window "^Error")
+    focus "$error"
+    key Return
+    sleep .5
     [[ -f "$profile/blocked/locked.png" ]]
     photo locked >/dev/null
     chmod u+w "$profile/blocked"
-    echo "PASS  A failed Trash job leaves the photo in the viewer"
+    echo "PASS  A failed Trash job is reported and leaves the photo in the viewer"
     focus "$viewer"
     key Escape
 

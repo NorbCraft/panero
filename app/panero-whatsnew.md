@@ -4,6 +4,17 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.4.0-dev.2
+
+- With **Two panels** or **One panel**, selected files look as in other
+  apps (blue). Red marks with a check stay for **Two panels, commander**.
+- **Drive buttons** above each panel are on; **Compress** and **Extract**
+  are back on the toolbar.
+- **Phones** show their real name and open as in Files.
+- A photo moved to the Trash in the viewer comes back there with Undo; the
+  photo strip shows cloud photos you have opened.
+- Deleting that fails (for example inside an archive) now says why.
+
 ## 0.4.0-dev.1
 
 - **A new welcome page** asks one question: two panels, two panels in

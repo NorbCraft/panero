@@ -54,7 +54,8 @@ when a new decision supersedes an older one.
 | D-042 | 0.3.0~dev.4 test: RGB histogram, zoom in Edit, wheel rules, noise reduction, saves above 64 MP, finish 0.3.0 | active; RGB histogram superseded by D-043 |
 | D-043 | 0.3.0~dev.5 test: brightness histogram, no more detail tools, merge into main, 0.3.0 after one more owner test | active |
 | D-044 | 0.3.0~dev.6 test: 0.3.0 made locally; next a review with small fixes as 0.3.1, to be released | partly superseded by D-045 (the next release is the 0.4.0 public beta, not 0.3.1) |
-| D-045 | Public beta: 0.4.0 "Public Beta", .deb + AppImage, first start, wording, Panero Line, delete safety, cloud photos, phones, look prototypes | active; supersedes D-009's default mouse mode for new profiles and D-014 I1's default icons |
+| D-045 | Public beta: 0.4.0 "Public Beta", .deb + AppImage, first start, wording, Panero Line, delete safety, cloud photos, phones, look prototypes | active; supersedes D-009's default mouse mode for new profiles and D-014 I1's default icons; toolbar contents (B19) partly superseded by D-046 |
+| D-046 | 0.4.0~dev.1 test: classic selection in blue, drive buttons on, Compress/Extract on the toolbar, phones through gvfs or KIO by real name, Activity redesign for the beta, look prototypes next | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1168,3 +1169,44 @@ IDs refer to the review and the wording catalogue.
   - Phones (MTP; iPhones' photo access through AFC): shown with the drives
     (drive list, drive buttons) and in a new "Devices" sidebar section;
     GNOME's gvfs on GNOME-based desktops, KIO's mtp worker on Plasma.
+
+## D-046 — 0.4.0~dev.1 test results (2026-12-03, owner)
+
+Page https://claude.ai/artifact/JME3X1niWs33q9mW7y6LWU (db doc
+`decisions/beta-dev1-test`) and three answers in the chat.
+
+- Works: W1 welcome page, L1 wording and status bar, E1 English, U1
+  upgrade.
+- **Selection (W2):** in the click-selects ways of working ("Two panels",
+  "One panel") selected files look as in other apps: the blue selection
+  background with the highlighted text, no check badge. Red marks with
+  the badge stay for "Two panels, commander".
+- **Drive buttons** above each panel are on by default (owner note).
+- **Toolbar:** Compress and Extract are back on the toolbar (supersedes
+  that part of D-045 B19); in one-panel mode Extract asks for the folder.
+- **Menus:** size choices are radio bullets everywhere (the toolbar's
+  Icon Size menu used checkboxes; the drive buttons' bullets).
+- **Phones (P1):** the drive list showed the model code (V2515) while the
+  phone calls itself X300, so KIO's mtp:/V2515 did not open; GNOME Files
+  also failed afterwards (KDE's MTP service and GNOME's gvfs both claim
+  the phone). Phones now go through GNOME's gvfs (`gio`) on desktops
+  that run it and through KIO's mtp worker elsewhere, with the phone's
+  real name; Panero never starts KDE's MTP service where gvfs runs.
+- **Viewer (D1, C2):** a photo trashed in the viewer and restored with
+  Undo comes back into the viewer; the strip shows thumbnails of cloud
+  photos the viewer has loaded (a placeholder for the others; cloud
+  drives give no thumbnails without reading the file).
+- **Delete questions (D2, D3):** they become movable windows in Panero's
+  own look (designed with the look prototypes). Deleting inside an
+  archive did not remove the file (as in Krusader): Panero must report
+  the failure, never pretend success.
+- **Activity (C1, D1):** prototyped now with the look and built for the
+  beta (answer): tabs for files and each connected cloud drive, a
+  detailed history (deleted, copied, moved, renamed, downloaded,
+  uploaded, including downloads by the viewer and Quick View), a status
+  like OneDrive's on Windows, and the upload/download queue.
+- **User guide (H1):** shorter, still complete (Stage F).
+- **Icon size (L2):** not reproducible now; ignore until seen again.
+- **Look (N1 = a, N2 = a):** the prototypes concentrate on the top of the
+  window (toolbar, path bars and their small buttons); prototypes come
+  before the AppImage.

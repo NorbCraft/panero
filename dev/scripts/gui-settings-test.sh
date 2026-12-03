@@ -129,9 +129,9 @@ if [ -n "$SET" ]; then
   xdotool mousemove $((S_X+340)) $((S_Y+102)) click 1; sleep 0.8   # "Show drive buttons above each panel"
   shot 22-settings-drives-changed
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23-settings-applied   # Apply
-  # the welcome page no longer switches drive buttons on (D-045): the click turns them on
-  check "Settings > Drives & Cloud: drive buttons switched on and applied" \
-    test "$(rcvalue 'Panero Appearance' 'Show Drive Buttons')" = true
+  # drive buttons are on by default (D-046): the click switches them off
+  check "Settings > Drives & Cloud: drive buttons switched off and applied" \
+    test "$(rcvalue 'Panero Appearance' 'Show Drive Buttons')" = false
   xdotool mousemove $((S_X+60)) $((S_Y+28+4*20)) click 1; sleep 1; shot 24-settings-advanced
   xdotool mousemove $((S_X+70)) $((S_Y+28+7*20)) click 1; sleep 1; shot 25-settings-advanced-colors
   key Escape; sleep 1

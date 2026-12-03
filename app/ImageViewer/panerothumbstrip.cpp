@@ -104,6 +104,20 @@ public:
         endResetModel();
     }
 
+    /// A frame the viewer decoded anyway (D-046: cloud photos, whose thumbnails are never
+    /// read on their own) becomes the thumbnail when there is none yet.
+    void offer(const QString &path, const QImage &image)
+    {
+        if (image.isNull() || !m_paths.contains(path) || m_pixmaps.object(path))
+            return;
+        const qreal ratio = qApp->devicePixelRatio();
+        QPixmap pixmap = QPixmap::fromImage(squareCrop(image).scaled(QSize(Cell, Cell) * ratio, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+        pixmap.setDevicePixelRatio(ratio);
+        m_pixmaps.insert(path, new QPixmap(pixmap), pixmap.width() * pixmap.height() * 4 / 1024 + 1);
+        m_unavailable.remove(path);
+        changed(path);
+    }
+
     void refresh(const QString &path)
     {
         m_pixmaps.remove(path);
@@ -251,6 +265,11 @@ void PaneroThumbStrip::setPhotos(const QStringList &paths)
 void PaneroThumbStrip::refreshPhoto(const QString &path)
 {
     static_cast<Thumbnails *>(model())->refresh(path);
+}
+
+void PaneroThumbStrip::offerThumbnail(const QString &path, const QImage &image)
+{
+    static_cast<Thumbnails *>(model())->offer(path, image);
 }
 
 void PaneroThumbStrip::setMarks(const QSet<QString> &marks)
