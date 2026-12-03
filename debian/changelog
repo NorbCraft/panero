@@ -1,3 +1,13 @@
+panero (0.3.0-1) noble; urgency=medium
+
+  * Release 0.3.0: the photo editor in the image viewer (light and colour
+    in linear light, Auto Light and Auto Colour, histogram handles,
+    Sharpen, Noise Reduction, crop with straightening, resize, zoom while
+    editing, saves up to 256 megapixels). Same code as the tested
+    0.3.0~dev.6. Local build; not published yet.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Thu, 03 Dec 2026 11:00:00 +0100
+
 panero (0.3.0~dev.6-1) noble; urgency=medium
 
   * Editor: the histogram shows one brightness curve again.
