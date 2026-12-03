@@ -88,6 +88,8 @@ for spec in "$@"; do
   if [[ "${step:-}" == click* ]]; then
     read -r _ cx cy <<<"$step"; xdotool mousemove $((X+cx)) $((Y+cy)) click 1; sleep 1
     xdotool mousemove $((X+700)) $((Y+400)); sleep 0.5
+  elif [[ "${step:-}" == wait* ]]; then
+    sleep "${step#wait }"
   elif [[ "${step:-}" == keys* ]]; then
     # "keys F8" or "keys End Return Down F8": one key (combination) at a time
     for k in ${step#keys }; do xdotool key "$k"; sleep 0.6; done; sleep 1.5

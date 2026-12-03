@@ -5,6 +5,7 @@
 */
 
 #include "panerojobwindow.h"
+#include "paneroactivitywindow.h"
 #include "krjob.h"
 #include "../icon.h"
 #include "../krglobal.h"
@@ -483,7 +484,13 @@ QWidget *PaneroJobsAction::createWidget(QWidget *parent)
     button->setAutoRaise(true);
     button->setFocusPolicy(Qt::NoFocus);
     button->setPopupMode(QToolButton::InstantPopup);
-    button->setMenu(m_menu);
+    if (PaneroActivityView::design().isEmpty()) {
+        button->setMenu(m_menu);
+    } else {
+        // B5 Activity prototypes (D-047): PANERO_ACTIVITY=a|b opens the new design instead
+        button->setPopupMode(QToolButton::DelayedPopup);
+        connect(button, &QToolButton::clicked, button, [button]() { PaneroActivityView::showPrototype(button, button->window()); });
+    }
     button->setIcon(icon());
     button->setToolTip(toolTip());
     button->setText(text());

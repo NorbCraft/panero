@@ -200,7 +200,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
 
     focus "$viewer"
     key Left Insert Right Insert Delete
-    prompt=$(wait_window "^Warning$")
+    prompt=$(wait_window "^Move to Trash")
     focus "$prompt"
     key Escape
     photo green >/dev/null
@@ -209,7 +209,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
 
     focus "$viewer"
     key Delete
-    prompt=$(wait_window "^Warning$")
+    prompt=$(wait_window "^Move to Trash")
     focus "$prompt"
     key Return
     viewer=$(photo red)
@@ -251,7 +251,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     viewer=$(photo last)
     focus "$viewer"
     key Delete
-    prompt=$(wait_window "^Warning$")
+    prompt=$(wait_window "^Move to Trash")
     focus "$prompt"
     key Return
     for _ in $(seq 1 32); do
@@ -268,7 +268,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     chmod a-w "$profile/blocked"
     focus "$viewer"
     key Insert Delete
-    prompt=$(wait_window "^Warning$")
+    prompt=$(wait_window "^Move to Trash")
     focus "$prompt"
     key Return
     sleep 1

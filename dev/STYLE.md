@@ -65,8 +65,9 @@ Bin). "Krusader" appears only for the import, in About and in the credits.
   different actions never share an icon.
 - Sizes: toolbar 22 px, menus and lists 16 px, sidebar 16 px; check both
   light and dark themes and the "From the icon theme" setting.
-- Colour carries meaning only together with a shape: marks are red **and**
-  have a check badge; cloud states are a cloud, a ring or a filled check.
+- Colour carries meaning only together with a shape where it can: cloud
+  states are a cloud, a ring or a filled check. Marks are red rows (the
+  owner chose no check badge by default, D-047; it stays an option).
 - Labels where a symbol alone is unclear (key bar, viewer header); icon-only
   only for universally known symbols (back, forward, up, home, search).
 

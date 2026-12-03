@@ -4,6 +4,17 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.4.0-dev.3
+
+- The other panel's selection turns **gray**, as in other apps.
+- A fourth way of working in Quick Settings: **One panel, commander**.
+- Marked files are **red** without the check badge (an option in
+  Settings › Appearance).
+- **Phones** show the name they give themselves (for example X300).
+- The photo strip shows more **cloud thumbnails**: the next photo and
+  photos already downloaded.
+- One clear, movable question before **deleting**.
+
 ## 0.4.0-dev.2
 
 - With **Two panels** or **One panel**, selected files look as in other

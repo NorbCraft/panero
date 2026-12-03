@@ -1,3 +1,16 @@
+panero (0.4.0~dev.3-1) noble; urgency=medium
+
+  * Fixes from the owner's 0.4.0~dev.2 test (D-047): the inactive panel's
+    selection turns gray; "One panel, commander" in Quick Settings; red
+    marks without the check badge by default; phones named by gvfs' open
+    phone or KDE's MTP service and opened through KIO when KDE's service
+    holds them; strip thumbnails for the prefetched photo and for cloud
+    photos already downloaded; a movable delete question in Panero's look.
+    Look prototypes behind PANERO_TOP and PANERO_ACTIVITY. Development
+    build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Thu, 03 Dec 2026 22:30:00 +0100
+
 panero (0.4.0~dev.2-1) noble; urgency=medium
 
   * Fixes from the owner's 0.4.0~dev.1 test (D-046): blue selection

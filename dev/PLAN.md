@@ -19,8 +19,9 @@ development build) is in `dev/archive/PLAN-history.md`.
   public beta (D-045), not 0.3.1.
 - **Active branch:** `feature/public-beta` (from `main`, not pushed). Phase 21 is done.
 - **Active work:** Phase 22, the first public beta 0.4.0 (D-045), on
-  branch `feature/public-beta`. Stages A–C are in the test build
-  `0.4.0~dev.1`; next the look prototypes (B5), then the AppImage.
+  branch `feature/public-beta`. Stages A–C are done; the B5 look
+  prototypes are in test build `0.4.0~dev.3` and wait for the owner's
+  choice; then the chosen look and Activity, then the AppImage.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -263,7 +264,19 @@ Stage C — cloud and devices (D-045 owner notes):
       a trashed photo back; strip thumbnails of loaded cloud photos;
       archive delete failure reported. (Movable delete questions moved to
       B5 with their new design.)
-- [ ] B5 look prototypes (N1 = a: toolbar, path bars, small buttons),
+- [x] Owner tested `0.4.0~dev.2`: D-047 (gray inactive selection, "One
+      panel, commander", no check badge by default, phone names, cloud strip
+      thumbnails; question about Panero as the system's file dialogs).
+- [x] B5 prototypes built (2026-12-03, `0.4.0~dev.3`): `PANERO_TOP=a|b|c`
+      (top of the window), `PaneroDeleteQuestion` (real, movable, in use),
+      `PANERO_ACTIVITY=a|b` (Activity flyout or window, sample data in
+      `PaneroActivityData::sample()`); owner page with screenshots and
+      commands (see LOG). Waiting for the owner's choice (T1, D3, A1, F1, N1).
+- [ ] After the choice: make the chosen top the default (drop the other
+      variants and the `paneroTop` style rules), build the chosen Activity
+      with real data (KIO jobs, PaneroUndo, viewer/Quick View downloads,
+      rclone rc `vfs/queue`, `core/stats`), retire the jobs menu, test build.
+- [~] B5 look prototypes (N1 = a: toolbar, path bars, small buttons),
       with the delete questions in Panero's look and two designs of the
       Activity window (C1), on one owner page; then the chosen look and
       Activity. Brief for the next session:

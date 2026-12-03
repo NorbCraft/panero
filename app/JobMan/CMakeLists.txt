@@ -2,6 +2,7 @@ set(JobMan_SRCS
     jobman.cpp
     krjob.cpp
     panerojobwindow.cpp
+    paneroactivitywindow.cpp
     panerorecyclebin.cpp
     paneroundo.cpp)
 

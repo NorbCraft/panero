@@ -100,7 +100,7 @@ trash_with_enter() {
   xdotool key Delete
   local trashed="$XDG_DATA_HOME/Trash/files/$name"
   for _ in $(seq 1 20); do
-    warning=$(xdotool search --onlyvisible --name '^Warning$' 2>/dev/null | head -1)
+    warning=$(xdotool search --onlyvisible --name '^(Warning|Move to Trash)' 2>/dev/null | head -1)
     [ -n "$warning" ] && return 1
     if [ ! -e "$DATA/L/$name" ] && cmp -s "$DATA/L/photo.jpg" "$trashed"; then
       shot "trash-after-$view"

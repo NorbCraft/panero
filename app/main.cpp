@@ -48,6 +48,7 @@
 #include "krservices.h"
 #include "krslots.h"
 #include "krusader.h"
+#include "JobMan/paneroactivitywindow.h"
 #include "icon.h"
 #include "krglobal.h"
 #include "krusaderversion.h"
@@ -585,6 +586,16 @@ int main(int argc, char *argv[])
             krusader->grab().save(path);
             fprintf(stderr, "PANERO_DEV_GRAB saved %s (platform %s)\n", qPrintable(path),
                     qPrintable(QGuiApplication::platformName()));
+        });
+    }
+
+    // developer aid for the B5 mockups: PANERO_DEV_ACTIVITY=9000 opens the Activity
+    // prototype (PANERO_ACTIVITY=a|b) after the given delay
+    const int devActivity = qEnvironmentVariableIntValue("PANERO_DEV_ACTIVITY");
+    if (devActivity > 0) {
+        QTimer::singleShot(devActivity, krusader, [krusader]() {
+            auto *button = krusader->findChild<QWidget *>(QStringLiteral("panero_jobs_button"));
+            PaneroActivityView::showPrototype(button, krusader);
         });
     }
 
