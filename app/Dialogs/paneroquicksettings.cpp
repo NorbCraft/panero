@@ -173,24 +173,18 @@ PaneroQuickSettings::PaneroQuickSettings(QWidget *window)
     work->addItem(i18n("Two panels"), QStringLiteral("two"));
     work->addItem(i18n("Two panels, commander"), QStringLiteral("commander"));
     work->addItem(i18n("One panel"), QStringLiteral("one"));
+    work->addItem(i18n("One panel, commander"), QStringLiteral("one-commander")); // D-047
     work->setToolTip(i18n("Two panels: click selects, right-click opens the menu. Commander: right-click marks, "
                           "hold it for the menu. One panel: like Files or Explorer."));
     const bool classicMouse = PaneroSettings::mouseSelection() == QLatin1String("0");
     const bool onePanel = PaneroOnePanel::saved();
-    if (onePanel && !classicMouse) {
-        work->addItem(i18n("Custom"), QString()); // set in Settings (Mouse & Keys, one panel)
-        work->setCurrentIndex(3);
-    } else {
-        work->setCurrentIndex(onePanel ? 2 : (classicMouse ? 0 : 1));
-    }
+    work->setCurrentIndex(onePanel ? (classicMouse ? 2 : 3) : (classicMouse ? 0 : 1));
     m_form->insertRow(0, i18n("Work with:"), work);
     connect(work, QOverload<int>::of(&QComboBox::activated), this, [work]() {
         const QString choice = work->currentData().toString();
-        if (choice.isEmpty())
-            return;
         const QString before = PaneroSettings::mouseSelection();
-        PaneroSettings::setMouseSelection(choice == QLatin1String("commander") ? QStringLiteral("5") : QStringLiteral("0"));
-        PaneroOnePanel::apply(choice == QLatin1String("one"));
+        PaneroSettings::setMouseSelection(choice.endsWith(QLatin1String("commander")) ? QStringLiteral("5") : QStringLiteral("0"));
+        PaneroOnePanel::apply(choice.startsWith(QLatin1String("one")));
         krConfig->sync();
         if (PaneroSettings::mouseSelection() != before)
             PaneroSettings::recreatePanels();

@@ -272,6 +272,8 @@ PaneroFirstStart::PaneroFirstStart(QWidget *parent, bool offerKrusaderImport)
         const bool classic = PaneroSettings::mouseSelection() == ClassicMouse;
         const int current = onePanel ? PaneroChoiceCard::OnePanel
                                      : (classic ? PaneroChoiceCard::TwoPanels : PaneroChoiceCard::Commander);
+        // one panel with commander marking (D-047, chosen in Quick Settings) keeps its marking here
+        m_keepCommanderMarking = onePanel && !classic;
         if (QAbstractButton *b = m_cards->button(current))
             b->setChecked(true);
     }
@@ -382,7 +384,8 @@ void PaneroFirstStart::save()
     PaneroSettings::setShowCloud(m_cloud->isChecked());
     const int kind = m_cards->checkedId();
     if (kind >= 0) {
-        PaneroSettings::setMouseSelection(kind == PaneroChoiceCard::Commander ? CommanderMouse : ClassicMouse);
+        const bool commander = kind == PaneroChoiceCard::Commander || (kind == PaneroChoiceCard::OnePanel && m_keepCommanderMarking);
+        PaneroSettings::setMouseSelection(commander ? CommanderMouse : ClassicMouse);
         PaneroOnePanel::apply(kind == PaneroChoiceCard::OnePanel); // the running window too (Help menu)
     }
     krConfig->sync();

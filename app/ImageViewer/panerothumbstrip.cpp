@@ -7,6 +7,7 @@
 #include "panerothumbstrip.h"
 #include "paneroimagedecoder.h"
 #include "panerothumbnailcache.h"
+#include "../FileSystem/paneroslowpaths.h"
 
 #include <QAbstractListModel>
 #include <QApplication>
@@ -153,12 +154,16 @@ private:
                 continue;
             }
             m_active = path;
-            m_watcher.setFuture(QtConcurrent::run([path]() {
+            // D-047: a cloud photo already completely downloaded (rclone's local cache; only
+            // that cache is looked at here, not the cloud drive) is read like a local one;
+            // the others are never downloaded for a thumbnail
+            const bool downloaded = PaneroSlowPaths::isSlowPath(path) && PaneroSlowPaths::isAvailableLocally(path, -1);
+            m_watcher.setFuture(QtConcurrent::run([path, downloaded]() {
                 // The shared cache first; a thumbnail made here is shared too.
                 const QImage cached = PaneroThumbnailCache::load(path);
                 if (!cached.isNull())
                     return cached;
-                const auto frame = PaneroImageDecoder::decode(path, QSize(PaneroThumbnailCache::Size, PaneroThumbnailCache::Size));
+                const auto frame = PaneroImageDecoder::decode(path, QSize(PaneroThumbnailCache::Size, PaneroThumbnailCache::Size), downloaded);
                 if (frame.status != PaneroImageFrame::Status::Ready)
                     return QImage();
                 PaneroThumbnailCache::store(path, frame.image);

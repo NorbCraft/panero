@@ -70,6 +70,7 @@ private:
     QButtonGroup *m_cards;
     QButtonGroup *m_theme;
     QCheckBox *m_import = nullptr;
+    bool m_keepCommanderMarking = false;
     QWidget *m_more;
     QPushButton *m_moreButton;
     QPushButton *m_start;

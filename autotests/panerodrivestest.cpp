@@ -61,6 +61,36 @@ private Q_SLOTS:
         QCOMPARE(PaneroDriveFilter::networkLabel(QStringLiteral("/mnt/odd"), QStringLiteral("9p"), QStringLiteral("hostshare")),
                  QStringLiteral("odd"));
     }
+
+    void gioPhones()
+    {
+        // D-047: before gvfs opens the phone it only knows udev's model code; once
+        // open, the mount carries the phone's own name
+        const QString closed = QStringLiteral(
+            "Drive(0): KXG60ZNV512G NVMe KIOXIA 512GB\n"
+            "  Type: GProxyDrive (GProxyVolumeMonitorUDisks2)\n"
+            "   unix-device: '/dev/nvme0n1'\n"
+            "Volume(0): V2515\n"
+            "  Type: GProxyVolume (GProxyVolumeMonitorMTP)\n"
+            "  ids:\n"
+            "   unix-device: '/dev/bus/usb/003/055'\n"
+            "  activation_root=mtp://vivo_V2515_10AG44133K0055M/\n"
+            "Volume(1): someone@example.com\n"
+            "  activation_root=google-drive://someone@example.com/\n"
+            "  Mount(0): someone@example.com -> google-drive://someone@example.com/\n");
+        auto phones = PaneroDriveFilter::parseGioPhones(closed);
+        QCOMPARE(phones.size(), 1);
+        QCOMPARE(phones[0].name, QStringLiteral("V2515"));
+        QCOMPARE(phones[0].uri, QStringLiteral("mtp://vivo_V2515_10AG44133K0055M/"));
+        QCOMPARE(phones[0].device, QStringLiteral("/dev/bus/usb/003/055"));
+        QVERIFY(phones[0].mountName.isEmpty());
+
+        const QString open = closed + QStringLiteral("Mount(1): X300 -> mtp://vivo_V2515_10AG44133K0055M/\n");
+        phones = PaneroDriveFilter::parseGioPhones(open);
+        QCOMPARE(phones.size(), 1);
+        QCOMPARE(phones[0].mountName, QStringLiteral("X300"));
+        QVERIFY(PaneroDriveFilter::parseGioPhones(QString()).isEmpty());
+    }
 };
 
 QTEST_GUILESS_MAIN(PaneroDrivesTest)

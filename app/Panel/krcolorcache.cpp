@@ -389,8 +389,17 @@ static KrColorGroup paneroColors(const KrColorItemType &type)
     // Panero (D-046 W2): with a classic click the selection looks as in other apps
     if (PaneroTheme::classicSelection()) {
         markFill = true;
-        result.setHighlight(s.accent);
-        result.setHighlightedText(Qt::white);
+        if (type.m_activePanel) {
+            result.setHighlight(s.accent);
+            result.setHighlightedText(Qt::white);
+        } else {
+            // D-047: the other panel's selection turns gray, as an unfocused list does elsewhere
+            const QColor &b = result.background(), &t = s.text;
+            const int w = PaneroTheme::isDark() ? 22 : 16; // percent of the text colour
+            result.setHighlight(QColor((b.red() * (100 - w) + t.red() * w) / 100, (b.green() * (100 - w) + t.green() * w) / 100,
+                                       (b.blue() * (100 - w) + t.blue() * w) / 100));
+            result.setHighlightedText(s.text);
+        }
     }
     // "Transparent" cursor fill: the row keeps its own background, only the frame shows
     if (type.m_currentItem && type.m_activePanel && s.currentBackground.alpha() > 0) {

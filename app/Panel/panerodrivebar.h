@@ -7,6 +7,7 @@
 #ifndef PANERODRIVEBAR_H
 #define PANERODRIVEBAR_H
 
+#include <QHash>
 #include <QIcon>
 
 #include <functional>
@@ -16,6 +17,8 @@
 #include <QPointer>
 #include <QUrl>
 #include <QWidget>
+
+#include "../GUI/panerodrivefilter.h"
 
 class ListPanel;
 class QTimer;
@@ -37,6 +40,8 @@ struct PaneroDrive {
     QString protocol; ///< phones: "mtp" (Android) or "afc" (iPhone, photos)
     QString serial;   ///< phones: the device's serial number, part of gvfs' mount name
     QString activationUri; ///< phones through gvfs: "mtp://vivo_X300_…/" (D-046)
+    QString usbDevice;     ///< phones through gvfs: "/dev/bus/usb/003/055"
+    QString kdeName;       ///< phones KDE's MTP service holds: opened as mtp:/<name>/ (D-047)
     bool removable = false;
     bool optical = false;
     QString toolTip;
@@ -79,16 +84,25 @@ public:
      */
     static bool gvfsPhones();
 
+    /**
+     * Phones KDE's MTP service (kmtpd in kiod5) holds, when it already runs: their own
+     * names ("X300", not udev's "V2515") by USB device node and by Solid udi. Asks
+     * asynchronously and never starts the service (D-047). @p done gets an empty hash
+     * when it does not run.
+     */
+    static void kdeMtpPhones(QObject *context, const std::function<void(const QHash<QString, QString> &)> &done);
+
 private:
     PaneroDrives();
     void refresh();
     /// Ask gvfs (`gio mount -li`) for phones; their names are the ones the phones give.
     void scanGvfsPhones();
-    struct GvfsPhone {
-        QString name;
-        QString uri;
-    };
+    /// Ask KDE's MTP service for the names of the phones it holds.
+    void scanKdePhones();
+    using GvfsPhone = PaneroDriveFilter::GioPhone;
     QList<GvfsPhone> m_gvfsPhones;
+    QHash<QString, QString> m_kdePhoneNames; ///< kdeMtpPhones()
+    QString m_kdePhoneSignature;
     QString m_phoneSignature; ///< Solid's phones the last scan saw (rescans on a change)
     bool m_scanning = false;
     int m_scanRetries = 0;

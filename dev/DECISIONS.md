@@ -56,6 +56,7 @@ when a new decision supersedes an older one.
 | D-044 | 0.3.0~dev.6 test: 0.3.0 made locally; next a review with small fixes as 0.3.1, to be released | partly superseded by D-045 (the next release is the 0.4.0 public beta, not 0.3.1) |
 | D-045 | Public beta: 0.4.0 "Public Beta", .deb + AppImage, first start, wording, Panero Line, delete safety, cloud photos, phones, look prototypes | active; supersedes D-009's default mouse mode for new profiles and D-014 I1's default icons; toolbar contents (B19) partly superseded by D-046 |
 | D-046 | 0.4.0~dev.1 test: classic selection in blue, drive buttons on, Compress/Extract on the toolbar, phones through gvfs or KIO by real name, Activity redesign for the beta, look prototypes next | active |
+| D-047 | 0.4.0~dev.2 test: gray selection in the inactive panel, a fourth way of working (one panel, commander), phone name from the phone, cloud strip thumbnails from what is already downloaded, B5 prototypes next | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1210,3 +1211,33 @@ Page https://claude.ai/artifact/JME3X1niWs33q9mW7y6LWU (db doc
 - **Look (N1 = a, N2 = a):** the prototypes concentrate on the top of the
   window (toolbar, path bars and their small buttons); prototypes come
   before the AppImage.
+
+## D-047 — 0.4.0~dev.2 test results (2026-12-03, owner)
+
+Page https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
+`decisions/beta-dev2-test`).
+
+- Works: T1 toolbar and drive buttons, M1 bullets in size menus, V1 Undo
+  in the viewer, D1 deleting inside an archive (the failure is reported).
+- **Selection (S1):** the blue selection is right, but in the inactive
+  panel the selected rows must turn gray (as in other apps when a window
+  or list loses focus), not stay blue.
+- **Ways of working (S1 note):** there is a fourth one, one panel with
+  commander marking (reachable by switching "Two panels, commander" to one
+  panel; Quick Settings called it "Custom"). It becomes a named choice,
+  "One panel, commander".
+- **Phones (P1):** the phone still showed as "V2515". Found on the owner's
+  machine: "V2515" is the USB product name, which gvfs also uses for the
+  phone before it is opened; the name the phone gives itself ("X300") is
+  only known once the phone is open. KDE's MTP service (kmtpd in kiod5,
+  started earlier by Krusader or 0.4.0~dev.1 and still running) held the
+  phone, so gvfs could not open it ("Unable to open MTP device"). Panero
+  now takes the name from gvfs's open phone, from KDE's service when that
+  already holds it, or from a name it remembered, and opens the phone
+  through KDE's service when that one holds it.
+- **Cloud thumbnails (V2):** acceptable, improve where possible. The
+  strip also gets the thumbnail of the photo fetched ahead and of photos
+  already completely downloaded (rclone's cache); photos never downloaded
+  keep the placeholder (a thumbnail would mean downloading the photo).
+- **N1 = a:** the B5 prototypes next.
+

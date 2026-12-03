@@ -318,6 +318,10 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
             m_strip->offerThumbnail(path, frame.image);
         display(frame);
     });
+    connect(&m_decoder, &PaneroImageDecoder::neighbourReady, this, [this](const QString &path, const PaneroImageFrame &frame) {
+        if (PaneroSlowPaths::isSlowPath(path))
+            m_strip->offerThumbnail(path, frame.image); // the photo fetched ahead (D-047)
+    });
     connect(&m_rotateWatcher, &QFutureWatcher<PaneroImageRotate::Result>::finished, this, &PaneroImageViewer::finishRotation);
     connect(new QShortcut(QKeySequence(Qt::Key_Space), this), &QShortcut::activated, this, [this]() { browse(1, true); });
     connect(new QShortcut(QKeySequence(Qt::Key_Backspace), this), &QShortcut::activated, this, [this]() { browse(-1, true); });

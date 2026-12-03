@@ -6,6 +6,7 @@
 
 #include "panerodrivefilter.h"
 
+#include <QHash>
 #include <QStringList>
 
 #include <KLocalizedString>
@@ -93,5 +94,41 @@ QString networkLabel(const QString &mountPoint, const QString &fsType, const QSt
         return i18nc("network drive button: %1 share, %2 server", "%1 on %2", share, server);
     const QString name = mountPoint.section(QLatin1Char('/'), -1, -1, QString::SectionSkipEmpty);
     return name.isEmpty() ? mountPoint : name;
+}
+
+QList<GioPhone> parseGioPhones(const QString &output)
+{
+    // "Volume(0): V2515" … "unix-device: '/dev/bus/usb/003/055'" … "activation_root=mtp://vivo_V2515_10AG…/"
+    // and, once gvfs has opened the phone, "Mount(0): X300 -> mtp://vivo_V2515_10AG…/"
+    QList<GioPhone> found;
+    QHash<QString, QString> mountNames;
+    QString volume, device;
+    const QStringList lines = output.split(QLatin1Char('\n'));
+    for (const QString &raw : lines) {
+        const QString line = raw.trimmed();
+        // volumes of a drive are listed indented below it, mounts below their volume
+        if (line.startsWith(QLatin1String("Volume("))) {
+            volume = line.section(QStringLiteral(": "), 1);
+            device.clear();
+        } else if (line.startsWith(QLatin1String("Drive("))) {
+            volume.clear();
+            device.clear();
+        } else if (line.startsWith(QLatin1String("Mount("))) {
+            volume.clear();
+            const QString rest = line.section(QStringLiteral(": "), 1);
+            const int arrow = rest.lastIndexOf(QLatin1String(" -> "));
+            if (arrow > 0)
+                mountNames.insert(rest.mid(arrow + 4), rest.left(arrow));
+        } else if (!volume.isEmpty() && line.startsWith(QLatin1String("unix-device: '"))) {
+            device = line.mid(int(qstrlen("unix-device: '"))).chopped(1);
+        } else if (!volume.isEmpty() && line.startsWith(QLatin1String("activation_root="))) {
+            const QString uri = line.mid(int(qstrlen("activation_root=")));
+            if (uri.startsWith(QLatin1String("mtp://")) || uri.startsWith(QLatin1String("afc://")))
+                found << GioPhone{volume, uri, device, QString()};
+        }
+    }
+    for (GioPhone &g : found)
+        g.mountName = mountNames.value(g.uri);
+    return found;
 }
 }

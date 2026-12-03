@@ -69,6 +69,8 @@ public:
 
 Q_SIGNALS:
     void frameReady(const QString &path, const PaneroImageFrame &frame);
+    /// A neighbour fetched ahead is decoded (the strip uses it for cloud photos, D-047).
+    void neighbourReady(const QString &path, const PaneroImageFrame &frame);
 
 private:
     struct Request {

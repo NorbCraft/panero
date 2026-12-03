@@ -152,6 +152,8 @@ PaneroImageDecoder::PaneroImageDecoder(QObject *parent)
         startNext();
         if (current)
             Q_EMIT frameReady(m_visible.first().path, frame);
+        else if (frame.status == PaneroImageFrame::Status::Ready)
+            Q_EMIT neighbourReady(completed.path, frame);
     });
 }
 
