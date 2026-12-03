@@ -8,6 +8,8 @@ Build-Depends: debhelper-compat (= 13),
                gettext,
                libacl1-dev,
                libattr1-dev,
+               libexiv2-dev,
+               libturbojpeg0-dev,
                libkf5archive-dev,
                libkf5bookmarks-dev,
                libkf5codecs-dev,
@@ -35,7 +37,9 @@ Build-Depends: debhelper-compat (= 13),
                ninja-build,
                pkg-config,
                qtbase5-dev,
+               libxcb1-dev,
                qtbase5-dev-tools,
+               qt5-image-formats-plugins,
                qtmultimedia5-dev,
                zlib1g-dev,
 Standards-Version: 4.6.2
@@ -52,20 +56,23 @@ Architecture: any
 #   without it Panero warns on first start and cannot edit files.
 # breeze-icon-theme: Panero uses KDE icon names and falls back to Breeze; on
 #   non-KDE desktops (Zorin/GNOME) toolbars and menus lose most icons without it.
+# kimageformat-plugins and qt5-image-formats-plugins: HEIC, AVIF, JPEG XL,
+#   camera RAW, WebP and TIFF for the image viewer and Quick View.
 Depends: breeze-icon-theme,
+         kimageformat-plugins,
          kinit,
          kio,
          ktexteditor-katepart,
+         qt5-image-formats-plugins,
          ${misc:Depends},
          ${shlibs:Depends},
 # kio-extras: sftp/smb/fish/man/... protocols and the basic thumbnailers;
-# kdegraphics-thumbnailers, ffmpegthumbs, kimageformat-plugins: PDF/RAW, video
+# kdegraphics-thumbnailers, ffmpegthumbs: PDF/RAW and video
 #   and extra image format previews (same set the Ubuntu dolphin package recommends);
 # packagekit: Panero offers to install KDiff3 through PackageKit's D-Bus
 #   service (authorised by the desktop's polkit agent) when it is missing.
 # libqt5multimedia5-plugins, gstreamer1.0-plugins-good: Quick View plays audio and
-#   video through Qt Multimedia's GStreamer backend; qt5-image-formats-plugins:
-#   WebP and TIFF pictures in Quick View (kimageformat-plugins adds HEIC/AVIF);
+#   video through Qt Multimedia's GStreamer backend;
 # fuse3: cloud drives are mounted with Panero's own rclone (FUSE);
 # gnome-keyring | kwalletmanager: the key of the encrypted cloud sign-ins is
 #   kept in the desktop keyring (Secret Service); Zorin/GNOME has gnome-keyring.
@@ -74,12 +81,10 @@ Recommends: ffmpegthumbs,
             gnome-keyring | kwalletmanager,
             gstreamer1.0-plugins-good,
             kdegraphics-thumbnailers,
-            kimageformat-plugins,
             kio-extras,
             libqt5multimedia5-plugins,
             packagekit,
             qgnomeplatform-qt5,
-            qt5-image-formats-plugins,
 # Optional helpers detected at runtime (mirrors the Ubuntu krusader package's
 # Suggests with noble package names). KDiff3 stays optional by design: when
 # it is missing, Panero offers to install it through PackageKit.

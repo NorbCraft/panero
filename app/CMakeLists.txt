@@ -12,6 +12,7 @@ add_subdirectory(DiskUsage)
 add_subdirectory(FileSystem)
 add_subdirectory(Filter)
 add_subdirectory(GUI)
+add_subdirectory(ImageViewer)
 add_subdirectory(Help)
 add_subdirectory(Konfigurator)
 add_subdirectory(KViewer)
@@ -69,6 +70,8 @@ set(krusader_SRCS
     krslots.cpp
     krdebuglogger.cpp
     paneroimport.cpp
+    paneroimageviewerservice.cpp
+    paneroviewercontroller.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp
     panerotoolbar.cpp

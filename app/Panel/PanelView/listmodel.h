@@ -11,10 +11,15 @@
 
 // QtCore
 #include <QAbstractListModel>
+#include <QFutureWatcher>
+#include <QTimer>
+#include <atomic>
+#include <memory>
 // QtGui
 #include <QFont>
 
 #include "krsort.h"
+#include "../../ImageViewer/paneroimagemetadata.h"
 
 class FileItem;
 class KrInterView;
@@ -82,6 +87,7 @@ public:
     void setAlternatingTable(bool altTable) {
         _alternatingTable = altTable;
     }
+    void setDateTakenVisible(bool visible);
 
 public slots:
     void sort(int column, Qt::SortOrder order = Qt::AscendingOrder) override;
@@ -93,9 +99,7 @@ protected:
     KrSort::LessThanFunc greaterThanFunc() const {
         return KrSort::itemGreaterThan;
     }
-    QVariant customSortData(FileItem *) const {
-        return QVariant();
-    }
+    QVariant customSortData(FileItem *file) const;
     KrSort::Sorter createSorter();
     QString nameWithoutExtension(const FileItem * fileitem, bool checkEnabled = true) const;
 
@@ -103,6 +107,15 @@ private:
     void updateIndices(FileItem *file, int index);
     QString toolTipText(FileItem *fileItem) const;
     static QString dateText(time_t time);
+    void queueDateTaken();
+    void loadDateTaken();
+    using CaptureTimes = QHash<QString, PaneroImageMetadata::CaptureTime>;
+    CaptureTimes _dateTaken;
+    QFutureWatcher<CaptureTimes> _dateTakenTask;
+    QTimer _dateTakenTimer;
+    std::shared_ptr<std::atomic_bool> _cancelDateTaken;
+    bool _dateTakenVisible = false;
+    bool _dateTakenRunning = false;
 
     QList<FileItem*>               _fileItems;
     QHash<FileItem *, QModelIndex> _fileItemNdx;

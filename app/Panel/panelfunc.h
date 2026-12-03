@@ -127,6 +127,7 @@ public:
     /** Ask user for confirmation before deleting files. Returns only confirmed files.*/
     static QList<QUrl> confirmDeletion(const QList<QUrl> &urls, bool moveToTrash,
                                        bool virtualFS, bool showPath);
+    static bool confirmImageDeletion(QWidget *parent, const QString &name, bool moveToTrash);
 
 protected slots:
     // Load the current url from history and refresh filesystem and panel to it
@@ -146,6 +147,7 @@ protected:
     QUrl cleanPath(const QUrl &url);
     bool isSyncing(const QUrl &url);
     // when externallyExecutable == true, the file can be executed or opened with other software
+    bool openImageViewer(const QString &name);
     void openFileNameInternal(const QString &name, bool externallyExecutable);
     void immediateOpenUrl(const QUrl &url);
     void openUrlInternal(const QUrl &url, const QString& makeCurrent,

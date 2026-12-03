@@ -45,7 +45,7 @@ opinion.
 | Krusader repository logo | `logo.png` | Krusader icon, added 2020 (`4a969832f`) | GPL-2.0-or-later (project license) | not installed, not used as Panero branding |
 | Handbook screenshots (18) | `doc/handbook/*.png` | Krusader handbook (2002 onwards), showing the Krusader UI | GFDL-1.1-or-later | `/usr/share/doc/HTML/en/panero/` |
 | Translated handbook screenshots (12) | `po/uk/docs/panero/*.png` | KDE Ukrainian translation team | GFDL-1.1-or-later | `/usr/share/doc/HTML/uk/panero/` |
-| Development hand-off references | `dev/handoff/references/` (`icon-a-reference.png`, `details-*.png`, `thumbnails.png`, `krusader-concept.html`) | supplied by the project owner; the icon concept is AI generated; the HTML prototype has no external fonts, scripts or images | GPL-2.0-or-later per `.reuse/dep5` | not installed (source archive only) |
+| Development hand-off references | `dev/archive/handoff/references/` (`icon-a-reference.png`, `details-*.png`, `thumbnails.png`, `krusader-concept.html`) | supplied by the project owner; the icon concept is AI generated; the HTML prototype has no external fonts, scripts or images | GPL-2.0-or-later per `.reuse/dep5` | not installed (source archive only) |
 
 No fonts are bundled. Icons used at runtime other than the above come
 from the user's icon theme or from the `breeze-icon-theme` package.

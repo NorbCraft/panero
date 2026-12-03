@@ -7,6 +7,7 @@
 */
 
 #include "krsort.h"
+#include "../../ImageViewer/paneroimagemetadata.h"
 
 #include <utility>
 
@@ -214,6 +215,8 @@ bool itemLessThan(SortProps *sp, SortProps *sp2)
 {
     FileItem * file1 = sp->fileitem();
     FileItem * file2 = sp2->fileitem();
+    if (sp->column() == KrViewProperties::DateTaken && file1 == file2)
+        return false;
     bool isdir1 = file1->isDir();
     bool isdir2 = file2->isDir();
     bool dirsFirst = sp->properties()->sortOptions & KrViewProperties::DirsFirst;
@@ -255,6 +258,23 @@ bool itemLessThan(SortProps *sp, SortProps *sp2)
             return compareTime(file1->getChangeTime(), file2->getChangeTime(), sp, sp2);
     case KrViewProperties::Accessed:
             return compareTime(file1->getAccessTime(), file2->getAccessTime(), sp, sp2);
+    case KrViewProperties::DateTaken: {
+        using namespace PaneroImageMetadata;
+        const auto first = sp->customData().value<CaptureTime>();
+        const auto second = sp2->customData().value<CaptureTime>();
+        if (first.isValid() != second.isValid())
+            return first.isValid() == sp->isAscending(); // undated items always follow dated ones
+        if (first.isValid()) {
+            const int order = compareCaptureTime(first, second);
+            if (order != 0)
+                return order < 0;
+        } else if (file1->getModificationTime() != file2->getModificationTime()) {
+            return file1->getModificationTime() < file2->getModificationTime();
+        }
+        const auto *earlier = sp->isAscending() ? sp : sp2;
+        const auto *later = sp->isAscending() ? sp2 : sp;
+        return compareTexts(earlier->name(), later->name(), sp->properties(), true, true);
+    }
     case KrViewProperties::Type:
     case KrViewProperties::Permissions:
     case KrViewProperties::KrPermissions:
@@ -275,6 +295,8 @@ bool compareTime(time_t time1, time_t time2, SortProps *sp, SortProps *sp2)
 
 bool itemGreaterThan(SortProps *sp, SortProps *sp2)
 {
+    if (sp->column() == KrViewProperties::DateTaken)
+        return itemLessThan(sp2, sp);
     return !itemLessThan(sp, sp2);
 }
 

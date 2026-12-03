@@ -72,6 +72,9 @@
 #include "../kractions.h"
 #include "../defaults.h"
 #include "../abstractpanelmanager.h"
+#include "../ImageViewer/paneroimageviewer.h"
+#include "../paneroviewercontroller.h"
+#include "../panelmanager.h"
 #include "../krservices.h"
 #include "../Archive/krarchandler.h"
 #include "../Archive/packjob.h"
@@ -551,7 +554,9 @@ void ListPanelFunc::view()
         KMessageBox::error(nullptr, i18n("No permissions to view this file."));
         return;
     }
-    // call KViewer.
+    // Panero: supported images open in the separate viewer.
+    if (openImageViewer(fileName))
+        return;
     KrViewer::view(files()->getUrl(fileName));
     // nothing more to it!
 }
@@ -977,6 +982,20 @@ static bool confirmMoveToTrash(QWidget *parent, const QString &text, const QStri
                                          QString(), nullptr, KMessageBox::Notify) == QDialogButtonBox::Ok;
 }
 
+bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QString &name, bool moveToTrash)
+{
+    if (moveToTrash) {
+        return !KConfigGroup(krConfig, "Advanced").readEntry("Confirm Delete", _ConfirmDelete)
+            || confirmMoveToTrash(parent, PANERO_TEXT(i18n("Move this photo to the Trash?"),
+                                                       i18n("Move this photo to the Recycle Bin?")), {name});
+    }
+    // The viewer never falls back to permanent deletion without an explicit confirmation.
+    return KMessageBox::warningContinueCancel(parent,
+        i18n("Trash is unavailable here. Delete %1 permanently?", name),
+        i18n("Delete Photo"), KStandardGuiItem::del(), KStandardGuiItem::cancel(), {},
+        KMessageBox::Notify | KMessageBox::Dangerous) == KMessageBox::Continue;
+}
+
 QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToTrash,
                                            bool virtualFS, bool showPath)
 {
@@ -1177,7 +1196,37 @@ QUrl ListPanelFunc::browsableArchivePath(const QString &filename)
 // this is done when you double click on a file
 void ListPanelFunc::execute(const QString& name)
 {
-    openFileNameInternal(name, true);
+    if (!openImageViewer(name))
+        openFileNameInternal(name, true);
+}
+
+bool ListPanelFunc::openImageViewer(const QString &name)
+{
+    const FileItem *item = files()->getFileItem(name);
+    if (!item || item->isDir() || !item->isReadable())
+        return false;
+
+    const QUrl url = files()->getUrl(name);
+    if (!url.isLocalFile() || !PaneroImageViewer::supportsPath(url.toLocalFile()))
+        return false;
+
+    // Snapshot the view's sort and filter order, without opening any files.
+    QStringList images;
+    for (KrViewItem *entry = panel->view->getFirst(); entry; entry = panel->view->getNext(entry)) {
+        const auto *file = files()->getFileItem(entry->name());
+        if (!file || file->isDir())
+            continue;
+        const QUrl candidate = files()->getUrl(entry->name());
+        if (candidate.isLocalFile() && PaneroImageViewer::supportsPath(candidate.toLocalFile()))
+            images.append(candidate.toLocalFile());
+    }
+    const int start = images.indexOf(url.toLocalFile());
+    if (start < 0)
+        return false;
+
+    // Panero: marks, deletion and returning to this panel (D-023, H9).
+    PaneroViewerController::open(images, start, panel);
+    return true;
 }
 
 void ListPanelFunc::pack()

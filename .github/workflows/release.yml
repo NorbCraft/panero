@@ -3,9 +3,12 @@
 #
 # Build, test and publish a Panero release from a version tag.
 #
-# - Triggered by pushing a tag v* (e.g. v0.1.0-preview.1) or manually for an
-#   existing tag or a build-only check of the selected ref. Never runs on pull requests, so no untrusted code reaches
-#   the job that holds a write token.
+# - Started only by hand (Actions > Release > Run workflow), for an existing
+#   tag or as a build-only check of the selected ref. Pushing a tag does not
+#   publish anything: every build the owner tests gets a tag, and only the
+#   versions the owner decides to publish are released (D-038). Never runs
+#   on pull requests, so no untrusted code reaches the job that holds a
+#   write token.
 # - The build job has a read-only token. It builds the .deb in a clean
 #   ubuntu:24.04 container with dev/scripts/build-deb.sh (dpkg-buildpackage,
 #   ctest via dh_auto_test, lintian), tests the package in fresh containers
@@ -19,7 +22,7 @@
 #   (panero-<version>-windows-x64-setup.exe, D-020) to the release assets and
 #   SHA256SUMS.
 # - Only the publish job gets contents: write. It creates the GitHub release
-#   (a prerelease for versions containing "preview") with the gh CLI and the
+#   (a prerelease for preview, alpha, beta, rc and dev versions) with the gh CLI and the
 #   workflow's GITHUB_TOKEN, then downloads the assets again and verifies
 #   their checksums.
 # Tag <-> Debian version mapping (dev/DECISIONS.md D-003):
@@ -27,8 +30,6 @@
 name: Release
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
@@ -91,8 +92,8 @@ jobs:
       - name: Determine and check versions
         id: meta
         env:
-          TAG: ${{ inputs.tag || (github.event_name == 'push' && github.ref_name) || '' }}
-          PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+          TAG: ${{ inputs.tag }}
+          PUBLISH: ${{ inputs.publish }}
         run: |
           set -euo pipefail
           appversion=$(sed -n 's/^set(VERSION "\([^"]*\)")$/\1/p' CMakeLists.txt)
@@ -124,7 +125,7 @@ jobs:
             echo "::error::debian/changelog has $debversion, expected $expected_upstream-<revision> for $TAG"; exit 1
           fi
           prerelease=false
-          case "$version" in *preview*|*alpha*|*beta*|*rc*) prerelease=true ;; esac
+          case "$version" in *preview*|*alpha*|*beta*|*rc*|*dev*) prerelease=true ;; esac
           {
             echo "tag=$TAG"
             echo "version=$version"
@@ -329,7 +330,7 @@ jobs:
   publish:
     name: Publish the GitHub release
     needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'push' || inputs.publish) }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && inputs.publish }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

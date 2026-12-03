@@ -186,8 +186,9 @@ qWarning by `app/Panel/paneroportaldrag.cpp`).
 After 0.1.1 is released: `git switch feature/image-viewer && git merge
 origin/main`, then follow `dev/handoff/IMAGE-VIEWER-START.md` and
 `dev/IMAGE-VIEWER-PLAN.md` (phase 18 in `dev/PLAN.md`). These documents
-are self-contained; D-023 holds the owner's answers. Nothing is implemented
-yet.
+are self-contained. D-023 holds the owner's answers. M0 and the first
+M1 implementation are on `feature/image-viewer`. See Phase 18 in
+`dev/PLAN.md` for remaining viewer work and Phase 20 for the Linux test build.
 
 ## 9. Owner's answers (2026-11-29, D-025)
 

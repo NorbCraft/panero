@@ -1,0 +1,921 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#include "paneroimageviewer.h"
+#include "paneroeditorpanel.h"
+#include "paneroeditwidgets.h"
+#include "panerorenderengine.h"
+#include "paneroimagecanvas.h"
+#include "panerothumbstrip.h"
+#include "paneroviewerchrome.h"
+#include "paneroviewertoolbar.h"
+
+#include <KAcceleratorManager>
+#include <KIO/CopyJob>
+#include <KLocalizedString>
+#include <KSharedConfig>
+#include <KConfigGroup>
+
+#include <QAbstractSpinBox>
+#include <QApplication>
+#include <QCheckBox>
+#include <QDialog>
+#include <QDockWidget>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QImageWriter>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QShortcut>
+#include <QSpinBox>
+#include <QToolBar>
+#include <QToolButton>
+#include <QVBoxLayout>
+#include <QtConcurrentRun>
+
+namespace
+{
+enum SaveAnswer { Cancel = QDialog::Rejected, Save = QDialog::Accepted, Discard };
+
+KConfigGroup viewerSettings()
+{
+    return KConfigGroup(KSharedConfig::openConfig(), "Image Viewer");
+}
+
+QByteArray formatForSuffix(const QString &suffix)
+{
+    const QString lower = suffix.toLower();
+    if (lower == QLatin1String("jpg") || lower == QLatin1String("jpeg"))
+        return "jpeg";
+    if (lower == QLatin1String("png"))
+        return "png";
+    if (lower == QLatin1String("tif") || lower == QLatin1String("tiff"))
+        return "tiff";
+    if (lower == QLatin1String("heic") || lower == QLatin1String("heif"))
+        return "heic";
+    return {};
+}
+
+/// Save a Copy asks for the folder and the name; the extension sets the
+/// format. A copy never overwrites a file: an existing name gets a number.
+bool chooseCopy(QWidget *parent, const QString &path, const PaneroImageSave::Source &source, QString *chosen, QByteArray *format)
+{
+    struct Kind {
+        QByteArray format;
+        QString filter;
+        QString suffix;
+    };
+    const auto supported = QImageWriter::supportedImageFormats();
+    QList<Kind> kinds{{"jpeg", i18n("JPEG image (*.jpg *.jpeg)"), QStringLiteral("jpg")}};
+    if (!source.raw) {
+        if (supported.contains("png"))
+            kinds.append({"png", i18n("PNG image (*.png)"), QStringLiteral("png")});
+        if (supported.contains("tiff"))
+            kinds.append({"tiff", i18n("TIFF image (*.tif *.tiff)"), QStringLiteral("tif")});
+        if (source.heic && supported.contains("heic"))
+            kinds.append({"heic", i18n("HEIC image, without metadata (*.heic)"), QStringLiteral("heic")});
+    }
+    // The copy keeps the photo's own format where Panero writes it, else JPEG.
+    const QByteArray own = source.raw ? QByteArray() : formatForSuffix(QString::fromLatin1(source.replaceFormat));
+    int initial = 0;
+    for (int i = 0; i < kinds.size(); ++i) {
+        if (kinds.at(i).format == own)
+            initial = i;
+    }
+    QStringList filters;
+    for (const auto &kind : kinds)
+        filters.append(kind.filter);
+    QString filter = kinds.at(initial).filter;
+    const QFileInfo original(path);
+    QString name = original.absolutePath() + QLatin1Char('/') + original.completeBaseName() + QStringLiteral("-edited.")
+        + kinds.at(initial).suffix;
+    while (true) {
+        name = QFileDialog::getSaveFileName(parent, i18n("Save a Copy"), name, filters.join(QStringLiteral(";;")), &filter,
+                                            QFileDialog::DontConfirmOverwrite);
+        if (name.isEmpty())
+            return false;
+        const int selected = qMax(0, filters.indexOf(filter));
+        if (QFileInfo(name).suffix().isEmpty())
+            name += QLatin1Char('.') + kinds.at(selected).suffix;
+        const QByteArray wanted = formatForSuffix(QFileInfo(name).suffix());
+        for (const auto &kind : kinds) {
+            if (!wanted.isEmpty() && kind.format == wanted) {
+                *chosen = name;
+                *format = wanted;
+                return true;
+            }
+        }
+        QStringList names;
+        for (const auto &kind : kinds)
+            names.append(QLatin1Char('.') + kind.suffix);
+        QMessageBox::warning(parent, i18n("Save a Copy"),
+                             i18n("Panero can save this copy as %1. Choose one of these extensions.", names.join(QStringLiteral(", "))));
+    }
+}
+
+/// The one save window of Edit (owner, V3 test): Replace Original, Save a
+/// Copy, Cancel and, when leaving Edit, Discard Edits. Quality 100% and the
+/// metadata are kept unless changed under Advanced. The default button is
+/// the choice made last time (N5).
+SaveAnswer askSave(QWidget *parent, const QString &path, const PaneroImageSave::Source &source, bool leaving, bool canSave,
+                   const QString &blocked, PaneroImageSave::Options &options)
+{
+    QDialog dialog(parent);
+    dialog.setWindowTitle(i18n("Save Edited Photo"));
+    auto *layout = new QVBoxLayout(&dialog);
+    layout->setSpacing(12);
+    auto *top = new QHBoxLayout;
+    top->setSpacing(14);
+    auto *icon = new QLabel(&dialog);
+    icon->setPixmap(QIcon::fromTheme(QStringLiteral("document-save")).pixmap(48, 48));
+    icon->setAlignment(Qt::AlignTop);
+    top->addWidget(icon);
+    auto *texts = new QVBoxLayout;
+    const QString fileName = QFileInfo(path).fileName();
+    auto *question = new QLabel(i18n("Save the changes to %1?", fileName), &dialog);
+    question->setTextFormat(Qt::PlainText);
+    question->setWordWrap(true);
+    QFont bold = question->font();
+    bold.setBold(true);
+    question->setFont(bold);
+    auto *explanation = new QLabel(&dialog);
+    explanation->setTextFormat(Qt::PlainText);
+    explanation->setWordWrap(true);
+    if (source.raw) {
+        explanation->setText(i18n("RAW files are never changed. Save Edit keeps the changes in a small file next to the photo "
+                                  "(%1.xmp); Export a Copy saves the edited photo as a JPEG.", fileName));
+    } else if (source.canReplace) {
+        explanation->setText(i18n("Replace Original keeps the file name and moves the original to the Trash. "
+                                  "Save a Copy asks for a folder and a name."));
+    } else {
+        explanation->setText(source.replaceReason + QLatin1Char(' ') + i18n("Save a Copy asks for a folder and a name."));
+    }
+    if (!canSave)
+        explanation->setText(blocked.isEmpty() ? i18n("The photo is not ready to be saved yet.") : blocked);
+    texts->addWidget(question);
+    texts->addWidget(explanation);
+    top->addLayout(texts, 1);
+    layout->addLayout(top);
+
+    // Advanced: quality and metadata, for this save only.
+    auto *more = new QToolButton(&dialog);
+    more->setText(i18n("Advanced"));
+    more->setCheckable(true);
+    more->setAutoRaise(true);
+    more->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    more->setArrowType(Qt::RightArrow);
+    layout->addWidget(more, 0, Qt::AlignLeft);
+    auto *advanced = new QWidget(&dialog);
+    auto *form = new QFormLayout(advanced);
+    form->setContentsMargins(24, 0, 0, 0);
+    auto *quality = new QSpinBox(advanced);
+    quality->setRange(1, 100);
+    quality->setValue(100);
+    quality->setSuffix(QStringLiteral("%"));
+    quality->setToolTip(i18n("For JPEG and HEIC. 100% keeps the most detail; lower values make smaller files."));
+    form->addRow(i18n("Quality:"), quality);
+    auto *metadata = new QCheckBox(i18n("Keep EXIF, IPTC and XMP metadata"), advanced);
+    metadata->setChecked(true);
+    form->addRow(QString(), metadata);
+    // For photos to share (owner, D-040 S1): off for every save.
+    auto *location = new QCheckBox(i18n("Remove the location (GPS)"), advanced);
+    location->setToolTip(i18n("The saved photo keeps its other metadata but not where it was taken."));
+    form->addRow(QString(), location);
+    QObject::connect(metadata, &QCheckBox::toggled, location, &QWidget::setEnabled);
+    // The file's date (owner, D-040 S2): remembered.
+    auto *fileDate = new QCheckBox(i18n("Keep the original file date"), advanced);
+    fileDate->setToolTip(i18n("The saved file gets the original's modification date instead of today's. "
+                              "The date the photo was taken is kept either way."));
+    fileDate->setChecked(viewerSettings().readEntry("Save Keep File Date", false));
+    form->addRow(QString(), fileDate);
+    advanced->hide();
+    layout->addWidget(advanced);
+    QObject::connect(more, &QToolButton::toggled, &dialog, [&dialog, more, advanced](bool shown) {
+        more->setArrowType(shown ? Qt::DownArrow : Qt::RightArrow);
+        advanced->setVisible(shown);
+        dialog.adjustSize();
+    });
+
+    auto *buttons = new QHBoxLayout;
+    QPushButton *discard = nullptr;
+    if (leaving) {
+        discard = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-delete-remove"), QIcon::fromTheme(QStringLiteral("edit-delete"))),
+                                  i18n("&Discard Edits"), &dialog);
+        buttons->addWidget(discard);
+    }
+    buttons->addStretch();
+    auto *cancel = new QPushButton(QIcon::fromTheme(QStringLiteral("dialog-cancel")), i18n("Cancel"), &dialog);
+    auto *copy = new QPushButton(QIcon::fromTheme(QStringLiteral("document-save-as")),
+                                 source.raw ? i18n("E&xport a Copy…") : i18n("Save a &Copy…"), &dialog);
+    auto *replace = new QPushButton(QIcon::fromTheme(QStringLiteral("document-save")),
+                                    source.raw ? i18n("&Save Edit") : i18n("&Replace Original"), &dialog);
+    for (auto *button : {cancel, copy, replace})
+        buttons->addWidget(button);
+    layout->addLayout(buttons);
+    copy->setEnabled(canSave);
+    replace->setEnabled(canSave && (source.raw || source.canReplace));
+    if (!source.raw && !source.canReplace)
+        replace->setToolTip(source.replaceReason);
+    for (auto *button : {static_cast<QPushButton *>(discard), cancel, copy, replace}) {
+        if (button)
+            button->setAutoDefault(false);
+    }
+    QPushButton *preferred = viewerSettings().readEntry("Save Choice", QString()) == QLatin1String("replace") && replace->isEnabled()
+        ? replace : copy->isEnabled() ? copy : cancel;
+    preferred->setDefault(true);
+    preferred->setFocus();
+
+    auto finish = [&](bool replacing) {
+        options.quality = quality->value();
+        options.keepMetadata = metadata->isChecked() && options.format != "heic";
+        options.removeLocation = location->isChecked();
+        options.keepFileDate = fileDate->isChecked() && !options.sidecar;
+        auto config = viewerSettings();
+        config.writeEntry("Save Keep File Date", fileDate->isChecked());
+        config.writeEntry("Save Choice", replacing ? QStringLiteral("replace") : QStringLiteral("copy"));
+        config.sync();
+        dialog.done(Save);
+    };
+    QObject::connect(cancel, &QPushButton::clicked, &dialog, &QDialog::reject);
+    if (discard)
+        QObject::connect(discard, &QPushButton::clicked, &dialog, [&dialog]() { dialog.done(Discard); });
+    QObject::connect(replace, &QPushButton::clicked, &dialog, [&]() {
+        options.sidecar = source.raw;
+        options.replace = !source.raw;
+        options.path = source.raw ? path + QStringLiteral(".xmp") : source.path;
+        options.format = source.raw ? QByteArray() : source.replaceFormat;
+        finish(true);
+    });
+    QObject::connect(copy, &QPushButton::clicked, &dialog, [&]() {
+        QString chosen;
+        QByteArray format;
+        if (!chooseCopy(&dialog, path, source, &chosen, &format))
+            return;
+        options.sidecar = false;
+        options.replace = false;
+        options.path = chosen;
+        options.format = format;
+        finish(false);
+    });
+    return SaveAnswer(dialog.exec());
+}
+}
+
+void PaneroImageViewer::setupEditor()
+{
+    m_editorDock = new QDockWidget(i18n("Edit Photo"), this);
+    m_editorDock->setFeatures(QDockWidget::NoDockWidgetFeatures);
+    m_editorDock->setTitleBarWidget(new QWidget(m_editorDock));
+    m_editor = new PaneroEditorPanel(new PaneroEditSession(this), m_editorDock);
+    m_editorDock->setWidget(m_editor);
+    KAcceleratorManager::setNoAccel(m_editor);
+    // The panel sits on the right, like in most photo editors (D-036).
+    addDockWidget(Qt::RightDockWidgetArea, m_editorDock);
+    m_editorDock->hide();
+
+    m_cancelEdit = new QAction(QIcon::fromTheme(QStringLiteral("dialog-cancel"), QIcon::fromTheme(QStringLiteral("window-close"))),
+                               i18n("Cancel"), this);
+    m_cancelEdit->setToolTip(i18n("Leave Edit; asks first when there are changes (Esc)"));
+    m_pasteEdit = new QAction(QIcon::fromTheme(QStringLiteral("edit-paste")), i18n("Paste Previous Edit"), this);
+    m_pasteEdit->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_V));
+    m_pasteEdit->setToolTip(i18n("Paste the last saved edit onto this photo (Ctrl+Shift+V)"));
+    m_pasteEdit->setEnabled(false);
+    addAction(m_pasteEdit);
+    m_undoEdit = new QAction(QIcon::fromTheme(QStringLiteral("edit-undo")), i18n("Undo"), this);
+    m_undoEdit->setToolTip(i18n("Undo (Ctrl+Z)"));
+    m_redoEdit = new QAction(QIcon::fromTheme(QStringLiteral("edit-redo")), i18n("Redo"), this);
+    m_redoEdit->setToolTip(i18n("Redo (Ctrl+Shift+Z)"));
+    m_saveEdit = new QAction(QIcon::fromTheme(QStringLiteral("document-save-as")), i18n("Save…"), this);
+    m_saveEdit->setToolTip(i18n("Save the edited photo (Ctrl+S)"));
+    auto flat = [](QAction *action, QWidget *parent, Qt::ToolButtonStyle style) {
+        auto *button = new QToolButton(parent);
+        button->setDefaultAction(action);
+        button->setAutoRaise(true);
+        button->setIconSize(QSize(20, 20));
+        button->setToolButtonStyle(style);
+        return button;
+    };
+    // Compare (owner, V4 test: "Before" was unclear): the original shows
+    // while the button is held (D-041), with a label on the photo.
+    m_beforeButton = new QToolButton(this);
+    m_beforeButton->setText(i18n("Compare"));
+    m_beforeButton->setIcon(QIcon::fromTheme(QStringLiteral("view-split-left-right"), QIcon::fromTheme(QStringLiteral("document-compare"))));
+    m_beforeButton->setIconSize(QSize(20, 20));
+    m_beforeButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_beforeButton->setAutoRaise(true);
+    m_beforeButton->setToolTip(i18n("Hold to see the original photo (\\)"));
+    auto *save = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, this);
+    save->setDefaultAction(m_saveEdit);
+    save->setIconSize(QSize(20, 20));
+    save->applyStyle(Qt::ToolButtonTextOnly);
+
+    // The edit header (layout B, D-040) replaces the window's header while
+    // editing: compare and history on the left, the tools in the middle,
+    // Cancel and Save on the right, where Edit was (owner, V4 test).
+    m_editBar = new QToolBar(i18n("Photo Editing"), this);
+    m_editBar->setObjectName(QStringLiteral("imageEditBar"));
+    m_editBar->setMovable(false);
+    m_editBar->setFloatable(false);
+    m_editBar->setContextMenuPolicy(Qt::PreventContextMenu);
+    m_editBar->setContentsMargins(6, 2, 6, 2);
+    addToolBar(Qt::TopToolBarArea, m_editBar);
+    m_editBar->hide();
+    auto stretch = [this]() {
+        auto *gap = new QWidget(m_editBar);
+        gap->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        return gap;
+    };
+    m_beforeButton->setParent(m_editBar);
+    m_editBar->addWidget(m_beforeButton);
+    for (QAction *action : {m_undoEdit, m_redoEdit, m_pasteEdit})
+        m_editBar->addWidget(flat(action, m_editBar, Qt::ToolButtonIconOnly));
+    // Zoom while editing (owner, 0.3.0~dev.4): −, the zoom level (Fit or
+    // 100% on a click, more in its menu), +.
+    auto *zoomGap = new QWidget(m_editBar);
+    zoomGap->setFixedWidth(12);
+    m_editBar->addWidget(zoomGap);
+    PaneroHeaderButton *zoom = createZoomButton(m_editBar);
+    zoom->applyStyle(Qt::ToolButtonTextOnly);
+    m_editBar->addWidget(flat(m_zoomOut, m_editBar, Qt::ToolButtonIconOnly));
+    m_editBar->addWidget(zoom);
+    m_editBar->addWidget(flat(m_zoomIn, m_editBar, Qt::ToolButtonIconOnly));
+    m_editBar->addWidget(stretch());
+    m_editTools = new PaneroSegmented(m_editBar);
+    m_editTools->addOption(i18n("Adjust"), i18n("Light and colour"));
+    m_editTools->addOption(i18n("Crop"), i18n("Crop, straighten, rotate and flip (C)"));
+    m_editTools->addOption(i18n("Resize"), i18n("The size of the saved photo"));
+    m_editTools->setMinimumWidth(300);
+    m_editBar->addWidget(m_editTools);
+    connect(m_editTools, &PaneroSegmented::currentChanged, this, [this](int index) {
+        m_editor->selectTool(PaneroEditorPanel::Tool(index));
+    });
+    connect(m_editor, &PaneroEditorPanel::toolChanged, m_editTools, [this](PaneroEditorPanel::Tool tool) {
+        m_editTools->setCurrent(int(tool));
+        if (tool != PaneroEditorPanel::Tool::Crop)
+            m_cropOnly = false;
+    });
+    m_editBar->addWidget(stretch());
+    m_editBar->addWidget(flat(m_cancelEdit, m_editBar, Qt::ToolButtonTextBesideIcon));
+    save->setParent(m_editBar);
+    m_editBar->addWidget(save);
+    KAcceleratorManager::setNoAccel(m_editBar);
+    connect(m_cancelEdit, &QAction::triggered, this, [this]() {
+        if (confirmLeave([this]() { endEdit(); }))
+            endEdit();
+    });
+
+    using Group = PaneroViewerToolbar::Group;
+    m_rotateLeft = m_toolbar->addCommand(QStringLiteral("rotate-left"), Group::Changing, QIcon::fromTheme(QStringLiteral("object-rotate-left")),
+                                         i18n("Rotate Left"));
+    m_rotateRight = m_toolbar->addCommand(QStringLiteral("rotate-right"), Group::Changing,
+                                          QIcon::fromTheme(QStringLiteral("object-rotate-right")), i18n("Rotate Right"));
+    // Letters exist on every keyboard layout; brackets need AltGr on many
+    // (German, Hungarian…). Ctrl+L and Ctrl+R as in Gwenview (owner, V3 test).
+    m_rotateLeft->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
+    m_rotateRight->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
+    // Edit is the bar's main button; while editing it reads Done.
+    m_edit = new QAction(paneroUniformIcon(QIcon::fromTheme(QStringLiteral("document-edit"))), i18n("Edit"), this);
+    m_edit->setShortcut(QKeySequence(Qt::Key_E));
+    addAction(m_edit);
+    // The accent button follows the bar's text position like its neighbours.
+    auto *editButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, m_toolbar);
+    editButton->setDefaultAction(m_edit);
+    editButton->follow(m_toolbar);
+    m_toolbar->addWidgetCommand(QStringLiteral("edit"), Group::Changing, m_edit->icon(), i18n("Edit"), editButton);
+    // Crop is part of Edit mode (5.11); C stays its shortcut.
+    m_crop = new QAction(QIcon::fromTheme(QStringLiteral("transform-crop")), i18n("Crop"), this);
+    m_crop->setShortcut(QKeySequence(Qt::Key_C));
+    addAction(m_crop);
+
+    connect(m_edit, &QAction::triggered, this, [this]() {
+        if (!m_editing) {
+            beginEdit(false);
+            return;
+        }
+        if (confirmLeave([this]() { endEdit(); }))
+            endEdit();
+    });
+    connect(m_crop, &QAction::triggered, this, [this]() { beginEdit(true); });
+    connect(m_rotateLeft, &QAction::triggered, this, [this]() { rotatePhoto(-1); });
+    connect(m_rotateRight, &QAction::triggered, this, [this]() { rotatePhoto(1); });
+    connect(m_editor, &PaneroEditorPanel::changed, this, &PaneroImageViewer::refreshEditor);
+    connect(m_canvas, &PaneroImageCanvas::cropMoved, m_editor, &PaneroEditorPanel::setCrop);
+    connect(m_canvas, &PaneroImageCanvas::cropApplied, m_editor, &PaneroEditorPanel::applyCrop);
+    // Zoomed in, the edit preview is rendered in full detail (startPreview).
+    connect(m_canvas, &PaneroImageCanvas::zoomChanged, this, [this]() {
+        if (m_editing && !m_before && !m_editor->showingCrop()) {
+            ++m_previewRevision;
+            startPreview();
+        }
+    });
+    connect(m_beforeButton, &QToolButton::pressed, this, [this]() { setBefore(true); });
+    connect(m_beforeButton, &QToolButton::released, this, [this]() { setBefore(false); });
+    m_beforeButton->installEventFilter(this);
+    connect(m_undoEdit, &QAction::triggered, m_editor, &PaneroEditorPanel::undo);
+    connect(m_redoEdit, &QAction::triggered, m_editor, &PaneroEditorPanel::redo);
+    connect(m_saveEdit, &QAction::triggered, this, [this]() { saveEdit(); });
+    connect(m_pasteEdit, &QAction::triggered, this, [this]() {
+        m_editor->paste(PaneroImageOps::adapt(m_previousEdit, m_previousEditSize, m_originalSize));
+        m_notice->showMessage(i18n("Edits pasted from %1", m_previousEditName));
+    });
+
+    connect(&m_sourceWatcher, &QFutureWatcher<PaneroImageSave::Source>::finished, this, [this]() {
+        m_inspecting = false;
+        if (m_inspectionRevision != m_photoRevision) {
+            if (m_canEdit && (m_editing || PaneroImageSave::isRaw(m_session->currentPath())))
+                inspectSource();
+            return;
+        }
+        m_editSource = m_sourceWatcher.result();
+        m_haveSource = !m_editSource.path.isEmpty();
+        updateFileActions();
+        // Turns pressed while the photo was being inspected.
+        int waiting = 0;
+        for (int i = m_rotations.size() - 1; i >= 0; --i) {
+            if (m_rotations.at(i).source.path.isEmpty()) {
+                waiting += m_rotations.at(i).turns;
+                m_rotations.removeAt(i);
+            }
+        }
+        if (waiting % 4 && m_haveSource) {
+            rotatePhoto(waiting % 4);
+        } else if (waiting % 4) {
+            beginEdit(true);
+            m_editor->rotate(waiting % 4);
+        }
+        if (m_editSource.hasSidecar && !m_editing) {
+            ++m_previewRevision;
+            startPreview();
+        }
+        if (m_editing)
+            refreshEditor();
+    });
+    connect(&m_previewWatcher, &QFutureWatcher<PaneroEditPreview>::finished, this, [this]() {
+        m_previewRunning = false;
+        const PaneroEditPreview preview = m_previewWatcher.result();
+        // The geometry stage is kept for the next tone change.
+        if (!preview.geometry.isNull())
+            m_previewCache = preview;
+        if (m_renderingRevision != m_previewRevision) {
+            startPreview();
+            return;
+        }
+        const QImage &rendered = preview.image;
+        if (rendered.isNull())
+            return;
+        const auto &recipe = preview.recipe;
+        // The crop tool shows the whole turned photo, level.
+        const QSize logicalSize = preview.crop ? PaneroImageOps::orientedSize(m_originalSize, recipe)
+                                               : PaneroImageOps::outputSize(m_originalSize, recipe);
+        m_editedPreview = rendered;
+        if (!m_before) {
+            if (m_editing)
+                m_editor->setHistogramImage(rendered);
+            if (m_editDisplaySize == logicalSize)
+                m_canvas->replaceFrame(rendered);
+            else
+                m_canvas->setImage(rendered, logicalSize);
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                qInfo("ui: edit preview shown %s", preview.crop ? "level for the crop tool" : "edited");
+            m_haveShown = true;
+            m_shownRecipe = recipe;
+            m_shownCrop = preview.crop;
+            m_shownLimit = preview.limit;
+            m_shownBase = preview.baseKey;
+            if (m_editing)
+                updateCropFrame();
+        }
+        m_editDisplaySize = logicalSize;
+    });
+    connect(&m_saveWatcher, &QFutureWatcher<PaneroImageSave::Result>::finished, this, [this]() {
+        const auto outcome = m_saveWatcher.result();
+        if (!m_replaceFinishing && !outcome.staged.isNull()) {
+            // Replace original (7.5): a copy of the original goes to the Trash
+            // first; the original's path never disappears.
+            auto *job = KIO::copy(QUrl::fromLocalFile(outcome.path), QUrl(QStringLiteral("trash:/")), KIO::HideProgressInfo);
+            connect(job, &KJob::result, this, [this, outcome](KJob *job) {
+                if (job->error()) {
+                    auto failed = outcome;
+                    failed.staged.clear();
+                    failed.error = i18n("The original photo could not be copied to the Trash, so it was not replaced.")
+                        + QLatin1Char('\n') + job->errorString();
+                    finishSave(failed);
+                    return;
+                }
+                m_replaceFinishing = true;
+                const auto source = m_editSource;
+                m_saveWatcher.setFuture(QtConcurrent::run([outcome, source]() { return PaneroImageSave::finishReplace(outcome, source); }));
+            });
+            return;
+        }
+        if (outcome.sourceChanged) {
+            if (outcome.currentSource.canReplace &&
+                QMessageBox::question(this, i18n("Original Changed"),
+                    i18n("The original photo changed on disk since you opened it. Replace the current file?"),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
+                m_editSource = outcome.currentSource;
+                runSave(m_saveOptions);
+                return;
+            }
+            setSaving(false);
+            m_afterSave = {};
+            return;
+        }
+        finishSave(outcome);
+    });
+}
+
+void PaneroImageViewer::inspectSource()
+{
+    if (m_inspecting || m_haveSource)
+        return;
+    m_inspecting = true;
+    m_inspectionRevision = m_photoRevision;
+    const auto path = m_session->currentPath();
+    const bool allowSlowRead = m_allowSlowRead;
+    m_sourceWatcher.setFuture(QtConcurrent::run([path, allowSlowRead]() { return PaneroImageSave::inspect(path, allowSlowRead); }));
+}
+
+void PaneroImageViewer::beginEdit(bool crop)
+{
+    if (!m_canEdit || m_saving)
+        return;
+    // Edit keeps full screen but needs its panel and bars (owner, V3 test).
+    setImmersive(false);
+    if (!m_editing) {
+        m_cropOnly = crop;
+        m_editor->start(m_originalSize, m_editSource.sidecar);
+        m_editor->setHistogramImage(m_baseImage);
+        // Auto measures a small copy; the photo's proportions are kept.
+        m_editor->setAutoSource(m_baseImage.width() > 512 || m_baseImage.height() > 512
+                                    ? m_baseImage.scaled(512, 512, Qt::KeepAspectRatio, Qt::FastTransformation)
+                                    : m_baseImage);
+        m_editing = true;
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: image edit started");
+        m_edit->setText(i18n("Done"));
+        m_edit->setToolTip(i18n("Leave Edit (Esc)"));
+        // Edit shortcuts must win over focused sliders and spin boxes, which
+        // consume Ctrl+Z; filter application events only while editing (M9).
+        qApp->installEventFilter(this);
+        m_canvas->setWheelMode(PaneroImageCanvas::WheelMode::Scroll);
+        m_editorDock->show();
+        m_toolbar->hide();
+        m_editBar->show();
+        m_previewCache = PaneroEditPreview();
+        inspectSource();
+    }
+    m_editor->selectCrop(crop);
+    updateFileActions();
+    refreshEditor();
+}
+
+void PaneroImageViewer::endEdit()
+{
+    if (!m_editing)
+        return;
+    m_editing = false;
+    m_edit->setText(i18n("Edit"));
+    m_edit->setToolTip(i18n("Edit this photo (E)"));
+    qApp->removeEventFilter(this);
+    m_pasteEdit->setEnabled(false);
+    m_editDisplaySize = QSize();
+    m_before = false;
+    m_haveShown = false;
+    m_shownCrop = false;
+    ++m_previewRevision;
+    m_editorDock->hide();
+    m_editBar->hide();
+    m_toolbar->show();
+    m_previewCache = PaneroEditPreview();
+    m_canvas->setCropFrame({});
+    m_canvas->setFitMargin(0);
+    m_canvas->setWheelMode(PaneroImageCanvas::WheelMode::Browse);
+    m_canvas->setImage(m_baseImage, m_originalSize);
+    if (m_editSource.hasSidecar)
+        startPreview();
+    updateFileActions();
+    if (isFullScreen())
+        setImmersive(true);
+}
+
+bool PaneroImageViewer::confirmLeave(const std::function<void()> &afterSave)
+{
+    if (m_saving)
+        return false;
+    if (!m_editing || !m_editor->dirty())
+        return true;
+    return saveEdit(afterSave, true);
+}
+
+bool PaneroImageViewer::editorKeyEvent(QEvent *event)
+{
+    if (!m_editing || !isActiveWindow() ||
+        (event->type() != QEvent::ShortcutOverride && event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease))
+        return false;
+    const auto *key = static_cast<QKeyEvent *>(event);
+    // Enter applies the crop, unless a value is being typed.
+    if ((key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter) && m_editor->showingCrop() && !m_saving
+        && !qobject_cast<QLineEdit *>(QApplication::focusWidget()) && !qobject_cast<QAbstractSpinBox *>(QApplication::focusWidget())) {
+        if (event->type() == QEvent::KeyPress)
+            m_editor->applyCrop();
+        event->accept();
+        return true;
+    }
+    const bool before = key->key() == Qt::Key_Backslash && !(key->modifiers() & (Qt::ControlModifier | Qt::AltModifier));
+    const bool undo = key->matches(QKeySequence::Undo);
+    const bool redo = key->matches(QKeySequence::Redo);
+    const bool save = key->matches(QKeySequence::Save);
+    if (!before && !undo && !redo && !save)
+        return false;
+    if (event->type() == QEvent::ShortcutOverride) {
+        event->accept();
+        return true;
+    }
+    if (!key->isAutoRepeat() && !m_saving) {
+        if (before)
+            setBefore(event->type() == QEvent::KeyPress);
+        else if (event->type() == QEvent::KeyPress) {
+            if (undo)
+                m_editor->undo();
+            else if (redo)
+                m_editor->redo();
+            else
+                saveEdit();
+        }
+    }
+    return true;
+}
+
+void PaneroImageViewer::setBefore(bool before)
+{
+    if (!m_editing || m_before == before)
+        return;
+    m_before = before;
+    showBeforeBadge(before);
+    if (before) {
+        m_haveShown = false;
+        m_shownCrop = false;
+        m_canvas->setCropFrame({});
+        m_canvas->setFitMargin(0);
+        m_canvas->setImage(m_baseImage, m_originalSize);
+    } else {
+        if (!m_editedPreview.isNull())
+            m_canvas->setImage(m_editedPreview, m_editDisplaySize);
+        refreshEditor();
+    }
+}
+
+void PaneroImageViewer::showBeforeBadge(bool shown)
+{
+    if (!shown) {
+        if (m_beforeBadge)
+            m_beforeBadge->hide();
+        return;
+    }
+    if (!m_beforeBadge) {
+        m_beforeBadge = new QLabel(m_canvas);
+        m_beforeBadge->setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_beforeBadge->setStyleSheet(QStringLiteral("QLabel { background: rgba(0, 0, 0, 175); color: white; border-radius: 13px;"
+                                                    " padding: 5px 14px; }"));
+    }
+    m_beforeBadge->setText(i18n("Original photo"));
+    m_beforeBadge->adjustSize();
+    m_beforeBadge->move((m_canvas->width() - m_beforeBadge->width()) / 2, 14);
+    m_beforeBadge->show();
+    m_beforeBadge->raise();
+}
+
+void PaneroImageViewer::changeEvent(QEvent *event)
+{
+    QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange && m_statusDetail)
+        updateTitleColours();
+    if (event->type() == QEvent::ActivationChange && !isActiveWindow())
+        setBefore(false);
+}
+
+void PaneroImageViewer::refreshEditor()
+{
+    if (!m_editing)
+        return;
+    const auto recipe = m_editor->recipe();
+    const auto geometry = PaneroImageOps::orientedSize(m_originalSize, recipe);
+    const auto pixels = PaneroImageOps::outputSize(m_originalSize, recipe);
+    updateCropFrame();
+    m_pasteEdit->setEnabled(!m_saving && m_previousEditSize.isValid());
+    m_undoEdit->setEnabled(!m_saving && m_editor->canUndo());
+    m_redoEdit->setEnabled(!m_saving && m_editor->canRedo());
+    m_saveEdit->setEnabled(!m_saving && m_haveSource && PaneroImageOps::savableSize(pixels));
+    m_saveEdit->setToolTip(PaneroImageOps::savableSize(pixels) ? i18n("Save the edited photo (Ctrl+S)")
+                                                               : i18n("Larger than 256 megapixels: crop it or make it smaller with Resize"));
+    ++m_previewRevision;
+    startPreview();
+}
+
+void PaneroImageViewer::updateCropFrame()
+{
+    // The frame waits for the level photo the crop tool draws turned, so the
+    // cropped photo is never shown as if it were the whole one.
+    const auto &recipe = m_editor->recipe();
+    const bool crop = m_editing && m_editor->showingCrop() && !m_before && !m_saving && m_shownCrop;
+    PaneroCropFrame frame;
+    if (crop) {
+        frame.crop = recipe.crop;
+        frame.oriented = PaneroImageOps::orientedSize(m_originalSize, recipe);
+        frame.straighten = recipe.straighten;
+        frame.ratio = m_editor->ratio();
+        frame.grid = m_editor->grid();
+        frame.fineGrid = m_editor->straightening();
+    }
+    // The crop tool leaves room around the photo for the handles (8.2).
+    m_canvas->setFitMargin(crop ? 40 : 0);
+    m_canvas->setCropFrame(frame);
+}
+
+PaneroEditRecipe PaneroImageViewer::previewRecipe(bool crop) const
+{
+    auto recipe = m_editing ? m_editor->recipe() : m_editSource.sidecar;
+    if (crop) {
+        // The crop tool shows the whole turned photo, level; the canvas
+        // straightens it and draws the frame.
+        recipe.straighten = 0;
+        recipe.crop = QRectF(0, 0, 1, 1);
+        recipe.resizeWidth = 0;
+    }
+    return recipe;
+}
+
+void PaneroImageViewer::startPreview()
+{
+    if (m_previewRunning || m_baseImage.isNull() || (!m_editing && !m_editSource.hasSidecar))
+        return;
+    const auto image = m_baseImage;
+    const bool crop = m_editing && m_editor->showingCrop();
+    const auto recipe = previewRecipe(crop);
+    // Rendered at the photo area's size in device pixels (H4), at most 4096;
+    // zoomed in, in full detail up to 6144 pixels a side, so 100% and
+    // Sharpen show real pixels.
+    const QSize limit = !crop && !m_canvas->isFitted() ? QSize(6144, 6144) : previewBounds().boundedTo(QSize(4096, 4096));
+    // Nothing to render when the photo shown is already this one (moving
+    // the crop frame or the angle).
+    if (m_haveShown && m_shownRecipe == recipe && m_shownCrop == crop && m_shownLimit == limit
+        && m_shownBase == image.cacheKey()) {
+        updateCropFrame();
+        return;
+    }
+    m_previewRunning = true;
+    m_renderingRevision = m_previewRevision;
+    // A tone change reuses the turned, cropped and scaled photo (C2).
+    PaneroEditPreview reuse;
+    if (!m_previewCache.geometry.isNull() && m_previewCache.baseKey == image.cacheKey() && m_previewCache.crop == crop
+        && m_previewCache.limit == limit && m_previewCache.recipe.sameGeometry(recipe))
+        reuse = m_previewCache;
+    m_previewWatcher.setFuture(PaneroRenderEngine::instance().run([image, recipe, crop, limit, reuse]() {
+        PaneroEditPreview preview;
+        preview.recipe = recipe;
+        preview.crop = crop;
+        preview.limit = limit;
+        preview.baseKey = image.cacheKey();
+        if (!reuse.geometry.isNull()) {
+            preview.geometry = reuse.geometry;
+        } else {
+            // Work at about the shown size: scale the photo down first, with
+            // room for the crop (the part shown is enlarged).
+            const QSize oriented = recipe.turns % 2 ? image.size().transposed() : image.size();
+            const QRectF part = crop ? QRectF(0, 0, 1, 1) : recipe.crop;
+            const double needed = qMax(limit.width() / qMax(1.0, part.width() * oriented.width()),
+                                       limit.height() / qMax(1.0, part.height() * oriented.height()));
+            const double scale = qMin(1.0, needed * 1.15);
+            const QImage base = scale < 1 ? image.scaled(image.size() * scale, Qt::KeepAspectRatio, Qt::SmoothTransformation) : image;
+            preview.geometry = PaneroImageOps::geometry(base, recipe, crop, limit);
+            // Noise reduction is part of the cached stage before the tone.
+            PaneroImageOps::applyNoise(preview.geometry, recipe.noise, recipe.colourNoise);
+        }
+        preview.image = preview.geometry;
+        PaneroImageOps::applyTone(preview.image, recipe.tone);
+        PaneroImageOps::applySharpen(preview.image, recipe.sharpen);
+        return preview;
+    }));
+}
+
+void PaneroImageViewer::setSaving(bool saving)
+{
+    m_saving = saving;
+    m_editor->setEnabled(!saving);
+    m_editBar->setEnabled(!saving);
+    if (saving)
+        m_canvas->setCropFrame({});
+    updateFileActions();
+    refreshEditor();
+}
+
+bool PaneroImageViewer::saveEdit(const std::function<void()> &afterSave, bool leaving)
+{
+    if (!m_editing || m_saving || (!leaving && !m_saveEdit->isEnabled()))
+        return false;
+    setBefore(false);
+    PaneroImageSave::Options options;
+    const bool tooLarge = !PaneroImageOps::savableSize(PaneroImageOps::outputSize(m_originalSize, m_editor->recipe()));
+    const QString blocked = tooLarge ? i18n("The edited photo would be larger than 256 megapixels, which the editor cannot save. "
+                                            "Crop it or make it smaller with Resize.")
+                                     : QString();
+    switch (askSave(this, m_session->currentPath(), m_editSource, leaving, m_saveEdit->isEnabled(), blocked, options)) {
+    case Discard:
+        return true;
+    case Cancel:
+        return false;
+    case Save:
+        break;
+    }
+    m_afterSave = afterSave;
+    if (options.replace) {
+        m_editSource.size = m_openedBytes;
+        m_editSource.modified = m_openedModified;
+    }
+    setSaving(true);
+    runSave(options);
+    return false;
+}
+
+void PaneroImageViewer::runSave(const PaneroImageSave::Options &options)
+{
+    m_saveOptions = options;
+    m_replaceFinishing = false;
+    const auto recipe = m_editor->recipe();
+    const auto source = m_editSource;
+    const bool allow = m_allowSlowRead;
+    m_notice->showBusy(i18n("Saving photo…"));
+    m_saveWatcher.setFuture(QtConcurrent::run([source, options, recipe, allow]() {
+        return PaneroImageSave::save(source, options, recipe, allow);
+    }));
+}
+
+void PaneroImageViewer::finishSave(const PaneroImageSave::Result &result)
+{
+    setSaving(false);
+    auto next = std::move(m_afterSave);
+    m_afterSave = {};
+    if (!result.error.isEmpty()) {
+        m_notice->dismiss();
+        QMessageBox::warning(this, i18n("Could Not Save Photo"), result.error);
+        return;
+    }
+
+    m_previousEdit = m_editor->recipe();
+    m_previousEditSize = m_originalSize;
+    m_previousEditName = QFileInfo(m_session->currentPath()).fileName();
+    if (m_saveOptions.sidecar) {
+        m_editSource.hasSidecar = true;
+        m_editSource.sidecar = m_previousEdit;
+    }
+    m_editor->markSaved();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: image edit saved %s", qPrintable(QFileInfo(result.path).fileName()));
+    if (m_saveOptions.replace) {
+        endEdit();
+        m_decoder.forget(m_session->currentPath());
+        m_strip->refreshPhoto(m_session->currentPath());
+        openPhoto(m_session->current(), m_allowSlowRead);
+    }
+    // A copy saved next to its original joins the photos after it; one saved
+    // in another folder does not, so the strip keeps showing this folder
+    // (owner, V4 test). The viewer stays on the photo being edited.
+    const bool copy = !m_saveOptions.replace && !m_saveOptions.sidecar;
+    const QString saved = result.path;
+    const bool here = copy && QFileInfo(saved).absolutePath() == QFileInfo(m_session->currentPath()).absolutePath();
+    if (here)
+        addSavedCopy(saved);
+    if (next)
+        next();
+    if (here && m_session->currentPath() != saved)
+        m_notice->showMessage(i18n("Saved %1", QFileInfo(saved).fileName()), i18n("Show"), [this, saved]() {
+            choosePhoto(m_session->paths().indexOf(saved));
+        });
+    else if (copy && !here)
+        m_notice->showMessage(i18n("Saved %1 in %2", QFileInfo(saved).fileName(), QFileInfo(saved).absolutePath()));
+    else
+        m_notice->showMessage(i18n("Saved %1", QFileInfo(saved).fileName()));
+}
+
+void PaneroImageViewer::addSavedCopy(const QString &path)
+{
+    if (m_session->current() < 0 || m_session->paths().contains(path))
+        return;
+    m_session->insertAfter(m_session->current(), path);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: saved copy added %s", qPrintable(QFileInfo(path).fileName()));
+    m_strip->setPhotos(m_session->paths());
+    m_strip->setMarks(m_session->marks());
+    m_strip->setCurrentPhoto(m_session->current());
+    updateFileActions();
+    updateStatus();
+}

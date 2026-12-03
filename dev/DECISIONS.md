@@ -2,6 +2,58 @@
 
 Format: `D-NNN — title (date, status)`. Supersede rather than edit.
 
+## Index
+
+Status as of 2026-12-01. "Partly superseded" means the later decision
+replaces only the parts named; the rest still applies. Update this table
+when a new decision supersedes an older one.
+
+| Decision | Subject | Status |
+|---|---|---|
+| D-001 | Base on Krusader 2.8.1 (Qt5/KF5) | active (confirmed by D-007) |
+| D-002 | Standalone GitHub repository | active |
+| D-003 | Version mapping | partly superseded: asset names by D-010; version numbers since 0.1.1 by D-023/D-024 |
+| D-004 | Repository layout | active (archive folder added 2026-12-01) |
+| D-005 | Tests | active |
+| D-006 | Test isolation | active |
+| D-007 | Base 2.8.1 plus backported upstream fixes | active |
+| D-008 | Rebranding scope | active |
+| D-009 | Commander input model | active |
+| D-010 | Packaging and release mechanics | active |
+| D-011 | kde-cli-tools only suggested | active |
+| D-012 | Toolbar and sidebar refinements | partly superseded by D-013 (toolbar) |
+| D-013 | Preview 3 look and toolbar | active |
+| D-014 | Preview 4 (cloud, Quick Settings) | partly superseded by D-016 (rclone) |
+| D-015 | Windows toolchain | active |
+| D-016 | Safe cloud sign-in | partly superseded by D-017 (Google Drive client ID) |
+| D-017 | Smooth cloud browsing | partly superseded by D-018 (watcher, revalidation) |
+| D-018 | No drive access from the GUI thread on cloud drives | active |
+| D-019 | Preview 11 scope | active |
+| D-020 | Preview 12 | active |
+| D-021 | Explorer menu timing | superseded the same day (shipped in preview 12) |
+| D-022 | Preview 13 | active |
+| D-023 | Panero Image Viewer | partly superseded: versions by D-024; viewer UI by D-034 and the redesign (D-035, D-036) |
+| D-024 | Panero 0.1.1 | partly superseded by D-025 (no apt repository) |
+| D-025 | 0.1.1 follow-up answers | active |
+| D-026 | Yellow Papirus folders | superseded by D-027 |
+| D-027 | Blue Papirus folders | active |
+| D-028 | Quick View on the right | active |
+| D-029 | Linux follow-up after test.2 | active (Zorin frame: D-031) |
+| D-030 | Linux follow-up after test.3 | active |
+| D-031 | System frame on Zorin | active (candidate; owner check of the logo still open) |
+| D-032 | Test.4 follow-up on previews and transfers | active |
+| D-033 | Combined activity; Linux 0.1.2 release | active |
+| D-034 | Image viewer review and editor | partly superseded by D-036 (redesign: toolbar options, strip toggle) |
+| D-035 | Development principles; December 2026 review | active |
+| D-036 | Owner answers to the December 2026 review | active |
+| D-037 | View mode layout (header bar), the V2 notes, static TurboJPEG | active |
+| D-038 | V3 test results; save window; releases stay local until the owner publishes | active; T9 double-click superseded by D-039 |
+| D-039 | V3.1 test results: double-click back to Panero, saved copies in the strip, full screen strip and bar, test-build tags | active; R8 copies in other folders superseded by D-040 |
+| D-040 | 0.3.0~dev.2 test: editor layout B, 0.2.0 made, crop tool, Advanced GPS and file date, version order | active; Compare click-to-keep superseded by D-041 |
+| D-041 | 0.3.0~dev.3 test: histogram handles, Auto Light/Colour, Sharpen, fast straightening, rotation keeps the date, viewer icon | active; viewer icon colours superseded by D-042 |
+| D-042 | 0.3.0~dev.4 test: RGB histogram, zoom in Edit, wheel rules, noise reduction, saves above 64 MP, finish 0.3.0 | active; RGB histogram superseded by D-043 |
+| D-043 | 0.3.0~dev.5 test: brightness histogram, no more detail tools, merge into main, 0.3.0 after one more owner test | active |
+
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
 - Target: Zorin OS 18.1 = Ubuntu 24.04 "noble" base (verified on the
@@ -412,6 +464,58 @@ these additions):
   the Bookmarks menu/keys (Ctrl+D, Alt+B) act on the Pinned list, so power
   users keep keyboard access without a second list to maintain.
 
+## D-023 — Panero Image Viewer (2026-11-25, owner, from the decision page)
+
+Full specification: `dev/IMAGE-VIEWER-PLAN.md`; start guide:
+`dev/handoff/IMAGE-VIEWER-START.md`. All recommendations of the review were
+taken, except where noted (owner).
+
+- Imaging: Qt + KDE image plugins for decoding/encoding, Panero's own small
+  edit pipeline (one recipe for preview and export), Exiv2 for metadata, Qt
+  `QColorSpace` for colour profiles; no ImageMagick. Quality safeguards (owner
+  asked whether the results will be good enough): processing in 16 bit per
+  channel, Panero's own Lanczos resampler for resizing and bicubic for
+  rotation/straighten (Qt's built-in smooth scaling is only bilinear), and a
+  development-only comparison test against ImageMagick on the same edits.
+  MagickWand stays the fallback if that comparison shows a visible gap.
+- One process; the viewer window has its own taskbar identity.
+- Double-click, **Enter** and F3 on an image all open the viewer (owner).
+  Panero is also an image viewer for other programs: a visible desktop entry
+  "Panero Image Viewer" (`io.github.norbcraft.panero.imageviewer.desktop`,
+  image MIME types) so other file managers offer "Open with Panero Image
+  Viewer" and it can be the default image app. Opened from outside
+  (`panero --image-viewer FILE...`): an already running Panero opens a viewer
+  window (single instance over D-Bus), otherwise only the viewer starts, no
+  file-manager window. It browses the other images of that folder in name
+  order, starting at the file (only the given files when several are
+  passed). Marks stay in the viewer session; "Show in Panero" opens the
+  folder in Panero with that photo as the cursor and the marks applied.
+  Closing the last viewer window ends Panero if no file-manager window was
+  open. Windows follow-up: the installer registers the same "Open with".
+- Returning, no-Trash delete, Paste Previous Edit, Replace Original,
+  multi-frame/gestures, Date Taken sort, Photo view, harness: as recommended.
+- Fixed Size crop (second editor milestone): when the requested size is
+  bigger than the photo allows, the largest rectangle of that shape is
+  cropped and **scaled up** to the requested pixels (owner), with the
+  upscale factor and the effective DPI shown.
+- Before: hold backslash (\), as in Lightroom (owner).
+- RAW is never replaced (owner): saving an edit of a RAW writes the edit
+  recipe next to it as an XMP sidecar (`DSC_1850.CR2.xmp`, Panero's own XMP
+  namespace, written with Exiv2); opening the RAW again in Panero applies
+  it, like Lightroom or darktable. "Export JPEG" writes the edited JPEG copy
+  (quality 92, all metadata). Other programs and the panel thumbnails show
+  the unedited RAW. HEIC: edits are saved as a JPEG copy with all metadata;
+  a HEIC copy is an option with a "metadata not kept" note.
+- Versions (owner): preview 13 stays `0.1.0-preview.13` (built and tested);
+  from then on semantic versions: the viewer + Date Taken release is
+  **0.2.0**, fixes 0.2.1, …, the editor **0.3.0**, the official release
+  **1.0.0**. Test builds from a feature branch are `0.2.0~dev.N`, so the
+  final 0.2.0 replaces them.
+- Development on a new branch `feature/image-viewer` (owner), started from
+  preview 13 (`feature/preview13`); Date Taken on `feature/date-taken`. The
+  implementation may be done by another agent: the plan and the start guide
+  are written to be self-contained.
+
 ## D-024 — Panero 0.1.1 (2026-11-28, owner, from the decision page)
 
 Linux only from now on until the owner asks for a Windows round (keep the
@@ -593,3 +697,394 @@ Decisions:
   app and clear its active profile so the owner can test the first-run
   setup. Preserve user files and archive the profile privately so cached
   cloud content can be recovered. Photo-viewer work has its own next prompt.
+
+## D-034 — Image viewer review and editor (2026-12-01, owner)
+
+- Move the photo thumbnail strip toggle to the bottom of the viewer, with
+  explicit Show and Hide labels. Keep Info in a closable side pane that
+  follows the current photo while open.
+- Give the viewer toolbar its own icon-size, label and action-order options.
+  Fit scales the photo inside the window. Full Screen changes the window;
+  give them different symbols.
+- Continue with the editor in D-023. Use ACDSee's documented Filmstrip and
+  Properties pane behavior as interaction references within Panero's design.
+
+## D-035 — Development principles and the December 2026 review (2026-12-01, owner)
+
+- The owner set seven development principles for all current and future
+  work: intuitive, modern, responsive, consistent, reliable, maintainable
+  and cross-distribution. The wording is in `AGENTS.md` ("Development
+  principles"). Plans and reviews measure their recommendations against
+  them.
+- Development continues with Claude Code (mainly Opus) after the GPT-6.2
+  period (0.1.1 integration, 0.1.2 and the viewer/editor branches).
+- Before further viewer work: a review of everything since Preview 13, a
+  repository and documentation cleanup, and a viewer redesign plan
+  (`dev/REVIEW-2026-12.md`). The 0.2.0/0.3.0 development builds stay as
+  references; `v0.1.2` stays the recoverable baseline. No implementation
+  of the redesign before the owner approves the plan.
+
+## D-036 — Owner answers to the December 2026 review (2026-12-01, owner)
+
+The owner approved `dev/REVIEW-2026-12.md` with these answers (questions in
+its section 12):
+
+- **Q1 Release order:** 0.2.0 = redesigned viewer first, then 0.3.0 editor.
+- **Q12 Cleanup:** documentation restructure only. No local cleanup
+  (worktrees, local branches, build caches stay). Do not modify the
+  repository history; keep the repository tidy from now on.
+- **Q11 libturbojpeg:** yes, add it (lossless JPEG rotation).
+- **Q2 HEIC, AVIF, lossy WebP, JPEG XL rotation:** Rotate opens Edit with
+  the turn staged; the result is saved as a copy.
+- **Q3 JPEG not MCU-aligned:** lossless where the transform is perfect,
+  otherwise change only the EXIF Orientation tag.
+- **Q5 Save default:** "Save copy" is the main button, "Replace original
+  (original to Trash)" is in its menu. Owner note: "keep the last time
+  option". Interpretation until the owner says otherwise: the save button
+  remembers the choice used last time (and its format/quality settings);
+  the first save defaults to "Save copy".
+- **Q4 Unsaved edits when switching photos:** compact prompt Save copy /
+  Discard / Cancel; Edit mode stays active.
+- **Q6 Zoom:** one Fit ⇄ 100% toggle with a zoom menu.
+- **Q7 Photo background:** follows the light/dark theme (not the
+  recommendation). Full screen stays black.
+- **Q8 Launcher:** independently launchable. Owner note: "opens panero".
+  Interpretation to confirm at the prototype stage (V2): launching the
+  viewer without a photo opens Panero (the file manager) instead of an
+  empty viewer window, so the pinned icon is never a dead end.
+- **Q13 Window title:** `photo.jpg — Panero`.
+- **Q9 Extra adjustments:** Auto (tone and white balance), Vibrance and
+  Sharpen. No noise reduction.
+- **Q10 Histogram:** interactive zones replacing the levels handles.
+- Defaults not objected to: straighten ±45° in 0.1° steps, edit panel on
+  the right, "Temperature" with white balance expanded, double-click
+  resets a slider, `F` for full screen, double-click in full screen
+  leaves it, work on `feature/viewer-redesign`.
+- The UI prototype choice (phase V2) will be recorded as D-037.
+
+## D-037 — View mode layout and the V2 notes (2026-12-02, owner)
+
+The owner answered the layout page
+(https://claude.ai/artifact/PPr2tS6f8mMbMVfne1M4NS):
+
+- **L1 Layout:** B, the header bar. One slim bar replaces the toolbar and
+  the status bar. The status bar's information moves into the bar's title
+  (name, position, pixel size, marks); messages appear as short notices
+  over the photo.
+- **Owner note on the buttons:** "please rearrange the toolbar icons in a
+  meaningful order". Default order, grouped left to right by what the
+  user is doing:
+  - *Moving through the folder and sorting it:* Show in Panero (Open With
+    windows only), Previous, Next, then Mark and Move to Trash. Marking and
+    deleting are the two culling decisions, next to the arrows that move on.
+  - *What you are looking at:* the photo name and details, centred.
+  - *How you look at it:* Zoom (Fit ⇄ 100% with a menu), Full Screen.
+  - *Changing the photo:* Rotate Left, Rotate Right, Edit (the highlighted
+    main button).
+  - *Details:* Info, at the edge where its pane opens.
+  Groups are separated by space, not lines. The order and visible buttons
+  stay configurable (right-click → Configure Toolbar). The settings live in
+  a new group (`Image Viewer Header`), so the new order applies once to
+  everyone, including users of the earlier development builds.
+- **N5 (Q5 note):** confirmed: the save button remembers the last choice
+  (Save copy or Replace original) and its settings; the first save
+  defaults to Save copy.
+- **N8 (Q8 note):** confirmed: launching the image viewer without a photo
+  opens Panero, the file manager, in the Pictures folder (home if there is
+  none).
+- **I1 Icons:** the viewer follows Panero's icon setting (desktop icons by
+  default, Panero Line when chosen).
+- **Owner note on libraries:** "If you need some libraries you can install
+  it. Take care just that the user who will use panero should not
+  externally download more libraries." TurboJPEG (D-036 Q11) is therefore
+  linked statically from `libturbojpeg0-dev` with its symbols hidden: it is
+  a build dependency only and the package gains no runtime dependency. A
+  development machine without sudo can extract the development packages
+  into a local folder (`dev/scripts/local-sdk.sh`).
+- The owner likes decisions as a page with options for the next step;
+  continue to prepare one at each decision point.
+
+## D-038 — V3 test results, the save window and local releases (2026-12-02, owner)
+
+The owner tested `0.2.0~dev.2` (page
+https://claude.ai/artifact/8xHu562ZDtWqYZ16M266CS). T1, T3, T5–T8 and T10
+work. Changes, built into `0.2.0~dev.3`:
+
+- **T2 Rotate shortcuts:** Ctrl+[ and Ctrl+] need AltGr on German and
+  many other layouts. Now **Ctrl+L** and **Ctrl+R** (letters exist on
+  every layout; Gwenview uses the same keys).
+- **T9 Double-click:** a double-click closed the viewer, which surprised
+  the owner when the viewer was opened from Nautilus. The owner asked for
+  a simple workflow without a separate manager; the viewer is mainly used
+  from Panero. Proposal, built for the owner's check: the viewer behaves
+  the same wherever it was opened from. A double-click on the photo
+  switches full screen; a middle click does the same (owner note), with an
+  option in Settings › Mouse & keys (`Image Viewer/Middle Click Full
+  Screen`, on by default). Esc leaves full screen, then Edit, then closes
+  the viewer. Show in Panero (Ctrl+Enter) goes to the file manager.
+- **T11 Saving:** one save window for Save… (Ctrl+S) and for leaving Edit
+  with changes: *Discard Edits* (only when leaving), *Cancel*, *Save a
+  Copy…* and *Replace Original*. Save a Copy asks for the folder and the
+  name; the extension sets the format and the proposed copy keeps the
+  photo's format (a PNG stays PNG, others become JPEG). A copy never
+  overwrites a file. Quality is 100% and the metadata is kept; *Advanced*
+  changes both for one save. The default button is the last choice (N5).
+  When Replace is not possible the window says why. RAW photos show *Save
+  Edit* (the XMP sidecar) and *Export a Copy…*. The output resize is gone
+  from saving: resizing belongs in Edit, with units px, %, cm, mm and in
+  (V4 prototypes).
+- **Owner notes:** full screen works in Edit (the panel, bars and status
+  line stay; viewing in full screen keeps the floating controls). The
+  photo's name and details move from the header bar to a status line at
+  the bottom (supersedes that part of D-037; the window title has the
+  name too and the header has room to grow); the header keeps a movable
+  space between its left and right buttons. Shorter labels: *Previous*,
+  *Next*, *Trash*. On Linux desktops "Delete" means gone for good, and
+  this button moves the photo to the Trash; on Windows the label is
+  *Delete*, as Windows calls moving to the Recycle Bin.
+- **T4, T12:** the owner has no RAW photo or large camera photo at hand.
+  They are on the list of checks that wait for sample files (`dev/PLAN.md`).
+- **D2:** the editor starts with screenshot prototypes (V4).
+- **D1 Releases:** the owner asked whether publishing so many versions
+  makes sense (13 previews and two releases in ten days) and proposed to
+  build and test locally and publish only when the work is far enough,
+  keeping version tags. Agreed:
+  - Every build the owner tests stays local (`dist/`), is versioned
+    `X.Y.Z~dev.N-1` and gets an annotated tag `vX.Y.Z-dev.N` on the
+    commit it was built from. No GitHub release.
+  - A version the owner approves gets its number, a changelog entry and
+    the tag `vX.Y.Z`; its package is built locally. Still not published.
+  - Publishing (a GitHub release with packages and notes covering
+    everything since the last published version, 0.1.2) happens only when
+    the owner says so: Actions › Release › Run workflow with the tag and
+    *publish*. Pushing a tag no longer publishes (`release.yml` lost its
+    tag trigger).
+  - Versions only increase. The old `0.3.0~dev.1` (editor branch) stays a
+    reference; installing a `0.2.0` build over it needs
+    `--allow-downgrades` once.
+  - For 0.2.0 (D1 answer a): once the owner approves a `0.2.0~dev.N`
+    build, it becomes 0.2.0 by tag, locally.
+
+## D-039 — V3.1 test results (2026-12-02, owner)
+
+The owner tested `0.2.0~dev.3` (page
+https://claude.ai/artifact/N2gSZNniBxUwF8qQrEovcy). R1 (Ctrl+L/R), R3
+(middle click), R4 (full screen in Edit), R5 (status line), R6 (short
+labels), R7 (save window) and R10 (remembered choice) work. T4 and T12
+still wait for sample files. Changes, on `feature/viewer-redesign` after
+`v0.2.0-dev.3`:
+
+- **R2 / D1 = b, double-click:** "I never asked for double-click full
+  screen." A double-click on the photo goes back to Panero: the viewer
+  closes and Panero shows the photo (opened from a panel: that panel, with
+  the photo selected; opened from elsewhere: Panero starts if needed).
+  Supersedes the T9 proposal of D-038. The middle click keeps switching
+  full screen (setting in Settings › Mouse & keys); F and F11 too.
+- **R8 Save a Copy:** the copy joins the viewer's photos right after its
+  original, wherever it was saved, and the viewer stays on the photo being
+  edited. The notice "Saved name.jpg" has a *Show* button.
+- **R9 Advanced:** works; the owner asks what else belongs there. Question
+  on the next decision page.
+- **D2 = a:** the button is called *Trash* (Windows: *Delete*).
+- **D3 = a:** every test build gets an annotated tag `vX.Y.Z-dev.N`;
+  publishing only when the owner says so. `v0.2.0-dev.3` is on 2aefc9950
+  (the first commit whose `release.yml` no longer publishes on a tag
+  push; never tag an earlier commit). The owner asked to check the workflow
+  for avoidable token use without losing quality: the work log before the
+  review moved to `dev/archive/LOG-history.md`, `AGENTS.md` asks for the
+  decision index and the latest log entries only, and the test pages are
+  generated from one template.
+- **Header bar with labels under icons:** every button has the same
+  height. Edit (accent) and Zoom are drawn in one piece and follow the
+  bar's text position; their symbols (pencil, magnifier) are drawn by
+  Panero, since theme icons differ between distributions. Theme icons
+  smaller than the bar's size are centred, so labels line up.
+- **Menu arrow:** the zoom menu's chevron sits inside the button with one
+  hover shape (no separate arrow box).
+- **Full screen:** the photo strip has its own state, hidden by default
+  whatever the window shows, remembered (`Full Screen Thumbnails`); a
+  chevron at the bottom (or Ctrl+Shift+F) shows it. The floating bar has a
+  chevron on its left that expands it to the left with all of the
+  header's commands in the user's order (remembered, `Full Screen Bar
+  Expanded`); the name moves below the bar if they would overlap. Info
+  works in full screen. The previous/next arrows are round buttons with a
+  round hover, no boxes.
+- **Next:** the owner continues in this session with the editor (V4) and
+  reviews everything together at the end; open decisions go on one page.
+
+## D-040 — 0.3.0~dev.2 test results and 0.2.0 (2026-12-02, owner)
+
+The owner tested `0.3.0~dev.2` (page
+https://claude.ai/artifact/2dUjm8c1eabvNtfoNB4Mo7, db doc
+`decisions/viewer-v3-2-editor`). F1, F3, F5, F6, E1–E3 and E6 work; T4
+and T12 still wait for sample files. Built into `0.3.0~dev.3`:
+
+- **L1 = b, editor layout:** the tools in the middle of the edit header.
+  Layouts A and C and `PANERO_EDIT_LAYOUT` are removed. The owner could
+  not try A and C because the page gave no ready command: owner pages
+  give copy-paste commands for every variant to try.
+- **Cancel on the right** (owner note, accepted): Cancel sits next to Save
+  where Edit was, so a mistaken Edit is closed without crossing the
+  window. Compare, Undo, Redo and Paste are on the left.
+- **Before → Compare** (owner: unclear for new users): hold to see the
+  original, or a short click keeps it shown until the next click; a label
+  "Original photo" on the photo says what is shown. `\` still works.
+- **Histogram:** larger and folds away (`Edit Histogram`, remembered).
+  The owner asked for adjusting under the histogram again and for Auto
+  (colour and tone); both are V5 work, with a question on the next page.
+- **E4, crop tool (H2, review 8.2):** the frame is stored in units of the
+  turned photo, so straightening turns the photo under the frame instead
+  of re-cropping. The crop tool shows the whole straightened photo with
+  room for the handles; the frame stays axis-aligned and on the photo,
+  shrinks only as much as an angle needs and grows back when the angle
+  returns; eight handles with resize cursors, drag inside to move, white
+  lines on a dark edge (contrast on light photos), a fine grid while
+  straightening. **Apply Crop**, Enter or a double-click in the frame
+  applies; Esc undoes the tool's steps since it was opened, and also
+  leaves Edit when Edit was opened only for the crop tool (C, or a turn
+  that needs Edit). Recipe sidecar version 3; version 1/2 frames of
+  straightened photos (written only by test builds) are fitted when used.
+- **E5:** *Percent* (one word); in percent there is one *Scale* field.
+- **F2:** a copy saved in another folder no longer joins the strip (the
+  strip shows the photo's folder); the notice names the folder. Copies in
+  the same folder join as in D-039.
+- **F4:** in full screen a shown strip sits below the photo, which fits
+  the space above it, and stays while the other controls hide.
+- **S1 = a:** Advanced has *Remove the location (GPS)*, off for every
+  save (EXIF GPS IFD and `Xmp.exif.GPS*`).
+- **S2:** the owner chose b but wrote "add in advanced the option to keep
+  original file date and remember the last choice". The note is followed:
+  *Keep the original file date*, off by default, the last choice
+  remembered (`Save Keep File Date`). The date taken (EXIF) is kept either
+  way.
+- **Icons:** the Panero icon is flat in two colours (no sheen or
+  gradients); the image viewer icon has exactly its shape in teal with the
+  photo on top. Whether the viewer keeps the thin split is a question on
+  the next page (built: the same split as Panero).
+- **V1 = a, 0.2.0:** made from `v0.2.0-dev.4` (f13cf56e7) on branch
+  `release/0.2.0`: version, What's New (one 0.2.0 section), metainfo,
+  changelog, `dev/release-notes/v0.2.0.md`; tag `v0.2.0` on f81bd1563;
+  package `dist/panero_0.2.0-1_amd64.deb` (test-deb 118/0/1). Not
+  published. F2 and F4 were marked "works, but": their refinements are
+  in 0.3.0 (a 0.2.1 only if the owner wants them in the viewer alone).
+  The branch is merged into the 0.3.0 line.
+- **Version order** (owner: "keep it consistent"): from now on one line
+  of numbers that only grows. Published: 0.1.2. Approved, local: 0.2.0.
+  In testing: 0.3.0, test builds `0.3.0~dev.N` (this one dev.3). No more
+  `0.2.0~dev` builds; viewer-only fixes would be 0.2.1. AppStream needs
+  `~dev` spelling in the metainfo, so 0.2.0 sorts after its test builds.
+
+## D-041 — 0.3.0~dev.3 test results and V5 (2026-12-02, owner)
+
+The owner tested `0.3.0~dev.3` (page
+https://claude.ai/artifact/P2fjLRukH9tVoStufVvwfo, db doc
+`decisions/viewer-v4-crop`). C1, C3, C4, E5, E8, S1, S2 and F2 work; T4
+and T12 still wait for sample files. Built into `0.3.0~dev.4`:
+
+- **C2, straightening:** "slugish and laggy", and the checkerboard in the
+  turned photo's corners is not wanted. The crop tool now renders the
+  turned photo level once; the canvas turns it while drawing, so moving
+  the angle or the frame renders nothing new. The corners outside the
+  photo are the plain grey of the view.
+- **E7, Compare:** the original shows only while the button (or `\`) is
+  held; the click-to-keep of D-040 is removed.
+- **H1 = a, histogram:** three handles under the histogram, black point,
+  midtones and white point. The owner: the Blacks, Exposure and Whites
+  sliders work "perfect"; the handles move those sliders (black handle:
+  Blacks 0…−100 over the first quarter; midtones: Exposure ±2 stops over
+  the middle half, left brightens; white handle: Whites 0…100 over the
+  last quarter). Double-click resets a handle.
+- **A1 = b, Auto:** *Auto Light* above the light sliders (Exposure to the
+  middle grey, Highlights/Shadows for large bright or dark areas,
+  Whites/Blacks so the ends reach white and black) and *Auto Colour*
+  above the colour sliders (grey-world white balance at three quarters
+  strength, some Vibrance for muted photos). They only set sliders,
+  measure a small copy of the cropped photo off the GUI thread and are
+  one undo step each.
+- **Sharpen** (planned for V5): a Detail section with one slider; unsharp
+  mask on the finished photo; recipe sidecar version 4.
+- **Crop notes:** a *Custom* ratio (width : height typed by the owner);
+  the rotate and flip icons were confusing: labelled buttons *Rotate
+  Left*, *Rotate Right*, *Mirror*, *Upside Down*.
+- **Rotation note** ("if we rotate the image, the original image take
+  should be kept", read as the file date): a turned photo keeps its file
+  date, one second later than before. The exact date would make thumbnail
+  caches (which compare modification times) keep showing the unturned
+  photo and backup tools that compare time and size skip it. The same
+  applies to Replace Original with *Keep the original file date*. The date
+  taken (EXIF) was already kept. Question on the next page whether this
+  is what the owner meant.
+- **F4:** with the strip shown in full screen, the chevron is on the
+  strip's own bar above it, as in the window, not over the photo.
+- **I1, I2 = b, icons:** the viewer icon was blank in the taskbar. Qt's
+  SVG renderer (used for window icons) ignores clip paths and masks; the
+  icons are now drawn with plain paths only, and the viewer installs PNG
+  sizes like Panero. The viewer icon has no split: one teal front with
+  the photo.
+
+## D-042 — 0.3.0~dev.4 test results; finishing 0.3.0 (2026-12-02, owner)
+
+The owner tested `0.3.0~dev.4` (page
+https://claude.ai/artifact/XisHNcxvjJTwF4LECQG3TG, db doc
+`decisions/viewer-v5-auto`). C2, E7, A1, A2, D1, C5, R1 and F4 work; T4
+and T12 still wait for sample files. Built into `0.3.0~dev.5`:
+
+- **R2 = a:** a turned photo keeps its file date, one second later.
+- **H1, histogram display:** "should be similar to Photoshop or
+  Lightroom". Red, green and blue (256 levels each) are drawn adding up
+  on a dark field, so overlaps show cyan, magenta, yellow and grey; the
+  scale ignores the pure black and pure white bars, whose clipping spikes
+  would flatten the rest (they are cut off at the top).
+- **C6, number fields:** Panero's field style (no arrows, rounded, accent
+  border while typing) for the custom ratio and the Resize fields.
+- **I1:** the viewer icon gets its two teal colours back, still without
+  the gap (I2 = b).
+- **Zoom in Edit** (owner note): −, the zoom level (Fit/100%, menu) and +
+  in the edit header. Ctrl+wheel zooms at the pointer in View and Edit
+  (the photo's point under the pointer stays); + and − zoom around the
+  middle of the view. Zoomed in, the edit preview is rendered in full
+  detail (up to 6144 px a side), so 100% and Sharpen show real pixels.
+- **Wheel in the panel** (owner note: scrolling past a slider changed
+  it): the wheel scrolls the panel; a slider, number field or list takes
+  the wheel only after it was clicked (has the focus), while the pointer
+  is on it, and not while the panel is scrolling. Lightroom Classic lets
+  any hovered slider take the wheel; the owner asked to avoid that.
+- **Noise reduction** (owner note): *Noise Reduction* (brightness,
+  edge-preserving) and *Colour Noise* under Sharpen, before the tone
+  stage; recipe sidecar version 5. Asked for other detail tools: the
+  Detail panel of Lightroom has exactly sharpening and noise reduction;
+  Clarity, Texture and Dehaze sit in its Presence panel. Question on the
+  next page (recommendation: Clarity after 0.3.0).
+- **N1 = a, finish 0.3.0:** saving above 64 megapixels (C1 for the
+  editor) is done: photos up to 256 MP are rendered in bands of 512 rows
+  with an 18-row overlap for the filters, reading the decoded photo as
+  it is; a large photo made smaller is scaled by Qt's area-averaging
+  scaler before tone and sharpening. Bench: 100 MP in 2.1 s, 0.87 GB peak
+  for the process. Next is V6 (release preparation); the next page asks
+  whether 0.3.0 is made from `0.3.0~dev.5`.
+
+## D-043 — 0.3.0~dev.5 test results; merge into main (2026-12-03, owner)
+
+The owner tested `0.3.0~dev.5` (page
+https://claude.ai/artifact/Ri1aNjNo5StoujNtCjftL9, db doc
+`decisions/viewer-v5-1-candidate`). C6, I1, Z1–Z3, W1, N2 and N3 work;
+T12 (large camera photos) and T4 (own RAW photo) were not tried.
+
+- **H1, histogram:** "remove the RGB and put a note for future
+  implementation to improve the histogram; from now we close it and
+  leave it without the RGB". The histogram is one brightness curve again
+  (256 levels, theme colours); the spike-proof scale and light smoothing
+  from D-042 stay. A better histogram is on the improvements list
+  (`dev/IMPROVEMENTS.md`). Supersedes the RGB part of D-042 H1.
+- **D3 = d:** no more detail tools for now (no Clarity or Dehaze).
+- **V2 = a, with the owner's note:** make the small fix, approve it
+  without another owner test of the fix, then merge the image viewer
+  work (`feature/viewer-redesign`, 0.2.0 and the 0.3.0 editor) into
+  `main`, and give the owner a test build from `main` before 0.3.0 is
+  released. So: `0.3.0~dev.6` from `main`; after the owner's test, 0.3.0
+  is made from it like 0.2.0 (D-040). Still local (D-038); the merge is
+  local until the owner pushes.
+- **Improvements list** (owner note): `dev/IMPROVEMENTS.md` collects
+  what to improve later and new ideas: the histogram, the tests waiting
+  for large and RAW photos, and preparing a photo for print at different
+  sizes.

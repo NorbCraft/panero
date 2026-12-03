@@ -15,56 +15,6 @@
 #include <QSet>
 #include <QVector>
 
-class QBuffer;
-class QMovie;
-
-/// Quick View image page: fits big images into the panel, zoom with Ctrl+wheel,
-/// + / - / 0 (fit) / 1 (100 %), drag to pan. Animated GIF/WebP play.
-class QuickImageView : public QAbstractScrollArea
-{
-    Q_OBJECT
-public:
-    explicit QuickImageView(QWidget *parent = nullptr);
-    ~QuickImageView() override;
-    void setImage(const QImage &image, const QSize &originalSize);
-    /// plays @p data with QMovie (from memory: the file is not read again)
-    void setAnimation(const QByteArray &data, const QByteArray &format, const QImage &firstFrame);
-    void clear();
-    /// on-screen size / original size
-    double effectiveZoom() const;
-    void zoomBy(double factor);
-    void setFit();
-    void setActualSize();
-
-signals:
-    void zoomChanged();
-
-protected:
-    void paintEvent(QPaintEvent *event) override;
-    void resizeEvent(QResizeEvent *event) override;
-    void wheelEvent(QWheelEvent *event) override;
-    void keyPressEvent(QKeyEvent *event) override;
-    void mousePressEvent(QMouseEvent *event) override;
-    void mouseMoveEvent(QMouseEvent *event) override;
-    void mouseReleaseEvent(QMouseEvent *event) override;
-    void mouseDoubleClickEvent(QMouseEvent *event) override;
-
-private:
-    double displayScale() const; ///< frame pixels -> screen pixels
-    void updateScrollBars();
-    void stopMovie();
-
-    QImage m_image;
-    QSize m_originalSize;
-    QBuffer *m_buffer = nullptr;
-    QMovie *m_movie = nullptr;
-    bool m_fit = true;
-    double m_zoom = 1.0; ///< relative to the original size, when not fitting
-    QPoint m_dragStart;
-    QPoint m_dragScroll;
-    bool m_dragging = false;
-};
-
 /// A continuous PDF viewport. Only visible pages are requested and painted.
 class QuickPdfView : public QAbstractScrollArea
 {

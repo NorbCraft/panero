@@ -2,10 +2,20 @@
 
 ## Final asset
 
+The Image Viewer uses the teal icon in
+`app/icons/panero/panero-image-viewer.svg`: the Panero icon's shape in teal
+with one front (no split) and a photo on top (owner, D-041; it was derived
+from the small icon before). All icons use plain paths only: Qt's SVG
+renderer, which draws window icons, ignores clip paths and masks. The
+viewer icon also has PNG exports (`<size>-apps-io.github.norbcraft.panero.imageviewer.png`). Both icons are flat, one colour per
+side, without the earlier sheen and gradients. It follows the same
+GPL-2.0-or-later license. The original
+viewer icon and approval references are under `dev/archive/handoff/image-viewer/`.
+
 | File | Purpose |
 |---|---|
 | `app/icons/panero/io.github.norbcraft.panero.svg` | master vector icon (editable source), used for ≥ 32 px and as the scalable icon |
-| `app/icons/panero/io.github.norbcraft.panero-small.svg` | simplified variant (wider split, no sheen) for 16–24 px |
+| `app/icons/panero/io.github.norbcraft.panero-small.svg` | simplified variant (wider split) for 16–24 px |
 | `app/icons/panero/sc-apps-io.github.norbcraft.panero.svg` | copy of the master, named for `ecm_install_icons` |
 | `app/icons/panero/<size>-apps-io.github.norbcraft.panero.png` | raster exports 16, 22, 24, 32, 48, 64, 128, 256 px |
 
@@ -16,7 +26,7 @@ Raster exports are generated with `dev/scripts/render-icons.sh`
 
 - The owner selected **icon concept A** (blue/teal split twin-panel folder)
   during a design conversation. That concept raster,
-  `dev/handoff/references/icon-a-reference.png`, was **AI generated** and
+  `dev/archive/handoff/references/icon-a-reference.png`, was **AI generated** and
   serves only as visual direction.
 - The final SVGs were drawn from scratch as plain geometry (rounded rectangles,
   one tab curve, linear gradients, a mask for the split) by the implementation

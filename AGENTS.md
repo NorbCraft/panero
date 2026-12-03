@@ -5,19 +5,52 @@ affiliated with or endorsed by KDE or the Krusader maintainers.
 
 If you are an agent (or a human) picking this work up, read in this order:
 
-0. **Current work (2026-11-29): `dev/handoff/NEXT-STEPS-0.1.1.md`** — finish
-   0.1.1 step by step, then the image viewer.
+1. `README.md` — what Panero is, installing, building.
+2. `dev/PLAN.md` — where things stand, priorities, the current phase,
+   known problems and the backlog. Source of truth for "what is next".
+3. `dev/ARCHITECTURE.md` — processes, modules (Krusader's and Panero's),
+   the rules every module follows, where to add things.
+4. `CONTRIBUTING.md` — build, test, package; code conventions; branches,
+   commits and releases; keeping the records.
+5. `dev/DECISIONS.md` — decisions and why, with a status index. Read the
+   index and the entries the plan names, not the whole file. Do not
+   silently reverse one; add a new entry that supersedes it.
+6. `dev/LOG.md` — chronological work log (newest at the bottom). Read the
+   latest entries and append to it; older ones are in
+   `dev/archive/LOG-history.md`.
+7. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
 
-1. `dev/handoff/PANERO_AGENT_PROMPT.md` — the authoritative requirements
-   (plus `dev/handoff/START-HERE.md` and `dev/handoff/references/`).
-2. `dev/PLAN.md` — phased plan with status checkboxes. Source of truth for
-   "what is done / what is next".
-3. `dev/LOG.md` — chronological work log (newest at the bottom). Append to it.
-4. `dev/DECISIONS.md` — decisions taken and why. Do not silently reverse one;
-   add a new entry that supersedes it.
-5. `dev/ENVIRONMENT.md` — build/test machine baseline, required tools,
-   how to reproduce the build, GitHub access setup.
-6. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
+Current work: the 0.3.0 release of the image viewer redesign in
+`dev/REVIEW-2026-12.md` (Phase 21 of the plan, D-036). The redesign is
+merged into `main` (D-043); 0.3.0 is made on `release/0.3.0` after the
+owner's test of `0.3.0~dev.6`. Later work: `dev/IMPROVEMENTS.md`.
+Machine baseline and GitHub access:
+`dev/ENVIRONMENT.md`. Historical material (the original brief, completed
+plans): `dev/archive/`.
+
+## Development principles (owner, 2026-12-01, D-035)
+
+Every plan, change and review is measured against these. When two conflict,
+say so and let the owner decide.
+
+- **Intuitive:** functions are discoverable, predictable and understandable
+  without documentation.
+- **Modern:** Panero feels like a contemporary desktop application, not a
+  modified legacy one.
+- **Responsive:** interactions feel immediate. Never block the GUI thread;
+  avoid unnecessary processing, visible delays and stutter. Measure.
+- **Consistent:** one design language, interaction pattern, terminology and
+  architecture across Panero.
+- **Reliable:** file integrity, safe operations, predictable behaviour and
+  stability come before new features. Never report success before an
+  operation has succeeded.
+- **Maintainable:** clean, modular, understandable code over quick patches
+  and unnecessary complexity. Prefer fewer well-built features.
+- **Cross-distribution:** Zorin OS is the primary environment, but do not
+  depend on its specific appearance or desktop behaviour.
+
+Panero is meant to grow as an open-source project: write code and documents
+so another developer or agent can continue without the chat history.
 
 ## Working rules
 
@@ -51,5 +84,12 @@ If you are an agent (or a human) picking this work up, read in this order:
   `docs/prompts_history.md` and `docs/windows preview build response`.
 - Linux only until the owner asks for a "Windows round"; the Windows VM
   rules are in the header of `dev/windows/vm.sh`.
+- Sessions (owner, 2026-12-02): planning sessions (architecture, reviews,
+  decisions) and implementation sessions (one per phase or fix round) are
+  separate and each starts fresh (`/clear`). Keep `dev/PLAN.md` and
+  `dev/LOG.md` current so the next session needs nothing from the chat. At
+  each switch point (phase done, decision page or test build delivered,
+  topic change) tell the owner and give a ready-to-paste prompt for the
+  next session.
 - Questions for the owner: a short list of options with one recommendation
   each (the owner likes a page or file to tick the answers in).

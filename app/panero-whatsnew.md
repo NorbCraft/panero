@@ -4,6 +4,76 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.3.0-dev.6
+
+- The histogram shows one brightness curve again.
+
+## 0.3.0-dev.5
+
+- **Noise Reduction** and **Colour Noise** under Sharpen.
+- **Zoom while editing:** −, the zoom level and + in the top bar; Ctrl and
+  the mouse wheel zoom where the pointer is.
+- The histogram shows red, green and blue like other photo editors.
+- Scrolling the panel no longer changes a slider by accident.
+- Photos up to 256 megapixels can be saved.
+
+## 0.3.0-dev.4
+
+- **Auto Light and Auto Colour** set the sliders for the photo; you see
+  what changed and Undo takes it back.
+- **Histogram handles** for the black point, midtones and white point.
+- **Sharpen** for crisper detail.
+- Straightening is smooth now. Crop has a **Custom** ratio and clearly
+  labelled rotate and flip buttons.
+- A turned photo keeps its file date.
+
+## 0.3.0-dev.3
+
+- **A new crop tool.** The whole photo stays visible; drag the frame's
+  corners or sides, or move it. Straightening turns the photo under the
+  frame. Enter, a double-click or Apply Crop crops; Esc cancels.
+- **Compare** shows the original photo: hold it, or click it once.
+- Resize in **percent** with one Scale value. The histogram folds away.
+- Save a copy **without the GPS location**, or with the original file date.
+- In full screen, a shown photo strip sits below the photo.
+
+## 0.3.0-dev.2
+
+- **A new photo editor.** Adjust light and colour with Exposure,
+  Contrast, Highlights, Shadows, Whites, Blacks, Temperature, Tint,
+  Vibrance and Saturation; the photo follows the sliders at once.
+- **Resize** the saved photo in pixels, per cent, cm, mm or inches.
+- The editor stays open when you move to the next photo.
+
+## 0.3.0-dev.1
+
+- **Edit photos** with exposure, levels, colour, crop, rotation and fixed
+  output sizes. Hold Before to compare with the original.
+- **Save a Copy** keeps the original photo. For RAW, save an XMP recipe or
+  export a JPEG.
+- **Image Properties** follows the current photo in a side pane. The viewer
+  toolbar has its own icon size, label and button options. The photo strip
+  toggle is at the bottom of the window.
+
+## 0.2.0
+
+- **A new image viewer.** Open photos from F3, Enter, a double-click or
+  your desktop's Open With menu. One bar at the top: browse, mark and
+  trash on the left, zoom, rotate and Edit on the right; the name and
+  details are in a status line at the bottom.
+- **Rotate saves at once** without losing quality (**Ctrl+L**,
+  **Ctrl+R**), and **Ctrl+Z** turns the photo back.
+- **Large photos** up to 100 megapixels open quickly and stay sharp on
+  HiDPI screens.
+- **Full screen** (F, F11 or a middle click) shows the photo on black; the
+  controls hide after two seconds. The chevrons show all commands and the
+  photo strip.
+- **Double-click the photo** to go back to Panero with the photo selected.
+- **Edit** photos (light, colour, crop, rotation). One save window: Replace
+  Original or Save a Copy, at full quality with the metadata kept; saved
+  copies join the photo strip.
+- **Date Taken** is in the Sort menu and as a Details column.
+
 ## 0.1.2
 
 - **Jobs** brings file operations and cloud transfers into one Activity view.

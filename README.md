@@ -28,7 +28,7 @@ the Software installer, or install it from a terminal (this resolves
 dependencies from the Ubuntu/Zorin archives):
 
 ```bash
-sudo apt install ./panero_0.1.2-1_amd64.deb
+sudo apt install ./panero_0.2.0-1_amd64.deb
 ```
 
 Panero installs next to an existing Krusader without touching its files or its
@@ -38,18 +38,17 @@ Krusader configuration; Krusader's own files are never changed.
 
 ## Building from source
 
+On Ubuntu 24.04 or a derivative:
+
 ```bash
-sudo apt install build-essential cmake ninja-build extra-cmake-modules gettext \
-  qtbase5-dev libkf5kio-dev libkf5parts-dev libkf5xmlgui-dev libkf5archive-dev \
-  libkf5bookmarks-dev libkf5doctools-dev libkf5iconthemes-dev libkf5notifications-dev \
-  libkf5textwidgets-dev libkf5wallet-dev libkf5windowsystem-dev libkf5guiaddons-dev libkf5crash-dev \
-  libacl1-dev libattr1-dev zlib1g-dev
+sudo apt install $(grep -v '^#' dev/build-deps.txt)
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr
-ninja -C build && (cd build && ctest --output-on-failure)
+cmake --build build && (cd build && ctest --output-on-failure)
 ```
 
-See `dev/ENVIRONMENT.md` for the full development setup and
-`dev/scripts/run-dev.sh` to run a build in an isolated test profile.
+`dev/build-deps.txt` lists every build and test package. `CONTRIBUTING.md`
+covers running a build with an isolated test profile, the window tests and
+building the `.deb`.
 
 ## License and credits
 
@@ -68,9 +67,12 @@ named "PANERO" exists.
 ## Using Panero
 
 See [USER-GUIDE.md](USER-GUIDE.md) for marks and the cursor, the right mouse
-button, pins and the folder tree, Quick Settings, cloud drives and KDiff3.
+button, pins and the folder tree, Quick Settings, cloud drives, Quick View,
+the image viewer and KDiff3.
 
 ## For contributors and agents
 
-Development documentation, the plan, the work log and decisions are in `dev/`
-(start with `AGENTS.md`). Upstream's original README is kept as `README`.
+Start with `CONTRIBUTING.md` (build, test, conventions) and
+`dev/ARCHITECTURE.md` (how the code is organised). The plan, decisions and
+work log are in `dev/`; `AGENTS.md` gives the reading order. Upstream's
+original README is kept as `README`.

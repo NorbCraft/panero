@@ -34,4 +34,4 @@ target_link_libraries(PanelView
     KF5::XmlGui
 )
 
-target_link_libraries(PanelView PaneroCloudFiles)
+target_link_libraries(PanelView PaneroCloudFiles ImageViewerData Qt5::Concurrent)

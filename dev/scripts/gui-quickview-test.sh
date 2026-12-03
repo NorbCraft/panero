@@ -154,7 +154,9 @@ start() { # left folder, strace?
   xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
   k Home
 }
-stop() { kill $APID 2>/dev/null; sleep 2; kill -9 $APID 2>/dev/null; wait $APID 2>/dev/null; }
+# Stops the app, strace and the session's D-Bus daemon by PID (children first).
+descendants() { local p; for p in $(pgrep -P "$1"); do descendants "$p"; echo "$p"; done; }
+stop() { kill $(descendants $APID) 2>/dev/null; sleep 2; kill -9 $(descendants $APID) $APID 2>/dev/null; wait $APID 2>/dev/null; }
 right_half() { # the right panel's file list
   convert "$1" -crop 480x540+$((X+775))+$((Y+100)) +repage "$2"; }
 

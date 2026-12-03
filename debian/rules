@@ -74,6 +74,8 @@ ifneq (,$(wildcard $(PANERO_FONTS_DIR)/LICENSE.txt))
 	install -D -m 0644 $(PANERO_FONTS_DIR)/LICENSE.txt debian/panero/usr/share/doc/panero/inter-font/LICENSE.txt
 	install -D -m 0644 $(PANERO_FONTS_DIR)/SOURCE debian/panero/usr/share/doc/panero/inter-font/SOURCE
 endif
+	# libjpeg-turbo is linked into panero statically (lossless JPEG rotation, D-037).
+	install -D -m 0644 /usr/share/doc/libturbojpeg0-dev/copyright debian/panero/usr/share/doc/panero/libjpeg-turbo/copyright
 
 # The rclone binary is the verified upstream build: keep it byte for byte.
 override_dh_strip:

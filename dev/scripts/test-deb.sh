@@ -9,11 +9,12 @@
 # Panero package, and remove/purge leaving no Panero files.
 #
 # Usage: dev/scripts/test-deb.sh [--deb <new.deb>] [--old-deb <old.deb>]
-#                                [--log <file>] [--only <scenario>]
+#                                [--log <file>] [--only <scenario>] [--image-fixtures <dir>]
 #   --deb      package under test (default: the newest dist/panero_*_amd64.deb)
 #   --old-deb  older Panero package for the upgrade test (skipped if absent)
 #   --log      write the full log here (default: dist/test-deb.log)
 #   --only     run one scenario: install | coexist | upgrade | remove
+#   --image-fixtures  run the image-viewer decode checks with the supplied photo.* fixtures
 #
 # Each scenario runs in its own fresh container. The ubuntu Docker image is
 # "minimized" (dpkg excludes docs, man pages and translations); the tests
@@ -32,6 +33,7 @@ deb=
 old_deb=
 log=
 only=
+image_fixtures=
 image=${PANERO_TEST_IMAGE:-ubuntu:24.04}
 
 while [ $# -gt 0 ]; do
@@ -40,6 +42,7 @@ while [ $# -gt 0 ]; do
         --old-deb) old_deb=$2; shift 2 ;;
         --log) log=$2; shift 2 ;;
         --only) only=$2; shift 2 ;;
+        --image-fixtures) image_fixtures=$2; shift 2 ;;
         -h|--help) sed -n '5,/^set -euo/p' "$0" | sed '/^set -euo/d; s/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -62,6 +65,12 @@ old_name=
 if [ -n "$old_deb" ]; then
     cp "$old_deb" "$stage/"
     old_name=$(basename "$old_deb")
+fi
+if [ -n "$image_fixtures" ]; then
+    mkdir -p "$stage/image-fixtures"
+    for extension in heic avif jxl tiff webp cr2; do
+        cp "$image_fixtures/photo.$extension" "$stage/image-fixtures/"
+    done
 fi
 chmod -R a+rX "$stage"
 
@@ -258,6 +267,35 @@ info "GUI smoke start exit status $gui_status (124 = still running after 15 s)"
 grep -i -E 'katepart|ktexteditor|not found|cannot|error' /tmp/gui.log | head -n 10 | sed 's/^/    /'
 check "GUI starts offscreen without crashing" bash -c "[ $gui_status -eq 124 ] || [ $gui_status -eq 0 ]"
 check "no missing-editor (katepart) warning" bash -c "! grep -qi 'katepart' /tmp/gui.log"
+
+viewer_desktop=/usr/share/applications/io.github.norbcraft.panero.imageviewer.desktop
+if [ -f "$viewer_desktop" ]; then
+    check "viewer desktop entry validates" desktop-file-validate "$viewer_desktop"
+    check "Open With launches the image viewer" grep -Fxq 'Exec=panero --image-viewer %F' "$viewer_desktop"
+    check "KDE image format plugins installed" pkg_installed kimageformat-plugins
+    check "Qt image format plugins installed" pkg_installed qt5-image-formats-plugins
+    if [ -d /debs/image-fixtures ]; then
+        decode_photo() {
+            local extension=$1 home rc
+            home=$(mktemp -d)
+            mkdir "$home/images"
+            ln -s "/debs/image-fixtures/photo.$extension" "$home/images/photo.$extension"
+            env HOME="$home" XDG_RUNTIME_DIR="$home" QT_QPA_PLATFORM=offscreen PANERO_UI_TRACE=1 \
+                timeout 10 dbus-run-session -- panero --image-viewer "$home/images/photo.$extension" >"$home/viewer.log" 2>&1
+            rc=$?
+            if [ "$rc" -eq 124 ] && grep -q "ui: image viewer decoded $extension [1-9][0-9]*x[1-9][0-9]*" "$home/viewer.log"; then
+                return 0
+            fi
+            tail -8 "$home/viewer.log" >&2
+            return 1
+        }
+        for extension in heic avif jxl tiff webp cr2; do
+            check "installed image viewer decodes $extension" decode_photo "$extension"
+        done
+    else
+        echo "SKIP: image codec fixtures were not supplied"
+    fi
+fi
 
 # Panero's look (D-024): Inter and Papirus by default; kept when a Qt platform
 # theme (qt5ct, as on Linux Mint) applies its own font, icons, palette and style

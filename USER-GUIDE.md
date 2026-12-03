@@ -188,6 +188,139 @@ Multi Rename). The patterns are Total Commander's:
 - With **KRename** installed, *Open in KRename* hands the files over for its
   extras (photo, music and PDF data, copy or move while renaming).
 
+## Image Viewer
+
+Press **F3**, **Enter**, or double-click a supported image to open it in a
+separate window. The viewer follows the panel's current sort and filter.
+Use the arrows or wheel to browse, or use **Space** and **Backspace** to
+wrap around the ends of the list. **Esc** returns to the last photo in its
+panel.
+
+The bar at the top has, from left to right: **Previous** and **Next**;
+**Mark** and **Trash**; then, on the right, **Zoom** and **Full Screen**;
+**Rotate Left**, **Rotate Right** and **Edit**; and **Info**. Tooltips show
+each button's shortcut. Right-click the bar to choose an icon size and text
+position, or **Configure Toolbar** to show, hide and reorder the buttons
+(buttons above *Space* sit on the left). The status line at the bottom
+shows the photo's name, its position in the list, its size in pixels and
+how many photos are marked.
+
+Click **Zoom** to switch between **Fit** and **100%** (one photo pixel per
+screen pixel, also on HiDPI screens), or use its arrow for more sizes. **0**
+fits the photo and **1** shows it at 100%. When the whole photo already fits
+at 100%, the button says **100%** and opens the menu.
+
+**Rotate Left** (**Ctrl+L**) and **Rotate Right** (**Ctrl+R**) turn the
+photo and save it at once, without quality loss: JPEG photos are turned
+without being decoded, and PNG, TIFF, BMP and lossless WebP photos are kept
+pixel for pixel. A short message says when the photo is saved. The photo
+keeps its file date (one second later, so thumbnails and backups notice
+the change). **Ctrl+Z** turns it back. HEIC, AVIF, lossy WebP, JPEG XL and RAW photos, animations,
+and photos in read-only, network or cloud folders open in **Edit** with the
+turn ready, so you can save a turned copy. The tooltip says which applies.
+
+Use **Insert** or **Mark** to mark photos for file-manager operations.
+**Delete** moves the displayed photo to the Trash, and **Ctrl+Z** restores
+it. **I** opens Image Properties with the metadata available for the photo.
+The pane follows you as you browse. To read a remote photo, press **Enter**
+or click **Load image**.
+
+Right-click the photo for zoom, rotate, Edit, Full Screen, **Open With**,
+**Copy Image** (**Ctrl+C**), **Copy Path** (**Ctrl+Alt+C**), Undo, Trash
+and Info.
+
+**F**, **F11** or a middle click on the photo shows it full screen on
+black. The controls and the mouse pointer hide after two seconds and come
+back when you move the mouse. Do the same again, or press **Esc**, to leave
+full screen. The middle click can be turned off in Settings › Mouse & keys.
+In full screen, the chevron on the left of the top-right bar shows all
+commands of the header bar; the chevron at the bottom (or
+**Ctrl+Shift+F**) shows the photo strip below the photo, which then fits
+the space above it; the chevron above the strip hides it again. Full screen remembers both, separately from the
+window, and starts without the strip.
+
+A double-click on the photo goes back to Panero: the viewer closes and
+Panero shows the photo, starting if needed.
+
+The chevron above the photo strip hides or shows the thumbnails
+(**Ctrl+Shift+F**). The strip shares its thumbnails with other programs
+through the system's thumbnail cache.
+
+**E** opens the editor and **C** its crop tool. The editor's top bar has
+**Compare**, Undo, Redo and Paste Previous Edit on the left, the tools in
+the middle and **Cancel** and **Save…** on the right; the panel on the
+right shows the chosen tool:
+
+- **Adjust:** the histogram (click **Histogram** to fold it away) with
+  three handles under it: the black point, the midtones and the white
+  point. They move the Blacks, Exposure and Whites sliders; double-click a
+  handle to reset it. Then Exposure (in stops), Contrast, Highlights,
+  Shadows, Whites and Blacks, with **Auto Light** above them; Temperature,
+  Tint, Vibrance and Saturation, with **Auto Colour** above them; and
+  under Detail **Sharpen**, **Noise Reduction** (grain in even areas,
+  edges kept) and **Colour Noise** (coloured speckles from low light). Auto only sets the sliders, so you see what it
+  changed, and **Ctrl+Z** takes it back. Drag a slider,
+  click its value to type one, use the arrow keys (Shift for bigger
+  steps), or double-click it to reset it. The mouse wheel scrolls the
+  panel; it changes a slider or a field only after you clicked it, while
+  the pointer is on it.
+- **Crop:** the whole photo is shown with the frame on it. Drag a corner
+  or a side of the frame to resize it, or drag inside it to move it; the
+  frame always stays on the photo. Aspect ratios (Free, Original, 1:1,
+  4:3, 3:2, 16:9, 5:4) in landscape or portrait, or **Custom** with your
+  own width and height. **Angle** straightens the
+  photo by up to 45° in 0.1° steps: the photo turns under the frame, which
+  becomes only as much smaller as needed. **Rotate Left**, **Rotate
+  Right**, **Mirror** and **Upside Down**. **Apply Crop**,
+  **Enter** or a double-click in the frame crops the photo; **Esc** undoes
+  what you changed since you opened the crop tool (and leaves the editor
+  if you opened it with **C** only to crop).
+- **Resize:** the size of the saved photo in pixels, percent (one Scale
+  value), centimetres, millimetres or inches (with the resolution in ppi).
+  Width and height keep the crop's proportions.
+
+Full screen works while editing too and keeps the editing controls.
+Rotating while editing turns the edit. Hold **Compare** or **\** to see
+the original photo. The top bar's **−**, zoom level and **+** zoom while
+editing; **Ctrl** and the mouse wheel zoom at the pointer, **+** and **−**
+around the middle of the view. Zoomed in, the photo is shown in full
+detail. Photos of any size up to 256 megapixels can be saved. Moving to another photo keeps the editor open; if the photo has
+unsaved changes, the save window asks first.
+
+**Ctrl+S** (or **Save…**) opens the save window; so does **Cancel** or
+**Esc** when there are unsaved changes, with **Discard Edits** added:
+
+- **Replace Original** keeps the file name. A copy of the original goes to
+  the Trash first, and the photo is replaced in one step.
+- **Save a Copy…** asks for the folder and the name. The extension
+  chooses the format (JPEG, PNG or TIFF); the proposed name keeps the
+  photo's own format where possible. A copy never overwrites a file. A
+  copy saved in the photo's folder joins the viewer's photos next to the
+  original (**Show** in the message goes to it); a copy saved elsewhere
+  does not, so the photo strip keeps showing this folder.
+- **Cancel** returns to editing.
+
+Photos are saved at 100% quality with their metadata (EXIF, IPTC, XMP);
+**Advanced** changes this for one save, can leave out the location (GPS)
+for photos you share, and can give the saved file the original's file
+date instead of today's (this choice is remembered). The button you chose last time is
+the default. For RAW photos, **Save Edit** keeps the adjustments in a small
+XMP file next to the photo and **Export a Copy…** writes a JPEG; the RAW
+file itself is never changed. **Paste Previous Edit** applies the last saved
+recipe from this viewer window to a different photo.
+
+Choose **Panero Image Viewer** from another application's **Open With**
+menu. Opening one local image lets you browse its folder by name. Opening
+several images keeps the order they were passed in. **Show in Panero**
+opens the folder and applies the viewer's marks to the file panel.
+Starting **Panero Image Viewer** from the application menu or a pinned icon
+without a photo opens Panero in your Pictures folder.
+
+To show **Date Taken** in Detailed View, right-click a column heading and
+select it. You can also sort by **Date Taken** from the Sort button. The
+order uses the camera's clock and fractional seconds. Files without a
+capture date follow the dated photos, ordered by Modified.
+
 ## Views
 
 - **Details**: sortable columns; the **Ext** column shows extensions

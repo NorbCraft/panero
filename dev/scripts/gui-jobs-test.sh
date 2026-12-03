@@ -31,7 +31,7 @@ d = sys.argv[1]
 for i in range(int(sys.argv[2])):
     with open(os.path.join(d, 'f%05d.dat' % i), 'wb') as f:
         f.write(os.urandom(2048))
-" "$OPS/L/many" "${PANERO_JOBS_TEST_FILES:-12000}"
+" "$OPS/L/many" "${PANERO_JOBS_TEST_FILES:-40000}"
 : > "$LOG"; : > "$NOTES"
 PASS=0; FAIL=0
 check() { # name, command...
@@ -118,7 +118,7 @@ k space; sleep 0.5   # unmark again
 
 # 7. long copy: Jobs opens once, and details are available on demand. Pause
 #    early so reopening the details window does not race a fast disk.
-N="${PANERO_JOBS_TEST_FILES:-12000}"
+N="${PANERO_JOBS_TEST_FILES:-40000}"
 k Home; k Down   # many
 dlg F5; xdotool key Return; sleep 0.4
 check "Jobs opened for the new copy" grep -Eq 'ui: jobs recent=[0-9]+ active=1' "$DEVHOME/jobs-run.log"
@@ -155,7 +155,10 @@ sleep .5
 check "Jobs is reachable after completion and contains recent results" \
   grep -Eq 'ui: jobs recent=[1-9][0-9]* active=0' "$DEVHOME/jobs-run.log"
 
-kill $APID 2>/dev/null; sleep 1; kill $XPID 2>/dev/null
+# Stop the app and its D-Bus session (by PID, children first); killing only
+# the dbus-run-session wrapper left its daemon and the notification helper running.
+descendants() { local p; for p in $(pgrep -P "$1"); do descendants "$p"; echo "$p"; done; }
+kill $(descendants $APID) 2>/dev/null; sleep 1; kill -9 $(descendants $APID) $APID 2>/dev/null; kill $XPID 2>/dev/null
 rm -rf "$XDG_RUNTIME_DIR" "$OPS"
 echo "notices:"; cat "$NOTES"
 echo "RESULT: $PASS passed, $FAIL failed (log $LOG, screenshots $SHOTS)" | tee -a "$LOG"

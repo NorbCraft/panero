@@ -45,7 +45,7 @@ make_data() {
   for i in 1 2; do echo "right $i" > "$DATA/R/right file $i.txt"; done
 }
 
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 RUNTIME="$(mktemp -d /tmp/panero-panel-run.XXXXXX)"   # short: socket paths below build/ get too long
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
@@ -170,7 +170,7 @@ run_theme() { # light|dark, full checks?
     check "background menu: New Text File..." has background "New Text File..."
     check "background menu: Paste" has background "Paste from Clipboard"
     check "background menu: Show Hidden Files" bash -c "grep 'ui: menu background' '$RUNLOG' | tail -1 | grep -Eq 'Show Hidden Files \((on|off)\)'"
-    check "background menu: Sort By submenu" bash -c "grep 'ui: menu background' '$RUNLOG' | tail -1 | grep -q 'Sort By >\[Name (on),Extension (off),Size (off),Modified (off),Type (off),---,Ascending (on),Descending (off),---,Folders First (on)\]'"
+    check "background menu: Sort By submenu" bash -c "grep 'ui: menu background' '$RUNLOG' | tail -1 | grep -q 'Sort By >\[Name (on),Extension (off),Size (off),Modified (off),Date Taken (off),Type (off),---,Ascending (on),Descending (off),---,Folders First (on)\]'"
   fi
   # the Sort By submenu open (screenshot): Up from the bottom reaches it reliably
   menu Home; k Up Up; k Right; sleep 0.5; shot "$theme-04-menu-sort-by"; k Escape; k Escape
@@ -194,7 +194,7 @@ run_theme() { # light|dark, full checks?
       check "thumbnails: Sort button sorts by size" bash -c "grep 'ui: sort=' '$RUNLOG' | tail -1 | grep -q 'sort=Size, ascending first=..|sub folder|a.txt|script.sh|archive.zip|notes.bin'"
     fi
     xdotool mousemove $pos click 1; sleep 0.8
-    k Down Down Down Down Down Down Down Return; sleep 0.8   # ..., Ascending, Descending
+    k Down Down Down Down Down Down Down Down Return; sleep 0.8   # ..., Ascending, Descending
     if [ "$full" = yes ]; then
       check "thumbnails: descending" bash -c "grep 'ui: sort=' '$RUNLOG' | tail -1 | grep -q 'sort=Size, descending first=..|sub folder|photo.jpg|notes.bin'"
     fi
@@ -203,7 +203,7 @@ run_theme() { # light|dark, full checks?
     xdotool mousemove $pos click 1; sleep 0.5
     k Down Return
     xdotool mousemove $pos click 1; sleep 0.5
-    k Down Down Down Down Down Down Return
+    k Down Down Down Down Down Down Down Return
   else
     check "[$theme] sort button position traced" false
   fi

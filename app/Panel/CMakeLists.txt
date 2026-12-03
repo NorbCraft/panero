@@ -35,6 +35,7 @@ target_link_libraries(Panel
     Dialogs
     GUI
     KViewer
+    ImageViewer
     KF5::Archive
     KF5::ConfigCore
     KF5::CoreAddons

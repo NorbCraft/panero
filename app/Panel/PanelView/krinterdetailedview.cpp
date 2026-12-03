@@ -130,6 +130,10 @@ void KrInterDetailedView::doRestoreSettings(KConfigGroup grp)
         _model->setExtensionEnabled(!isColumnHidden(KrViewProperties::Ext));
     }
 
+    const bool showDateTaken = grp.readEntry("Show Date Taken", false);
+    setColumnHidden(KrViewProperties::DateTaken, !showDateTaken);
+    _model->setDateTakenVisible(showDateTaken);
+
     // In case a column is assigned zero size for some reason, it's impossible to fix this from interface.
     // We correct this problem by enforcing the minimum width of the column.
     auto minSize = headerView->minimumSectionSize();
@@ -151,6 +155,7 @@ void KrInterDetailedView::saveSettings(KConfigGroup grp, KrViewProperties::Prope
     if(properties & KrViewProperties::PropColumns) {
         QByteArray state = header()->saveState();
         grp.writeEntry("Saved State", state);
+        grp.writeEntry("Show Date Taken", !isColumnHidden(KrViewProperties::DateTaken));
     }
 }
 
@@ -326,6 +331,8 @@ void KrInterDetailedView::showContextMenu(const QPoint & p)
 
         if(KrViewProperties::Ext == column)
             _model->setExtensionEnabled(!header()->isSectionHidden(KrViewProperties::Ext));
+        if (column == KrViewProperties::DateTaken)
+            _model->setDateTakenVisible(!header()->isSectionHidden(column));
     }
     op()->settingsChanged(KrViewProperties::PropColumns);
 }

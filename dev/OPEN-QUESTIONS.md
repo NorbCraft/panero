@@ -5,13 +5,21 @@ bottom section.
 
 ## Open
 
-_(none)_
+None.
+
+## Resolved (layout page, answered 2026-12-02, D-037)
+
+- **L1 Viewer layout:** B, the header bar.
+- **N5 Q5 note:** the save button remembers the last choice.
+- **N8 Q8 note:** launching without a photo opens Panero in Pictures.
+- **I1 Icons:** the viewer follows Panero's icon setting.
 
 ## Resolved (asked and answered 2026-11-17)
 
 - **Q1 — Local repository location.** → Repository root is
   `~/Projects/panero` itself (no nested `panero/` folder). The
-  handoff folder was moved to `dev/handoff/`.
+  handoff folder was moved to `dev/handoff/` (since 2026-12-01
+  `dev/archive/handoff/`).
 - **Q2 — Commit e-mail.** → GitHub no-reply address
   `349977413+NorbCraft@users.noreply.github.com`, name "Norbert Szabo",
   configured per repository only.

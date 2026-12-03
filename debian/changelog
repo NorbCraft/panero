@@ -1,3 +1,123 @@
+panero (0.3.0~dev.6-1) noble; urgency=medium
+
+  * Editor: the histogram shows one brightness curve again.
+  * The image viewer redesign is merged into main. Development build, not
+    a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Thu, 03 Dec 2026 10:00:00 +0100
+
+panero (0.3.0~dev.5-1) noble; urgency=medium
+
+  * Editor: Noise Reduction and Colour Noise; zoom buttons and zoom at the
+    pointer while editing, full detail when zoomed; an RGB histogram; the
+    wheel changes a slider only after it was clicked; Panero-style fields.
+  * Photos above 64 megapixels (up to 256) are saved in bands.
+  * Viewer icon in its two colours. Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 21:30:00 +0100
+
+panero (0.3.0~dev.4-1) noble; urgency=medium
+
+  * Editor: Auto Light and Auto Colour, histogram handles for Blacks,
+    Exposure and Whites, Sharpen; smooth straightening (the crop tool
+    turns the photo while drawing); a custom crop ratio; labelled rotate
+    and flip buttons; Compare only while held.
+  * A turned photo keeps its file date; full screen strip chevron on the
+    strip's bar; icons drawn without clip paths, viewer icon PNG sizes.
+    Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 20:30:00 +0100
+
+panero (0.3.0~dev.3-1) noble; urgency=medium
+
+  * Editor: a new crop tool (the whole straightened photo visible, the
+    frame kept on the photo with eight handles, Enter or a double-click
+    applies, Esc cancels); Compare instead of Before; Cancel next to Save;
+    a folding histogram; resize in percent with one Scale value.
+  * Save window: remove the GPS location, keep the original file date.
+  * Viewer: copies saved in another folder stay out of the strip; the
+    full screen strip sits below the photo. Flat two-colour icons.
+    Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 19:30:00 +0100
+
+panero (0.3.0~dev.2-1) noble; urgency=medium
+
+  * Editor preview: a new light and colour model (Exposure in stops,
+    Contrast, Highlights, Shadows, Whites, Blacks, Temperature, Tint,
+    Vibrance, Saturation) with fast previews; a panel on the right with
+    Adjust, Crop and Resize (pixels, per cent, cm, mm, inches); the editor
+    stays open on the next photo. Includes the 0.2.0~dev.4 viewer fixes.
+    Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 17:17:00 +0100
+
+panero (0.2.0-1) noble; urgency=medium
+
+  * Release 0.2.0: the redesigned image viewer (header bar, direct lossless
+    rotation with undo, photos up to 100 megapixels, full screen with
+    hiding controls, double-click back to Panero, one save window that
+    keeps quality and metadata, saved copies in the photo strip). Same
+    code as the tested 0.2.0~dev.4. Local build; not published yet.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 19:00:00 +0100
+
+panero (0.2.0~dev.4-1) noble; urgency=medium
+
+  * Image viewer fixes from the owner's test: a double-click on the photo
+    goes back to Panero; full screen has its own photo strip setting and a
+    bar that expands to all commands; saved copies join the photo strip;
+    header buttons keep one height with labels under icons. Development
+    build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 16:51:32 +0100
+
+panero (0.2.0~dev.3-1) noble; urgency=medium
+
+  * Image viewer fixes from the owner's test: one save window (Replace
+    Original, Save a Copy with a file dialog, Cancel, Discard Edits) with
+    100% quality and metadata by default and the last choice remembered.
+  * Double-click and middle click switch full screen (option in Settings);
+    full screen works in Edit; rotate on Ctrl+L and Ctrl+R; the photo's
+    name and details move to a status line. Development build, not a
+    release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 13:26:39 +0100
+
+panero (0.2.0~dev.2-1) noble; urgency=medium
+
+  * Redesign the image viewer: one header bar, notices over the photo, a
+    context menu, and full screen with controls that hide.
+  * Rotate photos directly and without quality loss (TurboJPEG, linked
+    statically), undoable with Ctrl+Z; other formats rotate in Edit.
+  * Open photos up to 100 megapixels, decode previews for HiDPI screens and
+    reuse prefetched photos. Replace originals in one verified rename.
+  * Share strip thumbnails through the freedesktop thumbnail cache. The
+    viewer launcher without a photo opens Panero in Pictures; new viewer
+    windows come to the front. Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Wed, 02 Dec 2026 10:00:00 +0100
+
+panero (0.3.0~dev.1-1) noble; urgency=medium
+
+  * Add a photo editor with tone, levels, crop, rotate, fixed sizing and
+    shared undo history.
+  * Save verified copies, offer local replacement through Trash, and save
+    RAW edits in an XMP sidecar.
+  * Add a persistent image properties pane and a configurable viewer
+    toolbar. Toggle the photo strip from the bottom of the window.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 01 Dec 2026 06:00:00 +0100
+
+panero (0.2.0~dev.1-1) noble; urgency=medium
+
+  * Add a separate image viewer with panel browsing, zoom, full screen,
+    animated images and multipage TIFF.
+  * Add marking, Trash and image properties. Sort photos by Date Taken.
+  * Register Panero Image Viewer in desktop Open With menus.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 01 Dec 2026 02:10:00 +0100
+
 panero (0.1.2-1) noble; urgency=medium
 
   * Combine file jobs and cloud transfers into one filterable Activity view.

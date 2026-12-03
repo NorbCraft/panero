@@ -54,3 +54,14 @@ panero-quick-view (own: an eye inside a panel outline, Quick View, D-024)
 panero-from-right (own: two panels, arrow into the left one, "show the other panel's folder here")
 panero-from-left (own: two panels, arrow into the right one)
 view-right-close (Panero: one panel, a window with a single file list, same stroke)
+# Image viewer (2026-12-01, dev/REVIEW-2026-12.md section 8)
+object-rotate-left rotate-ccw
+object-rotate-right rotate-cw
+zoom-fit-best scan
+zoom-in zoom-in
+zoom-out zoom-out
+view-fullscreen maximize
+view-restore minimize
+transform-crop crop
+pan-up-symbolic chevron-up
+pan-down-symbolic chevron-down

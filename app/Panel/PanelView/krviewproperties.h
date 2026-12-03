@@ -51,7 +51,8 @@ public:
         Group = 0x8,
         Changed = 0x9,
         Accessed = 0xa,
-        MAX_COLUMNS = 0x0b
+        DateTaken = 0xb,
+        MAX_COLUMNS = 0x0c
     };
     enum SortOptions {
         Descending = 0x200,

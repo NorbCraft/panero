@@ -5,6 +5,12 @@ Source: https://github.com/NorbCraft/panero
 Comment: Panero is an independent fork of Krusader. It is not affiliated with
  or endorsed by KDE or the Krusader maintainers.
  .
+ The panero program contains libjpeg-turbo's TurboJPEG library (statically
+ linked for lossless JPEG rotation; Copyright 1991-2020 Thomas G. Lane, Guido
+ Vollbeding, 2009-2023 D. R. Commander and others; IJG, BSD-3-clause and Zlib
+ licences). Its full copyright file is installed as
+ /usr/share/doc/panero/libjpeg-turbo/copyright.
+ .
  Panero is based on Krusader 2.8.1 (https://krusader.org/,
  https://invent.kde.org/utilities/krusader) and, like Krusader, is
  distributed under the GNU General Public License version 2 or (at your
@@ -14,7 +20,7 @@ Comment: Panero is an independent fork of Krusader. It is not affiliated with
  /usr/share/doc/panero/LICENSING.md(.gz); the license texts used by the
  source tree are installed in /usr/share/doc/panero/LICENSES/.
  .
- All runtime libraries (Qt 5, KDE Frameworks 5, glibc, zlib, libacl, ...) come
+ All runtime libraries (Qt 5, KDE Frameworks 5, Exiv2, glibc, zlib, libacl, ...) come
  from separate Ubuntu packages and are not included in this package.
 
 Files: *
@@ -125,6 +131,7 @@ Comment: The headers state "This file is distributed under the same license
 
 Files: AGENTS.md
        CLAUDE.md
+       CONTRIBUTING.md
        LICENSING.md
        README.md
        USER-GUIDE.md
@@ -145,7 +152,7 @@ Comment: rclone (https://rclone.org), shipped as the verified upstream binary
  own free software license, are listed in
  /usr/share/doc/panero/rclone/dependencies.txt.
 
-Files: dev/handoff/*
+Files: dev/archive/handoff/*
 Copyright: 2026 Panero project owner
 License: GPL-2+
 Comment: Requirements and visual references supplied by the project owner;

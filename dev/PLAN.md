@@ -1,523 +1,245 @@
-# Panero implementation plan
-
-Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
-(see `dev/OPEN-QUESTIONS.md`). Requirement section numbers (§) refer to
-`dev/handoff/PANERO_AGENT_PROMPT.md`.
-
-## Phase 0 — Pre-flight (before any implementation)
-
-- [x] Read handoff prompt, START-HERE and reference notes.
-- [x] Inspect host: Zorin OS 18.1 (noble base), x86_64, Wayland/GNOME.
-- [x] Check upstream tags and Qt/KF requirements (see DECISIONS D-001).
-- [x] Clone upstream with history (`upstream` remote).
-- [x] Check GitHub: account `NorbCraft` exists; `NorbCraft/panero` not
-      publicly visible (404) — confirm after authentication.
-- [x] Owner answers to `dev/OPEN-QUESTIONS.md` (Q1–Q7).
-- [x] Repo root moved to `~/Projects/panero`; handoff → `dev/handoff/`.
-- [x] Per-repo git identity; `main` branch created at `v2.8.1`.
-- [x] Commit handoff material + these dev docs.
-- [x] Owner ran bootstrap script (docker group active after re-login; `sg docker` meanwhile).
-- [x] Owner authenticated gh (NorbCraft, repo+workflow scopes).
-- [x] Verify toolchain (`cmake`, `g++`, `gh auth status`, `docker ps`).
-- [x] Create public `NorbCraft/panero`, push `main` + upstream tags; enable
-      issues; confirm Actions enabled.
-
-## Phase 1 — Baseline
-
-- [x] Baseline build of v2.8.1 unchanged; run existing autotests; record
-      exact commands and versions in ENVIRONMENT.md.
-- [x] Minimal CI workflow (build + tests in ubuntu:24.04 container).
-- [x] License/provenance audit of the base tree (LICENSES/, SPDX headers,
-      icons, docs, plugins) → `LICENSING.md` + `dev/PROVENANCE.md`
-      (instead of `dev/LICENSE-AUDIT.md`); `reuse lint` compliant.
-
-## Phase 1b — Backports from upstream 2.9.0 / master (D-007)
-
-- [x] Review `git log v2.8.1..v2.9.0` and `v2.9.0..upstream/master`; list
-      candidate functional fixes in `dev/BACKPORTS.md` (applied / skipped + why).
-- [x] Apply KF5-compatible fixes as individual commits citing upstream hashes
-      (branch `feature/backports`, 39 commits; needs `libkf5crash-dev`).
-- [ ] Owner decision on the 5 items listed under "Owner decision" in
-      `dev/BACKPORTS.md`; then PR + merge `feature/backports`.
-
-## Phase 2 — Identity / rebrand (§3.5–3.6, §4)
-
-- [x] Executable `panero`, desktop file, AppStream metainfo, reverse-DNS id
-      derived from owner (e.g. `io.github.norbcraft.panero`).
-- [x] Separate config (`panerorc`), data, cache, D-Bus/single-instance ids;
-      coexistence with installed Krusader verified.
-- [x] Optional, explicit "Import Krusader settings" (copy, never modify).
-- [x] About dialog: fork statement, upstream credits, source/credits links,
-      bug link → this repo. README rewrite with fork statement.
-- [x] Icon A redrawn as original SVG + PNG sizes 16–256; provenance doc.
-- [ ] Record PANERO name note (existing third-party uses; no clearance claim).
-
-## Phase 3 — Commander input model (§7)
-
-- [x] Separate current row vs. mark set; Commander profile default.
-- [x] Current row: strong blue treatment; marks: red + check indicator.
-- [x] Short right-click toggles mark; Space toggles; Insert preserved.
-- [x] Left-click / arrows / focus / panel switch keep marks; Clear Marks action;
-      Escape does not clear marks.
-- [x] Marks keyed by stable identity across sort/refresh/view changes;
-      pruned on disappearance; not carried across directories.
-- [x] Hold right-click (~600 ms, configurable) → native Krusader context menu
-      (marked set / item / background rules); no double trigger; drag threshold,
-      cancel, focus loss handled.
-- [x] Header short right-click → native column chooser immediately.
-- [x] Menu key / Shift+F10.
-- [x] Unit/GUI tests for event sequencing and target selection.
-
-## Phase 4 — Views & appearance (§6)
-
-- [x] Extension column (dirs, hidden, no-ext, multi-suffix) without name
-      duplication.
-- [x] Alternating rows, configurable stripe colors (light/dark).
-- [x] Row height 18–48 px, compact preset, comfortable default, HiDPI.
-- [x] Thumbnails/Details toggle using real KIO previews (async, bounded).
-- [ ] Colored icon fallbacks working on Zorin (non-KDE); declared deps.
-- [x] Hidden-files toggle; "View & Colors" dialog with reset; command line
-      hidden by default.
-- [x] Light/dark support without touching global theme.
-
-## Phase 5 — Toolbar, drives, tree, pins (§5)
-
-- [x] Default toolbar: Up, Home, Refresh, Compare, Pack, Unpack, Search, Trash
-      (opens `trash:/`), Hidden, Thumbnails/Details, Tree, View & Colors.
-      Copy/Move/New Folder/Sync removed from default toolbar only.
-- [x] Per-panel drive selector (Solid/KIO), graceful missing/unmounted.
-- [x] Left folder-tree sidebar following the active panel, lazy, non-blocking.
-- [x] Pinned favorites with persistence and recoverable errors.
-
-## Phase 6 — KDiff3 compare (§9)
-
-- [x] Compare by Content defaults to KDiff3; file-from-each-panel and two
-      marked files; folder compare where supported.
-- [x] Detection + configured path; safe argv launch.
-- [x] Missing → "Install KDiff3?" via PackageKit/polkit; progress, cancel,
-      failure, retry, resume pending comparison.
-
-## Phase 7 — Preserve upstream (§8)
-
-- [ ] Verify all original menus, F-key bar mappings (F10 Quit stays), shortcuts,
-      Synchronizer, search, archives, remote protocols, viewer/editor.
-
-## Phase 8 — Packaging, CI, release (§10)
-
-- [x] Debian packaging → `panero_0.1.0~preview.1-1_amd64.deb` (`debian/`,
-      `dev/scripts/build-deb.sh`, D-010); lintian clean apart from justified
-      overrides; coexists with `krusader` (no shared files, both orders).
-- [x] CI: build+test on push/PR (`ci.yml`).
-- [~] Release workflow on tags (`release.yml`, minimal perms, SHA-pinned
-      actions, `gh release create`): written and statically checked; first
-      real run happens with the first `v*` tag.
-- [~] Source archive (+ `SOURCE-INFO.txt`), licenses archive, SHA256SUMS:
-      generated by `release.yml`; `LICENSING.md`, `dev/PROVENANCE.md`,
-      DEP-5 `debian/copyright` done. Still to write:
-      `dev/release-notes/v0.1.0-preview.1.md`.
-- [x] Clean-container install/coexistence/upgrade/remove/purge tests
-      (`dev/scripts/test-deb.sh`, results in `dev/TEST-REPORT-packaging.md`).
-- [ ] Install the .deb on the Zorin 18.1 host / VM and test the desktop
-      launcher and GUI (container tests are not a desktop test).
-- [ ] Backport upstream kio_iso fixes 4c85272cd + c6945e68e (ISO images do
-      not open on noble; found by the package test, distro krusader same).
-- [x] Publish `v0.1.0-preview.1` prerelease; verify downloads + checksums.
-
-## Phase 9 — Verification & final report (§11)
-
-- [ ] Full verification matrix (`dev/TEST-REPORT.md`), screenshots, user guide.
-
-## Status notes (2026-11-17 evening)
-
-- Merged to main: identity (PR #1), commander input (PR #2).
-- Branch `feature/appearance` (pushed): appearance/light-dark, View & Colors,
-  thumbnails view, toolbars, navigation sidebar + pins, drive labels, KDiff3
-  install flow. Next: PR + merge.
-- Branch `feature/packaging` is being produced by a background agent
-  (debian/, LICENSING.md, PROVENANCE.md, release workflow, deb tests).
-- Branch `feature/backports` (pushed): 39 backport commits, see
-  dev/BACKPORTS.md. Next: owner decisions, PR + merge.
-- Remaining: Phase 7 review,
-  packaging merge, VM/clean-system tests (KDiff3 real install, deb install),
-  host Wayland GUI check, screenshots, user guide, release v0.1.0-preview.1.
-
-## Status notes (2026-11-17, 21:10)
-
-- main: identity, commander input, appearance/thumbnails/sidebar/KDiff3,
-  packaging + release workflow (PRs #1–#4).
-- PR #5 feature/release-prep: trash restore fix, packer detection fix,
-  kde-cli-tools → Suggests, GUI/container test scripts, release notes draft.
-- feature/backports: agent in progress (incl. kio_iso fix).
-- Remaining before release: merge #5 and backports; final .deb build + test-deb;
-  container screenshots; host install check by the owner (sudo); tag
-  v0.1.0-preview.1 → release workflow; verify published assets/checksums.
-
-## Status notes (2026-11-17, 21:50)
-
-- All feature/packaging/backport PRs (#1–#6) merged; main CI green.
-- Release candidate verified (see dev/TEST-REPORT.md, dev/TEST-REPORT-packaging.md).
-- In progress: tag v0.1.0-preview.1 and publish via .github/workflows/release.yml.
-- After release: owner host install check (sudo needed), then update release notes
-  if anything is found.
-
-## Status notes (2026-11-18)
-
-- v0.1.0-preview.1 published (prerelease): https://github.com/NorbCraft/panero/releases/tag/v0.1.0-preview.1
-  Assets verified (checksums, commit, clean-container install + coexistence).
-- Open: owner installs the .deb on the Zorin host (sudo) → check launcher/icon,
-  coexistence with the installed Krusader, first-run import offer; then update
-  release notes/test report. Owner-decision backports listed in dev/BACKPORTS.md.
-
-## Status notes (2026-11-18, preview 2)
-
-- v0.1.0-preview.2 published with the D-012 sidebar/toolbar refinements.
-- Open: owner host install check; owner-decision backports (dev/BACKPORTS.md).
-
-## Phase 10 — Preview 3 (owner requests 2026-11-19)
-
-Step 1 is mockups for the owner to choose from; implementation starts after the
-owner decides. Mockups must be screenshots of the real app (prototype styles),
-not drawings: the owner wants only what can really be built.
-
-Owner-found issue on upgrade: KXMLGUI kept the preview 1 toolbars from
-`~/.local/share/kxmlgui5/panero/paneroui.rc` (saved after a toolbar setting
-change). Fix: on a gui version bump, back up the local file and drop its old
-`<ToolBar>` layout, keeping shortcuts (ActionProperties).
-
-Toolbar
-- [x] One toolbar for all buttons (one resize, no hidden separations); default
-      icons only, medium size (22 px); appearance button pinned to the right.
-- [x] Details/Thumbnails control: icon only, follows the toolbar icon size.
-- [x] Sidebar button: revert to the preview 1 icon, or the owner-chosen embedded
-      variant (mockup).
-- [x] KXMLGUI stale-layout migration (see above).
-
-Folder tree
-- [x] "Start at Home" must be reliable (it sometimes follows the current folder).
-- [x] Click on a folder opens it and expands it if it has subfolders; a second
-      click on the same folder collapses it.
-- [x] Defaults: icon size 22, row height 24 px.
-
-Zoom
-- [x] Ctrl+wheel in Details does not change rows/icons; zooming in switches to
-      Thumbnails and keeps zooming; zooming fully out returns to Details. The
-      view toggle button follows.
-
-Colours
-- [x] Look options: configurable active panel colour (also the tree's selected
-      folder colour); default is the Krusader colour seen with "Use Panero's
-      look" off.
-
-Pins
-- [x] A pin stays highlighted only while that exact folder is shown; moving
-      anywhere else (also a subfolder) clears it.
-
-Keyboard / selection
-- [x] Space calculates and shows the folder size (Krusader/Total Commander
-      behaviour) as well as marking.
-- [x] Option to choose the selection model: Panero click-select (default) or the
-      original Krusader style.
-
-Modern look
-- [x] Mockups of a more modern general look (several options, real screenshots).
-- [x] Implement the owner-chosen option.
-
-Owner decisions (D-013): sidebar button S1 at double width; look B "Modern"
-with the ☰ menu button; remove the sidebar's "Opens in: … panel" label.
-
-- [x] Sidebar button S1, double width; drop the header variant.
-- [x] Look B built in (style sheet generated from the Panero palette/accent,
-      only with "Use Panero's look"); default layout panero:modern; compact tabs;
-      menu bar hidden by default + ☰ button.
-- [x] Remove the "Opens in" label.
-
-Release
-- [x] Plan update with owner decisions.
-- [x] Implement, tests (ctest, GUI file-ops, test-deb), screenshots/user guide,
-      release notes, v0.1.0-preview.3 (PR #8, release run 44598245833).
-
-## Status notes (2026-11-19, preview 3)
-
-- v0.1.0-preview.3 published: https://github.com/NorbCraft/panero/releases/tag/v0.1.0-preview.3
-- Open: owner host install of preview 3 (sudo) and feedback on the Modern look;
-  owner-decision backports (dev/BACKPORTS.md).
-
-## Phase 11 — Preview 4 (owner requests 2026-11-20)
-
-Step 1: proposals with visuals (owner decides), then implementation.
-
-Fixes / changes requested directly
-- [x] Details | Thumbnails frame rounded; both icons equal size also with text under icons.
-- [x] Window title shows "Panero".
-- [x] Sidebar button same height as the other buttons when text is shown under icons.
-- [x] Context menu: Copy Path.
-- [x] Theme switch must work without restart (easy fix) or ask to restart (Restart / Cancel).
-- [x] Menu button text "Menu"; option in Panero's settings: menu bar or menu button (Alt navigation).
-- [x] F7 new folder: cursor lands on the new folder, keyboard focus in the panel (not the F-key bar).
-- [x] Toolbar move handles clearly visible (light look).
-- [x] Inline rename editor integrated with the row look.
-- [x] F9 Term error.
-- [x] Remove the empty toolbar.
-- [x] No check badge on marked files (default off).
-- [x] New tab: "malformed URL /." error.
-- [x] Cursor row fill: "transparent" option (frame only).
-
-Proposals (done, page https://claude.ai/artifact/4ZhX9vcCC9vc657gKXKhcL) —
-owner decisions D-014:
-- [x] H1 pie hold feedback (default) + setting.
-- [x] N1 "Quick Settings" (gear), "Menu" button, menu bar / Menu button option.
-- [x] I1 icons: System / Panero Line (bundled Lucide); folder colour option.
-- [x] C2 Connect to Server; C3 rclone Add Cloud (install on demand, mount);
-      sidebar Cloud section, switchable.
-- [x] R6 progress in the panel bottom row.
-- [x] R9 Open Terminal Here.
-- [x] R11 tab bar only with 2+ tabs, new-tab button next to the path.
-- [x] R12 window title "<folder> — Panero".
-- [x] Docs, tests, release v0.1.0-preview.4 (PR #9, release run 44802311531).
-
-## Status notes (2026-11-20, preview 4)
-
-- v0.1.0-preview.4 published: https://github.com/NorbCraft/panero/releases/tag/v0.1.0-preview.4
-- Open: owner host install + real cloud sign-in test (no accounts available to
-  the agent); owner-decision backports (dev/BACKPORTS.md).
-
-## Phase 12 — Safe cloud sign-in (owner request 2026-11-21)
-
-Audit and recommendations: dev/CLOUD-SECURITY-AUDIT.md. Waiting for owner
-decisions before implementation.
-
-- [x] Audit preview 4 cloud code, rclone 1.60.1/1.76.0, CVE-2026-116194.
-- [x] Owner decisions on R1–R10 (owner: implement all; D-016).
-- [x] Implement agreed items; automated security tests in CI.
-- [x] Independent security review; findings fixed and re-checked.
-- [x] Release v0.1.0-preview.5 (PR #10, run 44899039001).
-- [x] Preview 6: OneDrive sign-in hang fixed, OneDrive scopes as shown, provider icons.
-- [x] Release v0.1.0-preview.6.
-- [ ] Tests with disposable accounts (owner signs in in the browser).
-- [ ] Owner signs in with real accounts.
-
-## Phase 13 — Smooth cloud browsing (owner request 2026-11-22, preview 9)
-
-Owner: still slow compared with OneDrive on Windows, must never freeze;
-folder badge stays "cloud" after Make Available Offline; rename clouds;
-navigation must stop at the cloud's top folder.
-
-- [x] Whole folder tree read in the background after mounting (rclone rc on a
-      private unix socket, hashed random credentials, vfs/refresh recursive per
-      top folder); long --dir-cache-time; Ctrl+R / revisit -> vfs/refresh dir.
-- [x] Cloud folders listed in a worker thread (panel stays usable, a new
-      navigation cancels the listing); revalidate the shown folder in the
-      background and update it when it changed (also every 30 s).
-- [x] Parallel prefetch of the next level; folder tree root without statfs.
-- [x] Folder badge: green when everything inside is in the cache (computed in
-      the background).
-- [x] Rename... for clouds (display name).
-- [x] Cloud top folder is the root: no "..", Up stops, breadcrumb starts with
-      the cloud name (place with OnlyInApp=panero while mounted).
-- [x] Google Drive own client ID (shared client measured rate limited).
-- [x] Tests, docs, release v0.1.0-preview.9 (PR #14, tag on ef284a136).
-
-## Phase 14 — Cloud freeze fix (owner report 2026-11-22, preview 10)
-
-Owner: "panero just froze and I had to force quit it" (preview 9, right after
-opening three PDFs from OneDrive in Evince; journal: a second Panero start
-30 s later, scope killed 16:46:51; OneDrive mount left dead, cleaned at the
-next mount by isMountPoint()).
-
-- [x] Reproduce with a stopped rclone (SIGSTOP) under Xvfb + gdb: chdir in
-      ListPanelFunc::doRefresh, then KFileItem::iconName in the folder tree.
-- [x] strace -k of a normal session: 163 GUI-thread accesses to the mount
-      (FileItem .directory icons, tree's KDirLister/KDirWatch, context menu).
-- [x] Fixes (D-018): setCurrentDir, no KDirWatch on cloud folders, no
-      .directory icons there, tree answers from memory / no auto-update, no
-      forced vfs/refresh for polling providers. Now 5 accesses left (context
-      menu on a file, KIO's tree lister once per folder).
-- [x] dev/scripts/gui-cloud-freeze-test.sh (regression check); gui-cloud-test
-      no longer leaves its accessibility bus running.
-- [x] Tests: ctest 7/7, security 16/16, GUI test 2/2, freeze test passed.
-- [x] Release v0.1.0-preview.10 (PR #15, tag on 1099ea025, run 45044078622).
-
-## Phase 15 — Preview 11 (owner plan 2026-11-22; done)
-
-Owner asked to clarify the proposals before implementing. Proposal page with
-a decision form was given to the owner (drive buttons, Multi-Rename, Windows).
-
-- [x] Remove Krusader's per-panel sidebar (branch feature/preview11).
-- [x] Cloud entry selected only while the active panel is inside it.
-- [x] Second "Copy path": the owner's own KDE service menu
-      (~/.local/share/kservices5/ServiceMenus/copy-path.desktop), not Panero.
-- [x] Owner decisions (D-019): all recommendations taken; plus sort arrow
-      ^ ascending / v descending on every platform.
-- [x] Sort arrow drawn by KrStyleProxy (panel headers).
-- [x] Hide service-menu duplicates of Copy Path (checked in the window).
-- [x] Ctrl+M = Multi-Rename, Alt+F1/F2 = drive lists (GNOME owns Alt+F1/F2
-      by default; Ctrl+Shift+Left/Right kept).
-- [x] Drive buttons (PaneroDriveBar, PaneroDriveFilter + unit test; Windows
-      letters coded, compiled after the merge).
-- [x] Multi-Rename dialog (rules + unit tests, gui-rename-test.sh).
-- [x] Windows in main (feature/windows-main, 73bf937b1): experiment/windows
-      merged, cloud not built on Windows, windows.yml on every PR/main push,
-      release attaches the ZIP; fixes: window flags (Qt::Window only), pins
-      with shell icons, 6 px right margin (outline at the window edge),
-      Windows wording (PANERO_TEXT), no first-run dialogs. Windows GUI test
-      45/45; dev/windows/screenshots/p11-*.
-- [x] Drive bar on Windows: icons created in the GUI thread (shell icons);
-      no "?" in Windows dialog title bars.
-- [x] Release v0.1.0-preview.11 (.deb + Windows ZIP): PR #16, tag on
-      6e82a2bfe, release run 45061474829.
-- Preview 12: Explorer right-click menu; Windows cloud via app folders.
-
-## Phase 16 — Preview 12 (owner plan 2026-11-23, D-020; done)
-
-- [x] Drive buttons: "letter only" (Windows) / "icon only" (Linux) option,
-      Network button (smb:/ on Linux, network menu on Windows).
-- [x] Linux: Win11 icon theme option (bundled at a pinned commit, SHA-256
-      checked; coloured places/folder icons at panel sizes).
-- [x] Windows (feature/preview12-windows, merged f66d0a8e2): folder icons via
-      SHGetFileInfo with fallbacks, sync roots drawn normally; no hydration of
-      placeholders (PaneroCloudFiles); Cloud section with auto-detected sync
-      roots, pin, badges, Always Keep / Free Up Space; Inno Setup installer
-      (per user, upgrade in place) + installer test; GUI test with a real
-      Cloud Files sync root.
-- [x] Quick Settings: Cloud section checkbox also on Windows.
-- [x] Release v0.1.0-preview.12 (.deb, ZIP, setup.exe): PR #18, tag on
-      e98c4f8b7, release run 45177457275.
-- [x] Explorer right-click menu (D-019, D-021): shell IContextMenu with
-      Panero's extras on top (panerowinshellmenu.*), merged from
-      feature/explorer-menu (Windows run 45169504569 green).
-- Needs the owner's PC: OneDrive names/icons, real download/free-up after
-  the pin actions, the icon fix on his C:\, Google Drive detection.
-
-## Phase 17 — Preview 13 (owner decisions D-022; done)
-
-- [x] Windows VM over SSH (key ~/.ssh/panero-vm_ed25519 on the host, setup
-      script ~/VM-Share/setup-panero-ssh.ps1 run by the owner); MSYS2,
-      Python, Inno Setup in the VM; dev/windows/vm.sh (full build 2m49s,
-      incremental ~2 min). VM-safe GUI test mode: helper (feature/p13-windows).
-- [x] Drag & drop via the document portal (verified with the Flatpak
-      Firefox sandbox); Cloud section migration (Windows); special folder
-      icons everywhere; krarc:/ error inside archives; dialogs centred on
-      the main window (owner findings 2026-11-23).
-- [x] Folder ticks from the provider status (p13-windows); icon theme
-      resets folder colour (p13-settings).
-- [x] Linux drive menu (PaneroDriveActions); Windows: Explorer's drive menu.
-- [x] App icon bigger; splitter double-click 50/50; Back/Forward on the
-      toolbar (layout 33); thumbnail frame.
-- [x] Selection cleared (p13-jobs); right-click menu choice (p13-windows,
-      in Settings/Quick Settings); transparent colours (p13-settings).
-- [x] Quick View (Ctrl+Q) with images, text/code, folders, archives, PDF,
-      audio/video (p13-quickview).
-- [x] Copy progress window + toolbar jobs button (p13-jobs).
-- [x] Settings window (Panero pages + Advanced) and short Quick Settings.
-- [x] Faster start (no full udev scans: 200k -> 3.6k syscalls), thumbnails
-      not on cloud drives + known mime type, cloud listing cache; context
-      menu freeze on cloud files fixed.
-- [x] Ideas: undo, folder size on Space (p13-jobs); first-start assistant,
-      bookmarks into Pinned, Tools menu cleanup (p13-settings).
-- [x] Windows: zip/7z/tar packing and unpacking (bundled 7-Zip, tar.exe);
-      archive jobs use toLocalFile ("/C:/x" broke tar).
-- [x] Owner additions: finer thumbnail zoom steps; image viewer plan
-      (dev/IMAGE-VIEWER-PLAN.md workbook; decision page for the brief in
-      ~/Projects/panero-image-viewer-handoff, published after the release).
-- [x] Release v0.1.0-preview.13 (Linux + Windows round): PR #20, tag on
-      3c882dd80, release run 45587307079 (Windows GUI job re-run once: a
-      Quick View timing flake, the test now waits up to 6 s).
-
-## Phase 19 — Panero 0.1.1 (D-024; Linux only; branch feature/0.1.1)
-
-- [x] Fixes: cloud reconnect at start (gui-cloud-restart-test.sh); Quick
-      View local cloud files (cache check, unit test); panel frame (property
-      + :!active); full path; Thumbnails switch removed; dialog border;
-      portal drag asynchronous + logged (Zen reported URL only, see release notes).
-- [x] Look: Inter bundled; Papirus bundled (trimmed, pinned) as default;
-      re-apply against platform themes. (merged)
-- [x] Tabs on top; other-panel folder button and keys; Quick View icon;
-      drive button size/text; hidden files faded. (feature/0.1.1-look)
-- [x] Right-click menu; one-panel mode with its bar; F-key bar B (icons, no
-      Quit); Sort button. (merged)
-- [x] F1 overview + What's New; Report a Problem; settings export/import.
-      (merged) — no apt repository (D-025).
-- [x] Merge the three helper branches into feature/0.1.1 (layout version 36).
-- [x] Staged Linux build, CTest, Xvfb, cloud security and Linux CI passed.
-- [x] Delete + Enter moves the file to the Trash in Details and Thumbnails
-      (D-025). Shift+Del still asks before deleting permanently.
-- [x] Linux-only release workflow for 0.1.1, with Windows opt-in for manual
-      runs. Build-only run confirmed Linux asset assembly and tests.
-- [x] Build, verify and copy `panero_0.1.1~test.1-1_amd64.deb` to Downloads.
-- [x] Owner tested the candidate and authorized publishing 0.1.1.
-- [x] Release 0.1.1. Published the tested assets and verified their checksums.
-
-**Continue with `dev/handoff/NEXT-STEPS-0.1.1.md`** (step-by-step).
-
-## Phase 20 — Linux 0.1.2 test build (branch feature/0.1.2)
-
-- [x] Start from released 0.1.1.
-- [x] Use blue Papirus folder icons at every size, including distinct
-      16 px special folders (D-027).
-- [x] Restore the folder tree when the last cloud folder reconnects.
-- [x] Expose drive-button icon size and text in the drive-button context menu.
-- [x] Show the full PDF in Quick View, with pages rendered as needed.
-- [x] Keep Quick View on the right from either source panel.
-- [x] Verify the corrected Linux test package and copy
-      `panero_0.1.2~test.2-1_amd64.deb` to Downloads.
-- [x] Owner passed cloud tree restoration, drive button settings and PDF
-      Quick View in test.2. The folder artwork differs between the tree and
-      file panels. The owner prefers the panel artwork.
-- [x] Align the folder tree and pinned folders with the panel artwork,
-      including Home. Restore toolbar icon size, add a thin window frame,
-      fix path edit focus, slim the totals bar and hide the hover row by default.
-- [x] Extend Google Drive's cancellable mount wait and report slow connections.
-      Add drive properties and improve errors from safe removal. Keep the
-      existing disk editor entry for eligible drives.
-- [x] Owner approved the Cloud Transfers and Jobs proposal and confirmed
-      that folder surfaces should use the file panel's Home artwork.
-- [x] Owner approved the GNOME-style Wayland title-bar proposal and the
-      follow-up implementation.
-- [x] Implement Cloud Transfers, Jobs history and the approved desktop fixes.
-      Verify them in isolated Linux tests and check the candidate package.
-- [x] Build `panero_0.1.2~test.3-1_amd64.deb` and verify the copy in Downloads.
-- [x] Record test.3 feedback. Title-bar double-click works on the owner's
-      desktop. The window controls and missing title-bar icon still need work.
-- [x] Owner requested implementation of the remaining test.3 follow-up.
-- [x] Match the reference controls with Zorin's system-drawn title bar (D-031).
-- [ ] Owner checks the title bar, including the desktop's missing window logo,
-      scaling, clipboard, and browser drag-and-drop before publication.
-- [x] Use the toolbar Home artwork at the correct size on drive buttons
-      and the file icon theme's Home folder in pins and the tree.
-- [x] Label toolbar sizes Small, Medium and Large.
-- [x] Combine file and cloud progress in Jobs. Run work in the background,
-      show Jobs once for a user-started copy or move, and make the queue
-      setting's wording clear.
-- [x] Make tabs slightly taller and show the strip only when a panel has
-      multiple tabs. Keep the path row's new-tab button available. Slim the
-      totals bar.
-- [x] Make the last breadcrumb and trailing area edit the path.
-- [x] Keep the right Pinned Folders menu and remove the left Places menu,
-      Up, Root and Folder History buttons from the path row.
-- [x] Match the folder tree's background to the file list's normal row.
-      Update hidden folders immediately from the toolbar's Show Hidden Files
-      action and remove the tree's separate hidden-folder control.
-- [x] Retest the hidden-folder toggle on an already expanded cloud tree.
-- [x] Update the older GUI look test's single-tab assumptions and coordinates
-      for the new path row before building the next candidate.
-- [x] Preserve the selected folder artwork under thumbnail overlays. Load
-      cloud image thumbnails asynchronously in Thumbnail View.
-- [x] Build `panero_0.1.2~test.4-1_amd64.deb` and verify its copy in Downloads.
-- [x] Finish Ubuntu installation, upgrade, coexistence and removal checks
-      for the exact test.4 package.
-- [x] Refine photo-only folder overlays and reveal Jobs for manually started
-      copies and moves, including cloud destinations (D-032). Show file-job speed.
-- [x] Prepare tabbed, combined, and separate Cloud button mockups for review.
-- [x] Owner selects Combined activity and authorizes the Linux 0.1.2 release.
-- [x] Implement the combined Jobs view, cloud speeds, and per-drive filters.
-- [x] Fix and verify the Quick View crash seen when using the arrow keys
-      in Detailed View.
-- [x] Verify the combined view and fresh setup in the staged Linux build.
-- [x] Build and verify the 0.1.2-1 package in clean Ubuntu containers.
-- [x] Push the release changes and verify Linux CI on PR #24.
-- [x] Merge, tag, publish and verify the stable Linux 0.1.2 release.
-- [x] Reset the active Panero profile for the fresh-install test. Keep
-      settings, old installers and any cloud cache recoverable in a private
-      backup.
-- [~] Purge the installed Panero package and verify the reinstall checkpoint.
-- [ ] Wait for the owner's separate photo-viewer prompt.
+# Panero plan
+
+What is being worked on, in what order, and what is known to be wrong.
+Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
+The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
+development build) is in `dev/archive/PLAN-history.md`.
+
+## Where things stand (2026-12-02)
+
+- **Published:** Linux 0.1.2 (2026-11-30), tag `v0.1.2`, the recoverable
+  baseline. Windows was last released with preview 13.
+- **Approved, local:** 0.2.0 (the redesigned viewer, D-040): tag `v0.2.0`
+  on branch `release/0.2.0` (merged into the active branch), package
+  `dist/panero_0.2.0-1_amd64.deb`. Not published.
+- **In testing:** 0.3.0 (the editor). Test builds `0.3.0~dev.N` only;
+  numbers only grow (D-040, CONTRIBUTING §3).
+- **Active branch:** `main`. The viewer redesign (`feature/viewer-redesign`,
+  0.2.0 and the 0.3.0 editor) was merged into it locally (D-043).
+- **Test build:** `0.3.0~dev.6` from `main` (brightness histogram, D-043),
+  the owner's test before 0.3.0 is made from it.
+- **Releases stay local** until the owner publishes (D-038): test builds
+  are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
+  publishes nothing.
+- **Platform:** Linux only until the owner asks for a Windows round; the
+  Windows build must keep compiling.
+
+## Priorities
+
+1. **0.2.0: redesigned image viewer** (Phase 21, V0–V3): large photos
+   open, direct rotation, modern View mode, launcher and activation.
+2. **0.3.0: editor** (V4–V5): fast render engine, new tone model,
+   crop/straighten, unified Edit mode, Auto, Vibrance, Sharpen.
+3. **Release preparation** for each (V6). An approved version is tagged
+   and built locally; publishing happens only when the owner says so.
+4. Later: the backlog below, then 1.0.0.
+
+## Phase 21 — Review, cleanup and viewer redesign (D-035, D-036)
+
+Plan, findings and exit criteria: `dev/REVIEW-2026-12.md` (sections 5
+and 10).
+
+- [x] R0 Record the development principles (`AGENTS.md`, D-035).
+- [x] R0 Review the changes since Preview 13; measure the editor and decoder.
+- [x] R0 Write the review and implementation plan with questions Q1–Q13.
+- [x] Owner answers Q1–Q13 and approves the plan (D-036).
+- [x] R1 Documentation restructure (Q12 = documentation only):
+  - [x] `dev/archive/` with the plan history, original brief and handoff
+        material (moved with `git mv`);
+  - [x] `CONTRIBUTING.md`, `dev/ARCHITECTURE.md`, this shorter plan;
+  - [x] one dependency list (`dev/build-deps.txt`) for README, CI and
+        `bootstrap-host.sh`;
+  - [x] decision status index in `dev/DECISIONS.md`; `AGENTS.md` reading
+        order; `dev/ENVIRONMENT.md` reduced to the machine baseline.
+- [x] V0 Large-image fixtures and benchmark baseline; fix C1 (size limits)
+      and H5 (prefetch reuse); decode at displayed size × device pixel ratio.
+      Numbers: `dev/TEST-REPORT.md`. The editor's own 32 MP save limit
+      stays until the render engine (V4).
+- [x] V1 Viewer controller/session/edit session/render engine (no visible change).
+- [x] V2 Real-build UI prototypes; owner chose the header bar and
+      confirmed the Q5 and Q8 notes (D-037).
+  - [x] View mode: three layouts (labels, header, floating) with the
+        settled parts (zoom toggle, title, theme background, strip),
+        screenshots by `dev/scripts/make-viewer-prototypes.sh` (now
+        `make-viewer-screenshots.sh`), decision
+        page https://claude.ai/artifact/PPr2tS6f8mMbMVfne1M4NS
+        (db doc `decisions/viewer-layout-v2`).
+  - [x] Owner chooses the layout and confirms the two notes (D-037).
+  - [x] TurboJPEG: linked statically, no runtime dependency (D-037);
+        headers from `libturbojpeg0-dev` (or `dev/scripts/local-sdk.sh`).
+  - [ ] Edit mode and crop tool prototypes (moved to the start of V4).
+- [~] V3 View mode redesign and direct rotation → `0.2.0~dev.2` test package.
+  - [x] Header bar as the only layout (D-037 order), prototype code
+        removed, notices over the photo instead of the status bar,
+        context menu on the photo, tooltips with shortcuts.
+  - [x] Full screen: black, floating controls that hide after 2 s,
+        double-click leaves full screen.
+  - [x] Safe write sequence (fsync, read-back, unchanged check, Trash
+        copy before an atomic rename) for Replace original (M5).
+  - [x] Direct rotation: lossless JPEG (TurboJPEG), Orientation-tag
+        fallback, pixel-exact PNG/TIFF/BMP/lossless WebP, Edit for the
+        rest (Q2); Ctrl+Z through Panero's Undo.
+  - [x] Strip: shared thumbnail cache, no reload after delete (M6).
+  - [x] Launcher without a photo opens Panero in Pictures (N8, H3);
+        window activation (H8).
+  - [x] Window tests, screenshots, `0.2.0~dev.2` package (dist/, 2026-12-02).
+  - [x] Owner tests the package (page https://claude.ai/artifact/8xHu562ZDtWqYZ16M266CS);
+        results and answers in D-038.
+- [~] V3.1 Fixes from the owner's test (D-038) → `0.2.0~dev.3` test package.
+  - [x] Rotate on Ctrl+L / Ctrl+R (T2).
+  - [x] Double-click and middle click switch full screen; middle click
+        can be turned off in Settings › Mouse & keys (T9, owner check).
+  - [x] Full screen in Edit; status line at the bottom instead of the
+        header title; labels Previous, Next, Trash.
+  - [x] One save window: Discard Edits, Cancel, Save a Copy…, Replace
+        Original; 100% quality and metadata by default, Advanced; the last
+        choice is the default (T11, N5).
+  - [x] Release workflow runs only by hand; test builds get tags (D-038).
+  - [x] Package `dist/panero_0.2.0~dev.3-1_amd64.deb` (built from
+        2aefc9950; test-deb 118/0/1, lintian clean).
+  - [x] Owner tests `0.2.0~dev.3` (page https://claude.ai/artifact/N2gSZNniBxUwF8qQrEovcy):
+        results and answers in D-039; tagged `v0.2.0-dev.3` on 2aefc9950.
+- [~] V3.2 Fixes from the owner's V3.1 test (D-039) → `0.2.0~dev.4`.
+  - [x] Double-click goes back to Panero (D1 b); middle click full screen.
+  - [x] Saved copy joins the strip after its original, no switch (R8).
+  - [x] Header buttons one height with labels under icons; Edit and Zoom
+        drawn in one piece; zoom chevron inside the button.
+  - [x] Full screen: own strip setting (hidden by default, remembered),
+        strip chevron, bar expanding to all header commands, round arrows.
+  - [x] Usage: old log entries archived, shorter reading order (D-039).
+  - [x] Package `0.2.0~dev.4` (from f13cf56e7; test-deb 118/0/1 after a
+        rerun, the first run hit a DNS outage), tag `v0.2.0-dev.4`.
+  - [x] Owner tests `0.3.0~dev.2` on
+        https://claude.ai/artifact/2dUjm8c1eabvNtfoNB4Mo7: results and
+        answers in D-040.
+- [x] 0.2.0 from `v0.2.0-dev.4` (D-040 V1): tag `v0.2.0`, package
+      `dist/panero_0.2.0-1_amd64.deb` (21/21 tests in the build, lintian
+      clean, test-deb 118/0/1 with the upgrade from 0.1.2). Not published.
+- [~] V4 Editor core (render engine, tone model, crop/straighten, unified
+      Edit mode, Resize with px/%/cm/mm/in) → `0.3.0~dev.2`, `0.3.0~dev.3`.
+      Starts with screenshot prototypes on a decision page (D-038 D2); the
+      owner reviews them with `0.2.0~dev.4` (D-039).
+  - [x] Tone model v2 in linear light (Exposure in stops, Contrast,
+        Highlights, Shadows, Whites, Blacks, Temperature, Tint, Vibrance,
+        Saturation); recipe v2 in the XMP sidecar, v1 migrated (H6).
+  - [x] Render: geometry and tone stages, cached geometry for previews,
+        parallel orient/Lanczos/tone. Bench (16 threads): tone step ~16 ms
+        at 3840 px, preview geometry ~80 ms, 24 MP export ~0.4 s (was
+        14 s); editor saves up to 64 MP (C2; C1 for the editor up to 64 MP).
+  - [x] Panel on the right: Adjust / Crop / Resize; new sliders (value
+        field, default mark, colour tracks, double-click reset, careful
+        wheel); aspect chips + Landscape/Portrait; straighten ±45° in 0.1°;
+        Resize in px, %, cm, mm, in keeping the crop's proportions.
+  - [x] Edit stays open on the next photo (H7).
+  - [x] Three edit header prototypes; owner chose B (D-040), A and C
+        removed; Cancel next to Save.
+  - [x] Crop tool rework (H2, 8.2): whole rotated photo visible, frame
+        axis-aligned and kept inside the photo, eight handles with resize
+        cursors, move by dragging inside, fine grid while straightening,
+        Apply Crop/Enter/double-click applies, Esc reverts the tool's steps
+        (D-040). Recipe sidecar v3.
+  - [x] Owner's 0.3.0~dev.2 findings (D-040): Compare, folding histogram,
+        Percent with one Scale field, copies in other folders, full screen
+        strip below the photo, Advanced: remove GPS, keep file date; flat
+        icons.
+  - [x] Above 64 MP: saved in bands (D-042).
+  - [x] Package `dist/panero_0.3.0~dev.2-1_amd64.deb` (editor preview,
+        all three layouts; built from e12489ad1, test-deb 118/0/1, lintian
+        clean), tag `v0.3.0-dev.2`.
+  - [x] Package `dist/panero_0.3.0~dev.3-1_amd64.deb` (from ffbe1af7f;
+        tests in the build pass, lintian clean, test-deb 118/0/1), tag
+        `v0.3.0-dev.3`.
+  - [x] Owner tests `0.3.0~dev.3` on
+        https://claude.ai/artifact/P2fjLRukH9tVoStufVvwfo: results and
+        answers in D-041.
+- [~] V5 (D-041) → `0.3.0~dev.4`.
+  - [x] Smooth straightening (the canvas turns the level photo), no
+        checkerboard; Compare only while held.
+  - [x] Histogram handles (Blacks, Exposure, Whites); Auto Light and Auto
+        Colour; Sharpen (recipe sidecar v4). Vibrance existed since V4.
+  - [x] Custom crop ratio; labelled rotate and flip buttons.
+  - [x] Rotation keeps the file date (one second later); full screen
+        strip chevron on the strip's bar; icons without clip paths, viewer
+        icon PNG sizes and no split.
+  - [x] Package `dist/panero_0.3.0~dev.4-1_amd64.deb` (from e46aa22ee;
+        tests in the build pass, lintian clean, test-deb 118/0/1), tag
+        `v0.3.0-dev.4`.
+  - [x] Owner tests `0.3.0~dev.4` on
+        https://claude.ai/artifact/XisHNcxvjJTwF4LECQG3TG: results and
+        answers in D-042 (N1 = a: finish 0.3.0).
+- [~] V5.1 (D-042) → `0.3.0~dev.5`.
+  - [x] RGB histogram; Panero-style fields; viewer icon two colours.
+  - [x] Zoom in Edit (buttons, at the pointer, full-detail preview);
+        wheel only for a clicked slider or field.
+  - [x] Noise Reduction and Colour Noise (recipe sidecar v5).
+  - [x] Saves above 64 MP in bands, up to 256 MP (C1 for the editor).
+  - [x] Package `dist/panero_0.3.0~dev.5-1_amd64.deb` (from 2bc307ff7;
+        tests in the build pass, lintian clean, test-deb 118/0/1), tag
+        `v0.3.0-dev.5`.
+  - [x] Owner tests `0.3.0~dev.5` on
+        https://claude.ai/artifact/Ri1aNjNo5StoujNtCjftL9: results and
+        answers in D-043 (V2 = a after one more test from `main`; D3 = d).
+- [~] V5.2 (D-043) → `0.3.0~dev.6` from `main`.
+  - [x] Histogram: one brightness curve again; a better one is on the
+        improvements list (`dev/IMPROVEMENTS.md`).
+  - [x] `feature/viewer-redesign` merged into `main` (local).
+- [ ] V6 Release preparation; publish only after the owner's approval.
+  - [x] Draft release notes `dev/release-notes/v0.3.0.md`.
+  - [ ] Owner tests `0.3.0~dev.6` (from `main`) and approves it; then
+        version 0.3.0 on `release/0.3.0`, What's
+        New (one section), metainfo, changelog, tag `v0.3.0`, package,
+        test-deb (as for 0.2.0, D-040). Still local.
+
+## Checks waiting for sample files
+
+The owner checks these when the files are at hand (D-038):
+
+- T4: rotating the owner's own RAW photo (and HEIC, lossy WebP) opens
+  Edit; Save Edit writes the XMP sidecar, Export a Copy a JPEG. (Covered
+  with a CR2 fixture in `gui-imageviewer-editor-test.sh`.)
+- T12: large camera photos (24–100 MP) open quickly, zoom to 100% stays
+  sharp, rotation saves within about a second (bench: 324 ms at 24 MP,
+  1.3 s at 100 MP).
+
+## Known problems
+
+Image viewer and editor (details and evidence: `dev/REVIEW-2026-12.md`
+section 5; fixed in the phase named):
+
+| ID | Problem | Phase |
+|---|---|---|
+| C1 | ~~photos above 33.5 megapixels do not open; the editor cannot save above 32 MP~~ fixed in V0 and V5.1 (256 MP in bands) | — |
+| C2 | ~~editor too slow at full-screen sizes~~ fixed in V4 (tone step 16 ms, 24 MP export 0.4 s) | — |
+| H1 | ~~rotating enters Edit mode and needs a save dialog~~ direct lossless rotation since V3 | — |
+| H2 | ~~straightening crops and re-zooms at every step; range only ±15°~~ fixed in V4/V5 | — |
+| H3 | ~~the viewer launcher without a file exits at once~~ opens Panero in Pictures (V3) | — |
+| H4 | ~~edit preview at 2048/1600 px~~ screen size, full detail when zoomed (V4, V5.1) | — |
+| H5 | ~~a prefetched photo is decoded again when browsing quickly~~ fixed in V0 | — |
+| H6 | ~~tone adjustments work on gamma-encoded values~~ linear light since V4 | — |
+| H7 | ~~Edit mode ends when switching photos~~ fixed in V4 | — |
+| H8 | ~~the viewer window is not raised or activated when reused~~ raised and activated, launch token forwarded (V3) | — |
+| H9 | ~~marks and delete logic duplicated~~ one controller since V1; the window class is still large | V3/V4 |
+| M3–M7 | ~~zoom, full screen controls, Replace Original sequence, strip, title~~ fixed in V2/V3 | — |
+| M1–M15, L1–L8 | other medium and low findings | per the review |
+
+Elsewhere:
+
+- The DocBook handbook in `doc/` still describes Krusader; Panero's user
+  documentation is `USER-GUIDE.md`.
+
+## Backlog (carried over, not scheduled)
+
+- Image viewer improvements and ideas (histogram, print sizes, the tests
+  waiting for large and RAW photos): `dev/IMPROVEMENTS.md`.
+
+- Image viewer **Photo view** per panel (`dev/IMAGE-VIEWER-PLAN.md`
+  section 8, milestone M10).
+- Five upstream fixes that need an owner decision because they change
+  behaviour (`dev/BACKPORTS.md`, "Owner decision").
+- Cloud drives: tests with disposable accounts signed in by the owner.
+- A full pass over the original Krusader menus, F-key bar, Synchronizer,
+  search, archives and remote protocols.
+- Owner desktop checks still open from 0.1.2: title bar on Zorin, scaling,
+  clipboard and browser drag and drop; the purge/reinstall checkpoint.
+- Noise reduction in the editor (declined for 0.3.0, D-036 Q9).
+- Windows round: bring Windows up to date with the Linux releases.
