@@ -116,6 +116,9 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
     // create the "krusader"
     App = this;
     krMainWindow = this;
+    // B5 look prototypes (D-047): set before any child is styled, the style sheet keys on it
+    setProperty("paneroTop", PaneroAppearance::topLook().isEmpty() ? QStringLiteral("now") : PaneroAppearance::topLook());
+    setProperty("paneroB5", !PaneroAppearance::topLook().isEmpty());
     SLOTS = new KrSlots(this);
     setXMLFile(QStringLiteral("paneroui.rc"));   // kpart-related xml file
 
@@ -356,6 +359,26 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
                 menu.addAction(configure);
             menu.exec(bar->mapToGlobal(position));
         });
+
+        // B5 look prototypes (D-047): the style sheet keys on the property; B and C label
+        // the commands (navigation and view toggles stay icons); C moves Back, Forward
+        // and Up into each panel
+        const QString top = PaneroAppearance::topLook();
+        if (!top.isEmpty() && top != QLatin1String("a")) {
+            for (const char *name : {"panero sidebar button", "go_back", "go_forward", "go_up", "go_home", "std_redisplay",
+                                     "toggle hidden files", "panero view mode", "panero one panel", "panero jobs",
+                                     "panero view colors", "hamburger_menu"}) {
+                if (QAction *action = actionCollection()->action(QLatin1String(name)))
+                    action->setPriority(QAction::LowPriority);
+            }
+            toolBar()->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        }
+        if (top == QLatin1String("c")) {
+            for (const char *name : {"go_back", "go_forward", "go_up"}) {
+                if (QAction *action = actionCollection()->action(QLatin1String(name)))
+                    toolBar()->removeAction(action);
+            }
+        }
 
         const KConfigGroup cfgJobBar(krConfig, "Job Toolbar");
         toolBar("jobToolBar")->applySettings(cfgJobBar);

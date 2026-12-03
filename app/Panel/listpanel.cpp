@@ -7,6 +7,7 @@
 */
 
 #include "listpanel.h"
+#include "paneroappearance.h"
 #include "paneroportaldrag.h"
 
 // QtCore
@@ -247,6 +248,7 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     urlNavigator = new KUrlNavigator(new KFilePlacesModel(this), QUrl(), this);
     urlNavigator->setPlacesSelectorVisible(false);
     urlNavigator->installEventFilter(this);
+    urlNavigator->setAttribute(Qt::WA_StyledBackground); // the B5 looks draw it as a field
     for (QWidget *child : urlNavigator->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
         if (child->inherits("KDEPrivate::KUrlNavigatorButton"))
             child->installEventFilter(this);
@@ -273,6 +275,7 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
 
     // toolbar
     QWidget * toolbar = new QWidget(this);
+    toolbar->setObjectName(QStringLiteral("paneroPanelTools"));
     auto * toolbarLayout = new QHBoxLayout(toolbar);
     toolbarLayout->setContentsMargins(0, 0, 0, 0);
     toolbarLayout->setSpacing(0);
@@ -365,6 +368,12 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
 
     cdUpButton = new ActionButton(toolbar, this, _actions->actDirUp, "..");
     toolbarLayout->addWidget(cdUpButton);
+    widgets.insert(QStringLiteral("cdUpButton"), cdUpButton); // the panero:nav layout (B5 C)
+    if (PaneroAppearance::topLook() == QLatin1String("c")) {
+        for (QToolButton *nav : {static_cast<QToolButton *>(backButton), static_cast<QToolButton *>(forwardButton), static_cast<QToolButton *>(cdUpButton)})
+            nav->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        cdUpButton->setIcon(Icon("go-up"));
+    }
 
     cdHomeButton = new ActionButton(toolbar, this, _actions->actHome, "~");
     toolbarLayout->addWidget(cdHomeButton);
@@ -765,14 +774,18 @@ void ListPanel::setButtons()
 {
     KConfigGroup group(krConfig, "Look&Feel");
 
-    mediaButton->setVisible(group.readEntry("Media Button Visible", true));
-    backButton->setVisible(group.readEntry("Back Button Visible", false));
-    forwardButton->setVisible(group.readEntry("Forward Button Visible", false));
+    // B5 prototypes (D-047): the drive buttons tell the drive, so no drive chip before the
+    // path; prototype C has each panel's Back, Forward and Up there
+    const QString top = PaneroAppearance::topLook();
+    const bool ownNavigation = top == QLatin1String("c");
+    mediaButton->setVisible(group.readEntry("Media Button Visible", true) && (top.isEmpty() || !PaneroDriveBar::enabledInSettings()));
+    backButton->setVisible(ownNavigation || group.readEntry("Back Button Visible", false));
+    forwardButton->setVisible(ownNavigation || group.readEntry("Forward Button Visible", false));
     historyButton->hide();
     bookmarksButton->setVisible(group.readEntry("Bookmarks Button Visible", true));
     otherPanelButton->setVisible(group.readEntry("Other Panel Button Visible", true));
     cdRootButton->hide();
-    cdUpButton->hide();
+    cdUpButton->setVisible(ownNavigation);
 
     if (group.readEntry("Panel Toolbar visible", _PanelToolBar)) {
         cdHomeButton->setVisible(group.readEntry("Home Button Visible", _cdHome));

@@ -47,6 +47,9 @@ public:
 
     /// Family of the font Panero ships ("Inter"), empty when it is not installed.
     static QString bundledFontFamily();
+    /// B5 look prototypes (D-047): "a" clean, "b" labels, "c" navigation in each panel;
+    /// empty = the 0.4.0~dev.2 look. Chosen by PANERO_TOP until the owner picks one.
+    static QString topLook();
 
     /// The icon theme used when none is chosen: "Papirus" when it is installed,
     /// otherwise "desktop" (the desktop's icon theme).

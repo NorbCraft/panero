@@ -122,4 +122,33 @@
         </layout>
     </layout>
 
+    <!-- B5 prototype C (D-047): each panel's own Back, Forward and Up before the path -->
+    <layout name="panero:nav" type="vertical">
+        <hide_widget name="status"/>
+        <layout type="horizontal">
+            <widget name="backButton"/>
+            <widget name="forwardButton"/>
+            <widget name="cdUpButton"/>
+            <widget name="mediaButton"/>
+            <widget name="urlNavigator"/>
+            <widget name="toolbar"/>
+            <widget name="historyButton"/>
+            <widget name="bookmarksButton"/>
+        </layout>
+        <widget name="fileSystemError"/>
+        <widget name="clientArea"/>
+        <layout type="horizontal">
+            <frame type="horizontal" color="Statusbar" shape="NoFrame" shadow="Plain">
+                <widget name="totals"/>
+                <widget name="freeSpace"/>
+                <widget name="quickSizeCalcProgress"/>
+                <widget name="cancelQuickSizeCalcButton"/>
+                <widget name="previewProgress"/>
+                <widget name="cancelProgressButton"/>
+                <widget name="sidebarPositionButton"/>
+                <widget name="sidebarButton"/>
+            </frame>
+        </layout>
+    </layout>
+
 </KrusaderLayout>

@@ -59,10 +59,12 @@ QWidget *PaneroViewModeAction::createWidget(QWidget *parent)
 
     // follow the toolbar: icon size and text position (icons only by default)
     if (auto *bar = qobject_cast<QToolBar *>(parent)) {
-        auto follow = [details, thumbnails, bar]() {
+        auto follow = [this, details, thumbnails, bar]() {
             for (QToolButton *button : {details, thumbnails}) {
                 button->setIconSize(bar->iconSize());
-                button->setToolButtonStyle(bar->toolButtonStyle());
+                // a low-priority action keeps icons beside text (Qt's rule for toolbars)
+                const bool iconOnly = priority() == QAction::LowPriority && bar->toolButtonStyle() == Qt::ToolButtonTextBesideIcon;
+                button->setToolButtonStyle(iconOnly ? Qt::ToolButtonIconOnly : bar->toolButtonStyle());
                 button->setMinimumSize(0, 0);
             }
             // both halves equally big, also with text ("Details" / "Thumbnails")

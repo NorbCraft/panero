@@ -5,10 +5,11 @@
 # demo home (no personal data) and an optional development style sheet
 # (PANERO_DEV_STYLESHEET), then saves a screenshot per variant.
 #
-#   dev/scripts/make-mockups.sh OUTDIR NAME:THEME[:QSS[:CFG[:STEP]]] ...
+#   dev/scripts/make-mockups.sh OUTDIR NAME:THEME[:QSS[:CFG[:STEP[:ENV]]]] ...
 #   THEME 1 light / 2 dark; QSS = style sheet, CFG = lines appended to panerorc,
 #   both relative to dev/mockups (empty = none); STEP = "click X Y" (window-relative)
-#   done before the screenshot
+#   or "keys K1 K2 ..." (xdotool key names)
+#   done before the screenshot; ENV = space-separated VAR=value for Panero (PANERO_TOP=b)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$(readlink -m "${1:?outdir}")"; shift
@@ -71,12 +72,13 @@ for l in sys.stdin:
 print("X=%d Y=%d W=%d H=%d"%(b[1:] if b else (0,0,0,0)))'; }
 
 for spec in "$@"; do
-  IFS=: read -r name theme qss cfg step <<<"$spec"
+  IFS=: read -r name theme qss cfg step extra <<<"$spec"
   cp "$DEMO/panerorc.pristine" "$HOME/.config/panerorc"
   printf '\n[Panero Appearance]\nTheme=%s\n' "$theme" >> "$HOME/.config/panerorc"
   [[ -n "${cfg:-}" ]] && { echo; cat "$ROOT/dev/mockups/$cfg"; } >> "$HOME/.config/panerorc"
   rm -rf "$XDG_DATA_HOME/kxmlgui5"
   envargs=(PANERO_MOCKUP=1)
+  [[ -n "${extra:-}" ]] && read -r -a more <<<"$extra" && envargs+=("${more[@]}")
   [[ -n "${qss:-}" ]] && envargs+=("PANERO_DEV_STYLESHEET=$ROOT/dev/mockups/$qss")
   env "${envargs[@]}" dbus-run-session -- "$BIN" --left="$HOME/Projects" --right="$HOME/Projects/Reference" \
       >"$DEMO/$name.log" 2>&1 & APID=$!
@@ -86,6 +88,9 @@ for spec in "$@"; do
   if [[ "${step:-}" == click* ]]; then
     read -r _ cx cy <<<"$step"; xdotool mousemove $((X+cx)) $((Y+cy)) click 1; sleep 1
     xdotool mousemove $((X+700)) $((Y+400)); sleep 0.5
+  elif [[ "${step:-}" == keys* ]]; then
+    # "keys F8" or "keys End Return Down F8": one key (combination) at a time
+    for k in ${step#keys }; do xdotool key "$k"; sleep 0.6; done; sleep 1.5
   fi
   import -window root -crop "${W}x${H}+${X}+${Y}" +repage "$OUT/$name.png"
   pkill -P "$APID" -x panero 2>/dev/null || true; wait "$APID" 2>/dev/null || true; sleep 1

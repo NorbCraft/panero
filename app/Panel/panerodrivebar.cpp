@@ -383,7 +383,10 @@ void PaneroDrives::refresh()
     // tells that one is connected; on gvfs desktops gvfs gives its name and mounts it.
     QStringList phoneUdis;
     QList<PaneroDrive> solidPhones;
-    for (const Solid::Device &dev : Solid::Device::listFromType(Solid::DeviceInterface::PortableMediaPlayer)) {
+    // mockups (dev/scripts/make-mockups.sh) show no phone of the machine they are shot on
+    const QList<Solid::Device> players = qEnvironmentVariableIsSet("PANERO_MOCKUP")
+        ? QList<Solid::Device>() : Solid::Device::listFromType(Solid::DeviceInterface::PortableMediaPlayer);
+    for (const Solid::Device &dev : players) {
         const auto *player = dev.as<Solid::PortableMediaPlayer>();
         if (!player)
             continue;

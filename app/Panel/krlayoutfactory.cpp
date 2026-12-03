@@ -6,6 +6,7 @@
 */
 
 #include "krlayoutfactory.h"
+#include "paneroappearance.h"
 
 #include "listpanelframe.h"
 #include "listpanel.h"
@@ -174,6 +175,9 @@ QLayout *KrLayoutFactory::createLayout(QString layoutName)
     if(layoutName.isEmpty()) {
         KConfigGroup cg(krConfig, "PanelLayout");
         layoutName = cg.readEntry("Layout", PANERO_DEFAULT_LAYOUT);
+        // B5 prototype C (D-047): Back, Forward and Up in each panel's path row
+        if (layoutName == QLatin1String(PANERO_DEFAULT_LAYOUT) && PaneroAppearance::topLook() == QLatin1String("c"))
+            layoutName = QStringLiteral("panero:nav");
     }
     QLayout *layout = nullptr;
 

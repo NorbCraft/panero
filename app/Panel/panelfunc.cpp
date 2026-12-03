@@ -7,6 +7,7 @@
 */
 
 #include "panelfunc.h"
+#include "../Dialogs/panerodeletequestion.h"
 #include "../panerowording.h"
 
 // QtCore
@@ -954,8 +955,13 @@ void ListPanelFunc::deleteFiles(bool moveToTrash)
 
     // now ask the user if he/she is sure:
 
+    QSet<QString> folders; // their icon in the question (from the listing: nothing is read)
+    for (const QString &name : fileNames) {
+        if (FileItem *item = files()->getFileItem(name); item && item->isDir())
+            folders.insert(name);
+    }
     const QList<QUrl> confirmedUrls = confirmDeletion(
-        files()->getUrls(fileNames), moveToTrash, isVFS, false, trashUnavailable);
+        files()->getUrls(fileNames), moveToTrash, isVFS, false, trashUnavailable, folders);
 
     if (confirmedUrls.isEmpty())
         return; // nothing to delete
@@ -968,37 +974,20 @@ void ListPanelFunc::deleteFiles(bool moveToTrash)
     files()->deleteFiles(confirmedUrls, moveToTrash);
 }
 
-static bool confirmMoveToTrash(QWidget *parent, const QString &text, const QStringList &files)
-{
-    auto *dialog = new QDialog(parent);
-    dialog->setWindowTitle(i18n("Warning"));
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
-    QPushButton *moveToTrash = buttons->button(QDialogButtonBox::Ok);
-    KGuiItem::assign(moveToTrash, KGuiItem(PANERO_TEXT(i18n("Move to &Trash"), i18n("Move to &Recycle Bin"))));
-    // The default button in KMessageBox's Yes/No layout can depend on the style.
-    moveToTrash->setDefault(true);
-    moveToTrash->setFocus(Qt::OtherFocusReason);
-    return KMessageBox::createKMessageBox(dialog, buttons, QMessageBox::Warning, text, files,
-                                         QString(), nullptr, KMessageBox::Notify) == QDialogButtonBox::Ok;
-}
-
 bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QString &name, bool moveToTrash)
 {
     if (moveToTrash) {
         // Panero: Ctrl+Z restores a trashed photo; the question is off by default (D-045 B15)
         return !KConfigGroup(krConfig, "Advanced").readEntry("Confirm Trash", _ConfirmTrash)
-            || confirmMoveToTrash(parent, PANERO_TEXT(i18n("Move this photo to the Trash?"),
-                                                       i18n("Move this photo to the Recycle Bin?")), {name});
+            || PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::Trash, {name});
     }
     // The viewer never falls back to permanent deletion without an explicit confirmation.
-    return KMessageBox::warningContinueCancel(parent,
-        i18n("Trash is unavailable here. Delete %1 permanently?", name),
-        i18n("Delete Photo"), KStandardGuiItem::del(), KStandardGuiItem::cancel(), {},
-        KMessageBox::Notify | KMessageBox::Dangerous) == KMessageBox::Continue;
+    return PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::NoTrash, {name});
 }
 
 QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToTrash,
-                                           bool virtualFS, bool showPath, bool trashUnavailable)
+                                           bool virtualFS, bool showPath, bool trashUnavailable,
+                                           const QSet<QString> &folders)
 {
     QStringList files;
     for (const QUrl& fileUrl : urls) {
@@ -1012,38 +1001,12 @@ QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToT
     const bool ask = moveToTrash ? advancedGroup.readEntry("Confirm Trash", _ConfirmTrash)
                                  : (trashUnavailable || advancedGroup.readEntry("Confirm Delete", _ConfirmDelete));
     if (ask) {
-        bool confirmed;
-        if (moveToTrash) {
-            const QString s = PANERO_TEXT(i18np("Move this item to the Trash?", "Move these %1 items to the Trash?", files.count()),
-                                          i18np("Move this item to the Recycle Bin?", "Move these %1 items to the Recycle Bin?", files.count()));
-            confirmed = confirmMoveToTrash(krMainWindow, s, files);
-        } else {
-            QString s;
-            if (trashUnavailable) {
-                s = PANERO_TEXT(i18np("<qt>The Trash is not available here (a server or an archive).<br>"
-                                      "Delete this item <b>permanently</b>? This cannot be undone.</qt>",
-                                      "<qt>The Trash is not available here (a server or an archive).<br>"
-                                      "Delete these %1 items <b>permanently</b>? This cannot be undone.</qt>", files.count()),
-                                i18np("<qt>The Recycle Bin is not available here (a server or an archive).<br>"
-                                      "Delete this item <b>permanently</b>? This cannot be undone.</qt>",
-                                      "<qt>The Recycle Bin is not available here (a server or an archive).<br>"
-                                      "Delete these %1 items <b>permanently</b>? This cannot be undone.</qt>", files.count()));
-            } else if (virtualFS) {
-                s = i18np("<qt>Delete this file <b>permanently</b> from the disk, not only from these results? "
-                          "This cannot be undone.</qt>",
-                          "<qt>Delete these %1 files <b>permanently</b> from the disk, not only from these results? "
-                          "This cannot be undone.</qt>", files.count());
-            } else {
-                s = i18np("<qt>Delete this item <b>permanently</b>? This cannot be undone.</qt>",
-                          "<qt>Delete these %1 items <b>permanently</b>? This cannot be undone.</qt>", files.count());
-            }
-            const KGuiItem deleteItem(i18n("&Delete Permanently"), QStringLiteral("edit-delete"));
-            // the default button is Cancel (KMessageBox::Dangerous)
-            confirmed = KMessageBox::warningContinueCancelList(krMainWindow, s, files, i18n("Delete Permanently"), deleteItem,
-                                                               KStandardGuiItem::cancel(), QString(),
-                                                               KMessageBox::Notify | KMessageBox::Dangerous)
-                == KMessageBox::Continue;
-        }
+        // Panero (D-047): one movable question in Panero's look for all three cases
+        const PaneroDeleteQuestion::Kind kind = moveToTrash ? PaneroDeleteQuestion::Trash
+                                                : trashUnavailable ? PaneroDeleteQuestion::NoTrash
+                                                : virtualFS ? PaneroDeleteQuestion::SearchResults
+                                                            : PaneroDeleteQuestion::Permanent;
+        const bool confirmed = PaneroDeleteQuestion::ask(krMainWindow, kind, files, folders);
         if (!confirmed) {
             return QList<QUrl>();
         }
