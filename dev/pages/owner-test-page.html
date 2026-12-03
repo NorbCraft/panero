@@ -103,6 +103,20 @@ button:disabled { opacity: .6; cursor: default; }
 code { font-family: var(--font-mono); font-size: 13px; }
 @media (max-width: 680px) { h1 { font-size: 25px; } .shots { grid-template-columns: 1fr; } .check { grid-template-columns: 1fr; } .card, .q { padding: 14px; } }
 @media (prefers-reduced-motion: no-preference) { .opt { transition: border-color .12s, background-color .12s; } }
+/* Optional per-question extras (QUESTIONS fields imgs, rows, need, refs; first used for the beta review page). */
+.q-imgs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.q-imgs figure { margin: 0; display: grid; gap: 4px; min-width: 0; }
+.q-imgs a { display: block; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); }
+.q-imgs img { display: block; width: 100%; height: auto; }
+.q-imgs figcaption { font-size: 12.5px; color: var(--muted); }
+.rows-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+table.rows { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+table.rows th { text-align: left; font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); background: var(--bg); padding: 6px 10px; }
+table.rows td { padding: 6px 10px; border-top: 1px solid var(--line); vertical-align: top; min-width: 140px; }
+table.rows td.cur { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
+.need { font-size: 11.5px; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: var(--accent-soft); color: var(--accent); }
+.need.opt { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.refs { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
 </style>
 
 <div class="wrap">
@@ -275,6 +289,27 @@ function updateCount() {
   document.getElementById("checkCount").textContent = "· " + done + " of " + CHECKS.length + " marked" + (problems ? ", " + problems + " with problems" : "");
 }
 
+// Optional QUESTIONS fields: need ("beta" | "opt" | "after"), refs (text), imgs [{src, w, h, cap}], rows [[now, proposed], ...]
+const NEED_LABEL = { beta: "Needed for the beta", opt: "Optional", after: "After the beta" };
+function renderExtras(card, q) {
+  if (q.imgs && q.imgs.length) {
+    const box = el("div", "q-imgs");
+    q.imgs.forEach(i => {
+      const fig = el("figure"); const a = el("a"); a.href = i.src; a.target = "_blank"; a.rel = "noopener";
+      const img = el("img"); img.src = i.src; img.alt = i.cap; img.width = i.w; img.height = i.h; img.loading = "lazy";
+      a.appendChild(img); fig.appendChild(a); fig.appendChild(el("figcaption", null, i.cap)); box.appendChild(fig);
+    });
+    card.appendChild(box);
+  }
+  if (q.rows && q.rows.length) {
+    const wrap = el("div", "rows-wrap"); const t = el("table", "rows");
+    const head = el("tr"); head.appendChild(el("th", null, "Now")); head.appendChild(el("th", null, "Proposed")); t.appendChild(head);
+    q.rows.forEach(r => { const tr = el("tr"); tr.appendChild(el("td", "cur", r[0])); tr.appendChild(el("td", null, r[1])); t.appendChild(tr); });
+    wrap.appendChild(t); card.appendChild(wrap);
+  }
+  if (q.refs) card.appendChild(el("div", "refs", "Review: " + q.refs));
+}
+
 function renderQuestions() {
   const groupsEl = document.getElementById("groups");
   const byGroup = new Map();
@@ -287,8 +322,10 @@ function renderQuestions() {
       const head = el("div", "q-head");
       const h3 = el("h3", null, q.title); h3.id = q.id + "-title";
       head.appendChild(el("span", "qid", q.id)); head.appendChild(h3);
+      if (q.need) head.appendChild(el("span", "need" + (q.need === "beta" ? "" : " opt"), NEED_LABEL[q.need]));
       card.appendChild(head);
       card.appendChild(el("p", "ctx", q.ctx));
+      renderExtras(card, q);
       const opts = el("div", "opts");
       q.options.forEach(o => {
         const lab = el("label", "opt");

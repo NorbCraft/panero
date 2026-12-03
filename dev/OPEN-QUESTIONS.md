@@ -7,6 +7,15 @@ bottom section.
 
 None.
 
+## Resolved (public beta readiness page, answered 2026-12-03, D-045)
+
+- **B01–B27, X1–X6:** answered on
+  https://claude.ai/artifact/5Ez5CVEfSAxRZG7FF9YnBw (db doc
+  `decisions/beta-readiness`); all recommendations except B13.
+- **Follow-up (chat):** status bar "total, then marked"; cloud photos in
+  the viewer like Windows, one ahead; phones with the drives and in a
+  sidebar section; look prototypes first, in the beta.
+
 ## Resolved (layout page, answered 2026-12-02, D-037)
 
 - **L1 Viewer layout:** B, the header bar.

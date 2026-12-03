@@ -268,6 +268,18 @@ build) are in `dev/archive/LOG-history.md`.
 - Next session: the owner's answers on the page, then the crop tool rework
   (H2) in the chosen layout; remove the other two layouts.
 
+## 2026-12-02 — File manager product review
+
+- Added [the five-profile usability review](UX-REVIEW-2026-12.md) and two
+  cropped screenshots from the staged 0.3.0-dev.2 file manager.
+- Private Xvfb sessions and disposable profiles verified one-panel clipboard
+  copy, marked F5 copy, batch rename and Undo, search, folder comparison and
+  grouped bookmark migration. Panel suite 63/63. Local text previews reached
+  the text page in a median of 152 ms across ten cursor moves.
+- P1 candidates cover first start, selection targets, search result names
+  and failure handling. Live providers, SFTP write-back and desktop
+  accessibility still need direct checks. Recommendations await planning.
+
 ## 2026-12-02 — 0.2.0, crop tool, the owner's 0.3.0~dev.2 findings (Claude Opus)
 
 - Owner results for `0.3.0~dev.2` read from the page's db doc
@@ -454,3 +466,42 @@ build) are in `dev/archive/LOG-history.md`.
   https://github.com/NorbCraft/panero/releases/tag/v0.3.0 (not a
   prerelease) with the .deb, source and licenses archives and SHA256SUMS.
 - Next: the owner's review for 0.3.1.
+
+## 2026-12-03 — Public beta readiness review (Claude Opus, planning session)
+
+- Owner prompt `docs/prompt_public_beta_readiness.md`: review Panero for
+  a first public beta, consolidate `dev/UX-REVIEW-2026-12.md` (kept
+  unchanged), decision page, no implementation.
+- Live review of 0.3.0 (`main` 093277821, stage build) on a private Xvfb
+  display without a window manager, disposable profile
+  `build/review-home`, private D-Bus session; German locale for the
+  translation check. Measured: start to window 325–328 ms; 20,000-file
+  folder listed in about 0.3 s; RSS 178 MB idle, 198 MB with that folder.
+- Found two P0: on Linux the first start skips the default window size
+  (`krusader.cpp:399-408`), the window opens at 840×600 and the Name
+  column collapses (FS-1); F8 "Trash" deletes permanently with a generic
+  question wherever `canMoveToTrash()` is false (remote, archives), and
+  without any question when confirmations are off (RL-1). Also: Enter on
+  "Start Panero" opened ".." in the right panel (FS-2, Xvfb only); a
+  "page has been changed" question while only browsing Settings, twice
+  after Advanced › Panel (UX-6, not reproduced later); ~1,040 Panero
+  strings untranslated (45 in `po/de`); default toolbar icons mixed while
+  Panero Line is consistent.
+- Test-harness notes for later sessions: a review HOME under the
+  scratchpad made KIO's socket path exceed 108 characters (no `file:`
+  worker) — keep test homes under `build/`; `xdotool search --onlyvisible
+  --name` stalled for ~30 s per call here, `xwininfo -root -children`
+  is reliable; without a window manager, force focus before keys and
+  finish dialogs with clicks.
+- Wrote `dev/BETA-REVIEW-2026-12.md` (findings, priorities P0–P4,
+  rejected list, quick wins, UX review mapping, AppImage plan, test
+  matrix, version recommendation 0.4.0 "Public Beta", acceptance
+  criteria, coverage), `dev/BETA-REVIEW-2026-12-wording.md` (W-01…W-90)
+  and screenshots in `dev/screenshots/beta-review-2026-12/` (one concept
+  SVG, the rest actual; no personal paths).
+- Decision page https://claude.ai/artifact/5Ez5CVEfSAxRZG7FF9YnBw (db doc
+  `decisions/beta-readiness`, B01–B27, X1–X6). The page template
+  `dev/pages/owner-test-page.html` gained optional per-question `imgs`,
+  `rows`, `need` and `refs` fields (old pages unaffected).
+- Nothing committed in this session. Next: the owner's answers, then
+  D-045 and the implementation plan (stages A–F).

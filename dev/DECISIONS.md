@@ -4,7 +4,7 @@ Format: `D-NNN — title (date, status)`. Supersede rather than edit.
 
 ## Index
 
-Status as of 2026-12-01. "Partly superseded" means the later decision
+Status as of 2026-12-03. "Partly superseded" means the later decision
 replaces only the parts named; the rest still applies. Update this table
 when a new decision supersedes an older one.
 
@@ -18,12 +18,12 @@ when a new decision supersedes an older one.
 | D-006 | Test isolation | active |
 | D-007 | Base 2.8.1 plus backported upstream fixes | active |
 | D-008 | Rebranding scope | active |
-| D-009 | Commander input model | active |
+| D-009 | Commander input model | active; the default for new profiles superseded by D-045 (no preselection) |
 | D-010 | Packaging and release mechanics | active |
 | D-011 | kde-cli-tools only suggested | active |
 | D-012 | Toolbar and sidebar refinements | partly superseded by D-013 (toolbar) |
 | D-013 | Preview 3 look and toolbar | active |
-| D-014 | Preview 4 (cloud, Quick Settings) | partly superseded by D-016 (rclone) |
+| D-014 | Preview 4 (cloud, Quick Settings) | partly superseded by D-016 (rclone) and D-045 (default icons) |
 | D-015 | Windows toolchain | active |
 | D-016 | Safe cloud sign-in | partly superseded by D-017 (Google Drive client ID) |
 | D-017 | Smooth cloud browsing | partly superseded by D-018 (watcher, revalidation) |
@@ -53,7 +53,8 @@ when a new decision supersedes an older one.
 | D-041 | 0.3.0~dev.3 test: histogram handles, Auto Light/Colour, Sharpen, fast straightening, rotation keeps the date, viewer icon | active; viewer icon colours superseded by D-042 |
 | D-042 | 0.3.0~dev.4 test: RGB histogram, zoom in Edit, wheel rules, noise reduction, saves above 64 MP, finish 0.3.0 | active; RGB histogram superseded by D-043 |
 | D-043 | 0.3.0~dev.5 test: brightness histogram, no more detail tools, merge into main, 0.3.0 after one more owner test | active |
-| D-044 | 0.3.0~dev.6 test: 0.3.0 made locally; next a review with small fixes as 0.3.1, to be released | active |
+| D-044 | 0.3.0~dev.6 test: 0.3.0 made locally; next a review with small fixes as 0.3.1, to be released | partly superseded by D-045 (the next release is the 0.4.0 public beta, not 0.3.1) |
+| D-045 | Public beta: 0.4.0 "Public Beta", .deb + AppImage, first start, wording, Panero Line, delete safety, cloud photos, phones, look prototypes | active; supersedes D-009's default mouse mode for new profiles and D-014 I1's default icons |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1104,3 +1105,66 @@ https://claude.ai/artifact/S7QnWSuwCaZBqLEPU9uiDu, db doc
   fixes (probably 0.3.1), and that will be released. I am happy with how
   it is working for now." So the next work is that review; 0.3.1 is the
   version planned for publishing.
+
+## D-045 — Public beta readiness: answers (2026-12-03, owner)
+
+The owner answered the review `dev/BETA-REVIEW-2026-12.md` on
+https://claude.ai/artifact/5Ez5CVEfSAxRZG7FF9YnBw (db doc
+`decisions/beta-readiness`) and four follow-up questions in the chat.
+IDs refer to the review and the wording catalogue.
+
+- **Release:** the first public beta is **0.4.0**, published as a normal
+  GitHub release marked Latest, titled "Panero 0.4.0 — Public Beta"
+  (B01 a, B02 a). Test builds `0.4.0~dev.N`, candidates `0.4.0~rc.N`.
+  Supersedes D-044's plan of a 0.3.1 fix release.
+- **Formats:** .deb + AppImage, the AppImage built on Ubuntu 24.04, with
+  update information (zsync), release notes and What's New; no update
+  check inside Panero yet (B03 a, B04 a, B05 a).
+- **Language:** English interface for the beta; the incomplete
+  translations can be switched on (B06 a).
+- **Acceptance criteria:** as in the review, section 11 (B27 a).
+- **Fixes:** all of B07 (B07 a). Owner desktop checks: X1, X2, X3, X5
+  work on Zorin; X4 Help › Panero Handbook does nothing. FS-2 (Enter on
+  the last page) and UX-6 (Settings question) did not reproduce on the
+  real desktop and are not changed.
+- **Delete safety:** where there is no Trash, always ask "Delete
+  permanently?" with the explicit wording, even with confirmations off;
+  the key bar says Delete there (B16 a). No question for moving to the
+  Trash by default (the setting stays); a clear question for permanent
+  deletion (B15 a).
+- **First start:** one page with three ways of working (two panels with
+  the classic click, two panels commander, one panel), Appearance and
+  "More options…"; nothing preselected, so D-009's commander default no
+  longer applies to new profiles (B08 a, B09 a). The same choice goes
+  into Quick Settings. New profiles pin Documents, Downloads, Pictures
+  and hide hidden files (B10 a).
+- **Wording:** the catalogue is adopted (B11 a), "Mark" everywhere
+  (B12 a), US English, "…", Title Case menus and a writing and design
+  guide `dev/STYLE.md` (B14 a). Help › User Guide opens the guide on
+  GitHub (B17 a).
+- **Status bar (B13 b, then the follow-up answer):** total first, marks
+  after it: "11 items (4 files, 7 folders) · 19.6 KiB", with marks
+  "… · 2 marked, 57 B".
+- **Look:** Panero Line is the default for toolbar, sidebar and menus
+  (B18 a, supersedes D-014 I1's default); the toolbar drops Compare,
+  Pack and Unpack and reads Back, Forward, Up (B19 a); check badge on
+  marked files by default (B20 a); new profiles hide the rwx column
+  (B21 a). The owner finds the look outdated (X6): two or three looks are
+  prototyped in the real app and shown on a page before one is finished
+  for the beta (follow-up answer).
+- **Tests:** cloud already tested by the owner with a private account
+  (B22 note); test round in VMs and a failure round (B23 a).
+- **Presentation:** README rework, screenshots, issue templates,
+  Discussions, SECURITY.md (B24 a). Optional P2 polish where it fits
+  (B25 a); P3/P4 and rejected items go to `dev/IMPROVEMENTS.md` (B26 a).
+- **New requests (owner notes):**
+  - A better cloud badge, and the badge also on thumbnails.
+  - Image viewer on cloud drives: browse like Windows. Opening a photo
+    downloads it, moving to the next or previous photo downloads that one,
+    and the next photo is fetched one ahead; downloaded photos become
+    "available on this device" under the drive's keep setting. This is a
+    user action in the viewer, so the rule "never read cloud files
+    automatically" (D-018) still holds for panels, thumbnails and previews.
+  - Phones (MTP; iPhones' photo access through AFC): shown with the drives
+    (drive list, drive buttons) and in a new "Devices" sidebar section;
+    GNOME's gvfs on GNOME-based desktops, KIO's mtp worker on Plasma.

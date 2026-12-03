@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="470" viewBox="0 0 720 470" font-family="Inter, 'Segoe UI', sans-serif">
+  <!-- SPDX-FileCopyrightText: 2026 Panero contributors -->
+  <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+  <!-- CONCEPT MOCKUP for the beta review (FS-3, decision B08/B09). Not a screenshot. -->
+  <rect x="0.5" y="0.5" width="719" height="469" rx="10" fill="#f3f5f9" stroke="#c9d1dc"/>
+  <text x="24" y="34" font-size="12" fill="#b3261e" font-weight="600">CONCEPT · NOT A SCREENSHOT</text>
+  <text x="24" y="66" font-size="22" font-weight="700" fill="#18202c">Welcome to Panero</text>
+  <text x="24" y="90" font-size="14" fill="#3c4656">How do you want to work? You can change this at any time in Quick Settings.</text>
+
+  <!-- card A -->
+  <g>
+    <rect x="24" y="110" width="216" height="210" rx="10" fill="#ffffff" stroke="#2563c9" stroke-width="2"/>
+    <rect x="44" y="128" width="176" height="86" rx="4" fill="#eef2f8" stroke="#c9d1dc"/>
+    <rect x="50" y="134" width="80" height="74" fill="#ffffff" stroke="#c9d1dc"/>
+    <rect x="134" y="134" width="80" height="74" fill="#ffffff" stroke="#c9d1dc"/>
+    <rect x="54" y="146" width="72" height="9" fill="#cfe0fb"/>
+    <rect x="138" y="146" width="72" height="9" fill="none" stroke="#2563c9"/>
+    <text x="44" y="240" font-size="15" font-weight="600" fill="#18202c">Two panels</text>
+    <text x="44" y="262" font-size="12.5" fill="#3c4656">Click selects a file.</text>
+    <text x="44" y="280" font-size="12.5" fill="#3c4656">Right-click opens the menu.</text>
+    <text x="44" y="298" font-size="12.5" fill="#3c4656">F5 copies to the other side.</text>
+  </g>
+  <!-- card B -->
+  <g>
+    <rect x="252" y="110" width="216" height="210" rx="10" fill="#ffffff" stroke="#c9d1dc"/>
+    <rect x="272" y="128" width="176" height="86" rx="4" fill="#eef2f8" stroke="#c9d1dc"/>
+    <rect x="278" y="134" width="80" height="74" fill="#ffffff" stroke="#c9d1dc"/>
+    <rect x="362" y="134" width="80" height="74" fill="#ffffff" stroke="#c9d1dc"/>
+    <rect x="282" y="146" width="72" height="9" fill="#fbe9e7"/>
+    <rect x="282" y="160" width="72" height="9" fill="#fbe9e7"/>
+    <text x="286" y="154" font-size="8" fill="#b3261e">✓</text>
+    <text x="286" y="168" font-size="8" fill="#b3261e">✓</text>
+    <text x="272" y="240" font-size="15" font-weight="600" fill="#18202c">Two panels, commander</text>
+    <text x="272" y="262" font-size="12.5" fill="#3c4656">Right-click marks files;</text>
+    <text x="272" y="280" font-size="12.5" fill="#3c4656">hold it for the menu.</text>
+    <text x="272" y="298" font-size="12.5" fill="#3c4656">Like Total Commander.</text>
+  </g>
+  <!-- card C -->
+  <g>
+    <rect x="480" y="110" width="216" height="210" rx="10" fill="#ffffff" stroke="#c9d1dc"/>
+    <rect x="500" y="128" width="176" height="86" rx="4" fill="#eef2f8" stroke="#c9d1dc"/>
+    <rect x="506" y="134" width="164" height="74" fill="#ffffff" stroke="#c9d1dc"/>
+    <rect x="510" y="146" width="156" height="9" fill="#cfe0fb"/>
+    <text x="500" y="240" font-size="15" font-weight="600" fill="#18202c">One panel</text>
+    <text x="500" y="262" font-size="12.5" fill="#3c4656">Like Files or Explorer.</text>
+    <text x="500" y="280" font-size="12.5" fill="#3c4656">Copy, Cut and Paste on</text>
+    <text x="500" y="298" font-size="12.5" fill="#3c4656">the bottom bar.</text>
+  </g>
+
+  <text x="24" y="356" font-size="13.5" fill="#18202c" font-weight="600">Appearance</text>
+  <g font-size="13" fill="#18202c">
+    <circle cx="130" cy="351" r="6" fill="none" stroke="#5a6577"/><circle cx="130" cy="351" r="3" fill="#2563c9"/>
+    <text x="142" y="356">System</text>
+    <circle cx="210" cy="351" r="6" fill="none" stroke="#5a6577"/><text x="222" y="356">Light</text>
+    <circle cx="282" cy="351" r="6" fill="none" stroke="#5a6577"/><text x="294" y="356">Dark</text>
+  </g>
+  <text x="24" y="392" font-size="12.5" fill="#3c4656">Found a Krusader configuration? It is offered here as a separate checkbox (copy my Krusader settings).</text>
+
+  <rect x="24" y="414" width="140" height="34" rx="7" fill="#ffffff" stroke="#c9d1dc"/>
+  <text x="44" y="436" font-size="13.5" fill="#18202c">More options…</text>
+  <rect x="556" y="414" width="140" height="34" rx="7" fill="#2563c9"/>
+  <text x="583" y="436" font-size="13.5" fill="#ffffff" font-weight="600">Start Panero</text>
+</svg>
