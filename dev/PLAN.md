@@ -14,10 +14,10 @@ development build) is in `dev/archive/PLAN-history.md`.
   `dist/panero_0.2.0-1_amd64.deb`. Not published.
 - **In testing:** 0.3.0 (the editor). Test builds `0.3.0~dev.N` only;
   numbers only grow (D-040, CONTRIBUTING §3).
-- **Active branch:** `feature/viewer-redesign`.
-- **Test build:** `0.3.0~dev.5` (the owner's 0.3.0~dev.4 findings, noise
-  reduction, saves above 64 MP; D-042) for the owner's test and the
-  decision to make 0.3.0 from it.
+- **Active branch:** `main`. The viewer redesign (`feature/viewer-redesign`,
+  0.2.0 and the 0.3.0 editor) was merged into it locally (D-043).
+- **Test build:** `0.3.0~dev.6` from `main` (brightness histogram, D-043),
+  the owner's test before 0.3.0 is made from it.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -176,14 +176,17 @@ and 10).
   - [x] Package `dist/panero_0.3.0~dev.5-1_amd64.deb` (from 2bc307ff7;
         tests in the build pass, lintian clean, test-deb 118/0/1), tag
         `v0.3.0-dev.5`.
-  - [ ] Owner tests `0.3.0~dev.5` on
-        https://claude.ai/artifact/Ri1aNjNo5StoujNtCjftL9 (db doc
-        `decisions/viewer-v5-1-candidate`): checks H1, C6, I1, Z1–Z3, W1,
-        N2, N3, T12, T4; decisions V2 (make 0.3.0 from this build), D3
-        (Clarity/Dehaze).
+  - [x] Owner tests `0.3.0~dev.5` on
+        https://claude.ai/artifact/Ri1aNjNo5StoujNtCjftL9: results and
+        answers in D-043 (V2 = a after one more test from `main`; D3 = d).
+- [~] V5.2 (D-043) → `0.3.0~dev.6` from `main`.
+  - [x] Histogram: one brightness curve again; a better one is on the
+        improvements list (`dev/IMPROVEMENTS.md`).
+  - [x] `feature/viewer-redesign` merged into `main` (local).
 - [ ] V6 Release preparation; publish only after the owner's approval.
   - [x] Draft release notes `dev/release-notes/v0.3.0.md`.
-  - [ ] Owner approves a `0.3.0~dev.N` build; then version 0.3.0, What's
+  - [ ] Owner tests `0.3.0~dev.6` (from `main`) and approves it; then
+        version 0.3.0 on `release/0.3.0`, What's
         New (one section), metainfo, changelog, tag `v0.3.0`, package,
         test-deb (as for 0.2.0, D-040). Still local.
 
@@ -225,6 +228,9 @@ Elsewhere:
   documentation is `USER-GUIDE.md`.
 
 ## Backlog (carried over, not scheduled)
+
+- Image viewer improvements and ideas (histogram, print sizes, the tests
+  waiting for large and RAW photos): `dev/IMPROVEMENTS.md`.
 
 - Image viewer **Photo view** per panel (`dev/IMAGE-VIEWER-PLAN.md`
   section 8, milestone M10).

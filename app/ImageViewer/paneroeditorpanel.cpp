@@ -47,25 +47,20 @@ public:
         setMinimumHeight(122);
         setMouseTracking(true);
         setAccessibleName(i18n("Histogram"));
-        setToolTip(i18n("How many pixels of the edited photo have each brightness in red, green and blue, from black on the "
-                        "left to white on the right; grey where all three overlap. "
+        setToolTip(i18n("How many pixels of the edited photo have each brightness, from black on the left to white on the right. "
                         "Drag the handles below it: black point (Blacks), midtones (Exposure) and white point (Whites); "
                         "double-click a handle to reset it."));
     }
     void setImage(const QImage &image)
     {
-        // Red, green and blue, 256 levels each, as in Lightroom and Photoshop.
-        for (auto &bins : m_bins)
-            bins.fill(0, 256);
+        // One brightness curve (owner, D-043: no red, green and blue for now).
+        m_bins.fill(0, 256);
         if (!image.isNull()) {
             const auto pixels = image.scaled(QSize(320, 320), Qt::KeepAspectRatio).convertToFormat(QImage::Format_RGB32);
             for (int y = 0; y < pixels.height(); ++y) {
                 const auto *row = reinterpret_cast<const QRgb *>(pixels.constScanLine(y));
-                for (int x = 0; x < pixels.width(); ++x) {
-                    ++m_bins[0][qRed(row[x])];
-                    ++m_bins[1][qGreen(row[x])];
-                    ++m_bins[2][qBlue(row[x])];
-                }
+                for (int x = 0; x < pixels.width(); ++x)
+                    ++m_bins[qGray(row[x])];
             }
         }
         update();
@@ -177,44 +172,36 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         const QRectF frameRect = graph();
-        // A dark field in both themes, where the channels add up to grey and
-        // white like in photo editors.
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor(30, 31, 34));
+        QColor frame = palette().color(QPalette::WindowText);
+        frame.setAlpha(40);
+        QColor back = palette().color(QPalette::WindowText);
+        back.setAlpha(12);
+        painter.setPen(QPen(frame, 1));
+        painter.setBrush(back);
         painter.drawRoundedRect(frameRect, 6, 6);
         const QRectF inner = frameRect.adjusted(3, 6, -3, -3);
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1));
-        for (int quarter = 1; quarter < 4; ++quarter) {
-            const double x = inner.left() + inner.width() * quarter / 4;
-            painter.drawLine(QPointF(x, inner.top()), QPointF(x, inner.bottom()));
-        }
         // The tallest bar between pure black and pure white sets the scale,
         // so a clipping spike does not flatten the rest; spikes are cut off.
         int peak = 1;
-        for (const auto &bins : m_bins)
-            for (int i = 1; i < bins.size() - 1; ++i)
-                peak = qMax(peak, bins.at(i));
-        const QColor colours[3] = {QColor(235, 64, 64, 210), QColor(64, 205, 90, 210), QColor(70, 120, 250, 210)};
-        painter.setCompositionMode(QPainter::CompositionMode_Plus);
-        painter.setPen(Qt::NoPen);
-        for (int channel = 0; channel < 3; ++channel) {
-            const auto &bins = m_bins[channel];
-            if (bins.isEmpty())
-                continue;
+        for (int i = 1; i < m_bins.size() - 1; ++i)
+            peak = qMax(peak, m_bins.at(i));
+        if (!m_bins.isEmpty()) {
             QPainterPath area;
             area.moveTo(inner.bottomLeft());
-            for (int i = 0; i < bins.size(); ++i) {
-                // A light smoothing over three levels, as the editors show.
-                const double value = (bins.value(i - 1, bins.at(i)) + 2.0 * bins.at(i) + bins.value(i + 1, bins.at(i))) / 4;
-                const double x = inner.left() + inner.width() * i / (bins.size() - 1);
+            for (int i = 0; i < m_bins.size(); ++i) {
+                // A light smoothing over three levels.
+                const double value = (m_bins.value(i - 1, m_bins.at(i)) + 2.0 * m_bins.at(i) + m_bins.value(i + 1, m_bins.at(i))) / 4;
+                const double x = inner.left() + inner.width() * i / (m_bins.size() - 1);
                 area.lineTo(x, inner.bottom() - inner.height() * qMin(1.0, value / peak));
             }
             area.lineTo(inner.bottomRight());
             area.closeSubpath();
-            painter.setBrush(colours[channel]);
+            QColor fill = palette().color(QPalette::WindowText);
+            fill.setAlpha(110);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(fill);
             painter.drawPath(area);
         }
-        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
         // The handles: triangles pointing up at the histogram.
         const QRectF t = track();
         QColor line = palette().color(QPalette::WindowText);
@@ -235,7 +222,7 @@ protected:
     }
 
 private:
-    QVector<int> m_bins[3];
+    QVector<int> m_bins;
     PaneroTone m_tone;
     int m_drag = None;
 };

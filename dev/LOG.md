@@ -391,3 +391,19 @@ build) are in `dev/archive/LOG-history.md`.
   `v0.3.0-dev.5` like 0.2.0 (D-040): branch `release/0.3.0`, version,
   one What's New section, metainfo, changelog, final notes from the
   draft, tag `v0.3.0`, package, test-deb; local only.
+
+## 2026-12-03 — V5.2: the owner's 0.3.0~dev.5 findings, merge into main (Claude Opus)
+
+- Owner results from db doc `decisions/viewer-v5-1-candidate` recorded
+  as D-043: H1 (RGB histogram) removed, D3 = d, V2 = a with "fix, approve
+  without my test, merge the image viewer into main, then give me a test
+  build before releasing".
+- Histogram: one brightness curve (256 levels of `qGray`, theme
+  colours), the D-042 scale and smoothing kept. Checked on edit
+  screenshots in both themes.
+- New `dev/IMPROVEMENTS.md`: histogram, tests waiting for large and RAW
+  photos, print sizes idea, Clarity/Dehaze (not wanted now).
+- Version `0.3.0~dev.6` (What's New, metainfo, changelog); release note
+  draft no longer mentions the RGB histogram.
+- Tests: unit 21/21 suites (`ctest -E appstream`), editor window test
+  11/11.

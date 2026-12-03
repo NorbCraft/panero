@@ -4,6 +4,10 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.3.0-dev.6
+
+- The histogram shows one brightness curve again.
+
 ## 0.3.0-dev.5
 
 - **Noise Reduction** and **Colour Noise** under Sharpen.

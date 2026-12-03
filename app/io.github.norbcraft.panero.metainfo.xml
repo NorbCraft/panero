@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.0~dev.6" date="2026-12-03" type="development">
+      <description>
+        <p>The histogram shows one brightness curve again. The 0.3.0 candidate.</p>
+      </description>
+    </release>
     <release version="0.3.0~dev.5" date="2026-12-02" type="development">
       <description>
         <p>Noise reduction, zoom while editing, an RGB histogram, safer scrolling in the editor panel and saving photos up to 256 megapixels.</p>

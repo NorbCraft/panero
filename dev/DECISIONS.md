@@ -51,7 +51,8 @@ when a new decision supersedes an older one.
 | D-039 | V3.1 test results: double-click back to Panero, saved copies in the strip, full screen strip and bar, test-build tags | active; R8 copies in other folders superseded by D-040 |
 | D-040 | 0.3.0~dev.2 test: editor layout B, 0.2.0 made, crop tool, Advanced GPS and file date, version order | active; Compare click-to-keep superseded by D-041 |
 | D-041 | 0.3.0~dev.3 test: histogram handles, Auto Light/Colour, Sharpen, fast straightening, rotation keeps the date, viewer icon | active; viewer icon colours superseded by D-042 |
-| D-042 | 0.3.0~dev.4 test: RGB histogram, zoom in Edit, wheel rules, noise reduction, saves above 64 MP, finish 0.3.0 | active |
+| D-042 | 0.3.0~dev.4 test: RGB histogram, zoom in Edit, wheel rules, noise reduction, saves above 64 MP, finish 0.3.0 | active; RGB histogram superseded by D-043 |
+| D-043 | 0.3.0~dev.5 test: brightness histogram, no more detail tools, merge into main, 0.3.0 after one more owner test | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1062,3 +1063,28 @@ and T12 still wait for sample files. Built into `0.3.0~dev.5`:
   for the process. Next is V6 (release preparation); the next page asks
   whether 0.3.0 is made from `0.3.0~dev.5`.
 
+## D-043 — 0.3.0~dev.5 test results; merge into main (2026-12-03, owner)
+
+The owner tested `0.3.0~dev.5` (page
+https://claude.ai/artifact/Ri1aNjNo5StoujNtCjftL9, db doc
+`decisions/viewer-v5-1-candidate`). C6, I1, Z1–Z3, W1, N2 and N3 work;
+T12 (large camera photos) and T4 (own RAW photo) were not tried.
+
+- **H1, histogram:** "remove the RGB and put a note for future
+  implementation to improve the histogram; from now we close it and
+  leave it without the RGB". The histogram is one brightness curve again
+  (256 levels, theme colours); the spike-proof scale and light smoothing
+  from D-042 stay. A better histogram is on the improvements list
+  (`dev/IMPROVEMENTS.md`). Supersedes the RGB part of D-042 H1.
+- **D3 = d:** no more detail tools for now (no Clarity or Dehaze).
+- **V2 = a, with the owner's note:** make the small fix, approve it
+  without another owner test of the fix, then merge the image viewer
+  work (`feature/viewer-redesign`, 0.2.0 and the 0.3.0 editor) into
+  `main`, and give the owner a test build from `main` before 0.3.0 is
+  released. So: `0.3.0~dev.6` from `main`; after the owner's test, 0.3.0
+  is made from it like 0.2.0 (D-040). Still local (D-038); the merge is
+  local until the owner pushes.
+- **Improvements list** (owner note): `dev/IMPROVEMENTS.md` collects
+  what to improve later and new ideas: the histogram, the tests waiting
+  for large and RAW photos, and preparing a photo for print at different
+  sizes.
