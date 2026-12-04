@@ -5,6 +5,7 @@
 */
 
 #include "panerojobwindow.h"
+#include "paneroactivity.h"
 #include "paneroactivitywindow.h"
 #include "krjob.h"
 #include "../icon.h"
@@ -395,29 +396,49 @@ void PaneroJobWindow::notify(const QString &title, const QString &text, bool fai
 
 // ---------------------------------------------------------------------------
 
-PaneroJobsAction::PaneroJobsAction(QMenu *menu, QObject *parent)
-    : QWidgetAction(parent), m_menu(menu)
+PaneroJobsAction::PaneroJobsAction(QObject *parent)
+    : QWidgetAction(parent)
 {
-    setText(i18n("Jobs"));
-    setToolTip(i18n("File operations"));
-    setMenu(menu);
+    setText(i18n("Activity"));
+    setToolTip(i18n("Activity"));
     setProgress(0, 0);
+    // cloud transfers and problems show on the button too (D-048 A1)
+    connect(PaneroActivity::self(), &PaneroActivity::changed, this, [this]() {
+        int cloud = 0;
+        for (const PaneroActivityTransfer &t : PaneroActivity::self()->transfers()) {
+            if (t.source != QLatin1String("files"))
+                ++cloud;
+        }
+        const PaneroActivitySource all = PaneroActivity::self()->overall();
+        const bool attention = all.state == PaneroActivitySource::Error;
+        const QString text = attention ? all.detail : QString();
+        if (cloud == m_cloud && attention == m_attention && text == m_attentionText)
+            return;
+        m_cloud = cloud;
+        m_attention = attention;
+        m_attentionText = text;
+        updateLook();
+    });
+    // from a menu or a shortcut: the flyout under the toolbar button
+    connect(this, &QAction::triggered, this, [this]() {
+        if (!PaneroActivityView::isFlyoutVisible())
+            popup();
+    });
 }
 
 void PaneroJobsAction::popup()
 {
-    if (m_menu->isVisible())
-        return;
     for (QWidget *widget : createdWidgets()) {
         auto *button = qobject_cast<QToolButton *>(widget);
         if (button && button->isVisible()) {
-            button->showMenu();
+            PaneroActivityView::showFlyout(button);
             return;
         }
     }
+    PaneroActivityView::showFlyout(nullptr);
 }
 
-QIcon PaneroJobsAction::ringIcon(int percent, int jobs)
+QIcon PaneroJobsAction::ringIcon(int percent, int jobs, int cloud, bool attention)
 {
     const QIcon base = Icon(QStringLiteral("edit-copy"));
     const QPalette palette = QApplication::palette();
@@ -442,11 +463,23 @@ QIcon PaneroJobsAction::ringIcon(int percent, int jobs)
                 // at least a sliver, so a starting job is visible
                 const int span = -qMax(8, qBound(0, percent, 100) * 360 / 100) * 16;
                 p.drawArc(ring, 90 * 16, span);
+            } else if (cloud > 0) {
+                // cloud transfers only: a quarter in the accent colour (no overall percentage)
+                QPen arc(palette.color(QPalette::Highlight), pen);
+                arc.setCapStyle(Qt::RoundCap);
+                p.setPen(arc);
+                p.drawArc(ring, 90 * 16, -90 * 16);
             }
             const int inner = int(size - 4 * pen);
             if (inner >= 8) {
                 const QRect r((size - inner) / 2, (size - inner) / 2, inner, inner);
                 base.paint(&p, r);
+            }
+            if (attention) {
+                const qreal dot = qMax<qreal>(5.0, size * 0.34);
+                p.setPen(QPen(palette.color(QPalette::Window), qMax<qreal>(1.0, size / 16.0)));
+                p.setBrush(QColor(0xc4, 0x2b, 0x1c));
+                p.drawEllipse(QRectF(size - dot, 0, dot, dot).adjusted(0.5, 0.5, -0.5, -0.5));
             }
             p.end();
             icon.addPixmap(pixmap);
@@ -461,10 +494,22 @@ void PaneroJobsAction::setProgress(int percent, int jobs)
         return;
     m_percent = percent;
     m_jobs = jobs;
-    const QIcon icon = ringIcon(percent, jobs);
+    updateLook();
+}
+
+void PaneroJobsAction::updateLook()
+{
+    const int percent = m_percent, jobs = m_jobs;
+    const QIcon icon = ringIcon(percent, jobs, m_cloud, m_attention);
     setIcon(icon);
-    const QString tip = jobs == 0 ? i18n("Show transfer activity")
-                                  : i18np("1 file operation running - %2 %", "%1 file operations running - %2 %", jobs, percent);
+    QStringList lines;
+    if (jobs > 0)
+        lines << i18np("1 file operation running - %2 %", "%1 file operations running - %2 %", jobs, percent);
+    if (m_cloud > 0)
+        lines << i18np("1 cloud transfer running", "%1 cloud transfers running", m_cloud);
+    if (m_attention)
+        lines << i18nc("cloud drives that report a problem", "Needs attention: %1", m_attentionText);
+    const QString tip = lines.isEmpty() ? i18n("Activity: file operations and cloud transfers") : lines.join(QLatin1Char('\n'));
     setToolTip(tip);
     for (QWidget *w : createdWidgets()) {
         if (auto *button = qobject_cast<QToolButton *>(w)) {
@@ -483,14 +528,7 @@ QWidget *PaneroJobsAction::createWidget(QWidget *parent)
     button->setObjectName(QStringLiteral("panero_jobs_button"));
     button->setAutoRaise(true);
     button->setFocusPolicy(Qt::NoFocus);
-    button->setPopupMode(QToolButton::InstantPopup);
-    if (PaneroActivityView::design().isEmpty()) {
-        button->setMenu(m_menu);
-    } else {
-        // B5 Activity prototypes (D-047): PANERO_ACTIVITY=a|b opens the new design instead
-        button->setPopupMode(QToolButton::DelayedPopup);
-        connect(button, &QToolButton::clicked, button, [button]() { PaneroActivityView::showPrototype(button, button->window()); });
-    }
+    connect(button, &QToolButton::clicked, button, [button]() { PaneroActivityView::toggleFlyout(button); });
     button->setIcon(icon());
     button->setToolTip(toolTip());
     button->setText(text());

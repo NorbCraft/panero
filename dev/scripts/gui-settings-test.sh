@@ -120,7 +120,7 @@ shot 20-settings-appearance
 if [ -n "$SET" ]; then
   xdotool windowfocus --sync "$SET" 2>/dev/null
   eval "$(xdotool getwindowgeometry --shell "$SET" | sed 's/^/S_/')"
-  # the page tree: Appearance, Panels, Mouse & Keys, Drives & Cloud, Advanced (~20 px rows from the top)
+  # the page tree: Appearance, Panels, Mouse & Keys, Drives & Cloud, Desktop Integration, Advanced (~20 px rows)
   xdotool mousemove $((S_X+60)) $((S_Y+28+1*20)) click 1; sleep 1; shot 20b-settings-panels
   xdotool mousemove $((S_X+60)) $((S_Y+28+2*20)) click 1; sleep 1; shot 20c-settings-mouse
   xdotool mousemove $((S_X+60)) $((S_Y+28+3*20)) click 1; sleep 1
@@ -132,8 +132,25 @@ if [ -n "$SET" ]; then
   # drive buttons are on by default (D-046): the click switches them off
   check "Settings > Drives & Cloud: drive buttons switched off and applied" \
     test "$(rcvalue 'Panero Appearance' 'Show Drive Buttons')" = false
-  xdotool mousemove $((S_X+60)) $((S_Y+28+4*20)) click 1; sleep 1; shot 24-settings-advanced
-  xdotool mousemove $((S_X+70)) $((S_Y+28+7*20)) click 1; sleep 1; shot 25-settings-advanced-colors
+  # Desktop Integration (D-048 F1): Panero as the default file manager, on and off again
+  MIMEAPPS="$DEVHOME/config/mimeapps.list"
+  FM1="$DEVHOME/data/dbus-1/services/org.freedesktop.FileManager1.service"
+  printf '[Default Applications]\ntext/plain=org.gnome.TextEditor.desktop\n' > "$MIMEAPPS"
+  xdotool mousemove $((S_X+60)) $((S_Y+28+4*20)) click 1; sleep 1; shot 23b-settings-desktop
+  xdotool mousemove $((S_X+340)) $((S_Y+102)) click 1; sleep 0.8   # "Open folders from other applications in Panero"
+  xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23c-settings-desktop-on
+  check "Desktop Integration: Panero opens folders (mimeapps.list)" \
+    grep -qx 'inode/directory=io.github.norbcraft.panero.desktop' "$MIMEAPPS"
+  check "Desktop Integration: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
+  check "Desktop Integration: the activation file is written" bash -c "head -1 '$FM1' | grep -q '^# Written by Panero'"
+  check "Desktop Integration: the switch is stored" test "$(rcvalue 'Panero Integration' 'Default File Manager')" = true
+  xdotool mousemove $((S_X+340)) $((S_Y+102)) click 1; sleep 0.8
+  xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2
+  check "Desktop Integration off: the folder entries are removed again" bash -c "! grep -q 'inode/directory' '$MIMEAPPS'"
+  check "Desktop Integration off: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
+  check "Desktop Integration off: the activation file is removed" test ! -e "$FM1"
+  xdotool mousemove $((S_X+60)) $((S_Y+28+5*20)) click 1; sleep 1; shot 24-settings-advanced
+  xdotool mousemove $((S_X+70)) $((S_Y+28+8*20)) click 1; sleep 1; shot 25-settings-advanced-colors
   key Escape; sleep 1
 fi
 check "the Settings window closes" test -z "$(win '^Settings')"

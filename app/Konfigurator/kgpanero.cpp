@@ -5,6 +5,10 @@
 */
 
 #include "kgpanero.h"
+#include <KWidgetsAddons/KMessageBox>
+#ifndef Q_OS_WIN
+#include "../panerodefaultfilemanager.h"
+#endif
 
 #include "../Dialogs/panerosettings.h"
 #include "../Panel/paneroappearance.h"
@@ -561,6 +565,52 @@ void KgPaneroDrives::defaults()
     m_driveText->setCurrentIndex(m_driveText->findData(QStringLiteral("beside")));
     m_showCloud->setChecked(PANERO_CLOUD_DEFAULT);
 }
+
+// ============================================================== Desktop integration (Linux)
+
+#ifndef Q_OS_WIN
+KgPaneroDesktop::KgPaneroDesktop(bool first, QWidget *parent)
+    : KgPaneroPage(first, parent)
+{
+    QFormLayout *form;
+    QGroupBox *box = addGroup(i18n("Default file manager"), &form);
+    m_defaultFileManager = new QCheckBox(i18n("Open folders from other applications in Panero"), box);
+    m_defaultFileManager->setObjectName(QStringLiteral("paneroDefaultFileManager"));
+    form->addRow(QString(), m_defaultFileManager);
+    const QString other = PaneroDefaultFileManager::otherFileManagerName();
+    form->addRow(QString(),
+                 addNote(i18n("“Show in folder” in a browser or a mail program, and folders opened from the desktop or "
+                              "another application, open in a Panero tab.")
+                             + QStringLiteral("<br>")
+                             + (other.isEmpty() ? i18n("Turn it off to give them back to the desktop's file manager.")
+                                                : i18n("Turn it off to give them back to %1.", other.toHtmlEscaped())),
+                         box));
+    finishSetup();
+}
+
+void KgPaneroDesktop::load()
+{
+    m_defaultFileManager->setChecked(PaneroDefaultFileManager::isEnabled());
+}
+
+bool KgPaneroDesktop::save()
+{
+    const bool on = m_defaultFileManager->isChecked();
+    if (on == PaneroDefaultFileManager::isEnabled())
+        return false;
+    const QString error = PaneroDefaultFileManager::setEnabled(on);
+    if (!error.isEmpty()) {
+        KMessageBox::error(this, error, i18n("Default File Manager"));
+        m_defaultFileManager->setChecked(PaneroDefaultFileManager::isEnabled());
+    }
+    return false;
+}
+
+void KgPaneroDesktop::defaults()
+{
+    m_defaultFileManager->setChecked(false);
+}
+#endif
 
 // ============================================================== Windows integration
 

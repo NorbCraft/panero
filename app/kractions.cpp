@@ -44,6 +44,7 @@
 #include "GUI/krremoteencodingmenu.h"
 #include "JobMan/jobman.h"
 #include "JobMan/paneroundo.h"
+#include "JobMan/paneroactivity.h"
 #include "MountMan/kmountman.h"
 #include "Panel/PanelView/krviewfactory.h"
 #include "UserAction/useraction.h"
@@ -374,12 +375,35 @@ void KrActions::setupActions(Krusader *krusaderApp)
     actJobUndo = krJobMan->undoAction();
     krusaderApp->actionCollection()->addAction("job undo", actJobUndo);
     krusaderApp->actionCollection()->setDefaultShortcut(actJobUndo, Qt::CTRL + Qt::Key_Z);
-    // Panero (D-022): the jobs button with its progress ring (main toolbar, shown while jobs run)
+    // Panero (D-022, D-048): the Activity button with its progress ring (main toolbar)
     krusaderApp->actionCollection()->addAction("panero jobs", krJobMan->jobsAction());
+    // Show in the Activity: the item in the active panel (its folder opened, the item current)
+    PaneroActivity::self()->setShowHandler([](const QUrl &url) {
+        if (!MAIN_VIEW || !ACTIVE_PANEL || !url.isValid())
+            return;
+        if (QWidget *window = MAIN_VIEW->window()) {
+            window->show();
+            window->raise();
+            window->activateWindow();
+        }
+        const QString path = url.path();
+        if (path.isEmpty() || path == QLatin1String("/")) {
+            ACTIVE_FUNC->openUrl(url);
+            return;
+        }
+        ACTIVE_FUNC->openUrl(url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash), url.adjusted(QUrl::StripTrailingSlash).fileName());
+    });
 #ifndef Q_OS_WIN
-    PaneroCloudTransfers::addToJobsMenu(krJobMan->jobsAction()->menu(), krJobMan->activityFilter(),
-        krJobMan->activityAnchor(), krJobMan->activityRecentMenu(),
-        [](int count) { krJobMan->setCloudActivityCount(count); });
+    // the cloud drives in the Activity: status, uploads, downloads, offline copies
+    PaneroCloudTransfers::Sink sink;
+    sink.setSource = [](const PaneroActivitySource &source) { PaneroActivity::self()->setCloudSource(source); };
+    sink.removeSource = [](const QString &id) { PaneroActivity::self()->removeCloudSource(id); };
+    sink.setTransfers = [](const QString &id, const QList<PaneroActivityTransfer> &list) {
+        PaneroActivity::self()->setCloudTransfers(id, list);
+    };
+    sink.record = [](const PaneroActivityEntry &entry) { PaneroActivity::self()->record(entry); };
+    sink.watched = []() { return PaneroActivity::self()->isWatched(); };
+    PaneroCloudTransfers::start(sink);
 #endif
     // after an undo the panels show the result also where no folder watcher runs (cloud folders)
     QObject::connect(PaneroUndo::self(), &PaneroUndo::undone, krusaderApp, []() {

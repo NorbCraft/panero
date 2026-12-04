@@ -7,6 +7,7 @@ Type=Application
 X-DocPath=panero/index.html
 Keywords=file manager;twin panel;commander;krusader;total commander;
 Categories=Utility;FileTools;FileManager;Qt;KDE;
+MimeType=inode/directory;
 StartupWMClass=panero
 Comment=Twin-Panel File Manager
 Comment[ar]=مدير ملفات ذو لوحتين

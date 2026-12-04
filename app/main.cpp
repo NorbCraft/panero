@@ -56,6 +56,9 @@
 #include "panelmanager.h"
 #include "paneroimport.h"
 #include "paneroimageviewerservice.h"
+#ifndef Q_OS_WIN
+#include "panerodefaultfilemanager.h"
+#endif
 #include "panerotoolbar.h"
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE)
 #include "Cloud/panerocloud.h"
@@ -467,8 +470,12 @@ int main(int argc, char *argv[])
                     Krusader::AppName = appName;
                     manager = new Krusader(parser);
                     app.setQuitOnLastWindowClosed(true);
-                    if (haveDBus)
+                    if (haveDBus) {
                         registerFileManagerObjects(dbus, appName, manager);
+#ifndef Q_OS_WIN
+                        PaneroDefaultFileManager::startService();
+#endif
+                    }
 #ifndef Q_OS_WIN
                     PaneroCloud::instance()->setPlacesEnabled(true);
 #endif
@@ -514,6 +521,17 @@ int main(int argc, char *argv[])
             return 0;
         }
     }
+
+#ifndef Q_OS_WIN
+    // Panero as the default file manager (D-048 F1): a folder from another application
+    // opens in the running window, in a tab
+    if (haveDBus && !url.isEmpty() && !parser.isSet("left") && !parser.isSet("right")
+        && PaneroDefaultFileManager::openInRunning(url, launchToken)) {
+        if (launchToken.isEmpty())
+            KStartupInfo::appStarted();
+        return 0;
+    }
+#endif
 
     // Panero: a profile without Panero settings yet gets the first-start assistant, not What's New
     bool newProfile = PaneroHelp::isNewProfile();
@@ -563,6 +581,9 @@ int main(int argc, char *argv[])
         registerFileManagerObjects(dbus, appName, krusader);
         if (!dbus.registerObject(QLatin1String(imageViewerObject), &imageViewer, QDBusConnection::ExportScriptableSlots))
             qWarning() << "Could not register the Panero image viewer" << dbus.lastError();
+#ifndef Q_OS_WIN
+        PaneroDefaultFileManager::startService();
+#endif
     }
     QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app, &revealViewedPhoto);
 
@@ -589,13 +610,18 @@ int main(int argc, char *argv[])
         });
     }
 
-    // developer aid for the B5 mockups: PANERO_DEV_ACTIVITY=9000 opens the Activity
-    // prototype (PANERO_ACTIVITY=a|b) after the given delay
+    // developer aid (screenshots, window tests): PANERO_DEV_ACTIVITY=9000 opens the
+    // Activity flyout after the given delay; with PANERO_DEV_ACTIVITY_VIEW=window the
+    // Activity window instead
     const int devActivity = qEnvironmentVariableIntValue("PANERO_DEV_ACTIVITY");
     if (devActivity > 0) {
         QTimer::singleShot(devActivity, krusader, [krusader]() {
+            if (qEnvironmentVariable("PANERO_DEV_ACTIVITY_VIEW") == QLatin1String("window")) {
+                PaneroActivityView::showWindow(krusader);
+                return;
+            }
             auto *button = krusader->findChild<QWidget *>(QStringLiteral("panero_jobs_button"));
-            PaneroActivityView::showPrototype(button, krusader);
+            PaneroActivityView::showFlyout(button && button->isVisible() ? button : nullptr);
         });
     }
 

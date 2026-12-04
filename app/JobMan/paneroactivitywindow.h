@@ -7,89 +7,93 @@
 #ifndef PANEROACTIVITYWINDOW_H
 #define PANEROACTIVITYWINDOW_H
 
-#include <QDateTime>
-#include <QFrame>
-#include <QIcon>
-#include <QList>
-#include <QString>
+#include "paneroactivity.h"
 
+#include <QFrame>
+#include <QHash>
+#include <QPointer>
+
+class QAction;
 class QButtonGroup;
+class QHBoxLayout;
 class QLabel;
+class QLineEdit;
 class QListWidget;
+class QPushButton;
+class QScrollArea;
+class QToolButton;
 class QTreeWidget;
 class QVBoxLayout;
-
-/// One finished operation in the Activity history (D-046 C1/D1).
-struct PaneroActivityEntry {
-    enum Action { Trashed, Deleted, Copied, Moved, Renamed, Extracted, Downloaded, Uploaded };
-    Action action = Copied;
-    QString name;    ///< the item ("IMG_2041.jpg", "3 items")
-    QString where;   ///< the folder or drive it happened in, as the user knows it
-    QString source;  ///< "files", or a cloud drive's id
-    QDateTime when;
-    QString undo;    ///< the button: "Undo", "Show" or empty
-    bool folder = false;
-};
-
-/// One running transfer (copy, move, cloud upload or download).
-struct PaneroActivityTransfer {
-    QString name;
-    QString source; ///< "files", or a cloud drive's id
-    QString detail; ///< "to Projects", "to OneDrive"
-    bool upload = false;
-    qint64 done = 0;
-    qint64 total = 0;
-};
-
-/// A place that has a status: Files, or one connected cloud drive.
-struct PaneroActivitySource {
-    enum State { UpToDate, Syncing, Paused, Offline, Error };
-    QString id;      ///< "files", or the cloud drive's id
-    QString label;   ///< "Files", "OneDrive", "Google Drive"
-    QIcon icon;
-    State state = UpToDate;
-    QString status;  ///< "Up to date", "Syncing 3 files"
-    QString detail;  ///< "Last synced 14:02", "2 operations running"
-};
-
-/// What the Activity shows: sources, transfers and the history.
-struct PaneroActivityData {
-    QList<PaneroActivitySource> sources;
-    QList<PaneroActivityTransfer> transfers;
-    QList<PaneroActivityEntry> history;
-    /// Sample data for the B5 prototypes (no real history is recorded yet).
-    static PaneroActivityData sample();
-};
+class PaneroActivityTransferRow;
 
 /**
- * B5 Activity prototypes (D-046 C1/D1, D-047). Design "a": a flyout under the
- * toolbar's Activity button (as OneDrive's on Windows); design "b": a window with
- * the sources on the left, status, queue and history on the right.
+ * The Activity (D-046 C1/D1, D-048 A1 = both): a flyout under the toolbar's
+ * Activity button, as OneDrive's on Windows, with tabs All · Files · one per
+ * cloud drive, the status, what is running and the latest history; and a window
+ * ("Open in a Window") with the places on the left and the whole history, with
+ * search. Both show PaneroActivity and follow it while open.
  */
 class PaneroActivityView : public QFrame
 {
     Q_OBJECT
 public:
-    PaneroActivityView(const QString &design, const PaneroActivityData &data, QWidget *parent);
-    /// The design chosen by PANERO_ACTIVITY ("a" or "b"); empty: the jobs menu as before.
-    static QString design();
-    /// Shows the prototype for @p anchor (the toolbar button) or centred on @p window.
-    static void showPrototype(QWidget *anchor, QWidget *window);
+    enum Design { Flyout, Window };
+
+    /// Opens the flyout under @p anchor (the toolbar button), or closes it when open.
+    static void toggleFlyout(QWidget *anchor);
+    /// Opens the flyout (a copy or move started); nothing when it is open.
+    static void showFlyout(QWidget *anchor);
+    static bool isFlyoutVisible();
+    /// Opens (or raises) the window, showing @p source ("" = all).
+    static void showWindow(QWidget *parent, const QString &source = QString());
+    /// The job manager's actions offered in the views: Undo, "Run Copy and Move One at
+    /// a Time" and Pause All / Resume All.
+    static void setJobActions(QAction *undo, QAction *queueMode, QAction *pauseAll);
+
+protected:
+    void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+    bool event(QEvent *event) override;
 
 private:
+    PaneroActivityView(Design design, QWidget *parent);
     void buildFlyout();
     void buildWindow();
-    void showSource(const QString &id);
-    QWidget *statusCard(const PaneroActivitySource &source, bool large);
-    QWidget *transferRow(const PaneroActivityTransfer &transfer);
+    void refresh();
+    void selectSource(const QString &id);
+    void rebuildPlaces(const QList<PaneroActivitySource> &sources);
+    void updateStatus(const PaneroActivitySource &source);
+    void updateTransfers(const QList<PaneroActivityTransfer> &transfers);
+    void rebuildHistory();
     QWidget *historyRow(const PaneroActivityEntry &entry);
-    QList<PaneroActivitySource> visibleSources(const QString &id) const;
+    void trace();
 
-    QString m_design;
-    PaneroActivityData m_data;
-    QVBoxLayout *m_content = nullptr; ///< the part that changes with the tab or source
+    Design m_design;
+    QString m_source;          ///< the shown tab or place; "" = all
+    QStringList m_placeIds;    ///< the tabs / places as built
+    QStringList m_placeLabels;
+    int m_shownRevision = -1;
+    QString m_shownFilter;
+    QString m_traced; ///< the last trace line (PANERO_UI_TRACE)
+
+    QHBoxLayout *m_tabsRow = nullptr;
     QButtonGroup *m_tabs = nullptr;
-    QListWidget *m_sourceList = nullptr;
+    QListWidget *m_places = nullptr;
+    QLabel *m_statusIcon = nullptr;
+    QLabel *m_statusTitle = nullptr;
+    QLabel *m_statusDetail = nullptr;
+    QPushButton *m_openFolder = nullptr;
+    QLabel *m_runningTitle = nullptr;
+    QVBoxLayout *m_running = nullptr;
+    QHash<QString, PaneroActivityTransferRow *> m_rows;
+    QVBoxLayout *m_historyBox = nullptr; ///< flyout
+    QTreeWidget *m_historyTree = nullptr; ///< window
+    QLineEdit *m_search = nullptr;
+    QLabel *m_empty = nullptr;
+    QPushButton *m_undo = nullptr;
+    QPushButton *m_show = nullptr;
+    QToolButton *m_pauseAll = nullptr;
 };
 
 #endif // PANEROACTIVITYWINDOW_H

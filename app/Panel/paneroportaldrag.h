@@ -60,7 +60,7 @@ private:
 
 namespace PaneroPortalDrag
 {
-inline const char *const MimeType = "application/vnd.portal.filetransfer";
+static const char *const MimeType = "application/vnd.portal.filetransfer";
 
 /// Drag or clipboard data for @p urls (see PaneroPortalMimeData).
 QMimeData *createMimeData(const QList<QUrl> &urls);

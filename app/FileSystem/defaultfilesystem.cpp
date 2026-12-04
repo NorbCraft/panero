@@ -48,6 +48,7 @@
 #include "../krglobal.h"
 #include "../krservices.h"
 #include "../JobMan/krjob.h"
+#include "../JobMan/paneroactivity.h"
 
 /// A cloud/network folder as read in a worker thread (Panero, D-018)
 struct SlowListing {
@@ -287,8 +288,15 @@ void DefaultFileSystem::rename(const QString &oldName, const QString &newName)
 {
     const QUrl oldUrl = getUrl(oldName);
     const QUrl newUrl = getUrl(newName);
+    FileItem *item = getFileItem(oldName);
+    const bool folder = item && item->isDir();
     KIO::Job *job = KIO::moveAs(oldUrl, newUrl, KIO::HideProgressInfo);
     connectJobToDestination(job, currentDirectory());
+    // the Activity's history (D-048 A1)
+    connect(job, &KJob::result, this, [oldUrl, newUrl, folder](KJob *done) {
+        if (!done->error())
+            PaneroActivity::self()->recordRename(oldUrl, newUrl, folder);
+    });
 
     KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Rename, {oldUrl}, newUrl, job);
 }

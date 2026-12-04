@@ -3,9 +3,10 @@
 #
 # GUI test for D-022 file operation features (preview 13): marks cleared after F5,
 # Undo (Ctrl+Z) of trash, move, rename and new folder, folder size on Space, the
-# progress window of a long copy, "Keep in Background", the jobs button and its
-# menu, reopening the window from the menu and the notice when a background job
-# ends (a fake notification server on the private D-Bus session logs it).
+# progress window of a long copy, "Keep in Background", the Activity button and
+# its flyout (D-048 A1), reopening the window from the flyout, the history and the
+# notice when a background job ends (a fake notification server on the private
+# D-Bus session logs it).
 # Runs the staged build under Xvfb with an isolated profile on disposable files.
 # XDG_RUNTIME_DIR is a short folder in /tmp: KIO's worker sockets live there and a
 # deep worktree path exceeds the 108-byte socket path limit.
@@ -121,14 +122,16 @@ k space; sleep 0.5   # unmark again
 N="${PANERO_JOBS_TEST_FILES:-40000}"
 k Home; k Down   # many
 dlg F5; xdotool key Return; sleep 0.4
-check "Jobs opened for the new copy" grep -Eq 'ui: jobs recent=[0-9]+ active=1' "$DEVHOME/jobs-run.log"
+check "Activity flyout opened for the new copy" grep -Eq 'ui: activity design=flyout source=all running=1 ' "$DEVHOME/jobs-run.log"
 check "copy starts without a separate progress window" bash -c "$(declare -f viewable); ! viewable 'Copying many'"
 shot auto-jobs-menu
-# Close the automatic popover, then open from the toolbar and request details.
+# Close the automatic flyout, then open it from the toolbar and request details
+# (a click on the running copy's row shows the progress window).
 xdotool key Escape
 BX=$((X + ${PANERO_JOBS_BUTTON_X:-1159}))
-xdotool mousemove "$BX" $((Y+27)) click 1; sleep .3
-xdotool mousemove $((BX-110)) $((Y+96)) click 1; sleep .3
+DX=$((BX-250)); DY=$((Y+242))
+xdotool mousemove "$BX" $((Y+27)) click 1; sleep .5
+xdotool mousemove "$DX" "$DY" click 1; sleep .3
 "$ROOT/dev/scripts/xfocus-top.sh" "Copying many"; xdotool key alt+p; sleep 1.5
 check "progress window shown on demand for a long copy" viewable "Copying many"
 shot progress-window-paused
@@ -140,9 +143,9 @@ convert "$SHOTS/jobs-button.png" -crop 460x60+$((X+900))+$((Y)) "$SHOTS/jobs-but
 # the jobs button: left of Quick Settings and the application menu
 xdotool mousemove "$BX" $((Y+27)) click 1; sleep 1.2
 shot jobs-menu
-# first entry: the job's description label (a click shows the window)
-xdotool mousemove $((BX-110)) $((Y+96)) click 1; sleep 1.5
-check "jobs menu entry reopened the progress window" viewable "Copying many"
+# the copy's row shows the window again
+xdotool mousemove "$DX" "$DY" click 1; sleep 1.5
+check "Activity row reopened the progress window" viewable "Copying many"
 shot progress-window-reopened
 "$ROOT/dev/scripts/xfocus-top.sh" "Copying many"; xdotool key alt+r; sleep 0.5; k Escape; sleep 0.5
 for i in $(seq 1 180); do [ "$(ls "$OPS/R/many" 2>/dev/null | wc -l)" -ge "$N" ] && break; sleep 1; done
@@ -152,8 +155,17 @@ check "notice when the background job ended" grep -q "File operation finished" "
 shot after-background-job
 xdotool mousemove "$BX" $((Y+27)) click 1
 sleep .5
-check "Jobs is reachable after completion and contains recent results" \
-  grep -Eq 'ui: jobs recent=[1-9][0-9]* active=0' "$DEVHOME/jobs-run.log"
+check "Activity is reachable after completion and shows the history" \
+  grep -Eq 'ui: activity design=flyout source=all running=0 files=[1-9]' "$DEVHOME/jobs-run.log"
+shot activity-history
+xdotool key Escape; sleep .3
+# the history is kept between sessions (and the copy is in it)
+for i in $(seq 1 6); do [ -s "$DEVHOME/data/panero/activity.json" ] && break; sleep 0.5; done
+check "history saved with the copy" python3 -I -c '
+import json, sys
+sys.exit(0 if any(e.get("action") == "copied" and e.get("name") == "many" for e in json.load(open(sys.argv[1]))) else 1)
+' "$DEVHOME/data/panero/activity.json"
+check "history file readable only by the user" test "$(stat -c %a "$DEVHOME/data/panero/activity.json")" = 600
 
 # Stop the app and its D-Bus session (by PID, children first); killing only
 # the dbus-run-session wrapper left its daemon and the notification helper running.

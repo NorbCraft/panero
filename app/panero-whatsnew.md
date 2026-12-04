@@ -4,6 +4,20 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.4.0-dev.4
+
+- **Activity** under the toolbar button: copies, moves and deletions, cloud
+  uploads and downloads, with a history you can search (“Open in a Window”).
+  Ctrl+Tab switches between All, Files and each cloud drive.
+- Panero can be your **default file manager** (Settings › Desktop
+  Integration): “Show in folder” in the browser or mail program opens a
+  Panero tab. Turn it off to give folders back to Files.
+- **Phones** open through the system first; Panero tries KDE's phone
+  service only when the system cannot open the phone.
+- Deleting on a **cloud drive** always asks first.
+- Folders that are **not empty** get one question, with Skip and Delete All.
+- **Dragging files** into Thunderbird, Firefox and other Flatpak apps works.
+
 ## 0.4.0-dev.3
 
 - The other panel's selection turns **gray**, as in other apps.

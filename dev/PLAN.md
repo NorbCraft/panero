@@ -19,9 +19,9 @@ development build) is in `dev/archive/PLAN-history.md`.
   public beta (D-045), not 0.3.1.
 - **Active branch:** `feature/public-beta` (from `main`, not pushed). Phase 21 is done.
 - **Active work:** Phase 22, the first public beta 0.4.0 (D-045), on
-  branch `feature/public-beta`. Stages A–C are done; the B5 look
-  prototypes are in test build `0.4.0~dev.3` and wait for the owner's
-  choice; then the chosen look and Activity, then the AppImage.
+  branch `feature/public-beta`. Stages A–C are done; B5 is built as the
+  owner chose (D-048) in test build `0.4.0~dev.4`; next Stage D, the
+  AppImage, then one owner page for both.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -238,9 +238,8 @@ Stage B — first start, defaults, wording, look (B06, B08–B14, B18–B21):
       bar "11 items (4 files, 7 folders) · 19.6 KiB · 2 marked, 57 B";
       `dev/STYLE.md`.
 - [x] B4 English interface for the beta; translations optional (B06).
-- [ ] B5 Look refresh: 2–3 real-build prototypes on an owner page, then
-      the chosen look (next session; also the menu icons of IC-3 and the
-      sidebar button of IC-4).
+- [x] B5 Look refresh: prototypes on an owner page (`0.4.0~dev.3`), the
+      owner's choices built in `0.4.0~dev.4` (D-048).
 
 Stage C — cloud and devices (D-045 owner notes):
 - [x] C1 Better cloud badge, also on thumbnails.
@@ -275,38 +274,23 @@ Stage C — cloud and devices (D-045 owner notes):
       `decisions/beta-b5-prototypes`); package `dist/panero_0.4.0~dev.3-1_amd64.deb`,
       tag `v0.4.0-dev.3`, test-deb 118/0/1. Waiting for the owner's choice
       (T1, D3, A1, F1, N1) and checks S1, W1, B1, P1, V2, D2.
-- [ ] After the choice: make the chosen top the default (drop the other
-      variants and the `paneroTop` style rules), build the chosen Activity
-      with real data (KIO jobs, PaneroUndo, viewer/Quick View downloads,
-      rclone rc `vfs/queue`, `core/stats`), retire the jobs menu, test build.
-- [~] B5 look prototypes (N1 = a: toolbar, path bars, small buttons),
-      with the delete questions in Panero's look and two designs of the
-      Activity window (C1), on one owner page; then the chosen look and
-      Activity. Brief for the next session:
-  - Real-build prototypes only (owner: no drawn mockups), switched by a
-    dev setting or `PANERO_DEV_STYLESHEET`, shot with
-    `dev/scripts/make-mockups.sh` or the review harness; light and dark.
-  - Top of the window: 2–3 options for the toolbar (grouping, sizes,
-    the framed sidebar button IC-4, labels or not), the path bar row
-    (the "System (/)" chip, the small buttons next to the path: sort,
-    history, new tab, pin) and the drive-button row (on by default now).
-  - Delete questions (D-046 D2/D3): one Panero dialog for Trash
-    (when asked), Delete Permanently and "no Trash here": line icon,
-    title, the files in a short list, the verb on the button. Movable:
-    GNOME attaches modal dialogs that have a parent (mutter
-    attach-modal-dialogs), and `PaneroDialogPlacement` gives every
-    parentless dialog the main window as parent; a transient but
-    non-modal window with its own input blocking avoids the attachment.
-    Check on the owner's Zorin desktop.
-  - Activity window (D-046 C1/D1): tabs All · Files · one per connected
-    cloud drive; history rows with what happened (deleted, trashed,
-    copied, moved, renamed, downloaded, uploaded; downloads by the viewer
-    and Quick View too), when and where, with Undo or Show; a status
-    line like OneDrive's on Windows (up to date, syncing n files,
-    paused, offline, error) and the upload/download queue from rclone's
-    remote control (`app/Cloud/panerocloudtransfers.*`,
-    `app/JobMan/panerojobwindow.*`, `paneroactivityrow.*`). Two designs.
-  - Still open from D-046 for after B5: a shorter user guide (H1).
+- [x] Owner's answers (D-048): keep the current top (icons only, text an
+      option, never mixed); the delete question stays and non-empty folders
+      get one question in the same design; Activity = flyout plus window
+      with real data; Panero as the default file manager (step 1) in the
+      beta; then the AppImage. Fixes: phones through gvfs first (KIO as the
+      fallback), cloud deletion always asks, drag & drop into Flatpak apps.
+- [x] Built (2026-12-04, `0.4.0~dev.4`): prototypes removed;
+      `PaneroActivity` (JobMan: file jobs, renames, history file) and
+      `PaneroActivityView` (flyout and window), cloud part in
+      `PaneroCloudTransfers` (rclone rc, through a `Sink`, so Cloud does not
+      link JobMan); the jobs menu is gone; Activity button shows cloud
+      transfers and problems; `PaneroDefaultFileManager` and Settings ›
+      Desktop Integration; `PaneroDeleteQuestion::askNonEmptyFolders`;
+      `PaneroPortalMimeData`. New window test `gui-filemanager-test.sh`.
+- [ ] Owner tests `0.4.0~dev.4` together with the AppImage (one page).
+- [ ] Still open from D-046: a shorter user guide (H1); the guide's pages
+      on the Activity and Desktop Integration.
 
 Stage D — AppImage (B03–B05): spike, KDE parts, integration, CI job,
 licence and source notes.

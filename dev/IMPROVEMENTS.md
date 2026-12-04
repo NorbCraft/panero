@@ -27,6 +27,16 @@ at the end of their section with the date and where they came from.
   file and translators, German first if the owner wishes; an accessibility
   round with a screen reader (Orca).
 
+- **Panero's own Open/Save dialog** (owner, 2026-12-04, D-048 F1 step 2):
+  after the beta. Other applications' file dialogs come from the desktop
+  portal (`org.freedesktop.impl.portal.FileChooser`); a Panero backend
+  would show its panels there. Step 1, Panero as the default file manager,
+  is in 0.4.0 (`app/panerodefaultfilemanager.*`).
+- **Toolbar with text** (2026-12-04, D-048 T1): with "Text Beside Icons"
+  every button shows its text (no mixing), so a 1260 px window hides the
+  last buttons (Activity, Quick Settings, the menu) in the overflow. Keep
+  those three in view, or shorten the texts.
+
 ## To test
 
 These wait for the owner's own files (PLAN, "Checks waiting for sample

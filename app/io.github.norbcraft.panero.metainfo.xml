@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0~dev.4" date="2026-12-04" type="development">
+      <description>
+        <p>The choices from the look test: the Activity under the toolbar button with the file operations, the cloud uploads and downloads and their history, also in a window; Panero as the default file manager (Settings, Desktop Integration); phones opened through the system first; deleting on a cloud drive always asks; one question for folders that are not empty; dragging files into mail and browser apps from Flatpak.</p>
+      </description>
+    </release>
     <release version="0.4.0~dev.3" date="2026-12-03" type="development">
       <description>
         <p>Fixes from the second beta test and look prototypes: the other panel's selection turns gray, a fourth way of working (one panel, commander), red marks without a check badge, phones by the name they give themselves, more cloud thumbnails in the photo strip, and a new movable question before deleting.</p>

@@ -13,7 +13,8 @@
 #     the files, F5 asks for a folder and copies there, the mode is remembered
 #  4. the Sort button in the thumbnail view sorts by size, descending
 #  5. Delete moves an image to the isolated Trash in both file views without a
-#     question (D-045 B15); Shift+Delete asks "Delete Permanently" and Esc keeps it
+#     question (D-045 B15); Shift+Delete asks "Delete Permanently" and Esc keeps it;
+#     non-empty folders: one more question with Skip and Delete All (D-048 D3)
 # Uses PANERO_UI_TRACE (the app prints what it shows) and screenshots
 # (build/panel-shots, light and dark). Uses the staged build (build/stage).
 #
@@ -233,6 +234,25 @@ run_theme() { # light|dark, full checks?
     k alt+d; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh"
     check "Shift+Del deletes after asking" test ! -e "$DATA/L/zz delete me.txt"
     check "Shift+Del does not use the Trash" bash -c "! ls '$DEVHOME/data/Trash/files' 2>/dev/null | grep -q 'zz delete me'"
+    xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
+
+    # ---- non-empty folders: one more question in the same look (D-048 D3); Skip keeps the folder
+    mkdir -p "$DATA/L/aaa full/inner"; printf 'x\n' > "$DATA/L/aaa full/inner/x.txt"; printf 'y\n' > "$DATA/L/zzz plain.txt"
+    k ctrl+r; sleep 1
+    k Home; k Down; k Insert; k End; k Insert   # marks "aaa full" and "zzz plain.txt"
+    xdotool key shift+Delete; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"; sleep 0.3
+    k alt+d; sleep 1.5
+    check "non-empty folder: a second question" bash -c "[ -n \"\$(xdotool search --onlyvisible --name '^Delete Permanently' 2>/dev/null)\" ]"
+    "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"; sleep 0.3
+    shot "$theme-12b-non-empty-folder"
+    k alt+s; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh"
+    check "non-empty folder: Skip deletes the rest and keeps the folder" test -d "$DATA/L/aaa full/inner" -a ! -e "$DATA/L/zzz plain.txt"
+    xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
+    k Home; k Down
+    xdotool key shift+Delete; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"; sleep 0.3
+    k alt+d; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"; sleep 0.3
+    k alt+d; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh"
+    check "non-empty folder: Delete All deletes it" test ! -e "$DATA/L/aaa full"
     xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
   fi
 

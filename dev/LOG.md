@@ -706,3 +706,61 @@ build) are in `dev/archive/LOG-history.md`.
   Not pushed.
 - Next session: the owner's answers, then build the chosen top and
   Activity for real (PLAN, after B5), test build, then Stage D (AppImage).
+
+## 2026-12-04 — B5 choices built (D-048), `0.4.0~dev.4`
+
+- Owner's answers on the B5 page recorded as D-048 (commit d426c7a28, with
+  the phone order, cloud deletion question, non-empty folder question,
+  drag & drop fix and removal of the top-of-window prototypes).
+- Activity (A1 = flyout + window) with real data:
+  - `app/JobMan/paneroactivity.*`: `PaneroActivity` collects file jobs
+    (KrJob/KJob signals, `CopyJob::copyingDone` for folders and where an
+    item went), renames (`DefaultFileSystem::rename`), deleted folders
+    (`noteFolders`), cloud sources and transfers; history newest first in
+    `~/.local/share/panero/activity.json` (0600, 30 days, 500 entries,
+    saved 2 s after a change and on quit); `changed()` throttled to 150 ms.
+  - `app/JobMan/paneroactivitywindow.*`: `PaneroActivityView` flyout (450
+    px popup under the button: tabs All · Files · drives, status card, In
+    progress rows, history by day with Show, Undo, "Open in a Window") and
+    window (places with state badges, status, In progress, history table
+    with search, Clear History). A click on a running file job opens its
+    progress window; Ctrl+Tab / Ctrl+PgDown switch tabs; running rows show
+    "n of m items" and the speed. Trace `ui: activity design=… source=…
+    running=… files=… cloud=…` printed only when it changes.
+  - `app/Cloud/panerocloudtransfers.*` rewritten: drive status (Connecting,
+    Not connected, n uploads failed, Uploading/Downloading, Up to date ·
+    Last upload), uploads from `vfs/queue`, downloads from `core/stats`
+    (srcFs not the VFS cache, no dstFs), finished ones from
+    `core/transferred` into the history (downloads of the same file within
+    10 minutes once; failed uploads once per file), offline copies with
+    Cancel; polled every 5 s, every second while the Activity is shown.
+    It reports through a `Sink` of functions set in `kractions.cpp`, so the
+    Cloud library (and its tests) does not link JobMan.
+  - The jobs menu (filter, Recent, cards) is gone; the Activity button
+    toggles the flyout, copy/move opens it; the button also shows cloud
+    transfers (a quarter ring) and a red dot when a drive needs attention.
+  - `PANERO_DEV_ACTIVITY=<ms>` opens the flyout,
+    `PANERO_DEV_ACTIVITY_VIEW=window` the window.
+- Panero as the default file manager (F1 step 1):
+  `app/panerodefaultfilemanager.*` and Settings › Desktop Integration
+  (Linux). On: `inode/directory` in the user's `~/.config/mimeapps.list`
+  (the earlier entry remembered in "Panero Integration"), a marked D-Bus
+  activation file `~/.local/share/dbus-1/services/
+  org.freedesktop.FileManager1.service` (`/bin/sh -c` that starts Panero,
+  or the system's file manager when Panero is gone), the bus name while
+  Panero runs (queued behind a running Nautilus), `ShowFolders`/
+  `ShowItems` (tab reused or new, the file current)/`ShowItemProperties`;
+  a second `panero <folder>` hands the folder to the running window. Off:
+  both mimeapps entries put back, the file removed. The desktop file now
+  lists `MimeType=inode/directory;`. Only the user's own files are changed.
+- Toolbar (T1): icons only by default; with "Text Beside Icons" every
+  button shows text (checked); at 1260 px the last buttons go into the
+  overflow (`dev/IMPROVEMENTS.md`).
+- Tests: new `dev/scripts/gui-filemanager-test.sh` (private bus,
+  activation, second start); gui-jobs (flyout, row opens the progress
+  window, history file 0600), gui-cloud (All/Files/drive tabs, cloud Trash
+  always asks), gui-panel (non-empty folder: Skip, Delete All),
+  gui-settings (Desktop Integration on/off, other mimeapps entries kept).
+- Results on the final build: ctest 22/22; window tests fileops 17/17,
+  dialog 4/4, quickview 40/40, help 34/34, imageviewer-panel 19/19, jobs
+  20/20, cloud 12/12, filemanager 15/15, panel 67/67, settings 24/24.

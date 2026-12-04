@@ -9,22 +9,29 @@
 #include "../icon.h"
 #include "../panerowording.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QButtonGroup>
+#include <QCursor>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QKeyEvent>
 #include <QLabel>
+#include <QLocale>
+#include <QMouseEvent>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QMimeDatabase>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
+#include <QShortcut>
+#include <QSignalBlocker>
 #include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -35,6 +42,15 @@
 
 namespace
 {
+QPointer<PaneroActivityView> s_flyout;
+QPointer<PaneroActivityView> s_window;
+QPointer<QAction> s_undo;
+QPointer<QAction> s_queueMode;
+QPointer<QAction> s_pauseAll;
+
+constexpr int FlyoutHistory = 40; // the window has the rest
+const QColor Danger(0xc4, 0x2b, 0x1c);
+
 QColor stateColor(PaneroActivitySource::State state)
 {
     switch (state) {
@@ -43,7 +59,7 @@ QColor stateColor(PaneroActivitySource::State state)
     case PaneroActivitySource::Syncing:
         return QApplication::palette().color(QPalette::Highlight);
     case PaneroActivitySource::Error:
-        return QColor(0xc4, 0x2b, 0x1c);
+        return Danger;
     default:
         return QColor(0x8a, 0x91, 0x99);
     }
@@ -97,72 +113,52 @@ QPixmap stateBadge(PaneroActivitySource::State state, int size, qreal dpr)
     return pixmap;
 }
 
-QString actionText(PaneroActivityEntry::Action action)
+/// The place's icon with the state badge in its corner.
+QPixmap placePixmap(const PaneroActivitySource &source, int side, qreal dpr)
 {
-    switch (action) {
-    case PaneroActivityEntry::Trashed:
-        return PANERO_TEXT(i18n("Moved to Trash"), i18n("Moved to Recycle Bin"));
-    case PaneroActivityEntry::Deleted:
-        return i18n("Deleted permanently");
-    case PaneroActivityEntry::Copied:
-        return i18n("Copied");
-    case PaneroActivityEntry::Moved:
-        return i18n("Moved");
-    case PaneroActivityEntry::Renamed:
-        return i18n("Renamed");
-    case PaneroActivityEntry::Extracted:
-        return i18n("Extracted");
-    case PaneroActivityEntry::Downloaded:
-        return i18n("Downloaded");
-    case PaneroActivityEntry::Uploaded:
-        return i18n("Uploaded");
-    }
-    return QString();
+    QPixmap pixmap(QSize(side, side) * dpr);
+    pixmap.setDevicePixelRatio(dpr);
+    pixmap.fill(Qt::transparent);
+    QPainter p(&pixmap);
+    p.setRenderHint(QPainter::Antialiasing);
+    const int inner = int(side * 0.8);
+    source.icon.paint(&p, QRect(0, 0, inner, inner));
+    const int b = int(side * 0.5);
+    p.drawPixmap(side - b, side - b, stateBadge(source.state, b, dpr));
+    return pixmap;
 }
 
-QIcon actionIcon(PaneroActivityEntry::Action action)
+QIcon itemIcon(const QString &name, bool folder, bool multiple)
 {
-    switch (action) {
-    case PaneroActivityEntry::Trashed:
-        return Icon(QStringLiteral("user-trash"));
-    case PaneroActivityEntry::Deleted:
-        return Icon(QStringLiteral("edit-delete"));
-    case PaneroActivityEntry::Copied:
-        return Icon(QStringLiteral("edit-copy"));
-    case PaneroActivityEntry::Moved:
-        return Icon(QStringLiteral("edit-move"));
-    case PaneroActivityEntry::Renamed:
-        return Icon(QStringLiteral("edit-rename"));
-    case PaneroActivityEntry::Extracted:
-        return Icon(QStringLiteral("archive-extract"));
-    case PaneroActivityEntry::Downloaded:
-        return Icon(QStringLiteral("go-down"));
-    case PaneroActivityEntry::Uploaded:
-        return Icon(QStringLiteral("go-up"));
-    }
-    return QIcon();
-}
-
-QIcon itemIcon(const QString &name, bool folder)
-{
+    if (multiple)
+        return Icon(QStringLiteral("document-multiple"), Icon(QStringLiteral("folder-documents")));
     if (folder)
-        return QIcon::fromTheme(QStringLiteral("folder"));
-    if (!name.contains(QLatin1Char('.'))) // "3 items"
-        return QIcon::fromTheme(QStringLiteral("document-multiple"), QIcon::fromTheme(QStringLiteral("folder-documents")));
+        return Icon(QStringLiteral("folder"));
     static QMimeDatabase db;
     const QMimeType type = db.mimeTypeForFile(name, QMimeDatabase::MatchExtension);
-    return QIcon::fromTheme(type.iconName(), QIcon::fromTheme(type.genericIconName(), QIcon::fromTheme(QStringLiteral("text-x-generic"))));
+    if (type.isDefault())
+        return Icon(QStringLiteral("text-x-generic"));
+    return QIcon::fromTheme(type.iconName(), QIcon::fromTheme(type.genericIconName(), Icon(QStringLiteral("text-x-generic"))));
 }
 
 QLabel *secondary(const QString &text, QWidget *parent)
 {
     auto *label = new QLabel(text, parent);
+    label->setTextFormat(Qt::PlainText);
     QPalette p = label->palette();
     QColor c = p.color(QPalette::WindowText);
-    c.setAlphaF(0.62);
+    c.setAlphaF(0.65);
     p.setColor(QPalette::WindowText, c);
     label->setPalette(p);
     return label;
+}
+
+void setDanger(QLabel *label)
+{
+    QPalette p = label->palette();
+    const bool dark = p.color(QPalette::Window).lightness() < 128;
+    p.setColor(QPalette::WindowText, dark ? QColor(0xff, 0x8a, 0x7a) : Danger);
+    label->setPalette(p);
 }
 
 QLabel *sectionTitle(const QString &text, QWidget *parent)
@@ -184,7 +180,7 @@ QString dayOf(const QDateTime &when)
         return i18n("Today");
     if (day == today.addDays(-1))
         return i18n("Yesterday");
-    return QLocale().toString(day, QLocale::ShortFormat);
+    return QLocale().toString(day, QLocale::LongFormat);
 }
 
 QPushButton *smallButton(const QString &text, QWidget *parent)
@@ -192,151 +188,248 @@ QPushButton *smallButton(const QString &text, QWidget *parent)
     auto *button = new QPushButton(text, parent);
     button->setObjectName(QStringLiteral("paneroActivityAction"));
     button->setCursor(Qt::PointingHandCursor);
-    button->setFocusPolicy(Qt::NoFocus);
     return button;
 }
+
+QToolButton *iconButton(const QString &icon, const QString &tip, QWidget *parent)
+{
+    auto *button = new QToolButton(parent);
+    button->setAutoRaise(true);
+    button->setIcon(Icon(icon));
+    button->setToolTip(tip);
+    button->setIconSize(QSize(16, 16));
+    return button;
+}
+
+QString resultSuffix(const PaneroActivityEntry &e)
+{
+    if (e.result == PaneroActivityEntry::Canceled)
+        return i18nc("history: appended to the action", " · canceled");
+    if (e.result == PaneroActivityEntry::Failed)
+        return i18nc("history: appended to the action", " · failed");
+    return QString();
+}
+
+/// "Copied to Documents", "Renamed in Projects (was notes.md)", "Copied to USB · failed"
+QString whatText(const PaneroActivityEntry &e)
+{
+    QString text = i18nc("history: action, place", "%1 %2", PaneroActivity::actionText(e.action), e.where).trimmed();
+    if (e.action == PaneroActivityEntry::Renamed && !e.detail.isEmpty())
+        text = i18nc("history: renamed in folder (was old name)", "%1 (%2)", text, e.detail);
+    return text + resultSuffix(e);
+}
+
+bool matches(const PaneroActivityEntry &e, const QString &filter)
+{
+    return filter.isEmpty() || e.name.contains(filter, Qt::CaseInsensitive) || e.where.contains(filter, Qt::CaseInsensitive)
+        || PaneroActivity::actionText(e.action).contains(filter, Qt::CaseInsensitive);
+}
+
+QString plain(const QString &text)
+{
+    return KLocalizedString::removeAcceleratorMarker(text);
+}
+
+bool isPopup(QWidget *w)
+{
+    return w && (w->windowFlags() & Qt::Popup) == Qt::Popup;
+}
 } // namespace
 
-namespace
+/// One running operation: icon, name, amount, bar, what it is doing, Pause/Cancel/Details.
+class PaneroActivityTransferRow : public QFrame
 {
-PaneroActivitySource source(const QString &id, const QString &label, const QIcon &icon, PaneroActivitySource::State state,
-                            const QString &status, const QString &detail)
+public:
+    PaneroActivityTransferRow(bool window, QWidget *parent)
+        : QFrame(parent)
+        , m_window(window)
+    {
+        setObjectName(QStringLiteral("paneroActivityRow"));
+        auto *grid = new QGridLayout(this);
+        grid->setContentsMargins(8, window ? 4 : 6, 6, window ? 4 : 6);
+        grid->setHorizontalSpacing(10);
+        grid->setVerticalSpacing(3);
+        m_icon = new QLabel(this);
+        m_name = new QLabel(this);
+        m_name->setTextFormat(Qt::PlainText);
+        m_name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        QFont f = m_name->font();
+        f.setBold(true);
+        m_name->setFont(f);
+        m_amount = secondary(QString(), this);
+        m_amount->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        m_bar = new QProgressBar(this);
+        m_bar->setTextVisible(false);
+        m_bar->setRange(0, 1000);
+        m_detail = secondary(QString(), this);
+        m_detail->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        auto *buttons = new QHBoxLayout;
+        buttons->setSpacing(0);
+        m_pause = iconButton(QStringLiteral("media-playback-pause"), QString(), this);
+        m_cancel = iconButton(QStringLiteral("dialog-cancel"), i18n("Cancel"), this);
+        m_details = iconButton(QStringLiteral("view-visible"), i18n("Show the progress window"), this);
+        for (QToolButton *b : {m_pause, m_cancel, m_details})
+            buttons->addWidget(b);
+        connect(m_pause, &QToolButton::clicked, this, [this]() {
+            if (m_transfer.pauseResume)
+                m_transfer.pauseResume();
+        });
+        connect(m_cancel, &QToolButton::clicked, this, [this]() {
+            if (m_transfer.cancel) {
+                m_cancel->setEnabled(false);
+                m_transfer.cancel();
+            }
+        });
+        connect(m_details, &QToolButton::clicked, this, &PaneroActivityTransferRow::showDetails);
+        if (window) {
+            // one line: icon, name, what, bar, amount, buttons
+            m_name->setFixedWidth(230);
+            m_bar->setFixedWidth(150);
+            m_amount->setFixedWidth(150);
+            grid->addWidget(m_icon, 0, 0);
+            grid->addWidget(m_name, 0, 1);
+            grid->addWidget(m_detail, 0, 2);
+            grid->addWidget(m_bar, 0, 3);
+            grid->addWidget(m_amount, 0, 4);
+            grid->addLayout(buttons, 0, 5);
+            grid->setColumnStretch(2, 1);
+        } else {
+            grid->addWidget(m_icon, 0, 0, 3, 1, Qt::AlignTop);
+            grid->addWidget(m_name, 0, 1);
+            grid->addWidget(m_amount, 0, 2);
+            grid->addWidget(m_bar, 1, 1, 1, 2);
+            grid->addWidget(m_detail, 2, 1);
+            grid->addLayout(buttons, 2, 2, Qt::AlignRight);
+            grid->setColumnStretch(1, 1);
+        }
+    }
+
+    /// The progress window of a file job (the button, or a click on the row).
+    void showDetails()
+    {
+        if (!m_transfer.details)
+            return;
+        const auto details = m_transfer.details;
+        if (isPopup(window()))
+            window()->close(); // the progress window comes up in front
+        details();
+    }
+
+    void update(const PaneroActivityTransfer &t)
+    {
+        m_transfer = t;
+        setCursor(t.details ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        setToolTip(t.details ? i18n("Click to show the progress window") : QString());
+        const int side = m_window ? 18 : 24;
+        const QIcon fallback = itemIcon(t.name, false, false);
+        const QIcon icon = t.key.startsWith(QLatin1String("job:")) ? Icon(QStringLiteral("edit-copy"))
+            : t.source == QLatin1String("files")                    ? fallback
+            : t.upload ? Icon(QStringLiteral("cloud-upload"), fallback)
+                       : Icon(QStringLiteral("cloud-download"), fallback);
+        m_icon->setPixmap(icon.pixmap(side, side));
+        m_name->setText(t.name);
+        m_name->setToolTip(t.name);
+        KFormat format;
+        const int permille = t.total > 0 && t.done >= 0 ? int(qBound<qint64>(0, t.done * 1000 / t.total, 1000))
+                           : t.percent >= 0              ? t.percent * 10
+                                                         : -1;
+        if (permille < 0) {
+            m_bar->setRange(0, 0); // busy, amount unknown
+        } else {
+            m_bar->setRange(0, 1000);
+            m_bar->setValue(permille);
+        }
+        QString amount;
+        if (t.total > 0 && t.done >= 0 && m_window)
+            amount = i18nc("transferred of total", "%1 of %2", format.formatByteSize(double(t.done), 1), format.formatByteSize(double(t.total), 1));
+        else if (permille >= 0)
+            amount = i18nc("percent done", "%1 %", permille / 10);
+        m_amount->setText(amount);
+        QStringList detail;
+        if (!t.state.isEmpty())
+            detail << t.state;
+        if (!t.where.isEmpty())
+            detail << t.where;
+        if (t.filesTotal > 1 && t.filesDone >= 0)
+            detail << i18nc("items done of all (always several)", "%1 of %2 items", QLocale().toString(t.filesDone),
+                            QLocale().toString(t.filesTotal));
+        if (t.rate > 0 && !t.paused)
+            detail << i18nc("transfer speed", "%1/s", format.formatByteSize(double(t.rate), 1));
+        m_detail->setText(detail.join(QStringLiteral(" · ")));
+        m_detail->setToolTip(m_detail->text());
+        m_pause->setVisible(bool(t.pauseResume));
+        m_pause->setIcon(Icon(t.paused || t.queued ? QStringLiteral("media-playback-start") : QStringLiteral("media-playback-pause")));
+        m_pause->setToolTip(t.paused ? i18n("Resume") : t.queued ? i18n("Start Now") : i18n("Pause"));
+        m_cancel->setVisible(bool(t.cancel));
+        m_details->setVisible(bool(t.details));
+    }
+
+protected:
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        QFrame::mouseReleaseEvent(event);
+        if (event->button() == Qt::LeftButton && rect().contains(event->pos()))
+            showDetails();
+    }
+
+private:
+    bool m_window;
+    PaneroActivityTransfer m_transfer;
+    QLabel *m_icon;
+    QLabel *m_name;
+    QLabel *m_amount;
+    QProgressBar *m_bar;
+    QLabel *m_detail;
+    QToolButton *m_pause;
+    QToolButton *m_cancel;
+    QToolButton *m_details;
+};
+
+// ---------------------------------------------------------------------------------
+
+void PaneroActivityView::setJobActions(QAction *undo, QAction *queueMode, QAction *pauseAll)
 {
-    PaneroActivitySource s;
-    s.id = id;
-    s.label = label;
-    s.icon = icon;
-    s.state = state;
-    s.status = status;
-    s.detail = detail;
-    return s;
+    s_undo = undo;
+    s_queueMode = queueMode;
+    s_pauseAll = pauseAll;
 }
 
-PaneroActivityTransfer transfer(const QString &name, const QString &source, const QString &detail, bool upload, qint64 done, qint64 total)
+bool PaneroActivityView::isFlyoutVisible()
 {
-    PaneroActivityTransfer t;
-    t.name = name;
-    t.source = source;
-    t.detail = detail;
-    t.upload = upload;
-    t.done = done;
-    t.total = total;
-    return t;
+    return s_flyout && s_flyout->isVisible();
 }
 
-PaneroActivityEntry entry(PaneroActivityEntry::Action action, const QString &name, const QString &where, const QString &source,
-                          const QDateTime &when, const QString &undo, bool folder)
+void PaneroActivityView::toggleFlyout(QWidget *anchor)
 {
-    PaneroActivityEntry e;
-    e.action = action;
-    e.name = name;
-    e.where = where;
-    e.source = source;
-    e.when = when;
-    e.undo = undo;
-    e.folder = folder;
-    return e;
-}
-} // namespace
-
-PaneroActivityData PaneroActivityData::sample()
-{
-    PaneroActivityData d;
-    const QIcon oneDrive(QStringLiteral(":/panero-cloud/onedrive.svg"));
-    const QIcon googleDrive(QStringLiteral(":/panero-cloud/google-drive.svg"));
-    d.sources = QList<PaneroActivitySource>{
-        source(QStringLiteral("files"), i18n("Files"), Icon(QStringLiteral("folder")), PaneroActivitySource::Syncing,
-         i18n("1 operation running"), i18n("Copying to Backup (USB)")),
-        source(QStringLiteral("onedrive"), QStringLiteral("OneDrive"), oneDrive, PaneroActivitySource::UpToDate, i18n("Up to date"),
-         i18n("Last synced 2 minutes ago")),
-        source(QStringLiteral("gdrive"), QStringLiteral("Google Drive"), googleDrive, PaneroActivitySource::Syncing,
-         i18n("Syncing 3 files"), i18n("2.1 MB of 9.8 MB · about 1 minute left")),
-    };
-    d.transfers = QList<PaneroActivityTransfer>{
-        transfer(QStringLiteral("Holiday 2026.zip"), QStringLiteral("files"), i18n("Copying to Backup (USB)"), false, 744LL << 20, 1200LL << 20),
-        transfer(QStringLiteral("IMG_2041.jpg"), QStringLiteral("gdrive"), i18n("Uploading to Google Drive › Photos"), true, 2100LL << 10, 4700LL << 10),
-        transfer(QStringLiteral("IMG_2042.jpg"), QStringLiteral("gdrive"), i18n("Waiting · Google Drive › Photos"), true, 0, 5100LL << 10),
-        transfer(QStringLiteral("Budget 2027.xlsx"), QStringLiteral("gdrive"), i18n("Downloading for Quick View"), false, 310LL << 10, 380LL << 10),
-    };
-    const QDateTime now = QDateTime::currentDateTime();
-    auto at = [&now](int daysBack, int hour, int minute) {
-        QDateTime t(now.date().addDays(-daysBack), QTime(hour, minute));
-        return daysBack == 0 && t > now ? now.addSecs(-60L * (minute + 1)) : t;
-    };
-    d.history = QList<PaneroActivityEntry>{
-        entry(PaneroActivityEntry::Downloaded, QStringLiteral("IMG_1988.jpg"), i18n("by the viewer · OneDrive › Pictures"), QStringLiteral("onedrive"), now.addSecs(-120), i18n("Show"), false),
-        entry(PaneroActivityEntry::Trashed, i18n("3 items"), i18n("in Projects"), QStringLiteral("files"), now.addSecs(-900), i18n("Undo"), false),
-        entry(PaneroActivityEntry::Uploaded, QStringLiteral("Invoice 0423.pdf"), i18n("to Google Drive › Invoices"), QStringLiteral("gdrive"), now.addSecs(-1800), i18n("Show"), false),
-        entry(PaneroActivityEntry::Renamed, QStringLiteral("assembly-notes.md"), i18n("in Projects (was notes.md)"), QStringLiteral("files"), now.addSecs(-2700), i18n("Undo"), false),
-        entry(PaneroActivityEntry::Copied, QStringLiteral("Reference"), i18n("to Backup (USB)"), QStringLiteral("files"), now.addSecs(-4200), i18n("Show"), true),
-        entry(PaneroActivityEntry::Deleted, QStringLiteral("old-drafts"), i18n("in Documents"), QStringLiteral("files"), at(1, 17, 40), QString(), true),
-        entry(PaneroActivityEntry::Extracted, QStringLiteral("workshop-parts.tar.gz"), i18n("to Projects"), QStringLiteral("files"), at(1, 16, 5), i18n("Show"), false),
-        entry(PaneroActivityEntry::Moved, QStringLiteral("Scan 12.pdf"), i18n("to Documents › Taxes"), QStringLiteral("files"), at(1, 11, 22), i18n("Undo"), false),
-        entry(PaneroActivityEntry::Downloaded, QStringLiteral("Contract.docx"), i18n("for Quick View · OneDrive › Work"), QStringLiteral("onedrive"), at(1, 9, 48), i18n("Show"), false),
-    };
-    return d;
-}
-
-PaneroActivityView::PaneroActivityView(const QString &design, const PaneroActivityData &data, QWidget *parent)
-    : QFrame(parent, design == QLatin1String("a") ? Qt::Popup : Qt::Window)
-    , m_design(design)
-    , m_data(data)
-{
-    setObjectName(QStringLiteral("paneroActivity"));
-    setAttribute(Qt::WA_DeleteOnClose);
-    setWindowTitle(i18n("Activity"));
-    setStyleSheet(QStringLiteral(
-        "QFrame#paneroActivity[design=\"a\"] { border: 1px solid palette(mid); background: palette(window); }"
-        "QPushButton#paneroActivityAction { border: 1px solid palette(midlight); border-radius: 6px; padding: 2px 10px;"
-        " background: palette(base); }"
-        "QPushButton#paneroActivityAction:hover { border-color: palette(highlight); }"
-        "QToolButton#paneroActivityTab { border: 1px solid transparent; border-radius: 7px; padding: 3px 10px; }"
-        "QToolButton#paneroActivityTab:checked { background: palette(base); border: 1px solid palette(mid); }"
-        "QToolButton#paneroActivityTab:hover:!checked { background: palette(midlight); }"
-        "QFrame#paneroActivityCard { border: 1px solid palette(midlight); border-radius: 10px; background: palette(base); }"
-        "QFrame#paneroActivityRow { border-radius: 8px; }"
-        "QFrame#paneroActivityRow:hover { background: palette(midlight); }"
-        "QProgressBar { border: none; border-radius: 2px; background: palette(midlight); max-height: 4px; }"
-        "QProgressBar::chunk { border-radius: 2px; background: palette(highlight); }"
-        "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: none; }"
-        "QListWidget#paneroActivitySources { border: none; background: transparent; }"
-        "QListWidget#paneroActivitySources::item { border-radius: 8px; padding: 6px 6px; margin: 1px 0; }"
-        "QListWidget#paneroActivitySources::item:selected { background: palette(highlight); color: palette(highlighted-text); }"
-        "QTreeWidget#paneroActivityHistory { border: 1px solid palette(midlight); border-radius: 10px; background: palette(base); }"));
-    setProperty("design", design);
-    if (design == QLatin1String("a"))
-        buildFlyout();
-    else
-        buildWindow();
-}
-
-QString PaneroActivityView::design()
-{
-    const QString value = qEnvironmentVariable("PANERO_ACTIVITY").trimmed().toLower();
-    return value == QLatin1String("a") || value == QLatin1String("b") ? value : QString();
-}
-
-void PaneroActivityView::showPrototype(QWidget *anchor, QWidget *window)
-{
-    static QPointer<PaneroActivityView> open;
-    if (open) {
-        open->close();
+    if (isFlyoutVisible()) {
+        s_flyout->close();
         return;
     }
-    const QString d = design().isEmpty() ? QStringLiteral("a") : design();
-    auto *view = new PaneroActivityView(d, PaneroActivityData::sample(), d == QLatin1String("a") ? anchor : window);
-    open = view;
-    if (d == QLatin1String("a"))
-        view->adjustSize(); // the window keeps its own size
-    if (d == QLatin1String("a") && anchor) {
-        // under the button, right edges aligned, inside the window
-        QPoint pos = anchor->mapToGlobal(QPoint(anchor->width(), anchor->height() + 4)) - QPoint(view->width(), 0);
-        if (window)
-            pos.setX(qMax(window->mapToGlobal(QPoint(8, 0)).x(), pos.x()));
-        view->move(pos);
+    showFlyout(anchor);
+}
+
+void PaneroActivityView::showFlyout(QWidget *anchor)
+{
+    if (isFlyoutVisible())
+        return;
+    QWidget *window = anchor ? anchor->window() : QApplication::activeWindow();
+    auto *view = new PaneroActivityView(Flyout, window);
+    s_flyout = view;
+    view->refresh();
+    view->adjustSize();
+    QPoint pos;
+    if (anchor && anchor->isVisible()) {
+        // under the button, right edges aligned
+        pos = anchor->mapToGlobal(QPoint(anchor->width(), anchor->height() + 4)) - QPoint(view->width(), 0);
     } else if (window) {
-        view->move(window->mapToGlobal(QPoint((window->width() - view->width()) / 2, (window->height() - view->height()) / 2)));
+        pos = window->mapToGlobal(QPoint(window->width() - view->width() - 12, 48));
     }
+    if (QScreen *screen = QGuiApplication::screenAt(pos.isNull() ? QCursor::pos() : pos)) {
+        const QRect area = screen->availableGeometry();
+        pos.setX(qBound(area.left() + 4, pos.x(), qMax(area.left() + 4, area.right() - view->width() - 4)));
+        pos.setY(qBound(area.top() + 4, pos.y(), qMax(area.top() + 4, area.bottom() - view->height() - 4)));
+    }
+    view->move(pos);
     view->show();
     // mockups: PANERO_DEV_ACTIVITY_GRAB=/path.png saves the view itself (Xvfb has no frames)
     const QString grab = qEnvironmentVariable("PANERO_DEV_ACTIVITY_GRAB");
@@ -344,152 +437,112 @@ void PaneroActivityView::showPrototype(QWidget *anchor, QWidget *window)
         QTimer::singleShot(1200, view, [view, grab]() { view->grab().save(grab); });
 }
 
-QList<PaneroActivitySource> PaneroActivityView::visibleSources(const QString &id) const
+void PaneroActivityView::showWindow(QWidget *parent, const QString &source)
 {
-    QList<PaneroActivitySource> list;
-    for (const PaneroActivitySource &s : m_data.sources) {
-        if (id.isEmpty() || s.id == id)
-            list << s;
+    if (!s_window) {
+        QWidget *main = parent ? parent->window() : nullptr;
+        auto *view = new PaneroActivityView(Window, main);
+        s_window = view;
+        if (main)
+            view->move(main->mapToGlobal(QPoint((main->width() - view->width()) / 2, (main->height() - view->height()) / 2)));
     }
-    return list;
+    s_window->selectSource(source);
+    s_window->show();
+    s_window->raise();
+    s_window->activateWindow();
+    const QString grab = qEnvironmentVariable("PANERO_DEV_ACTIVITY_GRAB");
+    if (!grab.isEmpty()) {
+        QPointer<PaneroActivityView> view = s_window;
+        QTimer::singleShot(1200, view, [view, grab]() {
+            if (view)
+                view->grab().save(grab);
+        });
+    }
 }
 
-QWidget *PaneroActivityView::statusCard(const PaneroActivitySource &source, bool large)
+PaneroActivityView::PaneroActivityView(Design design, QWidget *parent)
+    : QFrame(parent, design == Flyout ? Qt::Popup : Qt::Window)
+    , m_design(design)
 {
-    auto *card = new QFrame(this);
-    card->setObjectName(QStringLiteral("paneroActivityCard"));
-    auto *row = new QHBoxLayout(card);
-    row->setContentsMargins(12, 10, 12, 10);
-    row->setSpacing(12);
-    const int side = large ? 40 : 30;
-    auto *icon = new QLabel(card);
-    // the drive's icon with the state badge in its corner
-    QPixmap pixmap(QSize(side, side) * devicePixelRatioF());
-    pixmap.setDevicePixelRatio(devicePixelRatioF());
-    pixmap.fill(Qt::transparent);
-    {
-        QPainter p(&pixmap);
-        p.setRenderHint(QPainter::Antialiasing);
-        const int inner = int(side * 0.78);
-        source.icon.paint(&p, QRect(0, 0, inner, inner));
-        const int b = int(side * 0.5);
-        p.drawPixmap(side - b, side - b, stateBadge(source.state, b, devicePixelRatioF()));
-    }
-    icon->setPixmap(pixmap);
-    icon->setFixedSize(side, side);
-    row->addWidget(icon);
-    auto *texts = new QVBoxLayout;
-    texts->setSpacing(1);
-    auto *title = new QLabel(large ? i18nc("drive: status", "%1 · %2", source.label, source.status) : source.status, card);
-    QFont f = title->font();
-    f.setBold(true);
-    if (large)
-        f.setPointSizeF(f.pointSizeF() * 1.15);
-    title->setFont(f);
-    texts->addWidget(title);
-    texts->addWidget(secondary(source.detail, card));
-    row->addLayout(texts, 1);
-    if (large) {
-        if (!source.id.isEmpty() && source.id != QLatin1String("files")) {
-            row->addWidget(smallButton(source.state == PaneroActivitySource::Paused ? i18n("Resume") : i18n("Pause"), card));
-            row->addWidget(smallButton(i18n("Open Folder"), card));
-        }
-    }
-    return card;
-}
-
-QWidget *PaneroActivityView::transferRow(const PaneroActivityTransfer &t)
-{
-    const bool window = m_design == QLatin1String("b");
-    auto *rowFrame = new QFrame(this);
-    rowFrame->setObjectName(QStringLiteral("paneroActivityRow"));
-    auto *grid = new QGridLayout(rowFrame);
-    grid->setContentsMargins(8, window ? 4 : 6, 8, window ? 4 : 6);
-    grid->setHorizontalSpacing(10);
-    grid->setVerticalSpacing(3);
-    auto *icon = new QLabel(rowFrame);
-    icon->setPixmap(itemIcon(t.name, false).pixmap(window ? 18 : 24, window ? 18 : 24));
-    auto *name = new QLabel(t.name, rowFrame);
-    QFont f = name->font();
-    f.setBold(true);
-    name->setFont(f);
-    const int percent = t.total > 0 ? int(t.done * 100 / t.total) : 0;
-    const QString amount = window ? (t.done > 0 ? i18nc("transferred of total", "%1 of %2", KFormat().formatByteSize(t.done, 1),
-                                                        KFormat().formatByteSize(t.total, 1))
-                                               : KFormat().formatByteSize(t.total, 1))
-                                  : (t.done > 0 ? i18nc("percent done", "%1 %", percent) : KFormat().formatByteSize(t.total, 1));
-    auto *bar = new QProgressBar(rowFrame);
-    bar->setTextVisible(false);
-    bar->setRange(0, 1000);
-    bar->setValue(t.total > 0 ? int(t.done * 1000 / t.total) : 0);
-    auto *detail = secondary(t.detail, rowFrame);
-    detail->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    if (window) {
-        // one line: icon, name, what, bar, amount
-        name->setFixedWidth(170);
-        grid->addWidget(icon, 0, 0);
-        grid->addWidget(name, 0, 1);
-        grid->addWidget(detail, 0, 2);
-        bar->setFixedWidth(150);
-        grid->addWidget(bar, 0, 3);
-        auto *amountLabel = secondary(amount, rowFrame);
-        amountLabel->setFixedWidth(140);
-        amountLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        grid->addWidget(amountLabel, 0, 4);
-        grid->setColumnStretch(2, 1);
+    setObjectName(QStringLiteral("paneroActivity"));
+    setAttribute(Qt::WA_DeleteOnClose);
+    // a click on the toolbar button while the flyout is open only closes it
+    setAttribute(Qt::WA_NoMouseReplay);
+    setWindowTitle(i18n("Activity"));
+    setProperty("design", design == Flyout ? QStringLiteral("flyout") : QStringLiteral("window"));
+    setStyleSheet(QStringLiteral(
+        "QFrame#paneroActivity[design=\"flyout\"] { border: 1px solid palette(mid); background: palette(window); }"
+        "QPushButton#paneroActivityAction { border: 1px solid palette(midlight); border-radius: 6px; padding: 3px 10px;"
+        " background: palette(base); }"
+        "QPushButton#paneroActivityAction:hover { border-color: palette(highlight); }"
+        "QPushButton#paneroActivityAction:disabled { color: palette(mid); }"
+        "QToolButton#paneroActivityTab { border: 1px solid transparent; border-radius: 7px; padding: 3px 10px; }"
+        "QToolButton#paneroActivityTab:checked { background: palette(base); border: 1px solid palette(mid); }"
+        "QToolButton#paneroActivityTab:hover:!checked { background: palette(midlight); }"
+        "QFrame#paneroActivityCard { border: 1px solid palette(midlight); border-radius: 10px; background: palette(base); }"
+        "QFrame#paneroActivityRow { border-radius: 8px; }"
+        "QFrame#paneroActivityRow:hover { background: palette(midlight); }"
+        "QFrame#paneroActivityRow QProgressBar { border: none; border-radius: 2px; background: palette(midlight); max-height: 4px; }"
+        "QFrame#paneroActivityRow QProgressBar::chunk { border-radius: 2px; background: palette(highlight); }"
+        "QScrollArea#paneroActivityScroll, QScrollArea#paneroActivityScroll > QWidget > QWidget { background: transparent; border: none; }"
+        "QListWidget#paneroActivitySources { border: none; background: transparent; }"
+        "QListWidget#paneroActivitySources::item { border-radius: 8px; padding: 6px 6px; margin: 1px 0; }"
+        "QListWidget#paneroActivitySources::item:selected { background: palette(highlight); color: palette(highlighted-text); }"
+        "QTreeWidget#paneroActivityHistory { border: 1px solid palette(midlight); border-radius: 10px; background: palette(base);"
+        " padding: 4px; }"
+        "QTreeWidget#paneroActivityHistory::item { padding: 5px 4px; border: none; }"
+        "QTreeWidget#paneroActivityHistory::item:selected { background: palette(highlight); color: palette(highlighted-text); }"
+        "QTreeWidget#paneroActivityHistory QHeaderView::section { border: none; padding: 4px 8px; background: palette(base);"
+        " color: palette(placeholder-text); }"));
+    if (design == Flyout)
+        buildFlyout();
+    else
+        buildWindow();
+    connect(PaneroActivity::self(), &PaneroActivity::changed, this, &PaneroActivityView::refresh);
+    if (s_undo) {
+        auto follow = [this]() {
+            if (!m_undo || !s_undo)
+                return;
+            m_undo->setText(plain(s_undo->text()));
+            m_undo->setEnabled(s_undo->isEnabled());
+        };
+        connect(s_undo, &QAction::changed, this, follow);
+        follow();
     } else {
-        grid->addWidget(icon, 0, 0, 3, 1, Qt::AlignTop);
-        grid->addWidget(name, 0, 1);
-        grid->addWidget(secondary(amount, rowFrame), 0, 2, Qt::AlignRight);
-        grid->addWidget(bar, 1, 1, 1, 2);
-        grid->addWidget(detail, 2, 1, 1, 2);
-        grid->setColumnStretch(1, 1);
+        m_undo->hide();
     }
-    return rowFrame;
+    if (m_pauseAll) {
+        auto follow = [this]() {
+            if (!m_pauseAll)
+                return;
+            m_pauseAll->setVisible(s_pauseAll && s_pauseAll->isVisible());
+            if (s_pauseAll) {
+                m_pauseAll->setIcon(s_pauseAll->icon());
+                m_pauseAll->setToolTip(plain(s_pauseAll->text()));
+            }
+        };
+        if (s_pauseAll)
+            connect(s_pauseAll, &QAction::changed, this, follow);
+        follow();
+    }
 }
 
-QWidget *PaneroActivityView::historyRow(const PaneroActivityEntry &e)
+void PaneroActivityView::showEvent(QShowEvent *event)
 {
-    auto *rowFrame = new QFrame(this);
-    rowFrame->setObjectName(QStringLiteral("paneroActivityRow"));
-    auto *grid = new QGridLayout(rowFrame);
-    grid->setContentsMargins(8, 5, 8, 5);
-    grid->setHorizontalSpacing(10);
-    grid->setVerticalSpacing(1);
-    auto *icon = new QLabel(rowFrame);
-    icon->setPixmap(itemIcon(e.name, e.folder).pixmap(24, 24));
-    grid->addWidget(icon, 0, 0, 2, 1, Qt::AlignVCenter);
-    auto *name = new QLabel(e.name, rowFrame);
-    QFont f = name->font();
-    f.setBold(true);
-    name->setFont(f);
-    grid->addWidget(name, 0, 1);
-    auto *what = new QWidget(rowFrame);
-    auto *whatRow = new QHBoxLayout(what);
-    whatRow->setContentsMargins(0, 0, 0, 0);
-    whatRow->setSpacing(5);
-    auto *actionIconLabel = new QLabel(what);
-    actionIconLabel->setPixmap(actionIcon(e.action).pixmap(14, 14));
-    whatRow->addWidget(actionIconLabel);
-    auto *whatText = secondary(i18nc("action, place", "%1 %2", actionText(e.action), e.where), what);
-    if (e.action == PaneroActivityEntry::Deleted) {
-        QPalette p = whatText->palette();
-        p.setColor(QPalette::WindowText, QColor(0xc4, 0x2b, 0x1c));
-        whatText->setPalette(p);
-    }
-    whatText->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    whatRow->addWidget(whatText, 1);
-    grid->addWidget(what, 1, 1);
-    grid->addWidget(secondary(QLocale().toString(e.when.time(), QLocale::ShortFormat), rowFrame), 0, 2, Qt::AlignRight);
-    if (!e.undo.isEmpty())
-        grid->addWidget(smallButton(e.undo, rowFrame), 1, 2, Qt::AlignRight);
-    grid->setColumnStretch(1, 1);
-    return rowFrame;
+    QFrame::showEvent(event);
+    PaneroActivity::self()->setWatched(true);
+    trace();
+}
+
+void PaneroActivityView::hideEvent(QHideEvent *event)
+{
+    PaneroActivity::self()->setWatched(false);
+    QFrame::hideEvent(event);
 }
 
 void PaneroActivityView::buildFlyout()
 {
-    setFixedWidth(440);
+    setFixedWidth(450);
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(14, 12, 14, 10);
     outer->setSpacing(8);
@@ -501,210 +554,501 @@ void PaneroActivityView::buildFlyout()
     f.setPointSizeF(f.pointSizeF() * 1.25);
     title->setFont(f);
     header->addWidget(title, 1);
-    for (const auto &b : {qMakePair(QStringLiteral("media-playback-pause"), i18n("Pause all")),
-                          qMakePair(QStringLiteral("configure"), i18n("Cloud and transfer settings"))}) {
-        auto *button = new QToolButton(this);
-        button->setAutoRaise(true);
-        button->setIcon(Icon(b.first));
-        button->setToolTip(b.second);
-        header->addWidget(button);
-    }
+    m_pauseAll = iconButton(QStringLiteral("media-playback-pause"), i18n("Pause All"), this);
+    connect(m_pauseAll, &QToolButton::clicked, this, []() {
+        if (s_pauseAll)
+            s_pauseAll->trigger();
+    });
+    header->addWidget(m_pauseAll);
+    auto *more = iconButton(QStringLiteral("overflow-menu"), i18n("More"), this);
+    if (!QIcon::hasThemeIcon(QStringLiteral("overflow-menu")))
+        more->setIcon(Icon(QStringLiteral("application-menu")));
+    more->setPopupMode(QToolButton::InstantPopup);
+    auto *menu = new QMenu(more);
+    if (s_queueMode)
+        menu->addAction(s_queueMode);
+    menu->addSeparator();
+    menu->addAction(Icon(QStringLiteral("edit-clear-history")), i18n("Clear History"), this, []() { PaneroActivity::self()->clearHistory(); });
+    more->setMenu(menu);
+    header->addWidget(more);
     outer->addLayout(header);
 
-    // the tabs: All, Files, one per connected cloud drive
-    auto *tabs = new QHBoxLayout;
-    tabs->setSpacing(4);
+    // the tabs: All, Files, one per cloud drive
+    m_tabsRow = new QHBoxLayout;
+    m_tabsRow->setSpacing(4);
     m_tabs = new QButtonGroup(this);
-    QStringList ids{QString()};
-    QStringList labels{i18n("All")};
-    for (const PaneroActivitySource &s : qAsConst(m_data.sources)) {
-        ids << s.id;
-        labels << s.label;
-    }
-    for (int i = 0; i < ids.size(); ++i) {
-        auto *tab = new QToolButton(this);
-        tab->setObjectName(QStringLiteral("paneroActivityTab"));
-        tab->setText(labels[i]);
-        tab->setCheckable(true);
-        tab->setChecked(i == 0);
-        m_tabs->addButton(tab, i);
-        tabs->addWidget(tab);
-        const QString id = ids[i];
-        connect(tab, &QToolButton::clicked, this, [this, id]() { showSource(id); });
-    }
-    tabs->addStretch(1);
-    outer->addLayout(tabs);
+    outer->addLayout(m_tabsRow);
+
+    // the status of the tab
+    auto *card = new QFrame(this);
+    card->setObjectName(QStringLiteral("paneroActivityCard"));
+    auto *cardRow = new QHBoxLayout(card);
+    cardRow->setContentsMargins(12, 10, 12, 10);
+    cardRow->setSpacing(12);
+    m_statusIcon = new QLabel(card);
+    m_statusIcon->setFixedSize(32, 32);
+    cardRow->addWidget(m_statusIcon);
+    auto *texts = new QVBoxLayout;
+    texts->setSpacing(1);
+    m_statusTitle = new QLabel(card);
+    m_statusTitle->setTextFormat(Qt::PlainText);
+    QFont tf = m_statusTitle->font();
+    tf.setBold(true);
+    m_statusTitle->setFont(tf);
+    texts->addWidget(m_statusTitle);
+    m_statusDetail = secondary(QString(), card);
+    m_statusDetail->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    texts->addWidget(m_statusDetail);
+    cardRow->addLayout(texts, 1);
+    outer->addWidget(card);
 
     auto *scroll = new QScrollArea(this);
+    scroll->setObjectName(QStringLiteral("paneroActivityScroll"));
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     auto *body = new QWidget(scroll);
-    m_content = new QVBoxLayout(body);
-    m_content->setContentsMargins(0, 0, 4, 0);
-    m_content->setSpacing(2);
+    auto *content = new QVBoxLayout(body);
+    content->setContentsMargins(0, 0, 4, 0);
+    content->setSpacing(2);
+    m_runningTitle = sectionTitle(i18n("In progress"), body);
+    content->addWidget(m_runningTitle);
+    m_running = new QVBoxLayout;
+    m_running->setSpacing(2);
+    content->addLayout(m_running);
+    m_historyBox = new QVBoxLayout;
+    m_historyBox->setSpacing(2);
+    content->addLayout(m_historyBox);
+    m_empty = secondary(i18n("Nothing yet. Copies, moves, deletions and cloud transfers appear here."), body);
+    m_empty->setWordWrap(true);
+    m_empty->setAlignment(Qt::AlignCenter);
+    m_empty->setContentsMargins(12, 24, 12, 24);
+    content->addWidget(m_empty);
+    content->addStretch(1);
     scroll->setWidget(body);
-    scroll->setMinimumHeight(470);
+    scroll->setFixedHeight(400);
     outer->addWidget(scroll, 1);
 
     auto *footer = new QHBoxLayout;
-    footer->addWidget(smallButton(PANERO_TEXT(i18n("Open Trash"), i18n("Open Recycle Bin")), this));
+    m_undo = smallButton(i18n("Undo"), this);
+    m_undo->setIcon(Icon(QStringLiteral("edit-undo")));
+    connect(m_undo, &QPushButton::clicked, this, []() {
+        if (s_undo)
+            s_undo->trigger();
+    });
+    footer->addWidget(m_undo);
     footer->addStretch(1);
-    footer->addWidget(smallButton(i18n("Clear History"), this));
+    auto *open = smallButton(i18n("Open in a Window"), this);
+    open->setIcon(Icon(QStringLiteral("window-new")));
+    connect(open, &QPushButton::clicked, this, [this]() {
+        const QString source = m_source;
+        QWidget *main = parentWidget() ? parentWidget()->window() : nullptr;
+        close();
+        showWindow(main, source);
+    });
+    footer->addWidget(open);
     outer->addLayout(footer);
-    showSource(QString());
 }
 
 void PaneroActivityView::buildWindow()
 {
-    resize(960, 660);
+    resize(980, 640);
     auto *outer = new QHBoxLayout(this);
     outer->setContentsMargins(10, 10, 14, 12);
     outer->setSpacing(14);
+    new QShortcut(QKeySequence(Qt::Key_Escape), this, this, &QWidget::close);
 
-    // sources on the left, each with its state
-    m_sourceList = new QListWidget(this);
-    m_sourceList->setObjectName(QStringLiteral("paneroActivitySources"));
-    m_sourceList->setFixedWidth(210);
-    m_sourceList->setIconSize(QSize(22, 22));
-    m_sourceList->setSpacing(2);
-    m_sourceList->setFocusPolicy(Qt::NoFocus);
-    auto *all = new QListWidgetItem(Icon(QStringLiteral("view-list-details")), i18n("All activity"));
-    all->setData(Qt::UserRole, QString());
-    m_sourceList->addItem(all);
-    for (const PaneroActivitySource &s : qAsConst(m_data.sources)) {
-        QPixmap pixmap(QSize(22, 22) * devicePixelRatioF());
-        pixmap.setDevicePixelRatio(devicePixelRatioF());
-        pixmap.fill(Qt::transparent);
-        QPainter p(&pixmap);
-        p.setRenderHint(QPainter::Antialiasing);
-        s.icon.paint(&p, QRect(0, 0, 18, 18));
-        p.drawPixmap(11, 11, stateBadge(s.state, 11, devicePixelRatioF()));
-        p.end();
-        auto *item = new QListWidgetItem(QIcon(pixmap), s.label + QLatin1Char('\n') + s.status);
-        item->setData(Qt::UserRole, s.id);
-        m_sourceList->addItem(item);
-    }
-    m_sourceList->setCurrentRow(0);
-    outer->addWidget(m_sourceList);
-    connect(m_sourceList, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *item) {
-        if (item)
-            showSource(item->data(Qt::UserRole).toString());
+    // the places on the left, each with its state
+    m_places = new QListWidget(this);
+    m_places->setObjectName(QStringLiteral("paneroActivitySources"));
+    m_places->setFixedWidth(220);
+    m_places->setIconSize(QSize(24, 24));
+    m_places->setSpacing(2);
+    outer->addWidget(m_places);
+    connect(m_places, &QListWidget::currentRowChanged, this, [this](int row) {
+        if (row >= 0 && row < m_placeIds.size() && m_placeIds.at(row) != m_source) {
+            m_source = m_placeIds.at(row);
+            refresh();
+        }
     });
 
-    auto *right = new QWidget(this);
-    m_content = new QVBoxLayout(right);
-    m_content->setContentsMargins(0, 0, 0, 0);
-    m_content->setSpacing(8);
-    outer->addWidget(right, 1);
-    showSource(QString());
+    auto *right = new QVBoxLayout;
+    right->setSpacing(8);
+    outer->addLayout(right, 1);
+
+    auto *card = new QFrame(this);
+    card->setObjectName(QStringLiteral("paneroActivityCard"));
+    auto *cardRow = new QHBoxLayout(card);
+    cardRow->setContentsMargins(14, 12, 14, 12);
+    cardRow->setSpacing(14);
+    m_statusIcon = new QLabel(card);
+    m_statusIcon->setFixedSize(40, 40);
+    cardRow->addWidget(m_statusIcon);
+    auto *texts = new QVBoxLayout;
+    texts->setSpacing(1);
+    m_statusTitle = new QLabel(card);
+    m_statusTitle->setTextFormat(Qt::PlainText);
+    QFont tf = m_statusTitle->font();
+    tf.setBold(true);
+    tf.setPointSizeF(tf.pointSizeF() * 1.15);
+    m_statusTitle->setFont(tf);
+    texts->addWidget(m_statusTitle);
+    m_statusDetail = secondary(QString(), card);
+    texts->addWidget(m_statusDetail);
+    cardRow->addLayout(texts, 1);
+    m_openFolder = smallButton(i18n("Open Folder"), card);
+    connect(m_openFolder, &QPushButton::clicked, this, [this]() {
+        const QString folder = PaneroActivity::self()->source(m_source).folder;
+        if (!folder.isEmpty())
+            PaneroActivity::self()->show(QUrl::fromLocalFile(folder + QLatin1Char('/')));
+    });
+    cardRow->addWidget(m_openFolder);
+    right->addWidget(card);
+
+    auto *runningBox = new QWidget(this);
+    auto *runningLayout = new QVBoxLayout(runningBox);
+    runningLayout->setContentsMargins(0, 0, 0, 0);
+    runningLayout->setSpacing(1);
+    m_runningTitle = sectionTitle(i18n("In progress"), runningBox);
+    runningLayout->addWidget(m_runningTitle);
+    m_running = new QVBoxLayout;
+    m_running->setSpacing(1);
+    runningLayout->addLayout(m_running);
+    right->addWidget(runningBox);
+
+    auto *historyHeader = new QHBoxLayout;
+    historyHeader->addWidget(sectionTitle(i18n("History"), this), 1);
+    m_search = new QLineEdit(this);
+    m_search->setPlaceholderText(i18n("Search activity"));
+    m_search->setClearButtonEnabled(true);
+    m_search->setMaximumWidth(280);
+    connect(m_search, &QLineEdit::textChanged, this, &PaneroActivityView::rebuildHistory);
+    historyHeader->addWidget(m_search);
+    right->addLayout(historyHeader);
+
+    m_historyTree = new QTreeWidget(this);
+    m_historyTree->setObjectName(QStringLiteral("paneroActivityHistory"));
+    m_historyTree->setColumnCount(4);
+    m_historyTree->setHeaderLabels({i18n("Name"), i18n("What"), i18n("Where"), i18n("When")});
+    m_historyTree->setRootIsDecorated(false);
+    m_historyTree->setIconSize(QSize(18, 18));
+    m_historyTree->header()->setStretchLastSection(false);
+    m_historyTree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+    m_historyTree->header()->setSectionResizeMode(2, QHeaderView::Stretch);
+    m_historyTree->setColumnWidth(1, 200);
+    m_historyTree->setColumnWidth(3, 90);
+    right->addWidget(m_historyTree, 1);
+    m_empty = secondary(i18n("Nothing yet. Copies, moves, deletions and cloud transfers appear here."), this);
+    m_empty->setAlignment(Qt::AlignCenter);
+    right->addWidget(m_empty, 1);
+
+    auto *footer = new QHBoxLayout;
+    m_undo = smallButton(i18n("Undo"), this);
+    m_undo->setIcon(Icon(QStringLiteral("edit-undo")));
+    connect(m_undo, &QPushButton::clicked, this, []() {
+        if (s_undo)
+            s_undo->trigger();
+    });
+    footer->addWidget(m_undo);
+    auto *clear = smallButton(i18n("Clear History"), this);
+    connect(clear, &QPushButton::clicked, this, []() { PaneroActivity::self()->clearHistory(); });
+    footer->addWidget(clear);
+    footer->addStretch(1);
+    m_show = smallButton(i18n("Show"), this);
+    m_show->setEnabled(false);
+    footer->addWidget(m_show);
+    right->addLayout(footer);
+
+    auto showSelected = [this]() {
+        QTreeWidgetItem *item = m_historyTree->currentItem();
+        if (item && item->data(0, Qt::UserRole).toUrl().isValid())
+            PaneroActivity::self()->show(item->data(0, Qt::UserRole).toUrl());
+    };
+    connect(m_show, &QPushButton::clicked, this, showSelected);
+    connect(m_historyTree, &QTreeWidget::itemActivated, this, showSelected);
+    connect(m_historyTree, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *item) {
+        m_show->setEnabled(item && item->data(0, Qt::UserRole).toUrl().isValid());
+    });
 }
 
-void PaneroActivityView::showSource(const QString &id)
+void PaneroActivityView::keyPressEvent(QKeyEvent *event)
 {
-    // empty the changing part
-    while (QLayoutItem *item = m_content->takeAt(0)) {
-        if (QWidget *w = item->widget())
-            w->deleteLater();
-        delete item;
+    // Ctrl+Tab / Ctrl+Page Down: the next tab or place, as in a browser
+    const bool ctrl = event->modifiers() & Qt::ControlModifier;
+    int step = 0;
+    if (ctrl && (event->key() == Qt::Key_Tab || event->key() == Qt::Key_PageDown))
+        step = 1;
+    else if (ctrl && (event->key() == Qt::Key_Backtab || event->key() == Qt::Key_PageUp))
+        step = -1;
+    if (step == 0 || m_placeIds.isEmpty()) {
+        QFrame::keyPressEvent(event);
+        return;
     }
-    const bool window = m_design == QLatin1String("b");
+    const int count = int(m_placeIds.size());
+    const int next = (int(m_placeIds.indexOf(m_source)) + step + count) % count;
+    selectSource(m_placeIds.at(next));
+    event->accept();
+}
 
-    // status: the selected source, or a summary of all of them
-    if (window) {
-        auto *top = new QHBoxLayout;
-        auto *search = new QLineEdit(this);
-        search->setPlaceholderText(i18n("Search activity"));
-        search->setClearButtonEnabled(true);
-        search->setMaximumWidth(260);
-        top->addStretch(1);
-        top->addWidget(search);
-        auto *holder = new QWidget(this);
-        holder->setLayout(top);
-        m_content->addWidget(holder);
+bool PaneroActivityView::event(QEvent *event)
+{
+    // Ctrl+Tab would otherwise move the focus before keyPressEvent() sees it
+    if (event->type() == QEvent::KeyPress) {
+        auto *key = static_cast<QKeyEvent *>(event);
+        if ((key->modifiers() & Qt::ControlModifier) && (key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab)) {
+            keyPressEvent(key);
+            return true;
+        }
     }
-    if (id.isEmpty()) {
-        int syncing = 0;
-        for (const PaneroActivitySource &s : qAsConst(m_data.sources))
-            syncing += s.state == PaneroActivitySource::Syncing && s.id != QLatin1String("files");
-        PaneroActivitySource summary;
-        summary.label = i18n("All activity");
-        summary.icon = Icon(QStringLiteral("folder-cloud"));
-        summary.state = syncing ? PaneroActivitySource::Syncing : PaneroActivitySource::UpToDate;
-        summary.status = syncing ? i18np("1 cloud drive is syncing", "%1 cloud drives are syncing", syncing) : i18n("Everything is up to date");
-        summary.detail = i18n("1 operation running · OneDrive up to date");
-        m_content->addWidget(statusCard(summary, window));
+    return QFrame::event(event);
+}
+
+void PaneroActivityView::selectSource(const QString &id)
+{
+    m_source = id;
+    refresh();
+}
+
+void PaneroActivityView::rebuildPlaces(const QList<PaneroActivitySource> &sources)
+{
+    QStringList ids{QString()}, labels{i18n("All")};
+    for (const PaneroActivitySource &s : sources) {
+        ids << s.id;
+        labels << s.label;
+    }
+    if (!ids.contains(m_source))
+        m_source.clear();
+    if (m_design == Flyout) {
+        if (ids != m_placeIds || labels != m_placeLabels) {
+            for (QAbstractButton *b : m_tabs->buttons()) {
+                m_tabs->removeButton(b);
+                b->deleteLater();
+            }
+            while (QLayoutItem *item = m_tabsRow->takeAt(0))
+                delete item;
+            for (int i = 0; i < ids.size(); ++i) {
+                auto *tab = new QToolButton(this);
+                tab->setObjectName(QStringLiteral("paneroActivityTab"));
+                tab->setText(labels.at(i));
+                tab->setCheckable(true);
+                tab->setMaximumWidth(130);
+                m_tabs->addButton(tab, i);
+                m_tabsRow->addWidget(tab);
+                const QString id = ids.at(i);
+                connect(tab, &QToolButton::clicked, this, [this, id]() { selectSource(id); });
+            }
+            m_tabsRow->addStretch(1);
+        }
+        if (QAbstractButton *b = m_tabs->button(ids.indexOf(m_source)))
+            b->setChecked(true);
     } else {
-        for (const PaneroActivitySource &s : visibleSources(id))
-            m_content->addWidget(statusCard(s, window));
+        // the window: the state of each place, refreshed every time
+        const QSignalBlocker blocker(m_places);
+        if (ids != m_placeIds) {
+            m_places->clear();
+            for (int i = 0; i < ids.size(); ++i)
+                m_places->addItem(new QListWidgetItem);
+        }
+        const PaneroActivitySource all = PaneroActivity::self()->overall();
+        for (int i = 0; i < ids.size(); ++i) {
+            const PaneroActivitySource s = i == 0 ? all : sources.at(i - 1);
+            QListWidgetItem *item = m_places->item(i);
+            item->setIcon(QIcon(placePixmap(s, 24, devicePixelRatioF())));
+            item->setText((i == 0 ? i18n("All activity") : s.label) + QLatin1Char('\n') + s.status);
+            item->setToolTip(s.detail);
+        }
+        m_places->setCurrentRow(ids.indexOf(m_source));
     }
+    m_placeIds = ids;
+    m_placeLabels = labels;
+}
 
-    // the queue
-    QList<PaneroActivityTransfer> transfers;
-    for (const PaneroActivityTransfer &t : qAsConst(m_data.transfers)) {
-        if (id.isEmpty() || t.source == id)
-            transfers << t;
-    }
-    if (!transfers.isEmpty()) {
-        m_content->addWidget(sectionTitle(i18n("In progress"), this));
-        for (const PaneroActivityTransfer &t : qAsConst(transfers))
-            m_content->addWidget(transferRow(t));
-    }
+void PaneroActivityView::updateStatus(const PaneroActivitySource &s)
+{
+    const int side = m_design == Flyout ? 32 : 40;
+    m_statusIcon->setPixmap(placePixmap(s, side, devicePixelRatioF()));
+    m_statusTitle->setText(m_design == Window && !m_source.isEmpty() ? i18nc("drive: status", "%1 · %2", s.label, s.status) : s.status);
+    m_statusDetail->setText(s.detail);
+    m_statusDetail->setToolTip(s.detail);
+    if (m_openFolder)
+        m_openFolder->setVisible(!s.folder.isEmpty());
+}
 
-    // the history, by day
-    QList<PaneroActivityEntry> entries;
-    for (const PaneroActivityEntry &e : qAsConst(m_data.history)) {
-        if (id.isEmpty() || e.source == id)
-            entries << e;
+void PaneroActivityView::updateTransfers(const QList<PaneroActivityTransfer> &transfers)
+{
+    QSet<QString> keep;
+    int index = 0;
+    for (const PaneroActivityTransfer &t : transfers) {
+        if (!m_source.isEmpty() && t.source != m_source)
+            continue;
+        keep.insert(t.key);
+        PaneroActivityTransferRow *row = m_rows.value(t.key);
+        if (!row) {
+            row = new PaneroActivityTransferRow(m_design == Window, m_runningTitle->parentWidget());
+            m_rows.insert(t.key, row);
+        }
+        row->update(t);
+        if (m_running->indexOf(row) != index) {
+            m_running->removeWidget(row);
+            m_running->insertWidget(index, row);
+        }
+        row->show();
+        ++index;
     }
-    if (window) {
-        m_content->addWidget(sectionTitle(i18n("History"), this));
-        auto *tree = new QTreeWidget(this);
-        tree->setObjectName(QStringLiteral("paneroActivityHistory"));
-        tree->setColumnCount(5);
-        tree->setHeaderLabels({i18n("Name"), i18n("What"), i18n("Where"), i18n("When"), QString()});
-        tree->setRootIsDecorated(false);
-        tree->setIconSize(QSize(18, 18));
-        tree->setFocusPolicy(Qt::NoFocus);
-        tree->header()->setStretchLastSection(false);
-        tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-        tree->header()->setSectionResizeMode(2, QHeaderView::Stretch);
-        tree->setColumnWidth(1, 175);
-        tree->setColumnWidth(3, 80);
-        tree->setColumnWidth(4, 76);
+    for (auto it = m_rows.begin(); it != m_rows.end();) {
+        if (keep.contains(it.key())) {
+            ++it;
+            continue;
+        }
+        m_running->removeWidget(it.value());
+        it.value()->deleteLater();
+        it = m_rows.erase(it);
+    }
+    m_runningTitle->setVisible(index > 0);
+}
+
+QWidget *PaneroActivityView::historyRow(const PaneroActivityEntry &e)
+{
+    auto *rowFrame = new QFrame(m_runningTitle->parentWidget());
+    rowFrame->setObjectName(QStringLiteral("paneroActivityRow"));
+    auto *grid = new QGridLayout(rowFrame);
+    grid->setContentsMargins(8, 5, 6, 5);
+    grid->setHorizontalSpacing(10);
+    grid->setVerticalSpacing(1);
+    auto *icon = new QLabel(rowFrame);
+    icon->setPixmap(itemIcon(e.name, e.folder, e.multiple).pixmap(24, 24));
+    grid->addWidget(icon, 0, 0, 2, 1, Qt::AlignVCenter);
+    auto *name = new QLabel(e.name, rowFrame);
+    name->setTextFormat(Qt::PlainText);
+    name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    QFont f = name->font();
+    f.setBold(true);
+    name->setFont(f);
+    name->setToolTip(e.name);
+    grid->addWidget(name, 0, 1);
+    auto *what = new QWidget(rowFrame);
+    auto *whatRow = new QHBoxLayout(what);
+    whatRow->setContentsMargins(0, 0, 0, 0);
+    whatRow->setSpacing(5);
+    auto *actionIconLabel = new QLabel(what);
+    actionIconLabel->setPixmap(PaneroActivity::actionIcon(e.action).pixmap(14, 14));
+    whatRow->addWidget(actionIconLabel);
+    auto *whatLabel = secondary(whatText(e), what);
+    whatLabel->setToolTip(e.result == PaneroActivityEntry::Failed && !e.detail.isEmpty() ? e.detail : whatLabel->text());
+    whatLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    if (e.action == PaneroActivityEntry::Deleted || e.result == PaneroActivityEntry::Failed)
+        setDanger(whatLabel);
+    whatRow->addWidget(whatLabel, 1);
+    grid->addWidget(what, 1, 1);
+    grid->addWidget(secondary(QLocale().toString(e.when.time(), QLocale::ShortFormat), rowFrame), 0, 2, Qt::AlignRight);
+    if (e.show.isValid()) {
+        auto *show = smallButton(i18n("Show"), rowFrame);
+        show->setToolTip(e.show.toDisplayString(QUrl::PreferLocalFile));
+        const QUrl url = e.show;
+        connect(show, &QPushButton::clicked, this, [this, url]() {
+            close();
+            PaneroActivity::self()->show(url);
+        });
+        grid->addWidget(show, 1, 2, Qt::AlignRight);
+    }
+    grid->setColumnStretch(1, 1);
+    return rowFrame;
+}
+
+void PaneroActivityView::rebuildHistory()
+{
+    PaneroActivity *activity = PaneroActivity::self();
+    const QString filter = m_search ? m_search->text().trimmed() : QString();
+    m_shownRevision = activity->historyRevision();
+    m_shownFilter = m_source + QLatin1Char('\n') + filter;
+    int shown = 0;
+    if (m_design == Flyout) {
+        while (QLayoutItem *item = m_historyBox->takeAt(0)) {
+            if (QWidget *w = item->widget())
+                w->deleteLater();
+            delete item;
+        }
         QString day;
-        for (const PaneroActivityEntry &e : qAsConst(entries)) {
+        for (const PaneroActivityEntry &e : activity->history()) {
+            if (!m_source.isEmpty() && e.source != m_source)
+                continue;
+            if (++shown > FlyoutHistory)
+                break;
             if (dayOf(e.when) != day) {
                 day = dayOf(e.when);
-                auto *group = new QTreeWidgetItem(tree, {day});
+                m_historyBox->addWidget(sectionTitle(day, m_runningTitle->parentWidget()));
+            }
+            m_historyBox->addWidget(historyRow(e));
+        }
+    } else {
+        const QUrl selected = m_historyTree->currentItem() ? m_historyTree->currentItem()->data(0, Qt::UserRole).toUrl() : QUrl();
+        m_historyTree->clear();
+        QString day;
+        for (const PaneroActivityEntry &e : activity->history()) {
+            if ((!m_source.isEmpty() && e.source != m_source) || !matches(e, filter))
+                continue;
+            ++shown;
+            if (dayOf(e.when) != day) {
+                day = dayOf(e.when);
+                auto *group = new QTreeWidgetItem(m_historyTree, {day.toUpper()});
                 QFont f = group->font(0);
                 f.setBold(true);
+                f.setPointSizeF(f.pointSizeF() * 0.85);
                 group->setFont(0, f);
+                group->setForeground(0, m_historyTree->palette().color(QPalette::PlaceholderText));
+                group->setSizeHint(0, QSize(0, 34));
                 group->setFirstColumnSpanned(true);
                 group->setFlags(Qt::ItemIsEnabled);
             }
-            auto *item = new QTreeWidgetItem(tree, {e.name, actionText(e.action), e.where, QLocale().toString(e.when.time(), QLocale::ShortFormat)});
-            item->setIcon(0, itemIcon(e.name, e.folder));
-            item->setIcon(1, actionIcon(e.action));
-            if (e.action == PaneroActivityEntry::Deleted)
-                item->setForeground(1, QColor(0xc4, 0x2b, 0x1c));
-            if (!e.undo.isEmpty()) {
-                auto *holder = new QWidget(tree);
-                auto *h = new QHBoxLayout(holder);
-                h->setContentsMargins(2, 1, 6, 1);
-                h->addWidget(smallButton(e.undo, holder));
-                tree->setItemWidget(item, 4, holder);
-            }
+            const QString where = e.action == PaneroActivityEntry::Renamed && !e.detail.isEmpty()
+                ? i18nc("history: folder (was old name)", "%1 (%2)", e.where, e.detail)
+                : e.where;
+            auto *item = new QTreeWidgetItem(m_historyTree, {e.name, PaneroActivity::actionText(e.action) + resultSuffix(e), where,
+                                                             QLocale().toString(e.when.time(), QLocale::ShortFormat)});
+            item->setIcon(0, itemIcon(e.name, e.folder, e.multiple));
+            item->setIcon(1, PaneroActivity::actionIcon(e.action));
+            item->setToolTip(0, e.show.isValid() ? e.show.toDisplayString(QUrl::PreferLocalFile) : e.name);
+            if (e.result == PaneroActivityEntry::Failed)
+                item->setToolTip(1, e.detail);
+            if (e.action == PaneroActivityEntry::Deleted || e.result == PaneroActivityEntry::Failed)
+                item->setForeground(1, Danger);
+            item->setData(0, Qt::UserRole, e.show);
+            if (selected.isValid() && e.show == selected)
+                m_historyTree->setCurrentItem(item);
         }
-        m_content->addWidget(tree, 1);
-    } else {
-        QString day;
-        for (const PaneroActivityEntry &e : qAsConst(entries)) {
-            if (dayOf(e.when) != day) {
-                day = dayOf(e.when);
-                m_content->addWidget(sectionTitle(day, this));
-            }
-            m_content->addWidget(historyRow(e));
-        }
-        m_content->addStretch(1);
+        m_historyTree->setVisible(shown > 0 || !filter.isEmpty());
     }
+    m_empty->setVisible(shown == 0 && filter.isEmpty());
+}
+
+void PaneroActivityView::refresh()
+{
+    PaneroActivity *activity = PaneroActivity::self();
+    const QList<PaneroActivitySource> sources = activity->sources();
+    rebuildPlaces(sources);
+    updateStatus(m_source.isEmpty() ? activity->overall() : activity->source(m_source));
+    updateTransfers(activity->transfers());
+    const QString filter = m_source + QLatin1Char('\n') + (m_search ? m_search->text().trimmed() : QString());
+    if (m_shownRevision != activity->historyRevision() || m_shownFilter != filter)
+        rebuildHistory();
+    if (isVisible())
+        trace();
+}
+
+void PaneroActivityView::trace()
+{
+    if (!qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        return;
+    int files = 0, cloud = 0;
+    for (const PaneroActivityEntry &e : PaneroActivity::self()->history()) {
+        if (!m_source.isEmpty() && e.source != m_source)
+            continue;
+        ++(e.source == QLatin1String("files") ? files : cloud);
+    }
+    const QString line = QString::asprintf("ui: activity design=%s source=%s running=%d files=%d cloud=%d",
+                                           m_design == Flyout ? "flyout" : "window",
+                                           m_source.isEmpty() ? "all" : qPrintable(m_source), int(m_rows.size()), files, cloud);
+    if (line == m_traced)
+        return; // only what changed
+    m_traced = line;
+    fprintf(stderr, "%s\n", qPrintable(line));
 }

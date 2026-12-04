@@ -85,27 +85,33 @@ private:
 };
 
 /**
- * The jobs button on the main toolbar (D-022): shown while file operations run; its icon
- * has a ring with the overall progress; its menu lists the jobs (click: the job's window).
+ * The Activity button on the main toolbar (D-022, D-048): its icon has a ring with the
+ * overall progress of the file operations; a click opens the Activity flyout.
  */
 class PaneroJobsAction : public QWidgetAction
 {
     Q_OBJECT
 public:
-    PaneroJobsAction(QMenu *menu, QObject *parent);
+    explicit PaneroJobsAction(QObject *parent);
+    /// Opens the Activity flyout under the button (nothing when it is open).
     void popup();
     /// overall progress 0..100 and number of jobs
     void setProgress(int percent, int jobs);
-    /// the icon: a theme icon in the middle, a progress ring around it
-    static QIcon ringIcon(int percent, int jobs);
+    /// the icon: a theme icon in the middle, a progress ring around it (file jobs), a
+    /// turning quarter for cloud transfers only, a red dot when something needs attention
+    static QIcon ringIcon(int percent, int jobs, int cloud = 0, bool attention = false);
 
 protected:
     QWidget *createWidget(QWidget *parent) override;
 
 private:
-    QMenu *m_menu;
+    void updateLook();
+
     int m_percent = -1;
     int m_jobs = -1;
+    int m_cloud = 0;          ///< cloud uploads and downloads running (PaneroActivity)
+    bool m_attention = false; ///< a cloud drive reports a problem
+    QString m_attentionText;
 };
 
 #endif // PANEROJOBWINDOW_H

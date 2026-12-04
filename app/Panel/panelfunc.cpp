@@ -66,6 +66,7 @@
 #include "krcalcspacedialog.h"
 #include "../JobMan/jobman.h"
 #include "../JobMan/krjob.h"
+#include "../JobMan/paneroactivity.h"
 #include "krerrordisplay.h"
 #include "krsearchbar.h"
 #include "listpanel.h"
@@ -962,7 +963,8 @@ void ListPanelFunc::deleteFiles(bool moveToTrash)
 
     QSet<QString> folders; // their icon in the question (from the listing: nothing is read)
     for (const QString &name : fileNames) {
-        if (FileItem *item = files()->getFileItem(name); item && item->isDir())
+        FileItem *item = files()->getFileItem(name);
+        if (item && item->isDir())
             folders.insert(name);
     }
     const QList<QUrl> confirmedUrls = confirmDeletion(
@@ -970,6 +972,12 @@ void ListPanelFunc::deleteFiles(bool moveToTrash)
 
     if (confirmedUrls.isEmpty())
         return; // nothing to delete
+
+    // folders get the folder icon in the Activity's history
+    QList<QUrl> folderUrls;
+    for (const QString &name : qAsConst(folders))
+        folderUrls << files()->getUrl(name);
+    PaneroActivity::self()->noteFolders(folderUrls);
 
     // after the delete return the cursor to the first unmarked
     // file above the current item;
