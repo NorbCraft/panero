@@ -58,6 +58,7 @@
 #include "paneroimageviewerservice.h"
 #ifndef Q_OS_WIN
 #include "panerodefaultfilemanager.h"
+#include "paneroappimage.h"
 #endif
 #include "panerotoolbar.h"
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE)
@@ -531,6 +532,9 @@ int main(int argc, char *argv[])
             KStartupInfo::appStarted();
         return 0;
     }
+    // the AppImage brings KIO's password prompts along when the desktop has none
+    if (haveDBus)
+        PaneroAppImage::startHelpers(dbus);
 #endif
 
     // Panero: a profile without Panero settings yet gets the first-start assistant, not What's New

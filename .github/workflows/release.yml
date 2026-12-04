@@ -68,7 +68,7 @@ jobs:
       ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
   build:
-    name: Build and test the .deb
+    name: Build and test the .deb and the AppImage
     needs: windows
     if: ${{ !cancelled() && (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
     runs-on: ubuntu-24.04
@@ -180,6 +180,14 @@ jobs:
           fi
           dev/scripts/test-deb.sh "${args[@]}"
 
+      - name: Build the AppImage from the .deb (linuxdeploy, ubuntu:24.04)
+        env:
+          DEBVERSION: ${{ steps.meta.outputs.debversion }}
+        run: dev/scripts/build-appimage.sh "dist/panero_${DEBVERSION}_amd64.deb" --out dist
+
+      - name: Test the AppImage in a clean ubuntu:24.04 container
+        run: dev/scripts/test-appimage.sh dist/Panero-*-x86_64.AppImage --tests ""
+
       - name: Download the Windows ZIP (windows job)
         if: needs.windows.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -218,6 +226,15 @@ jobs:
             fi
             cp "${setups[0]}" "release/panero-$VERSION-windows-x64-setup.exe"
           fi
+          appimages=(dist/Panero-*-x86_64.AppImage)
+          if [ "${#appimages[@]}" -ne 1 ] || [ ! -f "${appimages[0]}" ]; then
+            echo "::error::expected one AppImage, found: ${appimages[*]}"; exit 1
+          fi
+          appimage="Panero-$VERSION-x86_64.AppImage"
+          cp "${appimages[0]}" "release/$appimage"
+          cp "${appimages[0]}.zsync" "release/$appimage.zsync"
+          cp build/appimage-test/squashfs-root/usr/share/doc/panero/third-party/SOURCES.txt \
+            "release/panero-$VERSION-appimage-sources.txt"
           image=$(sed -n 's/^image: //p' dist/BUILD-INFO.txt)
 
           # SOURCE-INFO.txt: exact commit plus a dated record of Panero's
@@ -283,6 +300,9 @@ jobs:
             echo "  coexistence with the Ubuntu \`krusader\` package, upgrade (when a previous"
             echo "  release exists), remove and purge"
             echo "- Install: \`sudo apt install ./$DEBASSET\`"
+            echo "- AppImage (any distribution with glibc 2.39 or later): \`$appimage\`; make it"
+            echo "  executable and start it. The Ubuntu packages inside, with their versions and"
+            echo "  sources: \`panero-$VERSION-appimage-sources.txt\`."
             if [[ "$DEBVERSION" == *'~'* ]]; then
               echo "  (The GitHub asset name uses \`.\` where the Debian version uses \`~\`.)"
             fi
@@ -320,6 +340,8 @@ jobs:
             dist/build.log
             dist/lintian.txt
             dist/test-deb.log
+            dist/appimage-build.log
+            build/appimage-test/RESULT.txt
             dist/BUILD-INFO.txt
             dist/*.buildinfo
             dist/*.changes

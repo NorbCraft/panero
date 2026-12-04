@@ -72,11 +72,19 @@ background.
 dev/scripts/build-deb.sh --out /tmp/panero-deb                # clean ubuntu:24.04 container
 dev/scripts/build-deb.sh --worktree --version 0.2.0~dev.2-1   # test build from the working tree
 dev/scripts/test-deb.sh --deb /tmp/panero-deb/panero_*.deb --old-deb <previous.deb>
+dev/scripts/build-appimage.sh /tmp/panero-deb/panero_*.deb --out /tmp/panero-deb   # AppImage from that .deb
+dev/scripts/test-appimage.sh /tmp/panero-deb/Panero-*-x86_64.AppImage              # clean container, window tests
 ```
 
 `build-deb.sh` runs `dpkg-buildpackage` (including the unit tests) and
 lintian. `test-deb.sh` installs into fresh containers and checks install,
 coexistence with the distro `krusader` package, upgrade and remove/purge.
+`build-appimage.sh` makes the AppImage from the .deb with linuxdeploy in a
+clean `ubuntu:24.04` (tools pinned in `dev/appimage/tools.sha256`) and
+lists the Ubuntu packages inside with their versions and copyright files.
+`test-appimage.sh` checks it on a clean `ubuntu:24.04` without KDE: the
+libraries it leaves to the system, `--version`, KIO's password helper,
+and the window tests that accept another build (`PANERO_TEST_STAGE`).
 A container test is not a desktop test: test packages also get a short
 manual check on Zorin by the owner.
 

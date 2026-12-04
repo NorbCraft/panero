@@ -55,8 +55,8 @@ apt-get update -qq
 # Panero with what the .deb depends on and recommends for its own features,
 # the Wayland platform plugin, and the tools linuxdeploy needs
 apt-get install -y -qq --no-install-recommends /in/panero.deb \
-    kio-extras kdegraphics-thumbnailers qtwayland5 \
-    qtbase5-dev-tools file patchelf desktop-file-utils zsync ca-certificates >/dev/null
+    kio-extras kdegraphics-thumbnailers qtwayland5 libqt5multimedia5-plugins libqt5sql5-sqlite \
+    qt5-qmake qtbase5-dev-tools qtdeclarative5-dev-tools file patchelf desktop-file-utils zsync ca-certificates >/dev/null
 L=usr/lib/x86_64-linux-gnu
 A=/AppDir
 rm -rf "$A"; mkdir -p "$A"
@@ -74,7 +74,9 @@ done
 for x in kioslave5 kiod5 kio_http_cache_cleaner kioexec klauncher; do
     [ -e "/$L/libexec/kf5/$x" ] && cp -a "/$L/libexec/kf5/$x" "$A/$L/libexec/kf5/"
 done
-cp -a "/$L/libexec/kf5/kioslave5" "$A/usr/bin/"
+# (Qt finds the plugins through usr/bin/qt.conf, so the helpers Panero starts itself
+# are copied there too)
+cp -a "/$L/libexec/kf5/kioslave5" "/$L/libexec/kf5/kiod5" "$A/usr/bin/"
 # Panero's own rclone and key helper next to the program (PaneroRclone::program)
 [ -e "$A/$L/libexec/panero/rclone" ] && cp -a "$A/$L/libexec/panero/rclone" "$A/usr/bin/panero-rclone"
 [ -e "$A/$L/libexec/panero/panero-cloud-key" ] && cp -a "$A/$L/libexec/panero/panero-cloud-key" "$A/usr/bin/"
@@ -86,12 +88,18 @@ for d in kservices5 kservicetypes5 kf5 katepart5 kio_desktop konqueror; do
 done
 
 # ---- libraries: linuxdeploy follows every program and plugin
+# linuxdeploy-plugin-qt stops at a missing plugin folder of a Qt module in use: the
+# modules whose plugins are not shipped (text to speech in the editor part) get an
+# empty one
+for d in sqldrivers texttospeech printsupport mediaservice audio playlistformats bearer position geoservices; do
+    mkdir -p "/$L/qt5/plugins/$d"
+done
 cd /tools
 export APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=1
-export QMAKE=/usr/lib/qt5/bin/qmake
+export QMAKE=/usr/lib/qt5/bin/qmake QT_SELECT=qt5
 export EXTRA_QT_PLUGINS="wayland-shell-integration;wayland-decoration-client;wayland-graphics-integration-client;iconengines;imageformats;platforminputcontexts"
-export EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so"
-args=(--appdir "$A" --executable "$A/usr/bin/panero" --executable "$A/usr/bin/kioslave5"
+export EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so;libqoffscreen.so"
+args=(--appdir "$A" --executable "$A/usr/bin/panero" --executable "$A/usr/bin/kioslave5" --executable "$A/usr/bin/kiod5"
       --desktop-file "$A/usr/share/applications/io.github.norbcraft.panero.desktop")
 for x in "$A/$L/libexec/kf5/"* "$A/usr/bin/panero-cloud-key"; do
     [ -f "$x" ] && args+=(--executable "$x")
@@ -101,8 +109,41 @@ while IFS= read -r dir; do args+=(--deploy-deps-only "$dir"); done < <(find "$A/
 [ -d "$A/$L/panero/plugins" ] && args+=(--deploy-deps-only "$A/$L/panero/plugins")
 icon=$(find "$A/usr/share/icons/hicolor" -name 'io.github.norbcraft.panero.png' | sort -V | tail -1)
 [ -n "$icon" ] && args+=(--icon-file "$icon")
+# GStreamer stays the system's: its plugins (Quick View audio and video) must match
+# the library that loads them; without GStreamer Quick View shows no media
+args+=(--exclude-library 'libgst*')
 ./linuxdeploy-x86_64.AppImage "${args[@]}" --plugin qt >/tmp/linuxdeploy.log 2>&1 || { tail -40 /tmp/linuxdeploy.log; exit 1; }
 tail -3 /tmp/linuxdeploy.log
+
+# ---- the Ubuntu packages whose files are inside, with their versions and copyright
+# files (LGPL/GPL: the source of exactly these versions is named in SOURCES.txt)
+doc="$A/usr/share/doc/panero/third-party"
+mkdir -p "$doc"
+dpkg-deb -c /in/panero.deb | awk '{ print $6 }' | sed 's|^\./||' > /tmp/own
+( cd "$A" && find . -type f -o -type l ) | sed 's|^\./||' | awk '
+    NR == FNR { own[$0] = 1; next }
+    own[$0] { next }
+    /^usr\/plugins\// { sub(/^usr\/plugins\//, "usr/lib/x86_64-linux-gnu/qt5/plugins/"); print "/" $0; next }
+    /^usr\/lib\/[^\/]+$/ { b = $0; sub(/^usr\/lib\//, "", b); print "/usr/lib/x86_64-linux-gnu/" b; print "/lib/x86_64-linux-gnu/" b; print "/usr/lib/" b; next }
+    /^usr\/bin\/(kioslave5|kiod5)$/ { b = $0; sub(/^usr\/bin\//, "", b); print "/usr/lib/x86_64-linux-gnu/libexec/kf5/" b; next }
+    /^usr\// { print "/" $0 }
+' /tmp/own - > /tmp/origins
+awk 'NR == FNR { want[$0] = 1; next }
+     want[$0] { f = FILENAME; sub(/.*\//, "", f); sub(/\.list$/, "", f); sub(/:.*/, "", f); print f }' \
+    /tmp/origins /var/lib/dpkg/info/*.list | sort -u > /tmp/packages
+{
+    echo "Third-party software inside this AppImage, from Ubuntu 24.04 (noble)."
+    echo "Each line: binary package, its version, the source package and its version."
+    echo "Get the source with:  apt source <source>=<version>"
+    echo "or from https://launchpad.net/ubuntu/+source/<source>/<version>"
+    echo "The copyright and licence of each package: <package>.copyright in this folder."
+    echo
+    while read -r pkg; do
+        dpkg-query -W -f='${Package} ${Version} ${source:Package} ${source:Version}\n' "$pkg"
+        if [ -f "/usr/share/doc/$pkg/copyright" ]; then cp "/usr/share/doc/$pkg/copyright" "$doc/$pkg.copyright"; fi
+    done < /tmp/packages
+} > "$doc/SOURCES.txt"
+echo "third-party packages: $(wc -l < /tmp/packages)"
 
 # ---- AppRun: Panero finds its parts inside the AppImage, the desktop's data after them
 rm -f "$A/AppRun"

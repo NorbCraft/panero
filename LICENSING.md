@@ -170,6 +170,42 @@ licenses (mostly LGPL-2.1/LGPL-3.0, GPL-compatible) are listed in
 from Ubuntu, for example with `apt source <package>` or from
 <https://launchpad.net/ubuntu/+source/>.
 
+## The AppImage
+
+`Panero-<version>-x86_64.AppImage` is built from the `.deb` above
+(`dev/scripts/build-appimage.sh`) and, unlike the `.deb`, carries the parts
+of Ubuntu 24.04 that Panero needs: Qt 5, KDE Frameworks 5 with KIO's workers
+and helpers (`kioslave5`, `kiod5`), the KTextEditor part, the thumbnailers of
+`kio-extras` and `kdegraphics-thumbnailers`, KImageFormats, Poppler, Exiv2,
+Breeze icons, and the libraries these use. Their licences are mostly
+LGPL-2.1/LGPL-3.0 and GPL-2.0/GPL-3.0, all compatible with Panero's
+GPL-2.0-or-later. Inside the AppImage:
+
+- `usr/share/doc/panero/third-party/SOURCES.txt` lists every Ubuntu package
+  with files in the AppImage, with its exact version and its source package;
+- `usr/share/doc/panero/third-party/<package>.copyright` is that package's
+  copyright and licence file;
+- `usr/share/doc/panero/` holds Panero's own files listed above.
+
+`./Panero-<version>-x86_64.AppImage --appimage-extract` unpacks them into
+`squashfs-root/`. The source of exactly those versions is available from
+Ubuntu with `apt source <source>=<version>` or from
+`https://launchpad.net/ubuntu/+source/<source>/<version>`; `SOURCES.txt` is
+also attached to each release.
+
+Libraries every Linux desktop has (glibc, X11/Wayland client libraries,
+OpenGL, fontconfig/FreeType/HarfBuzz/FriBidi, GLib, D-Bus, ALSA, libusb) and
+GStreamer (Quick View's audio and video) are not inside: they come from the
+system, as AppImages expect.
+
+The AppImage starts with the AppImage type-2 runtime (release `20251108`,
+<https://github.com/AppImage/type2-runtime>, MIT), a static program that
+contains musl libc (MIT), libfuse (LGPL-2.1), squashfuse (BSD-2-Clause),
+zstd (BSD-3-Clause) and zlib (zlib licence); its notice is part of the
+runtime, and its source and build instructions are in that repository. The
+tools that assemble the AppImage (linuxdeploy, linuxdeploy-plugin-qt,
+appimagetool, pinned in `dev/appimage/tools.sha256`) are not part of it.
+
 ## Getting the corresponding source
 
 Every Panero release on <https://github.com/NorbCraft/panero/releases> is

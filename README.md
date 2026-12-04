@@ -31,6 +31,21 @@ dependencies from the Ubuntu/Zorin archives):
 sudo apt install ./panero_0.3.0-1_amd64.deb
 ```
 
+On other distributions, or without installing, use the AppImage
+`Panero-<version>-x86_64.AppImage` from the same page:
+
+```bash
+chmod +x Panero-0.4.0-x86_64.AppImage
+./Panero-0.4.0-x86_64.AppImage
+```
+
+It runs on Ubuntu 24.04 and on distributions of the same age or newer (glibc
+2.39 or later: Linux Mint 22, Zorin OS 18, Debian 13, Fedora 40) and needs FUSE 3
+(`fusermount3`), which current desktops have. It uses the same settings as
+the `.deb`. For a menu entry and updates, open it with Gear Lever or
+AppImageLauncher; the AppImage carries update information for both. Quick
+View plays audio and video through the system's GStreamer.
+
 Panero installs next to an existing Krusader without touching its files or its
 settings. Its configuration lives in `~/.config/panerorc` and
 `~/.local/share/panero/`. On the first start Panero offers to copy an existing

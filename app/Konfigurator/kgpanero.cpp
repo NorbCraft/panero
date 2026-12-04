@@ -576,10 +576,9 @@ KgPaneroDesktop::KgPaneroDesktop(bool first, QWidget *parent)
     QGroupBox *box = addGroup(i18n("Default file manager"), &form);
     m_defaultFileManager = new QCheckBox(i18n("Open folders from other applications in Panero"), box);
     m_defaultFileManager->setObjectName(QStringLiteral("paneroDefaultFileManager"));
-    form->addRow(QString(), m_defaultFileManager);
+    form->addRow(m_defaultFileManager);
     const QString other = PaneroDefaultFileManager::otherFileManagerName();
-    form->addRow(QString(),
-                 addNote(i18n("“Show in folder” in a browser or a mail program, and folders opened from the desktop or "
+    form->addRow(addNote(i18n("“Show in folder” in a browser or a mail program, and folders opened from the desktop or "
                               "another application, open in a Panero tab.")
                              + QStringLiteral("<br>")
                              + (other.isEmpty() ? i18n("Turn it off to give them back to the desktop's file manager.")
