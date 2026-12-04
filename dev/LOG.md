@@ -873,3 +873,21 @@ build) are in `dev/archive/LOG-history.md`.
 - Version 0.4.0-dev.5 (CMake, metainfo, What's New, debian/changelog).
   Unit tests 22/22; window tests panel 68, jobs 23, filemanager 21, raise 6,
   dnd-flatpak 3, settings 24, fileops 17 (all passed).
+
+## 2026-12-04 — test build 0.4.0~dev.5 and owner page
+
+- Committed 1ba9c0d5b (fix round, guide, version), tagged `v0.4.0-dev.5`
+  (local). Rerun on the final stage: ctest 22/22, help 34 (its one failure
+  in the first run came from bumping CMakeLists' version during the run),
+  settings 24, cloud 12, panel 68, imageviewer-panel 19.
+- .deb: 21/21 tests in the build, lintian without E/W, test-deb 118/0/1
+  (upgrade from dev.4). AppImage 126 MB; clean-container test run alone:
+  no library missing beyond desktop basics, `--version`, bundled kiod5,
+  panel 67, jobs 23, quickview 40, imageviewer view and editor,
+  filemanager 20; 0 problems.
+- Owner page: https://claude.ai/artifact/XyG3pYrvSEUncL2BtF8KeM (db doc
+  `tests/beta-dev5`, source `build/owner-page-dev5/` with `guide.html`, the
+  new guide rendered, since Help opens the published copy on GitHub).
+  Checks P1, F1, D3, AW, AF, H1, DD1–DD3; questions W1 (window: Wayland if
+  the drops work there, recommended) and N2 (next: Stage F and the release
+  candidate, recommended).

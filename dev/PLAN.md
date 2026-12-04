@@ -21,9 +21,10 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **Active work:** Phase 22, the first public beta 0.4.0 (D-045), on
   branch `feature/public-beta`. Stages A–C are done; B5 is built as the
   owner chose (D-048) in test build `0.4.0~dev.4`; Stage D (AppImage) is
-  built and tested; the owner tested dev.4 and the AppImage (D-049). Now:
-  the fix round after dev.4 (done, see below), then the shorter user guide
-  (H1), then test build `0.4.0~dev.5` with one owner page.
+  built and tested; the owner tested dev.4 and the AppImage (D-049). The
+  fix round, the shorter user guide (H1) and test build `0.4.0~dev.5` are
+  done. Now: the owner tests dev.5 on its page (P1, F1, D3, Activity, H1,
+  drag & drop as a Wayland window, W1, N2); then record D-050.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -327,11 +328,24 @@ Stage C — cloud and devices (D-045 owner notes):
 - [x] H1 (D-046, D-049 N1 = b): USER-GUIDE.md rewritten (2,630 words, was
       5,585), with the Activity and Desktop Integration (log-out note); the
       owner reads it on the dev.5 page (Help opens the published copy).
-- [ ] Test build `0.4.0~dev.5` (.deb and AppImage) and one owner page:
-      the fixes above (P1 with the phone connected, F1 raise, D3, Activity
-      window, flyout closing), DD on native Wayland
-      (`QT_QPA_PLATFORM=wayland panero`: drops into Thunderbird/Firefox,
-      taskbar, title bar) with the choice system frame vs. Wayland, and H1.
+- [x] Test build `0.4.0~dev.5` from 1ba9c0d5b, tag `v0.4.0-dev.5` (local):
+      `dist/panero_0.4.0~dev.5-1_amd64.deb` (21/21 tests in the build,
+      lintian without E/W, test-deb 118/0/1 with the upgrade from dev.4),
+      `dist/Panero-0.4.0-dev.5-x86_64.AppImage` (126 MB; clean-container
+      test: no library missing, kiod5 bundled, panel 67, jobs 23, quickview
+      40, imageviewer view and editor, filemanager 20). Host: ctest 22/22,
+      panel 68, jobs 23, filemanager 21, raise 6, dnd-flatpak 3, settings 24,
+      fileops 17, quickview 40, help 34, cloud 12, dialog 4,
+      imageviewer-panel 19.
+- [ ] Owner tests dev.5 on https://claude.ai/artifact/XyG3pYrvSEUncL2BtF8KeM
+      (db doc `tests/beta-dev5`; source `build/owner-page-dev5/`, the new
+      guide as `guide.html` there): P1 (phone connected), F1, D3, AW
+      (Activity window), AF (flyout closes), H1 (the guide), DD1–DD3 (Panero
+      as a Wayland window: `QT_QPA_PLATFORM=wayland panero`, drops, taskbar,
+      title bar, "Show in folder"); W1 = which window (recommended: Wayland
+      if the drops work there), N2 = next step (recommended: fixes, then
+      Stage F and the release candidate 0.4.0~rc.1; other distributions are
+      the owner's, later). Record the answers as D-050.
 
 Stage D — AppImage (B03–B05): spike, KDE parts, integration, CI job,
 licence and source notes.
