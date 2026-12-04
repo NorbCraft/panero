@@ -800,3 +800,20 @@ build) are in `dev/archive/LOG-history.md`.
   CONTRIBUTING (scripts).
 - Stopped at the owner's request (usage limit). Next steps: PLAN, Phase 22,
   "Resume here". Owner page draft: `build/owner-page-dev4/`.
+
+## 2026-12-04 — dev.4 final packages and AppImage tests (continued)
+
+- Rebuilt from 45a42fc3f and tagged `v0.4.0-dev.4` (local): .deb lintian
+  without E/W, test-deb 118/0/1; AppImage 126 MB.
+- Clean-container AppImage test, run alone: libraries beyond desktop basics
+  none, `--version`, bundled kiod5 (loads kpasswdserver, ends with Panero),
+  panel 66/66, jobs 20/20, quickview 40/40, imageviewer view and editor,
+  filemanager 20/20. Earlier container failures came from the test setup:
+  no MIME database, no python3-dbus/gi for the fake notification service,
+  and Docker's bind mounts (/etc/hosts, /etc/hostname, /etc/resolv.conf,
+  the apt cache) shown as drive buttons — a second drive row moved every
+  fixed click (the first one sorted the list by Ext). The bind mounts are
+  hidden now (`PaneroDriveFilter`: /etc and /var/cache; also toolbox and
+  distrobox users would have seen them). Against the extracted AppImage on
+  this PC: quickview 40/40, panel 67/67.
+- Owner page draft in `build/owner-page-dev4/`, published next.
