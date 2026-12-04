@@ -102,6 +102,26 @@ ACTIVATED=$(ours | head -1)
 check "the started Panero is this build" test -n "$ACTIVATED" -a "$(readlink "/proc/$ACTIVATED/exe" 2>/dev/null)" = "$(readlink -f "$STAGE/usr/bin/panero")"
 check "the started Panero answered" bash -c "[ \$(grep -c 'ui: filemanager1 ShowFolders' '$RUNLOG') -ge 2 ]"
 shot 04-activated
+[ -n "$ACTIVATED" ] && { kill "$ACTIVATED" 2>/dev/null; sleep 2; kill -9 "$ACTIVATED" 2>/dev/null; }
+
+# ---- 5. from an AppImage: a hidden launcher of its own (the AppImage's launcher is
+# inside its mount) and the activation file start the AppImage file; a stand-in
+# script plays the AppImage (the runtime sets APPIMAGE)
+FAKE="$OPS/Panero test.AppImage"
+printf '#!/bin/sh\nAPPIMAGE="$0" exec "%s" "$@"\n' "$STAGE/usr/bin/panero" > "$FAKE"; chmod +x "$FAKE"
+LAUNCHER="$XDG_DATA_HOME/applications/io.github.norbcraft.panero-appimage.desktop"
+"$FAKE" --left="$OPS/L" --right="$OPS/R" >>"$RUNLOG" 2>&1 & FPID=$!
+for i in $(seq 1 40); do [ -f "$LAUNCHER" ] && grep -qF "$FAKE" "$ACTIVATION" 2>/dev/null && break; sleep 0.5; done
+check "AppImage: its own launcher for folders, marked as Panero's" bash -c "head -1 '$LAUNCHER' | grep -q '^# Written by Panero'"
+check "AppImage: the launcher starts the AppImage file (quoted)" grep -qF "Exec=\"$FAKE\" %U" "$LAUNCHER"
+check "AppImage: the launcher is hidden and handles folders" bash -c "grep -q '^NoDisplay=true' '$LAUNCHER' && grep -q '^MimeType=inode/directory;' '$LAUNCHER'"
+check "AppImage: the activation file starts the AppImage file" grep -qF "'$FAKE'" "$ACTIVATION"
+kill "$FPID" 2>/dev/null; sleep 2; kill -9 "$FPID" 2>/dev/null; wait "$FPID" 2>/dev/null
+check "AppImage: ShowFolders starts the AppImage when Panero is closed" fm ShowFolders "file://$OPS/docs"
+sleep 3
+ACTIVATED=$(ours | head -1)
+check "AppImage: the started Panero knows it is the AppImage" bash -c "tr '\0' '\n' < /proc/$ACTIVATED/environ 2>/dev/null | grep -qxF 'APPIMAGE=$FAKE'"
+shot 05-appimage-activated
 
 # stop what this test started (by PID): the activated Panero, the bus, Xvfb
 [ -n "$ACTIVATED" ] && { kill "$ACTIVATED" 2>/dev/null; sleep 2; kill -9 "$ACTIVATED" 2>/dev/null; }

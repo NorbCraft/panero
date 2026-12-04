@@ -764,3 +764,39 @@ build) are in `dev/archive/LOG-history.md`.
 - Results on the final build: ctest 22/22; window tests fileops 17/17,
   dialog 4/4, quickview 40/40, help 34/34, imageviewer-panel 19/19, jobs
   20/20, cloud 12/12, filemanager 15/15, panel 67/67, settings 24/24.
+
+## 2026-12-04 — Stage D: the AppImage (stopped before the owner page)
+
+- dev.4 committed (83818969a); all window suites green on the final build
+  (see the entry above); ctest 22/22. First package test of the dev.4 .deb:
+  118/0/1 (one earlier run failed on a DNS error).
+- AppImage tooling: `dev/appimage/tools.sha256` (linuxdeploy
+  1-alpha-20251107-1, plugin-qt 1-alpha-20250213-1, appimagetool 1.9.1,
+  type2-runtime 20251108), `fetch-appimage-tools.sh`, `build-appimage.sh`
+  (ubuntu:24.04, from the .deb; needs qt5-qmake, qtdeclarative5-dev-tools
+  with QT_SELECT=qt5, libqt5multimedia5-plugins, libqt5sql5-sqlite, and
+  empty plugin folders for modules without shipped plugins; GStreamer
+  excluded; offscreen platform bundled; kioslave5 and kiod5 next to the
+  program; `usr/share/doc/panero/third-party/SOURCES.txt` + copyright files,
+  247 packages). Result: 126 MB, AppDir 556 MB.
+- `test-appimage.sh` (clean ubuntu:24.04 without KDE): libraries left to the
+  system are only desktop basics (EGL, ALSA, FriBidi, HarfBuzz, libusb,
+  Wayland client); `--version` works; the bundled kiod5 starts, loads
+  kpasswdserver and ends with Panero (`PaneroAppImage`, PR_SET_PDEATHSIG).
+  Window tests in the container: filemanager green, imageviewer view/editor
+  green; quickview/panel/jobs failed in a run that overlapped test-deb
+  (one hour, timeouts) and first without shared-mime-info (now in the
+  baseline) — rerun alone next session.
+- Found and fixed: from an AppImage the default-file-manager switch pointed
+  folders at the .deb's launcher id, which the desktop cannot see inside the
+  mount. Now Panero writes a hidden `io.github.norbcraft.panero-appimage.desktop`
+  (marked, Exec = the AppImage path, quoted per the Desktop Entry spec),
+  refreshed at each start and removed with the switch. gui-filemanager-test
+  section 5 (stand-in AppImage with a space in its path): 21/21 on the host.
+- Settings › Desktop Integration: switch and note span the page (24/24).
+- release.yml builds and tests the AppImage after the .deb and publishes it
+  with `.zsync` and `panero-<version>-appimage-sources.txt`.
+- README (AppImage install), LICENSING (AppImage section, runtime notice),
+  CONTRIBUTING (scripts).
+- Stopped at the owner's request (usage limit). Next steps: PLAN, Phase 22,
+  "Resume here". Owner page draft: `build/owner-page-dev4/`.

@@ -6,6 +6,7 @@
 
 #include "panerodefaultfilemanager.h"
 
+#include "paneroappimage.h"
 #include "krglobal.h"
 #include "krusader.h"
 #include "krusaderview.h"
@@ -27,6 +28,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
@@ -64,9 +66,17 @@ bool tracing()
     return qEnvironmentVariableIsSet("PANERO_UI_TRACE");
 }
 
+/// The launcher the desktop starts for folders. The AppImage's own launcher is inside
+/// its mount, which the desktop does not see: from an AppImage Panero writes a hidden
+/// one of its own (removed with the switch), apart from the .deb's.
 QString desktopId()
 {
-    return QStringLiteral(PANERO_APP_ID ".desktop");
+    return PaneroAppImage::isAppImage() ? QStringLiteral(PANERO_APP_ID "-appimage.desktop") : QStringLiteral(PANERO_APP_ID ".desktop");
+}
+
+QString appImageLauncherFile()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation) + QLatin1Char('/') + desktopId();
 }
 
 /// the user's own list (no system lists merged in: only this file is changed)
@@ -113,6 +123,53 @@ QString program()
 {
     const QString appImage = qEnvironmentVariable("APPIMAGE");
     return appImage.isEmpty() ? QCoreApplication::applicationFilePath() : appImage;
+}
+
+/// one argument for the Exec line of a .desktop file (quoting and escaping as the
+/// Desktop Entry Specification asks)
+QString desktopExecArgument(QString text)
+{
+    text.replace(QLatin1Char('%'), QLatin1String("%%"));
+    static const QRegularExpression plain(QStringLiteral("^[A-Za-z0-9/._+-]+$"));
+    if (plain.match(text).hasMatch())
+        return text;
+    text.replace(QLatin1Char('\\'), QLatin1String("\\\\"));
+    text.replace(QLatin1Char('"'), QLatin1String("\\\""));
+    text.replace(QLatin1Char('`'), QLatin1String("\\`"));
+    text.replace(QLatin1Char('$'), QLatin1String("\\$"));
+    // the value itself is a string: each backslash is written twice
+    text.replace(QLatin1Char('\\'), QLatin1String("\\\\"));
+    return QLatin1Char('"') + text + QLatin1Char('"');
+}
+
+/// Writes or removes the AppImage's hidden launcher for folders. Error text, empty when done.
+QString syncAppImageLauncher(bool on)
+{
+    if (!PaneroAppImage::isAppImage())
+        return {};
+    const QString path = appImageLauncherFile();
+    QFile current(path);
+    const bool ours = current.open(QIODevice::ReadOnly) && current.readLine().trimmed() == Marker.toUtf8();
+    current.close();
+    if (!on) {
+        if (ours)
+            QFile::remove(path);
+        return {};
+    }
+    if (QFileInfo::exists(path) && !ours)
+        return i18n("%1 exists and was not written by Panero. Panero did not change it.", path);
+    const QByteArray content = (Marker + QStringLiteral("\n[Desktop Entry]\nType=Application\nName=Panero\nExec=")
+                                + desktopExecArgument(program()) + QStringLiteral(" %U\nIcon=") + QStringLiteral(PANERO_APP_ID)
+                                + QStringLiteral("\nMimeType=") + FolderType + QStringLiteral(";\nNoDisplay=true\nStartupNotify=true\n"))
+                                   .toUtf8();
+    if (current.open(QIODevice::ReadOnly) && current.readAll() == content)
+        return {};
+    current.close();
+    QDir().mkpath(QFileInfo(path).path());
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(content) != content.size() || !file.commit())
+        return i18n("Could not write %1.", path);
+    return {};
 }
 
 /// one argument for the Exec line (D-Bus reads it like a shell)
@@ -336,7 +393,10 @@ QString PaneroDefaultFileManager::setEnabled(bool on)
     const QString entry = defaults.readEntry(FolderType, QString());
     const bool ours = entry.section(QLatin1Char(';'), 0, 0) == desktopId();
     if (on) {
-        if (!KService::serviceByStorageId(desktopId()))
+        const QString launcherError = syncAppImageLauncher(true);
+        if (!launcherError.isEmpty())
+            return launcherError;
+        if (!PaneroAppImage::isAppImage() && !KService::serviceByStorageId(desktopId()))
             return i18n("Panero's launcher (%1) is not installed, so the desktop cannot start Panero for folders.", desktopId());
         if (!ours)
             group.writeEntry(PreviousKey, entry);
@@ -367,6 +427,8 @@ QString PaneroDefaultFileManager::setEnabled(bool on)
     }
     if (!mimeApps.sync())
         return i18n("Could not write %1.", mimeAppsFile());
+    if (!on)
+        syncAppImageLauncher(false);
     const QString error = syncActivationFile(on);
     if (!error.isEmpty() && on) {
         // undo the folder entry: all or nothing
@@ -394,8 +456,11 @@ void PaneroDefaultFileManager::startService()
             qWarning() << "Could not register" << ObjectPath << bus.lastError();
     }
     const bool on = isEnabled();
-    // a moved AppImage or an updated path: the activation file follows; off: a file
-    // left from before is removed
+    // a moved AppImage or an updated path: the activation file (and the AppImage's
+    // launcher) follow; off: a file left from before is removed
+    const QString launcherError = syncAppImageLauncher(on);
+    if (!launcherError.isEmpty())
+        qWarning().noquote() << launcherError;
     const QString error = syncActivationFile(on);
     if (!error.isEmpty())
         qWarning().noquote() << error;

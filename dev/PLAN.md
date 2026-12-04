@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-03)
+## Where things stand (2026-12-04)
 
 - **Published:** Linux 0.3.0 (2026-12-03, the image viewer and editor),
   https://github.com/NorbCraft/panero/releases/tag/v0.3.0. Before it,
@@ -20,8 +20,9 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **Active branch:** `feature/public-beta` (from `main`, not pushed). Phase 21 is done.
 - **Active work:** Phase 22, the first public beta 0.4.0 (D-045), on
   branch `feature/public-beta`. Stages A–C are done; B5 is built as the
-  owner chose (D-048) in test build `0.4.0~dev.4`; next Stage D, the
-  AppImage, then one owner page for both.
+  owner chose (D-048) in test build `0.4.0~dev.4`; Stage D (AppImage) is
+  built; the final packages, tests and the owner page are open (see
+  "Resume here" under Phase 22).
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -288,6 +289,33 @@ Stage C — cloud and devices (D-045 owner notes):
       transfers and problems; `PaneroDefaultFileManager` and Settings ›
       Desktop Integration; `PaneroDeleteQuestion::askNonEmptyFolders`;
       `PaneroPortalMimeData`. New window test `gui-filemanager-test.sh`.
+- [x] Stage D AppImage built and tested (2026-12-04, commits da89746b5 and
+      the launcher fix after it): `dev/scripts/build-appimage.sh`,
+      `test-appimage.sh`, `fetch-appimage-tools.sh`, `dev/appimage/tools.sha256`,
+      release.yml job, README/LICENSING/CONTRIBUTING sections,
+      `PaneroAppImage` (bundled kiod5 when the desktop has none). See LOG.
+- [ ] **Resume here (session stopped 2026-12-04 at the owner's request,
+      usage limit):**
+      1. Rebuild the .deb from HEAD (`PANERO_APT_CACHE=$HOME/.cache/panero-apt
+         dev/scripts/build-deb.sh`; version stays `0.4.0~dev.4`, nothing was
+         delivered or tagged yet), then the AppImage
+         (`PANERO_APT_CACHE=$HOME/.cache/panero-apt-appimage
+         dev/scripts/build-appimage.sh dist/panero_0.4.0~dev.4-1_amd64.deb`).
+      2. `dev/scripts/test-appimage.sh dist/Panero-0.4.0-dev.4-x86_64.AppImage`
+         **alone** (nothing else running: the last run overlapped test-deb and
+         took an hour, so Quick View and panel window tests timed out). Then
+         look at gui-quickview / gui-panel failures that remain; expected
+         from the system, not bugs: Extract Here and Run need host tools.
+         jobs "notice when the background job ended" needs a look.
+      3. `dev/scripts/test-deb.sh` again **alone** (the last two runs failed
+         only on archive.ubuntu.com network errors; the first full run was
+         118/0/1).
+      4. Tag `v0.4.0-dev.4` locally on the final commit (no push).
+      5. Publish the owner page: draft in `build/owner-page-dev4/`
+         (index.html + img/; one placeholder `%%TESTS%%` for the number of
+         automatic checks passed). Format as artifact 2cFL49SiqnDqvbQmmPgkag,
+         db doc `tests/beta-dev4-appimage`. Give the URL and the next-session
+         prompt.
 - [ ] Owner tests `0.4.0~dev.4` together with the AppImage (one page).
 - [ ] Still open from D-046: a shorter user guide (H1); the guide's pages
       on the Activity and Desktop Integration.
