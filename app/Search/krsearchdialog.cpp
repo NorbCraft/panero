@@ -17,6 +17,7 @@
 #include <QCursor>
 #include <QClipboard>
 #include <QDrag>
+#include "../Panel/paneroportaldrag.h"
 #include <QCloseEvent>
 // QtWidgets
 #include <QApplication>
@@ -649,11 +650,8 @@ void KrSearchDialog::copyToClipBoard()
     if (urls.count() == 0)
         return;
 
-    auto *mimeData = new QMimeData;
-    mimeData->setImageData(FileListIcon("file").pixmap());
-    mimeData->setUrls(urls);
-
-    QApplication::clipboard()->setMimeData(mimeData, QClipboard::Clipboard);
+    // pasting into sandboxed apps too (the document portal, D-048)
+    QApplication::clipboard()->setMimeData(PaneroPortalDrag::createMimeData(urls), QClipboard::Clipboard);
 }
 
 void KrSearchDialog::tryPlaceSearchQueryToClipboard()

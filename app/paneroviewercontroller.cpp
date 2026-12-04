@@ -119,7 +119,7 @@ void PaneroViewerController::deletePhoto(const QString &path)
     const bool trash = !PaneroSlowPaths::isSlowPath(path);
     // The confirmation runs a nested event loop; the window may close meanwhile.
     const QPointer<PaneroViewerController> alive(this);
-    const bool confirmed = ListPanelFunc::confirmImageDeletion(m_window, target.fileName(), trash);
+    const bool confirmed = ListPanelFunc::confirmImageDeletion(m_window, path, trash);
     if (!alive)
         return;
     if (!confirmed) {

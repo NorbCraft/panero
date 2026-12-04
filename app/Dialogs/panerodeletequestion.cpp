@@ -35,6 +35,7 @@ namespace
 {
 constexpr int Badge = 48;     // the round icon badge
 constexpr int VisibleRows = 5; // the list scrolls beyond this
+constexpr int SkipResult = 2;  // QDialog::done() code of "Skip These Folders"
 
 bool permanent(PaneroDeleteQuestion::Kind kind)
 {
@@ -59,6 +60,12 @@ QPixmap badge(const QIcon &icon, const QColor &tint, qreal dpr)
     return pixmap;
 }
 
+/// "It is removed from OneDrive." (D-048)
+QString removedFrom(const QString &drive, int count)
+{
+    return count == 1 ? i18n("It is removed from %1.", drive) : i18n("They are removed from %1.", drive);
+}
+
 QString iconFor(const QString &name, bool folder)
 {
     if (folder)
@@ -70,7 +77,8 @@ QString iconFor(const QString &name, bool folder)
 }
 } // namespace
 
-PaneroDeleteQuestion::PaneroDeleteQuestion(QWidget *parent, Kind kind, const QStringList &names, const QSet<QString> &folders)
+PaneroDeleteQuestion::PaneroDeleteQuestion(QWidget *parent, Kind kind, const QStringList &names, const QSet<QString> &folders,
+                                           const QString &cloudDrive, bool canSkip)
     : QDialog(parent, Qt::Dialog)
     , m_kind(kind)
 {
@@ -87,19 +95,29 @@ PaneroDeleteQuestion::PaneroDeleteQuestion(QWidget *parent, Kind kind, const QSt
                                          "You can bring them back with Undo (Ctrl+Z) or from the Trash.", count),
                                   i18np("You can bring it back with Undo (Ctrl+Z) or from the Recycle Bin.",
                                         "You can bring them back with Undo (Ctrl+Z) or from the Recycle Bin.", count));
+        if (!cloudDrive.isEmpty()) // KIO keeps a copy in the Trash on this computer
+            consequence = removedFrom(cloudDrive, count) + QLatin1Char(' ') + consequence;
         break;
     case Permanent:
         title = i18np("Delete this item permanently?", "Delete these %1 items permanently?", count);
-        consequence = i18n("This cannot be undone.");
+        consequence = cloudDrive.isEmpty() ? i18n("This cannot be undone.")
+                                           : removedFrom(cloudDrive, count) + QLatin1Char(' ') + i18n("This cannot be undone.");
         break;
     case NoTrash:
         title = i18np("Delete this item permanently?", "Delete these %1 items permanently?", count);
-        consequence = PANERO_TEXT(i18n("There is no Trash here (a server, a phone or an archive). This cannot be undone."),
-                                  i18n("There is no Recycle Bin here (a server, a phone or an archive). This cannot be undone."));
+        consequence = !cloudDrive.isEmpty()
+            ? removedFrom(cloudDrive, count) + QLatin1Char(' ') + i18n("This cannot be undone.")
+            : PANERO_TEXT(i18n("There is no Trash here (a server, a phone or an archive). This cannot be undone."),
+                          i18n("There is no Recycle Bin here (a server, a phone or an archive). This cannot be undone."));
         break;
     case SearchResults:
         title = i18np("Delete this file permanently from the disk?", "Delete these %1 files permanently from the disk?", count);
         consequence = i18n("Not only from these results. This cannot be undone.");
+        break;
+    case NonEmptyFolders:
+        title = i18np("This folder is not empty. Delete it with everything in it?",
+                      "These %1 folders are not empty. Delete them with everything in them?", count);
+        consequence = i18n("This cannot be undone.");
         break;
     }
 
@@ -160,7 +178,7 @@ PaneroDeleteQuestion::PaneroDeleteQuestion(QWidget *parent, Kind kind, const QSt
     // ---- buttons: the verb, Cancel; permanent deletion defaults to Cancel
     auto *buttons = new QHBoxLayout;
     buttons->setSpacing(8);
-    if (kind == Trash) {
+    if (kind == Trash && cloudDrive.isEmpty()) { // cloud drives always ask (D-048)
         m_dontAsk = new QCheckBox(i18n("Do not ask again"), this);
         m_dontAsk->setToolTip(i18n("Settings › Advanced › Confirm Trash"));
         buttons->addWidget(m_dontAsk);
@@ -168,8 +186,9 @@ PaneroDeleteQuestion::PaneroDeleteQuestion(QWidget *parent, Kind kind, const QSt
     buttons->addStretch(1);
     auto *cancel = new QPushButton(Icon(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
     auto *verb = new QPushButton(Icon(permanent(kind) ? QStringLiteral("edit-delete") : QStringLiteral("user-trash")),
-                                 permanent(kind) ? i18n("&Delete Permanently")
-                                                 : PANERO_TEXT(i18n("Move to &Trash"), i18n("Move to &Recycle Bin")),
+                                 kind == NonEmptyFolders ? i18n("&Delete All")
+                                 : permanent(kind)       ? i18n("&Delete Permanently")
+                                                         : PANERO_TEXT(i18n("Move to &Trash"), i18n("Move to &Recycle Bin")),
                                  this);
     verb->setObjectName(QStringLiteral("paneroDeleteVerb"));
     const QString fill = permanent(kind) ? danger.name() : tint.name();
@@ -180,6 +199,13 @@ PaneroDeleteQuestion::PaneroDeleteQuestion(QWidget *parent, Kind kind, const QSt
                             .arg(fill, QColor(fill).lighter(112).name()));
     cancel->setStyleSheet(QStringLiteral("QPushButton { border-radius: 7px; padding: 6px 14px; }"));
     buttons->addWidget(cancel);
+    if (kind == NonEmptyFolders && canSkip) {
+        auto *skip = new QPushButton(i18np("&Skip This Folder", "&Skip These Folders", count), this);
+        skip->setToolTip(i18n("Delete the other items and keep these folders"));
+        skip->setStyleSheet(cancel->styleSheet());
+        buttons->addWidget(skip);
+        connect(skip, &QPushButton::clicked, this, [this]() { done(SkipResult); });
+    }
     buttons->addWidget(verb);
     layout->addLayout(buttons);
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
@@ -192,11 +218,12 @@ PaneroDeleteQuestion::PaneroDeleteQuestion(QWidget *parent, Kind kind, const QSt
     setMaximumWidth(560);
 }
 
-bool PaneroDeleteQuestion::ask(QWidget *parent, Kind kind, const QStringList &names, const QSet<QString> &folders)
+bool PaneroDeleteQuestion::ask(QWidget *parent, Kind kind, const QStringList &names, const QSet<QString> &folders,
+                               const QString &cloudDrive)
 {
     QWidget *owner = parent ? parent->window() : nullptr;
-    QPointer<PaneroDeleteQuestion> question = new PaneroDeleteQuestion(owner, kind, names, folders);
-    const bool yes = question->run();
+    QPointer<PaneroDeleteQuestion> question = new PaneroDeleteQuestion(owner, kind, names, folders, cloudDrive, false);
+    const bool yes = question->run() == Confirm;
     if (question) {
         if (yes && question->m_dontAsk && question->m_dontAsk->isChecked())
             KConfigGroup(static_cast<KConfigBase *>(krConfig), "Advanced").writeEntry("Confirm Trash", false);
@@ -205,7 +232,18 @@ bool PaneroDeleteQuestion::ask(QWidget *parent, Kind kind, const QStringList &na
     return yes;
 }
 
-bool PaneroDeleteQuestion::run()
+PaneroDeleteQuestion::Answer PaneroDeleteQuestion::askNonEmptyFolders(QWidget *parent, const QStringList &folders, bool canSkip)
+{
+    QWidget *owner = parent ? parent->window() : nullptr;
+    const QSet<QString> all(folders.cbegin(), folders.cend());
+    QPointer<PaneroDeleteQuestion> question = new PaneroDeleteQuestion(owner, NonEmptyFolders, folders, all, QString(), canSkip);
+    const Answer answer = question->run();
+    if (question)
+        question->deleteLater();
+    return answer;
+}
+
+PaneroDeleteQuestion::Answer PaneroDeleteQuestion::run()
 {
     // non-modal on purpose (movable on GNOME); input to the rest of Panero is
     // blocked by the event filter until the question is answered
@@ -217,7 +255,7 @@ bool PaneroDeleteQuestion::run()
     connect(this, &QDialog::finished, &loop, &QEventLoop::quit);
     loop.exec();
     qApp->removeEventFilter(this);
-    return result() == QDialog::Accepted;
+    return result() == QDialog::Accepted ? Confirm : result() == SkipResult ? Skip : Cancel;
 }
 
 bool PaneroDeleteQuestion::belongsToMe(QObject *object) const

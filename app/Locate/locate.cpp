@@ -34,6 +34,7 @@
 #include <QClipboard>
 #include <QFont>
 #include <QDrag>
+#include "../Panel/paneroportaldrag.h"
 // QtWidgets
 #include <QApplication>
 #include <QDialogButtonBox>
@@ -91,10 +92,9 @@ public:
 
 
         auto *drag = new QDrag(this);
-        auto *mimeData = new QMimeData;
-        mimeData->setImageData(FileListIcon("file").pixmap());
-        mimeData->setUrls(urls);
-        drag->setMimeData(mimeData);
+        drag->setPixmap(FileListIcon("file").pixmap());
+        // sandboxed apps get the files through the document portal (D-048)
+        drag->setMimeData(PaneroPortalDrag::createMimeData(urls));
         drag->exec();
     }
 };
@@ -580,11 +580,7 @@ void LocateDlg::operate(QTreeWidgetItem *item, int task)
         if (urls.count() == 0)
             return;
 
-        auto *mimeData = new QMimeData;
-        mimeData->setImageData(FileListIcon("file").pixmap());
-        mimeData->setUrls(urls);
-
-        QApplication::clipboard()->setMimeData(mimeData, QClipboard::Clipboard);
+        QApplication::clipboard()->setMimeData(PaneroPortalDrag::createMimeData(urls), QClipboard::Clipboard);
     }
     break;
     }

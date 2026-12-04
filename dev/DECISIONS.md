@@ -56,7 +56,8 @@ when a new decision supersedes an older one.
 | D-044 | 0.3.0~dev.6 test: 0.3.0 made locally; next a review with small fixes as 0.3.1, to be released | partly superseded by D-045 (the next release is the 0.4.0 public beta, not 0.3.1) |
 | D-045 | Public beta: 0.4.0 "Public Beta", .deb + AppImage, first start, wording, Panero Line, delete safety, cloud photos, phones, look prototypes | active; supersedes D-009's default mouse mode for new profiles and D-014 I1's default icons; toolbar contents (B19) partly superseded by D-046; check badge default (B20) superseded by D-047 |
 | D-046 | 0.4.0~dev.1 test: classic selection in blue, drive buttons on, Compress/Extract on the toolbar, phones through gvfs or KIO by real name, Activity redesign for the beta, look prototypes next | active |
-| D-047 | 0.4.0~dev.2 test: gray selection in the inactive panel, a fourth way of working (one panel, commander), phone name from the phone, cloud strip thumbnails from what is already downloaded, no check badge by default, B5 prototypes next | active |
+| D-047 | 0.4.0~dev.2 test: gray selection in the inactive panel, a fourth way of working (one panel, commander), phone name from the phone, cloud strip thumbnails from what is already downloaded, no check badge by default, B5 prototypes next | active; the phone order (KIO first when KDE's service holds the phone) superseded by D-048 |
+| D-048 | B5 answers and 0.4.0~dev.3 test: current top kept (icons only, text as an option, never mixed), the Panero delete question kept and used for non-empty folders too, deleting on cloud drives always asks, phones through the system first with mtp:/ as fallback, Activity flyout with "Open in a window", Panero as the default file manager in the beta, drag & drop into Flatpak apps fixed | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1248,3 +1249,57 @@ Page https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   the Open and Save dialogs of other apps? Answered on the B5 page with an
   overview; no decision yet.
 
+## D-048 — B5 prototype answers and 0.4.0~dev.3 test (2026-12-04, owner)
+
+Page https://claude.ai/artifact/2cFL49SiqnDqvbQmmPgkag (db doc
+`decisions/beta-b5-prototypes`), and the chat of the same day.
+
+- Works: S1 gray selection in the other panel, W1 "One panel, commander",
+  B1 red marks without the check badge, V2 cloud thumbnails in the strip.
+- **Phones (P1):** after a restart gvfs had the phone (as Files opens it)
+  and Panero opened it, but mtp:/ no longer did: only one program can
+  open a phone, and KDE's service (kmtpd) was now the one left out. The
+  owner wants the system's way first and mtp:/ as the fallback. Panero
+  now always mounts through gvfs first (on desktops that run gvfs) and
+  uses KIO's mtp:/ only when that fails. The name on the button is the
+  phone's own ("X300") when KDE's service has seen it, now or before, and
+  gvfs's ("V2515") otherwise. Correction of D-047: gvfs keeps udev's model
+  code also for an open phone; the phone's own name comes only from KDE.
+- **Deleting on cloud drives (D2 note):** "I can delete from OneDrive
+  without being asked. Please ask always in the cloud." Deleting on a
+  cloud drive or in its offline copy (synchronised both ways) always asks,
+  whatever "Confirm Trash" says, and names the drive ("It is removed from
+  OneDrive."); "Do not ask again" is not offered there. Found while
+  checking: moving to the Trash on a cloud drive copies the file into the
+  Trash on this computer and removes it from the drive (KIO); KIO also
+  leaves an empty `.Trash-1000` folder at the top of the drive.
+- **T1 = d, keep the current top:** "A looks good, but we still need the
+  option to see the system drives." The prototypes A–C are removed.
+  Toolbars show icons only by default; text stays an option (right-click
+  on the toolbar › Text Position, as until now); one toolbar never mixes
+  buttons with and without text.
+- **D3 = a, keep the delete question:** the second question for folders
+  that are not empty (permanent deletion) gets the same design: one
+  question for all of them, with Skip These Folders, Delete All and
+  Cancel (Cancel by default).
+- **A1 = c, both:** the flyout (A) under the Activity button, with "Open
+  in a window" (B) for the full history; built with real data.
+- **F1 = b:** step 1, Panero as the default file manager ("Show in
+  folder" in other apps, folders opened from other apps), still in the
+  beta, as a switch that can be turned off again; step 2 (Panero's own
+  Open/Save dialog through the desktop portal) after the beta
+  (`dev/IMPROVEMENTS.md`).
+- **N1 = a:** build the choices, then the AppImage.
+- **Drag & drop (chat):** dragging files from Panero into a Thunderbird
+  message does not work (from Files it does), and into the browser not
+  always. Found: Thunderbird and Firefox are Flatpaks on the owner's
+  machine and may only read Downloads, so they need the document portal.
+  Panero's portal key (D-022) stopped working after the first read
+  ("Invalid transfer" on the second, checked against the real portal),
+  and was handed out before the files were registered, in Qt's shared
+  thread pool. The drag data now registers the files in its own threads,
+  hands out the key only when complete, and keeps the transfer for
+  repeated reads (ended a minute after the drag, or when Panero quits);
+  also for the folder tree, Locate and copying to the clipboard.
+- **Working mode (chat):** work as far as possible before asking the owner
+  for tests and confirmations.

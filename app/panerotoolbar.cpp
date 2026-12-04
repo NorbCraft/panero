@@ -57,11 +57,10 @@ QWidget *PaneroSidebarButtonAction::createWidget(QWidget *parent)
     // twice as wide as a normal toolbar button: the sidebar toggle stands out; it
     // follows the toolbar's icon size and text position like the other buttons
     auto *bar = qobject_cast<QToolBar *>(parent);
-    auto resize = [this, button, bar]() {
+    auto resize = [button, bar]() {
         if (bar) {
             button->setIconSize(bar->iconSize());
-            button->setToolButtonStyle(priority() == QAction::LowPriority && bar->toolButtonStyle() == Qt::ToolButtonTextBesideIcon
-                                           ? Qt::ToolButtonIconOnly : bar->toolButtonStyle());
+            button->setToolButtonStyle(bar->toolButtonStyle());
         }
         button->setMinimumWidth(0);
         button->setMaximumWidth(QWIDGETSIZE_MAX);

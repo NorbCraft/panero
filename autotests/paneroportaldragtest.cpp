@@ -9,6 +9,8 @@
 
 #include "paneroportaldrag.h"
 
+#include <memory>
+
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -38,36 +40,45 @@ private Q_SLOTS:
             QVERIFY(f.open(QIODevice::WriteOnly));
             f.write("x");
         }
-        QMimeData mime;
-        QFuture<bool> registered;
-        const QString key = PaneroPortalDrag::addFiles(&mime, {QUrl::fromLocalFile(a), QUrl::fromLocalFile(b),
-                                                               QUrl(QStringLiteral("sftp://host/remote.txt"))},
-                                                       &registered);
+        std::unique_ptr<QMimeData> mime(PaneroPortalDrag::createMimeData(
+            {QUrl::fromLocalFile(a), QUrl::fromLocalFile(b), QUrl(QStringLiteral("sftp://host/remote.txt"))}));
+        QVERIFY(mime->hasFormat(QString::fromLatin1(PaneroPortalDrag::MimeType)));
+        QCOMPARE(mime->urls().size(), 3);
+        // asking for the key waits until the files are registered (D-048)
+        const QString key = QString::fromUtf8(mime->data(QString::fromLatin1(PaneroPortalDrag::MimeType)));
         QVERIFY(!key.isEmpty());
-        registered.waitForFinished(); // registering runs in a worker thread
-        QVERIFY(registered.result());
-        QCOMPARE(QString::fromUtf8(mime.data(QString::fromLatin1(PaneroPortalDrag::MimeType))), key);
-        // an unsandboxed receiver gets the original paths back
-        QDBusMessage get = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Documents"),
+        // an unsandboxed receiver gets the original paths back, also on a second read
+        // (Mozilla applications read more than once per drop)
+        for (int read = 0; read < 2; ++read) {
+            QDBusMessage get = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Documents"),
+                                                              QStringLiteral("/org/freedesktop/portal/documents"),
+                                                              QStringLiteral("org.freedesktop.portal.FileTransfer"),
+                                                              QStringLiteral("RetrieveFiles"));
+            get << key << QVariantMap();
+            const QDBusReply<QStringList> files = QDBusConnection::sessionBus().call(get);
+            QVERIFY2(files.isValid(), qPrintable(QStringLiteral("read %1: ").arg(read + 1) + files.error().message()));
+            QStringList got;
+            for (const QString &f : files.value())
+                got << QFileInfo(f).fileName();
+            got.sort();
+            QCOMPARE(got, (QStringList{QStringLiteral("notes.txt"), QStringLiteral("scan one.pdf")}));
+        }
+        // the transfer ends when Panero quits (or a minute after the data is gone)
+        QDBusMessage stop = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Documents"),
                                                           QStringLiteral("/org/freedesktop/portal/documents"),
                                                           QStringLiteral("org.freedesktop.portal.FileTransfer"),
-                                                          QStringLiteral("RetrieveFiles"));
-        get << key << QVariantMap();
-        const QDBusReply<QStringList> files = QDBusConnection::sessionBus().call(get);
-        QVERIFY2(files.isValid(), qPrintable(files.error().message()));
-        QStringList got;
-        for (const QString &f : files.value())
-            got << QFileInfo(f).fileName();
-        got.sort();
-        QCOMPARE(got, (QStringList{QStringLiteral("notes.txt"), QStringLiteral("scan one.pdf")}));
+                                                          QStringLiteral("StopTransfer"));
+        stop << key;
+        QDBusConnection::sessionBus().call(stop);
 #endif
     }
 
     void nothingForRemoteOnly()
     {
-        QMimeData mime;
-        QVERIFY(PaneroPortalDrag::addFiles(&mime, {QUrl(QStringLiteral("sftp://host/x"))}).isEmpty());
-        QVERIFY(!mime.hasFormat(QString::fromLatin1(PaneroPortalDrag::MimeType)));
+        std::unique_ptr<QMimeData> mime(PaneroPortalDrag::createMimeData({QUrl(QStringLiteral("sftp://host/x"))}));
+        QVERIFY(!mime->hasFormat(QString::fromLatin1(PaneroPortalDrag::MimeType)));
+        QVERIFY(!mime->formats().contains(QString::fromLatin1(PaneroPortalDrag::MimeType)));
+        QCOMPARE(mime->urls().size(), 1);
     }
 };
 

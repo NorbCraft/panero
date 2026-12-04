@@ -7,7 +7,6 @@
 */
 
 #include "listpanel.h"
-#include "paneroappearance.h"
 #include "paneroportaldrag.h"
 
 // QtCore
@@ -248,7 +247,6 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     urlNavigator = new KUrlNavigator(new KFilePlacesModel(this), QUrl(), this);
     urlNavigator->setPlacesSelectorVisible(false);
     urlNavigator->installEventFilter(this);
-    urlNavigator->setAttribute(Qt::WA_StyledBackground); // the B5 looks draw it as a field
     for (QWidget *child : urlNavigator->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
         if (child->inherits("KDEPrivate::KUrlNavigatorButton"))
             child->installEventFilter(this);
@@ -275,7 +273,6 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
 
     // toolbar
     QWidget * toolbar = new QWidget(this);
-    toolbar->setObjectName(QStringLiteral("paneroPanelTools"));
     auto * toolbarLayout = new QHBoxLayout(toolbar);
     toolbarLayout->setContentsMargins(0, 0, 0, 0);
     toolbarLayout->setSpacing(0);
@@ -368,12 +365,6 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
 
     cdUpButton = new ActionButton(toolbar, this, _actions->actDirUp, "..");
     toolbarLayout->addWidget(cdUpButton);
-    widgets.insert(QStringLiteral("cdUpButton"), cdUpButton); // the panero:nav layout (B5 C)
-    if (PaneroAppearance::topLook() == QLatin1String("c")) {
-        for (QToolButton *nav : {static_cast<QToolButton *>(backButton), static_cast<QToolButton *>(forwardButton), static_cast<QToolButton *>(cdUpButton)})
-            nav->setToolButtonStyle(Qt::ToolButtonIconOnly);
-        cdUpButton->setIcon(Icon("go-up"));
-    }
 
     cdHomeButton = new ActionButton(toolbar, this, _actions->actHome, "~");
     toolbarLayout->addWidget(cdHomeButton);
@@ -774,18 +765,14 @@ void ListPanel::setButtons()
 {
     KConfigGroup group(krConfig, "Look&Feel");
 
-    // B5 prototypes (D-047): the drive buttons tell the drive, so no drive chip before the
-    // path; prototype C has each panel's Back, Forward and Up there
-    const QString top = PaneroAppearance::topLook();
-    const bool ownNavigation = top == QLatin1String("c");
-    mediaButton->setVisible(group.readEntry("Media Button Visible", true) && (top.isEmpty() || !PaneroDriveBar::enabledInSettings()));
-    backButton->setVisible(ownNavigation || group.readEntry("Back Button Visible", false));
-    forwardButton->setVisible(ownNavigation || group.readEntry("Forward Button Visible", false));
+    mediaButton->setVisible(group.readEntry("Media Button Visible", true));
+    backButton->setVisible(group.readEntry("Back Button Visible", false));
+    forwardButton->setVisible(group.readEntry("Forward Button Visible", false));
     historyButton->hide();
     bookmarksButton->setVisible(group.readEntry("Bookmarks Button Visible", true));
     otherPanelButton->setVisible(group.readEntry("Other Panel Button Visible", true));
     cdRootButton->hide();
-    cdUpButton->setVisible(ownNavigation);
+    cdUpButton->hide();
 
     if (group.readEntry("Panel Toolbar visible", _PanelToolBar)) {
         cdHomeButton->setVisible(group.readEntry("Home Button Visible", _cdHome));
@@ -1071,12 +1058,9 @@ void ListPanel::startDragging(const QStringList& names, const QPixmap& px)
     QList<QUrl> urls = func->files()->getUrls(names);
 
     auto *drag = new QDrag(this);
-    auto *mimeData = new QMimeData;
     drag->setPixmap(px);
-    mimeData->setUrls(urls);
-    // sandboxed apps (Flatpak Firefox ...) get the files through the portal
-    PaneroPortalDrag::addFiles(mimeData, urls);
-    drag->setMimeData(mimeData);
+    // sandboxed apps (Flatpak Thunderbird, Firefox ...) get the files through the portal
+    drag->setMimeData(PaneroPortalDrag::createMimeData(urls));
 
     drag->exec(Qt::MoveAction | Qt::CopyAction | Qt::LinkAction);
 }

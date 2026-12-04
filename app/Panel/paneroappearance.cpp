@@ -380,15 +380,6 @@ void PaneroAppearance::applyFont(bool paneroStyle)
     }
 }
 
-QString PaneroAppearance::topLook()
-{
-    static const QString look = []() {
-        const QString value = qEnvironmentVariable("PANERO_TOP").trimmed().toLower();
-        return value == QLatin1String("a") || value == QLatin1String("b") || value == QLatin1String("c") ? value : QString();
-    }();
-    return look;
-}
-
 void PaneroAppearance::applyStyleSheet(bool paneroStyle)
 {
     auto *app = qobject_cast<QApplication *>(QCoreApplication::instance());

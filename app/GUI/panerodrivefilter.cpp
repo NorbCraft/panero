@@ -99,9 +99,8 @@ QString networkLabel(const QString &mountPoint, const QString &fsType, const QSt
 QList<GioPhone> parseGioPhones(const QString &output)
 {
     // "Volume(0): V2515" … "unix-device: '/dev/bus/usb/003/055'" … "activation_root=mtp://vivo_V2515_10AG…/"
-    // and, once gvfs has opened the phone, "Mount(0): X300 -> mtp://vivo_V2515_10AG…/"
+    // (gvfs keeps udev's model code also once it has opened the phone)
     QList<GioPhone> found;
-    QHash<QString, QString> mountNames;
     QString volume, device;
     const QStringList lines = output.split(QLatin1Char('\n'));
     for (const QString &raw : lines) {
@@ -115,20 +114,14 @@ QList<GioPhone> parseGioPhones(const QString &output)
             device.clear();
         } else if (line.startsWith(QLatin1String("Mount("))) {
             volume.clear();
-            const QString rest = line.section(QStringLiteral(": "), 1);
-            const int arrow = rest.lastIndexOf(QLatin1String(" -> "));
-            if (arrow > 0)
-                mountNames.insert(rest.mid(arrow + 4), rest.left(arrow));
         } else if (!volume.isEmpty() && line.startsWith(QLatin1String("unix-device: '"))) {
             device = line.mid(int(qstrlen("unix-device: '"))).chopped(1);
         } else if (!volume.isEmpty() && line.startsWith(QLatin1String("activation_root="))) {
             const QString uri = line.mid(int(qstrlen("activation_root=")));
             if (uri.startsWith(QLatin1String("mtp://")) || uri.startsWith(QLatin1String("afc://")))
-                found << GioPhone{volume, uri, device, QString()};
+                found << GioPhone{volume, uri, device};
         }
     }
-    for (GioPhone &g : found)
-        g.mountName = mountNames.value(g.uri);
     return found;
 }
 }

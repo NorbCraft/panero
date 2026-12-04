@@ -495,13 +495,8 @@ QWidget *PaneroJobsAction::createWidget(QWidget *parent)
     button->setToolTip(toolTip());
     button->setText(text());
     button->setIconSize(bar->iconSize());
-    // a low-priority action keeps icons beside text (Qt's rule for toolbars)
-    auto style = [this, button](Qt::ToolButtonStyle barStyle) {
-        button->setToolButtonStyle(priority() == QAction::LowPriority && barStyle == Qt::ToolButtonTextBesideIcon
-                                       ? Qt::ToolButtonIconOnly : barStyle);
-    };
-    style(bar->toolButtonStyle());
+    button->setToolButtonStyle(bar->toolButtonStyle());
     connect(bar, &QToolBar::iconSizeChanged, button, &QToolButton::setIconSize);
-    connect(bar, &QToolBar::toolButtonStyleChanged, button, style);
+    connect(bar, &QToolBar::toolButtonStyleChanged, button, &QToolButton::setToolButtonStyle);
     return button;
 }

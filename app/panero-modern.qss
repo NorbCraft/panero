@@ -84,31 +84,3 @@ ListPanelFrame[active="true"] #panero_job_row QProgressBar::chunk { background: 
    main window behind them (same background colour, no shadow on every
    desktop) (D-024) */
 QDialog { border: 1px solid palette(mid); }
-
-/* ---- B5 look prototypes (D-047; PANERO_TOP=a|b|c, the main window's paneroTop) ----
-   Common to all three: calm toolbar toggles (soft fill, no outline: also the sidebar
-   button, IC-4), the path as one rounded field, drive buttons as chips, the panel's
-   small buttons in the same shape. */
-QMainWindow[paneroB5="true"] QToolBar QToolButton:checked { border: 1px solid transparent; background: palette(midlight); }
-QMainWindow[paneroB5="true"] QToolBar::separator { width: 1px; margin: 10px 7px; background: palette(midlight); }
-QMainWindow[paneroB5="true"] KUrlNavigator {
-    border: 1px solid palette(midlight); border-radius: 8px; background: palette(base);
-    margin: 2px 3px 2px 0; padding: 1px 2px 1px 6px; min-height: 26px;
-}
-QMainWindow[paneroB5="true"] #paneroDriveBar QToolButton {
-    border: 1px solid transparent; border-radius: 8px; padding: 2px 8px 2px 5px; margin: 2px 0;
-}
-QMainWindow[paneroB5="true"] #paneroDriveBar QToolButton:hover { background: palette(midlight); }
-QMainWindow[paneroB5="true"] #paneroDriveBar QToolButton:checked { background: palette(base); border: 1px solid palette(mid); }
-QMainWindow[paneroB5="true"] #paneroPanelTools QToolButton, QMainWindow[paneroB5="true"] KrBookmarkButton,
-QMainWindow[paneroB5="true"] ListPanel > QToolButton {
-    border: 1px solid transparent; border-radius: 7px; padding: 4px; margin: 0 1px;
-}
-QMainWindow[paneroB5="true"] #paneroPanelTools QToolButton:hover, QMainWindow[paneroB5="true"] KrBookmarkButton:hover,
-QMainWindow[paneroB5="true"] ListPanel > QToolButton:hover { background: palette(midlight); }
-/* B and C: labelled commands get a little more room */
-QMainWindow[paneroTop="b"] QToolBar QToolButton, QMainWindow[paneroTop="c"] QToolBar QToolButton { padding: 4px 6px; }
-QMainWindow[paneroB5="true"] #paneroPanelTools QToolButton#panero_other_panel { padding-right: 15px; }
-QMainWindow[paneroB5="true"] #paneroPanelTools QToolButton::menu-button { border: none; width: 13px; }
-QMainWindow[paneroB5="true"] #paneroPanelTools QToolButton::menu-arrow { width: 7px; height: 7px; }
-

@@ -436,17 +436,14 @@ void PaneroDrives::refresh()
             d.activationUri = g.uri;
             d.usbDevice = g.device;
             d.id = QStringLiteral("phone:") + g.uri;
-            // D-047: gvfs names a phone it has not opened by udev's model code ("V2515");
-            // the phone's own name ("X300") comes from gvfs once open, from KDE's MTP
-            // service when that holds the phone, or from the last time Panero saw it
+            // D-047/D-048: gvfs names a phone by udev's model code ("V2515"); the phone's
+            // own name ("X300") comes from KDE's MTP service when that has seen it, or from
+            // the last time it did. Opening goes through gvfs first (resolvePhone()).
             const QString host = QUrl(g.uri).host();
-            const QString kde = m_kdePhoneNames.value(g.device);
-            const QString own = !g.mountName.isEmpty() ? g.mountName : kde;
+            const QString own = m_kdePhoneNames.value(g.device);
             if (!own.isEmpty() && !host.isEmpty() && known.readEntry(host, QString()) != own)
                 known.writeEntry(host, own);
             d.label = !own.isEmpty() ? own : known.readEntry(host, g.name);
-            if (g.mountName.isEmpty())
-                d.kdeName = kde; // gvfs cannot open a phone KDE's service holds
             drives << phoneDrive(d);
         }
     } else {
@@ -636,7 +633,7 @@ void PaneroDrives::scanGvfsPhones()
         bool same = found.size() == m_gvfsPhones.size();
         for (int i = 0; same && i < found.size(); ++i)
             same = found[i].uri == m_gvfsPhones[i].uri && found[i].name == m_gvfsPhones[i].name
-                && found[i].mountName == m_gvfsPhones[i].mountName && found[i].device == m_gvfsPhones[i].device;
+                && found[i].device == m_gvfsPhones[i].device;
         m_gvfsPhones = found;
         // gvfs needs a moment after udev to name a new phone: look again a few times
         if (found.isEmpty() && !m_phoneSignature.isEmpty() && m_scanRetries < 4) {
@@ -660,63 +657,62 @@ void PaneroDrives::resolvePhone(const PaneroDrive &phone, QObject *context, cons
     Q_UNUSED(context)
     done(QUrl()); // phones are not detected on Windows (Explorer shows them)
 #else
-    const QString gvfsRoot = QStringLiteral("/run/user/%1/gvfs").arg(getuid());
-    if (!phone.kdeName.isEmpty()) {
-        // KDE's MTP service holds the phone, so gvfs cannot open it: KIO can (D-047)
-        done(QUrl(QStringLiteral("mtp:/") + phone.kdeName + QLatin1Char('/')));
+    const bool iphone = phone.protocol == QLatin1String("afc");
+    const QString name = phone.label;
+    auto failed = [done, name, iphone]() {
+        KMessageBox::information(nullptr,
+            iphone ? i18n("%1 did not open. Unlock it and tap Trust on the iPhone or iPad, then try again.", name)
+                   : i18n("%1 did not open. Unlock the phone and choose \"File transfer\" in its USB notification, "
+                          "then try again.", name),
+            i18n("Phone"));
+        done(QUrl());
+    };
+    if (phone.activationUri.isEmpty()) {
+        openPhoneWithKio(phone, context, done, failed);
         return;
     }
-    if (!phone.activationUri.isEmpty()) {
-        // gvfs: mount it as Files does, then open gvfs' folder for it
-        // ("mtp://vivo_X300_10AD…/" → /run/user/<uid>/gvfs/mtp:host=vivo_X300_10AD…)
-        const QUrl uri(phone.activationUri);
-        const QString folder = gvfsRoot + QLatin1Char('/') + uri.scheme() + QStringLiteral(":host=") + uri.host();
-        auto *gio = new QProcess(context);
-        const QString name = phone.label;
-        const QString device = phone.usbDevice;
-        const bool iphone = uri.scheme() == QLatin1String("afc");
-        QObject::connect(gio, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), context, [gio, folder, done, name, device, iphone]() {
-            gio->deleteLater();
-            // "already mounted" is fine too; whether the folder is there decides
-            auto *watcher = new QFutureWatcher<bool>(gio->parent());
-            QObject::connect(watcher, &QFutureWatcher<bool>::finished, watcher, [watcher, folder, done, name, device, iphone]() {
-                watcher->deleteLater();
-                PaneroDrives::instance()->scanGvfsPhones(); // the open phone's own name
-                if (watcher->result()) {
-                    done(QUrl::fromLocalFile(folder));
-                    return;
-                }
-                auto failed = [done, name, iphone]() {
-                    KMessageBox::information(nullptr,
-                        iphone ? i18n("%1 did not open. Unlock it and tap Trust on the iPhone or iPad, then try again.", name)
-                               : i18n("%1 did not open. Unlock the phone and choose \"File transfer\" in its USB notification, "
-                                      "then try again.", name),
-                        i18n("Phone"));
-                    done(QUrl());
-                };
-                if (iphone || device.isEmpty()) {
-                    failed();
-                    return;
-                }
-                // KDE's MTP service may have taken the phone since the last look (D-047)
-                PaneroDrives::kdeMtpPhones(PaneroDrives::instance(), [done, device, failed](const QHash<QString, QString> &names) {
-                    PaneroDrives::instance()->scanKdePhones();
-                    const QString kde = names.value(device);
-                    if (kde.isEmpty())
-                        failed();
-                    else
-                        done(QUrl(QStringLiteral("mtp:/") + kde + QLatin1Char('/')));
-                });
-            });
-            watcher->setFuture(QtConcurrent::run([folder]() { return QFileInfo(folder).isDir(); }));
+    // D-048: the system's way first (gvfs, as Files opens it), KIO's mtp:/ when that fails
+    // (KDE's MTP service may hold the phone; only one program can open it at a time)
+    const QUrl uri(phone.activationUri);
+    const QString folder = QStringLiteral("/run/user/%1/gvfs/").arg(getuid()) + uri.scheme() + QStringLiteral(":host=") + uri.host();
+    auto *gio = new QProcess(context);
+    const PaneroDrive copy = phone;
+    QObject::connect(gio, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), context, [gio, folder, done, failed, copy, iphone]() {
+        gio->deleteLater();
+        // "already mounted" is fine too; whether the folder is there decides
+        auto *watcher = new QFutureWatcher<bool>(gio->parent());
+        QObject::connect(watcher, &QFutureWatcher<bool>::finished, watcher, [watcher, folder, done, failed, copy, iphone]() {
+            watcher->deleteLater();
+            if (watcher->result()) {
+                done(QUrl::fromLocalFile(folder));
+                return;
+            }
+            if (iphone) {
+                failed();
+                return;
+            }
+            openPhoneWithKio(copy, watcher->parent(), done, failed);
         });
-        gio->start(QStringLiteral("gio"), {QStringLiteral("mount"), phone.activationUri});
-        return;
-    }
-    // KIO (Plasma, or no gvfs): the mtp worker names phones as they call themselves
-    // ("X300"), not by udev's model code ("V2515"): look under mtp:/ for the name
-    const QString protocol = phone.protocol;
+        watcher->setFuture(QtConcurrent::run([folder]() { return QFileInfo(folder).isDir(); }));
+    });
+    gio->start(QStringLiteral("gio"), {QStringLiteral("mount"), phone.activationUri});
+#endif
+}
+
+void PaneroDrives::openPhoneWithKio(const PaneroDrive &phone, QObject *context, const std::function<void(const QUrl &)> &done,
+                                    const std::function<void()> &failed)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(phone)
+    Q_UNUSED(context)
+    Q_UNUSED(failed)
+    done(QUrl());
+#else
+    // KIO's mtp worker names phones as they call themselves ("X300"), not by udev's
+    // model code ("V2515"): look under mtp:/ for the name
+    const QString protocol = phone.protocol.isEmpty() ? QStringLiteral("mtp") : phone.protocol;
     const QString label = phone.label;
+    const QString known = instance()->m_kdePhoneNames.value(phone.usbDevice.isEmpty() ? phone.udi : phone.usbDevice);
     auto *job = KIO::listDir(QUrl(protocol + QStringLiteral(":/")), KIO::HideProgressInfo);
     auto names = std::make_shared<QStringList>();
     QObject::connect(job, &KIO::ListJob::entries, context, [names](KIO::Job *, const KIO::UDSEntryList &entries) {
@@ -726,14 +722,19 @@ void PaneroDrives::resolvePhone(const PaneroDrive &phone, QObject *context, cons
                 names->append(name);
         }
     });
-    QObject::connect(job, &KJob::result, context, [names, protocol, label, done]() {
+    QObject::connect(job, &KJob::result, context, [names, protocol, label, known, done, failed](KJob *job) {
         QString name;
         if (names->size() == 1)
             name = names->first();
         for (const QString &n : qAsConst(*names)) {
-            if (n.compare(label, Qt::CaseInsensitive) == 0)
+            if (n.compare(label, Qt::CaseInsensitive) == 0 || n == known)
                 name = n;
         }
+        if (job->error() || names->isEmpty()) {
+            failed();
+            return;
+        }
+        PaneroDrives::instance()->scanKdePhones(); // its own name for the button
         // several phones and no match: the list of phones
         done(QUrl(protocol + QStringLiteral(":/") + (name.isEmpty() ? QString() : name + QLatin1Char('/'))));
     });

@@ -8,6 +8,11 @@
 
 #include "panelfunc.h"
 #include "../Dialogs/panerodeletequestion.h"
+#include "paneroportaldrag.h"
+#ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE)
+#include "../Cloud/panerocloud.h"
+#include "../Cloud/panerooffline.h"
+#endif
 #include "../panerowording.h"
 
 // QtCore
@@ -974,15 +979,38 @@ void ListPanelFunc::deleteFiles(bool moveToTrash)
     files()->deleteFiles(confirmedUrls, moveToTrash);
 }
 
-bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QString &name, bool moveToTrash)
+/// The cloud drive ("OneDrive") one of @p urls is on, or its offline copy (synchronised
+/// both ways); empty elsewhere. Deleting there always asks (D-048).
+static QString cloudDriveOf(const QList<QUrl> &urls)
 {
+#ifndef Q_OS_WIN
+    for (const QUrl &url : urls) {
+        if (!url.isLocalFile())
+            continue;
+        QString remote, relative;
+        if (PaneroOffline::instance()->cloudPath(url.toLocalFile(), &remote, &relative)) {
+            const QString label = PaneroCloud::instance()->entry(QStringLiteral("rclone:") + remote).label;
+            return label.isEmpty() ? remote : label;
+        }
+    }
+#else
+    Q_UNUSED(urls)
+#endif
+    return QString();
+}
+
+bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QString &path, bool moveToTrash)
+{
+    const QString name = QFileInfo(path).fileName();
+    const QString cloud = cloudDriveOf({QUrl::fromLocalFile(path)});
     if (moveToTrash) {
-        // Panero: Ctrl+Z restores a trashed photo; the question is off by default (D-045 B15)
-        return !KConfigGroup(krConfig, "Advanced").readEntry("Confirm Trash", _ConfirmTrash)
-            || PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::Trash, {name});
+        // Panero: Ctrl+Z restores a trashed photo; the question is off by default (D-045 B15),
+        // always on cloud drives (D-048)
+        return (cloud.isEmpty() && !KConfigGroup(krConfig, "Advanced").readEntry("Confirm Trash", _ConfirmTrash))
+            || PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::Trash, {name}, {}, cloud);
     }
     // The viewer never falls back to permanent deletion without an explicit confirmation.
-    return PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::NoTrash, {name});
+    return PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::NoTrash, {name}, {}, cloud);
 }
 
 QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToTrash,
@@ -997,80 +1025,59 @@ QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToT
     const KConfigGroup advancedGroup(krConfig, "Advanced");
     // Panero (D-045 B15, B16): moving to the Trash can be undone and asks only when "Confirm Trash"
     // is on; permanent deletion says that it is permanent; where the Trash was asked for but is not
-    // available, the question always comes
-    const bool ask = moveToTrash ? advancedGroup.readEntry("Confirm Trash", _ConfirmTrash)
-                                 : (trashUnavailable || advancedGroup.readEntry("Confirm Delete", _ConfirmDelete));
+    // available, the question always comes; on cloud drives it always comes too (D-048)
+    const QString cloud = cloudDriveOf(urls);
+    const bool ask = !cloud.isEmpty()
+        || (moveToTrash ? advancedGroup.readEntry("Confirm Trash", _ConfirmTrash)
+                        : (trashUnavailable || advancedGroup.readEntry("Confirm Delete", _ConfirmDelete)));
     if (ask) {
-        // Panero (D-047): one movable question in Panero's look for all three cases
+        // Panero (D-047): one movable question in Panero's look for all cases
         const PaneroDeleteQuestion::Kind kind = moveToTrash ? PaneroDeleteQuestion::Trash
                                                 : trashUnavailable ? PaneroDeleteQuestion::NoTrash
                                                 : virtualFS ? PaneroDeleteQuestion::SearchResults
                                                             : PaneroDeleteQuestion::Permanent;
-        const bool confirmed = PaneroDeleteQuestion::ask(krMainWindow, kind, files, folders);
+        const bool confirmed = PaneroDeleteQuestion::ask(krMainWindow, kind, files, folders, cloud);
         if (!confirmed) {
             return QList<QUrl>();
         }
     }
 
     // we want to warn the user about non-empty dir
-    // Panero: only for permanent deletion; a trashed folder comes back with Undo (D-045 B15)
+    // Panero: only for permanent deletion; a trashed folder comes back with Undo (D-045 B15).
+    // One question for all such folders, in the same look (D-048 D3).
     const bool emptyDirVerify = !moveToTrash && advancedGroup.readEntry("Confirm Unempty Dir", _ConfirmUnemptyDir);
+    if (!emptyDirVerify)
+        return urls;
 
-    QList<QUrl> urlsMarkedForDeletion;
-    if (emptyDirVerify) {
-        bool deleteAllIsChosen = false;
-        for (const QUrl &url : urls) {
-            // NOTE: we only support verifying local files for this safeguard option
-            if (!url.isLocalFile() || deleteAllIsChosen) {
-                urlsMarkedForDeletion.append(url);
-                continue;
-            }
-
-            bool markForDeletion = true;
-            const QString filePath = url.toLocalFile();
-            QFileInfo fileInfo(filePath);
-            if (fileInfo.isDir() && !fileInfo.isSymLink()) {
-                // read local dir
-                const QDir dir(filePath);
-                if (!dir.entryList(QDir::AllEntries | QDir::System | QDir::Hidden |
-                                   QDir::NoDotAndDotDot).isEmpty()) {
-
-                    // if the dir is not empty, show a confirmation dialog with buttons:
-                    // * Skip (-> KMessageBox::Yes)
-                    // * Delete All (-> KMessageBox::No)
-                    // * Cancel (-> KMessageBox::Cancel)
-                    const QString fileString = showPath ? filePath : url.fileName();
-                    const KMessageBox::ButtonCode result = KMessageBox::warningYesNoCancel(
-                        krMainWindow,
-                        i18n("<qt><p>Folder <b>%1</b> is not empty.</p>", fileString) +
-                            (moveToTrash ? PANERO_TEXT(i18n("<p>Skip this one or trash all?</p></qt>"),
-                                                       i18n("<p>Skip this one or move all to the Recycle Bin?</p></qt>")) :
-                                           i18n("<p>Skip this one or delete all?</p></qt>")),
-                        QString(), KGuiItem(i18n("&Skip")),
-                        KGuiItem(moveToTrash ? PANERO_TEXT(i18n("&Trash All"), i18n("Move &All to Recycle Bin")) : i18n("&Delete All")));
-
-                    // process user response
-                    if (result == KMessageBox::Yes) {
-                        // skip this dir
-                        markForDeletion = false;
-                    } else if (result == KMessageBox::No) {
-                        // delete all
-                        deleteAllIsChosen = true;
-                    } else {
-                        // cancel
-                        return QList<QUrl>();
-                    }
-                }
-            }
-
-            if (markForDeletion)
-                urlsMarkedForDeletion.append(url);
+    // NOTE: we only support verifying local files for this safeguard option
+    QList<QUrl> nonEmpty;
+    QStringList nonEmptyNames;
+    for (const QUrl &url : urls) {
+        if (!url.isLocalFile())
+            continue;
+        const QString filePath = url.toLocalFile();
+        const QFileInfo fileInfo(filePath);
+        if (fileInfo.isDir() && !fileInfo.isSymLink()
+            && !QDir(filePath).entryList(QDir::AllEntries | QDir::System | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty()) {
+            nonEmpty << url;
+            nonEmptyNames << (showPath ? filePath : url.fileName());
         }
-    } else {
-        urlsMarkedForDeletion = urls;
     }
-
-    return urlsMarkedForDeletion;
+    if (nonEmpty.isEmpty())
+        return urls;
+    switch (PaneroDeleteQuestion::askNonEmptyFolders(krMainWindow, nonEmptyNames, nonEmpty.size() < urls.size())) {
+    case PaneroDeleteQuestion::Confirm:
+        return urls;
+    case PaneroDeleteQuestion::Skip: {
+        QList<QUrl> rest = urls;
+        for (const QUrl &url : qAsConst(nonEmpty))
+            rest.removeAll(url);
+        return rest;
+    }
+    case PaneroDeleteQuestion::Cancel:
+        break;
+    }
+    return QList<QUrl>();
 }
 
 void ListPanelFunc::removeVirtualFiles()
@@ -1559,9 +1566,9 @@ void ListPanelFunc::copyToClipboard(bool move)
         return ;  // safety
 
     QList<QUrl> fileUrls = files()->getUrls(fileNames);
-    auto *mimeData = new QMimeData;
+    // pasting into sandboxed apps too (the document portal, D-048)
+    QMimeData *mimeData = PaneroPortalDrag::createMimeData(fileUrls);
     mimeData->setData("application/x-kde-cutselection", move ? "1" : "0");
-    mimeData->setUrls(fileUrls);
 
     if (copyToClipboardOrigin)
         disconnect(QApplication::clipboard(), nullptr, copyToClipboardOrigin, nullptr);

@@ -43,7 +43,6 @@ struct GioPhone {
     QString name;      ///< gvfs' volume name: udev's model code ("V2515")
     QString uri;       ///< "mtp://vivo_V2515_10AG…/" or "afc://…"
     QString device;    ///< USB device node ("/dev/bus/usb/003/055")
-    QString mountName; ///< the phone's own name once gvfs has opened it ("X300")
 };
 /// The phones (MTP, AFC) in the output of `gio mount -li`.
 QList<GioPhone> parseGioPhones(const QString &output);

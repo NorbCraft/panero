@@ -64,8 +64,8 @@ private Q_SLOTS:
 
     void gioPhones()
     {
-        // D-047: before gvfs opens the phone it only knows udev's model code; once
-        // open, the mount carries the phone's own name
+        // D-047/D-048: gvfs names the phone by udev's model code, before and after it
+        // opens it (the phone's own name comes from KDE's MTP service or from memory)
         const QString closed = QStringLiteral(
             "Drive(0): KXG60ZNV512G NVMe KIOXIA 512GB\n"
             "  Type: GProxyDrive (GProxyVolumeMonitorUDisks2)\n"
@@ -83,12 +83,16 @@ private Q_SLOTS:
         QCOMPARE(phones[0].name, QStringLiteral("V2515"));
         QCOMPARE(phones[0].uri, QStringLiteral("mtp://vivo_V2515_10AG44133K0055M/"));
         QCOMPARE(phones[0].device, QStringLiteral("/dev/bus/usb/003/055"));
-        QVERIFY(phones[0].mountName.isEmpty());
 
-        const QString open = closed + QStringLiteral("Mount(1): X300 -> mtp://vivo_V2515_10AG44133K0055M/\n");
+        // as `gio mount -li` lists a phone gvfs has open (owner's machine, 2026-12-04)
+        const QString open = closed
+            + QStringLiteral("  Mount(0): V2515 -> mtp://vivo_V2515_10AG44133K0055M/\n"
+                             "    Type: GProxyShadowMount (GProxyVolumeMonitorMTP)\n"
+                             "Mount(1): mtp -> mtp://vivo_V2515_10AG44133K0055M/\n"
+                             "  Type: GDaemonMount\n");
         phones = PaneroDriveFilter::parseGioPhones(open);
         QCOMPARE(phones.size(), 1);
-        QCOMPARE(phones[0].mountName, QStringLiteral("X300"));
+        QCOMPARE(phones[0].name, QStringLiteral("V2515"));
         QVERIFY(PaneroDriveFilter::parseGioPhones(QString()).isEmpty());
     }
 };
