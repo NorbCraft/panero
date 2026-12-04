@@ -818,3 +818,12 @@ build) are in `dev/archive/LOG-history.md`.
   this PC: quickview 40/40, panel 67/67.
 - Owner page published: https://claude.ai/artifact/Ckxy3u9hQpEfjrGZJwQp5T
   (source `build/owner-page-dev4/`, db doc `tests/beta-dev4-appimage`).
+- Owner submitted the dev.4 page: A1–A4, D2, T1, AI1, AI2 work; problems in
+  D3 (the question's title clipped), DD (no drop into Thunderbird/Firefox,
+  the taskbar does not raise windows while dragging), F1 (folders still open
+  in Files) and P1 (V2515 not working in GNOME Files either); F1 and P1 are
+  re-checked after a restart. The Activity window draws two texts over each
+  other in the In-progress rows. N1 = b: fixes, then the shorter guide (H1);
+  other distributions later. Saved with the owner's two screenshots in
+  `build/owner-feedback-dev4/` (not committed). Paused for the owner's
+  restart.

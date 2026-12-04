@@ -305,6 +305,11 @@ Stage C — cloud and devices (D-045 owner notes):
       https://claude.ai/artifact/Ckxy3u9hQpEfjrGZJwQp5T (db doc
       `tests/beta-dev4-appimage`; 12 checks A1–A4, D2, D3, T1, P1, F1, DD,
       AI1, AI2; question N1 = next step, recommended: fixes, then Stage E).
+      Submitted 2026-12-04: 8 work; problems D3 (clipped title), DD, F1, P1
+      (F1/P1 re-checked by the owner after a restart); Activity window text
+      drawn twice; N1 = b (fixes, then H1; other distributions later). Answers
+      and the owner's screenshots: `build/owner-feedback-dev4/` (not
+      committed: they show the owner's file names). Next: record the decision.
 - [ ] Still open from D-046: a shorter user guide (H1); the guide's pages
       on the Activity and Desktop Integration.
 
