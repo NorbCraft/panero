@@ -61,8 +61,8 @@ export DEBIAN_FRONTEND=noninteractive
 rm -f /etc/apt/apt.conf.d/docker-clean
 apt-get update -qq
 # the test tools
-apt-get install -y -qq --no-install-recommends xvfb xauth xdotool x11-utils imagemagick \
-    python3 dbus dbus-bin libglib2.0-bin procps file psmisc zip unzip strace >/dev/null
+apt-get install -y -qq --no-install-recommends xvfb xkb-data x11-xkb-utils xauth xdotool x11-utils imagemagick \
+    python3 python3-dbus python3-gi dbus dbus-bin libglib2.0-bin procps file psmisc zip unzip strace >/dev/null
 RESULT="$WORK/RESULT.txt"; : > "$RESULT"
 note() { echo "$*" | tee -a "$RESULT"; }
 problems=0

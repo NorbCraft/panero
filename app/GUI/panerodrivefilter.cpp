@@ -63,7 +63,10 @@ Kind classify(const QString &mountPoint, const QString &fsType, const QString &d
         QStringLiteral("/run/docker"),    QStringLiteral("/run/containerd"),   QStringLiteral("/run/snapd"),
         QStringLiteral("/run/credentials"), QStringLiteral("/run/lock"),       QStringLiteral("/run/user"),
         QStringLiteral("/proc"),          QStringLiteral("/sys"),              QStringLiteral("/dev"),
-        QStringLiteral("/boot"),          QStringLiteral("/efi"),              QStringLiteral("/recovery")};
+        QStringLiteral("/boot"),          QStringLiteral("/efi"),              QStringLiteral("/recovery"),
+        // containers (toolbox, distrobox, Docker) bind-mount single files such as
+        // /etc/hosts and caches: never a drive
+        QStringLiteral("/etc"),           QStringLiteral("/var/cache")};
     for (const QString &f : systemFolders) {
         if (under(mountPoint, f))
             return Kind::Hidden;

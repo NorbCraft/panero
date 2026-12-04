@@ -34,6 +34,10 @@ private Q_SLOTS:
         QTest::newRow("panero cloud") << "/run/user/1000/panero-cloud/OneDrive" << "fuse.rclone" << "OneDrive:" << true << hidden;
         QTest::newRow("docker") << "/var/lib/docker/overlay2/x/merged" << "overlay" << "overlay" << false << hidden;
         QTest::newRow("home partition") << "/home" << "ext4" << "/dev/sda1" << false << hidden;
+        // inside a container (toolbox, distrobox, Docker): files and caches bind-mounted in
+        QTest::newRow("container /etc/hosts") << "/etc/hosts" << "ext4" << "/dev/nvme0n1p2" << false << hidden;
+        QTest::newRow("container resolv.conf") << "/etc/resolv.conf" << "ext4" << "/dev/nvme0n1p2" << false << hidden;
+        QTest::newRow("container apt cache") << "/var/cache/apt/archives" << "ext4" << "/dev/nvme0n1p2" << false << hidden;
         // user-facing
         QTest::newRow("usb stick") << "/media/norbert/USB-STICK" << "vfat" << "/dev/sdb1" << false << local;
         QTest::newRow("data disk") << "/mnt/data" << "ext4" << "/dev/sdc1" << false << local;
