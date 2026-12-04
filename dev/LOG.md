@@ -934,3 +934,10 @@ build) are in `dev/archive/LOG-history.md`.
   and the first row down by 34 px; the "first row" click hit the header and
   re-sorted) — same failures with the dev.5 package, so not a regression;
   coordinates corrected.
+- Packages from e0aa0fbf2 (tag `v0.4.0`, local): .deb 21/21 in the build,
+  lintian without E/W, test-deb 118/0/1 with the upgrade from 0.3.0;
+  AppImage 126 MB, clean-container test 0 problems (panel 72, jobs 24,
+  quickview 40, imageviewer view and editor, filemanager 20).
+- Merged `feature/public-beta` into `main`; publishing per the owner's
+  "release" (as for 0.3.0): push, Discussions, private vulnerability
+  reporting, release.yml with publish.

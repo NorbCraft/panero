@@ -17,7 +17,7 @@ development build) is in `dev/archive/PLAN-history.md`.
   0.3.0 was published at the owner's request (2026-12-03); 0.2.0 stays
   a tag only (its changes are in 0.3.0). The next release is the 0.4.0
   public beta (D-045), not 0.3.1.
-- **Active branch:** `feature/public-beta` (from `main`, not pushed). Phase 21 is done.
+- **Active branch:** `main` (0.4.0 merged from `feature/public-beta`).
 - **Active work:** Phase 22, the first public beta 0.4.0 (D-045), on
   branch `feature/public-beta`. Stages A–C are done; B5 is built as the
   owner chose (D-048) in test build `0.4.0~dev.4`; Stage D (AppImage) is
@@ -359,9 +359,15 @@ Stage C — cloud and devices (D-045 owner notes):
       templates, SECURITY.md, release notes with known limitations
       (`dev/release-notes/v0.4.0.md`, title "Panero 0.4.0 — Public Beta"
       via release.yml), one What's New section for 0.4.0.
-- [ ] Release 0.4.0: full test run, .deb and AppImage tests, merge into
-      `main`, tag `v0.4.0`, push, enable Discussions and private
-      vulnerability reporting, run release.yml (publish), check the release.
+- [x] Release 0.4.0 prepared: full test run green; `dist/panero_0.4.0-1_amd64.deb`
+      (21/21 in the build, lintian without E/W, test-deb 118/0/1 with the
+      upgrade from 0.3.0), `dist/Panero-0.4.0-x86_64.AppImage` (126 MB;
+      clean container: nothing missing, panel 72, jobs 24, quickview 40,
+      imageviewer view and editor, filemanager 20); tag `v0.4.0` on
+      e0aa0fbf2; `feature/public-beta` merged into `main`.
+- [ ] Publish: push `main`, the branch and the tags, enable Discussions and
+      private vulnerability reporting, run release.yml (tag `v0.4.0`,
+      publish), check the release page and its assets.
 
 Stage D — AppImage (B03–B05): spike, KDE parts, integration, CI job,
 licence and source notes.
