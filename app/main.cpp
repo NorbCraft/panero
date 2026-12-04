@@ -173,21 +173,29 @@ int main(int argc, char *argv[])
     const auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':'));
     const QString platform = qEnvironmentVariable("QT_QPA_PLATFORM");
     const bool waylandSession = !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY");
-    // Zorin's XWayland window manager draws its own system title bar. An
-    // explicit platform choice still takes precedence over this default.
-    if (platform.isEmpty() && waylandSession && !qEnvironmentVariableIsEmpty("DISPLAY")
-        && desktops.contains(QStringLiteral("zorin"), Qt::CaseInsensitive)) {
-        qputenv("QT_QPA_PLATFORM", "xcb");
-    } else if (qEnvironmentVariableIsEmpty("QT_WAYLAND_DECORATION")
-        && (platform.isEmpty() || platform.startsWith(QLatin1String("wayland")))
-        && waylandSession
-        && desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive)) {
+    bool platformSetByPanero = false; // removed again once Qt has chosen: programs Panero starts choose their own
+    // D-050: on GNOME desktops (Zorin included) Panero is a Wayland window when Qt's
+    // Wayland plugin and the GNOME title bar (QGnomePlatform) are installed. Drops into
+    // Wayland applications (the Flatpak Thunderbird and Firefox) and the task bar's
+    // raise-while-dragging work only from Wayland windows; Qt 5 alone would choose X11
+    // on GNOME. Without the plugins (the AppImage has no GNOME title bar) Panero stays
+    // an X11 window with the system's frame; QT_QPA_PLATFORM still decides when set.
+    if (waylandSession && desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive)
+        && (platform.isEmpty() || platform.startsWith(QLatin1String("wayland")))) {
+        bool gnomeTitleBar = false;
+        bool waylandPlugin = false;
         const auto paths = QCoreApplication::libraryPaths();
         for (const QString &path : paths) {
-            if (QFile::exists(path + QStringLiteral("/wayland-decoration-client/libqgnomeplatformdecoration.so"))) {
-                qputenv("QT_WAYLAND_DECORATION", "gnome");
-                break;
-            }
+            gnomeTitleBar = gnomeTitleBar || QFile::exists(path + QStringLiteral("/wayland-decoration-client/libqgnomeplatformdecoration.so"));
+            waylandPlugin = waylandPlugin || QFile::exists(path + QStringLiteral("/platforms/libqwayland-generic.so"))
+                || QFile::exists(path + QStringLiteral("/platforms/libqwayland-egl.so"));
+        }
+        // read by Qt for every window it creates, so it stays set
+        if (gnomeTitleBar && qEnvironmentVariableIsEmpty("QT_WAYLAND_DECORATION"))
+            qputenv("QT_WAYLAND_DECORATION", "gnome");
+        if (platform.isEmpty() && gnomeTitleBar && waylandPlugin) {
+            qputenv("QT_QPA_PLATFORM", "wayland;xcb"); // X11 if the Wayland connection fails
+            platformSetByPanero = true;
         }
     }
 #endif
@@ -242,6 +250,10 @@ int main(int argc, char *argv[])
     if (englishOnly)
         qputenv("LANGUAGE", "en_US");
     QApplication app(argc, argv);
+#ifdef Q_OS_LINUX
+    if (platformSetByPanero)
+        qunsetenv("QT_QPA_PLATFORM");
+#endif
     KLocalizedString::setApplicationDomain("panero");
     if (englishOnly) {
         KLocalizedString::setLanguages({QStringLiteral("en_US")});
@@ -259,6 +271,9 @@ int main(int argc, char *argv[])
 
     // ABOUT data information
     QString versionName = QStringLiteral(VERSION);
+    // "0.4.0 Beta" during the public beta (a build setting: PANERO_RELEASE_LABEL)
+    if (!QStringLiteral(PANERO_RELEASE_LABEL).isEmpty())
+        versionName += QLatin1Char(' ') + QStringLiteral(PANERO_RELEASE_LABEL);
 
 #ifdef GIT_REVISION
     versionName += QString(" (gitrev: %1)").arg(GIT_REVISION);

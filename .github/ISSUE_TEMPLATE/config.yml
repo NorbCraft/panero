@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas to discuss
+    url: https://github.com/NorbCraft/panero/discussions
+    about: Ask how something works or talk about an idea before it becomes a request.
+  - name: Security problem
+    url: https://github.com/NorbCraft/panero/security
+    about: Please report vulnerabilities privately (see SECURITY.md).
+  - name: Krusader (the project Panero is based on)
+    url: https://krusader.org/
+    about: Panero is an independent fork; please do not report Panero problems to Krusader.

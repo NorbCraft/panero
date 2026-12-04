@@ -200,12 +200,13 @@ QString PaneroJobWindow::summary(KrJob *job)
     return job->description();
 }
 
-KLocalizedString PaneroJobWindow::route(KrJob *job, QStringList *places)
+QString PaneroJobWindow::activityTitle(KrJob *job, QString *paths)
 {
-    places->clear();
+    paths->clear();
     if (!job || job->sources().isEmpty())
-        return KLocalizedString();
+        return summary(job);
     const QList<QUrl> sources = job->sources();
+    // the folder the items come from, when they all come from one
     QUrl from = sources.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
     for (const QUrl &source : sources) {
         if (source.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) != from) {
@@ -213,23 +214,39 @@ KLocalizedString PaneroJobWindow::route(KrJob *job, QStringList *places)
             break;
         }
     }
-    *places << (from.isEmpty() ? i18nc("activity: items from more than one folder", "several folders") : shownUrl(from));
+    const QString what = sources.count() == 1 ? sources.first().adjusted(QUrl::StripTrailingSlash).fileName()
+                                              : i18np("1 item", "%1 items", sources.count());
     QUrl dest = job->destination().adjusted(QUrl::StripTrailingSlash);
-    if (sources.count() == 1 && dest.fileName() == sources.first().adjusted(QUrl::StripTrailingSlash).fileName())
+    if (sources.count() == 1 && dest.fileName() == what)
         dest = dest.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+    auto name = [](const QUrl &folder) {
+        return folder.fileName().isEmpty() ? shownUrl(folder) : folder.fileName();
+    };
+    const QString source = from.isEmpty() ? QString() : name(from);
+    const QString target = dest.isEmpty() ? QString() : name(dest);
+    // the whole folders for the tooltip, as the progress window shows them
+    QStringList lines;
+    if (!from.isEmpty())
+        lines << i18nc("activity tooltip: source folder", "From: %1", shownUrl(from));
+    if (!dest.isEmpty() && job->type() != KrJob::Trash && job->type() != KrJob::Delete && job->type() != KrJob::Test)
+        lines << i18nc("activity tooltip: destination folder", "To: %1", shownUrl(dest));
+    *paths = lines.join(QLatin1Char('\n'));
+    if (source.isEmpty())
+        return summary(job);
     switch (job->type()) {
+    case KrJob::Copy:
+        return target.isEmpty() ? summary(job)
+                                : i18nc("activity: copying <file(s)> from <folder> to <folder>", "Copying %1 from %2 to %3", what, source, target);
+    case KrJob::Move:
+        return target.isEmpty() ? summary(job)
+                                : i18nc("activity: moving <file(s)> from <folder> to <folder>", "Moving %1 from %2 to %3", what, source, target);
     case KrJob::Trash:
+        return PANERO_TEXT(i18nc("activity: moving <file(s)> from <folder> to the trash", "Moving %1 from %2 to the Trash", what, source),
+                           i18nc("activity: moving <file(s)> from <folder> to the Windows Recycle Bin", "Moving %1 from %2 to the Recycle Bin", what, source));
     case KrJob::Delete:
-    case KrJob::Test:
-        return ki18nc("activity: the folder of the items", "In %1");
-    case KrJob::Pack:
-        *places << shownUrl(job->destination());
-        return ki18nc("activity: from <folder> into <archive>", "From %1 into %2");
+        return i18nc("activity: deleting <file(s)> from <folder>", "Deleting %1 from %2", what, source);
     default:
-        if (dest.isEmpty())
-            return ki18nc("activity: the folder of the items", "From %1");
-        *places << shownUrl(dest);
-        return ki18nc("activity: from <folder> to <folder>", "From %1 to %2");
+        return summary(job);
     }
 }
 

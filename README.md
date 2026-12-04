@@ -4,9 +4,14 @@
 
 Panero is a native twin-panel (commander-style) file manager for Linux, built
 with C++, Qt 5 and KDE Frameworks 5. It keeps Krusader's mature file-management
-engine and adds a modernised appearance and a workflow familiar to Total
-Commander users. The primary target is **Zorin OS 18.1 (Ubuntu 24.04 base)**
-on x86_64; no KDE Plasma desktop is required.
+engine and adds a modern look, a workflow familiar to Total Commander and
+Windows Explorer users, cloud drives and a photo viewer with an editor. The
+primary target is **Zorin OS 18 (Ubuntu 24.04 base)** on x86_64; no KDE Plasma
+desktop is required.
+
+**Panero 0.4 is a public beta.** It is used every day on Zorin OS, but it is
+new to other systems: please [report](https://github.com/NorbCraft/panero/issues)
+what does not work. The release notes list the known limitations.
 
 - Source code and releases: <https://github.com/NorbCraft/panero>
 - Bug reports for Panero: <https://github.com/NorbCraft/panero/issues>
@@ -14,11 +19,29 @@ on x86_64; no KDE Plasma desktop is required.
 - Based on Krusader 2.8.1 (<https://krusader.org/>,
   <https://invent.kde.org/utilities/krusader>)
 
-![Panero in light mode: marked files in red, the cursor row framed in blue, pins and folder tree on the left](docs/screenshots/details-light.png)
+![Panero in light mode, commander style: two marked files in red, the cursor row framed in blue, pins and the folder tree on the left, photos in the right panel](docs/screenshots/details-light.png)
 
-| Dark appearance | Thumbnails | Hold the right button: context menu for the marked files |
+| Dark appearance | Thumbnails | The menu for the marked files |
 |---|---|---|
-| ![dark](docs/screenshots/details-dark.png) | ![thumbnails](docs/screenshots/thumbnails.png) | ![context menu](docs/screenshots/context-menu.png) |
+| ![Panero in dark mode](docs/screenshots/details-dark.png) | ![Photos as thumbnails](docs/screenshots/thumbnails.png) | ![Context menu with copy, move, compress and more](docs/screenshots/context-menu.png) |
+
+## What it does
+
+- **Two panels or one**, each also in commander style (the right mouse button
+  marks files, as in Total Commander); chosen on the welcome page and in Quick
+  Settings.
+- **Copy, move and delete safely:** operations run in the background with
+  their progress under the **Activity** button, Ctrl+Z undoes them, and
+  permanent deletion always asks.
+- **Cloud drives** (OneDrive, Google Drive, Dropbox and more through a bundled
+  rclone) as folders, with files kept offline on request.
+- **Phones and tablets** as drives, **SFTP and SMB** shares, archives as
+  folders.
+- **Quick View** (Ctrl+Q), an **image viewer with an editor** (light, color,
+  crop, resize), Multi-Rename (Ctrl+M), folder comparison and
+  synchronization.
+- **Panero as your default file manager**, and drag and drop into other
+  applications, Flatpak ones included.
 
 ## Installing
 
@@ -28,7 +51,7 @@ the Software installer, or install it from a terminal (this resolves
 dependencies from the Ubuntu/Zorin archives):
 
 ```bash
-sudo apt install ./panero_0.3.0-1_amd64.deb
+sudo apt install ./panero_0.4.0-1_amd64.deb
 ```
 
 On other distributions, or without installing, use the AppImage
@@ -81,9 +104,16 @@ named "PANERO" exists.
 
 ## Using Panero
 
-See [USER-GUIDE.md](USER-GUIDE.md) for marks and the cursor, the right mouse
-button, pins and the folder tree, Quick Settings, cloud drives, Quick View,
-the image viewer and KDiff3.
+See [USER-GUIDE.md](USER-GUIDE.md) (also Help › User Guide) for the ways of
+working, marks and the cursor, Activity, the sidebar, phones, cloud drives,
+the image viewer and editor, and the settings.
+
+## Reporting problems
+
+Open an [issue](https://github.com/NorbCraft/panero/issues/new/choose); Help ›
+Report a Problem copies the version and system details for it. Security
+problems: see [SECURITY.md](SECURITY.md). Please do not report Panero problems
+to the Krusader project.
 
 ## For contributors and agents
 

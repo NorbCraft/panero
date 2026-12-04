@@ -197,8 +197,7 @@ void PaneroActivity::trackJob(KrJob *job, const std::function<void(KrJob *)> &sh
     entry.job = job;
     PaneroActivityTransfer &t = entry.transfer;
     t.key = QStringLiteral("job:%1").arg(quintptr(job), 0, 16);
-    t.name = PaneroJobWindow::summary(job);
-    t.route = PaneroJobWindow::route(job, &t.routePlaces);
+    t.name = PaneroJobWindow::activityTitle(job, &t.paths);
     t.source = QStringLiteral("files");
     t.queued = !job->kioJob();
     t.state = t.queued ? i18n("Queued") : QString();
@@ -237,7 +236,7 @@ void PaneroActivity::jobStarted(KrJob *job, KJob *kjob)
             return;
         KJob *k = job->kioJob();
         PaneroActivityTransfer &t = it->transfer;
-        t.name = PaneroJobWindow::summary(job);
+        t.name = PaneroJobWindow::activityTitle(job, &t.paths);
         t.queued = !k;
         t.paused = job->isPaused();
         t.state = t.paused ? i18n("Paused") : t.queued ? i18n("Queued") : QString();

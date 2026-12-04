@@ -75,8 +75,8 @@ Copyright: 2026 Panero contributors
 License: GPL-2.0-or-later
 Comment: Windows icon file built from app/icons/panero/*.png
 
-Files: AGENTS.md CLAUDE.md CONTRIBUTING.md README.md USER-GUIDE.md LICENSING.md dev/*.md
- dev/*.txt dev/scripts/* dev/release-notes/* debian/* .github/*
+Files: AGENTS.md CLAUDE.md CONTRIBUTING.md README.md SECURITY.md USER-GUIDE.md LICENSING.md dev/*.md
+ dev/*.txt dev/scripts/* dev/release-notes/* dev/pages/* debian/* .github/*
 Copyright: 2026 Panero contributors
 License: GPL-2.0-or-later
 

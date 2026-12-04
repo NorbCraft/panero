@@ -313,6 +313,50 @@ run_theme() { # light|dark, full checks?
 run_theme light yes
 run_theme dark no
 
+# ---- column widths follow the window in both panels (dev.5 owner note: the left panel's
+# columns stayed fixed). A tab saved by Krusader's rule (automatic widths off after a
+# column was dragged) starts filled again; a dragged column edge moves the width between
+# the two columns beside it, and the Name column still follows the window afterwards.
+make_data
+"$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
+kwriteconfig5 --file "$DEVHOME/config/panerorc" --group Startup --group "Left Tab Bar" --group Tabs --group Tab0 --group View --key AutoResizeColumns false
+columns() { # left|right: the newest "ui: columns" line of that panel (its view, found by
+  # the first lines' positions: the left panel's header is further left)
+  local first; first=$(grep -o 'ui: columns view=[0-9a-f]* x=[0-9-]*' "$RUNLOG" | sed 's/ui: columns view=//; s/ x=/ /' | sort -u -k2,2n)
+  local view; if [ "$1" = left ]; then view=$(echo "$first" | head -1 | cut -d' ' -f1); else view=$(echo "$first" | tail -1 | cut -d' ' -f1); fi
+  [ -n "$view" ] && grep "ui: columns view=$view " "$RUNLOG" | tail -1
+}
+field() { echo "$1" | grep -o " $2=[0-9-]*" | cut -d= -f2; }
+filled() { local c; c=$(columns "$1"); [ -n "$c" ] && [ "$(field "$c" sum)" = "$(field "$c" width)" ]; }
+num() { [[ "$1" =~ ^[0-9]+$ ]]; }
+start GNOME
+WIN=$(for w in $(xdotool search --onlyvisible --pid "$(pgrep -P "$APID" -x panero)" 2>/dev/null); do
+        eval "$(xdotool getwindowgeometry --shell "$w")"; echo "$((WIDTH * HEIGHT)) $w"; done | sort -n | tail -1 | cut -d' ' -f2)
+echo "columns: main window $WIN" >> "$LOG"
+xdotool windowsize "$WIN" 1300 800; sleep 2
+eval $("$ROOT/dev/scripts/xwin.sh")
+check "columns: both panels fill their width" bash -c "$(declare -f columns field filled); RUNLOG='$RUNLOG'; filled left && filled right"
+C=$(columns left); NAME0=$(field "$C" name); EXT0=$(field "$C" ext)
+EDGE_X=$(( $(field "$C" x) + NAME0 - 1 )); EDGE_Y=$(( $(field "$C" y) + 8 ))
+xdotool mousemove "$EDGE_X" "$EDGE_Y"; sleep 0.3; xdotool mousedown 1; sleep 0.2
+for step in 1 2 3 4; do xdotool mousemove $((EDGE_X + step * 10)) "$EDGE_Y"; sleep 0.1; done
+xdotool mouseup 1; sleep 1
+C=$(columns left)
+echo "columns after the drag: $C (before: name=$NAME0 ext=$EXT0)" >> "$LOG"
+check "columns: a dragged edge moves width from the next column" \
+  bash -c "$(declare -f num); num '$NAME0' && num '$(field "$C" name)' && [ $(field "$C" name)0 -gt ${NAME0}0 ] && [ $(field "$C" ext)0 -lt ${EXT0}0 ] && [ '$(field "$C" sum)' = '$(field "$C" width)' ]"
+NAME1=$(field "$C" name); RNAME1=$(field "$(columns right)" name)
+xdotool windowsize "$WIN" 1150 800; sleep 2
+shot "columns-narrow-window"
+C=$(columns left); R=$(columns right)
+echo "columns after the narrower window: left $C, right $R" >> "$LOG"
+check "columns: after a drag the left panel still follows the window" \
+  bash -c "$(declare -f num); num '$NAME1' && num '$(field "$C" name)' && [ $(field "$C" name)0 -lt ${NAME1}0 ] && [ '$(field "$C" sum)' = '$(field "$C" width)' ]"
+check "columns: the right panel follows the window too" \
+  bash -c "$(declare -f num); num '$RNAME1' && num '$(field "$R" name)' && [ $(field "$R" name)0 -lt ${RNAME1}0 ] && [ '$(field "$R" sum)' = '$(field "$R" width)' ]"
+stop
+check "columns: saved under the new key" grep -q '^Fit Columns=true' "$DEVHOME/config/panerorc"
+
 # ---- first-start assistant: the "One or two panels" page (new profile, light)
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
 rm -f "$DEVHOME/config/panerorc"

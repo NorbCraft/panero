@@ -14,7 +14,6 @@
 #include <QVector>
 #include <QWidgetAction>
 
-#include <KI18n/KLocalizedString>
 
 class KJob;
 class KrJob;
@@ -41,9 +40,10 @@ public:
 
     /// "Copying 3 items to Documents", "Moving report.pdf to Archive", "Deleting 2 items"
     static QString summary(KrJob *job);
-    /// The Activity window's second line: "From %1 to %2", "In %1" for deletions, with
-    /// the folders in @p places (the window shortens long ones in the middle).
-    static KLocalizedString route(KrJob *job, QStringList *places);
+    /// The Activity's title of a job, with folder names as people say it: "Copying 3 items
+    /// from Downloads to Documents" (summary() when the items come from several folders);
+    /// @p paths gets the whole folders for the tooltip ("From: …", "To: …").
+    static QString activityTitle(KrJob *job, QString *paths);
     /// "1:05" / "1:02:03"
     static QString formatDuration(qint64 seconds);
     /// Desktop notice (KNotification on Linux, a tray message on Windows)

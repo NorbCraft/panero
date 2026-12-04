@@ -21,10 +21,10 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **Active work:** Phase 22, the first public beta 0.4.0 (D-045), on
   branch `feature/public-beta`. Stages A–C are done; B5 is built as the
   owner chose (D-048) in test build `0.4.0~dev.4`; Stage D (AppImage) is
-  built and tested; the owner tested dev.4 and the AppImage (D-049). The
-  fix round, the shorter user guide (H1) and test build `0.4.0~dev.5` are
-  done. Now: the owner tests dev.5 on its page (P1, F1, D3, Activity, H1,
-  drag & drop as a Wayland window, W1, N2); then record D-050.
+  built and tested; the owner tested dev.4 and the AppImage (D-049) and
+  dev.5 (D-050: Wayland window on GNOME, Activity wording, columns, then
+  release). Now: releasing **0.4.0, the public beta** (fixes and Stage F
+  done; Stage E is the owner's, later; no release candidate, owner).
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -337,7 +337,7 @@ Stage C — cloud and devices (D-045 owner notes):
       panel 68, jobs 23, filemanager 21, raise 6, dnd-flatpak 3, settings 24,
       fileops 17, quickview 40, help 34, cloud 12, dialog 4,
       imageviewer-panel 19.
-- [ ] Owner tests dev.5 on https://claude.ai/artifact/XyG3pYrvSEUncL2BtF8KeM
+- [x] Owner tests dev.5 on https://claude.ai/artifact/XyG3pYrvSEUncL2BtF8KeM
       (db doc `tests/beta-dev5`; source `build/owner-page-dev5/`, the new
       guide as `guide.html` there): P1 (phone connected), F1, D3, AW
       (Activity window), AF (flyout closes), H1 (the guide), DD1–DD3 (Panero
@@ -345,7 +345,23 @@ Stage C — cloud and devices (D-045 owner notes):
       title bar, "Show in folder"); W1 = which window (recommended: Wayland
       if the drops work there), N2 = next step (recommended: fixes, then
       Stage F and the release candidate 0.4.0~rc.1; other distributions are
-      the owner's, later). Record the answers as D-050.
+      the owner's, later). Submitted 2026-12-04: all work except AW (wording too literal) and DD3
+      (X11 Panero cannot drop: confirms the bridge); W1 = a, N2 = a; note:
+      the left panel's columns stay fixed. Recorded as D-050.
+- [x] Fixes after dev.5 (D-050): Wayland window on GNOME desktops
+      (`QT_QPA_PLATFORM=wayland;xcb` when the plugins are there; .deb
+      recommends qtwayland5); Activity titles "Copying 3 items from
+      Downloads to Documents"; columns follow the window in both panels
+      (dragged edges move width between neighbours, key `Fit Columns`; panel
+      test section "columns"); About shows "0.4.0 Beta".
+- [x] Stage F for the beta: README (beta note, what it does, new
+      screenshots from `make-screenshots-host.sh` with demo photos), issue
+      templates, SECURITY.md, release notes with known limitations
+      (`dev/release-notes/v0.4.0.md`, title "Panero 0.4.0 — Public Beta"
+      via release.yml), one What's New section for 0.4.0.
+- [ ] Release 0.4.0: full test run, .deb and AppImage tests, merge into
+      `main`, tag `v0.4.0`, push, enable Discussions and private
+      vulnerability reporting, run release.yml (publish), check the release.
 
 Stage D — AppImage (B03–B05): spike, KDE parts, integration, CI job,
 licence and source notes.

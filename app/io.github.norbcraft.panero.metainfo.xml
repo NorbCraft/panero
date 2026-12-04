@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0" date="2026-12-04">
+      <description>
+        <p>The first public beta: a welcome page with four ways of working, Activity with the file operations and cloud transfers and their history, safer deleting, phones as drives, cloud photos in the image viewer, Panero as the default file manager, dragging files into Flatpak apps, columns that follow the window, and an AppImage for other distributions.</p>
+      </description>
+    </release>
     <release version="0.4.0~dev.5" date="2026-12-04" type="development">
       <description>
         <p>Fixes from the owner's test: phones open again; Panero comes to the front when another application shows a folder; the Activity flyout closes by itself after a copy or move, and its window shows from where to where each operation goes; the delete question shows its whole title; a shorter user guide.</p>

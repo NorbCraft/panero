@@ -4,70 +4,32 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
-## 0.4.0-dev.5
+## 0.4.0
 
-- **Phones** with more than one name (for example X300 and V2515) open again.
-- With Panero as the default file manager, “Show in folder” brings Panero to
-  the **front** instead of only showing “Panero is ready”.
-- The **Activity** flyout closes by itself after a copy or move; its window
-  shows from where to where each operation goes.
-- The question before deleting shows its whole title.
-- A shorter **user guide** (Help › User Guide).
+The first public beta.
 
-## 0.4.0-dev.4
-
-- **Activity** under the toolbar button: copies, moves and deletions, cloud
-  uploads and downloads, with a history you can search (“Open in a Window”).
-  Ctrl+Tab switches between All, Files and each cloud drive.
+- **A welcome page** with four ways of working: two panels or one, each
+  also in commander style (the right mouse button marks). Change it any
+  time in Quick Settings (the gear button).
+- **Activity** under the round toolbar button: copies, moves and
+  deletions, cloud uploads and downloads, with progress, Undo and a
+  history. “Open in a Window” shows all of it with a search field.
+- **Safer deleting.** Moving to the Trash asks nothing (Ctrl+Z brings
+  files back). Deleting permanently, deleting on a cloud drive and
+  deleting where there is no Trash always ask.
+- **Phones** appear as drives and under Devices in the sidebar.
+- **Cloud photos** open in the image viewer, and you can browse them;
+  thumbnails show the cloud badge.
 - Panero can be your **default file manager** (Settings › Desktop
-  Integration): “Show in folder” in the browser or mail program opens a
-  Panero tab. Turn it off to give folders back to Files.
-- **Phones** open through the system first; Panero tries KDE's phone
-  service only when the system cannot open the phone.
-- Deleting on a **cloud drive** always asks first.
-- Folders that are **not empty** get one question, with Skip and Delete All.
-- **Dragging files** into Thunderbird, Firefox and other Flatpak apps works.
-
-## 0.4.0-dev.3
-
-- The other panel's selection turns **gray**, as in other apps.
-- A fourth way of working in Quick Settings: **One panel, commander**.
-- Marked files are **red** without the check badge (an option in
-  Settings › Appearance).
-- **Phones** show the name they give themselves (for example X300).
-- The photo strip shows more **cloud thumbnails**: the next photo and
-  photos already downloaded.
-- One clear, movable question before **deleting**.
-
-## 0.4.0-dev.2
-
-- With **Two panels** or **One panel**, selected files look as in other
-  apps (blue). Red marks with a check stay for **Two panels, commander**.
-- **Drive buttons** above each panel are on; **Compress** and **Extract**
-  are back on the toolbar.
-- **Phones** show their real name and open as in Files.
-- A photo moved to the Trash in the viewer comes back there with Undo; the
-  photo strip shows cloud photos you have opened.
-- Deleting that fails (for example inside an archive) now says why.
-
-## 0.4.0-dev.1
-
-- **A new welcome page** asks one question: two panels, two panels in
-  commander style (right-click marks), or one panel. Change it any time
-  in Quick Settings (the gear button).
-- **Safer deleting.** Moving to the Trash no longer asks (Ctrl+Z brings
-  files back). Deleting permanently says so, and where there is no Trash
-  (servers, archives) Panero always asks and the key bar says Delete.
-- **Phones** appear in the drive list and in a new **Devices** section of
-  the sidebar (unlock the phone and choose File transfer).
-- **Cloud photos** open in the viewer and you can browse them; the next
-  photo is fetched ahead. Thumbnails show the cloud badge too.
-- **Clearer words and icons:** Compress and Extract, Mark instead of
-  Select, a status bar with files, folders and marks, Panero Line icons by
-  default, hidden files hidden, Documents, Downloads and Pictures pinned.
-- The interface is in English for the beta (Settings › Appearance can
-  switch to the incomplete translations). Help › User Guide opens the
-  guide online.
+  Integration): “Show in folder” in your browser or mail program opens
+  a Panero tab.
+- **Drag files** into Thunderbird, Firefox and other Flatpak apps. On
+  GNOME desktops Panero now runs as a Wayland window, like those apps.
+- **Columns** follow the window in both panels; dragging a column edge
+  moves width between the columns beside it.
+- Clearer words and icons, a status bar with files, folders and marks,
+  and a shorter user guide (Help › User Guide).
+- An **AppImage** for other distributions.
 
 ## 0.3.0
 

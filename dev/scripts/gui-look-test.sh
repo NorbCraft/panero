@@ -95,9 +95,9 @@ TAB_Y=69          # tab strip
 LEFT_FREE_X=450   # free space right of the left panel's "+"
 LEFT_TAB0_X=287   # the left panel's first tab
 RIGHT_PLUS_X=1224 # the right panel's path-row "+" (one tab)
-ROW_Y0=135        # first file row ("..") with no tab strip
+ROW_Y0=169        # first file row ("..") with no tab strip (below the drive buttons row)
 LEFT_ROW_X=420
-OTHER_BTN_Y=70    # path bar with no tab strip
+OTHER_BTN_Y=104   # path bar with no tab strip (below the drive buttons row)
 LEFT_OTHER_X=690  # the left panel's other-panel button (icon part)
 want() { case " ${PHASES:-1 2 3 4 5} " in *" $1 "*) return 0 ;; esac; return 1; }
 click() { xdotool mousemove $((X+$1)) $((Y+$2)) click "${3:-1}"; sleep 0.7; }

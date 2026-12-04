@@ -142,15 +142,17 @@ shot progress-window-paused
 check "copy paused (not all files copied yet)" test "$(ls "$OPS/R/many" 2>/dev/null | wc -l)" -lt "$N"
 "$ROOT/dev/scripts/xfocus-top.sh" "Copying many"; k Escape; sleep 0.8
 check "Keep in Background hides the window" bash -c "$(declare -f viewable); ! viewable 'Copying many'"
-# the Activity window: the paused copy in two lines, from where to where, nothing drawn
-# over the name (dev.4)
+# the Activity window: the paused copy in two lines, the title with the folders' names,
+# below it the state and the items, nothing drawn over the title (dev.4, dev.5)
 xdotool mousemove "$BX" $((Y+27)) click 1; sleep 1
 OW=$(grep -o 'ui: activity flyout open-window at [0-9]*,[0-9]*' "$DEVHOME/jobs-run.log" | tail -1 | sed 's/.* at //')
 xdotool mousemove "${OW%,*}" "${OW#*,}" click 1; sleep 2
 check "Activity window: the running copy's texts do not overlap" \
   bash -c "grep 'ui: activity window row' '$DEVHOME/jobs-run.log' | tail -1 | grep -q 'overlap=no'"
-check "Activity window: from where to where" \
-  bash -c "grep 'ui: activity window row' '$DEVHOME/jobs-run.log' | tail -1 | grep -qF 'text=Paused · From $OPS/L to $OPS/R'"
+check "Activity window: the title says from where to where (folder names)" \
+  bash -c "grep 'ui: activity window row' '$DEVHOME/jobs-run.log' | tail -1 | grep -qF 'title=Copying many from L to R | '"
+check "Activity window: below it the state and the items" \
+  bash -c "grep 'ui: activity window row' '$DEVHOME/jobs-run.log' | tail -1 | grep -qE 'text=Paused · [0-9].* of [0-9].* items\$'"
 shot activity-window-running
 "$ROOT/dev/scripts/xfocus-top.sh" "Activity"; xdotool key Escape; sleep 0.5; main
 shot jobs-button

@@ -40,7 +40,7 @@ when a new decision supersedes an older one.
 | D-028 | Quick View on the right | active |
 | D-029 | Linux follow-up after test.2 | active (Zorin frame: D-031) |
 | D-030 | Linux follow-up after test.3 | active |
-| D-031 | System frame on Zorin | active (candidate; owner check of the logo still open) |
+| D-031 | System frame on Zorin | superseded by D-050 (Panero is a Wayland window on GNOME desktops) |
 | D-032 | Test.4 follow-up on previews and transfers | active |
 | D-033 | Combined activity; Linux 0.1.2 release | active |
 | D-034 | Image viewer review and editor | partly superseded by D-036 (redesign: toolbar options, strip toggle) |
@@ -59,6 +59,7 @@ when a new decision supersedes an older one.
 | D-047 | 0.4.0~dev.2 test: gray selection in the inactive panel, a fourth way of working (one panel, commander), phone name from the phone, cloud strip thumbnails from what is already downloaded, no check badge by default, B5 prototypes next | active; the phone order (KIO first when KDE's service holds the phone) superseded by D-048 |
 | D-048 | B5 answers and 0.4.0~dev.3 test: current top kept (icons only, text as an option, never mixed), the Panero delete question kept and used for non-empty folders too, deleting on cloud drives always asks, phones through the system first with mtp:/ as fallback, Activity flyout with "Open in a window", Panero as the default file manager in the beta, drag & drop into Flatpak apps fixed | active |
 | D-049 | 0.4.0~dev.4 and AppImage test: fixes (phone through gvfs, window to the front, delete question title, Activity rows), the flyout closes after short operations, from where to where in the Activity window, native Wayland to be tried for drag & drop, then the shorter guide; other distributions later | active |
+| D-050 | 0.4.0~dev.5 test: Panero is a Wayland window on GNOME desktops (drops into Flatpak apps), the usual wording for the Activity titles, columns follow the window in both panels, then release 0.4.0 as the public beta | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1367,4 +1368,42 @@ question) and the chat of the same day.
 - **N1 = b:** fix what was reported, then the shorter user guide (H1)
   first. Other distributions (Stage E) later: the owner tests them on
   other systems later.
+
+## D-050 — 0.4.0~dev.5 test and the public beta release (2026-12-04, owner)
+
+The owner tested `0.4.0~dev.5` (page
+https://claude.ai/artifact/XyG3pYrvSEUncL2BtF8KeM, db doc
+`tests/beta-dev5`). P1 (the phone: Panero shows X300, the system V2515,
+both open), F1, D3, AF, H1, DD1 and DD2 work. Decisions:
+
+- **W1 = a, Panero is a Wayland window on GNOME desktops, Zorin
+  included (supersedes D-031).** DD1–DD3 confirmed the bridge: from the
+  usual X11 window drops into the Flatpak Thunderbird and Firefox fail,
+  from a Wayland window they work, and "Show in folder" still brings
+  Panero to the front there. `main.cpp` sets `QT_QPA_PLATFORM=wayland;xcb`
+  on GNOME Wayland sessions when Qt's Wayland plugin and the QGnomePlatform
+  title bar are installed (Qt 5 alone chooses X11 on GNOME), and removes
+  it again once Qt has chosen, so programs Panero starts choose their own.
+  An explicit `QT_QPA_PLATFORM` still decides. Without the title bar
+  plugin (the AppImage) Panero stays an X11 window with the system frame.
+  The .deb recommends `qtwayland5`.
+- **AW, the Activity window's wording:** "Paused · From /…/L to /…/R" was
+  too literal; the owner asked for the usual wording. The title says it
+  as Windows and Files do: "Copying 3 items from Downloads to Documents"
+  (folder names; the whole folders in the tooltip); the second line has
+  only the state and the items, the speed under the amount.
+- **Columns (owner note):** when the window was resized, the left panel's
+  columns stayed fixed. Krusader (after Dolphin) switched "Automatically
+  Resize Columns" off for a tab as soon as a column edge was dragged, and
+  that tab's columns no longer followed the window. Now a dragged edge
+  moves width between the columns beside it (the Name column keeps
+  filling the panel), the setting is saved under a new key (`Fit
+  Columns`), so tabs switched off that way are filled again, and a panel
+  narrower than the Name column's minimum shrinks Name to the minimum
+  instead of keeping the old widths. The header menu's option stays.
+- **N2 = a and the owner's note "After this we can release":** after
+  these fixes Panero 0.4.0 is released as the public beta (B01: a normal
+  release titled "Panero 0.4.0 — Public Beta", Latest). The owner tests
+  other distributions later; the release notes say Panero was tested on
+  Zorin OS 18. About shows "0.4.0 Beta" (`PANERO_RELEASE_LABEL`).
 

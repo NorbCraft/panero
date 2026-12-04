@@ -3,8 +3,11 @@ cmake_minimum_required(VERSION 3.16)
 project(panero)
 
 # Panero version (Debian mapping: 0.1.0-preview.1 -> 0.1.0~preview.1-1).
-set(VERSION "0.4.0-dev.5")
+set(VERSION "0.4.0")
 # Upstream Krusader release this fork is based on (see dev/DECISIONS.md D-001).
+# Shown after the version in About and --version during the public beta (D-045 B01);
+# empty for 1.0.0 and later stable releases
+set(PANERO_RELEASE_LABEL "Beta")
 set(KRUSADER_BASE_VERSION "2.8.1")
 # Reverse-DNS application identifier derived from the project owner
 # (github.com/NorbCraft). Used for the desktop file, metainfo, icon and D-Bus.

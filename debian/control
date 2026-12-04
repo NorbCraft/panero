@@ -85,6 +85,7 @@ Recommends: ffmpegthumbs,
             libqt5multimedia5-plugins,
             packagekit,
             qgnomeplatform-qt5,
+            qtwayland5,
 # Optional helpers detected at runtime (mirrors the Ubuntu krusader package's
 # Suggests with noble package names). KDiff3 stays optional by design: when
 # it is missing, Panero offers to install it through PackageKit.

@@ -130,7 +130,8 @@ the active panel; drag the handles between its parts to give one more room.
 
 - **Details**: sortable columns; **Ext** shows extensions separately
   (`.tar.gz` stays together). Right-click a column header to choose columns,
-  including **Date Taken** for photos.
+  including **Date Taken** for photos. The Name column fills the panel as the
+  window changes; drag a column edge to move width between two columns.
 - **Thumbnails**: previews for images, PDFs, videos and other files with a
   previewer installed. **Ctrl+mouse wheel** changes the tile size and switches
   between Details and Thumbnails.

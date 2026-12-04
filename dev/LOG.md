@@ -891,3 +891,46 @@ build) are in `dev/archive/LOG-history.md`.
   Checks P1, F1, D3, AW, AF, H1, DD1–DD3; questions W1 (window: Wayland if
   the drops work there, recommended) and N2 (next: Stage F and the release
   candidate, recommended).
+
+## 2026-12-04 — dev.5 answers, fixes and the 0.4.0 release (D-050)
+
+- Owner submitted dev.5: P1 (phone: X300 in Panero, V2515 in the system,
+  both open), F1, D3, AF, H1, DD1, DD2 work; AW: use the usual wording; DD3:
+  only the Wayland Panero can drop; W1 = a (Wayland window), N2 = a; note:
+  the left panel's columns stay fixed when the window is resized; "after
+  this we can release". Recorded as D-050 (supersedes D-031).
+- Wayland: Qt 5 alone picks X11 on GNOME (it ignores Wayland there), so
+  `main.cpp` sets `QT_QPA_PLATFORM=wayland;xcb` (Qt 5.15 accepts the
+  fallback list; checked with a small program) when the Wayland plugin and
+  the QGnomePlatform decoration exist, and unsets it after QApplication;
+  `QT_WAYLAND_DECORATION` stays set (QtWayland reads it per window).
+  .deb recommends qtwayland5. The AppImage has no GNOME decoration: X11.
+- Activity: `PaneroJobWindow::activityTitle()` ("Copying many from L to R",
+  folders in the tooltip) replaces the route line; the window's second line
+  is state and items. Jobs test checks title and second line.
+- Columns: Krusader's Dolphin rule switched "AutoResizeColumns" off for a
+  tab after any column drag. Now dragged edges trade width with the columns
+  to their right (cascading past columns at their minimum), the key is
+  `Fit Columns` (old off states are dropped once), and a panel narrower
+  than Name's minimum shrinks Name to the minimum (before: no change at
+  all, which also kept the right panel's old widths). Trace `ui: columns
+  view=… x= y= name= ext= sum= width=`; panel test section "columns"
+  (5 checks; the first version passed by accident with empty values, now
+  guarded).
+- About and --version: "0.4.0 Beta" (`PANERO_RELEASE_LABEL` in CMake).
+- Stage F: README for the beta (new screenshots: `make-screenshots-host.sh`
+  now with demo photos, a wider window, English locale), issue templates
+  (problem report, idea, links to Discussions, security and Krusader),
+  SECURITY.md, `dev/release-notes/v0.4.0.md` with known limitations;
+  release.yml takes the notes' first heading as the release title. What's
+  New: one 0.4.0 section instead of the five dev sections. REUSE: SECURITY.md
+  and dev/pages in dep5 (only the owner's untracked notes lack headers).
+- Full run on 0.4.0: ctest 22/22; panel 73 (with the new columns section),
+  jobs 24 (after the fix below), filemanager 21, raise 6, dnd-flatpak 3,
+  settings 24, fileops 17, quickview 40, help 34, cloud 12, dialog 4, look 30,
+  imageviewer-panel 19. Found on the way: the Activity update path still set
+  the old summary (fixed: `activityTitle` there too); the look suite had
+  four stale checks since dev.2 (the drive buttons row moved the path bar
+  and the first row down by 34 px; the "first row" click hit the header and
+  re-sorted) — same failures with the dev.5 package, so not a regression;
+  coordinates corrected.

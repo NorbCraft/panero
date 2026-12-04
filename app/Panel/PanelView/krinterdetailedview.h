@@ -77,7 +77,13 @@ protected:
     void recalculateColumnSizes();
 
 private:
+    /// A column edge the user drags: the width moves between this column and the next
+    /// visible one, so the panel stays filled (Panero, dev.5 owner note).
+    void tradeWithNeighbour(int column, int delta);
+    void traceColumns() const; ///< PANERO_UI_TRACE: "ui: columns x=… y=… name=… sum=… width=…"
+
     QFont _viewFont;
     bool _autoResizeColumns;
+    bool _adjusting = false; ///< Panero: a resize made by this view, not by the user
 };
 #endif // __krinterview__

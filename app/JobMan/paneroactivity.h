@@ -18,8 +18,6 @@
 #include <QTimer>
 #include <QUrl>
 
-#include <KI18n/KLocalizedString>
-
 #include <functional>
 
 class KJob;
@@ -48,8 +46,7 @@ struct PaneroActivityTransfer {
     QString source;   ///< "files", or a cloud drive's id
     QString state;    ///< "Waiting to upload", "Paused", "Queued"; empty while it runs
     QString where;    ///< "OneDrive › Photos" (cloud), empty for file jobs (in the name)
-    KLocalizedString route; ///< file jobs: "From %1 to %2" (the Activity window's second line) …
-    QStringList routePlaces; ///< … with these folders
+    QString paths;    ///< file jobs: the whole folders for the tooltip ("From: …\nTo: …")
     qint64 done = -1; ///< bytes; -1 unknown
     qint64 total = -1;
     qint64 rate = 0;  ///< bytes per second

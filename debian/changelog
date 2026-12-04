@@ -1,3 +1,16 @@
+panero (0.4.0-1) noble; urgency=medium
+
+  * Release 0.4.0, the first public beta (D-045, D-050): the welcome page
+    with four ways of working, Activity (file operations and cloud
+    transfers with their history), safer deleting, phones as drives,
+    cloud photos in the image viewer, Panero as the default file manager,
+    drag and drop into Flatpak applications (Panero is a Wayland window on
+    GNOME desktops), columns that follow the window in both panels, the
+    usual wording in the Activity window, a shorter user guide, and the
+    AppImage. About shows "Beta". Recommends qtwayland5.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 04 Dec 2026 21:00:00 +0100
+
 panero (0.4.0~dev.5-1) noble; urgency=medium
 
   * Fix round after the owner's dev.4 test (D-049): phones open by the

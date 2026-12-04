@@ -299,8 +299,8 @@ public:
         });
         connect(m_details, &QToolButton::clicked, this, &PaneroActivityTransferRow::showDetails);
         if (window) {
-            // two lines (dev.4, owner: from where to where): icon, name, bar, amount and
-            // buttons; below the name what happens, from where to where, items and speed.
+            // two lines (dev.4, owner: from where to where): icon, the title with the
+            // folders, bar, amount and buttons; below it what happens, items and speed.
             // The buttons keep their room, so the bars of all rows line up.
             m_bar->setFixedWidth(150);
             m_amount->setFixedWidth(150);
@@ -350,7 +350,7 @@ public:
                        : Icon(QStringLiteral("cloud-download"), fallback);
         m_icon->setPixmap(icon.pixmap(side, side));
         m_name->setText(t.name);
-        m_name->setToolTip(t.name);
+        m_name->setToolTip(t.paths.isEmpty() ? t.name : t.name + QLatin1Char('\n') + t.paths);
         KFormat format;
         const int permille = t.total > 0 && t.done >= 0 ? int(qBound<qint64>(0, t.done * 1000 / t.total, 1000))
                            : t.percent >= 0              ? t.percent * 10
@@ -372,15 +372,18 @@ public:
             : QString();
         const QString rate = t.rate > 0 && !t.paused ? i18nc("transfer speed", "%1/s", format.formatByteSize(double(t.rate), 1)) : QString();
         if (m_window) {
-            // the window's second line: from where to where (shortened in the middle when
-            // long), the items; the speed under the amount
-            m_route = !t.route.isEmpty() ? t.route
-                : t.where.isEmpty()      ? KLocalizedString()
-                : t.upload               ? ki18nc("activity: uploading to <drive › folder>", "Uploading to %1")
-                                         : ki18nc("activity: downloading from <drive › folder>", "Downloading from %1");
-            m_routePlaces = !t.route.isEmpty() ? t.routePlaces : QStringList{t.where};
-            m_detailBefore = t.state;
-            m_detailAfter = counts;
+            // the window's second line: what happens and the items (the folders are in
+            // the title, dev.5 owner: the usual wording); the speed under the amount
+            const QString cloud = t.where.isEmpty() ? QString()
+                : t.upload ? i18nc("activity: uploading to <drive › folder>", "Uploading to %1", t.where)
+                           : i18nc("activity: downloading from <drive › folder>", "Downloading from %1", t.where);
+            QStringList detail;
+            for (const QString &part : {t.state, cloud, counts}) {
+                if (!part.isEmpty())
+                    detail << part;
+            }
+            m_detailFull = detail.join(QStringLiteral(" · "));
+            m_detail->setToolTip(m_detailFull);
             m_rate->setText(rate);
             fitDetail();
         } else {
@@ -399,57 +402,15 @@ public:
         m_details->setVisible(bool(t.details));
     }
 
-    /// The window's second line in the width it has: the route shortened in the middle.
-    void fitDetail()
-    {
-        const QString separator = QStringLiteral(" · ");
-        QStringList fixed;
-        for (const QString &part : {m_detailBefore, m_detailAfter}) {
-            if (!part.isEmpty())
-                fixed << part;
-        }
-        const QFontMetrics metrics(m_detail->font());
-        auto fill = [this](const QStringList &places) {
-            KLocalizedString text = m_route;
-            for (const QString &place : places)
-                text = text.subs(place);
-            return text.toString();
-        };
-        QString route, fullRoute;
-        if (!m_route.isEmpty()) {
-            // each folder shortened in the middle to its share of the room; the words stay
-            fullRoute = fill(m_routePlaces);
-            QStringList empty;
-            for (int i = 0; i < m_routePlaces.size(); ++i)
-                empty << QString();
-            const int words = metrics.horizontalAdvance(fill(empty));
-            const int room = m_detail->width() - words
-                - metrics.horizontalAdvance(fixed.join(separator) + (fixed.isEmpty() ? QString() : separator));
-            QStringList shortened;
-            for (const QString &place : qAsConst(m_routePlaces))
-                shortened << metrics.elidedText(place, Qt::ElideMiddle, qMax(room / qMax(1, int(m_routePlaces.size())), 60));
-            route = fill(shortened);
-        }
-        QStringList parts;
-        if (!m_detailBefore.isEmpty())
-            parts << m_detailBefore;
-        if (!route.isEmpty())
-            parts << route;
-        if (!m_detailAfter.isEmpty())
-            parts << m_detailAfter;
-        m_detail->setText(parts.join(separator));
-        QStringList full = parts;
-        if (!route.isEmpty())
-            full.replace(full.indexOf(route), fullRoute);
-        m_detail->setToolTip(full.join(separator));
-    }
+    /// The window's second line in the width it has.
+    void fitDetail() { m_detail->setText(m_detail->fontMetrics().elidedText(m_detailFull, Qt::ElideRight, m_detail->width())); }
 
     /// For the window tests: where the name and the state text are ("x+width").
     QString geometryTrace() const
     {
-        return QStringLiteral("name=%1+%2 detail=%3+%4 overlap=%5 text=%6")
+        return QStringLiteral("name=%1+%2 detail=%3+%4 overlap=%5 title=%6 | text=%7")
             .arg(m_name->x()).arg(m_name->width()).arg(m_detail->x()).arg(m_detail->width())
-            .arg(m_name->geometry().intersects(m_detail->geometry()) ? QStringLiteral("yes") : QStringLiteral("no"), m_detail->toolTip());
+            .arg(m_name->geometry().intersects(m_detail->geometry()) ? QStringLiteral("yes") : QStringLiteral("no"), m_name->text(), m_detailFull);
     }
 
 protected:
@@ -476,10 +437,7 @@ private:
     QProgressBar *m_bar;
     QLabel *m_detail;
     QLabel *m_rate = nullptr; ///< window: the speed under the amount
-    KLocalizedString m_route; ///< window: "From %1 to %2" …
-    QStringList m_routePlaces; ///< … with these folders
-    QString m_detailBefore;   ///< window: the state ("Paused")
-    QString m_detailAfter;    ///< window: the items done
+    QString m_detailFull;     ///< window: the second line before shortening
     QToolButton *m_pause;
     QToolButton *m_cancel;
     QToolButton *m_details;

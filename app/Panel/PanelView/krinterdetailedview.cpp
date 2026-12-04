@@ -36,6 +36,8 @@
 #include "../GUI/krstyleproxy.h"
 #include "../compat.h"
 
+#include <cstdio>
+
 KrInterDetailedView::KrInterDetailedView(QWidget *parent, KrViewInstance &instance, KConfig *cfg):
         QTreeView(parent),
         KrInterView(instance, cfg, this),
@@ -97,7 +99,10 @@ void KrInterDetailedView::doRestoreSettings(KConfigGroup grp)
 {
     auto headerView = header();
 
-    _autoResizeColumns = grp.readEntry("AutoResizeColumns", true);
+    // Panero: a new key. Krusader turned "AutoResizeColumns" off for a tab as soon as a
+    // column was dragged, after which its columns no longer followed the window (dev.5
+    // owner note: the left panel stayed fixed); such tabs start filled again.
+    _autoResizeColumns = grp.readEntry("Fit Columns", true);
 
     QByteArray savedState = grp.readEntry("Saved State", QByteArray());
     if (savedState.isEmpty()) {
@@ -150,7 +155,7 @@ void KrInterDetailedView::saveSettings(KConfigGroup grp, KrViewProperties::Prope
 {
     KrInterView::saveSettings(grp, properties);
 
-    grp.writeEntry("AutoResizeColumns", _autoResizeColumns);
+    grp.writeEntry("Fit Columns", _autoResizeColumns);
 
     if(properties & KrViewProperties::PropColumns) {
         QByteArray state = header()->saveState();
@@ -287,6 +292,7 @@ bool KrInterDetailedView::eventFilter(QObject *object, QEvent *event)
             return true;
         } else if (event->type() == QEvent::Resize) {
             recalculateColumnSizes();
+            traceColumns();
             return false;
         }
     }
@@ -337,23 +343,71 @@ void KrInterDetailedView::showContextMenu(const QPoint & p)
     op()->settingsChanged(KrViewProperties::PropColumns);
 }
 
-void KrInterDetailedView::sectionResized(int /*column*/, int oldSize, int newSize)
+void KrInterDetailedView::sectionResized(int column, int oldSize, int newSize)
 {
-    // *** taken from dolphin ***
-    // If the user changes the size of the headers, the autoresize feature should be
-    // turned off. As there is no dedicated interface to find out whether the header
-    // section has been resized by the user or by a resize event, another approach is used.
-    // Attention: Take care when changing the if-condition to verify that there is no
-    // regression in combination with bug 178630 (see fix in comment #8).
-    if ((QApplication::mouseButtons() & Qt::LeftButton) && header()->underMouse()) {
-        _autoResizeColumns = false;
+    if (_adjusting)
+        return;
+    // Panero: Krusader (from Dolphin) turned the automatic widths off when the user dragged
+    // a column edge, so the columns no longer followed the window. Now the dragged edge
+    // moves the width between the two columns beside it, and the Name column keeps filling
+    // the panel when the window or the splitter changes.
+    const bool userDrag = (QApplication::mouseButtons() & Qt::LeftButton) && header()->underMouse();
+    if (userDrag && _autoResizeColumns && oldSize != newSize)
+        tradeWithNeighbour(column, newSize - oldSize);
+    if (userDrag)
         op()->settingsChanged(KrViewProperties::PropColumns);
-    }
 
     if (oldSize == newSize || !_model->ready())
         return;
 
     recalculateColumnSizes();
+    if (userDrag)
+        traceColumns();
+}
+
+void KrInterDetailedView::traceColumns() const
+{
+    // window tests: where the header is, the Name column and whether the columns fill it
+    static const bool trace = qEnvironmentVariableIsSet("PANERO_UI_TRACE");
+    if (!trace || !header()->isVisible())
+        return;
+    int sum = 0;
+    for (int i = 0; i != _model->columnCount(); i++) {
+        if (!isColumnHidden(i))
+            sum += header()->sectionSize(i);
+    }
+    const QPoint at = header()->mapToGlobal(QPoint());
+    fprintf(stderr, "ui: columns view=%llx x=%d y=%d name=%d ext=%d sum=%d width=%d\n", (unsigned long long)quintptr(this), at.x(), at.y(),
+            header()->sectionSize(KrViewProperties::Name), header()->sectionSize(KrViewProperties::Ext), sum, header()->width());
+}
+
+void KrInterDetailedView::tradeWithNeighbour(int column, int delta)
+{
+    // the columns right of the dragged edge, in the order shown
+    QHeaderView *h = header();
+    QList<int> right;
+    for (int visual = h->visualIndex(column) + 1; visual < h->count(); ++visual) {
+        const int logical = h->logicalIndex(visual);
+        if (!h->isSectionHidden(logical))
+            right << logical;
+    }
+    if (right.isEmpty())
+        return; // the last column: the Name column takes the difference (recalculateColumnSizes)
+    _adjusting = true;
+    // wider: the next column gives what it can above its minimum, then the one after it;
+    // narrower: the next column takes all of it
+    int remaining = delta;
+    for (int logical : qAsConst(right)) {
+        const int size = h->sectionSize(logical);
+        const int wanted = qMax(h->minimumSectionSize(), size - remaining);
+        h->resizeSection(logical, wanted);
+        remaining -= size - wanted;
+        if (remaining <= 0)
+            break;
+    }
+    if (remaining > 0) // every column on the right is at its minimum
+        h->resizeSection(column, h->sectionSize(column) - remaining);
+    _adjusting = false;
 }
 
 void KrInterDetailedView::sectionMoved(int /*logicalIndex*/, int /*oldVisualIndex*/, int /*newVisualIndex*/)
@@ -378,10 +432,11 @@ void KrInterDetailedView::recalculateColumnSizes()
         // list scrolls sideways instead (upstream left Name at ~20 px, so no name was visible
         // in a small first window; UX-1, D-045)
         const int minName = qMax(header()->minimumSectionSize(), QFontMetrics(_viewFont).horizontalAdvance(QLatin1Char('x')) * 14);
-        if (nameSize - delta >= minName)
-            header()->resizeSection(KrViewProperties::Name, nameSize - delta);
-        else if (nameSize < minName)
-            header()->resizeSection(KrViewProperties::Name, minName);
+        // (Panero, dev.5: when Name could not give all of it, nothing changed at all, so
+        // a narrower panel kept its old widths; now Name goes down to its minimum)
+        const int target = qMax(minName, nameSize - delta);
+        if (target != nameSize)
+            header()->resizeSection(KrViewProperties::Name, target);
     }
 }
 
