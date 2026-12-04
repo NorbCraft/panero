@@ -941,3 +941,15 @@ build) are in `dev/archive/LOG-history.md`.
 - Merged `feature/public-beta` into `main`; publishing per the owner's
   "release" (as for 0.3.0): push, Discussions, private vulnerability
   reporting, release.yml with publish.
+- Published 2026-12-04: pushed `main`, `feature/public-beta`, tags
+  `v0.4.0-dev.1`…`dev.5` and `v0.4.0`; Discussions and private vulnerability
+  reporting enabled; release.yml run 47418398281 (tag `v0.4.0`, publish)
+  passed including "Verify the published assets". Checked with `gh`: title
+  "Panero 0.4.0 — Public Beta", not a pre-release, `releases/latest` is
+  `v0.4.0`, assets .deb, AppImage, .zsync, appimage-sources, source and
+  licences archives, SHA256SUMS.
+  https://github.com/NorbCraft/panero/releases/tag/v0.4.0
+- Owner on dev.5: the phone works (Panero shows the phone and its system
+  storage, both open). Still to check: the case where the system's MTP
+  access fails and only `mtp:/` works (P2 in PLAN).
+- Open: beta feedback, P2, Stage E (other distributions).

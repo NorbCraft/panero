@@ -7,24 +7,18 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Where things stand (2026-12-04)
 
-- **Published:** Linux 0.3.0 (2026-12-03, the image viewer and editor),
-  https://github.com/NorbCraft/panero/releases/tag/v0.3.0. Before it,
-  0.1.2 (2026-11-30). Windows was last released with preview 13.
-- **Approved, local:** 0.2.0 (the redesigned viewer, D-040; tag `v0.2.0`,
-  branch `release/0.2.0`) and 0.3.0 (the editor, D-044; tag `v0.3.0`,
-  branch `release/0.3.0`), both merged into `main`; packages
-  `dist/panero_0.2.0-1_amd64.deb` and `dist/panero_0.3.0-1_amd64.deb`.
-  0.3.0 was published at the owner's request (2026-12-03); 0.2.0 stays
-  a tag only (its changes are in 0.3.0). The next release is the 0.4.0
-  public beta (D-045), not 0.3.1.
+- **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
+  https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
+  sources, licences, SHA256SUMS; marked Latest). Before it 0.3.0
+  (2026-12-03, the image viewer and editor) and 0.1.2 (2026-11-30).
+  Windows was last released with preview 13.
+- **Approved, local:** 0.2.0 (tag `v0.2.0`, branch `release/0.2.0`), a tag
+  only; its changes are in 0.3.0.
 - **Active branch:** `main` (0.4.0 merged from `feature/public-beta`).
-- **Active work:** Phase 22, the first public beta 0.4.0 (D-045), on
-  branch `feature/public-beta`. Stages A–C are done; B5 is built as the
-  owner chose (D-048) in test build `0.4.0~dev.4`; Stage D (AppImage) is
-  built and tested; the owner tested dev.4 and the AppImage (D-049) and
-  dev.5 (D-050: Wayland window on GNOME, Activity wording, columns, then
-  release). Now: releasing **0.4.0, the public beta** (fixes and Stage F
-  done; Stage E is the owner's, later; no release candidate, owner).
+- **Active work:** none in progress. Phase 22 (D-045, D-050) is released.
+  Next: the owner's beta feedback and the phone check below, then Stage E
+  (other distributions) and 0.4.x fixes. Discussions and private
+  vulnerability reporting are on.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -33,8 +27,9 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **Public beta (Phase 22, D-045):** the stages below; publishing only
-   when the owner says so.
+1. **After the public beta (Phase 22, D-045, released as 0.4.0):** the
+   owner's feedback and reports from beta users, Stage E (tests on other
+   distributions), then 0.4.x fixes.
 2. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
 
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
@@ -365,9 +360,12 @@ Stage C — cloud and devices (D-045 owner notes):
       clean container: nothing missing, panel 72, jobs 24, quickview 40,
       imageviewer view and editor, filemanager 20); tag `v0.4.0` on
       e0aa0fbf2; `feature/public-beta` merged into `main`.
-- [ ] Publish: push `main`, the branch and the tags, enable Discussions and
-      private vulnerability reporting, run release.yml (tag `v0.4.0`,
-      publish), check the release page and its assets.
+- [x] Published 2026-12-04: `main`, `feature/public-beta` and the tags
+      pushed; Discussions and private vulnerability reporting on;
+      release.yml run 47418398281 (publish) made
+      https://github.com/NorbCraft/panero/releases/tag/v0.4.0 — title
+      "Panero 0.4.0 — Public Beta", not a pre-release, Latest, seven
+      assets checked.
 
 Stage D — AppImage (B03–B05): spike, KDE parts, integration, CI job,
 licence and source notes.
@@ -386,6 +384,9 @@ owner check, publish when the owner says so.
 ## Checks waiting for sample files
 
 The owner checks these when the files are at hand (D-038):
+
+- P2 (phone, after P1 passed in dev.5): with the system's MTP access not
+  working, the phone is still reachable through `mtp:/` in Panero.
 
 - T4: rotating the owner's own RAW photo (and HEIC, lossy WebP) opens
   Edit; Save Edit writes the XMP sidecar, Export a Copy a JPEG. (Covered
