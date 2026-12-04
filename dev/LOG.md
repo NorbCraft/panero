@@ -816,4 +816,5 @@ build) are in `dev/archive/LOG-history.md`.
   hidden now (`PaneroDriveFilter`: /etc and /var/cache; also toolbox and
   distrobox users would have seen them). Against the extracted AppImage on
   this PC: quickview 40/40, panel 67/67.
-- Owner page draft in `build/owner-page-dev4/`, published next.
+- Owner page published: https://claude.ai/artifact/Ckxy3u9hQpEfjrGZJwQp5T
+  (source `build/owner-page-dev4/`, db doc `tests/beta-dev4-appimage`).

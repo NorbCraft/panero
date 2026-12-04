@@ -301,7 +301,10 @@ Stage C — cloud and devices (D-045 owner notes):
       quickview 40/40, imageviewer view and editor, filemanager 20/20.
       Found on the way: drive buttons for container bind mounts (/etc/hosts …,
       also in toolbox/distrobox) — hidden now.
-- [ ] Owner tests `0.4.0~dev.4` together with the AppImage (one page).
+- [ ] Owner tests `0.4.0~dev.4` together with the AppImage: page
+      https://claude.ai/artifact/Ckxy3u9hQpEfjrGZJwQp5T (db doc
+      `tests/beta-dev4-appimage`; 12 checks A1–A4, D2, D3, T1, P1, F1, DD,
+      AI1, AI2; question N1 = next step, recommended: fixes, then Stage E).
 - [ ] Still open from D-046: a shorter user guide (H1); the guide's pages
       on the Activity and Desktop Integration.
 
