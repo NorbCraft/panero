@@ -200,6 +200,39 @@ QString PaneroJobWindow::summary(KrJob *job)
     return job->description();
 }
 
+KLocalizedString PaneroJobWindow::route(KrJob *job, QStringList *places)
+{
+    places->clear();
+    if (!job || job->sources().isEmpty())
+        return KLocalizedString();
+    const QList<QUrl> sources = job->sources();
+    QUrl from = sources.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+    for (const QUrl &source : sources) {
+        if (source.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) != from) {
+            from = QUrl();
+            break;
+        }
+    }
+    *places << (from.isEmpty() ? i18nc("activity: items from more than one folder", "several folders") : shownUrl(from));
+    QUrl dest = job->destination().adjusted(QUrl::StripTrailingSlash);
+    if (sources.count() == 1 && dest.fileName() == sources.first().adjusted(QUrl::StripTrailingSlash).fileName())
+        dest = dest.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+    switch (job->type()) {
+    case KrJob::Trash:
+    case KrJob::Delete:
+    case KrJob::Test:
+        return ki18nc("activity: the folder of the items", "In %1");
+    case KrJob::Pack:
+        *places << shownUrl(job->destination());
+        return ki18nc("activity: from <folder> into <archive>", "From %1 into %2");
+    default:
+        if (dest.isEmpty())
+            return ki18nc("activity: the folder of the items", "From %1");
+        *places << shownUrl(dest);
+        return ki18nc("activity: from <folder> to <folder>", "From %1 to %2");
+    }
+}
+
 QString PaneroJobWindow::formatDuration(qint64 seconds)
 {
     seconds = qMax<qint64>(0, seconds);
@@ -428,14 +461,24 @@ PaneroJobsAction::PaneroJobsAction(QObject *parent)
 
 void PaneroJobsAction::popup()
 {
+    showFlyout(false);
+}
+
+void PaneroJobsAction::popupForNewJob()
+{
+    showFlyout(true);
+}
+
+void PaneroJobsAction::showFlyout(bool forNewJob)
+{
     for (QWidget *widget : createdWidgets()) {
         auto *button = qobject_cast<QToolButton *>(widget);
         if (button && button->isVisible()) {
-            PaneroActivityView::showFlyout(button);
+            PaneroActivityView::showFlyout(button, forNewJob);
             return;
         }
     }
-    PaneroActivityView::showFlyout(nullptr);
+    PaneroActivityView::showFlyout(nullptr, forNewJob);
 }
 
 QIcon PaneroJobsAction::ringIcon(int percent, int jobs, int cloud, bool attention)

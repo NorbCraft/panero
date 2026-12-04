@@ -22,6 +22,7 @@ class QListWidget;
 class QPushButton;
 class QScrollArea;
 class QToolButton;
+class QTimer;
 class QTreeWidget;
 class QVBoxLayout;
 class PaneroActivityTransferRow;
@@ -41,8 +42,10 @@ public:
 
     /// Opens the flyout under @p anchor (the toolbar button), or closes it when open.
     static void toggleFlyout(QWidget *anchor);
-    /// Opens the flyout (a copy or move started); nothing when it is open.
-    static void showFlyout(QWidget *anchor);
+    /// Opens the flyout; nothing when it is open. @p forNewJob: opened by itself for a
+    /// copy or move that started; it then closes by itself shortly after everything is
+    /// done, unless the mouse or the keyboard was used in it (dev.4, owner).
+    static void showFlyout(QWidget *anchor, bool forNewJob = false);
     static bool isFlyoutVisible();
     /// Opens (or raises) the window, showing @p source ("" = all).
     static void showWindow(QWidget *parent, const QString &source = QString());
@@ -76,6 +79,9 @@ private:
     int m_shownRevision = -1;
     QString m_shownFilter;
     QString m_traced; ///< the last trace line (PANERO_UI_TRACE)
+    bool m_closeWhenDone = false; ///< flyout opened for a new job, not used since
+    bool m_sawRunning = false;
+    QTimer *m_closeTimer = nullptr;
 
     QHBoxLayout *m_tabsRow = nullptr;
     QButtonGroup *m_tabs = nullptr;

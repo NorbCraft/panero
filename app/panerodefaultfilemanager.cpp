@@ -42,6 +42,7 @@
 #include <KService/KApplicationTrader>
 #include <KService/KService>
 #include <KWindowSystem/KStartupInfo>
+#include <KWindowSystem/KUserTimestamp>
 #include <KWindowSystem/KWindowSystem>
 
 #include <memory>
@@ -258,17 +259,32 @@ void raiseMainWindow(const QString &startupId)
     QWidget *window = krMainWindow;
     if (!window)
         return;
+    const bool x11 = QGuiApplication::platformName() == QLatin1String("xcb");
     // the token lets the window through focus-stealing prevention: the answer to a click
     if (!startupId.isEmpty() && window->windowHandle()) {
         if (QGuiApplication::platformName() == QLatin1String("wayland"))
             KWindowSystem::setCurrentXdgActivationToken(startupId);
-        else if (QGuiApplication::platformName() == QLatin1String("xcb"))
-            KStartupInfo::setNewStartupId(window->windowHandle(), startupId.toUtf8());
+        else if (x11)
+            KStartupInfo::setNewStartupId(window->windowHandle(), startupId.toUtf8()); // ends the launch feedback
+    }
+    if (x11) {
+        // dev.4 (owner): GNOME refuses to raise or activate a window whose last input is
+        // older than the active window's and shows "Panero is ready" instead; callers
+        // often send no startup id. Another application asked to show the folder (the
+        // user's click there), so Panero takes the current X time as its user time first
+        // (GNOME then lets the raise through) and asks to be activated as a task bar does.
+        KUserTimestamp::updateUserTimestamp();
+        KWindowSystem::setUserTime(window->winId(), long(KUserTimestamp::userTimestamp()));
     }
     window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
     window->show();
     window->raise();
-    window->activateWindow();
+    if (x11)
+        KWindowSystem::forceActiveWindow(window->winId(), long(KUserTimestamp::userTimestamp()));
+    else
+        window->activateWindow();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: filemanager1 raise %s\n", x11 ? "x11-force" : "activate");
 }
 
 QUrl toUrl(const QString &text)

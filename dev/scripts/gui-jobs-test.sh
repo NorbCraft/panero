@@ -77,7 +77,11 @@ k Home
 
 # 1. mark one.txt and two.txt, F5: copied, then the marks are gone (F8 trashes only the cursor row)
 k Home; for i in 1 2 3 4 5; do k Down; done; k Insert; k End; k Insert
-dlg F5; k Return; sleep 2; k Escape; main
+dlg F5; k Return
+# a short copy: the flyout that opened for it closes by itself when it is done (dev.4)
+for i in $(seq 1 16); do grep -q 'ui: activity flyout closed (done)' "$DEVHOME/jobs-run.log" && break; sleep 0.5; done
+check "a short copy: the Activity flyout closes by itself" grep -q 'ui: activity flyout closed (done)' "$DEVHOME/jobs-run.log"
+main
 check "F5 copied both marked files" test -f "$OPS/R/one.txt" -a -f "$OPS/R/two.txt"
 shot after-f5
 k Home; for i in 1 2 3 4 5 6 7; do k Down; done   # three.txt
@@ -138,6 +142,17 @@ shot progress-window-paused
 check "copy paused (not all files copied yet)" test "$(ls "$OPS/R/many" 2>/dev/null | wc -l)" -lt "$N"
 "$ROOT/dev/scripts/xfocus-top.sh" "Copying many"; k Escape; sleep 0.8
 check "Keep in Background hides the window" bash -c "$(declare -f viewable); ! viewable 'Copying many'"
+# the Activity window: the paused copy in two lines, from where to where, nothing drawn
+# over the name (dev.4)
+xdotool mousemove "$BX" $((Y+27)) click 1; sleep 1
+OW=$(grep -o 'ui: activity flyout open-window at [0-9]*,[0-9]*' "$DEVHOME/jobs-run.log" | tail -1 | sed 's/.* at //')
+xdotool mousemove "${OW%,*}" "${OW#*,}" click 1; sleep 2
+check "Activity window: the running copy's texts do not overlap" \
+  bash -c "grep 'ui: activity window row' '$DEVHOME/jobs-run.log' | tail -1 | grep -q 'overlap=no'"
+check "Activity window: from where to where" \
+  bash -c "grep 'ui: activity window row' '$DEVHOME/jobs-run.log' | tail -1 | grep -qF 'text=Paused · From $OPS/L to $OPS/R'"
+shot activity-window-running
+"$ROOT/dev/scripts/xfocus-top.sh" "Activity"; xdotool key Escape; sleep 0.5; main
 shot jobs-button
 convert "$SHOTS/jobs-button.png" -crop 460x60+$((X+900))+$((Y)) "$SHOTS/jobs-button-crop.png" 2>/dev/null
 # the jobs button: left of Quick Settings and the application menu

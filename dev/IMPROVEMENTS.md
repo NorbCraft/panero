@@ -36,6 +36,15 @@ at the end of their section with the date and where they came from.
   every button shows its text (no mixing), so a 1260 px window hides the
   last buttons (Activity, Quick Settings, the menu) in the overflow. Keep
   those three in view, or shorten the texts.
+- **Modern pop-up windows** (owner, 2026-12-04, dev.4 test): the Activity
+  flyout and window and the delete question look modern; the other
+  questions and small windows do not yet, for example the rename question
+  when a copy meets a file of the same name and New Folder. Give them the
+  same design (`app/Dialogs/panerodeletequestion.cpp` is the model).
+- **"Show the other panel" easier to hit** (owner, 2026-12-04, dev.4
+  test): the buttons for the second panel in one-panel mode are small and
+  not easy to click, but they must not become large buttons that distract
+  people who do not use them.
 
 ## To test
 

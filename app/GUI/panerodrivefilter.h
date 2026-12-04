@@ -46,6 +46,14 @@ struct GioPhone {
 };
 /// The phones (MTP, AFC) in the output of `gio mount -li`.
 QList<GioPhone> parseGioPhones(const QString &output);
+
+/// The folder gvfs gives an opened phone under /run/user/<uid>/gvfs/ for its
+/// activation URI: "mtp:host=vivo_V2515_10AG…". The host keeps its case
+/// (QUrl::host() lowers it, and that folder does not exist).
+QString gvfsFolderName(const QString &uri);
+/// The entry among @p entries (the gvfs folder's) that is @p name, also when
+/// only the case differs; empty when there is none.
+QString findGvfsFolder(const QString &name, const QStringList &entries);
 }
 
 #endif // PANERODRIVEFILTER_H

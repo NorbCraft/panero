@@ -161,7 +161,7 @@ void JobMan::manageJob(KrJob *job, StartMode startMode)
 
     updateUI();
     if (isTransfer(job))
-        QTimer::singleShot(0, m_jobsAction, &PaneroJobsAction::popup);
+        QTimer::singleShot(0, m_jobsAction, &PaneroJobsAction::popupForNewJob);
 }
 
 void JobMan::manageStartedJob(KrJob *krJob, KJob *kJob)
@@ -170,7 +170,7 @@ void JobMan::manageStartedJob(KrJob *krJob, KJob *kJob)
     slotKJobStarted(kJob);
     updateUI();
     if (isTransfer(krJob))
-        QTimer::singleShot(0, m_jobsAction, &PaneroJobsAction::popup);
+        QTimer::singleShot(0, m_jobsAction, &PaneroJobsAction::popupForNewJob);
 }
 
 // #### protected slots

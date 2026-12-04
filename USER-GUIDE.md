@@ -1,574 +1,306 @@
-# Panero quick guide
+# Panero user guide
 
-Panero is a twin-panel file manager based on Krusader. Everything Krusader
-can do is still there (menus, F-keys, archives, remote locations, search,
-synchronizer, viewer/editor, user actions); this page explains what is
-specific to Panero.
+Panero is a file manager with two panels, based on Krusader. This page covers
+what you need day to day; Krusader's other tools (search, synchronizer,
+archives, remote locations, user actions) are in the menus as before.
 
-## Window
+## The window
 
-- **Toolbar** (one row, icons only): sidebar button (wide, far left), Up, Home,
-  Refresh, Compare, Pack, Unpack, Search, Trash, Hidden Files, Details |
-  Thumbnails, **One Panel**, then **Quick View** (an eye in a panel,
-  **Ctrl+Q**, previews the file under the cursor). At the right edge are
-  **Jobs**, **Quick Settings** (cogwheel)
-  and **Menu** (☰). Right-click the toolbar
-  to change the icon size or show text. One setting
-  changes all buttons. To move the toolbar, uncheck *Lock Toolbar Positions* in
-  that menu and drag the dotted grip.
-- **Jobs** shows one activity list with file operations and cloud transfers
-  on Linux. Use **All activity**, **File jobs**, or a drive name to filter the
-  list and its **Recent** results. Copy or move opens Jobs once and runs in
-  the background. Active jobs show progress and speed when available. Click
-  a file job for details or use its pause and cancel buttons. **Run File Jobs
-  One at a Time** queues new file jobs until the current one finishes.
-- **Menu** (☰) holds all menus (File, Edit, Go, View, ..., Help). If you prefer
-  the classic menu bar (Alt+letter navigation), choose **Menus: Menu bar** in
-  Settings > Appearance.
-- The window title shows the active panel's folder ("Projects — Panero").
-- **Tabs** appear when a panel has more than one tab. With one tab, **+**
-  sits in the path row. When the strip is visible, **+** and double-clicking
-  the strip's empty space open a new tab. **Ctrl+T** duplicates the current
-  tab. Middle-click a tab to close it or right-click for its menu.
-- **The other panel's folder**: the arrow button in each path bar shows the
-  other panel's folder in this panel (**Ctrl+=**); right-click it (or use its
-  small menu) to show this folder in the other panel (**Ctrl+Shift+=**).
-  **Ctrl+Left** / **Ctrl+Right** open the folder under the cursor in the left
-  / right panel, as in Total Commander (towards the other panel: there;
-  towards the panel's own side: here).
-- Each panel is a rounded card; the **active panel** has a coloured outline and
-  a coloured bottom row (selection count and free space). Next to the path, the
-  **drive button** ("System (/)", USB sticks, network locations) opens the list
-  of devices (**Alt+F1** left panel, **Alt+F2** right panel; also
-  Ctrl+Shift+Left/Right). Snap images, /boot and other system mounts are not
-  listed. On GNOME desktops (Zorin OS) Alt+F1 and Alt+F2 belong to the desktop
-  unless you free them in its keyboard settings.
-- **Drive buttons** (Quick Settings > *Drive buttons*, Settings > Drives & Cloud,
-  off by default): a row of buttons above each panel, like Total Commander's
-  drive bar: System, Home, disks and USB drives (also unmounted ones: a click
-  mounts), network shares, your cloud drives and **Network** (Linux: the
-  computers and shares in your network, smb:/; Windows: network drives,
-  Network Locations and Open Network Path...). A click opens the drive in
-  that panel; the drive the panel is on is highlighted. Right-click: Open in
-  Other Panel, Safely Remove / Eject, Hide This Button, Show Hidden Buttons.
-  Set **Icon Size** (16, 22 or 32 px) and **Text** (icon only, short name,
-  name beside or under the icon) in the right-click menu on Linux or in
-  Settings > Drives & Cloud. The full name is always in the tooltip.
-- Column headers: **^** sorted ascending (A to Z, small to large, old to new),
-  **v** descending; click a header to sort or to turn the order round.
-- **Sort button** (arrow with lines, in each panel's path row; also *Sort By*
-  in the empty-space menu): Name, Extension, Size, Modified or Type,
-  Ascending or Descending, and **Folders First**. It works in every view, also
-  in Thumbnails, which have no column headers; a choice acts like a click on
-  the column header.
-- **Function-key bar** at the bottom: each key shows an icon, the word and its
-  key (*Copy F5*): Rename F2, View F3, Edit F4, Copy F5, Move F6, New Folder
-  F7, Trash F8, Terminal F9. There is no Quit key (close the window; F10 still
-  quits). In a narrow window the keys drop the key names first, then the
-  icons. Settings > Show FN Keys Bar hides it.
-- **Copying, moving and deleting** show their progress in the bottom row of the
-  panel that receives the files ("Copying photo.jpg to Projects — 45 %"), with
-  a button for the details window and a Cancel button.
+- **Toolbar** (icons only; right-click it for the icon size or text): the
+  **sidebar** button at the far left; Back, Forward, Up, Home, Refresh;
+  **Compress**, **Extract**, **Search**; **Trash** (Open Trash, Empty Trash);
+  **Hidden Files** (Alt+.), **Details | Thumbnails**, **One Panel**
+  (Ctrl+Alt+O); **Quick View** (Ctrl+Q). At the right edge: **Activity**,
+  **Quick Settings** (cogwheel) and the **menu** (☰). Settings › Appearance
+  › *Menus: Menu bar* brings back the classic menu bar.
+- **Panels**: each is a card with its own tabs and path bar. The active panel
+  has a colored outline and a colored status row at the bottom: "11 items
+  (4 files, 7 folders) · 19.6 KiB · 2 marked, 57 B" and the free space.
+- **Tabs** appear when a panel has more than one. **+** (in the tab strip, or
+  in the path row with one tab) and a double-click on the empty strip open a
+  tab; **Ctrl+T** duplicates the current one; a middle-click closes one.
+- **Path bar**: click a parent folder to go there; click the current
+  folder's name or the empty part to type or paste a path. The drive button
+  next to it ("System (/)") lists the drives (**Alt+F1** left, **Alt+F2**
+  right; on GNOME these keys belong to the desktop unless you free them).
+- **Drive buttons** above each panel: System, Home, disks and USB drives (a
+  click mounts them), network shares, cloud drives, phones and **Network**.
+  Right-click for Open in Other Panel, Safely Remove, Hide This Button, the
+  icon size and the text. Quick Settings › *Drive buttons* hides the row.
+- **The other panel's folder**: the arrow in each path bar shows it in this
+  panel (**Ctrl+=**); its menu does the opposite (**Ctrl+Shift+=**).
+  **Ctrl+Left** / **Ctrl+Right** open the folder under the cursor in the
+  left or right panel.
+- **Function-key bar** at the bottom: Rename F2, View F3, Edit F4, Copy F5,
+  Move F6, New Folder F7, Trash F8, Terminal F9. F10 still quits.
+- **Sort**: click a column header (**^** ascending, **v** descending), or use
+  the sort button in the path row, which also works in Thumbnails and has
+  **Folders First**.
 
-## Cursor and marks
+## Ways of working
 
-- The **cursor** is the row with the solid **blue frame** and the blue bar on
-  its left. It is where the keyboard acts. In the inactive panel the frame is
-  grey.
-- **Marks** are the files you have picked for an operation. Marked files are
-  shown in **red** (a check badge on the icon can be switched on in Quick
-  Settings). Marks stay until
-  you remove them: moving the cursor with the mouse or the arrow keys,
-  switching panels or changing the view does not clear them.
-- Mark or unmark: **short right-click**, **Space** (current file; on a folder it
-  also calculates and shows the folder's size), **Insert**
-  (current file, then moves down), **Ctrl+click**, **Shift+click** (range).
-  Dragging with the right button held marks a range.
-- Clear all marks: **Edit > Clear All Marks** (Alt+Minus).
-- Operations (F5 copy, F6 move, F8 delete, ...) act on the **marked files**; if
-  nothing is marked, on the file under the cursor. Confirmation dialogs show
-  the actual files/count.
+Choose on the first start, later in Quick Settings › *Work with*:
 
-## Right mouse button
+| Choice | Left click | Right click |
+|---|---|---|
+| **Two panels** | selects | opens the menu |
+| **Two panels, commander** (like Total Commander) | moves the cursor | a short click marks; hold it for the menu |
+| **One panel** (like Files or Explorer) | selects | opens the menu |
+| **One panel, commander** | moves the cursor | a short click marks; hold it for the menu |
 
-| You do | Panero does |
-|---|---|
-| short right-click on a file | toggles its mark |
-| **hold** the right button ~0.6 s on a file | a small pie next to the pointer fills up, then the normal context menu opens (Open With, Properties, service menus, ...). If files are marked, the menu works on the marked files and says "Marked: N items" at the top. Marks are not changed. |
-| hold on empty space or on ".." | opens the folder menu: New Folder, New Text File, Paste, Copy Path, Show Hidden Files, **Sort By**, Open Terminal Here (in the Trash also Empty Trash) |
-| menu on files | Open (**Run** only for programs), Open in New Tab (folders), Open With; **Copy to Other Panel** (F5), **Move to Other Panel** (F6), Rename (F2); Cut, Copy, Paste, **Copy Path**; **Compress...** (an archive next to the files) and **Extract Here** (archives); **Move to Trash**; the cloud entries; Send by Email (only when your mail program is one Panero can start: Thunderbird, KMail or Evolution); User Actions (once you have some); installed service menus; **Open Terminal Here**; Properties. Files in the Trash have **Restore** first. |
-| what is not in the menu | **Delete** (permanently): press **Shift+Del** (or Ctrl+Del; with *Move to Trash* switched off in Settings, these move to the Trash instead), which asks first; the Preview submenu (Quick View, Ctrl+Q, shows the file); the link commands (**File > Links**: New Symlink, New Hardlink, Redirect Link); KDE's *Activities* outside a Plasma session; service menus that only copy the path (Panero has its own) |
-| right-click a **column header** | immediately opens the column chooser (show/hide columns such as Ext, Type, Owner) |
-| Menu key or **Shift+F10** | context menu from the keyboard |
+With **one panel**, the key bar has Copy, Cut and Paste, and **F5** / **F6**
+ask where to: type a folder or pick a pinned, recent or usual one (a double
+click copies at once). The hidden panel keeps its tabs for when you switch
+back.
 
-To use the original Krusader way instead (left click selects, Ctrl+click adds),
-choose **Selection: Krusader** in **Settings > Mouse & Keys**. The hold time and
-more modes (Konqueror, Total Commander, custom) are in **Settings > Advanced >
-Panel > Selection Mode**.
+Krusader's own modes (Konqueror, Total Commander, custom) and the hold time
+are in Settings › Advanced › Panel › Selection Mode.
 
-## One panel
+## The cursor and marks
 
-**One Panel** on the toolbar (also **View > One Panel**, **Ctrl+Alt+O**, and a
-page of the welcome page) shows one file list instead of two; Panero
-remembers the choice.
+- The **cursor** is the row with the blue frame: the keyboard acts there. In
+  the other panel the frame is gray.
+- **Marks** are the files picked for an operation, shown in **red**. They
+  stay until you remove them: moving the cursor, switching panels or the view
+  keeps them.
+- Mark or unmark: **Insert** (and move down), **Space** (on a folder it also
+  shows the folder's size), **Ctrl+click**, **Shift+click**, and in the
+  commander modes a short right-click or a right-drag over a range.
+  **Alt+Minus** (Edit › Clear All Marks) clears them.
+- Operations (Copy, Move, Trash, …) act on the marked files, or on the file
+  under the cursor when nothing is marked.
+- **Hold the right button** (commander modes, about 0.6 s; a small pie fills
+  next to the pointer) for the menu. With files marked it says "Marked: N
+  items" and works on them. On empty space or "..": New Folder, New Text File,
+  Paste, Copy Path, Show Hidden Files, Sort By, Open Terminal Here. The Menu
+  key and **Shift+F10** open it from the keyboard.
 
-- The panel you were working in stays; the other one (with its tabs and drive
-  buttons) is hidden, not closed: switching back shows it unchanged. Tab does
-  nothing while only one panel is shown.
-- The function-key bar becomes **Rename F2 · Edit F4 · Copy · Cut · Paste**
-  (the clipboard, Ctrl+C/X/V) **· New Folder F7 · Trash F8 · Terminal F9 ·
-  Quick View** (Ctrl+Q).
-- **Quick View** shows the file under the cursor on the right from either
-  source panel. Closing it restores the previous panel layout. Scroll through
-  a PDF or use the page number to jump directly to any page.
-- **F5 / F6** (Copy / Move to Folder...) ask where to: type a folder (with
-  completion and a browse button) or pick one of your **pinned** folders, the
-  **recent** ones (the last folders used here, the hidden panel's folder and
-  the folders you visited) or the usual folders (Documents, Downloads, ...).
-  A click puts the folder into the field, a double click copies at once.
-- Pack and Unpack suggest the current folder.
+## Copying, moving and deleting
 
-## Folder tree and pins
+- **F5** copies and **F6** moves to the other panel (to a chosen folder with
+  one panel). Operations run in the background; the **Activity** flyout opens
+  under its toolbar button and closes by itself shortly after a short one.
+- **F8** moves to the Trash without asking: **Ctrl+Z** undoes it, as it undoes
+  the last copy, move, rename or new folder.
+- **Shift+Del** deletes permanently after one question that names the items
+  and says "This cannot be undone". If folders among them are not empty, a
+  second question offers **Skip These Folders**, **Delete All** and Cancel.
+  On a cloud drive, deleting always asks and names the drive.
+- When a file of the same name exists, Panero asks whether to replace, skip
+  or rename it.
 
-- The wide **sidebar button** at the far left of the toolbar shows or hides the
-  left sidebar. The sidebar always works on the **active panel**.
-- **Pinned**: press **+** to pin the active panel's folder, or **drag folders**
-  from a panel (or another file manager) onto the list. Click a pin to open it.
-  A pin stays highlighted while exactly its folder is shown.
-  Right-click a pin to move or unpin it. If a pinned folder's drive is not
-  connected or not mounted, Panero tells you and offers to mount it (your system
-  may ask for authorisation), retry, or unpin.
-- **Folders**: a tree that follows the active panel. Click a folder to open it;
-  it unfolds to show its subfolders. Click the open folder again to fold it.
-  The options button next to "Folders" chooses where the tree starts: **Home**
-  (always Home while you are inside Home; on another drive or outside Home it
-  starts at that drive or at /) or the **whole file system (/)**, and whether
-  hidden folders are shown.
-- **Cloud**: your cloud drives and servers (can be switched off in Quick
-  Settings). The **+** button offers:
-  - **Add Cloud...**: Google Drive, OneDrive, Dropbox, pCloud, Box,
-    Nextcloud/WebDAV, **Import from rclone** and **Other services** (rclone's
-    own setup in a terminal). See *Cloud sign-in and safety* below.
-  - **Connect to Server...**: Nextcloud/ownCloud or other WebDAV servers, SFTP,
-    Windows shares/NAS (SMB) and FTP. Passwords are asked by the system when
-    needed and are not stored in Panero's settings.
-  - Click an entry to open it in the active panel (cloud drives connect first;
-    files are loaded on demand). Right-click: Open Offline Files, Offline
-    Files..., Disconnect, Sign Out and Remove, Sign Out of All Clouds. Cloud
-    drives are disconnected when Panero closes.
-- A cloud drive or server stays highlighted while the active panel is inside
-  it, and only then.
-- Drag the handles between Pinned, Cloud and Folders to give a part more room.
+## Activity
+
+The **Activity** button on the toolbar (its ring shows the progress) opens a
+flyout like OneDrive's on Windows:
+
+- tabs for **All**, **Files** and each cloud drive, with their status;
+- what runs now, with progress, pause and cancel; a click on a file operation
+  shows its progress window;
+- the latest history: copied, moved, renamed, moved to the Trash, deleted,
+  uploaded and downloaded, with **Show** to go to the item, and **Undo**.
+
+When a copy or move starts, the flyout opens; it closes by itself shortly after
+the operation ends, unless you point at it or click into it.
+
+**Open in a Window** shows all places on the left, the whole history with a
+search field, and for each running operation from where to where it goes and
+how many items are done. *Run Copy and Move One at a Time* (in the flyout's
+**More** menu) queues new copies and moves until the current one is done.
+
+## Sidebar
+
+The **sidebar** button at the far left shows or hides it. It always works on
+the active panel; drag the handles between its parts to give one more room.
+
+- **Pinned**: **+** pins the active panel's folder, or drag folders onto the
+  list. Right-click to move or unpin. **Ctrl+B** pins the current folder,
+  **Ctrl+D** shows the pins as a menu. If a pin's drive is not connected,
+  Panero offers to mount it, retry or unpin.
+- **Cloud**: your cloud drives and servers. **+** adds a cloud drive (Google
+  Drive, OneDrive, Dropbox, pCloud, Box, Nextcloud/WebDAV, import from rclone)
+  or **Connect to Server…** (WebDAV, SFTP, Windows shares/SMB, FTP; the system
+  asks for passwords and Panero does not store them).
+- **Devices**: connected phones (see *Phones*).
+- **Folders**: a tree that follows the active panel. The options button
+  chooses where it starts (Home or the whole file system) and whether hidden
+  folders show.
+
+## Views and Quick View
+
+- **Details**: sortable columns; **Ext** shows extensions separately
+  (`.tar.gz` stays together). Right-click a column header to choose columns,
+  including **Date Taken** for photos.
+- **Thumbnails**: previews for images, PDFs, videos and other files with a
+  previewer installed. **Ctrl+mouse wheel** changes the tile size and switches
+  between Details and Thumbnails.
+- **Hidden Files** (Alt+.) shows dot files faded.
+- **Quick View** (Ctrl+Q, the eye on the toolbar) shows the file under the
+  cursor in the other panel's place: images, text, PDFs (scroll or jump to a
+  page), audio and video.
+
+## Phones
+
+A phone connected by USB appears under **Devices** in the sidebar and as a
+drive button, with its own name. Unlock it and choose **File transfer** in its
+USB notification, then click it; Panero opens it the way the desktop's Files
+does. iPhones and iPads show their photos and videos after you unlock them
+and tap **Trust**. Only one program can open a phone at a time: if Panero
+says it did not open, close it in the other program and try again.
+
+## Cloud drives
+
+**Sign-in and safety**
+
+- Google, Microsoft, Dropbox, pCloud and Box: you sign in on the provider's
+  page in your browser, so Panero never sees your password. Panero asks only
+  for access to the drive's files. Google Drive and OneDrive can be added
+  **read-only**.
+- Nextcloud/WebDAV: use an **app password** (Nextcloud: Settings › Security),
+  which you can revoke for this computer alone.
+- Sign-ins are kept **encrypted** in `~/.config/panero/cloud/`, with the key
+  in your desktop's keyring. Your own rclone setup is not used or changed.
+  Panero brings its own, current copy of *rclone*.
+- **Sign Out and Remove** (right-click the drive) ends Panero's access where
+  the provider allows it and deletes the sign-in and downloaded files; for
+  Microsoft it opens the page where you remove the access.
+
+**Browsing**
+
+- After connecting, Panero reads the drive's folder list in the background;
+  then folders open at once. Panero never waits for the cloud: a folder that
+  is still coming shows ">> Reading…" and you can go elsewhere. Changes made
+  elsewhere appear within about 30 seconds; **Ctrl+R** reads the folder now.
+- Right-click a drive › **Rename…** changes only the name Panero shows.
+- **Google Drive slow?** Use your own Google client ID (free, about ten
+  minutes: <https://rclone.org/drive/#making-your-own-client-id>), then
+  right-click the drive › **Use Own Google Client ID (Faster)…**.
+- Google Docs, Sheets and Slides open in your browser; right-click › **Save a
+  Copy as Office File in Other Panel** saves a .docx, .xlsx or .pptx.
+
+**Offline files**
+
+- Files you open stay on this computer for up to 30 days (green check
+  outline); others are online-only (cloud badge) and download when opened.
+- Right-click files or folders: **Make Available Offline** (downloads in the
+  background, see Activity), **Free Up Space** (removes the local copies;
+  changes not uploaded yet are never removed), and for folders **Always Keep
+  on This Device (Synced Copy)**: a copy in `~/Cloud Offline/<drive>/` kept
+  in sync both ways, also without internet. Conflicting changes are kept side
+  by side as `.conflict1` and `.conflict2` files.
+- Right-click the drive › **Offline Files…** shows the synced folders,
+  **Synchronize Now**, **Repair** and the space used.
+
+## Image viewer and editor
+
+**F3**, **Enter** or a double-click on an image opens it in the viewer, in
+the order and filter of the panel. Arrows or the wheel browse; **Space** and
+**Backspace** wrap around; **Esc** returns to the photo in its panel; a
+double-click on the photo goes back to Panero.
+
+- The header: Previous, Next, **Mark**, **Trash**, Zoom (**0** fits, **1**
+  is 100%), Full Screen, Rotate Left (**Ctrl+L**) and Right (**Ctrl+R**),
+  **Edit**, **Info** (**I**). Right-click it to configure the buttons.
+- **Rotating** saves at once without quality loss (JPEG losslessly, PNG,
+  TIFF, BMP and lossless WebP pixel for pixel) and keeps the file date;
+  **Ctrl+Z** turns it back. Formats that cannot be turned losslessly, and
+  photos in read-only, network or cloud folders, open in the editor instead.
+- **Delete** moves the photo to the Trash (**Ctrl+Z** restores it). Remote
+  photos load when you press **Enter** or click **Load image**.
+- **Full screen**: **F**, **F11** or a middle-click. The controls hide after
+  two seconds; **Ctrl+Shift+F** shows or hides the photo strip.
+- **Edit** (**E**, crop: **C**):
+  - **Adjust**: the histogram with black point, midtones and white point;
+    Exposure, Contrast, Highlights, Shadows, Whites, Blacks (**Auto Light**);
+    Temperature, Tint, Vibrance, Saturation (**Auto Color**); Sharpen,
+    Noise Reduction, Color Noise. Double-click a slider to reset it.
+  - **Crop**: drag the frame; aspect ratios or custom sizes; **Angle**
+    straightens up to 45°; rotate and mirror. **Enter** applies the crop.
+  - **Resize**: pixels, percent, centimeters, millimeters or inches.
+  - Hold **Compare** or **\\** to see the original. **Ctrl** + wheel zooms.
+- **Ctrl+S** saves: **Replace Original** (a copy of the original goes to the
+  Trash first) or **Save a Copy…** (never overwrites a file). Photos keep
+  their metadata at full quality; **Advanced** can leave out the location.
+  RAW files are never changed: **Save Edit** keeps the adjustments in an XMP
+  file next to them, **Export a Copy…** writes a JPEG.
+
+**Panero Image Viewer** also appears in other applications' **Open With**
+menu; **Show in Panero** opens the folder there with the viewer's marks.
 
 ## Multi-Rename (Ctrl+M)
 
-Select the files (or folders) and press **Ctrl+M** (or Shift+F2, File menu >
-Multi Rename). The patterns are Total Commander's:
+Mark the files and press **Ctrl+M**. The patterns are Total Commander's:
 
 | Pattern | Gives |
 |---|---|
 | `[N]` / `[E]` | old name without extension / old extension |
-| `[N3]`, `[N2-5]`, `[N2,3]`, `[N2-]`, `[N-3-]` | 3rd character, characters 2–5, 3 characters from the 2nd, from the 2nd to the end, the last 3 (also for `[E]`) |
-| `[C]` | counter: start, step and digits on the right; `[C10+5:3]` sets them in the pattern |
-| `[P]` / `[G]` | name of the folder / the folder above |
-| `[YMD]` `[hms]`, `[Y]` `[y]` `[M]` `[D]` `[h]` `[n]` `[s]` | date and time of the last change |
-| `[[]` / `[]]` | a literal `[` / `]` |
+| `[N3]`, `[N2-5]`, `[N2,3]`, `[N2-]`, `[N-3-]` | 3rd character, characters 2–5, 3 from the 2nd, from the 2nd to the end, the last 3 (also `[E]`) |
+| `[C]` | counter (start, step and digits on the right; `[C10+5:3]` in the pattern) |
+| `[P]` / `[G]` | the folder's name / the folder above |
+| `[YMD]` `[hms]`, `[Y]` `[M]` `[D]` `[h]` `[n]` `[s]` | date and time of the last change |
 
-- **Search & replace**: several terms separated by `|` (`IMG_|DSC_`), one
-  replacement or one per term (`1|2`). **Aa** upper/lower case must match,
-  **1×** only the first match, **[E]** also in the extension, **RegEx** regular
-  expressions with `$1`, `$2` ... in the replacement.
-- **Upper/lower case** for name and extension separately.
-- The list shows every new name before anything happens; problems are red
-  (two files would get the same name, the name exists already, empty or
-  invalid names) and **Start** waits until there are none. Swapping names
-  (a↔b) works.
-- **Undo Last Rename** gives the last batch its old names back, also after the
-  dialog was closed. **Save...** keeps the settings under a name.
-- With **KRename** installed, *Open in KRename* hands the files over for its
-  extras (photo, music and PDF data, copy or move while renaming).
+Search & replace takes several terms separated by `|`, with options for
+case, first match only, the extension and regular expressions. The list shows
+every new name first; problems are red and **Start** waits until there are
+none. **Undo Last Rename** works also after closing the dialog.
 
-## Image Viewer
+## Comparing files
 
-Press **F3**, **Enter**, or double-click a supported image to open it in a
-separate window. The viewer follows the panel's current sort and filter.
-Use the arrows or wheel to browse, or use **Space** and **Backspace** to
-wrap around the ends of the list. **Esc** returns to the last photo in its
-panel.
-
-The bar at the top has, from left to right: **Previous** and **Next**;
-**Mark** and **Trash**; then, on the right, **Zoom** and **Full Screen**;
-**Rotate Left**, **Rotate Right** and **Edit**; and **Info**. Tooltips show
-each button's shortcut. Right-click the bar to choose an icon size and text
-position, or **Configure Toolbar** to show, hide and reorder the buttons
-(buttons above *Space* sit on the left). The status line at the bottom
-shows the photo's name, its position in the list, its size in pixels and
-how many photos are marked.
-
-Click **Zoom** to switch between **Fit** and **100%** (one photo pixel per
-screen pixel, also on HiDPI screens), or use its arrow for more sizes. **0**
-fits the photo and **1** shows it at 100%. When the whole photo already fits
-at 100%, the button says **100%** and opens the menu.
-
-**Rotate Left** (**Ctrl+L**) and **Rotate Right** (**Ctrl+R**) turn the
-photo and save it at once, without quality loss: JPEG photos are turned
-without being decoded, and PNG, TIFF, BMP and lossless WebP photos are kept
-pixel for pixel. A short message says when the photo is saved. The photo
-keeps its file date (one second later, so thumbnails and backups notice
-the change). **Ctrl+Z** turns it back. HEIC, AVIF, lossy WebP, JPEG XL and RAW photos, animations,
-and photos in read-only, network or cloud folders open in **Edit** with the
-turn ready, so you can save a turned copy. The tooltip says which applies.
-
-Use **Insert** or **Mark** to mark photos for file-manager operations.
-**Delete** moves the displayed photo to the Trash, and **Ctrl+Z** restores
-it. **I** opens Image Properties with the metadata available for the photo.
-The pane follows you as you browse. To read a remote photo, press **Enter**
-or click **Load image**.
-
-Right-click the photo for zoom, rotate, Edit, Full Screen, **Open With**,
-**Copy Image** (**Ctrl+C**), **Copy Path** (**Ctrl+Alt+C**), Undo, Trash
-and Info.
-
-**F**, **F11** or a middle click on the photo shows it full screen on
-black. The controls and the mouse pointer hide after two seconds and come
-back when you move the mouse. Do the same again, or press **Esc**, to leave
-full screen. The middle click can be turned off in Settings › Mouse & keys.
-In full screen, the chevron on the left of the top-right bar shows all
-commands of the header bar; the chevron at the bottom (or
-**Ctrl+Shift+F**) shows the photo strip below the photo, which then fits
-the space above it; the chevron above the strip hides it again. Full screen remembers both, separately from the
-window, and starts without the strip.
-
-A double-click on the photo goes back to Panero: the viewer closes and
-Panero shows the photo, starting if needed.
-
-The chevron above the photo strip hides or shows the thumbnails
-(**Ctrl+Shift+F**). The strip shares its thumbnails with other programs
-through the system's thumbnail cache.
-
-**E** opens the editor and **C** its crop tool. The editor's top bar has
-**Compare**, Undo, Redo and Paste Previous Edit on the left, the tools in
-the middle and **Cancel** and **Save…** on the right; the panel on the
-right shows the chosen tool:
-
-- **Adjust:** the histogram (click **Histogram** to fold it away) with
-  three handles under it: the black point, the midtones and the white
-  point. They move the Blacks, Exposure and Whites sliders; double-click a
-  handle to reset it. Then Exposure (in stops), Contrast, Highlights,
-  Shadows, Whites and Blacks, with **Auto Light** above them; Temperature,
-  Tint, Vibrance and Saturation, with **Auto Colour** above them; and
-  under Detail **Sharpen**, **Noise Reduction** (grain in even areas,
-  edges kept) and **Colour Noise** (coloured speckles from low light). Auto only sets the sliders, so you see what it
-  changed, and **Ctrl+Z** takes it back. Drag a slider,
-  click its value to type one, use the arrow keys (Shift for bigger
-  steps), or double-click it to reset it. The mouse wheel scrolls the
-  panel; it changes a slider or a field only after you clicked it, while
-  the pointer is on it.
-- **Crop:** the whole photo is shown with the frame on it. Drag a corner
-  or a side of the frame to resize it, or drag inside it to move it; the
-  frame always stays on the photo. Aspect ratios (Free, Original, 1:1,
-  4:3, 3:2, 16:9, 5:4) in landscape or portrait, or **Custom** with your
-  own width and height. **Angle** straightens the
-  photo by up to 45° in 0.1° steps: the photo turns under the frame, which
-  becomes only as much smaller as needed. **Rotate Left**, **Rotate
-  Right**, **Mirror** and **Upside Down**. **Apply Crop**,
-  **Enter** or a double-click in the frame crops the photo; **Esc** undoes
-  what you changed since you opened the crop tool (and leaves the editor
-  if you opened it with **C** only to crop).
-- **Resize:** the size of the saved photo in pixels, percent (one Scale
-  value), centimetres, millimetres or inches (with the resolution in ppi).
-  Width and height keep the crop's proportions.
-
-Full screen works while editing too and keeps the editing controls.
-Rotating while editing turns the edit. Hold **Compare** or **\** to see
-the original photo. The top bar's **−**, zoom level and **+** zoom while
-editing; **Ctrl** and the mouse wheel zoom at the pointer, **+** and **−**
-around the middle of the view. Zoomed in, the photo is shown in full
-detail. Photos of any size up to 256 megapixels can be saved. Moving to another photo keeps the editor open; if the photo has
-unsaved changes, the save window asks first.
-
-**Ctrl+S** (or **Save…**) opens the save window; so does **Cancel** or
-**Esc** when there are unsaved changes, with **Discard Edits** added:
-
-- **Replace Original** keeps the file name. A copy of the original goes to
-  the Trash first, and the photo is replaced in one step.
-- **Save a Copy…** asks for the folder and the name. The extension
-  chooses the format (JPEG, PNG or TIFF); the proposed name keeps the
-  photo's own format where possible. A copy never overwrites a file. A
-  copy saved in the photo's folder joins the viewer's photos next to the
-  original (**Show** in the message goes to it); a copy saved elsewhere
-  does not, so the photo strip keeps showing this folder.
-- **Cancel** returns to editing.
-
-Photos are saved at 100% quality with their metadata (EXIF, IPTC, XMP);
-**Advanced** changes this for one save, can leave out the location (GPS)
-for photos you share, and can give the saved file the original's file
-date instead of today's (this choice is remembered). The button you chose last time is
-the default. For RAW photos, **Save Edit** keeps the adjustments in a small
-XMP file next to the photo and **Export a Copy…** writes a JPEG; the RAW
-file itself is never changed. **Paste Previous Edit** applies the last saved
-recipe from this viewer window to a different photo.
-
-Choose **Panero Image Viewer** from another application's **Open With**
-menu. Opening one local image lets you browse its folder by name. Opening
-several images keeps the order they were passed in. **Show in Panero**
-opens the folder and applies the viewer's marks to the file panel.
-Starting **Panero Image Viewer** from the application menu or a pinned icon
-without a photo opens Panero in your Pictures folder.
-
-To show **Date Taken** in Detailed View, right-click a column heading and
-select it. You can also sort by **Date Taken** from the Sort button. The
-order uses the camera's clock and fractional seconds. Files without a
-capture date follow the dated photos, ordered by Modified.
-
-## Views
-
-- **Details**: sortable columns; the **Ext** column shows extensions
-  separately (folders, hidden files and names without an extension are not
-  split; `.tar.gz` stays together). Renaming always uses the real file name.
-- The **Details | Thumbnails** button in the toolbar shows which view the active
-  panel uses; click it to switch to the other one.
-- **Thumbnails**: a grid of tiles with real previews for images, PDFs, videos
-  and other files that have a previewer installed (from KDE's preview plugins);
-  other files show their icon.
-- **Ctrl+mouse wheel**: in Details, zooming in switches to Thumbnails; there it
-  makes the tiles bigger or smaller; zooming out of the smallest tiles returns
-  to Details. The Details | Thumbnails button follows.
-- **Hidden Files** in the toolbar (Alt+.) shows or hides dot files. Shown
-  hidden files and folders are drawn faded (name and icon at about 60 %) in
-  every view, unless they are marked.
-- **Trash** in the toolbar opens a menu: **Open Trash** (shows it in the active
-  panel, where files can be restored) or **Empty Trash** (asks first).
+Tools › **Compare by Content…** opens KDiff3 for the file under the cursor in
+each panel, two marked files, or a file of the same name in the other panel;
+also for two folders. If KDiff3 is missing, Panero offers to install it.
+Tools › **Synchronize Folders…** (Ctrl+Y) compares names, sizes and dates
+instead.
 
 ## Quick Settings and Settings
 
-**Quick Settings** (cogwheel at the right of the toolbar, also in the View
-menu) is a short popup; every change applies at once:
+**Quick Settings** (the cogwheel) applies each change at once: Light, Dark or
+System; icons (Papirus, the desktop's or Windows 11); density; *Work with*;
+hidden files, drive buttons and the Cloud section. A change of look shows
+**Restart**; folders and tabs are kept. **All Settings…** opens Settings.
 
-- **Light / Dark / System** (System follows the desktop's light/dark setting;
-  only Panero is affected).
-- **Icons** (Linux): **Papirus** (the default, shipped with blue folders), the
-  desktop's icon theme or **Windows 11** (the Win11 icon theme, also shipped).
-  They change the icons of files, folders and drives; with Papirus, the other
-  icons stay the desktop's. Light and dark follow Panero's look. Choosing an
-  icon theme shows its own folder colour; a colour can be picked again in
-  Settings > Appearance.
-- **Density**: Compact / Comfortable / Spacious.
-- **Hidden files**, **Drive buttons**, **Cloud section**.
-- A look change shows **Restart** in the popup; folders and tabs are kept.
-- **All Settings...** opens the Settings window at Appearance.
+**Settings** (**Ctrl+,**):
 
-**Settings** (**Ctrl+,**, Settings menu) is one window. Panero's pages come
-first:
+- **Appearance**: light or dark, the Panero look, font, toolbar icons, icon
+  theme, folder color, menu button or menu bar, and the file list colors.
+- **Panels**: density, row height, icon size, stripes, hidden files,
+  thumbnails in Details, the check badge on marked files.
+- **Mouse & Keys**: how the mouse selects, the hold feedback, shortcuts.
+- **Drives & Cloud**: drive buttons, the drive list button, the Cloud
+  section.
+- **Desktop Integration**: Panero as the default file manager (below).
+- **Advanced**: Krusader's original pages.
 
-- **Appearance**: light/dark, Panero's look (unchecked: the plain system style
-  like Krusader), the **font** (Inter, shipped with Panero and used by default
-  with Panero's look, or the desktop's font), toolbar icons (system or
-  **Panero Line**), icon theme,
-  folder colour, menu button or classic menu bar, and the file list colours
-  separately for light and dark: both stripes, marked text and background
-  (or *Transparent*: marked files only by their red text), cursor fill
-  (*Transparent* by default: frame only) and frame, and the **active panel and
-  selection** colour (also the current folder in the tree). "Use the classic
-  Krusader color settings" switches to Advanced > Colors. Panero's look is the
-  same on every distribution: if a Qt platform theme (for example qt5ct on
-  Linux Mint) changes Panero's colours, font, icons or style, Panero puts its
-  own back. Unchecking Panero's look leaves it to the desktop.
-- **Panels**: density, row height (16–48 px, rows never cut text off), icon
-  size, alternating rows, check badge on marked files, hidden files,
-  thumbnails in the Details view.
-- **Mouse & Keys**: selection (Panero or Krusader), hold feedback (pie, ring,
-  bar or off), keyboard shortcuts.
-- **Drives & Cloud**: drive buttons (icon and name, or only the letter/icon),
-  the drive list button next to the path, the Cloud section.
-- **Windows Integration** (Windows): right-click menu, terminal, editor, F2
-  renaming.
-- **Advanced**: Krusader's original pages (Startup, Panel, Colors, General,
-  Fine-Tuning, Archives, Dependencies, User Actions, Protocols). Options that
-  Panero sets on its own pages are hidden there or link to the Panero page.
+**Restore Defaults** resets the page shown. **Help › Welcome Page** shows the
+first-start choices again.
 
-Changing the look, icons or folder colour asks to **restart** Panero.
-**Restore Defaults** resets the page shown.
+## Panero as the default file manager
 
-**First-start assistant**: new users choose the look, drive buttons, the Cloud
-section, **one or two panels** and the mouse selection before the window
-opens; **Help > Welcome Page** shows it again.
+Settings › **Desktop Integration** › *Open folders from other applications in
+Panero*: "Show in folder" in a browser or mail program, and folders opened
+from the desktop or another application, open in a Panero tab, and Panero
+comes to the front. **Log out and back in** (or restart) after switching:
+until then, applications that are already open may keep using the previous
+file manager. Turn it off to give folders back to the desktop's file manager.
 
-**Pinned folders = bookmarks**: Krusader's bookmarks are copied into the
-Pinned list once (the bookmarks file is kept, with a backup
-`krbookmarks.xml.before-pinned`). **Ctrl+D** shows the Pinned list as a menu,
-**Ctrl+B** pins the current folder (both also in the Go menu).
+## Help, settings files and updates
 
-**Tools** menu: Search, Locate, Compare by Content, Synchronize Folders, Disk
-Usage, checksums, Split/Combine Files, network connections, terminals and
-Manage User Actions. The Mount Manager is not in the menus (drive buttons and
-the drive list replace it; **Alt+/** still opens it). The User Actions menu
-appears once you have defined a user action.
-
-## Cloud sign-in and safety
-
-- **Google, Microsoft, Dropbox, pCloud, Box**: you sign in on the provider's
-  own page in your web browser (check the address). Panero never sees your
-  password. Before the browser opens, Panero says what access is granted:
-  the files of the drive only, never your e-mail, contacts or calendar, and
-  never your password. Google Drive and OneDrive can be added **read-only**;
-  OneDrive asks only for your own files unless you tick *Also files others
-  shared with me*.
-- **Nextcloud/WebDAV**: use an **app password** (Nextcloud: Settings >
-  Security), which you can revoke for this computer alone.
-- **Where sign-ins are kept**: in Panero's own, **encrypted** file
-  `~/.config/panero/cloud/rclone.conf`. Its key is kept in your desktop
-  keyring (GNOME Keyring on Zorin), which unlocks when you log in. A copy of
-  your home folder or a backup does not reveal your sign-ins. Your own
-  rclone setup (`~/.config/rclone`) is not used or changed; *Import from
-  rclone* moves remotes from it into the encrypted file.
-- **Sign Out and Remove** cancels Panero's access at the provider (Google,
-  Dropbox, Box, pCloud) and deletes the sign-in and downloaded files. For
-  Microsoft, Panero opens the page where you remove the access
-  (<https://account.live.com/consent/Manage>). You can always check:
-  Google <https://myaccount.google.com/connections>, Dropbox
-  <https://www.dropbox.com/account/connected_apps>, pCloud *Settings > Linked
-  apps*.
-- Panero uses its own, up-to-date copy of the free tool *rclone* (part of the
-  package), not the older one of the system.
-- Protect the computer itself: a login password, a screen lock, and
-  full-disk encryption if it could be lost or stolen. Panero cannot protect
-  sign-ins from malicious programs that already run under your user account.
-
-## Browsing cloud drives
-
-- After a drive connects, Panero reads its **whole folder list** in the
-  background (like OneDrive on Windows). From then on opening any folder is
-  instant; Panero checks the folder you open for changes in the background and
-  updates it when something changed. Changes made elsewhere (in the browser,
-  on another computer, by another program) appear within about 30 seconds;
-  **Ctrl+R** reads the folder from the cloud right away.
-- Panero **never waits** for the cloud while you browse: a folder that still
-  has to come from the cloud shows ">> Reading..." and you can go elsewhere
-  meanwhile. Custom folder icons (`.directory` files) are not read on cloud
-  drives: reading them would wait for the cloud.
-- The drive's top folder is the top of the path bar (*Google Drive › Documents*)
-  and of the folder tree; **Up** and Backspace stop there.
-- Right-click a drive in the sidebar > **Rename...** changes the name Panero
-  shows (for example *Work OneDrive* and *Private OneDrive*). The account and
-  its files are not touched.
-- **Google Drive slow?** Google limits the sign-in ID that rclone shares with
-  all its users ("quota exceeded"), so listing a folder can take 20 seconds or
-  more; that ID is also being retired during 2026. Use your **own Google
-  client ID**: create it once in Google's console (free, about 10 minutes:
-  <https://rclone.org/drive/#making-your-own-client-id>), then tick *Use my
-  own Google client ID* when adding Google Drive, or right-click an existing
-  Google Drive > **Use Own Google Client ID (Faster)...** and sign in once
-  more. The client secret is stored encrypted like your sign-in.
-
-## Offline files
-
-- **Jobs** shows queued uploads and confirmed results by drive.
-  It also shows the file queue and progress for **Make Available Offline**.
-  An offline badge indicates a local copy. The upload is complete when
-  **Recent** shows **Uploaded**.
-
-- Files you open from a cloud drive stay **available on this device**
-  (green check outline) for up to 30 days, within a size limit; others are
-  **online-only** (cloud badge) and are downloaded when you open them. A
-  **folder** gets the green check when everything inside it is on this device.
-- Right-click files or folders of a cloud drive:
-  - **Make Available Offline**: downloads them in the background. Check
-    progress and cancel from **Jobs**. The **Files** button shows the queue.
-  - **Free Up Space**: removes the downloaded copies from this computer; the
-    files stay in the cloud. Files with changes that are not uploaded yet are
-    never removed.
-  - **Always Keep on This Device (Synced Copy)** (folders): a copy in
-    `~/Cloud Offline/<drive>/...` (green filled check) kept in sync both ways,
-    also without internet. Opening the folder opens the copy. **Stop Keeping on
-    This Device** uploads changes and deletes the copy. Conflicting changes are
-    kept side by side as `*.conflict1/2` files.
-- Right-click the cloud drive > **Offline Files...**: the synced folders and
-  their state, *Synchronise Now*, *Repair*, the space for opened files, and
-  whether offline files are deleted when you remove the drive (default: yes).
-- **Ctrl+R** (Reload) on a cloud drive fetches the folder again from the cloud.
-  Changes made elsewhere also appear by themselves: the folder you look at is
-  checked in the background when you open it and every 30 seconds.
-- **Google Docs, Sheets and Slides** have no file size on the drive (shown as
-  0 B). Opening one opens it in Google's editor in your browser. Right-click >
-  **Save a Copy as Office File in Other Panel** saves a .docx/.xlsx/.pptx copy.
-
-## Comparing files (KDiff3)
-
-**F9** opens a terminal in the active panel's folder (the desktop's terminal
-if Krusader's default, Konsole, is not installed).
-
-**Compare** in the toolbar compares by content with KDiff3:
-
-- one file selected/current in each panel, or
-- two files marked in the active panel, or
-- a file with the same name in the other panel.
-
-Two folders can be compared too. If KDiff3 is not installed, Panero asks
-**"Install KDiff3?"**; choosing Install installs it from your system's
-software sources (your system asks for authorisation) and then starts the
-comparison. You can also install it yourself with `sudo apt install kdiff3`.
-KDiff3 compares text; for binary formats (CAD, images, archives) it can only
-show that files differ. *Compare Folders* (Edit menu) and the *Synchronizer*
-(Tools) are different features and compare names, sizes and dates.
-
-## Help menu
-
-- **Keyboard Shortcuts (F1)** lists every shortcut of the window (panels
-  included), grouped by menu. Type into the filter to find a command or a key
-  ("copy", "Ctrl+T"). **Change Shortcuts...** opens the shortcut editor; the
-  list follows your changes. The KDE handbook is still in the Help menu, now
-  without a key.
-- **What's New** shows the changes of each version. It also opens once by
-  itself after Panero was updated (not on the very first start, when the
-  first-start assistant runs).
-- **Report a Problem...** shows information about your system (Panero, Qt and
-  KDE Frameworks versions, distribution, desktop, style, icons, font) and the
-  last few hundred messages Panero printed. Your home folder is written as `~`.
-  **Copy** puts the text on the clipboard, **Open the Issue Page** opens the
-  form on GitHub in your browser: describe what happened and paste the text.
-  Nothing is sent automatically; read the text first and remove anything you
-  do not want to share.
-
-## Moving settings to another computer
-
-**Settings > Export Settings...** saves Panero's settings in one file
-(`panero-settings-<date>.tar.gz`): the settings (`panerorc`), toolbar, menus
-and keyboard shortcuts, bookmarks and user actions. **Cloud drives are not
-included** (no accounts, keys or offline copies): add them again after an
-import with the **+** next to Cloud in the sidebar.
-
-**Settings > Import Settings...** (Linux) checks the file first: it must be a
-Panero export and may contain only these settings files, otherwise nothing is
-imported. Panero then lists what will be replaced and **restarts**: it closes
-(folders and tabs are saved first), keeps each current file as
-`<name>.before-import`, copies the imported files into place and starts
-again. Other files are not changed. To undo an import, close Panero and
-rename the `.before-import` files back.
-
-## Coming from Krusader
-
-On the first start Panero offers to copy your Krusader settings, bookmarks and
-user actions. You can also do it later with **Settings > Import Krusader
-Settings**. Krusader's own files are never changed, and both programs can be
-installed side by side.
-
-## Files Panero uses
-
-- Settings: `~/.config/panerorc`
-- Bookmarks, user actions: `~/.local/share/panero/`
-- Cloud sign-ins (encrypted): `~/.config/panero/cloud/`; downloaded cloud
-  files: `~/.cache/panero/cloud/`; folders kept offline: `~/Cloud Offline/`
-- Toolbar/menu customisations: `~/.local/share/kxmlgui5/panero/` (when a new
-  version changes the toolbar, an older file is saved as `paneroui.rc.bak` and
-  only your shortcuts are kept)
-- Backups made by Settings > Import Settings: `<name>.before-import` next to
-  each replaced file
-
-## Updates
-
-Panero does not update itself and adds no software source. New versions are
-published at <https://github.com/NorbCraft/panero/releases>: download the
-newer `.deb` and open it (or `sudo apt install ./panero_<version>_amd64.deb`).
-Your settings are kept, and **What's New** (Help menu) opens once to show
-what changed.
+- **Keyboard Shortcuts (F1)** lists every shortcut with a filter;
+  **What's New** shows the changes of each version; **Report a Problem…**
+  shows your system details and Panero's recent messages to copy into an
+  issue on GitHub (nothing is sent automatically).
+- **Settings › Export Settings…** saves settings, toolbar, shortcuts, pins and
+  user actions in one file (cloud sign-ins are not included).
+  **Import Settings…** checks the file, keeps each replaced file as
+  `<name>.before-import` and restarts Panero.
+- **Coming from Krusader**: the first start offers to copy Krusader's
+  settings, bookmarks and user actions (later: Settings › Import Krusader
+  Settings). Krusader's own files are never changed.
+- **Files**: settings `~/.config/panerorc`; pins and user actions
+  `~/.local/share/panero/`; cloud sign-ins `~/.config/panero/cloud/`;
+  downloaded cloud files `~/.cache/panero/cloud/`; synced copies
+  `~/Cloud Offline/`.
+- **Updates**: Panero does not update itself. New versions are on
+  <https://github.com/NorbCraft/panero/releases>: install the newer `.deb`
+  (settings are kept), or replace the AppImage (Gear Lever and
+  AppImageLauncher can update it). **What's New** opens once after an update.

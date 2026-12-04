@@ -14,6 +14,8 @@
 #include <QVector>
 #include <QWidgetAction>
 
+#include <KI18n/KLocalizedString>
+
 class KJob;
 class KrJob;
 class QLabel;
@@ -39,6 +41,9 @@ public:
 
     /// "Copying 3 items to Documents", "Moving report.pdf to Archive", "Deleting 2 items"
     static QString summary(KrJob *job);
+    /// The Activity window's second line: "From %1 to %2", "In %1" for deletions, with
+    /// the folders in @p places (the window shortens long ones in the middle).
+    static KLocalizedString route(KrJob *job, QStringList *places);
     /// "1:05" / "1:02:03"
     static QString formatDuration(qint64 seconds);
     /// Desktop notice (KNotification on Linux, a tray message on Windows)
@@ -95,6 +100,8 @@ public:
     explicit PaneroJobsAction(QObject *parent);
     /// Opens the Activity flyout under the button (nothing when it is open).
     void popup();
+    /// The same for a copy or move that started: the flyout closes by itself when done.
+    void popupForNewJob();
     /// overall progress 0..100 and number of jobs
     void setProgress(int percent, int jobs);
     /// the icon: a theme icon in the middle, a progress ring around it (file jobs), a
@@ -105,6 +112,7 @@ protected:
     QWidget *createWidget(QWidget *parent) override;
 
 private:
+    void showFlyout(bool forNewJob);
     void updateLook();
 
     int m_percent = -1;

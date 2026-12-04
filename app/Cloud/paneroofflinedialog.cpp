@@ -62,7 +62,7 @@ PaneroOfflineDialog::PaneroOfflineDialog(const QString &remote, const QString &l
 
     auto *pinButtons = new QHBoxLayout;
     m_openPin = new QPushButton(QIcon::fromTheme(QStringLiteral("document-open-folder")), i18n("Open"), this);
-    m_sync = new QPushButton(QIcon::fromTheme(QStringLiteral("view-refresh")), i18n("Synchronise Now"), this);
+    m_sync = new QPushButton(QIcon::fromTheme(QStringLiteral("view-refresh")), i18n("Synchronize Now"), this);
     m_free = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-clear")), i18n("Free Up Space"), this);
     m_repair = new QPushButton(QIcon::fromTheme(QStringLiteral("tools-wizard")), i18n("Repair…"), this);
     m_repair->setToolTip(i18n("After an interrupted synchronisation: compares both sides again; the newer version of a file wins and "

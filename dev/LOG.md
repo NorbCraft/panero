@@ -827,3 +827,49 @@ build) are in `dev/archive/LOG-history.md`.
   other distributions later. Saved with the owner's two screenshots in
   `build/owner-feedback-dev4/` (not committed). Paused for the owner's
   restart.
+
+## 2026-12-04 — fix round after dev.4 (D-049)
+
+- Owner after a restart: the default file manager works (asked for a
+  log-out note); a running Panero only showed "Panero is ready"; the phone
+  still opens only in Files. Recorded with the page answers as D-049.
+- Phone: QUrl lowercases the host, so the gvfs folder `mtp:host=vivo_v2515_…`
+  was not found (gvfs keeps `V2515`), and mtp:/ cannot open a phone gvfs
+  holds. `PaneroDriveFilter::gvfsFolderName/findGvfsFolder` + unit test.
+- Window to the front: new `dev/scripts/gui-raise-test.sh` runs GNOME Shell
+  46 (`--x11`) as the window manager of an Xvfb display; it reproduced
+  "Panero is ready" with dev.4. Mutter ignores Qt's raise when the window's
+  user time is older than the active window's and set demands-attention;
+  task-bar activation alone was not enough. Fix: `KUserTimestamp` +
+  `KWindowSystem::setUserTime` before raise, `forceActiveWindow` (X11). 6/6.
+- Delete question: sized for its final width (heightForWidth), title
+  aligned to the top; the panel test checks a trace ("title fits").
+- Activity window: reproduced the doubled text with a running copy (a name
+  label with fixed width but "Ignored" policy got a zero-width grid column).
+  Rows now in two lines with from/to (`PaneroJobWindow::route`, each folder
+  shortened in the middle), the speed under the amount; no focus frame in
+  the history (delegate); paused copies in "All activity"; the flyout opened
+  for a new job closes 2 s after everything is done unless used. Jobs test
+  23/23 with three new checks.
+- Drag & drop: new `dev/scripts/gui-dnd-flatpak-test.sh` runs the
+  system-wide Flatpak Firefox under Xvfb with a temporary HOME, a new
+  profile, no network and a private bus with its own document portal (the
+  runtime folder is in the test HOME's Downloads so the portal's paths are
+  valid in the sandbox). It reproduced "text only" until the portal paths
+  were reachable; then Firefox read the dropped file: Panero's portal side
+  works. The owner's desktop is Wayland with Panero on XWayland (D-031), so
+  the X11-to-Wayland bridge is the suspect; native Wayland goes on the dev.5
+  page as a choice.
+- Later items noted in `dev/IMPROVEMENTS.md`: modern pop-up windows; easier
+  buttons for the second panel in one-panel mode.
+- H1, the shorter user guide: USER-GUIDE.md rewritten for users (2,630 words,
+  was 5,585), US English, labels checked against the code (Compare by
+  Content…, Synchronize Folders…, Run Copy and Move One at a Time in the
+  flyout's More menu); the anchor `quick-settings-and-settings` kept for
+  Settings' help link. "Synchronise" → "Synchronize" in three menus.
+- Thunderbird's Flatpak has sockets `wayland;fallback-x11` (no X11 on a
+  Wayland desktop), Firefox `x11;wayland`: both are Wayland windows on the
+  owner's desktop, so every drop from Panero crosses the bridge.
+- Version 0.4.0-dev.5 (CMake, metainfo, What's New, debian/changelog).
+  Unit tests 22/22; window tests panel 68, jobs 23, filemanager 21, raise 6,
+  dnd-flatpak 3, settings 24, fileops 17 (all passed).

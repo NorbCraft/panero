@@ -243,6 +243,7 @@ run_theme() { # light|dark, full checks?
     xdotool key shift+Delete; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"; sleep 0.3
     k alt+d; sleep 1.5
     check "non-empty folder: a second question" bash -c "[ -n \"\$(xdotool search --onlyvisible --name '^Delete Permanently' 2>/dev/null)\" ]"
+    check "the questions' titles are not cut off (dev.4)" bash -c "grep -q 'ui: delete question title fits' '$RUNLOG' && ! grep -q 'ui: delete question title cut' '$RUNLOG'"
     "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"; sleep 0.3
     shot "$theme-12b-non-empty-folder"
     k alt+s; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh"

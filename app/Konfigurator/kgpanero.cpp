@@ -582,7 +582,11 @@ KgPaneroDesktop::KgPaneroDesktop(bool first, QWidget *parent)
                               "another application, open in a Panero tab.")
                              + QStringLiteral("<br>")
                              + (other.isEmpty() ? i18n("Turn it off to give them back to the desktop's file manager.")
-                                                : i18n("Turn it off to give them back to %1.", other.toHtmlEscaped())),
+                                                : i18n("Turn it off to give them back to %1.", other.toHtmlEscaped()))
+                             + QStringLiteral("<br>")
+                             // dev.4 (owner): Files kept answering until the next login
+                             + i18n("Log out and back in (or restart the computer) after switching: until then, "
+                                    "applications that are already open may keep using the previous file manager."),
                          box));
     finishSetup();
 }

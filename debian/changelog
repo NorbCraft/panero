@@ -1,3 +1,16 @@
+panero (0.4.0~dev.5-1) noble; urgency=medium
+
+  * Fix round after the owner's dev.4 test (D-049): phones open by the
+    gvfs folder name as the system writes it (case kept); Panero comes to
+    the front under GNOME's focus rules when it shows a folder for another
+    application; the Activity flyout closes by itself after a copy or
+    move, its window shows from where to where each operation goes in two
+    lines and paused operations are counted; the delete question's title
+    is no longer cut off; a note to log out after switching the default
+    file manager; a shorter user guide. Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 04 Dec 2026 18:00:00 +0100
+
 panero (0.4.0~dev.4-1) noble; urgency=medium
 
   * The choices from the owner's look test (D-048): the Activity flyout

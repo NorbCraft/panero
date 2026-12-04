@@ -457,7 +457,7 @@ void PaneroNavigationDock::loadCloud()
                 if (offline->isBusy(e.rcloneRemote))
                     tip += QLatin1Char('\n') + i18n("Synchronizing…");
                 else if (problems)
-                    tip += QLatin1Char('\n') + i18np("1 folder could not be synchronised", "%1 folders could not be synchronized", problems);
+                    tip += QLatin1Char('\n') + i18np("1 folder could not be synchronized", "%1 folders could not be synchronized", problems);
             }
         }
         if (cloud->isMounted(e.id))

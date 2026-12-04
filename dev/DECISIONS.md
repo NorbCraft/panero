@@ -58,6 +58,7 @@ when a new decision supersedes an older one.
 | D-046 | 0.4.0~dev.1 test: classic selection in blue, drive buttons on, Compress/Extract on the toolbar, phones through gvfs or KIO by real name, Activity redesign for the beta, look prototypes next | active |
 | D-047 | 0.4.0~dev.2 test: gray selection in the inactive panel, a fourth way of working (one panel, commander), phone name from the phone, cloud strip thumbnails from what is already downloaded, no check badge by default, B5 prototypes next | active; the phone order (KIO first when KDE's service holds the phone) superseded by D-048 |
 | D-048 | B5 answers and 0.4.0~dev.3 test: current top kept (icons only, text as an option, never mixed), the Panero delete question kept and used for non-empty folders too, deleting on cloud drives always asks, phones through the system first with mtp:/ as fallback, Activity flyout with "Open in a window", Panero as the default file manager in the beta, drag & drop into Flatpak apps fixed | active |
+| D-049 | 0.4.0~dev.4 and AppImage test: fixes (phone through gvfs, window to the front, delete question title, Activity rows), the flyout closes after short operations, from where to where in the Activity window, native Wayland to be tried for drag & drop, then the shorter guide; other distributions later | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1303,3 +1304,67 @@ Page https://claude.ai/artifact/2cFL49SiqnDqvbQmmPgkag (db doc
   also for the folder tree, Locate and copying to the clipboard.
 - **Working mode (chat):** work as far as possible before asking the owner
   for tests and confirmations.
+
+## D-049 — 0.4.0~dev.4 and AppImage test (2026-12-04, owner)
+
+Page https://claude.ai/artifact/Ckxy3u9hQpEfjrGZJwQp5T (db doc
+`tests/beta-dev4-appimage`), two screenshots (Activity window, delete
+question) and the chat of the same day.
+
+- Works: A1 the flyout while copying, A2 history, Show and Undo, A3 Open in
+  a Window, A4 OneDrive in Activity, D2 deleting on cloud drives asks, T1
+  icons-only toolbar, AI1 the AppImage starts, AI2 OneDrive, the phone and
+  Activity from the AppImage. Owner: the Activity flyout and window are
+  "really great" and look more modern than the other pop-up windows.
+- **F1, default file manager:** works after a restart. The owner asked to
+  say that a restart (or logging out and in) is needed: a note under the
+  switch in Settings. A Panero that was already running only showed
+  "Panero is ready" instead of coming to the front: GNOME refuses a
+  window's own request when another window had input since. Panero now
+  takes the current X time as its user time and asks to be activated as a
+  task bar does (X11/XWayland). Checked with GNOME Shell as the window
+  manager of the test display (`dev/scripts/gui-raise-test.sh`).
+- **P1, phone:** Files opened the V2515, Panero showed "X300" and did not
+  open it. A Panero bug: QUrl writes the host in lower case, so Panero
+  looked for the gvfs folder `mtp:host=vivo_v2515_…` while gvfs names it
+  `mtp:host=vivo_V2515_…`, then fell back to mtp:/, which cannot open a
+  phone that gvfs holds. The folder name now keeps the case (and is found
+  regardless of case). To be re-tested with the phone connected.
+- **D3:** the non-empty folder question's title was cut off at the top.
+  Qt sized the window for the unwrapped title; the question now takes the
+  height its wrapped title needs at its final width, title aligned to the
+  top.
+- **Activity window:** in the running rows the state text was drawn over
+  the name (a fixed width with the "Ignored" size policy gave the name's
+  column no width); the selected history row showed a frame around the
+  clicked cell, like an edit box. Both fixed. "All activity" said
+  "Everything is up to date" while a copy was paused; it now says
+  "1 operation paused".
+- **Owner notes, done now:** the flyout that opened by itself for a copy or
+  move closes about 2 s after everything is done, unless the mouse or the
+  keyboard was used in it. The Activity window's running rows have a second
+  line with from where to where ("From /a to /b", long folders shortened in
+  the middle, the full text in the tooltip) and the items; the speed is
+  under the amount; cloud rows say "Uploading to …" or "Downloading from …".
+- **DD, drag & drop into the Flatpak Thunderbird and Firefox:** still does
+  not work, and the taskbar does not raise windows while dragging. Found:
+  Panero's portal transfer works end to end (new
+  `dev/scripts/gui-dnd-flatpak-test.sh`: the Flatpak Firefox under Xvfb
+  reads a file dropped from a folder its sandbox cannot see). On the
+  owner's Wayland desktop Panero runs under XWayland (D-031, Zorin's
+  system title bar) while Thunderbird and Firefox are Wayland applications
+  (the Thunderbird Flatpak has no X11 access at all: sockets
+  `wayland;fallback-x11`), so the drop has to cross GNOME's X11-to-Wayland bridge, and GNOME Shell
+  (the taskbar) follows only Wayland drags. Proposed: the owner tries
+  Panero on native Wayland (`QT_QPA_PLATFORM=wayland`, D-031's
+  alternative) for the drops and the taskbar, compares the title bar, and
+  decides between the system frame and native Wayland. On native Wayland
+  the window-to-the-front fix above does not apply (GNOME then needs an
+  activation token from the caller).
+- **Later** (`dev/IMPROVEMENTS.md`): modern pop-up windows (rename when a
+  copy meets a file of the same name, New Folder, …); easier buttons for
+  the second panel in one-panel mode, without large buttons.
+- **N1 = b:** fix what was reported, then the shorter user guide (H1)
+  first. Other distributions (Stage E) later: the owner tests them on
+  other systems later.
+

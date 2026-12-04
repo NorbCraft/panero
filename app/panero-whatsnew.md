@@ -4,6 +4,16 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.4.0-dev.5
+
+- **Phones** with more than one name (for example X300 and V2515) open again.
+- With Panero as the default file manager, “Show in folder” brings Panero to
+  the **front** instead of only showing “Panero is ready”.
+- The **Activity** flyout closes by itself after a copy or move; its window
+  shows from where to where each operation goes.
+- The question before deleting shows its whole title.
+- A shorter **user guide** (Help › User Guide).
+
 ## 0.4.0-dev.4
 
 - **Activity** under the toolbar button: copies, moves and deletions, cloud

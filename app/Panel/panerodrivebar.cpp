@@ -673,17 +673,21 @@ void PaneroDrives::resolvePhone(const PaneroDrive &phone, QObject *context, cons
     }
     // D-048: the system's way first (gvfs, as Files opens it), KIO's mtp:/ when that fails
     // (KDE's MTP service may hold the phone; only one program can open it at a time)
-    const QUrl uri(phone.activationUri);
-    const QString folder = QStringLiteral("/run/user/%1/gvfs/").arg(getuid()) + uri.scheme() + QStringLiteral(":host=") + uri.host();
+    // the folder name keeps the host's case: "mtp:host=vivo_V2515_…" (QUrl would lower it)
+    const QString base = QStringLiteral("/run/user/%1/gvfs/").arg(getuid());
+    const QString folderName = PaneroDriveFilter::gvfsFolderName(phone.activationUri);
     auto *gio = new QProcess(context);
     const PaneroDrive copy = phone;
-    QObject::connect(gio, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), context, [gio, folder, done, failed, copy, iphone]() {
+    QObject::connect(gio, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), context, [gio, base, folderName, done, failed, copy, iphone]() {
         gio->deleteLater();
         // "already mounted" is fine too; whether the folder is there decides
-        auto *watcher = new QFutureWatcher<bool>(gio->parent());
-        QObject::connect(watcher, &QFutureWatcher<bool>::finished, watcher, [watcher, folder, done, failed, copy, iphone]() {
+        auto *watcher = new QFutureWatcher<QString>(gio->parent());
+        QObject::connect(watcher, &QFutureWatcher<QString>::finished, watcher, [watcher, done, failed, copy, iphone]() {
             watcher->deleteLater();
-            if (watcher->result()) {
+            const QString folder = watcher->result();
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                fprintf(stderr, "ui: phone gvfs folder=%s\n", folder.isEmpty() ? "none" : qPrintable(folder));
+            if (!folder.isEmpty()) {
                 done(QUrl::fromLocalFile(folder));
                 return;
             }
@@ -693,7 +697,10 @@ void PaneroDrives::resolvePhone(const PaneroDrive &phone, QObject *context, cons
             }
             openPhoneWithKio(copy, watcher->parent(), done, failed);
         });
-        watcher->setFuture(QtConcurrent::run([folder]() { return QFileInfo(folder).isDir(); }));
+        watcher->setFuture(QtConcurrent::run([base, folderName]() {
+            const QString found = PaneroDriveFilter::findGvfsFolder(folderName, QDir(base).entryList(QDir::Dirs | QDir::NoDotAndDotDot));
+            return found.isEmpty() ? QString() : base + found;
+        }));
     });
     gio->start(QStringLiteral("gio"), {QStringLiteral("mount"), phone.activationUri});
 #endif

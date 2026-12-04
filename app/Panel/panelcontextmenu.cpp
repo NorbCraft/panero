@@ -396,7 +396,7 @@ void PanelContextMenu::buildMenu(bool background)
             if (file->isDir() && pin.isNull() && !mirror) {
                 addAction(Icon("folder-sync"), i18n("Always Keep on This Device (Synced Copy)"))->setData(QVariant(CLOUD_KEEP_ID));
             } else if (file->isDir() && pin == rel) {
-                addAction(Icon("view-refresh"), i18n("Synchronise Now"))->setData(QVariant(CLOUD_SYNC_ID));
+                addAction(Icon("view-refresh"), i18n("Synchronize Now"))->setData(QVariant(CLOUD_SYNC_ID));
                 addAction(Icon("edit-clear"), i18n("Stop Keeping on This Device"))->setData(QVariant(CLOUD_UNPIN_ID));
             }
             if (!file->isDir() && PaneroCloud::instance()->mayBeGoogleDocument(file->getUrl().toLocalFile(), qint64(file->getSize()))) {

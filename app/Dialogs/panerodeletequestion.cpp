@@ -144,6 +144,7 @@ PaneroDeleteQuestion::PaneroDeleteQuestion(QWidget *parent, Kind kind, const QSt
     titleFont.setPointSizeF(titleFont.pointSizeF() * 1.2);
     titleLabel->setFont(titleFont);
     titleLabel->setWordWrap(true);
+    titleLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     texts->addWidget(titleLabel);
     auto *consequenceLabel = new QLabel(consequence, this);
     consequenceLabel->setWordWrap(true);
@@ -249,7 +250,18 @@ PaneroDeleteQuestion::Answer PaneroDeleteQuestion::run()
     // blocked by the event filter until the question is answered
     setWindowModality(Qt::NonModal);
     qApp->installEventFilter(this);
+    // the height the wrapped question needs at the width it gets (dev.4: Qt sized the
+    // window for the wider, unwrapped title, and the second line cut the first one off)
+    ensurePolished();
+    const int width = qBound(minimumWidth(), sizeHint().width(), maximumWidth());
+    setFixedSize(width, qMax(sizeHint().height(), heightForWidth(width)));
     show();
+    layout()->activate();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        // the title gets the height its wrapped lines need
+        const QLabel *title = findChild<QLabel *>(QStringLiteral("paneroDeleteTitle"));
+        fprintf(stderr, "ui: delete question title %s\n", title->height() >= title->heightForWidth(title->width()) ? "fits" : "cut");
+    }
     bringForward();
     QEventLoop loop;
     connect(this, &QDialog::finished, &loop, &QEventLoop::quit);

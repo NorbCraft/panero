@@ -145,12 +145,14 @@ PaneroActivitySource PaneroActivity::overall() const
     PaneroActivitySource all;
     all.label = i18n("All activity");
     all.icon = Icon(QStringLiteral("view-list-details"));
-    QStringList busy, problems;
+    QStringList busy, paused, problems;
     for (const PaneroActivitySource &s : sources()) {
         if (s.state == PaneroActivitySource::Error)
             problems << s.label;
         else if (s.state == PaneroActivitySource::Syncing)
             busy << s.label;
+        else if (s.state == PaneroActivitySource::Paused)
+            paused << s.label;
     }
     const int running = transfers().size();
     if (!problems.isEmpty()) {
@@ -161,6 +163,11 @@ PaneroActivitySource PaneroActivity::overall() const
         all.state = PaneroActivitySource::Syncing;
         all.status = running ? i18np("1 operation running", "%1 operations running", running) : i18n("Working");
         all.detail = busy.join(QStringLiteral(", "));
+    } else if (!paused.isEmpty()) {
+        // dev.5: a paused copy is not "up to date" (Files said "1 operation paused")
+        all.state = PaneroActivitySource::Paused;
+        all.status = running ? i18np("1 operation paused", "%1 operations paused", running) : i18n("Paused");
+        all.detail = paused.join(QStringLiteral(", "));
     } else {
         all.state = PaneroActivitySource::UpToDate;
         all.status = i18n("Everything is up to date");
@@ -191,6 +198,7 @@ void PaneroActivity::trackJob(KrJob *job, const std::function<void(KrJob *)> &sh
     PaneroActivityTransfer &t = entry.transfer;
     t.key = QStringLiteral("job:%1").arg(quintptr(job), 0, 16);
     t.name = PaneroJobWindow::summary(job);
+    t.route = PaneroJobWindow::route(job, &t.routePlaces);
     t.source = QStringLiteral("files");
     t.queued = !job->kioJob();
     t.state = t.queued ? i18n("Queued") : QString();

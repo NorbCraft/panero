@@ -18,8 +18,10 @@
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QStyledItemDelegate>
 #include <QLocale>
 #include <QMouseEvent>
+#include <QResizeEvent>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
@@ -140,6 +142,21 @@ QIcon itemIcon(const QString &name, bool folder, bool multiple)
         return Icon(QStringLiteral("text-x-generic"));
     return QIcon::fromTheme(type.iconName(), QIcon::fromTheme(type.genericIconName(), Icon(QStringLiteral("text-x-generic"))));
 }
+
+/// The history list draws no focus frame around the clicked cell (dev.4: it looked
+/// like an edit box in the selected row); the selected row shows the keyboard's place.
+class PaneroNoFocusFrameDelegate : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+protected:
+    void initStyleOption(QStyleOptionViewItem *option, const QModelIndex &index) const override
+    {
+        QStyledItemDelegate::initStyleOption(option, index);
+        option->state &= ~QStyle::State_HasFocus;
+    }
+};
 
 QLabel *secondary(const QString &text, QWidget *parent)
 {
@@ -282,17 +299,22 @@ public:
         });
         connect(m_details, &QToolButton::clicked, this, &PaneroActivityTransferRow::showDetails);
         if (window) {
-            // one line: icon, name, what, bar, amount, buttons
-            m_name->setFixedWidth(230);
+            // two lines (dev.4, owner: from where to where): icon, name, bar, amount and
+            // buttons; below the name what happens, from where to where, items and speed.
+            // The buttons keep their room, so the bars of all rows line up.
             m_bar->setFixedWidth(150);
             m_amount->setFixedWidth(150);
-            grid->addWidget(m_icon, 0, 0);
+            grid->addWidget(m_icon, 0, 0, 2, 1, Qt::AlignVCenter);
             grid->addWidget(m_name, 0, 1);
-            grid->addWidget(m_detail, 0, 2);
-            grid->addWidget(m_bar, 0, 3);
-            grid->addWidget(m_amount, 0, 4);
-            grid->addLayout(buttons, 0, 5);
-            grid->setColumnStretch(2, 1);
+            grid->addWidget(m_bar, 0, 2);
+            grid->addWidget(m_amount, 0, 3);
+            grid->addLayout(buttons, 0, 4, 2, 1, Qt::AlignRight | Qt::AlignVCenter);
+            grid->addWidget(m_detail, 1, 1, 1, 2);
+            m_rate = secondary(QString(), this);
+            m_rate->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            grid->addWidget(m_rate, 1, 3);
+            grid->setColumnStretch(1, 1);
+            grid->setColumnMinimumWidth(4, 3 * m_cancel->sizeHint().width());
         } else {
             grid->addWidget(m_icon, 0, 0, 3, 1, Qt::AlignTop);
             grid->addWidget(m_name, 0, 1);
@@ -345,18 +367,31 @@ public:
         else if (permille >= 0)
             amount = i18nc("percent done", "%1 %", permille / 10);
         m_amount->setText(amount);
-        QStringList detail;
-        if (!t.state.isEmpty())
-            detail << t.state;
-        if (!t.where.isEmpty())
-            detail << t.where;
-        if (t.filesTotal > 1 && t.filesDone >= 0)
-            detail << i18nc("items done of all (always several)", "%1 of %2 items", QLocale().toString(t.filesDone),
-                            QLocale().toString(t.filesTotal));
-        if (t.rate > 0 && !t.paused)
-            detail << i18nc("transfer speed", "%1/s", format.formatByteSize(double(t.rate), 1));
-        m_detail->setText(detail.join(QStringLiteral(" · ")));
-        m_detail->setToolTip(m_detail->text());
+        const QString counts = t.filesTotal > 1 && t.filesDone >= 0
+            ? i18nc("items done of all (always several)", "%1 of %2 items", QLocale().toString(t.filesDone), QLocale().toString(t.filesTotal))
+            : QString();
+        const QString rate = t.rate > 0 && !t.paused ? i18nc("transfer speed", "%1/s", format.formatByteSize(double(t.rate), 1)) : QString();
+        if (m_window) {
+            // the window's second line: from where to where (shortened in the middle when
+            // long), the items; the speed under the amount
+            m_route = !t.route.isEmpty() ? t.route
+                : t.where.isEmpty()      ? KLocalizedString()
+                : t.upload               ? ki18nc("activity: uploading to <drive › folder>", "Uploading to %1")
+                                         : ki18nc("activity: downloading from <drive › folder>", "Downloading from %1");
+            m_routePlaces = !t.route.isEmpty() ? t.routePlaces : QStringList{t.where};
+            m_detailBefore = t.state;
+            m_detailAfter = counts;
+            m_rate->setText(rate);
+            fitDetail();
+        } else {
+            QStringList detail;
+            for (const QString &part : {t.state, t.where, counts, rate}) {
+                if (!part.isEmpty())
+                    detail << part;
+            }
+            m_detail->setText(detail.join(QStringLiteral(" · ")));
+            m_detail->setToolTip(m_detail->text());
+        }
         m_pause->setVisible(bool(t.pauseResume));
         m_pause->setIcon(Icon(t.paused || t.queued ? QStringLiteral("media-playback-start") : QStringLiteral("media-playback-pause")));
         m_pause->setToolTip(t.paused ? i18n("Resume") : t.queued ? i18n("Start Now") : i18n("Pause"));
@@ -364,7 +399,67 @@ public:
         m_details->setVisible(bool(t.details));
     }
 
+    /// The window's second line in the width it has: the route shortened in the middle.
+    void fitDetail()
+    {
+        const QString separator = QStringLiteral(" · ");
+        QStringList fixed;
+        for (const QString &part : {m_detailBefore, m_detailAfter}) {
+            if (!part.isEmpty())
+                fixed << part;
+        }
+        const QFontMetrics metrics(m_detail->font());
+        auto fill = [this](const QStringList &places) {
+            KLocalizedString text = m_route;
+            for (const QString &place : places)
+                text = text.subs(place);
+            return text.toString();
+        };
+        QString route, fullRoute;
+        if (!m_route.isEmpty()) {
+            // each folder shortened in the middle to its share of the room; the words stay
+            fullRoute = fill(m_routePlaces);
+            QStringList empty;
+            for (int i = 0; i < m_routePlaces.size(); ++i)
+                empty << QString();
+            const int words = metrics.horizontalAdvance(fill(empty));
+            const int room = m_detail->width() - words
+                - metrics.horizontalAdvance(fixed.join(separator) + (fixed.isEmpty() ? QString() : separator));
+            QStringList shortened;
+            for (const QString &place : qAsConst(m_routePlaces))
+                shortened << metrics.elidedText(place, Qt::ElideMiddle, qMax(room / qMax(1, int(m_routePlaces.size())), 60));
+            route = fill(shortened);
+        }
+        QStringList parts;
+        if (!m_detailBefore.isEmpty())
+            parts << m_detailBefore;
+        if (!route.isEmpty())
+            parts << route;
+        if (!m_detailAfter.isEmpty())
+            parts << m_detailAfter;
+        m_detail->setText(parts.join(separator));
+        QStringList full = parts;
+        if (!route.isEmpty())
+            full.replace(full.indexOf(route), fullRoute);
+        m_detail->setToolTip(full.join(separator));
+    }
+
+    /// For the window tests: where the name and the state text are ("x+width").
+    QString geometryTrace() const
+    {
+        return QStringLiteral("name=%1+%2 detail=%3+%4 overlap=%5 text=%6")
+            .arg(m_name->x()).arg(m_name->width()).arg(m_detail->x()).arg(m_detail->width())
+            .arg(m_name->geometry().intersects(m_detail->geometry()) ? QStringLiteral("yes") : QStringLiteral("no"), m_detail->toolTip());
+    }
+
 protected:
+    void resizeEvent(QResizeEvent *event) override
+    {
+        QFrame::resizeEvent(event);
+        if (m_window)
+            fitDetail(); // the layout has placed the labels already
+    }
+
     void mouseReleaseEvent(QMouseEvent *event) override
     {
         QFrame::mouseReleaseEvent(event);
@@ -380,6 +475,11 @@ private:
     QLabel *m_amount;
     QProgressBar *m_bar;
     QLabel *m_detail;
+    QLabel *m_rate = nullptr; ///< window: the speed under the amount
+    KLocalizedString m_route; ///< window: "From %1 to %2" …
+    QStringList m_routePlaces; ///< … with these folders
+    QString m_detailBefore;   ///< window: the state ("Paused")
+    QString m_detailAfter;    ///< window: the items done
     QToolButton *m_pause;
     QToolButton *m_cancel;
     QToolButton *m_details;
@@ -408,13 +508,14 @@ void PaneroActivityView::toggleFlyout(QWidget *anchor)
     showFlyout(anchor);
 }
 
-void PaneroActivityView::showFlyout(QWidget *anchor)
+void PaneroActivityView::showFlyout(QWidget *anchor, bool forNewJob)
 {
     if (isFlyoutVisible())
         return;
     QWidget *window = anchor ? anchor->window() : QApplication::activeWindow();
     auto *view = new PaneroActivityView(Flyout, window);
     s_flyout = view;
+    view->m_closeWhenDone = forNewJob;
     view->refresh();
     view->adjustSize();
     QPoint pos;
@@ -431,6 +532,13 @@ void PaneroActivityView::showFlyout(QWidget *anchor)
     }
     view->move(pos);
     view->show();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        // for the window tests: where "Open in a Window" is
+        if (auto *open = view->findChild<QPushButton *>(QStringLiteral("paneroActivityOpenWindow"))) {
+            const QPoint at = open->mapToGlobal(open->rect().center());
+            fprintf(stderr, "ui: activity flyout open-window at %d,%d\n", at.x(), at.y());
+        }
+    }
     // mockups: PANERO_DEV_ACTIVITY_GRAB=/path.png saves the view itself (Xvfb has no frames)
     const QString grab = qEnvironmentVariable("PANERO_DEV_ACTIVITY_GRAB");
     if (!grab.isEmpty())
@@ -638,6 +746,7 @@ void PaneroActivityView::buildFlyout()
     footer->addWidget(m_undo);
     footer->addStretch(1);
     auto *open = smallButton(i18n("Open in a Window"), this);
+    open->setObjectName(QStringLiteral("paneroActivityOpenWindow"));
     open->setIcon(Icon(QStringLiteral("window-new")));
     connect(open, &QPushButton::clicked, this, [this]() {
         const QString source = m_source;
@@ -730,6 +839,7 @@ void PaneroActivityView::buildWindow()
     m_historyTree->setColumnCount(4);
     m_historyTree->setHeaderLabels({i18n("Name"), i18n("What"), i18n("Where"), i18n("When")});
     m_historyTree->setRootIsDecorated(false);
+    m_historyTree->setItemDelegate(new PaneroNoFocusFrameDelegate(m_historyTree));
     m_historyTree->setIconSize(QSize(18, 18));
     m_historyTree->header()->setStretchLastSection(false);
     m_historyTree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -791,6 +901,15 @@ void PaneroActivityView::keyPressEvent(QKeyEvent *event)
 
 bool PaneroActivityView::event(QEvent *event)
 {
+    // the flyout opened for a new job stays once it is used
+    if (m_closeWhenDone
+        && (event->type() == QEvent::Enter || event->type() == QEvent::KeyPress || event->type() == QEvent::MouseButtonPress)) {
+        m_closeWhenDone = false;
+        if (m_closeTimer)
+            m_closeTimer->stop();
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            fprintf(stderr, "ui: activity flyout stays (used)\n");
+    }
     // Ctrl+Tab would otherwise move the focus before keyPressEvent() sees it
     if (event->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent *>(event);
@@ -1027,6 +1146,30 @@ void PaneroActivityView::refresh()
     rebuildPlaces(sources);
     updateStatus(m_source.isEmpty() ? activity->overall() : activity->source(m_source));
     updateTransfers(activity->transfers());
+    if (m_closeWhenDone) {
+        // dev.4 (owner): a short copy is over before the flyout is read; it closes by
+        // itself a moment after everything is done (the history shows what happened)
+        if (!m_rows.isEmpty()) {
+            m_sawRunning = true;
+            if (m_closeTimer)
+                m_closeTimer->stop();
+        } else if (m_sawRunning) {
+            if (!m_closeTimer) {
+                m_closeTimer = new QTimer(this);
+                m_closeTimer->setSingleShot(true);
+                m_closeTimer->setInterval(2000);
+                connect(m_closeTimer, &QTimer::timeout, this, [this]() {
+                    if (!m_closeWhenDone || !m_rows.isEmpty() || underMouse())
+                        return;
+                    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                        fprintf(stderr, "ui: activity flyout closed (done)\n");
+                    close();
+                });
+            }
+            if (!m_closeTimer->isActive())
+                m_closeTimer->start();
+        }
+    }
     const QString filter = m_source + QLatin1Char('\n') + (m_search ? m_search->text().trimmed() : QString());
     if (m_shownRevision != activity->historyRevision() || m_shownFilter != filter)
         rebuildHistory();
@@ -1047,6 +1190,10 @@ void PaneroActivityView::trace()
     const QString line = QString::asprintf("ui: activity design=%s source=%s running=%d files=%d cloud=%d",
                                            m_design == Flyout ? "flyout" : "window",
                                            m_source.isEmpty() ? "all" : qPrintable(m_source), int(m_rows.size()), files, cloud);
+    if (m_design == Window && !m_rows.isEmpty()) {
+        for (PaneroActivityTransferRow *row : qAsConst(m_rows))
+            fprintf(stderr, "ui: activity window row %s\n", qPrintable(row->geometryTrace()));
+    }
     if (line == m_traced)
         return; // only what changed
     m_traced = line;

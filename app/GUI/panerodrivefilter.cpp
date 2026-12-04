@@ -127,4 +127,26 @@ QList<GioPhone> parseGioPhones(const QString &output)
     }
     return found;
 }
+
+QString gvfsFolderName(const QString &uri)
+{
+    const int scheme = uri.indexOf(QLatin1String("://"));
+    if (scheme <= 0)
+        return QString();
+    const QString host = uri.mid(scheme + 3).section(QLatin1Char('/'), 0, 0);
+    return host.isEmpty() ? QString() : uri.left(scheme) + QStringLiteral(":host=") + host;
+}
+
+QString findGvfsFolder(const QString &name, const QStringList &entries)
+{
+    if (name.isEmpty())
+        return QString();
+    if (entries.contains(name))
+        return name;
+    for (const QString &entry : entries) {
+        if (entry.compare(name, Qt::CaseInsensitive) == 0)
+            return entry;
+    }
+    return QString();
+}
 }

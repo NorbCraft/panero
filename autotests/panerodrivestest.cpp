@@ -99,6 +99,23 @@ private Q_SLOTS:
         QCOMPARE(phones[0].name, QStringLiteral("V2515"));
         QVERIFY(PaneroDriveFilter::parseGioPhones(QString()).isEmpty());
     }
+
+    void gvfsPhoneFolder()
+    {
+        // dev.4 (owner): Files had the phone open, Panero looked for a lowercase folder
+        // (QUrl::host()), did not find it and fell back to mtp:/, which cannot open a
+        // phone that gvfs holds
+        const QString name = PaneroDriveFilter::gvfsFolderName(QStringLiteral("mtp://vivo_V2515_10AG44133K0055M/"));
+        QCOMPARE(name, QStringLiteral("mtp:host=vivo_V2515_10AG44133K0055M"));
+        QCOMPARE(PaneroDriveFilter::gvfsFolderName(QStringLiteral("afc://00008030-001A/")), QStringLiteral("afc:host=00008030-001A"));
+        QVERIFY(PaneroDriveFilter::gvfsFolderName(QStringLiteral("mtp:///")).isEmpty());
+        const QStringList entries{QStringLiteral("google-drive:host=example.com,user=someone"),
+                                  QStringLiteral("mtp:host=vivo_V2515_10AG44133K0055M")};
+        QCOMPARE(PaneroDriveFilter::findGvfsFolder(name, entries), QStringLiteral("mtp:host=vivo_V2515_10AG44133K0055M"));
+        QCOMPARE(PaneroDriveFilter::findGvfsFolder(name.toLower(), entries), QStringLiteral("mtp:host=vivo_V2515_10AG44133K0055M"));
+        QVERIFY(PaneroDriveFilter::findGvfsFolder(QStringLiteral("mtp:host=other"), entries).isEmpty());
+        QVERIFY(PaneroDriveFilter::findGvfsFolder(QString(), entries).isEmpty());
+    }
 };
 
 QTEST_GUILESS_MAIN(PaneroDrivesTest)
