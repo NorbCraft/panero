@@ -268,6 +268,18 @@ build) are in `dev/archive/LOG-history.md`.
 - Next session: the owner's answers on the page, then the crop tool rework
   (H2) in the chosen layout; remove the other two layouts.
 
+## 2026-12-02 — File manager product review
+
+- Added [the five-profile usability review](UX-REVIEW-2026-12.md) and two
+  cropped screenshots from the staged 0.3.0-dev.2 file manager.
+- Private Xvfb sessions and disposable profiles verified one-panel clipboard
+  copy, marked F5 copy, batch rename and Undo, search, folder comparison and
+  grouped bookmark migration. Panel suite 63/63. Local text previews reached
+  the text page in a median of 152 ms across ten cursor moves.
+- P1 candidates cover first start, selection targets, search result names
+  and failure handling. Live providers, SFTP write-back and desktop
+  accessibility still need direct checks. Recommendations await planning.
+
 ## 2026-12-02 — 0.2.0, crop tool, the owner's 0.3.0~dev.2 findings (Claude Opus)
 
 - Owner results for `0.3.0~dev.2` read from the page's db doc
@@ -454,3 +466,478 @@ build) are in `dev/archive/LOG-history.md`.
   https://github.com/NorbCraft/panero/releases/tag/v0.3.0 (not a
   prerelease) with the .deb, source and licenses archives and SHA256SUMS.
 - Next: the owner's review for 0.3.1.
+
+## 2026-12-03 — Public beta readiness review (Claude Opus, planning session)
+
+- Owner prompt `docs/prompt_public_beta_readiness.md`: review Panero for
+  a first public beta, consolidate `dev/UX-REVIEW-2026-12.md` (kept
+  unchanged), decision page, no implementation.
+- Live review of 0.3.0 (`main` 093277821, stage build) on a private Xvfb
+  display without a window manager, disposable profile
+  `build/review-home`, private D-Bus session; German locale for the
+  translation check. Measured: start to window 325–328 ms; 20,000-file
+  folder listed in about 0.3 s; RSS 178 MB idle, 198 MB with that folder.
+- Found two P0: on Linux the first start skips the default window size
+  (`krusader.cpp:399-408`), the window opens at 840×600 and the Name
+  column collapses (FS-1); F8 "Trash" deletes permanently with a generic
+  question wherever `canMoveToTrash()` is false (remote, archives), and
+  without any question when confirmations are off (RL-1). Also: Enter on
+  "Start Panero" opened ".." in the right panel (FS-2, Xvfb only); a
+  "page has been changed" question while only browsing Settings, twice
+  after Advanced › Panel (UX-6, not reproduced later); ~1,040 Panero
+  strings untranslated (45 in `po/de`); default toolbar icons mixed while
+  Panero Line is consistent.
+- Test-harness notes for later sessions: a review HOME under the
+  scratchpad made KIO's socket path exceed 108 characters (no `file:`
+  worker) — keep test homes under `build/`; `xdotool search --onlyvisible
+  --name` stalled for ~30 s per call here, `xwininfo -root -children`
+  is reliable; without a window manager, force focus before keys and
+  finish dialogs with clicks.
+- Wrote `dev/BETA-REVIEW-2026-12.md` (findings, priorities P0–P4,
+  rejected list, quick wins, UX review mapping, AppImage plan, test
+  matrix, version recommendation 0.4.0 "Public Beta", acceptance
+  criteria, coverage), `dev/BETA-REVIEW-2026-12-wording.md` (W-01…W-90)
+  and screenshots in `dev/screenshots/beta-review-2026-12/` (one concept
+  SVG, the rest actual; no personal paths).
+- Decision page https://claude.ai/artifact/5Ez5CVEfSAxRZG7FF9YnBw (db doc
+  `decisions/beta-readiness`, B01–B27, X1–X6). The page template
+  `dev/pages/owner-test-page.html` gained optional per-question `imgs`,
+  `rows`, `need` and `refs` fields (old pages unaffected).
+- Nothing committed in this session. Next: the owner's answers, then
+  D-045 and the implementation plan (stages A–F).
+
+## 2026-12-03 — Owner answers (D-045); 0.4.0~dev.1 (Claude Opus)
+
+- Owner answers from db doc `decisions/beta-readiness`: all
+  recommendations except B13; desktop checks X1, X2, X3, X5 work on Zorin
+  (FS-2 and UX-6 were test-harness effects: no change), X4 Help ›
+  Handbook does nothing, X6 the start is unclear for new users and the
+  look outdated. Four follow-up answers in the chat (status bar "total,
+  then marked"; cloud photos in the viewer like Windows, one ahead;
+  phones with the drives and in a sidebar section; look prototypes first,
+  in the beta). New owner requests: a better cloud badge, the badge on
+  thumbnails, phones (MTP). Recorded as D-045; branch
+  `feature/public-beta`.
+- Stage A (ffbeb5901 records; 6b49bff65, eeeb70523 code): first start
+  applies the default window size on Linux; Name keeps a 14-character
+  minimum (a narrow panel scrolls sideways; a first version that shrank
+  the other columns left them cut off after the window grew, fixed);
+  `confirmDeletion` gets `trashUnavailable` (always asks, explicit text,
+  Cancel default) and the key bar reads Delete there (`KFnKeys::
+  setTrashAvailable` from `updateCurrentActivePath`); new "Confirm Trash"
+  setting (off) for panels and the viewer; "Confirm Unempty Dir" only for
+  permanent deletion; titles, tooltip, "No jobs", sidebar lists, temp
+  folder; Help › User Guide and the Settings Help buttons open
+  USER-GUIDE.md on GitHub (`app/Help/paneroguide.h`).
+- Stage B: `PaneroFirstStart` is a one-page QDialog with
+  `PaneroChoiceCard`s (no preselection, Start disabled until chosen; the
+  Krusader import is a checkbox, `PaneroImport::canOfferOnWelcomePage`);
+  Quick Settings "Work with:". Defaults: pins Documents/Downloads/
+  Pictures, `_ShowHidden` false (imports keep Krusader's true), check
+  badge on, rwx hidden, Panero Line ("system" is the explicit value;
+  settings migration 8 drops the old empty value and the old badge
+  "off"), toolbar layout 39. Wording catalogue applied (menus, dialogs,
+  status bar, US spelling and "…" in Panero's strings); English UI by
+  default (LANGUAGE=en_US only while Qt/KDE load their translations,
+  restored before any child process; Settings › Appearance › Language).
+  `dev/STYLE.md`.
+- Stage C: new cloud badge (white disc; Lucide cloud, green ring, filled
+  check), also on thumbnails (cached per pixmap and state); the viewer
+  reads cloud and network photos when shown and prefetches the next one;
+  phones: `PaneroDrive::Phone` from Solid PortableMediaPlayer (mtp/afc),
+  `PaneroDrives::resolvePhone` (gvfs FUSE mount if present, else
+  mtp:/<name> or afc:/) for drive buttons, the drive list and a sidebar
+  Devices section (splitter state key "Splitter Sections 4"). Not tested
+  with a real phone here.
+- Also: F5/F6 tooltips name the destination, grouped bookmarks keep the
+  group name ("Client A / Reports"), terminal default
+  x-terminal-emulator, report masks /media/<user>, open-eye hidden-files
+  icon. 0.4.0~dev.1 version, What's New, metainfo, changelog.
+- Tests: unit 21/21 (new `thumbnailBadges`; theme default). Window
+  suites on the final stage: panel 64/64, fileops 17/17, jobs 18/18,
+  settings 17/17, help 34/34, dialog 4/4, quickview 40/40, cloud 10/10,
+  imageviewer-panel 19/19, imageviewer-view and -editor pass, look pass.
+  Test changes: no Trash question (fileops, jobs, panel), Shift+Delete
+  check, welcome page, "Settings" title, fixed window geometry where the
+  tests clicked at fixed offsets, `Confirm Trash` on in the viewer test.
+- Package `dist/panero_0.4.0~dev.1-1_amd64.deb` from eeeb70523 (21/21
+  tests in the build, lintian without E/W, test-deb 118/0/1 with the
+  upgrade from 0.3.0 after its look checks accepted the Panero Line
+  theme prefix), tag `v0.4.0-dev.1`. Owner page
+  https://claude.ai/artifact/JME3X1niWs33q9mW7y6LWU (db doc
+  `decisions/beta-dev1-test`). Not pushed.
+- Next session: the owner's dev.1 results and N1/N2, then the look
+  prototypes (B5: 2–3 looks of the main window in the real build, shot
+  with `make-mockups.sh`/dev style sheets, on an owner page), then
+  Stage D (AppImage).
+
+## 2026-12-03 — Owner's 0.4.0~dev.1 results (D-046); fix round 0.4.0~dev.2 (Claude Opus)
+
+- Owner results from db doc `decisions/beta-dev1-test` plus three chat
+  answers, recorded as D-046 (classic selection blue without badge; L2
+  icon size ignored until seen again; Activity redesign prototyped now
+  and built for the beta). Screenshots from the owner: KIO opened
+  mtp:/X300 for a phone udev calls "V2515" only after manual navigation;
+  the toolbar's Icon Size menu used checkboxes, the drive buttons' menu
+  bullets.
+- Fixes: `PaneroTheme::classicSelection()` (mouse mode not 5 or 2) gives
+  selected rows the accent background and white text and hides the badge;
+  the colour cache refreshes when the way of working changes. Drive
+  buttons on by default (settings migration 9 drops the old saved
+  "false"); toolbar layout 40 with Compress/Extract (Extract already asks
+  for the folder); exclusive action groups in the toolbar and viewer size
+  menus, "Text Position" in the drive menu too.
+- Phones: `PaneroDrives::gvfsPhones()` (not on KDE; `gio` present; gvfs's
+  MTP volume monitor registered or activatable) → `gio mount -li` names
+  the phones (activation_root mtp:// or afc://; retries while gvfs
+  catches up), opening runs `gio mount <uri>` and opens
+  /run/user/<uid>/gvfs/<scheme>:host=<host>; otherwise KIO: list mtp:/
+  and pick the only phone or the one with the label. A message explains
+  a phone that did not open (unlock, File transfer / Trust). Still needs
+  the owner's phones.
+- Viewer: `finishDelete` remembers trashed photos with their neighbour;
+  `PaneroUndo::undone` → `restoreTrashed()` puts them back
+  (`PaneroViewerSession::insertAt`) and shows the restored one; decoded
+  frames give the strip a thumbnail when it has none
+  (`PaneroThumbStrip::offerThumbnail`, cloud photos).
+- Archives: deleting inside a zip with krarc write support off failed
+  silently (KIO error never shown on Linux: `KrJob::connectStartedJob`
+  reported errors on Windows only). Now Delete and Trash jobs show the
+  error on Linux too; the krarc message says where to switch writing on.
+  Reproduced and verified under Xvfb.
+- Movable delete questions: GNOME attaches modal dialogs with a parent
+  and `PaneroDialogPlacement` parents every dialog; moved to B5 with the
+  dialogs' new design (non-modal transient window with input blocking).
+- Version 0.4.0~dev.2 (What's New, metainfo, changelog); PLAN carries
+  the B5 brief (top of the window, delete dialogs, two Activity designs).
+- Window tests for dev.2: unit 21/21; panel 64/64, fileops 17/17, jobs
+  18/18, settings 17/17, dialog 4/4, quickview 40/40, help 34/34,
+  imageviewer-panel 19/19 (one earlier run failed at the F5 copy step,
+  timing; the rerun passed), imageviewer-view and -editor pass. Test
+  changes: viewer tests pin `Show Drive Buttons=false` (their click
+  positions assume no drive bar; the view test writes it with printf,
+  kwriteconfig5 needs a session bus there) and expect the error after a
+  failed Trash; settings test expects drive buttons on. The drive-button
+  migration first also ran on brand-new profiles and removed the tests'
+  explicit "false": it now runs only for profiles with a settings
+  version (from before). Strip thumbnails from decoded frames only for
+  slow paths (local photos keep writing the shared thumbnail cache).
+- Harness note: in the long-lived review Xvfb (:57) the Return key stayed
+  down on the XTEST keyboard (`xinput query-state` showed key[36]=down,
+  most likely from `xdotool key --window <id> Return` to a dialog that
+  closed on the press). Auto-repeat then "pressed Enter" in every new
+  Panero: files opened by themselves, and the first-start window landed
+  in the parent folder. That was FS-2 in the review: a test artifact, as
+  the owner's X2 check showed. Use clicks or `xdotool keyup Return` and
+  check `xinput query-state "Virtual core XTEST keyboard"`.
+- Package `dist/panero_0.4.0~dev.2-1_amd64.deb` (21/21 tests in the
+  build, lintian without E/W, test-deb 118/0/1 with the upgrade from
+  0.3.0), tag `v0.4.0-dev.2`. Owner page
+  https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
+  `decisions/beta-dev2-test`). Not pushed.
+- Next session: the owner's dev.2 results, then B5 (brief in PLAN).
+
+## 2026-12-03 — Owner's 0.4.0~dev.2 results (D-047); B5 prototypes; 0.4.0~dev.3 (Claude Opus)
+
+- Owner results from db doc `decisions/beta-dev2-test` (T1, M1, V1, D1
+  work; S1, P1, V2 problems; N1 = a) plus chat notes (no check badge on
+  red marks; how to reach the phone; a question about Panero as the
+  system's file dialogs). Recorded as D-047.
+- S1: classic selection in the inactive panel is gray (blend of row
+  background and text, `paneroColors()` keyed on `m_activePanel`). Quick
+  Settings lists "One panel, commander" instead of "Custom"; the welcome
+  page from Help keeps commander marking for one panel.
+- Check badge off by default (`PaneroTheme::markIndicator()`, Settings
+  checkbox default; settings migration 10 drops the saved "true").
+- P1 found on the owner's machine: "V2515" is udev's/gvfs' name before the
+  phone is opened; the phone's own name ("X300") comes from MTP. KDE's
+  kmtpd (inside kiod5, started ~11 h earlier, not by this session) held the
+  phone, so `gio mount` failed with "Unable to open MTP device". Now:
+  `PaneroDriveFilter::parseGioPhones()` reads gvfs' mount name and USB
+  device node; `PaneroDrives::kdeMtpPhones()` asks kmtpd over D-Bus
+  (Introspect of /modules only, no auto-start, so it never loads kmtpd)
+  for friendlyName by udi and device node; names are remembered in
+  "Panero Phones"; a phone kmtpd holds opens as `mtp:/<name>/`, also as a
+  fallback when `gio mount` fails. Verified with the owner's phone
+  connected (listing only): drive button and Devices say X300, a click
+  opens mtp:/X300 with "Internal shared storage". Unit test `gioPhones`.
+- V2: the decoder emits `neighbourReady` for the prefetched photo (strip
+  thumbnail); the strip reads cloud photos already complete in rclone's
+  cache (`PaneroSlowPaths::isAvailableLocally`, checked on the GUI thread,
+  it only stats the local cache). Others keep the placeholder.
+- B5 prototypes in the real build, all switchable:
+  - `PANERO_TOP=a|b|c` (`PaneroAppearance::topLook()`, main-window
+    properties `paneroTop`/`paneroB5` set in the Krusader constructor so
+    the style sheet rules in panero-modern.qss apply): A clean (path as a
+    rounded field with `WA_StyledBackground`, drive chips, no MediaButton
+    while drive buttons are on, soft toggles incl. the sidebar button),
+    B labelled commands (LowPriority actions stay icons; the view-mode,
+    jobs and sidebar widgets follow that rule), C per-panel Back/Forward/
+    Up (layout `panero:nav`, toolbar without them).
+  - `PaneroDeleteQuestion` (real, in use): Trash (when asked, "Do not ask
+    again"), Delete Permanently, no Trash here, search results; icon on a
+    tinted disc, title, consequence (red when permanent), item list with
+    icons by name, verb button; permanent defaults to Cancel. Non-modal
+    transient window with an application event filter that blocks input
+    to Panero's other windows (GNOME attaches modal dialogs; Panero runs
+    through XWayland on Zorin). Movability still to be confirmed on the
+    owner's desktop (D2 on the page).
+  - `PANERO_ACTIVITY=a|b` (`PaneroActivityView`): flyout under the
+    Activity button or a window; sample data (`PaneroActivityData::
+    sample()`); dev triggers `PANERO_DEV_ACTIVITY=<ms>` and
+    `PANERO_DEV_ACTIVITY_GRAB=<png>`.
+  - make-mockups.sh: per-shot environment, `keys …` and `wait N` steps;
+    `PANERO_MOCKUP` hides the machine's phones (privacy).
+  - Screenshots: `dev/screenshots/b5-prototypes/`.
+- Tests: unit 22/22 locally (new `gioPhones`, theme default without the
+  badge). Window suites: panel 64/64, fileops 17/17, jobs 18/18, settings
+  18/18, dialog 5/5, quickview 41/41, help 35/35, imageviewer-panel 19/19
+  (tests now wait for the titles "Move to Trash" and "Delete Permanently";
+  two runs stopped at the known flaky F5 copy step with "Too many open
+  files" from leftover test buses, the third and fourth passed it).
+- Package `dist/panero_0.4.0~dev.3-1_amd64.deb` (21/21 tests in the
+  build, lintian without E/W, test-deb 118/0/1 with the upgrade from
+  0.4.0~dev.2), tag `v0.4.0-dev.3`. Owner page
+  https://claude.ai/artifact/2cFL49SiqnDqvbQmmPgkag (db doc
+  `decisions/beta-b5-prototypes`): checks S1, W1, B1, P1, V2, D2;
+  choices T1 (top: B recommended), D3 (delete question), A1 (Activity:
+  A flyout recommended), F1 (Panero as the system's file manager and
+  Open/Save dialog through xdg-desktop-portal: after the beta), N1.
+  Not pushed.
+- Next session: the owner's answers, then build the chosen top and
+  Activity for real (PLAN, after B5), test build, then Stage D (AppImage).
+
+## 2026-12-04 — B5 choices built (D-048), `0.4.0~dev.4`
+
+- Owner's answers on the B5 page recorded as D-048 (commit d426c7a28, with
+  the phone order, cloud deletion question, non-empty folder question,
+  drag & drop fix and removal of the top-of-window prototypes).
+- Activity (A1 = flyout + window) with real data:
+  - `app/JobMan/paneroactivity.*`: `PaneroActivity` collects file jobs
+    (KrJob/KJob signals, `CopyJob::copyingDone` for folders and where an
+    item went), renames (`DefaultFileSystem::rename`), deleted folders
+    (`noteFolders`), cloud sources and transfers; history newest first in
+    `~/.local/share/panero/activity.json` (0600, 30 days, 500 entries,
+    saved 2 s after a change and on quit); `changed()` throttled to 150 ms.
+  - `app/JobMan/paneroactivitywindow.*`: `PaneroActivityView` flyout (450
+    px popup under the button: tabs All · Files · drives, status card, In
+    progress rows, history by day with Show, Undo, "Open in a Window") and
+    window (places with state badges, status, In progress, history table
+    with search, Clear History). A click on a running file job opens its
+    progress window; Ctrl+Tab / Ctrl+PgDown switch tabs; running rows show
+    "n of m items" and the speed. Trace `ui: activity design=… source=…
+    running=… files=… cloud=…` printed only when it changes.
+  - `app/Cloud/panerocloudtransfers.*` rewritten: drive status (Connecting,
+    Not connected, n uploads failed, Uploading/Downloading, Up to date ·
+    Last upload), uploads from `vfs/queue`, downloads from `core/stats`
+    (srcFs not the VFS cache, no dstFs), finished ones from
+    `core/transferred` into the history (downloads of the same file within
+    10 minutes once; failed uploads once per file), offline copies with
+    Cancel; polled every 5 s, every second while the Activity is shown.
+    It reports through a `Sink` of functions set in `kractions.cpp`, so the
+    Cloud library (and its tests) does not link JobMan.
+  - The jobs menu (filter, Recent, cards) is gone; the Activity button
+    toggles the flyout, copy/move opens it; the button also shows cloud
+    transfers (a quarter ring) and a red dot when a drive needs attention.
+  - `PANERO_DEV_ACTIVITY=<ms>` opens the flyout,
+    `PANERO_DEV_ACTIVITY_VIEW=window` the window.
+- Panero as the default file manager (F1 step 1):
+  `app/panerodefaultfilemanager.*` and Settings › Desktop Integration
+  (Linux). On: `inode/directory` in the user's `~/.config/mimeapps.list`
+  (the earlier entry remembered in "Panero Integration"), a marked D-Bus
+  activation file `~/.local/share/dbus-1/services/
+  org.freedesktop.FileManager1.service` (`/bin/sh -c` that starts Panero,
+  or the system's file manager when Panero is gone), the bus name while
+  Panero runs (queued behind a running Nautilus), `ShowFolders`/
+  `ShowItems` (tab reused or new, the file current)/`ShowItemProperties`;
+  a second `panero <folder>` hands the folder to the running window. Off:
+  both mimeapps entries put back, the file removed. The desktop file now
+  lists `MimeType=inode/directory;`. Only the user's own files are changed.
+- Toolbar (T1): icons only by default; with "Text Beside Icons" every
+  button shows text (checked); at 1260 px the last buttons go into the
+  overflow (`dev/IMPROVEMENTS.md`).
+- Tests: new `dev/scripts/gui-filemanager-test.sh` (private bus,
+  activation, second start); gui-jobs (flyout, row opens the progress
+  window, history file 0600), gui-cloud (All/Files/drive tabs, cloud Trash
+  always asks), gui-panel (non-empty folder: Skip, Delete All),
+  gui-settings (Desktop Integration on/off, other mimeapps entries kept).
+- Results on the final build: ctest 22/22; window tests fileops 17/17,
+  dialog 4/4, quickview 40/40, help 34/34, imageviewer-panel 19/19, jobs
+  20/20, cloud 12/12, filemanager 15/15, panel 67/67, settings 24/24.
+
+## 2026-12-04 — Stage D: the AppImage (stopped before the owner page)
+
+- dev.4 committed (83818969a); all window suites green on the final build
+  (see the entry above); ctest 22/22. First package test of the dev.4 .deb:
+  118/0/1 (one earlier run failed on a DNS error).
+- AppImage tooling: `dev/appimage/tools.sha256` (linuxdeploy
+  1-alpha-20251107-1, plugin-qt 1-alpha-20250213-1, appimagetool 1.9.1,
+  type2-runtime 20251108), `fetch-appimage-tools.sh`, `build-appimage.sh`
+  (ubuntu:24.04, from the .deb; needs qt5-qmake, qtdeclarative5-dev-tools
+  with QT_SELECT=qt5, libqt5multimedia5-plugins, libqt5sql5-sqlite, and
+  empty plugin folders for modules without shipped plugins; GStreamer
+  excluded; offscreen platform bundled; kioslave5 and kiod5 next to the
+  program; `usr/share/doc/panero/third-party/SOURCES.txt` + copyright files,
+  247 packages). Result: 126 MB, AppDir 556 MB.
+- `test-appimage.sh` (clean ubuntu:24.04 without KDE): libraries left to the
+  system are only desktop basics (EGL, ALSA, FriBidi, HarfBuzz, libusb,
+  Wayland client); `--version` works; the bundled kiod5 starts, loads
+  kpasswdserver and ends with Panero (`PaneroAppImage`, PR_SET_PDEATHSIG).
+  Window tests in the container: filemanager green, imageviewer view/editor
+  green; quickview/panel/jobs failed in a run that overlapped test-deb
+  (one hour, timeouts) and first without shared-mime-info (now in the
+  baseline) — rerun alone next session.
+- Found and fixed: from an AppImage the default-file-manager switch pointed
+  folders at the .deb's launcher id, which the desktop cannot see inside the
+  mount. Now Panero writes a hidden `io.github.norbcraft.panero-appimage.desktop`
+  (marked, Exec = the AppImage path, quoted per the Desktop Entry spec),
+  refreshed at each start and removed with the switch. gui-filemanager-test
+  section 5 (stand-in AppImage with a space in its path): 21/21 on the host.
+- Settings › Desktop Integration: switch and note span the page (24/24).
+- release.yml builds and tests the AppImage after the .deb and publishes it
+  with `.zsync` and `panero-<version>-appimage-sources.txt`.
+- README (AppImage install), LICENSING (AppImage section, runtime notice),
+  CONTRIBUTING (scripts).
+- Stopped at the owner's request (usage limit). Next steps: PLAN, Phase 22,
+  "Resume here". Owner page draft: `build/owner-page-dev4/`.
+
+## 2026-12-04 — dev.4 final packages and AppImage tests (continued)
+
+- Rebuilt from 45a42fc3f and tagged `v0.4.0-dev.4` (local): .deb lintian
+  without E/W, test-deb 118/0/1; AppImage 126 MB.
+- Clean-container AppImage test, run alone: libraries beyond desktop basics
+  none, `--version`, bundled kiod5 (loads kpasswdserver, ends with Panero),
+  panel 66/66, jobs 20/20, quickview 40/40, imageviewer view and editor,
+  filemanager 20/20. Earlier container failures came from the test setup:
+  no MIME database, no python3-dbus/gi for the fake notification service,
+  and Docker's bind mounts (/etc/hosts, /etc/hostname, /etc/resolv.conf,
+  the apt cache) shown as drive buttons — a second drive row moved every
+  fixed click (the first one sorted the list by Ext). The bind mounts are
+  hidden now (`PaneroDriveFilter`: /etc and /var/cache; also toolbox and
+  distrobox users would have seen them). Against the extracted AppImage on
+  this PC: quickview 40/40, panel 67/67.
+- Owner page published: https://claude.ai/artifact/Ckxy3u9hQpEfjrGZJwQp5T
+  (source `build/owner-page-dev4/`, db doc `tests/beta-dev4-appimage`).
+- Owner submitted the dev.4 page: A1–A4, D2, T1, AI1, AI2 work; problems in
+  D3 (the question's title clipped), DD (no drop into Thunderbird/Firefox,
+  the taskbar does not raise windows while dragging), F1 (folders still open
+  in Files) and P1 (V2515 not working in GNOME Files either); F1 and P1 are
+  re-checked after a restart. The Activity window draws two texts over each
+  other in the In-progress rows. N1 = b: fixes, then the shorter guide (H1);
+  other distributions later. Saved with the owner's two screenshots in
+  `build/owner-feedback-dev4/` (not committed). Paused for the owner's
+  restart.
+
+## 2026-12-04 — fix round after dev.4 (D-049)
+
+- Owner after a restart: the default file manager works (asked for a
+  log-out note); a running Panero only showed "Panero is ready"; the phone
+  still opens only in Files. Recorded with the page answers as D-049.
+- Phone: QUrl lowercases the host, so the gvfs folder `mtp:host=vivo_v2515_…`
+  was not found (gvfs keeps `V2515`), and mtp:/ cannot open a phone gvfs
+  holds. `PaneroDriveFilter::gvfsFolderName/findGvfsFolder` + unit test.
+- Window to the front: new `dev/scripts/gui-raise-test.sh` runs GNOME Shell
+  46 (`--x11`) as the window manager of an Xvfb display; it reproduced
+  "Panero is ready" with dev.4. Mutter ignores Qt's raise when the window's
+  user time is older than the active window's and set demands-attention;
+  task-bar activation alone was not enough. Fix: `KUserTimestamp` +
+  `KWindowSystem::setUserTime` before raise, `forceActiveWindow` (X11). 6/6.
+- Delete question: sized for its final width (heightForWidth), title
+  aligned to the top; the panel test checks a trace ("title fits").
+- Activity window: reproduced the doubled text with a running copy (a name
+  label with fixed width but "Ignored" policy got a zero-width grid column).
+  Rows now in two lines with from/to (`PaneroJobWindow::route`, each folder
+  shortened in the middle), the speed under the amount; no focus frame in
+  the history (delegate); paused copies in "All activity"; the flyout opened
+  for a new job closes 2 s after everything is done unless used. Jobs test
+  23/23 with three new checks.
+- Drag & drop: new `dev/scripts/gui-dnd-flatpak-test.sh` runs the
+  system-wide Flatpak Firefox under Xvfb with a temporary HOME, a new
+  profile, no network and a private bus with its own document portal (the
+  runtime folder is in the test HOME's Downloads so the portal's paths are
+  valid in the sandbox). It reproduced "text only" until the portal paths
+  were reachable; then Firefox read the dropped file: Panero's portal side
+  works. The owner's desktop is Wayland with Panero on XWayland (D-031), so
+  the X11-to-Wayland bridge is the suspect; native Wayland goes on the dev.5
+  page as a choice.
+- Later items noted in `dev/IMPROVEMENTS.md`: modern pop-up windows; easier
+  buttons for the second panel in one-panel mode.
+- H1, the shorter user guide: USER-GUIDE.md rewritten for users (2,630 words,
+  was 5,585), US English, labels checked against the code (Compare by
+  Content…, Synchronize Folders…, Run Copy and Move One at a Time in the
+  flyout's More menu); the anchor `quick-settings-and-settings` kept for
+  Settings' help link. "Synchronise" → "Synchronize" in three menus.
+- Thunderbird's Flatpak has sockets `wayland;fallback-x11` (no X11 on a
+  Wayland desktop), Firefox `x11;wayland`: both are Wayland windows on the
+  owner's desktop, so every drop from Panero crosses the bridge.
+- Version 0.4.0-dev.5 (CMake, metainfo, What's New, debian/changelog).
+  Unit tests 22/22; window tests panel 68, jobs 23, filemanager 21, raise 6,
+  dnd-flatpak 3, settings 24, fileops 17 (all passed).
+
+## 2026-12-04 — test build 0.4.0~dev.5 and owner page
+
+- Committed 1ba9c0d5b (fix round, guide, version), tagged `v0.4.0-dev.5`
+  (local). Rerun on the final stage: ctest 22/22, help 34 (its one failure
+  in the first run came from bumping CMakeLists' version during the run),
+  settings 24, cloud 12, panel 68, imageviewer-panel 19.
+- .deb: 21/21 tests in the build, lintian without E/W, test-deb 118/0/1
+  (upgrade from dev.4). AppImage 126 MB; clean-container test run alone:
+  no library missing beyond desktop basics, `--version`, bundled kiod5,
+  panel 67, jobs 23, quickview 40, imageviewer view and editor,
+  filemanager 20; 0 problems.
+- Owner page: https://claude.ai/artifact/XyG3pYrvSEUncL2BtF8KeM (db doc
+  `tests/beta-dev5`, source `build/owner-page-dev5/` with `guide.html`, the
+  new guide rendered, since Help opens the published copy on GitHub).
+  Checks P1, F1, D3, AW, AF, H1, DD1–DD3; questions W1 (window: Wayland if
+  the drops work there, recommended) and N2 (next: Stage F and the release
+  candidate, recommended).
+
+## 2026-12-04 — dev.5 answers, fixes and the 0.4.0 release (D-050)
+
+- Owner submitted dev.5: P1 (phone: X300 in Panero, V2515 in the system,
+  both open), F1, D3, AF, H1, DD1, DD2 work; AW: use the usual wording; DD3:
+  only the Wayland Panero can drop; W1 = a (Wayland window), N2 = a; note:
+  the left panel's columns stay fixed when the window is resized; "after
+  this we can release". Recorded as D-050 (supersedes D-031).
+- Wayland: Qt 5 alone picks X11 on GNOME (it ignores Wayland there), so
+  `main.cpp` sets `QT_QPA_PLATFORM=wayland;xcb` (Qt 5.15 accepts the
+  fallback list; checked with a small program) when the Wayland plugin and
+  the QGnomePlatform decoration exist, and unsets it after QApplication;
+  `QT_WAYLAND_DECORATION` stays set (QtWayland reads it per window).
+  .deb recommends qtwayland5. The AppImage has no GNOME decoration: X11.
+- Activity: `PaneroJobWindow::activityTitle()` ("Copying many from L to R",
+  folders in the tooltip) replaces the route line; the window's second line
+  is state and items. Jobs test checks title and second line.
+- Columns: Krusader's Dolphin rule switched "AutoResizeColumns" off for a
+  tab after any column drag. Now dragged edges trade width with the columns
+  to their right (cascading past columns at their minimum), the key is
+  `Fit Columns` (old off states are dropped once), and a panel narrower
+  than Name's minimum shrinks Name to the minimum (before: no change at
+  all, which also kept the right panel's old widths). Trace `ui: columns
+  view=… x= y= name= ext= sum= width=`; panel test section "columns"
+  (5 checks; the first version passed by accident with empty values, now
+  guarded).
+- About and --version: "0.4.0 Beta" (`PANERO_RELEASE_LABEL` in CMake).
+- Stage F: README for the beta (new screenshots: `make-screenshots-host.sh`
+  now with demo photos, a wider window, English locale), issue templates
+  (problem report, idea, links to Discussions, security and Krusader),
+  SECURITY.md, `dev/release-notes/v0.4.0.md` with known limitations;
+  release.yml takes the notes' first heading as the release title. What's
+  New: one 0.4.0 section instead of the five dev sections. REUSE: SECURITY.md
+  and dev/pages in dep5 (only the owner's untracked notes lack headers).
+- Full run on 0.4.0: ctest 22/22; panel 73 (with the new columns section),
+  jobs 24 (after the fix below), filemanager 21, raise 6, dnd-flatpak 3,
+  settings 24, fileops 17, quickview 40, help 34, cloud 12, dialog 4, look 30,
+  imageviewer-panel 19. Found on the way: the Activity update path still set
+  the old summary (fixed: `activityTitle` there too); the look suite had
+  four stale checks since dev.2 (the drive buttons row moved the path bar
+  and the first row down by 34 px; the "first row" click hit the header and
+  re-sorted) — same failures with the dev.5 package, so not a regression;
+  coordinates corrected.
+- Packages from e0aa0fbf2 (tag `v0.4.0`, local): .deb 21/21 in the build,
+  lintian without E/W, test-deb 118/0/1 with the upgrade from 0.3.0;
+  AppImage 126 MB, clean-container test 0 problems (panel 72, jobs 24,
+  quickview 40, imageviewer view and editor, filemanager 20).
+- Merged `feature/public-beta` into `main`; publishing per the owner's
+  "release" (as for 0.3.0): push, Discussions, private vulnerability
+  reporting, release.yml with publish.

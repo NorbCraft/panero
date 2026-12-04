@@ -174,8 +174,34 @@ void PaneroToolBar::migrateSettings()
         }
         appearance.deleteEntry("Drive Button Labels");
     }
-    if (version < 7) {
-        panero.writeEntry("Settings Version", 7);
+    if (version < 8) {
+        // 0.4.0 (D-045): Panero Line is the default icon set; until now the settings dialog
+        // saved "System" as an empty value, which is no explicit choice
+        KConfigGroup appearance(KSharedConfig::openConfig(), QStringLiteral("Panero Appearance"));
+        if (appearance.hasKey("Icon Set") && appearance.readEntry("Icon Set", QString()).isEmpty())
+            appearance.deleteEntry("Icon Set");
+        // the check badge on marked files is on by default now (B20); "off" saved by a dialog
+        // before was the old default, not a choice
+        if (appearance.hasKey("Mark Indicator") && !appearance.readEntry("Mark Indicator", true))
+            appearance.deleteEntry("Mark Indicator");
+    }
+    if (version >= 1 && version < 9) {
+        // 0.4.0~dev.2 (D-046): drive buttons are on by default; "off" was the old default
+        // that the settings dialogs saved, not a choice (only in profiles from before; a new
+        // profile's value is a real choice)
+        KConfigGroup appearance(KSharedConfig::openConfig(), QStringLiteral("Panero Appearance"));
+        if (appearance.hasKey("Show Drive Buttons") && !appearance.readEntry("Show Drive Buttons", true))
+            appearance.deleteEntry("Show Drive Buttons");
+    }
+    if (version >= 1 && version < 10) {
+        // 0.4.0~dev.3 (D-047): red marks without the check badge by default; "on" was the
+        // default the settings dialog saved since 0.4.0~dev.1, not a choice
+        KConfigGroup appearance(KSharedConfig::openConfig(), QStringLiteral("Panero Appearance"));
+        if (appearance.hasKey("Mark Indicator") && appearance.readEntry("Mark Indicator", false))
+            appearance.deleteEntry("Mark Indicator");
+    }
+    if (version < 10) {
+        panero.writeEntry("Settings Version", 10);
         panero.sync();
     }
 }

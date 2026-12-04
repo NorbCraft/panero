@@ -61,9 +61,9 @@ QUrl KChooseDir::get(const QString &text, const QUrl &url, const QUrl &cwd, KFil
 }
 
 KChooseDir::ChooseResult KChooseDir::getCopyDir(const QString &text, const QUrl &url,
-                                                const QUrl &cwd)
+                                                const QUrl &cwd, bool move)
 {
-    QScopedPointer<KUrlRequesterDlgForCopy> dlg(new KUrlRequesterDlgForCopy(url, text, krMainWindow, true));
+    QScopedPointer<KUrlRequesterDlgForCopy> dlg(new KUrlRequesterDlgForCopy(url, text, krMainWindow, true, move));
 
     dlg->urlRequester()->setStartDir(cwd);
     dlg->urlRequester()->setMode(KFile::Directory);
@@ -82,7 +82,7 @@ KChooseDir::ChooseResult KChooseDir::getCopyDir(const QString &text, const QUrl 
 }
 
 KUrlRequesterDlgForCopy::KUrlRequesterDlgForCopy(const QUrl &urlName, const QString &_text,
-                                                 QWidget *parent, bool modal)
+                                                 QWidget *parent, bool modal, bool move)
     : QDialog(parent)
 {
     setWindowModality(modal ? Qt::WindowModal : Qt::NonModal);
@@ -107,14 +107,15 @@ KUrlRequesterDlgForCopy::KUrlRequesterDlgForCopy(const QUrl &urlName, const QStr
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
     mainLayout->addWidget(buttonBox);
     okButton = buttonBox->button(QDialogButtonBox::Ok);
+    okButton->setText(move ? i18n("Move") : i18n("Copy")); // Panero: the button says what it does (W-59)
     okButton->setDefault(true);
     okButton->setShortcut(Qt::CTRL | Qt::Key_Return);
 
     QPushButton *queueButton = new QPushButton(
-        krJobMan->isQueueModeEnabled() ? i18n("F2 Delay Job Start") : i18n("F2 Queue"), this);
+        krJobMan->isQueueModeEnabled() ? i18n("Start Later (F2)") : i18n("Queue (F2)"), this);
     queueButton->setToolTip(krJobMan->isQueueModeEnabled() ?
-            i18n("Do not start the job now.") :
-            i18n("Enqueue the job if another job is running. Otherwise start immediately."));
+            i18n("Do not start the operation now.") :
+            i18n("Wait for running operations to finish, otherwise start at once."));
     buttonBox->addButton(queueButton, QDialogButtonBox::ActionRole);
 
     connect(buttonBox, &QDialogButtonBox::accepted, this, &KUrlRequesterDlgForCopy::accept);

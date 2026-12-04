@@ -7,6 +7,7 @@
 #include "panerothumbstrip.h"
 #include "paneroimagedecoder.h"
 #include "panerothumbnailcache.h"
+#include "../FileSystem/paneroslowpaths.h"
 
 #include <QAbstractListModel>
 #include <QApplication>
@@ -104,6 +105,20 @@ public:
         endResetModel();
     }
 
+    /// A frame the viewer decoded anyway (D-046: cloud photos, whose thumbnails are never
+    /// read on their own) becomes the thumbnail when there is none yet.
+    void offer(const QString &path, const QImage &image)
+    {
+        if (image.isNull() || !m_paths.contains(path) || m_pixmaps.object(path))
+            return;
+        const qreal ratio = qApp->devicePixelRatio();
+        QPixmap pixmap = QPixmap::fromImage(squareCrop(image).scaled(QSize(Cell, Cell) * ratio, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+        pixmap.setDevicePixelRatio(ratio);
+        m_pixmaps.insert(path, new QPixmap(pixmap), pixmap.width() * pixmap.height() * 4 / 1024 + 1);
+        m_unavailable.remove(path);
+        changed(path);
+    }
+
     void refresh(const QString &path)
     {
         m_pixmaps.remove(path);
@@ -139,12 +154,16 @@ private:
                 continue;
             }
             m_active = path;
-            m_watcher.setFuture(QtConcurrent::run([path]() {
+            // D-047: a cloud photo already completely downloaded (rclone's local cache; only
+            // that cache is looked at here, not the cloud drive) is read like a local one;
+            // the others are never downloaded for a thumbnail
+            const bool downloaded = PaneroSlowPaths::isSlowPath(path) && PaneroSlowPaths::isAvailableLocally(path, -1);
+            m_watcher.setFuture(QtConcurrent::run([path, downloaded]() {
                 // The shared cache first; a thumbnail made here is shared too.
                 const QImage cached = PaneroThumbnailCache::load(path);
                 if (!cached.isNull())
                     return cached;
-                const auto frame = PaneroImageDecoder::decode(path, QSize(PaneroThumbnailCache::Size, PaneroThumbnailCache::Size));
+                const auto frame = PaneroImageDecoder::decode(path, QSize(PaneroThumbnailCache::Size, PaneroThumbnailCache::Size), downloaded);
                 if (frame.status != PaneroImageFrame::Status::Ready)
                     return QImage();
                 PaneroThumbnailCache::store(path, frame.image);
@@ -251,6 +270,11 @@ void PaneroThumbStrip::setPhotos(const QStringList &paths)
 void PaneroThumbStrip::refreshPhoto(const QString &path)
 {
     static_cast<Thumbnails *>(model())->refresh(path);
+}
+
+void PaneroThumbStrip::offerThumbnail(const QString &path, const QImage &image)
+{
+    static_cast<Thumbnails *>(model())->offer(path, image);
 }
 
 void PaneroThumbStrip::setMarks(const QSet<QString> &marks)

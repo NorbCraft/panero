@@ -71,6 +71,8 @@ public:
     /// Panero (D-024): the one-panel bar (Rename, Edit, Copy, Cut, Paste, New
     /// Folder, Trash, Terminal, Quick View) instead of the two-panel one
     void setOnePanel(bool onePanel);
+    /// Panero: F8 reads "Delete" where the active panel has no Trash (RL-1, D-045 B16)
+    void setTrashAvailable(bool available);
     bool isOnePanel() const { return m_onePanel; }
     /// "Rename F2|View F3|..." - the keys shown (for tests and traces)
     QString describe() const;
@@ -87,6 +89,7 @@ private:
     QHBoxLayout *m_layout;
     QList<PaneroFnButton *> m_buttons;
     bool m_onePanel = false;
+    bool m_trashAvailable = true;
 };
 
 #endif

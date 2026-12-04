@@ -60,6 +60,9 @@ public:
     void setMarkedPhotos(const QSet<QString> &marks);
     const QSet<QString> &markedPhotos() const { return m_session->marks(); }
     void finishDelete(const QString &path, bool removed);
+    /// After Undo: photos this window moved to the Trash that are back come back into the
+    /// viewer at their place, the last one shown (D-046).
+    void restoreTrashed();
     /// Panero's Undo (Ctrl+Z), also offered after a rotation.
     void setUndoAction(QAction *undo);
     /// A photo changed on disk outside this window (an undone rotation):
@@ -278,6 +281,8 @@ private:
     bool m_requestedFull = false;
     bool m_refining = false;
     bool m_showInfo = false;
+    /// photos trashed from this window: path and the photo that was before it (D-046)
+    QList<QPair<QString, QString>> m_trashed;
 };
 
 #endif // PANEROIMAGEVIEWER_H

@@ -127,6 +127,12 @@ QString withoutHome(QString text)
     const QString home = QDir::homePath();
     if (home.size() > 1)
         text.replace(home, QStringLiteral("~"));
+    // Panero (RL-6): removable media are mounted below the user name, too
+    const QString user = qEnvironmentVariable("USER");
+    if (!user.isEmpty()) {
+        for (const QString &base : {QStringLiteral("/media/"), QStringLiteral("/run/media/")})
+            text.replace(base + user + QLatin1Char('/'), base + QStringLiteral("<user>/"));
+    }
     return text;
 }
 } // namespace

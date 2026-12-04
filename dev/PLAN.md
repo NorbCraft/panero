@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-03)
+## Where things stand (2026-12-04)
 
 - **Published:** Linux 0.3.0 (2026-12-03, the image viewer and editor),
   https://github.com/NorbCraft/panero/releases/tag/v0.3.0. Before it,
@@ -15,13 +15,16 @@ development build) is in `dev/archive/PLAN-history.md`.
   branch `release/0.3.0`), both merged into `main`; packages
   `dist/panero_0.2.0-1_amd64.deb` and `dist/panero_0.3.0-1_amd64.deb`.
   0.3.0 was published at the owner's request (2026-12-03); 0.2.0 stays
-  a tag only (its changes are in 0.3.0). Small fixes from the owner's
-  next review go into 0.3.1.
-- **Active branch:** `main`. Phase 21 is done; branches and tags pushed.
-- **Next:** the owner's next review (fixes for 0.3.1, test builds
-  `0.3.1~dev.N`); a plan from the file manager review
-  (`dev/UX-REVIEW-2026-12.md`) only in a planning session, not
-  implemented (owner, 2026-12-03); later work in `dev/IMPROVEMENTS.md`.
+  a tag only (its changes are in 0.3.0). The next release is the 0.4.0
+  public beta (D-045), not 0.3.1.
+- **Active branch:** `main` (0.4.0 merged from `feature/public-beta`).
+- **Active work:** Phase 22, the first public beta 0.4.0 (D-045), on
+  branch `feature/public-beta`. Stages A–C are done; B5 is built as the
+  owner chose (D-048) in test build `0.4.0~dev.4`; Stage D (AppImage) is
+  built and tested; the owner tested dev.4 and the AppImage (D-049) and
+  dev.5 (D-050: Wayland window on GNOME, Activity wording, columns, then
+  release). Now: releasing **0.4.0, the public beta** (fixes and Stage F
+  done; Stage E is the owner's, later; no release candidate, owner).
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -30,12 +33,9 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **0.3.1:** the fixes from the owner's next review, then release it
-   (publishing only when the owner says so).
-2. Planning from the file manager review (`dev/UX-REVIEW-2026-12.md`),
-   in its own session; nothing implemented from it without a plan and
-   the owner's answers.
-3. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
+1. **Public beta (Phase 22, D-045):** the stages below; publishing only
+   when the owner says so.
+2. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
 
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).
@@ -202,6 +202,187 @@ and 10).
         `dist/panero_0.3.0-1_amd64.deb` (21/21 tests in the build, lintian
         clean, test-deb 118/0/1); merged into `main`. Not published.
 
+## Phase 22 — Public beta preparation
+
+Review, findings (IDs FS, WD, IC, UX, IV, RL, PF, PK, PR), priorities and
+decisions: `dev/BETA-REVIEW-2026-12.md`; wording rows W-01…W-90:
+`dev/BETA-REVIEW-2026-12-wording.md`; screenshots:
+`dev/screenshots/beta-review-2026-12/`.
+
+- [x] Review of 0.3.0 with a clean profile (first start, menus, dialogs,
+      settings, search, Quick View, viewer and editor, German locale),
+      the earlier UX review, open decisions and packaging (2026-12-03).
+- [x] Decision page https://claude.ai/artifact/5Ez5CVEfSAxRZG7FF9YnBw
+      (db doc `decisions/beta-readiness`): B01–B27, checks X1–X6.
+- [x] Owner answers recorded as D-045 (2026-12-03).
+- Branch `feature/public-beta` from `main`; test builds `0.4.0~dev.N`.
+
+Stage A — blockers and bugs (B07, B15, B16, B17):
+- [x] A1 First start on Linux applies the default window size (FS-1);
+      the Name column keeps a minimum width (UX-1).
+- [x] A2 Delete safety: no Trash → always ask "Delete permanently?"
+      with the explicit text, key bar "Delete" there (RL-1, B16); no
+      question for the Trash by default; explicit permanent question
+      (RL-2, B15).
+- [x] A3 Window titles (WD-5), doubled tooltip shortcut (UX-8), "No jobs"
+      (WD-8), sidebar scroll bars and cut text (IC-5), temp folder
+      (RL-5), Help › User Guide on GitHub (UX-9, B17; X4: the handbook
+      does nothing on Zorin).
+- FS-2 and UX-6 did not reproduce on the owner's desktop: no change.
+
+Stage B — first start, defaults, wording, look (B06, B08–B14, B18–B21):
+- [x] B1 One-page first start with three ways of working, Appearance,
+      More options, Krusader import checkbox; the choice in Quick
+      Settings (FS-3, FS-4).
+- [x] B2 New-profile defaults: pins Documents/Downloads/Pictures, hidden
+      files off, check badge on, rwx hidden, Panero Line, toolbar
+      without Compare/Pack/Unpack in the order Back, Forward, Up.
+- [x] B3 Wording catalogue W-01…W-90, "Mark", US English, "…", status
+      bar "11 items (4 files, 7 folders) · 19.6 KiB · 2 marked, 57 B";
+      `dev/STYLE.md`.
+- [x] B4 English interface for the beta; translations optional (B06).
+- [x] B5 Look refresh: prototypes on an owner page (`0.4.0~dev.3`), the
+      owner's choices built in `0.4.0~dev.4` (D-048).
+
+Stage C — cloud and devices (D-045 owner notes):
+- [x] C1 Better cloud badge, also on thumbnails.
+- [x] C2 Viewer on cloud drives: opening and browsing download the
+      photo, one ahead; no "Load image" per photo.
+- [x] C3 Phones (MTP, AFC): drive list, drive buttons, sidebar
+      "Devices"; gvfs on GNOME-based desktops, KIO mtp on Plasma.
+
+- [x] Test build `0.4.0~dev.1` (A, B1–B4, C1–C3; also IC-4, UX-11, UX-13,
+      UX-16, RL-6): `dist/panero_0.4.0~dev.1-1_amd64.deb`, tag
+      `v0.4.0-dev.1`, test-deb 118/0/1.
+- [ ] Owner tests it on https://claude.ai/artifact/JME3X1niWs33q9mW7y6LWU
+      (phones, cloud photos, the desktop look; N1/N2 for the prototypes).
+- [x] Owner tested `0.4.0~dev.1`: D-046.
+- [x] Fix round → `0.4.0~dev.2` (D-046; package and tag `v0.4.0-dev.2`,
+      test-deb 118/0/1; owner page
+      https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN): classic selection in blue
+      without badge; drive buttons on; Compress/Extract on the toolbar
+      (one panel: Extract asks where); radio bullets for size menus;
+      phones through gvfs (`gio`) or KIO by real name; viewer Undo brings
+      a trashed photo back; strip thumbnails of loaded cloud photos;
+      archive delete failure reported. (Movable delete questions moved to
+      B5 with their new design.)
+- [x] Owner tested `0.4.0~dev.2`: D-047 (gray inactive selection, "One
+      panel, commander", no check badge by default, phone names, cloud strip
+      thumbnails; question about Panero as the system's file dialogs).
+- [x] B5 prototypes built (2026-12-03, `0.4.0~dev.3`): `PANERO_TOP=a|b|c`
+      (top of the window), `PaneroDeleteQuestion` (real, movable, in use),
+      `PANERO_ACTIVITY=a|b` (Activity flyout or window, sample data in
+      `PaneroActivityData::sample()`); owner page with screenshots and
+      commands: https://claude.ai/artifact/2cFL49SiqnDqvbQmmPgkag (db doc
+      `decisions/beta-b5-prototypes`); package `dist/panero_0.4.0~dev.3-1_amd64.deb`,
+      tag `v0.4.0-dev.3`, test-deb 118/0/1. Waiting for the owner's choice
+      (T1, D3, A1, F1, N1) and checks S1, W1, B1, P1, V2, D2.
+- [x] Owner's answers (D-048): keep the current top (icons only, text an
+      option, never mixed); the delete question stays and non-empty folders
+      get one question in the same design; Activity = flyout plus window
+      with real data; Panero as the default file manager (step 1) in the
+      beta; then the AppImage. Fixes: phones through gvfs first (KIO as the
+      fallback), cloud deletion always asks, drag & drop into Flatpak apps.
+- [x] Built (2026-12-04, `0.4.0~dev.4`): prototypes removed;
+      `PaneroActivity` (JobMan: file jobs, renames, history file) and
+      `PaneroActivityView` (flyout and window), cloud part in
+      `PaneroCloudTransfers` (rclone rc, through a `Sink`, so Cloud does not
+      link JobMan); the jobs menu is gone; Activity button shows cloud
+      transfers and problems; `PaneroDefaultFileManager` and Settings ›
+      Desktop Integration; `PaneroDeleteQuestion::askNonEmptyFolders`;
+      `PaneroPortalMimeData`. New window test `gui-filemanager-test.sh`.
+- [x] Stage D AppImage built and tested (2026-12-04, commits da89746b5 and
+      the launcher fix after it): `dev/scripts/build-appimage.sh`,
+      `test-appimage.sh`, `fetch-appimage-tools.sh`, `dev/appimage/tools.sha256`,
+      release.yml job, README/LICENSING/CONTRIBUTING sections,
+      `PaneroAppImage` (bundled kiod5 when the desktop has none). See LOG.
+- [x] Final dev.4 packages (2026-12-04, commit 45a42fc3f, tag
+      `v0.4.0-dev.4`): `dist/panero_0.4.0~dev.4-1_amd64.deb` and
+      `dist/Panero-0.4.0-dev.4-x86_64.AppImage` (126 MB). AppImage test in a
+      clean ubuntu:24.04 without KDE: no library missing beyond desktop
+      basics, --version, bundled kiod5, window tests panel 66/66, jobs 20/20,
+      quickview 40/40, imageviewer view and editor, filemanager 20/20.
+      Found on the way: drive buttons for container bind mounts (/etc/hosts …,
+      also in toolbox/distrobox) — hidden now.
+- [x] Owner tests `0.4.0~dev.4` together with the AppImage: page
+      https://claude.ai/artifact/Ckxy3u9hQpEfjrGZJwQp5T (db doc
+      `tests/beta-dev4-appimage`; 12 checks A1–A4, D2, D3, T1, P1, F1, DD,
+      AI1, AI2; question N1 = next step, recommended: fixes, then Stage E).
+      Submitted 2026-12-04: 8 work; problems D3 (clipped title), DD, F1, P1
+      (F1/P1 re-checked by the owner after a restart); Activity window text
+      drawn twice; N1 = b (fixes, then H1; other distributions later). Answers
+      and the owner's screenshots: `build/owner-feedback-dev4/` (not
+      committed: they show the owner's file names). Recorded as D-049.
+- [x] Fix round after dev.4 (D-049, 2026-12-04): phone through gvfs (the
+      folder name keeps the host's case); a running Panero comes to the
+      front for "Show in folder" and folders from other apps (X11 user time
+      + task-bar activation; `gui-raise-test.sh` with GNOME Shell); log-out
+      note under the default file manager switch; delete question title not
+      cut off; Activity window rows in two lines (no text over the name,
+      from where to where, items, speed), no frame around the clicked
+      history cell, "All activity" shows a paused copy; the flyout closes by
+      itself after a short copy. Drag & drop: Panero's portal transfer
+      checked end to end with the Flatpak Firefox (`gui-dnd-flatpak-test.sh`,
+      X11); on the owner's Wayland desktop the XWayland bridge is the
+      suspect: native Wayland to be tried by the owner (dev.5 page).
+- [x] H1 (D-046, D-049 N1 = b): USER-GUIDE.md rewritten (2,630 words, was
+      5,585), with the Activity and Desktop Integration (log-out note); the
+      owner reads it on the dev.5 page (Help opens the published copy).
+- [x] Test build `0.4.0~dev.5` from 1ba9c0d5b, tag `v0.4.0-dev.5` (local):
+      `dist/panero_0.4.0~dev.5-1_amd64.deb` (21/21 tests in the build,
+      lintian without E/W, test-deb 118/0/1 with the upgrade from dev.4),
+      `dist/Panero-0.4.0-dev.5-x86_64.AppImage` (126 MB; clean-container
+      test: no library missing, kiod5 bundled, panel 67, jobs 23, quickview
+      40, imageviewer view and editor, filemanager 20). Host: ctest 22/22,
+      panel 68, jobs 23, filemanager 21, raise 6, dnd-flatpak 3, settings 24,
+      fileops 17, quickview 40, help 34, cloud 12, dialog 4,
+      imageviewer-panel 19.
+- [x] Owner tests dev.5 on https://claude.ai/artifact/XyG3pYrvSEUncL2BtF8KeM
+      (db doc `tests/beta-dev5`; source `build/owner-page-dev5/`, the new
+      guide as `guide.html` there): P1 (phone connected), F1, D3, AW
+      (Activity window), AF (flyout closes), H1 (the guide), DD1–DD3 (Panero
+      as a Wayland window: `QT_QPA_PLATFORM=wayland panero`, drops, taskbar,
+      title bar, "Show in folder"); W1 = which window (recommended: Wayland
+      if the drops work there), N2 = next step (recommended: fixes, then
+      Stage F and the release candidate 0.4.0~rc.1; other distributions are
+      the owner's, later). Submitted 2026-12-04: all work except AW (wording too literal) and DD3
+      (X11 Panero cannot drop: confirms the bridge); W1 = a, N2 = a; note:
+      the left panel's columns stay fixed. Recorded as D-050.
+- [x] Fixes after dev.5 (D-050): Wayland window on GNOME desktops
+      (`QT_QPA_PLATFORM=wayland;xcb` when the plugins are there; .deb
+      recommends qtwayland5); Activity titles "Copying 3 items from
+      Downloads to Documents"; columns follow the window in both panels
+      (dragged edges move width between neighbours, key `Fit Columns`; panel
+      test section "columns"); About shows "0.4.0 Beta".
+- [x] Stage F for the beta: README (beta note, what it does, new
+      screenshots from `make-screenshots-host.sh` with demo photos), issue
+      templates, SECURITY.md, release notes with known limitations
+      (`dev/release-notes/v0.4.0.md`, title "Panero 0.4.0 — Public Beta"
+      via release.yml), one What's New section for 0.4.0.
+- [x] Release 0.4.0 prepared: full test run green; `dist/panero_0.4.0-1_amd64.deb`
+      (21/21 in the build, lintian without E/W, test-deb 118/0/1 with the
+      upgrade from 0.3.0), `dist/Panero-0.4.0-x86_64.AppImage` (126 MB;
+      clean container: nothing missing, panel 72, jobs 24, quickview 40,
+      imageviewer view and editor, filemanager 20); tag `v0.4.0` on
+      e0aa0fbf2; `feature/public-beta` merged into `main`.
+- [ ] Publish: push `main`, the branch and the tags, enable Discussions and
+      private vulnerability reporting, run release.yml (tag `v0.4.0`,
+      publish), check the release page and its assets.
+
+Stage D — AppImage (B03–B05): spike, KDE parts, integration, CI job,
+licence and source notes.
+
+Stage E — tests (B23): VMs (Ubuntu 24.04 GNOME, Mint 22 Cinnamon,
+Kubuntu 24.04, Fedora KDE and GNOME), failure round, .deb and AppImage
+side by side.
+
+Stage F — presentation (B24, B26): README, screenshots, issue templates,
+Discussions, SECURITY.md, release notes and known limitations,
+`dev/IMPROVEMENTS.md`.
+
+Stage G — release candidate `0.4.0~rc.1`, acceptance criteria (B27),
+owner check, publish when the owner says so.
+
 ## Checks waiting for sample files
 
 The owner checks these when the files are at hand (D-038):
@@ -243,6 +424,10 @@ Elsewhere:
 
 - Image viewer improvements and ideas (histogram, print sizes, the tests
   waiting for large and RAW photos): `dev/IMPROVEMENTS.md`.
+
+- [File manager usability review](UX-REVIEW-2026-12.md) completed for five
+  Linux user profiles (kept unchanged as a historical assessment). Every
+  recommendation is mapped in `dev/BETA-REVIEW-2026-12.md` section 13.
 
 - Image viewer **Photo view** per panel (`dev/IMAGE-VIEWER-PLAN.md`
   section 8, milestone M10).

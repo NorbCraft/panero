@@ -14,6 +14,38 @@ at the end of their section with the date and where they came from.
   two or three options on an owner page. Code: `PaneroHistogram` in
   `app/ImageViewer/paneroeditorpanel.cpp`.
 
+- **After the public beta (D-045 B26, review `dev/BETA-REVIEW-2026-12.md`
+  section 12, P3):** Settings: fold the useful Advanced (Krusader) options
+  into Panero's pages (UX-7); a "Coming from Krusader" key table in the
+  guide (UX-12); a summary after the Krusader import (UX-14); teach the
+  second panel in one-panel mode (UX-15); a notice when a folder is
+  pinned (UX-17); a simpler search for beginners (UX-18); explain cloud
+  states (local copy, uploading, confirmed) where they are shown (UXR-6);
+  wide-gamut photos (Display P3, Adobe RGB) edited without clipping
+  (IV-3, REVIEW-2026-12 M15); separate thread pools for I/O and image work
+  and event-driven cloud polling (PF-2, M14, L5); translations: a `.pot`
+  file and translators, German first if the owner wishes; an accessibility
+  round with a screen reader (Orca).
+
+- **Panero's own Open/Save dialog** (owner, 2026-12-04, D-048 F1 step 2):
+  after the beta. Other applications' file dialogs come from the desktop
+  portal (`org.freedesktop.impl.portal.FileChooser`); a Panero backend
+  would show its panels there. Step 1, Panero as the default file manager,
+  is in 0.4.0 (`app/panerodefaultfilemanager.*`).
+- **Toolbar with text** (2026-12-04, D-048 T1): with "Text Beside Icons"
+  every button shows its text (no mixing), so a 1260 px window hides the
+  last buttons (Activity, Quick Settings, the menu) in the overflow. Keep
+  those three in view, or shorten the texts.
+- **Modern pop-up windows** (owner, 2026-12-04, dev.4 test): the Activity
+  flyout and window and the delete question look modern; the other
+  questions and small windows do not yet, for example the rename question
+  when a copy meets a file of the same name and New Folder. Give them the
+  same design (`app/Dialogs/panerodeletequestion.cpp` is the model).
+- **"Show the other panel" easier to hit** (owner, 2026-12-04, dev.4
+  test): the buttons for the second panel in one-panel mode are small and
+  not easy to click, but they must not become large buttons that distract
+  people who do not use them.
+
 ## To test
 
 These wait for the owner's own files (PLAN, "Checks waiting for sample
@@ -32,3 +64,27 @@ files"):
   Resize already has cm, mm and inches.
 - **Clarity, Texture, Dehaze** (D-042, D-043 D3 = d): not wanted for now;
   kept here in case editing grows later.
+
+- **Long term (D-045 B26, P4):** formatted Markdown in Quick View
+  (UXR-10); PDF and media viewers built like the image viewer
+  (`dev/STYLE.md`); a move to Qt 6 / KDE Frameworks 6 when the target
+  distribution ships them; a Windows round.
+
+## Not planned
+
+Rejected in the public beta review (D-045 B26), with the reason:
+
+- F5 as Reload (Dolphin): F5/F6 copy and move are the commander
+  convention; Ctrl+R reloads.
+- Automatic previews of remote or cloud files in panels: D-018 and the
+  cloud rule (read only what the user opens).
+- A toolbar button per file type, a separate beginner settings system, a
+  "Krusader compatible" preset: clutter, duplicated settings, hidden
+  differences.
+- Flatpak, Snap, a PPA or AUR for now: the KDE 5 Flatpak runtime is end of
+  life; extra maintenance without a clear gain.
+- Rewriting Krusader's DocBook handbook: the user guide replaces it.
+- An updater inside Panero that downloads and installs: security and
+  maintenance cost; the package and AppImage tools do this.
+- Removing the Ext column or the function-key bar: proven commander
+  features.

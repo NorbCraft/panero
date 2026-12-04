@@ -598,7 +598,7 @@ static QString signOutRemote(QWidget *parent, PaneroCloud *cloud, const PaneroCl
 
     // 2. upload changes of the local copies (they are deleted or kept below)
     if (!offline->pins(e.rcloneRemote).isEmpty()) {
-        QProgressDialog progress(i18n("Uploading changes of the offline files of %1...", e.label), QString(), 0, 0, parent);
+        QProgressDialog progress(i18n("Uploading changes of the offline files of %1…", e.label), QString(), 0, 0, parent);
         progress.setWindowModality(Qt::WindowModal);
         progress.setCancelButton(nullptr);
         progress.setMinimumDuration(300);
@@ -609,7 +609,7 @@ static QString signOutRemote(QWidget *parent, PaneroCloud *cloud, const PaneroCl
         if (!synced && settings.removeOnSignOut) {
             const auto answer = KMessageBox::warningTwoActions(
                 parent,
-                i18n("<p>The offline files of <b>%1</b> could not be synchronised:</p><p>%2</p><p>Changes made on this device may not "
+                i18n("<p>The offline files of <b>%1</b> could not be synchronized:</p><p>%2</p><p>Changes made on this device may not "
                      "be in the cloud yet. Keep the offline files on this device (in %3)?</p>",
                      e.label.toHtmlEscaped(), syncError.toHtmlEscaped(), PaneroOffline::mirrorRoot(e.rcloneRemote).toHtmlEscaped()),
                 i18n("Remove Cloud Drive"), KGuiItem(i18n("Keep Them"), QStringLiteral("document-save")),
@@ -668,9 +668,9 @@ bool PaneroCloud::confirmAndRemove(QWidget *parent, const Entry &e)
                     "the downloaded files from this computer. Your files in the cloud are not touched.</p>",
                     e.label.toHtmlEscaped());
         if (!PaneroOffline::instance()->pins(e.rcloneRemote).isEmpty())
-            text += settings.removeOnSignOut ? i18n("<p>The offline files in %1 are synchronised once more and then deleted.</p>",
+            text += settings.removeOnSignOut ? i18n("<p>The offline files in %1 are synchronized once more and then deleted.</p>",
                                                     PaneroOffline::mirrorRoot(e.rcloneRemote).toHtmlEscaped())
-                                             : i18n("<p>The offline files in %1 are synchronised once more and stay on this computer.</p>",
+                                             : i18n("<p>The offline files in %1 are synchronized once more and stay on this computer.</p>",
                                                     PaneroOffline::mirrorRoot(e.rcloneRemote).toHtmlEscaped());
         if (e.rcloneType == QLatin1String("drive"))
             text += i18n("<p>Google cancels the access of rclone for this Google account as a whole, so other rclone setups that "
@@ -811,7 +811,7 @@ bool PaneroCloud::saveGoogleDocumentCopy(QWidget *parent, const QString &localPa
         if (answer != KMessageBox::PrimaryAction)
             return false;
     }
-    QProgressDialog progress(i18n("Downloading %1...", QFileInfo(localPath).fileName()), QString(), 0, 0, parent);
+    QProgressDialog progress(i18n("Downloading %1…", QFileInfo(localPath).fileName()), QString(), 0, 0, parent);
     progress.setWindowModality(Qt::WindowModal);
     progress.setMinimumDuration(0);
     progress.show();

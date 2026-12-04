@@ -27,7 +27,7 @@ void PaneroOnePanel::setupActions(KActionCollection *collection, QObject *parent
 {
     auto *action = new KToggleAction(Icon(QStringLiteral("view-right-close")), i18n("&One Panel"), parent);
     action->setIconText(i18nc("toolbar button", "One Panel"));
-    action->setToolTip(i18n("One panel: show one file list instead of two (Ctrl+Alt+O)"));
+    action->setToolTip(i18n("Show one file list instead of two"));
     action->setWhatsThis(i18n("Hides the second panel. F5 and F6 then ask for the folder to copy or move to; "
                               "the function-key bar has Copy, Cut and Paste. Quick View shows its preview "
                               "beside the files."));

@@ -5,6 +5,10 @@
 */
 
 #include "kgpanero.h"
+#include <KWidgetsAddons/KMessageBox>
+#ifndef Q_OS_WIN
+#include "../panerodefaultfilemanager.h"
+#endif
 
 #include "../Dialogs/panerosettings.h"
 #include "../Panel/paneroappearance.h"
@@ -177,10 +181,11 @@ KgPaneroAppearance::KgPaneroAppearance(bool first, QWidget *parent)
         m_font->hide();
     }
     m_iconSet = new QComboBox(lookBox);
-    m_iconSet->addItem(i18n("System icons"), QString());
     m_iconSet->addItem(i18n("Panero Line"), QStringLiteral("line"));
-    m_iconSet->setToolTip(i18n("Panero Line: thin line icons for the toolbar and sidebar. File icons come from the icon theme."));
-    form->addRow(i18n("Toolbar icons:"), m_iconSet);
+    m_iconSet->addItem(i18n("From the icon theme"), QStringLiteral("system"));
+    m_iconSet->setToolTip(i18n("Panero Line: thin line icons for the toolbar, sidebar and menus. File and folder icons "
+                               "come from the icon theme below."));
+    form->addRow(i18n("Toolbar and menu icons:"), m_iconSet);
     m_iconTheme = new QComboBox(lookBox);
     if (PaneroSettings::fillIconThemeCombo(m_iconTheme))
         form->addRow(i18n("Icon theme:"), m_iconTheme);
@@ -197,6 +202,12 @@ KgPaneroAppearance::KgPaneroAppearance(bool first, QWidget *parent)
     m_menuMode->addItem(i18n("Menu button (at the end of the toolbar)"), false);
     m_menuMode->addItem(i18n("Menu bar (Alt+letter works)"), true);
     form->addRow(i18n("Menus:"), m_menuMode);
+    // Panero (D-045 B06): English unless the user wants the incomplete translations
+    form->addRow(i18n("Language:"),
+                 createCheckBox(QStringLiteral("Panero Appearance"), QStringLiteral("Use System Language"), false,
+                                i18n("Use the system language (translations are incomplete)"), lookBox, true,
+                                i18n("Panero's own texts are not translated yet, so a translated interface is partly "
+                                     "English. Takes effect after a restart.")));
 
     // ---- colours of the file list (light and dark sets)
     auto *colorBox = new QGroupBox(i18n("File list colors"), widget());
@@ -320,7 +331,7 @@ void KgPaneroAppearance::defaults()
 {
     m_theme->setCurrentIndex(0);
     m_paneroStyle->setChecked(true);
-    m_iconSet->setCurrentIndex(0);
+    m_iconSet->setCurrentIndex(0); // Panero Line (D-045 B18)
     m_iconTheme->setCurrentIndex(qMax(0, m_iconTheme->findData(PaneroAppearance::defaultIconTheme())));
     m_font->setCurrentIndex(0);
     m_folderColor->setCurrentIndex(0);
@@ -549,11 +560,60 @@ bool KgPaneroDrives::save()
 
 void KgPaneroDrives::defaults()
 {
-    m_showDrives->setChecked(false);
+    m_showDrives->setChecked(true); // Panero: on by default (D-046)
     m_driveIconSize->setCurrentIndex(m_driveIconSize->findData(22));
     m_driveText->setCurrentIndex(m_driveText->findData(QStringLiteral("beside")));
     m_showCloud->setChecked(PANERO_CLOUD_DEFAULT);
 }
+
+// ============================================================== Desktop integration (Linux)
+
+#ifndef Q_OS_WIN
+KgPaneroDesktop::KgPaneroDesktop(bool first, QWidget *parent)
+    : KgPaneroPage(first, parent)
+{
+    QFormLayout *form;
+    QGroupBox *box = addGroup(i18n("Default file manager"), &form);
+    m_defaultFileManager = new QCheckBox(i18n("Open folders from other applications in Panero"), box);
+    m_defaultFileManager->setObjectName(QStringLiteral("paneroDefaultFileManager"));
+    form->addRow(m_defaultFileManager);
+    const QString other = PaneroDefaultFileManager::otherFileManagerName();
+    form->addRow(addNote(i18n("“Show in folder” in a browser or a mail program, and folders opened from the desktop or "
+                              "another application, open in a Panero tab.")
+                             + QStringLiteral("<br>")
+                             + (other.isEmpty() ? i18n("Turn it off to give them back to the desktop's file manager.")
+                                                : i18n("Turn it off to give them back to %1.", other.toHtmlEscaped()))
+                             + QStringLiteral("<br>")
+                             // dev.4 (owner): Files kept answering until the next login
+                             + i18n("Log out and back in (or restart the computer) after switching: until then, "
+                                    "applications that are already open may keep using the previous file manager."),
+                         box));
+    finishSetup();
+}
+
+void KgPaneroDesktop::load()
+{
+    m_defaultFileManager->setChecked(PaneroDefaultFileManager::isEnabled());
+}
+
+bool KgPaneroDesktop::save()
+{
+    const bool on = m_defaultFileManager->isChecked();
+    if (on == PaneroDefaultFileManager::isEnabled())
+        return false;
+    const QString error = PaneroDefaultFileManager::setEnabled(on);
+    if (!error.isEmpty()) {
+        KMessageBox::error(this, error, i18n("Default File Manager"));
+        m_defaultFileManager->setChecked(PaneroDefaultFileManager::isEnabled());
+    }
+    return false;
+}
+
+void KgPaneroDesktop::defaults()
+{
+    m_defaultFileManager->setChecked(false);
+}
+#endif
 
 // ============================================================== Windows integration
 

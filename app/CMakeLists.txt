@@ -81,6 +81,11 @@ set(krusader_SRCS
 
 qt5_add_resources(krusader_RC_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/resources.qrc" )
 
+if(NOT WIN32)
+    # Panero as the default file manager (freedesktop.org, D-048 F1)
+    list(APPEND krusader_SRCS panerodefaultfilemanager.cpp paneroappimage.cpp)
+endif()
+
 if(WIN32)
     # Icon and version resource; WIN32_EXECUTABLE = no console window
     configure_file(windows/panero.rc.in ${CMAKE_CURRENT_BINARY_DIR}/panero.rc @ONLY)

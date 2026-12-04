@@ -34,6 +34,10 @@ private Q_SLOTS:
         QTest::newRow("panero cloud") << "/run/user/1000/panero-cloud/OneDrive" << "fuse.rclone" << "OneDrive:" << true << hidden;
         QTest::newRow("docker") << "/var/lib/docker/overlay2/x/merged" << "overlay" << "overlay" << false << hidden;
         QTest::newRow("home partition") << "/home" << "ext4" << "/dev/sda1" << false << hidden;
+        // inside a container (toolbox, distrobox, Docker): files and caches bind-mounted in
+        QTest::newRow("container /etc/hosts") << "/etc/hosts" << "ext4" << "/dev/nvme0n1p2" << false << hidden;
+        QTest::newRow("container resolv.conf") << "/etc/resolv.conf" << "ext4" << "/dev/nvme0n1p2" << false << hidden;
+        QTest::newRow("container apt cache") << "/var/cache/apt/archives" << "ext4" << "/dev/nvme0n1p2" << false << hidden;
         // user-facing
         QTest::newRow("usb stick") << "/media/norbert/USB-STICK" << "vfat" << "/dev/sdb1" << false << local;
         QTest::newRow("data disk") << "/mnt/data" << "ext4" << "/dev/sdc1" << false << local;
@@ -60,6 +64,57 @@ private Q_SLOTS:
                  QStringLiteral("files on server"));
         QCOMPARE(PaneroDriveFilter::networkLabel(QStringLiteral("/mnt/odd"), QStringLiteral("9p"), QStringLiteral("hostshare")),
                  QStringLiteral("odd"));
+    }
+
+    void gioPhones()
+    {
+        // D-047/D-048: gvfs names the phone by udev's model code, before and after it
+        // opens it (the phone's own name comes from KDE's MTP service or from memory)
+        const QString closed = QStringLiteral(
+            "Drive(0): KXG60ZNV512G NVMe KIOXIA 512GB\n"
+            "  Type: GProxyDrive (GProxyVolumeMonitorUDisks2)\n"
+            "   unix-device: '/dev/nvme0n1'\n"
+            "Volume(0): V2515\n"
+            "  Type: GProxyVolume (GProxyVolumeMonitorMTP)\n"
+            "  ids:\n"
+            "   unix-device: '/dev/bus/usb/003/055'\n"
+            "  activation_root=mtp://vivo_V2515_10AG44133K0055M/\n"
+            "Volume(1): someone@example.com\n"
+            "  activation_root=google-drive://someone@example.com/\n"
+            "  Mount(0): someone@example.com -> google-drive://someone@example.com/\n");
+        auto phones = PaneroDriveFilter::parseGioPhones(closed);
+        QCOMPARE(phones.size(), 1);
+        QCOMPARE(phones[0].name, QStringLiteral("V2515"));
+        QCOMPARE(phones[0].uri, QStringLiteral("mtp://vivo_V2515_10AG44133K0055M/"));
+        QCOMPARE(phones[0].device, QStringLiteral("/dev/bus/usb/003/055"));
+
+        // as `gio mount -li` lists a phone gvfs has open (owner's machine, 2026-12-04)
+        const QString open = closed
+            + QStringLiteral("  Mount(0): V2515 -> mtp://vivo_V2515_10AG44133K0055M/\n"
+                             "    Type: GProxyShadowMount (GProxyVolumeMonitorMTP)\n"
+                             "Mount(1): mtp -> mtp://vivo_V2515_10AG44133K0055M/\n"
+                             "  Type: GDaemonMount\n");
+        phones = PaneroDriveFilter::parseGioPhones(open);
+        QCOMPARE(phones.size(), 1);
+        QCOMPARE(phones[0].name, QStringLiteral("V2515"));
+        QVERIFY(PaneroDriveFilter::parseGioPhones(QString()).isEmpty());
+    }
+
+    void gvfsPhoneFolder()
+    {
+        // dev.4 (owner): Files had the phone open, Panero looked for a lowercase folder
+        // (QUrl::host()), did not find it and fell back to mtp:/, which cannot open a
+        // phone that gvfs holds
+        const QString name = PaneroDriveFilter::gvfsFolderName(QStringLiteral("mtp://vivo_V2515_10AG44133K0055M/"));
+        QCOMPARE(name, QStringLiteral("mtp:host=vivo_V2515_10AG44133K0055M"));
+        QCOMPARE(PaneroDriveFilter::gvfsFolderName(QStringLiteral("afc://00008030-001A/")), QStringLiteral("afc:host=00008030-001A"));
+        QVERIFY(PaneroDriveFilter::gvfsFolderName(QStringLiteral("mtp:///")).isEmpty());
+        const QStringList entries{QStringLiteral("google-drive:host=example.com,user=someone"),
+                                  QStringLiteral("mtp:host=vivo_V2515_10AG44133K0055M")};
+        QCOMPARE(PaneroDriveFilter::findGvfsFolder(name, entries), QStringLiteral("mtp:host=vivo_V2515_10AG44133K0055M"));
+        QCOMPARE(PaneroDriveFilter::findGvfsFolder(name.toLower(), entries), QStringLiteral("mtp:host=vivo_V2515_10AG44133K0055M"));
+        QVERIFY(PaneroDriveFilter::findGvfsFolder(QStringLiteral("mtp:host=other"), entries).isEmpty());
+        QVERIFY(PaneroDriveFilter::findGvfsFolder(QString(), entries).isEmpty());
     }
 };
 

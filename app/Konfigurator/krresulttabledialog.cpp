@@ -16,7 +16,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-#include <KConfigWidgets/KHelpClient>
+#include "../Help/paneroguide.h"
 
 #include "../krglobal.h"
 #include "../icon.h"
@@ -105,7 +105,6 @@ KrResultTableDialog::~KrResultTableDialog()
 
 void KrResultTableDialog::showHelp()
 {
-    if(!helpAnchor.isEmpty()) {
-        KHelpClient::invokeHelp(helpAnchor);
-    }
+    // Panero: the user guide, not Krusader's handbook (UX-9, D-045 B17)
+    PaneroGuide::open();
 }

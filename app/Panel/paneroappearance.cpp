@@ -341,7 +341,7 @@ void PaneroAppearance::applyIconTheme(bool dark)
             theme = matchLightDark(theme, dark);
     }
     // Panero layers: "Panero Line" icons and recoloured folders (D-014)
-    const bool line = look.readEntry("Icon Set", QString()) == QLatin1String("line");
+    const bool line = look.readEntry("Icon Set", QStringLiteral("line")) == QLatin1String("line");
     const QColor folderColor = PaneroTheme::readColor(look.readEntry("Folder Color", QString()));
     theme = PaneroIconThemes::compose(theme, line, dark, folderColor);
     if (!theme.isEmpty() && theme != QIcon::themeName())

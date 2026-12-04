@@ -14,6 +14,8 @@ PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 chmod 700 "$profile"
 mkdir -p "$profile"/{data,cache,left,right,multiframe,single,blocked,panero-cloud/fixture}
 kwriteconfig5 --file "$profile/config/panerorc" --group Advanced --key "Confirm Delete" true
+kwriteconfig5 --file "$profile/config/panerorc" --group Advanced --key "Confirm Trash" true   # the Trash question is optional since D-045 B15
+kwriteconfig5 --file "$profile/config/panerorc" --group "Panero Appearance" --key "Show Drive Buttons" false   # click positions assume no drive bar (on by default since D-046)
 for color in red green blue; do
     convert -size 500x300 "xc:$color" "$profile/left/$color.png"
 done
@@ -198,7 +200,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
 
     focus "$viewer"
     key Left Insert Right Insert Delete
-    prompt=$(wait_window "^Warning$")
+    prompt=$(wait_window "^Move to Trash")
     focus "$prompt"
     key Escape
     photo green >/dev/null
@@ -207,7 +209,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
 
     focus "$viewer"
     key Delete
-    prompt=$(wait_window "^Warning$")
+    prompt=$(wait_window "^Move to Trash")
     focus "$prompt"
     key Return
     viewer=$(photo red)
@@ -249,7 +251,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     viewer=$(photo last)
     focus "$viewer"
     key Delete
-    prompt=$(wait_window "^Warning$")
+    prompt=$(wait_window "^Move to Trash")
     focus "$prompt"
     key Return
     for _ in $(seq 1 32); do
@@ -266,14 +268,19 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     chmod a-w "$profile/blocked"
     focus "$viewer"
     key Insert Delete
-    prompt=$(wait_window "^Warning$")
+    prompt=$(wait_window "^Move to Trash")
     focus "$prompt"
     key Return
     sleep 1
+    # D-046: a failed Trash move is reported, never silent
+    error=$(wait_window "^Error")
+    focus "$error"
+    key Return
+    sleep .5
     [[ -f "$profile/blocked/locked.png" ]]
     photo locked >/dev/null
     chmod u+w "$profile/blocked"
-    echo "PASS  A failed Trash job leaves the photo in the viewer"
+    echo "PASS  A failed Trash job is reported and leaves the photo in the viewer"
     focus "$viewer"
     key Escape
 
@@ -281,17 +288,14 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     viewer=$(photo remote)
     focus "$viewer"
     key Delete
-    prompt=$(wait_window "^Delete Photo$")
+    prompt=$(wait_window "^Delete Permanently")
     focus "$prompt"
     key Return
     [[ -f "$profile/panero-cloud/fixture/remote.png" ]]
     photo remote >/dev/null
     echo "PASS  Permanent deletion on a slow path defaults to Cancel"
     focus "$viewer"
-    key i
-    ! grep -qE "image properties ready remote.png" "$profile/panero.log"
-    key Return
-    sleep .5
+    # D-045: a cloud photo is read once it is shown (as in Windows); no Load step
     key i
     for _ in $(seq 1 30); do
         grep -qE "image properties ready remote.png" "$profile/panero.log" && break
@@ -299,5 +303,5 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     done
     grep -qE "image properties ready remote.png" "$profile/panero.log"
     import -window "$viewer" "$build/imageviewer-properties.png"
-    echo "PASS  The Info pane reads remote properties only after explicit loading"
+    echo "PASS  The Info pane shows the properties of a cloud photo once it is shown"
 ' bash "$root" "$build" "$profile" "$stage"

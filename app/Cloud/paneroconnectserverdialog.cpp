@@ -137,7 +137,7 @@ void PaneroConnectServerDialog::testConnection()
     const QUrl u = url();
     if (!u.isValid() || m_testJob)
         return;
-    m_testResult->setText(i18n("Connecting..."));
+    m_testResult->setText(i18n("Connecting…"));
     KIO::StatJob *job = KIO::statDetails(u, KIO::StatJob::SourceSide, KIO::StatNoDetails, KIO::HideProgressInfo);
     KJobWidgets::setWindow(job, this); // lets KIO ask for the password with this dialog as parent
     m_testJob = job;

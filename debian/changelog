@@ -1,3 +1,83 @@
+panero (0.4.0-1) noble; urgency=medium
+
+  * Release 0.4.0, the first public beta (D-045, D-050): the welcome page
+    with four ways of working, Activity (file operations and cloud
+    transfers with their history), safer deleting, phones as drives,
+    cloud photos in the image viewer, Panero as the default file manager,
+    drag and drop into Flatpak applications (Panero is a Wayland window on
+    GNOME desktops), columns that follow the window in both panels, the
+    usual wording in the Activity window, a shorter user guide, and the
+    AppImage. About shows "Beta". Recommends qtwayland5.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 04 Dec 2026 21:00:00 +0100
+
+panero (0.4.0~dev.5-1) noble; urgency=medium
+
+  * Fix round after the owner's dev.4 test (D-049): phones open by the
+    gvfs folder name as the system writes it (case kept); Panero comes to
+    the front under GNOME's focus rules when it shows a folder for another
+    application; the Activity flyout closes by itself after a copy or
+    move, its window shows from where to where each operation goes in two
+    lines and paused operations are counted; the delete question's title
+    is no longer cut off; a note to log out after switching the default
+    file manager; a shorter user guide. Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 04 Dec 2026 18:00:00 +0100
+
+panero (0.4.0~dev.4-1) noble; urgency=medium
+
+  * The choices from the owner's look test (D-048): the Activity flyout
+    under the toolbar button and an Activity window with the whole
+    history, with real file jobs, cloud uploads, downloads and offline
+    copies; Panero as the default file manager (Settings > Desktop
+    Integration: folders, org.freedesktop.FileManager1); phones through
+    gvfs first, KIO as the fallback; cloud deletion always asks; one
+    question for non-empty folders; drag and drop into Flatpak apps
+    through the document portal. The top-of-window and Activity
+    prototypes are removed. Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 04 Dec 2026 12:00:00 +0100
+
+panero (0.4.0~dev.3-1) noble; urgency=medium
+
+  * Fixes from the owner's 0.4.0~dev.2 test (D-047): the inactive panel's
+    selection turns gray; "One panel, commander" in Quick Settings; red
+    marks without the check badge by default; phones named by gvfs' open
+    phone or KDE's MTP service and opened through KIO when KDE's service
+    holds them; strip thumbnails for the prefetched photo and for cloud
+    photos already downloaded; a movable delete question in Panero's look.
+    Look prototypes behind PANERO_TOP and PANERO_ACTIVITY. Development
+    build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Thu, 03 Dec 2026 22:30:00 +0100
+
+panero (0.4.0~dev.2-1) noble; urgency=medium
+
+  * Fixes from the owner's 0.4.0~dev.1 test (D-046): blue selection
+    without check badges when a click selects; drive buttons on by default;
+    Compress and Extract on the toolbar; radio bullets in size menus;
+    phones through gvfs (gio) on GNOME-based desktops and through KIO by
+    their real names elsewhere; Undo brings a trashed photo back into the
+    viewer; strip thumbnails of loaded cloud photos; failed deletions and
+    Trash moves are reported. Development build, not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Thu, 03 Dec 2026 14:30:00 +0100
+
+panero (0.4.0~dev.1-1) noble; urgency=medium
+
+  * Toward the first public beta (D-045): one-page welcome with three ways
+    of working; first window at its default size; Name column keeps its
+    width; delete safety (no question for the Trash, explicit permanent
+    deletion, always asked where there is no Trash); wording catalogue
+    (Compress/Extract, Mark, status bar, US English); Panero Line icons and
+    check badges by default; hidden files hidden and XDG folders pinned for
+    new profiles; English interface by default; Help opens the user guide;
+    new cloud badge, also on thumbnails; cloud photos load in the viewer;
+    phones (MTP, AFC) in the drive list and the sidebar. Development build,
+    not a release.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Thu, 03 Dec 2026 12:00:00 +0100
+
 panero (0.3.0-1) noble; urgency=medium
 
   * Release 0.3.0: the photo editor in the image viewer (light and colour

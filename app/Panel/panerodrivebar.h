@@ -7,13 +7,18 @@
 #ifndef PANERODRIVEBAR_H
 #define PANERODRIVEBAR_H
 
+#include <QHash>
 #include <QIcon>
+
+#include <functional>
 #include <QList>
 #include <QObject>
 #include <QPair>
 #include <QPointer>
 #include <QUrl>
 #include <QWidget>
+
+#include "../GUI/panerodrivefilter.h"
 
 class ListPanel;
 class QTimer;
@@ -23,7 +28,7 @@ class QFile;
 
 /// One drive button (D-019).
 struct PaneroDrive {
-    enum Kind { System, Home, Volume, Network, Cloud, NetworkPlaces };
+    enum Kind { System, Home, Volume, Network, Cloud, NetworkPlaces, Phone };
     Kind kind = Volume;
     QString id;      ///< stable id for "hide this button"
     QString label;
@@ -32,6 +37,10 @@ struct PaneroDrive {
     QUrl url;        ///< where a click goes; invalid while not mounted
     QString udi;     ///< Solid device (volumes)
     QString cloudId; ///< PaneroCloud entry (clouds)
+    QString protocol; ///< phones: "mtp" (Android) or "afc" (iPhone, photos)
+    QString serial;   ///< phones: the device's serial number, part of gvfs' mount name
+    QString activationUri; ///< phones through gvfs: "mtp://vivo_X300_…/" (D-046)
+    QString usbDevice;     ///< phones through gvfs: "/dev/bus/usb/003/055"
     bool removable = false;
     bool optical = false;
     QString toolTip;
@@ -55,12 +64,51 @@ public:
     /// Rebuild soon (several triggers in a row cause one rebuild).
     void scheduleRefresh();
 
+    /**
+     * Where a phone's files are (D-045, D-048): on gvfs desktops gvfs mounts it first, as
+     * Files does (/run/user/<uid>/gvfs/mtp:host=…; the phone is then busy for other
+     * programs); when that fails (KDE's MTP service holds it), KIO's mtp:/ worker. Without
+     * gvfs, KIO's mtp:/ or afc:/ worker. @p done runs in the GUI thread with the location,
+     * or an invalid URL after telling the user it did not open.
+     */
+    static void resolvePhone(const PaneroDrive &phone, QObject *context, const std::function<void(const QUrl &)> &done);
+
 signals:
     void changed();
+
+public:
+    /**
+     * Phones go through GNOME's gvfs (as Files does) on desktops that run it, and through
+     * KIO's mtp/afc workers elsewhere. Mixing both makes the phone busy for the other
+     * (KDE's MTP service and gvfs claim it), so Panero follows the desktop (D-046).
+     */
+    static bool gvfsPhones();
+
+    /**
+     * Phones KDE's MTP service (kmtpd in kiod5) holds, when it already runs: their own
+     * names ("X300", not udev's "V2515") by USB device node and by Solid udi. Asks
+     * asynchronously and never starts the service (D-047). @p done gets an empty hash
+     * when it does not run.
+     */
+    static void kdeMtpPhones(QObject *context, const std::function<void(const QHash<QString, QString> &)> &done);
 
 private:
     PaneroDrives();
     void refresh();
+    /// Ask gvfs (`gio mount -li`) for phones; their names are the ones the phones give.
+    void scanGvfsPhones();
+    /// Ask KDE's MTP service for the names of the phones it holds.
+    void scanKdePhones();
+    /// KIO's mtp:/ (afc:/): the phone by its own name; @p failed when none is there.
+    static void openPhoneWithKio(const PaneroDrive &phone, QObject *context, const std::function<void(const QUrl &)> &done,
+                                 const std::function<void()> &failed);
+    using GvfsPhone = PaneroDriveFilter::GioPhone;
+    QList<GvfsPhone> m_gvfsPhones;
+    QHash<QString, QString> m_kdePhoneNames; ///< kdeMtpPhones()
+    QString m_kdePhoneSignature;
+    QString m_phoneSignature; ///< Solid's phones the last scan saw (rescans on a change)
+    bool m_scanning = false;
+    int m_scanRetries = 0;
     QList<PaneroDrive> m_drives;
     QTimer *m_debounce = nullptr;
     QFile *m_mountInfo = nullptr;

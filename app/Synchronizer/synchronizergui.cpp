@@ -242,7 +242,7 @@ void SynchronizerGUI::initGUI(const QString& profileName, QUrl leftURL, QUrl rig
     cbSymlinks->setEnabled(cbSubdirs->isChecked());
     optionGrid->addWidget(cbSymlinks, 0, 1);
     cbSymlinks->setWhatsThis(i18n("Follow symbolic links during the compare process."));
-    cbByContent       = new QCheckBox(i18n("Compare by content"), optionGridWidget);
+    cbByContent       = new QCheckBox(i18n("Compare by Content"), optionGridWidget);
     cbByContent->setChecked(group.readEntry("Compare By Content", _CompareByContent));
     optionGrid->addWidget(cbByContent, 0, 2);
     cbByContent->setWhatsThis(i18n("Compare duplicated files with same size by content."));
@@ -1317,9 +1317,9 @@ void SynchronizerGUI::keyPressEvent(QKeyEvent *e)
         } else {
             e->accept();
             if (syncList->topLevelItemCount() != 0) {
-                int result = KMessageBox::warningYesNo(this, i18n("The synchronizer window contains data from a previous compare. If you exit, this data will be lost. Do you really want to exit?"),
-                                                       i18n("Panero::Synchronize Folders"),
-                                                       KStandardGuiItem::yes(), KStandardGuiItem::no(), "syncGUIexit");
+                int result = KMessageBox::warningYesNo(this, i18n("Close the comparison? Its results are cleared; your files are not changed."),
+                                                       i18n("Synchronize Folders"),
+                                                       KGuiItem(i18n("Close"), QStringLiteral("window-close")), KGuiItem(i18n("Keep Open")), "syncGUIexit");
                 if (result != KMessageBox::Yes)
                     return;
             }

@@ -82,28 +82,38 @@ check "visible cloud image is rendered as a thumbnail" bash -c 'convert "$1" -fo
 xdotool key alt+shift+d
 sleep 1
 
-# An explicit file copy opens the same Jobs popover on a cloud drive.
+# An explicit file copy opens the Activity flyout on a cloud drive too (D-048 A1).
 xdotool key End F5
 sleep .8
 "$ROOT/dev/scripts/xfocus-top.sh"
 xdotool key Return
-sleep 1
-shot 02-cloud-copy-jobs
-check "copy from cloud opens Jobs" grep -Eq 'ui: jobs recent=[0-9]+ active=[0-9]+' "$DEVHOME/cloud-run.log"
+sleep 1.5
+shot 02-cloud-copy-activity
+check "copy from cloud opens the Activity" grep -Eq 'ui: activity design=flyout source=all ' "$DEVHOME/cloud-run.log"
 check "copy from cloud reached the other panel" cmp "$DATA/zz-jobs-fixture.txt" "$DEVHOME/zz-jobs-fixture.txt"
-check "all activity shows both file and cloud results" grep -Eq 'ui: activity filter=0 file-recent=[1-9][0-9]* cloud-recent=[1-9]' "$DEVHOME/cloud-run.log"
-select_activity() {
-  xdotool mousemove $((X+1274)) $((Y+59)) click 1
-  sleep .3
-  xdotool key "$@" Return
-  sleep .5
-}
-select_activity Home Down
-check "file filter hides cloud results" grep -Eq 'ui: activity filter=1 file-recent=[1-9][0-9]* cloud-recent=0' "$DEVHOME/cloud-run.log"
-select_activity End
-check "drive filter shows only that cloud's results" grep -Eq 'ui: activity filter=2 file-recent=0 cloud-recent=[1-9]' "$DEVHOME/cloud-run.log"
-shot 02-jobs-drive-filter
-xdotool key Escape
+check "All shows both file and cloud results" \
+  grep -Eq 'ui: activity design=flyout source=all running=[0-9]+ files=[1-9][0-9]* cloud=[1-9]' "$DEVHOME/cloud-run.log"
+# Ctrl+Tab: the next tab (All, Files, TestDrive)
+xdotool key ctrl+Tab; sleep .6
+check "Files tab hides cloud results" grep -Eq 'ui: activity design=flyout source=files running=[0-9]+ files=[1-9][0-9]* cloud=0' "$DEVHOME/cloud-run.log"
+xdotool key ctrl+Tab; sleep .6
+check "drive tab shows only that drive's results" \
+  grep -Eq 'ui: activity design=flyout source=rclone:TestDrive running=[0-9]+ files=0 cloud=[1-9]' "$DEVHOME/cloud-run.log"
+shot 02-activity-drive-tab
+xdotool key Escape; sleep .3
+
+# D-048 D2: on a cloud drive moving to the Trash always asks ("Confirm Trash" is off
+# here), without "Do not ask again"; Esc keeps the file
+xdotool mousemove $((X+1000)) $((Y+500)) click 1; sleep 0.5
+xdotool key End; sleep .3; xdotool key Delete
+Q=""
+for _ in $(seq 1 20); do Q=$(xdotool search --onlyvisible --name '^Move to Trash' 2>/dev/null | head -1); [ -n "$Q" ] && break; sleep .2; done
+check "cloud drive: moving to the Trash asks" test -n "$Q"
+"$ROOT/dev/scripts/xfocus-top.sh" "Move to Trash"; sleep .3
+shot 02-cloud-trash-question
+xdotool key Escape; sleep .8
+check "cloud drive: Esc keeps the file" test -e "$DATA/zz-jobs-fixture.txt"
+"$ROOT/dev/scripts/xfocus-top.sh"
 
 # the panel shows the drive: focus it, Backspace (up) must stay in the drive
 xdotool mousemove $((X+1000)) $((Y+500)) click 1; sleep 0.5

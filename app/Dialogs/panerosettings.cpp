@@ -92,7 +92,7 @@ bool fillIconThemeCombo(QComboBox *combo)
     }
 #endif
     combo->setToolTip(i18n("Icons of files, folders and drives. The dark variant is used with the dark look. "
-                           "Choosing a theme shows its own folder colour."));
+                           "Choosing a theme shows its own folder color."));
     return combo->count() > 1;
 }
 
@@ -112,7 +112,7 @@ void fillFolderColorCombo(QComboBox *combo, QWidget *dialogParent)
     combo->addItem(i18n("As in the icon theme"), QString());
     for (const auto &preset : PaneroIconThemes::folderColorPresets())
         combo->addItem(swatch(preset.second), preset.first, preset.second.name());
-    combo->addItem(i18n("Custom..."), QString::fromLatin1(CUSTOM));
+    combo->addItem(i18n("Custom…"), QString::fromLatin1(CUSTOM));
     QObject::connect(combo, QOverload<int>::of(&QComboBox::activated), combo, [combo, dialogParent](int index) {
         if (combo->itemData(index).toString() != QLatin1String(CUSTOM))
             return;
@@ -221,7 +221,8 @@ bool paneroStyle()
 
 QString iconSet()
 {
-    return look().readEntry("Icon Set", QString());
+    // Panero Line by default (D-045 B18, supersedes D-014 I1's "System"); "system" when chosen
+    return look().readEntry("Icon Set", QStringLiteral("line"));
 }
 
 QString iconTheme()
@@ -260,7 +261,7 @@ bool showHidden()
 
 bool showDriveButtons()
 {
-    return look().readEntry("Show Drive Buttons", false);
+    return look().readEntry("Show Drive Buttons", true); // Panero: on by default (D-046)
 }
 
 bool showCloud()
@@ -424,6 +425,7 @@ void recreatePanels()
     if (!MAIN_VIEW || !ACTIVE_PANEL)
         return;
     KrSelectionMode::resetSelectionHandler();
+    KrColorCache::getColorCache().refreshColors(); // classic selection or red marks (D-046)
     const bool leftActive = ACTIVE_PANEL->gui->isLeft();
     MAIN_VIEW->leftManager()->slotRecreatePanels();
     MAIN_VIEW->rightManager()->slotRecreatePanels();

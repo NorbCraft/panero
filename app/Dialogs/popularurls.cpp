@@ -83,7 +83,7 @@ void PopularUrls::load()
     QStringList urlList = svr.readEntry("PopularUrls", QStringList());
     QList<int> rankList = svr.readEntry("PopularUrlsRank", QList<int>());
     if (urlList.count() != rankList.count()) {
-        KMessageBox::error(krMainWindow, i18n("The saved 'Popular URLs' are invalid. The list will be cleared."));
+        KMessageBox::error(krMainWindow, i18n("The saved list of frequent folders is invalid and was cleared."));
         return;
     }
     clearList();
@@ -276,7 +276,7 @@ void PopularUrls::showDialog()
 PopularUrlsDlg::PopularUrlsDlg():
         QDialog(krMainWindow)
 {
-    setWindowTitle(i18n("Popular URLs"));
+    setWindowTitle(i18n("Frequent Folders"));
     setWindowModality(Qt::WindowModal);
 
     auto *mainLayout = new QVBoxLayout;

@@ -14,6 +14,7 @@
 #include "Panel/paneroappearance.h"
 
 #include <QFile>
+#include <QActionGroup>
 #include <QMenu>
 #include <QProcess>
 #include <QToolButton>
@@ -120,7 +121,7 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
 
     plzWait = new KrPleaseWaitHandler(this);
 
-    const bool runKonfig = versionControl();
+    versionControl(); // Panero: the first run no longer changes the start size (FS-1)
 
     QString message;
     switch (krConfig->accessMode()) {
@@ -222,8 +223,8 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
     {
         QAction *toggleNavigation = _navigationDock->toggleViewAction();
         toggleNavigation->setIcon(Icon(QStringLiteral("view-list-tree")));
-        toggleNavigation->setText(i18n("Folder &Tree and Pins"));
-        toggleNavigation->setToolTip(i18n("Show or hide the folder tree and pinned folders"));
+        toggleNavigation->setText(i18n("&Sidebar")); // Panero: one name (W-28)
+        toggleNavigation->setToolTip(i18n("Show or hide the sidebar: pinned folders, cloud drives and the folder tree"));
         actionCollection()->addAction(QStringLiteral("panero toggle navigation"), toggleNavigation);
         actionCollection()->addAction(QStringLiteral("panero sidebar button"),
                                       new PaneroSidebarButtonAction(toggleNavigation, this));
@@ -233,6 +234,7 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
         // Settings > Show Menubar; with the menu bar hidden, the menu button at the end
         // of the toolbar (KHamburgerMenu) offers the same menus
         KToggleAction *showMenubar = KStandardAction::showMenubar(nullptr, nullptr, actionCollection());
+        showMenubar->setText(i18n("Show &Menu Bar")); // Panero: W-40
         // Ctrl+M is Multi-Rename (D-019), not Show Menubar
         actionCollection()->setDefaultShortcuts(showMenubar, {});
         connect(showMenubar, &QAction::toggled, this, [this](bool on) { menuBar()->setVisible(on); });
@@ -245,7 +247,7 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
         // text colour (Zorin draws application-menu as a gear), else Breeze's
         // with the Panero Line icons the theme itself has the line icons
         auto lineIcons = []() {
-            return KConfigGroup(krConfig, "Panero Appearance").readEntry("Icon Set", QString()) == QLatin1String("line");
+            return KConfigGroup(krConfig, "Panero Appearance").readEntry("Icon Set", QStringLiteral("line")) == QLatin1String("line");
         };
         auto menuIcon = [menuButton, lineIcons]() {
             if (lineIcons()) {
@@ -308,6 +310,9 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
                 settings.sync();
             };
             QMenu *size = menu.addMenu(i18n("Icon Size"));
+            // Panero (D-046): one choice of several reads as radio bullets, as in the drive menus
+            auto *sizeGroup = new QActionGroup(size);
+            sizeGroup->setExclusive(true);
             const QList<QPair<int, QString>> sizes{
                 {16, i18nc("toolbar icon size", "Small (16 px)")},
                 {22, i18nc("toolbar icon size", "Medium (22 px)")},
@@ -316,6 +321,7 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
                 const int pixels = option.first;
                 QAction *action = size->addAction(option.second);
                 action->setCheckable(true);
+                sizeGroup->addAction(action);
                 action->setChecked(bar->iconSize().width() == pixels);
                 connect(action, &QAction::triggered, bar, [bar, pixels, save]() {
                     bar->setIconDimensions(pixels);
@@ -325,6 +331,8 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
                 });
             }
             QMenu *text = menu.addMenu(i18n("Text Position"));
+            auto *textGroup = new QActionGroup(text);
+            textGroup->setExclusive(true);
             const QList<QPair<Qt::ToolButtonStyle, QString>> styles{
                 {Qt::ToolButtonIconOnly, i18n("Icons Only")},
                 {Qt::ToolButtonTextOnly, i18n("Text Only")},
@@ -333,6 +341,7 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
             for (const auto &option : styles) {
                 QAction *action = text->addAction(option.second);
                 action->setCheckable(true);
+                textGroup->addAction(action);
                 action->setChecked(bar->toolButtonStyle() == option.first);
                 connect(action, &QAction::triggered, bar, [bar, option, save]() {
                     bar->setToolButtonStyle(option.first);
@@ -396,12 +405,9 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
         viewerModuleGrp.writeEntry("FirstRun", false);
     }
 
-#ifdef Q_OS_WIN
-    // Windows: also on the first run (upstream skipped it and the window opened small)
+    // Panero: also on the first run (upstream skipped it, so the window opened at Qt's
+    // default size, about 840x600, where the Name column collapses; FS-1, D-045)
     {
-#else
-    if (!runKonfig) {
-#endif
         KConfigGroup cfg(krConfig, "Private");
         move(cfg.readEntry("Start Position", _StartPosition));
         resize(cfg.readEntry("Start Size", _StartSize));
@@ -799,12 +805,12 @@ void Krusader::setupPaneroToolbarLabels()
         {"go_home", i18nc("toolbar", "Home")},
         {"std_redisplay", i18nc("toolbar", "Refresh")},
         {"compare", i18nc("toolbar", "Compare")},
-        {"pack", i18nc("toolbar", "Pack")},
-        {"unpack", i18nc("toolbar", "Unpack")},
+        {"pack", i18nc("toolbar", "Compress")},
+        {"unpack", i18nc("toolbar", "Extract")},
         {"find", i18nc("toolbar", "Search")},
         {"panero open trash", PANERO_TEXT(i18nc("toolbar", "Open Trash"), i18nc("toolbar", "Open Recycle Bin"))},
         {"panero trash menu", PANERO_TEXT(i18nc("toolbar", "Trash"), i18nc("toolbar", "Recycle Bin"))},
-        {"panero toggle navigation", i18nc("toolbar", "Folder Tree")},
+        {"panero toggle navigation", i18nc("toolbar", "Sidebar")},
         {"toggle hidden files", i18nc("toolbar", "Hidden Files")},
         {"view0", i18nc("toolbar", "Details")},
         {"view2", i18nc("toolbar", "Thumbnails")},
@@ -820,8 +826,10 @@ void Krusader::setupPaneroToolbarLabels()
     actionCollection()->addAction(QStringLiteral("panero view mode"), viewMode);
     actionCollection()->addAction(QStringLiteral("panero toolbar spacer"), new PaneroToolBarSpacer(this));
     if (QAction *hidden = actionCollection()->action(QStringLiteral("toggle hidden files"))) {
+        // Panero (IC-4): an open eye, pressed while hidden files are shown (the crossed eye
+        // read as "hidden" while they were visible)
         if (hidden->icon().isNull())
-            hidden->setIcon(Icon(QStringLiteral("view-hidden")));
+            hidden->setIcon(Icon(QStringLiteral("view-visible")));
     }
 }
 

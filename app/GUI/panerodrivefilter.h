@@ -7,6 +7,7 @@
 #ifndef PANERODRIVEFILTER_H
 #define PANERODRIVEFILTER_H
 
+#include <QList>
 #include <QString>
 
 /**
@@ -36,6 +37,23 @@ bool isSystemFsType(const QString &fsType);
 /// Short label for a network mount: "share on server" when it can be told,
 /// else the mount folder's name.
 QString networkLabel(const QString &mountPoint, const QString &fsType, const QString &device);
+
+/// A phone in `gio mount -li` (GNOME's gvfs, D-046/D-047).
+struct GioPhone {
+    QString name;      ///< gvfs' volume name: udev's model code ("V2515")
+    QString uri;       ///< "mtp://vivo_V2515_10AG…/" or "afc://…"
+    QString device;    ///< USB device node ("/dev/bus/usb/003/055")
+};
+/// The phones (MTP, AFC) in the output of `gio mount -li`.
+QList<GioPhone> parseGioPhones(const QString &output);
+
+/// The folder gvfs gives an opened phone under /run/user/<uid>/gvfs/ for its
+/// activation URI: "mtp:host=vivo_V2515_10AG…". The host keeps its case
+/// (QUrl::host() lowers it, and that folder does not exist).
+QString gvfsFolderName(const QString &uri);
+/// The entry among @p entries (the gvfs folder's) that is @p name, also when
+/// only the case differs; empty when there is none.
+QString findGvfsFolder(const QString &name, const QStringList &entries);
 }
 
 #endif // PANERODRIVEFILTER_H

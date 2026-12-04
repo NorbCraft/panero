@@ -17,6 +17,15 @@
 #include "../FileSystem/paneroslowpaths.h"
 
 #include <QDir>
+#include <QFileInfo>
+#include <QDBusConnectionInterface>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QProcess>
 #include <QActionGroup>
 #include <QFile>
 #include <QFutureWatcher>
@@ -33,18 +42,24 @@
 
 #include <memory>
 
+#ifndef Q_OS_WIN
+#include <unistd.h>
+#endif
+
 #include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
 #include <KCoreAddons/KFormat>
 #include <KWidgetsAddons/KMessageBox>
 #include <KI18n/KLocalizedString>
 #include <KIOCore/KMountPoint>
+#include <KIO/ListJob>
 #include <KIOCore/KProtocolInfo>
 #include <Solid/Block>
 #include <Solid/Device>
 #include <Solid/DeviceNotifier>
 #include <Solid/OpticalDisc>
 #include <Solid/OpticalDrive>
+#include <Solid/PortableMediaPlayer>
 #include <Solid/StorageAccess>
 #include <Solid/StorageDrive>
 #include <Solid/StorageVolume>
@@ -364,6 +379,78 @@ void PaneroDrives::refresh()
     });
     drives << volumes;
 
+    // Phones (D-045, D-046): Android over MTP and iPhones' photos over AFC. udev (Solid)
+    // tells that one is connected; on gvfs desktops gvfs gives its name and mounts it.
+    QStringList phoneUdis;
+    QList<PaneroDrive> solidPhones;
+    // mockups (dev/scripts/make-mockups.sh) show no phone of the machine they are shot on
+    const QList<Solid::Device> players = qEnvironmentVariableIsSet("PANERO_MOCKUP")
+        ? QList<Solid::Device>() : Solid::Device::listFromType(Solid::DeviceInterface::PortableMediaPlayer);
+    for (const Solid::Device &dev : players) {
+        const auto *player = dev.as<Solid::PortableMediaPlayer>();
+        if (!player)
+            continue;
+        const QStringList protocols = player->supportedProtocols();
+        const QString protocol = protocols.contains(QLatin1String("mtp")) ? QStringLiteral("mtp")
+                                 : protocols.contains(QLatin1String("afc")) ? QStringLiteral("afc") : QString();
+        if (protocol.isEmpty())
+            continue;
+        phoneUdis << dev.udi();
+        PaneroDrive d;
+        d.kind = PaneroDrive::Phone;
+        d.udi = dev.udi();
+        d.protocol = protocol;
+        d.serial = player->driverHandle(protocol).toString();
+        d.id = QStringLiteral("phone:") + (d.serial.isEmpty() ? dev.udi() : d.serial);
+        d.label = !dev.product().isEmpty() ? dev.product() : dev.description();
+        // the name the phone gives itself when KDE's MTP service has it (D-047)
+        d.label = m_kdePhoneNames.value(dev.udi(), d.label);
+        solidPhones << d;
+    }
+    phoneUdis.sort();
+    const QString phoneSignature = phoneUdis.join(QLatin1Char('|'));
+    if (gvfsPhones() && phoneSignature != m_phoneSignature && !m_scanning) {
+        m_phoneSignature = phoneSignature;
+        m_scanRetries = 0;
+        scanGvfsPhones();
+    }
+    if (phoneSignature != m_kdePhoneSignature) {
+        m_kdePhoneSignature = phoneSignature;
+        scanKdePhones();
+    }
+    auto phoneDrive = [](PaneroDrive d) {
+        d.removable = true;
+        d.icon = Icon(d.protocol == QLatin1String("afc") ? QStringLiteral("phone-apple-iphone") : QStringLiteral("smartphone"),
+                      Icon(QStringLiteral("phone")));
+        d.toolTip = d.protocol == QLatin1String("afc")
+            ? i18n("%1\niPhone or iPad: photos and videos (unlock it and choose Trust)", d.label)
+            : i18n("%1\nPhone: unlock it and choose \"File transfer\" on the phone", d.label);
+        return d;
+    };
+    if (gvfsPhones()) {
+        KConfigGroup known(KSharedConfig::openConfig(), "Panero Phones");
+        for (const GvfsPhone &g : qAsConst(m_gvfsPhones)) {
+            PaneroDrive d;
+            d.kind = PaneroDrive::Phone;
+            d.protocol = QUrl(g.uri).scheme();
+            d.activationUri = g.uri;
+            d.usbDevice = g.device;
+            d.id = QStringLiteral("phone:") + g.uri;
+            // D-047/D-048: gvfs names a phone by udev's model code ("V2515"); the phone's
+            // own name ("X300") comes from KDE's MTP service when that has seen it, or from
+            // the last time it did. Opening goes through gvfs first (resolvePhone()).
+            const QString host = QUrl(g.uri).host();
+            const QString own = m_kdePhoneNames.value(g.device);
+            if (!own.isEmpty() && !host.isEmpty() && known.readEntry(host, QString()) != own)
+                known.writeEntry(host, own);
+            d.label = !own.isEmpty() ? own : known.readEntry(host, g.name);
+            drives << phoneDrive(d);
+        }
+    } else {
+        for (const PaneroDrive &d : qAsConst(solidPhones))
+            drives << phoneDrive(d);
+    }
+
     // other local mounts (no udisks device, e.g. from fstab) and network shares
     QList<PaneroDrive> network;
     for (auto it = mounts.constBegin(); it != mounts.constEnd(); ++it) {
@@ -428,6 +515,239 @@ void PaneroDrives::refresh()
         emit changed();
 }
 
+bool PaneroDrives::gvfsPhones()
+{
+#ifdef Q_OS_WIN
+    return false;
+#else
+    static const bool gvfs = []() {
+        // Plasma has KDE's own MTP service; everywhere else gvfs handles phones when it is there
+        if (qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QLatin1String("KDE"), Qt::CaseInsensitive))
+            return false;
+        if (QStandardPaths::findExecutable(QStringLiteral("gio")).isEmpty())
+            return false;
+        QDBusConnectionInterface *bus = QDBusConnection::sessionBus().interface();
+        if (!bus)
+            return false;
+        const QString monitor = QStringLiteral("org.gtk.vfs.MTPVolumeMonitor");
+        return bus->isServiceRegistered(monitor).value() || bus->activatableServiceNames().value().contains(monitor);
+    }();
+    return gvfs;
+#endif
+}
+
+void PaneroDrives::scanKdePhones()
+{
+    kdeMtpPhones(this, [this](const QHash<QString, QString> &names) {
+        if (names == m_kdePhoneNames)
+            return;
+        m_kdePhoneNames = names;
+        scheduleRefresh();
+    });
+}
+
+void PaneroDrives::kdeMtpPhones(QObject *context, const std::function<void(const QHash<QString, QString> &)> &done)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(context)
+    done({});
+#else
+    const QString service = QStringLiteral("org.kde.kiod5");
+    auto call = [service](const QString &path, const QString &interface, const QString &method, const QVariantList &args) {
+        QDBusMessage m = QDBusMessage::createMethodCall(service, path, interface, method);
+        m.setArguments(args);
+        m.setAutoStartService(false); // never start kiod5 for this
+        return QDBusConnection::sessionBus().asyncCall(m, 3000);
+    };
+    auto nodes = [](const QDBusPendingCall &call) {
+        QStringList names;
+        const QDBusPendingReply<QString> reply = call;
+        if (reply.isError())
+            return names;
+        static const QRegularExpression node(QStringLiteral("<node name=\"([^\"]+)\""));
+        auto it = node.globalMatch(reply.value());
+        while (it.hasNext())
+            names << it.next().captured(1);
+        return names;
+    };
+    const QString introspectable = QStringLiteral("org.freedesktop.DBus.Introspectable");
+    // only /modules itself: a call below /modules/kmtpd would load the module
+    auto *modules = new QDBusPendingCallWatcher(call(QStringLiteral("/modules"), introspectable, QStringLiteral("Introspect"), {}), context);
+    QObject::connect(modules, &QDBusPendingCallWatcher::finished, context, [=]() {
+        modules->deleteLater();
+        if (!nodes(*modules).contains(QLatin1String("kmtpd"))) {
+            done({});
+            return;
+        }
+        auto *devices = new QDBusPendingCallWatcher(call(QStringLiteral("/modules/kmtpd"), introspectable, QStringLiteral("Introspect"), {}), context);
+        QObject::connect(devices, &QDBusPendingCallWatcher::finished, context, [=]() {
+            devices->deleteLater();
+            QStringList list = nodes(*devices).filter(QRegularExpression(QStringLiteral("^device\\d+$")));
+            auto names = std::make_shared<QHash<QString, QString>>();
+            auto left = std::make_shared<int>(list.size());
+            if (list.isEmpty()) {
+                done({});
+                return;
+            }
+            for (const QString &dev : qAsConst(list)) {
+                auto *props = new QDBusPendingCallWatcher(call(QStringLiteral("/modules/kmtpd/") + dev, QStringLiteral("org.freedesktop.DBus.Properties"),
+                                                               QStringLiteral("GetAll"), {QStringLiteral("org.kde.kmtp.Device")}),
+                                                          context);
+                QObject::connect(props, &QDBusPendingCallWatcher::finished, context, [=]() {
+                    props->deleteLater();
+                    const QDBusPendingReply<QVariantMap> reply = *props;
+                    if (!reply.isError()) {
+                        const QString name = reply.value().value(QStringLiteral("friendlyName")).toString();
+                        const QString udi = reply.value().value(QStringLiteral("udi")).toString();
+                        if (!name.isEmpty() && !udi.isEmpty()) {
+                            names->insert(udi, name);
+                            // "/org/kde/solid/udev/sys/devices/…/3-4" → /dev/bus/usb/003/055 (as gvfs names it)
+                            const QString sys = udi.mid(udi.indexOf(QLatin1String("/sys/")));
+                            QFile bus(sys + QLatin1String("/busnum")), num(sys + QLatin1String("/devnum"));
+                            if (udi.contains(QLatin1String("/sys/")) && bus.open(QIODevice::ReadOnly) && num.open(QIODevice::ReadOnly)) {
+                                const int b = bus.readAll().trimmed().toInt(), n = num.readAll().trimmed().toInt();
+                                if (b > 0 && n > 0)
+                                    names->insert(QStringLiteral("/dev/bus/usb/%1/%2").arg(b, 3, 10, QLatin1Char('0')).arg(n, 3, 10, QLatin1Char('0')), name);
+                            }
+                        }
+                    }
+                    if (--*left == 0)
+                        done(*names);
+                });
+            }
+        });
+    });
+#endif
+}
+
+void PaneroDrives::scanGvfsPhones()
+{
+#ifndef Q_OS_WIN
+    m_scanning = true;
+    auto *gio = new QProcess(this);
+    connect(gio, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, [this, gio]() {
+        gio->deleteLater();
+        m_scanning = false;
+        // "Volume(0): X300" … "activation_root=mtp://vivo_X300_10AD…/"
+        QList<GvfsPhone> found = PaneroDriveFilter::parseGioPhones(QString::fromUtf8(gio->readAllStandardOutput()));
+        bool same = found.size() == m_gvfsPhones.size();
+        for (int i = 0; same && i < found.size(); ++i)
+            same = found[i].uri == m_gvfsPhones[i].uri && found[i].name == m_gvfsPhones[i].name
+                && found[i].device == m_gvfsPhones[i].device;
+        m_gvfsPhones = found;
+        // gvfs needs a moment after udev to name a new phone: look again a few times
+        if (found.isEmpty() && !m_phoneSignature.isEmpty() && m_scanRetries < 4) {
+            ++m_scanRetries;
+            QTimer::singleShot(1500, this, [this]() {
+                if (!m_scanning)
+                    scanGvfsPhones();
+            });
+        }
+        if (!same)
+            scheduleRefresh();
+    });
+    gio->start(QStringLiteral("gio"), {QStringLiteral("mount"), QStringLiteral("-li")});
+#endif
+}
+
+void PaneroDrives::resolvePhone(const PaneroDrive &phone, QObject *context, const std::function<void(const QUrl &)> &done)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(phone)
+    Q_UNUSED(context)
+    done(QUrl()); // phones are not detected on Windows (Explorer shows them)
+#else
+    const bool iphone = phone.protocol == QLatin1String("afc");
+    const QString name = phone.label;
+    auto failed = [done, name, iphone]() {
+        KMessageBox::information(nullptr,
+            iphone ? i18n("%1 did not open. Unlock it and tap Trust on the iPhone or iPad, then try again.", name)
+                   : i18n("%1 did not open. Unlock the phone and choose \"File transfer\" in its USB notification, "
+                          "then try again.", name),
+            i18n("Phone"));
+        done(QUrl());
+    };
+    if (phone.activationUri.isEmpty()) {
+        openPhoneWithKio(phone, context, done, failed);
+        return;
+    }
+    // D-048: the system's way first (gvfs, as Files opens it), KIO's mtp:/ when that fails
+    // (KDE's MTP service may hold the phone; only one program can open it at a time)
+    // the folder name keeps the host's case: "mtp:host=vivo_V2515_…" (QUrl would lower it)
+    const QString base = QStringLiteral("/run/user/%1/gvfs/").arg(getuid());
+    const QString folderName = PaneroDriveFilter::gvfsFolderName(phone.activationUri);
+    auto *gio = new QProcess(context);
+    const PaneroDrive copy = phone;
+    QObject::connect(gio, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), context, [gio, base, folderName, done, failed, copy, iphone]() {
+        gio->deleteLater();
+        // "already mounted" is fine too; whether the folder is there decides
+        auto *watcher = new QFutureWatcher<QString>(gio->parent());
+        QObject::connect(watcher, &QFutureWatcher<QString>::finished, watcher, [watcher, done, failed, copy, iphone]() {
+            watcher->deleteLater();
+            const QString folder = watcher->result();
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                fprintf(stderr, "ui: phone gvfs folder=%s\n", folder.isEmpty() ? "none" : qPrintable(folder));
+            if (!folder.isEmpty()) {
+                done(QUrl::fromLocalFile(folder));
+                return;
+            }
+            if (iphone) {
+                failed();
+                return;
+            }
+            openPhoneWithKio(copy, watcher->parent(), done, failed);
+        });
+        watcher->setFuture(QtConcurrent::run([base, folderName]() {
+            const QString found = PaneroDriveFilter::findGvfsFolder(folderName, QDir(base).entryList(QDir::Dirs | QDir::NoDotAndDotDot));
+            return found.isEmpty() ? QString() : base + found;
+        }));
+    });
+    gio->start(QStringLiteral("gio"), {QStringLiteral("mount"), phone.activationUri});
+#endif
+}
+
+void PaneroDrives::openPhoneWithKio(const PaneroDrive &phone, QObject *context, const std::function<void(const QUrl &)> &done,
+                                    const std::function<void()> &failed)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(phone)
+    Q_UNUSED(context)
+    Q_UNUSED(failed)
+    done(QUrl());
+#else
+    // KIO's mtp worker names phones as they call themselves ("X300"), not by udev's
+    // model code ("V2515"): look under mtp:/ for the name
+    const QString protocol = phone.protocol.isEmpty() ? QStringLiteral("mtp") : phone.protocol;
+    const QString label = phone.label;
+    const QString known = instance()->m_kdePhoneNames.value(phone.usbDevice.isEmpty() ? phone.udi : phone.usbDevice);
+    auto *job = KIO::listDir(QUrl(protocol + QStringLiteral(":/")), KIO::HideProgressInfo);
+    auto names = std::make_shared<QStringList>();
+    QObject::connect(job, &KIO::ListJob::entries, context, [names](KIO::Job *, const KIO::UDSEntryList &entries) {
+        for (const KIO::UDSEntry &e : entries) {
+            const QString name = e.stringValue(KIO::UDSEntry::UDS_NAME);
+            if (!name.isEmpty() && name != QLatin1String("."))
+                names->append(name);
+        }
+    });
+    QObject::connect(job, &KJob::result, context, [names, protocol, label, known, done, failed](KJob *job) {
+        QString name;
+        if (names->size() == 1)
+            name = names->first();
+        for (const QString &n : qAsConst(*names)) {
+            if (n.compare(label, Qt::CaseInsensitive) == 0 || n == known)
+                name = n;
+        }
+        if (job->error() || names->isEmpty()) {
+            failed();
+            return;
+        }
+        PaneroDrives::instance()->scanKdePhones(); // its own name for the button
+        // several phones and no match: the list of phones
+        done(QUrl(protocol + QStringLiteral(":/") + (name.isEmpty() ? QString() : name + QLatin1Char('/'))));
+    });
+#endif
+}
+
 // ---- PaneroDriveBar ----------------------------------------------------------
 
 PaneroDriveBar::PaneroDriveBar(ListPanel *panel) : QWidget(panel), m_panel(panel)
@@ -441,7 +761,7 @@ PaneroDriveBar::PaneroDriveBar(ListPanel *panel) : QWidget(panel), m_panel(panel
 
 bool PaneroDriveBar::enabledInSettings()
 {
-    return KConfigGroup(krConfig, "Panero Appearance").readEntry("Show Drive Buttons", false);
+    return KConfigGroup(krConfig, "Panero Appearance").readEntry("Show Drive Buttons", true); // D-046
 }
 
 int PaneroDriveBar::iconSizeInSettings()
@@ -619,6 +939,14 @@ void PaneroDriveBar::open(const PaneroDrive &drive)
         return;
     }
 #endif
+    if (drive.kind == PaneroDrive::Phone) {
+        QPointer<ListPanel> panel = m_panel;
+        PaneroDrives::resolvePhone(drive, this, [panel](const QUrl &url) {
+            if (panel && url.isValid())
+                panel->func->openUrl(url);
+        });
+        return;
+    }
     if (drive.url.isValid()) {
         m_panel->func->openUrl(drive.url);
         return;
@@ -691,7 +1019,7 @@ void PaneroDriveBar::showMenu(PaneroDrive drive, QToolButton *button, const QPoi
         action->setChecked(option.first == iconSize);
         sizes->addAction(action);
     }
-    auto *textMenu = menu.addMenu(i18n("Text"));
+    auto *textMenu = menu.addMenu(i18n("Text Position")); // Panero: as on the toolbar (D-046)
     auto *texts = new QActionGroup(textMenu);
     const QString text = textInSettings();
     for (const auto &option : textOptions()) {
@@ -784,7 +1112,7 @@ void PaneroDriveBar::showNetworkMenu(QToolButton *button)
     }
     if (!menu.isEmpty())
         menu.addSeparator();
-    menu.addAction(Icon(QStringLiteral("network-connect")), i18n("Open Network Path..."), this, [this]() {
+    menu.addAction(Icon(QStringLiteral("network-connect")), i18n("Open Network Path…"), this, [this]() {
         bool ok = false;
         const QString path = QInputDialog::getText(this, i18n("Open Network Path"), i18n("Network path, for example \\\\server\\share:"),
                                                    QLineEdit::Normal, QStringLiteral("\\\\"), &ok).trimmed();

@@ -37,6 +37,36 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0" date="2026-12-04">
+      <description>
+        <p>The first public beta: a welcome page with four ways of working, Activity with the file operations and cloud transfers and their history, safer deleting, phones as drives, cloud photos in the image viewer, Panero as the default file manager, dragging files into Flatpak apps, columns that follow the window, and an AppImage for other distributions.</p>
+      </description>
+    </release>
+    <release version="0.4.0~dev.5" date="2026-12-04" type="development">
+      <description>
+        <p>Fixes from the owner's test: phones open again; Panero comes to the front when another application shows a folder; the Activity flyout closes by itself after a copy or move, and its window shows from where to where each operation goes; the delete question shows its whole title; a shorter user guide.</p>
+      </description>
+    </release>
+    <release version="0.4.0~dev.4" date="2026-12-04" type="development">
+      <description>
+        <p>The choices from the look test: the Activity under the toolbar button with the file operations, the cloud uploads and downloads and their history, also in a window; Panero as the default file manager (Settings, Desktop Integration); phones opened through the system first; deleting on a cloud drive always asks; one question for folders that are not empty; dragging files into mail and browser apps from Flatpak.</p>
+      </description>
+    </release>
+    <release version="0.4.0~dev.3" date="2026-12-03" type="development">
+      <description>
+        <p>Fixes from the second beta test and look prototypes: the other panel's selection turns gray, a fourth way of working (one panel, commander), red marks without a check badge, phones by the name they give themselves, more cloud thumbnails in the photo strip, and a new movable question before deleting.</p>
+      </description>
+    </release>
+    <release version="0.4.0~dev.2" date="2026-12-03" type="development">
+      <description>
+        <p>Fixes from the first beta test: the usual blue selection when a click selects, drive buttons on, Compress and Extract on the toolbar, phones by their real names, photos restored by Undo return to the viewer, and failed deletions are reported.</p>
+      </description>
+    </release>
+    <release version="0.4.0~dev.1" date="2026-12-03" type="development">
+      <description>
+        <p>Toward the first public beta: a one-page welcome, clearer wording, Panero Line icons by default, safer deleting, cloud badges on thumbnails, browsing cloud photos in the viewer, and phones in the drive list and sidebar.</p>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-03">
       <description>
         <p>A photo editor in the image viewer: light and colour in linear light with Auto Light and Auto Colour, a histogram with handles, Sharpen and noise reduction, a crop tool with straightening, resize, zoom while editing, and saving up to 256 megapixels with the metadata kept.</p>

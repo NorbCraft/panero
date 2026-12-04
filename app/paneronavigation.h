@@ -96,6 +96,10 @@ private:
     QStringList m_cloudSignature; ///< Windows: the sync folders shown
     QWidget *m_cloudSection = nullptr;
     QListWidget *m_cloud = nullptr;
+    /// Phones (D-045), shown only while one is connected
+    void loadDevices();
+    QWidget *m_devicesSection = nullptr;
+    QListWidget *m_devices = nullptr;
     QString m_pendingCloud;
     QPointer<QProgressDialog> m_connecting; ///< "Connecting to ..." while a drive mounts
     struct Pin {

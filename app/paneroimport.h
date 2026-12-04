@@ -63,6 +63,12 @@ bool offerImportOnFirstRun(QWidget *parent);
 
 /// Settings-menu entry point: explain, then schedule the import for the next start.
 void requestImportFromMenu(QWidget *parent);
+
+/// The welcome page offers the Krusader import (no Panero settings yet, Krusader's exist).
+bool canOfferOnWelcomePage();
+
+/// The welcome page's checkbox: copy Krusader's settings now and report the result.
+bool importFromWelcomePage(QWidget *parent);
 }
 
 #endif // PANEROIMPORT_H

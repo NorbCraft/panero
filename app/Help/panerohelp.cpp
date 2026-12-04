@@ -6,6 +6,8 @@
 
 #include "panerohelp.h"
 
+#include "paneroguide.h"
+
 #include "paneroreportproblem.h"
 #include "paneroshortcutsdialog.h"
 #include "panerosettingstransfer.h"
@@ -55,6 +57,26 @@ void releaseF1(KActionCollection *actions)
     handbook->setProperty("defaultShortcuts", QVariant::fromValue(defaults));
     handbook->setShortcuts(keys);
 }
+
+/**
+ * KHelpMenu's "Panero Handbook" opened Krusader's DocBook handbook through KDE's help
+ * viewer, which does nothing on GNOME-based desktops (X4). It becomes "User Guide" and
+ * opens USER-GUIDE.md (UX-9, D-045 B17).
+ */
+void redirectHandbook(KActionCollection *actions, QWidget *window)
+{
+    QAction *handbook = actions->action(QLatin1String(KStandardAction::name(KStandardAction::HelpContents)));
+    if (!handbook || handbook->property("paneroGuide").toBool())
+        return;
+    handbook->setProperty("paneroGuide", true);
+    handbook->setText(i18n("&User Guide"));
+    handbook->setToolTip(i18n("Open Panero's user guide in the browser"));
+    handbook->setIcon(Icon(QStringLiteral("help-contents")));
+    QObject::disconnect(handbook, &QAction::triggered, nullptr, nullptr);
+    QObject::connect(handbook, &QAction::triggered, window, []() {
+        PaneroGuide::open();
+    });
+}
 } // namespace
 
 void setupActions(KXmlGuiWindow *window)
@@ -77,14 +99,14 @@ void setupActions(KXmlGuiWindow *window)
         PaneroWhatsNew::showAll(window);
     });
 
-    auto *report = new QAction(Icon(QStringLiteral("tools-report-bug")), i18n("&Report a Problem..."), window);
+    auto *report = new QAction(Icon(QStringLiteral("tools-report-bug")), i18n("&Report a Problem…"), window);
     report->setToolTip(i18n("System details and recent messages to copy into a problem report"));
     actions->addAction(QStringLiteral("panero report problem"), report);
     QObject::connect(report, &QAction::triggered, window, [window]() {
         PaneroReportProblem::show(window);
     });
 
-    auto *exportSettings = new QAction(Icon(QStringLiteral("document-export")), i18n("E&xport Settings..."), window);
+    auto *exportSettings = new QAction(Icon(QStringLiteral("document-export")), i18n("E&xport Settings…"), window);
     exportSettings->setToolTip(i18n("Save Panero's settings, toolbar, shortcuts, bookmarks and user actions in one file"));
     actions->addAction(QStringLiteral("panero export settings"), exportSettings);
     QObject::connect(exportSettings, &QAction::triggered, window, [window]() {
@@ -92,7 +114,7 @@ void setupActions(KXmlGuiWindow *window)
     });
 
     if (PaneroSettingsTransfer::importSupported()) {
-        auto *importSettings = new QAction(Icon(QStringLiteral("document-import")), i18n("&Import Settings..."), window);
+        auto *importSettings = new QAction(Icon(QStringLiteral("document-import")), i18n("&Import Settings…"), window);
         importSettings->setToolTip(i18n("Replace Panero's settings with an exported file (Panero restarts)"));
         actions->addAction(QStringLiteral("panero import settings"), importSettings);
         QObject::connect(importSettings, &QAction::triggered, window, [window]() {
@@ -103,8 +125,9 @@ void setupActions(KXmlGuiWindow *window)
     // the handbook action appears when the GUI is built (after this); user shortcuts
     // from the KXMLGUI file are applied by then
     if (KXMLGUIFactory *factory = window->guiFactory()) {
-        QObject::connect(factory, &KXMLGUIFactory::clientAdded, window, [actions](KXMLGUIClient *) {
+        QObject::connect(factory, &KXMLGUIFactory::clientAdded, window, [actions, window](KXMLGUIClient *) {
             releaseF1(actions);
+            redirectHandbook(actions, window);
         });
         QObject::connect(factory, &KXMLGUIFactory::shortcutsSaved, window, [actions]() {
             releaseF1(actions);

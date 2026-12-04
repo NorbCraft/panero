@@ -15,6 +15,8 @@
 #include <QImage>
 #include <QPixmap>
 #include <QTest>
+#include <QIcon>
+#include <QPainter>
 
 using namespace PaneroCloudFiles;
 
@@ -242,6 +244,54 @@ private slots:
         QCOMPARE(drawn(State::OnlineOnly).second, 0); // a blue cloud
         QVERIFY(drawn(State::Available).second > 0);  // green outline check
         QVERIFY(drawn(State::Pinned).second * 2 > 3 * drawn(State::Available).second); // filled green check
+    }
+
+    void thumbnailBadges()
+    {
+        // D-045: thumbnails (not square) carry the badge at the bottom left, on a white disc
+        for (State state : {State::OnlineOnly, State::Available, State::Pinned}) {
+            QPixmap pm(128, 96);
+            pm.fill(QColor(40, 40, 40));
+            decorate(pm, state);
+            const QImage img = pm.toImage();
+            int top = img.height(), right = 0;
+            for (int y = 0; y < img.height(); ++y)
+                for (int x = 0; x < img.width(); ++x)
+                    if (img.pixel(x, y) != QColor(40, 40, 40).rgb()) {
+                        top = qMin(top, y);
+                        right = qMax(right, x);
+                    }
+            QVERIFY2(top > img.height() / 2, qPrintable(QString::number(top)));
+            QVERIFY(right < img.width() / 3);
+            QVERIFY(right >= 16); // readable: at least 16 px wide
+        }
+        // a sheet for looking at the badges: PANERO_BADGE_DUMP=<file.png>
+        const QString dump = qEnvironmentVariable("PANERO_BADGE_DUMP");
+        if (!dump.isEmpty()) {
+            QImage sheet(4 * 140, 2 * 110, QImage::Format_ARGB32);
+            sheet.fill(Qt::white);
+            QPainter p(&sheet);
+            const QList<State> states{State::NotCloud, State::OnlineOnly, State::Available, State::Pinned};
+            for (int i = 0; i < states.size(); ++i) {
+                QPixmap thumb(128, 96);
+                thumb.fill(QColor(90 + 30 * i, 120, 160));
+                decorate(thumb, states.at(i));
+                p.drawPixmap(6 + 140 * i, 6, thumb);
+                QPixmap icon = QIcon::fromTheme(QStringLiteral("image-jpeg")).pixmap(32, 32);
+                if (icon.isNull()) {
+                    icon = QPixmap(32, 32);
+                    icon.fill(QColor(230, 120, 60));
+                }
+                decorate(icon, states.at(i));
+                p.drawPixmap(6 + 140 * i, 116, icon);
+                QPixmap small = icon.scaled(22, 22);
+                small.fill(QColor(230, 120, 60));
+                decorate(small, states.at(i));
+                p.drawPixmap(50 + 140 * i, 126, small);
+            }
+            p.end();
+            sheet.save(dump);
+        }
     }
 
 #ifndef Q_OS_WIN

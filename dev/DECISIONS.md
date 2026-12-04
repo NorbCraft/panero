@@ -4,7 +4,7 @@ Format: `D-NNN — title (date, status)`. Supersede rather than edit.
 
 ## Index
 
-Status as of 2026-12-01. "Partly superseded" means the later decision
+Status as of 2026-12-03. "Partly superseded" means the later decision
 replaces only the parts named; the rest still applies. Update this table
 when a new decision supersedes an older one.
 
@@ -18,12 +18,12 @@ when a new decision supersedes an older one.
 | D-006 | Test isolation | active |
 | D-007 | Base 2.8.1 plus backported upstream fixes | active |
 | D-008 | Rebranding scope | active |
-| D-009 | Commander input model | active |
+| D-009 | Commander input model | active; the default for new profiles superseded by D-045 (no preselection) |
 | D-010 | Packaging and release mechanics | active |
 | D-011 | kde-cli-tools only suggested | active |
 | D-012 | Toolbar and sidebar refinements | partly superseded by D-013 (toolbar) |
 | D-013 | Preview 3 look and toolbar | active |
-| D-014 | Preview 4 (cloud, Quick Settings) | partly superseded by D-016 (rclone) |
+| D-014 | Preview 4 (cloud, Quick Settings) | partly superseded by D-016 (rclone) and D-045 (default icons) |
 | D-015 | Windows toolchain | active |
 | D-016 | Safe cloud sign-in | partly superseded by D-017 (Google Drive client ID) |
 | D-017 | Smooth cloud browsing | partly superseded by D-018 (watcher, revalidation) |
@@ -40,7 +40,7 @@ when a new decision supersedes an older one.
 | D-028 | Quick View on the right | active |
 | D-029 | Linux follow-up after test.2 | active (Zorin frame: D-031) |
 | D-030 | Linux follow-up after test.3 | active |
-| D-031 | System frame on Zorin | active (candidate; owner check of the logo still open) |
+| D-031 | System frame on Zorin | superseded by D-050 (Panero is a Wayland window on GNOME desktops) |
 | D-032 | Test.4 follow-up on previews and transfers | active |
 | D-033 | Combined activity; Linux 0.1.2 release | active |
 | D-034 | Image viewer review and editor | partly superseded by D-036 (redesign: toolbar options, strip toggle) |
@@ -53,7 +53,13 @@ when a new decision supersedes an older one.
 | D-041 | 0.3.0~dev.3 test: histogram handles, Auto Light/Colour, Sharpen, fast straightening, rotation keeps the date, viewer icon | active; viewer icon colours superseded by D-042 |
 | D-042 | 0.3.0~dev.4 test: RGB histogram, zoom in Edit, wheel rules, noise reduction, saves above 64 MP, finish 0.3.0 | active; RGB histogram superseded by D-043 |
 | D-043 | 0.3.0~dev.5 test: brightness histogram, no more detail tools, merge into main, 0.3.0 after one more owner test | active |
-| D-044 | 0.3.0~dev.6 test: 0.3.0 made locally; next a review with small fixes as 0.3.1, to be released | active |
+| D-044 | 0.3.0~dev.6 test: 0.3.0 made locally; next a review with small fixes as 0.3.1, to be released | partly superseded by D-045 (the next release is the 0.4.0 public beta, not 0.3.1) |
+| D-045 | Public beta: 0.4.0 "Public Beta", .deb + AppImage, first start, wording, Panero Line, delete safety, cloud photos, phones, look prototypes | active; supersedes D-009's default mouse mode for new profiles and D-014 I1's default icons; toolbar contents (B19) partly superseded by D-046; check badge default (B20) superseded by D-047 |
+| D-046 | 0.4.0~dev.1 test: classic selection in blue, drive buttons on, Compress/Extract on the toolbar, phones through gvfs or KIO by real name, Activity redesign for the beta, look prototypes next | active |
+| D-047 | 0.4.0~dev.2 test: gray selection in the inactive panel, a fourth way of working (one panel, commander), phone name from the phone, cloud strip thumbnails from what is already downloaded, no check badge by default, B5 prototypes next | active; the phone order (KIO first when KDE's service holds the phone) superseded by D-048 |
+| D-048 | B5 answers and 0.4.0~dev.3 test: current top kept (icons only, text as an option, never mixed), the Panero delete question kept and used for non-empty folders too, deleting on cloud drives always asks, phones through the system first with mtp:/ as fallback, Activity flyout with "Open in a window", Panero as the default file manager in the beta, drag & drop into Flatpak apps fixed | active |
+| D-049 | 0.4.0~dev.4 and AppImage test: fixes (phone through gvfs, window to the front, delete question title, Activity rows), the flyout closes after short operations, from where to where in the Activity window, native Wayland to be tried for drag & drop, then the shorter guide; other distributions later | active |
+| D-050 | 0.4.0~dev.5 test: Panero is a Wayland window on GNOME desktops (drops into Flatpak apps), the usual wording for the Activity titles, columns follow the window in both panels, then release 0.4.0 as the public beta | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1104,3 +1110,300 @@ https://claude.ai/artifact/S7QnWSuwCaZBqLEPU9uiDu, db doc
   fixes (probably 0.3.1), and that will be released. I am happy with how
   it is working for now." So the next work is that review; 0.3.1 is the
   version planned for publishing.
+
+## D-045 — Public beta readiness: answers (2026-12-03, owner)
+
+The owner answered the review `dev/BETA-REVIEW-2026-12.md` on
+https://claude.ai/artifact/5Ez5CVEfSAxRZG7FF9YnBw (db doc
+`decisions/beta-readiness`) and four follow-up questions in the chat.
+IDs refer to the review and the wording catalogue.
+
+- **Release:** the first public beta is **0.4.0**, published as a normal
+  GitHub release marked Latest, titled "Panero 0.4.0 — Public Beta"
+  (B01 a, B02 a). Test builds `0.4.0~dev.N`, candidates `0.4.0~rc.N`.
+  Supersedes D-044's plan of a 0.3.1 fix release.
+- **Formats:** .deb + AppImage, the AppImage built on Ubuntu 24.04, with
+  update information (zsync), release notes and What's New; no update
+  check inside Panero yet (B03 a, B04 a, B05 a).
+- **Language:** English interface for the beta; the incomplete
+  translations can be switched on (B06 a).
+- **Acceptance criteria:** as in the review, section 11 (B27 a).
+- **Fixes:** all of B07 (B07 a). Owner desktop checks: X1, X2, X3, X5
+  work on Zorin; X4 Help › Panero Handbook does nothing. FS-2 (Enter on
+  the last page) and UX-6 (Settings question) did not reproduce on the
+  real desktop and are not changed.
+- **Delete safety:** where there is no Trash, always ask "Delete
+  permanently?" with the explicit wording, even with confirmations off;
+  the key bar says Delete there (B16 a). No question for moving to the
+  Trash by default (the setting stays); a clear question for permanent
+  deletion (B15 a).
+- **First start:** one page with three ways of working (two panels with
+  the classic click, two panels commander, one panel), Appearance and
+  "More options…"; nothing preselected, so D-009's commander default no
+  longer applies to new profiles (B08 a, B09 a). The same choice goes
+  into Quick Settings. New profiles pin Documents, Downloads, Pictures
+  and hide hidden files (B10 a).
+- **Wording:** the catalogue is adopted (B11 a), "Mark" everywhere
+  (B12 a), US English, "…", Title Case menus and a writing and design
+  guide `dev/STYLE.md` (B14 a). Help › User Guide opens the guide on
+  GitHub (B17 a).
+- **Status bar (B13 b, then the follow-up answer):** total first, marks
+  after it: "11 items (4 files, 7 folders) · 19.6 KiB", with marks
+  "… · 2 marked, 57 B".
+- **Look:** Panero Line is the default for toolbar, sidebar and menus
+  (B18 a, supersedes D-014 I1's default); the toolbar drops Compare,
+  Pack and Unpack and reads Back, Forward, Up (B19 a); check badge on
+  marked files by default (B20 a); new profiles hide the rwx column
+  (B21 a). The owner finds the look outdated (X6): two or three looks are
+  prototyped in the real app and shown on a page before one is finished
+  for the beta (follow-up answer).
+- **Tests:** cloud already tested by the owner with a private account
+  (B22 note); test round in VMs and a failure round (B23 a).
+- **Presentation:** README rework, screenshots, issue templates,
+  Discussions, SECURITY.md (B24 a). Optional P2 polish where it fits
+  (B25 a); P3/P4 and rejected items go to `dev/IMPROVEMENTS.md` (B26 a).
+- **New requests (owner notes):**
+  - A better cloud badge, and the badge also on thumbnails.
+  - Image viewer on cloud drives: browse like Windows. Opening a photo
+    downloads it, moving to the next or previous photo downloads that one,
+    and the next photo is fetched one ahead; downloaded photos become
+    "available on this device" under the drive's keep setting. This is a
+    user action in the viewer, so the rule "never read cloud files
+    automatically" (D-018) still holds for panels, thumbnails and previews.
+  - Phones (MTP; iPhones' photo access through AFC): shown with the drives
+    (drive list, drive buttons) and in a new "Devices" sidebar section;
+    GNOME's gvfs on GNOME-based desktops, KIO's mtp worker on Plasma.
+
+## D-046 — 0.4.0~dev.1 test results (2026-12-03, owner)
+
+Page https://claude.ai/artifact/JME3X1niWs33q9mW7y6LWU (db doc
+`decisions/beta-dev1-test`) and three answers in the chat.
+
+- Works: W1 welcome page, L1 wording and status bar, E1 English, U1
+  upgrade.
+- **Selection (W2):** in the click-selects ways of working ("Two panels",
+  "One panel") selected files look as in other apps: the blue selection
+  background with the highlighted text, no check badge. Red marks with
+  the badge stay for "Two panels, commander".
+- **Drive buttons** above each panel are on by default (owner note).
+- **Toolbar:** Compress and Extract are back on the toolbar (supersedes
+  that part of D-045 B19); in one-panel mode Extract asks for the folder.
+- **Menus:** size choices are radio bullets everywhere (the toolbar's
+  Icon Size menu used checkboxes; the drive buttons' bullets).
+- **Phones (P1):** the drive list showed the model code (V2515) while the
+  phone calls itself X300, so KIO's mtp:/V2515 did not open; GNOME Files
+  also failed afterwards (KDE's MTP service and GNOME's gvfs both claim
+  the phone). Phones now go through GNOME's gvfs (`gio`) on desktops
+  that run it and through KIO's mtp worker elsewhere, with the phone's
+  real name; Panero never starts KDE's MTP service where gvfs runs.
+- **Viewer (D1, C2):** a photo trashed in the viewer and restored with
+  Undo comes back into the viewer; the strip shows thumbnails of cloud
+  photos the viewer has loaded (a placeholder for the others; cloud
+  drives give no thumbnails without reading the file).
+- **Delete questions (D2, D3):** they become movable windows in Panero's
+  own look (designed with the look prototypes). Deleting inside an
+  archive did not remove the file (as in Krusader): Panero must report
+  the failure, never pretend success.
+- **Activity (C1, D1):** prototyped now with the look and built for the
+  beta (answer): tabs for files and each connected cloud drive, a
+  detailed history (deleted, copied, moved, renamed, downloaded,
+  uploaded, including downloads by the viewer and Quick View), a status
+  like OneDrive's on Windows, and the upload/download queue.
+- **User guide (H1):** shorter, still complete (Stage F).
+- **Icon size (L2):** not reproducible now; ignore until seen again.
+- **Look (N1 = a, N2 = a):** the prototypes concentrate on the top of the
+  window (toolbar, path bars and their small buttons); prototypes come
+  before the AppImage.
+
+## D-047 — 0.4.0~dev.2 test results (2026-12-03, owner)
+
+Page https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
+`decisions/beta-dev2-test`).
+
+- Works: T1 toolbar and drive buttons, M1 bullets in size menus, V1 Undo
+  in the viewer, D1 deleting inside an archive (the failure is reported).
+- **Selection (S1):** the blue selection is right, but in the inactive
+  panel the selected rows must turn gray (as in other apps when a window
+  or list loses focus), not stay blue.
+- **Ways of working (S1 note):** there is a fourth one, one panel with
+  commander marking (reachable by switching "Two panels, commander" to one
+  panel; Quick Settings called it "Custom"). It becomes a named choice,
+  "One panel, commander".
+- **Phones (P1):** the phone still showed as "V2515". Found on the owner's
+  machine: "V2515" is the USB product name, which gvfs also uses for the
+  phone before it is opened; the name the phone gives itself ("X300") is
+  only known once the phone is open. KDE's MTP service (kmtpd in kiod5,
+  started earlier by Krusader or 0.4.0~dev.1 and still running) held the
+  phone, so gvfs could not open it ("Unable to open MTP device"). Panero
+  now takes the name from gvfs's open phone, from KDE's service when that
+  already holds it, or from a name it remembered, and opens the phone
+  through KDE's service when that one holds it.
+- **Cloud thumbnails (V2):** acceptable, improve where possible. The
+  strip also gets the thumbnail of the photo fetched ahead and of photos
+  already completely downloaded (rclone's cache); photos never downloaded
+  keep the placeholder (a thumbnail would mean downloading the photo).
+- **Check badge (chat, same day):** in commander mode the red marks are
+  enough: no check badge on the icon by default (supersedes D-045 B20's
+  default; the option stays in Settings › Appearance). The value the
+  settings dialog saved since 0.4.0~dev.1 is dropped once (migration 10).
+- **N1 = a:** the B5 prototypes next.
+- **Question (chat):** can Panero replace the system's file handling, also
+  the Open and Save dialogs of other apps? Answered on the B5 page with an
+  overview; no decision yet.
+
+## D-048 — B5 prototype answers and 0.4.0~dev.3 test (2026-12-04, owner)
+
+Page https://claude.ai/artifact/2cFL49SiqnDqvbQmmPgkag (db doc
+`decisions/beta-b5-prototypes`), and the chat of the same day.
+
+- Works: S1 gray selection in the other panel, W1 "One panel, commander",
+  B1 red marks without the check badge, V2 cloud thumbnails in the strip.
+- **Phones (P1):** after a restart gvfs had the phone (as Files opens it)
+  and Panero opened it, but mtp:/ no longer did: only one program can
+  open a phone, and KDE's service (kmtpd) was now the one left out. The
+  owner wants the system's way first and mtp:/ as the fallback. Panero
+  now always mounts through gvfs first (on desktops that run gvfs) and
+  uses KIO's mtp:/ only when that fails. The name on the button is the
+  phone's own ("X300") when KDE's service has seen it, now or before, and
+  gvfs's ("V2515") otherwise. Correction of D-047: gvfs keeps udev's model
+  code also for an open phone; the phone's own name comes only from KDE.
+- **Deleting on cloud drives (D2 note):** "I can delete from OneDrive
+  without being asked. Please ask always in the cloud." Deleting on a
+  cloud drive or in its offline copy (synchronised both ways) always asks,
+  whatever "Confirm Trash" says, and names the drive ("It is removed from
+  OneDrive."); "Do not ask again" is not offered there. Found while
+  checking: moving to the Trash on a cloud drive copies the file into the
+  Trash on this computer and removes it from the drive (KIO); KIO also
+  leaves an empty `.Trash-1000` folder at the top of the drive.
+- **T1 = d, keep the current top:** "A looks good, but we still need the
+  option to see the system drives." The prototypes A–C are removed.
+  Toolbars show icons only by default; text stays an option (right-click
+  on the toolbar › Text Position, as until now); one toolbar never mixes
+  buttons with and without text.
+- **D3 = a, keep the delete question:** the second question for folders
+  that are not empty (permanent deletion) gets the same design: one
+  question for all of them, with Skip These Folders, Delete All and
+  Cancel (Cancel by default).
+- **A1 = c, both:** the flyout (A) under the Activity button, with "Open
+  in a window" (B) for the full history; built with real data.
+- **F1 = b:** step 1, Panero as the default file manager ("Show in
+  folder" in other apps, folders opened from other apps), still in the
+  beta, as a switch that can be turned off again; step 2 (Panero's own
+  Open/Save dialog through the desktop portal) after the beta
+  (`dev/IMPROVEMENTS.md`).
+- **N1 = a:** build the choices, then the AppImage.
+- **Drag & drop (chat):** dragging files from Panero into a Thunderbird
+  message does not work (from Files it does), and into the browser not
+  always. Found: Thunderbird and Firefox are Flatpaks on the owner's
+  machine and may only read Downloads, so they need the document portal.
+  Panero's portal key (D-022) stopped working after the first read
+  ("Invalid transfer" on the second, checked against the real portal),
+  and was handed out before the files were registered, in Qt's shared
+  thread pool. The drag data now registers the files in its own threads,
+  hands out the key only when complete, and keeps the transfer for
+  repeated reads (ended a minute after the drag, or when Panero quits);
+  also for the folder tree, Locate and copying to the clipboard.
+- **Working mode (chat):** work as far as possible before asking the owner
+  for tests and confirmations.
+
+## D-049 — 0.4.0~dev.4 and AppImage test (2026-12-04, owner)
+
+Page https://claude.ai/artifact/Ckxy3u9hQpEfjrGZJwQp5T (db doc
+`tests/beta-dev4-appimage`), two screenshots (Activity window, delete
+question) and the chat of the same day.
+
+- Works: A1 the flyout while copying, A2 history, Show and Undo, A3 Open in
+  a Window, A4 OneDrive in Activity, D2 deleting on cloud drives asks, T1
+  icons-only toolbar, AI1 the AppImage starts, AI2 OneDrive, the phone and
+  Activity from the AppImage. Owner: the Activity flyout and window are
+  "really great" and look more modern than the other pop-up windows.
+- **F1, default file manager:** works after a restart. The owner asked to
+  say that a restart (or logging out and in) is needed: a note under the
+  switch in Settings. A Panero that was already running only showed
+  "Panero is ready" instead of coming to the front: GNOME refuses a
+  window's own request when another window had input since. Panero now
+  takes the current X time as its user time and asks to be activated as a
+  task bar does (X11/XWayland). Checked with GNOME Shell as the window
+  manager of the test display (`dev/scripts/gui-raise-test.sh`).
+- **P1, phone:** Files opened the V2515, Panero showed "X300" and did not
+  open it. A Panero bug: QUrl writes the host in lower case, so Panero
+  looked for the gvfs folder `mtp:host=vivo_v2515_…` while gvfs names it
+  `mtp:host=vivo_V2515_…`, then fell back to mtp:/, which cannot open a
+  phone that gvfs holds. The folder name now keeps the case (and is found
+  regardless of case). To be re-tested with the phone connected.
+- **D3:** the non-empty folder question's title was cut off at the top.
+  Qt sized the window for the unwrapped title; the question now takes the
+  height its wrapped title needs at its final width, title aligned to the
+  top.
+- **Activity window:** in the running rows the state text was drawn over
+  the name (a fixed width with the "Ignored" size policy gave the name's
+  column no width); the selected history row showed a frame around the
+  clicked cell, like an edit box. Both fixed. "All activity" said
+  "Everything is up to date" while a copy was paused; it now says
+  "1 operation paused".
+- **Owner notes, done now:** the flyout that opened by itself for a copy or
+  move closes about 2 s after everything is done, unless the mouse or the
+  keyboard was used in it. The Activity window's running rows have a second
+  line with from where to where ("From /a to /b", long folders shortened in
+  the middle, the full text in the tooltip) and the items; the speed is
+  under the amount; cloud rows say "Uploading to …" or "Downloading from …".
+- **DD, drag & drop into the Flatpak Thunderbird and Firefox:** still does
+  not work, and the taskbar does not raise windows while dragging. Found:
+  Panero's portal transfer works end to end (new
+  `dev/scripts/gui-dnd-flatpak-test.sh`: the Flatpak Firefox under Xvfb
+  reads a file dropped from a folder its sandbox cannot see). On the
+  owner's Wayland desktop Panero runs under XWayland (D-031, Zorin's
+  system title bar) while Thunderbird and Firefox are Wayland applications
+  (the Thunderbird Flatpak has no X11 access at all: sockets
+  `wayland;fallback-x11`), so the drop has to cross GNOME's X11-to-Wayland bridge, and GNOME Shell
+  (the taskbar) follows only Wayland drags. Proposed: the owner tries
+  Panero on native Wayland (`QT_QPA_PLATFORM=wayland`, D-031's
+  alternative) for the drops and the taskbar, compares the title bar, and
+  decides between the system frame and native Wayland. On native Wayland
+  the window-to-the-front fix above does not apply (GNOME then needs an
+  activation token from the caller).
+- **Later** (`dev/IMPROVEMENTS.md`): modern pop-up windows (rename when a
+  copy meets a file of the same name, New Folder, …); easier buttons for
+  the second panel in one-panel mode, without large buttons.
+- **N1 = b:** fix what was reported, then the shorter user guide (H1)
+  first. Other distributions (Stage E) later: the owner tests them on
+  other systems later.
+
+## D-050 — 0.4.0~dev.5 test and the public beta release (2026-12-04, owner)
+
+The owner tested `0.4.0~dev.5` (page
+https://claude.ai/artifact/XyG3pYrvSEUncL2BtF8KeM, db doc
+`tests/beta-dev5`). P1 (the phone: Panero shows X300, the system V2515,
+both open), F1, D3, AF, H1, DD1 and DD2 work. Decisions:
+
+- **W1 = a, Panero is a Wayland window on GNOME desktops, Zorin
+  included (supersedes D-031).** DD1–DD3 confirmed the bridge: from the
+  usual X11 window drops into the Flatpak Thunderbird and Firefox fail,
+  from a Wayland window they work, and "Show in folder" still brings
+  Panero to the front there. `main.cpp` sets `QT_QPA_PLATFORM=wayland;xcb`
+  on GNOME Wayland sessions when Qt's Wayland plugin and the QGnomePlatform
+  title bar are installed (Qt 5 alone chooses X11 on GNOME), and removes
+  it again once Qt has chosen, so programs Panero starts choose their own.
+  An explicit `QT_QPA_PLATFORM` still decides. Without the title bar
+  plugin (the AppImage) Panero stays an X11 window with the system frame.
+  The .deb recommends `qtwayland5`.
+- **AW, the Activity window's wording:** "Paused · From /…/L to /…/R" was
+  too literal; the owner asked for the usual wording. The title says it
+  as Windows and Files do: "Copying 3 items from Downloads to Documents"
+  (folder names; the whole folders in the tooltip); the second line has
+  only the state and the items, the speed under the amount.
+- **Columns (owner note):** when the window was resized, the left panel's
+  columns stayed fixed. Krusader (after Dolphin) switched "Automatically
+  Resize Columns" off for a tab as soon as a column edge was dragged, and
+  that tab's columns no longer followed the window. Now a dragged edge
+  moves width between the columns beside it (the Name column keeps
+  filling the panel), the setting is saved under a new key (`Fit
+  Columns`), so tabs switched off that way are filled again, and a panel
+  narrower than the Name column's minimum shrinks Name to the minimum
+  instead of keeping the old widths. The header menu's option stays.
+- **N2 = a and the owner's note "After this we can release":** after
+  these fixes Panero 0.4.0 is released as the public beta (B01: a normal
+  release titled "Panero 0.4.0 — Public Beta", Latest). The owner tests
+  other distributions later; the release notes say Panero was tested on
+  Zorin OS 18. About shows "0.4.0 Beta" (`PANERO_RELEASE_LABEL`).
+

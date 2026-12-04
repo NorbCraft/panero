@@ -4,13 +4,40 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.4.0
+
+The first public beta.
+
+- **A welcome page** with four ways of working: two panels or one, each
+  also in commander style (the right mouse button marks). Change it any
+  time in Quick Settings (the gear button).
+- **Activity** under the round toolbar button: copies, moves and
+  deletions, cloud uploads and downloads, with progress, Undo and a
+  history. “Open in a Window” shows all of it with a search field.
+- **Safer deleting.** Moving to the Trash asks nothing (Ctrl+Z brings
+  files back). Deleting permanently, deleting on a cloud drive and
+  deleting where there is no Trash always ask.
+- **Phones** appear as drives and under Devices in the sidebar.
+- **Cloud photos** open in the image viewer, and you can browse them;
+  thumbnails show the cloud badge.
+- Panero can be your **default file manager** (Settings › Desktop
+  Integration): “Show in folder” in your browser or mail program opens
+  a Panero tab.
+- **Drag files** into Thunderbird, Firefox and other Flatpak apps. On
+  GNOME desktops Panero now runs as a Wayland window, like those apps.
+- **Columns** follow the window in both panels; dragging a column edge
+  moves width between the columns beside it.
+- Clearer words and icons, a status bar with files, folders and marks,
+  and a shorter user guide (Help › User Guide).
+- An **AppImage** for other distributions.
+
 ## 0.3.0
 
-- **A photo editor in the image viewer.** Press **E**: light and colour
+- **A photo editor in the image viewer.** Press **E**: light and color
   (Exposure, Contrast, Highlights, Shadows, Whites, Blacks, Temperature,
-  Tint, Vibrance, Saturation), **Auto Light** and **Auto Colour**, and a
+  Tint, Vibrance, Saturation), **Auto Light** and **Auto Color**, and a
   histogram with handles for the black point, midtones and white point.
-- **Detail:** Sharpen, Noise Reduction and Colour Noise.
+- **Detail:** Sharpen, Noise Reduction and Color Noise.
 - **Crop** keeps the whole photo visible: drag the frame, pick a ratio
   (or Custom), straighten up to 45°, rotate and flip. Enter applies, Esc
   cancels.

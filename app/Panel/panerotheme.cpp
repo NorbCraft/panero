@@ -5,6 +5,7 @@
 */
 
 #include "panerotheme.h"
+#include "../defaults.h"
 
 #include "../krglobal.h"
 
@@ -184,7 +185,16 @@ bool alternatingRows()
 
 bool markIndicator()
 {
-    return group().readEntry("Mark Indicator", false); // Panero: red marks, no badge
+    // Panero: red marks only; the check badge is an option (D-047, after D-045 B20);
+    // never with a classic click (D-046)
+    return group().readEntry("Mark Indicator", false) && !classicSelection();
+}
+
+bool classicSelection()
+{
+    // 5 = Panero commander, 2 = Total Commander: marks; every other mode selects with a click
+    const QString mode = KConfigGroup(KSharedConfig::openConfig(), "Look&Feel").readEntry("Mouse Selection", QString::number(_MouseSelection));
+    return mode != QLatin1String("5") && mode != QLatin1String("2");
 }
 
 int configuredRowHeight()

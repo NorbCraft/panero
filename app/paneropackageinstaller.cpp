@@ -93,7 +93,7 @@ PaneroPackageInstaller::Result PaneroPackageInstaller::exec(QString *error)
         return Result::NoInstaller;
     }
 
-    QProgressDialog progress(i18n("Looking up %1...", m_displayName), i18n("Cancel"), 0, 0, m_parent);
+    QProgressDialog progress(i18n("Looking up %1…", m_displayName), i18n("Cancel"), 0, 0, m_parent);
     progress.setWindowTitle(i18n("Install %1", m_displayName));
     progress.setWindowModality(Qt::WindowModal);
     progress.setMinimumDuration(0);

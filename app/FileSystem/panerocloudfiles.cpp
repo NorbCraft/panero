@@ -749,36 +749,56 @@ void decorate(QPixmap &icon, State state)
 {
     if (state == State::NotCloud || icon.isNull())
         return;
+    // Panero (D-045): the states as Windows' File Explorer shows them, each on a small white
+    // disc so it stays readable on photos (thumbnails) and in both themes: a blue cloud
+    // (online only), a green check ring (available on this device), a solid green check
+    // (always kept). Bottom left, about a third of an icon and a quarter of a thumbnail.
     const qreal dpr = icon.devicePixelRatio();
     const qreal w = icon.width() / dpr;
-    const qreal d = qMax<qreal>(7.0, w * 0.45);
-    const QRectF r(0.5, w - d - 0.5, d, d);
+    const qreal h = icon.height() / dpr;
+    const qreal side = qMin(w, h);
+    const qreal d = side >= 48 ? qMax<qreal>(16.0, side * 0.26) : qMax<qreal>(9.0, side * 0.5);
+    const QRectF r(0.5, h - d - 0.5, d, d);
     QPainter p(&icon);
     p.setRenderHint(QPainter::Antialiasing);
-    const QColor green(0x2e, 0x9e, 0x4f);
-    const QColor blue(0x3a, 0x7b, 0xd5);
+    const QColor green(0x1f, 0x8f, 0x45);
+    const QColor blue(0x1d, 0x6f, 0xd8);
+    const qreal stroke = qMax<qreal>(1.0, d / 9.0);
+
+    // the disc, with a faint edge so it also shows on white
+    p.setPen(QPen(QColor(0, 0, 0, 60), qMax<qreal>(0.8, d / 16.0)));
+    p.setBrush(state == State::Pinned ? QBrush(green) : QBrush(Qt::white));
+    p.drawEllipse(r.adjusted(0.5, 0.5, -0.5, -0.5));
+
     if (state == State::OnlineOnly) {
-        // a small cloud
+        // Lucide's cloud (24 px grid: x 2..22, y 5..19), scaled into the disc
+        const qreal cw = d * 0.66;
+        const qreal k = cw / 20.0;
+        const qreal ox = r.center().x() - cw / 2.0 - 2.0 * k;
+        const qreal oy = r.center().y() - 14.0 * k / 2.0 - 5.0 * k + k * 0.3;
+        auto pt = [&](qreal x, qreal y) { return QPointF(ox + x * k, oy + y * k); };
         QPainterPath cloud;
-        const qreal x = r.left(), y = r.top() + d * 0.2, cw = d, ch = d * 0.62;
-        cloud.addEllipse(QRectF(x + cw * 0.05, y + ch * 0.35, cw * 0.42, ch * 0.62));
-        cloud.addEllipse(QRectF(x + cw * 0.25, y, cw * 0.5, ch * 0.75));
-        cloud.addEllipse(QRectF(x + cw * 0.53, y + ch * 0.3, cw * 0.42, ch * 0.66));
-        cloud.addRect(QRectF(x + cw * 0.25, y + ch * 0.6, cw * 0.5, ch * 0.37));
-        p.setPen(QPen(blue, qMax<qreal>(1.0, d / 9.0)));
-        p.setBrush(Qt::white);
-        p.drawPath(cloud.simplified());
+        cloud.moveTo(pt(9, 19));
+        cloud.arcTo(QRectF(pt(2, 5), pt(16, 19)), 270.0, -253.4);
+        cloud.lineTo(pt(17.5, 10));
+        cloud.arcTo(QRectF(pt(13, 10), pt(22, 19)), 90.0, -180.0);
+        cloud.closeSubpath();
+        p.setPen(QPen(blue, stroke, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(cloud);
         return;
     }
-    const bool pinned = state == State::Pinned;
-    p.setPen(QPen(green, qMax<qreal>(1.0, d / 8.0)));
-    p.setBrush(pinned ? QBrush(green) : QBrush(Qt::white));
-    p.drawEllipse(r.adjusted(0.5, 0.5, -0.5, -0.5));
+    if (state == State::Available) {
+        p.setPen(QPen(green, stroke));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(r.adjusted(d * 0.14, d * 0.14, -d * 0.14, -d * 0.14));
+    }
     QPainterPath check;
-    check.moveTo(r.left() + d * 0.27, r.top() + d * 0.52);
-    check.lineTo(r.left() + d * 0.44, r.top() + d * 0.69);
-    check.lineTo(r.left() + d * 0.74, r.top() + d * 0.35);
-    p.setPen(QPen(pinned ? Qt::white : green, qMax<qreal>(1.2, d / 7.0), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    check.moveTo(r.left() + d * 0.31, r.top() + d * 0.52);
+    check.lineTo(r.left() + d * 0.45, r.top() + d * 0.66);
+    check.lineTo(r.left() + d * 0.70, r.top() + d * 0.38);
+    p.setPen(QPen(state == State::Pinned ? Qt::white : green, qMax<qreal>(1.2, d / 8.0), Qt::SolidLine, Qt::RoundCap,
+                  Qt::RoundJoin));
     p.setBrush(Qt::NoBrush);
     p.drawPath(check);
 }

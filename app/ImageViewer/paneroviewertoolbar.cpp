@@ -15,6 +15,7 @@
 #include <QDialogButtonBox>
 #include <QLabel>
 #include <QListWidget>
+#include <QActionGroup>
 #include <QMenu>
 #include <QPushButton>
 #include <QToolButton>
@@ -194,11 +195,13 @@ void PaneroViewerToolbar::showOptions(const QPoint &point)
 {
     QMenu menu(this);
     auto *sizes = menu.addMenu(i18n("Icon Size"));
+    auto *sizeGroup = new QActionGroup(sizes); // radio bullets, as in Panero's other menus (D-046)
     const QStringList sizeNames{i18n("Small (16 px)"), i18n("Medium (20 px)"), i18n("Large (24 px)")};
     for (int i = 0; i < iconSizes.size(); ++i) {
         const int size = iconSizes.at(i);
         auto *action = sizes->addAction(sizeNames.at(i));
         action->setCheckable(true);
+        sizeGroup->addAction(action);
         action->setChecked(iconSize().width() == size);
         connect(action, &QAction::triggered, this, [this, size]() {
             setIconSize(QSize(size, size));
@@ -208,11 +211,13 @@ void PaneroViewerToolbar::showOptions(const QPoint &point)
         });
     }
     auto *labels = menu.addMenu(i18n("Text Position"));
+    auto *labelGroup = new QActionGroup(labels);
     const QStringList labelNames{i18n("Icons Only"), i18n("Text Only"), i18n("Text Beside Icons"), i18n("Text Under Icons")};
     for (int i = 0; i < buttonStyles.size(); ++i) {
         const auto style = buttonStyles.at(i);
         auto *action = labels->addAction(labelNames.at(i));
         action->setCheckable(true);
+        labelGroup->addAction(action);
         action->setChecked(toolButtonStyle() == style);
         connect(action, &QAction::triggered, this, [this, style]() {
             setToolButtonStyle(style);

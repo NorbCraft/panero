@@ -14,6 +14,7 @@
 #include <QVector>
 #include <QWidgetAction>
 
+
 class KJob;
 class KrJob;
 class QLabel;
@@ -39,6 +40,10 @@ public:
 
     /// "Copying 3 items to Documents", "Moving report.pdf to Archive", "Deleting 2 items"
     static QString summary(KrJob *job);
+    /// The Activity's title of a job, with folder names as people say it: "Copying 3 items
+    /// from Downloads to Documents" (summary() when the items come from several folders);
+    /// @p paths gets the whole folders for the tooltip ("From: …", "To: …").
+    static QString activityTitle(KrJob *job, QString *paths);
     /// "1:05" / "1:02:03"
     static QString formatDuration(qint64 seconds);
     /// Desktop notice (KNotification on Linux, a tray message on Windows)
@@ -85,27 +90,36 @@ private:
 };
 
 /**
- * The jobs button on the main toolbar (D-022): shown while file operations run; its icon
- * has a ring with the overall progress; its menu lists the jobs (click: the job's window).
+ * The Activity button on the main toolbar (D-022, D-048): its icon has a ring with the
+ * overall progress of the file operations; a click opens the Activity flyout.
  */
 class PaneroJobsAction : public QWidgetAction
 {
     Q_OBJECT
 public:
-    PaneroJobsAction(QMenu *menu, QObject *parent);
+    explicit PaneroJobsAction(QObject *parent);
+    /// Opens the Activity flyout under the button (nothing when it is open).
     void popup();
+    /// The same for a copy or move that started: the flyout closes by itself when done.
+    void popupForNewJob();
     /// overall progress 0..100 and number of jobs
     void setProgress(int percent, int jobs);
-    /// the icon: a theme icon in the middle, a progress ring around it
-    static QIcon ringIcon(int percent, int jobs);
+    /// the icon: a theme icon in the middle, a progress ring around it (file jobs), a
+    /// turning quarter for cloud transfers only, a red dot when something needs attention
+    static QIcon ringIcon(int percent, int jobs, int cloud = 0, bool attention = false);
 
 protected:
     QWidget *createWidget(QWidget *parent) override;
 
 private:
-    QMenu *m_menu;
+    void showFlyout(bool forNewJob);
+    void updateLook();
+
     int m_percent = -1;
     int m_jobs = -1;
+    int m_cloud = 0;          ///< cloud uploads and downloads running (PaneroActivity)
+    bool m_attention = false; ///< a cloud drive reports a problem
+    QString m_attentionText;
 };
 
 #endif // PANEROJOBWINDOW_H

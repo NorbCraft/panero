@@ -56,7 +56,7 @@ public:
      */
     static QUrl getFile(const QString &text, const QUrl &url, const QUrl &cwd);
     static QUrl getDir(const QString &text, const QUrl &url, const QUrl &cwd);
-    static ChooseResult getCopyDir(const QString &text, const QUrl &url, const QUrl &cwd);
+    static ChooseResult getCopyDir(const QString &text, const QUrl &url, const QUrl &cwd, bool move = false);
 
 
   private:
@@ -68,7 +68,7 @@ class KUrlRequesterDlgForCopy : public QDialog
     Q_OBJECT
 public:
     KUrlRequesterDlgForCopy(const QUrl& url, const QString& text, QWidget *parent,
-                            bool modal = true);
+                            bool modal = true, bool move = false);
 
     QUrl selectedURL() const;
     bool isQueued() { return queueStart; }

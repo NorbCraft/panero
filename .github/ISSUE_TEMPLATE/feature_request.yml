@@ -1,0 +1,20 @@
+name: Idea or wish
+description: Something Panero should do, or do differently
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe the task or the situation, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: In Panero or in another file manager (Total Commander, Files, Explorer, Dolphin …).
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else

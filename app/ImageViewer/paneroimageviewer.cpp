@@ -5,6 +5,7 @@
 */
 
 #include "paneroimageviewer.h"
+#include "../FileSystem/paneroslowpaths.h"
 #include "paneroimagecanvas.h"
 #include "paneroimageinfo.h"
 #include "paneroeditorpanel.h"
@@ -311,8 +312,15 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
         }
     });
     connect(m_load, &QToolButton::clicked, this, &PaneroImageViewer::loadRemotePhoto);
-    connect(&m_decoder, &PaneroImageDecoder::frameReady, this, [this](const QString &, const PaneroImageFrame &frame) {
+    connect(&m_decoder, &PaneroImageDecoder::frameReady, this, [this](const QString &path, const PaneroImageFrame &frame) {
+        // cloud and network photos: the strip never reads them itself (D-046)
+        if (frame.status == PaneroImageFrame::Status::Ready && PaneroSlowPaths::isSlowPath(path))
+            m_strip->offerThumbnail(path, frame.image);
         display(frame);
+    });
+    connect(&m_decoder, &PaneroImageDecoder::neighbourReady, this, [this](const QString &path, const PaneroImageFrame &frame) {
+        if (PaneroSlowPaths::isSlowPath(path))
+            m_strip->offerThumbnail(path, frame.image); // the photo fetched ahead (D-047)
     });
     connect(&m_rotateWatcher, &QFutureWatcher<PaneroImageRotate::Result>::finished, this, &PaneroImageViewer::finishRotation);
     connect(new QShortcut(QKeySequence(Qt::Key_Space), this), &QShortcut::activated, this, [this]() { browse(1, true); });
@@ -405,6 +413,11 @@ void PaneroImageViewer::setUndoAction(QAction *undo)
 
 void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
 {
+    // Panero (D-045): photos in cloud and network folders load when they are shown, as in
+    // Windows: opening the viewer on a photo, or moving to the next one, is the user's
+    // request to read it (the drive keeps or frees the copy as its setting says). The next
+    // photo is fetched ahead. Panels, thumbnails and Quick View still never read them.
+    allowSlowRead = true;
     ++m_photoRevision;
     ++m_previewRevision;
     m_baseImage = QImage();
@@ -674,6 +687,10 @@ void PaneroImageViewer::updateInfo()
 
 void PaneroImageViewer::finishDelete(const QString &path, bool removed)
 {
+    if (removed) {
+        const int row = m_session->paths().indexOf(path);
+        m_trashed.append({path, row > 0 ? m_session->paths().at(row - 1) : QString()});
+    }
     switch (m_session->finishDelete(path, removed)) {
     case PaneroViewerSession::DeleteOutcome::Ignored:
         return;
@@ -696,6 +713,31 @@ void PaneroImageViewer::finishDelete(const QString &path, bool removed)
         updateStatus();
         return;
     }
+}
+
+void PaneroImageViewer::restoreTrashed()
+{
+    // a closed viewer stays closed; its photos are back in the panel anyway
+    if (!isVisible()) {
+        m_trashed.clear();
+        return;
+    }
+    int shown = -1;
+    for (int i = m_trashed.size() - 1; i >= 0; --i) {
+        const QString path = m_trashed.at(i).first;
+        if (!QFileInfo::exists(path)) // still in the Trash (only local photos are trashed)
+            continue;
+        const QString before = m_trashed.at(i).second;
+        const int beforeRow = before.isEmpty() ? -1 : m_session->paths().indexOf(before);
+        shown = m_session->insertAt(beforeRow + 1, path);
+        m_trashed.removeAt(i);
+    }
+    if (shown < 0)
+        return;
+    m_strip->setPhotos(m_session->paths());
+    m_strip->setMarks(m_session->marks());
+    openPhoto(shown);
+    m_notice->showMessage(i18n("Restored %1", QFileInfo(m_session->pathAt(shown)).fileName()));
 }
 
 void PaneroImageViewer::loadRemotePhoto()

@@ -110,7 +110,7 @@ PaneroShortcutsDialog::PaneroShortcutsDialog(KXmlGuiWindow *window)
     layout->addWidget(m_count);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    QPushButton *change = buttons->addButton(i18n("C&hange Shortcuts..."), QDialogButtonBox::ActionRole);
+    QPushButton *change = buttons->addButton(i18n("C&hange Shortcuts…"), QDialogButtonBox::ActionRole);
     change->setObjectName(QStringLiteral("PaneroShortcutsChange"));
     change->setIcon(QIcon::fromTheme(QStringLiteral("configure-shortcuts")));
     change->setAutoDefault(false);

@@ -57,6 +57,8 @@ PaneroViewerController::PaneroViewerController(const QStringList &paths, int sta
     // The window deletes itself when closed and takes the controller with it.
     setParent(m_window);
     connect(m_window, &PaneroImageViewer::deleteRequested, this, &PaneroViewerController::deletePhoto);
+    // Panero (D-046): Undo of a trash brings the photo back into the viewer
+    connect(PaneroUndo::self(), &PaneroUndo::undone, m_window, &PaneroImageViewer::restoreTrashed);
     // Panero's one Undo (Ctrl+Z), from the panel and from Open With alike;
     // a photo turned in the viewer is one of its steps.
     auto *undo = PaneroUndo::self();
@@ -117,7 +119,7 @@ void PaneroViewerController::deletePhoto(const QString &path)
     const bool trash = !PaneroSlowPaths::isSlowPath(path);
     // The confirmation runs a nested event loop; the window may close meanwhile.
     const QPointer<PaneroViewerController> alive(this);
-    const bool confirmed = ListPanelFunc::confirmImageDeletion(m_window, target.fileName(), trash);
+    const bool confirmed = ListPanelFunc::confirmImageDeletion(m_window, path, trash);
     if (!alive)
         return;
     if (!confirmed) {

@@ -74,7 +74,12 @@ QString keyPrefix(bool dark);
 QColor readColor(const QString &value);
 
 bool alternatingRows();
+/// The check badge on marked files: on by default, only in the commander ways of working
+/// (D-046: with "click selects" the selection looks as in other apps)
 bool markIndicator();
+/// True when a click selects (Classic and the other non-commander mouse modes): selected
+/// rows use the blue selection colour instead of red marks (D-046 W2).
+bool classicSelection();
 
 /// Row height setting in logical pixels (0 = automatic from font/icon size).
 int configuredRowHeight();

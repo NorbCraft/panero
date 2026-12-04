@@ -1058,12 +1058,9 @@ void ListPanel::startDragging(const QStringList& names, const QPixmap& px)
     QList<QUrl> urls = func->files()->getUrls(names);
 
     auto *drag = new QDrag(this);
-    auto *mimeData = new QMimeData;
     drag->setPixmap(px);
-    mimeData->setUrls(urls);
-    // sandboxed apps (Flatpak Firefox ...) get the files through the portal
-    PaneroPortalDrag::addFiles(mimeData, urls);
-    drag->setMimeData(mimeData);
+    // sandboxed apps (Flatpak Thunderbird, Firefox ...) get the files through the portal
+    drag->setMimeData(PaneroPortalDrag::createMimeData(urls));
 
     drag->exec(Qt::MoveAction | Qt::CopyAction | Qt::LinkAction);
 }

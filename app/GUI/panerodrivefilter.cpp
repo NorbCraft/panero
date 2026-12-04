@@ -6,6 +6,7 @@
 
 #include "panerodrivefilter.h"
 
+#include <QHash>
 #include <QStringList>
 
 #include <KLocalizedString>
@@ -62,7 +63,10 @@ Kind classify(const QString &mountPoint, const QString &fsType, const QString &d
         QStringLiteral("/run/docker"),    QStringLiteral("/run/containerd"),   QStringLiteral("/run/snapd"),
         QStringLiteral("/run/credentials"), QStringLiteral("/run/lock"),       QStringLiteral("/run/user"),
         QStringLiteral("/proc"),          QStringLiteral("/sys"),              QStringLiteral("/dev"),
-        QStringLiteral("/boot"),          QStringLiteral("/efi"),              QStringLiteral("/recovery")};
+        QStringLiteral("/boot"),          QStringLiteral("/efi"),              QStringLiteral("/recovery"),
+        // containers (toolbox, distrobox, Docker) bind-mount single files such as
+        // /etc/hosts and caches: never a drive
+        QStringLiteral("/etc"),           QStringLiteral("/var/cache")};
     for (const QString &f : systemFolders) {
         if (under(mountPoint, f))
             return Kind::Hidden;
@@ -93,5 +97,56 @@ QString networkLabel(const QString &mountPoint, const QString &fsType, const QSt
         return i18nc("network drive button: %1 share, %2 server", "%1 on %2", share, server);
     const QString name = mountPoint.section(QLatin1Char('/'), -1, -1, QString::SectionSkipEmpty);
     return name.isEmpty() ? mountPoint : name;
+}
+
+QList<GioPhone> parseGioPhones(const QString &output)
+{
+    // "Volume(0): V2515" … "unix-device: '/dev/bus/usb/003/055'" … "activation_root=mtp://vivo_V2515_10AG…/"
+    // (gvfs keeps udev's model code also once it has opened the phone)
+    QList<GioPhone> found;
+    QString volume, device;
+    const QStringList lines = output.split(QLatin1Char('\n'));
+    for (const QString &raw : lines) {
+        const QString line = raw.trimmed();
+        // volumes of a drive are listed indented below it, mounts below their volume
+        if (line.startsWith(QLatin1String("Volume("))) {
+            volume = line.section(QStringLiteral(": "), 1);
+            device.clear();
+        } else if (line.startsWith(QLatin1String("Drive("))) {
+            volume.clear();
+            device.clear();
+        } else if (line.startsWith(QLatin1String("Mount("))) {
+            volume.clear();
+        } else if (!volume.isEmpty() && line.startsWith(QLatin1String("unix-device: '"))) {
+            device = line.mid(int(qstrlen("unix-device: '"))).chopped(1);
+        } else if (!volume.isEmpty() && line.startsWith(QLatin1String("activation_root="))) {
+            const QString uri = line.mid(int(qstrlen("activation_root=")));
+            if (uri.startsWith(QLatin1String("mtp://")) || uri.startsWith(QLatin1String("afc://")))
+                found << GioPhone{volume, uri, device};
+        }
+    }
+    return found;
+}
+
+QString gvfsFolderName(const QString &uri)
+{
+    const int scheme = uri.indexOf(QLatin1String("://"));
+    if (scheme <= 0)
+        return QString();
+    const QString host = uri.mid(scheme + 3).section(QLatin1Char('/'), 0, 0);
+    return host.isEmpty() ? QString() : uri.left(scheme) + QStringLiteral(":host=") + host;
+}
+
+QString findGvfsFolder(const QString &name, const QStringList &entries)
+{
+    if (name.isEmpty())
+        return QString();
+    if (entries.contains(name))
+        return name;
+    for (const QString &entry : entries) {
+        if (entry.compare(name, Qt::CaseInsensitive) == 0)
+            return entry;
+    }
+    return QString();
 }
 }

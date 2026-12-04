@@ -20,8 +20,10 @@ If you are an agent (or a human) picking this work up, read in this order:
    `dev/archive/LOG-history.md`.
 7. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
 
-Current work: 0.3.0 (the image viewer redesign and editor, Phase 21) is
-released (D-044). Next is the owner's review with small fixes as 0.3.1.
+Current work: the first public beta 0.4.0 (Phase 22, D-045, D-050) is
+released from `main` (tag `v0.4.0`). Next: the owner's beta feedback and
+tests on other distributions (Stage E), then 0.4.x fixes; see
+`dev/PLAN.md`. Writing and design rules: `dev/STYLE.md`.
 Later work: `dev/IMPROVEMENTS.md`.
 Machine baseline and GitHub access:
 `dev/ENVIRONMENT.md`. Historical material (the original brief, completed

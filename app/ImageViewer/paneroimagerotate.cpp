@@ -239,7 +239,7 @@ QString reencode(const PaneroImageSave::Source &source, const QByteArray &format
     if (profile.isValid() && written.colorSpace() != profile) {
         written = QImage();
         if (!PaneroImageMetadata::writeProfile(staged.fileName(), profile.iccProfile()))
-            return i18n("The photo's colour profile could not be kept.");
+            return i18n("The photo's color profile could not be kept.");
         written = readBack();
     }
     if (!samePixels(written, turned))

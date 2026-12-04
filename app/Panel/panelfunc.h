@@ -12,6 +12,7 @@
 
 // QtCore
 #include <QObject>
+#include <QSet>
 #include <QTimer>
 #include <QUrl>
 // QtGui
@@ -126,8 +127,10 @@ public:
 
     /** Ask user for confirmation before deleting files. Returns only confirmed files.*/
     static QList<QUrl> confirmDeletion(const QList<QUrl> &urls, bool moveToTrash,
-                                       bool virtualFS, bool showPath);
-    static bool confirmImageDeletion(QWidget *parent, const QString &name, bool moveToTrash);
+                                       bool virtualFS, bool showPath, bool trashUnavailable = false,
+                                       const QSet<QString> &folders = {});
+    /// The viewer's question for one photo at @p path (always asked on cloud drives, D-048).
+    static bool confirmImageDeletion(QWidget *parent, const QString &path, bool moveToTrash);
 
 protected slots:
     // Load the current url from history and refresh filesystem and panel to it

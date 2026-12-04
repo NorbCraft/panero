@@ -12,7 +12,9 @@
 #  3. one-panel mode: Ctrl+Alt+O hides the second panel, Quick View shows beside
 #     the files, F5 asks for a folder and copies there, the mode is remembered
 #  4. the Sort button in the thumbnail view sorts by size, descending
-#  5. Delete then Enter moves an image to the isolated Trash in both file views
+#  5. Delete moves an image to the isolated Trash in both file views without a
+#     question (D-045 B15); Shift+Delete asks "Delete Permanently" and Esc keeps it;
+#     non-empty folders: one more question with Skip and Delete All (D-048 D3)
 # Uses PANERO_UI_TRACE (the app prints what it shows) and screenshots
 # (build/panel-shots, light and dark). Uses the staged build (build/stage).
 #
@@ -91,30 +93,43 @@ entries() { lastline "menu $1" | sed 's/^.*ui: menu [a-z]*: //' | tr '|' '\n'; }
 has() { entries "$1" | grep -qx -- "$2"; }
 hasnt() { ! lastline "menu $1" | tr '|' '\n' | grep -q -- "$2"; }
 trash_with_enter() {
-  local view="$1" name="zz trash $1.jpg" warning
+  # Panero (D-045 B15): moving to the Trash asks nothing; Ctrl+Z brings the file back
+  local view="$1" name="zz trash $1.jpg" warning=""
   cp "$DATA/L/photo.jpg" "$DATA/L/$name" || return 1
   k ctrl+r
   k End
   xdotool key Delete
-  for _ in $(seq 1 20); do
-    warning=$(xdotool search --onlyvisible --name '^Warning$' | head -1)
-    [ -n "$warning" ] && break
-    sleep 0.2
-  done
-  [ -n "$warning" ] || return 1
-  "$ROOT/dev/scripts/xfocus-top.sh" Warning
-  shot "trash-confirm-$view"
-  k Return
   local trashed="$XDG_DATA_HOME/Trash/files/$name"
   for _ in $(seq 1 20); do
+    warning=$(xdotool search --onlyvisible --name '^(Warning|Move to Trash)' 2>/dev/null | head -1)
+    [ -n "$warning" ] && return 1
     if [ ! -e "$DATA/L/$name" ] && cmp -s "$DATA/L/photo.jpg" "$trashed"; then
-      "$ROOT/dev/scripts/xfocus-top.sh"
       shot "trash-after-$view"
       return 0
     fi
     sleep 0.2
   done
   return 1
+}
+permanent_delete_asks() {
+  # Shift+Delete names the permanent deletion; Esc (Cancel is the default) keeps the file
+  local name="zz keep.jpg" dialog=""
+  cp "$DATA/L/photo.jpg" "$DATA/L/$name" || return 1
+  k ctrl+r
+  k End
+  xdotool key shift+Delete
+  for _ in $(seq 1 20); do
+    dialog=$(xdotool search --onlyvisible --name '^Delete Permanently' 2>/dev/null | head -1)
+    [ -n "$dialog" ] && break
+    sleep 0.2
+  done
+  [ -n "$dialog" ] || return 1
+  "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"
+  shot "delete-permanently"
+  k Escape
+  sleep 0.5
+  "$ROOT/dev/scripts/xfocus-top.sh"
+  test -e "$DATA/L/$name" && rm -f "$DATA/L/$name" && k ctrl+r
 }
 
 run_theme() { # light|dark, full checks?
@@ -144,11 +159,11 @@ run_theme() { # light|dark, full checks?
     check "file menu: Copy to Other Panel" has file "Copy to Other Panel"
     check "file menu: Move to Other Panel" has file "Move to Other Panel"
     check "file menu: Rename" has file "Rename"
-    check "file menu: Compress..." has file "Compress..."
+    check "file menu: Compress…" has file "Compress…"
     check "file menu: Move to Trash" has file "Move to Trash"
     check "file menu: Copy Path" has file "Copy Path"
     check "file menu: Open Terminal Here" has file "Open Terminal Here"
-    check "file menu: Properties..." has file "Properties..."
+    check "file menu: Properties…" has file "Properties…"
     check "file menu: no Extract Here for a text file" hasnt file "Extract Here"
     menu Home Down Down Down; k Escape
     check "archive menu: Extract Here" has file "Extract Here"
@@ -166,9 +181,9 @@ run_theme() { # light|dark, full checks?
   shot "$theme-03-menu-background"; k Escape
   if [ "$full" = yes ]; then
     lastline "menu background" >> "$LOG"
-    check "background menu: New Folder..." has background "New Folder..."
-    check "background menu: New Text File..." has background "New Text File..."
-    check "background menu: Paste" has background "Paste from Clipboard"
+    check "background menu: New Folder…" has background "New Folder…"
+    check "background menu: New Text File…" has background "New Text File…"
+    check "background menu: Paste" has background "Paste"
     check "background menu: Show Hidden Files" bash -c "grep 'ui: menu background' '$RUNLOG' | tail -1 | grep -Eq 'Show Hidden Files \((on|off)\)'"
     check "background menu: Sort By submenu" bash -c "grep 'ui: menu background' '$RUNLOG' | tail -1 | grep -q 'Sort By >\[Name (on),Extension (off),Size (off),Modified (off),Date Taken (off),Type (off),---,Ascending (on),Descending (off),---,Folders First (on)\]'"
   fi
@@ -178,11 +193,12 @@ run_theme() { # light|dark, full checks?
   # ---- Sort button in the thumbnail view
   if [ "$full" = yes ]; then
     xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
-    check "Details: Delete then Enter moves the image to Trash" trash_with_enter Details
+    check "Details: Delete moves the image to Trash without a question" trash_with_enter Details
+    check "Details: Shift+Delete asks Delete Permanently, Esc keeps the file" permanent_delete_asks
   fi
   k alt+shift+t; sleep 2
   if [ "$full" = yes ]; then
-    check "Thumbnails: Delete then Enter moves the image to Trash" trash_with_enter Thumbnails
+    check "Thumbnails: Delete moves the image to Trash without a question" trash_with_enter Thumbnails
   fi
   local pos; pos=$(lastline "sort-button left" | awk '{print $4, $5}')
   echo "sort button: $pos" >> "$LOG"
@@ -219,6 +235,26 @@ run_theme() { # light|dark, full checks?
     check "Shift+Del deletes after asking" test ! -e "$DATA/L/zz delete me.txt"
     check "Shift+Del does not use the Trash" bash -c "! ls '$DEVHOME/data/Trash/files' 2>/dev/null | grep -q 'zz delete me'"
     xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
+
+    # ---- non-empty folders: one more question in the same look (D-048 D3); Skip keeps the folder
+    mkdir -p "$DATA/L/aaa full/inner"; printf 'x\n' > "$DATA/L/aaa full/inner/x.txt"; printf 'y\n' > "$DATA/L/zzz plain.txt"
+    k ctrl+r; sleep 1
+    k Home; k Down; k Insert; k End; k Insert   # marks "aaa full" and "zzz plain.txt"
+    xdotool key shift+Delete; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"; sleep 0.3
+    k alt+d; sleep 1.5
+    check "non-empty folder: a second question" bash -c "[ -n \"\$(xdotool search --onlyvisible --name '^Delete Permanently' 2>/dev/null)\" ]"
+    check "the questions' titles are not cut off (dev.4)" bash -c "grep -q 'ui: delete question title fits' '$RUNLOG' && ! grep -q 'ui: delete question title cut' '$RUNLOG'"
+    "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"; sleep 0.3
+    shot "$theme-12b-non-empty-folder"
+    k alt+s; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh"
+    check "non-empty folder: Skip deletes the rest and keeps the folder" test -d "$DATA/L/aaa full/inner" -a ! -e "$DATA/L/zzz plain.txt"
+    xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
+    k Home; k Down
+    xdotool key shift+Delete; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"; sleep 0.3
+    k alt+d; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"; sleep 0.3
+    k alt+d; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh"
+    check "non-empty folder: Delete All deletes it" test ! -e "$DATA/L/aaa full"
+    xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
   fi
 
   # ---- one-panel mode
@@ -228,7 +264,7 @@ run_theme() { # light|dark, full checks?
   shot "$theme-07-one-panel"
   if [ "$full" = yes ]; then
     menu Home Down Down; k Escape
-    check "one panel: menu offers Copy to Folder..." has file "Copy to Folder..."
+    check "one panel: menu offers Copy to Folder…" has file "Copy to Folder…"
     k Tab; sleep 0.5
     check "one panel: Tab does not show the hidden panel" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=0'"
   fi
@@ -277,16 +313,60 @@ run_theme() { # light|dark, full checks?
 run_theme light yes
 run_theme dark no
 
+# ---- column widths follow the window in both panels (dev.5 owner note: the left panel's
+# columns stayed fixed). A tab saved by Krusader's rule (automatic widths off after a
+# column was dragged) starts filled again; a dragged column edge moves the width between
+# the two columns beside it, and the Name column still follows the window afterwards.
+make_data
+"$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
+kwriteconfig5 --file "$DEVHOME/config/panerorc" --group Startup --group "Left Tab Bar" --group Tabs --group Tab0 --group View --key AutoResizeColumns false
+columns() { # left|right: the newest "ui: columns" line of that panel (its view, found by
+  # the first lines' positions: the left panel's header is further left)
+  local first; first=$(grep -o 'ui: columns view=[0-9a-f]* x=[0-9-]*' "$RUNLOG" | sed 's/ui: columns view=//; s/ x=/ /' | sort -u -k2,2n)
+  local view; if [ "$1" = left ]; then view=$(echo "$first" | head -1 | cut -d' ' -f1); else view=$(echo "$first" | tail -1 | cut -d' ' -f1); fi
+  [ -n "$view" ] && grep "ui: columns view=$view " "$RUNLOG" | tail -1
+}
+field() { echo "$1" | grep -o " $2=[0-9-]*" | cut -d= -f2; }
+filled() { local c; c=$(columns "$1"); [ -n "$c" ] && [ "$(field "$c" sum)" = "$(field "$c" width)" ]; }
+num() { [[ "$1" =~ ^[0-9]+$ ]]; }
+start GNOME
+WIN=$(for w in $(xdotool search --onlyvisible --pid "$(pgrep -P "$APID" -x panero)" 2>/dev/null); do
+        eval "$(xdotool getwindowgeometry --shell "$w")"; echo "$((WIDTH * HEIGHT)) $w"; done | sort -n | tail -1 | cut -d' ' -f2)
+echo "columns: main window $WIN" >> "$LOG"
+xdotool windowsize "$WIN" 1300 800; sleep 2
+eval $("$ROOT/dev/scripts/xwin.sh")
+check "columns: both panels fill their width" bash -c "$(declare -f columns field filled); RUNLOG='$RUNLOG'; filled left && filled right"
+C=$(columns left); NAME0=$(field "$C" name); EXT0=$(field "$C" ext)
+EDGE_X=$(( $(field "$C" x) + NAME0 - 1 )); EDGE_Y=$(( $(field "$C" y) + 8 ))
+xdotool mousemove "$EDGE_X" "$EDGE_Y"; sleep 0.3; xdotool mousedown 1; sleep 0.2
+for step in 1 2 3 4; do xdotool mousemove $((EDGE_X + step * 10)) "$EDGE_Y"; sleep 0.1; done
+xdotool mouseup 1; sleep 1
+C=$(columns left)
+echo "columns after the drag: $C (before: name=$NAME0 ext=$EXT0)" >> "$LOG"
+check "columns: a dragged edge moves width from the next column" \
+  bash -c "$(declare -f num); num '$NAME0' && num '$(field "$C" name)' && [ $(field "$C" name)0 -gt ${NAME0}0 ] && [ $(field "$C" ext)0 -lt ${EXT0}0 ] && [ '$(field "$C" sum)' = '$(field "$C" width)' ]"
+NAME1=$(field "$C" name); RNAME1=$(field "$(columns right)" name)
+xdotool windowsize "$WIN" 1150 800; sleep 2
+shot "columns-narrow-window"
+C=$(columns left); R=$(columns right)
+echo "columns after the narrower window: left $C, right $R" >> "$LOG"
+check "columns: after a drag the left panel still follows the window" \
+  bash -c "$(declare -f num); num '$NAME1' && num '$(field "$C" name)' && [ $(field "$C" name)0 -lt ${NAME1}0 ] && [ '$(field "$C" sum)' = '$(field "$C" width)' ]"
+check "columns: the right panel follows the window too" \
+  bash -c "$(declare -f num); num '$RNAME1' && num '$(field "$R" name)' && [ $(field "$R" name)0 -lt ${RNAME1}0 ] && [ '$(field "$R" sum)' = '$(field "$R" width)' ]"
+stop
+check "columns: saved under the new key" grep -q '^Fit Columns=true' "$DEVHOME/config/panerorc"
+
 # ---- first-start assistant: the "One or two panels" page (new profile, light)
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
 rm -f "$DEVHOME/config/panerorc"
 : > "$RUNLOG"
 XDG_CURRENT_DESKTOP=GNOME dbus-run-session -- "$STAGE/usr/bin/panero" --left="$DATA/L" --right="$DATA/R" >>"$RUNLOG" 2>&1 & APID=$!
 sleep 6; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.5
-k alt+n; k alt+n; sleep 0.5
+# D-045: the welcome page; the first card (two panels) has the focus, Space chooses it
 shot "light-11-first-start-panels"
-k alt+n; k alt+n; k Return; sleep 5   # Start Panero (two panels chosen by default)
-check "first start: two panels by default" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=1'"
+k space; k Return; sleep 5   # Start Panero with two panels
+check "first start: the Two panels card gives two panels" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=1'"
 stop
 
 echo "RESULT: $PASS passed, $FAIL failed (log $LOG, screenshots $SHOTS)" | tee -a "$LOG"

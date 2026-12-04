@@ -58,22 +58,19 @@ trap 'stop; kill $XPID 2>/dev/null' EXIT
 start --left="$DEVHOME" --right="$DEVHOME"
 waitwin '^Welcome to Panero$' 40
 check "first start (empty profile) opens the first-start assistant" test -n "$(win '^Welcome to Panero$')"
-shot 01-assistant-look
-key Return                                   # look: defaults -> Next
-shot 02-assistant-drives
-key space                                    # drive buttons on (first control of the page)
-shot 03-assistant-drives-on
-key Return; shot 03b-assistant-panel-mode    # keep the default two panels
-key Return; shot 04-assistant-mouse
-key Return; shot 05-assistant-done
+shot 01-welcome
+# D-045 B08/B09: one page, nothing preselected; Start stays disabled until a card is chosen
+key Return
+check "Start Panero waits for a way of working" test -n "$(win '^Welcome to Panero$')"
+eval "$(xdotool getwindowgeometry --shell "$(win '^Welcome to Panero$')")"
+xdotool mousemove $((X + 390)) $((Y + 150)) click 1; sleep 0.6   # the middle card: two panels, commander
+shot 02-welcome-commander
 key Return                                   # Start Panero
 sleep 8; shot 06-first-main-window
 main_ready() { [ -n "$(mainwin)" ] && [ -z "$(win '^Welcome to Panero$')" ]; }
-check "the main window opens after the assistant" main_ready
-check "the assistant is remembered (First Start Assistant Shown)" test "$(rcvalue Panero 'First Start Assistant Shown')" = true
-check "the assistant wrote the mouse selection (Panero mode 5)" test "$(rcvalue 'Look&Feel' 'Mouse Selection')" = 5
-echo "      Show Drive Buttons after the assistant: $(rcvalue 'Panero Appearance' 'Show Drive Buttons')"
-check "the assistant's drive buttons choice is stored" test "$(rcvalue 'Panero Appearance' 'Show Drive Buttons')" = true
+check "the main window opens after the welcome page" main_ready
+check "the welcome page is remembered (First Start Assistant Shown)" test "$(rcvalue Panero 'First Start Assistant Shown')" = true
+check "the commander card stores the mouse selection (Panero mode 5)" test "$(rcvalue 'Look&Feel' 'Mouse Selection')" = 5
 stop
 
 # ---- 2. returning user: no assistant; bookmarks imported into Pinned -------------------
@@ -116,14 +113,14 @@ key Escape; key Escape
 
 # ---- 4. Ctrl+, opens Settings; Drives & Cloud: drive buttons off, Apply ----------------
 key ctrl+comma; sleep 2
-waitwin '^Panero Settings' 10
-SET=$(win '^Panero Settings')
-check "Ctrl+, opens the Settings window (Panero Settings)" test -n "$SET"
+waitwin '^Settings' 10
+SET=$(win '^Settings')
+check "Ctrl+, opens the Settings window" test -n "$SET"
 shot 20-settings-appearance
 if [ -n "$SET" ]; then
   xdotool windowfocus --sync "$SET" 2>/dev/null
   eval "$(xdotool getwindowgeometry --shell "$SET" | sed 's/^/S_/')"
-  # the page tree: Appearance, Panels, Mouse & Keys, Drives & Cloud, Advanced (~20 px rows from the top)
+  # the page tree: Appearance, Panels, Mouse & Keys, Drives & Cloud, Desktop Integration, Advanced (~20 px rows)
   xdotool mousemove $((S_X+60)) $((S_Y+28+1*20)) click 1; sleep 1; shot 20b-settings-panels
   xdotool mousemove $((S_X+60)) $((S_Y+28+2*20)) click 1; sleep 1; shot 20c-settings-mouse
   xdotool mousemove $((S_X+60)) $((S_Y+28+3*20)) click 1; sleep 1
@@ -132,21 +129,42 @@ if [ -n "$SET" ]; then
   xdotool mousemove $((S_X+340)) $((S_Y+102)) click 1; sleep 0.8   # "Show drive buttons above each panel"
   shot 22-settings-drives-changed
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23-settings-applied   # Apply
+  # drive buttons are on by default (D-046): the click switches them off
   check "Settings > Drives & Cloud: drive buttons switched off and applied" \
     test "$(rcvalue 'Panero Appearance' 'Show Drive Buttons')" = false
-  xdotool mousemove $((S_X+60)) $((S_Y+28+4*20)) click 1; sleep 1; shot 24-settings-advanced
-  xdotool mousemove $((S_X+70)) $((S_Y+28+7*20)) click 1; sleep 1; shot 25-settings-advanced-colors
+  # Desktop Integration (D-048 F1): Panero as the default file manager, on and off again
+  MIMEAPPS="$DEVHOME/config/mimeapps.list"
+  FM1="$DEVHOME/data/dbus-1/services/org.freedesktop.FileManager1.service"
+  printf '[Default Applications]\ntext/plain=org.gnome.TextEditor.desktop\n' > "$MIMEAPPS"
+  xdotool mousemove $((S_X+60)) $((S_Y+28+4*20)) click 1; sleep 1; shot 23b-settings-desktop
+  xdotool mousemove $((S_X+340)) $((S_Y+102)) click 1; sleep 0.8   # "Open folders from other applications in Panero"
+  xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23c-settings-desktop-on
+  check "Desktop Integration: Panero opens folders (mimeapps.list)" \
+    grep -qx 'inode/directory=io.github.norbcraft.panero.desktop' "$MIMEAPPS"
+  check "Desktop Integration: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
+  check "Desktop Integration: the activation file is written" bash -c "head -1 '$FM1' | grep -q '^# Written by Panero'"
+  check "Desktop Integration: the switch is stored" test "$(rcvalue 'Panero Integration' 'Default File Manager')" = true
+  xdotool mousemove $((S_X+340)) $((S_Y+102)) click 1; sleep 0.8
+  xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2
+  check "Desktop Integration off: the folder entries are removed again" bash -c "! grep -q 'inode/directory' '$MIMEAPPS'"
+  check "Desktop Integration off: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
+  check "Desktop Integration off: the activation file is removed" test ! -e "$FM1"
+  xdotool mousemove $((S_X+60)) $((S_Y+28+5*20)) click 1; sleep 1; shot 24-settings-advanced
+  xdotool mousemove $((S_X+70)) $((S_Y+28+8*20)) click 1; sleep 1; shot 25-settings-advanced-colors
   key Escape; sleep 1
 fi
-check "the Settings window closes" test -z "$(win '^Panero Settings')"
+check "the Settings window closes" test -z "$(win '^Settings')"
 
 # ---- 5. the gear: Quick Settings popup, "All Settings..." opens Settings at Appearance ----
-MAIN=$(mainwin); eval "$(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')"
+MAIN=$(mainwin)
+# the first start now opens the window at its default size (FS-1): keep it on the test screen
+xdotool windowsize "$MAIN" 1200 760 windowmove "$MAIN" 0 0; sleep 1
+eval "$(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')"
 xdotool windowfocus --sync "$MAIN" 2>/dev/null
 xdotool mousemove $((M_X+M_WIDTH-26)) $((M_Y+50)) click 1; sleep 1.5   # gear (menu bar shown: last button, 2nd row)
 shot 30-quick-settings
 key alt+a; sleep 2.5
-check "Quick Settings > All Settings... opens the Settings window" waitwin '^Panero Settings' 6
+check "Quick Settings > All Settings... opens the Settings window" waitwin '^Settings' 6
 shot 31-all-settings-appearance
 key Escape; sleep 1
 

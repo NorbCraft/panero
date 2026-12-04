@@ -142,6 +142,24 @@ private:
     QCheckBox *m_showCloud;
 };
 
+#ifndef Q_OS_WIN
+/// Linux: Panero as the default file manager (D-048 F1 step 1).
+class KgPaneroDesktop : public KgPaneroPage
+{
+    Q_OBJECT
+public:
+    explicit KgPaneroDesktop(bool first, QWidget *parent = nullptr);
+
+protected:
+    void load() override;
+    bool save() override;
+    void defaults() override;
+
+private:
+    QCheckBox *m_defaultFileManager;
+};
+#endif
+
 #ifdef Q_OS_WIN
 class KgPaneroWindows : public KgPaneroPage
 {

@@ -5,7 +5,18 @@ bottom section.
 
 ## Open
 
-None.
+- **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
+  https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
+  `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
+
+## Resolved (public beta readiness page, answered 2026-12-03, D-045)
+
+- **B01–B27, X1–X6:** answered on
+  https://claude.ai/artifact/5Ez5CVEfSAxRZG7FF9YnBw (db doc
+  `decisions/beta-readiness`); all recommendations except B13.
+- **Follow-up (chat):** status bar "total, then marked"; cloud photos in
+  the viewer like Windows, one ahead; phones with the drives and in a
+  sidebar section; look prototypes first, in the beta.
 
 ## Resolved (layout page, answered 2026-12-02, D-037)
 

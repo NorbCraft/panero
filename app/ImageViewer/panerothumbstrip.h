@@ -7,6 +7,7 @@
 #ifndef PANEROTHUMBSTRIP_H
 #define PANEROTHUMBSTRIP_H
 
+#include <QImage>
 #include <QListView>
 #include <QSet>
 
@@ -22,6 +23,8 @@ public:
     void refreshPhoto(const QString &path);
     void setCurrentPhoto(int row);
     void setMarks(const QSet<QString> &marks);
+    /// A decoded photo that has no thumbnail yet gives it one (D-046, cloud photos).
+    void offerThumbnail(const QString &path, const QImage &image);
 
 Q_SIGNALS:
     void photoChosen(int row);

@@ -111,8 +111,8 @@ QTabWidget *propertiesTabs(const QString &path, const Properties &properties)
         addField(form, i18n("Modified"), locale.toString(properties.modified, QLocale::ShortFormat));
     if (properties.created.isValid())
         addField(form, i18n("Created"), locale.toString(properties.created, QLocale::ShortFormat));
-    addField(form, i18n("Colour profile"), properties.profileName);
-    addField(form, i18n("Colour space"), properties.profileSpace);
+    addField(form, i18n("Color profile"), properties.profileName);
+    addField(form, i18n("Color space"), properties.profileSpace);
     auto *scroll = new QScrollArea;
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
@@ -129,7 +129,7 @@ QTabWidget *propertiesTabs(const QString &path, const Properties &properties)
         auto *icc = new QWidget;
         auto *profile = new QFormLayout(icc);
         addField(profile, i18n("Embedded profile"), properties.profileName.isEmpty() ? i18n("Present") : properties.profileName);
-        addField(profile, i18n("Colour space"), properties.profileSpace);
+        addField(profile, i18n("Color space"), properties.profileSpace);
         tabs->addTab(icc, QStringLiteral("ICC"));
     }
     return tabs;

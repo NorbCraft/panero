@@ -17,6 +17,7 @@
 #include <QCursor>
 #include <QClipboard>
 #include <QDrag>
+#include "../Panel/paneroportaldrag.h"
 #include <QCloseEvent>
 // QtWidgets
 #include <QApplication>
@@ -122,7 +123,7 @@ KrSearchDialog::KrSearchDialog(const QString& profile, QWidget* parent)
 {
     KConfigGroup group(krConfig, "Search");
 
-    setWindowTitle(i18n("Panero::Search"));
+    setWindowTitle(i18n("Search")); // Panero: the window adds "— Panero" (WD-5)
     setWindowIcon(Icon("system-search"));
 
     auto* searchBaseLayout = new QGridLayout(this);
@@ -139,7 +140,7 @@ KrSearchDialog::KrSearchDialog(const QString& profile, QWidget* parent)
     buttonsLayout->addWidget(profileManager);
 
     searchTextToClipboard = new QCheckBox(this);
-    searchTextToClipboard->setText(i18n("Query to clipboard"));
+    searchTextToClipboard->setText(i18n("Copy the search text when opening a result"));
     searchTextToClipboard->setToolTip(i18n("Place search text to clipboard when a found file is opened."));
     searchTextToClipboard->setCheckState(static_cast<Qt::CheckState>(group.readEntry("QueryToClipboard", 0)));
     connect(searchTextToClipboard, &QCheckBox::stateChanged, this, [=](int state) {
@@ -196,7 +197,7 @@ KrSearchDialog::KrSearchDialog(const QString& profile, QWidget* parent)
     connect(editAction, &QAction::triggered, this, &KrSearchDialog::editCurrent);
     addAction(editAction);
 
-    compareAction = new QAction(i18n("Compare by content"), this);
+    compareAction = new QAction(i18n("Compare by Content"), this);
     compareAction->setShortcut(Qt::Key_F10);
     connect(compareAction, &QAction::triggered, this, &KrSearchDialog::compareByContent);
     addAction(compareAction);
@@ -253,13 +254,13 @@ KrSearchDialog::KrSearchDialog(const QString& profile, QWidget* parent)
     resultLabelLayout->setSpacing(6);
     resultLabelLayout->setContentsMargins(0, 0, 0, 0);
 
-    searchingLabel = new KSqueezedTextLabel(i18n("Idle"), resultTab);
+    searchingLabel = new KSqueezedTextLabel(QString(), resultTab);
     resultLabelLayout->addWidget(searchingLabel);
 
     foundLabel = new QLabel("", resultTab);
     resultLabelLayout->addWidget(foundLabel);
 
-    mainFeedToListBoxBtn = new QPushButton(QIcon::fromTheme("list-add"), i18n("Feed to listbox"), this);
+    mainFeedToListBoxBtn = new QPushButton(QIcon::fromTheme("list-add"), i18n("Show in Panel"), this);
     mainFeedToListBoxBtn->setEnabled(false);
     resultLabelLayout->addWidget(mainFeedToListBoxBtn);
 
@@ -649,11 +650,8 @@ void KrSearchDialog::copyToClipBoard()
     if (urls.count() == 0)
         return;
 
-    auto *mimeData = new QMimeData;
-    mimeData->setImageData(FileListIcon("file").pixmap());
-    mimeData->setUrls(urls);
-
-    QApplication::clipboard()->setMimeData(mimeData, QClipboard::Clipboard);
+    // pasting into sandboxed apps too (the document portal, D-048)
+    QApplication::clipboard()->setMimeData(PaneroPortalDrag::createMimeData(urls), QClipboard::Clipboard);
 }
 
 void KrSearchDialog::tryPlaceSearchQueryToClipboard()

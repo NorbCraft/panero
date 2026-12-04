@@ -34,6 +34,8 @@
 #include <memory>
 
 #include <KCoreAddons/KAboutData>
+#include <KConfigCore/KConfig>
+#include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
 #include <KCrash/KCrash>
 #include <KI18n/KLocalizedString>
@@ -46,6 +48,7 @@
 #include "krservices.h"
 #include "krslots.h"
 #include "krusader.h"
+#include "JobMan/paneroactivitywindow.h"
 #include "icon.h"
 #include "krglobal.h"
 #include "krusaderversion.h"
@@ -53,6 +56,10 @@
 #include "panelmanager.h"
 #include "paneroimport.h"
 #include "paneroimageviewerservice.h"
+#ifndef Q_OS_WIN
+#include "panerodefaultfilemanager.h"
+#include "paneroappimage.h"
+#endif
 #include "panerotoolbar.h"
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE)
 #include "Cloud/panerocloud.h"
@@ -166,21 +173,29 @@ int main(int argc, char *argv[])
     const auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':'));
     const QString platform = qEnvironmentVariable("QT_QPA_PLATFORM");
     const bool waylandSession = !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY");
-    // Zorin's XWayland window manager draws its own system title bar. An
-    // explicit platform choice still takes precedence over this default.
-    if (platform.isEmpty() && waylandSession && !qEnvironmentVariableIsEmpty("DISPLAY")
-        && desktops.contains(QStringLiteral("zorin"), Qt::CaseInsensitive)) {
-        qputenv("QT_QPA_PLATFORM", "xcb");
-    } else if (qEnvironmentVariableIsEmpty("QT_WAYLAND_DECORATION")
-        && (platform.isEmpty() || platform.startsWith(QLatin1String("wayland")))
-        && waylandSession
-        && desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive)) {
+    bool platformSetByPanero = false; // removed again once Qt has chosen: programs Panero starts choose their own
+    // D-050: on GNOME desktops (Zorin included) Panero is a Wayland window when Qt's
+    // Wayland plugin and the GNOME title bar (QGnomePlatform) are installed. Drops into
+    // Wayland applications (the Flatpak Thunderbird and Firefox) and the task bar's
+    // raise-while-dragging work only from Wayland windows; Qt 5 alone would choose X11
+    // on GNOME. Without the plugins (the AppImage has no GNOME title bar) Panero stays
+    // an X11 window with the system's frame; QT_QPA_PLATFORM still decides when set.
+    if (waylandSession && desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive)
+        && (platform.isEmpty() || platform.startsWith(QLatin1String("wayland")))) {
+        bool gnomeTitleBar = false;
+        bool waylandPlugin = false;
         const auto paths = QCoreApplication::libraryPaths();
         for (const QString &path : paths) {
-            if (QFile::exists(path + QStringLiteral("/wayland-decoration-client/libqgnomeplatformdecoration.so"))) {
-                qputenv("QT_WAYLAND_DECORATION", "gnome");
-                break;
-            }
+            gnomeTitleBar = gnomeTitleBar || QFile::exists(path + QStringLiteral("/wayland-decoration-client/libqgnomeplatformdecoration.so"));
+            waylandPlugin = waylandPlugin || QFile::exists(path + QStringLiteral("/platforms/libqwayland-generic.so"))
+                || QFile::exists(path + QStringLiteral("/platforms/libqwayland-egl.so"));
+        }
+        // read by Qt for every window it creates, so it stays set
+        if (gnomeTitleBar && qEnvironmentVariableIsEmpty("QT_WAYLAND_DECORATION"))
+            qputenv("QT_WAYLAND_DECORATION", "gnome");
+        if (platform.isEmpty() && gnomeTitleBar && waylandPlugin) {
+            qputenv("QT_QPA_PLATFORM", "wayland;xcb"); // X11 if the Wayland connection fails
+            platformSetByPanero = true;
         }
     }
 #endif
@@ -219,8 +234,34 @@ int main(int argc, char *argv[])
     // Qt's xcb plugin takes DESKTOP_STARTUP_ID out of the environment when
     // the application starts; a viewer launch forwards it (H8).
     const QString launchToken = qEnvironmentVariable("XDG_ACTIVATION_TOKEN", qEnvironmentVariable("DESKTOP_STARTUP_ID"));
+
+    // Panero (D-045 B06): the beta's interface is English. Panero's own texts are not
+    // translated yet, so a translated desktop showed half the interface in English.
+    // Settings › Appearance › "Use the system language" brings the incomplete translations
+    // back. LANGUAGE is set only while Qt and KDE load their translations and restored
+    // before any program is started, so editors and terminals keep the user's language.
+    const bool hadLanguage = qEnvironmentVariableIsSet("LANGUAGE");
+    const QByteArray userLanguage = qgetenv("LANGUAGE");
+    const bool englishOnly = !KConfig(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                                          + QStringLiteral("/panerorc"),
+                                      KConfig::SimpleConfig)
+                                  .group("Panero Appearance")
+                                  .readEntry("Use System Language", false);
+    if (englishOnly)
+        qputenv("LANGUAGE", "en_US");
     QApplication app(argc, argv);
+#ifdef Q_OS_LINUX
+    if (platformSetByPanero)
+        qunsetenv("QT_QPA_PLATFORM");
+#endif
     KLocalizedString::setApplicationDomain("panero");
+    if (englishOnly) {
+        KLocalizedString::setLanguages({QStringLiteral("en_US")});
+        if (hadLanguage)
+            qputenv("LANGUAGE", userLanguage);
+        else
+            qunsetenv("LANGUAGE");
+    }
 
     // init icon theme
     qDebug() << "System icon theme:" << QIcon::themeName();
@@ -230,6 +271,9 @@ int main(int argc, char *argv[])
 
     // ABOUT data information
     QString versionName = QStringLiteral(VERSION);
+    // "0.4.0 Beta" during the public beta (a build setting: PANERO_RELEASE_LABEL)
+    if (!QStringLiteral(PANERO_RELEASE_LABEL).isEmpty())
+        versionName += QLatin1Char(' ') + QStringLiteral(PANERO_RELEASE_LABEL);
 
 #ifdef GIT_REVISION
     versionName += QString(" (gitrev: %1)").arg(GIT_REVISION);
@@ -442,8 +486,12 @@ int main(int argc, char *argv[])
                     Krusader::AppName = appName;
                     manager = new Krusader(parser);
                     app.setQuitOnLastWindowClosed(true);
-                    if (haveDBus)
+                    if (haveDBus) {
                         registerFileManagerObjects(dbus, appName, manager);
+#ifndef Q_OS_WIN
+                        PaneroDefaultFileManager::startService();
+#endif
+                    }
 #ifndef Q_OS_WIN
                     PaneroCloud::instance()->setPlacesEnabled(true);
 #endif
@@ -489,6 +537,20 @@ int main(int argc, char *argv[])
             return 0;
         }
     }
+
+#ifndef Q_OS_WIN
+    // Panero as the default file manager (D-048 F1): a folder from another application
+    // opens in the running window, in a tab
+    if (haveDBus && !url.isEmpty() && !parser.isSet("left") && !parser.isSet("right")
+        && PaneroDefaultFileManager::openInRunning(url, launchToken)) {
+        if (launchToken.isEmpty())
+            KStartupInfo::appStarted();
+        return 0;
+    }
+    // the AppImage brings KIO's password prompts along when the desktop has none
+    if (haveDBus)
+        PaneroAppImage::startHelpers(dbus);
+#endif
 
     // Panero: a profile without Panero settings yet gets the first-start assistant, not What's New
     bool newProfile = PaneroHelp::isNewProfile();
@@ -538,6 +600,9 @@ int main(int argc, char *argv[])
         registerFileManagerObjects(dbus, appName, krusader);
         if (!dbus.registerObject(QLatin1String(imageViewerObject), &imageViewer, QDBusConnection::ExportScriptableSlots))
             qWarning() << "Could not register the Panero image viewer" << dbus.lastError();
+#ifndef Q_OS_WIN
+        PaneroDefaultFileManager::startService();
+#endif
     }
     QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app, &revealViewedPhoto);
 
@@ -561,6 +626,21 @@ int main(int argc, char *argv[])
             krusader->grab().save(path);
             fprintf(stderr, "PANERO_DEV_GRAB saved %s (platform %s)\n", qPrintable(path),
                     qPrintable(QGuiApplication::platformName()));
+        });
+    }
+
+    // developer aid (screenshots, window tests): PANERO_DEV_ACTIVITY=9000 opens the
+    // Activity flyout after the given delay; with PANERO_DEV_ACTIVITY_VIEW=window the
+    // Activity window instead
+    const int devActivity = qEnvironmentVariableIntValue("PANERO_DEV_ACTIVITY");
+    if (devActivity > 0) {
+        QTimer::singleShot(devActivity, krusader, [krusader]() {
+            if (qEnvironmentVariable("PANERO_DEV_ACTIVITY_VIEW") == QLatin1String("window")) {
+                PaneroActivityView::showWindow(krusader);
+                return;
+            }
+            auto *button = krusader->findChild<QWidget *>(QStringLiteral("panero_jobs_button"));
+            PaneroActivityView::showFlyout(button && button->isVisible() ? button : nullptr);
         });
     }
 

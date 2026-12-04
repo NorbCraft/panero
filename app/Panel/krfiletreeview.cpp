@@ -7,6 +7,7 @@
 #include "krfiletreeview.h"
 #include "../panerowording.h"
 #include "paneropaths.h"
+#include "paneroportaldrag.h"
 
 #include "panelfunc.h"
 
@@ -53,6 +54,13 @@ class KrDirModel : public KDirModel
 {
 public:
     KrDirModel(QWidget *parent) : KDirModel(parent) {}
+
+    /// Panero: dragged folders reach sandboxed apps too (the document portal, D-048)
+    QMimeData *mimeData(const QModelIndexList &indexes) const override
+    {
+        QMimeData *data = KDirModel::mimeData(indexes);
+        return data ? PaneroPortalDrag::wrap(data) : nullptr;
+    }
 
     /// Panero: KDirModel answers some questions by reading the disk in the GUI
     /// thread (KFileItem::iconName() stats the folder and looks for .directory,
@@ -444,7 +452,7 @@ void KrFileTreeView::copyToClipBoard(const KFileItem &fileItem, bool cut) const
     KIO::setClipboardDataCut(mimeData, cut);
     KUrlMimeData::setUrls(kdeUrls, mostLocalUrls, mimeData);
 
-    QApplication::clipboard()->setMimeData(mimeData);
+    QApplication::clipboard()->setMimeData(PaneroPortalDrag::wrap(mimeData)); // sandboxed apps too (D-048)
 }
 
 void KrFileTreeView::deleteFile(const KFileItem &fileItem, bool moveToTrash) const

@@ -228,8 +228,9 @@ bool kio_krarcProtocol::checkWriteSupport()
         return WorkerResult::pass();
 
     return WorkerResult::fail(ERR_UNSUPPORTED_ACTION,
-                              PANERO_TEXT(i18n("krarc: write support is disabled.\n"
-                                               "You can enable it on the 'Archives' page in Konfigurator."),
+                              PANERO_TEXT(i18n("Changing files inside archives is switched off.\n"
+                                               "Switch it on in Settings › Advanced › Archives (\"Enable Write Support\"), "
+                                               "or extract the archive, change the files and compress them again."),
                                           i18n("krarc: write support is disabled.\n"
                                                "You can enable it on the 'Archives' page in Settings.")));
 }
@@ -237,8 +238,9 @@ bool kio_krarcProtocol::checkWriteSupport()
         return true;
     else {
         error(ERR_UNSUPPORTED_ACTION,
-              PANERO_TEXT(i18n("krarc: write support is disabled.\n"
-                               "You can enable it on the 'Archives' page in Konfigurator."),
+              PANERO_TEXT(i18n("Changing files inside archives is switched off.\n"
+                               "Switch it on in Settings › Advanced › Archives (\"Enable Write Support\"), "
+                               "or extract the archive, change the files and compress them again."),
                           i18n("krarc: write support is disabled.\n"
                                "You can enable it on the 'Archives' page in Settings.")));
         return false;
