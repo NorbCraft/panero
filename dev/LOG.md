@@ -1040,3 +1040,40 @@ build) are in `dev/archive/LOG-history.md`.
   lintian without E/W, test-deb 118/0/1 (upgrade from 0.4.0).
 - Owner page: https://claude.ai/artifact/XV5NxFchua9uZcDKyodQcR (db doc
   `tests/print-dev2`). Not testable here: a real printer's Borderless.
+
+## 2026-12-05 — Owner test of 0.5.0~dev.2 and the Print / Photo Sheet proposal
+
+- Owner results (db doc `tests/print-dev2`): sizes, the strip, A4
+  borderless, PDF and lab files and the Wayland switch work. Problems:
+  - P1/P5: Print… should be the normal print of the photo shown (size,
+    printer); mixing sizes on a sheet should be a separate command, also
+    from the file manager.
+  - P2: one crop in Panero: the print crop must behave like Edit › Crop;
+    zoom in Edit › Crop like in Adjust; straighten, rotate, flip for print.
+  - P7: the aim is a 10 × 15 sheet with several sizes, saved as an image
+    for a dm/BIPA kiosk (also the owner's chat message: sheets as images,
+    not only PDF).
+  - Notes: + on a thumbnail placed the photo only after clicking it (the
+    pixel size was read only when the photo was shown); show cropped vs
+    only added in the strip, or add by cropping; bigger sheet arrows;
+    wheel scrolls through sheets, Ctrl+wheel zooms; a removed photo keeps
+    its crop for the session; selection on the sheet only a frame;
+    remove "Print a test sheet"; Arrange Again as a button.
+  - T1: both window variants looked the same, edges hard to grab, a
+    different pointer. Wayland and drops must stay.
+- Found for T1: Ubuntu's Qt 5.15.13 has no "ignore Wayland on GNOME" rule
+  (no such string in libQt5Gui), so Qt picks Wayland itself; `main.cpp`
+  only forced Wayland when the switch was on, never X11 when off, so the
+  switch did nothing on the owner's system (the running Panero has
+  `libqwayland-generic` loaded, no `Wayland Window` key). QGnomePlatform
+  0.9.2's title bar has a 1 px resize border; on Wayland Qt reads
+  `XCURSOR_THEME`/`XCURSOR_SIZE` only, so it shows the "default" theme
+  (Adwaita, 32) instead of GNOME's Bibata-Modern-Ice 24. Also: on GNOME
+  without QGnomePlatform Panero would get Qt's plain Wayland title bar.
+- Proposal page https://claude.ai/artifact/WhSZ3vPQwFAQmk6gminwVg (db doc
+  `decisions/print-sheet`): Print… (one photo per paper, Fill the paper
+  first) and Photo Sheet… (sheets stacked, JPEG per sheet for labs), the
+  crop as Edit's Crop step (ratio locked to the size, zoom also in Edit),
+  strip badges filled/hollow ✓, a 2 mm edge on lab JPEG sheets, the window
+  as Wayland with GNOME's pointer theme and an 8 px grab band using
+  `QWindow::startSystemResize`. Nothing implemented yet.
