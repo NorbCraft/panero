@@ -228,6 +228,35 @@ double-click on the photo goes back to Panero.
 **Panero Image Viewer** also appears in other applications' **Open With**
 menu; **Show in Panero** opens the folder there with the viewer's marks.
 
+## Printing photos
+
+**Print…** prints photos at exact sizes: a 10 × 15 cm photo comes out
+10 × 15 cm. Open it with **Ctrl+P** in the image viewer (or **Print the
+Marked Photos…** in its photo menu), or right-click photos in a panel and
+choose **Print…**. The originals are never changed.
+
+- **Photos** (left): choose a **Size** for each photo (passport photo,
+  9 × 13, 10 × 15, 13 × 18 cm, A4, inches, **Whole page** or **Custom…**)
+  and the number of **Copies**. **Fill the frame** crops what does not fit;
+  **Whole photo** keeps all of it with white edges. **Turn Frame** switches
+  portrait and landscape. **Use This Size for All** gives every photo the
+  same size. A warning shows when a photo has too few pixels for its size.
+- **Sheet** (middle): the paper with the photos on it, as many sheets as
+  needed. Drag a photo to move it; **Arrange Again** places all photos
+  again. **Double-click** a photo (or **Adjust Crop**) to choose what is
+  in its frame: drag the photo, zoom with the wheel, **Esc** when done.
+- **Output** (right): a printer, a **PDF File**, or **Images for a Photo
+  Service** (one JPEG per photo at its size and 300 ppi, or one per sheet).
+  Choose the paper, **Borderless** when the printer offers it, margins,
+  the space between photos and **Cut guides**.
+- If a photo is larger than the area the printer can print, or overlaps
+  another, Panero says so and offers a way out (**Print Borderless**,
+  **Make It Fit**, **Arrange Again**); it never makes photos smaller by
+  itself. **Print…** (**Ctrl+P**) opens the printer's settings for quality
+  and paper type.
+- Print a PDF at its **actual size** (100 %, no "Fit to page").
+  **Print a Test Sheet…** prints 10 cm rulers to check your printer.
+
 ## Multi-Rename (Ctrl+M)
 
 Mark the files and press **Ctrl+M**. The patterns are Total Commander's:

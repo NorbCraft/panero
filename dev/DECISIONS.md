@@ -60,6 +60,7 @@ when a new decision supersedes an older one.
 | D-048 | B5 answers and 0.4.0~dev.3 test: current top kept (icons only, text as an option, never mixed), the Panero delete question kept and used for non-empty folders too, deleting on cloud drives always asks, phones through the system first with mtp:/ as fallback, Activity flyout with "Open in a window", Panero as the default file manager in the beta, drag & drop into Flatpak apps fixed | active |
 | D-049 | 0.4.0~dev.4 and AppImage test: fixes (phone through gvfs, window to the front, delete question title, Activity rows), the flyout closes after short operations, from where to where in the Activity window, native Wayland to be tried for drag & drop, then the shorter guide; other distributions later | active |
 | D-050 | 0.4.0~dev.5 test: Panero is a Wayland window on GNOME desktops (drops into Flatpak apps), the usual wording for the Activity titles, columns follow the window in both panels, then release 0.4.0 as the public beta | active |
+| D-051 | Print Photos (Phase 23): one window with photos, sheet and output; exact sizes, never resized silently; printer, PDF and images for photo services; test build 0.5.0~dev.1 with the choices C1–C5 open | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1406,4 +1407,36 @@ both open), F1, D3, AF, H1, DD1 and DD2 work. Decisions:
   release titled "Panero 0.4.0 — Public Beta", Latest). The owner tests
   other distributions later; the release notes say Panero was tested on
   Zorin OS 18. About shows "0.4.0 Beta" (`PANERO_RELEASE_LABEL`).
+
+## D-051 — Print Photos (2026-12-05, owner request; design by the agent)
+
+The owner asked (2026-12-05) for "Prepare for Print" (D-043 idea): photos
+at exact physical sizes, one photo with its crop or several of different
+sizes and copies on one sheet, for beginners; print, PDF and images for
+photo services; non-destructive; from the viewer and the file manager; no
+release. The owner left the workflow to the agent ("determine the most
+intuitive workflow"); D-048 asks to work as far as possible before the
+next test. Plan: `dev/PRINT-PLAN.md`.
+
+Decided (built in test build 0.5.0~dev.1):
+- One window "Print Photos" (photos and per-photo settings left, the sheet
+  in the middle, output right), opened by "Print…": Ctrl+P and the photo
+  menu in the viewer (also "Print N Marked Photos…"), the file menu in
+  the panels. No wizard, no desktop-publishing tools.
+- Sizes are exact: positions in mm on a page of the paper's size, CUPS
+  told not to scale (`print-scaling=none`), the printer's minimum margins
+  respected, Borderless offered when the printer has it. Nothing is made
+  smaller without the user's action: too large → Print Borderless / Make
+  It Fit / another paper; overlaps → Arrange Again.
+- Output at 300 ppi without enlarging; warnings below 150 ppi (soft) and
+  100 ppi (blurry). A saved RAW edit (XMP) is printed as shown.
+- Automatic arrangement (MaxRects, frames may be turned), more sheets when
+  needed, the group centred; dragging makes the layout manual.
+- Settings remembered in `panerorc` [Panero Print]; layouts are not saved.
+- A notice bar of its own (KMessageWidget shows every type in the
+  highlight colour under Panero's appearance).
+
+Open for the owner on the test page: C1 default Fill or Fit, C2 centred
+or top-left, C3 images per photo or per sheet, C4 a Print button in the
+viewer header, C5 saving layouts.
 

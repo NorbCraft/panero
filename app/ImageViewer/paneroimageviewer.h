@@ -131,6 +131,8 @@ private:
     void showPhotoMenu(const QPoint &globalPosition);
     void copyImage();
     void copyPath();
+    /// Print Photos (Phase 23) with this photo, or the marked ones.
+    void printPhotos(bool marked);
     /// Rotate in View mode: turns and saves the file directly when that keeps
     /// its quality, otherwise opens Edit with the turn staged (D-036 Q2).
     void rotatePhoto(int quarterTurns);
@@ -178,6 +180,8 @@ private:
     QAction *m_zoomOut = nullptr;
     QAction *m_copyImage = nullptr;
     QAction *m_copyPath = nullptr;
+    QAction *m_print = nullptr;
+    QAction *m_printMarked = nullptr;
     QAction *m_showInManager = nullptr;
     QAction *m_undo = nullptr;
     QList<QToolButton *> m_zoomButtons;

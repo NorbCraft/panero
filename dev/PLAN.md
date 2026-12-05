@@ -15,10 +15,11 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **Approved, local:** 0.2.0 (tag `v0.2.0`, branch `release/0.2.0`), a tag
   only; its changes are in 0.3.0.
 - **Active branch:** `main` (0.4.0 merged from `feature/public-beta`).
-- **Active work:** none in progress. Phase 22 (D-045, D-050) is released.
-  Next: the owner's beta feedback and the phone check below, then Stage E
-  (other distributions) and 0.4.x fixes. Discussions and private
-  vulnerability reporting are on.
+- **Active work:** Phase 23, Print Photos (D-051, `dev/PRINT-PLAN.md`), on
+  branch `feature/print-photos`; local test build `0.5.0~dev.1` for the
+  owner (no release). Also waiting: the owner's beta feedback and the
+  phone check below, then Stage E (other distributions) and 0.4.x fixes.
+  Discussions and private vulnerability reporting are on.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -196,6 +197,23 @@ and 10).
         New section, metainfo, changelog, README; tag `v0.3.0`; package
         `dist/panero_0.3.0-1_amd64.deb` (21/21 tests in the build, lintian
         clean, test-deb 118/0/1); merged into `main`. Not published.
+
+## Phase 23 — Print Photos (D-051)
+
+Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
+
+- [x] Data: sizes, papers, layout, packing, conflicts, resolution
+      (`app/Print/paneroprintlayout.*`), unit test `paneroprinttest` (11).
+- [x] Output: photo loading with saved RAW edits, PDF, images, printer,
+      test sheet (`paneroprintrender.*`).
+- [x] Window (`paneroprintwindow.*`, `paneroprintsheetview.*`): printers
+      and their papers in workers, move, crop, problems with a way out.
+- [x] Hooks: viewer Ctrl+P and photo menu, panel file menu "Print…".
+- [x] User guide "Printing photos", What's New 0.5.0.
+- [x] Window test `gui-print-test.sh` (31 checks; PDF photo measured at
+      300 dpi: 1772 × 1182 px for 15 × 10 cm).
+- [ ] Test build `0.5.0~dev.1` and owner page (checks with commands,
+      choices C1–C5, a real print on the owner's HP Smart Tank 7300).
 
 ## Phase 22 — Public beta preparation
 

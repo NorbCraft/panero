@@ -4,6 +4,14 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.5.0-dev.1
+
+- **Print photos at exact sizes.** Ctrl+P in the image viewer, or
+  Print… on photos in a panel: choose a size for each photo (10 × 15 cm,
+  passport photo, A4, your own), copies and the crop; Panero arranges
+  them on the paper. Print, save a PDF, or save images for a photo
+  printing service. The originals stay as they are.
+
 ## 0.4.0
 
 The first public beta.

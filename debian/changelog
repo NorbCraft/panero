@@ -1,3 +1,12 @@
+panero (0.5.0~dev.1-1) noble; urgency=medium
+
+  * Test build: Print Photos (D-051). Photos at exact sizes on sheets of
+    paper, with copies and crop, arranged automatically; print, PDF, or
+    images for photo printing services. From the image viewer (Ctrl+P)
+    and the file menu. The originals are only read.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Sat, 05 Dec 2026 12:00:00 +0100
+
 panero (0.4.0-1) noble; urgency=medium
 
   * Release 0.4.0, the first public beta (D-045, D-050): the welcome page

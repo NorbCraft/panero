@@ -1,0 +1,175 @@
+# Print Photos — plan (Phase 23)
+
+Owner request (2026-12-05): prepare photos for printing at home or for a
+photo service, for beginners, with accurate physical sizes; one photo at a
+chosen size with its crop, or several photos of different sizes (and
+copies) on one sheet; print, PDF, or images for a photo service;
+non-destructive; from the image viewer and the file manager. Idea
+recorded earlier as "Prepare for print" (D-043, `dev/IMPROVEMENTS.md`).
+No release (local test build only).
+
+Measured on the owner's machine (HP Smart Tank 7300, CUPS): listing the
+printers takes ~140 ms (so it runs in a worker); the printer offers 47
+paper sizes, each also as "Borderless"; normal sizes have ~3 mm minimum
+margins (8.39 pt), the Borderless ones 0.
+
+## 1. What the user sees
+
+**Name.** "Print…" — the usual word (owner, D-050 AW: use the typical
+wording). Window title "Print Photos".
+
+**Where.**
+- Image viewer: the photo menu and `Ctrl+P`. With marked photos it
+  offers "Print 3 Marked Photos…" too; otherwise the current photo.
+- File manager: the file menu (right click) shows "Print…" when the
+  selection contains photos (non-photos are left out, the window says
+  so). No default shortcut (Krusader's `Ctrl+P` is Split File); the
+  action is in the shortcut editor.
+
+**One window, three parts** (like the print windows of common photo
+apps, not a desktop-publishing tool):
+
+```
+┌ Print Photos ──────────────────────────────────────────────────────────┐
+│ Photos               │            sheet preview           │ Print to   │
+│ ┌──┐ beach.jpg       │   ┌───────────── A4 ────────────┐  │ [HP Smart▾]│
+│ └──┘ [10 × 15 cm ▾]  │   │┌──────┐ ┌────┐              │  │ Paper      │
+│      Copies [1]      │   ││      │ │    │  ┌──┐        │  │ [A4      ▾]│
+│ ┌──┐ cat.png  ⚠      │   │└──────┘ └────┘  └──┘        │  │ ○ Portrait │
+│ └──┘ [5 × 5 cm  ▾]   │   │                             │  │ ○ Landscape│
+│ …                    │   └─────────────────────────────┘  │ Margins    │
+│ [Add Photos…]        │  ◀ Sheet 1 of 1 ▶   ⟲ Fill/Fit ✂  │ Spacing    │
+│                      │                                    │ ☑ Cut guides│
+│ 3 photos on 1 sheet · all fit at full size     [Close] [Print…]        │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Photos (left):** each photo with a thumbnail, its print size
+  (list below, plus Custom…), copies (1–99), and a quality mark when its
+  resolution is low. Selecting a row selects its frame on the sheet.
+- **Sheet (centre):** the paper to scale, the area the printer cannot
+  print shaded, the photos in their frames, cut guides. More sheets when
+  needed ("Sheet 1 of 2"). Click selects; dragging moves a photo
+  (snapping to margins and neighbours); double-click (or the crop button)
+  adjusts the crop: drag moves the photo inside its frame, the wheel or
+  a slider zooms, Esc or Done ends. Bar under the sheet for the selected
+  photo: turn the frame (portrait/landscape), Fill or Fit, Adjust Crop.
+- **Output (right):** Print to (printers, PDF File, Images for a Photo
+  Service), paper and orientation, Borderless (when the printer offers
+  it), margins, spacing, cut guides, Arrange Again.
+- **Status line and the main button** (Print… / Save PDF… / Save
+  Images…): "3 photos on 1 sheet · all at full size"; problems in words
+  with a way out (below).
+
+**Sizes** (cm, shown in the frame's orientation, which follows the photo):
+passport 3.5 × 4.5, 5 × 5, 9 × 13, 10 × 10, 10 × 15, 13 × 18, 15 × 20,
+15 × 21, 20 × 25, 20 × 30, A6, A5, A4, "Fill the page", then 4 × 6 in,
+5 × 7 in, 8 × 10 in, and Custom… (width × height in cm, mm or in, the
+units already used by Resize).
+
+**Papers:** with a printer, its own list (normal and Borderless), A4
+first when it has it; for PDF and images: A4, A5, A6, A3, 10 × 15 cm,
+13 × 18 cm, Letter, Legal, 4 × 6 in, 5 × 7 in, Custom….
+
+## 2. Rules
+
+- **Exact size.** A photo set to 10 × 15 cm is drawn as 100 × 150 mm on
+  the page, never scaled to fit. The page of the PDF or print job is the
+  paper size; positions are in millimetres from the paper's corner.
+  For printers, CUPS is told not to scale (`print-scaling=none`); a
+  test sheet with 10 cm rulers checks the printer.
+- **Printable area.** Photos must lie inside the paper minus the
+  printer's minimum margins (or the user's larger margins). Borderless
+  paper has none.
+- **Nothing is resized silently.** When a photo does not fit:
+  - more photos than one sheet holds: more sheets (shown);
+  - one photo larger than the printable area: the status says so and
+    offers "Use Borderless" (if the printer has it), "Shrink to fit
+    (19.8 × 28.5 cm)" (explicit; the size then reads "Custom") or a
+    larger paper; Print stays disabled until it fits;
+  - a photo moved partly outside the printable area or onto another:
+    red outline, the status names it, "Arrange Again" fixes it.
+- **Resolution.** Effective ppi = the crop's pixels ÷ the print size.
+  Output at 300 ppi; photos with more pixels are reduced to 300 ppi, with
+  fewer they are used as they are (no upscaling; the size stays exact).
+  Under 150 ppi: "May look soft (120 ppi)"; under 100 ppi: "Will look
+  blurry (80 ppi) — print it smaller". Shown on the photo and in its row.
+- **Non-destructive.** Originals are only read. A saved edit (XMP
+  recipe of the editor) is used: the photo prints as it is shown. The
+  print crop is separate and kept only in the window. Settings (output,
+  paper, margins, spacing, guides, last sizes) are remembered in
+  `panerorc` group `Panero Print`.
+- **Responsive.** Decoding, edits, scaling and writing run in workers
+  (`PaneroRenderEngine` pool); painting on `QPrinter`/`QPdfWriter` in a
+  worker is allowed by Qt. Previews use small decodes; full resolution
+  only at output. The window shows progress and can be closed.
+- **Colour.** sRGB (the decoder converts); JPEG exports carry the sRGB
+  profile and the DPI of the print size.
+
+## 3. Outputs
+
+- **Printer:** the window chooses printer, paper and Borderless; Print…
+  opens the system print dialog for quality, paper type and sheet
+  copies. If the paper is changed there, the layout is rebuilt for it
+  and the user is asked to check it and print again.
+- **PDF:** one page per sheet at the paper size; default margins 5 mm
+  (home printers cannot print to the edge). A note: print it at "Actual
+  size" / 100 %.
+- **Images for a photo service:** default "each photo as its own file":
+  JPEG (quality 95), exact ratio and crop, 300 ppi (or the photo's own
+  pixels if fewer, DPI set so the size is right), named
+  `beach_10x15cm.jpg`; copies are ordered at the service, so one file
+  per photo. Alternative "whole sheets as images" (one JPEG per sheet at
+  300 ppi).
+
+## 4. Arranging
+
+Automatic by default: frames (rotated 90° when that packs better) are
+placed with a MaxRects best-short-side-fit packer, largest first, with
+the spacing between them, onto as many sheets as needed; the group is
+centred in the printable area. Once the user drags a photo, the layout
+is manual: later changes keep positions and mark conflicts;
+"Arrange Again" packs everything again.
+
+## 5. Code
+
+New module `app/Print/` (rules of `dev/ARCHITECTURE.md` §6):
+- `PrintData` (no widgets, unit-tested offscreen): `PaneroPrintSizes`
+  (photo and paper presets), `PaneroPrintLayout` (items, sheets, packing,
+  conflicts, ppi), `PaneroPrintRender` (prepare a photo: decode, recipe,
+  crop, scale; paint a sheet on any QPainter in mm; write PDF, images,
+  print job).
+- `Print` (widgets): `PaneroPrintWindow`, `PaneroPrintSheetView`,
+  the photo list.
+- Links Qt5::PrintSupport, already a build dependency (KViewer). No new
+  dependency.
+- Hooks: viewer photo menu and Ctrl+P; panel context menu; a
+  `print photos` action.
+
+Tests: unit tests (sizes, packing, conflicts, ppi, mm mapping, PDF page
+size); window test `gui-print-test.sh` (open from the panel and the
+viewer, sizes, arrange, crop drag, PDF written; the PDF is measured with
+`pdftoppm`: a 10 × 15 cm photo is 10 × 15 cm ± 0.3 mm; exported JPEG
+pixel size and DPI); panel and viewer suites after the hooks.
+
+## 6. Steps
+
+1. [x] Data: sizes, layout and packing, unit tests.
+2. [x] Render: prepare photo, paint sheet, PDF and images; accuracy test.
+3. [x] Window: list, sheet view (select, move, crop), output panel,
+       status and problems; printers in a worker; printing.
+4. [x] Hooks in the viewer and file manager; remembered settings.
+5. [x] Test sheet with rulers; user guide section; What's New.
+6. [ ] Window test, full suites, local test build `0.5.0~dev.1`, owner
+       page (checks with ready commands, open choices).
+
+## 7. Choices for the owner (on the test page, recommendation built)
+
+- C1 default crop: Fill the frame (recommended) or Fit with white bands.
+- C2 position of the group: centred (recommended) or top-left (saves the
+  rest of the sheet for later).
+- C3 images for a photo service: each photo separately (recommended) or
+  whole sheets.
+- C4 a Print button in the viewer's header too, or menu and Ctrl+P only
+  (recommended).
+- C5 saving a layout to open again later: not now (recommended) or yes.

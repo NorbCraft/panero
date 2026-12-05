@@ -1,0 +1,287 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#include "../app/Print/paneroprintlayout.h"
+#include "../app/Print/paneroprintrender.h"
+
+#include <KLocalizedString>
+
+#include <QFile>
+#include <QImage>
+#include <QImageReader>
+#include <QPainter>
+#include <QTemporaryDir>
+#include <QTest>
+
+namespace
+{
+PaneroPrintPaper a4(double minimumMargin = 0, bool borderless = false)
+{
+    PaneroPrintPaper paper = PaneroPrintSizes::papers().first();
+    paper.minimumMargins = QMarginsF(minimumMargin, minimumMargin, minimumMargin, minimumMargin);
+    paper.borderless = borderless;
+    return paper;
+}
+
+QString photo(const QTemporaryDir &dir, const QString &name, const QSize &size, const QColor &colour)
+{
+    QImage image(size, QImage::Format_RGB32);
+    image.fill(colour);
+    const QString path = dir.filePath(name);
+    image.save(path, "PNG");
+    return path;
+}
+
+/// Bounds of the pixels close to @p colour.
+QRect bounds(const QImage &image, const QColor &colour)
+{
+    QRect box;
+    for (int y = 0; y < image.height(); ++y) {
+        const auto *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+        for (int x = 0; x < image.width(); ++x) {
+            const QColor c(line[x]);
+            if (qAbs(c.red() - colour.red()) < 40 && qAbs(c.green() - colour.green()) < 40 && qAbs(c.blue() - colour.blue()) < 40)
+                box = box.united(QRect(x, y, 1, 1));
+        }
+    }
+    return box;
+}
+}
+
+class PaneroPrintTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        KLocalizedString::setApplicationDomain("panero");
+    }
+
+    void sizes()
+    {
+        QCOMPARE(PaneroPrintSizes::fileTag(QSizeF(100, 150)), QStringLiteral("10x15cm"));
+        QCOMPARE(PaneroPrintSizes::fileTag(QSizeF(35, 45)), QStringLiteral("3.5x4.5cm"));
+        bool have10x15 = false, havePassport = false, havePage = false;
+        for (const auto &size : PaneroPrintSizes::photoSizes()) {
+            have10x15 = have10x15 || (size.key == QLatin1String("10x15") && size.mm == QSizeF(100, 150));
+            havePassport = havePassport || (size.key == QLatin1String("passport") && size.mm == QSizeF(35, 45));
+            havePage = havePage || size.key == QLatin1String("page");
+        }
+        QVERIFY(have10x15 && havePassport && havePage);
+        QCOMPARE(PaneroPrintSizes::papers().first().mm, QSizeF(210, 297));
+    }
+
+    void cropAndResolution()
+    {
+        PaneroPrintItem item;
+        item.pixels = QSize(6000, 4000);
+        item.sizeMm = QSizeF(100, 150);
+        item.landscape = true;
+        // Same shape: the whole photo.
+        QCOMPARE(item.frameMm(), QSizeF(150, 100));
+        QCOMPARE(item.crop(), QRectF(0, 0, 1, 1));
+        QVERIFY(qAbs(item.ppi() - 6000 / (150 / 25.4)) < 0.5);
+        // Portrait frame on a landscape photo: a centred strip of 4/9.
+        item.landscape = false;
+        const QRectF c = item.crop();
+        QVERIFY(qAbs(c.width() - 4.0 / 9) < 1e-9 && qAbs(c.height() - 1) < 1e-9);
+        QVERIFY(qAbs(c.center().x() - 0.5) < 1e-9);
+        // Zoom 2 halves it, the centre is kept inside the photo.
+        item.zoom = 2;
+        item.centre = QPointF(0, 0);
+        QVERIFY(qAbs(item.crop().width() - 2.0 / 9) < 1e-9);
+        QCOMPARE(item.crop().topLeft(), QPointF(0, 0));
+        // Fit: the whole photo inside the frame, white bands top and bottom.
+        item.zoom = 1;
+        item.fit = true;
+        QCOMPARE(item.crop(), QRectF(0, 0, 1, 1));
+        const QRectF area = item.imageRectMm();
+        QVERIFY(qAbs(area.width() - 100) < 1e-9 && qAbs(area.height() - 100.0 / 1.5) < 1e-9);
+    }
+
+    void threeSizesOnA4()
+    {
+        // The owner's example: 5 × 5, 10 × 15 and 9 × 11 cm on one A4.
+        PaneroPrintLayout layout;
+        layout.paper = a4(3);
+        layout.addItem(QStringLiteral("a.jpg"), QSize(3000, 3000), QStringLiteral("5x5"), QSizeF(50, 50));
+        layout.addItem(QStringLiteral("b.jpg"), QSize(6000, 4000), QStringLiteral("10x15"), QSizeF(100, 150));
+        layout.addItem(QStringLiteral("c.jpg"), QSize(3000, 4000), QStringLiteral("custom"), QSizeF(90, 110));
+        layout.syncPlacements();
+        QCOMPARE(layout.placements.size(), 3);
+        QCOMPARE(layout.sheets, 1);
+        QVERIFY(layout.printable());
+        // Inside the printable area, with the spacing between them.
+        for (int i = 0; i < 3; ++i)
+            QVERIFY(layout.printableMm().adjusted(-0.01, -0.01, 0.01, 0.01).contains(layout.rectMm(layout.placements[i])));
+        for (int i = 0; i < 3; ++i)
+            for (int j = i + 1; j < 3; ++j)
+                QVERIFY(!layout.rectMm(layout.placements[i]).adjusted(-2.9, -2.9, 2.9, 2.9).intersects(layout.rectMm(layout.placements[j])));
+        // The frame of the 10 × 15 keeps its exact size (turned or not).
+        for (const auto &p : layout.placements)
+            if (p.item == 2) {
+                const QSizeF s = layout.rectMm(p).size();
+                QVERIFY(s == QSizeF(150, 100) || s == QSizeF(100, 150));
+            }
+    }
+
+    void copiesMakeSheets()
+    {
+        PaneroPrintLayout layout;
+        layout.paper = a4();
+        layout.marginMm = 5;
+        layout.spacingMm = 3;
+        const int id = layout.addItem(QStringLiteral("b.jpg"), QSize(6000, 4000), QStringLiteral("10x15"), QSizeF(100, 150));
+        layout.item(id)->copies = 4;
+        layout.syncPlacements();
+        QCOMPARE(layout.placements.size(), 4);
+        // 200 × 287 mm hold two 10 × 15 cm photos with 3 mm between them.
+        QCOMPARE(layout.sheets, 2);
+        QVERIFY(layout.printable());
+        // Smaller margins and spacing: three per sheet.
+        layout.marginMm = 3;
+        layout.spacingMm = 2;
+        layout.arrange();
+        QCOMPARE(layout.sheets, 2);
+        int onFirst = 0;
+        for (const auto &p : layout.placements)
+            onFirst += p.sheet == 0;
+        QCOMPARE(onFirst, 3);
+    }
+
+    void tooLargeAndBorderless()
+    {
+        PaneroPrintLayout layout;
+        layout.paper = a4(3);
+        layout.marginMm = 0;
+        layout.addItem(QStringLiteral("b.jpg"), QSize(4000, 6000), QStringLiteral("a4"), QSizeF(210, 297));
+        layout.syncPlacements();
+        QVERIFY(layout.problems(0) & PaneroPrintLayout::TooLarge);
+        QVERIFY(!layout.printable());
+        // Nothing was made smaller.
+        QCOMPARE(layout.rectMm(layout.placements[0]).size(), QSizeF(210, 297));
+        // Make It Fit (asked by the user): the largest A4-shaped frame in
+        // 204 × 291 mm, whole millimetres.
+        PaneroPrintLayout shrunk = layout;
+        QCOMPARE(shrunk.shrinkToFit(), 1);
+        shrunk.arrange();
+        QVERIFY(shrunk.printable());
+        QCOMPARE(shrunk.items[0].sizeKey, QStringLiteral("custom"));
+        QCOMPARE(shrunk.items[0].sizeMm, QSizeF(204, 288));
+        layout.paper.borderless = true;
+        layout.paper.minimumMargins = QMarginsF();
+        layout.arrange();
+        QVERIFY(layout.printable());
+        QCOMPARE(layout.rectMm(layout.placements[0]), QRectF(0, 0, 210, 297));
+        // A printer's 99.8 × 149.9 mm paper still takes a 10 × 15 cm photo.
+        layout.paper.mm = QSizeF(99.8, 149.9);
+        layout.item(1)->sizeKey = QStringLiteral("10x15");
+        layout.item(1)->sizeMm = QSizeF(100, 150);
+        layout.arrange();
+        QVERIFY(layout.printable());
+    }
+
+    void movingAndConflicts()
+    {
+        PaneroPrintLayout layout;
+        layout.paper = a4();
+        layout.addItem(QStringLiteral("a.jpg"), QSize(3000, 3000), QStringLiteral("5x5"), QSizeF(50, 50));
+        layout.addItem(QStringLiteral("b.jpg"), QSize(3000, 3000), QStringLiteral("5x5"), QSizeF(50, 50));
+        layout.syncPlacements();
+        QVERIFY(layout.printable());
+        layout.move(1, layout.placements[0].topLeftMm + QPointF(10, 10), 0);
+        QVERIFY(layout.manual);
+        QVERIFY(layout.problems(1) & PaneroPrintLayout::Overlap);
+        QVERIFY(!layout.printable());
+        // Snapping: dropped 1 mm from the margin, it lands on the margin.
+        layout.move(1, QPointF(6, 150), 2);
+        QCOMPARE(layout.placements[1].topLeftMm.x(), 5.0);
+        // A new copy goes to free space and keeps the others where they are.
+        const QPointF kept = layout.placements[1].topLeftMm;
+        layout.item(1)->copies = 2;
+        layout.syncPlacements();
+        QCOMPARE(layout.placements.size(), 3);
+        QCOMPARE(layout.placements[1].topLeftMm, kept);
+        layout.arrange();
+        QVERIFY(!layout.manual);
+        QVERIFY(layout.printable());
+    }
+
+    void lowResolution()
+    {
+        PaneroPrintLayout layout;
+        layout.paper = a4();
+        const int small = layout.addItem(QStringLiteral("a.jpg"), QSize(600, 400), QStringLiteral("10x15"), QSizeF(100, 150));
+        layout.addItem(QStringLiteral("b.jpg"), QSize(6000, 4000), QStringLiteral("10x15"), QSizeF(100, 150));
+        QCOMPARE(layout.lowResolution(), QVector<int>{small});
+        QVERIFY(layout.item(small)->ppi() < PaneroPrintLayout::blurryPpi + 5);
+    }
+
+    void exactSizeOnTheSheet()
+    {
+        QTemporaryDir dir;
+        PaneroPrintLayout layout;
+        layout.paper = a4();
+        layout.cutGuides = false;
+        const QString path = photo(dir, QStringLiteral("red.png"), QSize(3000, 2000), Qt::red);
+        layout.addItem(path, QSize(3000, 2000), QStringLiteral("10x15"), QSizeF(100, 150));
+        layout.syncPlacements();
+        QString error;
+        const auto images = PaneroPrintRender::prepare(layout, nullptr, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        // 10 dots per mm: the photo must cover 1500 × 1000 dots.
+        QImage sheet(2100, 2970, QImage::Format_RGB32);
+        sheet.fill(Qt::white);
+        QPainter painter(&sheet);
+        painter.scale(10, 10);
+        PaneroPrintRender::paintSheet(painter, layout, 0, images);
+        painter.end();
+        const QRect box = bounds(sheet, Qt::red);
+        const QSize expected = layout.placements[0].turned ? QSize(1000, 1500) : QSize(1500, 1000);
+        QVERIFY2(qAbs(box.width() - expected.width()) <= 1 && qAbs(box.height() - expected.height()) <= 1,
+                 qPrintable(QStringLiteral("%1x%2").arg(box.width()).arg(box.height())));
+    }
+
+    void outputs()
+    {
+        QTemporaryDir dir;
+        PaneroPrintLayout layout;
+        layout.paper = a4();
+        const QString path = photo(dir, QStringLiteral("blue.png"), QSize(3000, 2000), Qt::blue);
+        layout.addItem(path, QSize(3000, 2000), QStringLiteral("10x15"), QSizeF(100, 150));
+        layout.syncPlacements();
+        // PDF: one A4 page.
+        const QString pdf = dir.filePath(QStringLiteral("out.pdf"));
+        QCOMPARE(PaneroPrintRender::writePdf(layout, pdf, nullptr), QString());
+        QFile file(pdf);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray data = file.readAll();
+        QVERIFY(data.startsWith("%PDF"));
+        QVERIFY(data.contains("/MediaBox [0 0 595"));
+        // Each photo: 10 × 15 cm at 300 ppi, with its resolution set.
+        QStringList written;
+        QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), false, nullptr, &written), QString());
+        QCOMPARE(written.size(), 1);
+        QVERIFY(written.first().endsWith(QLatin1String("blue_10x15cm.jpg")));
+        QImage out(written.first());
+        QCOMPARE(out.size(), QSize(1772, 1181));
+        QVERIFY(qAbs(out.dotsPerMeterX() - 11811) <= 2);
+        // Written again: a new name, the first file stays.
+        written.clear();
+        QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), false, nullptr, &written), QString());
+        QVERIFY(written.first().endsWith(QLatin1String("blue_10x15cm (2).jpg")));
+        // Whole sheets: A4 at 300 ppi.
+        written.clear();
+        QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), true, nullptr, &written), QString());
+        QCOMPARE(QImageReader(written.first()).size(), QSize(2480, 3508));
+        // The original is unchanged.
+        QCOMPARE(QImage(path).size(), QSize(3000, 2000));
+    }
+};
+
+QTEST_MAIN(PaneroPrintTest)
+#include "paneroprinttest.moc"

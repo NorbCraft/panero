@@ -64,6 +64,7 @@
 #include <QPointer>
 #include <QTimer>
 #endif
+#include "../Print/paneroprintwindow.h"
 #include "../UserAction/useractionpopupmenu.h"
 #include "../UserAction/useraction.h"
 
@@ -329,6 +330,16 @@ void PanelContextMenu::buildMenu(bool background)
         QAction *openWithAction = addMenu(openWithMenu);
         openWithAction->setText(i18n("Open With"));
         openWithAction->setIcon(Icon("document-open"));
+    }
+
+    // Panero: Print Photos (Phase 23) for local photos, next to Open With
+    if (!inTrash) {
+        bool anyPhoto = false;
+        for (FileItem *file : files)
+            anyPhoto = anyPhoto || (!file->isDir() && file->getUrl().isLocalFile()
+                                    && PaneroPrintWindow::canPrint(file->getUrl().toLocalFile()));
+        if (anyPhoto)
+            addAction(Icon("document-print"), i18n("Print…"))->setData(QVariant(PRINT_ID));
     }
 
     addSeparator();
@@ -608,6 +619,14 @@ void PanelContextMenu::performAction(int id)
     case EXTRACT_HERE_ID :
         panel->func->unpackHere();
         break;
+    case PRINT_ID : {
+        QStringList paths;
+        for (const KFileItem &item : qAsConst(_items))
+            if (item.url().isLocalFile() && !item.isDir())
+                paths.append(item.url().toLocalFile());
+        PaneroPrintWindow::open(paths, nullptr);
+        break;
+    }
     case EMPTY_TRASH_ID :
         KrTrashHandler::emptyTrash();
         break;

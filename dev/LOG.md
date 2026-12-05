@@ -963,3 +963,28 @@ build) are in `dev/archive/LOG-history.md`.
 - Noted for 0.4.1: README and release notes show only
   `sudo apt install ./panero_0.4.0-1_amd64.deb`; run from the wrong folder
   apt says "Unsupported file". Add `cd ~/Downloads` first.
+
+## 2026-12-05 — Phase 23: Print Photos (D-051), test build 0.5.0~dev.1
+
+- Owner request: prepare photos for print (D-043 idea), no release. Plan
+  `dev/PRINT-PLAN.md`; decision D-051 (workflow chosen by the agent, five
+  choices on the owner page). Branch `feature/print-photos` from `main`.
+- Measured first: the owner's HP Smart Tank 7300 lists 47 papers, each
+  also Borderless (0 margins); normal minimum margins 8.39 pt (2.96 mm);
+  listing printers takes ~140 ms (done in a worker).
+- New module `app/Print/`: `PrintData` (sizes, papers, layout with
+  MaxRects packing, problems, ppi; photo loading with saved RAW edits,
+  PDF, images, printer with `print-scaling=none`, test sheet) and `Print`
+  (window, sheet view). Qt5::PrintSupport was already a dependency.
+  Hooks: viewer Ctrl+P / photo menu (also marked photos), panel file menu.
+- Found on the way: QAbstractButton::setText() resets a button's
+  shortcut (Ctrl+P is a QShortcut now); KMessageWidget draws every type
+  in the highlight colour under Panero's appearance (own notice bar);
+  KI18n rejects i18np() whose plural form leaves out an argument.
+- Tests: `paneroprinttest` 11/11 (the owner's 5 × 5, 10 × 15, 9 × 11 cm
+  example on one A4; copies; too large; Borderless; Make It Fit; exact
+  size on a 10 dots/mm sheet; PDF, images, unchanged original).
+  `gui-print-test.sh` 31/31: viewer and file menu entry points, PDF photo
+  measured at 300 dpi 1772 × 1182 px for 15 × 10 cm (±0.1 mm), move and
+  overlap, crop, too large, images at exact sizes and 300 ppi (no
+  enlarging), remembered settings.

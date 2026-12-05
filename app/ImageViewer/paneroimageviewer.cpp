@@ -5,6 +5,8 @@
 */
 
 #include "paneroimageviewer.h"
+
+#include "../Print/paneroprintwindow.h"
 #include "../FileSystem/paneroslowpaths.h"
 #include "paneroimagecanvas.h"
 #include "paneroimageinfo.h"
@@ -182,6 +184,10 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     m_copyPath = new QAction(i18n("Copy Path"), this);
     m_copyPath->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_C));
     addActions({m_copyImage, m_copyPath});
+    m_print = new QAction(QIcon::fromTheme(QStringLiteral("document-print")), i18n("Print…"), this);
+    m_print->setShortcut(QKeySequence::Print);
+    m_printMarked = new QAction(QIcon::fromTheme(QStringLiteral("document-print")), QString(), this);
+    addAction(m_print);
     describe(m_previous, i18n("Previous photo"));
     describe(m_next, i18n("Next photo"));
     describe(m_mark, i18n("Mark this photo; marked photos are selected in the file manager"));
@@ -288,6 +294,12 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     connect(m_fullScreen, &QAction::triggered, this, &PaneroImageViewer::toggleFullScreen);
     connect(m_copyImage, &QAction::triggered, this, &PaneroImageViewer::copyImage);
     connect(m_copyPath, &QAction::triggered, this, &PaneroImageViewer::copyPath);
+    connect(m_print, &QAction::triggered, this, [this]() {
+        printPhotos(false);
+    });
+    connect(m_printMarked, &QAction::triggered, this, [this]() {
+        printPhotos(true);
+    });
     connect(m_strip, &PaneroThumbStrip::photoChosen, this, [this](int row) {
         choosePhoto(row);
     });
@@ -1224,6 +1236,12 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
     if (m_showInManager)
         menu.addAction(m_showInManager);
     menu.addSeparator();
+    menu.addAction(m_print);
+    if (!m_session->marks().isEmpty()) {
+        m_printMarked->setText(i18np("Print the Marked Photo…", "Print %1 Marked Photos…", m_session->marks().size()));
+        menu.addAction(m_printMarked);
+    }
+    menu.addSeparator();
     menu.addActions({m_copyImage, m_copyPath});
     if (m_undo && m_undo->isEnabled()) {
         menu.addSeparator();
@@ -1232,6 +1250,24 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
     menu.addSeparator();
     menu.addActions({m_delete, m_info});
     menu.exec(globalPosition);
+}
+
+void PaneroImageViewer::printPhotos(bool marked)
+{
+    if (m_editing || m_session->current() < 0)
+        return;
+    QStringList paths;
+    if (marked) {
+        // In the folder's order.
+        for (const QString &path : m_session->paths())
+            if (m_session->marks().contains(path))
+                paths.append(path);
+    }
+    if (paths.isEmpty())
+        paths.append(m_session->currentPath());
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: viewer print %d", int(paths.size()));
+    PaneroPrintWindow::open(paths, this);
 }
 
 void PaneroImageViewer::copyPath()
