@@ -142,9 +142,12 @@ public:
     {
         m_type = type;
         static const char *icons[] = {"dialog-information", "dialog-positive", "dialog-warning", "dialog-error"};
-        const QColor colours[] = {palette().color(QPalette::Highlight), QColor(39, 174, 96), QColor(246, 116, 0), QColor(218, 68, 83)};
+        // The window's palette: this widget's own one follows its style sheet,
+        // so the previous tint would mix into the next.
+        const QPalette base = parentWidget() ? parentWidget()->palette() : QPalette();
+        const QColor colours[] = {base.color(QPalette::Highlight), QColor(39, 174, 96), QColor(246, 116, 0), QColor(218, 68, 83)};
         const QColor edge = colours[type];
-        const QColor window = palette().color(QPalette::Window);
+        const QColor window = base.color(QPalette::Window);
         const auto mix = [&](double amount) {
             return QColor::fromRgbF(window.redF() * (1 - amount) + edge.redF() * amount, window.greenF() * (1 - amount) + edge.greenF() * amount,
                                     window.blueF() * (1 - amount) + edge.blueF() * amount);
