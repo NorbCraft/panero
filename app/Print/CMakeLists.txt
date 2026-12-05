@@ -12,7 +12,7 @@ target_link_libraries(PrintData
 add_library(Print STATIC paneroprintwindow.cpp paneroprintsheetview.cpp)
 target_link_libraries(Print
     PUBLIC Qt5::Widgets PrintData
-    PRIVATE ImageViewerData Qt5::Concurrent KF5::ConfigCore KF5::I18n KF5::WidgetsAddons
+    PRIVATE ImageViewerData PaneroSlowPaths Qt5::Concurrent KF5::ConfigCore KF5::I18n KF5::WidgetsAddons
 )
 
 if(BUILD_TESTING)

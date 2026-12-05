@@ -9,6 +9,7 @@
 #include "paneroprintrender.h"
 #include "paneroprintsheetview.h"
 
+#include "../FileSystem/paneroslowpaths.h"
 #include "../ImageViewer/paneroimagedecoder.h"
 
 #include <KConfigGroup>
@@ -797,7 +798,8 @@ void PaneroPrintWindow::addPhotos(const QStringList &paths)
     int skipped = 0;
     int first = 0;
     for (const QString &path : paths) {
-        if (!canPrint(path) || QFileInfo(path).isDir()) {
+        // By name only: no file access here (cloud and network folders, D-018).
+        if (!canPrint(path)) {
             ++skipped;
             continue;
         }
@@ -1214,7 +1216,9 @@ void PaneroPrintWindow::go()
     const Target t = target();
     const PaneroPrintLayout layout = m_layout; // the work uses its own copy
     const QString folder = QFileInfo(m_layout.items.first().path).absolutePath();
-    const bool writable = QFileInfo(folder).isWritable();
+    // Saving next to the photos, unless they are on a slow drive (no file
+    // access in the GUI thread there, D-018) or the folder is read-only.
+    const bool writable = !PaneroSlowPaths::isSlowPath(folder) && QFileInfo(folder).isWritable();
     const QString startFolder = writable ? folder : QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
     const QString testFile = qEnvironmentVariable("PANERO_PRINT_TEST_FILE");
 
