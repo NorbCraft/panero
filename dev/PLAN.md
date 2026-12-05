@@ -229,8 +229,13 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
       by default, Settings › Appearance › Wayland window (D-052).
 - [x] Print mode in the viewer (`dev/PRINT-PLAN.md` §8): unit test 12,
       window test `gui-print-test.sh` 39.
-- [ ] Test build `0.5.0~dev.2` and the owner's test page; then fixes,
-      merge into `main` only when the owner says so (no release).
+- [x] Test build `0.5.0~dev.2` (tag `v0.5.0-dev.2`, local):
+      `dist/panero_0.5.0~dev.2-1_amd64.deb`, 22/22 in the build, lintian
+      without E/W, test-deb 118/0/1 with the upgrade from 0.4.0.
+- [ ] Owner test: https://claude.ai/artifact/XV5NxFchua9uZcDKyodQcR (db doc
+      `tests/print-dev2`): T1–T2 (title bar), P1–P9, choices W1 and N1.
+      Then fixes; merge into `main` only when the owner says so (no
+      release).
 
 ## Phase 22 — Public beta preparation
 

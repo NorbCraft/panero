@@ -1015,3 +1015,28 @@ build) are in `dev/archive/LOG-history.md`.
   https://claude.ai/artifact/NdZyzckNddyAeZVxGvkzh5 (db doc
   `decisions/print-redesign`). Nothing implemented yet; next: the
   answers (D-052), then `0.5.0~dev.2`.
+
+## 2026-12-05 — Print mode in the image viewer (D-052), test build 0.5.0~dev.2
+
+- The owner answered the redesign page (R1–R7 all as recommended, the gap
+  adjustable) and asked for the system title bar back; recorded as D-052.
+- Built (`dev/PRINT-PLAN.md` §8): `PaneroPrintMode` in ImageViewer (header
+  with Close, Crop | Sheet and the main button; panel; printers, papers,
+  outputs), `PaneroPrintCropView` (photo behind a fixed frame, zoom at the
+  pointer, drag, reset), the sheet view without its small crop, the strip's
+  print badges (✓, +, "2×"), drops in Print mode, Print… in the file menu
+  opening the viewer in Print mode. The separate window is removed.
+  Presets are the real lab sizes; margin and gap 0; Borderless chosen when
+  a photo fills the paper and the printer has it.
+- Title bar: `main.cpp` makes Panero a Wayland window on GNOME only when
+  Settings › Appearance › "Wayland window" is on (`Panero Appearance` /
+  `Wayland Window`, default off); the test profile is now set before
+  that setting is read.
+- Found: mawk compares "0.065" as 0 under a German LC_NUMERIC; test
+  scripts compare numbers with `LC_ALL=C awk`.
+- Tests: ctest 23/23 (paneroprinttest 12), print 39, panel 73, fileops 17,
+  quickview 40, imageviewer-panel 19, imageviewer-view 10, help 34.
+- Test build 0.5.0~dev.2 (tag `v0.5.0-dev.2`, local): 22/22 in the build,
+  lintian without E/W, test-deb 118/0/1 (upgrade from 0.4.0).
+- Owner page: https://claude.ai/artifact/XV5NxFchua9uZcDKyodQcR (db doc
+  `tests/print-dev2`). Not testable here: a real printer's Borderless.
