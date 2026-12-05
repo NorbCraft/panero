@@ -9,9 +9,9 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 - **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
   https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
-  sources, licences, SHA256SUMS; marked Latest). Before it 0.3.0
-  (2026-12-03, the image viewer and editor) and 0.1.2 (2026-11-30).
-  Windows was last released with preview 13.
+  sources, licences, SHA256SUMS; marked Latest). The only other GitHub
+  release left is preview 13 (the last Windows build); the older release
+  pages were removed on 2026-12-05 at the owner's request, their tags stay.
 - **Approved, local:** 0.2.0 (tag `v0.2.0`, branch `release/0.2.0`), a tag
   only; its changes are in 0.3.0.
 - **Active branch:** `main` (0.4.0 merged from `feature/public-beta`).

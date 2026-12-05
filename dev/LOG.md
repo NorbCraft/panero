@@ -953,3 +953,13 @@ build) are in `dev/archive/LOG-history.md`.
   storage, both open). Still to check: the case where the system's MTP
   access fails and only `mtp:/` works (P2 in PLAN).
 - Open: beta feedback, P2, Stage E (other distributions).
+
+## 2026-12-05 — GitHub releases cleaned up
+
+- Owner's choice: only 0.4.0 stays as a release, plus preview 13 for
+  Windows users. Deleted the release pages (and their downloads) of 0.3.0,
+  0.1.2, 0.1.1 and preview 1–12 with `gh release delete` (no tag
+  clean-up); all tags stay on GitHub. No user document linked to them.
+- Noted for 0.4.1: README and release notes show only
+  `sudo apt install ./panero_0.4.0-1_amd64.deb`; run from the wrong folder
+  apt says "Unsupported file". Add `cd ~/Downloads` first.
