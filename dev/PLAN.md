@@ -212,8 +212,13 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
 - [x] User guide "Printing photos", What's New 0.5.0.
 - [x] Window test `gui-print-test.sh` (31 checks; PDF photo measured at
       300 dpi: 1772 × 1182 px for 15 × 10 cm).
-- [ ] Test build `0.5.0~dev.1` and owner page (checks with commands,
-      choices C1–C5, a real print on the owner's HP Smart Tank 7300).
+- [x] Test build `0.5.0~dev.1` (tag `v0.5.0-dev.1`, local):
+      `dist/panero_0.5.0~dev.1-1_amd64.deb`, 22/22 in the build, lintian
+      without E/W, test-deb 118/0/1 with the upgrade from 0.4.0.
+- [ ] Owner test: page https://claude.ai/artifact/HgzJnGzbn1BeNSBPfBex2r
+      (db doc `tests/print-dev1`): PR1–PR11 including a measured print on
+      the HP Smart Tank 7300, choices C1–C5 and N1. Then fixes, merge into
+      `main` when the owner says so (no release).
 
 ## Phase 22 — Public beta preparation
 

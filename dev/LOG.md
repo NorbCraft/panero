@@ -988,3 +988,15 @@ build) are in `dev/archive/LOG-history.md`.
   measured at 300 dpi 1772 × 1182 px for 15 × 10 cm (±0.1 mm), move and
   overlap, crop, too large, images at exact sizes and 300 ppi (no
   enlarging), remembered settings.
+- Fixes after the first screenshots: notice colours mixed with the
+  previous tint (the notice's palette follows its style sheet); file
+  access on slow paths removed from the window (D-018); size names use
+  the locale's decimal sign.
+- Suites before the package: ctest 23/23, print 31, panel 73, fileops 17,
+  quickview 40, imageviewer-panel 19, imageviewer-view 10, help 34.
+- Test build 0.5.0~dev.1 (tag `v0.5.0-dev.1` on ccbf6bfb2, local):
+  `dist/panero_0.5.0~dev.1-1_amd64.deb`, 22/22 in the build, lintian
+  without E/W, test-deb 118/0/1 (upgrade from 0.4.0). No AppImage.
+- Owner page: https://claude.ai/artifact/HgzJnGzbn1BeNSBPfBex2r (db doc
+  `tests/print-dev1`). Open: the owner's test, a real print measured on
+  the HP printer, choices C1–C5, N1.
