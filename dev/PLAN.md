@@ -245,10 +245,16 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
       with `PaneroCropTools` shared with Edit (zoom also in Edit's crop),
       the strip's three badges, the GNOME window fix (`PaneroResizeBand`,
       GNOME's pointer; the Wayland setting removed). Unit test 13, window
-      test `gui-print-test.sh` 56.
-- [ ] Test build `0.5.0~dev.3` (tag `v0.5.0-dev.3`, local) and the owner
-      test page; merge into `main` only when the owner says so (no
-      release).
+      test `gui-print-test.sh` 57.
+- [x] Test build `dist/panero_0.5.0~dev.3-1_amd64.deb` (from 17f3fb3b3,
+      tag `v0.5.0-dev.3`, local): build tests 22/22, lintian without E/W,
+      test-deb 118/0/1 (upgrade from 0.4.0). Window tests: print 57,
+      imageviewer-editor 11, -view 10, -panel 19, panel 73, settings 24,
+      help 34.
+- [ ] Owner tests `0.5.0~dev.3` on
+      https://claude.ai/artifact/4yaBKDew6v5A4xZ47ZXwV7 (db doc
+      `tests/print-dev3`: T1, T2, P1–P5, S1–S5, E1, question N1); merge
+      into `main` only when the owner says so (no release).
 
 ## Phase 22 — Public beta preparation
 

@@ -1106,3 +1106,10 @@ build) are in `dev/archive/LOG-history.md`.
   switch "Wayland window" is gone.
 - Tests: ctest 23/23 (paneroprinttest 13), print 56+, imageviewer-editor
   11, imageviewer-view 10, imageviewer-panel 19, panel 67, settings 24.
+- Test build `dist/panero_0.5.0~dev.3-1_amd64.deb` from 17f3fb3b3, tagged
+  `v0.5.0-dev.3` locally (no release): build tests 22/22, lintian without
+  E/W, test-deb 118/0/1 (upgrade from 0.4.0; codec fixtures not supplied).
+  Window tests on the final build: print 57, imageviewer-editor 11, -view
+  10, -panel 19, panel 73, settings 24, help 34. Owner test page
+  https://claude.ai/artifact/4yaBKDew6v5A4xZ47ZXwV7 (db doc
+  `tests/print-dev3`).
