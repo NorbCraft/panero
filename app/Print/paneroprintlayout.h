@@ -20,8 +20,9 @@
 /// stored short side first (portrait); the frame's orientation is separate.
 struct PaneroPrintPreset {
     QString key; ///< stable, for the settings ("10x15", "a4", "page", "custom")
-    QString label; ///< "10 × 15 cm"
-    QSizeF mm; ///< short side first; empty for "page"
+    QString label; ///< "10 × 15"
+    QString detail; ///< the real size: "10.2 × 15.2 cm · 4 × 6 in"
+    QSizeF mm; ///< short side first
 };
 
 /// A paper: the page of the PDF or the print job.
@@ -37,8 +38,9 @@ struct PaneroPrintPaper {
 
 namespace PaneroPrintSizes
 {
-/// Photo sizes (owner: European first), then inches, then "page" (the
-/// whole printable area). "custom" is offered by the window.
+/// The preset photo sizes (D-052): 9 × 13, 10 × 15, 13 × 18, 15 × 20 at
+/// their real (inch) sizes, the A4 page and the passport photo. "custom"
+/// is offered by the panel.
 QVector<PaneroPrintPreset> photoSizes();
 /// Papers for PDF and images (printers list their own).
 QVector<PaneroPrintPaper> papers();
@@ -58,7 +60,7 @@ struct PaneroPrintItem {
     /// Pixels of the photo as it prints (after turns and a saved edit's crop).
     QSize pixels;
     QString sizeKey = QStringLiteral("10x15");
-    QSizeF sizeMm = QSizeF(100, 150); ///< short side first; for "page" the printable area
+    QSizeF sizeMm = QSizeF(101.6, 152.4); ///< short side first; for "page" the printable area
     bool landscape = false; ///< the frame's long side is horizontal
     bool fit = false; ///< whole photo inside the frame (white bands) instead of filling it
     double zoom = 1.0; ///< crop zoom, 1 = the largest crop of the frame's shape
@@ -109,8 +111,9 @@ public:
 
     PaneroPrintPaper paper;
     bool landscapePaper = false;
-    double marginMm = 5; ///< the user's margin; the printer's minimum wins when larger
-    double spacingMm = 3;
+    /// Panero's own margin (D-052: none; the printer's minimum still applies).
+    double marginMm = 0;
+    double spacingMm = 0; ///< D-052: photos touch, one cut between two
     bool cutGuides = true;
     bool centred = true;
 

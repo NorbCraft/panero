@@ -126,30 +126,23 @@ namespace PaneroPrintSizes
 {
 QVector<PaneroPrintPreset> photoSizes()
 {
-    // Owner, 2026-12-05: the common European photo sizes first, then
-    // paper-like sizes, then inches (the US prints and many printers'
-    // photo papers).
-    const auto cm = [](const char *key, double w, double h) {
-        return PaneroPrintPreset{QString::fromLatin1(key), label(QSizeF(w * 10, h * 10)), QSizeF(w * 10, h * 10)};
+    // D-052 (owner): the four usual lab sizes at their real dimensions (the
+    // names are rounded centimetres of inch sizes: "10 × 15" is 4 × 6 in,
+    // 10.2 × 15.2 cm), the whole A4 page and the passport photo. Custom
+    // sizes are entered in the panel.
+    const auto lab = [](const char *key, const QString &name, double wIn, double hIn) {
+        const QSizeF mm(wIn * mmPerInch, hIn * mmPerInch);
+        return PaneroPrintPreset{QString::fromLatin1(key), name,
+                                 i18nc("@info photo size: centimetres · inches", "%1 · %2", label(mm), label(mm, true)), mm};
     };
-    const auto inch = [](const char *key, double w, double h) {
-        return PaneroPrintPreset{QString::fromLatin1(key), label(QSizeF(w * mmPerInch, h * mmPerInch), true),
-                                 QSizeF(w * mmPerInch, h * mmPerInch)};
-    };
-    QVector<PaneroPrintPreset> sizes;
-    const auto named = [](const char *key, const QString &name, double w, double h) {
-        const QSizeF mm(w, h);
-        return PaneroPrintPreset{QString::fromLatin1(key), i18nc("@item photo size: name (dimensions)", "%1 (%2)", name, label(mm)), mm};
-    };
-    sizes.append(named("passport", i18nc("@item photo size", "Passport photo"), 35, 45));
-    sizes << cm("5x5", 5, 5) << cm("9x13", 9, 13) << cm("10x10", 10, 10) << cm("10x15", 10, 15) << cm("13x18", 13, 18)
-          << cm("15x20", 15, 20) << cm("15x21", 15, 21) << cm("20x25", 20, 25) << cm("20x30", 20, 30);
-    sizes.append(named("a6", QStringLiteral("A6"), 105, 148));
-    sizes.append(named("a5", QStringLiteral("A5"), 148, 210));
-    sizes.append(named("a4", QStringLiteral("A4"), 210, 297));
-    sizes << inch("4x6in", 4, 6) << inch("5x7in", 5, 7) << inch("8x10in", 8, 10);
-    sizes.append(PaneroPrintPreset{QStringLiteral("page"), i18nc("@item photo size", "Whole page"), QSizeF()});
-    return sizes;
+    return {lab("9x13", i18nc("@item photo size", "9 × 13"), 3.5, 5),
+            lab("10x15", i18nc("@item photo size", "10 × 15"), 4, 6),
+            lab("13x18", i18nc("@item photo size", "13 × 18"), 5, 7),
+            lab("15x20", i18nc("@item photo size", "15 × 20"), 6, 8),
+            PaneroPrintPreset{QStringLiteral("a4"), i18nc("@item photo size", "A4 page"),
+                              i18nc("@info photo size", "%1, the whole sheet", label(QSizeF(210, 297))), QSizeF(210, 297)},
+            PaneroPrintPreset{QStringLiteral("passport"), i18nc("@item photo size", "Passport"),
+                              i18nc("@info photo size", "%1, EU passport photo", label(QSizeF(35, 45))), QSizeF(35, 45)}};
 }
 
 QVector<PaneroPrintPaper> papers()
@@ -161,23 +154,22 @@ QVector<PaneroPrintPaper> papers()
         p.mm = portrait(QPageSize::size(id, QPageSize::Millimeter));
         return p;
     };
-    const auto custom = [](const char *key, const QSizeF &mm, const QString &label) {
+    const auto photo = [](const char *key, double wIn, double hIn, const QString &label) {
         PaneroPrintPaper p;
         p.key = QString::fromLatin1(key);
         p.label = label;
-        p.mm = mm;
+        p.mm = QSizeF(wIn * mmPerInch, hIn * mmPerInch);
         return p;
     };
     return {paper(QPageSize::A4, i18nc("@item paper", "A4")),
+            photo("4x6", 4, 6, i18nc("@item paper", "10 × 15 photo paper")),
+            photo("5x7", 5, 7, i18nc("@item paper", "13 × 18 photo paper")),
             paper(QPageSize::A5, i18nc("@item paper", "A5")),
+            paper(QPageSize::Letter, i18nc("@item paper", "US Letter")),
             paper(QPageSize::A6, i18nc("@item paper", "A6")),
             paper(QPageSize::A3, i18nc("@item paper", "A3")),
-            custom("100x150mm", QSizeF(100, 150), i18nc("@item paper", "Photo paper 10 × 15 cm")),
-            custom("130x180mm", QSizeF(130, 180), i18nc("@item paper", "Photo paper 13 × 18 cm")),
-            paper(QPageSize::Letter, i18nc("@item paper", "US Letter")),
-            paper(QPageSize::Legal, i18nc("@item paper", "US Legal")),
-            custom("4x6", QSizeF(4 * mmPerInch, 6 * mmPerInch), i18nc("@item paper", "Photo paper 4 × 6 in")),
-            custom("5x7", QSizeF(5 * mmPerInch, 7 * mmPerInch), i18nc("@item paper", "Photo paper 5 × 7 in"))};
+            photo("6x8", 6, 8, i18nc("@item paper", "15 × 20 photo paper")),
+            paper(QPageSize::Legal, i18nc("@item paper", "US Legal"))};
 }
 
 PaneroPrintPaper paperFor(const QPageSize &pageSize, const QMarginsF &minimumMarginsMm)

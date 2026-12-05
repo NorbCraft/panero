@@ -16,9 +16,9 @@ development build) is in `dev/archive/PLAN-history.md`.
   only; its changes are in 0.3.0.
 - **Active branch:** `main` (0.4.0 merged from `feature/public-beta`).
 - **Active work:** Phase 23, Print Photos (D-051, `dev/PRINT-PLAN.md`), on
-  branch `feature/print-photos`. The owner rejected the 0.5.0~dev.1 design
-  (2026-12-05); redesign proposal (Print mode in the image viewer) waits
-  for the owner's answers R1–R7 (no release). Also waiting: the owner's beta feedback and the
+  branch `feature/print-photos`. Redesigned after the owner's answers
+  (D-052): Print mode in the image viewer; test build `0.5.0~dev.2` for
+  the owner (no release). Also waiting: the owner's beta feedback and the
   phone check below, then Stage E (other distributions) and 0.4.x fixes.
   Discussions and private vulnerability reporting are on.
 - **Releases stay local** until the owner publishes (D-038): test builds
@@ -224,10 +224,13 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
 - [x] Redesign proposal with mockups and research (`dev/PRINT-PLAN.md`
       §8): https://claude.ai/artifact/NdZyzckNddyAeZVxGvkzh5 (db doc
       `decisions/print-redesign`, questions R1–R7).
-- [ ] Owner answers R1–R7 → D-052 (supersedes the window parts of D-051).
-- [ ] Build the redesign as `0.5.0~dev.2` (keeps PrintData: packing,
-      output, ppi; replaces the window by a viewer mode), test page.
-      Merge into `main` only when the owner says so (no release).
+- [x] Owner answers R1–R7 → D-052 (supersedes the window parts of D-051),
+      all as recommended; gap adjustable. Also: the system title bar back
+      by default, Settings › Appearance › Wayland window (D-052).
+- [x] Print mode in the viewer (`dev/PRINT-PLAN.md` §8): unit test 12,
+      window test `gui-print-test.sh` 39.
+- [ ] Test build `0.5.0~dev.2` and the owner's test page; then fixes,
+      merge into `main` only when the owner says so (no release).
 
 ## Phase 22 — Public beta preparation
 

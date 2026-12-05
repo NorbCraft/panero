@@ -64,7 +64,7 @@
 #include <QPointer>
 #include <QTimer>
 #endif
-#include "../Print/paneroprintwindow.h"
+#include "../ImageViewer/paneroimageviewer.h"
 #include "../UserAction/useractionpopupmenu.h"
 #include "../UserAction/useraction.h"
 
@@ -337,7 +337,7 @@ void PanelContextMenu::buildMenu(bool background)
         bool anyPhoto = false;
         for (FileItem *file : files)
             anyPhoto = anyPhoto || (!file->isDir() && file->getUrl().isLocalFile()
-                                    && PaneroPrintWindow::canPrint(file->getUrl().toLocalFile()));
+                                    && PaneroImageViewer::supportsPath(file->getUrl().toLocalFile()));
         if (anyPhoto)
             addAction(Icon("document-print"), i18n("Print…"))->setData(QVariant(PRINT_ID));
     }
@@ -620,11 +620,14 @@ void PanelContextMenu::performAction(int id)
         panel->func->unpackHere();
         break;
     case PRINT_ID : {
-        QStringList paths;
-        for (const KFileItem &item : qAsConst(_items))
-            if (item.url().isLocalFile() && !item.isDir())
-                paths.append(item.url().toLocalFile());
-        PaneroPrintWindow::open(paths, nullptr);
+        // D-052: the image viewer opens in Print mode with the marked photos
+        // (or this one), in the panel's order.
+        for (const KFileItem &item : qAsConst(_items)) {
+            if (item.url().isLocalFile() && !item.isDir() && PaneroImageViewer::supportsPath(item.url().toLocalFile())) {
+                panel->func->openImageViewer(item.name(), true);
+                break;
+            }
+        }
         break;
     }
     case EMPTY_TRASH_ID :

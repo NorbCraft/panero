@@ -208,6 +208,16 @@ KgPaneroAppearance::KgPaneroAppearance(bool first, QWidget *parent)
                                 i18n("Use the system language (translations are incomplete)"), lookBox, true,
                                 i18n("Panero's own texts are not translated yet, so a translated interface is partly "
                                      "English. Takes effect after a restart.")));
+#ifdef Q_OS_LINUX
+    // Panero (D-052): the system title bar by default; on GNOME only X11 windows get one
+    if (!qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"))
+        form->addRow(i18n("Window:"),
+                     createCheckBox(QStringLiteral("Panero Appearance"), QStringLiteral("Wayland Window"), false,
+                                    i18n("Wayland window (drag files into Flatpak apps)"), lookBox, true,
+                                    i18n("Without this, Panero uses the system title bar. As a Wayland window it draws "
+                                         "its own title bar, and files can be dragged into Flatpak apps such as "
+                                         "Thunderbird and Firefox. Takes effect after a restart.")));
+#endif
 
     // ---- colours of the file list (light and dark sets)
     auto *colorBox = new QGroupBox(i18n("File list colors"), widget());

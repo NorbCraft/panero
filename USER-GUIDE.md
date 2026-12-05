@@ -230,32 +230,38 @@ menu; **Show in Panero** opens the folder there with the viewer's marks.
 
 ## Printing photos
 
-**Print…** prints photos at exact sizes: a 10 × 15 cm photo comes out
-10 × 15 cm. Open it with **Ctrl+P** in the image viewer (or **Print the
-Marked Photos…** in its photo menu), or right-click photos in a panel and
-choose **Print…**. The originals are never changed.
+**Print** in the image viewer's header (**Ctrl+P**) prints photos at exact
+sizes. In a panel, right-click photos and choose **Print…**: the viewer
+opens in Print mode. The marked photos (or the photo shown) are in the
+print; in the strip, **✓** means in the print and **+** adds a photo
+(**Insert** does the same). The originals are never changed.
 
-- **Photos** (left): choose a **Size** for each photo (passport photo,
-  9 × 13, 10 × 15, 13 × 18 cm, A4, inches, **Whole page** or **Custom…**)
-  and the number of **Copies**. **Fill the frame** crops what does not fit;
-  **Whole photo** keeps all of it with white edges. **Turn Frame** switches
-  portrait and landscape. **Use This Size for All** gives every photo the
-  same size. A warning shows when a photo has too few pixels for its size.
-- **Sheet** (middle): the paper with the photos on it, as many sheets as
-  needed. Drag a photo to move it; **Arrange Again** places all photos
-  again. **Double-click** a photo (or **Adjust Crop**) to choose what is
-  in its frame: drag the photo, zoom with the wheel, **Esc** when done.
-- **Output** (right): a printer, a **PDF File**, or **Images for a Photo
-  Service** (one JPEG per photo at its size and 300 ppi, or one per sheet).
-  Choose the paper, **Borderless** when the printer offers it, margins,
-  the space between photos and **Cut guides**.
-- If a photo is larger than the area the printer can print, or overlaps
-  another, Panero says so and offers a way out (**Print Borderless**,
-  **Make It Fit**, **Arrange Again**); it never makes photos smaller by
-  itself. **Print…** (**Ctrl+P**) opens the printer's settings for quality
-  and paper type.
-- Print a PDF at its **actual size** (100 %, no "Fit to page").
+- **Crop:** the photo large behind the frame of its print size. Drag the
+  photo to choose the part, zoom with the wheel or the **Zoom** slider,
+  double-click to reset. Choose the **Size**: 9 × 13, 10 × 15, 13 × 18,
+  15 × 20 (the sizes photo labs print, for example 10.2 × 15.2 cm),
+  **A4 page**, **Passport** or **Custom**; **Landscape** or **Portrait**;
+  **Fill the frame** or **Whole photo** (white edges, nothing cut off); and
+  the **Copies**. The quality line warns when a photo has too few pixels
+  for its size.
+- **Sheet:** the paper with the photos. **Print to** a printer, **Save as
+  PDF**, or **Files for a Photo Lab** (one JPEG per photo at its size and
+  300 ppi, or whole sheets). Choose the paper; photos are placed edge to
+  edge with **Cut guides** (change the **Space between photos** if you
+  like). Drag a photo to move it; **Arrange Again** places all of them
+  again. Double-click a photo to crop it.
+- Panero adds no margin. The shaded edge is what the printer cannot
+  reach. When a photo should fill the paper (an A4 page on A4), Panero
+  prints **borderless** if the printer can: the printer then enlarges the
+  photo slightly past the edges, so a thin strip is cut off.
+- If a photo is too large or overlaps another, Panero says so and offers
+  a way out (**Print Borderless**, **Make It Fit**, **Arrange Again**); it
+  never makes photos smaller by itself. **Print…** opens the printer's
+  settings for quality and paper type.
+- Print a PDF at its **actual size** (100 %, not "Fit to page").
   **Print a Test Sheet…** prints 10 cm rulers to check your printer.
+- **Close** (or **Esc**) leaves Print mode; your photos and sizes stay
+  until the viewer closes.
 
 ## Multi-Rename (Ctrl+M)
 
@@ -293,6 +299,9 @@ hidden files, drive buttons and the Cloud section. A change of look shows
 
 - **Appearance**: light or dark, the Panero look, font, toolbar icons, icon
   theme, folder color, menu button or menu bar, and the file list colors.
+  On Wayland desktops, **Wayland window** lets you drag files into Flatpak
+  apps such as Thunderbird; Panero then draws its own title bar instead of
+  the system's.
 - **Panels**: density, row height, icon size, stripes, hidden files,
   thumbnails in Details, the check badge on marked files.
 - **Mouse & Keys**: how the mouse selects, the hold feedback, shortcuts.

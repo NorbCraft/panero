@@ -60,7 +60,8 @@ when a new decision supersedes an older one.
 | D-048 | B5 answers and 0.4.0~dev.3 test: current top kept (icons only, text as an option, never mixed), the Panero delete question kept and used for non-empty folders too, deleting on cloud drives always asks, phones through the system first with mtp:/ as fallback, Activity flyout with "Open in a window", Panero as the default file manager in the beta, drag & drop into Flatpak apps fixed | active |
 | D-049 | 0.4.0~dev.4 and AppImage test: fixes (phone through gvfs, window to the front, delete question title, Activity rows), the flyout closes after short operations, from where to where in the Activity window, native Wayland to be tried for drag & drop, then the shorter guide; other distributions later | active |
 | D-050 | 0.4.0~dev.5 test: Panero is a Wayland window on GNOME desktops (drops into Flatpak apps), the usual wording for the Activity titles, columns follow the window in both panels, then release 0.4.0 as the public beta | active |
-| D-051 | Print Photos (Phase 23): one window with photos, sheet and output; exact sizes, never resized silently; printer, PDF and images for photo services; test build 0.5.0~dev.1 with the choices C1–C5 open | active |
+| D-051 | Print Photos (Phase 23): one window with photos, sheet and output; exact sizes, never resized silently; printer, PDF and images for photo services; test build 0.5.0~dev.1 with the choices C1–C5 open | window parts superseded by D-052 |
+| D-052 | Print Photos redesign: a Print mode in the image viewer (Crop and Sheet tabs, photos chosen in the strip), real lab sizes, no own margin, automatic Borderless, no gap by default; the system title bar back by default with a setting for the Wayland window | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1440,3 +1441,41 @@ Open for the owner on the test page: C1 default Fill or Fit, C2 centred
 or top-left, C3 images per photo or per sheet, C4 a Print button in the
 viewer header, C5 saving layouts.
 
+
+## D-052 — Print Photos redesign; the system title bar (2026-12-05, owner)
+
+The owner rejected the design of 0.5.0~dev.1 (a separate window opened
+from a menu, the system file dialog to add photos, a small crop on the
+sheet, a 5 mm margin, 10.0 × 15.0 cm sizes) and answered the proposal
+page https://claude.ai/artifact/NdZyzckNddyAeZVxGvkzh5 (db doc
+`decisions/print-redesign`), all as recommended (supersedes the window
+parts of D-051; its rules on exact sizes, resolution and outputs stay):
+
+- **R1 = a:** printing is a mode of the image viewer like Edit: a Print
+  button in the header and Ctrl+P; Print… in the file manager opens the
+  viewer in this mode. The separate window goes.
+- **R2 = a:** photos are chosen in the strip: ✓ in the print, + to add,
+  a badge with the copies; marked photos start in the print. No file
+  dialog; photos from elsewhere through Panero (marks, a drop).
+- **R3 = a:** a Crop tab shows the photo large behind a fixed frame of
+  the print size; drag and zoom the photo; Whole photo as an option.
+- **R4 = a:** presets 9 × 13 (8.9 × 12.7 cm), 10 × 15 (10.2 × 15.2),
+  13 × 18 (12.7 × 17.8), 15 × 20 (15.2 × 20.3), A4 page, Passport
+  (3.5 × 4.5), Custom.
+- **R5 = a:** no margin of Panero's own; Borderless is chosen
+  automatically when a photo should fill the paper and the printer can;
+  it can be switched off.
+- **R6 = a:** no gap between photos by default (one cut between two),
+  with cut guides; the gap can be changed (owner note).
+- **R7 = a:** build it as test build 0.5.0~dev.2 with a test page.
+
+**Title bar (owner note on the same page):** the owner wants the system
+title bar back: Panero's Wayland window (D-050 W1) does not look like the
+other windows, and its edges and corners are hard to grab (a few pixels).
+On GNOME, Wayland windows draw their own title bar (GNOME offers no
+system frame to them), so the system title bar means an X11 window, and
+then drops into the Flatpak Thunderbird and Firefox fail again (D-049
+DD). Decision for 0.5.0~dev.2, to be confirmed on its test page: the
+system title bar is the default again; Settings › Appearance has a
+switch for the Wayland window, with that trade-off in its text. Supersedes
+the default of D-050 W1.

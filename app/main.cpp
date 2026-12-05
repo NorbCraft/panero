@@ -169,17 +169,29 @@ void openTabsRemote(QStringList tabs, bool left, const QString& appName)
 
 int main(int argc, char *argv[])
 {
+    // Panero: PANERO_TEST_PROFILE=1 keeps settings and data apart from the
+    // user's (QStandardPaths test mode: ~/.qttest on Linux, %LOCALAPPDATA%\qttest
+    // on Windows). GUI tests on a real machine use it; it must come before any
+    // configuration is read.
+    if (qEnvironmentVariableIntValue("PANERO_TEST_PROFILE") == 1)
+        QStandardPaths::setTestModeEnabled(true);
 #ifdef Q_OS_LINUX
     const auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':'));
     const QString platform = qEnvironmentVariable("QT_QPA_PLATFORM");
     const bool waylandSession = !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY");
     bool platformSetByPanero = false; // removed again once Qt has chosen: programs Panero starts choose their own
-    // D-050: on GNOME desktops (Zorin included) Panero is a Wayland window when Qt's
-    // Wayland plugin and the GNOME title bar (QGnomePlatform) are installed. Drops into
-    // Wayland applications (the Flatpak Thunderbird and Firefox) and the task bar's
-    // raise-while-dragging work only from Wayland windows; Qt 5 alone would choose X11
-    // on GNOME. Without the plugins (the AppImage has no GNOME title bar) Panero stays
-    // an X11 window with the system's frame; QT_QPA_PLATFORM still decides when set.
+    // D-050, D-052: on GNOME desktops (Zorin included) Panero is an X11 window with the
+    // system's title bar unless Settings › Appearance › "Wayland window" is on. GNOME
+    // gives Wayland windows no title bar, so Panero then draws QGnomePlatform's; drops
+    // into Wayland applications (the Flatpak Thunderbird and Firefox) and the task bar's
+    // raise-while-dragging work only from Wayland windows. Without Qt's Wayland plugin
+    // and the GNOME title bar (the AppImage) Panero stays an X11 window; QT_QPA_PLATFORM
+    // still decides when set.
+    const bool waylandWindow = KConfig(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                                           + QStringLiteral("/panerorc"),
+                                       KConfig::SimpleConfig)
+                                   .group("Panero Appearance")
+                                   .readEntry("Wayland Window", false);
     if (waylandSession && desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive)
         && (platform.isEmpty() || platform.startsWith(QLatin1String("wayland")))) {
         bool gnomeTitleBar = false;
@@ -193,19 +205,12 @@ int main(int argc, char *argv[])
         // read by Qt for every window it creates, so it stays set
         if (gnomeTitleBar && qEnvironmentVariableIsEmpty("QT_WAYLAND_DECORATION"))
             qputenv("QT_WAYLAND_DECORATION", "gnome");
-        if (platform.isEmpty() && gnomeTitleBar && waylandPlugin) {
+        if (platform.isEmpty() && waylandWindow && gnomeTitleBar && waylandPlugin) {
             qputenv("QT_QPA_PLATFORM", "wayland;xcb"); // X11 if the Wayland connection fails
             platformSetByPanero = true;
         }
     }
 #endif
-    // Panero: PANERO_TEST_PROFILE=1 keeps settings and data apart from the
-    // user's (QStandardPaths test mode: ~/.qttest on Linux, %LOCALAPPDATA%\qttest
-    // on Windows). GUI tests on a real machine use it; it must come before any
-    // configuration is read.
-    if (qEnvironmentVariableIntValue("PANERO_TEST_PROFILE") == 1)
-        QStandardPaths::setTestModeEnabled(true);
-
     // set global log message format
     qSetMessagePattern(KrServices::GLOBAL_MESSAGE_PATTERN);
 

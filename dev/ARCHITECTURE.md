@@ -66,7 +66,7 @@ Upstream files at the repository root (`README`, `AUTHORS`, `CREDITS`,
 | `app/Help/` | `panerohelp`, `panerowhatsnew*`, `paneroshortcutsdialog`, `paneroreportproblem`, `panerosettings{archive,transfer}` | help, What's New, shortcuts, problem report, settings export and import |
 | `app/QuickView/` | `QuickViewData` (decoding, no widgets) and `QuickView` (widgets) | Quick View pane (D-022, D-028); the model for a self-contained module |
 | `app/ImageViewer/` | `ImageViewerData`: decoder, metadata (Exiv2), APNG, edit recipe, saver (safe write sequence), rotation (TurboJPEG, static), shared thumbnail cache, viewer/edit sessions, render engine. `ImageViewer`: canvas, viewer window, header bar, notices and floating panels, thumbnail strip, info pane, editor panel. `harness/`: fixtures, test harness, benchmark | image viewer and editor (D-023, D-034; redesign: `dev/REVIEW-2026-12.md`) |
-| `app/Print/` | `PrintData`: sizes and papers, the layout (packing, problems, resolution), output (photo loading with saved edits, PDF, images, printer, test sheet). `Print`: the Print Photos window and its sheet view | Print Photos (D-051, `dev/PRINT-PLAN.md`) |
+| `app/Print/` | `PrintData`: sizes and papers, the layout (packing, problems, resolution), output (photo loading with saved edits, PDF, images, printer, test sheet). `Print`: the Crop and Sheet views of Print mode. The mode itself (header, panel, printers, output) is `ImageViewer/paneroprintmode.*` | Print mode of the image viewer (D-051, D-052, `dev/PRINT-PLAN.md`) |
 | `app/icons/` | the Panero app icons and the "Panero Line" toolbar icons | rendered by `dev/scripts/render-icons.sh` |
 | `app/windows/`, `app/compat/`, `dev/windows/` | Windows build support | portable ZIP and installer (D-015, D-020) |
 

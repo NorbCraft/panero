@@ -299,7 +299,11 @@ QString writeImages(const PaneroPrintLayout &layout, const QString &folder, bool
         for (const auto &item : layout.items) {
             if (!images.byItem.contains(item.id))
                 continue;
-            const QString base = QFileInfo(item.path).completeBaseName() + QLatin1Char('_') + PaneroPrintSizes::fileTag(item.frameMm());
+            // The size a photo lab knows ("10x15"), or the real one for other sizes.
+            const bool lab = QStringList{QStringLiteral("9x13"), QStringLiteral("10x15"), QStringLiteral("13x18"), QStringLiteral("15x20")}
+                                 .contains(item.sizeKey);
+            const QString base = QFileInfo(item.path).completeBaseName() + QLatin1Char('_')
+                + (lab ? item.sizeKey : PaneroPrintSizes::fileTag(item.frameMm()));
             const QString path = freeName(folder, base, QStringLiteral("jpg"));
             error = saveJpeg(images.byItem.value(item.id), path);
             if (!error.isEmpty())

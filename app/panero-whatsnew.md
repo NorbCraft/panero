@@ -4,13 +4,19 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
-## 0.5.0-dev.1
+## 0.5.0-dev.2
 
-- **Print photos at exact sizes.** Ctrl+P in the image viewer, or
-  Print… on photos in a panel: choose a size for each photo (10 × 15 cm,
-  passport photo, A4, your own), copies and the crop; Panero arranges
-  them on the paper. Print, save a PDF, or save images for a photo
-  printing service. The originals stay as they are.
+- **Print photos at exact sizes**, right in the image viewer: press
+  **Print** (Ctrl+P), or choose Print… on photos in a panel. In **Crop**
+  you see the photo large behind the frame of its print size: drag and
+  zoom to choose the part. Sizes are the ones photo labs print (10 × 15
+  is 10.2 × 15.2 cm), plus A4, passport photos and your own. Pick the
+  photos with ✓ and + in the strip. **Sheet** shows the paper: print,
+  save a PDF, or export files for a photo lab. No extra margins; the
+  originals stay as they are.
+- **The system title bar is back** on GNOME desktops. To drag files into
+  Flatpak apps such as Thunderbird, switch on Settings › Appearance ›
+  Wayland window.
 
 ## 0.4.0
 

@@ -65,14 +65,48 @@ private Q_SLOTS:
     {
         QCOMPARE(PaneroPrintSizes::fileTag(QSizeF(100, 150)), QStringLiteral("10x15cm"));
         QCOMPARE(PaneroPrintSizes::fileTag(QSizeF(35, 45)), QStringLiteral("3.5x4.5cm"));
-        bool have10x15 = false, havePassport = false, havePage = false;
+        // D-052: the lab sizes at their real (inch) dimensions, A4 and passport.
+        QStringList keys;
         for (const auto &size : PaneroPrintSizes::photoSizes()) {
-            have10x15 = have10x15 || (size.key == QLatin1String("10x15") && size.mm == QSizeF(100, 150));
-            havePassport = havePassport || (size.key == QLatin1String("passport") && size.mm == QSizeF(35, 45));
-            havePage = havePage || size.key == QLatin1String("page");
+            keys << size.key;
+            if (size.key == QLatin1String("10x15"))
+                QVERIFY(qAbs(size.mm.width() - 101.6) < 1e-9 && qAbs(size.mm.height() - 152.4) < 1e-9);
+            if (size.key == QLatin1String("9x13"))
+                QVERIFY(qAbs(size.mm.width() - 88.9) < 1e-9 && qAbs(size.mm.height() - 127) < 1e-9);
+            if (size.key == QLatin1String("passport"))
+                QCOMPARE(size.mm, QSizeF(35, 45));
+            QVERIFY(!size.detail.isEmpty());
         }
-        QVERIFY(have10x15 && havePassport && havePage);
+        QCOMPARE(keys, QStringList({QStringLiteral("9x13"), QStringLiteral("10x15"), QStringLiteral("13x18"), QStringLiteral("15x20"),
+                                    QStringLiteral("a4"), QStringLiteral("passport")}));
         QCOMPARE(PaneroPrintSizes::papers().first().mm, QSizeF(210, 297));
+        // No margin or gap of Panero's own.
+        const PaneroPrintLayout layout;
+        QCOMPARE(layout.marginMm, 0.0);
+        QCOMPARE(layout.spacingMm, 0.0);
+    }
+
+    void twoLabPrintsSideBySide()
+    {
+        // Two 10 × 15 (101.6 mm wide) need 203.2 mm; A4 minus the HP's 2.96 mm
+        // edges leaves 204.08 mm: side by side without a gap (D-052 R6).
+        PaneroPrintLayout layout;
+        layout.paper = a4(2.96);
+        const int id = layout.addItem(QStringLiteral("a.jpg"), QSize(4000, 6000), QStringLiteral("10x15"), QSizeF(101.6, 152.4));
+        layout.item(id)->copies = 2;
+        layout.syncPlacements();
+        QCOMPARE(layout.placements.size(), 2);
+        QCOMPARE(layout.sheets, 1);
+        QVERIFY(layout.printable());
+        // They touch: one cut between them.
+        const QRectF a = layout.rectMm(layout.placements[0]), b = layout.rectMm(layout.placements[1]);
+        const auto near = [](double x, double y) { return qAbs(x - y) < 0.01; };
+        QVERIFY(near(a.right(), b.left()) || near(b.right(), a.left()) || near(a.bottom(), b.top()) || near(b.bottom(), a.top()));
+        // A gap is kept when asked for.
+        layout.spacingMm = 1;
+        layout.arrange();
+        QVERIFY(layout.printable());
+        QVERIFY(!layout.rectMm(layout.placements[0]).adjusted(-0.99, -0.99, 0.99, 0.99).intersects(layout.rectMm(layout.placements[1])));
     }
 
     void cropAndResolution()
@@ -108,6 +142,7 @@ private Q_SLOTS:
         // The owner's example: 5 × 5, 10 × 15 and 9 × 11 cm on one A4.
         PaneroPrintLayout layout;
         layout.paper = a4(3);
+        layout.spacingMm = 3;
         layout.addItem(QStringLiteral("a.jpg"), QSize(3000, 3000), QStringLiteral("5x5"), QSizeF(50, 50));
         layout.addItem(QStringLiteral("b.jpg"), QSize(6000, 4000), QStringLiteral("10x15"), QSizeF(100, 150));
         layout.addItem(QStringLiteral("c.jpg"), QSize(3000, 4000), QStringLiteral("custom"), QSizeF(90, 110));
@@ -266,14 +301,14 @@ private Q_SLOTS:
         QStringList written;
         QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), false, nullptr, &written), QString());
         QCOMPARE(written.size(), 1);
-        QVERIFY(written.first().endsWith(QLatin1String("blue_10x15cm.jpg")));
+        QVERIFY(written.first().endsWith(QLatin1String("blue_10x15.jpg")));
         QImage out(written.first());
         QCOMPARE(out.size(), QSize(1772, 1181));
         QVERIFY(qAbs(out.dotsPerMeterX() - 11811) <= 2);
         // Written again: a new name, the first file stays.
         written.clear();
         QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), false, nullptr, &written), QString());
-        QVERIFY(written.first().endsWith(QLatin1String("blue_10x15cm (2).jpg")));
+        QVERIFY(written.first().endsWith(QLatin1String("blue_10x15 (2).jpg")));
         // Whole sheets: A4 at 300 ppi.
         written.clear();
         QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), true, nullptr, &written), QString());

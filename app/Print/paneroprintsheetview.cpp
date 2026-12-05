@@ -73,21 +73,7 @@ void PaneroPrintSheetView::selectItem(int item)
     }
     if (m_selected >= 0)
         m_sheet = m_layout->placements[m_selected].sheet;
-    if (m_selected < 0)
-        setCropping(false);
     update();
-}
-
-void PaneroPrintSheetView::setCropping(bool on)
-{
-    on = on && m_selected >= 0 && !m_layout->item(selectedItem())->fit;
-    if (on == m_cropping)
-        return;
-    m_cropping = on;
-    setCursor(on ? Qt::OpenHandCursor : Qt::ArrowCursor);
-    update();
-    trace(on ? "crop on" : "crop off");
-    Q_EMIT croppingChanged(on);
 }
 
 QRectF PaneroPrintSheetView::widgetRect(int index) const
@@ -131,7 +117,8 @@ void PaneroPrintSheetView::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.fillRect(rect(), palette().color(QPalette::Window).darker(108));
+    // The viewer's canvas, a little darker so the white paper stands out.
+    painter.fillRect(rect(), palette().color(QPalette::Window).darker(106));
     const double s = scale();
     const QPointF o = origin();
     const QSizeF paperMm = m_layout->paperMm();
@@ -155,28 +142,6 @@ void PaneroPrintSheetView::paintEvent(QPaintEvent *)
     painter.setPen(QPen(QColor(0, 0, 0, 60), 0, Qt::DashLine));
     painter.drawRect(printable);
 
-    // In crop mode, the whole photo faintly around its frame.
-    if (m_cropping && m_selected >= 0 && m_layout->placements[m_selected].sheet == m_sheet) {
-        const auto &p = m_layout->placements[m_selected];
-        const PaneroPrintItem *item = m_layout->item(p.item);
-        const QImage image = m_images.byItem.value(p.item);
-        if (item && !image.isNull() && !m_images.cut) {
-            const QRectF r = m_layout->rectMm(p);
-            const QRectF c = item->crop();
-            const QSizeF frame = item->frameMm();
-            const QSizeF whole(frame.width() / c.width(), frame.height() / c.height());
-            painter.save();
-            painter.translate(r.topLeft());
-            if (p.turned) {
-                painter.translate(r.width(), 0);
-                painter.rotate(90);
-            }
-            painter.setOpacity(0.35);
-            painter.drawImage(QRectF(QPointF(-c.x() * whole.width(), -c.y() * whole.height()), whole), image);
-            painter.restore();
-        }
-    }
-
     PaneroPrintRender::paintSheet(painter, *m_layout, m_sheet, m_images);
 
     // Problems in red, the selection in the highlight colour, low
@@ -199,7 +164,7 @@ void PaneroPrintSheetView::paintEvent(QPaintEvent *)
             painter.drawRect(r);
         }
         if (i == m_selected) {
-            painter.setPen(QPen(palette().color(QPalette::Highlight), (m_cropping ? 3 : 2) / s));
+            painter.setPen(QPen(palette().color(QPalette::Highlight), 2 / s));
             painter.drawRect(r.adjusted(-1 / s, -1 / s, 1 / s, 1 / s));
         }
         if (item && item->ppi() > 0 && item->ppi() < PaneroPrintLayout::softPpi) {
@@ -216,7 +181,7 @@ void PaneroPrintSheetView::paintEvent(QPaintEvent *)
 
     if (m_layout->placements.isEmpty()) {
         painter.setPen(palette().color(QPalette::PlaceholderText));
-        painter.drawText(paper, Qt::AlignCenter, i18n("Add photos to print"));
+        painter.drawText(paper, Qt::AlignCenter | Qt::TextWordWrap, i18n("Add photos with + in the strip below"));
     }
 }
 
@@ -226,8 +191,6 @@ void PaneroPrintSheetView::mousePressEvent(QMouseEvent *event)
         return;
     setFocus();
     const int at = placementAt(event->localPos());
-    if (m_cropping && at != m_selected)
-        setCropping(false);
     if (at != m_selected) {
         m_selected = at;
         update();
@@ -238,34 +201,17 @@ void PaneroPrintSheetView::mousePressEvent(QMouseEvent *event)
     m_dragging = true;
     m_pressMm = toMm(event->localPos());
     m_startTopLeft = m_layout->placements[at].topLeftMm;
-    m_startCentre = m_layout->item(m_layout->placements[at].item)->centre;
-    setCursor(m_cropping ? Qt::ClosedHandCursor : Qt::SizeAllCursor);
+    setCursor(Qt::SizeAllCursor);
 }
 
 void PaneroPrintSheetView::mouseMoveEvent(QMouseEvent *event)
 {
     if (!m_dragging || m_selected < 0) {
         const int at = placementAt(event->localPos());
-        setCursor(m_cropping ? Qt::OpenHandCursor : (at >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor));
+        setCursor(at >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
         return;
     }
-    QPointF delta = toMm(event->localPos()) - m_pressMm;
-    const auto &p = m_layout->placements[m_selected];
-    if (m_cropping) {
-        PaneroPrintItem *item = m_layout->item(p.item);
-        if (p.turned)
-            delta = QPointF(delta.y(), -delta.x());
-        // Dragging the photo moves its crop the other way, in photo units.
-        const QRectF c = item->crop();
-        const QSizeF frame = item->frameMm();
-        item->centre = m_startCentre - QPointF(delta.x() / frame.width() * c.width(), delta.y() / frame.height() * c.height());
-        // Keep the centre where the crop can reach.
-        const QRectF clamped = item->crop();
-        item->centre = clamped.center();
-        update();
-        Q_EMIT cropChanged(item->id);
-        return;
-    }
+    const QPointF delta = toMm(event->localPos()) - m_pressMm;
     m_layout->move(m_selected, m_startTopLeft + delta, 6 / scale());
     update();
 }
@@ -275,13 +221,11 @@ void PaneroPrintSheetView::mouseReleaseEvent(QMouseEvent *event)
     if (event->button() != Qt::LeftButton || !m_dragging)
         return;
     m_dragging = false;
-    setCursor(m_cropping ? Qt::OpenHandCursor : Qt::PointingHandCursor);
-    if (m_selected >= 0 && !m_cropping && m_layout->placements[m_selected].topLeftMm != m_startTopLeft) {
+    setCursor(Qt::PointingHandCursor);
+    if (m_selected >= 0 && m_layout->placements[m_selected].topLeftMm != m_startTopLeft) {
         trace("moved");
         Q_EMIT moved();
     }
-    if (m_cropping)
-        trace("crop moved");
 }
 
 void PaneroPrintSheetView::mouseDoubleClickEvent(QMouseEvent *event)
@@ -289,31 +233,8 @@ void PaneroPrintSheetView::mouseDoubleClickEvent(QMouseEvent *event)
     const int at = placementAt(event->localPos());
     if (at < 0)
         return;
-    m_selected = at;
-    setCropping(!m_cropping);
-}
-
-void PaneroPrintSheetView::wheelEvent(QWheelEvent *event)
-{
-    if (!m_cropping || m_selected < 0) {
-        event->ignore();
-        return;
-    }
-    PaneroPrintItem *item = m_layout->item(selectedItem());
-    const double steps = event->angleDelta().y() / 120.0;
-    item->zoom = std::min(8.0, std::max(1.0, item->zoom * std::pow(1.15, steps)));
-    item->centre = item->crop().center();
-    update();
-    Q_EMIT cropChanged(item->id);
-}
-
-void PaneroPrintSheetView::keyPressEvent(QKeyEvent *event)
-{
-    if (m_cropping && (event->key() == Qt::Key_Escape || event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)) {
-        setCropping(false);
-        return;
-    }
-    QWidget::keyPressEvent(event);
+    m_dragging = false;
+    Q_EMIT cropRequested(m_layout->placements[at].item);
 }
 
 void PaneroPrintSheetView::trace(const char *what) const

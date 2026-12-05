@@ -29,6 +29,8 @@ namespace
 {
 constexpr int Cell = 76; // square thumbnail, logical pixels
 constexpr int Gap = 6;
+constexpr int PrintRole = Qt::UserRole + 1; ///< the strip chooses photos for Print mode
+constexpr int CopiesRole = Qt::UserRole + 2;
 
 /// The centre square of @p image, so thumbnails fill their cell.
 QImage squareCrop(const QImage &image)
@@ -77,8 +79,12 @@ public:
             return {};
 
         const QString &path = m_paths.at(index.row());
-        if (role == Qt::CheckStateRole && !m_marks.isEmpty())
+        if (role == Qt::CheckStateRole && (m_print || !m_marks.isEmpty()))
             return m_marks.contains(path) ? Qt::Checked : Qt::Unchecked;
+        if (role == PrintRole)
+            return m_print;
+        if (role == CopiesRole)
+            return m_copies.value(path, 0);
         if (role == Qt::ToolTipRole)
             return QFileInfo(path).fileName();
         if (role == Qt::DecorationRole) {
@@ -135,6 +141,20 @@ public:
             Q_EMIT dataChanged(index(0), index(m_paths.size() - 1), {Qt::CheckStateRole});
     }
 
+    void setPrint(bool on, const QSet<QString> &included, const QHash<QString, int> &copies)
+    {
+        m_print = on;
+        m_marks = included;
+        m_copies = copies;
+        if (!m_paths.isEmpty())
+            Q_EMIT dataChanged(index(0), index(m_paths.size() - 1), {Qt::CheckStateRole, PrintRole, CopiesRole});
+    }
+
+    bool print() const
+    {
+        return m_print;
+    }
+
 private:
     void changed(const QString &path)
     {
@@ -175,6 +195,8 @@ private:
     QStringList m_paths;
     std::function<bool(int)> m_visible;
     QSet<QString> m_marks;
+    bool m_print = false;
+    QHash<QString, int> m_copies;
     QSet<QString> m_unavailable;
     mutable QSet<QString> m_requested;
     mutable QCache<QString, QPixmap> m_pixmaps;
@@ -195,8 +217,13 @@ public:
     {
         const QRect picture = pictureRect(option.rect);
         const QVariant decoration = index.data(Qt::DecorationRole);
+        const bool print = index.data(PrintRole).toBool();
+        const bool included = index.data(Qt::CheckStateRole).toInt() == Qt::Checked;
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
+        // Print mode (D-052): photos that are not in the print are faded.
+        if (print && !included)
+            painter->setOpacity(0.5);
         QPainterPath rounded;
         rounded.addRoundedRect(QRectF(picture), 6, 6);
         painter->fillPath(rounded, option.palette.color(QPalette::AlternateBase));
@@ -206,13 +233,16 @@ public:
         else
             decoration.value<QIcon>().paint(painter, picture.adjusted(Cell / 4, Cell / 4, -Cell / 4, -Cell / 4));
         painter->setClipping(false);
+        painter->setOpacity(1);
         if (option.state & QStyle::State_Selected) {
             painter->setPen(QPen(option.palette.color(QPalette::Highlight), 2.5));
             painter->setBrush(Qt::NoBrush);
             painter->drawRoundedRect(QRectF(picture).adjusted(-1.5, -1.5, 1.5, 1.5), 7, 7);
         }
         const QVariant checked = index.data(Qt::CheckStateRole);
-        if (checked.isValid()) {
+        if (print) {
+            paintPrintBadge(painter, option, checkboxRect(option.rect, true), included, index.data(CopiesRole).toInt());
+        } else if (checked.isValid()) {
             QStyleOptionButton check;
             check.rect = checkboxRect(option.rect);
             check.palette = option.palette;
@@ -226,9 +256,45 @@ public:
     {
         return QRect(item.left() + Gap / 2, item.top() + Gap / 2, Cell, Cell);
     }
-    static QRect checkboxRect(const QRect &item)
+    static QRect checkboxRect(const QRect &item, bool print = false)
     {
+        // Print mode: a round ✓ or + at the top right, larger to hit.
+        if (print)
+            return QRect(item.left() + Gap / 2 + Cell - 26, item.top() + Gap / 2 + 4, 22, 22);
         return QRect(item.left() + Gap / 2 + 4, item.top() + Gap / 2 + 4, 18, 18);
+    }
+
+    /// ✓ on the accent colour when the photo is in the print, + on white when
+    /// not; more than one copy shows "2×" at the bottom left.
+    static void paintPrintBadge(QPainter *painter, const QStyleOptionViewItem &option, const QRect &badge, bool included, int copies)
+    {
+        const QRectF circle = QRectF(badge).adjusted(0.5, 0.5, -0.5, -0.5);
+        painter->setPen(QPen(QColor(0, 0, 0, 60), 1));
+        painter->setBrush(included ? option.palette.color(QPalette::Highlight) : QColor(255, 255, 255, 235));
+        painter->drawEllipse(circle);
+        const QPointF c = circle.center();
+        if (included) {
+            painter->setPen(QPen(option.palette.color(QPalette::HighlightedText), 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter->drawPolyline(QVector<QPointF>{c + QPointF(-5, 0.5), c + QPointF(-1.5, 4), c + QPointF(5, -3.5)});
+        } else {
+            painter->setPen(QPen(QColor(40, 48, 58), 2.2, Qt::SolidLine, Qt::RoundCap));
+            painter->drawLine(c + QPointF(-5, 0), c + QPointF(5, 0));
+            painter->drawLine(c + QPointF(0, -5), c + QPointF(0, 5));
+        }
+        if (included && copies > 1) {
+            const QString text = QStringLiteral("%1×").arg(copies);
+            QFont font = option.font;
+            font.setPointSizeF(font.pointSizeF() * 0.85);
+            font.setBold(true);
+            painter->setFont(font);
+            const int w = QFontMetrics(font).horizontalAdvance(text) + 10;
+            const QRectF pill(badge.right() + 1 - Cell + 6, badge.top() - 4 + Cell - 22, w, 18);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(QColor(0, 0, 0, 170));
+            painter->drawRoundedRect(pill, 9, 9);
+            painter->setPen(Qt::white);
+            painter->drawText(pill, Qt::AlignCenter, text);
+        }
     }
 };
 }
@@ -279,14 +345,23 @@ void PaneroThumbStrip::offerThumbnail(const QString &path, const QImage &image)
 
 void PaneroThumbStrip::setMarks(const QSet<QString> &marks)
 {
-    static_cast<Thumbnails *>(model())->setMarks(marks);
+    // In Print mode the badges show the print; the marks come back after it.
+    m_marks = marks;
+    if (!m_print)
+        static_cast<Thumbnails *>(model())->setMarks(marks);
+}
+
+void PaneroThumbStrip::setPrintMode(bool on, const QSet<QString> &included, const QHash<QString, int> &copies)
+{
+    m_print = on;
+    static_cast<Thumbnails *>(model())->setPrint(on, on ? included : m_marks, on ? copies : QHash<QString, int>());
 }
 
 int PaneroThumbStrip::checkboxAt(const QPoint &point) const
 {
     const QModelIndex index = indexAt(point);
     if (index.isValid() && index.data(Qt::CheckStateRole).isValid()
-        && ThumbnailDelegate::checkboxRect(visualRect(index)).contains(point))
+        && ThumbnailDelegate::checkboxRect(visualRect(index), index.data(PrintRole).toBool()).contains(point))
         return index.row();
     return -1;
 }

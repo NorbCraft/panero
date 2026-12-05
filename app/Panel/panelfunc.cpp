@@ -1192,7 +1192,7 @@ void ListPanelFunc::execute(const QString& name)
         openFileNameInternal(name, true);
 }
 
-bool ListPanelFunc::openImageViewer(const QString &name)
+bool ListPanelFunc::openImageViewer(const QString &name, bool print)
 {
     const FileItem *item = files()->getFileItem(name);
     if (!item || item->isDir() || !item->isReadable())
@@ -1217,7 +1217,9 @@ bool ListPanelFunc::openImageViewer(const QString &name)
         return false;
 
     // Panero: marks, deletion and returning to this panel (D-023, H9).
-    PaneroViewerController::open(images, start, panel);
+    PaneroViewerController *viewer = PaneroViewerController::open(images, start, panel);
+    if (print)
+        viewer->window()->beginPrint();
     return true;
 }
 

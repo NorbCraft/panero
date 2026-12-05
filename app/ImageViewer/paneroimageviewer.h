@@ -23,6 +23,7 @@ class PaneroThumbStrip;
 class PaneroImageInfo;
 class PaneroViewerToolbar;
 class PaneroEditorPanel;
+class PaneroPrintMode;
 class PaneroFloatingPanel;
 class PaneroHeaderButton;
 class PaneroSegmented;
@@ -70,6 +71,8 @@ public:
     static void photoChanged(const QString &path);
     /// Turns @p after back by @p quarterTurns on a worker (Undo of a rotation).
     static void undoRotation(const PaneroImageSave::Source &after, int quarterTurns);
+    /// Print mode (D-052) with the marked photos, or the current one.
+    void beginPrint();
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
@@ -82,6 +85,8 @@ Q_SIGNALS:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
     void changeEvent(QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -131,8 +136,10 @@ private:
     void showPhotoMenu(const QPoint &globalPosition);
     void copyImage();
     void copyPath();
-    /// Print Photos (Phase 23) with this photo, or the marked ones.
-    void printPhotos(bool marked);
+    void endPrint();
+    void updatePrintStrip();
+    /// Photos dropped in Print mode join the strip and the print.
+    void addPrintPhotos(const QStringList &paths);
     /// Rotate in View mode: turns and saves the file directly when that keeps
     /// its quality, otherwise opens Edit with the turn staged (D-036 Q2).
     void rotatePhoto(int quarterTurns);
@@ -181,7 +188,10 @@ private:
     QAction *m_copyImage = nullptr;
     QAction *m_copyPath = nullptr;
     QAction *m_print = nullptr;
-    QAction *m_printMarked = nullptr;
+    PaneroPrintMode *m_printMode = nullptr;
+    QStackedWidget *m_modes = nullptr; ///< the photo pages, or the print page
+    bool m_printing = false;
+    bool m_infoBeforePrint = false;
     QAction *m_showInManager = nullptr;
     QAction *m_undo = nullptr;
     QList<QToolButton *> m_zoomButtons;

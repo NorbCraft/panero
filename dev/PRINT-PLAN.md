@@ -1,5 +1,11 @@
 # Print Photos — plan (Phase 23)
 
+> Sections 1–7 describe the first version (0.5.0~dev.1, a separate
+> window). The owner rejected that design; §8 (D-052) is the current one,
+> built in 0.5.0~dev.2. The rules in §2 (exact sizes, nothing resized
+> silently, resolution, non-destructive) and the outputs in §3 still hold,
+> except the margins (none of Panero's own) and the papers and sizes.
+
 Owner request (2026-12-05): prepare photos for printing at home or for a
 photo service, for beginners, with accurate physical sizes; one photo at a
 chosen size with its crop, or several photos of different sizes (and
@@ -225,3 +231,39 @@ Proposal (page https://claude.ai/artifact/NdZyzckNddyAeZVxGvkzh5):
   view are replaced.
 
 Questions R1–R7 on the page; the answers become D-052.
+
+**Decided (D-052, 2026-12-05):** all as proposed; the gap between photos
+is 0 mm by default and can be changed.
+
+**Built in 0.5.0~dev.2:**
+- `ImageViewer/paneroprintmode.*` (`PaneroPrintMode`): the header bar
+  (Close, Crop | Sheet, the main button), the panel (Crop: size chips,
+  custom size, orientation, Fill/Whole photo, Zoom, copies, quality, Use
+  This Size for All, Remove; Sheet: Print to, Each photo/Whole sheets,
+  paper chips A4, 10 × 15, 13 × 18, A5, Letter, More…, orientation,
+  Borderless when a photo fills the paper, gap, cut guides, Arrange Again,
+  test sheet), the notice and status under both, printers and their
+  papers in workers, previews (720 px for the sheet, 2560 px for the crop,
+  the last 3 kept), PDF, images and printing. Settings `Panero Print`:
+  Target, Paper, Landscape Paper, Gap, Cut Guides, Images As Sheets, Auto
+  Borderless, Size (the last chosen size, for photos added later).
+- `Print/paneroprintcropview.*`: the Crop tab (frame fixed, photo moved
+  and zoomed behind it, at the pointer; only the visible part is scaled).
+- `Print/paneroprintsheetview.*`: the in-sheet crop is gone; a
+  double-click opens the Crop tab.
+- The viewer: a `print` header command (Ctrl+P; in Print mode Ctrl+P is
+  the main button), its own page next to the photo pages, the strip in
+  print mode (`PaneroThumbStrip::setPrintMode`: ✓/+ badges top right,
+  "2×", photos not in the print faded; Insert toggles), drops of local
+  photos in Print mode, Esc leaves. Edit, Rotate, Trash and Full Screen
+  are off while printing.
+- The file manager's Print… opens the viewer on the first chosen photo
+  and starts Print mode (`ListPanelFunc::openImageViewer(name, true)`);
+  the panel's marks become the print.
+- Presets: 9 × 13, 10 × 15, 13 × 18, 15 × 20 (inch sizes), A4 page,
+  Passport; papers for PDF and files: A4, 10 × 15, 13 × 18 photo paper
+  (inch sizes), A5, Letter, A6, A3, 15 × 20, Legal. Margin and gap 0.
+  Lab-size files are named `photo_10x15.jpg`.
+- Not built: a printer's Borderless cannot be tested without the owner's
+  printer (the test runs without printers); the sheet is shown even when
+  "Each photo" files are exported.
