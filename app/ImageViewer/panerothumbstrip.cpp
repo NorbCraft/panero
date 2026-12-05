@@ -31,6 +31,7 @@ constexpr int Cell = 76; // square thumbnail, logical pixels
 constexpr int Gap = 6;
 constexpr int PrintRole = Qt::UserRole + 1; ///< the strip chooses photos for Print mode
 constexpr int CopiesRole = Qt::UserRole + 2;
+constexpr int CroppedRole = Qt::UserRole + 3; ///< cropped for the print by the user (D-053 S4)
 
 /// The centre square of @p image, so thumbnails fill their cell.
 QImage squareCrop(const QImage &image)
@@ -85,6 +86,8 @@ public:
             return m_print;
         if (role == CopiesRole)
             return m_copies.value(path, 0);
+        if (role == CroppedRole)
+            return m_cropped.contains(path);
         if (role == Qt::ToolTipRole)
             return QFileInfo(path).fileName();
         if (role == Qt::DecorationRole) {
@@ -141,13 +144,14 @@ public:
             Q_EMIT dataChanged(index(0), index(m_paths.size() - 1), {Qt::CheckStateRole});
     }
 
-    void setPrint(bool on, const QSet<QString> &included, const QHash<QString, int> &copies)
+    void setPrint(bool on, const QSet<QString> &included, const QHash<QString, int> &copies, const QSet<QString> &cropped)
     {
         m_print = on;
         m_marks = included;
         m_copies = copies;
+        m_cropped = cropped;
         if (!m_paths.isEmpty())
-            Q_EMIT dataChanged(index(0), index(m_paths.size() - 1), {Qt::CheckStateRole, PrintRole, CopiesRole});
+            Q_EMIT dataChanged(index(0), index(m_paths.size() - 1), {Qt::CheckStateRole, PrintRole, CopiesRole, CroppedRole});
     }
 
     bool print() const
@@ -197,6 +201,7 @@ private:
     QSet<QString> m_marks;
     bool m_print = false;
     QHash<QString, int> m_copies;
+    QSet<QString> m_cropped;
     QSet<QString> m_unavailable;
     mutable QSet<QString> m_requested;
     mutable QCache<QString, QPixmap> m_pixmaps;
@@ -241,7 +246,7 @@ public:
         }
         const QVariant checked = index.data(Qt::CheckStateRole);
         if (print) {
-            paintPrintBadge(painter, option, checkboxRect(option.rect, true), included, index.data(CopiesRole).toInt());
+            paintPrintBadge(painter, option, checkboxRect(option.rect, true), included, index.data(CroppedRole).toBool(), index.data(CopiesRole).toInt());
         } else if (checked.isValid()) {
             QStyleOptionButton check;
             check.rect = checkboxRect(option.rect);
@@ -264,17 +269,31 @@ public:
         return QRect(item.left() + Gap / 2 + 4, item.top() + Gap / 2 + 4, 18, 18);
     }
 
-    /// ✓ on the accent colour when the photo is in the print, + on white when
-    /// not; more than one copy shows "2×" at the bottom left.
-    static void paintPrintBadge(QPainter *painter, const QStyleOptionViewItem &option, const QRect &badge, bool included, int copies)
+    /// D-053 S4: + on white when the photo is not in the print, a hollow ✓
+    /// (white with an accent ring) when it is, a filled green ✓ when the
+    /// user cropped it; more than one copy shows "2×" at the bottom left.
+    static void paintPrintBadge(QPainter *painter, const QStyleOptionViewItem &option, const QRect &badge, bool included, bool cropped,
+                                int copies)
     {
         const QRectF circle = QRectF(badge).adjusted(0.5, 0.5, -0.5, -0.5);
-        painter->setPen(QPen(QColor(0, 0, 0, 60), 1));
-        painter->setBrush(included ? option.palette.color(QPalette::Highlight) : QColor(255, 255, 255, 235));
-        painter->drawEllipse(circle);
+        const QColor green(39, 174, 96);
+        const QColor accent = option.palette.color(QPalette::Highlight);
+        if (included && cropped) {
+            painter->setPen(QPen(QColor(0, 0, 0, 60), 1));
+            painter->setBrush(green);
+            painter->drawEllipse(circle);
+        } else if (included) {
+            painter->setPen(QPen(accent, 2));
+            painter->setBrush(QColor(255, 255, 255, 240));
+            painter->drawEllipse(circle.adjusted(0.5, 0.5, -0.5, -0.5));
+        } else {
+            painter->setPen(QPen(QColor(0, 0, 0, 60), 1));
+            painter->setBrush(QColor(255, 255, 255, 235));
+            painter->drawEllipse(circle);
+        }
         const QPointF c = circle.center();
         if (included) {
-            painter->setPen(QPen(option.palette.color(QPalette::HighlightedText), 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter->setPen(QPen(cropped ? QColor(Qt::white) : accent, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             painter->drawPolyline(QVector<QPointF>{c + QPointF(-5, 0.5), c + QPointF(-1.5, 4), c + QPointF(5, -3.5)});
         } else {
             painter->setPen(QPen(QColor(40, 48, 58), 2.2, Qt::SolidLine, Qt::RoundCap));
@@ -351,10 +370,10 @@ void PaneroThumbStrip::setMarks(const QSet<QString> &marks)
         static_cast<Thumbnails *>(model())->setMarks(marks);
 }
 
-void PaneroThumbStrip::setPrintMode(bool on, const QSet<QString> &included, const QHash<QString, int> &copies)
+void PaneroThumbStrip::setPrintMode(bool on, const QSet<QString> &included, const QHash<QString, int> &copies, const QSet<QString> &cropped)
 {
     m_print = on;
-    static_cast<Thumbnails *>(model())->setPrint(on, on ? included : m_marks, on ? copies : QHash<QString, int>());
+    static_cast<Thumbnails *>(model())->setPrint(on, on ? included : m_marks, on ? copies : QHash<QString, int>(), on ? cropped : QSet<QString>());
 }
 
 int PaneroThumbStrip::checkboxAt(const QPoint &point) const

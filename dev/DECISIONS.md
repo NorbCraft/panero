@@ -61,7 +61,8 @@ when a new decision supersedes an older one.
 | D-049 | 0.4.0~dev.4 and AppImage test: fixes (phone through gvfs, window to the front, delete question title, Activity rows), the flyout closes after short operations, from where to where in the Activity window, native Wayland to be tried for drag & drop, then the shorter guide; other distributions later | active |
 | D-050 | 0.4.0~dev.5 test: Panero is a Wayland window on GNOME desktops (drops into Flatpak apps), the usual wording for the Activity titles, columns follow the window in both panels, then release 0.4.0 as the public beta | active |
 | D-051 | Print Photos (Phase 23): one window with photos, sheet and output; exact sizes, never resized silently; printer, PDF and images for photo services; test build 0.5.0~dev.1 with the choices C1–C5 open | window parts superseded by D-052 |
-| D-052 | Print Photos redesign: a Print mode in the image viewer (Crop and Sheet tabs, photos chosen in the strip), real lab sizes, no own margin, automatic Borderless, no gap by default; the system title bar back by default with a setting for the Wayland window | active |
+| D-052 | Print Photos redesign: a Print mode in the image viewer (Crop and Sheet tabs, photos chosen in the strip), real lab sizes, no own margin, automatic Borderless, no gap by default; the system title bar back by default with a setting for the Wayland window | crop, tabs and title bar superseded by D-053 |
+| D-053 | Print… (one photo per paper) and Photo Sheet… (several photos and sizes; sheets as JPEG for labs); the crop is Edit's Crop with zoom; strip badges hollow/filled green; no edge on lab sheets; Panero stays a Wayland window on GNOME with GNOME's pointer and an 8 px grab band | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1479,3 +1480,50 @@ DD). Decision for 0.5.0~dev.2, to be confirmed on its test page: the
 system title bar is the default again; Settings › Appearance has a
 switch for the Wayland window, with that trade-off in its text. Supersedes
 the default of D-050 W1.
+
+## D-053 — Print and Photo Sheet; one crop; the Wayland window fixed (2026-12-05, owner)
+
+The owner tested 0.5.0~dev.2 (page
+https://claude.ai/artifact/XV5NxFchua9uZcDKyodQcR, db doc
+`tests/print-dev2`; summary in `dev/LOG.md`) and answered the proposal
+https://claude.ai/artifact/WhSZ3vPQwFAQmk6gminwVg (db doc
+`decisions/print-sheet`). Supersedes the crop, tab and title-bar parts of
+D-052 (sizes, no own margin, automatic Borderless and the gap stay):
+
+- **S1 = a, two commands:** **Print…** (Ctrl+P) is the normal print of
+  the photo shown: printer, paper, size (Fill the paper first), fill or
+  whole photo, copies. **Photo Sheet…** (Ctrl+Shift+P) puts several
+  photos in different sizes on sheets (10 × 15, 13 × 18, A4 …) and saves
+  each sheet as one JPEG at its exact size for a photo lab or kiosk, or
+  prints it, or saves a PDF. Both are in the viewer (Print button and its
+  menu) and in the file manager's menu on photos.
+- **S2 = a:** Print… with several photos chosen prints each photo on its
+  own paper with the same settings; copies of a small size share a paper.
+- **S3 = a, one crop:** cropping for printing is Edit's Crop (the same
+  canvas, frame and handles, straighten, rotate, flip) with the frame
+  locked to the print size, as a step with Cancel and Done; only for the
+  print, the photo file is not changed. Edit › Crop and the print crop
+  zoom like Adjust (−, Fit, +, Ctrl+wheel). The fixed-frame crop of
+  0.5.0~dev.2 goes.
+- **S4 = a, strip badges (Photo Sheet):** hollow ✓ = added with the
+  automatic centred crop; filled **green** ✓ = cropped by the user
+  (owner note); + = not on the sheet. Cropping a photo adds it. Adding a
+  photo always arranges the sheets again (owner note).
+- **S5 = b:** no edge on JPEG sheets for labs: photos may reach the
+  sheet's edge (owner note: edges only matter for home printers, which
+  have their own).
+- **T1 = a, the window:** dev.2's switch did nothing on Zorin: Ubuntu's
+  Qt 5.15 chooses Wayland on GNOME by itself and Panero never forced X11.
+  The owner wants Wayland (drops into Flatpak apps) with easy edges and
+  the system pointer. Panero stays a Wayland window on GNOME when Qt's
+  Wayland plugin and QGnomePlatform's title bar are installed (otherwise
+  X11, so no plain Qt title bar), takes GNOME's pointer theme and size
+  (`XCURSOR_THEME`, `XCURSOR_SIZE`) and adds an 8 px grab band inside the
+  left, right and bottom edges with larger corners, which hands the
+  resize to GNOME (`QWindow::startSystemResize`). The Settings switch
+  goes. Supersedes the title-bar part of D-052.
+- **Also:** sheets lie one under the other (wheel scrolls, Ctrl+wheel
+  zooms, a large "‹ Sheet 1 of 2 ›" bar); the selected photo gets only a
+  frame; Arrange Again is a button; "Print a test sheet" goes; a photo
+  taken out and added again keeps its crop for the session.
+- **N1 = a:** build it as test build 0.5.0~dev.3 with a test page.

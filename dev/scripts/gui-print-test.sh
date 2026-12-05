@@ -2,12 +2,14 @@
 # SPDX-FileCopyrightText: 2026 Panero contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Print mode of the image viewer (D-052, dev/PRINT-PLAN.md §8) in a private
-# Xvfb session with a temporary HOME: Ctrl+P in the viewer and Print… in the
-# file menu, the Crop tab (zoom and drag behind the frame), photos added and
-# removed in the strip, the exact size in the PDF (measured at 300 dpi), the
-# Sheet tab (move, Arrange Again, gap), the A4 page, files for a photo lab and
-# the remembered settings. No printer is used (PANERO_PRINT_NO_PRINTERS).
+# Print… and Photo Sheet… of the image viewer (D-053, dev/PRINT-PLAN.md) in a
+# private Xvfb session with a temporary HOME: Ctrl+P in the viewer (Fill the
+# paper, 10 × 15 measured in the PDF at 300 dpi, the print following the
+# photo shown, each photo on its own paper), the crop step (C, drag, Enter,
+# Esc), JPEG files for a lab, Photo Sheet… from the file menu (sheets as JPEG
+# files for a kiosk, without an edge; sizes, moving, Arrange Again, removing,
+# the wheel through the sheets) and the remembered settings; the grab band at
+# the window's edge. No printer is used (PANERO_PRINT_NO_PRINTERS).
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-print"
@@ -43,7 +45,7 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        XDG_RUNTIME_DIR="$RUNTIME" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
        PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 \
-       PANERO_PRINT_NO_PRINTERS=1 PANERO_PRINT_TEST_FILE="$DATA/out/print.pdf" PANERO_PRINT_TEST_FOLDER="$DATA/out"
+       PANERO_PRINT_NO_PRINTERS=1 PANERO_RESIZE_BAND=1 PANERO_PRINT_TEST_FILE="$DATA/out/print.pdf" PANERO_PRINT_TEST_FOLDER="$DATA/out"
 chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY SESSION_MANAGER
 Xvfb -displayfd 3 -screen 0 1600x1000x24 -nolisten tcp 3>"$RUNTIME/display" >/dev/null 2>&1 & XPID=$!
 for _ in $(seq 1 20); do [ -s "$RUNTIME/display" ] && break; sleep 0.2; done
@@ -69,10 +71,11 @@ window() { # name pattern
 }
 geo() { lastline "print geometry" | grep -o " $1=[^ ]*" | cut -d= -f2; }
 chip() { lastline "print geometry" | grep -o " sizes=[^ ]*" | cut -d= -f2- | tr '|' '\n' | grep "^$1=" | cut -d= -f2; }
-frame_centre() { geo frame | awk -F, '{ printf "%d,%d\n", $1 + $3 / 2, $2 + $4 / 2 }'; }
+paperchip() { lastline "print geometry" | grep -o " papers=[^ ]*" | cut -d= -f2- | tr '|' '\n' | grep "^$1=" | cut -d= -f2; }
+view_centre() { lastline "print crop geometry" | grep -o 'view=[^ ]*' | cut -d= -f2 | awk -F, '{ printf "%d,%d\n", $1 + $3 / 2, $2 + $4 / 2 }'; }
 click_at() { xdotool mousemove "${1%,*}" "${1#*,}" click 1; sleep 0.5; }
-photo_centre() { # item id -> x,y centre of its first frame on the sheet
-  lastline "print geometry" | grep -o "photos=.*" | cut -d= -f2 | tr '|' '\n' | grep "^$1:" | head -1 \
+photo_centre() { # n -> x,y centre of the n-th photo shown on the sheets
+  lastline "print geometry" | grep -o "photos=.*" | cut -d= -f2 | tr '|' '\n' | grep . | sed -n "${1}p" \
     | awk -F'[:,]' '{ printf "%d,%d\n", $2 + $4 / 2, $3 + $5 / 2 }'
 }
 status() { lastline "print status"; }
@@ -92,62 +95,119 @@ PIDFILE="$RUNTIME/panero.pid"
 dbus-run-session -- bash -c '"$1/usr/bin/panero" --left="$2" --right="$3" & p=$!; echo $p > "$4"; sleep 6; "$1/usr/bin/panero" --image-viewer "$2/red.jpg"; wait $p' \
   bash "$STAGE" "$L" "$DATA/R" "$PIDFILE" >>"$RUNLOG" 2>&1 & APID=$!
 
-# --- From the image viewer: Ctrl+P is Print mode with the photo shown -------
+# --- Print… from the image viewer: Ctrl+P, the photo shown ---------------------
 viewer=$(window '^red\.jpg')
 check "viewer opened" test -n "$viewer"
 xdotool windowfocus "$viewer"; sleep 0.5
+shot viewer-header
 k ctrl+p
-check "Ctrl+P starts Print mode with the photo shown" wait_for "ui: viewer print 1"
-check "Print mode on, one photo" wait_for "ui: print mode on photos=1"
+check "Ctrl+P starts Print with the photo shown" wait_for "ui: viewer print 1 kind=print"
+check "Print on, one photo" wait_for "ui: print mode on kind=print photos=1"
 wait_for "print status items=1 .*low=" 40
 check "one photo, one sheet, printable" bash -c "grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'items=1 sheets=1 printable=1 low=0'"
+check "the paper turns with the landscape photo" bash -c "grep 'ui: print paper ' '$RUNLOG' | tail -1 | grep -q 'landscape=1'"
 check "no separate print window" bash -c "! xdotool search --onlyvisible --name '^Print Photos' >/dev/null 2>&1"
-check "the Crop tab shows the print frame" bash -c "[ -n \"\$(grep 'ui: print geometry' '$RUNLOG' | tail -1 | grep -o ' frame=[0-9]*,[0-9]*,[0-9]*,[0-9]*')\" ]"
-shot crop-tab
-# Zoom in at the frame and drag the photo behind it.
-c=$(frame_centre)
-xdotool mousemove "${c%,*}" "${c#*,}"; sleep 0.2
-xdotool click 4 click 4 click 4; sleep 0.5
-check "the wheel zooms the photo in the frame" wait_for "ui: print crop zoomed"
-before=$(count "print crop moved")
-xdotool mousedown 1; sleep 0.2
-xdotool mousemove $(( ${c%,*} + 40 )) $(( ${c#*,} + 30 )); sleep 0.2
-xdotool mousemove $(( ${c%,*} + 80 )) $(( ${c#*,} + 60 )); sleep 0.2
-xdotool mouseup 1; sleep 0.4
-check "dragging moves the photo behind the frame" wait_more "ui: print crop moved" "$before"
-crop=$(lastline "print crop moved" | grep -o 'crop=[^ ]*')
-echo "      $crop" | tee -a "$LOG"
-check "the crop moved towards the top left" bash -c "[ -n '$crop' ] && [ '$crop' != 'crop=0.000,0.000,1.000x1.000' ] && LC_ALL=C awk -F'[=,x]' '{ exit (\$2 < 0.3 && \$3 < 0.3) ? 0 : 1 }' <<<'$crop'"
-shot crop-zoomed
-xdotool mousemove "${c%,*}" "${c#*,}" click --repeat 2 --delay 80 1; sleep 0.5
-check "double-click resets the crop" wait_for "ui: print crop reset"
+shot print-fill
 before=$(count "print saved pdf")
 k ctrl+p
 check "Ctrl+P saves the PDF" wait_more "ui: print saved pdf" "$before"
 pdf="$DATA/out/print.pdf"
-check "PDF is one A4 page" bash -c "pdfinfo '$pdf' | grep -q 'Pages: *1' && pdfinfo '$pdf' | grep -Eq 'Page size: *595(\.[0-9]+)? x 84[12](\.[0-9]+)? pts \(A4\)'"
-pdftoppm -r 300 -png "$pdf" "$DATA/out/page" >/dev/null 2>&1
-page=$(ls "$DATA/out"/page*.png 2>/dev/null | head -1)
-box=
-[ -n "$page" ] && box=$(convert "$page" -fuzz 25% -fill white +opaque '#ff0000' -trim -format '%w %h' info: 2>/dev/null)
+check "PDF is one landscape A4 page" bash -c "pdfinfo '$pdf' | grep -q 'Pages: *1' && pdfinfo '$pdf' | grep -Eq 'Page size: *84[12](\.[0-9]+)? x 595(\.[0-9]+)? pts'"
+measure() { # pdf -> "w h" of the red area at 300 dpi
+  rm -f "$DATA/out"/page*.png
+  pdftoppm -r 300 -png "$1" "$DATA/out/page" >/dev/null 2>&1
+  local page; page=$(ls "$DATA/out"/page*.png 2>/dev/null | head -1)
+  [ -n "$page" ] && convert "$page" -fuzz 25% -fill white +opaque '#ff0000' -bordercolor white -border 1 -trim -format '%w %h' info: 2>/dev/null
+}
+near() { # "w h" w h tolerance
+  local w h; read -r w h <<<"$1"
+  [ -n "${w:-}" ] && [ $((w > $2 ? w - $2 : $2 - w)) -le $4 ] && [ $((h > $3 ? h - $3 : $3 - h)) -le $4 ]
+}
+box=$(measure "$pdf")
+echo "      Fill the paper at 300 dpi: $box px (A4 landscape = 3508 × 2480)" | tee -a "$LOG"
+check "Fill the paper covers the whole A4 page" near "$box" 3508 2480 4
+click_at "$(chip 10x15)"
+check "10 × 15 chosen" wait_for "ui: print size 10x15"
+before=$(count "print saved pdf")
+k ctrl+p
+wait_more "ui: print saved pdf" "$before"
+box=$(measure "$pdf")
 echo "      red photo at 300 dpi: $box px (10 × 15 = 15.24 × 10.16 cm = 1800 × 1200)" | tee -a "$LOG"
-within() { local w h; read -r w h <<<"$box"; [ -n "${w:-}" ] && [ $((w > 1800 ? w - 1800 : 1800 - w)) -le 4 ] && [ $((h > 1200 ? h - 1200 : 1200 - h)) -le 4 ]; }
-check "PDF photo measures 15.24 × 10.16 cm (±0.3 mm)" within
-cp "$page" "$SHOTS/pdf-page.png" 2>/dev/null
+check "PDF photo measures 15.24 × 10.16 cm (±0.3 mm)" near "$box" 1800 1200 4
 check "the original is unchanged" bash -c "[ \"\$(sha256sum '$L/red.jpg')\" = '$red_sum' ]"
-# The next photo is not in the print; Insert (or + in the strip) adds it.
+
+# The print follows the photo shown until photos are added by hand.
 k Right
-check "the next photo is shown, not in the print" wait_for "ui: print photo .* in-print=0"
-shot not-in-print
+check "the print follows the next photo" bash -c "sleep 1; grep 'ui: print photo' '$RUNLOG' | tail -1 | grep -q 'small.png in-print=1'"
+k Left
 k Insert
-check "Insert adds it to the print" wait_for "ui: print included 1 photos=2"
+check "Insert takes red out: the print no longer follows" wait_for "ui: print removed photos=0"
+k Right
+check "small.png is now not in the print" bash -c "sleep 0.5; grep 'ui: print photo' '$RUNLOG' | tail -1 | grep -q 'small.png in-print=0'"
 k Insert
-check "Insert again takes it out" wait_for "ui: print removed photos=1"
+k Left
+k Insert
+check "Insert adds photos: two photos" wait_for "ui: print photos=2"
+for _ in $(seq 1 40); do status | grep -q "items=2" && break; sleep 0.25; done
+check "each photo on its own paper" bash -c "grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'items=2 sheets=2'"
+k Right
+check "Right now shows small.png without changing the print" bash -c "sleep 0.5; grep 'ui: print photo' '$RUNLOG' | tail -1 | grep -q 'small.png in-print=1' && grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'items=2'"
+k Left
+
+# --- The crop step: C, drag, Enter; Esc cancels ---------------------------------
+k c
+check "C opens the crop step for red" wait_for "ui: print crop open red.jpg"
+wait_for "ui: print crop geometry" 20
+# The frame's top-left handle: the 3:2 photo fitted in the view, 40 px around it.
+corner=$(lastline "print crop geometry" | grep -o 'view=[^ ]*' | cut -d= -f2 \
+  | awk -F, '{ w = $3 - 80; h = $4 - 80; if (w / h > 1.5) w = h * 1.5; else h = w / 1.5;
+               printf "%d,%d\n", $1 + $3 / 2 - w / 2 + 2, $2 + $4 / 2 - h / 2 + 2 }')
+shot crop-step
+before=$(count "print crop moved")
+if [ -n "$corner" ]; then
+  xdotool mousemove "${corner%,*}" "${corner#*,}" mousedown 1; sleep 0.2
+  xdotool mousemove $(( ${corner%,*} + 30 )) $(( ${corner#*,} + 20 )); sleep 0.2
+  xdotool mousemove $(( ${corner%,*} + 90 )) $(( ${corner#*,} + 60 )); sleep 0.2
+  xdotool mouseup 1; sleep 0.4
+fi
+check "dragging a handle changes the frame" wait_more "ui: print crop moved" "$before"
+shot crop-dragged
+k Return
+check "Enter keeps the crop" wait_for "ui: print crop done red.jpg"
+check "back on the sheets" bash -c "sleep 0.5; grep 'ui: print geometry' '$RUNLOG' | tail -1 | grep -q 'cropview=-'"
+shot crop-done
+before=$(count "print crop open")
+k c
+wait_more "ui: print crop open" "$before"
 k Escape
-check "Esc leaves Print mode, the viewer stays" bash -c "grep -q 'ui: print mode off' '$RUNLOG' && xdotool search --onlyvisible --name '^(red|small|square|tall)' >/dev/null"
+check "Esc cancels the crop step and stays in Print" bash -c "sleep 0.5; grep -q 'ui: print crop cancelled' '$RUNLOG' && ! grep -q 'ui: print mode off' '$RUNLOG'"
+
+# JPEG files for a photo lab: one per photo at its exact size.
+click_at "$(geo target)"
+k End; k Return
+check "JPEG files for a lab chosen" wait_for "ui: print target images"
+before=$(count "print saved images")
+k ctrl+p
+check "Ctrl+P saves the JPEG files" wait_more "ui: print saved images" "$before"
+check "red at 10 × 15: 1800 × 1200 px, 300 ppi" bash -c "[ \"\$(identify -format '%w %h %x' -units PixelsPerInch '$DATA/out/red_10x15.jpg')\" = '1800 1200 300' ]"
+check "small keeps its own pixels (no enlarging)" bash -c "set -- \$(identify -format '%w %h' '$DATA/out/small_10x15.jpg'); [ \"\$1\" -le 400 ] && [ \"\$2\" -le 300 ]"
+shot print-images
+
+# The way to Photo Sheet, with the two photos.
+click_at "$(geo link)"
+check "Photo Sheet… from Print keeps the photos" wait_for "ui: print mode on kind=sheet photos=2"
+k Escape
+check "Esc leaves, the viewer stays" bash -c "sleep 0.5; grep -q 'ui: print mode off' '$RUNLOG' && xdotool search --onlyvisible --name '^(red|small|square|tall)' >/dev/null"
+
+# The grab band at the window's left edge (handed to the window manager).
+read -r WX WY WW WH < <(xdotool getwindowgeometry --shell "$viewer" | awk -F= '/^X=/{x=$2}/^Y=/{y=$2}/^WIDTH=/{w=$2}/^HEIGHT=/{h=$2} END{print x, y, w, h}')
+xdotool mousemove $((WX + 3)) $((WY + WH / 2)) click 1; sleep 0.4
+check "a press at the left edge asks to resize the window" wait_for "ui: resize band edges=2 "
+xdotool mousemove $((WX + WW - 4)) $((WY + WH - 4)) click 1; sleep 0.4
+check "the bottom right corner resizes both ways" wait_for "ui: resize band edges=12 "
 k Escape
 
-# --- From the file menu: five files, four photos ----------------------------
+# --- Photo Sheet… from the file menu: four photos -------------------------------
 eval "$("$ROOT/dev/scripts/xwin.sh")"
 xdotool mousemove $((X+300)) $((Y+174)) click 1; sleep 0.5
 k Home
@@ -161,24 +221,51 @@ before=$(count "menu file")
 k shift+F10
 wait_more "ui: menu file" "$before"
 entries=$(lastline "menu file" | sed 's/^.*ui: menu file: //' | tr '|' '\n' | grep -v -e '^---$' -e '^Marked:')
-index=$(grep -nx 'Print…' <<<"$entries" | cut -d: -f1)
-check "file menu of marked photos has Print…" test -n "$index"
-before=$(count "viewer print 4")
+check "file menu of marked photos has Print…" bash -c "grep -qx 'Print…' <<<'$entries'"
+index=$(grep -nx 'Photo Sheet…' <<<"$entries" | cut -d: -f1)
+check "file menu of marked photos has Photo Sheet…" test -n "$index"
+before=$(count "viewer print 4 kind=sheet")
 for _ in $(seq 1 "${index:-1}"); do xdotool key Down; sleep 0.1; done
 k Return
-check "Print… opens the viewer in Print mode with the four photos" wait_more "ui: viewer print 4" "$before"
+check "Photo Sheet… opens the viewer with the four photos" wait_more "ui: viewer print 4 kind=sheet" "$before"
 for _ in $(seq 1 40); do status | grep -q "items=4 .*low=1" && break; sleep 0.25; done
-check "four photos, the small one with low resolution" bash -c "grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'items=4 sheets=[0-9]* printable=1 low=1'"
-sheets=$(status | grep -o 'sheets=[0-9]*' | cut -d= -f2)
-echo "      four 10 × 15 photos on A4 (PDF, no gap): $sheets sheets" | tee -a "$LOG"
+check "four 10 × 15 photos, four 10 × 15 sheets, the small one low" bash -c "grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'items=4 sheets=4 printable=1 low=1'"
+check "sheets as JPEG files by default" bash -c "grep 'ui: print target' '$RUNLOG' | tail -1 | grep -q 'target sheets'"
 viewer=$(xdotool search --onlyvisible --name '^(red|small|square|tall)' 2>/dev/null | tail -1)
-shot panel-print
+# Tall enough for the whole panel (a test screen of 1600 × 1000).
+xdotool windowmove "$viewer" 0 0 windowsize "$viewer" 1500 980; sleep 1
+k Right; k Left
+shot sheet-kiosk
+before=$(count "print saved images")
+k ctrl+p
+check "Ctrl+P saves the sheets as JPEG" wait_more "ui: print saved images" "$before"
+files=$(lastline "print saved images" | sed 's/^.*saved images //' | tr '|' '\n')
+check "four sheet files" bash -c "[ \$(grep -c . <<<'$files') -eq 4 ]"
+first=$(head -1 <<<"$files")
+check "a 10 × 15 sheet is 1800 × 1200 px at 300 ppi" bash -c "[ \"\$(identify -format '%w %h %x' -units PixelsPerInch '$first')\" = '1800 1200 300' ]"
+check "no white edge on the sheet" bash -c "[ \"\$(convert '$first' -crop 4x4+0+0 -format '%[fx:mean>0.97?1:0]' info:)\" = 0 ]"
+cp "$first" "$SHOTS/kiosk-sheet.jpg" 2>/dev/null
 
-# --- Sheet tab: move, Arrange Again, double-click to crop -------------------
-click_at "$(geo sheet-tab)"
-check "Sheet tab" wait_for "ui: print tab sheet"
+# The wheel goes through the sheets.
+p=$(photo_centre 1)
+before=$(count "print sheet shown")
+[ -n "$p" ] && { xdotool mousemove "${p%,*}" "${p#*,}"; for _ in 1 2 3 4 5 6; do xdotool click 5; sleep 0.1; done; }
+check "the wheel scrolls to the next sheet" wait_more "ui: print sheet shown" "$before"
+before=$(count "print sheet shown")
+click_at "$(geo next)"
+check "the sheet bar's arrow shows the next sheet" wait_more "ui: print sheet shown" "$before"
+before=$(count "print sheet zoom")
+k plus
+check "+ zooms the sheets, not the viewer's photo" wait_more "ui: print sheet zoom" "$before"
+k 0
+
+# A4: two 10 × 15 per sheet; move one onto the other, Arrange Again.
+click_at "$(paperchip 3)"
+check "A4 sheet" wait_for "ui: print paper chosen A4"
+for _ in $(seq 1 40); do status | grep -q "items=4 sheets=2" && break; sleep 0.25; done
+check "four 10 × 15 on two A4 sheets" bash -c "grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'items=4 sheets=2 printable=1'"
+click_at "$(geo previous)"
 sleep 0.5
-shot sheet-tab
 first=$(photo_centre 1); second=$(photo_centre 2)
 if [ -n "$first" ] && [ -n "$second" ]; then
   xdotool mousemove "${first%,*}" "${first#*,}" mousedown 1; sleep 0.2
@@ -190,49 +277,30 @@ check "dragging moves a photo" wait_for "ui: print moved"
 check "a photo on another is a problem" bash -c "grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'printable=0 .*overlap'"
 shot overlap
 click_at "$(geo arrange)"
-check "Arrange Again fixes it" bash -c "grep 'ui: print arranged' '$RUNLOG' >/dev/null && grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'printable=1'"
+check "Arrange Again fixes it" bash -c "sleep 0.5; grep 'ui: print arranged' '$RUNLOG' >/dev/null && grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'printable=1'"
+
+# The selected photo: passport size, arranged again; then removed.
 second=$(photo_centre 2)
-before=$(count "print tab crop")
-xdotool mousemove "${second%,*}" "${second#*,}" click --repeat 2 --delay 80 1; sleep 0.6
-check "double-click on the sheet opens that photo in the Crop tab" wait_more "ui: print tab crop" "$before"
-# The gap between the photos can be changed (owner note on R6).
-click_at "$(geo sheet-tab)"
+click_at "$second"
+check "a photo chosen on the sheet is shown" bash -c "sleep 0.5; grep 'ui: print photo' '$RUNLOG' | tail -1 | grep -q 'in-print=1'"
+click_at "$(chip passport)"
+check "passport size for the selected photo" wait_for "ui: print size passport"
+check "arranged again after the size change" bash -c "grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'printable=1'"
+click_at "$(geo remove)"
+check "Remove takes it off the sheet" wait_for "ui: print removed photos=3"
+k Insert
+check "added again (crop and size kept)" bash -c "sleep 0.5; grep 'ui: print photos=4' '$RUNLOG' >/dev/null"
 click_at "$(geo gap)"
 k ctrl+a; xdotool type 2; k Tab
 check "gap 2 mm" wait_for "ui: print gap 2"
-
-# --- The A4 page on small.png: no own margin, so it fits a PDF's A4 -------------
-click_at "$(geo crop-tab)"
-for _ in 1 2 3 4; do
-  lastline "print photo" | grep -q "small.png" && break
-  k Right
-done
-check "small.png shown" bash -c "grep 'ui: print photo' '$RUNLOG' | tail -1 | grep -q 'small.png in-print=1'"
-sleep 0.5
-click_at "$(chip a4)"
-check "A4 page chosen" wait_for "ui: print size a4"
-check "the A4 page fits A4 (no margin of Panero's own)" bash -c "grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'printable=1'"
-shot a4-page
-
-# --- Files for a photo lab: one JPEG per photo at its exact size --------------
-click_at "$(geo sheet-tab)"
-click_at "$(geo target)"
-k Down; k Return
-check "photo lab chosen" wait_for "ui: print target images"
-before=$(count "print saved images")
-k ctrl+p
-check "Ctrl+P exports the images" wait_more "ui: print saved images" "$before"
-check "red at 10 × 15: 1800 × 1200 px, 300 ppi" bash -c "[ \"\$(identify -format '%w %h %x' -units PixelsPerInch '$DATA/out/red_10x15.jpg')\" = '1800 1200 300' ]"
-check "tall at 10 × 15: 1200 × 1800 px, 300 ppi" bash -c "[ \"\$(identify -format '%w %h %x' -units PixelsPerInch '$DATA/out/tall_10x15.jpg')\" = '1200 1800 300' ]"
-check "small at A4 keeps its own pixels (no enlarging)" bash -c "[ \"\$(identify -format '%w %h' '$DATA/out/small_21x29.7cm.jpg')\" = '400 283' ]"
-check "square at 10 × 15 is cropped to 10 × 15" bash -c "set -- \$(identify -format '%w %h' '$DATA/out/square_10x15.jpg'); [ \$((\$1 * 100 / \$2)) -eq 66 ] || [ \$((\$2 * 100 / \$1)) -eq 66 ]"
-ls "$DATA/out" >> "$LOG"
-shot images
+shot sheet-a4
 
 # Remembered settings.
 k Escape
-check "Esc leaves Print mode" wait_more "ui: print mode off" 1
-check "settings remembered" bash -c "grep -A12 '^\[Panero Print\]' '$DEVHOME/config/panerorc' | grep -q '^Target=images' && grep -A12 '^\[Panero Print\]' '$DEVHOME/config/panerorc' | grep -q '^Gap=2'"
+check "Esc leaves Photo Sheet" bash -c "sleep 0.5; [ \$(grep -c 'ui: print mode off' '$RUNLOG') -ge 2 ]"
+cfg() { grep -A20 '^\[Panero Print\]' "$DEVHOME/config/panerorc" | grep -q "^$1\$"; }
+remembered() { cfg 'Target=images' && cfg 'Size=10x15' && cfg 'Sheet Target=sheets' && cfg 'Sheet Paper=A4' && cfg 'Gap=2'; }
+check "settings remembered" remembered
 k Escape
 
 stop

@@ -7,6 +7,8 @@
 #ifndef PANEROPRINTLAYOUT_H
 #define PANEROPRINTLAYOUT_H
 
+#include "../ImageViewer/paneroeditrecipe.h"
+
 #include <QMarginsF>
 #include <QPageSize>
 #include <QPointF>
@@ -39,8 +41,8 @@ struct PaneroPrintPaper {
 namespace PaneroPrintSizes
 {
 /// The preset photo sizes (D-052): 9 × 13, 10 × 15, 13 × 18, 15 × 20 at
-/// their real (inch) sizes, the A4 page and the passport photo. "custom"
-/// is offered by the panel.
+/// their real (inch) sizes and the passport photo. The panel adds "page"
+/// (Fill the paper, the whole sheet) and "custom".
 QVector<PaneroPrintPreset> photoSizes();
 /// Papers for PDF and images (printers list their own).
 QVector<PaneroPrintPaper> papers();
@@ -57,21 +59,34 @@ struct PaneroPrintItem {
     int id = 0;
     QString path;
     QString name; ///< file name, for messages
-    /// Pixels of the photo as it prints (after turns and a saved edit's crop).
+    /// Pixels of the photo as it prints (after its own orientation and a
+    /// saved edit), before the print's own turns.
     QSize pixels;
     QString sizeKey = QStringLiteral("10x15");
     QSizeF sizeMm = QSizeF(101.6, 152.4); ///< short side first; for "page" the printable area
     bool landscape = false; ///< the frame's long side is horizontal
     bool fit = false; ///< whole photo inside the frame (white bands) instead of filling it
-    double zoom = 1.0; ///< crop zoom, 1 = the largest crop of the frame's shape
-    QPointF centre = QPointF(0.5, 0.5); ///< crop centre, in units of the photo
     int copies = 1;
+    /// The print crop (D-053: Edit's Crop, only for this print): quarter
+    /// turns, flips, the angle, and the frame in units of the turned photo.
+    int turns = 0;
+    bool flipHorizontal = false;
+    bool flipVertical = false;
+    int straighten = 0; ///< tenths of a degree
+    QRectF userCrop; ///< empty: the largest centred frame of the print's shape
+    bool cropped = false; ///< the user finished the crop step for it
 
+    /// The photo after the print's turns, in pixels.
+    QSize orientedPixels() const;
     /// The frame as seen (width × height) in mm.
     QSizeF frameMm() const;
-    /// The part of the photo inside the frame, in units of the photo
-    /// (0…1). For "fit" the whole photo.
+    /// The part of the turned photo inside the frame, in its units (as
+    /// PaneroEditRecipe::crop): the user's frame made to the print's shape
+    /// (same centre and area) or the largest centred one; for "fit" the
+    /// whole photo.
     QRectF crop() const;
+    /// Turns, flips, the angle and crop(), for PaneroImageOps::geometry().
+    PaneroEditRecipe recipe() const;
     /// The photo's area inside the frame in mm, relative to the frame
     /// (the whole frame unless "fit").
     QRectF imageRectMm() const;
@@ -122,6 +137,9 @@ public:
     int sheets = 1;
     /// After the user moved a photo: changes keep the positions.
     bool manual = false;
+    /// Print… (D-053 S2): each photo on its own sheets; only copies of the
+    /// same photo share a sheet.
+    bool separatePhotos = false;
 
     QSizeF paperMm() const;
     /// The area photos may use, from the paper's top-left corner.
@@ -162,6 +180,7 @@ public:
 
 private:
     int m_nextId = 1;
+    int indexOfItem(int id) const;
     bool fitsAt(const QRectF &rect, int sheet, int ignore) const;
     bool placeInFreeSpace(PaneroPrintPlacement &placement);
 };

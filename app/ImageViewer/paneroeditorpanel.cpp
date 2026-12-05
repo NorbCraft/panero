@@ -526,13 +526,12 @@ QWidget *PaneroEditorPanel::createCropPage()
         chooseRatio(m_ratioChip);
     });
 
-    layout->addWidget(paneroSectionTitle(i18n("Straighten"), page));
-    m_straighten = new PaneroSlider(i18n("Angle"), -450, 450, page);
-    m_straighten->setSteps(1, 10);
-    m_straighten->setFormat(1, QStringLiteral("°"));
-    m_straighten->setToolTip(i18n("Turn the photo by up to 45° in 0.1° steps. Double-click to reset."));
-    layout->addWidget(m_straighten);
-    connect(m_straighten, &PaneroSlider::valueChanged, this, [this](int value, bool committed) {
+    // Straighten, rotate, flip and the grid: shared with the print crop (D-053).
+    auto *tools = new PaneroCropTools(page);
+    layout->addWidget(tools);
+    m_straighten = tools->angle();
+    m_grid = tools->gridBox();
+    connect(tools, &PaneroCropTools::angleChanged, this, [this](int value, bool committed) {
         if (m_updating)
             return;
         // The photo turns under the frame; the frame shrinks only as much as
@@ -547,40 +546,9 @@ QWidget *PaneroEditorPanel::createCropPage()
         change(recipe, committed);
         m_changingAngle = false;
     });
-
-    // Labelled buttons: the icons alone were unclear (owner, 0.3.0~dev.3).
-    layout->addWidget(paneroSectionTitle(i18n("Rotate and flip"), page));
-    auto *turns = new QGridLayout;
-    turns->setSpacing(4);
-    auto turnButton = [page](const QString &icon, const QString &text, const QString &tip) {
-        auto *button = new QToolButton(page);
-        button->setIcon(QIcon::fromTheme(icon));
-        button->setIconSize(QSize(18, 18));
-        button->setText(text);
-        button->setToolTip(tip);
-        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        button->setAutoRaise(true);
-        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        return button;
-    };
-    auto *left = turnButton(QStringLiteral("object-rotate-left"), i18n("Rotate Left"), i18n("Turn the photo a quarter to the left (Ctrl+L)"));
-    auto *right = turnButton(QStringLiteral("object-rotate-right"), i18n("Rotate Right"), i18n("Turn the photo a quarter to the right (Ctrl+R)"));
-    auto *flipH = turnButton(QStringLiteral("object-flip-horizontal"), i18n("Mirror"), i18n("Flip left and right"));
-    auto *flipV = turnButton(QStringLiteral("object-flip-vertical"), i18n("Upside Down"), i18n("Flip top and bottom"));
-    turns->addWidget(left, 0, 0);
-    turns->addWidget(right, 0, 1);
-    turns->addWidget(flipH, 1, 0);
-    turns->addWidget(flipV, 1, 1);
-    layout->addLayout(turns);
-    connect(left, &QToolButton::clicked, this, [this]() { rotate(-1); });
-    connect(right, &QToolButton::clicked, this, [this]() { rotate(1); });
-    connect(flipH, &QToolButton::clicked, this, [this]() { flip(true); });
-    connect(flipV, &QToolButton::clicked, this, [this]() { flip(false); });
-
-    m_grid = new QCheckBox(i18n("Rule-of-thirds grid"), page);
-    m_grid->setChecked(true);
-    layout->addWidget(m_grid);
-    connect(m_grid, &QCheckBox::toggled, this, &PaneroEditorPanel::changed);
+    connect(tools, &PaneroCropTools::rotateRequested, this, &PaneroEditorPanel::rotate);
+    connect(tools, &PaneroCropTools::flipRequested, this, &PaneroEditorPanel::flip);
+    connect(tools, &PaneroCropTools::gridToggled, this, &PaneroEditorPanel::changed);
     m_cropInfo = new QLabel(page);
     m_cropInfo->setWordWrap(true);
     layout->addWidget(m_cropInfo);
@@ -846,31 +814,15 @@ void PaneroEditorPanel::paste(const PaneroEditRecipe &recipe)
 
 void PaneroEditorPanel::rotate(int step)
 {
-    auto recipe = m_session->recipe();
-    recipe.turns = (recipe.turns + step + 4) % 4;
     // A fixed ratio turns with the photo.
     if (step % 2)
         m_portrait = !m_portrait;
-    qSwap(recipe.flipHorizontal, recipe.flipVertical);
-    const auto rect = recipe.crop;
-    recipe.crop = step > 0 ? QRectF(1 - rect.bottom(), rect.left(), rect.height(), rect.width())
-                           : QRectF(rect.top(), 1 - rect.right(), rect.height(), rect.width());
-    change(recipe);
+    change(PaneroImageOps::turned(m_session->recipe(), step));
 }
 
 void PaneroEditorPanel::flip(bool horizontal)
 {
-    auto recipe = m_session->recipe();
-    const auto rect = recipe.crop;
-    if (horizontal) {
-        recipe.flipHorizontal = !recipe.flipHorizontal;
-        recipe.crop = QRectF(1 - rect.right(), rect.top(), rect.width(), rect.height());
-    } else {
-        recipe.flipVertical = !recipe.flipVertical;
-        recipe.crop = QRectF(rect.left(), 1 - rect.bottom(), rect.width(), rect.height());
-    }
-    recipe.straighten = -recipe.straighten;
-    change(recipe);
+    change(PaneroImageOps::flipped(m_session->recipe(), horizontal));
 }
 
 void PaneroEditorPanel::setCrop(const QRectF &crop, bool committed)

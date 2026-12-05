@@ -131,8 +131,10 @@ public:
                                        const QSet<QString> &folders = {});
     /// The viewer's question for one photo at @p path (always asked on cloud drives, D-048).
     static bool confirmImageDeletion(QWidget *parent, const QString &path, bool moveToTrash);
-    /// Opens the image viewer on @p name; @p print starts its Print mode (D-052).
-    bool openImageViewer(const QString &name, bool print = false);
+    /// How the image viewer starts: showing the photo, or in Print or Photo Sheet (D-053).
+    enum class ViewerStart { View, Print, Sheet };
+    /// Opens the image viewer on @p name, in @p mode.
+    bool openImageViewer(const QString &name, ViewerStart mode = ViewerStart::View);
 
 protected slots:
     // Load the current url from history and refresh filesystem and panel to it

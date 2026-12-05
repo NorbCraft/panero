@@ -178,9 +178,23 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     m_fullScreen = addCommand("full-screen", Group::Viewing, "view-fullscreen", i18n("Full Screen"));
     m_fullScreen->setShortcuts({QKeySequence(Qt::Key_F), QKeySequence(Qt::Key_F11)});
     setupEditor();
-    // Print is a mode like Edit (D-052): a header button and Ctrl+P.
-    m_print = addCommand("print", Group::Changing, "document-print", i18n("Print"));
+    // Print and Photo Sheet are modes like Edit (D-052, D-053): one header
+    // button that prints, with a menu for both; Ctrl+P and Ctrl+Shift+P.
+    m_print = new QAction(paneroUniformIcon(QIcon::fromTheme(QStringLiteral("document-print"))), i18n("Print…"), this);
+    m_print->setIconText(i18n("Print"));
     m_print->setShortcut(QKeySequence::Print);
+    m_photoSheet = new QAction(QIcon::fromTheme(QStringLiteral("view-grid")), i18n("Photo Sheet…"), this);
+    m_photoSheet->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P));
+    addActions({m_print, m_photoSheet});
+    auto *printButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Menu, m_toolbar);
+    printButton->setDefaultAction(m_print);
+    printButton->setAccessibleName(i18n("Print"));
+    KAcceleratorManager::setNoAccel(printButton);
+    auto *printMenu = new QMenu(printButton);
+    printMenu->addActions({m_print, m_photoSheet});
+    printButton->setMenu(printMenu);
+    printButton->follow(m_toolbar);
+    m_toolbar->addWidgetCommand(QStringLiteral("print"), Group::Changing, m_print->icon(), i18n("Print"), printButton);
     m_info = addCommand("info", Group::Details, "dialog-information", i18n("Info"));
     m_info->setShortcut(QKeySequence(Qt::Key_I));
     m_info->setCheckable(true);
@@ -199,7 +213,8 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     describe(m_fullScreen, i18n("Full screen"));
     describe(m_edit, i18n("Edit this photo"));
     describe(m_info, i18n("Show the photo's details"));
-    describe(m_print, i18n("Print photos at exact sizes, or save them as a PDF or for a photo lab"));
+    describe(m_print, i18n("Print the photo, or the marked photos, each on its own paper (Ctrl+P)"));
+    describe(m_photoSheet, i18n("Arrange photos of any sizes on sheets, to print or for a photo kiosk (Ctrl+Shift+P)"));
 
     createStatusLine();
     m_pageControls = new QWidget(statusBar());
@@ -311,8 +326,9 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
         if (m_printing)
             m_printMode->go();
         else
-            beginPrint();
+            beginPrint(false);
     });
+    connect(m_photoSheet, &QAction::triggered, this, [this]() { beginPrint(true); });
     connect(m_strip, &PaneroThumbStrip::photoChosen, this, [this](int row) {
         choosePhoto(row);
     });
@@ -357,7 +373,11 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
     connect(new QShortcut(QKeySequence(Qt::Key_Backspace), this), &QShortcut::activated, this, [this]() { browse(-1, true); });
     connect(new QShortcut(QKeySequence(Qt::Key_Escape), this), &QShortcut::activated, this, [this]() {
         if (m_printing) {
-            endPrint();
+            // Esc leaves the crop step first, as it was.
+            if (m_printMode->cropping())
+                m_printMode->cancelCrop();
+            else
+                endPrint();
             return;
         }
         // In the crop tool Esc first undoes the tool's changes (8.2).
@@ -629,6 +649,8 @@ bool PaneroImageViewer::eventFilter(QObject *watched, QEvent *event)
         else
             showControls(true);
     }
+    if (m_printing && m_printMode->keyEvent(event))
+        return true;
     if (editorKeyEvent(event))
         return true;
     if (watched == m_beforeButton && event->type() == QEvent::UngrabMouse)
@@ -693,6 +715,7 @@ void PaneroImageViewer::updateFileActions()
     m_copyPath->setEnabled(havePhoto);
     m_fullScreen->setEnabled(!m_editing && !m_printing);
     m_print->setEnabled(m_printing || (havePhoto && !m_editing && !m_saving));
+    m_photoSheet->setEnabled(havePhoto && !m_editing && !m_saving);
     const bool editable = m_canEdit && !m_saving && !m_printing && !m_session->deletePending() &&
         (m_haveSource || !PaneroImageSave::isRaw(m_session->pathAt(m_session->current())));
     for (auto *action : {m_crop, m_rotateLeft, m_rotateRight})
@@ -1269,7 +1292,7 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
     if (m_showInManager)
         menu.addAction(m_showInManager);
     menu.addSeparator();
-    menu.addAction(m_print);
+    menu.addActions({m_print, m_photoSheet});
     menu.addSeparator();
     menu.addActions({m_copyImage, m_copyPath});
     if (m_undo && m_undo->isEnabled()) {
@@ -1281,10 +1304,23 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
     menu.exec(globalPosition);
 }
 
-void PaneroImageViewer::beginPrint()
+void PaneroImageViewer::beginPrint(bool sheet)
 {
-    if (m_printing || m_editing || m_saving || m_session->current() < 0)
+    if (m_editing || m_saving || m_session->current() < 0)
         return;
+    const auto kind = sheet ? PaneroPrintMode::Kind::Sheet : PaneroPrintMode::Kind::Print;
+    if (m_printing) {
+        // From Print to Photo Sheet with the photos of the print.
+        if (m_printMode->kind() != kind && !m_printMode->busy()) {
+            QStringList paths;
+            for (const QString &path : m_session->paths())
+                if (m_printMode->isIncluded(path))
+                    paths.append(path);
+            m_printMode->begin(kind, paths, m_session->currentPath());
+            updatePrintStrip();
+        }
+        return;
+    }
     if (!m_printMode) {
         m_printMode = new PaneroPrintMode(this);
         m_modes->addWidget(m_printMode->page());
@@ -1306,7 +1342,7 @@ void PaneroImageViewer::beginPrint()
     if (paths.isEmpty())
         paths.append(m_session->currentPath());
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-        qInfo("ui: viewer print %d", int(paths.size()));
+        qInfo("ui: viewer print %d kind=%s", int(paths.size()), sheet ? "sheet" : "print");
     setImmersive(false);
     m_printing = true;
     m_infoBeforePrint = m_infoPane->isVisible();
@@ -1315,7 +1351,9 @@ void PaneroImageViewer::beginPrint()
     m_modes->setCurrentWidget(m_printMode->page());
     m_strip->show();
     setAcceptDrops(true);
-    m_printMode->begin(paths, m_session->currentPath());
+    // The mode's keys (C, Enter) come before the window's shortcuts.
+    qApp->installEventFilter(this);
+    m_printMode->begin(kind, paths, m_session->currentPath());
     updatePrintStrip();
     updateFileActions();
 }
@@ -1326,6 +1364,7 @@ void PaneroImageViewer::endPrint()
         return;
     m_printing = false;
     m_printMode->end();
+    qApp->removeEventFilter(this);
     setAcceptDrops(false);
     m_modes->setCurrentWidget(m_pages);
     m_toolbar->show();
@@ -1341,7 +1380,7 @@ void PaneroImageViewer::endPrint()
 void PaneroImageViewer::updatePrintStrip()
 {
     if (m_printing)
-        m_strip->setPrintMode(true, m_printMode->included(), m_printMode->copies());
+        m_strip->setPrintMode(true, m_printMode->included(), m_printMode->copies(), m_printMode->cropped());
 }
 
 void PaneroImageViewer::addPrintPhotos(const QStringList &paths)

@@ -20,6 +20,7 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFileInfo>
+#include <QLibrary>
 #include <QPointer>
 #include <QStandardPaths>
 // QtGui
@@ -72,6 +73,7 @@
 #include "Panel/PanelView/krviewitem.h"
 #include "JobMan/jobman.h"
 #include "GUI/panerodialogplacement.h"
+#include "GUI/paneroresizeband.h"
 #include "Dialogs/panerofirststart.h"
 #include "Help/panerohelp.h"
 
@@ -167,6 +169,54 @@ void openTabsRemote(QStringList tabs, bool left, const QString& appName)
         fprintf(stderr, "DBus Error: %s, %s\n", reply.error().name().toLocal8Bit().constData(), reply.error().message().toLocal8Bit().constData());
 }
 
+#ifdef Q_OS_LINUX
+/// GNOME's pointer theme and size (org.gnome.desktop.interface), read with GIO
+/// loaded at run time, so Panero does not depend on it; nothing when missing.
+static void gnomePointer(QByteArray *theme, int *size)
+{
+    QLibrary gio(QStringLiteral("gio-2.0"), 0);
+    if (!gio.load())
+        return;
+    using SourceDefault = void *(*)();
+    using Lookup = void *(*)(void *, const char *, int);
+    using HasKey = int (*)(void *, const char *);
+    using SchemaUnref = void (*)(void *);
+    using SettingsNew = void *(*)(const char *);
+    using GetString = char *(*)(void *, const char *);
+    using GetInt = int (*)(void *, const char *);
+    using Unref = void (*)(void *);
+    using Free = void (*)(void *);
+    const auto sourceDefault = reinterpret_cast<SourceDefault>(gio.resolve("g_settings_schema_source_get_default"));
+    const auto lookup = reinterpret_cast<Lookup>(gio.resolve("g_settings_schema_source_lookup"));
+    const auto hasKey = reinterpret_cast<HasKey>(gio.resolve("g_settings_schema_has_key"));
+    const auto schemaUnref = reinterpret_cast<SchemaUnref>(gio.resolve("g_settings_schema_unref"));
+    const auto settingsNew = reinterpret_cast<SettingsNew>(gio.resolve("g_settings_new"));
+    const auto getString = reinterpret_cast<GetString>(gio.resolve("g_settings_get_string"));
+    const auto getInt = reinterpret_cast<GetInt>(gio.resolve("g_settings_get_int"));
+    const auto unref = reinterpret_cast<Unref>(gio.resolve("g_object_unref"));
+    const auto free = reinterpret_cast<Free>(gio.resolve("g_free"));
+    if (!sourceDefault || !lookup || !hasKey || !schemaUnref || !settingsNew || !getString || !getInt || !unref || !free)
+        return;
+    void *source = sourceDefault();
+    // GIO ends the program when a schema or key is missing: both are checked first.
+    void *schema = source ? lookup(source, "org.gnome.desktop.interface", 1) : nullptr;
+    if (!schema)
+        return;
+    const bool keys = hasKey(schema, "cursor-theme") && hasKey(schema, "cursor-size");
+    schemaUnref(schema);
+    if (!keys)
+        return;
+    void *settings = settingsNew("org.gnome.desktop.interface");
+    if (!settings)
+        return;
+    char *name = getString(settings, "cursor-theme");
+    *theme = QByteArray(name);
+    free(name);
+    *size = getInt(settings, "cursor-size");
+    unref(settings);
+}
+#endif
+
 int main(int argc, char *argv[])
 {
     // Panero: PANERO_TEST_PROFILE=1 keeps settings and data apart from the
@@ -180,18 +230,13 @@ int main(int argc, char *argv[])
     const QString platform = qEnvironmentVariable("QT_QPA_PLATFORM");
     const bool waylandSession = !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY");
     bool platformSetByPanero = false; // removed again once Qt has chosen: programs Panero starts choose their own
-    // D-050, D-052: on GNOME desktops (Zorin included) Panero is an X11 window with the
-    // system's title bar unless Settings › Appearance › "Wayland window" is on. GNOME
-    // gives Wayland windows no title bar, so Panero then draws QGnomePlatform's; drops
-    // into Wayland applications (the Flatpak Thunderbird and Firefox) and the task bar's
-    // raise-while-dragging work only from Wayland windows. Without Qt's Wayland plugin
-    // and the GNOME title bar (the AppImage) Panero stays an X11 window; QT_QPA_PLATFORM
-    // still decides when set.
-    const bool waylandWindow = KConfig(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-                                           + QStringLiteral("/panerorc"),
-                                       KConfig::SimpleConfig)
-                                   .group("Panero Appearance")
-                                   .readEntry("Wayland Window", false);
+    // D-050, D-053 T1: on GNOME desktops (Zorin included) Panero is a Wayland window:
+    // drops into Wayland applications (the Flatpak Thunderbird and Firefox) and the task
+    // bar's raise-while-dragging work only from those. GNOME gives Wayland windows no
+    // title bar, so Panero draws QGnomePlatform's, with GNOME's pointer and an easy edge
+    // (PaneroResizeBand). Without Qt's Wayland plugin or that title bar (the AppImage)
+    // Panero is an X11 window with the system's title bar, never Qt's plain one.
+    // QT_QPA_PLATFORM still decides when set.
     if (waylandSession && desktops.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive)
         && (platform.isEmpty() || platform.startsWith(QLatin1String("wayland")))) {
         bool gnomeTitleBar = false;
@@ -205,9 +250,20 @@ int main(int argc, char *argv[])
         // read by Qt for every window it creates, so it stays set
         if (gnomeTitleBar && qEnvironmentVariableIsEmpty("QT_WAYLAND_DECORATION"))
             qputenv("QT_WAYLAND_DECORATION", "gnome");
-        if (platform.isEmpty() && waylandWindow && gnomeTitleBar && waylandPlugin) {
-            qputenv("QT_QPA_PLATFORM", "wayland;xcb"); // X11 if the Wayland connection fails
+        if (platform.isEmpty()) {
+            // X11 if the Wayland connection fails
+            qputenv("QT_QPA_PLATFORM", gnomeTitleBar && waylandPlugin ? "wayland;xcb" : "xcb");
             platformSetByPanero = true;
+        }
+        // On Wayland Qt takes the pointer theme and size only from these: GNOME's own.
+        if (gnomeTitleBar && waylandPlugin && (qEnvironmentVariableIsEmpty("XCURSOR_THEME") || qEnvironmentVariableIsEmpty("XCURSOR_SIZE"))) {
+            QByteArray theme;
+            int size = 0;
+            gnomePointer(&theme, &size);
+            if (!theme.isEmpty() && qEnvironmentVariableIsEmpty("XCURSOR_THEME"))
+                qputenv("XCURSOR_THEME", theme);
+            if (size > 0 && qEnvironmentVariableIsEmpty("XCURSOR_SIZE"))
+                qputenv("XCURSOR_SIZE", QByteArray::number(size));
         }
     }
 #endif
@@ -473,6 +529,7 @@ int main(int argc, char *argv[])
 
         krConfig = KSharedConfig::openConfig().data();
         PaneroAppearance::instance()->apply();
+        PaneroResizeBand::install();
         // Jobs owns widget actions. Destroy them before QApplication tears down styles.
         std::unique_ptr<JobMan> viewerJobs(new JobMan(nullptr));
         krJobMan = viewerJobs.get();
@@ -573,6 +630,7 @@ int main(int argc, char *argv[])
     PaneroAppearance::instance()->apply();
     // dialogs without a parent open centred on the Panero window
     PaneroDialogPlacement::install();
+    PaneroResizeBand::install();
     // new users: the first-start assistant (look, drives, mouse) before the window opens
     PaneroFirstStart::runOnFirstStart();
 

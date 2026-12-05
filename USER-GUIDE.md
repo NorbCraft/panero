@@ -230,38 +230,45 @@ menu; **Show in Panero** opens the folder there with the viewer's marks.
 
 ## Printing photos
 
-**Print** in the image viewer's header (**Ctrl+P**) prints photos at exact
-sizes. In a panel, right-click photos and choose **Print…**: the viewer
-opens in Print mode. The marked photos (or the photo shown) are in the
-print; in the strip, **✓** means in the print and **+** adds a photo
-(**Insert** does the same). The originals are never changed.
+Two commands, in the image viewer's **Print** button (its arrow has both)
+and when you right-click photos in a panel. The originals are never
+changed.
 
-- **Crop:** the photo large behind the frame of its print size. Drag the
-  photo to choose the part, zoom with the wheel or the **Zoom** slider,
-  double-click to reset. Choose the **Size**: 9 × 13, 10 × 15, 13 × 18,
-  15 × 20 (the sizes photo labs print, for example 10.2 × 15.2 cm),
-  **A4 page**, **Passport** or **Custom**; **Landscape** or **Portrait**;
-  **Fill the frame** or **Whole photo** (white edges, nothing cut off); and
-  the **Copies**. The quality line warns when a photo has too few pixels
-  for its size.
-- **Sheet:** the paper with the photos. **Print to** a printer, **Save as
-  PDF**, or **Files for a Photo Lab** (one JPEG per photo at its size and
-  300 ppi, or whole sheets). Choose the paper; photos are placed edge to
-  edge with **Cut guides** (change the **Space between photos** if you
-  like). Drag a photo to move it; **Arrange Again** places all of them
-  again. Double-click a photo to crop it.
+- **Print…** (**Ctrl+P**) prints the photo shown, or each marked photo on
+  its own paper. It **fills the paper** unless you choose a size: 9 × 13,
+  10 × 15, 13 × 18, 15 × 20 (the sizes photo labs print, for example
+  10.2 × 15.2 cm), **Passport** or **Custom**. Copies of a small size
+  share a paper. **Fill the frame** crops to the size; **Whole photo**
+  keeps all of it with white edges. With one photo, the print follows the
+  photo you browse to; **+** in the strip (or **Insert**) adds more.
+- **Photo Sheet…** (**Ctrl+Shift+P**) arranges photos of any sizes on
+  sheets. **Save to** **Sheets as JPEG Files** (one JPEG per sheet at 300
+  ppi, without an edge: print them at a photo kiosk in the sheet's size,
+  for example 10 × 15), a printer, or a PDF. Choose the **Sheet** and its
+  orientation. Click a photo on the sheet to choose its size, copies or
+  crop, or to **Remove** it; **+** in the strip adds photos. The sheets are
+  arranged again whenever photos or sizes change. Drag a photo to move it;
+  **Arrange Again** places all of them again.
+- **Crop…** (or **C**, or double-click a photo on the sheet) is Edit's
+  crop, only for the print: drag the frame or its handles, zoom with
+  **Ctrl+wheel**, straighten, rotate or flip. **Done** (**Enter**) keeps
+  it, **Cancel** (**Esc**) leaves it as it was. Cropping a photo adds it.
+  In the strip, **✓** means in the print, a **green ✓** cropped by you,
+  **+** not in it. A photo taken out keeps its crop until the viewer
+  closes.
+- The sheets lie one under the other: the wheel scrolls through them,
+  **Ctrl+wheel** zooms, the bar at the bottom shows which one you see.
 - Panero adds no margin. The shaded edge is what the printer cannot
-  reach. When a photo should fill the paper (an A4 page on A4), Panero
-  prints **borderless** if the printer can: the printer then enlarges the
-  photo slightly past the edges, so a thin strip is cut off.
+  reach. When a photo fills the paper, Panero prints **borderless** if
+  the printer can: the printer then enlarges the photo slightly past the
+  edges, so a thin strip is cut off.
 - If a photo is too large or overlaps another, Panero says so and offers
   a way out (**Print Borderless**, **Make It Fit**, **Arrange Again**); it
   never makes photos smaller by itself. **Print…** opens the printer's
-  settings for quality and paper type.
-- Print a PDF at its **actual size** (100 %, not "Fit to page").
-  **Print a Test Sheet…** prints 10 cm rulers to check your printer.
-- **Close** (or **Esc**) leaves Print mode; your photos and sizes stay
-  until the viewer closes.
+  settings for quality and paper type. Print a PDF at its **actual size**
+  (100 %, not "Fit to page").
+- **Close** (or **Esc**) leaves; your photos and crops stay until the
+  viewer closes.
 
 ## Multi-Rename (Ctrl+M)
 
@@ -299,9 +306,6 @@ hidden files, drive buttons and the Cloud section. A change of look shows
 
 - **Appearance**: light or dark, the Panero look, font, toolbar icons, icon
   theme, folder color, menu button or menu bar, and the file list colors.
-  On Wayland desktops, **Wayland window** lets you drag files into Flatpak
-  apps such as Thunderbird; Panero then draws its own title bar instead of
-  the system's.
 - **Panels**: density, row height, icon size, stripes, hidden files,
   thumbnails in Details, the check badge on marked files.
 - **Mouse & Keys**: how the mouse selects, the hold feedback, shortcuts.

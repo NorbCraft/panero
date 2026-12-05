@@ -49,7 +49,9 @@ bool overlaps(const QRectF &a, const QRectF &b)
 class Bin
 {
 public:
-    explicit Bin(const QSizeF &size)
+    /// @p upright: a photo is turned only where it does not fit upright.
+    explicit Bin(const QSizeF &size, bool upright = false)
+        : m_upright(upright)
     {
         m_free.append(QRectF(QPointF(0, 0), size));
     }
@@ -59,19 +61,24 @@ public:
     {
         bool found = false;
         double bestShort = 1e18, bestLong = 1e18;
-        for (const QRectF &free : m_free) {
-            for (int turn = 0; turn < 2; ++turn) {
-                const QSizeF s = turn ? size.transposed() : size;
-                if (s.width() > free.width() + PaneroPrintLayout::toleranceMm || s.height() > free.height() + PaneroPrintLayout::toleranceMm)
-                    continue;
-                const double dw = std::fabs(free.width() - s.width()), dh = std::fabs(free.height() - s.height());
-                const double shortSide = std::min(dw, dh), longSide = std::max(dw, dh);
-                if (shortSide < bestShort - 1e-6 || (std::fabs(shortSide - bestShort) <= 1e-6 && longSide < bestLong - 1e-6)) {
-                    bestShort = shortSide;
-                    bestLong = longSide;
-                    *at = free.topLeft();
-                    *turned = turn;
-                    found = true;
+        // Upright: turned only in a second pass, when it fits nowhere upright.
+        for (int pass = 0; pass < (m_upright ? 2 : 1) && !found; ++pass) {
+            for (const QRectF &free : m_free) {
+                for (int turn = 0; turn < 2; ++turn) {
+                    if (m_upright && turn != pass)
+                        continue;
+                    const QSizeF s = turn ? size.transposed() : size;
+                    if (s.width() > free.width() + PaneroPrintLayout::toleranceMm || s.height() > free.height() + PaneroPrintLayout::toleranceMm)
+                        continue;
+                    const double dw = std::fabs(free.width() - s.width()), dh = std::fabs(free.height() - s.height());
+                    const double shortSide = std::min(dw, dh), longSide = std::max(dw, dh);
+                    if (shortSide < bestShort - 1e-6 || (std::fabs(shortSide - bestShort) <= 1e-6 && longSide < bestLong - 1e-6)) {
+                        bestShort = shortSide;
+                        bestLong = longSide;
+                        *at = free.topLeft();
+                        *turned = turn;
+                        found = true;
+                    }
                 }
             }
         }
@@ -109,6 +116,7 @@ public:
 
 private:
     QVector<QRectF> m_free;
+    bool m_upright = false;
 };
 }
 
@@ -128,8 +136,8 @@ QVector<PaneroPrintPreset> photoSizes()
 {
     // D-052 (owner): the four usual lab sizes at their real dimensions (the
     // names are rounded centimetres of inch sizes: "10 × 15" is 4 × 6 in,
-    // 10.2 × 15.2 cm), the whole A4 page and the passport photo. Custom
-    // sizes are entered in the panel.
+    // 10.2 × 15.2 cm) and the passport photo. Fill the paper and Custom
+    // are added by the panel.
     const auto lab = [](const char *key, const QString &name, double wIn, double hIn) {
         const QSizeF mm(wIn * mmPerInch, hIn * mmPerInch);
         return PaneroPrintPreset{QString::fromLatin1(key), name,
@@ -139,8 +147,6 @@ QVector<PaneroPrintPreset> photoSizes()
             lab("10x15", i18nc("@item photo size", "10 × 15"), 4, 6),
             lab("13x18", i18nc("@item photo size", "13 × 18"), 5, 7),
             lab("15x20", i18nc("@item photo size", "15 × 20"), 6, 8),
-            PaneroPrintPreset{QStringLiteral("a4"), i18nc("@item photo size", "A4 page"),
-                              i18nc("@info photo size", "%1, the whole sheet", label(QSizeF(210, 297))), QSizeF(210, 297)},
             PaneroPrintPreset{QStringLiteral("passport"), i18nc("@item photo size", "Passport"),
                               i18nc("@info photo size", "%1, EU passport photo", label(QSizeF(35, 45))), QSizeF(35, 45)}};
 }
@@ -210,39 +216,73 @@ QSizeF PaneroPrintItem::frameMm() const
     return landscape ? p.transposed() : p;
 }
 
+QSize PaneroPrintItem::orientedPixels() const
+{
+    return turns % 2 ? pixels.transposed() : pixels;
+}
+
 QRectF PaneroPrintItem::crop() const
 {
-    if (fit || pixels.isEmpty())
+    const QSize oriented = orientedPixels();
+    if (oriented.isEmpty())
         return QRectF(0, 0, 1, 1);
+    // Whole photo: the user's own frame is free (any shape), else all of it.
+    if (fit)
+        return userCrop.isEmpty() ? PaneroImageOps::largestCrop(oriented, straighten, 0) : PaneroImageOps::fitInside(oriented, straighten, userCrop);
     const QSizeF frame = frameMm();
-    const double r = frame.width() / frame.height();
-    const double p = double(pixels.width()) / pixels.height();
-    QSizeF size = r > p ? QSizeF(1, p / r) : QSizeF(r / p, 1);
-    size /= std::max(1.0, zoom);
-    const double x = std::min(std::max(centre.x() - size.width() / 2, 0.0), 1 - size.width());
-    const double y = std::min(std::max(centre.y() - size.height() / 2, 0.0), 1 - size.height());
-    return QRectF(QPointF(x, y), size);
+    const double ratio = frame.width() / frame.height();
+    if (userCrop.isEmpty())
+        return PaneroImageOps::largestCrop(oriented, straighten, ratio);
+    const double width = userCrop.width() * oriented.width();
+    const double height = userCrop.height() * oriented.height();
+    if (height > 0 && std::fabs(width / height / ratio - 1) < 0.002)
+        return PaneroImageOps::fitInside(oriented, straighten, userCrop);
+    // The size or its orientation changed since: the same centre and area
+    // in the new shape, as much smaller as needed to stay on the photo.
+    const double h = std::sqrt(width * height / ratio);
+    QRectF frameRect(0, 0, h * ratio / oriented.width(), h / oriented.height());
+    frameRect.moveCenter(userCrop.center());
+    const QRectF largest = PaneroImageOps::largestCrop(oriented, straighten, ratio);
+    if (frameRect.width() > largest.width()) {
+        frameRect.setSize(largest.size());
+        frameRect.moveCenter(userCrop.center());
+    }
+    return PaneroImageOps::fitInside(oriented, straighten, frameRect);
+}
+
+PaneroEditRecipe PaneroPrintItem::recipe() const
+{
+    PaneroEditRecipe recipe;
+    recipe.turns = turns;
+    recipe.flipHorizontal = flipHorizontal;
+    recipe.flipVertical = flipVertical;
+    recipe.straighten = straighten;
+    recipe.crop = crop();
+    return recipe;
 }
 
 QRectF PaneroPrintItem::imageRectMm() const
 {
     const QSizeF frame = frameMm();
-    if (!fit || pixels.isEmpty())
+    const QSize oriented = orientedPixels();
+    if (!fit || oriented.isEmpty())
         return QRectF(QPointF(0, 0), frame);
-    const QSizeF size = QSizeF(pixels).scaled(frame, Qt::KeepAspectRatio);
+    const QRectF c = crop();
+    const QSizeF size = QSizeF(c.width() * oriented.width(), c.height() * oriented.height()).scaled(frame, Qt::KeepAspectRatio);
     return QRectF(QPointF((frame.width() - size.width()) / 2, (frame.height() - size.height()) / 2), size);
 }
 
 double PaneroPrintItem::ppi() const
 {
-    if (pixels.isEmpty())
+    const QSize oriented = orientedPixels();
+    if (oriented.isEmpty())
         return 0;
     const QRectF c = crop();
     const QRectF area = imageRectMm();
     if (area.isEmpty())
         return 0;
-    const double x = c.width() * pixels.width() / (area.width() / mmPerInch);
-    const double y = c.height() * pixels.height() / (area.height() / mmPerInch);
+    const double x = c.width() * oriented.width() / (area.width() / mmPerInch);
+    const double y = c.height() * oriented.height() / (area.height() / mmPerInch);
     return std::min(x, y);
 }
 
@@ -307,19 +347,13 @@ void PaneroPrintLayout::removeItem(int id)
 
 void PaneroPrintLayout::updatePageItems()
 {
+    // Fill the paper (D-053): the whole area the printer reaches (all of
+    // the paper when borderless, for PDF and images); the frame keeps the
+    // photo's orientation and is turned on the paper when needed.
     const QSizeF area = portrait(printableMm().size());
-    for (auto &it : items) {
-        if (it.sizeKey != QLatin1String("page"))
-            continue;
-        // The largest frame of the photo's own shape (or the whole area
-        // when it fills): the photo then needs no crop.
-        if (it.fit || it.pixels.isEmpty()) {
+    for (auto &it : items)
+        if (it.sizeKey == QLatin1String("page"))
             it.sizeMm = area;
-        } else {
-            const QSizeF photo = portrait(QSizeF(it.pixels));
-            it.sizeMm = photo.scaled(area, Qt::KeepAspectRatio);
-        }
-    }
 }
 
 QRectF PaneroPrintLayout::rectMm(const PaneroPrintPlacement &placement) const
@@ -379,6 +413,13 @@ void PaneroPrintLayout::arrange()
     for (int i = 0; i < placements.size(); ++i)
         order.append(i);
     std::stable_sort(order.begin(), order.end(), [this](int a, int b) {
+        if (separatePhotos) {
+            // Print…: the photos in their order, each on its own sheets.
+            const int ia = indexOfItem(placements[a].item), ib = indexOfItem(placements[b].item);
+            if (ia != ib)
+                return ia < ib;
+            return placements[a].copy < placements[b].copy;
+        }
         const QSizeF fa = item(placements[a].item)->frameMm(), fb = item(placements[b].item)->frameMm();
         const double areaA = fa.width() * fa.height(), areaB = fb.width() * fb.height();
         if (std::fabs(areaA - areaB) > 0.01)
@@ -393,6 +434,7 @@ void PaneroPrintLayout::arrange()
     const double gap = std::max(0.0, spacingMm);
     const QSizeF binSize(area.width() + gap, area.height() + gap);
     QVector<Bin> bins;
+    QVector<int> owners; ///< the item of each sheet (separatePhotos)
     QVector<int> tooLargeSheets;
     for (int index : qAsConst(order)) {
         PaneroPrintPlacement &p = placements[index];
@@ -404,6 +446,7 @@ void PaneroPrintLayout::arrange()
             // Shown on a sheet of its own, centred on the paper, marked.
             p.sheet = bins.size();
             bins.append(Bin(QSizeF(0, 0)));
+            owners.append(-1);
             tooLargeSheets.append(p.sheet);
             p.turned = false;
             p.topLeftMm = QPointF((paperMm().width() - frame.width()) / 2, (paperMm().height() - frame.height()) / 2);
@@ -411,7 +454,7 @@ void PaneroPrintLayout::arrange()
         }
         bool placed = false;
         for (int sheet = 0; sheet < bins.size() && !placed; ++sheet) {
-            if (tooLargeSheets.contains(sheet))
+            if (tooLargeSheets.contains(sheet) || (separatePhotos && owners[sheet] != p.item))
                 continue;
             QPointF at;
             bool turned = false;
@@ -426,7 +469,8 @@ void PaneroPrintLayout::arrange()
             }
         }
         if (!placed) {
-            Bin bin(binSize);
+            // Print…: each photo upright on its paper, which turns with it.
+            Bin bin(binSize, separatePhotos);
             QPointF at;
             bool turned = false;
             double score = 0;
@@ -436,6 +480,7 @@ void PaneroPrintLayout::arrange()
             p.turned = turned;
             p.topLeftMm = area.topLeft() + at;
             bins.append(bin);
+            owners.append(p.item);
         }
     }
     sheets = std::max(1, int(bins.size()));
@@ -457,6 +502,14 @@ void PaneroPrintLayout::arrange()
             if (p.sheet == sheet)
                 p.topLeftMm += shift;
     }
+}
+
+int PaneroPrintLayout::indexOfItem(int id) const
+{
+    for (int i = 0; i < items.size(); ++i)
+        if (items[i].id == id)
+            return i;
+    return -1;
 }
 
 bool PaneroPrintLayout::fitsAt(const QRectF &rect, int sheet, int ignore) const

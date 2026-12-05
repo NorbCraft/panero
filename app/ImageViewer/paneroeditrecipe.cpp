@@ -1082,3 +1082,29 @@ QImage PaneroImageOps::render(const QImage &image, const PaneroEditRecipe &recip
     }
     return result;
 }
+
+PaneroEditRecipe PaneroImageOps::turned(const PaneroEditRecipe &recipe, int step)
+{
+    PaneroEditRecipe result = recipe;
+    result.turns = (recipe.turns + step + 4) % 4;
+    qSwap(result.flipHorizontal, result.flipVertical);
+    const QRectF rect = recipe.crop;
+    result.crop = step > 0 ? QRectF(1 - rect.bottom(), rect.left(), rect.height(), rect.width())
+                           : QRectF(rect.top(), 1 - rect.right(), rect.height(), rect.width());
+    return result;
+}
+
+PaneroEditRecipe PaneroImageOps::flipped(const PaneroEditRecipe &recipe, bool horizontal)
+{
+    PaneroEditRecipe result = recipe;
+    const QRectF rect = recipe.crop;
+    if (horizontal) {
+        result.flipHorizontal = !recipe.flipHorizontal;
+        result.crop = QRectF(1 - rect.right(), rect.top(), rect.width(), rect.height());
+    } else {
+        result.flipVertical = !recipe.flipVertical;
+        result.crop = QRectF(rect.left(), 1 - rect.bottom(), rect.width(), rect.height());
+    }
+    result.straighten = -recipe.straighten;
+    return result;
+}

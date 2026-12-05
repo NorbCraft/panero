@@ -39,11 +39,10 @@ Photo load(const QString &path, const QSize &bounds);
 /// part of the image, so it has the frame's exact shape.
 QImage cut(const QImage &photo, const PaneroPrintItem &item, double ppi, bool wholeFrame = false);
 
-/// Images for paintSheet(): whole photos (preview; their crop is taken
-/// while painting) or already cut ones (output).
+/// Images for paintSheet(): each item's cut() image (small ones for the
+/// preview, full ones for the output).
 struct Images {
     QHash<int, QImage> byItem;
-    bool cut = false;
 };
 
 /// Paints @p sheet (guides, then photos) on @p painter, whose coordinates
@@ -70,9 +69,6 @@ QString print(QPrinter *printer, const PaneroPrintLayout &layout, const Progress
 /// CUPS told not to scale (print-scaling=none).
 void setUpPrinter(QPrinter *printer, const PaneroPrintLayout &layout);
 
-/// A sheet to check the printer's accuracy: 10 cm rulers and a 10 × 15 cm
-/// frame. @p dotsPerMm is the device's resolution.
-void paintTestSheet(QPainter &painter, const PaneroPrintLayout &layout, double dotsPerMm);
 
 /// A file name that does not exist yet in @p folder: "name.jpg",
 /// "name (2).jpg", …

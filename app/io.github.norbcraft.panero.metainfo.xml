@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.0~dev.3" date="2026-12-05" type="development">
+      <description>
+        <p>Test build: Print and Photo Sheet in the image viewer, sheets as JPEG files for photo kiosks, the crop for printing as in Edit, and easier window edges on GNOME.</p>
+      </description>
+    </release>
     <release version="0.5.0~dev.2" date="2026-12-05" type="development">
       <description>
         <p>Test build: printing is a mode of the image viewer, with a large crop, real photo lab sizes and no extra margins; the system title bar is back.</p>

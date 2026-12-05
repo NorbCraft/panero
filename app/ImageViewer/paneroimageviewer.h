@@ -71,8 +71,9 @@ public:
     static void photoChanged(const QString &path);
     /// Turns @p after back by @p quarterTurns on a worker (Undo of a rotation).
     static void undoRotation(const PaneroImageSave::Source &after, int quarterTurns);
-    /// Print mode (D-052) with the marked photos, or the current one.
-    void beginPrint();
+    /// Print, or Photo Sheet with @p sheet (D-053), with the marked photos
+    /// or the current one.
+    void beginPrint(bool sheet = false);
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
@@ -188,6 +189,7 @@ private:
     QAction *m_copyImage = nullptr;
     QAction *m_copyPath = nullptr;
     QAction *m_print = nullptr;
+    QAction *m_photoSheet = nullptr;
     PaneroPrintMode *m_printMode = nullptr;
     QStackedWidget *m_modes = nullptr; ///< the photo pages, or the print page
     bool m_printing = false;

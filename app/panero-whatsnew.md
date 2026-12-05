@@ -4,19 +4,21 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
-## 0.5.0-dev.2
+## 0.5.0-dev.3
 
-- **Print photos at exact sizes**, right in the image viewer: press
-  **Print** (Ctrl+P), or choose Print… on photos in a panel. In **Crop**
-  you see the photo large behind the frame of its print size: drag and
-  zoom to choose the part. Sizes are the ones photo labs print (10 × 15
-  is 10.2 × 15.2 cm), plus A4, passport photos and your own. Pick the
-  photos with ✓ and + in the strip. **Sheet** shows the paper: print,
-  save a PDF, or export files for a photo lab. No extra margins; the
-  originals stay as they are.
-- **The system title bar is back** on GNOME desktops. To drag files into
-  Flatpak apps such as Thunderbird, switch on Settings › Appearance ›
-  Wayland window.
+- **Print… prints the photo you see** (Ctrl+P in the image viewer, or
+  Print… on photos in a panel). It fills the paper unless you choose a
+  size such as 10 × 15; several marked photos print each on its own
+  paper. **Crop…** (or C) chooses the part to print, as in Edit, also
+  straightened or turned; the photo itself is not changed.
+- **Photo Sheet…** (Ctrl+Shift+P) puts photos of any sizes on sheets:
+  save each sheet as a JPEG for a photo kiosk (dm, BIPA, …) or print
+  it. Add photos with + in the strip; a green tick means cropped by you.
+  The sheets are arranged again whenever photos or sizes change.
+- **Easier window edges on GNOME:** the pointer and its size follow
+  GNOME, and the edges are easy to grab. Dragging files into Flatpak apps
+  keeps working.
+- **Zoom in Edit's crop** with Ctrl+wheel or + and −.
 
 ## 0.4.0
 

@@ -17,10 +17,9 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **Active branch:** `main` (0.4.0 merged from `feature/public-beta`).
 - **Active work:** Phase 23, Print Photos (D-051, `dev/PRINT-PLAN.md`), on
   branch `feature/print-photos`. Redesigned after the owner's answers
-  (D-052): Print mode in the image viewer; test build `0.5.0~dev.2`
-  tested by the owner (several problems); proposal for a normal Print…,
-  a separate Photo Sheet…, Edit's crop for printing and the window fix
-  waits for the owner's answers (no release). Also waiting: the owner's beta feedback and the
+  (D-052, D-053): Print… and Photo Sheet… in the image viewer, Edit's
+  crop for printing, sheets as JPEG files for kiosks and the GNOME window
+  fix; test build `0.5.0~dev.3` waits for the owner's test (no release). Also waiting: the owner's beta feedback and the
   phone check below, then Stage E (other distributions) and 0.4.x fixes.
   Discussions and private vulnerability reporting are on.
 - **Releases stay local** until the owner publishes (D-038): test builds
@@ -238,10 +237,17 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
       `tests/print-dev2`): P3, P4, P8, P9, T2 work; P1, P2, P5, P6, P7, T1
       problems; W1 = a (overruled by the T1 note: keep Wayland and drops),
       N1 = b (another test build). Summary in `dev/LOG.md` (2026-12-05).
-- [ ] Owner answers to the proposal
+- [x] Owner answers to the proposal
       https://claude.ai/artifact/WhSZ3vPQwFAQmk6gminwVg (db doc
-      `decisions/print-sheet`, S1–S5, T1, N1) → D-053. Then build
-      `0.5.0~dev.3`; merge into `main` only when the owner says so (no
+      `decisions/print-sheet`, S1–S5, T1, N1) → D-053, all as recommended
+      except S5 = b (JPEG sheets without an edge).
+- [x] Print… and Photo Sheet… (`dev/PRINT-PLAN.md` §9), the crop step
+      with `PaneroCropTools` shared with Edit (zoom also in Edit's crop),
+      the strip's three badges, the GNOME window fix (`PaneroResizeBand`,
+      GNOME's pointer; the Wayland setting removed). Unit test 13, window
+      test `gui-print-test.sh` 56.
+- [ ] Test build `0.5.0~dev.3` (tag `v0.5.0-dev.3`, local) and the owner
+      test page; merge into `main` only when the owner says so (no
       release).
 
 ## Phase 22 — Public beta preparation

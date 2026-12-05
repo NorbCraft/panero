@@ -1077,3 +1077,32 @@ build) are in `dev/archive/LOG-history.md`.
   strip badges filled/hollow ✓, a 2 mm edge on lab JPEG sheets, the window
   as Wayland with GNOME's pointer theme and an 8 px grab band using
   `QWindow::startSystemResize`. Nothing implemented yet.
+
+## 2026-12-05 — Print… and Photo Sheet… (D-053), test build 0.5.0~dev.3
+
+- The owner answered `decisions/print-sheet`: S1–S4, T1, N1 as
+  recommended; S5 = b (JPEG sheets without an edge, "just at home for
+  the limited printers"); notes: cropped badge filled green, and every
+  added photo arranges the sheets again. Recorded as D-053.
+- Built (`dev/PRINT-PLAN.md` §9): `PaneroPrintMode` rewritten for two
+  kinds (Print, Sheet) with one panel whose sections are reordered per
+  kind; the crop step on its own `PaneroImageCanvas` with
+  `PaneroCropTools` (shared with Edit's crop; `PaneroImageOps::turned` and
+  `flipped` moved out of the editor panel); crop zoom in the canvas (also
+  in Edit); `PaneroPrintItem` keeps the print's turns, flips, angle and
+  frame; the sheet view stacks the sheets (wheel, Ctrl+wheel, sheet bar);
+  `separatePhotos` and upright packing for Print…; the old crop view and
+  the test sheet are removed. Viewer: a Print header button with a menu,
+  Ctrl+Shift+P; file menu: Print… and Photo Sheet….
+- Fixed: + in the strip now arranges and shows the photo at once (the
+  sheet previews are cut when the photo is read); the viewer's zoom keys
+  went to the hidden photo in Print mode (now the sheets' or the crop's).
+- Window (T1): on GNOME Wayland with Qt's Wayland plugin and
+  QGnomePlatform Panero sets `QT_QPA_PLATFORM=wayland;xcb` (otherwise
+  `xcb`), takes `XCURSOR_THEME`/`XCURSOR_SIZE` from
+  `org.gnome.desktop.interface` (GIO loaded at run time, schema and keys
+  checked first), and `PaneroResizeBand` adds the 8 px band (3 px over a
+  scroll bar, 22 px corners) calling `startSystemResize`. The Settings
+  switch "Wayland window" is gone.
+- Tests: ctest 23/23 (paneroprinttest 13), print 56+, imageviewer-editor
+  11, imageviewer-view 10, imageviewer-panel 19, panel 67, settings 24.

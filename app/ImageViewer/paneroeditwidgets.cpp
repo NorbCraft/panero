@@ -9,6 +9,9 @@
 #include <KLocalizedString>
 
 #include <QButtonGroup>
+#include <QCheckBox>
+#include <QGridLayout>
+#include <QIcon>
 #include <QElapsedTimer>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -444,6 +447,55 @@ void paneroStyleField(QAbstractSpinBox *field)
                                         " background: palette(base); min-height: 18px; }"
                                         " QAbstractSpinBox:hover { border-color: palette(dark); }"
                                         " QAbstractSpinBox:focus { border: 2px solid palette(highlight); padding: 3px 7px; }"));
+}
+
+PaneroCropTools::PaneroCropTools(QWidget *parent)
+    : QWidget(parent)
+{
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(6);
+    layout->addWidget(paneroSectionTitle(i18n("Straighten"), this));
+    m_angle = new PaneroSlider(i18n("Angle"), -450, 450, this);
+    m_angle->setSteps(1, 10);
+    m_angle->setFormat(1, QStringLiteral("°"));
+    m_angle->setToolTip(i18n("Turn the photo by up to 45° in 0.1° steps. Double-click to reset."));
+    layout->addWidget(m_angle);
+    connect(m_angle, &PaneroSlider::valueChanged, this, &PaneroCropTools::angleChanged);
+
+    // Labelled buttons: the icons alone were unclear (owner, 0.3.0~dev.3).
+    layout->addWidget(paneroSectionTitle(i18n("Rotate and flip"), this));
+    auto *turns = new QGridLayout;
+    turns->setSpacing(4);
+    auto turnButton = [this](const QString &icon, const QString &text, const QString &tip) {
+        auto *button = new QToolButton(this);
+        button->setIcon(QIcon::fromTheme(icon));
+        button->setIconSize(QSize(18, 18));
+        button->setText(text);
+        button->setToolTip(tip);
+        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        button->setAutoRaise(true);
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        return button;
+    };
+    auto *left = turnButton(QStringLiteral("object-rotate-left"), i18n("Rotate Left"), i18n("Turn the photo a quarter to the left (Ctrl+L)"));
+    auto *right = turnButton(QStringLiteral("object-rotate-right"), i18n("Rotate Right"), i18n("Turn the photo a quarter to the right (Ctrl+R)"));
+    auto *flipH = turnButton(QStringLiteral("object-flip-horizontal"), i18n("Mirror"), i18n("Flip left and right"));
+    auto *flipV = turnButton(QStringLiteral("object-flip-vertical"), i18n("Upside Down"), i18n("Flip top and bottom"));
+    turns->addWidget(left, 0, 0);
+    turns->addWidget(right, 0, 1);
+    turns->addWidget(flipH, 1, 0);
+    turns->addWidget(flipV, 1, 1);
+    layout->addLayout(turns);
+    connect(left, &QToolButton::clicked, this, [this]() { Q_EMIT rotateRequested(-1); });
+    connect(right, &QToolButton::clicked, this, [this]() { Q_EMIT rotateRequested(1); });
+    connect(flipH, &QToolButton::clicked, this, [this]() { Q_EMIT flipRequested(true); });
+    connect(flipV, &QToolButton::clicked, this, [this]() { Q_EMIT flipRequested(false); });
+
+    m_grid = new QCheckBox(i18n("Rule-of-thirds grid"), this);
+    m_grid->setChecked(true);
+    layout->addWidget(m_grid);
+    connect(m_grid, &QCheckBox::toggled, this, &PaneroCropTools::gridToggled);
 }
 
 QLabel *paneroSectionTitle(const QString &text, QWidget *parent)

@@ -65,7 +65,8 @@ private Q_SLOTS:
     {
         QCOMPARE(PaneroPrintSizes::fileTag(QSizeF(100, 150)), QStringLiteral("10x15cm"));
         QCOMPARE(PaneroPrintSizes::fileTag(QSizeF(35, 45)), QStringLiteral("3.5x4.5cm"));
-        // D-052: the lab sizes at their real (inch) dimensions, A4 and passport.
+        // D-052: the lab sizes at their real (inch) dimensions and passport
+        // (D-053: A4 is "Fill the paper", added by the panel).
         QStringList keys;
         for (const auto &size : PaneroPrintSizes::photoSizes()) {
             keys << size.key;
@@ -78,7 +79,7 @@ private Q_SLOTS:
             QVERIFY(!size.detail.isEmpty());
         }
         QCOMPARE(keys, QStringList({QStringLiteral("9x13"), QStringLiteral("10x15"), QStringLiteral("13x18"), QStringLiteral("15x20"),
-                                    QStringLiteral("a4"), QStringLiteral("passport")}));
+                                    QStringLiteral("passport")}));
         QCOMPARE(PaneroPrintSizes::papers().first().mm, QSizeF(210, 297));
         // No margin or gap of Panero's own.
         const PaneroPrintLayout layout;
@@ -124,17 +125,57 @@ private Q_SLOTS:
         const QRectF c = item.crop();
         QVERIFY(qAbs(c.width() - 4.0 / 9) < 1e-9 && qAbs(c.height() - 1) < 1e-9);
         QVERIFY(qAbs(c.center().x() - 0.5) < 1e-9);
-        // Zoom 2 halves it, the centre is kept inside the photo.
-        item.zoom = 2;
-        item.centre = QPointF(0, 0);
-        QVERIFY(qAbs(item.crop().width() - 2.0 / 9) < 1e-9);
+        // The user's frame (D-053 crop step) is kept when it has the shape.
+        item.userCrop = QRectF(0, 0, 2.0 / 9, 0.5);
+        QVERIFY(qAbs(item.crop().width() - 2.0 / 9) < 1e-9 && qAbs(item.crop().height() - 0.5) < 1e-9);
         QCOMPARE(item.crop().topLeft(), QPointF(0, 0));
-        // Fit: the whole photo inside the frame, white bands top and bottom.
-        item.zoom = 1;
+        // Another size: the same centre and area in the new shape, on the photo.
+        item.landscape = true;
+        const QRectF moved = item.crop();
+        QVERIFY(qAbs(moved.width() * 6000 / (moved.height() * 4000) - 1.5) < 1e-6);
+        QVERIFY(QRectF(0, 0, 1, 1).adjusted(-1e-9, -1e-9, 1e-9, 1e-9).contains(moved));
+        // Fit: the whole photo inside the frame, white bands top and bottom;
+        // the user's frame there is free.
+        item.userCrop = QRectF();
         item.fit = true;
         QCOMPARE(item.crop(), QRectF(0, 0, 1, 1));
         const QRectF area = item.imageRectMm();
-        QVERIFY(qAbs(area.width() - 100) < 1e-9 && qAbs(area.height() - 100.0 / 1.5) < 1e-9);
+        QVERIFY(qAbs(area.width() - 150) < 1e-9 && qAbs(area.height() - 100) < 1e-9);
+        item.landscape = false;
+        QVERIFY(qAbs(item.imageRectMm().width() - 100) < 1e-9 && qAbs(item.imageRectMm().height() - 100.0 / 1.5) < 1e-9);
+        item.userCrop = QRectF(0.25, 0.25, 0.5, 0.25);
+        QCOMPARE(item.crop(), QRectF(0.25, 0.25, 0.5, 0.25));
+        // A quarter turn: the photo is upright, the portrait frame takes all of it.
+        item.fit = false;
+        item.userCrop = QRectF();
+        item.turns = 1;
+        QCOMPARE(item.orientedPixels(), QSize(4000, 6000));
+        QCOMPARE(item.crop(), QRectF(0, 0, 1, 1));
+        QCOMPARE(item.recipe().turns, 1);
+        QVERIFY(qAbs(item.ppi() - 4000 / (100 / 25.4)) < 0.5);
+    }
+
+    void separatePhotos()
+    {
+        // Print… (D-053 S2): each photo on its own paper; copies of a small
+        // size share one.
+        PaneroPrintLayout layout;
+        layout.paper = a4();
+        layout.separatePhotos = true;
+        const int a = layout.addItem(QStringLiteral("a.jpg"), QSize(3000, 2000), QStringLiteral("passport"), QSizeF(35, 45));
+        const int b = layout.addItem(QStringLiteral("b.jpg"), QSize(3000, 2000), QStringLiteral("passport"), QSizeF(35, 45));
+        layout.item(a)->copies = 4;
+        layout.item(b)->copies = 2;
+        layout.syncPlacements();
+        QCOMPARE(layout.placements.size(), 6);
+        QCOMPARE(layout.sheets, 2);
+        for (const auto &p : layout.placements)
+            QCOMPARE(p.sheet, p.item == a ? 0 : 1);
+        QVERIFY(layout.printable());
+        // Together on one sheet otherwise.
+        layout.separatePhotos = false;
+        layout.arrange();
+        QCOMPARE(layout.sheets, 1);
     }
 
     void threeSizesOnA4()
@@ -313,6 +354,27 @@ private Q_SLOTS:
         written.clear();
         QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), true, nullptr, &written), QString());
         QCOMPARE(QImageReader(written.first()).size(), QSize(2480, 3508));
+        // Turned a quarter for the print: an upright 10 × 15.
+        layout.items[0].turns = 1;
+        layout.items[0].landscape = false;
+        written.clear();
+        QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), false, nullptr, &written), QString());
+        QCOMPARE(QImageReader(written.first()).size(), QSize(1181, 1772));
+        // A 10 × 15 sheet for a photo kiosk: 1200 × 1800 pixels, no edge (D-053 S5).
+        for (const auto &paper : PaneroPrintSizes::papers())
+            if (paper.key == QLatin1String("4x6"))
+                layout.paper = paper;
+        layout.items[0].sizeKey = QStringLiteral("page");
+        layout.updatePageItems();
+        layout.arrange();
+        QVERIFY(layout.printable());
+        written.clear();
+        QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), true, nullptr, &written), QString());
+        QCOMPARE(QImageReader(written.first()).size(), QSize(1200, 1800));
+        const QImage sheet(written.first());
+        // The photo reaches the corners (blue, not white).
+        QVERIFY(qBlue(sheet.pixel(2, 2)) > 200 && qRed(sheet.pixel(2, 2)) < 60);
+        QVERIFY(qBlue(sheet.pixel(1197, 1797)) > 200 && qRed(sheet.pixel(1197, 1797)) < 60);
         // The original is unchanged.
         QCOMPARE(QImage(path).size(), QSize(3000, 2000));
     }

@@ -82,6 +82,12 @@ QSize outputSize(const QSize &source, const PaneroEditRecipe &recipe);
 /// The largest frame with @p ratio inside @p crop, centred on it.
 QRectF fitRatio(const QRectF &crop, const QSize &oriented, double ratio);
 PaneroEditRecipe adapt(const PaneroEditRecipe &recipe, const QSize &oldSize, const QSize &newSize);
+/// @p recipe turned a quarter to the right (@p step 1) or left (−1); the
+/// frame turns with the photo (Edit's Crop and the print crop, D-053).
+PaneroEditRecipe turned(const PaneroEditRecipe &recipe, int step);
+/// @p recipe mirrored left and right (@p horizontal) or top and bottom; the
+/// frame and the angle follow.
+PaneroEditRecipe flipped(const PaneroEditRecipe &recipe, bool horizontal);
 /// True when the whole-photo path can make an image this size (64 MP).
 bool validSize(const QSize &size);
 /// True when the editor can save an image this size (256 MP, in bands).

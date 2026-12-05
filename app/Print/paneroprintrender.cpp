@@ -60,19 +60,6 @@ void paintGuides(QPainter &painter, const QRectF &frame)
 
 /// Paints in mm with text at a size in mm (fonts do not follow the scale
 /// the same way on every device).
-void text(QPainter &painter, double dotsPerMm, const QPointF &atMm, double sizeMm, const QString &line, bool bold = false)
-{
-    painter.save();
-    painter.resetTransform();
-    QFont font = painter.font();
-    font.setPixelSize(std::max(1, int(std::lround(sizeMm * dotsPerMm))));
-    font.setBold(bold);
-    painter.setFont(font);
-    painter.setPen(Qt::black);
-    painter.drawText(QPointF(atMm.x() * dotsPerMm, atMm.y() * dotsPerMm), line);
-    painter.restore();
-}
-
 bool paintAll(QPainter &painter, const PaneroPrintLayout &layout, const PaneroPrintRender::Images &images, double dotsPerMm,
               const std::function<bool()> &newPage)
 {
@@ -136,16 +123,19 @@ QImage cut(const QImage &photo, const PaneroPrintItem &item, double ppi, bool wh
 {
     if (photo.isNull())
         return QImage();
-    const QRectF c = item.crop();
-    const QRect source = QRectF(c.x() * photo.width(), c.y() * photo.height(), c.width() * photo.width(), c.height() * photo.height())
-                             .toAlignedRect()
-                             .intersected(photo.rect());
     const QRectF area = item.imageRectMm();
     // Never more pixels than the photo has (no enlarging), at most @p ppi.
     const double use = std::min(ppi, item.ppi() > 0 ? item.ppi() : ppi);
     const QSize target(std::max(1, int(std::lround(area.width() / mmPerInch * use))),
                        std::max(1, int(std::lround(area.height() / mmPerInch * use))));
-    QImage part = photo.copy(source).scaled(target, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    // The print crop as Edit makes it (D-053): turns, flips, the angle and
+    // the frame, then one smooth scaling to the print size.
+    QImage part = PaneroImageOps::geometry(photo, item.recipe());
+    if (part.isNull())
+        return QImage();
+    part = part.scaled(target, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    if (part.format() != QImage::Format_RGB32)
+        part = part.convertToFormat(QImage::Format_RGB32);
     part.setColorSpace(QColorSpace::SRgb);
     if (!wholeFrame || !item.fit) {
         const int dpm = int(std::lround(use / 0.0254));
@@ -194,14 +184,7 @@ void paintSheet(QPainter &painter, const PaneroPrintLayout &layout, int sheet, c
             painter.translate(rect.width(), 0);
             painter.rotate(90);
         }
-        const QRectF area = item->imageRectMm();
-        if (images.cut) {
-            painter.drawImage(area, image);
-        } else {
-            const QRectF c = item->crop();
-            painter.drawImage(area, image, QRectF(c.x() * image.width(), c.y() * image.height(), c.width() * image.width(),
-                                                  c.height() * image.height()));
-        }
+        painter.drawImage(item->imageRectMm(), image);
         painter.restore();
     }
     painter.restore();
@@ -210,7 +193,6 @@ void paintSheet(QPainter &painter, const PaneroPrintLayout &layout, int sheet, c
 Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QString *error, bool wholeFrame)
 {
     Images images;
-    images.cut = true;
     int done = 0;
     for (const auto &item : layout.items) {
         bool used = false;
@@ -380,44 +362,5 @@ QString print(QPrinter *printer, const PaneroPrintLayout &layout, const Progress
     });
     painter.end();
     return ok ? QString() : i18n("Printing stopped.");
-}
-
-void paintTestSheet(QPainter &painter, const PaneroPrintLayout &layout, double dotsPerMm)
-{
-    const QRectF area = layout.printableMm();
-    painter.save();
-    painter.scale(dotsPerMm, dotsPerMm);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setPen(QPen(Qt::black, 0.2));
-    const QPointF origin = area.topLeft() + QPointF(10, 30);
-    // Horizontal ruler: 10 cm with mm ticks.
-    for (int mm = 0; mm <= 100; ++mm) {
-        const double h = mm % 10 == 0 ? 5 : (mm % 5 == 0 ? 3.5 : 2);
-        painter.drawLine(QPointF(origin.x() + mm, origin.y()), QPointF(origin.x() + mm, origin.y() - h));
-    }
-    painter.drawLine(origin, origin + QPointF(100, 0));
-    // Vertical ruler: 10 cm.
-    const QPointF vertical = origin + QPointF(0, 15);
-    for (int mm = 0; mm <= 100; ++mm) {
-        const double w = mm % 10 == 0 ? 5 : (mm % 5 == 0 ? 3.5 : 2);
-        painter.drawLine(QPointF(vertical.x(), vertical.y() + mm), QPointF(vertical.x() - w, vertical.y() + mm));
-    }
-    painter.drawLine(vertical, vertical + QPointF(0, 100));
-    // A 10 × 15 cm frame where it fits.
-    const QRectF frame(QPointF(origin.x() + 15, vertical.y()), QSizeF(100, 150));
-    if (area.contains(frame))
-        painter.drawRect(frame);
-    painter.restore();
-    for (int cm = 0; cm <= 10; ++cm)
-        text(painter, dotsPerMm, QPointF(origin.x() + cm * 10 - 1, origin.y() - 6.5), 2.5, QString::number(cm));
-    text(painter, dotsPerMm, area.topLeft() + QPointF(10, 10), 5, i18n("Panero print test"), true);
-    text(painter, dotsPerMm, area.topLeft() + QPointF(10, 17), 3.2,
-         i18n("Each ruler should measure exactly 10 cm, the frame 10 × 15 cm."));
-    if (area.contains(frame)) {
-        text(painter, dotsPerMm, frame.topLeft() + QPointF(5, 10), 3.5, i18n("10 × 15 cm"), true);
-        text(painter, dotsPerMm, frame.topLeft() + QPointF(5, 18), 3,
-             i18n("If the sizes are smaller, turn off scaling"));
-        text(painter, dotsPerMm, frame.topLeft() + QPointF(5, 23), 3, i18n("(\"Fit to page\") in the printer's settings."));
-    }
 }
 }

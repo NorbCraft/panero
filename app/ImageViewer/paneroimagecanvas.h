@@ -48,7 +48,8 @@ public:
     void setAnimation(const QByteArray &data, const QByteArray &format, const QImage &firstFrame);
     void clear();
     void replaceFrame(const QImage &image);
-    bool isFitted() const { return m_fit; }
+    /// True when the photo (or the crop tool's whole photo) fits the view.
+    bool isFitted() const;
     /// on-screen size / original size
     double effectiveZoom() const;
     /// Zoom in percent of device pixels: 100 shows one photo pixel per
@@ -62,7 +63,8 @@ public:
     /// Shows the photo at @p percent of its device-pixel size.
     void setZoomPercent(int percent);
     void setWheelMode(WheelMode mode) { m_wheelMode = mode; }
-    /// Shows the crop frame; an empty frame ends the crop tool.
+    /// Shows the crop frame; an empty frame ends the crop tool. The crop tool
+    /// zooms like the photo (D-053): Fit shows the whole turned photo.
     void setCropFrame(const PaneroCropFrame &frame);
     /// Space kept around a fitted photo (the crop tool's handles).
     void setFitMargin(int margin);
@@ -102,6 +104,11 @@ private:
     Qt::Edges cropHit(const QPointF &position, bool *inside) const;
     void updateCropCursor(const QPointF &position);
     QRectF dragCrop(const QPointF &position) const;
+    /// The crop tool: the whole straightened photo's size in pixels, the
+    /// scale that fits it and the largest zoom (400 %).
+    QSizeF cropContent() const;
+    double cropFitScale() const;
+    double maximumCropZoom() const;
 
     QImage m_image;
     QSize m_originalSize;
@@ -124,6 +131,7 @@ private:
     bool m_cropDrag = false;
     bool m_trackingBeforeCrop = false;
     int m_fitMargin = 0;
+    double m_cropZoom = 1.0; ///< the crop tool's zoom, 1 = fitted
     QRect m_tracedBox;
 };
 

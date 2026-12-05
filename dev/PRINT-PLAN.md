@@ -1,10 +1,11 @@
 # Print Photos — plan (Phase 23)
 
 > Sections 1–7 describe the first version (0.5.0~dev.1, a separate
-> window). The owner rejected that design; §8 (D-052) is the current one,
-> built in 0.5.0~dev.2. The rules in §2 (exact sizes, nothing resized
-> silently, resolution, non-destructive) and the outputs in §3 still hold,
-> except the margins (none of Panero's own) and the papers and sizes.
+> window). The owner rejected that design; §8 (D-052) was built in
+> 0.5.0~dev.2 and §9 (D-053) is the current one, built in 0.5.0~dev.3.
+> The rules in §2 (exact sizes, nothing resized silently, resolution,
+> non-destructive) and the outputs in §3 still hold, except the margins
+> (none of Panero's own) and the papers and sizes.
 
 Owner request (2026-12-05): prepare photos for printing at home or for a
 photo service, for beginners, with accurate physical sizes; one photo at a
@@ -267,3 +268,57 @@ is 0 mm by default and can be changed.
 - Not built: a printer's Borderless cannot be tested without the owner's
   printer (the test runs without printers); the sheet is shown even when
   "Each photo" files are exported.
+
+## 9. Print and Photo Sheet (D-053, built in 0.5.0~dev.3)
+
+What the user sees:
+- Two commands: **Print…** (Ctrl+P) and **Photo Sheet…** (Ctrl+Shift+P),
+  in the viewer's header button (main part Print…, arrow menu both), its
+  photo menu and the panel's right-click menu. Both are modes of the
+  viewer: a header (Close, title, the accent button Print… / Save PDF… /
+  Save JPEG…), the sheets in the middle, a panel on the right, the strip
+  below.
+- **Print…**: the photo shown, or each marked photo on its own paper
+  (`PaneroPrintLayout::separatePhotos`; copies of a small size share one).
+  One size, frame and number of copies for all (default "Fill the paper",
+  key `page`). The paper turns with the first photo; photos stay upright
+  (MaxRects turns them only where they do not fit upright). With one
+  photo and nothing added by hand the print follows the photo shown.
+  Targets: printers, PDF, JPEG files for a lab (each photo at its size).
+  A link leads to Photo Sheet with the same photos.
+- **Photo Sheet…**: targets "Sheets as JPEG Files" (first; one JPEG per
+  sheet at 300 ppi, no edge, D-053 S5), printers, PDF. Sheet chips 10 × 15,
+  13 × 18, 15 × 20, A4, More…; orientation; gap, cut guides, Arrange Again
+  (a button, enabled after a move). The photo section edits the selected
+  photo (size chips with "Whole sheet", fit, Crop…, copies, Remove). Every
+  change of photos, sizes, copies or paper arranges the sheets again.
+- **Crop step** (D-053 S3): Crop…, C, or a double-click on the sheet opens
+  the photo on its own `PaneroImageCanvas` in crop mode (the level photo,
+  the canvas straightens it and draws the frame, as Edit › Crop) with the
+  shared `PaneroCropTools` (angle, rotate, flip, grid). The frame keeps the
+  size's shape ("Whole photo": free). Header: Cancel, the title, zoom
+  − Fit +, Done. Enter or a double-click in the frame is Done, Esc Cancel.
+  Cropping adds the photo; another photo chosen in the strip keeps this
+  crop and opens the next one.
+- Strip badges (D-053 S4): + not in the print, hollow ✓ added, filled
+  green ✓ cropped by the user. A photo taken out keeps its crop and (on a
+  sheet) its size for the viewer's life (`m_memory`).
+- Sheets (`PaneroPrintSheetView`): one under the other; the wheel scrolls,
+  Ctrl+wheel zooms at the pointer; a "‹ Sheet N of M ›" bar; the selected
+  photo has a frame only. "Print a test sheet" is gone.
+
+Data: `PaneroPrintItem` has the print's own turns, flips, straighten and
+`userCrop` (units of the turned photo, as `PaneroEditRecipe::crop`);
+`crop()` adapts the user's frame to the size's shape keeping centre and
+area; `recipe()` feeds `PaneroImageOps::geometry`, used by the output and
+the sheet previews (cut again only when the crop changes).
+
+Settings (`[Panero Print]`): Print: Target, Paper, Size, Fit, Custom
+Width/Height, Auto Borderless; Photo Sheet: Sheet Target, Sheet Paper,
+Sheet Landscape, Sheet Size, Gap, Cut Guides.
+
+Tests: `paneroprinttest` (sizes, crops with turns, separate photos, JPEG
+sheet without an edge); `gui-print-test.sh` (56 checks: both commands
+from the viewer and the file menu, PDF measured at 300 dpi, the crop
+step, JPEG files, the kiosk sheet, wheel and sheet bar, moving, Arrange
+Again, sizes, Remove, settings, the window's grab band).
