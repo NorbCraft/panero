@@ -173,3 +173,55 @@ pixel size and DPI); panel and viewer suites after the hooks.
 - C4 a Print button in the viewer's header too, or menu and Ctrl+P only
   (recommended).
 - C5 saving a layout to open again later: not now (recommended) or yes.
+
+## 8. Redesign after the owner's feedback (2026-12-05, proposal)
+
+The owner did not test 0.5.0~dev.1 in depth and asked for a redesign:
+- printing belongs into the image viewer, fully integrated, not a hidden
+  right-click entry and a separate window;
+- adding photos must not open the system file dialog;
+- after choosing a size, crop with zoom on a large photo (the crop on
+  the small sheet shows too little);
+- no margin around the photos (seen mostly with A4);
+- real standard sizes: there is no 10.0 × 15.0 cm paper; presets only
+  9 × 13, 10 × 15, 13 × 18, 15 × 20 at their real sizes, perhaps A4 and
+  passport, plus a custom size.
+
+Research:
+- Metric photo names are inch sizes: 9 × 13 = 8.9 × 12.7 cm (3.5 × 5 in),
+  10 × 15 = 10.2 × 15.2 (4 × 6), 13 × 18 = 12.7 × 17.8 (5 × 7), 15 × 20 =
+  15.2 × 20.3 (6 × 8). Labs cut with ~1 mm tolerance. Sources:
+  de.wikipedia "Bildformat", en.wikipedia "Photo print sizes", lab
+  tables (Nennformat/Realformat).
+- The margin came from Panero's own 5 mm default plus centring, on top of
+  the printer's hardware edge (2.96 mm on the HP Smart Tank 7300).
+- Borderless (Canon, Epson manuals): the image is enlarged slightly past
+  the paper edges (overspray), so a sliver is cut off; photo paper is
+  recommended. The HP offers a Borderless variant of every paper.
+- Two 10 × 15 prints side by side need 203.2 mm; A4 minus the HP's edges
+  leaves 204.1 mm, so they fit only without a gap.
+
+Proposal (page https://claude.ai/artifact/NdZyzckNddyAeZVxGvkzh5):
+- Print is a mode of the viewer like Edit: a header button next to Edit
+  and Ctrl+P; the file manager's Print… opens the viewer in this mode.
+  Header: Cancel, tabs Crop | Sheet, main button Print… (Save PDF… /
+  Export… after the target).
+- Crop tab: the current photo large behind a fixed frame of the print
+  size; drag and zoom (slider, wheel); Fill the frame / Whole photo;
+  size chips 9 × 13, 10 × 15, 13 × 18, 15 × 20, A4 page, Passport,
+  Custom with the real size shown; orientation; copies; sharpness
+  ("410 ppi, sharp"); "Use this size for all photos".
+- Sheet tab: the paper large; printer edge shaded; Print to (printers,
+  Save as PDF, Files for a photo lab); paper chips A4, 10 × 15, 13 × 18,
+  A5, Letter, More…; Borderless automatic; spacing 0 mm with cut guides;
+  test sheet.
+- Photo strip: ✓ in the print, + to add, copies badge; marked photos
+  start in the print; other folders through Panero (mark and Print…, or
+  drop from a panel). No file dialog.
+- No own margin; Borderless automatically only when a photo should fill
+  the paper and the printer can.
+- Kept from 0.5.0~dev.1: PrintData (packing, problems, ppi, output,
+  CUPS options, test sheet) with new presets; the window and the sheet
+  view are replaced.
+
+Questions R1–R7 on the page; the answers become D-052.

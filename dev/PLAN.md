@@ -16,8 +16,9 @@ development build) is in `dev/archive/PLAN-history.md`.
   only; its changes are in 0.3.0.
 - **Active branch:** `main` (0.4.0 merged from `feature/public-beta`).
 - **Active work:** Phase 23, Print Photos (D-051, `dev/PRINT-PLAN.md`), on
-  branch `feature/print-photos`; local test build `0.5.0~dev.1` for the
-  owner (no release). Also waiting: the owner's beta feedback and the
+  branch `feature/print-photos`. The owner rejected the 0.5.0~dev.1 design
+  (2026-12-05); redesign proposal (Print mode in the image viewer) waits
+  for the owner's answers R1–R7 (no release). Also waiting: the owner's beta feedback and the
   phone check below, then Stage E (other distributions) and 0.4.x fixes.
   Discussions and private vulnerability reporting are on.
 - **Releases stay local** until the owner publishes (D-038): test builds
@@ -215,10 +216,18 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
 - [x] Test build `0.5.0~dev.1` (tag `v0.5.0-dev.1`, local):
       `dist/panero_0.5.0~dev.1-1_amd64.deb`, 22/22 in the build, lintian
       without E/W, test-deb 118/0/1 with the upgrade from 0.4.0.
-- [ ] Owner test: page https://claude.ai/artifact/HgzJnGzbn1BeNSBPfBex2r
-      (db doc `tests/print-dev1`): PR1–PR11 including a measured print on
-      the HP Smart Tank 7300, choices C1–C5 and N1. Then fixes, merge into
-      `main` when the owner says so (no release).
+- [x] Owner page for 0.5.0~dev.1 (https://claude.ai/artifact/HgzJnGzbn1BeNSBPfBex2r):
+      not submitted; the owner asked for a redesign instead (2026-12-05):
+      inside the image viewer, no system file dialog, a large crop with
+      zoom, no own margin, real lab sizes (9 × 13 = 8.9 × 12.7 cm, 10 × 15
+      = 10.2 × 15.2 cm, …), fewer presets, custom size.
+- [x] Redesign proposal with mockups and research (`dev/PRINT-PLAN.md`
+      §8): https://claude.ai/artifact/NdZyzckNddyAeZVxGvkzh5 (db doc
+      `decisions/print-redesign`, questions R1–R7).
+- [ ] Owner answers R1–R7 → D-052 (supersedes the window parts of D-051).
+- [ ] Build the redesign as `0.5.0~dev.2` (keeps PrintData: packing,
+      output, ppi; replaces the window by a viewer mode), test page.
+      Merge into `main` only when the owner says so (no release).
 
 ## Phase 22 — Public beta preparation
 

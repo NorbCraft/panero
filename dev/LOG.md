@@ -1000,3 +1000,18 @@ build) are in `dev/archive/LOG-history.md`.
 - Owner page: https://claude.ai/artifact/HgzJnGzbn1BeNSBPfBex2r (db doc
   `tests/print-dev1`). Open: the owner's test, a real print measured on
   the HP printer, choices C1–C5, N1.
+
+## 2026-12-05 — Print Photos: owner feedback and redesign proposal
+
+- The owner rejected the 0.5.0~dev.1 design without testing it in depth:
+  it belongs into the image viewer, no system file dialog, a large crop
+  with zoom, no margins, real lab sizes and fewer presets (details in
+  `dev/PRINT-PLAN.md` §8).
+- Research: metric photo sizes are inch sizes (10 × 15 = 10.2 × 15.2 cm);
+  the margin was Panero's own 5 mm default; Borderless works by
+  overspray (Canon, Epson).
+- Proposal page with mockups in the editor's style (Crop tab, Sheet tab,
+  photo strip) and questions R1–R7:
+  https://claude.ai/artifact/NdZyzckNddyAeZVxGvkzh5 (db doc
+  `decisions/print-redesign`). Nothing implemented yet; next: the
+  answers (D-052), then `0.5.0~dev.2`.
