@@ -19,7 +19,7 @@ development build) is in `dev/archive/PLAN-history.md`.
   branch `feature/print-photos`. Redesigned after the owner's answers
   (D-052, D-053): Print… and Photo Sheet… in the image viewer, Edit's
   crop for printing, sheets as JPEG files for kiosks and the GNOME window
-  fix; test build `0.5.0~dev.3` waits for the owner's test (no release). Also waiting: the owner's beta feedback and the
+  fix; test build `0.5.0~dev.4` waits for the owner's test (no release). Also waiting: the owner's beta feedback and the
   phone check below, then Stage E (other distributions) and 0.4.x fixes.
   Discussions and private vulnerability reporting are on.
 - **Releases stay local** until the owner publishes (D-038): test builds
@@ -261,10 +261,22 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
       notes: size chips in the crop panel, Custom always shown (grayed),
       Enter applies the size, "3.5 × 4.5" instead of Passport; later
       message: closing an unsaved sheet must ask.
-- [ ] Owner answers the proposal
+- [x] Owner answers the proposal
       https://claude.ai/artifact/KFQeHVWGxYnnkrzr1sHSyn (db doc
-      `decisions/print-dev3`: S2 save popup, C1 closing unsaved, T1 title
-      bar, N1) → D-054, then the fixes and the clear items above.
+      `decisions/print-dev3`): all as recommended → D-054.
+- [x] Fixes (D-054, `dev/PRINT-PLAN.md` §10): Panero's Save popup
+      (`PaneroPrintSaveDialog`), closing the viewer with unsaved print
+      work asks (the mode is shown again), the Print button opens its
+      menu, the size chips in the crop step, Custom always shown, Enter
+      applies a size, "3.5 × 4.5".
+- [x] Test build `dist/panero_0.5.0~dev.4-1_amd64.deb` (from 50dc08af3,
+      tag `v0.5.0-dev.4`, local): build tests 22/22, lintian without
+      E/W, test-deb 118/0/1. Window tests: print 77, imageviewer-editor
+      11, -view 10, -panel 19, panel 73, settings 24, help 34; ctest 23.
+- [ ] Owner tests `0.5.0~dev.4` on
+      https://claude.ai/artifact/8wcsLJYU3qL5rysTpWGU1y (db doc
+      `tests/print-dev4`: B1, Z1–Z3, V1–V3, C1, C2, P3, S5, question N1:
+      merge into `main` if all works, no release).
 
 ## Phase 22 — Public beta preparation
 

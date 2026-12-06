@@ -1130,3 +1130,26 @@ build) are in `dev/archive/LOG-history.md`.
   (b); C1 ask on close (a), only in Photo Sheet (b), or keep a draft (c);
   T1 keep Wayland (a), later Panero's own title bar (b), X11 back (c);
   N1 test build 0.5.0~dev.4 (a) or merge directly (b).
+- Owner answers (db doc `decisions/print-dev3`): all as recommended →
+  D-054. Built (`dev/PRINT-PLAN.md` §10): Panero's Save popup
+  (`ImageViewer/paneroprintsavedialog.*`: name filled in and selected,
+  folder choices with Other folder…, numbered files, replacing only after
+  asking; `PaneroPrintRender::plannedNames`, `writeImages` takes the file
+  names); closing the viewer with unsaved print work shows the mode again
+  (`PaneroPrintMode::resume`) and asks Save… / Close Without Saving /
+  Cancel (Close and Esc only leave the mode, the work stays for the
+  session, so they do not ask); the Print button opens its menu on click
+  (chevron measured as for a split button); the crop panel borrows the
+  size box; Custom's fields always shown, disabled until chosen (a click
+  chooses Custom); Enter applies a typed size (found: the viewer's Return
+  shortcut for remote photos took the key; now enabled only while a
+  photo waits); passport chip "3.5 × 4.5".
+- Test build `dist/panero_0.5.0~dev.4-1_amd64.deb` from 50dc08af3, tagged
+  `v0.5.0-dev.4` locally (no release): build tests 22/22, lintian without
+  E/W, test-deb 118/0/1. Window tests: print 77 (new: Print menu, Save
+  popup with typed names, numbering and replacing, Custom click and
+  Enter, sizes in the crop step and Cancel, closing asks: Close Without
+  Saving, Cancel, Save… then closing), imageviewer-editor 11, -view 10,
+  -panel 19, panel 73, settings 24, help 34; ctest 23. Owner test page
+  https://claude.ai/artifact/8wcsLJYU3qL5rysTpWGU1y (db doc
+  `tests/print-dev4`).
