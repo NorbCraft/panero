@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-04)
+## Where things stand (2026-12-06)
 
 - **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
   https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
@@ -23,6 +23,9 @@ development build) is in `dev/archive/PLAN-history.md`.
   (calibration page) before the merge into `main` (no release). Also waiting: the owner's beta feedback and the
   phone check below, then Stage E (other distributions) and 0.4.x fixes.
   Discussions and private vulnerability reporting are on.
+- **Planning (Phase 24):** the product direction (a family of Panero
+  tools, architecture, Qt 6 timing) waits for the owner's round 1
+  answers; nothing is implemented from it before the master plan.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -200,6 +203,30 @@ and 10).
         New section, metainfo, changelog, README; tag `v0.3.0`; package
         `dist/panero_0.3.0-1_amd64.deb` (21/21 tests in the build, lintian
         clean, test-deb 118/0/1); merged into `main`. Not published.
+
+## Phase 24 — Product direction and master plan (planning)
+
+Planning only: no application code, no migration, no release (owner's
+brief, 2026-12-06). Research, proposals and questions:
+`dev/DIRECTION-2026-12.md`.
+
+- [x] Round 1 research: the project's history and the owner's decisions,
+      rules extracted from what works, five workflows, 45 candidate
+      functions evaluated, boundaries per tool, the tool family, an
+      architecture assessment, Qt 6/KF6 timing, icon drafts
+      (`dev/mockups/tool-icons/`).
+- [x] Round 1 decision page https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP
+      (db doc `decisions/direction-round1`; source
+      `build/owner-page-direction-r1/`, not committed), 18 questions.
+- [ ] Owner answers round 1 → D-055; approved rules move into
+      `dev/STYLE.md`, approved architecture into `dev/ARCHITECTURE.md`,
+      the rest of the ideas into `dev/IMPROVEMENTS.md`.
+- [ ] Round 2 (fresh session): functional specifications, workflows,
+      real-build mockups for the approved tools; decision page → D-056.
+- [ ] Master plan: phases with objectives, specifications, acceptance
+      criteria, tests, documentation duties and stop conditions in this
+      file; a handoff and a starting prompt for the implementation
+      session.
 
 ## Phase 23 — Print Photos (D-051)
 

@@ -5,6 +5,10 @@ bottom section.
 
 ## Open
 
+- **Product direction, round 1 (asked 2026-12-06):** G1–G4, T1–T6, F1, F2,
+  A1–A4, O1, O2 on https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP (db
+  doc `decisions/direction-round1`); background in
+  `dev/DIRECTION-2026-12.md`. Answers become D-055.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)

@@ -1167,3 +1167,33 @@ build) are in `dev/archive/LOG-history.md`.
   4 × 6 in at labs (CEWE 10.2 × 15.2 cm, Epson 102 × 152 mm), as in Panero.
 - Owner page https://claude.ai/artifact/5Pv5eCHepe5VB9cjNvkStX (db doc
   `tests/print-calibration`, M1–M8 with measured width and height).
+
+## 2026-12-06 — Product direction, round 1 (Phase 24, planning)
+
+- Owner's brief: research and plan Panero's future as a file manager with
+  integrated everyday tools (PDF, video and audio, Markdown, more), the
+  workflows between them, standalone tools with their own icons, the
+  architecture and Qt 6/KF6; two decision rounds, then a master plan for
+  an autonomous implementation agent. No implementation in this process.
+- Read: AGENTS.md, PLAN, ARCHITECTURE, STYLE, IMPROVEMENTS, the decision
+  index and D-033…D-054, the latest LOG, the owner's notes. Measured: the
+  `panero` binary links Poppler, Qt Multimedia, Exiv2 and
+  KSyntaxHighlighting at every start (162 libraries); Panero's own code is
+  about 46,000 of 127,000 lines; upstream's KF6 port (v2.8.1..v2.9.0) is
+  451 commits over 335 files under `app/`. Checked on the host: `libmpv2`
+  0.37, `libqpdf-dev` 11.9, `libpoppler-qt5-dev` 24.02,
+  `libkf5filemetadata3` 5.115 in Ubuntu 24.04.
+- Research (web): Ubuntu 26.04 ships Qt 6.10/KF6 6.24 and keeps Qt 5.15
+  and KF5 5.116 as legacy; Zorin OS 19 not announced; Debian plans to drop
+  KF5 in its next cycle; MSYS2 has current KF6; macOS Quick Actions,
+  Directory Opus, GNOME's new apps, Haruna/libmpv, qpdf, Poppler.
+- Wrote `dev/DIRECTION-2026-12.md` (summary, history, 15 rules from the
+  owner's decisions, identity, workflows, 45 evaluated functions,
+  boundaries, the tool family, architecture A1–A6, Qt 6 options,
+  autonomy rules, questions). Drew icon drafts for Panero PDF, Player and
+  Text (`dev/mockups/tool-icons/`). Fresh viewer screenshots with the
+  desktop's sample photos (`dev/scripts/make-viewer-screenshots.sh`).
+- Decision page https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP (db doc
+  `decisions/direction-round1`, 18 questions; the owner page template got
+  multi-choice questions on this page only). Waiting for the owner.
+

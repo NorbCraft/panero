@@ -21,9 +21,11 @@ If you are an agent (or a human) picking this work up, read in this order:
 7. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
 
 Current work: the first public beta 0.4.0 (Phase 22, D-045, D-050) is
-released from `main` (tag `v0.4.0`). Next: the owner's beta feedback and
-tests on other distributions (Stage E), then 0.4.x fixes; see
-`dev/PLAN.md`. Writing and design rules: `dev/STYLE.md`.
+released from `main` (tag `v0.4.0`). Print Photos (Phase 23) waits for the
+owner's print measurements before its merge. A planning round for the
+product direction (Phase 24: the tool family, architecture, Qt 6) is
+open: research and proposals in `dev/DIRECTION-2026-12.md`, answers will
+be D-055; see `dev/PLAN.md`. Writing and design rules: `dev/STYLE.md`.
 Later work: `dev/IMPROVEMENTS.md`.
 Machine baseline and GitHub access:
 `dev/ENVIRONMENT.md`. Historical material (the original brief, completed
