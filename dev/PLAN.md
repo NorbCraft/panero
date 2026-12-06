@@ -251,10 +251,20 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
       test-deb 118/0/1 (upgrade from 0.4.0). Window tests: print 57,
       imageviewer-editor 11, -view 10, -panel 19, panel 73, settings 24,
       help 34.
-- [ ] Owner tests `0.5.0~dev.3` on
+- [x] Owner tests `0.5.0~dev.3` on
       https://claude.ai/artifact/4yaBKDew6v5A4xZ47ZXwV7 (db doc
-      `tests/print-dev3`: T1, T2, P1–P5, S1–S5, E1, question N1); merge
-      into `main` only when the owner says so (no release).
+      `tests/print-dev3`): P1, P2, P4, P5, S3, S4, E1 work; P3 measured
+      at the end; S5 not tried; N1 = a (fix, then merge, no release).
+      Problems: S1 the Print button's arrow too small (click opens the
+      menu); S2 saving must ask for a name and folder; T1/T2 wants the
+      X11 title bar with drops (not possible on GNOME, D-049/D-050);
+      notes: size chips in the crop panel, Custom always shown (grayed),
+      Enter applies the size, "3.5 × 4.5" instead of Passport; later
+      message: closing an unsaved sheet must ask.
+- [ ] Owner answers the proposal
+      https://claude.ai/artifact/KFQeHVWGxYnnkrzr1sHSyn (db doc
+      `decisions/print-dev3`: S2 save popup, C1 closing unsaved, T1 title
+      bar, N1) → D-054, then the fixes and the clear items above.
 
 ## Phase 22 — Public beta preparation
 

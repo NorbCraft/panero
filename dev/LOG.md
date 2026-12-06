@@ -1113,3 +1113,20 @@ build) are in `dev/archive/LOG-history.md`.
   10, -panel 19, panel 73, settings 24, help 34. Owner test page
   https://claude.ai/artifact/4yaBKDew6v5A4xZ47ZXwV7 (db doc
   `tests/print-dev3`).
+
+## 2026-12-06 — Owner test of 0.5.0~dev.3; proposal for the fixes
+
+- Owner results (db doc `tests/print-dev3`): P1, P2, P4, P5, S3, S4, E1
+  work; P3 (10 × 15 on A4, measured) at the end; S5 not tried. Problems:
+  S1 the Print button's menu arrow is too small (a click should open the
+  menu); S2 Save JPEG names the files itself (wants a name and a folder,
+  prefilled); T1/T2 wants the X11 title bar together with drops into the
+  Flatpak apps, otherwise keep Wayland. Notes: the size chips also in the
+  crop panel, Custom always shown with grayed fields, Enter applies the
+  typed size, "3.5 × 4.5" instead of "Passport". Later message: closing
+  the window during Photo Sheet loses everything; it should ask.
+- Proposal page https://claude.ai/artifact/KFQeHVWGxYnnkrzr1sHSyn (db doc
+  `decisions/print-dev3`): S2 Panero's Save popup (a) or the system dialog
+  (b); C1 ask on close (a), only in Photo Sheet (b), or keep a draft (c);
+  T1 keep Wayland (a), later Panero's own title bar (b), X11 back (c);
+  N1 test build 0.5.0~dev.4 (a) or merge directly (b).
