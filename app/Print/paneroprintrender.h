@@ -58,10 +58,14 @@ Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QStrin
 
 /// Writes all sheets as a PDF to @p file. Returns an error text or empty.
 QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Progress &progress);
-/// Writes each photo as its own JPEG into @p folder (copies once each), or
-/// each sheet with @p sheets. @p written gets the file paths.
-QString writeImages(const PaneroPrintLayout &layout, const QString &folder, bool sheets, const Progress &progress,
+/// Writes each photo as its own JPEG (copies once each), or each sheet with
+/// @p sheets, to @p files in order: one per photo or sheet (imageCount()).
+/// With @p keepExisting a file that exists stays and the new one gets a free
+/// name ("name (2).jpg"); otherwise it is replaced. @p written gets the paths.
+QString writeImages(const PaneroPrintLayout &layout, const QStringList &files, bool sheets, bool keepExisting, const Progress &progress,
                     QStringList *written = nullptr);
+/// How many JPEG files writeImages() writes: one per photo, or per sheet.
+int imageCount(const PaneroPrintLayout &layout, bool sheets);
 /// Prints all sheets on @p printer (already set up by the window).
 QString print(QPrinter *printer, const PaneroPrintLayout &layout, const Progress &progress);
 
@@ -73,6 +77,9 @@ void setUpPrinter(QPrinter *printer, const PaneroPrintLayout &layout);
 /// A file name that does not exist yet in @p folder: "name.jpg",
 /// "name (2).jpg", …
 QString freeName(const QString &folder, const QString &baseName, const QString &suffix);
+/// The files a save writes (D-054 S2): "name.suffix" for one file, else
+/// "name 1.suffix", "name 2.suffix", … in @p folder.
+QStringList plannedNames(const QString &folder, const QString &name, const QString &suffix, int count);
 }
 
 #endif

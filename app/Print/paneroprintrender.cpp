@@ -271,22 +271,42 @@ QString saveJpeg(const QImage &image, const QString &path)
 }
 }
 
-QString writeImages(const PaneroPrintLayout &layout, const QString &folder, bool sheets, const Progress &progress, QStringList *written)
+QStringList plannedNames(const QString &folder, const QString &name, const QString &suffix, int count)
 {
+    const QDir dir(folder);
+    QStringList files;
+    if (count == 1)
+        files << dir.filePath(name + QLatin1Char('.') + suffix);
+    for (int n = 1; count > 1 && n <= count; ++n)
+        files << dir.filePath(QStringLiteral("%1 %2.%3").arg(name).arg(n).arg(suffix));
+    return files;
+}
+
+int imageCount(const PaneroPrintLayout &layout, bool sheets)
+{
+    return sheets ? layout.sheets : int(layout.items.size());
+}
+
+QString writeImages(const PaneroPrintLayout &layout, const QStringList &files, bool sheets, bool keepExisting, const Progress &progress,
+                    QStringList *written)
+{
+    if (files.size() < imageCount(layout, sheets))
+        return i18n("Not enough file names for the photos.");
+    // The chosen name, or a free one beside it when an existing file stays.
+    const auto target = [keepExisting](const QString &file) {
+        const QFileInfo info(file);
+        return keepExisting ? freeName(info.absolutePath(), info.completeBaseName(), info.suffix()) : file;
+    };
     QString error;
     const Images images = prepare(layout, progress, &error, !sheets);
     if (images.byItem.isEmpty())
         return error.isEmpty() ? i18n("Cancelled.") : error;
     if (!sheets) {
-        for (const auto &item : layout.items) {
+        for (int index = 0; index < layout.items.size(); ++index) {
+            const PaneroPrintItem &item = layout.items.at(index);
             if (!images.byItem.contains(item.id))
                 continue;
-            // The size a photo lab knows ("10x15"), or the real one for other sizes.
-            const bool lab = QStringList{QStringLiteral("9x13"), QStringLiteral("10x15"), QStringLiteral("13x18"), QStringLiteral("15x20")}
-                                 .contains(item.sizeKey);
-            const QString base = QFileInfo(item.path).completeBaseName() + QLatin1Char('_')
-                + (lab ? item.sizeKey : PaneroPrintSizes::fileTag(item.frameMm()));
-            const QString path = freeName(folder, base, QStringLiteral("jpg"));
+            const QString path = target(files.at(index));
             error = saveJpeg(images.byItem.value(item.id), path);
             if (!error.isEmpty())
                 return error;
@@ -309,9 +329,7 @@ QString writeImages(const PaneroPrintLayout &layout, const QString &folder, bool
         painter.scale(dotsPerMm, dotsPerMm);
         paintSheet(painter, layout, sheet, images);
         painter.end();
-        const QString base = i18nc("@info file name of a printed sheet, %1 its number", "Sheet %1", sheet + 1) + QLatin1Char('_')
-            + PaneroPrintSizes::fileTag(paper);
-        const QString path = freeName(folder, base, QStringLiteral("jpg"));
+        const QString path = target(files.at(sheet));
         error = saveJpeg(page, path);
         if (!error.isEmpty())
             return error;

@@ -77,6 +77,9 @@ public:
     /// @p include; Photo Sheet keeps the photos it had and adds them.
     void begin(Kind kind, const QStringList &include, const QString &current);
     void end();
+    /// Shown again with the work left as it was (closing the window asks
+    /// about it, D-054 C1).
+    void resume();
     bool active() const
     {
         return m_active;
@@ -108,6 +111,14 @@ public:
     QSet<QString> cropped() const;
     /// Ctrl+P while printing: the main button.
     void go();
+    /// Print work that would be lost on leaving (D-054 C1): in Photo Sheet a
+    /// sheet with photos, in Print a change by the user; not after a save
+    /// or print until the next change.
+    bool unsaved() const;
+    /// Asks before unsaved work is lost (the window closes): true to go on.
+    /// Save… (only while the mode is shown) runs the output and calls
+    /// @p afterSave once it succeeded; Cancel stays.
+    bool confirmLeave(const std::function<void()> &afterSave);
     /// Opens the crop step for the photo shown (adds it to the print).
     void beginCrop();
     /// Done: keeps the crop. Cancel: the crop as it was before the step.
@@ -116,6 +127,9 @@ public:
     /// Keys the mode handles before the window's shortcuts (Enter in the
     /// crop step, C). Returns true when used.
     bool keyEvent(QEvent *event);
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 Q_SIGNALS:
     /// Close or Esc.
@@ -133,6 +147,11 @@ private:
         bool sheets = false; ///< each sheet as a JPEG (Photo Sheet)
     };
 
+    /// Saves or prints; @p afterSave runs once that succeeded.
+    void output(const std::function<void()> &afterSave);
+    QString suggestedName() const;
+    void markChanged();
+    void moveSizeBox(bool toCrop);
     void buildBars(QMainWindow *window);
     QWidget *buildPanel();
     QWidget *buildCropPanel();
@@ -198,6 +217,7 @@ private:
     /// Print with one photo and nothing added by hand: the print follows the
     /// photo shown.
     bool m_follow = false;
+    bool m_unsaved = false;
     QAtomicInt m_cancel;
     QString m_currentPath;
     /// Previews: small ones for the sheets (every photo), large ones for the crop.
@@ -279,7 +299,10 @@ private:
     QList<PaneroChip *> m_sizeChips;
     QStringList m_sizeKeys;
     QLabel *m_sizeDetail = nullptr;
+    QWidget *m_sizeBox = nullptr; ///< chips, detail, Custom; borrowed by the crop step
+    QVBoxLayout *m_photoLayout = nullptr;
     QWidget *m_customRow = nullptr;
+    QLabel *m_customTimes = nullptr;
     QDoubleSpinBox *m_customWidth = nullptr;
     QDoubleSpinBox *m_customHeight = nullptr;
     QComboBox *m_unit = nullptr;
@@ -295,6 +318,17 @@ private:
     // The crop step
     int m_cropItem = 0;
     PaneroPrintItem m_cropBackup;
+    /// The sizes before the crop step, which can change them (Cancel).
+    struct SizeState {
+        QString key;
+        QSizeF mm;
+        bool landscape;
+    };
+    QHash<int, SizeState> m_cropSizes;
+    QString m_cropPrintSize;
+    QString m_cropSheetSize;
+    QSizeF m_cropPrintCustomMm;
+    QVBoxLayout *m_cropLayout = nullptr;
     bool m_cropWasIncluded = true;
     QRectF m_straightenBase;
     bool m_straightening = false;

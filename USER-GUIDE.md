@@ -230,14 +230,15 @@ menu; **Show in Panero** opens the folder there with the viewer's marks.
 
 ## Printing photos
 
-Two commands, in the image viewer's **Print** button (its arrow has both)
-and when you right-click photos in a panel. The originals are never
+Two commands, in the menu of the image viewer's **Print** button and
+when you right-click photos in a panel. The originals are never
 changed.
 
 - **Print…** (**Ctrl+P**) prints the photo shown, or each marked photo on
   its own paper. It **fills the paper** unless you choose a size: 9 × 13,
   10 × 15, 13 × 18, 15 × 20 (the sizes photo labs print, for example
-  10.2 × 15.2 cm), **Passport** or **Custom**. Copies of a small size
+  10.2 × 15.2 cm), 3.5 × 4.5 (passport photos) or **Custom**: click the
+  grayed width or height, type, and press **Enter**. Copies of a small size
   share a paper. **Fill the frame** crops to the size; **Whole photo**
   keeps all of it with white edges. With one photo, the print follows the
   photo you browse to; **+** in the strip (or **Insert**) adds more.
@@ -251,7 +252,8 @@ changed.
   **Arrange Again** places all of them again.
 - **Crop…** (or **C**, or double-click a photo on the sheet) is Edit's
   crop, only for the print: drag the frame or its handles, zoom with
-  **Ctrl+wheel**, straighten, rotate or flip. **Done** (**Enter**) keeps
+  **Ctrl+wheel**, straighten, rotate or flip, or choose another size
+  there. **Done** (**Enter**) keeps
   it, **Cancel** (**Esc**) leaves it as it was. Cropping a photo adds it.
   In the strip, **✓** means in the print, a **green ✓** cropped by you,
   **+** not in it. A photo taken out keeps its crop until the viewer
@@ -267,8 +269,16 @@ changed.
   never makes photos smaller by itself. **Print…** opens the printer's
   settings for quality and paper type. Print a PDF at its **actual size**
   (100 %, not "Fit to page").
+- **Save PDF…** and **Save JPEG…** ask for the **name** (filled in; type
+  over it) and the **folder**: the photos' folder, Pictures, Desktop, the
+  one used last, or **Other folder…**. Several files get numbers after
+  the name ("Photo sheet 1.jpg", "Photo sheet 2.jpg"). A file of the same
+  name is replaced only after asking; on a phone or cloud drive it stays,
+  and the new file gets "(2)" in its name.
 - **Close** (or **Esc**) leaves; your photos and crops stay until the
-  viewer closes.
+  viewer closes. Closing the viewer with an unsaved photo sheet (or a
+  changed print) asks first: **Save…**, **Close Without Saving** or
+  **Cancel**.
 
 ## Multi-Rename (Ctrl+M)
 

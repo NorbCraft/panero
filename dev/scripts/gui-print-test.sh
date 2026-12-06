@@ -9,7 +9,10 @@
 # Esc), JPEG files for a lab, Photo Sheet… from the file menu (sheets as JPEG
 # files for a kiosk, without an edge; sizes, moving, Arrange Again, removing,
 # the wheel through the sheets) and the remembered settings; the grab band at
-# the window's edge. No printer is used (PANERO_PRINT_NO_PRINTERS).
+# the window's edge. D-054: the Print button's menu, Panero's Save popup
+# (name, numbers, replacing), Custom's grayed fields and Enter, the sizes in
+# the crop step, and closing with an unsaved sheet. No printer is used
+# (PANERO_PRINT_NO_PRINTERS).
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-print"
@@ -45,7 +48,7 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        XDG_RUNTIME_DIR="$RUNTIME" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
        PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 \
-       PANERO_PRINT_NO_PRINTERS=1 PANERO_RESIZE_BAND=1 PANERO_PRINT_TEST_FILE="$DATA/out/print.pdf" PANERO_PRINT_TEST_FOLDER="$DATA/out"
+       PANERO_PRINT_NO_PRINTERS=1 PANERO_RESIZE_BAND=1 PANERO_PRINT_TEST_FOLDER="$DATA/out"
 chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY SESSION_MANAGER
 Xvfb -displayfd 3 -screen 0 1600x1000x24 -nolisten tcp 3>"$RUNTIME/display" >/dev/null 2>&1 & XPID=$!
 for _ in $(seq 1 20); do [ -s "$RUNTIME/display" ] && break; sleep 0.2; done
@@ -79,6 +82,15 @@ photo_centre() { # n -> x,y centre of the n-th photo shown on the sheets
     | awk -F'[:,]' '{ printf "%d,%d\n", $2 + $4 / 2, $3 + $5 / 2 }'
 }
 status() { lastline "print status"; }
+save_with() { # name: Ctrl+P, then the Save popup: the name typed (empty: as suggested), Enter
+  local before; before=$(count "print save dialog")
+  k ctrl+p
+  wait_more "ui: print save dialog" "$before" || return 1
+  sleep 0.5
+  shot "save-popup-${1:-suggested}"
+  if [ -n "$1" ]; then xdotool key ctrl+a; xdotool type --delay 30 "$1"; sleep 0.3; fi
+  k Return
+}
 stop() {
   [ -n "$APID" ] || return 0
   local p; p=$(cat "$PIDFILE" 2>/dev/null)
@@ -100,6 +112,11 @@ viewer=$(window '^red\.jpg')
 check "viewer opened" test -n "$viewer"
 xdotool windowfocus "$viewer"; sleep 0.5
 shot viewer-header
+wait_for "ui: viewer header print=" 20
+click_at "$(lastline "viewer header" | grep -o 'print=[^ ]*' | cut -d= -f2)"
+check "a click on Print opens its menu (D-054)" bash -c "sleep 0.5; grep -q 'ui: viewer print menu' '$RUNLOG' && ! grep -q 'ui: viewer print 1' '$RUNLOG'"
+shot print-menu
+k Escape
 k ctrl+p
 check "Ctrl+P starts Print with the photo shown" wait_for "ui: viewer print 1 kind=print"
 check "Print on, one photo" wait_for "ui: print mode on kind=print photos=1"
@@ -109,8 +126,9 @@ check "the paper turns with the landscape photo" bash -c "grep 'ui: print paper 
 check "no separate print window" bash -c "! xdotool search --onlyvisible --name '^Print Photos' >/dev/null 2>&1"
 shot print-fill
 before=$(count "print saved pdf")
-k ctrl+p
-check "Ctrl+P saves the PDF" wait_more "ui: print saved pdf" "$before"
+save_with print
+check "the Save popup suggests the photo's name and the paper" bash -c "grep 'ui: print save dialog' '$RUNLOG' | tail -1 | grep -q 'name=red A4 files=1'"
+check "Save PDF… saves under the typed name" wait_more "ui: print saved pdf $DATA/out/print.pdf" "$before"
 pdf="$DATA/out/print.pdf"
 check "PDF is one landscape A4 page" bash -c "pdfinfo '$pdf' | grep -q 'Pages: *1' && pdfinfo '$pdf' | grep -Eq 'Page size: *84[12](\.[0-9]+)? x 595(\.[0-9]+)? pts'"
 measure() { # pdf -> "w h" of the red area at 300 dpi
@@ -129,12 +147,23 @@ check "Fill the paper covers the whole A4 page" near "$box" 3508 2480 4
 click_at "$(chip 10x15)"
 check "10 × 15 chosen" wait_for "ui: print size 10x15"
 before=$(count "print saved pdf")
-k ctrl+p
-wait_more "ui: print saved pdf" "$before"
+save_with print
+k alt+r
+check "an existing file is replaced only after asking" wait_more "ui: print saved pdf $DATA/out/print.pdf" "$before"
 box=$(measure "$pdf")
 echo "      red photo at 300 dpi: $box px (10 × 15 = 15.24 × 10.16 cm = 1800 × 1200)" | tee -a "$LOG"
 check "PDF photo measures 15.24 × 10.16 cm (±0.3 mm)" near "$box" 1800 1200 4
 check "the original is unchanged" bash -c "[ \"\$(sha256sum '$L/red.jpg')\" = '$red_sum' ]"
+
+# Custom: the fields are shown grayed; a click chooses Custom, Enter applies.
+custom=$(geo custom)
+check "Custom's fields are shown while 10 × 15 is chosen" test "${custom:--}" != "-"
+click_at "$custom"
+check "a click on the grayed fields chooses Custom" wait_for "ui: print size custom"
+xdotool key ctrl+a; xdotool type 12; k Return
+check "Enter applies the typed width" wait_for "ui: print custom 120.0x"
+click_at "$(chip 10x15)"
+wait_for "ui: print size 10x15"
 
 # The print follows the photo shown until photos are added by hand.
 k Right
@@ -179,18 +208,28 @@ shot crop-done
 before=$(count "print crop open")
 k c
 wait_more "ui: print crop open" "$before"
+before=$(count "print crop geometry")
+wait_more "ui: print crop geometry" "$before"
+crop_chip=$(lastline "print crop geometry" | grep -o ' sizes=[^ ]*' | cut -d= -f2- | tr '|' '\n' | grep '^13x18=' | cut -d= -f2)
+check "the crop step shows the size chips" test -n "$crop_chip" -a "$crop_chip" != "-"
+click_at "$crop_chip"
+check "a size chosen in the crop step" bash -c "sleep 0.5; grep -q 'ui: print size 13x18' '$RUNLOG' && grep 'ui: print geometry' '$RUNLOG' | tail -1 | grep -qv 'cropview=-'"
+shot crop-sizes
 k Escape
-check "Esc cancels the crop step and stays in Print" bash -c "sleep 0.5; grep -q 'ui: print crop cancelled' '$RUNLOG' && ! grep -q 'ui: print mode off' '$RUNLOG'"
+check "Esc cancels the crop step, the size too, and stays in Print" bash -c "sleep 0.5; grep -q 'ui: print crop cancelled size=10x15' '$RUNLOG' && ! grep -q 'ui: print mode off' '$RUNLOG'"
 
 # JPEG files for a photo lab: one per photo at its exact size.
 click_at "$(geo target)"
 k End; k Return
 check "JPEG files for a lab chosen" wait_for "ui: print target images"
 before=$(count "print saved images")
-k ctrl+p
-check "Ctrl+P saves the JPEG files" wait_more "ui: print saved images" "$before"
-check "red at 10 × 15: 1800 × 1200 px, 300 ppi" bash -c "[ \"\$(identify -format '%w %h %x' -units PixelsPerInch '$DATA/out/red_10x15.jpg')\" = '1800 1200 300' ]"
-check "small keeps its own pixels (no enlarging)" bash -c "set -- \$(identify -format '%w %h' '$DATA/out/small_10x15.jpg'); [ \"\$1\" -le 400 ] && [ \"\$2\" -le 300 ]"
+save_with lab
+check "two photos: the suggested name is Photos 10x15" bash -c "grep 'ui: print save dialog' '$RUNLOG' | tail -1 | grep -q 'name=Photos 10x15 files=2'"
+check "Save JPEG… saves the JPEG files" wait_more "ui: print saved images" "$before"
+check "several files are numbered after the name" bash -c "[ -f '$DATA/out/lab 1.jpg' ] && [ -f '$DATA/out/lab 2.jpg' ]"
+sizes=$(identify -format '%w %h %x\n' -units PixelsPerInch "$DATA/out/lab 1.jpg" "$DATA/out/lab 2.jpg" 2>/dev/null)
+check "red at 10 × 15: 1800 × 1200 px, 300 ppi" bash -c "grep -qx '1800 1200 300' <<<'$sizes'"
+check "small keeps its own pixels (no enlarging)" bash -c "awk '\$1 <= 400 && \$2 <= 300 { ok = 1 } END { exit !ok }' <<<'$sizes'"
 shot print-images
 
 # The way to Photo Sheet, with the two photos.
@@ -205,7 +244,11 @@ xdotool mousemove $((WX + 3)) $((WY + WH / 2)) click 1; sleep 0.4
 check "a press at the left edge asks to resize the window" wait_for "ui: resize band edges=2 "
 xdotool mousemove $((WX + WW - 4)) $((WY + WH - 4)) click 1; sleep 0.4
 check "the bottom right corner resizes both ways" wait_for "ui: resize band edges=12 "
+# Photo Sheet with two photos, not saved: closing asks; Close Without Saving.
 k Escape
+check "closing after Photo Sheet with photos asks" wait_for "ui: print leave asked"
+k alt+w
+check "Close Without Saving closes the viewer" bash -c "sleep 0.5; grep -q 'ui: print leave without saving' '$RUNLOG' && ! xdotool search --onlyvisible --name '^(red|small|square|tall)' >/dev/null"
 
 # --- Photo Sheet… from the file menu: four photos -------------------------------
 eval "$("$ROOT/dev/scripts/xwin.sh")"
@@ -237,10 +280,12 @@ xdotool windowmove "$viewer" 0 0 windowsize "$viewer" 1500 980; sleep 1
 k Right; k Left
 shot sheet-kiosk
 before=$(count "print saved images")
-k ctrl+p
+save_with ""
+check "the sheet's suggested name: Photo sheet 10x15 and the date" bash -c "grep 'ui: print save dialog' '$RUNLOG' | tail -1 | grep -q 'name=Photo sheet 10x15 $(date +%F) files=4'"
 check "Ctrl+P saves the sheets as JPEG" wait_more "ui: print saved images" "$before"
 files=$(lastline "print saved images" | sed 's/^.*saved images //' | tr '|' '\n')
 check "four sheet files" bash -c "[ \$(grep -c . <<<'$files') -eq 4 ]"
+check "named Photo sheet 10x15 DATE 1.jpg … 4.jpg" bash -c "grep -q 'Photo sheet 10x15 $(date +%F) 4.jpg' <<<'$files'"
 first=$(head -1 <<<"$files")
 check "a 10 × 15 sheet is 1800 × 1200 px at 300 ppi" bash -c "[ \"\$(identify -format '%w %h %x' -units PixelsPerInch '$first')\" = '1800 1200 300' ]"
 check "no white edge on the sheet" bash -c "[ \"\$(convert '$first' -crop 4x4+0+0 -format '%[fx:mean>0.97?1:0]' info:)\" = 0 ]"
@@ -301,7 +346,26 @@ check "Esc leaves Photo Sheet" bash -c "sleep 0.5; [ \$(grep -c 'ui: print mode 
 cfg() { grep -A20 '^\[Panero Print\]' "$DEVHOME/config/panerorc" | grep -q "^$1\$"; }
 remembered() { cfg 'Target=images' && cfg 'Size=10x15' && cfg 'Sheet Target=sheets' && cfg 'Sheet Paper=A4' && cfg 'Gap=2'; }
 check "settings remembered" remembered
+
+# Closing the window with an unsaved sheet asks (D-054 C1).
 k Escape
+check "closing with an unsaved sheet asks" wait_for "ui: print leave asked"
+check "the sheet is shown again for the question" wait_for "ui: print mode resumed photos=4"
+shot close-question
+k Escape
+check "Cancel keeps the viewer open" bash -c "sleep 0.5; grep -q 'ui: print leave cancelled' '$RUNLOG' && xdotool search --onlyvisible --name '^(red|small|square|tall)' >/dev/null"
+# Xvfb has no window manager to give the focus back after the question.
+xdotool windowfocus "$viewer"; sleep 0.5
+k Escape
+before=$(count "print leave asked")
+k Escape
+wait_more "ui: print leave asked" "$before"
+before=$(count "print saved images")
+k Return
+check "Save… opens the Save popup" bash -c "sleep 1; grep 'ui: print leave save' '$RUNLOG' >/dev/null"
+k Return
+check "the sheets are saved" wait_more "ui: print saved images" "$before"
+check "then the viewer closes" bash -c "for _ in \$(seq 1 20); do xdotool search --onlyvisible --name '^(red|small|square|tall)' >/dev/null || exit 0; sleep 0.25; done; exit 1"
 
 stop
 echo "print: $PASS passed, $FAIL failed" | tee -a "$LOG"

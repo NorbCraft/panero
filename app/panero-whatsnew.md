@@ -4,17 +4,21 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
-## 0.5.0-dev.3
+## 0.5.0-dev.4
 
 - **Print… prints the photo you see** (Ctrl+P in the image viewer, or
   Print… on photos in a panel). It fills the paper unless you choose a
   size such as 10 × 15; several marked photos print each on its own
   paper. **Crop…** (or C) chooses the part to print, as in Edit, also
-  straightened or turned; the photo itself is not changed.
+  straightened or turned, with the sizes at hand; the photo itself is not
+  changed.
 - **Photo Sheet…** (Ctrl+Shift+P) puts photos of any sizes on sheets:
   save each sheet as a JPEG for a photo kiosk (dm, BIPA, …) or print
   it. Add photos with + in the strip; a green tick means cropped by you.
   The sheets are arranged again whenever photos or sizes change.
+- **You name what you save:** Save PDF… and Save JPEG… ask for the name
+  and the folder. Closing the viewer with an unsaved photo sheet asks
+  first.
 - **Easier window edges on GNOME:** the pointer and its size follow
   GNOME, and the edges are easy to grab. Dragging files into Flatpak apps
   keeps working.

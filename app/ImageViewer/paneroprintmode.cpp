@@ -8,6 +8,7 @@
 
 #include "paneroeditwidgets.h"
 #include "paneroimagecanvas.h"
+#include "paneroprintsavedialog.h"
 #include "paneroviewerchrome.h"
 
 #include "paneroimagedecoder.h"
@@ -25,10 +26,10 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDate>
 #include <QDesktopServices>
 #include <QDockWidget>
 #include <QDoubleSpinBox>
-#include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
 #include <QFutureWatcher>
@@ -39,6 +40,7 @@
 #include <QLabel>
 #include <QMainWindow>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPointer>
 #include <QPrintDialog>
@@ -375,7 +377,10 @@ PaneroPrintMode::PaneroPrintMode(QMainWindow *window)
         if (const PaneroPrintItem *item = m_layout.item(id))
             Q_EMIT photoRequested(item->path);
     });
-    connect(m_sheet, &PaneroPrintSheetView::moved, this, &PaneroPrintMode::refresh);
+    connect(m_sheet, &PaneroPrintSheetView::moved, this, [this]() {
+        markChanged();
+        refresh();
+    });
     connect(m_sheet, &PaneroPrintSheetView::sheetChanged, this, [this](int sheet) {
         trace(QStringLiteral("sheet shown %1/%2").arg(sheet + 1).arg(m_layout.sheets));
         traceGeometry();
@@ -467,7 +472,7 @@ void PaneroPrintMode::buildBars(QMainWindow *window)
     m_bar->addWidget(m_goButton);
     KAcceleratorManager::setNoAccel(m_bar);
     connect(close, &QAction::triggered, this, &PaneroPrintMode::leaveRequested);
-    connect(m_goAction, &QAction::triggered, this, &PaneroPrintMode::go);
+    connect(m_goAction, &QAction::triggered, this, [this]() { output({}); });
 
     m_cropBar = makeBar("imagePrintCropBar", i18n("Crop for Printing"));
     auto *cancel = new QAction(i18n("Cancel"), this);
@@ -572,6 +577,7 @@ QWidget *PaneroPrintMode::buildPanel()
             return;
         m_layout.landscapePaper = index == 1;
         m_layout.manual = false;
+        markChanged();
         trace(QStringLiteral("sheet orientation %1").arg(index == 1 ? QStringLiteral("landscape") : QStringLiteral("portrait")));
         relayout();
     });
@@ -580,8 +586,10 @@ QWidget *PaneroPrintMode::buildPanel()
                                   "is cut off. Photo paper is recommended."));
     paper->addWidget(m_borderless);
     connect(m_borderless, &QCheckBox::toggled, this, [this]() {
-        if (!m_updating)
-            relayout();
+        if (m_updating)
+            return;
+        markChanged();
+        relayout();
     });
     m_paperNote = new QLabel(m_paperBox);
     m_paperNote->setWordWrap(true);
@@ -610,6 +618,7 @@ QWidget *PaneroPrintMode::buildPanel()
             return;
         m_layout.spacingMm = mm;
         m_layout.manual = false;
+        markChanged();
         trace(QStringLiteral("gap %1").arg(mm));
         relayout();
     });
@@ -620,6 +629,7 @@ QWidget *PaneroPrintMode::buildPanel()
         if (m_updating)
             return;
         m_layout.cutGuides = on;
+        markChanged();
         refreshPreviews();
         refresh();
     });
@@ -629,6 +639,7 @@ QWidget *PaneroPrintMode::buildPanel()
     connect(m_arrange, &QPushButton::clicked, this, [this]() {
         m_layout.manual = false;
         m_layout.arrange();
+        markChanged();
         trace(QStringLiteral("arranged"));
         m_sheet->layoutChanged();
         refresh();
@@ -655,13 +666,19 @@ QWidget *PaneroPrintMode::buildPanel()
         include({m_currentPath});
     });
     m_photoControls = new QWidget(m_photoBox);
-    auto *controls = new QVBoxLayout(m_photoControls);
+    m_photoLayout = new QVBoxLayout(m_photoControls);
+    auto *controls = m_photoLayout;
     controls->setContentsMargins(0, 0, 0, 0);
     controls->setSpacing(6);
     photo->addWidget(m_photoControls);
 
-    // Fill the paper (Whole sheet) and the lab sizes in the first row, then
-    // Passport and Custom.
+    // The size chips, their detail and Custom's fields: one box, which the
+    // crop step borrows (D-054). Fill the paper (Whole sheet) and the lab
+    // sizes in the first row, then 3.5 × 4.5 and Custom.
+    m_sizeBox = new QWidget(m_photoControls);
+    auto *sizeLayout = new QVBoxLayout(m_sizeBox);
+    sizeLayout->setContentsMargins(0, 0, 0, 0);
+    sizeLayout->setSpacing(6);
     auto *chips = new QGridLayout;
     chips->setSpacing(6);
     QStringList keys{QStringLiteral("page")};
@@ -670,7 +687,7 @@ QWidget *PaneroPrintMode::buildPanel()
     keys << QStringLiteral("custom");
     for (int index = 0; index < keys.size(); ++index) {
         const QString key = keys[index];
-        auto *chip = new PaneroChip(sizeName(key, Kind::Print), m_photoControls);
+        auto *chip = new PaneroChip(sizeName(key, Kind::Print), m_sizeBox);
         chip->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         for (const auto &preset : PaneroPrintSizes::photoSizes())
             if (preset.key == key)
@@ -688,13 +705,16 @@ QWidget *PaneroPrintMode::buildPanel()
         m_sizeKeys.append(key);
         connect(chip, &QToolButton::clicked, this, [this, key]() { chooseSize(key); });
     }
-    controls->addLayout(chips);
-    m_sizeDetail = new QLabel(m_photoControls);
+    sizeLayout->addLayout(chips);
+    m_sizeDetail = new QLabel(m_sizeBox);
     m_sizeDetail->setForegroundRole(QPalette::PlaceholderText);
     m_sizeDetail->setWordWrap(true);
-    controls->addWidget(m_sizeDetail);
+    sizeLayout->addWidget(m_sizeDetail);
 
-    m_customRow = new QWidget(m_photoControls);
+    // Custom's fields are always shown, grayed until Custom is chosen; a
+    // click on them chooses Custom (D-054).
+    m_customRow = new QWidget(m_sizeBox);
+    m_customRow->installEventFilter(this);
     auto *customRow = new QHBoxLayout(m_customRow);
     customRow->setContentsMargins(0, 0, 0, 0);
     m_customWidth = new QDoubleSpinBox(m_customRow);
@@ -716,11 +736,12 @@ QWidget *PaneroPrintMode::buildPanel()
     m_unit->addItem(i18nc("@item unit", "mm"), 1.0);
     m_unit->addItem(i18nc("@item unit", "in"), mmPerInch);
     customRow->addWidget(m_customWidth, 1);
-    customRow->addWidget(new QLabel(QStringLiteral("×"), m_customRow));
+    m_customTimes = new QLabel(QStringLiteral("×"), m_customRow);
+    customRow->addWidget(m_customTimes);
     customRow->addWidget(m_customHeight, 1);
     customRow->addWidget(m_unit);
-    m_customRow->hide();
-    controls->addWidget(m_customRow);
+    sizeLayout->addWidget(m_customRow);
+    controls->addWidget(m_sizeBox);
     connect(m_unit, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
         if (!m_updating)
             refreshPanel();
@@ -790,7 +811,9 @@ QWidget *PaneroPrintMode::buildCropPanel()
 {
     auto *page = new QWidget;
     auto *layout = pageLayout(page);
-    layout->addWidget(paneroSectionTitle(i18n("Frame"), page));
+    m_cropLayout = layout;
+    // The size chips of the main panel come here during the step (D-054).
+    layout->addWidget(paneroSectionTitle(i18n("Size"), page));
     m_cropFrameInfo = new QLabel(page);
     m_cropFrameInfo->setWordWrap(true);
     layout->addWidget(m_cropFrameInfo);
@@ -1107,6 +1130,8 @@ void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString
     }
     m_currentPath = current;
     m_follow = kind == Kind::Print && include.size() <= 1;
+    // A sheet with photos is work to save; a print only after a change.
+    m_unsaved = kind == Kind::Sheet;
     m_layout.manual = false;
     addItems(include);
     if (!m_printersLoaded)
@@ -1278,6 +1303,8 @@ void PaneroPrintMode::include(const QStringList &paths)
         return;
     // D-053: every change of the photos arranges the sheets again.
     m_layout.manual = false;
+    if (!m_follow)
+        markChanged();
     trace(QStringLiteral("photos=%1").arg(m_layout.items.size()));
     relayout();
     m_sheet->selectItem(itemFor(m_currentPath));
@@ -1299,6 +1326,7 @@ void PaneroPrintMode::toggle(const QString &path)
     m_follow = false;
     removeItem(id);
     m_layout.manual = false;
+    markChanged();
     trace(QStringLiteral("removed photos=%1").arg(m_layout.items.size()));
     relayout();
     Q_EMIT includedChanged();
@@ -1452,8 +1480,15 @@ void PaneroPrintMode::chooseSize(const QString &key)
         m_sheetSize = key;
     }
     m_layout.manual = false;
+    markChanged();
     trace(QStringLiteral("size %1").arg(key));
     relayout();
+    if (m_cropItem) {
+        // The frame takes the new shape at once (D-054).
+        m_straightenBase = QRectF();
+        updateCropFrame();
+        refreshCropPanel();
+    }
 }
 
 void PaneroPrintMode::applyCustomSize()
@@ -1474,8 +1509,14 @@ void PaneroPrintMode::applyCustomSize()
         setSize(*item, QStringLiteral("custom"), mm);
     }
     m_layout.manual = false;
+    markChanged();
     trace(QStringLiteral("custom %1x%2").arg(mm.width(), 0, 'f', 1).arg(mm.height(), 0, 'f', 1));
     relayout();
+    if (m_cropItem) {
+        m_straightenBase = QRectF();
+        updateCropFrame();
+        refreshCropPanel();
+    }
 }
 
 void PaneroPrintMode::setFit(bool fit)
@@ -1487,6 +1528,7 @@ void PaneroPrintMode::setFit(bool fit)
     } else if (PaneroPrintItem *item = currentItem()) {
         item->fit = fit;
     }
+    markChanged();
     trace(QStringLiteral("fit %1").arg(fit));
     relayout();
 }
@@ -1501,6 +1543,7 @@ void PaneroPrintMode::setCopies(int copies)
         item->copies = copies;
     }
     m_layout.manual = false;
+    markChanged();
     trace(QStringLiteral("copies %1").arg(copies));
     relayout();
     Q_EMIT includedChanged();
@@ -1588,6 +1631,7 @@ void PaneroPrintMode::setPapers(const QVector<PaneroPrintPaper> &papers, const Q
 
 void PaneroPrintMode::choosePaper(const QString &key)
 {
+    markChanged();
     m_paperKey = key;
     m_rememberedPaper = key;
     m_layout.manual = false;
@@ -1753,7 +1797,10 @@ void PaneroPrintMode::refreshPanel()
     m_sizeDetail->setText(detail);
     m_sizeDetail->setVisible(!detail.isEmpty());
     const bool custom = item->sizeKey == QLatin1String("custom");
-    m_customRow->setVisible(custom);
+    for (QWidget *field : {static_cast<QWidget *>(m_customWidth), static_cast<QWidget *>(m_customHeight), static_cast<QWidget *>(m_unit),
+                           static_cast<QWidget *>(m_customTimes)})
+        field->setEnabled(custom);
+    m_customRow->setToolTip(custom ? QString() : i18n("Click to enter your own width and height"));
     const double unit = m_unit->currentData().toDouble();
     m_customWidth->setRange(unit >= 10 ? 0.5 : 5, 2000 / unit);
     m_customHeight->setRange(unit >= 10 ? 0.5 : 5, 2000 / unit);
@@ -1926,6 +1973,14 @@ void PaneroPrintMode::openCrop(int id)
     m_cropItem = id;
     m_cropWasIncluded = true;
     m_cropBackup = *item;
+    // The size chips can change every photo's size in Print: Cancel puts
+    // them back.
+    m_cropSizes.clear();
+    for (const auto &other : qAsConst(m_layout.items))
+        m_cropSizes.insert(other.id, SizeState{other.sizeKey, other.sizeMm, other.landscape});
+    m_cropPrintSize = m_printSize;
+    m_cropSheetSize = m_sheetSize;
+    m_cropPrintCustomMm = m_printCustomMm;
     m_straightenBase = QRectF();
     m_straightening = false;
     if (item->path != m_currentPath) {
@@ -1934,6 +1989,8 @@ void PaneroPrintMode::openCrop(int id)
         Q_EMIT photoRequested(item->path);
     }
     m_views->setCurrentWidget(m_cropCanvas);
+    moveSizeBox(true);
+    refreshPanel();
     m_panels->setCurrentIndex(1);
     m_bar->hide();
     m_cropBar->show();
@@ -1947,8 +2004,11 @@ void PaneroPrintMode::openCrop(int id)
             if (!m_cropItem)
                 return;
             const QPoint at = m_cropCanvas->mapToGlobal(QPoint(0, 0));
-            trace(QStringLiteral("crop geometry done=%1 orientation=%2 view=%3,%4,%5,%6")
-                      .arg(centreOf(m_doneButton), centreOf(m_cropOrientation))
+            QStringList chips;
+            for (int i = 0; i < m_sizeChips.size(); ++i)
+                chips << m_sizeKeys[i] + QLatin1Char('=') + centreOf(m_sizeChips[i]);
+            trace(QStringLiteral("crop geometry done=%1 orientation=%2 sizes=%3 view=%4,%5,%6,%7")
+                      .arg(centreOf(m_doneButton), centreOf(m_cropOrientation), chips.join(QLatin1Char('|')))
                       .arg(at.x())
                       .arg(at.y())
                       .arg(m_cropCanvas->width())
@@ -1965,6 +2025,7 @@ void PaneroPrintMode::closeCrop()
     m_cropCanvas->setCropFrame({});
     m_cropCanvas->clear();
     m_views->setCurrentWidget(m_sheet);
+    moveSizeBox(false);
     m_panels->setCurrentIndex(0);
     m_cropBar->hide();
     m_bar->show();
@@ -1982,6 +2043,7 @@ void PaneroPrintMode::finishCrop()
     if (!item->pixels.isEmpty())
         item->userCrop = item->crop();
     item->cropped = true;
+    markChanged();
     trace(QStringLiteral("crop done %1 turns=%2 angle=%3").arg(item->name).arg(item->turns).arg(item->straighten));
     closeCrop();
     m_layout.manual = false;
@@ -1996,9 +2058,20 @@ void PaneroPrintMode::cancelCrop()
     if (!id)
         return;
     const bool wasIncluded = m_cropWasIncluded;
+    for (auto &other : m_layout.items) {
+        const auto saved = m_cropSizes.constFind(other.id);
+        if (saved == m_cropSizes.constEnd())
+            continue;
+        other.sizeKey = saved->key;
+        other.sizeMm = saved->mm;
+        other.landscape = saved->landscape;
+    }
+    m_printSize = m_cropPrintSize;
+    m_sheetSize = m_cropSheetSize;
+    m_printCustomMm = m_cropPrintCustomMm;
     if (PaneroPrintItem *item = m_layout.item(id))
         *item = m_cropBackup;
-    trace(QStringLiteral("crop cancelled"));
+    trace(QStringLiteral("crop cancelled size=%1").arg(m_cropBackup.sizeKey));
     closeCrop();
     if (!wasIncluded)
         removeItem(id);
@@ -2060,8 +2133,7 @@ void PaneroPrintMode::refreshCropPanel()
     if (item->fit)
         m_cropFrameInfo->setText(i18n("Whole photo inside %1 (%2): the frame may have any shape; white edges where the shapes differ.",
                                       size, PaneroPrintSizes::label(frame)));
-    else
-        m_cropFrameInfo->setText(i18n("%1 · %2", size, PaneroPrintSizes::label(frame)));
+    m_cropFrameInfo->setVisible(item->fit); // otherwise the chips say it
     m_cropOrientation->setCurrent(item->landscape ? 1 : 0);
     m_cropOrientation->setEnabled(std::fabs(frame.width() - frame.height()) > 0.5);
     m_cropTools->angle()->setValue(item->straighten);
@@ -2171,6 +2243,128 @@ void PaneroPrintMode::showResult(const QString &text, const QString &openPath)
 
 void PaneroPrintMode::go()
 {
+    output({});
+}
+
+void PaneroPrintMode::markChanged()
+{
+    m_unsaved = true;
+}
+
+bool PaneroPrintMode::unsaved() const
+{
+    return m_begun && m_unsaved && !m_layout.items.isEmpty();
+}
+
+bool PaneroPrintMode::confirmLeave(const std::function<void()> &afterSave)
+{
+    if (m_busy)
+        return false;
+    if (m_cropItem)
+        finishCrop();
+    if (!unsaved())
+        return true;
+    const bool sheet = m_kind == Kind::Sheet;
+    const int photos = m_layout.items.size();
+    QMessageBox box(QMessageBox::Question, sheet ? i18n("Close Photo Sheet") : i18n("Close Print"),
+                    sheet ? i18n("Save the photo sheet before closing?") : i18n("Save or print before closing?"), QMessageBox::NoButton, m_window);
+    box.setInformativeText(sheet ? i18np("Your photo and its crop are lost if you close without saving.",
+                                         "Your %1 photos and their crops are lost if you close without saving.", photos)
+                                 : i18n("Your print settings and crops are lost if you close without saving."));
+    QPushButton *cancel = box.addButton(QMessageBox::Cancel);
+    QPushButton *discard = box.addButton(i18n("Close &Without Saving"), QMessageBox::DestructiveRole);
+    QPushButton *save = nullptr;
+    // Save… is the panel's own button (Save JPEG…, Save PDF…, Print…).
+    if (m_active && m_goAction->isEnabled())
+        save = box.addButton(m_goAction->text(), QMessageBox::AcceptRole);
+    box.setDefaultButton(save ? save : cancel);
+    box.setEscapeButton(cancel);
+    trace(QStringLiteral("leave asked"));
+    box.exec();
+    if (box.clickedButton() == discard) {
+        trace(QStringLiteral("leave without saving"));
+        m_unsaved = false;
+        return true;
+    }
+    if (save && box.clickedButton() == save) {
+        trace(QStringLiteral("leave save"));
+        output(afterSave);
+        return false;
+    }
+    trace(QStringLiteral("leave cancelled"));
+    return false;
+}
+
+void PaneroPrintMode::resume()
+{
+    if (m_active || !m_begun)
+        return;
+    m_active = true;
+    fillTargets();
+    m_views->setCurrentWidget(m_sheet);
+    m_panels->setCurrentIndex(0);
+    m_cropBar->hide();
+    m_bar->show();
+    m_dock->show();
+    trace(QStringLiteral("mode resumed photos=%1").arg(m_layout.items.size()));
+    targetChanged();
+    m_sheet->selectItem(itemFor(m_currentPath));
+    m_sheet->setFocus();
+}
+
+void PaneroPrintMode::moveSizeBox(bool toCrop)
+{
+    // One set of size chips: in the panel, or in the crop step under Size.
+    if (toCrop)
+        m_cropLayout->insertWidget(1, m_sizeBox);
+    else
+        m_photoLayout->insertWidget(0, m_sizeBox);
+    m_sizeBox->show();
+}
+
+bool PaneroPrintMode::eventFilter(QObject *watched, QEvent *event)
+{
+    // A click on Custom's grayed fields chooses Custom (D-054).
+    if (watched == m_customRow && event->type() == QEvent::MouseButtonPress && !m_busy) {
+        const PaneroPrintItem *item = shownItem();
+        if (item && item->sizeKey != QLatin1String("custom")) {
+            chooseSize(QStringLiteral("custom"));
+            m_customWidth->setFocus();
+            m_customWidth->selectAll();
+            return true;
+        }
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+QString PaneroPrintMode::suggestedName() const
+{
+    // The paper or size as a photo lab says it ("10x15"), else its name.
+    const auto paperTag = [](const PaneroPrintPaper &paper) {
+        const QString key = paper.key.section(QLatin1Char('.'), 0, 0);
+        if (key == QLatin1String("4x6"))
+            return QStringLiteral("10x15");
+        if (key == QLatin1String("5x7"))
+            return QStringLiteral("13x18");
+        if (key == QLatin1String("6x8"))
+            return QStringLiteral("15x20");
+        return key;
+    };
+    if (m_kind == Kind::Sheet)
+        return i18nc("@info file name: %1 the paper (10x15, A4), %2 the date", "Photo sheet %1 %2", paperTag(m_layout.paper),
+                     QDate::currentDate().toString(Qt::ISODate));
+    const PaneroPrintItem &first = m_layout.items.first();
+    const bool lab = QStringList{QStringLiteral("9x13"), QStringLiteral("10x15"), QStringLiteral("13x18"), QStringLiteral("15x20")}.contains(first.sizeKey);
+    const QString size = lab ? first.sizeKey
+        : first.sizeKey == QLatin1String("page") ? paperTag(m_layout.paper)
+                                                  : PaneroPrintSizes::fileTag(first.frameMm());
+    if (m_layout.items.size() == 1)
+        return QFileInfo(first.path).completeBaseName() + QLatin1Char(' ') + size;
+    return i18nc("@info file name: %1 the size (10x15)", "Photos %1", size);
+}
+
+void PaneroPrintMode::output(const std::function<void()> &afterSave)
+{
     if (!m_active || m_busy || m_cropItem || !m_goAction->isEnabled())
         return;
     const Target t = target();
@@ -2181,35 +2375,63 @@ void PaneroPrintMode::go()
     // Next to the photos, unless they are on a slow drive (no file access in
     // the GUI thread there, D-018) or the folder is read-only.
     const bool writable = !PaneroSlowPaths::isSlowPath(folder) && QFileInfo(folder).isWritable();
-    const QString startFolder = writable ? folder : QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-    const QString testFile = qEnvironmentVariable("PANERO_PRINT_TEST_FILE");
+    const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+    // Saved or printed: nothing to ask on closing until the next change.
+    const auto succeeded = [this, afterSave]() {
+        m_unsaved = false;
+        if (afterSave)
+            afterSave();
+    };
 
-    if (t.pdf) {
-        const QString suggested = PaneroPrintRender::freeName(startFolder, i18nc("@info file name", "Photos to print"), QStringLiteral("pdf"));
-        const QString file = !testFile.isEmpty() ? testFile
-                                                 : QFileDialog::getSaveFileName(m_window, i18n("Save PDF"), suggested, i18n("PDF files (*.pdf)"));
-        if (file.isEmpty())
-            return;
-        runOutput(i18n("Saving the PDF…"), [layout, file](const PaneroPrintRender::Progress &progress) {
-            return PaneroPrintRender::writePdf(layout, file, progress);
-        }, [this, file]() {
-            trace(QStringLiteral("saved pdf %1").arg(file));
-            showResult(i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", QFileInfo(file).fileName()), file);
-        });
-        return;
-    }
-    if (t.images || t.sheets) {
+    if (t.pdf || t.images || t.sheets) {
+        // Panero's Save popup: the name and the folder (D-054 S2).
+        const bool sheet = m_kind == Kind::Sheet;
+        PaneroPrintSaveDialog::Request request;
+        request.suffix = t.pdf ? QStringLiteral("pdf") : QStringLiteral("jpg");
+        request.count = t.pdf ? 1 : PaneroPrintRender::imageCount(layout, t.sheets);
+        if (t.pdf) {
+            request.title = sheet ? i18n("Save the Photo Sheet as PDF") : i18n("Save as PDF");
+            request.what = i18np("One PDF page", "One PDF with %1 pages", layout.sheets);
+        } else {
+            request.title = sheet ? i18n("Save the Photo Sheet as JPEG") : i18n("Save as JPEG");
+            request.what = t.sheets ? i18np("One sheet", "%1 sheets", request.count) : i18np("One photo", "%1 photos", request.count);
+        }
+        request.name = suggestedName();
+        request.photoFolder = writable ? folder : QString();
         const QString testFolder = qEnvironmentVariable("PANERO_PRINT_TEST_FOLDER");
-        const QString chosen = !testFolder.isEmpty() ? testFolder : QFileDialog::getExistingDirectory(m_window, i18n("Save JPEG Files In"), startFolder);
-        if (chosen.isEmpty())
+        request.startFolder = !testFolder.isEmpty() ? testFolder : writable ? folder : pictures;
+        PaneroPrintSaveDialog dialog(m_window, request);
+        trace(QStringLiteral("save dialog name=%1 files=%2").arg(request.name).arg(request.count));
+        if (dialog.exec() != QDialog::Accepted) {
+            trace(QStringLiteral("save cancelled"));
             return;
+        }
+        const QStringList files = dialog.files();
+        const bool keep = dialog.keepExisting();
+        trace(QStringLiteral("save chosen %1").arg(files.join(QLatin1Char('|'))));
+        if (t.pdf) {
+            auto written = QSharedPointer<QString>::create();
+            const QString file = files.first();
+            runOutput(i18n("Saving the PDF…"), [layout, file, keep, written](const PaneroPrintRender::Progress &progress) {
+                const QFileInfo info(file);
+                *written = keep ? PaneroPrintRender::freeName(info.absolutePath(), info.completeBaseName(), info.suffix()) : file;
+                return PaneroPrintRender::writePdf(layout, *written, progress);
+            }, [this, written, succeeded]() {
+                trace(QStringLiteral("saved pdf %1").arg(*written));
+                showResult(i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", QFileInfo(*written).fileName()), *written);
+                succeeded();
+            });
+            return;
+        }
         const bool sheets = t.sheets;
+        const QString chosen = dialog.folder();
         auto written = QSharedPointer<QStringList>::create();
-        runOutput(i18n("Saving the JPEG files…"), [layout, chosen, sheets, written](const PaneroPrintRender::Progress &progress) {
-            return PaneroPrintRender::writeImages(layout, chosen, sheets, progress, written.data());
-        }, [this, chosen, written]() {
+        runOutput(i18n("Saving the JPEG files…"), [layout, files, sheets, keep, written](const PaneroPrintRender::Progress &progress) {
+            return PaneroPrintRender::writeImages(layout, files, sheets, keep, progress, written.data());
+        }, [this, chosen, written, succeeded]() {
             trace(QStringLiteral("saved images %1").arg(written->join(QLatin1Char('|'))));
             showResult(i18np("Saved one JPEG file in %2.", "Saved %1 JPEG files in %2.", written->size(), chosen), chosen);
+            succeeded();
         });
         return;
     }
@@ -2253,9 +2475,10 @@ void PaneroPrintMode::go()
     const QString printerName = m_target->currentText();
     runOutput(i18n("Sending to the printer…"), [layout, printer](const PaneroPrintRender::Progress &progress) {
         return PaneroPrintRender::print(printer.data(), layout, progress);
-    }, [this, printerName]() {
+    }, [this, printerName, succeeded]() {
         trace(QStringLiteral("printed"));
         showResult(i18n("Sent to %1.", printerName), QString());
+        succeeded();
     });
 }
 
@@ -2285,11 +2508,11 @@ void PaneroPrintMode::traceGeometry() const
         view = QStringLiteral("%1,%2,%3,%4").arg(at.x()).arg(at.y()).arg(m_cropCanvas->width()).arg(m_cropCanvas->height());
     }
     trace(QStringLiteral("geometry go=%1 target=%2 gap=%3 fit=%4 crop=%5 copies=%6 arrange=%7 add=%8 remove=%9 link=%10 next=%11 "
-                         "previous=%12 cropview=%13 sizes=%14 papers=%15 photos=%16")
+                         "previous=%12 cropview=%13 sizes=%14 papers=%15 custom=%16 photos=%17")
               .arg(centreOf(m_goButton), centreOf(m_target), centreOf(m_gap), centreOf(m_fit), centreOf(m_cropButton), centreOf(m_copies),
                    centreOf(m_arrange), centreOf(m_addButton), centreOf(m_remove))
               .arg(centreOf(m_sheetLink), centreOf(m_sheet->nextButton()), centreOf(m_sheet->previousButton()), view,
-                   chips.join(QLatin1Char('|')), papers.join(QLatin1Char('|')), photos.join(QLatin1Char('|'))));
+                   chips.join(QLatin1Char('|')), papers.join(QLatin1Char('|')), centreOf(m_customWidth), photos.join(QLatin1Char('|'))));
 }
 
 void PaneroPrintMode::trace(const QString &what) const

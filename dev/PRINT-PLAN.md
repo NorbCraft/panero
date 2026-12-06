@@ -322,3 +322,33 @@ sheet without an edge); `gui-print-test.sh` (56 checks: both commands
 from the viewer and the file menu, PDF measured at 300 dpi, the crop
 step, JPEG files, the kiosk sheet, wheel and sheet bar, moving, Arrange
 Again, sizes, Remove, settings, the window's grab band).
+
+## 10. Fixes after the 0.5.0~dev.3 test (D-054, built in 0.5.0~dev.4)
+
+- **Save popup** (`PaneroPrintSaveDialog`): Save PDF… and Save JPEG… ask
+  for a name (suggested: "Photo sheet 10x15 2026-12-06" for sheets, the
+  photo's name and size, or "Photos 10x15" for several, in Print) and a
+  folder (the photos' folder or Pictures for slow drives, Pictures,
+  Desktop, the last used, Other folder…). `PaneroPrintRender::plannedNames`
+  gives "name.jpg" or "name 1.jpg", "name 2.jpg"…; `writeImages` writes
+  exactly those names. Existing files: the popup asks before replacing
+  them; on slow drives (no file access in the GUI thread, D-018) the
+  worker keeps them and uses a free name instead.
+- **Closing with unsaved work:** `PaneroPrintMode::unsaved()` is true for
+  a Photo Sheet with photos, and in Print after a change by the user
+  (size, fit, copies, crop, paper, photos added or removed); a save or a
+  print clears it. Leaving the mode (Close, Esc) keeps the work for the
+  viewer's session as before, so the question comes when the viewer
+  closes: the mode is shown again (`resume()`), then Save… (the panel's
+  own output, the window closes after it succeeded), Close Without Saving
+  or Cancel.
+- **Sizes in the crop step:** the chips, their detail and Custom's fields
+  are one box that the crop panel borrows while it is open; a size chosen
+  there reshapes the frame at once, and Cancel restores the sizes of all
+  photos. Custom's fields are always shown, disabled until Custom is
+  chosen; a click on them chooses Custom. Enter in a field applies it:
+  the viewer's Enter shortcut (load a remote photo) is on only while a
+  photo waits to be loaded.
+- **Print button:** a click anywhere opens the menu (InstantPopup), the
+  chevron measured as for a split button. Passport size reads "3.5 × 4.5".
+

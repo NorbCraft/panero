@@ -74,8 +74,10 @@ private Q_SLOTS:
                 QVERIFY(qAbs(size.mm.width() - 101.6) < 1e-9 && qAbs(size.mm.height() - 152.4) < 1e-9);
             if (size.key == QLatin1String("9x13"))
                 QVERIFY(qAbs(size.mm.width() - 88.9) < 1e-9 && qAbs(size.mm.height() - 127) < 1e-9);
-            if (size.key == QLatin1String("passport"))
+            if (size.key == QLatin1String("passport")) {
                 QCOMPARE(size.mm, QSizeF(35, 45));
+                QCOMPARE(size.label, QString::fromUtf8("3.5 × 4.5")); // D-054, not "Passport"
+            }
             QVERIFY(!size.detail.isEmpty());
         }
         QCOMPARE(keys, QStringList({QStringLiteral("9x13"), QStringLiteral("10x15"), QStringLiteral("13x18"), QStringLiteral("15x20"),
@@ -339,26 +341,38 @@ private Q_SLOTS:
         QVERIFY(data.startsWith("%PDF"));
         QVERIFY(data.contains("/MediaBox [0 0 595"));
         // Each photo: 10 × 15 cm at 300 ppi, with its resolution set.
+        // The names the Save popup plans (D-054 S2): numbers only for several.
+        QCOMPARE(PaneroPrintRender::plannedNames(dir.path(), QStringLiteral("blue 10x15"), QStringLiteral("jpg"), 1),
+                 QStringList{dir.filePath(QStringLiteral("blue 10x15.jpg"))});
+        QCOMPARE(PaneroPrintRender::plannedNames(dir.path(), QStringLiteral("Sheet"), QStringLiteral("jpg"), 2),
+                 (QStringList{dir.filePath(QStringLiteral("Sheet 1.jpg")), dir.filePath(QStringLiteral("Sheet 2.jpg"))}));
+        QCOMPARE(PaneroPrintRender::imageCount(layout, false), 1);
+        const QStringList one{dir.filePath(QStringLiteral("blue 10x15.jpg"))};
         QStringList written;
-        QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), false, nullptr, &written), QString());
-        QCOMPARE(written.size(), 1);
-        QVERIFY(written.first().endsWith(QLatin1String("blue_10x15.jpg")));
+        QCOMPARE(PaneroPrintRender::writeImages(layout, one, false, false, nullptr, &written), QString());
+        QCOMPARE(written, one);
         QImage out(written.first());
         QCOMPARE(out.size(), QSize(1772, 1181));
         QVERIFY(qAbs(out.dotsPerMeterX() - 11811) <= 2);
-        // Written again: a new name, the first file stays.
+        // Written again keeping existing files (slow drives): a new name.
         written.clear();
-        QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), false, nullptr, &written), QString());
-        QVERIFY(written.first().endsWith(QLatin1String("blue_10x15 (2).jpg")));
+        QCOMPARE(PaneroPrintRender::writeImages(layout, one, false, true, nullptr, &written), QString());
+        QVERIFY(written.first().endsWith(QLatin1String("blue 10x15 (2).jpg")));
+        // Replacing (asked in the popup): the same name.
+        written.clear();
+        QCOMPARE(PaneroPrintRender::writeImages(layout, one, false, false, nullptr, &written), QString());
+        QCOMPARE(written, one);
+        // Too few names: an error, nothing written.
+        QVERIFY(!PaneroPrintRender::writeImages(layout, {}, false, false, nullptr, &written).isEmpty());
         // Whole sheets: A4 at 300 ppi.
         written.clear();
-        QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), true, nullptr, &written), QString());
+        QCOMPARE(PaneroPrintRender::writeImages(layout, {dir.filePath(QStringLiteral("a4.jpg"))}, true, false, nullptr, &written), QString());
         QCOMPARE(QImageReader(written.first()).size(), QSize(2480, 3508));
         // Turned a quarter for the print: an upright 10 × 15.
         layout.items[0].turns = 1;
         layout.items[0].landscape = false;
         written.clear();
-        QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), false, nullptr, &written), QString());
+        QCOMPARE(PaneroPrintRender::writeImages(layout, one, false, false, nullptr, &written), QString());
         QCOMPARE(QImageReader(written.first()).size(), QSize(1181, 1772));
         // A 10 × 15 sheet for a photo kiosk: 1200 × 1800 pixels, no edge (D-053 S5).
         for (const auto &paper : PaneroPrintSizes::papers())
@@ -369,7 +383,7 @@ private Q_SLOTS:
         layout.arrange();
         QVERIFY(layout.printable());
         written.clear();
-        QCOMPARE(PaneroPrintRender::writeImages(layout, dir.path(), true, nullptr, &written), QString());
+        QCOMPARE(PaneroPrintRender::writeImages(layout, {dir.filePath(QStringLiteral("kiosk.jpg"))}, true, false, nullptr, &written), QString());
         QCOMPARE(QImageReader(written.first()).size(), QSize(1200, 1800));
         const QImage sheet(written.first());
         // The photo reaches the corners (blue, not white).

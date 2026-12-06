@@ -63,6 +63,7 @@ when a new decision supersedes an older one.
 | D-051 | Print Photos (Phase 23): one window with photos, sheet and output; exact sizes, never resized silently; printer, PDF and images for photo services; test build 0.5.0~dev.1 with the choices C1–C5 open | window parts superseded by D-052 |
 | D-052 | Print Photos redesign: a Print mode in the image viewer (Crop and Sheet tabs, photos chosen in the strip), real lab sizes, no own margin, automatic Borderless, no gap by default; the system title bar back by default with a setting for the Wayland window | crop, tabs and title bar superseded by D-053 |
 | D-053 | Print… (one photo per paper) and Photo Sheet… (several photos and sizes; sheets as JPEG for labs); the crop is Edit's Crop with zoom; strip badges hollow/filled green; no edge on lab sheets; Panero stays a Wayland window on GNOME with GNOME's pointer and an 8 px grab band | active |
+| D-054 | 0.5.0~dev.3 test: Panero's own Save popup (name and folder) for PDF and JPEG, closing unsaved print work asks, the Print button opens its menu, size chips in the crop panel, Custom always shown, "3.5 × 4.5"; the Wayland window stays as it is | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1527,3 +1528,41 @@ D-052 (sizes, no own margin, automatic Borderless and the gap stay):
   frame; Arrange Again is a button; "Print a test sheet" goes; a photo
   taken out and added again keeps its crop for the session.
 - **N1 = a:** build it as test build 0.5.0~dev.3 with a test page.
+
+## D-054 — Fixes after the 0.5.0~dev.3 test; Save popup; closing asks (2026-12-06, owner)
+
+The owner tested `0.5.0~dev.3` (page
+https://claude.ai/artifact/4yaBKDew6v5A4xZ47ZXwV7, db doc
+`tests/print-dev3`; results in `dev/LOG.md`) and answered the proposal
+https://claude.ai/artifact/KFQeHVWGxYnnkrzr1sHSyn (db doc
+`decisions/print-dev3`), all as recommended.
+
+- **S2 = a, saving:** Save PDF and Save JPEG open one Panero Save popup
+  (in Print and Photo Sheet): a Name, filled in and selected ("Photo
+  sheet 10x15 2026-12-06" for sheets, the photo's name plus the size for
+  a print), Save in (the photos' folder, or Pictures when they are on a
+  slow drive; Pictures, Desktop, the last folder used, Other folder… with
+  the system's folder chooser), a line saying what is written (several
+  files get numbers after the name), Cancel and Save; an existing file is
+  replaced only after asking. Replaces the folder-only JPEG choice and
+  the system Save dialog for the PDF.
+- **C1 = a, closing with unsaved work:** closing the viewer asks
+  "Cancel / Close Without Saving / Save…" when the work is unsaved: in
+  Photo Sheet when a sheet has photos, in Print when the user cropped or
+  changed something. A save or a print counts as saved until the next
+  change. Save… runs the chosen output and closes after it succeeded.
+  Built: Close in the bar and Esc only leave the mode and, as before,
+  keep the photos and crops until the viewer closes, so nothing is lost
+  there and they do not ask; on closing the viewer the mode is shown
+  again with the work before the question.
+- **T1 = a:** the Wayland window stays as in D-053. The system's X11 title
+  bar together with drops into the Flatpak apps is not possible on GNOME
+  (D-049, D-050).
+- **Clear fixes (owner notes):** a click anywhere on the viewer's Print
+  button opens its menu (no small arrow); the crop panel shows the same
+  size chips; Custom's fields are always shown, grayed until Custom is
+  chosen (clicking one chooses Custom); Enter applies a typed size; the
+  passport chip reads "3.5 × 4.5". P3 (measured) and S5 are tested on the
+  next build.
+- **N1 = a:** test build 0.5.0~dev.4 with a test page; merge into `main`
+  after the owner's OK, no release.

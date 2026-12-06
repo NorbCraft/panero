@@ -1,3 +1,16 @@
+panero (0.5.0~dev.4-1) noble; urgency=medium
+
+  * Test build (D-054): saving a PDF or JPEG files from Print or Photo
+    Sheet opens Panero's Save popup: the name, filled in and selected, and
+    the folder; several files get numbers after the name, and an existing
+    file is replaced only after asking. Closing the viewer with an unsaved
+    photo sheet asks first (Save..., Close Without Saving, Cancel). A click
+    on the viewer's Print button opens its menu. The crop step shows the
+    size chips; Custom's fields are always shown; Enter applies a typed
+    size; the passport size reads 3.5 x 4.5.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Sun, 06 Dec 2026 14:00:00 +0100
+
 panero (0.5.0~dev.3-1) noble; urgency=medium
 
   * Test build (D-053): two commands in the image viewer and the file

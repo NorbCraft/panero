@@ -31,6 +31,7 @@ class PaneroViewerNotice;
 class QAction;
 class QDockWidget;
 class QLabel;
+class QShortcut;
 class QStackedWidget;
 class QToolBar;
 class QToolButton;
@@ -72,8 +73,8 @@ public:
     /// Turns @p after back by @p quarterTurns on a worker (Undo of a rotation).
     static void undoRotation(const PaneroImageSave::Source &after, int quarterTurns);
     /// Print, or Photo Sheet with @p sheet (D-053), with the marked photos
-    /// or the current one.
-    void beginPrint(bool sheet = false);
+    /// or the current one; with @p resume the work left as it was.
+    void beginPrint(bool sheet = false, bool resume = false);
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
@@ -293,6 +294,7 @@ private:
     bool m_closeAfterRotation = false;
     QFutureWatcher<PaneroImageRotate::Result> m_rotateWatcher;
     bool m_waiting = false;
+    QList<QShortcut *> m_loadKeys; ///< Enter loads a waiting remote photo
     bool m_allowSlowRead = false;
     bool m_requestedFull = false;
     bool m_refining = false;

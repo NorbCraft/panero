@@ -147,7 +147,7 @@ QVector<PaneroPrintPreset> photoSizes()
             lab("10x15", i18nc("@item photo size", "10 × 15"), 4, 6),
             lab("13x18", i18nc("@item photo size", "13 × 18"), 5, 7),
             lab("15x20", i18nc("@item photo size", "15 × 20"), 6, 8),
-            PaneroPrintPreset{QStringLiteral("passport"), i18nc("@item photo size", "Passport"),
+            PaneroPrintPreset{QStringLiteral("passport"), i18nc("@item photo size (passport photo)", "3.5 × 4.5"),
                               i18nc("@info photo size", "%1, EU passport photo", label(QSizeF(35, 45))), QSizeF(35, 45)}};
 }
 
