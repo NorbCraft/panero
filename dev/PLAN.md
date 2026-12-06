@@ -19,7 +19,8 @@ development build) is in `dev/archive/PLAN-history.md`.
   branch `feature/print-photos`. Redesigned after the owner's answers
   (D-052, D-053): Print… and Photo Sheet… in the image viewer, Edit's
   crop for printing, sheets as JPEG files for kiosks and the GNOME window
-  fix; test build `0.5.0~dev.4` waits for the owner's test (no release). Also waiting: the owner's beta feedback and the
+  fix; `0.5.0~dev.4` passed the owner's test; the owner measures the prints
+  (calibration page) before the merge into `main` (no release). Also waiting: the owner's beta feedback and the
   phone check below, then Stage E (other distributions) and 0.4.x fixes.
   Discussions and private vulnerability reporting are on.
 - **Releases stay local** until the owner publishes (D-038): test builds
@@ -273,10 +274,19 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
       tag `v0.5.0-dev.4`, local): build tests 22/22, lintian without
       E/W, test-deb 118/0/1. Window tests: print 77, imageviewer-editor
       11, -view 10, -panel 19, panel 73, settings 24, help 34; ctest 23.
-- [ ] Owner tests `0.5.0~dev.4` on
+- [x] Owner tests `0.5.0~dev.4` on
       https://claude.ai/artifact/8wcsLJYU3qL5rysTpWGU1y (db doc
-      `tests/print-dev4`: B1, Z1–Z3, V1–V3, C1, C2, P3, S5, question N1:
-      merge into `main` if all works, no release).
+      `tests/print-dev4`): all 11 checks work, P3 and S5 not tried; N1
+      (a) merge into `main`, no release, but calibrate first.
+- [x] Calibration prepared (`dev/PRINT-PLAN.md` §11): charts from
+      `dev/scripts/make-print-charts.py` (in `dist/calibration`), the
+      unit test `calibrationChain` (5 × 6 on a 10 × 15 JPEG, then on A4:
+      50 × 60 mm), lab size checked (10 × 15 = 4 × 6 in = 101.6 × 152.4).
+- [ ] Owner measures the prints on
+      https://claude.ai/artifact/5Pv5eCHepe5VB9cjNvkStX (db doc
+      `tests/print-calibration`: M1–M8). All within ±1 mm → merge
+      `feature/print-photos` into `main` (N1, no release); otherwise find
+      the cause (printer scaling or Panero) and propose fixes.
 
 ## Phase 22 — Public beta preparation
 

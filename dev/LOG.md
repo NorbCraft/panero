@@ -1153,3 +1153,17 @@ build) are in `dev/archive/LOG-history.md`.
   -panel 19, panel 73, settings 24, help 34; ctest 23. Owner test page
   https://claude.ai/artifact/8wcsLJYU3qL5rysTpWGU1y (db doc
   `tests/print-dev4`).
+
+## 2026-12-06 — Owner's 0.5.0~dev.4 test; calibration prepared
+
+- Owner's test (db doc `tests/print-dev4`): B1, Z1–Z3, V1–V3, C1, C2 work;
+  P3 and S5 not tried. N1 (a) merge into `main` (no release), but first
+  calibrate: charts to print and measure on A4, a plan, and a check that
+  10 × 15 is the lab's size.
+- Calibration (`dev/PRINT-PLAN.md` §11): `dev/scripts/make-print-charts.py`
+  (charts in `dist/calibration`, not committed); unit test
+  `calibrationChain` (5 × 6 on a 10 × 15 sheet JPEG, then that JPEG at
+  10 × 15 on A4: 50 × 60 mm; paneroprinttest 14/14). Lab size: 10 × 15 is
+  4 × 6 in at labs (CEWE 10.2 × 15.2 cm, Epson 102 × 152 mm), as in Panero.
+- Owner page https://claude.ai/artifact/5Pv5eCHepe5VB9cjNvkStX (db doc
+  `tests/print-calibration`, M1–M8 with measured width and height).

@@ -352,3 +352,29 @@ Again, sizes, Remove, settings, the window's grab band).
 - **Print button:** a click anywhere opens the menu (InstantPopup), the
   chevron measured as for a split button. Passport size reads "3.5 × 4.5".
 
+
+## 11. Calibration before the merge (owner, 2026-12-06)
+
+The owner's 0.5.0~dev.4 test passed (all 11 checks); before the merge into
+`main` the printed sizes are measured.
+
+- **Charts:** `dev/scripts/make-print-charts.py FOLDER` writes one PNG per
+  size (9 × 13, 10 × 15, 13 × 18, 15 × 20 at 300 ppi; 3.5 × 4.5 at 20 px
+  per mm; Custom 5 × 6 at 12 px per mm), each exactly the shape of its
+  frame so nothing is cut. Printed at its size every mark is a real mm:
+  a 0.5 mm black edge line, mm rulers from the top-left corner, a circle
+  (must be round) and two bars of round lengths.
+- **Measurements (owner, plain A4 on the HP, scale 100 %):** Print… at
+  10 × 15, 3.5 × 4.5, Custom 5 × 6, 13 × 18, 15 × 20; a Photo Sheet with
+  9 × 13, two 3.5 × 4.5 and 5 × 6; the chain 5 × 6 on a 10 × 15 sheet
+  saved as JPEG, that JPEG printed at 10 × 15 on A4 (still 50 × 60 mm);
+  the saved 10 × 15 JPEG in Photoshop (1200 × 1800 px, 300 ppi). Within
+  ±1 mm counts as right. The same share off on every print points at
+  printer scaling (Panero sets `print-scaling=none`).
+- **Automatic:** `paneroprinttest calibrationChain` follows the chain in
+  pixels (the 5 × 6 is 591 × 709 px in the 1200 × 1800 JPEG and 50 × 60 mm
+  on A4); the window test measures a 10 × 15 in a saved PDF (±0.3 mm).
+- **Lab size:** labs sell 10 × 15 on 4 × 6 in paper (CEWE's 10 series is
+  10.2 × 15.2 cm, Epson's 4 × 6 paper 102 × 152 mm): the same as Panero's
+  101.6 × 152.4 mm, 2:3, so a lab prints the file without cutting it to
+  shape. Borderless lab prints are trimmed slightly at the edges.

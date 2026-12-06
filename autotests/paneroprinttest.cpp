@@ -324,6 +324,57 @@ private Q_SLOTS:
                  qPrintable(QStringLiteral("%1x%2").arg(box.width()).arg(box.height())));
     }
 
+    /// The owner's calibration chain (dev/PRINT-PLAN.md §11): a 5 × 6 cm
+    /// photo on a 10 × 15 sheet saved as JPEG; that JPEG printed at 10 × 15
+    /// on A4 still shows the photo at 5 × 6 cm.
+    void calibrationChain()
+    {
+        QTemporaryDir dir;
+        const QString green = photo(dir, QStringLiteral("green.png"), QSize(600, 720), Qt::green);
+        PaneroPrintLayout sheet;
+        for (const auto &paper : PaneroPrintSizes::papers())
+            if (paper.key == QLatin1String("4x6"))
+                sheet.paper = paper;
+        sheet.cutGuides = false;
+        sheet.addItem(green, QSize(600, 720), QStringLiteral("custom"), QSizeF(50, 60));
+        sheet.syncPlacements();
+        sheet.arrange();
+        QVERIFY(sheet.printable());
+        QStringList written;
+        QCOMPARE(PaneroPrintRender::writeImages(sheet, {dir.filePath(QStringLiteral("sheet.jpg"))}, true, false, nullptr, &written), QString());
+        const QImage jpeg(written.first());
+        // A lab's 10 × 15: 4 × 6 in at 300 ppi, exactly 2:3.
+        QCOMPARE(jpeg.size(), sheet.landscapePaper ? QSize(1800, 1200) : QSize(1200, 1800));
+        QVERIFY(qAbs(jpeg.dotsPerMeterX() - 11811) <= 2);
+        // 50 × 60 mm at 300 ppi: 590.6 × 708.7 pixels.
+        const QRect onSheet = bounds(jpeg, Qt::green);
+        const QSize sheetBox = sheet.placements[0].turned ? QSize(709, 591) : QSize(591, 709);
+        QVERIFY2(qAbs(onSheet.width() - sheetBox.width()) <= 2 && qAbs(onSheet.height() - sheetBox.height()) <= 2,
+                 qPrintable(QStringLiteral("%1x%2").arg(onSheet.width()).arg(onSheet.height())));
+
+        // The sheet JPEG printed at 10 × 15 on A4, painted at 10 dots per mm.
+        PaneroPrintLayout a4Print;
+        a4Print.paper = a4();
+        a4Print.cutGuides = false;
+        a4Print.addItem(written.first(), jpeg.size(), QStringLiteral("10x15"), QSizeF(101.6, 152.4));
+        a4Print.syncPlacements();
+        QString error;
+        const auto images = PaneroPrintRender::prepare(a4Print, nullptr, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QImage page(2100, 2970, QImage::Format_RGB32);
+        page.fill(Qt::white);
+        QPainter painter(&page);
+        painter.scale(10, 10);
+        PaneroPrintRender::paintSheet(painter, a4Print, 0, images);
+        painter.end();
+        const QRect onPage = bounds(page, Qt::green);
+        const bool across = onSheet.width() > onSheet.height();
+        const bool turned = a4Print.placements[0].turned;
+        const QSize pageBox = (across != turned) ? QSize(600, 500) : QSize(500, 600);
+        QVERIFY2(qAbs(onPage.width() - pageBox.width()) <= 3 && qAbs(onPage.height() - pageBox.height()) <= 3,
+                 qPrintable(QStringLiteral("%1x%2").arg(onPage.width()).arg(onPage.height())));
+    }
+
     void outputs()
     {
         QTemporaryDir dir;
