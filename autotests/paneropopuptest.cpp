@@ -122,7 +122,7 @@ private Q_SLOTS:
     {
         // Enter on a Dangerous warning answers No; on a question, Yes
         onPopup([](PaneroPopup *p) { QTest::keyClick(QApplication::focusWidget() ? QApplication::focusWidget() : p, Qt::Key_Return); });
-        QCOMPARE(PaneroMessage::warningTwoActions(nullptr, QStringLiteral("Really?"), QString(), KStandardGuiItem::yes(), KStandardGuiItem::no()),
+        QCOMPARE(PaneroMessage::warningTwoActions(nullptr, QStringLiteral("Really?"), QString(), PaneroMessage::yesItem(), PaneroMessage::noItem()),
                  KMessageBox::SecondaryAction);
         onPopup([](PaneroPopup *p) { QTest::keyClick(QApplication::focusWidget() ? QApplication::focusWidget() : p, Qt::Key_Return); });
         QCOMPARE(PaneroMessage::questionYesNo(nullptr, QStringLiteral("Go on?")), KMessageBox::PrimaryAction);

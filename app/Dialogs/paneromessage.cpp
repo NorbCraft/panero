@@ -9,6 +9,7 @@
 #include "paneropopup.h"
 
 #include <QCheckBox>
+#include <QCoreApplication>
 #include <QRegularExpression>
 #include <QTextDocument>
 #include <QTextDocumentFragment>
@@ -17,6 +18,19 @@
 
 namespace PaneroMessage
 {
+KGuiItem yesItem()
+{
+    // KStandardGuiItem's own context, so the existing translations apply
+    return KGuiItem(QCoreApplication::translate("KStandardGuiItem", "&Yes"), QStringLiteral("dialog-ok"),
+                    QCoreApplication::translate("KStandardGuiItem", "Yes"));
+}
+
+KGuiItem noItem()
+{
+    return KGuiItem(QCoreApplication::translate("KStandardGuiItem", "&No"), QStringLiteral("dialog-cancel"),
+                    QCoreApplication::translate("KStandardGuiItem", "No"));
+}
+
 namespace
 {
 constexpr int HeadingLength = 160; // longer first parts stay in the text

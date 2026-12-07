@@ -5,6 +5,7 @@
 */
 
 #include "paneroresizeband.h"
+#include "../compat/paneroqtcompat.h"
 
 #include <QApplication>
 #include <QMouseEvent>
@@ -104,11 +105,11 @@ bool PaneroResizeBand::eventFilter(QObject *watched, QEvent *event)
         setCursor(-1);
         return false;
     }
-    const QPointF at = mouse->localPos();
+    const QPointF at = PaneroQt::position(mouse);
     Qt::Edges edges(edgesAt(at.x(), at.y(), window->width(), window->height(), bandWidth));
     if (edges) {
         // A scroll bar along the edge keeps most of its width.
-        if (qobject_cast<QScrollBar *>(QApplication::widgetAt(mouse->globalPos())))
+        if (qobject_cast<QScrollBar *>(QApplication::widgetAt(PaneroQt::globalPosition(mouse).toPoint())))
             edges = Qt::Edges(edgesAt(at.x(), at.y(), window->width(), window->height(), scrollBarBand));
     }
     if (!edges) {

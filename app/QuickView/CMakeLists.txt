@@ -37,3 +37,7 @@ if(PANERO_HAVE_MULTIMEDIA)
     target_link_libraries(QuickView Qt5::Multimedia Qt5::MultimediaWidgets)
     target_compile_definitions(QuickView PRIVATE PANERO_HAVE_MULTIMEDIA)
 endif()
+
+# port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
+panero_port_ready(QuickViewData)
+panero_port_ready(QuickView)

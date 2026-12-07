@@ -44,6 +44,7 @@
 #include <KWindowSystem/KStartupInfo>
 #include <KWindowSystem/KUserTimestamp>
 #include <KWindowSystem/KWindowSystem>
+#include <KWindowSystem/KX11Extras>
 
 #include <memory>
 
@@ -280,7 +281,7 @@ void raiseMainWindow(const QString &startupId)
     window->show();
     window->raise();
     if (x11)
-        KWindowSystem::forceActiveWindow(window->winId(), long(KUserTimestamp::userTimestamp()));
+        KX11Extras::forceActiveWindow(window->winId(), long(KUserTimestamp::userTimestamp()));
     else
         window->activateWindow();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))

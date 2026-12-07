@@ -35,3 +35,6 @@ target_link_libraries(PanelView
 )
 
 target_link_libraries(PanelView PaneroCloudFiles ImageViewerData Qt5::Concurrent)
+
+# port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
+panero_port_ready(PanelView)

@@ -56,7 +56,7 @@ bool isArchiveMime(const QString &mimeName);
 
 // ----- text -----
 /// The text encoding of @p data: a BOM, valid UTF-8, then KEncodingProber;
-/// falls back to ISO-8859-1. Returns a QTextCodec name ("UTF-8", ...).
+/// falls back to ISO-8859-1. Returns an encoding name ("UTF-8", ...).
 QByteArray detectEncoding(const QByteArray &data);
 /// Decodes @p data with detectEncoding(); @p encoding receives the name.
 QString decodeText(const QByteArray &data, QByteArray *encoding = nullptr);

@@ -5,6 +5,7 @@
 */
 
 #include "paneroactivitywindow.h"
+#include "../compat/paneroqtcompat.h"
 #include "panerointerrupted.h"
 #include "paneroopjournal.h"
 #include "../Dialogs/paneropopup.h"
@@ -427,7 +428,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent *event) override
     {
         QFrame::mouseReleaseEvent(event);
-        if (event->button() == Qt::LeftButton && rect().contains(event->pos()))
+        if (event->button() == Qt::LeftButton && rect().contains(PaneroQt::position(event).toPoint()))
             showDetails();
     }
 

@@ -23,3 +23,7 @@ if(BUILD_TESTING)
     ecm_add_test(../../autotests/paneroprinttest.cpp
         LINK_LIBRARIES Qt5::Test PrintData KF5::I18n)
 endif()
+
+# port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
+panero_port_ready(PrintData)
+panero_port_ready(Print)

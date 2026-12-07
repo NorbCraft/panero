@@ -59,3 +59,6 @@ if(WIN32)
     # shell icons: system image list (ImageList_GetIcon)
     target_link_libraries(Panel comctl32 ole32 shell32 uuid)
 endif()
+
+# port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
+panero_port_ready(Panel)

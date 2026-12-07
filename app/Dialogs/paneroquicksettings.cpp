@@ -104,7 +104,7 @@ PaneroQuickSettings::PaneroQuickSettings(QWidget *window)
         themeRow->addWidget(button);
     }
     m_layout->addLayout(themeRow);
-    connect(m_themes, QOverload<int>::of(&QButtonGroup::buttonClicked), this, [this](int value) {
+    connect(m_themes, &QButtonGroup::idClicked, this, [this](int value) {
         if (value == PaneroSettings::theme())
             return;
         PaneroSettings::setTheme(value);

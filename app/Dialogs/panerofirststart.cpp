@@ -72,7 +72,7 @@ QSize PaneroChoiceCard::sizeHint() const
     return QSize(fm.horizontalAdvance(QLatin1Char('x')) * 27, 14 + 86 + 10 + QFontMetrics(titleFont).lineSpacing() + 4 + fm.lineSpacing() * 4 + 14);
 }
 
-void PaneroChoiceCard::enterEvent(QEvent *event)
+void PaneroChoiceCard::enterEvent(PaneroQt::EnterEvent *event)
 {
     m_hover = true;
     update();

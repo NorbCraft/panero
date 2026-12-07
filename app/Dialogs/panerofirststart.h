@@ -10,6 +10,8 @@
 #include <QAbstractButton>
 #include <QDialog>
 
+#include "../compat/paneroqtcompat.h"
+
 class QButtonGroup;
 class QCheckBox;
 class QComboBox;
@@ -31,7 +33,7 @@ public:
 
 protected:
     void paintEvent(QPaintEvent *event) override;
-    void enterEvent(QEvent *event) override;
+    void enterEvent(PaneroQt::EnterEvent *event) override;
     void leaveEvent(QEvent *event) override;
 
 private:

@@ -37,3 +37,6 @@ target_link_libraries(Dialogs
     KF5::Parts
     KF5::WidgetsAddons
 )
+
+# port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
+panero_port_ready(Dialogs)

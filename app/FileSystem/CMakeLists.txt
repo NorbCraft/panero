@@ -38,3 +38,8 @@ target_link_libraries(FileSystem
 if(ACL_FOUND)
     target_link_libraries(FileSystem ${ACL_LIBS})
 endif(ACL_FOUND)
+
+# port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
+panero_port_ready(PaneroSlowPaths)
+panero_port_ready(PaneroCloudFiles)
+panero_port_ready(FileSystem)

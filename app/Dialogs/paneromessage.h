@@ -24,6 +24,10 @@ namespace PaneroMessage
 using ButtonCode = KMessageBox::ButtonCode;
 using Options = KMessageBox::Options;
 
+/// KStandardGuiItem's Yes and No, which KF6 removed; same texts, icons and translations.
+KGuiItem yesItem();
+KGuiItem noItem();
+
 void error(QWidget *parent, const QString &text, const QString &title = QString(), Options options = KMessageBox::Notify);
 void errorList(QWidget *parent, const QString &text, const QStringList &items, const QString &title = QString(),
                Options options = KMessageBox::Notify);
@@ -36,10 +40,10 @@ ButtonCode questionTwoActions(QWidget *parent, const QString &text, const QStrin
                               const KGuiItem &secondaryAction, const QString &dontAskAgainName = QString(),
                               Options options = KMessageBox::Notify);
 ButtonCode questionYesNo(QWidget *parent, const QString &text, const QString &title = QString(),
-                         const KGuiItem &buttonYes = KStandardGuiItem::yes(), const KGuiItem &buttonNo = KStandardGuiItem::no(),
+                         const KGuiItem &buttonYes = PaneroMessage::yesItem(), const KGuiItem &buttonNo = PaneroMessage::noItem(),
                          const QString &dontAskAgainName = QString(), Options options = KMessageBox::Notify);
 ButtonCode questionYesNoCancel(QWidget *parent, const QString &text, const QString &title = QString(),
-                               const KGuiItem &buttonYes = KStandardGuiItem::yes(), const KGuiItem &buttonNo = KStandardGuiItem::no(),
+                               const KGuiItem &buttonYes = PaneroMessage::yesItem(), const KGuiItem &buttonNo = PaneroMessage::noItem(),
                                const KGuiItem &buttonCancel = KStandardGuiItem::cancel(), const QString &dontAskAgainName = QString(),
                                Options options = KMessageBox::Notify);
 
@@ -55,10 +59,10 @@ ButtonCode warningTwoActionsCancel(QWidget *parent, const QString &text, const Q
                                    const QString &dontAskAgainName = QString(),
                                    Options options = Options(KMessageBox::Notify | KMessageBox::Dangerous));
 ButtonCode warningYesNo(QWidget *parent, const QString &text, const QString &title = QString(),
-                        const KGuiItem &buttonYes = KStandardGuiItem::yes(), const KGuiItem &buttonNo = KStandardGuiItem::no(),
+                        const KGuiItem &buttonYes = PaneroMessage::yesItem(), const KGuiItem &buttonNo = PaneroMessage::noItem(),
                         const QString &dontAskAgainName = QString(), Options options = Options(KMessageBox::Notify | KMessageBox::Dangerous));
 ButtonCode warningYesNoCancel(QWidget *parent, const QString &text, const QString &title = QString(),
-                              const KGuiItem &buttonYes = KStandardGuiItem::yes(), const KGuiItem &buttonNo = KStandardGuiItem::no(),
+                              const KGuiItem &buttonYes = PaneroMessage::yesItem(), const KGuiItem &buttonNo = PaneroMessage::noItem(),
                               const KGuiItem &buttonCancel = KStandardGuiItem::cancel(), const QString &dontAskAgainName = QString(),
                               Options options = KMessageBox::Notify);
 ButtonCode warningContinueCancel(QWidget *parent, const QString &text, const QString &title = QString(),

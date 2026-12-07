@@ -5,6 +5,7 @@
 */
 
 #include "paneroquickviewdata.h"
+#include "../compat/paneroqtcompat.h"
 
 #include <QBuffer>
 #include <QDir>
@@ -18,7 +19,6 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
-#include <QTextCodec>
 #include <QtEndian>
 
 #include <KArchive/K7Zip>
@@ -313,9 +313,9 @@ QByteArray detectEncoding(const QByteArray &data)
     KEncodingProber prober(KEncodingProber::Universal);
     prober.feed(data.left(256 * 1024));
     const QByteArray guess = prober.encoding();
-    if (!guess.isEmpty() && prober.confidence() >= 0.5f && QTextCodec::codecForName(guess)
+    if (!guess.isEmpty() && prober.confidence() >= 0.5f && PaneroQt::isKnownEncoding(guess)
         && guess.toUpper() != "UTF-8") // not valid UTF-8 (checked above)
-        return QTextCodec::codecForName(guess)->name();
+        return PaneroQt::encodingName(guess);
     return QByteArrayLiteral("windows-1252");
 }
 
@@ -324,10 +324,7 @@ QString decodeText(const QByteArray &data, QByteArray *encoding)
     const QByteArray enc = detectEncoding(data);
     if (encoding)
         *encoding = enc;
-    QTextCodec *codec = QTextCodec::codecForName(enc);
-    if (!codec)
-        codec = QTextCodec::codecForName("ISO-8859-1");
-    return codec->toUnicode(data);
+    return PaneroQt::decode(data, enc);
 }
 
 TextResult loadText(const QString &path, qint64 limit)
