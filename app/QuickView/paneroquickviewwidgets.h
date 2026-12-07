@@ -86,6 +86,8 @@ protected:
 
 private:
     void openLink(const QUrl &url);
+    /// a small labelled box in place of a picture that is not shown
+    QImage placeholder(const QString &text) const;
     QString m_baseDir;
 };
 

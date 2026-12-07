@@ -309,21 +309,48 @@ QVariant QuickMarkdownView::loadResource(int type, const QUrl &name)
     if (type != QTextDocument::ImageResource)
         return QVariant();
     const QString path = PaneroQuickViewData::markdownImagePath(m_baseDir, name);
-    if (path.isEmpty() || PaneroSlowPaths::isSlowPath(path))
-        return QVariant();
+    // a picture that is not shown leaves a label instead of Qt's broken-image icon
+    if (path.isEmpty())
+        return placeholder(i18nc("@info a picture in a Markdown file", "Picture from the web, not loaded: %1", name.host().isEmpty() ? name.toString() : name.host()));
+    if (PaneroSlowPaths::isSlowPath(path))
+        return placeholder(i18nc("@info a picture in a Markdown file", "Picture on a cloud or network drive, not loaded: %1", QFileInfo(path).fileName()));
     const QFileInfo info(path);
-    if (!info.isFile() || info.size() > 40 * 1024 * 1024)
-        return QVariant();
+    if (!info.isFile())
+        return placeholder(i18nc("@info a picture in a Markdown file", "Picture not found: %1", info.fileName()));
+    if (info.size() > 40 * 1024 * 1024)
+        return placeholder(i18nc("@info a picture in a Markdown file", "Picture too large to show here: %1", info.fileName()));
     QImageReader reader(path);
     reader.setAutoTransform(true);
-    // a photo in a README is shown at most as wide as the page usually is
     // a picture is never wider than the pane
     const QSize size = reader.size();
     const int widest = qBound(64, viewport()->width() - 2 * int(document()->documentMargin()) - 4, 1200);
     if (size.width() > widest)
         reader.setScaledSize(QSize(widest, qMax(1, size.height() * widest / size.width())));
     const QImage image = reader.read();
-    return image.isNull() ? QVariant() : QVariant(image);
+    if (image.isNull())
+        return placeholder(i18nc("@info a picture in a Markdown file", "Picture cannot be read: %1", info.fileName()));
+    return image;
+}
+
+QImage QuickMarkdownView::placeholder(const QString &text) const
+{
+    const QFontMetrics metrics(font());
+    const qreal ratio = devicePixelRatioF();
+    const int widest = qMax(120, viewport()->width() - 2 * int(document()->documentMargin()) - 4);
+    const QString shown = metrics.elidedText(text, Qt::ElideMiddle, widest - 24);
+    const QSize size(qMin(widest, metrics.horizontalAdvance(shown) + 24), metrics.height() + 12);
+    QImage image(size * ratio, QImage::Format_ARGB32_Premultiplied);
+    image.setDevicePixelRatio(ratio);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(palette().color(QPalette::Mid), 1));
+    painter.setBrush(palette().color(QPalette::AlternateBase));
+    painter.drawRoundedRect(QRectF(0.5, 0.5, size.width() - 1, size.height() - 1), 5, 5);
+    painter.setFont(font());
+    painter.setPen(palette().color(QPalette::Disabled, QPalette::Text));
+    painter.drawText(QRect(QPoint(0, 0), size), Qt::AlignCenter, shown);
+    return image;
 }
 
 void QuickMarkdownView::openLink(const QUrl &url)
