@@ -365,7 +365,16 @@ void PanelTabBar::mouseDoubleClickEvent(QMouseEvent* e)
 
 void PanelTabBar::mouseReleaseEvent(QMouseEvent* e)
 {
+    // Since Qt 6.11 QTabBar emits tabCloseRequested() when a tab is
+    // middle-clicked and tabsClosable is true. Middle-click is already handled
+    // in mousePressEvent(), so block signals here to avoid closing two tabs.
+    // No effect on Qt 5; kept for the Qt 6 port (D-056).
+    const bool blockSignalsForMiddleClick = e->button() == Qt::MiddleButton && !signalsBlocked();
+    if (blockSignalsForMiddleClick)
+        blockSignals(true);
     QTabBar::mouseReleaseEvent(e);
+    if (blockSignalsForMiddleClick)
+        blockSignals(false);
     if(_draggingTab)
         emit draggingTabFinished(e);
     _draggingTab = false;
