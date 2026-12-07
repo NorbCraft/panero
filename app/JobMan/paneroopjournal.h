@@ -71,6 +71,9 @@ public:
     /// What checkAtStart() found and the user has not dealt with yet.
     QList<PaneroJournalEntry> pending() const { return m_pending; }
     QList<QStringList> pendingPartialFiles() const { return m_pendingPartial; }
+    /// The user has dealt with an interrupted operation: it ends in the journal and
+    /// leaves pending().
+    void resolve(const QString &id);
 
     /// What @p entry left behind: ".part" files of the copied items (local folders
     /// only, at most @p limit entries looked at) and the packer's work folders.
@@ -80,6 +83,8 @@ public:
 
 Q_SIGNALS:
     void interruptedFound();
+    /// pending() changed (found at start, or resolved).
+    void pendingChanged();
 
 private:
     void append(const QByteArray &line);

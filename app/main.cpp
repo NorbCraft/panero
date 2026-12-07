@@ -50,6 +50,8 @@
 #include "krslots.h"
 #include "krusader.h"
 #include "JobMan/paneroopjournal.h"
+#include "JobMan/panerointerrupted.h"
+#include "ImageViewer/paneroviewerchrome.h"
 #include "Dialogs/paneropopup.h"
 #include "Panel/panerotheme.h"
 #include "JobMan/paneroactivitywindow.h"
@@ -665,6 +667,17 @@ int main(int argc, char *argv[])
 
     // Panero (25A, D-057 C1): operations a crash or a forced stop interrupted; the
     // journal's last lines reach the disk before Panero ends
+    // (a notice over the panels with Show; it stays in the Activity until decided)
+    QObject::connect(PaneroOperationJournal::self(), &PaneroOperationJournal::interruptedFound, krusader, [krusader]() {
+        const QString text = PaneroInterrupted::notice();
+        if (text.isEmpty() || !krusader->centralWidget())
+            return;
+        auto *notice = new PaneroViewerNotice(krusader->centralWidget(), krusader);
+        notice->setObjectName(QStringLiteral("paneroInterruptedNotice"));
+        notice->showMessage(text, i18n("Show"), [krusader]() { PaneroInterrupted::resolve(krusader); });
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            fprintf(stderr, "ui: interrupted notice \"%s\"\n", qPrintable(text));
+    });
     PaneroOperationJournal::self()->checkAtStart();
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, []() { PaneroOperationJournal::self()->flush(); });
 

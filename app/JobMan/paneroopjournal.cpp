@@ -191,9 +191,23 @@ void PaneroOperationJournal::checkAtStart()
                     fprintf(stderr, "ui: journal checked interrupted=%d\n", int(open.size()));
                 }
                 Q_EMIT interruptedFound();
+                Q_EMIT pendingChanged();
             },
             Qt::QueuedConnection);
     });
+}
+
+void PaneroOperationJournal::resolve(const QString &id)
+{
+    for (int i = 0; i < m_pending.size(); ++i) {
+        if (m_pending.at(i).id == id) {
+            m_pending.removeAt(i);
+            m_pendingPartial.removeAt(i);
+            end(id, QStringLiteral("resolved"));
+            Q_EMIT pendingChanged();
+            return;
+        }
+    }
 }
 
 void PaneroOperationJournal::compactNow(const QList<PaneroJournalEntry> &keep)

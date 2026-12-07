@@ -84,16 +84,51 @@ check "journal has the copy's beginning" grep -q '"type":"copy"' "$JOURNAL"
 kill -KILL "$PPID_PANERO"; wait "$APID" 2>/dev/null
 sleep 1
 
-# 3. the next start finds it
-start_panero
+# a partial file of the copy, as a crash in the middle of a bigger file leaves it
+printf 'part' > "$OPS/R/many/f99999.dat.part"
+
+# 3. the next start finds it, says so, and the Activity offers it (opened by itself)
+PANERO_DEV_ACTIVITY=4000 start_panero
+sleep 2.5
 check "next start: the interrupted copy is found" grep -Eq "ui: interrupted copy to $OPS/R/? partial=[0-9]+" "$DEVHOME/run2.log"
 check "next start: only that one" grep -q 'ui: journal checked interrupted=1' "$DEVHOME/run2.log"
 grep -h "ui: interrupted" "$DEVHOME/run2.log" | sed "s|$OPS|<ops>|" | tee -a "$LOG"
 check "journal compacted to the open entry" test "$(wc -l < "$JOURNAL")" -eq 1
 check "journal readable only by the user" test "$(stat -c %a "$JOURNAL")" = 600
+check "next start: the notice says so" grep -q "ui: interrupted notice \"A copy to R was interrupted\"" "$DEVHOME/run2.log"
+
+# 4. Show in the Activity, then Continue: the partial file goes, the rest is copied
+SH=$(grep -o 'ui: activity flyout interrupted-show at [0-9]*,[0-9]*' "$DEVHOME/run2.log" | tail -1 | sed 's/.* at //')
+check "the Activity offers the interrupted copy" test -n "$SH"
+if [ -n "$SH" ]; then
+  xdotool mousemove "${SH%,*}" "${SH#*,}" click 1; sleep 2
+  shot interrupted-question
+  check "the question is Panero's pop-up with Continue" grep -Eq 'ui: popup tone=warning heading="A copy to R was interrupted.*Continue\*' "$DEVHOME/run2.log"
+  "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3; k Return
+  sleep 6; shot after-continue
+  # wait while the copy makes progress (it may take minutes)
+  LAST=-1; STILL=0
+  while :; do
+    NOW=$(ls "$OPS/R/many" | grep -c '\.dat$')
+    [ "$NOW" -ge "${PANERO_CRASH_TEST_FILES:-40000}" ] && break
+    if [ "$NOW" -eq "$LAST" ]; then STILL=$((STILL+1)); [ "$STILL" -ge 20 ] && break; else STILL=0; fi
+    LAST=$NOW; sleep 1
+  done
+  echo "copied after Continue: $(ls "$OPS/R/many" | grep -c '\.dat$') of ${PANERO_CRASH_TEST_FILES:-40000}" | tee -a "$LOG"
+  check "Continue removed the partial file" test ! -e "$OPS/R/many/f99999.dat.part"
+  check "Continue copied the rest" test "$(ls "$OPS/R/many" | grep -c '\.dat$')" -ge "${PANERO_CRASH_TEST_FILES:-40000}"
+  check "the interrupted copy is resolved" grep -q 'ui: interrupted copy resolved' "$DEVHOME/run2.log"
+fi
+sleep 2
+stop_panero
+
+# 5. the start after that: nothing pending
+start_panero
+check "third start: nothing interrupted" grep -q 'ui: journal checked interrupted=0' "$DEVHOME/run3.log"
 stop_panero
 
 kill "$XPID" 2>/dev/null
+mkdir -p "$ROOT/build/crash-logs"; cp "$DEVHOME"/run*.log "$ROOT/build/crash-logs/" 2>/dev/null
 rm -rf "$OPS" "$XDG_RUNTIME_DIR" "$DEVHOME"
 echo "RESULT: $PASS passed, $FAIL failed (log $LOG)"
 [ "$FAIL" -eq 0 ]

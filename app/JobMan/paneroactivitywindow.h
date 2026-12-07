@@ -14,6 +14,7 @@
 #include <QPointer>
 
 class QAction;
+class QBoxLayout;
 class QButtonGroup;
 class QHBoxLayout;
 class QLabel;
@@ -62,6 +63,7 @@ protected:
 private:
     PaneroActivityView(Design design, QWidget *parent);
     void buildFlyout();
+    void buildInterrupted(QBoxLayout *outer);
     bool fileJobsRunning() const;
     void scheduleCloseWhenDone();
     void buildWindow();
@@ -90,6 +92,8 @@ private:
     QLabel *m_statusIcon = nullptr;
     QLabel *m_statusTitle = nullptr;
     QLabel *m_statusDetail = nullptr;
+    QFrame *m_interrupted = nullptr;
+    QLabel *m_interruptedText = nullptr;
     QPushButton *m_openFolder = nullptr;
     QLabel *m_runningTitle = nullptr;
     QVBoxLayout *m_running = nullptr;

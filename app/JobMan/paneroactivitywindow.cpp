@@ -5,6 +5,9 @@
 */
 
 #include "paneroactivitywindow.h"
+#include "panerointerrupted.h"
+#include "paneroopjournal.h"
+#include "../Dialogs/paneropopup.h"
 
 #include "../icon.h"
 #include "../panerowording.h"
@@ -497,6 +500,10 @@ void PaneroActivityView::showFlyout(QWidget *anchor, bool forNewJob)
             fprintf(stderr, "ui: activity flyout open-window at %d,%d\n", at.x(), at.y());
         }
         fprintf(stderr, "ui: activity flyout at %d,%d size %dx%d\n", view->x(), view->y(), view->width(), view->height());
+        if (auto *show = view->findChild<QPushButton *>(QStringLiteral("paneroActivityInterruptedShow")); show && show->isVisibleTo(view)) {
+            const QPoint at = show->mapToGlobal(show->rect().center());
+            fprintf(stderr, "ui: activity flyout interrupted-show at %d,%d\n", at.x(), at.y());
+        }
     }
     // mockups: PANERO_DEV_ACTIVITY_GRAB=/path.png saves the view itself (Xvfb has no frames)
     const QString grab = qEnvironmentVariable("PANERO_DEV_ACTIVITY_GRAB");
@@ -645,6 +652,7 @@ void PaneroActivityView::buildFlyout()
     m_tabsRow->setSpacing(4);
     m_tabs = new QButtonGroup(this);
     outer->addLayout(m_tabsRow);
+    buildInterrupted(outer);
 
     // the status of the tab
     auto *card = new QFrame(this);
@@ -717,6 +725,45 @@ void PaneroActivityView::buildFlyout()
     outer->addLayout(footer);
 }
 
+void PaneroActivityView::buildInterrupted(QBoxLayout *outer)
+{
+    // operations a crash or a forced stop interrupted (25A, D-057 C1): until the user
+    // has decided about them, here as well as in the notice at start
+    m_interrupted = new QFrame(this);
+    m_interrupted->setObjectName(QStringLiteral("paneroActivityInterrupted"));
+    m_interrupted->setStyleSheet(QStringLiteral("QFrame#paneroActivityInterrupted { border: 1px solid %1; border-radius: 8px; }")
+                                     .arg(PaneroPopup::toneColor(PaneroPopup::Warning).name()));
+    auto *row = new QHBoxLayout(m_interrupted);
+    row->setContentsMargins(10, 6, 8, 6);
+    row->setSpacing(10);
+    auto *icon = new QLabel(m_interrupted);
+    icon->setPixmap(PaneroPopup::badge(Icon(QStringLiteral("dialog-warning")), PaneroPopup::toneColor(PaneroPopup::Warning),
+                                       devicePixelRatioF(), 28));
+    row->addWidget(icon);
+    m_interruptedText = new QLabel(m_interrupted);
+    m_interruptedText->setWordWrap(true);
+    row->addWidget(m_interruptedText, 1);
+    auto *show = new QPushButton(i18n("Show"), m_interrupted);
+    show->setObjectName(QStringLiteral("paneroActivityInterruptedShow"));
+    row->addWidget(show);
+    connect(show, &QPushButton::clicked, this, [this]() {
+        QWidget *owner = parentWidget() ? parentWidget()->window() : nullptr;
+        if (m_design == Flyout)
+            close();
+        PaneroInterrupted::resolve(owner);
+    });
+    outer->addWidget(m_interrupted);
+    auto update = [this]() {
+        const QString text = PaneroInterrupted::notice();
+        m_interruptedText->setText(text);
+        m_interrupted->setVisible(!text.isEmpty());
+        if (isVisible())
+            adjustSize();
+    };
+    connect(PaneroOperationJournal::self(), &PaneroOperationJournal::pendingChanged, this, update);
+    update();
+}
+
 void PaneroActivityView::buildWindow()
 {
     resize(980, 640);
@@ -742,6 +789,7 @@ void PaneroActivityView::buildWindow()
     auto *right = new QVBoxLayout;
     right->setSpacing(8);
     outer->addLayout(right, 1);
+    buildInterrupted(right);
 
     auto *card = new QFrame(this);
     card->setObjectName(QStringLiteral("paneroActivityCard"));
