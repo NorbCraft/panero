@@ -1330,3 +1330,53 @@ build) are in `dev/archive/LOG-history.md`.
   > the image viewer. Work through the checklist on your own; stop only
   > for the listed stop conditions. Finish with test build 0.6.0~dev.1
   > and an owner test page. Do not publish a release.
+
+## 2026-12-07 — Phase 25A started (branch `feature/p25a-base`)
+
+The owner asked to start implementing right away in the same session.
+Branch `feature/p25a-base` from `feature/print-photos` (42b7a4264); the
+image viewer is not touched.
+
+- **Upstream fixes** re-checked against `upstream/master` 3b4029cb8.
+  Phase 1b (`dev/BACKPORTS.md`) had covered nearly all of them; a plain
+  cherry-pick of the 38 fixes since 2.9.0 duplicated two of those
+  backports and brought in three the table deliberately skips or leaves
+  for the owner, so that attempt was dropped. Four were new:
+  - taken: sort comparator strict weak ordering (b0c17fb41), gz names
+    with spaces in krarc (89ad1c824, verified with kioclient5: "my
+    notes.txt.gz" listed "my" before), middle-click closes two tabs
+    (4b7f16ca6, Qt ≥ 6.11 only, taken for the Qt 6 port);
+  - skipped: 14efc615b (re-adds a line Panero still has), 257c71c1b
+    (refactoring).
+  Five behaviour changes in the table's "Owner decision" part are still
+  open; they go on the 0.6.0~dev.1 test page.
+- **Activity flyout stayed open** (owner's bug): the pointer passing over
+  it switched the automatic closing off for good; the close timer gave up
+  when the pointer was over it; cloud transfers counted like file jobs.
+  Now only a click, key or wheel keeps it; the pointer postpones; only
+  file jobs count. `gui-jobs-test.sh` got a hover case that fails on the
+  old code (27/27 pass now).
+- **Cancelled ZIP left its partial file** (owner's bug): packing now
+  writes into a hidden `.panero-pack-XXXXXX` folder next to the archive
+  and moves the complete archive (or all volumes) into place; cancel or
+  failure removes the folder (also Info-ZIP's own `zi*` temp file). An
+  existing archive the packer adds to is copied there first and stays
+  untouched until the end. New `paneropacktest` (3 cases fail on the old
+  code).
+- **Cancelled copy:** checked that KIO (KF5) already removes the `.part`
+  file when a copy job is killed (killed at 60 and 120 ms of a 150 ms
+  copy to tmpfs: nothing left). No change needed.
+- **Operations journal** (`app/JobMan/paneroopjournal.*`): begin/end
+  lines for copy, move, delete, pack and unpack in
+  `~/.local/state/panero/operations.jsonl` (background thread, fsync,
+  0600, no passwords); `checkAtStart()` finds operations that never
+  ended and their partial files (`.part` files written after the start,
+  the packer's work folder). New `paneroopjournaltest` and
+  `dev/scripts/gui-crash-test.sh` (Panero killed by PID during a
+  40000-file copy; the next start finds it; 8/8).
+- ctest 25/25.
+
+Next in 25A: the question for interrupted operations (Continue, Remove
+Partial Files, Keep) needs the `PaneroPopup` family, so FM-11 (inventory,
+then the family) comes next; then port-ready flags, plugins and the tool
+service, Markdown in Quick View, test tools, test build 0.6.0~dev.1.

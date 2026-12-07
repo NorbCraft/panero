@@ -148,14 +148,18 @@ new is visible. The viewer is not refactored here.
       behaviour changes still wait for the owner there ("Owner
       decision"); they go on the 0.6.0~dev.1 test page.
 - [ ] Crash safety (§6, D-057 C1):
-  - the operations journal for copy, move, pack, unpack and delete;
-  - the "interrupted" notice at start (Continue, Remove Partial Files,
-    Keep);
-  - cancelling removes `.part` files and partial archives (the owner's
-    bug);
-  - a test that kills Panero during a copy and checks the next start.
-- [ ] The owner's bug: the Activity flyout stays open after a finished
-      copy. Reproduce it, fix it, and add a window test.
+  - [x] the operations journal for copy, move, pack, unpack and delete
+        (`app/JobMan/paneroopjournal.*`, `paneroopjournaltest`);
+  - [ ] the "interrupted" notice at start (Continue, Remove Partial Files,
+    Keep). The detection is done (`checkAtStart()`, `pending()`); the
+    notice and question wait for the `PaneroPopup` family below;
+  - [x] cancelling removes `.part` files (KIO already does, verified) and
+    partial archives (the owner's bug, `paneropacktest`);
+  - [x] a test that kills Panero during a copy and checks the next start
+    (`dev/scripts/gui-crash-test.sh`).
+- [x] The owner's bug: the Activity flyout stays open after a finished
+      copy. Reproduce it, fix it, and add a window test. Done 2026-12-07
+      (hover case in `gui-jobs-test.sh`).
 - [ ] Port-ready code (`dev/ARCHITECTURE.md` section 7, rules 1–2):
   - build Panero's own targets with
     `QT_DISABLE_DEPRECATED_BEFORE=0x050F00`;
