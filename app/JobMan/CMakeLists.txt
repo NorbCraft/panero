@@ -4,12 +4,14 @@ set(JobMan_SRCS
     panerojobwindow.cpp
     paneroactivity.cpp
     paneroactivitywindow.cpp
+    paneroopjournal.cpp
     panerorecyclebin.cpp
     paneroundo.cpp)
 
 add_library(JobMan STATIC ${JobMan_SRCS})
 
 target_link_libraries(JobMan
+    Qt5::Concurrent
     KF5::ConfigCore
     KF5::CoreAddons
     KF5::I18n

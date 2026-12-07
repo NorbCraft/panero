@@ -5,6 +5,7 @@
 */
 
 #include "jobman.h"
+#include "paneroopjournal.h"
 
 // QtCore
 #include <QDebug>
@@ -280,9 +281,65 @@ void JobMan::slotUpdateMessageBox()
 
 // #### private
 
+namespace
+{
+/// The journal's name for a job type; empty: not journaled (Trash, links and tests
+/// leave nothing partial behind).
+QString journalType(KrJob::Type type)
+{
+    switch (type) {
+    case KrJob::Copy:
+        return QStringLiteral("copy");
+    case KrJob::Move:
+        return QStringLiteral("move");
+    case KrJob::Delete:
+        return QStringLiteral("delete");
+    case KrJob::Pack:
+        return QStringLiteral("pack");
+    case KrJob::Unpack:
+        return QStringLiteral("unpack");
+    default:
+        return QString();
+    }
+}
+
+/// Panero (25A, D-057 C1): the operations journal sees the job when it really starts
+/// (not while it waits in the queue) and when it ends.
+void journal(KrJob *job, KJob *startedJob)
+{
+    const QString type = journalType(job->type());
+    if (type.isEmpty())
+        return;
+    auto begin = [job, type](KJob *kjob) {
+        if (!kjob || job->property("paneroJournalId").isValid())
+            return;
+        const QString id = PaneroOperationJournal::self()->begin(type, job->sources(), job->destination());
+        job->setProperty("paneroJournalId", id);
+        QObject::connect(kjob, &KJob::result, job, [job, id](KJob *done) {
+            const QString result = done->error() == KJob::KilledJobError ? QStringLiteral("canceled")
+                : done->error()                                         ? QStringLiteral("failed")
+                                                                        : QStringLiteral("done");
+            PaneroOperationJournal::self()->end(id, result);
+            job->setProperty("paneroJournalId", QString());
+        });
+    };
+    if (startedJob)
+        begin(startedJob);
+    else
+        QObject::connect(job, &KrJob::started, job, [begin](KIO::Job *kjob) { begin(kjob); });
+    // a job that goes away without a result (it should not) still gets its end
+    QObject::connect(job, &KrJob::terminated, job, [job]() {
+        const QString id = job->property("paneroJournalId").toString();
+        if (!id.isEmpty())
+            PaneroOperationJournal::self()->end(id, QStringLiteral("ended"));
+        job->setProperty("paneroJournalId", QString());
+    });
+}
+} // namespace
+
 void JobMan::managePrivate(KrJob *job, KJob *kJob)
 {
-    Q_UNUSED(kJob)
+    journal(job, kJob);
     // Panero (D-048): the Activity shows it while it runs and keeps it in the history
     PaneroActivity::self()->trackJob(job, [this](KrJob *krJob) { showJobWindow(krJob); });
 

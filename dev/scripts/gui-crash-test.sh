@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Crash safety (Phase 25A, D-057 C1): Panero is killed (SIGKILL, by its own PID) while
+# it copies many files; the next start finds the interrupted copy in the operations
+# journal. Also checks that a copy that ends normally leaves no open entry.
+# Runs the staged build under Xvfb with an isolated profile on disposable files.
+#
+#   dev/scripts/gui-crash-test.sh     (after dev/scripts/run-dev.sh has staged a build)
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+OPS="$(mktemp -d /tmp/panero-crash-ops-XXXXXX)"
+DEVHOME="$(mktemp -d /tmp/panero-crash-home-XXXXXX)"
+LOG="$ROOT/build/crash-test.log"
+SHOTS="$ROOT/build/crash-shots"; rm -rf "$SHOTS"; mkdir -p "$SHOTS"
+PANERO_DEV_HOME="$DEVHOME" "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
+mkdir -p "$OPS/L/many" "$OPS/R"
+printf 'small\n' > "$OPS/L/small.txt"
+python3 -I -c "
+import os, sys
+d = sys.argv[1]
+for i in range(int(sys.argv[2])):
+    with open(os.path.join(d, 'f%05d.dat' % i), 'wb') as f:
+        f.write(os.urandom(2048))
+" "$OPS/L/many" "${PANERO_CRASH_TEST_FILES:-40000}"
+: > "$LOG"
+PASS=0; FAIL=0
+check() { # name, command...
+  local name="$1"; shift
+  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
+  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi
+}
+
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
+LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
+export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
+       XDG_STATE_HOME="$DEVHOME/state" \
+       XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-crash-XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_JOB_WINDOW_DELAY=0 \
+       PANERO_UI_TRACE=1
+JOURNAL="$XDG_STATE_HOME/panero/operations.jsonl"
+mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
+DISP=":$((80 + RANDOM % 9))"
+Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
+sleep 1; export DISPLAY="$DISP"
+
+RUN=0
+start_panero() { # -> APID (dbus-run-session), PPID_PANERO (Panero itself)
+  RUN=$((RUN+1))
+  dbus-run-session -- "$STAGE/usr/bin/panero" --left="$OPS/L" --right="$OPS/R" >"$DEVHOME/run$RUN.log" 2>&1 & APID=$!
+  PPID_PANERO=""
+  for i in $(seq 1 40); do PPID_PANERO=$(pgrep -P "$APID" -x panero | head -1); [ -n "$PPID_PANERO" ] && break; sleep 0.25; done
+  for i in $(seq 1 40); do grep -q 'ui: journal checked' "$DEVHOME/run$RUN.log" && break; sleep 0.25; done
+  sleep 2
+}
+stop_panero() { [ -n "$PPID_PANERO" ] && kill "$PPID_PANERO" 2>/dev/null; wait "$APID" 2>/dev/null; }
+k() { xdotool key "$@"; sleep 0.6; }
+shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
+
+# 1. a short copy that ends normally: nothing open afterwards
+start_panero
+check "first start: no interrupted operation" grep -q 'ui: journal checked interrupted=0' "$DEVHOME/run1.log"
+eval $("$ROOT/dev/scripts/xwin.sh")
+xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
+k Home; k Down; k Down      # .. | many | small.txt
+k F5; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3; k Return
+for i in $(seq 1 20); do [ -f "$OPS/R/small.txt" ] && break; sleep 0.5; done
+check "short copy done" test -f "$OPS/R/small.txt"
+sleep 1
+
+# 2. a long copy, then Panero is killed while it runs. First the flyout of the short
+# copy closes (the pointer away from it), then the panel gets the keys again.
+xdotool mousemove $((X+300)) $((Y+600))
+for i in $(seq 1 20); do grep -q 'ui: activity flyout closed (done)' "$DEVHOME/run1.log" && break; sleep 0.5; done
+xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
+k Home; k Down              # many
+shot before-long-f5
+k F5; sleep 1.5; shot long-f5-dialog; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3; k Return
+for i in $(seq 1 60); do [ "$(ls "$OPS/R/many" 2>/dev/null | wc -l)" -ge 200 ] && break; sleep 0.25; done
+shot long-copy
+COPIED=$(ls "$OPS/R/many" 2>/dev/null | wc -l)
+check "long copy running when Panero is killed ($COPIED files)" test "$COPIED" -ge 1 -a "$COPIED" -lt "${PANERO_CRASH_TEST_FILES:-40000}"
+check "journal has the copy's beginning" grep -q '"type":"copy"' "$JOURNAL"
+kill -KILL "$PPID_PANERO"; wait "$APID" 2>/dev/null
+sleep 1
+
+# 3. the next start finds it
+start_panero
+check "next start: the interrupted copy is found" grep -Eq "ui: interrupted copy to $OPS/R/? partial=[0-9]+" "$DEVHOME/run2.log"
+check "next start: only that one" grep -q 'ui: journal checked interrupted=1' "$DEVHOME/run2.log"
+grep -h "ui: interrupted" "$DEVHOME/run2.log" | sed "s|$OPS|<ops>|" | tee -a "$LOG"
+check "journal compacted to the open entry" test "$(wc -l < "$JOURNAL")" -eq 1
+check "journal readable only by the user" test "$(stat -c %a "$JOURNAL")" = 600
+stop_panero
+
+kill "$XPID" 2>/dev/null
+rm -rf "$OPS" "$XDG_RUNTIME_DIR" "$DEVHOME"
+echo "RESULT: $PASS passed, $FAIL failed (log $LOG)"
+[ "$FAIL" -eq 0 ]

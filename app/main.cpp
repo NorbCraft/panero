@@ -49,6 +49,7 @@
 #include "krservices.h"
 #include "krslots.h"
 #include "krusader.h"
+#include "JobMan/paneroopjournal.h"
 #include "JobMan/paneroactivitywindow.h"
 #include "icon.h"
 #include "krglobal.h"
@@ -656,6 +657,11 @@ int main(int argc, char *argv[])
 
     // Panero: result of a settings import; What's New once after an update (D-024)
     PaneroHelp::afterStart(krusader, newProfile);
+
+    // Panero (25A, D-057 C1): operations a crash or a forced stop interrupted; the
+    // journal's last lines reach the disk before Panero ends
+    PaneroOperationJournal::self()->checkAtStart();
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, []() { PaneroOperationJournal::self()->flush(); });
 
     if (haveDBus) {
         if (!dbus.interface()->isServiceRegistered(QStringLiteral(PANERO_APP_ID)) && !dbus.registerService(QStringLiteral(PANERO_APP_ID)))
