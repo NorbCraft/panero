@@ -1380,3 +1380,36 @@ Next in 25A: the question for interrupted operations (Continue, Remove
 Partial Files, Keep) needs the `PaneroPopup` family, so FM-11 (inventory,
 then the family) comes next; then port-ready flags, plugins and the tool
 service, Markdown in Quick View, test tools, test build 0.6.0~dev.1.
+
+## 2026-12-07 — Phase 25A: pop-ups (FM-11) and interrupted operations
+
+- **PaneroPopup / PaneroMessage** (`app/Dialogs/paneropopup.*`,
+  `paneromessage.*`, library `PaneroPopups`): the delete question's
+  design for every question and message. Non-modal and movable; blocks
+  input to Panero's other windows itself; a pop-up asked while another
+  waits or while a classic modal dialog is open sits on top of it.
+  `PaneroMessage` has KMessageBox's calls with the same answers and
+  "Do not ask again" store, and splits a message into a bold heading and
+  the text. All 276 KMessageBox calls in `app/` (57 files, the viewer
+  excluded) were switched mechanically; the delete question is rebuilt
+  on PaneroPopup. The accent comes from the theme through
+  `PaneroPopup::setAccentProvider()` in `main()`.
+- **Interrupted operations**: a notice at start ("A copy to R was
+  interrupted · Show") and the same line in the Activity until decided;
+  Show asks per operation. Copy/move: Continue (removes the partial
+  files in the background, then copies what is missing into the existing
+  folders, skipping files already there), Remove Partial Files, Keep as
+  It Is. Packing: Remove Partial Files, Keep. Delete/unpack: Keep only.
+  **Agent decision:** no Continue for deleting (it would delete without
+  its own question) and unpacking (what was extracted is not known).
+- KIO detail: `CopyJob::setAutoSkip()` also skips existing folders as a
+  whole; Panero answers only the file conflicts through its own
+  `KIO::AskUserActionInterface` placed in front of KIO's handler
+  (KF5 ≥ 5.78 asks that, not the JobUiDelegateExtension).
+- Tests: `paneropopuptest` (14), `gui-crash-test.sh` 15/15,
+  `gui-jobs-test.sh` 27/27, `gui-panel-test.sh` 73/73, ctest 26/26.
+
+Next: FM-11 inventory of the remaining dialogs with screenshots, then
+a design build page for the owner; meanwhile the parts that need no
+design OK: port-ready flags, plugins and the tool service, Markdown in
+Quick View, test tools.

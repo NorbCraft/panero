@@ -150,9 +150,9 @@ new is visible. The viewer is not refactored here.
 - [ ] Crash safety (§6, D-057 C1):
   - [x] the operations journal for copy, move, pack, unpack and delete
         (`app/JobMan/paneroopjournal.*`, `paneroopjournaltest`);
-  - [ ] the "interrupted" notice at start (Continue, Remove Partial Files,
-    Keep). The detection is done (`checkAtStart()`, `pending()`); the
-    notice and question wait for the `PaneroPopup` family below;
+  - [x] the "interrupted" notice at start (Continue, Remove Partial
+    Files, Keep), also in the Activity until decided
+    (`app/JobMan/panerointerrupted.*`, `gui-crash-test.sh` 15/15);
   - [x] cancelling removes `.part` files (KIO already does, verified) and
     partial archives (the owner's bug, `paneropacktest`);
   - [x] a test that kills Panero during a copy and checks the next start
@@ -168,6 +168,19 @@ new is visible. The viewer is not refactored here.
 - [ ] Panero's pop-ups for Krusader's remaining questions (§5.6 FM-11,
       D-057 FM11): first an inventory with screenshots, then the
       `PaneroPopup` family, which 25B also uses.
+  - [x] `PaneroPopup` (the delete question's design, its own library
+        `PaneroPopups`) and `PaneroMessage` (KMessageBox's calls, same
+        answers and "Do not ask again" store); all 276 KMessageBox calls
+        in `app/` (not the viewer) use it; the delete question is built
+        on it (`paneropopuptest`, `gui-panel-test.sh` 73/73).
+  - [ ] the inventory of the other dialogs with screenshots: KIO's
+        "file exists" dialog (seen in `gui-crash-test.sh`), New Folder,
+        New File, Pack, Unpack, Properties, Change Attributes, Split,
+        Combine, and Krusader's other QDialogs; then a design build page
+        for the owner (no round 2 mockup exists for these, so the design
+        checkpoint applies) before converting them. KIO's "file exists"
+        question can be replaced through an `AskUserActionInterface` in
+        front of KIO's (the way `panerointerrupted.cpp` answers it).
 - [ ] Tools as plugins and the tool service (`dev/ARCHITECTURE.md`
       section 7):
   - loading on first use, tested with a small dev-only test plugin;
