@@ -25,8 +25,9 @@ released from `main` (tag `v0.4.0`). Print Photos (Phase 23) waits for the
 owner's print measurements before its merge. A planning round for the
 product direction (Phase 24) is open. Round 1 was answered as D-055 (a
 family of tools) and round 1b as D-056 (merge upstream Krusader, switch
-to Qt 6 when Zorin has KF6). Round 2 is next: specifications and mockups;
-see `dev/PLAN.md` and `dev/DIRECTION-2026-12.md`. Writing and design rules: `dev/STYLE.md`.
+to Qt 6 when Zorin has KF6). Round 2 (`dev/TOOLS-SPEC.md`, real-build
+mockups) waits for the owner's answers, which will be D-057; see
+`dev/PLAN.md`. Writing and design rules: `dev/STYLE.md`.
 Later work: `dev/IMPROVEMENTS.md`.
 Machine baseline and GitHub access:
 `dev/ENVIRONMENT.md`. Historical material (the original brief, completed

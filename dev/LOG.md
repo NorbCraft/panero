@@ -1259,3 +1259,40 @@ build) are in `dev/archive/LOG-history.md`.
   - `dev/IMPROVEMENTS.md`: PH-10 and FM-12 as ideas, and FM-7, PH-11 and
     a fresh start as rejected.
 - Next: round 2 (specifications, workflows, real-build mockups) → D-057.
+
+## 2026-12-07 — Round 2: specification, real-build mockups, decision page (Phase 24, planning)
+
+- `dev/TOOLS-SPEC.md`: the functional specification of the approved
+  direction. It covers the tool kit and the window anatomy; the polish of
+  the viewer (K-1–K-7, found in today's screenshots); Quick View, F3 and
+  Enter; Panero PDF (steps 1 and 2); Player and videos in Photos; photo
+  work (PH-2 … PH-9); file management (FM-1 … FM-11); crash safety
+  (operations journal); the first-start assistant; Markdown; and the
+  budgets.
+- Two facts checked on this machine shape the specification:
+  - GNOME's LocalSearch/Tracker is running and indexes the text of
+    documents, which gives the fast path for "search inside documents".
+  - Ctrl+F is already Krusader's in-panel search bar, which FM-2 grows
+    from.
+- Mockups were shot from the real build, not drawn:
+  - They live on the local branch `mockup/round2` (commit `fccd4032f`,
+    never merged), where `PANERO_R2_MOCKUP` turns the viewer into the PDF
+    layouts A/B, the Pages grid, the Player controls A/B and Trim, using
+    the real header, buttons, segmented control and floating panel.
+  - The sample PDF is fictional, made with LibreOffice in a throwaway
+    profile. Shots were taken under Xvfb with a throwaway home, in light
+    and dark.
+  - Today's viewer screenshots carry numbered markers for the polish
+    list.
+- During the shoot the desktop session crashed: the USB dock
+  disconnected at 09:08:14 and gnome-shell hit a mutter assertion
+  (`meta_window_get_work_area_for_logical_monitor`). This was not caused
+  by the mockup run (Xvfb, its own D-Bus); all 12 shots were already
+  done.
+- The round 2 page https://claude.ai/artifact/Hi4gvWN4sUf86hk3N8ynzB (db
+  doc `decisions/round2`; source `build/owner-page-round2/`) has 16
+  questions and the proposed phases 25–31.
+- After switching back to `feature/print-photos`, the build was rebuilt
+  and restaged; the staged binary has no mockup code.
+- Next: the owner answers → D-057, then the master plan in `dev/PLAN.md`
+  with the handoff and the starting prompt.

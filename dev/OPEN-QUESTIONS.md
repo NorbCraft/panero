@@ -9,6 +9,12 @@ bottom section.
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
 
+- **Round 2, the tools in detail (asked 2026-12-07):** K1, P1–P4, M1–M3,
+  PH1, PH2, F1, S1, FM8, FM11, C1, FS1 on
+  https://claude.ai/artifact/Hi4gvWN4sUf86hk3N8ynzB (db doc
+  `decisions/round2`); background in `dev/TOOLS-SPEC.md`. Answers become
+  D-057.
+
 ## Resolved (product direction, answered 2026-12-07)
 
 - Round 1 (https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP) → D-055;
