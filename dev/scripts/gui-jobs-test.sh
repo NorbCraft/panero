@@ -84,6 +84,22 @@ check "a short copy: the Activity flyout closes by itself" grep -q 'ui: activity
 main
 check "F5 copied both marked files" test -f "$OPS/R/one.txt" -a -f "$OPS/R/two.txt"
 shot after-f5
+# 1b. the owner's bug (25A): the pointer over the flyout kept it open for good. Now it
+# only waits while the pointer is there and closes once the pointer has left.
+CLOSED0=$(grep -c 'ui: activity flyout closed (done)' "$DEVHOME/jobs-run.log")
+AT0=$(grep -c 'ui: activity flyout at ' "$DEVHOME/jobs-run.log")
+k Home; for i in 1 2 3; do k Down; done   # del.txt
+dlg F5; k Return
+for i in $(seq 1 16); do [ "$(grep -c 'ui: activity flyout at ' "$DEVHOME/jobs-run.log")" -gt "$AT0" ] && break; sleep 0.25; done
+FG=$(grep -o 'ui: activity flyout at [0-9]*,[0-9]* size [0-9]*x[0-9]*' "$DEVHOME/jobs-run.log" | tail -1 | sed 's/.* at //')
+FX=${FG%%,*}; FR=${FG#*,}; FY=${FR%% *}; FS=${FG##* }; FW=${FS%x*}; FH=${FS#*x}
+xdotool mousemove $((FX + FW / 2)) $((FY + FH / 2)); sleep 3.5
+check "flyout waits while the pointer is over it" bash -c "grep -q 'ui: activity flyout waits (pointer over it)' '$DEVHOME/jobs-run.log' && [ \$(grep -c 'ui: activity flyout closed (done)' '$DEVHOME/jobs-run.log') -eq $CLOSED0 ]"
+xdotool mousemove $((X+300)) $((Y+500))
+for i in $(seq 1 16); do [ "$(grep -c 'ui: activity flyout closed (done)' "$DEVHOME/jobs-run.log")" -gt "$CLOSED0" ] && break; sleep 0.5; done
+check "flyout closes after the pointer has left" test "$(grep -c 'ui: activity flyout closed (done)' "$DEVHOME/jobs-run.log")" -gt "$CLOSED0"
+check "F5 copied del.txt" test -f "$OPS/R/del.txt"
+main
 k Home; for i in 1 2 3 4 5 6 7; do k Down; done   # three.txt
 k F8; sleep 2; main   # Panero: no question for the Trash (D-045 B15)
 check "marks cleared after F5 (F8 took only the cursor file)" test ! -e "$OPS/L/three.txt" -a -f "$OPS/L/one.txt" -a -f "$OPS/L/two.txt"

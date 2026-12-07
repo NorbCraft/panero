@@ -62,6 +62,8 @@ protected:
 private:
     PaneroActivityView(Design design, QWidget *parent);
     void buildFlyout();
+    bool fileJobsRunning() const;
+    void scheduleCloseWhenDone();
     void buildWindow();
     void refresh();
     void selectSource(const QString &id);
@@ -80,7 +82,6 @@ private:
     QString m_shownFilter;
     QString m_traced; ///< the last trace line (PANERO_UI_TRACE)
     bool m_closeWhenDone = false; ///< flyout opened for a new job, not used since
-    bool m_sawRunning = false;
     QTimer *m_closeTimer = nullptr;
 
     QHBoxLayout *m_tabsRow = nullptr;

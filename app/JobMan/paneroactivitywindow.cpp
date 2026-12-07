@@ -496,6 +496,7 @@ void PaneroActivityView::showFlyout(QWidget *anchor, bool forNewJob)
             const QPoint at = open->mapToGlobal(open->rect().center());
             fprintf(stderr, "ui: activity flyout open-window at %d,%d\n", at.x(), at.y());
         }
+        fprintf(stderr, "ui: activity flyout at %d,%d size %dx%d\n", view->x(), view->y(), view->width(), view->height());
     }
     // mockups: PANERO_DEV_ACTIVITY_GRAB=/path.png saves the view itself (Xvfb has no frames)
     const QString grab = qEnvironmentVariable("PANERO_DEV_ACTIVITY_GRAB");
@@ -859,9 +860,11 @@ void PaneroActivityView::keyPressEvent(QKeyEvent *event)
 
 bool PaneroActivityView::event(QEvent *event)
 {
-    // the flyout opened for a new job stays once it is used
+    // the flyout opened for a new job stays once it is used (a click, a key or the
+    // wheel); the pointer only passing over it does not count (25A, the owner's bug:
+    // it then stayed open for good), it only postpones the closing
     if (m_closeWhenDone
-        && (event->type() == QEvent::Enter || event->type() == QEvent::KeyPress || event->type() == QEvent::MouseButtonPress)) {
+        && (event->type() == QEvent::KeyPress || event->type() == QEvent::MouseButtonPress || event->type() == QEvent::Wheel)) {
         m_closeWhenDone = false;
         if (m_closeTimer)
             m_closeTimer->stop();
@@ -1104,35 +1107,58 @@ void PaneroActivityView::refresh()
     rebuildPlaces(sources);
     updateStatus(m_source.isEmpty() ? activity->overall() : activity->source(m_source));
     updateTransfers(activity->transfers());
-    if (m_closeWhenDone) {
-        // dev.4 (owner): a short copy is over before the flyout is read; it closes by
-        // itself a moment after everything is done (the history shows what happened)
-        if (!m_rows.isEmpty()) {
-            m_sawRunning = true;
-            if (m_closeTimer)
-                m_closeTimer->stop();
-        } else if (m_sawRunning) {
-            if (!m_closeTimer) {
-                m_closeTimer = new QTimer(this);
-                m_closeTimer->setSingleShot(true);
-                m_closeTimer->setInterval(2000);
-                connect(m_closeTimer, &QTimer::timeout, this, [this]() {
-                    if (!m_closeWhenDone || !m_rows.isEmpty() || underMouse())
-                        return;
-                    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-                        fprintf(stderr, "ui: activity flyout closed (done)\n");
-                    close();
-                });
-            }
-            if (!m_closeTimer->isActive())
-                m_closeTimer->start();
-        }
-    }
+    if (m_closeWhenDone)
+        scheduleCloseWhenDone();
     const QString filter = m_source + QLatin1Char('\n') + (m_search ? m_search->text().trimmed() : QString());
     if (m_shownRevision != activity->historyRevision() || m_shownFilter != filter)
         rebuildHistory();
     if (isVisible())
         trace();
+}
+
+bool PaneroActivityView::fileJobsRunning() const
+{
+    // only file operations count: a cloud drive that syncs all the time would
+    // otherwise keep the flyout open for good
+    for (auto it = m_rows.cbegin(); it != m_rows.cend(); ++it) {
+        if (it.key().startsWith(QLatin1String("job:")))
+            return true;
+    }
+    return false;
+}
+
+void PaneroActivityView::scheduleCloseWhenDone()
+{
+    // dev.4 (owner): a short copy is over before the flyout is read; it closes by
+    // itself a moment after the file operations are done (the history shows what
+    // happened). While the pointer is over it, the closing waits.
+    if (fileJobsRunning()) {
+        if (m_closeTimer)
+            m_closeTimer->stop();
+        return;
+    }
+    if (!m_closeTimer) {
+        m_closeTimer = new QTimer(this);
+        m_closeTimer->setSingleShot(true);
+        m_closeTimer->setInterval(2000);
+        connect(m_closeTimer, &QTimer::timeout, this, [this]() {
+            if (!m_closeWhenDone || fileJobsRunning())
+                return;
+            // the geometry, not underMouse(): a window that appears under a pointer
+            // that does not move gets no Enter event
+            if (rect().contains(mapFromGlobal(QCursor::pos()))) {
+                if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                    fprintf(stderr, "ui: activity flyout waits (pointer over it)\n");
+                m_closeTimer->start();
+                return;
+            }
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                fprintf(stderr, "ui: activity flyout closed (done)\n");
+            close();
+        });
+    }
+    if (!m_closeTimer->isActive())
+        m_closeTimer->start();
 }
 
 void PaneroActivityView::trace()
