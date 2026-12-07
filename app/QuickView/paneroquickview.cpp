@@ -34,6 +34,9 @@
 #include <QSpinBox>
 #include <QSlider>
 #include <QStackedWidget>
+#include <QButtonGroup>
+#include <QElapsedTimer>
+#include <QTextEdit>
 #include <QTextBlock>
 #include <QThreadPool>
 #include <QToolButton>
@@ -269,9 +272,44 @@ QWidget *PaneroQuickView::buildTextPage()
     auto *l = new QVBoxLayout(page);
     l->setContentsMargins(0, 0, 0, 0);
     l->setSpacing(0);
+    // Markdown: Formatted | Source (TOOLS-SPEC §8); shown only for Markdown files
+    m_markdownBar = new QWidget(page);
+    m_markdownBar->setObjectName(QStringLiteral("quickViewMarkdownBar"));
+    auto *ml = new QHBoxLayout(m_markdownBar);
+    ml->setContentsMargins(6, 4, 6, 4);
+    ml->setSpacing(0);
+    auto *modes = new QButtonGroup(m_markdownBar);
+    m_markdownFormatted = new QToolButton(m_markdownBar);
+    m_markdownFormatted->setText(i18nc("Markdown shown formatted", "Formatted"));
+    m_markdownSource = new QToolButton(m_markdownBar);
+    m_markdownSource->setText(i18nc("Markdown shown as its source text", "Source"));
+    for (QToolButton *b : {m_markdownFormatted, m_markdownSource}) {
+        b->setCheckable(true);
+        b->setAutoRaise(true);
+        b->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        modes->addButton(b);
+        ml->addWidget(b);
+    }
+    ml->addStretch(1);
+    connect(m_markdownFormatted, &QToolButton::clicked, this, [this]() {
+        m_showMarkdownSource = false;
+        updateMarkdownMode();
+    });
+    connect(m_markdownSource, &QToolButton::clicked, this, [this]() {
+        m_showMarkdownSource = true;
+        updateMarkdownMode();
+    });
+    m_markdownBar->hide();
+    l->addWidget(m_markdownBar);
+
     m_text = new QuickTextView(page);
     l->addWidget(m_text, 1);
     m_text->installEventFilter(this);
+    m_markdown = new QuickMarkdownView(page);
+    m_markdown->setObjectName(QStringLiteral("quickViewMarkdown"));
+    m_markdown->installEventFilter(this);
+    m_markdown->hide();
+    l->addWidget(m_markdown, 1);
 
     m_findBar = new QWidget(page);
     auto *fl = new QHBoxLayout(m_findBar);
@@ -298,9 +336,15 @@ QWidget *PaneroQuickView::buildTextPage()
     connect(next, &QToolButton::clicked, this, [this]() { findNext(false); });
     connect(m_findEdit, &QLineEdit::textEdited, this, [this]() {
         // search as you type, from the top of the current match
-        QTextCursor c = m_text->textCursor();
-        c.setPosition(c.selectionStart());
-        m_text->setTextCursor(c);
+        if (m_markdown->isVisible()) {
+            QTextCursor c = m_markdown->textCursor();
+            c.setPosition(c.selectionStart());
+            m_markdown->setTextCursor(c);
+        } else {
+            QTextCursor c = m_text->textCursor();
+            c.setPosition(c.selectionStart());
+            m_text->setTextCursor(c);
+        }
         findNext(false);
     });
     m_findBar->hide();
@@ -821,6 +865,14 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
         const bool prose = !code && (r->mime == QLatin1String("text/plain") || r->mime == QLatin1String("text/markdown"));
         m_text->setLineWrapMode(prose ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
         m_text->moveCursor(QTextCursor::Start);
+        m_isMarkdown = isMarkdown(r->mime, m_item.name) && t.text.size() <= MarkdownFormatLimit;
+        if (m_isMarkdown) {
+            QElapsedTimer formatting;
+            formatting.start();
+            m_markdown->showMarkdown(t.text, QFileInfo(m_item.url.toLocalFile()).absolutePath());
+            trace(QStringLiteral("markdown formatted in %1 ms").arg(formatting.elapsed()));
+        }
+        updateMarkdownMode();
         setPage(m_textPage);
         updateHeader();
         return;
@@ -1100,6 +1152,46 @@ void PaneroQuickView::openFind()
     m_findEdit->selectAll();
 }
 
+namespace
+{
+template<class View>
+bool findWrapping(View *view, const QString &needle, QTextDocument::FindFlags flags, bool backwards)
+{
+    bool found = view->find(needle, flags);
+    if (!found) {
+        // wrap around
+        QTextCursor c = view->textCursor();
+        c.movePosition(backwards ? QTextCursor::End : QTextCursor::Start);
+        view->setTextCursor(c);
+        found = view->find(needle, flags);
+    }
+    return found;
+}
+
+bool findInView(QTextEdit *rich, QPlainTextEdit *plain, const QString &needle, QTextDocument::FindFlags flags, bool backwards)
+{
+    return rich ? findWrapping(rich, needle, flags, backwards) : findWrapping(plain, needle, flags, backwards);
+}
+} // namespace
+
+void PaneroQuickView::updateMarkdownMode()
+{
+    const bool formatted = m_isMarkdown && !m_showMarkdownSource;
+    m_markdownBar->setVisible(m_isMarkdown);
+    m_markdownFormatted->setChecked(formatted);
+    m_markdownSource->setChecked(!formatted);
+    const bool hadFocus = m_text->hasFocus() || m_markdown->hasFocus();
+    m_markdown->setVisible(formatted);
+    m_text->setVisible(!formatted);
+    if (hadFocus)
+        textView()->setFocus();
+}
+
+QWidget *PaneroQuickView::textView() const
+{
+    return m_markdown->isVisibleTo(m_textPage) ? static_cast<QWidget *>(m_markdown) : m_text;
+}
+
 void PaneroQuickView::findNext(bool backwards)
 {
     const QString needle = m_findEdit->text();
@@ -1110,14 +1202,8 @@ void PaneroQuickView::findNext(bool backwards)
     QTextDocument::FindFlags flags;
     if (backwards)
         flags |= QTextDocument::FindBackward;
-    bool found = m_text->find(needle, flags);
-    if (!found) {
-        // wrap around
-        QTextCursor c = m_text->textCursor();
-        c.movePosition(backwards ? QTextCursor::End : QTextCursor::Start);
-        m_text->setTextCursor(c);
-        found = m_text->find(needle, flags);
-    }
+    bool found = findInView(m_markdown->isVisible() ? static_cast<QTextEdit *>(m_markdown) : nullptr,
+                            m_markdown->isVisible() ? nullptr : m_text, needle, flags, backwards);
     m_findStatus->setText(found ? QString() : i18n("Not found"));
 }
 
@@ -1128,7 +1214,7 @@ void PaneroQuickView::focusContent()
     QWidget *page = m_stack->currentWidget();
     QWidget *target = page;
     if (page == m_textPage)
-        target = m_text;
+        target = textView();
     else if (page == m_pdfPage)
         target = m_pdfScroll;
     else if (page == m_archivePage)
@@ -1158,7 +1244,7 @@ bool PaneroQuickView::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::KeyPress) {
         auto *ke = static_cast<QKeyEvent *>(event);
-        if (watched == m_text) {
+        if (watched == m_text || watched == m_markdown) {
             if ((ke->key() == Qt::Key_F && ke->modifiers() == Qt::ControlModifier) || ke->key() == Qt::Key_F7
                 || (ke->key() == Qt::Key_Slash && ke->modifiers() == Qt::NoModifier)) {
                 openFind();
@@ -1178,7 +1264,7 @@ bool PaneroQuickView::eventFilter(QObject *watched, QEvent *event)
             }
             if (ke->key() == Qt::Key_Escape) {
                 m_findBar->hide();
-                m_text->setFocus();
+                textView()->setFocus();
                 return true;
             }
 

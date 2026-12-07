@@ -14,6 +14,7 @@
 #include <QSizeF>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 #include <QVector>
 
 #include <atomic>
@@ -53,6 +54,16 @@ QString mimeTypeOf(const QString &path);
 bool pdfSupported();
 /// True for archive MIME types listArchive() understands.
 bool isArchiveMime(const QString &mimeName);
+
+// ----- Markdown (TOOLS-SPEC §8) -----
+/// Markdown is shown formatted up to this size; larger files as source.
+constexpr int MarkdownFormatLimit = 512 * 1024;
+/// True for a Markdown file (its MIME type or its extension).
+bool isMarkdown(const QString &mimeName, const QString &fileName);
+/// The local file an image of a Markdown file refers to: a relative path (against
+/// @p baseDir) or a file: URL. Empty for anything else (web, data:): images load only
+/// from local paths, so opening a file never reaches the network.
+QString markdownImagePath(const QString &baseDir, const QUrl &url);
 
 // ----- text -----
 /// The text encoding of @p data: a BOM, valid UTF-8, then KEncodingProber;

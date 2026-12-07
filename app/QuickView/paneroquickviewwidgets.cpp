@@ -6,14 +6,23 @@
 
 #include "paneroquickviewwidgets.h"
 
+#include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
 #include <QFontDatabase>
+#include <QImageReader>
 #include <QKeyEvent>
 #include <QPainter>
 #include <QScrollBar>
 #include <QSignalBlocker>
 #include <QTextBlock>
+#include <QTextFrame>
+#include <QTextTable>
 
 #include <KI18n/KLocalizedString>
+
+#include "../FileSystem/paneroslowpaths.h"
+#include "paneroquickviewdata.h"
 
 #include <algorithm>
 #include <limits>
@@ -260,4 +269,75 @@ void QuickTextView::paintLineNumbers(QPaintEvent *event)
         bottom = top + qRound(blockBoundingRect(block).height());
         ++number;
     }
+}
+
+// ---------------------------------------------------------------- Markdown
+
+QuickMarkdownView::QuickMarkdownView(QWidget *parent)
+    : QTextBrowser(parent)
+{
+    setOpenLinks(false);
+    setOpenExternalLinks(false);
+    setFrameShape(QFrame::NoFrame);
+    document()->setDocumentMargin(14);
+    connect(this, &QTextBrowser::anchorClicked, this, &QuickMarkdownView::openLink);
+}
+
+void QuickMarkdownView::showMarkdown(const QString &markdown, const QString &baseDir)
+{
+    m_baseDir = baseDir;
+    document()->setMarkdown(markdown, QTextDocument::MarkdownDialectGitHub);
+    // tables: one thin line between cells instead of Qt's double borders
+    const QColor line = palette().color(QPalette::Mid);
+    for (QTextFrame::iterator it = document()->rootFrame()->begin(); !it.atEnd(); ++it) {
+        if (auto *table = qobject_cast<QTextTable *>(it.currentFrame())) {
+            QTextTableFormat format = table->format();
+            format.setBorderCollapse(true);
+            format.setBorder(1);
+            format.setBorderBrush(line);
+            format.setCellPadding(5);
+            format.setCellSpacing(0);
+            table->setFormat(format);
+        }
+    }
+    moveCursor(QTextCursor::Start);
+}
+
+QVariant QuickMarkdownView::loadResource(int type, const QUrl &name)
+{
+    // nothing but local images: no web, no style sheets, no other files
+    if (type != QTextDocument::ImageResource)
+        return QVariant();
+    const QString path = PaneroQuickViewData::markdownImagePath(m_baseDir, name);
+    if (path.isEmpty() || PaneroSlowPaths::isSlowPath(path))
+        return QVariant();
+    const QFileInfo info(path);
+    if (!info.isFile() || info.size() > 40 * 1024 * 1024)
+        return QVariant();
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    // a photo in a README is shown at most as wide as the page usually is
+    // a picture is never wider than the pane
+    const QSize size = reader.size();
+    const int widest = qBound(64, viewport()->width() - 2 * int(document()->documentMargin()) - 4, 1200);
+    if (size.width() > widest)
+        reader.setScaledSize(QSize(widest, qMax(1, size.height() * widest / size.width())));
+    const QImage image = reader.read();
+    return image.isNull() ? QVariant() : QVariant(image);
+}
+
+void QuickMarkdownView::openLink(const QUrl &url)
+{
+    if (url.scheme().isEmpty() && url.path().isEmpty() && url.hasFragment()) {
+        scrollToAnchor(url.fragment());
+        return;
+    }
+    const QString scheme = url.scheme();
+    if (scheme == QLatin1String("http") || scheme == QLatin1String("https") || scheme == QLatin1String("mailto")) {
+        QDesktopServices::openUrl(url);
+        return;
+    }
+    const QString path = PaneroQuickViewData::markdownImagePath(m_baseDir, url);
+    if (!path.isEmpty() && QFileInfo::exists(path))
+        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
 }

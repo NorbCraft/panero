@@ -240,6 +240,28 @@ bool isArchiveMime(const QString &mimeName)
     return t.isValid() && (t.inherits(QStringLiteral("application/x-tar")));
 }
 
+bool isMarkdown(const QString &mimeName, const QString &fileName)
+{
+    if (mimeName == QLatin1String("text/markdown") || mimeName == QLatin1String("text/x-markdown"))
+        return true;
+    const QString lower = fileName.toLower();
+    return lower.endsWith(QLatin1String(".md")) || lower.endsWith(QLatin1String(".markdown")) || lower.endsWith(QLatin1String(".mdown"))
+        || lower.endsWith(QLatin1String(".mkd"));
+}
+
+QString markdownImagePath(const QString &baseDir, const QUrl &url)
+{
+    if (url.scheme().isEmpty() && url.host().isEmpty()) {
+        const QString path = url.path();
+        if (path.isEmpty())
+            return QString();
+        return QDir::cleanPath(QDir(baseDir).absoluteFilePath(path));
+    }
+    if (url.isLocalFile())
+        return QDir::cleanPath(url.toLocalFile());
+    return QString();
+}
+
 QString mimeTypeOf(const QString &path)
 {
     return QMimeDatabase().mimeTypeForFile(path).name();

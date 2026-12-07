@@ -26,6 +26,7 @@ class QToolButton;
 class QTreeWidget;
 class PaneroImageCanvas;
 class QuickTextView;
+class QuickMarkdownView;
 class QuickPdfView;
 class QMediaPlayer;
 class QSlider;
@@ -105,6 +106,10 @@ private:
     void stopMedia();
     void openFind();
     void findNext(bool backwards);
+    /// Markdown: the formatted view or the source (TOOLS-SPEC §8)
+    void updateMarkdownMode();
+    /// the text page's view in use: the source or the formatted Markdown
+    QWidget *textView() const;
     void updateHeader();
     QString localPath() const;
     template<typename Work, typename Done>
@@ -143,6 +148,12 @@ private:
     PaneroImageCanvas *m_image = nullptr;
     QWidget *m_textPage = nullptr;
     QuickTextView *m_text = nullptr;
+    QuickMarkdownView *m_markdown = nullptr;
+    QWidget *m_markdownBar = nullptr;
+    QToolButton *m_markdownFormatted = nullptr;
+    QToolButton *m_markdownSource = nullptr;
+    bool m_isMarkdown = false;      ///< the shown text is Markdown (and small enough to format)
+    bool m_showMarkdownSource = false; ///< the user chose Source (kept while Panero runs)
     QWidget *m_findBar = nullptr;
     QLineEdit *m_findEdit = nullptr;
     QLabel *m_findStatus = nullptr;

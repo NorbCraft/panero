@@ -8,6 +8,7 @@
 #define PANEROQUICKVIEWWIDGETS_H
 
 #include <QAbstractScrollArea>
+#include <QTextBrowser>
 #include <QCache>
 #include <QImage>
 #include <QPlainTextEdit>
@@ -66,6 +67,26 @@ protected:
 private:
     void updateMargins();
     QWidget *m_numbers = nullptr;
+};
+
+/// Quick View's formatted Markdown (TOOLS-SPEC §8): Qt's own Markdown support. Links
+/// open only when clicked (web and mail links in their programs, #anchors in place,
+/// local files with their default program); images load only from local files that
+/// are not on a slow (cloud or network) path.
+class QuickMarkdownView : public QTextBrowser
+{
+    Q_OBJECT
+public:
+    explicit QuickMarkdownView(QWidget *parent = nullptr);
+    /// Shows @p markdown; relative links and images are resolved against @p baseDir.
+    void showMarkdown(const QString &markdown, const QString &baseDir);
+
+protected:
+    QVariant loadResource(int type, const QUrl &name) override;
+
+private:
+    void openLink(const QUrl &url);
+    QString m_baseDir;
 };
 
 #endif // PANEROQUICKVIEWWIDGETS_H

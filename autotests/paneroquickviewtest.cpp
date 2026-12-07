@@ -82,6 +82,29 @@ private:
     }
 
 private Q_SLOTS:
+    void markdownDetection()
+    {
+        QVERIFY(isMarkdown(QStringLiteral("text/markdown"), QStringLiteral("notes")));
+        QVERIFY(isMarkdown(QStringLiteral("text/plain"), QStringLiteral("README.md")));
+        QVERIFY(isMarkdown(QStringLiteral("application/octet-stream"), QStringLiteral("Guide.MARKDOWN")));
+        QVERIFY(!isMarkdown(QStringLiteral("text/plain"), QStringLiteral("notes.txt")));
+        QVERIFY(!isMarkdown(QStringLiteral("text/plain"), QStringLiteral("cmd.mdx")));
+    }
+
+    void markdownImagesOnlyLocal()
+    {
+        const QString base = QStringLiteral("/home/u/docs");
+        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("img/a.png"))), QStringLiteral("/home/u/docs/img/a.png"));
+        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("../b%20c.jpg"))), QStringLiteral("/home/u/b c.jpg"));
+        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("/srv/x.png"))), QStringLiteral("/srv/x.png"));
+        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("file:///tmp/y.png"))), QStringLiteral("/tmp/y.png"));
+        // never the network or inline data
+        QVERIFY(markdownImagePath(base, QUrl(QStringLiteral("https://example.com/t.png"))).isEmpty());
+        QVERIFY(markdownImagePath(base, QUrl(QStringLiteral("//example.com/t.png"))).isEmpty());
+        QVERIFY(markdownImagePath(base, QUrl(QStringLiteral("data:image/png;base64,AAAA"))).isEmpty());
+        QVERIFY(markdownImagePath(base, QUrl()).isEmpty());
+    }
+
     void initTestCase()
     {
         QVERIFY(m_dir.isValid());

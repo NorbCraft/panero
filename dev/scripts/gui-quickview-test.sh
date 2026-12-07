@@ -101,6 +101,10 @@ head -c 5000 /dev/urandom > "$L/8-data.bin"
 } > "$L/9a-preview.html"
 cp "$L/1-photo.jpg" "$L/9b-preview.jpg"
 printf '%s\n' 'Short transfer log' 'Complete' > "$L/9c-preview.log"
+# Markdown (TOOLS-SPEC §8): formatted by default; the local image loads, the web one never
+printf '%s\n' '# Trip notes' '' 'Some **bold** text, *italic* and a [link](https://example.com).' '' \
+  '- first item' '- second item' '' '| Day | Place |' '|---|---|' '| 1 | Lisbon |' '| 2 | Porto |' '' \
+  '![the photo](1-photo.jpg)' '' '![from the web](https://example.com/never.png)' '' '```' 'code block' '```' > "$L/9d-readme.md"
 for i in 1 2 3; do echo "right $i" > "$DATA/R/right file $i.txt"; done
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -197,6 +201,11 @@ k Down; check "HTML source opens" wait_page text 9a-preview.html
 k Down; check "image after HTML opens" wait_page image 9b-preview.jpg
 k Down; check "short log replaces the HTML preview safely" wait_page text 9c-preview.log
 k Up; k Up; check "HTML still opens on the way back" wait_page text 9a-preview.html
+k Down; k Down; k Down; check "Markdown opens" wait_page text 9d-readme.md; sleep 0.8; shot 10b-markdown
+check "Markdown is formatted by default" grep -q 'quickview: markdown formatted in' "$RUNLOG"
+ms=$(grep -o 'markdown formatted in [0-9]*' "$RUNLOG" | tail -1 | grep -o '[0-9]*$'); echo "markdown formatting: ${ms:-?} ms" >> "$LOG"
+check "Markdown formatting within the 100 ms switch budget" test "${ms:-999}" -lt 100
+k Up; k Up; k Up
 
 # ---- fast movement: only where the cursor stops is loaded
 before=$(lines)
