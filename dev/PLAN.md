@@ -32,8 +32,10 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **Phase 25A** (branch `feature/p25a-base`): everything is done except
   converting the remaining dialogs, which waits for the owner's answers
   on the FM-11 design page (https://claude.ai/artifact/NwGb3cuybiM8uivNsXJhUr).
-  Test build `0.6.0~dev.1` is with the owner (its test page also asks
-  the five backport decisions of `dev/BACKPORTS.md`).
+  Test build `0.6.0~dev.1` (local tag `v0.6.0-dev.1`) is with the owner:
+  https://claude.ai/artifact/VTXbk9oNWpUTnr7pXpKmzs (db doc
+  `tests/p25a-dev1`; also the five backport decisions of
+  `dev/BACKPORTS.md`).
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -233,7 +235,9 @@ Acceptance:
   (measured);
 - Markdown renders.
 
-Test build `0.6.0~dev.1`.
+Test build `0.6.0~dev.1`: built and tagged locally 2026-12-07, with
+the owner (page above). Remaining: the dialogs after the FM-11 answers,
+the backport decisions, the owner's test findings.
 
 ### Phase 25B — Tool kit and the polished Photos (after Phase 23 is merged)
 

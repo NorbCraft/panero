@@ -1468,3 +1468,19 @@ Quick View, test tools.
   viewer activation and Open With, cloud freeze: all pass.
   `gui-followup-test.sh` stops at its stale click (Known problems; same
   on 0.5.0~dev.4).
+- Quick View Markdown: a picture that is not shown (web, cloud drive,
+  missing, too large, unreadable) is a small labelled box instead of
+  Qt's broken-image icon.
+- Test build `dist/panero_0.6.0~dev.1-1_amd64.deb` from 206229449
+  (`build-deb.sh --ref HEAD`), tagged `v0.6.0-dev.1` locally (no
+  release): build tests 26/26, lintian without E/W, test-deb 118/0/1;
+  the package has the tool `.desktop` files and icons, not the test
+  plugin. Owner test page
+  https://claude.ai/artifact/VTXbk9oNWpUTnr7pXpKmzs (db doc
+  `tests/p25a-dev1`): 12 checks, the five backport decisions of
+  `dev/BACKPORTS.md` (B1–B5, with checks V1/V2 for B4/B5) and the next
+  step.
+
+Next: the owner's answers on both pages (FM-11 `decisions/fm11-popups`,
+test `tests/p25a-dev1`); then convert the dialogs as decided, fix what
+the test reports, apply the backport decisions, and close Phase 25A.
