@@ -229,6 +229,8 @@ bool itemLessThan(SortProps *sp, SortProps *sp2)
             return !sp->isAscending();
     }
 
+    if (sp->isDummy() && sp2->isDummy())
+        return false;
     if (sp->isDummy())
         return sp->isAscending();
     if (sp2->isDummy())
@@ -297,7 +299,7 @@ bool itemGreaterThan(SortProps *sp, SortProps *sp2)
 {
     if (sp->column() == KrViewProperties::DateTaken)
         return itemLessThan(sp2, sp);
-    return !itemLessThan(sp, sp2);
+    return !itemLessThan(sp, sp2) && itemLessThan(sp2, sp);
 }
 
 
