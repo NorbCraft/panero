@@ -7,6 +7,7 @@
 */
 
 #include "packguibase.h"
+#include "paneromessage.h"
 
 // QtCore
 #include <QVariant>
@@ -390,7 +391,7 @@ bool PackGUIBase::extraProperties(QMap<QString, QString> & inMap)
 
     if (password->isEnabled() && passwordAgain->isEnabled()) {
         if (password->text() != passwordAgain->text()) {
-            KMessageBox::error(this, i18n("Cannot pack, the passwords are different."));
+            PaneroMessage::error(this, i18n("Cannot pack, the passwords are different."));
             return false;
         }
 
@@ -418,7 +419,7 @@ bool PackGUIBase::extraProperties(QMap<QString, QString> & inMap)
         }
 
         if (size < 10000) {
-            KMessageBox::error(this, i18n("Invalid volume size."));
+            PaneroMessage::error(this, i18n("Invalid volume size."));
             return false;
         }
 
@@ -450,7 +451,7 @@ bool PackGUIBase::extraProperties(QMap<QString, QString> & inMap)
             }
 
             if (firstChar && ch != QLatin1Char('-')) {
-                KMessageBox::error(this, i18n("Invalid command line switch.\nA switch must start with '-'."));
+                PaneroMessage::error(this, i18n("Invalid command line switch.\nA switch must start with '-'."));
                 return false;
             }
 
@@ -462,7 +463,7 @@ bool PackGUIBase::extraProperties(QMap<QString, QString> & inMap)
                 quote = ch;
             if (ch == QLatin1Char('\\')) {
                 if (i == cmdArgs.length() - 1) {
-                    KMessageBox::error(this, i18n("Invalid command line switch.\nBackslashes cannot be the last character."));
+                    PaneroMessage::error(this, i18n("Invalid command line switch.\nBackslashes cannot be the last character."));
                     return false;
                 }
                 i++;
@@ -470,7 +471,7 @@ bool PackGUIBase::extraProperties(QMap<QString, QString> & inMap)
         }
 
         if (quote != QChar::Null) {
-            KMessageBox::error(this, i18n("Invalid command line switch.\nUnclosed quotation mark."));
+            PaneroMessage::error(this, i18n("Invalid command line switch.\nUnclosed quotation mark."));
             return false;
         }
 

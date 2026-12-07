@@ -6,6 +6,7 @@
 */
 
 #include "splittergui.h"
+#include "../Dialogs/paneromessage.h"
 
 #include "../FileSystem/filesystem.h"
 
@@ -232,7 +233,7 @@ void SplitterGUI::predefinedComboActivated(int item)
 void SplitterGUI::splitPressed()
 {
     if (!urlReq->url().isValid()) {
-        KMessageBox::error(this, i18n("The folder path URL is malformed."));
+        PaneroMessage::error(this, i18n("The folder path URL is malformed."));
         return;
     }
     if(getSplitSize() > 0)

@@ -7,6 +7,7 @@
 */
 
 #include "popularurls.h"
+#include "paneromessage.h"
 
 #include <stdio.h>
 
@@ -83,7 +84,7 @@ void PopularUrls::load()
     QStringList urlList = svr.readEntry("PopularUrls", QStringList());
     QList<int> rankList = svr.readEntry("PopularUrlsRank", QList<int>());
     if (urlList.count() != rankList.count()) {
-        KMessageBox::error(krMainWindow, i18n("The saved list of frequent folders is invalid and was cleared."));
+        PaneroMessage::error(krMainWindow, i18n("The saved list of frequent folders is invalid and was cleared."));
         return;
     }
     clearList();

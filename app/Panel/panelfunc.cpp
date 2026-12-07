@@ -7,6 +7,7 @@
 */
 
 #include "panelfunc.h"
+#include "../Dialogs/paneromessage.h"
 #include "../Dialogs/panerodeletequestion.h"
 #include "paneroportaldrag.h"
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE)
@@ -447,7 +448,7 @@ void ListPanelFunc::setPaused(bool paused) {
 void ListPanelFunc::redirectLink()
 {
     if (!files()->isLocal()) {
-        KMessageBox::error(krMainWindow, i18n("You can edit links only on local file systems"));
+        PaneroMessage::error(krMainWindow, i18n("You can edit links only on local file systems"));
         return;
     }
 
@@ -458,7 +459,7 @@ void ListPanelFunc::redirectLink()
     QString file = fileitem->getUrl().path();
     QString currentLink = fileitem->getSymDest();
     if (currentLink.isEmpty()) {
-        KMessageBox::error(krMainWindow, i18n("The current file is not a link, so it cannot be redirected."));
+        PaneroMessage::error(krMainWindow, i18n("The current file is not a link, so it cannot be redirected."));
         return;
     }
 
@@ -473,17 +474,17 @@ void ListPanelFunc::redirectLink()
 #ifdef Q_OS_WIN
     file = fileitem->getUrl().toLocalFile();
     if (!QFile::remove(file)) {
-        KMessageBox::error(krMainWindow, i18n("Cannot remove old link: %1", file));
+        PaneroMessage::error(krMainWindow, i18n("Cannot remove old link: %1", file));
         return;
     }
     if (!PaneroWinShell::createSymlink(newLink, file)) {
-        KMessageBox::error(krMainWindow, i18n("Failed to create a new link: %1", file));
+        PaneroMessage::error(krMainWindow, i18n("Failed to create a new link: %1", file));
         return;
     }
 #else
     // delete the current link
     if (unlink(file.toLocal8Bit()) == -1) {
-        KMessageBox::error(krMainWindow, i18n("Cannot remove old link: %1", file));
+        PaneroMessage::error(krMainWindow, i18n("Cannot remove old link: %1", file));
         return;
     }
     // try to create a new symlink
@@ -497,7 +498,7 @@ void ListPanelFunc::redirectLink()
 void ListPanelFunc::krlink(bool sym)
 {
     if (!files()->isLocal()) {
-        KMessageBox::error(krMainWindow, i18n("You can create links only on local file systems"));
+        PaneroMessage::error(krMainWindow, i18n("You can create links only on local file systems"));
         return;
     }
 
@@ -515,7 +516,7 @@ void ListPanelFunc::krlink(bool sym)
 
     // if the name is already taken - quit
     if (files()->getFileItem(linkName) != nullptr) {
-        KMessageBox::error(krMainWindow, i18n("A folder or a file with this name already exists."));
+        PaneroMessage::error(krMainWindow, i18n("A folder or a file with this name already exists."));
         return;
     }
 
@@ -524,7 +525,7 @@ void ListPanelFunc::krlink(bool sym)
         linkName = files()->currentDirectory().toLocalFile() + '/' + linkName;
     name = files()->getUrl(name).toLocalFile();
     if (!(sym ? PaneroWinShell::createSymlink(name, linkName) : PaneroWinShell::createHardLink(name, linkName)))
-        KMessageBox::error(krMainWindow, sym ? i18n("Failed to create a new symlink '%1' to: '%2'", linkName, name)
+        PaneroMessage::error(krMainWindow, sym ? i18n("Failed to create a new symlink '%1' to: '%2'", linkName, name)
                                              : i18n("Failed to create a new link '%1' to '%2'", linkName, name));
     return;
 #else
@@ -535,11 +536,11 @@ void ListPanelFunc::krlink(bool sym)
 
     if (sym) {
         if (symlink(name.toLocal8Bit(), linkName.toLocal8Bit()) == -1)
-            KMessageBox::error(krMainWindow,
+            PaneroMessage::error(krMainWindow,
                                i18n("Failed to create a new symlink '%1' to: '%2'", linkName, name));
     } else {
         if (link(name.toLocal8Bit(), linkName.toLocal8Bit()) == -1)
-            KMessageBox::error(krMainWindow,
+            PaneroMessage::error(krMainWindow,
                                i18n("Failed to create a new link '%1' to '%2'", linkName, name));
     }
 #endif
@@ -558,7 +559,7 @@ void ListPanelFunc::view()
     if (!fileitem || fileitem->isDir())
         return;
     if (!fileitem->isReadable()) {
-        KMessageBox::error(nullptr, i18n("No permissions to view this file."));
+        PaneroMessage::error(nullptr, i18n("No permissions to view this file."));
         return;
     }
     // Panero: supported images open in the separate viewer.
@@ -601,12 +602,12 @@ void ListPanelFunc::editFile(const QUrl &filePath)
         const KFileItem fileToEdit = KFileItem(editPath);
 
         if (fileToEdit.isDir()) {
-            KMessageBox::error(krMainWindow, i18n("You cannot edit a folder"));
+            PaneroMessage::error(krMainWindow, i18n("You cannot edit a folder"));
             return;
         }
 
         if (!fileToEdit.isReadable()) {
-            KMessageBox::error(nullptr, i18n("No permissions to edit this file."));
+            PaneroMessage::error(nullptr, i18n("No permissions to edit this file."));
             return;
         }
 
@@ -672,13 +673,13 @@ void ListPanelFunc::slotStatEdit(KJob* job)
             connect(job, &KIO::CopyJob::result, tempFile, &QTemporaryFile::deleteLater);
             return;
         } else {
-            KMessageBox::error(nullptr, job->errorString());
+            PaneroMessage::error(nullptr, job->errorString());
             return;
         }
     }
 
     if (statJob->statResult().isDir()) {
-        KMessageBox::error(nullptr, i18n("You cannot edit a folder"));
+        PaneroMessage::error(nullptr, i18n("You cannot edit a folder"));
         return;
     }
 
@@ -697,7 +698,7 @@ void ListPanelFunc::slotFileCreated(KJob *job, const QUrl filePath)
             otherFunc()->refresh();
         }
     } else {
-        KMessageBox::error(krMainWindow, job->errorString());
+        PaneroMessage::error(krMainWindow, job->errorString());
     }
 }
 
@@ -817,7 +818,7 @@ void ListPanelFunc::rename(const QString &oldname, const QString &newname)
 
     if (newname.isEmpty()) {
         // show a message to avoid that e.g. the user be fast-typing and think that everything went all right
-        KMessageBox::error(krMainWindow, i18n("The renaming of \"%1\" has not been performed because the proposed name was empty.", oldname));
+        PaneroMessage::error(krMainWindow, i18n("The renaming of \"%1\" has not been performed because the proposed name was empty.", oldname));
         // return the focus to the panel
         panel->view->widget()->setFocus();
         // do not continue the renaming process
@@ -914,7 +915,7 @@ void ListPanelFunc::mkdir()
         // focus the existing directory
         panel->view->setCurrentItem(firstName);
         // show an error message
-        KMessageBox::error(krMainWindow, i18n("A folder or a file with this name already exists."));
+        PaneroMessage::error(krMainWindow, i18n("A folder or a file with this name already exists."));
         return;
     }
 
@@ -1104,7 +1105,7 @@ void ListPanelFunc::removeVirtualFiles()
               "Do you really want to delete these %1 virtual items (physical files stay "
               "untouched)?",
               fileNames.count());
-    if (KMessageBox::warningContinueCancelList(krMainWindow, text, fileNames, i18n("Warning"),
+    if (PaneroMessage::warningContinueCancelList(krMainWindow, text, fileNames, i18n("Warning"),
                                                KStandardGuiItem::remove()) != KMessageBox::Continue)
         return;
 
@@ -1138,7 +1139,7 @@ void ListPanelFunc::runCommand(const QString& cmd)
     job->start();
 #else
     if(!KRun::runCommand(cmd, krMainWindow, workdir))
-        KMessageBox::error(nullptr, i18n("Could not start %1", cmd));
+        PaneroMessage::error(nullptr, i18n("Could not start %1", cmd));
 #endif
 }
 
@@ -1152,7 +1153,7 @@ void ListPanelFunc::runService(const KService &service, const QList<QUrl>& urls)
         // opened: the marks are cleared (Total Commander, D-022)
         unselectAfterOperation();
     } else
-        KMessageBox::error(nullptr, i18n("%1 cannot open %2", service.name(), KrServices::toStringList(urls).join(", ")));
+        PaneroMessage::error(nullptr, i18n("%1 cannot open %2", service.name(), KrServices::toStringList(urls).join(", ")));
 }
 
 void ListPanelFunc::displayOpenWithDialog(const QList<QUrl>& urls)
@@ -1279,11 +1280,11 @@ void ListPanelFunc::packTo(const QUrl &suggestedFolder)
         if (PackGUI::type == "zip") {
             msg = i18n("<qt><p>The archive <b>%1.%2</b> already exists. Do you want to overwrite it?</p><p>Zip will replace identically named entries in the zip archive or add entries for new names.</p></qt>", PackGUI::filename, PackGUI::type);
         }
-        if (KMessageBox::warningContinueCancel(krMainWindow, msg, QString(), KStandardGuiItem::overwrite())
+        if (PaneroMessage::warningContinueCancel(krMainWindow, msg, QString(), KStandardGuiItem::overwrite())
                 == KMessageBox::Cancel)
             return ; // stop operation
     } else if (destURL.scheme() == QStringLiteral("virt")) {
-        KMessageBox::error(krMainWindow, i18n("Cannot pack files onto a virtual destination."));
+        PaneroMessage::error(krMainWindow, i18n("Cannot pack files onto a virtual destination."));
         return;
     }
 

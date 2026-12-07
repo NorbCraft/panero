@@ -7,6 +7,7 @@
 */
 
 #include "krbookmarkhandler.h"
+#include "../Dialogs/paneromessage.h"
 #include "../panerowording.h"
 #include "kraddbookmarkdlg.h"
 
@@ -231,7 +232,7 @@ void KrBookmarkHandler::exportToFile()
         stream << doc.toString();
         file.close();
     } else {
-        KMessageBox::error(_mainWindow->widget(), i18n("Unable to write to %1", filename), i18n("Error"));
+        PaneroMessage::error(_mainWindow->widget(), i18n("Unable to write to %1", filename), i18n("Error"));
     }
 }
 
@@ -367,7 +368,7 @@ void KrBookmarkHandler::importFromFile()
     goto BM_SUCCESS;
 
 BM_ERROR:
-    KMessageBox::error(_mainWindow->widget(), i18n("Error reading bookmarks file: %1", errorMsg), i18n("Error"));
+    PaneroMessage::error(_mainWindow->widget(), i18n("Error reading bookmarks file: %1", errorMsg), i18n("Error"));
 
 BM_SUCCESS:
     file.close();

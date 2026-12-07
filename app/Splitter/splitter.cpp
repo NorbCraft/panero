@@ -6,6 +6,7 @@
 */
 
 #include "splitter.h"
+#include "../Dialogs/paneromessage.h"
 #include "../FileSystem/filesystem.h"
 
 // QtCore
@@ -73,7 +74,7 @@ void Splitter::split(KIO::filesize_t splitSizeIn)
     setLabelText(i18n("Splitting the file %1...", fileName.toDisplayString(QUrl::PreferLocalFile)));
 
     if (file.isDir()) {
-        KMessageBox::error(nullptr, i18n("Cannot split a folder."));
+        PaneroMessage::error(nullptr, i18n("Cannot split a folder."));
         return;
     }
 
@@ -118,7 +119,7 @@ void Splitter::splitReceiveFinished(KJob *job)
 
     if (job->error()) {   /* any error occurred? */
         splitAbortJobs();
-        KMessageBox::error(nullptr, i18n("Error reading file %1: %2", fileName.toDisplayString(QUrl::PreferLocalFile),
+        PaneroMessage::error(nullptr, i18n("Error reading file %1: %2", fileName.toDisplayString(QUrl::PreferLocalFile),
                                    job->errorString()));
         reject();
         return;
@@ -233,7 +234,7 @@ void Splitter::splitSendFinished(KJob *job)
 
     if (job->error()) {   /* any error occurred? */
         splitAbortJobs();
-        KMessageBox::error(nullptr, i18n("Error writing file %1: %2", writeURL.toDisplayString(QUrl::PreferLocalFile),
+        PaneroMessage::error(nullptr, i18n("Error writing file %1: %2", writeURL.toDisplayString(QUrl::PreferLocalFile),
                                    job->errorString()));
         reject();
         return;
@@ -278,7 +279,7 @@ void Splitter::splitFileFinished(KJob *job)
     splitWriteJob = nullptr;  /* KIO automatically deletes the object after Finished signal */
 
     if (job->error()) {   /* any error occurred? */
-        KMessageBox::error(nullptr, i18n("Error writing file %1: %2", writeURL.toDisplayString(QUrl::PreferLocalFile),
+        PaneroMessage::error(nullptr, i18n("Error writing file %1: %2", writeURL.toDisplayString(QUrl::PreferLocalFile),
                                    job->errorString()));
         reject();
         return;

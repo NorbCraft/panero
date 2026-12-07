@@ -5,6 +5,7 @@
 */
 
 #include "paneromultirenamedialog.h"
+#include "paneromessage.h"
 
 #include "../icon.h"
 #include "../krglobal.h"
@@ -268,7 +269,7 @@ void PaneroMultiRenameDialog::buildUi()
             for (const Entry &e : qAsConst(m_entries))
                 args << childUrl(m_folder, e.name).toString();
             if (!QProcess::startDetached(QStringLiteral("krename"), args))
-                KMessageBox::error(this, i18n("KRename could not be started."));
+                PaneroMessage::error(this, i18n("KRename could not be started."));
             else
                 QDialog::reject();
         });
@@ -429,7 +430,7 @@ void PaneroMultiRenameDialog::start()
         setBusy(false);
         emit renamed(m_folder);
         if (!error.isEmpty()) {
-            KMessageBox::error(this, i18n("Renaming stopped: %1\nThe files renamed so far were given their old names back.", error));
+            PaneroMessage::error(this, i18n("Renaming stopped: %1\nThe files renamed so far were given their old names back.", error));
             return;
         }
         // remember for Undo (also after the dialog is closed)
@@ -464,7 +465,7 @@ void PaneroMultiRenameDialog::undo()
         m_folder = previousFolder;
         emit renamed(folder);
         if (!error.isEmpty()) {
-            KMessageBox::error(this, i18n("Undo stopped: %1", error));
+            PaneroMessage::error(this, i18n("Undo stopped: %1", error));
             return;
         }
         KConfigGroup group(krConfig, GROUP);
@@ -620,7 +621,7 @@ void PaneroMultiRenameDialog::showHelp()
              i18n("counter starting at 10, step 5, 3 digits"), i18n("name of the folder / the folder above"),
              i18n("date / time of the last change"), i18n("year (4 or 2 digits), month, day, hour, minute, second"),
              i18n("a literal [ or ]"));
-    KMessageBox::information(this,
+    PaneroMessage::information(this,
                              QStringLiteral("<qt><table cellspacing=\"4\">%1</table><p>%2</p><p>%3</p></qt>")
                                  .arg(rows,
                                       i18n("Search &amp; replace: several terms with |, e.g. <b>IMG_|DSC_</b>. With RegEx, "

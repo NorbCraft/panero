@@ -7,6 +7,7 @@
 */
 
 #include "panelcontextmenu.h"
+#include "../Dialogs/paneromessage.h"
 #include "../FileSystem/paneroslowpaths.h"
 #include "../panerowording.h"
 #include <QClipboard>
@@ -708,14 +709,14 @@ void PanelContextMenu::performAction(int id)
                 paths << item.url().toLocalFile();
         const QString summary = PaneroOffline::instance()->freeUpCache(paths);
         panel->func->refresh();
-        KMessageBox::information(krMainWindow, summary + QLatin1String("\n\n")
+        PaneroMessage::information(krMainWindow, summary + QLatin1String("\n\n")
                                      + i18n("The files stay in the cloud and are downloaded again when you open them."),
                                  i18n("Free Up Space"));
         break;
     }
     case CLOUD_GDOC_OPEN_ID :
         if (singleURL.isLocalFile() && !PaneroCloud::instance()->openGoogleDocument(krMainWindow, singleURL.toLocalFile(), 0))
-            KMessageBox::information(krMainWindow, i18n("This is not a Google Docs, Sheets or Slides file."), i18n("Open in Google Docs"));
+            PaneroMessage::information(krMainWindow, i18n("This is not a Google Docs, Sheets or Slides file."), i18n("Open in Google Docs"));
         break;
     case CLOUD_GDOC_SAVE_ID :
         if (singleURL.isLocalFile() && panel->otherPanel()->virtualPath().isLocalFile()
@@ -733,11 +734,11 @@ void PanelContextMenu::performAction(int id)
         if (id == CLOUD_KEEP_ID) {
             QString error;
             if (!offline->pin(remote, rel, &error))
-                KMessageBox::error(krMainWindow, error, i18n("Always Keep on This Device"));
+                PaneroMessage::error(krMainWindow, error, i18n("Always Keep on This Device"));
         } else if (id == CLOUD_SYNC_ID) {
             offline->syncNow(remote, rel);
         } else {
-            const auto answer = KMessageBox::questionTwoActions(
+            const auto answer = PaneroMessage::questionTwoActions(
                 krMainWindow, i18n("<p>Stop keeping <b>%1</b> on this device?</p><p>Changes are uploaded first, then the synced copy is "
                                    "deleted. The folder stays in the cloud.</p>", rel.toHtmlEscaped()),
                 i18n("Stop Keeping on This Device"), KGuiItem(i18n("Stop Keeping"), QStringLiteral("edit-clear")), KStandardGuiItem::cancel());
@@ -781,7 +782,7 @@ void PanelContextMenu::setCloudPin(KrPanel *panel, const QStringList &paths, boo
     const int changed = PaneroCloudFiles::setPinState(paths, pin, &error);
     QApplication::restoreOverrideCursor();
     if (changed < paths.size())
-        KMessageBox::error(krMainWindow, i18n("Could not change %1.", error),
+        PaneroMessage::error(krMainWindow, i18n("Could not change %1.", error),
                            freeUp ? i18n("Free Up Space") : i18n("Always Keep on This Device"));
     panel->func->refresh();
 }

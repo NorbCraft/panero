@@ -6,6 +6,7 @@
 */
 
 #include "combiner.h"
+#include "../Dialogs/paneromessage.h"
 #include "../FileSystem/filesystem.h"
 
 // QtCore
@@ -59,7 +60,7 @@ void Combiner::combine()
     file.refresh();
 
     if (!file.isReadable()) {
-        int ret = KMessageBox::questionYesNo(nullptr, i18n("The CRC information file (%1) is missing.\n"
+        int ret = PaneroMessage::questionYesNo(nullptr, i18n("The CRC information file (%1) is missing.\n"
                                              "Validity checking is impossible without it. Continue combining?",
                                              splURL.toDisplayString(QUrl::PreferLocalFile)), {},
                                              KStandardGuiItem::cont(), KStandardGuiItem::cancel());
@@ -128,7 +129,7 @@ void Combiner::combineSplitFileFinished(KJob *job)
     }
 
     if (!error.isEmpty()) {
-        int ret = KMessageBox::questionYesNo(nullptr,
+        int ret = PaneroMessage::questionYesNo(nullptr,
                                              error + i18n("\nValidity checking is impossible without a good CRC file. Continue combining?"), {},
                                              KStandardGuiItem::cont(), KStandardGuiItem::cancel());
         if (ret == KMessageBox::No) {
@@ -263,7 +264,7 @@ void Combiner::combineReceiveFinished(KJob *job)
             }
             else if (!firstFileIs000 && fileCounter == 2) { // neither .000 nor .001 exist
                 combineAbortJobs();
-                KMessageBox::error(nullptr, i18n("Cannot open the first split file of %1.",
+                PaneroMessage::error(nullptr, i18n("Cannot open the first split file of %1.",
                                            baseURL.toDisplayString(QUrl::PreferLocalFile)));
                 reject();
             } else { // we've received the last file
@@ -311,7 +312,7 @@ void Combiner::combineSendFinished(KJob *job)
         reject();
     } else if (!error.isEmpty()) {  /* was any error message at reading ? */
         combineAbortJobs();             /* we cannot write out it in combineReceiveFinished */
-        KMessageBox::error(nullptr, error);   /* because emit accept closes it in this function */
+        PaneroMessage::error(nullptr, error);   /* because emit accept closes it in this function */
         reject();
     } else
         accept();

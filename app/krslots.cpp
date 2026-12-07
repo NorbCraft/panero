@@ -7,6 +7,7 @@
 */
 
 #include "krslots.h"
+#include "Dialogs/paneromessage.h"
 #include "panerowording.h"
 #include "Dialogs/paneromultirenamedialog.h"
 
@@ -100,7 +101,7 @@ KrSlots::KrSlots(QObject *parent) : QObject(parent), _mainWindow(krApp)
 void KrSlots::sendFileByEmail(const QList<QUrl> &urls)
 {
     if (urls.count() == 0) {
-        KMessageBox::error(nullptr, i18n("No selected files to send."));
+        PaneroMessage::error(nullptr, i18n("No selected files to send."));
         return;
     }
 
@@ -108,7 +109,7 @@ void KrSlots::sendFileByEmail(const QList<QUrl> &urls)
     QStringList lst = KrServices::supportedTools();
     if (lst.contains("MAIL")) mailProg = lst[lst.indexOf("MAIL") + 1];
     else {
-        KMessageBox::error(nullptr, i18n("Panero cannot find a supported mail client. Please install one to your path. Hint: Panero supports KMail."));
+        PaneroMessage::error(nullptr, i18n("Panero cannot find a supported mail client. Please install one to your path. Hint: Panero supports KMail."));
         return;
     }
 
@@ -147,7 +148,7 @@ void KrSlots::sendFileByEmail(const QList<QUrl> &urls)
     }
 
     if (!proc.startDetached())
-        KMessageBox::error(nullptr, i18n("Error executing %1.", mailProg));
+        PaneroMessage::error(nullptr, i18n("Error executing %1.", mailProg));
 }
 
 void KrSlots::compareContent()
@@ -172,7 +173,7 @@ void KrSlots::compareContent()
         name2 = RIGHT_PANEL->func->files()->getUrl(ACTIVE_VIEW->getCurrentItem());
     } else  {
         // if we got here, then we can't be sure what file to diff
-        KMessageBox::error(nullptr, "<qt>" + i18n("Do not know which files to compare.") + "<br/><br/>" + i18n("To compare two files by content, you can either:<ul><li>Select one file in the left panel, and one in the right panel.</li><li>Select exactly two files in the active panel.</li><li>Make sure there is a file in the other panel, with the same name as the current file in the active panel.</li></ul>") + "</qt>");
+        PaneroMessage::error(nullptr, "<qt>" + i18n("Do not know which files to compare.") + "<br/><br/>" + i18n("To compare two files by content, you can either:<ul><li>Select one file in the left panel, and one in the right panel.</li><li>Select exactly two files in the active panel.</li><li>Make sure there is a file in the other panel, with the same name as the current file in the active panel.</li></ul>") + "</qt>");
 
         return;
     }
@@ -190,7 +191,7 @@ bool downloadToTemp(const QUrl &url, QString &dest) {
         KIO::Job* job = KIO::file_copy(url, QUrl::fromLocalFile(dest), -1,
                                        KIO::Overwrite | KIO::HideProgressInfo);
         if(!job->exec()) {
-            KMessageBox::error(krApp, i18n("Panero is unable to download %1", url.fileName()));
+            PaneroMessage::error(krApp, i18n("Panero is unable to download %1", url.fileName()));
             return false;
         }
         return true;
@@ -210,7 +211,7 @@ static QString findDiffTool()
 static bool offerKDiff3Install()
 {
     for (;;) {
-        const auto answer = KMessageBox::questionTwoActions(krApp,
+        const auto answer = PaneroMessage::questionTwoActions(krApp,
             i18n("<p>Comparing files by content uses <b>KDiff3</b>, which is not installed.</p>"
                  "<p>Install KDiff3 now? It is installed from your system's software sources; "
                  "your system will ask you to authorize the installation.</p>"),
@@ -236,7 +237,7 @@ static bool offerKDiff3Install()
         const QString message = reason
             + i18n("<p>You can install KDiff3 with the <b>Software</b> application, or in a terminal with:</p>"
                    "<p><tt>sudo apt install kdiff3</tt></p><p>Click <b>Retry</b> afterwards.</p>");
-        const auto retry = KMessageBox::warningTwoActions(krApp, message, i18n("KDiff3 Not Installed"),
+        const auto retry = PaneroMessage::warningTwoActions(krApp, message, i18n("KDiff3 Not Installed"),
                                                           KGuiItem(i18n("Retry"), QStringLiteral("view-refresh")),
                                                           KStandardGuiItem::cancel());
         if (retry != KMessageBox::PrimaryAction)
@@ -258,7 +259,7 @@ void KrSlots::compareContent(const QUrl& url1, const QUrl& url2)
         // the files may have changed while installing: revalidate before comparing
         for (const QUrl &url : {url1, url2}) {
             if (url.isLocalFile() && !QFileInfo::exists(url.toLocalFile())) {
-                KMessageBox::error(krApp, i18n("%1 no longer exists.", url.toDisplayString(QUrl::PreferLocalFile)));
+                PaneroMessage::error(krApp, i18n("%1 no longer exists.", url.toDisplayString(QUrl::PreferLocalFile)));
                 return;
             }
         }
@@ -268,7 +269,7 @@ void KrSlots::compareContent(const QUrl& url1, const QUrl& url2)
     if (url1.isLocalFile() && url2.isLocalFile()) {
         const QFileInfo fi1(url1.toLocalFile()), fi2(url2.toLocalFile());
         if (fi1.isDir() != fi2.isDir()) {
-            KMessageBox::error(krApp, i18n("A folder can only be compared with a folder, and a file with a file."));
+            PaneroMessage::error(krApp, i18n("A folder can only be compared with a folder, and a file with a file."));
             return;
         }
         if (!fi1.isDir()) {
@@ -277,7 +278,7 @@ void KrSlots::compareContent(const QUrl& url1, const QUrl& url2)
             const bool text1 = db.mimeTypeForFile(fi1).inherits(QStringLiteral("text/plain"));
             const bool text2 = db.mimeTypeForFile(fi2).inherits(QStringLiteral("text/plain"));
             if (!text1 || !text2) {
-                if (KMessageBox::warningContinueCancel(krApp,
+                if (PaneroMessage::warningContinueCancel(krApp,
                         i18n("<p>At least one of the files is not a text file.</p><p>%1 compares files line by line; "
                              "for binary formats (for example CAD models, images or archives) it can only show "
                              "whether the files differ, not what changed in them.</p>",
@@ -315,7 +316,7 @@ void KrSlots::compareContent(const QUrl& url1, const QUrl& url2)
     *p << diffProg << tmp1 << tmp2;
     p->start();
     if (!p->waitForStarted()) {
-        KMessageBox::error(nullptr, i18n("Error executing %1.", diffProg));
+        PaneroMessage::error(nullptr, i18n("Error executing %1.", diffProg));
     }
 }
 
@@ -464,7 +465,7 @@ void KrSlots::search()
 void KrSlots::locate()
 {
     if (!KrServices::cmdExist("locate")) {
-        KMessageBox::error(krApp, PANERO_TEXT(i18n("Cannot find the 'locate' command. Please install the "
+        PaneroMessage::error(krApp, PANERO_TEXT(i18n("Cannot find the 'locate' command. Please install the "
                                                    "findutils-locate package of GNU, or set its dependencies in "
                                                    "Konfigurator"),
                                               i18n("Cannot find the 'locate' command. Please install it, "
@@ -515,7 +516,7 @@ void KrSlots::runTerminal(const QString & dir)
         }
     }
     if (sepdArgs.isEmpty()) {
-        KMessageBox::error(krMainWindow,
+        PaneroMessage::error(krMainWindow,
                            i18nc("Arg is a string containing the bad quoting.",
                                  "Bad quoting in terminal command:\n%1", term));
         return;
@@ -528,12 +529,12 @@ void KrSlots::runTerminal(const QString & dir)
 #ifdef Q_OS_WIN
     // its own console window, even when Panero's output is redirected
     if (!PaneroWinShell::startInNewConsole(sepdArgs, dir))
-        KMessageBox::error(krApp, i18n("Error executing %1.", term));
+        PaneroMessage::error(krApp, i18n("Error executing %1.", term));
     return;
 #endif
     proc << sepdArgs;
     if (!proc.startDetached())
-        KMessageBox::error(krApp, i18n("Error executing %1.", term));
+        PaneroMessage::error(krApp, i18n("Error executing %1.", term));
 }
 
 void KrSlots::homeTerminal()
@@ -547,7 +548,7 @@ void KrSlots::multiRename()
     // KRename is offered from the dialog when it is installed
     FileSystem *files = ACTIVE_FUNC->files();
     if (files->type() == FileSystem::FS_VIRTUAL) {
-        KMessageBox::information(krApp, i18n("Multi-Rename works on the files of one folder. Open the folder the files are in."));
+        PaneroMessage::information(krApp, i18n("Multi-Rename works on the files of one folder. Open the folder the files are in."));
         return;
     }
     QStringList names = ACTIVE_PANEL->gui->getSelectedNames();
@@ -582,7 +583,7 @@ void KrSlots::multiRename()
 
 void KrSlots::rootKrusader()
 {
-    if (KMessageBox::warningContinueCancel(
+    if (PaneroMessage::warningContinueCancel(
             krApp, i18n("Improper operations in root mode can damage your operating system. "
                         "<p>Furthermore, running UI applications as root is insecure and can "
                         "allow attackers to gain root access."),
@@ -591,7 +592,7 @@ void KrSlots::rootKrusader()
         return;
 
     if (!KrServices::isExecutable(KDESU_PATH)) {
-        KMessageBox::error(krApp,
+        PaneroMessage::error(krApp,
             i18n("Cannot start root mode Panero, %1 not found or not executable. "
                  "Please verify that kde-cli-tools are installed.", QString(KDESU_PATH)));
         return;
@@ -603,7 +604,7 @@ void KrSlots::rootKrusader()
     + " --right=" + KrServices::quote(RIGHT_PANEL->virtualPath().toDisplayString(QUrl::PreferLocalFile));
 
     if (!proc.startDetached())
-        KMessageBox::error(nullptr, i18n("Error executing %1.", proc.program()[0]));
+        PaneroMessage::error(nullptr, i18n("Error executing %1.", proc.program()[0]));
 }
 
 void KrSlots::slotSplit()
@@ -616,7 +617,7 @@ void KrSlots::slotSplit()
 
     if (name.isEmpty()) {
         // if we got here, then one of the panel can't be sure what file to diff
-        KMessageBox::error(nullptr, i18n("Do not know which file to split."));
+        PaneroMessage::error(nullptr, i18n("Do not know which file to split."));
         return;
     }
 
@@ -625,7 +626,7 @@ void KrSlots::slotSplit()
         return;
 
     if (ACTIVE_FUNC->files()->getFileItem(name)->isDir()) {
-        KMessageBox::error(krApp, i18n("You cannot split a folder."));
+        PaneroMessage::error(krApp, i18n("You cannot split a folder."));
         return;
     }
 
@@ -649,7 +650,7 @@ void KrSlots::slotCombine()
 {
     const QStringList list = ACTIVE_PANEL->gui->getSelectedNames();
     if (list.isEmpty()) {
-        KMessageBox::error(nullptr, i18n("Do not know which files to combine."));
+        PaneroMessage::error(nullptr, i18n("Do not know which files to combine."));
         return;
     }
 
@@ -666,7 +667,7 @@ void KrSlots::slotCombine()
             return;
 
         if (ACTIVE_FUNC->files()->getFileItem(it)->isDir()) {
-            KMessageBox::error(krApp, i18n("You cannot combine a folder."));
+            PaneroMessage::error(krApp, i18n("You cannot combine a folder."));
             return;
         }
 
@@ -683,7 +684,7 @@ void KrSlots::slotCombine()
 
             if (extPos < 1 || ext.isEmpty() || (ext != "crc" && !isExtInt)) {
                 if (windowsStyle) {
-                    KMessageBox::error(nullptr, i18n("Not a split file: %1.", url.toDisplayString(QUrl::PreferLocalFile)));
+                    PaneroMessage::error(nullptr, i18n("Not a split file: %1.", url.toDisplayString(QUrl::PreferLocalFile)));
                     return;
                 }
                 unixStyle = true;
@@ -695,7 +696,7 @@ void KrSlots::slotCombine()
                 if (baseURL.isEmpty())
                     baseURL = url;
                 else if (baseURL != url) {
-                    KMessageBox::error(nullptr, i18n("Select only one split file."));
+                    PaneroMessage::error(nullptr, i18n("Select only one split file."));
                     return;
                 }
             }
@@ -735,7 +736,7 @@ void KrSlots::slotCombine()
             } while (false);
 
             if (error) {
-                KMessageBox::error(nullptr, i18n("Not a split file: %1.", url.toDisplayString(QUrl::PreferLocalFile)));
+                PaneroMessage::error(nullptr, i18n("Not a split file: %1.", url.toDisplayString(QUrl::PreferLocalFile)));
                 return;
             }
         }

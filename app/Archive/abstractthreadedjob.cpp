@@ -6,6 +6,7 @@
 */
 
 #include "abstractthreadedjob.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QTimer>
@@ -160,7 +161,7 @@ bool AbstractThreadedJob::event(QEvent *e)
         case CMD_MESSAGE: {
             QString message = event->args()[ 0 ].value<QString>();
             auto *ui = dynamic_cast<KIO::JobUiDelegate*>(uiDelegate());
-            KMessageBox::information(ui ? ui->window() : nullptr, message);
+            PaneroMessage::information(ui ? ui->window() : nullptr, message);
             auto *resultResp = new QList<QVariant> ();
             addEventResponse(resultResp);
         }

@@ -8,6 +8,7 @@
 */
 
 #include "advancedfilter.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QDebug>
@@ -460,7 +461,7 @@ void AdvancedFilter::fillList(KComboBox *list, const QString& filename)
 void AdvancedFilter::invalidDateMessage(KLineEdit *p)
 {
     // FIXME p->text() is empty sometimes (to reproduce, set date to "13.09.005")
-    KMessageBox::detailedError(this, i18n("Invalid date entered."),
+    PaneroMessage::detailedError(this, i18n("Invalid date entered."),
                                i18n("The date %1 is not valid according to your locale. Please re-enter a valid date (use the date button for easy access).", p->text()));
     p->setFocus();
 }
@@ -476,7 +477,7 @@ bool AdvancedFilter::getSettings(FilterSettings &s)
     s.maxSize.unit = static_cast<FilterSettings::SizeUnit>(maxSizeType->currentIndex());
 
     if (s.minSizeEnabled && s.maxSizeEnabled && (s.maxSize.size() < s.minSize.size())) {
-        KMessageBox::detailedError(this, i18n("Specified sizes are inconsistent."),
+        PaneroMessage::detailedError(this, i18n("Specified sizes are inconsistent."),
                             i18n("Please re-enter the values, so that the left side size "
                                  "will be smaller than (or equal to) the right side size."));
         minSizeAmount->setFocus();
@@ -496,7 +497,7 @@ bool AdvancedFilter::getSettings(FilterSettings &s)
             invalidDateMessage(modifiedBetweenData2);
             return false;
         } else if (s.modifiedBetween1 > s.modifiedBetween2) {
-            KMessageBox::detailedError(this, i18n("Dates are inconsistent."),
+            PaneroMessage::detailedError(this, i18n("Dates are inconsistent."),
                                 i18n("The date on the left is later than the date on the right. "
                                      "Please re-enter the dates, so that the left side date "
                                      "will be earlier than the right side date."));
@@ -524,7 +525,7 @@ bool AdvancedFilter::getSettings(FilterSettings &s)
     if (s.modifiedInTheLastEnabled  &&
             s.modifiedInTheLast.amount && s.notModifiedInTheLast.amount) {
         if (s.modifiedInTheLast.days() < s.notModifiedInTheLast.days()) {
-            KMessageBox::detailedError(this, i18n("Dates are inconsistent."),
+            PaneroMessage::detailedError(this, i18n("Dates are inconsistent."),
                                 i18n("The date on top is later than the date on the bottom. "
                                      "Please re-enter the dates, so that the top date "
                                      "will be earlier than the bottom date."));

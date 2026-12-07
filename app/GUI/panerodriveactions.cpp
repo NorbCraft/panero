@@ -5,6 +5,7 @@
 */
 
 #include "panerodriveactions.h"
+#include "../Dialogs/paneromessage.h"
 #include "../FileSystem/paneroslowpaths.h"
 #include "../icon.h"
 
@@ -102,7 +103,7 @@ int PaneroDriveActions::addTo(QMenu *menu, const QString &udi, const QString &mo
             const QString size = KFormat().formatByteSize(double(info->size()));
             QPointer<QWidget> parent = dialogParent;
             menu->addAction(Icon(QStringLiteral("document-properties")), i18n("Properties"), menu, [=]() {
-                KMessageBox::information(parent, i18n("<p><b>%1</b></p><p>%2 · %3</p><p>Not mounted</p>",
+                PaneroMessage::information(parent, i18n("<p><b>%1</b></p><p>%2 · %3</p><p>Not mounted</p>",
                                                        volumeLabel.toHtmlEscaped(), fileSystem.toHtmlEscaped(), size.toHtmlEscaped()),
                                          i18n("Properties"));
             });
@@ -131,12 +132,12 @@ int PaneroDriveActions::addTo(QMenu *menu, const QString &udi, const QString &mo
                              [request, parent](Solid::ErrorType error, const QVariant &details, const QString &) {
                 request->deleteLater();
                 if (error != Solid::NoError)
-                    KMessageBox::error(parent, i18n("The drive could not be unmounted. %1", details.toString()));
+                    PaneroMessage::error(parent, i18n("The drive could not be unmounted. %1", details.toString()));
             });
             QObject::connect(access, &QObject::destroyed, request, &QObject::deleteLater);
             if (!access->teardown()) {
                 request->deleteLater();
-                KMessageBox::error(parent, i18n("The drive could not be unmounted."));
+                PaneroMessage::error(parent, i18n("The drive could not be unmounted."));
             }
         });
             ++added;

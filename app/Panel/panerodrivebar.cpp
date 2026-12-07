@@ -5,6 +5,7 @@
 */
 
 #include "panerodrivebar.h"
+#include "../Dialogs/paneromessage.h"
 #include "../GUI/panerodriveactions.h"
 
 #include "listpanel.h"
@@ -660,7 +661,7 @@ void PaneroDrives::resolvePhone(const PaneroDrive &phone, QObject *context, cons
     const bool iphone = phone.protocol == QLatin1String("afc");
     const QString name = phone.label;
     auto failed = [done, name, iphone]() {
-        KMessageBox::information(nullptr,
+        PaneroMessage::information(nullptr,
             iphone ? i18n("%1 did not open. Unlock it and tap Trust on the iPhone or iPad, then try again.", name)
                    : i18n("%1 did not open. Unlock the phone and choose \"File transfer\" in its USB notification, "
                           "then try again.", name),
@@ -994,7 +995,7 @@ void PaneroDriveBar::showMenu(PaneroDrive drive, QToolButton *button, const QPoi
             const QString state = entry.isServer() ? i18n("Configured server")
                 : cloud->isMounted(entry.id) ? i18n("Connected")
                 : cloud->isMounting(entry.id) ? i18n("Connecting") : i18n("Disconnected");
-            KMessageBox::information(this, i18n("<p><b>%1</b></p><p>%2</p>", drive.label.toHtmlEscaped(), state.toHtmlEscaped()),
+            PaneroMessage::information(this, i18n("<p><b>%1</b></p><p>%2</p>", drive.label.toHtmlEscaped(), state.toHtmlEscaped()),
                                      i18n("Properties"));
         });
     }

@@ -2,10 +2,12 @@
 # Panero autotests (upstream Krusader 2.8.1 has none; see dev/DECISIONS.md D-005).
 include(ECMAddTests)
 find_package(Qt5 ${MIN_QT_VERSION} CONFIG REQUIRED Test)
+# app sources compiled into tests ask their questions through PaneroMessage (FM-11)
+link_libraries(PaneroPopups)
 
 ecm_add_test(paneroimporttest.cpp ../app/paneroimport.cpp
     TEST_NAME paneroimporttest
-    LINK_LIBRARIES Qt5::Test KF5::ConfigCore KF5::I18n KF5::WidgetsAddons)
+    LINK_LIBRARIES Qt5::Test KF5::ConfigCore KF5::I18n KF5::WidgetsAddons PaneroPopups)
 target_include_directories(paneroimporttest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 
 ecm_add_test(commandergesturetest.cpp ../app/Panel/PanelView/commandergesture.cpp
@@ -138,3 +140,10 @@ ecm_add_test(paneroopjournaltest.cpp ../app/JobMan/paneroopjournal.cpp
     TEST_NAME paneroopjournaltest
     LINK_LIBRARIES Qt5::Test Qt5::Concurrent)
 target_include_directories(paneroopjournaltest PRIVATE ${CMAKE_SOURCE_DIR}/app/JobMan)
+
+# Panero's pop-ups (Phase 25A, FM-11): KMessageBox's answers in Panero's design.
+ecm_add_test(paneropopuptest.cpp
+    TEST_NAME paneropopuptest
+    LINK_LIBRARIES Qt5::Test Qt5::Widgets PaneroPopups)
+target_include_directories(paneropopuptest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+set_tests_properties(paneropopuptest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

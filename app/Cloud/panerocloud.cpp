@@ -5,6 +5,7 @@
 */
 
 #include "panerocloud.h"
+#include "../Dialogs/paneromessage.h"
 
 #include <QPointer>
 
@@ -287,7 +288,7 @@ static bool installPackage(QWidget *parent, const QString &package, const QStrin
     QString reason = error.toHtmlEscaped();
     if (reason.isEmpty())
         reason = i18n("%1 could not be installed automatically.", display);
-    KMessageBox::error(parent,
+    PaneroMessage::error(parent,
                        reason
                            + i18n("<p>You can install it with the <b>Software</b> application, or in a terminal with:</p>"
                                   "<p><tt>sudo apt install %1</tt></p>",
@@ -300,11 +301,11 @@ bool PaneroCloud::ensureRclone(QWidget *parent)
 {
     QString problem;
     if (!PaneroRclone::usable(&problem)) {
-        KMessageBox::error(parent, problem, i18n("Cloud Drives"));
+        PaneroMessage::error(parent, problem, i18n("Cloud Drives"));
         return false;
     }
     if (!fuseAvailable()) {
-        const auto answer = KMessageBox::questionTwoActions(
+        const auto answer = PaneroMessage::questionTwoActions(
             parent,
             i18n("<p>Opening cloud drives needs the <b>FUSE</b> file system tools (package fuse3). Install them now?</p>"
                  "<p>They are installed from your system's software sources; your system will ask you to authorize the installation.</p>"),
@@ -317,7 +318,7 @@ bool PaneroCloud::ensureRclone(QWidget *parent)
     QString error;
     const auto state = PaneroRclone::ensureStore(&error);
     if (state == PaneroRclone::StoreState::KeyMissing) {
-        const auto answer = KMessageBox::warningTwoActions(
+        const auto answer = PaneroMessage::warningTwoActions(
             parent,
             i18n("<p>%1</p><p>Start again with an empty cloud list? You then add your cloud drives again. Nothing in the clouds "
                  "is changed; you can remove Panero's old access in each provider's account settings.</p>",
@@ -330,7 +331,7 @@ bool PaneroCloud::ensureRclone(QWidget *parent)
         return ensureRclone(parent);
     }
     if (state != PaneroRclone::StoreState::Ready) {
-        KMessageBox::error(parent, error, i18n("Cloud Drives"));
+        PaneroMessage::error(parent, error, i18n("Cloud Drives"));
         return false;
     }
     return true;
@@ -584,7 +585,7 @@ static QString signOutRemote(QWidget *parent, PaneroCloud *cloud, const PaneroCl
     // 1. files written to the drive but not uploaded yet live only in the cache
     const int dirty = PaneroCloudUtils::dirtyCacheEntries(PaneroRclone::cacheDir(e.rcloneRemote));
     if (dirty > 0) {
-        const auto answer = KMessageBox::warningTwoActions(
+        const auto answer = PaneroMessage::warningTwoActions(
             parent,
             i18np("<p>1 file written to <b>%2</b> has not been uploaded yet. Connect the drive again and wait a moment, then "
                   "remove it.</p><p>Remove anyway? The file is lost.</p>",
@@ -607,7 +608,7 @@ static QString signOutRemote(QWidget *parent, PaneroCloud *cloud, const PaneroCl
         const bool synced = offline->syncAllBlocking(e.rcloneRemote, &syncError);
         progress.close();
         if (!synced && settings.removeOnSignOut) {
-            const auto answer = KMessageBox::warningTwoActions(
+            const auto answer = PaneroMessage::warningTwoActions(
                 parent,
                 i18n("<p>The offline files of <b>%1</b> could not be synchronized:</p><p>%2</p><p>Changes made on this device may not "
                      "be in the cloud yet. Keep the offline files on this device (in %3)?</p>",
@@ -654,7 +655,7 @@ static QString signOutRemote(QWidget *parent, PaneroCloud *cloud, const PaneroCl
 
 static void showSignOutSummary(QWidget *parent, const QStringList &lines)
 {
-    KMessageBox::information(parent, QLatin1String("<p>") + lines.join(QLatin1String("</p><p>")) + QLatin1String("</p>"), i18n("Signed Out"),
+    PaneroMessage::information(parent, QLatin1String("<p>") + lines.join(QLatin1String("</p><p>")) + QLatin1String("</p>"), i18n("Signed Out"),
                              QString(), KMessageBox::Notify | KMessageBox::AllowLink);
 }
 
@@ -678,7 +679,7 @@ bool PaneroCloud::confirmAndRemove(QWidget *parent, const Entry &e)
     } else {
         text = i18n("<p>Remove the connection <b>%1</b>?</p><p>Files on the server are not touched.</p>", e.label.toHtmlEscaped());
     }
-    const auto answer = KMessageBox::warningTwoActions(parent, text, e.isRclone() ? i18n("Remove Cloud Drive") : i18n("Remove Connection"),
+    const auto answer = PaneroMessage::warningTwoActions(parent, text, e.isRclone() ? i18n("Remove Cloud Drive") : i18n("Remove Connection"),
                                                        KGuiItem(e.isRclone() ? i18n("Sign Out and Remove") : i18n("Remove"),
                                                                 QStringLiteral("list-remove")),
                                                        KStandardGuiItem::cancel());
@@ -687,7 +688,7 @@ bool PaneroCloud::confirmAndRemove(QWidget *parent, const Entry &e)
     if (e.isServer()) {
         QString error;
         if (!removeEntry(e, &error)) {
-            KMessageBox::error(parent, i18n("The connection could not be removed.") + (error.isEmpty() ? QString() : QLatin1String("\n\n") + error));
+            PaneroMessage::error(parent, i18n("The connection could not be removed.") + (error.isEmpty() ? QString() : QLatin1String("\n\n") + error));
             return false;
         }
         return true;
@@ -709,13 +710,13 @@ void PaneroCloud::signOutAll(QWidget *parent)
             remotes << e;
     }
     if (remotes.isEmpty()) {
-        KMessageBox::information(parent, i18n("No cloud drives are set up."), i18n("Sign Out of All Clouds"));
+        PaneroMessage::information(parent, i18n("No cloud drives are set up."), i18n("Sign Out of All Clouds"));
         return;
     }
     QStringList names;
     for (const Entry &e : qAsConst(remotes))
         names << e.label;
-    const auto answer = KMessageBox::warningTwoActionsList(
+    const auto answer = PaneroMessage::warningTwoActionsList(
         parent,
         i18n("Sign out of all cloud drives? Panero cancels its access at each provider where possible and deletes the sign-ins and "
              "downloaded files from this computer. Files in the clouds are not touched."),
@@ -801,12 +802,12 @@ bool PaneroCloud::saveGoogleDocumentCopy(QWidget *parent, const QString &localPa
 {
     QString remote, rel, id, type;
     if (!googleDocumentInfo(localPath, &remote, &rel, &id, &type)) {
-        KMessageBox::error(parent, i18n("This is not a Google Docs, Sheets or Slides file."), i18n("Save a Copy"));
+        PaneroMessage::error(parent, i18n("This is not a Google Docs, Sheets or Slides file."), i18n("Save a Copy"));
         return false;
     }
     QString target = destDir + QLatin1Char('/') + QFileInfo(localPath).fileName();
     if (QFileInfo::exists(target)) {
-        const auto answer = KMessageBox::warningTwoActions(parent, i18n("%1 already exists. Replace it?", target), i18n("Save a Copy"),
+        const auto answer = PaneroMessage::warningTwoActions(parent, i18n("%1 already exists. Replace it?", target), i18n("Save a Copy"),
                                                            KStandardGuiItem::overwrite(), KStandardGuiItem::cancel());
         if (answer != KMessageBox::PrimaryAction)
             return false;
@@ -823,7 +824,7 @@ bool PaneroCloud::saveGoogleDocumentCopy(QWidget *parent, const QString &localPa
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     progress.close();
     if (p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0) {
-        KMessageBox::error(parent, PaneroCloudUtils::rcloneErrorSummary(QString::fromUtf8(p.readAllStandardError())), i18n("Save a Copy"));
+        PaneroMessage::error(parent, PaneroCloudUtils::rcloneErrorSummary(QString::fromUtf8(p.readAllStandardError())), i18n("Save a Copy"));
         return false;
     }
     return true;

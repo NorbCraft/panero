@@ -8,6 +8,7 @@
 */
 
 #include "checksumdlg.h"
+#include "paneromessage.h"
 
 #include "../krglobal.h"
 #include "../icon.h"
@@ -108,14 +109,14 @@ ChecksumProcess::~ChecksumProcess()
 void ChecksumProcess::slotError(QProcess::ProcessError error)
 {
     if (error == QProcess::FailedToStart) {
-        KMessageBox::error(nullptr, i18n("<qt>Could not start <b>%1</b>.</qt>", program().join(" ")));
+        PaneroMessage::error(nullptr, i18n("<qt>Could not start <b>%1</b>.</qt>", program().join(" ")));
     }
 }
 
 void ChecksumProcess::slotFinished(int, QProcess::ExitStatus exitStatus)
 {
     if (exitStatus != QProcess::NormalExit) {
-        KMessageBox::error(nullptr, i18n("<qt>There was an error while running <b>%1</b>.</qt>",
+        PaneroMessage::error(nullptr, i18n("<qt>There was an error while running <b>%1</b>.</qt>",
                                    program().join(" ")));
         return;
     }
@@ -123,7 +124,7 @@ void ChecksumProcess::slotFinished(int, QProcess::ExitStatus exitStatus)
     // parse result files
     if (!KrServices::fileToStringList(&m_tmpOutFile, m_outputLines) ||
         !KrServices::fileToStringList(&m_tmpErrFile, m_errorLines)) {
-        KMessageBox::error(nullptr, i18n("Error reading stdout or stderr"));
+        PaneroMessage::error(nullptr, i18n("Error reading stdout or stderr"));
         return;
     }
     emit resultReady();
@@ -197,7 +198,7 @@ QWizardPage *ChecksumWizard::createProgressPage(const QString &title)
 bool ChecksumWizard::checkExists(const QString& type)
 {
     if (!KrServices::cmdExist(m_checksumTools[type])) {
-        KMessageBox::error(
+        PaneroMessage::error(
             this, i18n("<qt>Panero cannot find a checksum tool that handles %1 on your system. "
                         "Please check the <b>Dependencies</b> page in Panero's settings.</qt>",
                         type));
@@ -328,7 +329,7 @@ void CreateWizard::createChecksums() {
 
     const QStringList &allFiles = m_listFilesWatcher.result();
     if (allFiles.isEmpty()) {
-        KMessageBox::error(this, i18n("No files found"));
+        PaneroMessage::error(this, i18n("No files found"));
         button(QWizard::BackButton)->show();
         return;
     }
@@ -381,7 +382,7 @@ bool CreateWizard::savePerFile()
     for (const QString& line : m_process->stdOutput()) {
         const QString filename = line.mid(line.indexOf(' ') + 2) + type;
         if (!saveChecksumFile(QStringList() << line, filename)) {
-            KMessageBox::error(this, i18n("Errors occurred while saving multiple checksums. Stopping"));
+            PaneroMessage::error(this, i18n("Errors occurred while saving multiple checksums. Stopping"));
             krApp->stopWait();
             return false;
         }
@@ -409,7 +410,7 @@ bool CreateWizard::saveChecksumFile(const QStringList &data, const QString &file
     }
 
     if (file.error() != QFile::NoError) {
-        KMessageBox::detailedError(this, i18n("Error saving file %1", filePath), file.errorString());
+        PaneroMessage::detailedError(this, i18n("Error saving file %1", filePath), file.errorString());
         return false;
     }
 

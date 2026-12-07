@@ -5,6 +5,7 @@
 */
 
 #include "kgpanero.h"
+#include "../Dialogs/paneromessage.h"
 #include <KWidgetsAddons/KMessageBox>
 #ifndef Q_OS_WIN
 #include "../panerodefaultfilemanager.h"
@@ -603,7 +604,7 @@ bool KgPaneroDesktop::save()
         return false;
     const QString error = PaneroDefaultFileManager::setEnabled(on);
     if (!error.isEmpty()) {
-        KMessageBox::error(this, error, i18n("Default File Manager"));
+        PaneroMessage::error(this, error, i18n("Default File Manager"));
         m_defaultFileManager->setChecked(PaneroDefaultFileManager::isEnabled());
     }
     return false;

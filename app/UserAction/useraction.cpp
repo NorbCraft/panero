@@ -6,6 +6,7 @@
 */
 
 #include "useraction.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QDebug>
@@ -161,7 +162,7 @@ void UserAction::readFromFile(const QString& filename, ReadMode mode, KrActionLi
             // if the content can't be set, the file exists and is NOT an xml-file.
             file.close();
             delete doc; doc = nullptr;
-            KMessageBox::error(MAIN_VIEW,
+            PaneroMessage::error(MAIN_VIEW,
                                i18n("The file %1 does not contain valid UserActions.\n", filename),   // text
                                i18n("UserActions - cannot read from file") // caption
                               );
@@ -174,7 +175,7 @@ void UserAction::readFromFile(const QString& filename, ReadMode mode, KrActionLi
             // this finds out if the xml-file read to the DOM is really a krusader
             // useraction-file
             if (root.tagName() != ACTION_ROOT) {
-                KMessageBox::error(MAIN_VIEW,
+                PaneroMessage::error(MAIN_VIEW,
                                    i18n("The actionfile's root element is not called %1, using %2", QString::fromLatin1(ACTION_ROOT),  filename),
                                    i18n("UserActions - cannot read from file")
                                   );
@@ -186,7 +187,7 @@ void UserAction::readFromFile(const QString& filename, ReadMode mode, KrActionLi
 
     } // if ( file.open( QIODevice::ReadOnly ) )
     else {
-        KMessageBox::error(MAIN_VIEW,
+        PaneroMessage::error(MAIN_VIEW,
                            i18n("Unable to open actions file %1", filename),
                            i18n("UserActions - cannot read from file")
                           );
@@ -204,7 +205,7 @@ void UserAction::readFromElement(const QDomElement& element, ReadMode mode, KrAc
         if (e.tagName() == "action") {
             QString name = e.attribute("name");
             if (name.isEmpty()) {
-                KMessageBox::error(MAIN_VIEW,
+                PaneroMessage::error(MAIN_VIEW,
                                    i18n("Action without name detected. This action will not be imported.\nThis is an error in the file, you may want to correct it."),
                                    i18n("UserActions - invalid action")
                                   );

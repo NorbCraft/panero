@@ -5,6 +5,7 @@
 */
 
 #include "panerosettings.h"
+#include "paneromessage.h"
 
 #include "../Panel/krcolorcache.h"
 #include "../Panel/listpanel.h"
@@ -441,7 +442,7 @@ QString restartSignature()
 
 bool askRestart(QWidget *parent)
 {
-    const auto answer = KMessageBox::questionTwoActions(
+    const auto answer = PaneroMessage::questionTwoActions(
         parent, i18n("Restart Panero now to apply the new appearance?\nYour folders and tabs are kept."), i18n("Restart Panero"),
         KGuiItem(i18n("Restart"), QStringLiteral("view-refresh")), KGuiItem(i18n("Later"), QStringLiteral("chronometer")));
     if (answer != KMessageBox::PrimaryAction)

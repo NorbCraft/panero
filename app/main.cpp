@@ -50,6 +50,8 @@
 #include "krslots.h"
 #include "krusader.h"
 #include "JobMan/paneroopjournal.h"
+#include "Dialogs/paneropopup.h"
+#include "Panel/panerotheme.h"
 #include "JobMan/paneroactivitywindow.h"
 #include "icon.h"
 #include "krglobal.h"
@@ -657,6 +659,9 @@ int main(int argc, char *argv[])
 
     // Panero: result of a settings import; What's New once after an update (D-024)
     PaneroHelp::afterStart(krusader, newProfile);
+
+    // Panero's pop-ups take the accent colour of the theme setting (FM-11)
+    PaneroPopup::setAccentProvider([]() { return PaneroTheme::accentColor(PaneroTheme::isDark()); });
 
     // Panero (25A, D-057 C1): operations a crash or a forced stop interrupted; the
     // journal's last lines reach the disk before Panero ends

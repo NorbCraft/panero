@@ -7,6 +7,7 @@
 */
 
 #include "listpanel.h"
+#include "../Dialogs/paneromessage.h"
 #include "paneroportaldrag.h"
 
 // QtCore
@@ -796,7 +797,7 @@ void ListPanel::compareDirs(bool otherPanelToo)
     if (otherPanelToo == true) {
         // If both panels are showing the same directory
         if (_manager->currentPanel()->virtualPath() == otherPanel()->virtualPath()) {
-            if (KMessageBox::warningContinueCancel(this,
+            if (PaneroMessage::warningContinueCancel(this,
                 i18n("Warning: The left and the right side are showing the same folder.")) != KMessageBox::Continue) {
                 return;
             }

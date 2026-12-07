@@ -6,6 +6,7 @@
 */
 
 #include "diskusage.h"
+#include "../Dialogs/paneromessage.h"
 #include "../panerowording.h"
 
 // QtCore
@@ -380,7 +381,7 @@ void DiskUsage::dirUp()
         else {
             QUrl up = KIO::upUrl(baseURL);
 
-            if (KMessageBox::questionYesNo(this, i18n("Stepping into the parent folder requires "
+            if (PaneroMessage::questionYesNo(this, i18n("Stepping into the parent folder requires "
                                            "loading the content of the \"%1\" URL. Do you wish "
                                            "to continue?", up.toDisplayString(QUrl::PreferLocalFile)),
                                            i18n("Panero::DiskUsage"),
@@ -578,7 +579,7 @@ int DiskUsage::del(File *file, bool calcPercents, int depth)
             name.append(file->fullPath());
             // show message
             // note: i'm using continue and not yes/no because the yes/no has cancel as default button
-            if (KMessageBox::warningContinueCancelList(krMainWindow, s, name, i18n("Warning"), b) != KMessageBox::Continue)
+            if (PaneroMessage::warningContinueCancelList(krMainWindow, s, name, i18n("Warning"), b) != KMessageBox::Continue)
                 return 0;
         }
 

@@ -6,6 +6,7 @@
 */
 
 #include "krtrashhandler.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QDir>
@@ -47,7 +48,7 @@ void KrTrashHandler::emptyTrash()
 {
 #ifdef Q_OS_WIN
     // Windows: KIO's question speaks of the "Trash"
-    if (KMessageBox::warningContinueCancel(krMainWindow,
+    if (PaneroMessage::warningContinueCancel(krMainWindow,
                                            i18n("Do you really want to empty the Recycle Bin? All items in it will be "
                                                 "permanently deleted."),
                                            i18n("Empty Recycle Bin"),

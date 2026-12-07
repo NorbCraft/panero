@@ -6,6 +6,7 @@
 */
 
 #include "filtertabs.h"
+#include "../Dialogs/paneromessage.h"
 #include "filterdialog.h"
 #include "generalfilter.h"
 #include "advancedfilter.h"
@@ -100,7 +101,7 @@ void FilterTabs::loadFromProfile(const QString& name)
     FilterSettings s;
     s.load(KConfigGroup(krConfig, name));
     if(!s.isValid())
-        KMessageBox::error(tabWidget, i18n("Could not load profile."));
+        PaneroMessage::error(tabWidget, i18n("Could not load profile."));
     else
         applySettings(s);
 }

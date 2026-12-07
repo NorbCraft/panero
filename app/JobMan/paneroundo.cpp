@@ -5,6 +5,7 @@
 */
 
 #include "paneroundo.h"
+#include "../Dialogs/paneromessage.h"
 #include "../panerowording.h"
 
 #include <QApplication>
@@ -148,7 +149,7 @@ void PaneroUndo::undo()
         emit undone();
         if (!errors.isEmpty()) {
             qWarning() << "Panero: undo of a move to the Recycle Bin:" << errors;
-            KMessageBox::errorList(QApplication::activeWindow(),
+            PaneroMessage::errorList(QApplication::activeWindow(),
                                    PANERO_TEXT(i18n("These items could not be restored from the Trash:"),
                                                i18n("These items could not be restored from the Recycle Bin:")),
                                    errors);

@@ -9,6 +9,7 @@
 
 
 #include "konfigurator.h"
+#include "../Dialogs/paneromessage.h"
 #include "../panerowording.h"
 #include "../krglobal.h"
 #include "../icon.h"
@@ -232,7 +233,7 @@ bool Konfigurator::slotPageSwitch(KPageWidgetItem *current, KPageWidgetItem *bef
     }
 
     if (currentPg->isChanged()) {
-        int result = KMessageBox::questionYesNoCancel(nullptr, i18n("The current page has been changed. Do you want to apply changes?"), {}, KStandardGuiItem::apply(), KStandardGuiItem::discard());
+        int result = PaneroMessage::questionYesNoCancel(nullptr, i18n("The current page has been changed. Do you want to apply changes?"), {}, KStandardGuiItem::apply(), KStandardGuiItem::discard());
 
         switch (result) {
         case KMessageBox::No:

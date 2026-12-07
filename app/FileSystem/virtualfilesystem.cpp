@@ -7,6 +7,7 @@
 */
 
 #include "virtualfilesystem.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QDir>
@@ -341,5 +342,5 @@ void VirtualFileSystem::slotStatResult(KJob *job)
 void VirtualFileSystem::showError(const QString &error)
 {
     QWidget *window = QApplication::activeWindow();
-    KMessageBox::error(window, error); // window can be null, is allowed
+    PaneroMessage::error(window, error); // window can be null, is allowed
 }

@@ -5,6 +5,7 @@
 */
 
 #include "paneronavigation.h"
+#include "Dialogs/paneromessage.h"
 #include "FileSystem/panerospecialfolders.h"
 #include "GUI/panerodriveactions.h"
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE); Windows: preview 12
@@ -245,14 +246,14 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
         const QString remote = id.startsWith(QLatin1String("rclone:")) ? id.mid(7) : QString();
         if (wasPending && !remote.isEmpty() && !PaneroOffline::instance()->pins(remote).isEmpty()
             && QFileInfo(PaneroOffline::mirrorRoot(remote)).isDir()) {
-            const auto answer = KMessageBox::questionTwoActions(
+            const auto answer = PaneroMessage::questionTwoActions(
                 this, message + QLatin1String("\n\n") + i18n("Open the folders kept on this device instead?"), i18n("Cloud Drive"),
                 KGuiItem(i18n("Open Offline Files"), QStringLiteral("folder-download")), KStandardGuiItem::close());
             if (answer == KMessageBox::PrimaryAction)
                 openUrlInActivePanel(QUrl::fromLocalFile(PaneroOffline::mirrorRoot(remote)));
             return;
         }
-        KMessageBox::error(this, message, i18n("Cloud Drive"));
+        PaneroMessage::error(this, message, i18n("Cloud Drive"));
     });
     connect(PaneroOffline::instance(), &PaneroOffline::changed, this, &PaneroNavigationDock::loadCloud);
     connect(cloud, &PaneroCloud::unmounted, this, &PaneroNavigationDock::loadCloud);
@@ -553,7 +554,7 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
         cloud->unmount(entry.id);
     } else if (chosen && chosen == ownClient) {
         if (PaneroAddCloudDialog::useOwnGoogleClient(this, entry))
-            KMessageBox::information(this, i18n("%1 now uses your own Google client ID.", entry.label));
+            PaneroMessage::information(this, i18n("%1 now uses your own Google client ID.", entry.label));
     } else if (chosen && chosen == rename) {
         // only the name shown in Panero: the account, its files and the
         // offline copies are not touched
@@ -876,7 +877,7 @@ bool PaneroNavigationDock::tryMountAndOpen(const Pin &pin)
                 if (error == Solid::NoError)
                     openUrlInActivePanel(url);
                 else
-                    KMessageBox::error(this, i18n("The drive could not be mounted: %1", errorData.toString()));
+                    PaneroMessage::error(this, i18n("The drive could not be mounted: %1", errorData.toString()));
             });
     access->setup();
     return true;
@@ -903,7 +904,7 @@ void PaneroNavigationDock::openPin(QListWidgetItem *item)
     else if (!pin.driveLabel.isEmpty())
         message += i18n("<p>It is on the drive <b>%1</b>, which may be disconnected.</p>", pin.driveLabel.toHtmlEscaped());
 
-    const auto answer = KMessageBox::warningTwoActionsCancel(
+    const auto answer = PaneroMessage::warningTwoActionsCancel(
         this, message, i18n("Pinned Folder Unavailable"),
         canMount ? KGuiItem(i18n("Mount and Open"), QStringLiteral("media-mount")) : KGuiItem(i18n("Retry"), QStringLiteral("view-refresh")),
         KGuiItem(i18n("Unpin"), QStringLiteral("list-remove")));

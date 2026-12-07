@@ -6,6 +6,7 @@
 */
 
 #include "synchronizergui.h"
+#include "../Dialogs/paneromessage.h"
 #include "../krglobal.h"
 #include "../filelisticon.h"
 #include "../defaults.h"
@@ -961,18 +962,18 @@ void SynchronizerGUI::compare()
     QString leftLocationTrimmed = leftLocation->currentText().trimmed();
     QString rightLocationTrimmed = rightLocation->currentText().trimmed();
     if (leftLocationTrimmed.isEmpty()) {
-        KMessageBox::error(this, i18n("The target folder must not be empty."));
+        PaneroMessage::error(this, i18n("The target folder must not be empty."));
         leftLocation->setFocus();
         return;
     }
     if (rightLocationTrimmed.isEmpty()) {
-        KMessageBox::error(this, i18n("The source folder must not be empty."));
+        PaneroMessage::error(this, i18n("The source folder must not be empty."));
         rightLocation->setFocus();
         return;
     }
 
     if (leftLocationTrimmed == rightLocationTrimmed) {
-        if (KMessageBox::warningContinueCancel(this, i18n("Warning: The left and the right side are showing the same folder."))
+        if (PaneroMessage::warningContinueCancel(this, i18n("Warning: The left and the right side are showing the same folder."))
             != KMessageBox::Continue) {
             return;
         }
@@ -1227,7 +1228,7 @@ void SynchronizerGUI::synchronize()
 
     if (!synchronizer.totalSizes(&copyToLeftNr, &copyToLeftSize, &copyToRightNr, &copyToRightSize,
                                  &deleteNr, &deleteSize)) {
-        KMessageBox::information(parentWidget(), i18n("Synchronizer has nothing to do."));
+        PaneroMessage::information(parentWidget(), i18n("Synchronizer has nothing to do."));
         return;
     }
 
@@ -1317,7 +1318,7 @@ void SynchronizerGUI::keyPressEvent(QKeyEvent *e)
         } else {
             e->accept();
             if (syncList->topLevelItemCount() != 0) {
-                int result = KMessageBox::warningYesNo(this, i18n("Close the comparison? Its results are cleared; your files are not changed."),
+                int result = PaneroMessage::warningYesNo(this, i18n("Close the comparison? Its results are cleared; your files are not changed."),
                                                        i18n("Synchronize Folders"),
                                                        KGuiItem(i18n("Close"), QStringLiteral("window-close")), KGuiItem(i18n("Keep Open")), "syncGUIexit");
                 if (result != KMessageBox::Yes)

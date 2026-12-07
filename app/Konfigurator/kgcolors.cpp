@@ -6,6 +6,7 @@
 */
 
 #include "kgcolors.h"
+#include "../Dialogs/paneromessage.h"
 #include "../defaults.h"
 #include "../Panel/krcolorcache.h"
 #include "../Panel/panerotheme.h"
@@ -588,7 +589,7 @@ void KgColors::slotImportColors()
     }
     QFile f(file);
     if (!f.open(QIODevice::ReadOnly)) {
-        KMessageBox::error(this, i18n("Error: unable to read from file"), i18n("Error"));
+        PaneroMessage::error(this, i18n("Error: unable to read from file"), i18n("Error"));
         return;
     }
     QDataStream stream(&f);
@@ -604,11 +605,11 @@ void KgColors::slotExportColors()
         return;
     }
     QFile f(file);
-    if (f.exists() && KMessageBox::warningContinueCancel(this,
+    if (f.exists() && PaneroMessage::warningContinueCancel(this,
             i18n("File %1 already exists. Are you sure you want to overwrite it?", file),
             i18n("Warning"), KStandardGuiItem::overwrite()) != KMessageBox::Continue) return;
     if (!f.open(QIODevice::WriteOnly)) {
-        KMessageBox::error(this, i18n("Error: unable to write to file"), i18n("Error"));
+        PaneroMessage::error(this, i18n("Error: unable to write to file"), i18n("Error"));
         return;
     }
     QDataStream stream(&f);

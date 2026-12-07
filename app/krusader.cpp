@@ -7,6 +7,7 @@
 */
 
 #include "krusader.h"
+#include "Dialogs/paneromessage.h"
 #include "panerowording.h"
 #include "paneronavigation.h"
 #include "paneroviewmodeaction.h"
@@ -136,7 +137,7 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
         break;
     }
     if (!message.isEmpty()) {
-        KMessageBox::error(krApp, message);
+        PaneroMessage::error(krApp, message);
     }
 
     // create an object that manages archives in several parts of the source code

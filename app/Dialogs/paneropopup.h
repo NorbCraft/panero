@@ -1,0 +1,118 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#ifndef PANEROPOPUP_H
+#define PANEROPOPUP_H
+
+#include <QDialog>
+#include <QIcon>
+#include <QList>
+#include <QSet>
+#include <QString>
+#include <QStringList>
+
+#include <functional>
+
+class QCheckBox;
+class QLabel;
+class QPushButton;
+class QVBoxLayout;
+class QHBoxLayout;
+
+/**
+ * Panero's pop-up (D-055 rule 6, D-057 FM11): the design of the delete question for
+ * every question and message. A line icon on a tinted disc, the question in bold,
+ * what it means below, optionally the items in a short list, details behind a
+ * button, a check box ("Do not ask again"), and the buttons with the verb on the
+ * right, filled (accent, or red when it cannot be undone).
+ *
+ * Movable: GNOME attaches modal dialogs to their window, so the pop-up is a
+ * non-modal window that stays above its parent and blocks input to Panero's other
+ * windows itself until it is answered (run()).
+ *
+ * PaneroMessage (paneromessage.h) offers the KMessageBox calls on top of it.
+ */
+class PaneroPopup : public QDialog
+{
+    Q_OBJECT
+public:
+    enum Tone {
+        Information, ///< accent, "i"
+        Question,    ///< accent, "?"
+        Warning,     ///< amber
+        Danger,      ///< red: the verb cannot be undone
+        Error,       ///< red, something failed
+    };
+    enum Role {
+        Primary,   ///< the verb: filled, on the right
+        Secondary, ///< another choice
+        Cancel,    ///< Cancel: also what Esc and closing the window answer
+    };
+
+    /// @p heading: the question or the message in bold (plain or rich text); @p text:
+    /// what it means, below (may be empty).
+    PaneroPopup(QWidget *parent, Tone tone, const QString &heading, const QString &text = QString());
+
+    /// Another icon on the disc than the tone's (the Trash for "Move to Trash").
+    void setBadgeIcon(const QIcon &icon);
+    /// Links in the texts open (KMessageBox::AllowLink).
+    void setLinksOpen(bool open);
+    /// The items concerned, in a short list that scrolls; @p folders get a folder icon.
+    void setItems(const QStringList &items, const QSet<QString> &folders = {});
+    /// Text behind a "Details" button (an error's details).
+    void setDetails(const QString &details);
+    /// A check box left of the buttons ("Do not ask again").
+    QCheckBox *addCheckBox(const QString &text);
+    /// A widget below the texts (fields of a question).
+    void addContent(QWidget *widget);
+    /// Buttons appear in the order added, right-aligned; run() returns @p result.
+    /// @p result must not be 0.
+    QPushButton *addButton(const QString &text, const QIcon &icon, int result, Role role = Secondary);
+    /// The button that has the focus and Enter (default: the Primary one, or Cancel for
+    /// Danger).
+    void setDefaultResult(int result);
+
+    /// Shows the pop-up and waits for the answer: the result of the button, or the
+    /// Cancel button's result for Esc and closing (the only button's if there is none).
+    int run();
+
+    Tone tone() const { return m_tone; }
+    /// The tinted icon disc (also for other Panero windows).
+    static QPixmap badge(const QIcon &icon, const QColor &tint, qreal dpr, int size = 48);
+    static QColor toneColor(Tone tone);
+    /// Panero's accent colour (set by the application: the theme's setting); without
+    /// it, the palette's highlight.
+    static void setAccentProvider(const std::function<QColor()> &accent);
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+    void done(int result) override;
+
+private:
+    bool belongsToMe(QObject *object) const;
+    void bringForward();
+    void fitSize();
+
+    Tone m_tone;
+    QVBoxLayout *m_layout = nullptr;
+    QVBoxLayout *m_texts = nullptr;
+    QHBoxLayout *m_buttonRow = nullptr;
+    QLabel *m_badge = nullptr;
+    QLabel *m_heading = nullptr;
+    QLabel *m_text = nullptr;
+    QWidget *m_details = nullptr;
+    struct Button {
+        QPushButton *button;
+        int result;
+        Role role;
+    };
+    QList<Button> m_buttons;
+    int m_defaultResult = 0;
+    int m_answer = 0;
+    bool m_running = false;
+};
+
+#endif // PANEROPOPUP_H

@@ -1,3 +1,8 @@
+# Panero's pop-ups (FM-11): every module asks its questions through PaneroMessage
+add_library(PaneroPopups STATIC Dialogs/paneropopup.cpp Dialogs/paneromessage.cpp)
+target_link_libraries(PaneroPopups Qt5::Widgets KF5::WidgetsAddons KF5::I18n KF5::ConfigCore)
+link_libraries(PaneroPopups)
+
 configure_file(krusaderversion.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/krusaderversion.h)
 
 add_subdirectory(ActionMan)
