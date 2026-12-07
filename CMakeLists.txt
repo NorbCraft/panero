@@ -232,6 +232,7 @@ endif()
 add_subdirectory(plugins/krarc)
 if(BUILD_TESTING)
     add_subdirectory(autotests)
+    add_subdirectory(dev/fixtures)
 endif()
 
 
