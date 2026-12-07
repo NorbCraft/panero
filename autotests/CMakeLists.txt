@@ -123,3 +123,12 @@ ecm_add_test(paneroviewersessiontest.cpp
 ecm_add_test(paneroimagedecodertest.cpp ../app/ImageViewer/harness/fixtures.cpp
     TEST_NAME paneroimagedecodertest
     LINK_LIBRARIES ImageViewerData Qt5::Test)
+
+# Packing (Phase 25A): cancelled or failed packing leaves nothing, an existing archive
+# stays untouched until the new one is complete. Runs zip and tar on temporary folders.
+ecm_add_test(paneropacktest.cpp ../app/krservices.cpp ../app/Archive/krarchandler.cpp
+    ../app/Archive/kr7zencryptionchecker.cpp ../plugins/krarc/krarcbasemanager.cpp ../plugins/krarc/krlinecountingprocess.cpp
+    TEST_NAME paneropacktest
+    LINK_LIBRARIES Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::Wallet KF5::WidgetsAddons)
+target_include_directories(paneropacktest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+set_tests_properties(paneropacktest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

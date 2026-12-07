@@ -12,6 +12,8 @@
 #include <QDebug>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QTemporaryDir>
 #include <QSet>
 // QtWidgets
 #include <QApplication>
@@ -31,6 +33,10 @@
 #include "../krservices.h"
 #include "../Dialogs/krpleasewait.h"
 #include "../../plugins/krarc/krlinecountingprocess.h"
+
+#ifndef Q_OS_WIN
+#include <cstdio>
+#endif
 
 static QStringList arcProtocols = QString("tar;bzip;bzip2;lzma;xz;gzip;krarc;zip").split(';');
 
@@ -595,9 +601,28 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     if (extraProps.count("CommandLineSwitches") > 0)
         packer << QString("%1").arg(extraProps[ "CommandLineSwitches" ]);
 
+    // Panero (25A, the owner's bug): the packer writes into a hidden folder next to
+    // the archive and only a complete archive is moved to its name. Cancelling or a
+    // failure removes that folder with everything in it (the partial archive, zip's
+    // own temporary file). An existing archive that the packer adds to (zip, 7z, rar,
+    // lha, arj) is copied there first, so it stays untouched until the end; tar
+    // creates a new one.
+    const QFileInfo destInfo(dest);
+    QTemporaryDir work(destInfo.absolutePath() + QStringLiteral("/.panero-pack-XXXXXX"));
+    QString target = dest;
+    if (work.isValid()) {
+        target = work.filePath(destInfo.fileName());
+        static const QStringList creates = {QStringLiteral("tar"), QStringLiteral("tgz"), QStringLiteral("tbz"),
+                                            QStringLiteral("tlz"), QStringLiteral("txz")};
+        if (destInfo.exists() && !creates.contains(type) && !QFile::copy(dest, target)) {
+            observer->detailedError(i18n("Failed to pack %1.", dest), i18n("The existing archive could not be copied."));
+            return false;
+        }
+    }
+
     // prepare to pack
     KrLinecountingProcess proc;
-    proc << packer << dest;
+    proc << packer << target;
 
     for (auto & fileName : fileNames) {
         proc << fileName;
@@ -628,7 +653,23 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(tool, proc.exitCode())) {
         observer->detailedError(i18n("Failed to pack %1.", dest),
                                 observer->wasCancelled() ? i18n("User cancelled.") : proc.getErrorMsg());
-        return false;
+        return false; // the work folder and the partial archive in it are removed
+    }
+    if (work.isValid()) {
+        // the archive, or all its volumes (rar -v: name.part1.rar ...), to their place
+        const QFileInfoList made = QDir(work.path()).entryInfoList(QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot);
+        for (const QFileInfo &file : made) {
+            const QString to = destInfo.absolutePath() + QLatin1Char('/') + file.fileName();
+#ifdef Q_OS_WIN
+            const bool moved = (!QFile::exists(to) || QFile::remove(to)) && QFile::rename(file.filePath(), to);
+#else
+            const bool moved = std::rename(QFile::encodeName(file.filePath()).constData(), QFile::encodeName(to).constData()) == 0;
+#endif
+            if (!moved) {
+                observer->detailedError(i18n("Failed to pack %1.", dest), i18n("The archive could not be moved to %1.", to));
+                return false;
+            }
+        }
     }
 
     KConfigGroup group(krConfig, "Archives");
