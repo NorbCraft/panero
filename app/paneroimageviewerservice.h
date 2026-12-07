@@ -19,6 +19,12 @@ class PaneroImageViewerService : public QObject
 public:
     using QObject::QObject;
 
+    /// No viewer window is open or opening.
+    bool isIdle() const
+    {
+        return m_windows == 0 && m_pending == 0;
+    }
+
 public Q_SLOTS:
     Q_SCRIPTABLE bool openImages(const QStringList &files);
     /// As openImages(); @p activationToken (the launch's X11 startup id or

@@ -147,3 +147,12 @@ ecm_add_test(paneropopuptest.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Widgets PaneroPopups)
 target_include_directories(paneropopuptest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 set_tests_properties(paneropopuptest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Tools as plugins (Phase 25A, D-055): loading on first use, the tool service, identity.
+ecm_add_test(panerotoolstest.cpp
+    TEST_NAME panerotoolstest
+    LINK_LIBRARIES Qt5::Test Qt5::Widgets Tools)
+target_include_directories(panerotoolstest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+target_compile_definitions(panerotoolstest PRIVATE PANERO_TEST_TOOL_DIR="${CMAKE_BINARY_DIR}/bin")
+add_dependencies(panerotoolstest panero_test)
+set_tests_properties(panerotoolstest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

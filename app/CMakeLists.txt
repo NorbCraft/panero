@@ -27,6 +27,7 @@ add_subdirectory(Locate)
 add_subdirectory(MountMan)
 add_subdirectory(Panel)
 add_subdirectory(QuickView)
+add_subdirectory(Tools)
 add_subdirectory(Search)
 add_subdirectory(Splitter)
 add_subdirectory(UserAction)
@@ -105,6 +106,7 @@ endif()
 
 target_link_libraries(panero
                       PaneroHelp
+                      Tools
                       QuickView
                       Panel
                       PanelView

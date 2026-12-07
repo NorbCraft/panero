@@ -53,6 +53,7 @@
 #include "JobMan/panerointerrupted.h"
 #include "ImageViewer/paneroviewerchrome.h"
 #include "Dialogs/paneropopup.h"
+#include "Tools/panerotools.h"
 #include "Panel/panerotheme.h"
 #include "JobMan/paneroactivitywindow.h"
 #include "icon.h"
@@ -84,6 +85,7 @@
 
 static const char *description = I18N_NOOP("Panero\nTwin-panel file manager, an independent fork of Krusader");
 static const char imageViewerObject[] = "/ImageViewer";
+static const char toolsObject[] = "/Tools";
 
 static void registerFileManagerObjects(QDBusConnection &dbus, const QString &name, Krusader *manager)
 {
@@ -460,8 +462,13 @@ int main(int argc, char *argv[])
     parser.addOption(QCommandLineOption(QStringList() << QLatin1String("right"), i18n("Start right panel at <path>"), QLatin1String("path")));
     parser.addOption(QCommandLineOption(QStringList() << QLatin1String("profile"), i18n("Load this profile on startup"), QLatin1String("panel-profile")));
     parser.addOption(QCommandLineOption(QStringList() << "d" << QLatin1String("debug"), i18n("Enable debug output")));
-    parser.addOption(QCommandLineOption(QStringLiteral("image-viewer"), i18n("Open image files in Panero Image Viewer")));
-    parser.addPositionalArgument(QLatin1String("url"), i18n("URL to open, or image files with --image-viewer"), QStringLiteral("[URL|FILE...]"));
+    parser.addOption(QCommandLineOption(QStringLiteral("image-viewer"), i18n("Open image files in Panero Image Viewer (the same as --tool photos)")));
+    // Panero (D-055): a tool on its own; a running Panero takes over through D-Bus /Tools
+    parser.addOption(QCommandLineOption(QStringLiteral("tool"), i18n("Open the files in one of Panero's tools: photos, pdf, player or text"),
+                                        QStringLiteral("tool")));
+    parser.addOption(QCommandLineOption(QStringLiteral("position"), i18n("With --tool: start at this page or time in seconds"),
+                                        QStringLiteral("page|seconds")));
+    parser.addPositionalArgument(QLatin1String("url"), i18n("URL to open, or files with --tool or --image-viewer"), QStringLiteral("[URL|FILE...]"));
 
     // check for command line arguments
     parser.process(app);
@@ -500,14 +507,63 @@ int main(int argc, char *argv[])
 
     // The image viewer's launcher without a photo opens Panero in Pictures,
     // so the pinned icon is never a dead end (D-037, N8).
-    const bool viewerWithoutPhotos = parser.isSet("image-viewer") && parser.positionalArguments().isEmpty();
+    const QString toolName = parser.value(QStringLiteral("tool"));
+    const bool viewerMode = parser.isSet("image-viewer") || toolName == QLatin1String("photos");
+    const bool viewerWithoutPhotos = viewerMode && parser.positionalArguments().isEmpty();
     if (viewerWithoutPhotos) {
         const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
         url = QFileInfo(pictures).isDir() ? pictures : QDir::homePath();
     }
 
     PaneroImageViewerService imageViewer;
-    if (parser.isSet("image-viewer") && !viewerWithoutPhotos) {
+    // Panero Photos is built in; the other tools are plugins loaded on first use (D-055)
+    PaneroTools::self()->setBuiltin(QStringLiteral("photos"), [&imageViewer](const QStringList &paths, const QString &, const QString &token) {
+        return imageViewer.openImagesActivated(paths, token);
+    });
+
+    // A plugin tool on its own (`panero --tool pdf FILE`): a running Panero opens it;
+    // otherwise this process shows only the tool and ends with its last window.
+    if (!toolName.isEmpty() && !viewerMode) {
+        QStringList files;
+        const QDir base = QDir::current();
+        for (const QString &file : parser.positionalArguments())
+            files.append(file.contains(QLatin1String(":/")) ? file : QDir::cleanPath(base.absoluteFilePath(file)));
+        const QString position = parser.value(QStringLiteral("position"));
+        const QString service = QStringLiteral(PANERO_APP_ID);
+        const bool ownsService = haveDBus && dbus.registerService(service);
+        if (haveDBus && !ownsService) {
+            QDBusInterface remote(service, QLatin1String(toolsObject), QStringLiteral(PANERO_APP_ID ".Tools"), dbus);
+            QDBusReply<bool> opened = remote.call(QStringLiteral("open"), toolName, files, position, launchToken);
+            if (opened.isValid()) {
+                if (launchToken.isEmpty())
+                    KStartupInfo::appStarted();
+                if (!opened.value())
+                    fprintf(stderr, "%s\n", qPrintable(i18n("The running Panero could not open this in %1.", PaneroTools::displayName(toolName))));
+                return opened.value() ? 0 : 2;
+            }
+        }
+        if (ownsService) {
+            dbus.registerObject(QLatin1String(toolsObject), PaneroTools::self(), QDBusConnection::ExportScriptableSlots);
+            dbus.registerObject(QLatin1String(imageViewerObject), &imageViewer, QDBusConnection::ExportScriptableSlots);
+        }
+        krConfig = KSharedConfig::openConfig().data();
+        PaneroAppearance::instance()->apply();
+        PaneroResizeBand::install();
+        app.setQuitOnLastWindowClosed(false);
+        const auto quitWhenIdle = [&app, &imageViewer]() {
+            if (PaneroTools::self()->isIdle() && imageViewer.isIdle())
+                app.quit();
+        };
+        QObject::connect(PaneroTools::self(), &PaneroTools::idle, &app, quitWhenIdle);
+        QObject::connect(&imageViewer, &PaneroImageViewerService::idle, &app, quitWhenIdle);
+        if (!PaneroTools::self()->open(toolName, files, position, launchToken)) {
+            fprintf(stderr, "%s\n", qPrintable(PaneroTools::self()->lastError()));
+            return 2;
+        }
+        return app.exec();
+    }
+
+    if (viewerMode && !viewerWithoutPhotos) {
         QStringList paths;
         const QDir base = QDir::current();
         for (const QString &file : parser.positionalArguments())
@@ -531,6 +587,8 @@ int main(int argc, char *argv[])
         }
         if (ownsService && !dbus.registerObject(object, &imageViewer, QDBusConnection::ExportScriptableSlots))
             qWarning() << "Could not register the Panero image viewer" << dbus.lastError();
+        if (ownsService)
+            dbus.registerObject(QLatin1String(toolsObject), PaneroTools::self(), QDBusConnection::ExportScriptableSlots);
 
         krConfig = KSharedConfig::openConfig().data();
         PaneroAppearance::instance()->apply();
@@ -540,10 +598,13 @@ int main(int argc, char *argv[])
         krJobMan = viewerJobs.get();
         app.setQuitOnLastWindowClosed(false);
         QPointer<Krusader> manager;
-        QObject::connect(&imageViewer, &PaneroImageViewerService::idle, &app, [&app, &manager]() {
-            if (!manager)
+        // ends with the last window of the viewer and of any tool opened meanwhile
+        const auto quitWhenIdle = [&app, &manager, &imageViewer]() {
+            if (!manager && imageViewer.isIdle() && PaneroTools::self()->isIdle())
                 app.quit();
-        });
+        };
+        QObject::connect(&imageViewer, &PaneroImageViewerService::idle, &app, quitWhenIdle);
+        QObject::connect(PaneroTools::self(), &PaneroTools::idle, &app, quitWhenIdle);
         QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app,
             [&app, &manager, &parser, &dbus, haveDBus, &appName](const QString &path, const QSet<QString> &marks) {
                 if (!manager) {
@@ -687,6 +748,8 @@ int main(int argc, char *argv[])
         registerFileManagerObjects(dbus, appName, krusader);
         if (!dbus.registerObject(QLatin1String(imageViewerObject), &imageViewer, QDBusConnection::ExportScriptableSlots))
             qWarning() << "Could not register the Panero image viewer" << dbus.lastError();
+        if (!dbus.registerObject(QLatin1String(toolsObject), PaneroTools::self(), QDBusConnection::ExportScriptableSlots))
+            qWarning() << "Could not register Panero's tools" << dbus.lastError();
 #ifndef Q_OS_WIN
         PaneroDefaultFileManager::startService();
 #endif
