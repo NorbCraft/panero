@@ -427,6 +427,8 @@ PaneroImageViewer::PaneroImageViewer(PaneroViewerSession *session)
 
 void PaneroImageViewer::showViewer()
 {
+    if (qEnvironmentVariableIsSet("PANERO_R2_MOCKUP"))
+        QTimer::singleShot(900, this, [this]() { runMockup(qEnvironmentVariable("PANERO_R2_MOCKUP")); });
     // Qt 5 takes the Wayland app ID when it builds each native window.
     const QString previousDesktopId = QGuiApplication::desktopFileName();
     QGuiApplication::setDesktopFileName(QLatin1String(viewerDesktopId));

@@ -94,6 +94,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    void runMockup(const QString &name); // round 2 mockups, branch mockup/round2 only
     void openPhoto(int row, bool allowSlowRead = false, int page = 0);
     void browse(int step, bool wrap = false);
     void display(const PaneroImageFrame &frame);
