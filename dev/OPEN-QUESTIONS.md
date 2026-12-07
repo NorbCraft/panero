@@ -5,14 +5,15 @@ bottom section.
 
 ## Open
 
-- **The base, round 1b (asked 2026-12-07):** B1 (merge upstream or a
-  fresh start), B2 (when to switch to Qt 6), B3 (upstream's fixes now) on
-  https://claude.ai/artifact/D6xgjj5js5knN6Fvjrz3te (db doc
-  `decisions/base-round1b`); background in `dev/DIRECTION-2026-12.md`
-  section 9.4. Answers become D-056. (Round 1 was answered: D-055.)
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
+
+## Resolved (product direction, answered 2026-12-07)
+
+- Round 1 (https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP) → D-055;
+  round 1b, the base (https://claude.ai/artifact/D6xgjj5js5knN6Fvjrz3te)
+  → D-056.
 
 ## Resolved (public beta readiness page, answered 2026-12-03, D-045)
 

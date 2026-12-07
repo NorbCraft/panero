@@ -1244,3 +1244,18 @@ build) are in `dev/archive/LOG-history.md`.
   - Then the approved rules and architecture move into STYLE.md,
     ARCHITECTURE.md and IMPROVEMENTS.md.
   - Then round 2 in a fresh session, which becomes D-057.
+
+## 2026-12-07 — Round 1b answered (D-056); direction moved into the records
+
+- The owner answered round 1b as recommended. B1: merge upstream
+  Krusader, no fresh start. B2: switch to Qt 6 when Zorin has KF6 or a
+  trigger fires. B3: take upstream's fixes now. Recorded as D-056.
+- The approved direction is now in the authoritative documents:
+  - `dev/STYLE.md`, "Rules for every tool": the 15 rules, with the viewer
+    as the starting point, not the model;
+  - `dev/ARCHITECTURE.md` section 7: the tool family in one process, the
+    tool kit, plugins loaded on first use, the engines, crash safety, and
+    the Qt 5 rules until the switch;
+  - `dev/IMPROVEMENTS.md`: PH-10 and FM-12 as ideas, and FM-7, PH-11 and
+    a fresh start as rejected.
+- Next: round 2 (specifications, workflows, real-build mockups) → D-057.

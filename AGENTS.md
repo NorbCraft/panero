@@ -23,10 +23,10 @@ If you are an agent (or a human) picking this work up, read in this order:
 Current work: the first public beta 0.4.0 (Phase 22, D-045, D-050) is
 released from `main` (tag `v0.4.0`). Print Photos (Phase 23) waits for the
 owner's print measurements before its merge. A planning round for the
-product direction (Phase 24) is open. Round 1 was answered as D-055: a
-family of tools. The base question (Qt 6, a newer Krusader) is measured
-in `dev/DIRECTION-2026-12.md` section 9.4 and asked as round 1b, whose
-answers will be D-056. Round 2 follows; see `dev/PLAN.md`. Writing and design rules: `dev/STYLE.md`.
+product direction (Phase 24) is open. Round 1 was answered as D-055 (a
+family of tools) and round 1b as D-056 (merge upstream Krusader, switch
+to Qt 6 when Zorin has KF6). Round 2 is next: specifications and mockups;
+see `dev/PLAN.md` and `dev/DIRECTION-2026-12.md`. Writing and design rules: `dev/STYLE.md`.
 Later work: `dev/IMPROVEMENTS.md`.
 Machine baseline and GitHub access:
 `dev/ENVIRONMENT.md`. Historical material (the original brief, completed

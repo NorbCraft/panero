@@ -64,7 +64,8 @@ when a new decision supersedes an older one.
 | D-052 | Print Photos redesign: a Print mode in the image viewer (Crop and Sheet tabs, photos chosen in the strip), real lab sizes, no own margin, automatic Borderless, no gap by default; the system title bar back by default with a setting for the Wayland window | crop, tabs and title bar superseded by D-053 |
 | D-053 | Print… (one photo per paper) and Photo Sheet… (several photos and sizes; sheets as JPEG for labs); the crop is Edit's Crop with zoom; strip badges hollow/filled green; no edge on lab sheets; Panero stays a Wayland window on GNOME with GNOME's pointer and an 8 px grab band | active |
 | D-054 | 0.5.0~dev.3 test: Panero's own Save popup (name and folder) for PDF and JPEG, closing unsaved print work asks, the Print button opens its menu, size chips in the crop panel, Custom always shown, "3.5 × 4.5"; the Wayland window stays as it is | active |
-| D-055 | Product direction round 1: a file manager with a family of tools (Photos, PDF, Player, later Text), everyday finish then hand over, shared tool kit first, plugins loaded on first use, Poppler + qpdf program + libmpv, chosen PH/FM functions, crash fallback for running operations; Qt 6 (A4) reopened | active (A4 → D-056) |
+| D-055 | Product direction round 1: a file manager with a family of tools (Photos, PDF, Player, later Text), everyday finish then hand over, shared tool kit first, plugins loaded on first use, Poppler + qpdf program + libmpv, chosen PH/FM functions, crash fallback for running operations; Qt 6 (A4) reopened | active (A4 superseded by D-056) |
+| D-056 | The base: merge upstream Krusader (no fresh start); switch to Qt 6/KF6 when Zorin has KF6 (expected Zorin 19, 2027) or a trigger fires, port-ready rules until then; take upstream's bug fixes now | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1666,3 +1667,32 @@ Nothing is implemented before the master plan (Phase 24).
   - The first start gets more setup steps, including adding a cloud
     drive (round 2).
   - The Qt 6 and Krusader question is settled before round 2.
+
+## D-056 — The base: merge upstream, Qt 6 when Zorin has KF6, upstream fixes now (2026-12-07, owner)
+
+The owner answered the round 1b page
+https://claude.ai/artifact/D6xgjj5js5knN6Fvjrz3te (db doc
+`decisions/base-round1b`), all as recommended. The measurements and
+reasons are in `dev/DIRECTION-2026-12.md` section 9.4. This replaces A4
+of D-055.
+
+- **B1 = a, merge:** Panero gets Krusader's Qt 6 work by merging upstream
+  into Panero, after formatting Panero's Krusader files the way upstream
+  does. There is no fresh start from a newer Krusader. Later Krusader
+  releases come in the same way.
+- **B2 = a, timing:** Panero switches to Qt 6/KF6 in one dedicated phase
+  when Zorin OS offers KF6 (expected Zorin OS 19 on Ubuntu 26.04, 2027;
+  a beta counts). It switches earlier if another trigger fires: a target
+  distribution drops KF5, a needed function exists only in Qt 6, or a
+  Wayland problem can be solved only with Qt 6. The new tools come first.
+  Until the switch, the rules in `dev/ARCHITECTURE.md` section 7 apply:
+  - work stays in Panero's own modules;
+  - only APIs that Qt 6 still has;
+  - engines that do not depend on the Qt version;
+  - upstream fixes are taken over;
+  - the triggers are checked at every phase end.
+- **B3 = a, upstream fixes:** upstream Krusader's bug fixes since 2.9.0
+  that apply to Panero are taken over in the foundation phase. Each one
+  is checked against Panero's code and tested; they include crashes in
+  bookmarks, archives, ISO images, sort order and tabs. After that,
+  upstream fixes are checked at every phase end.

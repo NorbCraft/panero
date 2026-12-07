@@ -9,7 +9,9 @@ Status: **round 1 answered 2026-12-07 (D-055)**: everything as
 recommended, with the owner's additions and notes, except A4 (Qt 6),
 which the owner reopened. Section 9.4 measures the base question; the
 round 1b page https://claude.ai/artifact/D6xgjj5js5knN6Fvjrz3te (db doc
-`decisions/base-round1b`) asks it, and the answers become D-056. The round 1 page is
+`decisions/base-round1b`) asked it. It was answered as recommended
+(D-056): merge upstream, switch to Qt 6 when Zorin has KF6, take
+upstream's fixes now. The round 1 page is
 https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP, db doc
 `decisions/direction-round1`. Until D-056 is recorded, the proposals
 below stand as written, and D-055 says what was approved. Round 2 then turns the approved direction into

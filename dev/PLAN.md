@@ -24,10 +24,10 @@ development build) is in `dev/archive/PLAN-history.md`.
   phone check below, then Stage E (other distributions) and 0.4.x fixes.
   Discussions and private vulnerability reporting are on.
 - **Planning (Phase 24):** round 1 is answered (D-055: a family of Panero
-  tools, a shared tool kit, plugins, Poppler + qpdf + libmpv). The owner
-  reopened Qt 6 and "a newer Krusader". That question has been measured
-  (DIRECTION section 9.4) and is asked on the round 1b page (→ D-056).
-  Round 2 follows. Nothing is implemented before the master plan.
+  tools, a shared tool kit, plugins, Poppler + qpdf + libmpv). The base
+  is decided in D-056: merge upstream Krusader, switch to Qt 6 when Zorin
+  has KF6, and take upstream's fixes now. Round 2 (specifications and
+  mockups) is next. Nothing is implemented before the master plan.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -230,12 +230,11 @@ brief, 2026-12-06). Research, proposals and questions:
 - [x] Round 1b page https://claude.ai/artifact/D6xgjj5js5knN6Fvjrz3te
       (db doc `decisions/base-round1b`; source
       `build/owner-page-base-r1b/`, not committed), questions B1–B3.
-- [ ] Owner answers round 1b → D-056.
-- [ ] After D-056: the approved rules move into `dev/STYLE.md`, the
-      approved architecture (the tool kit, the plugins, the engines, the
-      rules until the Qt 6 switch) into `dev/ARCHITECTURE.md`, and the
-      ideas not planned (PH-10, FM-12; FM-7 as rejected) into
-      `dev/IMPROVEMENTS.md`.
+- [x] Owner answered round 1b → D-056 (merge upstream; Qt 6 when Zorin
+      has KF6 or a trigger fires; upstream fixes now).
+- [x] Approved rules in `dev/STYLE.md` ("Rules for every tool"), approved
+      architecture in `dev/ARCHITECTURE.md` section 7, ideas not planned
+      and rejected ones in `dev/IMPROVEMENTS.md`.
 - [ ] Round 2 (fresh session): functional specifications, workflows and
       real-build mockups for the approved tools, plus the owner's notes in
       D-055: crash fallback, search inside documents, the FM-8 risk
