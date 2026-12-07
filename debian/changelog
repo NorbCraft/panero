@@ -1,3 +1,16 @@
+panero (0.6.0~dev.1-1) noble; urgency=medium
+
+  * Test build (Phase 25A): an operations journal; an interrupted copy,
+    move or packing is reported at the next start (Continue, Remove
+    Partial Files, Keep); cancelled packing removes the partial archive;
+    the Activity flyout closes after a finished copy. Questions and
+    messages use Panero's pop-up design. Markdown is formatted in Quick
+    View (Source switch). panero --tool and D-Bus /Tools with tool
+    plugins loaded on first use. Upstream Krusader fixes taken over.
+    Panero's code builds without Qt 5/KF5 API that Qt 6/KF6 removed.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Mon, 07 Dec 2026 15:15:00 +0100
+
 panero (0.5.0~dev.4-1) noble; urgency=medium
 
   * Test build (D-054): saving a PDF or JPEG files from Print or Photo

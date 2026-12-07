@@ -57,12 +57,31 @@ Window tests drive the stage install with `xdotool` under Xvfb and
 | image viewer and editor | `gui-imageviewer-test.sh`, `gui-imageviewer-panel-test.sh`, `gui-imageviewer-open-with-test.sh`, `gui-imageviewer-editor-test.sh` |
 | cloud drives (no real accounts) | `gui-cloud-test.sh`, `gui-cloud-freeze-test.sh`, `gui-cloud-restart-test.sh` |
 | settings, dialogs, look | `gui-settings-test.sh`, `gui-dialog-test.sh`, `gui-look-test.sh`, `gui-help-test.sh` |
+| tools, crash safety | `gui-tools-test.sh` (needs the test tool, below), `gui-crash-test.sh` |
 | desktop integration | `gui-filemanager-test.sh`, `gui-raise-test.sh` (GNOME Shell as the window manager; skips without it), `gui-dnd-flatpak-test.sh [app-id]` (drops into a Flatpak app, default the Flatpak Firefox; skips without it) |
 
 Editor codec checks need licensed photo fixtures: set
 `PANERO_EDITOR_CODEC_FIXTURES` to their directory. Failed-save checks use
 `PANERO_EDITOR_FULL_TEST_DIR` and `PANERO_EDITOR_READONLY_TEST_DIR` (full
 and read-only tmpfs mounts in a private mount namespace).
+
+Tools and their tests (Phase 25A):
+
+- `dev/scripts/lib/tool-window-test.sh` is the shared helper for window
+  tests (throwaway HOME, Xvfb, its own D-Bus, checks, screenshots,
+  D-Bus `/Tools`); `gui-tools-test.sh` shows how to use it.
+- The development plugin `panero_test` is built with the tests; it is
+  staged only when the build is configured with
+  `-DPANERO_INSTALL_TEST_TOOL=ON` (never in packages).
+- `dev/scripts/make-fixtures.sh` writes PDFs (`panero-fixture-pdf`),
+  videos and sounds (GStreamer) to `build/fixtures`; no media files are
+  committed.
+- `dev/scripts/budget.sh [--binary /usr/bin/panero]` measures start to
+  window and idle memory (median of 5 runs) and checks that no tool
+  plugin is loaded at start. Run it at each phase end against the last
+  installed build; the budget is +5 %.
+- `dev/scripts/gui-dialog-inventory.sh [light|dark|both]` photographs
+  every dialog of the file manager into `build/dialog-inventory`.
 
 Keep test output short (`| tail`, `| grep`) and run long suites in the
 background.

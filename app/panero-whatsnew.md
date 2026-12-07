@@ -4,6 +4,19 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.6.0-dev.1
+
+- **Interrupted copies are not forgotten:** if Panero or the computer
+  stops during a copy, move or packing, the next start says so and
+  offers to continue, to remove the partial files or to keep them.
+- **Cancelling packing removes the unfinished archive.**
+- **The Activity list closes** after a finished copy, also while the
+  pointer rests on it.
+- **Questions and messages in Panero's design**, like the delete
+  question.
+- **Markdown in Quick View:** `.md` files appear formatted; Source shows
+  the plain text.
+
 ## 0.5.0-dev.4
 
 - **Print… prints the photo you see** (Ctrl+P in the image viewer, or

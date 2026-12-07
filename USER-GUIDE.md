@@ -138,7 +138,10 @@ the active panel; drag the handles between its parts to give one more room.
 - **Hidden Files** (Alt+.) shows dot files faded.
 - **Quick View** (Ctrl+Q, the eye on the toolbar) shows the file under the
   cursor in the other panel's place: images, text, PDFs (scroll or jump to a
-  page), audio and video.
+  page), audio and video. Markdown files (`.md`) appear formatted, with
+  their headings, lists, tables and local pictures; **Source** above
+  them shows the plain text, **Formatted** goes back. Links open in your
+  browser.
 
 ## Phones
 
@@ -197,7 +200,8 @@ says it did not open, close it in the other program and try again.
 **F3**, **Enter** or a double-click on an image opens it in the viewer, in
 the order and filter of the panel. Arrows or the wheel browse; **Space** and
 **Backspace** wrap around; **Esc** returns to the photo in its panel; a
-double-click on the photo goes back to Panero.
+double-click on the photo goes back to Panero. From a terminal,
+`panero --tool photos FILE…` opens photos in the viewer only.
 
 - The header: Previous, Next, **Mark**, **Trash**, Zoom (**0** fits, **1**
   is 100%), Full Screen, Rotate Left (**Ctrl+L**) and Right (**Ctrl+R**),

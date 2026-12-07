@@ -1413,3 +1413,58 @@ Next: FM-11 inventory of the remaining dialogs with screenshots, then
 a design build page for the owner; meanwhile the parts that need no
 design OK: port-ready flags, plugins and the tool service, Markdown in
 Quick View, test tools.
+
+## 2026-12-07 — Phase 25A: FM-11 inventory, port-ready code, tools as plugins, Markdown, test tools, 0.6.0~dev.1
+
+- **FM-11 inventory and design page:** `dev/scripts/gui-dialog-inventory.sh`
+  photographs 29 dialogs in light and dark (opened through KXmlGui's
+  D-Bus `activateAction`, a fresh Panero for each). Prototypes of the
+  pop-up versions (New Folder, File exists, Copy, Compress, Split,
+  Properties, password) live only on the local branch `mockup/fm11`
+  (`PANERO_FM11_MOCKUP=<name>`; never merge). Design page for the owner:
+  https://claude.ai/artifact/NwGb3cuybiM8uivNsXJhUr, questions P1–P8,
+  answers in its database doc `decisions/fm11-popups`. Found on the way:
+  F5 with two panels still uses Krusader's `KUrlRequesterDlgForCopy`
+  (Panero's destination dialog only in one-panel mode); wrong titles
+  "Panero::Splitter", "Panero::Synchronize Folders", "ActionMan - …",
+  "MountMan - …" and "Konfigurator" in the Locate message (fixed only
+  after the owner's P8 answer). No dialog is converted yet.
+- **Port-ready code:** `panero_port_ready(target)` (top `CMakeLists.txt`)
+  sets `QT_DISABLE_DEPRECATED_BEFORE=0x050F00` and
+  `KF_DISABLE_DEPRECATED_BEFORE_AND_AT=0x057300` on Panero's own files
+  (68 of 70 outside the viewer). `app/compat/paneroqtcompat.h` wraps the
+  event positions, `enterEvent` and the text codecs. `PaneroMessage::
+  yesItem()/noItem()` replace `KStandardGuiItem::yes/no`;
+  `KX11Extras::forceActiveWindow`; `QButtonGroup::idClicked`. Exempt
+  until their phase: `paneroquickviewdata.cpp` (Poppler-Qt5, Phase 26),
+  `panerodefaultfilemanager.cpp` (`KWindowSystem::setUserTime`, Qt 6
+  phase); the image viewer was not touched (25B).
+- **Tools as plugins** (`app/Tools/`): `PaneroTools` (D-Bus `/Tools`:
+  `open`, `available`, `loaded`), `PaneroToolPlugin` (interface
+  `io.github.norbcraft.panero.ToolPlugin/1`, `tools/panero_<tool>.so`),
+  `PaneroToolIdentity` (desktop file name and WM_CLASS per tool), the dev
+  plugin `panero_test` (installed only with
+  `-DPANERO_INSTALL_TEST_TOOL=ON`). `panero --tool photos|pdf|player|text
+  FILE [--position P]`; `--image-viewer` is the alias of `--tool photos`;
+  a missing tool exits with 2 and a message. `.desktop` files and icons
+  for pdf, player and text with `NoDisplay=true` and no MIME types yet.
+  The only viewer-side change: `PaneroImageViewerService::isIdle()`.
+- **Markdown in Quick View:** `QTextDocument::setMarkdown` (GitHub
+  dialect) up to 512 KB, Formatted/Source switch kept for the session,
+  pictures only from local, non-slow paths, links through the desktop.
+- **Test tools:** `dev/scripts/lib/tool-window-test.sh` (shared helper),
+  `dev/fixtures/` + `dev/scripts/make-fixtures.sh` (PDFs, H.264/VP8
+  videos, five audio formats into `build/fixtures`),
+  `dev/scripts/budget.sh`. Measured: start to window 281 ms (median of
+  5) against 274 ms for the installed 0.5.0~dev.4 (+2.6 %, budget 5 %);
+  idle RSS 172 MB against 171 MB; no plugin loaded at start.
+- **Qt 6 triggers** checked: Zorin OS 18 offers no KF6 (no
+  `libkf6kio-dev`); none fired.
+- **Version 0.6.0-dev.1** (CMake, metainfo, What's New,
+  debian/changelog).
+- Tests: ctest 27/27; window tests panel 73, jobs 27, crash 15,
+  quickview 43, tools 19, dialog 4, fileops 17, filemanager 21, raise 6,
+  rename 2, settings 24, help 34, look 30, viewer harness (499 images),
+  viewer activation and Open With, cloud freeze: all pass.
+  `gui-followup-test.sh` stops at its stale click (Known problems; same
+  on 0.5.0~dev.4).

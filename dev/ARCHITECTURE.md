@@ -22,6 +22,7 @@ next to the Krusader code it extends, or in its own module directory.
 |---|---|
 | `panero [URL]` | the file manager. It owns the session D-Bus name `io.github.norbcraft.panero` and exports the panel managers and the image viewer object (`app/main.cpp`). |
 | `panero --image-viewer FILE…` | if a Panero process already owns the D-Bus name, the files are handed to it (`openImages`) and the new process exits. Otherwise this process becomes a viewer-only Panero: it opens the viewer and starts the file manager only when the user asks for it (for example "Show in Panero"), and quits when the last viewer window closes. |
+| `panero --tool photos\|pdf\|player\|text FILE… [--position P]` | the tool service (`app/Tools/`): a running Panero takes the files over through D-Bus `/Tools` (`open(tool, urls, position, activationToken)`) and the new process exits (0 when opened, 2 when the tool is missing). Otherwise this process runs only the tool and quits when its last window closes. `photos` is the image viewer (`--image-viewer` is its alias); the others are plugins loaded on first use. |
 | KIO workers `krarc`, `iso` (`plugins/`) | separate processes started by KIO for archive and ISO URLs. |
 | bundled `rclone` (`usr/lib/<arch>/libexec/panero/rclone`) | one `rclone mount` per connected cloud drive, controlled through its remote-control API (`app/Cloud/panerorcclient.*`). |
 
@@ -67,6 +68,8 @@ Upstream files at the repository root (`README`, `AUTHORS`, `CREDITS`,
 | `app/QuickView/` | `QuickViewData` (decoding, no widgets) and `QuickView` (widgets) | Quick View pane (D-022, D-028); the model for a self-contained module |
 | `app/ImageViewer/` | `ImageViewerData`: decoder, metadata (Exiv2), APNG, edit recipe, saver (safe write sequence), rotation (TurboJPEG, static), shared thumbnail cache, viewer/edit sessions, render engine. `ImageViewer`: canvas, viewer window, header bar, notices and floating panels, thumbnail strip, info pane, editor panel. `harness/`: fixtures, test harness, benchmark | image viewer and editor (D-023, D-034; redesign: `dev/REVIEW-2026-12.md`) |
 | `app/Print/` | `PrintData`: sizes and papers, the layout (packing, problems, resolution, each photo's print crop as a `PaneroEditRecipe`), output (photo loading with saved edits, PDF, JPEG photos and sheets, printer). `Print`: the sheets view. The modes Print and Photo Sheet (headers, panel, crop step with `PaneroImageCanvas` and `PaneroCropTools`, printers, output, the question on closing unsaved work) are `ImageViewer/paneroprintmode.*`; the Save popup (name, folder, replacing) is `ImageViewer/paneroprintsavedialog.*` | Print… and Photo Sheet… in the image viewer (D-051…D-054, `dev/PRINT-PLAN.md` §9, §10) |
+| `app/Tools/` | `PaneroTools` (the tool service, D-Bus `/Tools`), `PaneroToolPlugin` (the plugin interface), `PaneroToolIdentity` (a window's desktop file name and WM_CLASS per tool), `testtool/` (`panero_test`, a development plugin, installed only with `-DPANERO_INSTALL_TEST_TOOL=ON`) | tools as plugins (D-055); a plugin is `tools/panero_<tool>.so` below Panero's plugin folder and is loaded the first time it is opened |
+| `app/compat/paneroqtcompat.h` | `PaneroQt::position()`, `globalPosition()`, `EnterEvent`, `decode()` | the few calls that differ between Qt 5 and Qt 6, so Panero's files build on both |
 | `app/icons/` | the Panero app icons and the "Panero Line" toolbar icons | rendered by `dev/scripts/render-icons.sh` |
 | `app/windows/`, `app/compat/`, `dev/windows/` | Windows build support | portable ZIP and installer (D-015, D-020) |
 
@@ -144,9 +147,14 @@ session, an edit session and a render engine.
 | touch a slow path | a worker or KIO job; never a synchronous call in the GUI thread |
 | add a dependency | ask the owner first; then `debian/control`, `dev/build-deps.txt`, `debian/copyright`, `LICENSING.md` |
 
-## 7. Approved direction, not built yet (D-055, D-056)
+## 7. Approved direction, partly built (D-055, D-056)
 
-This describes where the architecture is going. Sections 1–6 describe the
+This describes where the architecture is going. Built so far (Phase
+25A): the tool service with `--tool` and `/Tools`, plugins loaded on
+first use, the window identity per tool and the port-ready flags (rule 2
+below, through `panero_port_ready()` in the top `CMakeLists.txt`; files
+that still need a Qt 5-only API are listed there with the phase that
+removes it). Sections 1–6 describe the
 code as it is. Details and reasons are in `dev/DIRECTION-2026-12.md`
 section 9.
 

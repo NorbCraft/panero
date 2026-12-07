@@ -28,7 +28,12 @@ development build) is in `dev/archive/PLAN-history.md`.
   is decided in D-056: merge upstream Krusader, switch to Qt 6 when Zorin
   has KF6, and take upstream's fixes now. Round 2 is decided in D-057.
   The planning is complete: the master plan (phases 25–31) is below,
-  with the specification in `dev/TOOLS-SPEC.md`. Phase 25A is next.
+  with the specification in `dev/TOOLS-SPEC.md`.
+- **Phase 25A** (branch `feature/p25a-base`): everything is done except
+  converting the remaining dialogs, which waits for the owner's answers
+  on the FM-11 design page (https://claude.ai/artifact/NwGb3cuybiM8uivNsXJhUr).
+  Test build `0.6.0~dev.1` is with the owner (its test page also asks
+  the five backport decisions of `dev/BACKPORTS.md`).
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -147,7 +152,7 @@ new is visible. The viewer is not refactored here.
       21a–c), the rest skipped with reasons in `dev/BACKPORTS.md`. Five
       behaviour changes still wait for the owner there ("Owner
       decision"); they go on the 0.6.0~dev.1 test page.
-- [ ] Crash safety (§6, D-057 C1):
+- [x] Crash safety (§6, D-057 C1):
   - [x] the operations journal for copy, move, pack, unpack and delete
         (`app/JobMan/paneroopjournal.*`, `paneroopjournaltest`);
   - [x] the "interrupted" notice at start (Continue, Remove Partial
@@ -160,11 +165,17 @@ new is visible. The viewer is not refactored here.
 - [x] The owner's bug: the Activity flyout stays open after a finished
       copy. Reproduce it, fix it, and add a window test. Done 2026-12-07
       (hover case in `gui-jobs-test.sh`).
-- [ ] Port-ready code (`dev/ARCHITECTURE.md` section 7, rules 1–2):
+- [x] Port-ready code (`dev/ARCHITECTURE.md` section 7, rules 1–2):
   - build Panero's own targets with
     `QT_DISABLE_DEPRECATED_BEFORE=0x050F00`;
   - replace the `QTextCodec` and event-API spots;
   - the Quick View player and Poppler-Qt5 change in phases 26 and 27.
+  Done 2026-12-07: `panero_port_ready()` in the top `CMakeLists.txt` sets
+  the Qt and KF flags on 68 of Panero's 70 files outside the viewer;
+  `app/compat/paneroqtcompat.h` holds the event and codec spots. Still
+  exempt: `paneroquickviewdata.cpp` (Poppler-Qt5, Phase 26),
+  `panerodefaultfilemanager.cpp` (`KWindowSystem::setUserTime`, Qt 6
+  phase) and the image viewer (25B).
 - [ ] Panero's pop-ups for Krusader's remaining questions (§5.6 FM-11,
       D-057 FM11): first an inventory with screenshots, then the
       `PaneroPopup` family, which 25B also uses.
@@ -173,7 +184,7 @@ new is visible. The viewer is not refactored here.
         answers and "Do not ask again" store); all 276 KMessageBox calls
         in `app/` (not the viewer) use it; the delete question is built
         on it (`paneropopuptest`, `gui-panel-test.sh` 73/73).
-  - [ ] the inventory of the other dialogs with screenshots: KIO's
+  - [x] the inventory of the other dialogs with screenshots: KIO's
         "file exists" dialog (seen in `gui-crash-test.sh`), New Folder,
         New File, Pack, Unpack, Properties, Change Attributes, Split,
         Combine, and Krusader's other QDialogs; then a design build page
@@ -181,20 +192,33 @@ new is visible. The viewer is not refactored here.
         checkpoint applies) before converting them. KIO's "file exists"
         question can be replaced through an `AskUserActionInterface` in
         front of KIO's (the way `panerointerrupted.cpp` answers it).
-- [ ] Tools as plugins and the tool service (`dev/ARCHITECTURE.md`
+        Done 2026-12-07: 29 dialogs in light and dark
+        (`dev/scripts/gui-dialog-inventory.sh`), prototypes on the local
+        branch `mockup/fm11` (never merge), and the design page
+        https://claude.ai/artifact/NwGb3cuybiM8uivNsXJhUr (questions
+        P1–P8, answers in its database doc `decisions/fm11-popups`).
+  - [ ] convert the dialogs after the owner's answers (not before).
+- [x] Tools as plugins and the tool service (`dev/ARCHITECTURE.md`
       section 7):
   - loading on first use, tested with a small dev-only test plugin;
   - `panero --tool …` and D-Bus `/Tools`;
   - a window identity per tool;
   - the `.desktop` files and icons from `dev/mockups/tool-icons/`, with
     `NoDisplay` until each tool exists.
-- [ ] Markdown in Quick View (§8): formatted by default, with a Source
-      toggle.
-- [ ] Test tools:
+  Done 2026-12-07: `app/Tools/` (`PaneroTools`, `PaneroToolPlugin`,
+  `panero_test`), `panerotoolstest`, `gui-tools-test.sh` 19/19.
+- [x] Markdown in Quick View (§8): formatted by default, with a Source
+      toggle. Done 2026-12-07 (`gui-quickview-test.sh` 43/43).
+- [x] Test tools:
   - the shared window-test helper for tools;
   - fixture generators: PDFs with Qt's PDF writer, videos and audio with
     `gst-launch-1.0` (`x264enc`, `vp8enc`, `webmmux` are installed);
   - the budget script (start time, idle memory).
+  Done 2026-12-07: `dev/scripts/lib/tool-window-test.sh`,
+  `dev/fixtures/` + `dev/scripts/make-fixtures.sh`,
+  `dev/scripts/budget.sh` (start to window 281 ms against 274 ms for
+  0.5.0~dev.4, +2.6 %; idle RSS 172 MB against 171 MB; no plugin loaded
+  at start).
 - [ ] If Phase 23 is already merged: the Print "Open" fix (Known
       problems).
 
@@ -862,6 +886,11 @@ The owner checks these when the files are at hand (D-038):
   1.3 s at 100 MP).
 
 ## Known problems
+
+- `dev/scripts/gui-followup-test.sh` (2026-11-30) stops after its second
+  check: its fixed click position on the folder name no longer matches
+  the toolbar since the beta. Same on 0.5.0~dev.4, so not a regression;
+  rewrite it on `lib/tool-window-test.sh` when the panel is next touched.
 
 Image viewer and editor (details and evidence: `dev/REVIEW-2026-12.md`
 section 5; fixed in the phase named):
