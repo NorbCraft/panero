@@ -5,9 +5,11 @@ SPDX-License-Identifier: GPL-2.0-or-later
 
 # Panero product direction: research and proposals (December 2026)
 
-Status: **round 1 answered 2026-12-07 (D-055)**: everything as
-recommended, with the owner's additions and notes, except A4 (Qt 6),
-which the owner reopened. Section 9.4 measures the base question; the
+Status: **planning complete 2026-12-07.** Round 1 → D-055 (A4 reopened),
+round 1b → D-056, round 2 → D-057 (specification `dev/TOOLS-SPEC.md`,
+master plan in `dev/PLAN.md`). This file is the record of the research
+and the reasons. Round 1 was answered as recommended, with the owner's
+additions and notes, except A4 (Qt 6), which the owner reopened. Section 9.4 measures the base question; the
 round 1b page https://claude.ai/artifact/D6xgjj5js5knN6Fvjrz3te (db doc
 `decisions/base-round1b`) asked it. It was answered as recommended
 (D-056): merge upstream, switch to Qt 6 when Zorin has KF6, take

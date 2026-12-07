@@ -1296,3 +1296,37 @@ build) are in `dev/archive/LOG-history.md`.
   and restaged; the staged binary has no mockup code.
 - Next: the owner answers → D-057, then the master plan in `dev/PLAN.md`
   with the handoff and the starting prompt.
+
+## 2026-12-07 — Round 2 answered (D-057); master plan and handoff (Phase 24 done)
+
+- The owner answered round 2 (db doc `decisions/round2`) as recommended,
+  except PH1: imports go to `Pictures/YYYY-MM`. Recorded as D-057, and
+  `dev/TOOLS-SPEC.md` was updated to the answers and is now the approved
+  specification.
+- The master plan is in `dev/PLAN.md`, "Master plan: the tool family":
+  - a handoff ("How to work": reading order, branches, working on its
+    own, seven stop conditions, design checkpoints, test builds,
+    recovery, end-of-phase duties, budgets);
+  - phases 25A (base and robustness; it can start before Phase 23 merges
+    because it does not touch the viewer), 25B (tool kit and the polished
+    Photos, after Phase 23), 26 (PDF), 27 (Player and videos in Photos),
+    28 (photo work), 29 (finishing touches), 30 (file manager) and 31
+    (Text), plus the Qt 6 phase when triggered;
+  - each phase has its checklist, acceptance and test build;
+  - what is outside the plan.
+- Checked on this machine:
+  - `gst-launch-1.0` with `x264enc`, `vp8enc` and `webmmux` is there, so
+    test media can be generated;
+  - `qpdf` and `libmpv-dev` are not installed, so the owner installs them
+    at the start of phases 26 and 27.
+- Phase 24 (planning) is done. Starting prompt for the implementation
+  session:
+
+  > Implement Panero Phase 25A (Base and robustness). Read AGENTS.md,
+  > then in dev/PLAN.md the master plan's "How to work" and Phase 25A,
+  > dev/TOOLS-SPEC.md sections 5.6, 6, 8 and 9, and dev/ARCHITECTURE.md
+  > sections 4 and 7. Create branch feature/p25a-base from
+  > feature/print-photos (Phase 23 is not merged yet) and do not change
+  > the image viewer. Work through the checklist on your own; stop only
+  > for the listed stop conditions. Finish with test build 0.6.0~dev.1
+  > and an owner test page. Do not publish a release.

@@ -26,9 +26,9 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **Planning (Phase 24):** round 1 is answered (D-055: a family of Panero
   tools, a shared tool kit, plugins, Poppler + qpdf + libmpv). The base
   is decided in D-056: merge upstream Krusader, switch to Qt 6 when Zorin
-  has KF6, and take upstream's fixes now. The round 2 page (specification
-  `dev/TOOLS-SPEC.md`, real-build mockups) waits for the owner's answers
-  (→ D-057). Then the master plan. Nothing is implemented before it.
+  has KF6, and take upstream's fixes now. Round 2 is decided in D-057.
+  The planning is complete: the master plan (phases 25–31) is below,
+  with the specification in `dev/TOOLS-SPEC.md`. Phase 25A is next.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -37,13 +37,318 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **After the public beta (Phase 22, D-045, released as 0.4.0):** the
-   owner's feedback and reports from beta users, Stage E (tests on other
-   distributions), then 0.4.x fixes.
-2. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
+1. **Phase 23, Print Photos:** the owner's print measurements, then the
+   merge into `main`.
+2. **The master plan below:** Phase 25A (it can start now), then 25B
+   after Phase 23 merges, then phases 26–31. The Qt 6 phase comes when it
+   is triggered.
+3. Alongside: the beta feedback, Stage E (other distributions), and
+   0.4.x fixes when needed.
+4. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
 
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).
+
+## Master plan: the tool family (phases 25–31, D-055–D-057)
+
+Status: **approved 2026-12-07, not started.** This section is the
+handoff to the implementation sessions.
+- The specification is `dev/TOOLS-SPEC.md` (cited as §).
+- The rules are `dev/STYLE.md`, "Rules for every tool".
+- The architecture is `dev/ARCHITECTURE.md` section 7.
+- The decisions are D-055, D-056 and D-057.
+- The research and reasons are in `dev/DIRECTION-2026-12.md`.
+
+### How to work (read first)
+
+- **Reading order for a phase:**
+  1. `AGENTS.md`;
+  2. this section and the phase's checklist;
+  3. the phase's sections in `dev/TOOLS-SPEC.md`;
+  4. `dev/ARCHITECTURE.md` sections 4 and 7;
+  5. `dev/STYLE.md`;
+  6. `CONTRIBUTING.md`;
+  7. the last entries of `dev/LOG.md`.
+- **Sessions and branches:** one fresh session per phase or part, with a
+  branch per phase (`feature/p25a-base`, `feature/p25b-toolkit`,
+  `feature/p26-pdf`, …) from `main` after the previous phase merged.
+  Phase 25A may branch from `feature/print-photos` while Phase 23 waits;
+  it must not change the viewer. A phase merges into `main` after the
+  owner's OK on its test page.
+- **Work on your own inside a phase:** build, add unit tests for the data
+  parts and window tests for new screens (Xvfb, a throwaway `HOME`),
+  take screenshots in light and dark, measure the budgets, fix. Commit in
+  small steps with their tests, tick the checklist here, and add a
+  `dev/LOG.md` entry per step. Choices the plan leaves open are made
+  conservatively and logged as "agent decision".
+- **Stop and ask the owner** (a page with short options and one
+  recommendation each) only when:
+  1. a change would contradict an approved decision or the
+     specification;
+  2. there is a safety, privacy or licence question;
+  3. a dependency is needed that is not approved here. Approved: libmpv,
+     the qpdf program, KFileMetaData, FFmpeg's libraries through libmpv's
+     packages, LocalSearch/Tracker over D-Bus. Baloo's library, for
+     example, needs a question;
+  4. something user-visible is not covered by the plan;
+  5. a check needs the owner's printer, phone, card, cloud or files;
+  6. a budget cannot be met without a trade-off;
+  7. a package must be installed with sudo (the owner runs the command
+     the agent gives).
+- **Design checkpoints:**
+  - The K-1–K-7 polish (25B), and any new screen without a round 2
+    mockup, get a design build first: real-build screenshots on a page,
+    and the owner's OK before the rest builds on them.
+  - Screens with a reference mockup (PDF continuous, Pages, Player
+    floating controls, Trim) follow it; any difference is named on the
+    test page.
+- **Test builds:**
+  - One per phase; small phases may share one (D-055 O2).
+  - The version is `0.N.0~dev.M`, tagged locally as `v0.N.0-dev.M`.
+  - The owner test page has the checks and a copy-paste command for
+    every variant to try.
+  - Nothing is published on GitHub without the owner's explicit approval
+    (D-038).
+- **Recovery:** `dev/PLAN.md` and `dev/LOG.md` are updated before every
+  long step, and a phase branch may end a session with a WIP commit, but
+  never with uncommitted changes. A new session continues from the first
+  unticked item and the last log entry. If the desktop or a test run
+  crashes, repeat the last step. Tests never touch the owner's real
+  files, configuration or cloud (AGENTS.md).
+- **Every phase ends with:**
+  - all tests green (`ctest` and the relevant `dev/scripts/gui-*.sh`);
+  - screenshots of new screens in light and dark;
+  - the budgets measured and logged;
+  - the cloud-freeze test extended to the new tool;
+  - `USER-GUIDE.md` and in-app texts updated;
+  - `dev/ARCHITECTURE.md` and `dev/STYLE.md` updated when structure or
+    rules changed;
+  - the Qt 6 triggers and upstream's new fixes checked and logged
+    (D-056);
+  - this file and the log current;
+  - the owner test page.
+- **Budgets** (§9):
+  - start to window ≈ 325 ms, at most +5 %;
+  - idle memory at most +5 % over 0.5.0;
+  - a PDF's first page ≤ 300 ms;
+  - video playing ≤ 500 ms;
+  - a Quick View switch ≤ 100 ms;
+  - no GUI-thread I/O on slow paths (D-018).
+
+### Phase 25A — Base and robustness
+
+Objective: make the base reliable and ready for tools before anything
+new is visible. The viewer is not refactored here.
+
+- [ ] Take over upstream Krusader's fixes since 2.9.0 that apply (D-056
+      B3): list `git log v2.9.0..upstream/master`, cherry-pick or adapt,
+      test each one, and log the ones skipped with the reason.
+- [ ] Crash safety (§6, D-057 C1):
+  - the operations journal for copy, move, pack, unpack and delete;
+  - the "interrupted" notice at start (Continue, Remove Partial Files,
+    Keep);
+  - cancelling removes `.part` files and partial archives (the owner's
+    bug);
+  - a test that kills Panero during a copy and checks the next start.
+- [ ] The owner's bug: the Activity flyout stays open after a finished
+      copy. Reproduce it, fix it, and add a window test.
+- [ ] Port-ready code (`dev/ARCHITECTURE.md` section 7, rules 1–2):
+  - build Panero's own targets with
+    `QT_DISABLE_DEPRECATED_BEFORE=0x050F00`;
+  - replace the `QTextCodec` and event-API spots;
+  - the Quick View player and Poppler-Qt5 change in phases 26 and 27.
+- [ ] Panero's pop-ups for Krusader's remaining questions (§5.6 FM-11,
+      D-057 FM11): first an inventory with screenshots, then the
+      `PaneroPopup` family, which 25B also uses.
+- [ ] Tools as plugins and the tool service (`dev/ARCHITECTURE.md`
+      section 7):
+  - loading on first use, tested with a small dev-only test plugin;
+  - `panero --tool …` and D-Bus `/Tools`;
+  - a window identity per tool;
+  - the `.desktop` files and icons from `dev/mockups/tool-icons/`, with
+    `NoDisplay` until each tool exists.
+- [ ] Markdown in Quick View (§8): formatted by default, with a Source
+      toggle.
+- [ ] Test tools:
+  - the shared window-test helper for tools;
+  - fixture generators: PDFs with Qt's PDF writer, videos and audio with
+    `gst-launch-1.0` (`x264enc`, `vp8enc`, `webmmux` are installed);
+  - the budget script (start time, idle memory).
+- [ ] If Phase 23 is already merged: the Print "Open" fix (Known
+      problems).
+
+Acceptance:
+- the crash and cancel tests pass;
+- the flyout fix has a test;
+- the upstream fixes are listed;
+- Panero's code builds with the deprecation flag;
+- every inventoried pop-up opens in Panero's design (screenshots in light
+  and dark);
+- a plugin loads only when used, with the start time unchanged
+  (measured);
+- Markdown renders.
+
+Test build `0.6.0~dev.1`.
+
+### Phase 25B — Tool kit and the polished Photos (after Phase 23 is merged)
+
+- [ ] Extract the kit (§1.2) and move Photos onto it without changing
+      its behaviour (all viewer window tests green before and after).
+- [ ] Design build of the polish K-1–K-7 (§1.3). **Stop point:** the
+      owner's OK.
+- [ ] Implement the approved polish.
+- [ ] Rename to Panero Photos (app menu, titles, `.desktop`) and keep its
+      teal icon.
+- [ ] Build the FM-1 framework (§5.1): actions for the file type in the
+      context menu, Quick View's footer and the tool header, with the
+      photo actions.
+
+Acceptance:
+- the viewer tests and the harness benchmarks show no regression;
+- the screens match the approved design build.
+
+Test build `0.6.0~dev.N`.
+
+### Phase 26 — Panero PDF, step 1 (§2.1, §2.3, §2.4)
+
+Before starting: the owner installs `qpdf` (the agent gives the command);
+the package gets it as a dependency.
+
+- [ ] The PDF plugin (Poppler-Qt5, rendering workers, cache):
+  - continuous pages and the page column (D-057 P1, mockup pdf-b);
+  - outline, zoom, rotate the view, links;
+  - remembers the page;
+  - presentation in full screen;
+  - the password prompt.
+- [ ] Search in the document, and copying text (P4).
+- [ ] Print by sending the PDF itself (P2): Panero's printer and paper
+      choice, pages, copies, two-sided, fit.
+- [ ] The Pages mode (mockup pages) with the qpdf program: Combine (FM-1),
+      Extract, Insert and Split, with the safe writer, Undo and
+      Activity.
+- [ ] Create PDF from photos (DOC-4), reusing Print Photos' PDF writer.
+- [ ] Quick View on the plugin's engine; "Open in PDF" at the same page;
+      F3 opens PDF (F1); the default-program switch for PDFs (F2).
+
+Acceptance:
+- the budgets are met with the generated PDFs;
+- page operations are verified (count, order, rotation), the original is
+  in the Trash, and Undo restores it;
+- printing is checked on a PDF printer queue or a test backend;
+- window tests and screenshots exist.
+
+Test build `0.7.0~dev.N`.
+
+### Phase 27 — Panero Player and videos in Photos (§3.1, §3.3, §3.4)
+
+Before starting: the owner installs `libmpv-dev`.
+
+- [ ] The Player plugin on libmpv's render API:
+  - floating controls (M1, mockup player-b);
+  - the folder as playlist;
+  - resume, subtitles, audio tracks, speed (menu), frame steps;
+  - the keys;
+  - Save Frame.
+- [ ] Audio (M3): cover, tags, the folder as a list, gapless.
+- [ ] Videos in Photos (PH-1): duration badges, an inline bar, "Open in
+      Player"; Edit and Print are off for videos.
+- [ ] Quick View on libmpv, with "Open in Player" at the same time. Qt
+      Multimedia leaves the main binary. F3 opens Player, and video and
+      audio get default-program switches.
+
+Acceptance:
+- video plays within 500 ms;
+- the main binary no longer links Qt Multimedia or Poppler (both are in
+  plugins);
+- the start time is unchanged;
+- generated media fixtures play under Wayland and X11.
+
+Test build `0.8.0~dev.N`.
+
+### Phase 28 — Photo work (§4.1–4.3)
+
+- [ ] Import (PH-2):
+  - the device notice and the Import view;
+  - only new items;
+  - `Pictures/YYYY-MM` (D-057 PH1);
+  - verified copies;
+  - deleting from the device only when asked.
+
+  **Owner check** with the phone.
+- [ ] Convert & Resize (PH-3).
+- [ ] The date taken in Multi-Rename (PH-4).
+- [ ] The slideshow (PH-6).
+- [ ] Star ratings (PH-7, PH2): the strip filter and a Rating column.
+- [ ] Paste edits to the marked photos (PH-9).
+
+Test build `0.9.0~dev.N`.
+
+### Phase 29 — Finishing touches (§2.2, §3.2, §4.3)
+
+Before starting: the owner installs `libavformat-dev` (the FFmpeg
+libraries themselves come with libmpv).
+
+- [ ] Markup in Edit (PH-5), with drawing tools shared with PDF.
+- [ ] PDF Fill & Sign (DOC-5, DOC-6), highlights and notes (DOC-7, P3).
+- [ ] Trim (MED-3, M2) with the helper process.
+- [ ] Similar photos (PH-8).
+
+Test build `0.10.0~dev.N`.
+
+### Phase 30 — File manager (§5, §7)
+
+- [ ] FM-1 complete for every type.
+- [ ] The search bar (FM-2), grown from `KrSearchBar`:
+  - the scope, the chips and the results panel;
+  - "Inside documents" (S1): LocalSearch/Tracker over D-Bus, otherwise
+    the direct search; Baloo only after asking.
+- [ ] Duplicates (FM-3).
+- [ ] Recent and the pinned defaults (FM-4), which can be hidden.
+- [ ] Metadata columns with KFileMetaData (FM-5), hidden by default.
+- [ ] What takes space (FM-6).
+- [ ] Copy Share Link (FM-9).
+- [ ] Send by E-mail (FM-10).
+- [ ] The first-start assistant (§7, FS1).
+- [ ] Other programs' dialogs (FM-8), last: `panero-portal` with the
+      fallback, as an opt-in switch, with fault tests (backend killed,
+      timeouts) before the switch is offered.
+
+One or two test builds (`0.11.0~dev.N`).
+
+### Phase 31 — Panero Text (§8)
+
+- [ ] The specification is written at the start of the phase (TXT
+      options) and goes to the owner on a page.
+- [ ] Then the tool, based on KTextEditor.
+
+### Qt 6 phase (when triggered, D-056)
+
+- [ ] At every phase end, check the triggers and log the result.
+- [ ] When a trigger fires:
+  1. Format Panero's Krusader files like upstream.
+  2. Merge upstream (the newest release or `master`) and resolve the
+     conflicts.
+  3. Build with Qt 6/KF6 and fix Panero's spots.
+  4. Change the packaging for Ubuntu 26.04, and the Windows build for
+     MSYS2 KF6.
+  5. Run a full test round, then make an owner test build.
+
+### Outside this plan
+
+- **Options and future ideas** (`dev/IMPROVEMENTS.md`, DIRECTION
+  section 6):
+  - PH-10;
+  - FM-12;
+  - DOC-8 to DOC-10;
+  - MED-5 and MED-6;
+  - a background process for copies (C1 b);
+  - the TXT details, decided in phase 31.
+- **Rejected:**
+  - FM-7 tags;
+  - PH-11;
+  - DOC-11;
+  - MED-7;
+  - a fresh start from a newer Krusader.
 
 ## Phase 21 — Review, cleanup and viewer redesign (D-035, D-036)
 
@@ -207,7 +512,7 @@ and 10).
         `dist/panero_0.3.0-1_amd64.deb` (21/21 tests in the build, lintian
         clean, test-deb 118/0/1); merged into `main`. Not published.
 
-## Phase 24 — Product direction and master plan (planning)
+## Phase 24 — Product direction and master plan (planning, done)
 
 Planning only: no application code, no migration, no release (owner's
 brief, 2026-12-06). Research, proposals and questions:
@@ -244,12 +549,11 @@ brief, 2026-12-06). Research, proposals and questions:
       https://claude.ai/artifact/Hi4gvWN4sUf86hk3N8ynzB (db doc
       `decisions/round2`; source `build/owner-page-round2/`, not
       committed), 16 questions and the proposed phases 25–31.
-- [ ] Owner answers round 2 → D-057; `dev/TOOLS-SPEC.md` updated to the
-      answers.
-- [ ] Master plan: phases with objectives, specifications, acceptance
-      criteria, tests, documentation duties and stop conditions in this
-      file; a handoff and a starting prompt for the implementation
-      session.
+- [x] Owner answered round 2 → D-057 (all as recommended except PH1:
+      imports go to `Pictures/YYYY-MM`); `dev/TOOLS-SPEC.md` approved.
+- [x] Master plan (the section "Master plan: the tool family" above), the
+      handoff ("How to work") and the starting prompt (in `dev/LOG.md`,
+      2026-12-07). Phase 24 is done.
 
 ## Phase 23 — Print Photos (D-051)
 

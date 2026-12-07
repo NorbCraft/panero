@@ -66,6 +66,7 @@ when a new decision supersedes an older one.
 | D-054 | 0.5.0~dev.3 test: Panero's own Save popup (name and folder) for PDF and JPEG, closing unsaved print work asks, the Print button opens its menu, size chips in the crop panel, Custom always shown, "3.5 × 4.5"; the Wayland window stays as it is | active |
 | D-055 | Product direction round 1: a file manager with a family of tools (Photos, PDF, Player, later Text), everyday finish then hand over, shared tool kit first, plugins loaded on first use, Poppler + qpdf program + libmpv, chosen PH/FM functions, crash fallback for running operations; Qt 6 (A4) reopened | active (A4 superseded by D-056) |
 | D-056 | The base: merge upstream Krusader (no fresh start); switch to Qt 6/KF6 when Zorin has KF6 (expected Zorin 19, 2027) or a trigger fires, port-ready rules until then; take upstream's bug fixes now | active |
+| D-057 | The tools in detail (round 2): viewer polish K-1–K-7 with a design build first, PDF continuous with a page column, PDF printed as PDF, notes with forms, text selection, floating player controls, key-frame trim, audio in Player, imports to Pictures/YYYY-MM, star ratings, F3 opens the tools, content search via the desktop index with fallback, portal dialog with fallback, pop-ups in the foundation, operations journal, first-start assistant; phases 25–31 | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1696,3 +1697,55 @@ of D-055.
   is checked against Panero's code and tested; they include crashes in
   bookmarks, archives, ISO images, sort order and tabs. After that,
   upstream fixes are checked at every phase end.
+
+## D-057 — The tools in detail (round 2) (2026-12-07, owner)
+
+The owner answered the round 2 page
+https://claude.ai/artifact/Hi4gvWN4sUf86hk3N8ynzB (db doc
+`decisions/round2`). The specification is `dev/TOOLS-SPEC.md`, now
+updated to these answers. The mockups were shot from the real build
+(local branch `mockup/round2`, never merged). All answers are as
+recommended except PH1.
+
+- **K1 = a:** all seven polish points (K-1–K-7) are part of the
+  foundation. A design build comes first for the owner's OK, before the
+  other tools copy the design.
+- **P1 = a:** Panero PDF shows continuous pages with a page column (pages
+  or outline, can be hidden). One page at a time is used in full screen
+  for presentations.
+- **P2 = a:** a PDF is printed by sending the PDF itself to the printer,
+  with Panero's printer and paper choice.
+- **P3 = a:** highlights and notes come with forms and signature (phase
+  29), using the same drawing tools as Markup in Photos.
+- **P4 = a:** text is selected with the mouse and copied.
+- **M1 = a:** the player's controls float over the video and hide after
+  2 s.
+- **M2 = a:** trimming works as shown: a cut at the nearest key frame
+  without re-encoding, using the FFmpeg libraries that come with mpv in
+  a helper process, saved as a copy.
+- **M3 = a:** audio plays in Player with the cover, the title and the
+  folder as a list. There is no library.
+- **PH1 = b (not the recommendation):** imported photos go to
+  `Pictures/YYYY-MM` (a folder per month, by date taken).
+- **PH2 = a:** ratings are stars 1–5 (XMP Rating), with a filter in the
+  strip and a Rating column.
+- **F1 = a:** F3 opens Panero's tool for PDFs, videos and music, and
+  Krusader's viewer for text until Panero Text exists.
+- **S1 = a:** "Inside documents" uses the desktop's index (LocalSearch or
+  Tracker, Baloo) when it is there, and Panero's own direct search
+  otherwise.
+- **FM8 = a:** Panero can be other programs' Open and Save dialog,
+  through a switch in Settings. A separate `panero-portal` process
+  shows it, with an automatic fallback to GNOME's dialog on any error or
+  delay. It is built last in the file manager phase. Panero never opens
+  another file manager itself.
+- **FM11 = a:** Krusader's remaining pop-ups get Panero's design in the
+  foundation.
+- **C1 = a:** every operation is recorded in a journal. At the next start
+  Panero offers to continue it or to clean up, and cancelling removes
+  partial files. A separate background process for copies stays a later
+  option.
+- **FS1 = a:** the first start becomes a short assistant: way of working,
+  look, folders, cloud drives, what opens with Panero, ready.
+- The phases 25–31 and the Qt 6 phase follow the page; the master plan
+  is in `dev/PLAN.md`.

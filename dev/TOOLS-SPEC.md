@@ -5,12 +5,14 @@ SPDX-License-Identifier: GPL-2.0-or-later
 
 # Panero tools: functional specification
 
-Status: **round 2 proposal, 2026-12-07.** This specifies what D-055 and
-D-056 approved. Items marked **R2-…** are the questions on the round 2
-decision page https://claude.ai/artifact/Hi4gvWN4sUf86hk3N8ynzB (db doc
-`decisions/round2`; on the page without the `R2-` prefix). The answers
-will become D-057. The mockups on the page were shot from the real build
-(local branch `mockup/round2`, never merged). Once they are recorded, this
+Status: **approved, 2026-12-07 (D-055, D-056, D-057).** This is the
+specification the implementation follows; the phases in `dev/PLAN.md`
+point to its sections. Each choice the owner made on the round 2 page
+https://claude.ai/artifact/Hi4gvWN4sUf86hk3N8ynzB (db doc
+`decisions/round2`) is marked **(D-057 …)**. The page's mockups were shot
+from the real build (local branch `mockup/round2`, never merged). For
+PDF (continuous), Pages, Player (floating controls) and Trim, they are
+the reference designs. Photos' polish gets its own design build first. Once they are recorded, this
 file is the specification the implementation follows, and the phases in
 `dev/PLAN.md` point to its sections. Reasons and research are in
 `dev/DIRECTION-2026-12.md`. The rules every tool follows are in
@@ -79,18 +81,18 @@ These were found in the current build (screenshots on the round 2 page):
 | K-6 | status line in plain grey text | the name in normal weight and the facts muted, the same in every tool |
 | K-7 | "Print⌄" with no space before the arrow | menu buttons get the arrow with spacing, as in the file manager |
 
-**R2-K1**: is this the scope of the polish? The alternative is the icons
-alone.
+**(D-057 K1):** all seven, in the foundation, with a design build for
+the owner's OK before the other tools copy it.
 
 ### 1.4 Quick View and the tools (F1)
 
 | File type | Quick View shows | "Open in …" continues in | F3 opens | Enter opens |
 |---|---|---|---|---|
 | Photos, images | image (today) | Photos, same photo | Photos | default program, or Photos if switched on (F2) |
-| PDF | page with page arrows (Poppler) | PDF, same page | PDF (**R2-F1**) | default program, or PDF if switched on |
+| PDF | page with page arrows (Poppler) | PDF, same page | PDF (D-057 F1) | default program, or PDF if switched on |
 | Video | first frame, play in place (libmpv) | Player, same time | Player | default, or Player if switched on |
 | Audio | cover, title, play (libmpv) | Player, same time | Player | default, or Player if switched on |
-| Markdown | formatted (**R2-T1**), Source toggle | Text (later); until then the editor (F4) | Krusader's viewer | default program |
+| Markdown | formatted, Source toggle | Text (later); until then the editor (F4) | Krusader's viewer | default program |
 | Text, code | highlighted (today) | the editor (F4) | Krusader's viewer | default program |
 
 Quick View's footer shows the type's actions (FM-1), such as Rotate,
@@ -117,7 +119,8 @@ Print, Combine and Trim.
 ### 2.1 Step 1: reading, printing, pages, creating
 
 - **Reading** (DOC-1):
-  - layout per **R2-P1**;
+  - continuous pages with a page column (pages or outline, can be hidden)
+    (D-057 P1);
   - zoom (Fit Width, Fit Page, 50–400 %, Ctrl+wheel, pinch);
   - rotate the view;
   - the outline (bookmarks) in the side column;
@@ -130,9 +133,9 @@ Print, Combine and Trim.
   highlighted on the page and listed with the page number; Enter and
   Shift+Enter move between hits. The text is extracted in a worker, page
   by page, so the first hits appear at once.
-- **Copy text** (**R2-P4**): drag over text to select it, then Ctrl+C;
+- **Copy text** (D-057 P4): drag over text to select it, then Ctrl+C;
   double-click selects a word.
-- **Print** (DOC-2), method per **R2-P2**: the printer and paper choice
+- **Print** (DOC-2): the PDF itself is sent to the printer (D-057 P2); the printer and paper choice
   as in Print Photos (D-053), plus the pages (all, the current one, a
   range, the marked pages), copies, two-sided if the printer offers it,
   and Actual size or Fit to paper.
@@ -169,7 +172,9 @@ Print, Combine and Trim.
     copy, with the original in the Trash.
   - The page and the notice say clearly that this is a picture of a
     signature and not a digital certificate.
-- **Highlights and notes** (DOC-7): **R2-P3**.
+- **Highlights and notes** (DOC-7, D-057 P3): highlight text and add
+  notes with the same drawing tools as Markup in Photos (PH-5), saved
+  into the PDF as standard annotations so other readers show them.
 
 ### 2.3 Limits
 
@@ -194,7 +199,8 @@ These are not planned in Panero PDF:
 
 - **Engine:** libmpv through its render API, in the plugin. Hardware
   decoding is on where it works.
-- **Controls** per **R2-M1** (mockup): play/pause, the time, a seek bar
+- **Controls** float over the video and hide after 2 s (D-057 M1,
+  mockup): play/pause, the time, a seek bar
   with hover previews (a thumbnail every few seconds, made in a worker),
   volume, subtitles, audio track, speed, full screen and "⋯" (chapters,
   frame steps).
@@ -206,7 +212,7 @@ These are not planned in Panero PDF:
 - **Subtitles:** files with the same name (`.srt`, `.ass`, `.vtt`) are
   found automatically, and embedded tracks are listed. Text size is a
   setting.
-- **Audio files** (**R2-M3**): the cover (embedded or `cover.jpg`), the
+- **Audio files** (D-057 M3): the cover (embedded or `cover.jpg`), the
   title, artist and album from the tags, and the folder in order without
   gaps between tracks. There is no music library.
 - **Keys:**
@@ -223,7 +229,7 @@ These are not planned in Panero PDF:
 - **Frame as photo:** "Save Frame…" saves the current frame as a JPEG or
   PNG through the Save popup, in full resolution.
 
-### 3.2 Trim (MED-3, step "forms, signature, trimming"; **R2-M2**)
+### 3.2 Trim (MED-3, phase 29, D-057 M2)
 
 - **Trim mode:** a timeline with frame thumbnails and two handles, and
   play from the start handle.
@@ -272,7 +278,8 @@ These are not planned in Panero Player:
   - "New" means not already in the destination: the same name, size and
     date taken, or the same content hash when the name differs.
   - Items already imported are shown dimmed with "Imported".
-- **Destination** per **R2-PH1**, shown as a path with "Change…". Name
+- **Destination** (D-057 PH1): `Pictures/YYYY-MM`, a folder per month of
+  the date taken, shown as a path with "Change…". Name
   clashes get a number, and nothing is overwritten.
 - **Copying** runs through KIO jobs (Activity, cancellable). Each file is
   verified (size, and the hash for files ≤ 2 GB), and the file dates are
@@ -314,7 +321,7 @@ These are not planned in Panero Player:
 - **PH-6, Slideshow:** in full screen, with the interval (3, 5 or 10 s),
   the order (as shown, or random) and videos included. Space pauses;
   ←/→ move. The display stays awake.
-- **PH-7, Ratings** per **R2-PH2**:
+- **PH-7, Ratings**, stars 1–5 (D-057 PH2):
   - The rating is written as XMP Rating (Exiv2), which other programs
     read.
   - Set it with the header's star menu and keys. Digits are not
@@ -364,7 +371,7 @@ footer and the tools show the same actions.
   48 found") with the usual columns and a Folder column. Marks, actions,
   Quick View and Undo work there. Esc or the bar's × returns to the
   folder.
-- **Inside documents** per **R2-S1**:
+- **Inside documents** (D-057 S1):
   - The search finds the files whose content contains the words: text,
     PDF, office documents (ODF, OOXML), Markdown. There is no position in
     the file; the user opens the document and searches in it.
@@ -435,8 +442,9 @@ footer and the tools show the same actions.
     files, the confirmations.
 
   An inventory comes first (a screenshot of each in the real build).
-  When this is done is **R2-FM11**.
-- **FM-8, other programs' Open and Save dialogs** per **R2-FM8**:
+  This is done in the foundation (D-057 FM11).
+- **FM-8, other programs' Open and Save dialogs** (D-057 FM8, the full
+  version as an opt-in switch, built last in phase 30):
   - **Minimum (always):** Panero never opens another file manager itself.
     The Print "Open" button today calls `QDesktopServices::openUrl` and
     will open the folder in Panero instead. All of Panero's "Show in
@@ -457,7 +465,7 @@ footer and the tools show the same actions.
 What happens today: copies and moves run in KIO's worker processes. If
 Panero crashes, the worker stops with it and leaves a `.part` file.
 Packing runs external programs and leaves a partial archive. The proposal
-(**R2-C1**):
+(D-057 C1, the journal):
 
 - **Journal:** before an operation starts, Panero writes one line to
   `~/.local/state/panero/operations.jsonl`: its type, sources,
@@ -478,12 +486,11 @@ Packing runs external programs and leaves a partial archive. The proposal
   - Poppler and libmpv in-process, with workers that check the time.
 
   A separate background process for all operations (copies survive a
-  crash of the window) is the stronger option, with its own cost; see
-  R2-C1.
+  crash of the window) stays a later option (D-057 C1).
 
 ## 7. First start (owner note, D-055)
 
-A short assistant replaces the one-page first start (**R2-FS1**). Every
+A short assistant replaces the one-page first start (D-057 FS1). Every
 step has Skip, and "Set up later" always ends it with the defaults.
 
 1. **Welcome and way of working:** Commander (two panels, F-keys),
