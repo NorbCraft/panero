@@ -4,7 +4,7 @@ Format: `D-NNN — title (date, status)`. Supersede rather than edit.
 
 ## Index
 
-Status as of 2026-12-03. "Partly superseded" means the later decision
+Status as of 2026-12-07. "Partly superseded" means the later decision
 replaces only the parts named; the rest still applies. Update this table
 when a new decision supersedes an older one.
 
@@ -64,6 +64,7 @@ when a new decision supersedes an older one.
 | D-052 | Print Photos redesign: a Print mode in the image viewer (Crop and Sheet tabs, photos chosen in the strip), real lab sizes, no own margin, automatic Borderless, no gap by default; the system title bar back by default with a setting for the Wayland window | crop, tabs and title bar superseded by D-053 |
 | D-053 | Print… (one photo per paper) and Photo Sheet… (several photos and sizes; sheets as JPEG for labs); the crop is Edit's Crop with zoom; strip badges hollow/filled green; no edge on lab sheets; Panero stays a Wayland window on GNOME with GNOME's pointer and an 8 px grab band | active |
 | D-054 | 0.5.0~dev.3 test: Panero's own Save popup (name and folder) for PDF and JPEG, closing unsaved print work asks, the Print button opens its menu, size chips in the crop panel, Custom always shown, "3.5 × 4.5"; the Wayland window stays as it is | active |
+| D-055 | Product direction round 1: a file manager with a family of tools (Photos, PDF, Player, later Text), everyday finish then hand over, shared tool kit first, plugins loaded on first use, Poppler + qpdf program + libmpv, chosen PH/FM functions, crash fallback for running operations; Qt 6 (A4) reopened | active (A4 → D-056) |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1566,3 +1567,102 @@ https://claude.ai/artifact/KFQeHVWGxYnnkrzr1sHSyn (db doc
   next build.
 - **N1 = a:** test build 0.5.0~dev.4 with a test page; merge into `main`
   after the owner's OK, no release.
+
+## D-055 — Product direction, round 1: a file manager with a family of tools (2026-12-07, owner)
+
+The owner answered the round 1 page
+https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP (db doc
+`decisions/direction-round1`). The research and proposals are in
+`dev/DIRECTION-2026-12.md`; the candidate IDs (PH-, DOC-, MED-, TXT-, FM-,
+X-) are defined in its section 6. Everything was answered as recommended,
+with the additions and notes below. A4 was reopened (see D-056).
+Nothing is implemented before the master plan (Phase 24).
+
+- **G1 = a:** Panero becomes a file manager with a family of tools:
+  - Panero Photos (today's image viewer);
+  - Panero PDF;
+  - Panero Player;
+  - later, Panero Text.
+
+  Each tool opens from a panel and also on its own from the app menu.
+  All share one design, the same keys, one Undo and one Activity list.
+- **G2 = a:** each tool covers the everyday job, then hands over with
+  "Open in …" (GIMP, LibreOffice, Kdenlive). The limits for each tool are
+  in DIRECTION section 7.
+- **G3 = a:** the tools are named Panero Photos, Panero PDF, Panero Player
+  and Panero Text.
+- **G4 = a:** the icon family as drawn in `dev/mockups/tool-icons/`:
+  Photos teal as today, PDF crimson and coral, Player indigo and violet,
+  Text amber and yellow.
+- **T1 = a:** Panero PDF comes in two steps.
+  - First: reading (page strip, outline, search, zoom, remembers the
+    page), printing through Panero's print, page changes (rotate, delete,
+    reorder, extract, combine, split), and Create PDF from photos.
+  - Then: filling forms and placing a signature from a picture.
+
+  Highlights and notes are decided in round 2.
+- **T2 = a:** Panero Player plays video and audio and trims without
+  re-encoding. It has no media library.
+- **T3 = a:** Photos shows and plays videos (PH-1).
+- **T4 = a:** Panero Text comes late in the order; formatted Markdown in
+  Quick View comes early.
+- **T5, photos:** planned are PH-2 (import), PH-3 (Convert & Resize),
+  PH-4 (date taken in Multi-Rename) and PH-6 (slideshow). The owner also
+  added PH-5 (markup), PH-7 (ratings), PH-9 (apply an edit to all marked
+  photos) and PH-8 (similar photos). PH-10 (histogram) stays an option;
+  PH-11 is no.
+- **T6, file management:** planned are FM-1 (actions for the file type),
+  FM-2 (search bar), FM-3 (duplicates) and FM-11 (modern pop-ups). The
+  owner also added FM-4, FM-5, FM-6, FM-8, FM-9 and FM-10, with these
+  notes:
+  - **FM-2:** an option "Search inside documents". When it is on, the
+    results also list documents that contain the words, without where in
+    the file; the user opens the document and searches there. Offered
+    only if it stays fast, which is measured before it is built.
+  - **FM-4:** recent places can be hidden. The usual folders (Home,
+    Desktop, Documents, Downloads, Pictures, Music, Videos) are pinned by
+    default.
+  - **FM-5:** the metadata columns can be hidden.
+  - **FM-8:** round 2 reviews the risks again before it is planned. Panero
+    should at least never open another file manager or a system file
+    dialog itself. Today the "Open" button after saving in Prepare for
+    Print does exactly that (`QDesktopServices::openUrl` in
+    `PaneroPrintMode::showResult`); this is to be fixed. The owner wants
+    other programs' Save dialogs to be Panero's when that can be done
+    safely.
+  - **FM-7 (tags):** rejected: "never needed, not in the future".
+  - **FM-12 (checksum):** not chosen; it stays a future idea.
+- **F1 = a:** Quick View uses the tools' engines and actions and continues
+  in the tool at the same page or time.
+- **F2 = a:** whether files opened from other programs go to Panero's
+  tools is the owner's choice: one switch per tool, off by default.
+- **A1 = a:** one Panero process; each tool's code is loaded the first
+  time it is used. **Owner requirement:** a crash of a viewer or tool must
+  not lose or damage a copy, move or packing that is running; there must
+  be a fallback. Round 2 specifies it: running operations survive the
+  crash or are recovered, and on the next start partial files are removed
+  or offered for resuming.
+- **A2 = a:** a shared tool kit comes before the first new tool. The
+  owner's note: the image viewer is the starting point but not the model
+  as it is; it gets polished too, and round 2 reviews the kit's design.
+- **A3 = a:** Poppler and the qpdf program (run as a separate process) for
+  PDF; libmpv for playback.
+- **A4, reopened:** the owner asked whether porting first, before the
+  tools, is better, and whether a fresh start from a newer Krusader (2.9,
+  2.10) would be more future-proof. "I do not mind a fresh start, but
+  just if meaningful." Measured in DIRECTION section 9.4 and asked on the
+  round 1b page; decided in D-056. Round 2 waits for it.
+- **O1 = a:** the order is foundation → PDF → Player and videos in Photos
+  → photo work → forms, signature, trimming → file management → Text.
+  Where Qt 6 goes follows D-056.
+- **O2 = a:** one test build per phase. Small phases may share one build.
+- **General notes:**
+  - Retest everything when the work is done.
+  - The owner reported two bugs (now Known problems in `dev/PLAN.md`):
+    the Activity flyout sometimes stays open after a copy has finished,
+    and cancelling a ZIP creation leaves the partial archive behind (it
+    must be removed).
+  - All of Panero's pop-ups get the new design (FM-11).
+  - The first start gets more setup steps, including adding a cloud
+    drive (round 2).
+  - The Qt 6 and Krusader question is settled before round 2.

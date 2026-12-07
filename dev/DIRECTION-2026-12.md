@@ -5,10 +5,14 @@ SPDX-License-Identifier: GPL-2.0-or-later
 
 # Panero product direction: research and proposals (December 2026)
 
-Status: **round 1 proposal, 2026-12-06. Nothing here is decided yet.** The
-owner answers the round 1 questions (section 11) on a decision page; the
-answers become D-055 (page https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP,
-db doc `decisions/direction-round1`). Round 2 then turns the approved direction into
+Status: **round 1 answered 2026-12-07 (D-055)**: everything as
+recommended, with the owner's additions and notes, except A4 (Qt 6),
+which the owner reopened. Section 9.4 measures the base question; the
+round 1b page https://claude.ai/artifact/D6xgjj5js5knN6Fvjrz3te (db doc
+`decisions/base-round1b`) asks it, and the answers become D-056. The round 1 page is
+https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP, db doc
+`decisions/direction-round1`. Until D-056 is recorded, the proposals
+below stand as written, and D-055 says what was approved. Round 2 then turns the approved direction into
 functional specifications and mockups; the result is a master plan in
 `dev/PLAN.md`. This file stays as the record of the research and the
 reasoning. Once approved, its durable parts move into the authoritative
@@ -521,6 +525,124 @@ Options:
 **Recommendation: a.** Triggers are checked at each phase end and recorded
 in `dev/PLAN.md`.
 
+### 9.4 The base, measured: Qt 6 and a newer Krusader (round 1b, 2026-12-07)
+
+The owner reopened A4 in round 1 (D-055): port first, before the new
+tools? Or start again from a newer Krusader (2.9, 2.10) that already runs
+on Qt 6, reusing Panero's work where possible? This section answers with
+measurements made on 2026-12-07. The questions are on a separate page
+(round 1b), and the answers will become D-056.
+
+**What exists upstream.** Krusader 2.9.0 (30 December 2024) is the only
+Qt 6/KF6 release, and there is no 2.10 or release date yet. Upstream
+`master` has 140 changes since 2.9.0. About 40 of them fix bugs that
+Panero still has: crashes and use-after-free in bookmarks, gz/xz/bz2/tar,
+deb, rpm and jar archives that do not open or cannot be searched, ISO
+images that do not open, the descending sort comparator, and
+middle-click closing two tabs. `master` requires Qt ≥ 6.5 and KF6 ≥ 6.7.
+KF6 itself has required Qt 6.8 since Frameworks 6.20 (November 2025).
+
+**Krusader's half of the port is small.** From v2.8.1 to v2.9.0, upstream
+changed about 5,000 lines of code for Qt 6. On top of that came one
+commit that reformatted every file with clang-format (25,000 lines,
+listed in upstream's `.git-blame-ignore-revs`).
+
+**Trial merge into Panero** (in a scratch worktree; no branch was changed):
+
+| Merge | Conflicting files | Conflict points |
+|---|---|---|
+| v2.9.0, plain `git merge` | 227 (128 code, 99 translations) | — |
+| v2.9.0, after formatting Panero's side the same way (clang-format 18 reproduces upstream's reformat for 56 of 60 sampled files) | 67 | 119 |
+| upstream `master` today, same method | 77 | 198 |
+
+The conflicts are in Krusader files that Panero changed: 158 files, with
+6,800 lines added or changed. The largest are `panelfunc.cpp`,
+`synchronizer.cpp`, `kractions.cpp`, `krfiletreeview.cpp` and
+`krusader.cpp`. Panero's own modules (186 files, about 48,000 lines)
+produce no merge conflicts. They need about 50 Qt 5-only spots changed:
+text encodings (`QTextCodec`, 7), the Quick View player (Qt 5
+Multimedia, 19, replaced by libmpv under A3 anyway), Poppler-Qt5 (8, a
+renamed header and namespace), and a few input-event names. Panero has
+392 commits since v2.8.1.
+
+**Fresh start versus merge.** Starting again from Krusader 2.9 or
+`master` gives the same Qt 6 Krusader that the merge gives. After that,
+all of Panero's work would have to be applied again by hand: the 6,800
+changed lines in Krusader files, the 48,000 lines of modules, the
+packaging and the tests, without git's three-way help and without the
+history. "Taking a newer Krusader" therefore means merging it. A fresh
+start would cost many times more and gain nothing.
+
+**What the primary system can run.** Zorin OS 18.1 (Ubuntu 24.04), as
+checked on the build host with `apt-cache`, has Qt 6.4.2 and no KF6
+packages at all. A Qt 6 Panero there would have to carry its own Qt
+(6.8 or later) and about 25 KDE Frameworks. It would also need the KF6
+versions of everything it uses through KIO and KParts: phones (MTP),
+network folders (SFTP, SMB), thumbnails, the terminal panel (Konsole
+part) and the text editor part (katepart). That is an estimated
+100–200 MB more, and Panero would have to rebuild it for every Qt and
+KDE security fix. Flatpak is not an option for a file manager: the
+terminal panel would run inside the sandbox, packers and user actions
+could not reach the system's programs, and root mode would be impossible.
+Adding KDE neon's repository would replace parts of the system. Ubuntu
+26.04 has Qt 6.10 and KF6 6.24 and still keeps Qt 5/KF5. It is also the
+first Ubuntu LTS without an X11 session, and Qt 6 handles Wayland
+clearly better than Qt 5. Zorin OS 19 has no date. Zorin 16, 17 and 18
+came 16 to 20 months after their Ubuntu LTS, so Zorin 19 on 26.04 is
+estimated for the second half of 2027.
+
+**What staying on Qt 5 costs meanwhile.** Upstream fixes reach Panero
+only by hand: about 40 in two years, each small. The port grows only
+where new work touches Krusader files or uses Qt 5-only APIs; the rules
+below keep both near zero. The work to port is therefore about the
+same whether it is done now or in 2027.
+
+**Rules until the switch** (proposal, part of the foundation phase):
+
+1. New tools and features live in Panero's own modules. A Krusader file
+   changes only where it has to, and every such change is listed in the
+   phase record.
+2. The code uses Qt 6-compatible APIs only. It builds with
+   `QT_DISABLE_DEPRECATED_BEFORE=0x050F00`, and with KF5 deprecations off
+   where KF6 removed the API. The 50 spots above are replaced in the
+   foundation phase.
+3. Engines do not depend on the Qt version: libmpv, the qpdf program,
+   and Poppler, which has the same API under Qt 6.
+4. Upstream's bug fixes that apply are taken over (cherry-picked and
+   adapted) in the foundation phase, and then once per phase.
+5. At each phase end, the triggers are checked and recorded in
+   `dev/PLAN.md`:
+   - the primary system offers KF6 (a Zorin OS 19 beta counts);
+   - a distribution Panero targets drops KF5;
+   - a needed function exists only in Qt 6;
+   - a Wayland problem can only be solved with Qt 6.
+
+**The port phase itself** (when triggered) has these steps:
+1. Format Panero's Krusader files the way upstream does, then merge the
+   newest upstream release or `master`.
+2. Resolve 120–200 conflict points.
+3. Change the build to Qt 6/KF6.
+4. Fix Panero's remaining spots.
+5. Change the packaging to depend on Ubuntu 26.04's KF6 packages, and
+   switch the Windows build to MSYS2's current KF6.
+6. Run every unit and window test, then do a full owner test build.
+
+Estimate: one phase of three to five implementation sessions.
+
+Options for round 1b:
+
+| | Option | For | Against |
+|---|---|---|---|
+| B1a | **Merge upstream into Panero** (when the port happens) | keeps all of Panero's work, history and tests; only 119–198 points need a decision | — |
+| B1b | Fresh start from Krusader 2.9/`master`, Panero's work applied again | none beyond the merge's result | Panero's work redone by hand |
+| B2a | **Switch when the primary system has KF6 (expected Zorin OS 19, 2027) or a trigger fires; rules 1–5 until then** | native packages on every target, no own copy of Qt/KF6, port size stays as measured | Qt 5 on Zorin 18 until then; upstream fixes by hand |
+| B2b | Port now, before the tools; Panero carries its own Qt 6 and KF6 on Zorin 18 | Qt 6 at once, upstream merges directly | +100–200 MB; Panero maintains a Qt/KDE stack; phone, network, terminal and editor parts must be bundled and tested; weeks before visible progress; the bundle is dropped again when Zorin moves to 26.04 |
+| B2c | Port now on a side branch built and tested in an Ubuntu 26.04 container; ship when Zorin moves | proves the port early | two lines of development until 2027; every change merged twice |
+| B3a | **Take upstream's applicable fixes now** (foundation phase), then each phase | crash and archive fixes reach the owner now | one small session now |
+| B3b | Leave them for the port | no work now | known crashes stay until 2027 |
+
+**Recommendation: B1a, B2a, B3a.**
+
 ## 10. Way of working for the implementation (preview of round 3)
 
 - **One test build per phase** (a tool or a workflow), with one owner page
@@ -609,6 +731,13 @@ mockups made in the real build where the design is new.
 - Directory Opus 13 (viewer pane, image converter presets, duplicate
   finder, metadata editing): https://betanews.com/2024/01/24/directory-opus-13-finally-released-unveils-facelift-and-dozens-of-further-improvements
 - GNOME Papers, Showtime, Decibels: https://blogs.gnome.org/mcatanzaro/?p=10621
+- Krusader 2.9.0 announcement: https://mail.kde.org/pipermail/kde-announce-apps/2025-January/005841.html
+- KF6's Qt minimum (6.8 since Frameworks 6.20): https://kde.org/announcements/frameworks/6/6.20.0
+- Zorin's release rhythm: https://help.zorin.com/docs/system-software/when-will-the-next-version-be-released/
+- Section 9.4 measurements: `git fetch upstream` on 2026-12-07, trial merges
+  with `git merge-tree` and in a scratch worktree, `git merge-file` with a
+  clang-format 18 base (ECM's `clang-format.in`), `apt-cache policy` on
+  Zorin OS 18.1.
 - Ubuntu 24.04 packages checked on the build host with `apt-cache`:
   `libmpv2` 0.37.0 (universe), `libqpdf-dev` 11.9.0, `libpoppler-qt5-dev`
   24.02, `libkf5filemetadata3` 5.115, `libtag1v5` 1.13.

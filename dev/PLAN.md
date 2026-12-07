@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-06)
+## Where things stand (2026-12-07)
 
 - **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
   https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
@@ -23,9 +23,11 @@ development build) is in `dev/archive/PLAN-history.md`.
   (calibration page) before the merge into `main` (no release). Also waiting: the owner's beta feedback and the
   phone check below, then Stage E (other distributions) and 0.4.x fixes.
   Discussions and private vulnerability reporting are on.
-- **Planning (Phase 24):** the product direction (a family of Panero
-  tools, architecture, Qt 6 timing) waits for the owner's round 1
-  answers; nothing is implemented from it before the master plan.
+- **Planning (Phase 24):** round 1 is answered (D-055: a family of Panero
+  tools, a shared tool kit, plugins, Poppler + qpdf + libmpv). The owner
+  reopened Qt 6 and "a newer Krusader". That question has been measured
+  (DIRECTION section 9.4) and is asked on the round 1b page (→ D-056).
+  Round 2 follows. Nothing is implemented before the master plan.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -218,11 +220,27 @@ brief, 2026-12-06). Research, proposals and questions:
 - [x] Round 1 decision page https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP
       (db doc `decisions/direction-round1`; source
       `build/owner-page-direction-r1/`, not committed), 18 questions.
-- [ ] Owner answers round 1 → D-055; approved rules move into
-      `dev/STYLE.md`, approved architecture into `dev/ARCHITECTURE.md`,
-      the rest of the ideas into `dev/IMPROVEMENTS.md`.
-- [ ] Round 2 (fresh session): functional specifications, workflows,
-      real-build mockups for the approved tools; decision page → D-056.
+- [x] Owner answered round 1 → D-055 (all as recommended, with
+      additions: PH-5/7/8/9, FM-4/5/6/8/9/10; FM-7 rejected; crash
+      fallback for running operations; the viewer gets polished too, not
+      copied as it is). A4 (Qt 6) was reopened.
+- [x] Round 1b research: Qt 6 and a newer Krusader, measured with trial
+      merges of upstream 2.9.0 and `master` and the packages available on
+      Zorin 18 (DIRECTION section 9.4).
+- [x] Round 1b page https://claude.ai/artifact/D6xgjj5js5knN6Fvjrz3te
+      (db doc `decisions/base-round1b`; source
+      `build/owner-page-base-r1b/`, not committed), questions B1–B3.
+- [ ] Owner answers round 1b → D-056.
+- [ ] After D-056: the approved rules move into `dev/STYLE.md`, the
+      approved architecture (the tool kit, the plugins, the engines, the
+      rules until the Qt 6 switch) into `dev/ARCHITECTURE.md`, and the
+      ideas not planned (PH-10, FM-12; FM-7 as rejected) into
+      `dev/IMPROVEMENTS.md`.
+- [ ] Round 2 (fresh session): functional specifications, workflows and
+      real-build mockups for the approved tools, plus the owner's notes in
+      D-055: crash fallback, search inside documents, the FM-8 risk
+      review, a first start with more steps (cloud), polishing the
+      viewer. Decision page → D-057.
 - [ ] Master plan: phases with objectives, specifications, acceptance
       criteria, tests, documentation duties and stop conditions in this
       file; a handoff and a starting prompt for the implementation
@@ -536,6 +554,20 @@ section 5; fixed in the phase named):
 
 Elsewhere:
 
+- Reported by the owner (D-055), not yet analysed:
+  - The Activity flyout sometimes stays open after a copy has finished.
+  - Cancelling the creation of a ZIP archive leaves the partial archive
+    behind; it must be removed.
+  - "Open" in the notice after saving in Prepare for Print opens the
+    system's file manager (`QDesktopServices::openUrl` in
+    `PaneroPrintMode::showResult`); it must open in Panero.
+
+  The first two are fixed in the next fix round; the third before Phase
+  23 merges.
+- Upstream Krusader fixed about 40 bugs after 2.9.0 that Panero still
+  has: crashes in bookmarks, archives that do not open, ISO images, sort
+  order, tabs (list: `git log v2.9.0..upstream/master`; DIRECTION section
+  9.4). Taking them over is question B3 (D-056).
 - The DocBook handbook in `doc/` still describes Krusader; Panero's user
   documentation is `USER-GUIDE.md`.
 

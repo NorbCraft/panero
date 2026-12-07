@@ -1197,3 +1197,50 @@ build) are in `dev/archive/LOG-history.md`.
   `decisions/direction-round1`, 18 questions; the owner page template got
   multi-choice questions on this page only). Waiting for the owner.
 
+
+## 2026-12-07 — Round 1 answered (D-055); the base measured, round 1b (Phase 24, planning)
+
+- The owner submitted round 1 (db doc `decisions/direction-round1`).
+  Everything was answered as recommended, with these additions:
+  - more photo and file-management functions (PH-5/7/8/9, FM-4/5/6/8/9/10);
+  - FM-7 rejected;
+  - notes on content search, crash safety, FM-8, the first start and the
+    viewer's polish.
+
+  Recorded as D-055. The owner reopened A4: port to Qt 6 first, or
+  start again from a newer Krusader?
+- Measured (nothing changed on any branch):
+  - `git fetch upstream`: 2.9.0 (2024-12-30) is the newest release;
+    `master` has 140 changes since then (about 40 bug fixes Panero lacks)
+    and needs Qt ≥ 6.5 and KF6 ≥ 6.7.
+  - Upstream's port from 2.8.1 to 2.9.0 is about 5,000 changed lines plus
+    one clang-format commit (25,000 lines).
+  - Trial merges:
+    - `git merge-tree` plain: 227 conflicting files.
+    - In a scratch worktree, with `-X ignore-all-space`: 210 files.
+    - With Panero's side formatted like upstream (clang-format 18 with
+      ECM's `clang-format.in` reproduces 56 of 60 sampled files): 119
+      conflict points in 67 files for v2.9.0, and 198 in 77 for `master`.
+  - Panero's own modules (186 files, about 48,000 lines) conflict nowhere
+    and have about 50 Qt 5-only spots.
+  - Zorin OS 18.1 (`apt-cache`): Qt 6.4.2 and no KF6 packages. Current
+    KF6 needs Qt 6.8.
+- `dev/DIRECTION-2026-12.md` section 9.4 has these results, the options
+  and the recommendation:
+  - B1a: merge upstream rather than start fresh.
+  - B2a: switch when Zorin has KF6 or a trigger fires, following five
+    rules until then.
+  - B3a: take upstream's fixes over now.
+- The round 1b page https://claude.ai/artifact/D6xgjj5js5knN6Fvjrz3te (db
+  doc `decisions/base-round1b`; source `build/owner-page-base-r1b/`, not
+  committed) has a timeline and the three questions.
+- Records updated:
+  - `dev/PLAN.md`: Phase 24 and Known problems (the owner's two bugs,
+    and the Print "Open" button that starts the system file manager);
+  - `dev/OPEN-QUESTIONS.md`;
+  - `AGENTS.md`.
+- Next:
+  - The owner answers round 1b, which becomes D-056.
+  - Then the approved rules and architecture move into STYLE.md,
+    ARCHITECTURE.md and IMPROVEMENTS.md.
+  - Then round 2 in a fresh session, which becomes D-057.
