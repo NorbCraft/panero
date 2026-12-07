@@ -872,15 +872,15 @@ section 5; fixed in the phase named):
 Elsewhere:
 
 - Reported by the owner (D-055), not yet analysed:
-  - The Activity flyout sometimes stays open after a copy has finished.
-  - Cancelling the creation of a ZIP archive leaves the partial archive
-    behind; it must be removed.
+  - ~~The Activity flyout sometimes stays open after a copy has
+    finished.~~ Fixed in 25A (973408189).
+  - ~~Cancelling the creation of a ZIP archive leaves the partial archive
+    behind.~~ Fixed in 25A (a37d4e59c).
   - "Open" in the notice after saving in Prepare for Print opens the
     system's file manager (`QDesktopServices::openUrl` in
     `PaneroPrintMode::showResult`); it must open in Panero.
 
-  The first two are fixed in the next fix round; the third before Phase
-  23 merges.
+  The third is fixed before Phase 23 merges.
 - Upstream Krusader fixed about 40 bugs after 2.9.0 that Panero still
   has: crashes in bookmarks, archives that do not open, ISO images, sort
   order, tabs (list: `git log v2.9.0..upstream/master`; DIRECTION section
