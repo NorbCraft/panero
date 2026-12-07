@@ -53,6 +53,7 @@
 #include "JobMan/panerointerrupted.h"
 #include "ImageViewer/paneroviewerchrome.h"
 #include "Dialogs/paneropopup.h"
+#include "Dialogs/panerofm11mockup.h"
 #include "Panel/panerotheme.h"
 #include "JobMan/paneroactivitywindow.h"
 #include "icon.h"
@@ -679,6 +680,7 @@ int main(int argc, char *argv[])
             fprintf(stderr, "ui: interrupted notice \"%s\"\n", qPrintable(text));
     });
     PaneroOperationJournal::self()->checkAtStart();
+    paneroFm11Mockup(krusader); // MOCKUP ONLY (branch mockup/fm11)
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, []() { PaneroOperationJournal::self()->flush(); });
 
     if (haveDBus) {

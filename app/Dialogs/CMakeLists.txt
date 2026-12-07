@@ -6,6 +6,7 @@ set(Dialogs_SRCS
     panerofirststart.cpp
     panerodeletequestion.cpp
     panerodestinationdialog.cpp
+    panerofm11mockup.cpp
     krsqueezedtextlabel.cpp
     packgui.cpp
     packguibase.cpp
