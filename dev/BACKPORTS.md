@@ -8,7 +8,8 @@ do not apply mechanically because upstream commit ab6fd00c4 reformatted the
 whole tree; the logic was ported, not the formatting.
 
 Base: `origin/main` at bfa10f64b. Upstream refs: tags v2.8.1, v2.9.0 and
-`upstream/master` (fe91f0d47) as fetched on 2026-11-17.
+`upstream/master` (fe91f0d47) as fetched on 2026-11-17; rows 21a–c from the
+re-check against `upstream/master` 3b4029cb8 (fetched 2026-12-07, Phase 25A).
 
 Legend: **applied** = taken unchanged apart from formatting; **adapted** =
 changed for KF5/Qt5 or for Panero (how is noted); **partial** = only part of
@@ -57,6 +58,9 @@ the upstream commit; **skipped** = not taken (why is noted).
 | 20d | be0d1a7bc | master | UserAction: fix a memory leak | applied | b49d1f536 | |
 | 20e | 38030e731 | master | UserAction: remove an unnecessary destructor | applied | 263bcd3fd | |
 | 20f | 34a01dbe6 | master | Fix extra lines in console output window (bug 466961) | adapted | e290f247c | Panero: insert at the end even if the user moved the cursor |
+| 21a | b0c17fb41 | master | Fix strict weak ordering in descending sort comparator (bug 527888) | adapted | 24b5c61a0 | Panero's DateTaken special case kept |
+| 21b | 89ad1c824 | master | 'gz' file paths that contain spaces | applied | 8b526437d | verified with kioclient5 ls/cat: "my notes.txt.gz" listed "my" before |
+| 21c | 4b7f16ca6 | master | Middle-click on a tab closes two tabs (bug 528526) | applied | ea38364c2 | Qt ≥ 6.11 only; no effect on Qt 5, taken for the Qt 6 port (D-056) |
 
 ### Verification done (Ubuntu 24.04 host, KF5 5.115, isolated HOME/XDG)
 
@@ -103,6 +107,8 @@ the upstream commit; **skipped** = not taken (why is noted).
 | 099c4cfc9, eee2de3ce | Panel: NameToMakeCurrent before refresh / re-add search fix | fix code that only exists after the KF6 port |
 | 6fd66a4be, b2ad6a741 | BookMan memory leak / dummy menu lifetime | KF6 `KBookmarkMenu` dummy menu; Panero (KF5) uses `KBookmarkManager::slotEditBookmarks` and a QPointer'd dummy menu |
 | 46ec093b6 | Combine similar code into a single place | swaps the two rename error messages; still buggy upstream |
+| 14efc615b | Panel: re-add fix for selecting new current item from search | re-adds a line the KF6 port lost; Panero still has it (`ListPanelFunc::openUrl`) |
+| 257c71c1b | PanelView: refactor Up/Down cursor movement | refactoring, no fix; Panero's view code differs |
 
 ## Owner decision (not applied)
 

@@ -140,9 +140,13 @@ handoff to the implementation sessions.
 Objective: make the base reliable and ready for tools before anything
 new is visible. The viewer is not refactored here.
 
-- [ ] Take over upstream Krusader's fixes since 2.9.0 that apply (D-056
+- [x] Take over upstream Krusader's fixes since 2.9.0 that apply (D-056
       B3): list `git log v2.9.0..upstream/master`, cherry-pick or adapt,
-      test each one, and log the ones skipped with the reason.
+      test each one, and log the ones skipped with the reason. Done
+      2026-12-07: Phase 1b had covered all but four; three taken (rows
+      21a–c), the rest skipped with reasons in `dev/BACKPORTS.md`. Five
+      behaviour changes still wait for the owner there ("Owner
+      decision"); they go on the 0.6.0~dev.1 test page.
 - [ ] Crash safety (§6, D-057 C1):
   - the operations journal for copy, move, pack, unpack and delete;
   - the "interrupted" notice at start (Continue, Remove Partial Files,
