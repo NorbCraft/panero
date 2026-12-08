@@ -30,7 +30,7 @@ KrPleaseWait::KrPleaseWait(const QString& msg, QWidget *parent, int count, bool 
     setModal(!cancel);
 
     timer = new QTimer(this);
-    setWindowTitle(i18n("Panero::Wait"));
+    setWindowTitle(i18n("Please Wait"));
 
     setMinimumDuration(500);
     setAutoClose(false);

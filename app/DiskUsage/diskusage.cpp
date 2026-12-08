@@ -384,7 +384,7 @@ void DiskUsage::dirUp()
             if (PaneroMessage::questionYesNo(this, i18n("Stepping into the parent folder requires "
                                            "loading the content of the \"%1\" URL. Do you wish "
                                            "to continue?", up.toDisplayString(QUrl::PreferLocalFile)),
-                                           i18n("Panero::DiskUsage"),
+                                           i18n("Disk Usage"),
                                            KStandardGuiItem::cont(),
                                            KStandardGuiItem::cancel(),
                                            "DiskUsageLoadParentDir"

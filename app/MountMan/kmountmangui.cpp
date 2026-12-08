@@ -55,7 +55,7 @@ KMountManGUI::KMountManGUI(KMountMan *mntMan) : QDialog(mntMan->parentWindow),
     sizeX(-1),
     sizeY(-1)
 {
-    setWindowTitle(i18n("MountMan - Your Mount-Manager"));
+    setWindowTitle(i18n("Mount Manager"));
     setWindowModality(Qt::WindowModal);
 
     auto *mainLayout = new QVBoxLayout;

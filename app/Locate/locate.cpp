@@ -105,7 +105,7 @@ LocateDlg * LocateDlg::LocateDialog = nullptr;
 
 LocateDlg::LocateDlg(QWidget *parent) : QDialog(parent), isFeedToListBox(false)
 {
-    setWindowTitle(i18n("Panero::Locate"));
+    setWindowTitle(i18n("Locate"));
     setWindowModality(Qt::NonModal);
 
     auto *mainLayout = new QVBoxLayout;

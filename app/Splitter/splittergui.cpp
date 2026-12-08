@@ -132,7 +132,7 @@ SplitterGUI::SplitterGUI(QWidget* parent,  const QUrl& fileURL, const QUrl& defa
 
     grid->addWidget(buttonBox, 5 , 0);
 
-    setWindowTitle(i18n("Panero::Splitter"));
+    setWindowTitle(i18n("Split File"));
 
 
     KConfigGroup cfg(KSharedConfig::openConfig(), QStringLiteral("Splitter"));

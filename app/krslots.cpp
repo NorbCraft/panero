@@ -465,9 +465,8 @@ void KrSlots::search()
 void KrSlots::locate()
 {
     if (!KrServices::cmdExist("locate")) {
-        PaneroMessage::error(krApp, PANERO_TEXT(i18n("Cannot find the 'locate' command. Please install the "
-                                                   "findutils-locate package of GNU, or set its dependencies in "
-                                                   "Konfigurator"),
+        PaneroMessage::error(krApp, PANERO_TEXT(i18n("Panero cannot find the 'locate' command. Install the "
+                                                   "plocate package to search with Locate."),
                                               i18n("Cannot find the 'locate' command. Please install it, "
                                                    "or set its path in Settings")));
         return;

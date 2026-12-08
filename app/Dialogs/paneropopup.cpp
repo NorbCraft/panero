@@ -294,6 +294,20 @@ void PaneroPopup::setDefaultResult(int result)
     m_defaultResult = result;
 }
 
+void PaneroPopup::setInitialFocus(QWidget *widget)
+{
+    m_initialFocus = widget;
+}
+
+void PaneroPopup::updateSize()
+{
+    if (!isVisible())
+        return; // run() fits it when it opens
+    setMinimumHeight(0);
+    setMaximumHeight(QWIDGETSIZE_MAX);
+    fitSize();
+}
+
 void PaneroPopup::done(int result)
 {
     if (result == QDialog::Rejected) {
@@ -344,6 +358,8 @@ int PaneroPopup::run()
         byDefault->setDefault(true);
         byDefault->setFocus(Qt::OtherFocusReason);
     }
+    if (m_initialFocus)
+        m_initialFocus->setFocus(Qt::OtherFocusReason);
 
     // a very long text scrolls instead of making the window taller than the screen
     if (m_text && m_text->heightForWidth(maximumWidth() - 110) > 420) {

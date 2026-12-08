@@ -74,6 +74,11 @@ public:
     /// The button that has the focus and Enter (default: the Primary one, or Cancel for
     /// Danger).
     void setDefaultResult(int result);
+    /// The widget that gets the focus when the pop-up opens (a field); Enter still
+    /// answers with the default button while it is enabled.
+    void setInitialFocus(QWidget *widget);
+    /// Fits the height again after the content changed (More options, a problem line).
+    void updateSize();
 
     /// Shows the pop-up and waits for the answer: the result of the button, or the
     /// Cancel button's result for Esc and closing (the only button's if there is none).
@@ -111,6 +116,7 @@ private:
     };
     QList<Button> m_buttons;
     int m_defaultResult = 0;
+    QWidget *m_initialFocus = nullptr;
     int m_answer = 0;
     bool m_running = false;
 };

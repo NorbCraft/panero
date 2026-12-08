@@ -1,0 +1,329 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#include "paneropopupparts.h"
+
+#include "paneropopup.h"
+
+#include <QButtonGroup>
+#include <QCompleter>
+#include <QDir>
+#include <QFileDialog>
+#include <QFileSystemModel>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+#include <KConfigCore/KConfigGroup>
+#include <KConfigCore/KSharedConfig>
+#include <KI18n/KLocalizedString>
+
+namespace
+{
+const char *Group = "Panero Popups";
+
+bool dark(const QWidget *widget)
+{
+    return widget->palette().color(QPalette::Window).lightness() < 128;
+}
+} // namespace
+
+void PaneroPopupParts::styleField(QWidget *field)
+{
+    field->setStyleSheet(QStringLiteral("QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { border: 1px solid palette(mid);"
+                                        " border-radius: 7px; padding: 5px 8px; background: palette(base); }"
+                                        "QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {"
+                                        " border: 2px solid palette(highlight); padding: 4px 7px; }"
+                                        "QLineEdit:disabled, QComboBox:disabled { color: palette(mid); }"));
+}
+
+QLabel *PaneroPopupParts::note(const QString &text, QWidget *parent)
+{
+    auto *label = new QLabel(text, parent);
+    label->setWordWrap(true);
+    QPalette p = label->palette();
+    QColor c = p.color(QPalette::WindowText);
+    c.setAlphaF(0.68);
+    p.setColor(QPalette::WindowText, c);
+    label->setPalette(p);
+    return label;
+}
+
+QLabel *PaneroPopupParts::problemLine(QWidget *parent)
+{
+    auto *label = new QLabel(parent);
+    label->setObjectName(QStringLiteral("paneroPopupProblem"));
+    label->setWordWrap(true);
+    QPalette p = label->palette();
+    p.setColor(QPalette::WindowText, dark(parent) ? QColor(0xff, 0x8a, 0x7a) : PaneroPopup::toneColor(PaneroPopup::Danger));
+    label->setPalette(p);
+    label->hide();
+    return label;
+}
+
+void PaneroPopupParts::setProblem(QLabel *line, const QString &text)
+{
+    if (line->text() == text && line->isVisible() == !text.isEmpty())
+        return;
+    line->setText(text);
+    line->setVisible(!text.isEmpty());
+    for (QWidget *w = line->parentWidget(); w; w = w->parentWidget()) {
+        if (auto *popup = qobject_cast<PaneroPopup *>(w)) {
+            popup->updateSize();
+            break;
+        }
+    }
+}
+
+QWidget *PaneroPopupParts::form(QWidget *parent, const QList<QPair<QString, QWidget *>> &rows)
+{
+    auto *w = new QWidget(parent);
+    auto *grid = new QGridLayout(w);
+    grid->setContentsMargins(0, 6, 0, 0);
+    grid->setHorizontalSpacing(12);
+    grid->setVerticalSpacing(10);
+    int r = 0;
+    for (const auto &row : rows) {
+        if (!row.first.isEmpty()) {
+            QLabel *label = note(row.first, w);
+            label->setWordWrap(false);
+            label->setBuddy(row.second);
+            grid->addWidget(label, r, 0, Qt::AlignRight | Qt::AlignVCenter);
+        }
+        row.second->setParent(w);
+        grid->addWidget(row.second, r, 1);
+        ++r;
+    }
+    grid->setColumnStretch(1, 1);
+    return w;
+}
+
+QString PaneroPopupParts::nameProblem(const QString &name, bool exists, bool folder)
+{
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty())
+        return QString(); // the button stays greyed; nothing to say yet
+    if (trimmed == QLatin1String(".") || trimmed == QLatin1String(".."))
+        return i18n("“%1” cannot be used as a name.", trimmed);
+    if (name.contains(QLatin1Char('/')))
+        return i18n("A name cannot contain “/”.");
+    if (name.toUtf8().size() > 255)
+        return i18n("The name is too long.");
+    if (exists)
+        return folder ? i18n("A folder named “%1” is already here.", trimmed) : i18n("An item named “%1” is already here.", trimmed);
+    return QString();
+}
+
+// ---- PaneroSegments
+
+PaneroSegments::PaneroSegments(const QStringList &labels, int current, QWidget *parent)
+    : QWidget(parent)
+    , m_group(new QButtonGroup(this))
+{
+    auto *row = new QHBoxLayout(this);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(0);
+    for (int i = 0; i < labels.size(); ++i) {
+        auto *b = new QPushButton(labels.at(i), this);
+        b->setCheckable(true);
+        b->setChecked(i == current);
+        b->setAutoDefault(false);
+        const QString radius = labels.size() == 1 ? QStringLiteral("border-radius: 7px;")
+            : i == 0                              ? QStringLiteral("border-top-left-radius: 7px; border-bottom-left-radius: 7px;")
+            : i == labels.size() - 1              ? QStringLiteral("border-top-right-radius: 7px; border-bottom-right-radius: 7px;")
+                                                  : QString();
+        b->setStyleSheet(QStringLiteral("QPushButton { border: 1px solid palette(mid); padding: 5px 12px; background: palette(base); %1 }"
+                                        "QPushButton:checked { background: palette(highlight); color: palette(highlighted-text);"
+                                        " border-color: palette(highlight); }"
+                                        "QPushButton:focus { border: 2px solid palette(highlight); }")
+                             .arg(radius));
+        m_group->addButton(b, i);
+        row->addWidget(b);
+    }
+    row->addStretch(1);
+    connect(m_group, &QButtonGroup::idClicked, this, &PaneroSegments::currentChanged);
+}
+
+int PaneroSegments::current() const
+{
+    return m_group->checkedId();
+}
+
+void PaneroSegments::setCurrent(int index)
+{
+    if (QAbstractButton *b = m_group->button(index))
+        b->setChecked(true);
+}
+
+QPushButton *PaneroSegments::button(int index) const
+{
+    return qobject_cast<QPushButton *>(m_group->button(index));
+}
+
+// ---- PaneroChips
+
+PaneroChips::PaneroChips(QWidget *parent)
+    : QWidget(parent)
+    , m_row(new QHBoxLayout(this))
+{
+    m_row->setContentsMargins(0, 0, 0, 0);
+    m_row->setSpacing(6);
+    m_row->addStretch(1);
+}
+
+void PaneroChips::setChips(const QList<QPair<QString, QString>> &chips, const QIcon &icon, int limit)
+{
+    while (m_row->count() > 1) {
+        QLayoutItem *item = m_row->takeAt(0);
+        delete item->widget();
+        delete item;
+    }
+    m_count = 0;
+    for (const auto &chip : chips) {
+        if (m_count == limit)
+            break;
+        QString label = chip.first;
+        if (label.size() > 24)
+            label = label.left(22) + QStringLiteral("…");
+        auto *b = new QPushButton(icon, label, this);
+        b->setObjectName(QStringLiteral("paneroChip"));
+        b->setAutoDefault(false);
+        b->setToolTip(chip.second);
+        b->setStyleSheet(QStringLiteral("QPushButton#paneroChip { border: 1px solid palette(midlight); border-radius: 13px;"
+                                        " padding: 3px 10px; background: palette(base); }"
+                                        "QPushButton#paneroChip:hover { border-color: palette(highlight); }"
+                                        "QPushButton#paneroChip:focus { border: 2px solid palette(highlight); }"));
+        const QString value = chip.second;
+        connect(b, &QPushButton::clicked, this, [this, value]() { Q_EMIT chosen(value); });
+        m_row->insertWidget(m_count++, b);
+    }
+    setVisible(m_count > 0);
+}
+
+// ---- PaneroPathField
+
+PaneroPathField::PaneroPathField(QWidget *parent)
+    : QWidget(parent)
+    , m_edit(new QLineEdit(this))
+    , m_browse(new QToolButton(this))
+{
+    auto *row = new QHBoxLayout(this);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(6);
+    PaneroPopupParts::styleField(m_edit);
+    m_edit->setMinimumWidth(300);
+    // completion of local folders (a model that reads in its own thread)
+    auto *model = new QFileSystemModel(this);
+    model->setFilter(QDir::AllDirs | QDir::NoDotAndDotDot | QDir::Hidden);
+    model->setRootPath(QString());
+    auto *completer = new QCompleter(model, this);
+    completer->setCompletionMode(QCompleter::PopupCompletion);
+    m_edit->setCompleter(completer);
+    row->addWidget(m_edit, 1);
+    m_browse->setIcon(QIcon::fromTheme(QStringLiteral("folder-open")));
+    m_browse->setToolTip(i18n("Choose a folder"));
+    m_browse->setAutoRaise(true);
+    row->addWidget(m_browse);
+    connect(m_edit, &QLineEdit::textChanged, this, &PaneroPathField::textChanged);
+    connect(m_browse, &QToolButton::clicked, this, [this]() {
+        const QUrl current = url();
+        const QString start = current.isLocalFile() ? current.toLocalFile() : QDir::homePath();
+        const QString chosen = QFileDialog::getExistingDirectory(window(), i18n("Choose a Folder"), start);
+        if (!chosen.isEmpty())
+            setText(display(QUrl::fromLocalFile(chosen)));
+    });
+}
+
+QString PaneroPathField::text() const
+{
+    return m_edit->text();
+}
+
+void PaneroPathField::setText(const QString &text)
+{
+    m_edit->setText(text);
+}
+
+QUrl PaneroPathField::url(const QUrl &base) const
+{
+    QString text = m_edit->text().trimmed();
+    if (text.isEmpty())
+        return QUrl();
+    if (text == QLatin1String("~") || text.startsWith(QLatin1String("~/")))
+        text = QDir::homePath() + text.mid(1);
+    if (text.startsWith(QLatin1Char('/')))
+        return QUrl::fromLocalFile(QDir::cleanPath(text));
+    const QUrl typed(text);
+    if (typed.isValid() && !typed.scheme().isEmpty() && typed.scheme().size() > 1)
+        return typed;
+    if (base.isValid()) {
+        QUrl joined = base;
+        joined.setPath(QDir::cleanPath(base.path() + QLatin1Char('/') + text));
+        return joined;
+    }
+    return QUrl::fromLocalFile(QDir::cleanPath(QDir::home().absoluteFilePath(text)));
+}
+
+QString PaneroPathField::display(const QUrl &url)
+{
+    if (!url.isLocalFile())
+        return url.toDisplayString(QUrl::PreferLocalFile);
+    const QString path = url.toLocalFile();
+    const QString home = QDir::homePath();
+    if (path == home)
+        return QStringLiteral("~");
+    if (path.startsWith(home + QLatin1Char('/')))
+        return QStringLiteral("~") + path.mid(home.size());
+    return path;
+}
+
+// ---- PaneroMoreOptions
+
+PaneroMoreOptions::PaneroMoreOptions(const QString &key, PaneroPopup *popup)
+    : QWidget(popup)
+    , m_key(key)
+    , m_popup(popup)
+    , m_toggle(new QPushButton(this))
+{
+    auto *box = new QVBoxLayout(this);
+    box->setContentsMargins(0, 0, 0, 0);
+    box->setSpacing(8);
+    m_toggle->setObjectName(QStringLiteral("paneroMoreOptions"));
+    m_toggle->setFlat(true);
+    m_toggle->setAutoDefault(false);
+    m_toggle->setText(i18n("More options"));
+    m_toggle->setStyleSheet(QStringLiteral("QPushButton#paneroMoreOptions { text-align: left; padding: 2px 0; }"));
+    box->addWidget(m_toggle, 0, Qt::AlignLeft);
+    m_open = KConfigGroup(KSharedConfig::openConfig(), Group).readEntry(m_key, false);
+    m_toggle->setIcon(QIcon::fromTheme(m_open ? QStringLiteral("arrow-down") : QStringLiteral("arrow-right")));
+    connect(m_toggle, &QPushButton::clicked, this, [this]() {
+        setOpen(!m_open);
+        KConfigGroup settings(KSharedConfig::openConfig(), Group);
+        settings.writeEntry(m_key, m_open);
+        settings.sync();
+    });
+}
+
+void PaneroMoreOptions::setContent(QWidget *content)
+{
+    m_content = content;
+    content->setParent(this);
+    layout()->addWidget(content);
+    content->setVisible(m_open);
+}
+
+void PaneroMoreOptions::setOpen(bool open)
+{
+    m_open = open;
+    m_toggle->setIcon(QIcon::fromTheme(open ? QStringLiteral("arrow-down") : QStringLiteral("arrow-right")));
+    if (m_content)
+        m_content->setVisible(open);
+    m_popup->updateSize();
+}

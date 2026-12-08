@@ -36,7 +36,7 @@ FeedToListBoxDialog::FeedToListBoxDialog(QWidget *parent, Synchronizer *sync,
         synchronizer(sync), syncList(syncL), equalAllowed(equOK), accepted(false)
 {
 
-    setWindowTitle(i18n("Panero::Feed to listbox"));
+    setWindowTitle(i18n("Feed to List"));
     setWindowModality(Qt::WindowModal);
 
     auto *mainLayout = new QVBoxLayout;

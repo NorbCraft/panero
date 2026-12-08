@@ -184,8 +184,8 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     actRenameF2->setToolTip(i18n("Rename file, folder, etc."));
     actViewFileF3->setToolTip(i18n("Open file in viewer."));
     actEditFileF4->setToolTip(PANERO_TEXT(i18n("<qt><p>Edit file.</p>"
-                           "<p>The editor can be defined in Konfigurator, "
-                           "default is <b>internal editor</b>.</p></qt>"),
+                           "<p>The editor can be chosen in Settings; "
+                           "the default is Panero's own <b>editor</b>.</p></qt>"),
                                           i18n("<qt><p>Edit file.</p>"
                            "<p>The editor can be defined in Settings, "
                            "default is <b>Notepad</b>.</p></qt>")));
@@ -194,8 +194,8 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     actNewFolderF7->setToolTip(i18n("Create folder in current panel."));
     actDeleteF8->setToolTip(i18n("Delete file, folder, etc."));
     actTerminalF9->setToolTip(PANERO_TEXT(i18n("<qt><p>Open terminal in current folder.</p>"
-                           "<p>The terminal can be defined in Konfigurator, "
-                           "default is <b>konsole</b>.</p></qt>"),
+                           "<p>The terminal can be chosen in Settings; "
+                           "the default is <b>Konsole</b>.</p></qt>"),
                                           i18n("<qt><p>Open a terminal in the current folder.</p>"
                            "<p>The terminal can be defined in Settings, "
                            "default is <b>Windows Terminal</b> (or <b>PowerShell</b> when it is not installed).</p></qt>")));
