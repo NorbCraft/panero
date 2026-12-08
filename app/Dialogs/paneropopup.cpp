@@ -409,11 +409,14 @@ int PaneroPopup::run()
 bool PaneroPopup::belongsToMe(QObject *object) const
 {
     // my widgets, and windows that come from them (a combo box's list, a pop-up asked
-    // from here: their parent chain leads to me)
+    // from here: their parent chain leads to me; a completion list has no parent but
+    // hands its focus to my field)
     auto mine = [this](const QWidget *widget) {
-        for (; widget; widget = widget->parentWidget()) {
+        for (int hops = 0; widget && hops < 64; ++hops) {
             if (widget == this)
                 return true;
+            widget = (widget->isWindow() && !widget->parentWidget() && widget->focusProxy()) ? widget->focusProxy()
+                                                                                              : widget->parentWidget();
         }
         return false;
     };

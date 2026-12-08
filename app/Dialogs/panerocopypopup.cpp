@@ -97,6 +97,7 @@ PaneroCopyPopup::Answer PaneroCopyPopup::ask(QWidget *parent, const QStringList 
 
     // chips: the folders chosen here before, the pinned folders, the panel's history
     QList<QUrl> candidates = recentDestinations();
+    const int recentCount = int(candidates.size());
     const KConfigGroup pins(krConfig, PinGroup);
     QStringList pinUrls = pins.readEntry("Urls", QStringList());
     if (!pins.hasKey("Urls"))
@@ -107,7 +108,8 @@ PaneroCopyPopup::Answer PaneroCopyPopup::ask(QWidget *parent, const QStringList 
     QList<QPair<QString, QString>> chips;
     QList<QUrl> listed;
     QUrl first = suggested;
-    for (const QUrl &url : qAsConst(candidates)) {
+    for (int i = 0; i < candidates.size(); ++i) {
+        const QUrl &url = candidates.at(i);
         if (!url.isValid() || sameFolder(url, current) || sameFolder(url, suggested))
             continue;
         bool known = false;
@@ -119,8 +121,8 @@ PaneroCopyPopup::Answer PaneroCopyPopup::ask(QWidget *parent, const QStringList 
         if (canLook(url) && !QFileInfo(url.toLocalFile()).isDir())
             continue;
         listed << url;
-        if (first.isEmpty())
-            first = url; // one panel: the last folder used is the suggestion
+        if (first.isEmpty() && i < recentCount)
+            first = url; // one panel: the last folder used is the suggestion (never a guess)
         else
             chips << qMakePair(chipLabel(url), PaneroPathField::display(url));
     }
@@ -170,6 +172,12 @@ PaneroCopyPopup::Answer PaneroCopyPopup::ask(QWidget *parent, const QStringList 
     path->edit()->selectAll();
     popup.setInitialFocus(path->edit());
     update();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        QStringList labels;
+        for (const auto &chip : qAsConst(chips))
+            labels << chip.first;
+        fprintf(stderr, "ui: copy popup suggested=%s chips=[%s]\n", qPrintable(path->text()), qPrintable(labels.join(QLatin1Char('|'))));
+    }
 
     const int result = popup.run();
     Answer answer;

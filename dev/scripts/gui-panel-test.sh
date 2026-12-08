@@ -274,11 +274,11 @@ run_theme() { # light|dark, full checks?
   shot "$theme-08-one-panel-quick-view"
   k ctrl+q; sleep 1
   check "[$theme] Quick View off: one panel again" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=0'"
-  # F5 asks for a folder
-  k Home Down Down; xdotool key F5; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh" "Copy to Folder"; sleep 0.5
-  check "[$theme] one panel: F5 asks for a folder" bash -c "grep -q 'ui: destination dialog: Copy a.txt to:' '$RUNLOG'"
+  # F5 asks for a folder (Panero's pop-up)
+  k Home Down Down; xdotool key F5; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.5
+  check "[$theme] one panel: F5 asks for a folder" bash -c "grep -q 'heading=\"Copy “a.txt”\"' '$RUNLOG'"
   shot "$theme-09-destination-dialog"
-  xdotool type --delay 30 "$DATA/R"; sleep 0.5; k alt+c; sleep 2.5   # Alt+C: Copy (Return could pick a completion)
+  k ctrl+a; xdotool type --delay 30 "$DATA/R/"; sleep 1; k Return; sleep 2.5
   "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3
   check "[$theme] one panel: F5 copied to the chosen folder" cmp -s "$DATA/L/a.txt" "$DATA/R/a.txt"
   stop
@@ -290,7 +290,8 @@ run_theme() { # light|dark, full checks?
   check "[$theme] restart: still one panel" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -Eq 'left=1 right=0|left=0 right=1'"
   check "[$theme] restart: one-panel F-key bar" bash -c "grep 'ui: fnkeys' '$RUNLOG' | tail -1 | grep -q 'one-panel:'"
   # second F5: the last folder is suggested and listed under Recent
-  k Home Down Down Down; xdotool key F5; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh" "Copy to Folder"; sleep 0.5
+  k Home Down Down Down; xdotool key F5; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.5
+  check "[$theme] second F5: the last folder is suggested" bash -c "grep 'ui: copy popup suggested' '$RUNLOG' | tail -1 | grep -qF 'suggested=$DATA/R '"
   shot "$theme-10-destination-recent"
   k Escape; sleep 1; "$ROOT/dev/scripts/xfocus-top.sh"
   check "[$theme] destination cancelled: nothing copied" test ! -e "$DATA/R/archive.zip"

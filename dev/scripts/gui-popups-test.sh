@@ -8,6 +8,7 @@
 # - a file that is already there: Panero's pop-up; Enter is Keep Both ("a (1).txt"),
 #   Replace replaces; a folder onto a folder is merged without asking;
 # - a file that cannot be read: the warning pop-up; Enter skips it;
+# - a folder typed into the Copy pop-up (with its completion list open) is used;
 # - Esc on the Copy pop-up copies nothing.
 #   dev/scripts/gui-popups-test.sh [light|dark]   (pictures: build/popups-shots)
 set -uo pipefail
@@ -98,6 +99,14 @@ tw_shot "$THEME-04-cannot-read" "$(xdotool getactivewindow 2>/dev/null || echo r
 key Return; sleep 1.5
 tw_check "Enter skips it" has 'ui: ask skip answer=2'
 tw_check "Panero keeps running" tw_alive "$TW_PID"
+
+# ---- a typed folder (the completion list is open while typing)
+cursorTo b.txt
+key F5; popup 'Copy “b.txt”' 2
+key ctrl+a; xdotool type --delay 40 "$R/sub/"; sleep 1
+tw_shot "$THEME-05-copy-typed" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key Return; sleep 2
+tw_check "a typed folder: copied there" cmp -s "$L/b.txt" "$R/sub/b.txt"
 
 # ---- Esc on the Copy pop-up copies nothing
 cursorTo Fresh
