@@ -372,6 +372,14 @@ int PaneroPopup::run()
         area->setMinimumHeight(360);
     }
 
+    // an open Qt::Popup (the Activity flyout, a menu) takes every key and stays above:
+    // a question closes it first, so it is never hidden or deaf
+    for (int i = 0; i < 8; ++i) {
+        QWidget *open = QApplication::activePopupWidget();
+        if (!open || open == this)
+            break;
+        open->close();
+    }
     setWindowModality(Qt::NonModal);
     qApp->installEventFilter(this);
     m_running = true;

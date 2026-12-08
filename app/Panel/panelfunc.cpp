@@ -94,7 +94,7 @@
 #include "../FileSystem/sizecalculator.h"
 #include "../Dialogs/packgui.h"
 #include "../Dialogs/krdialogs.h"
-#include "../Dialogs/panerodestinationdialog.h"
+#include "../Dialogs/panerocopypopup.h"
 #include "../Dialogs/krpleasewait.h"
 #include "../Dialogs/krspwidgets.h"
 #include "../Dialogs/checksumdlg.h"
@@ -770,61 +770,45 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
     if (fileNames.isEmpty())
         return ;  // safety
 
-    QString operationText;
-    if (move) {
-        operationText = fileNames.count() == 1
-                            ? i18n("Move %1 to:", fileNames.first())
-                            : i18np("Move %1 item to:", "Move %1 items to:", fileNames.count());
-    } else {
-        operationText = fileNames.count() == 1
-                            ? i18n("Copy %1 to:", fileNames.first())
-                            : i18np("Copy %1 item to:", "Copy %1 items to:", fileNames.count());
-    }
-
-    // Panero (D-024): one-panel mode has no other panel to copy to: ask for the folder
+    // Panero (D-059 P2): one pop-up for both modes: the folder, recent and pinned folders
+    // as chips, Later (the queue). One-panel mode always asks (there is no other panel);
+    // with two panels it asks unless "Confirm Copy/Move" is off in the settings.
     const bool onePanel = MAIN_VIEW && MAIN_VIEW->isOnePanel();
+    const KConfigGroup group(krConfig, "Advanced");
+    const bool showDialog = onePanel || (move ? group.readEntry("Confirm Move", _ConfirmMove) : group.readEntry("Confirm Copy", _ConfirmCopy));
+    const bool virtualDestination = !onePanel && otherFunc()->files()->type() == FileSystem::FS_VIRTUAL;
+
     QUrl destination;
-    if (onePanel) {
-        // offered as recent: the hidden panel's folder and this panel's history
+    if (showDialog) {
+        int folders = 0;
+        for (const QString &name : fileNames) {
+            const FileItem *item = files()->getFileItem(name);
+            if (item && item->isDir())
+                ++folders;
+        }
+        // offered as chips: the hidden panel's folder and this panel's history
         QList<QUrl> visited;
-        visited << panel->otherPanel()->virtualPath();
+        if (onePanel)
+            visited << panel->otherPanel()->virtualPath();
         for (int i = 0; i < history->count(); ++i)
             visited << history->get(i);
-        destination = PaneroDestinationDialog::getDestination(operationText, move, panel->virtualPath(), visited, krMainWindow);
-        if (destination.isEmpty())
+        const PaneroCopyPopup::Answer answer =
+            PaneroCopyPopup::ask(krMainWindow, fileNames, virtualDestination ? int(fileNames.size()) : folders, move,
+                                 onePanel ? QUrl() : panel->otherPanel()->virtualPath(), panel->virtualPath(), visited);
+        if (answer.destination.isEmpty())
             return; // cancelled
+        destination = answer.destination;
+        enqueue = answer.later;
     } else {
-        destination = panel->otherPanel()->virtualPath();
+        destination = FileSystem::ensureTrailingSlash(panel->otherPanel()->virtualPath());
     }
 
-    bool fullDestPath = false;
-    const bool virtualDestination = onePanel ? destination.scheme() == QLatin1String("virt")
-                                             : otherFunc()->files()->type() == FileSystem::FS_VIRTUAL;
-    if (fileNames.count() == 1 && !virtualDestination) {
+    // one file into a folder: the full path with its name (the job refreshes the folder
+    // the path names; a path without the trailing slash is already a new name)
+    if (fileNames.count() == 1 && destination.path().endsWith(QLatin1Char('/')) && destination.scheme() != QLatin1String("virt")) {
         FileItem *item = files()->getFileItem(fileNames[0]);
-        if (item && !item->isDir()) {
-            fullDestPath = true;
-            // add original filename to destination
-            destination.setPath(QDir(destination.path()).filePath(item->getUrl().fileName()));
-        }
-    }
-    if (!fullDestPath) {
-        destination = FileSystem::ensureTrailingSlash(destination);
-    }
-
-    const KConfigGroup group(krConfig, "Advanced");
-    const bool showDialog = !onePanel && (move ? group.readEntry("Confirm Move", _ConfirmMove) :
-                                                 group.readEntry("Confirm Copy", _ConfirmCopy));
-
-    if (showDialog) {
-        // ask the user for the copy/move dest
-        const KChooseDir::ChooseResult result =
-            KChooseDir::getCopyDir(operationText, destination, panel->virtualPath(), move);
-        destination = result.url;
-        if (destination.isEmpty())
-            return ; // the user canceled
-
-        enqueue = result.enqueue;
+        if (item && !item->isDir())
+            destination.setPath(destination.path() + item->getUrl().fileName());
     }
 
     const JobMan::StartMode startMode =

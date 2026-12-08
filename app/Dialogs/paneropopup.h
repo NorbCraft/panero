@@ -83,6 +83,8 @@ public:
     /// Shows the pop-up and waits for the answer: the result of the button, or the
     /// Cancel button's result for Esc and closing (the only button's if there is none).
     int run();
+    /// Answers with @p result (Esc and closing answer Cancel's result).
+    void done(int result) override;
 
     Tone tone() const { return m_tone; }
     /// The tinted icon disc (also for other Panero windows).
@@ -94,7 +96,6 @@ public:
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
-    void done(int result) override;
 
 private:
     bool belongsToMe(QObject *object) const;

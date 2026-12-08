@@ -25,6 +25,8 @@
 #include <KConfigCore/KSharedConfig>
 #include <KI18n/KLocalizedString>
 
+#include <cstdio>
+
 namespace
 {
 const char *Group = "Panero Popups";
@@ -74,6 +76,8 @@ void PaneroPopupParts::setProblem(QLabel *line, const QString &text)
         return;
     line->setText(text);
     line->setVisible(!text.isEmpty());
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: popup problem \"%s\"\n", qPrintable(text));
     for (QWidget *w = line->parentWidget(); w; w = w->parentWidget()) {
         if (auto *popup = qobject_cast<PaneroPopup *>(w)) {
             popup->updateSize();

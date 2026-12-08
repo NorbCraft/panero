@@ -51,6 +51,7 @@
 #include "krusader.h"
 #include "JobMan/paneroopjournal.h"
 #include "JobMan/panerointerrupted.h"
+#include "JobMan/paneroaskuser.h"
 #include "ImageViewer/paneroviewerchrome.h"
 #include "Dialogs/paneropopup.h"
 #include "Tools/panerotools.h"
@@ -725,6 +726,9 @@ int main(int argc, char *argv[])
 
     // Panero's pop-ups take the accent colour of the theme setting (FM-11)
     PaneroPopup::setAccentProvider([]() { return PaneroTheme::accentColor(PaneroTheme::isDark()); });
+    // KIO's questions during copies (file already there, cannot read or write) are
+    // Panero's pop-ups (D-059 P3, P4, P7), for every KIO job of the process
+    PaneroAskUser::install();
 
     // Panero (25A, D-057 C1): operations a crash or a forced stop interrupted; the
     // journal's last lines reach the disk before Panero ends
