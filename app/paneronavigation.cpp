@@ -56,6 +56,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QInputDialog>
+#include "Dialogs/paneropopupparts.h"
 #include <QLineEdit>
 #include <QMenu>
 #include <QToolButton>
@@ -559,8 +560,11 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
         // only the name shown in Panero: the account, its files and the
         // offline copies are not touched
         bool ok = false;
-        const QString name = QInputDialog::getText(this, i18n("Rename"), i18n("Name shown for this cloud:"), QLineEdit::Normal,
-                                                   entry.label, &ok).trimmed();
+        PaneroFieldPopup ask(this, i18n("Rename “%1”", entry.label), i18n("The name shown in Panero. The drive and its files do not change."),
+                             QIcon::fromTheme(QStringLiteral("edit-rename")));
+        ask.field()->setText(entry.label);
+        ask.setVerb(i18n("Rename"), QIcon::fromTheme(QStringLiteral("edit-rename")));
+        const QString name = ask.ask(&ok).trimmed();
         if (ok && !name.isEmpty() && name != entry.label) {
             cloud->setLabel(entry, name);
             // panels showing the drive pick up the new name (drive button)

@@ -17,6 +17,10 @@
 #include <QSet>
 // QtWidgets
 #include <QApplication>
+#include <QAction>
+#include <QCheckBox>
+#include <QHash>
+#include <QLineEdit>
 
 #include <KConfigCore/KSharedConfig>
 #include <KI18n/KLocalizedString>
@@ -24,7 +28,6 @@
 #include <KIOCore/KProtocolManager>
 #include <KWallet/KWallet>
 #include <KWidgetsAddons/KMessageBox>
-#include <KWidgetsAddons/KPasswordDialog>
 #include <utility>
 
 #include "kr7zencryptionchecker.h"
@@ -32,6 +35,7 @@
 #include "../defaults.h"
 #include "../krservices.h"
 #include "../Dialogs/krpleasewait.h"
+#include "../Dialogs/paneropopupparts.h"
 #include "../../plugins/krarc/krlinecountingprocess.h"
 
 #ifndef Q_OS_WIN
@@ -716,38 +720,39 @@ QString KrArcHandler::getPassword(const QString& path)
         }
     }
 
-    bool keep = true;
-    QString user = "archive";
-    QPointer<KPasswordDialog> passDlg = new KPasswordDialog(nullptr, KPasswordDialog::ShowKeepPassword);
-            passDlg->setPrompt(i18n("This archive is encrypted, please supply the password:") ),
-            passDlg->setUsername(user);
-    passDlg->setPassword(password);
-    if (passDlg->exec() == KPasswordDialog::Accepted) {
-        password = passDlg->password();
-        if (keep) {
-            if (!KWallet::Wallet::isOpen(KWallet::Wallet::NetworkWallet()) && wallet != nullptr) {
-                delete wallet;
-                wallet = nullptr;
-            }
-            if (openWallet()) {
-                bool ok = true;
-                if (!wallet->hasFolder(KWallet::Wallet::PasswordFolder()))
-                    ok = wallet->createFolder(KWallet::Wallet::PasswordFolder());
-                if (ok) {
-                    wallet->setFolder(KWallet::Wallet::PasswordFolder());
-                    QMap<QString, QString> map;
-                    map.insert("login", "archive");
-                    map.insert("password", password);
-                    wallet->writeMap(key, map);
-                }
-            }
-        }
-        delete passDlg;
-        return password;
-    }
-    delete passDlg;
-
-    return "";
+    // Panero (D-059 P1): Panero's pop-up. "Remember until Panero closes" fills the
+    // password in the next time it is asked (Enter takes it), so a wrong one can still be
+    // corrected; nothing is written to the wallet (KWallet asks to be set up on GNOME).
+    static QHash<QString, QString> remembered;
+    const bool known = remembered.contains(path);
+    if (known)
+        password = remembered.value(path);
+    PaneroFieldPopup ask(QApplication::activeWindow(), i18n("“%1” is protected", QFileInfo(path).fileName()),
+                         i18n("Enter its password."), QIcon::fromTheme(QStringLiteral("object-locked")));
+    ask.setObjectName(QStringLiteral("paneroArchivePassword"));
+    ask.field()->setEchoMode(QLineEdit::Password);
+    ask.field()->setPlaceholderText(i18n("Password"));
+    ask.field()->setText(password);
+    QAction *show = ask.field()->addAction(QIcon::fromTheme(QStringLiteral("view-visible")), QLineEdit::TrailingPosition);
+    show->setToolTip(i18n("Show the password"));
+    QLineEdit *field = ask.field();
+    QObject::connect(show, &QAction::triggered, field, [field, show]() {
+        const bool hidden = field->echoMode() == QLineEdit::Password;
+        field->setEchoMode(hidden ? QLineEdit::Normal : QLineEdit::Password);
+        show->setIcon(QIcon::fromTheme(hidden ? QStringLiteral("view-hidden") : QStringLiteral("view-visible")));
+    });
+    QCheckBox *keep = ask.addCheckBox(i18n("Remember until Panero closes"));
+    keep->setChecked(known);
+    ask.setVerb(i18n("Continue"), QIcon::fromTheme(QStringLiteral("object-unlocked")));
+    bool ok = false;
+    const QString typed = ask.ask(&ok);
+    if (!ok)
+        return QString();
+    if (keep->isChecked())
+        remembered.insert(path, typed);
+    else
+        remembered.remove(path);
+    return typed;
 }
 
 bool KrArcHandler::isArchive(const QUrl &url)

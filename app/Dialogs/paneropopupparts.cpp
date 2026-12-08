@@ -327,3 +327,87 @@ void PaneroMoreOptions::setOpen(bool open)
         m_content->setVisible(open);
     m_popup->updateSize();
 }
+
+// ---- PaneroFieldPopup
+
+PaneroFieldPopup::PaneroFieldPopup(QWidget *parent, const QString &heading, const QString &text, const QIcon &badge)
+    : PaneroPopup(parent, Question, heading, text)
+    , m_field(new QLineEdit(this))
+    , m_problem(PaneroPopupParts::problemLine(this))
+{
+    if (!badge.isNull())
+        setBadgeIcon(badge);
+    m_field->setObjectName(QStringLiteral("paneroPopupField"));
+    PaneroPopupParts::styleField(m_field);
+    addContent(m_field);
+    addContent(m_problem);
+    setInitialFocus(m_field);
+    connect(m_field, &QLineEdit::textChanged, this, &PaneroFieldPopup::update);
+}
+
+QPushButton *PaneroFieldPopup::setVerb(const QString &text, const QIcon &icon)
+{
+    addButton(i18n("Cancel"), QIcon(), 2, Cancel);
+    m_verb = addButton(text, icon, 1, Primary);
+    update();
+    return m_verb;
+}
+
+void PaneroFieldPopup::setCheck(const std::function<QString(const QString &)> &problem)
+{
+    m_check = problem;
+    update();
+}
+
+void PaneroFieldPopup::setEmptyAllowed(bool allowed)
+{
+    m_emptyAllowed = allowed;
+    update();
+}
+
+void PaneroFieldPopup::selectBaseName()
+{
+    m_selectBase = true;
+}
+
+void PaneroFieldPopup::setHint(const std::function<QString(const QString &)> &hint)
+{
+    m_hintText = hint;
+    if (!m_hint) {
+        m_hint = PaneroPopupParts::note(QString(), this);
+        addContent(m_hint);
+    }
+    update();
+}
+
+void PaneroFieldPopup::update()
+{
+    const QString text = m_field->text();
+    const QString problem = m_check ? m_check(text) : QString();
+    PaneroPopupParts::setProblem(m_problem, problem);
+    if (m_hint) {
+        const QString hint = m_hintText(text);
+        m_hint->setText(hint);
+        m_hint->setVisible(!hint.isEmpty() && problem.isEmpty());
+        updateSize();
+    }
+    if (m_verb)
+        m_verb->setEnabled(problem.isEmpty() && (m_emptyAllowed || !text.trimmed().isEmpty()));
+}
+
+QString PaneroFieldPopup::ask(bool *ok)
+{
+    if (m_selectBase) {
+        const QString name = m_field->text();
+        int dot = name.lastIndexOf(QLatin1Char('.'));
+        if (dot <= 0)
+            dot = int(name.size());
+        m_field->setSelection(0, dot);
+    } else {
+        m_field->selectAll();
+    }
+    const bool chosen = run() == 1;
+    if (ok)
+        *ok = chosen;
+    return chosen ? m_field->text() : QString();
+}

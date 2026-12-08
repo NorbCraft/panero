@@ -121,4 +121,50 @@ private:
     bool m_open = false;
 };
 
+
+#include "paneropopup.h"
+
+#include <functional>
+
+/**
+ * A question with one field (D-059 P1): New Folder, New Text File, links, a name, a
+ * password. The heading says where; a problem with the text shows under the field at
+ * once; the verb button is greyed until the text can be used.
+ */
+class PaneroFieldPopup : public PaneroPopup
+{
+    Q_OBJECT
+public:
+    PaneroFieldPopup(QWidget *parent, const QString &heading, const QString &text, const QIcon &badge);
+
+    QLineEdit *field() const { return m_field; }
+    /// Cancel and the verb (Primary); returns the verb's button.
+    QPushButton *setVerb(const QString &text, const QIcon &icon = QIcon());
+    /// Returns the problem with a text ("" when it can be used). Without it, any text
+    /// that is not empty can be used.
+    void setCheck(const std::function<QString(const QString &)> &problem);
+    /// The text may be empty (a password, a value to clear).
+    void setEmptyAllowed(bool allowed);
+    /// Selects the name without its extension when the pop-up opens ("notes|.txt").
+    void selectBaseName();
+    /// A line under the field that follows the text (what will happen).
+    void setHint(const std::function<QString(const QString &)> &hint);
+
+    /// Shows it and waits: the text when the verb was chosen; @p ok tells it apart from
+    /// an empty answer.
+    QString ask(bool *ok = nullptr);
+
+private:
+    void update();
+
+    QLineEdit *m_field;
+    QLabel *m_problem;
+    QLabel *m_hint = nullptr;
+    QPushButton *m_verb = nullptr;
+    std::function<QString(const QString &)> m_check;
+    std::function<QString(const QString &)> m_hintText;
+    bool m_emptyAllowed = false;
+    bool m_selectBase = false;
+};
+
 #endif // PANEROPOPUPPARTS_H

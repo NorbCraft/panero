@@ -8,6 +8,7 @@
 
 #include "panelfunc.h"
 #include "../Dialogs/paneromessage.h"
+#include "../Dialogs/paneropopupparts.h"
 #include "../Dialogs/panerodeletequestion.h"
 #include "paneroportaldrag.h"
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE)
@@ -445,6 +446,16 @@ void ListPanelFunc::setPaused(bool paused) {
         refresh();
 }
 
+namespace
+{
+// Panero (D-059): the folder named in a pop-up's heading ("In “Sample”")
+QString placeName(const QUrl &url)
+{
+    const QString name = url.adjusted(QUrl::StripTrailingSlash).fileName();
+    return name.isEmpty() ? url.toDisplayString(QUrl::PreferLocalFile) : name;
+}
+} // namespace
+
 void ListPanelFunc::redirectLink()
 {
     if (!files()->isLocal()) {
@@ -463,10 +474,13 @@ void ListPanelFunc::redirectLink()
         return;
     }
 
-    // ask the user for a new destination
+    // ask the user for a new destination (Panero: a pop-up, D-059 P1)
     bool ok = false;
-    QString newLink =
-        QInputDialog::getText(krMainWindow, i18n("Link Redirection"), i18n("Please enter the new link destination:"), QLineEdit::Normal, currentLink, &ok);
+    PaneroFieldPopup ask(krMainWindow, i18n("Redirect “%1”", fileitem->getName()), i18n("The link points to:"),
+                         QIcon::fromTheme(QStringLiteral("insert-link")));
+    ask.field()->setText(currentLink);
+    ask.setVerb(i18n("Redirect"), QIcon::fromTheme(QStringLiteral("insert-link")));
+    QString newLink = ask.ask(&ok);
 
     // if the user canceled - quit
     if (!ok || newLink == currentLink)
@@ -489,7 +503,7 @@ void ListPanelFunc::redirectLink()
     }
     // try to create a new symlink
     if (symlink(newLink.toLocal8Bit(), file.toLocal8Bit()) == -1) {
-        KMessageBox:: /* --=={ Patch by Heiner <h.eichmann@gmx.de> }==-- */error(krMainWindow, i18n("Failed to create a new link: %1", file));
+        PaneroMessage::error(krMainWindow, i18n("Failed to create a new link: %1", file));
         return;
     }
 #endif
@@ -504,21 +518,24 @@ void ListPanelFunc::krlink(bool sym)
 
     QString name = panel->getCurrentName();
 
-    // ask the new link name..
+    // ask the new link name (Panero: a pop-up, D-059 P1; the name must be new here)
     bool ok = false;
-    QString linkName =
-        QInputDialog::getText(krMainWindow, i18n("New Link"),
-                              i18n("Create a new link to: %1", name), QLineEdit::Normal, name, &ok);
+    PaneroFieldPopup ask(krMainWindow, sym ? i18n("New symbolic link to “%1”", name) : i18n("New hard link to “%1”", name),
+                         i18n("In “%1”", placeName(files()->currentDirectory())), QIcon::fromTheme(QStringLiteral("insert-link")));
+    ask.field()->setText(name);
+    ask.field()->setPlaceholderText(i18n("Link name"));
+    ask.setVerb(i18n("Create"), QIcon::fromTheme(QStringLiteral("insert-link")));
+    ask.setCheck([this](const QString &text) {
+        if (text.startsWith(QLatin1Char('/')))
+            return QString(); // a link somewhere else
+        return PaneroPopupParts::nameProblem(text, files()->getFileItem(text.trimmed()) != nullptr, false);
+    });
+    ask.selectBaseName();
+    QString linkName = ask.ask(&ok).trimmed();
 
     // if the user canceled - quit
     if (!ok || linkName == name)
         return;
-
-    // if the name is already taken - quit
-    if (files()->getFileItem(linkName) != nullptr) {
-        PaneroMessage::error(krMainWindow, i18n("A folder or a file with this name already exists."));
-        return;
-    }
 
 #ifdef Q_OS_WIN
     if (QDir::isRelativePath(linkName))
@@ -571,10 +588,24 @@ void ListPanelFunc::view()
 
 void ListPanelFunc::viewDlg()
 {
-    // ask the user for a url to view
-    QUrl dest = KChooseDir::getFile(i18n("Enter a URL to view:"), QUrl(panel->getCurrentName()), panel->virtualPath());
-    if (dest.isEmpty())
-        return ;   // the user canceled
+    // ask the user for a url to view (Panero: a pop-up, D-059 P1)
+    PaneroFieldPopup ask(krMainWindow, i18n("View a file"), i18n("A name here, a path or an address:"),
+                         QIcon::fromTheme(QStringLiteral("document-preview")));
+    ask.field()->setText(panel->getCurrentName());
+    ask.setVerb(i18n("View"), QIcon::fromTheme(QStringLiteral("document-preview")));
+    bool ok = false;
+    const QString typed = ask.ask(&ok).trimmed();
+    if (!ok || typed.isEmpty())
+        return; // the user canceled
+    QUrl dest;
+    if (typed.startsWith(QLatin1Char('/')) || typed.startsWith(QLatin1Char('~'))) {
+        dest = QUrl::fromLocalFile(typed.startsWith(QLatin1Char('~')) ? QDir::homePath() + typed.mid(1) : typed);
+    } else if (QUrl(typed).scheme().size() > 1) {
+        dest = QUrl(typed);
+    } else {
+        dest = panel->virtualPath().adjusted(QUrl::StripTrailingSlash);
+        dest.setPath(dest.path() + QLatin1Char('/') + typed);
+    }
 
     KrViewer::view(dest);   // view the file
 }
@@ -620,12 +651,41 @@ void ListPanelFunc::editFile(const QUrl &filePath)
 
 void ListPanelFunc::askEditFile()
 {
-    // ask the user for the filename to edit
-    const QUrl filePath = KChooseDir::getFile(i18n("Enter the filename to edit:"),
-                                       QUrl(panel->getCurrentName()), panel->virtualPath());
-    if (filePath.isEmpty()) {
-        return;   // the user canceled
+    // Panero (D-059 P1): a pop-up with a name ready to type over; a name that is already
+    // here opens that file in the editor, as before
+    PaneroFieldPopup ask(krMainWindow, i18n("New text file"),
+                         i18n("In “%1”. It opens in the editor.", placeName(files()->currentDirectory())),
+                         QIcon::fromTheme(QStringLiteral("document-new")));
+    ask.setObjectName(QStringLiteral("paneroNewFile"));
+    ask.field()->setText(i18nc("@item the name of a new text file", "New text file.txt"));
+    ask.field()->setPlaceholderText(i18n("File name"));
+    QPushButton *verb = ask.setVerb(i18n("Create"), QIcon::fromTheme(QStringLiteral("document-new")));
+    ask.setCheck([](const QString &text) {
+        return text.trimmed().startsWith(QLatin1Char('/')) || text.contains(QLatin1Char('/')) ? QString()
+                                                                                            : PaneroPopupParts::nameProblem(text, false, false);
+    });
+    ask.setHint([this, verb](const QString &text) {
+        const FileItem *item = files()->getFileItem(text.trimmed());
+        verb->setText(item && !item->isDir() ? i18n("Edit") : i18n("Create"));
+        if (item && item->isDir())
+            return i18n("“%1” is a folder here.", text.trimmed());
+        return item ? i18n("“%1” is already here: it opens in the editor.", text.trimmed()) : QString();
+    });
+    ask.selectBaseName();
+    bool ok = false;
+    const QString name = ask.ask(&ok).trimmed();
+    if (!ok || name.isEmpty())
+        return; // the user canceled
+    QUrl filePath;
+    if (name.startsWith(QLatin1Char('/'))) {
+        filePath = QUrl::fromLocalFile(name);
+    } else {
+        filePath = panel->virtualPath().adjusted(QUrl::StripTrailingSlash);
+        filePath.setPath(filePath.path() + QLatin1Char('/') + name);
     }
+    const FileItem *existing = files()->getFileItem(name);
+    if (existing && existing->isDir())
+        return; // a folder of that name: nothing to create or edit
 
     if (filePath.isLocalFile()) {
         // if the file exists, edit it instead of creating a new one
@@ -834,74 +894,23 @@ void ListPanelFunc::rename(const QString &oldname, const QString &newname)
 
 void ListPanelFunc::mkdir()
 {
-    QDialog dialog;
-    dialog.setModal(true);
-    dialog.setWindowTitle(i18n("New Folder"));
-
-    QVBoxLayout layout;
-    dialog.setLayout(&layout);
-
-    QLabel comboBoxLabel(i18n("New folder name:")); // Panero: W-60
-    layout.addWidget(&comboBoxLabel);
-
-    KrHistoryComboBox comboBox(&dialog);
-    comboBox.setMaxCount(50);
-    comboBox.setMinimumContentsLength(30); // Ensure that the window title is fully seen
-    layout.addWidget(&comboBox);
-
-    QDialogButtonBox buttonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel, &dialog);
-    buttonBox.button(QDialogButtonBox::Ok)->setText(i18n("Create")); // Panero: the button says what it does (W-60)
-    layout.addWidget(&buttonBox);
-
-    layout.setSizeConstraint(QLayout::SetFixedSize);
-
-    connect(&buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    connect(&buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-
-    connect(&comboBox, QOverload<const QString &>::of(&KrHistoryComboBox::QCOMBOBOX_ACTIVATED),
-            &comboBox, &KrHistoryComboBox::addToHistory);
-
-    // ------------------------------------------------------------------------
-    // load the history and completion list after creating the KrHistoryComboBox
-
-    // in the configuration file: the group where the configuration is saved
-    const QString confGroup = "Private";
-
-    KConfigGroup group(krConfig, confGroup);
-    const QString entryName = "NewFolder";
-
-    // in the configuration file: the key where the completion list is saved
-    const QString completionListKey = entryName + " Completion list";
-
-    QStringList list = group.readEntry(completionListKey, QStringList());
-    comboBox.completionObject()->setItems(list);
-
-    // in the configuration file: the key where the history list is saved
-    const QString historyListKey = entryName + " History list";
-
-    list = group.readEntry(historyListKey, QStringList());
-    comboBox.setHistoryItems(list);
-    // ------------------------------------------------------------------------
-
-    // Panero (UX-5, W-60): an empty name; Krusader suggested the name of the file under the
-    // cursor, which surprised people. Earlier names stay in the drop-down.
-    comboBox.setEditText(QString());
-    comboBox.lineEdit()->selectAll();
-
-    // ask the name of the new folder
-    const auto dialogResult = dialog.exec();
-    const QString dirName = comboBox.currentText();
-
-    if (dialogResult == QDialog::Accepted)
-        comboBox.addToHistory(dirName);
-
-    // save the history and completion list
-    list = comboBox.completionObject()->items();
-    group.writeEntry(completionListKey, list);
-    list = comboBox.historyItems();
-    group.writeEntry(historyListKey, list);
-
-    if (dialogResult != QDialog::Accepted)
+    // Panero (D-059 P1): a pop-up; the name is checked as it is typed ("a/b" makes both)
+    PaneroFieldPopup ask(krMainWindow, i18n("New folder"), i18n("In “%1”", placeName(files()->currentDirectory())),
+                         QIcon::fromTheme(QStringLiteral("folder-new")));
+    ask.setObjectName(QStringLiteral("paneroNewFolder"));
+    ask.field()->setPlaceholderText(i18n("Folder name"));
+    ask.setVerb(i18n("Create"), QIcon::fromTheme(QStringLiteral("folder-new")));
+    ask.setCheck([this](const QString &text) {
+        const QString first = text.trimmed().section(QLatin1Char('/'), 0, 0);
+        if (text.trimmed().startsWith(QLatin1Char('/')))
+            return QString();
+        if (text.contains(QLatin1Char('/'))) // nested folders: only the parts must be names
+            return first.isEmpty() ? QString() : PaneroPopupParts::nameProblem(first, false, true);
+        return PaneroPopupParts::nameProblem(text, files()->getFileItem(text.trimmed()) != nullptr, true);
+    });
+    bool ok = false;
+    const QString dirName = ask.ask(&ok).trimmed();
+    if (!ok || dirName.isEmpty())
         return;
 
     const QString firstName = dirName.section('/', 0, 0, QString::SectionIncludeLeadingSep);

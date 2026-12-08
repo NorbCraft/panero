@@ -18,6 +18,7 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
+#include "paneropopupparts.h"
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
@@ -583,7 +584,12 @@ void PaneroMultiRenameDialog::savePreset()
 {
     bool ok = false;
     const QString current = m_presets->currentData().toString();
-    const QString name = QInputDialog::getText(this, i18n("Save Settings"), i18n("Name for these settings:"), QLineEdit::Normal, current, &ok).trimmed();
+    PaneroFieldPopup ask(this, i18n("Save these settings"), i18n("They appear under this name in the list."),
+                         QIcon::fromTheme(QStringLiteral("document-save")));
+    ask.field()->setText(current);
+    ask.field()->setPlaceholderText(i18n("Name"));
+    ask.setVerb(i18n("Save"), QIcon::fromTheme(QStringLiteral("document-save")));
+    const QString name = ask.ask(&ok).trimmed();
     if (!ok || name.isEmpty())
         return;
     KConfigGroup g(krConfig, PRESETS_GROUP);
