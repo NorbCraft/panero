@@ -8,6 +8,8 @@
 #include "paneroeditrecipe.h"
 
 #include <QBuffer>
+#include <QCursor>
+#include <QtMath>
 #include <QKeyEvent>
 #include <QMovie>
 #include <QPainter>
@@ -103,8 +105,34 @@ double PaneroImageCanvas::displayScale() const
     return m_zoom * frameToOriginal;
 }
 
+bool PaneroImageCanvas::isFitted() const
+{
+    return m_frame.isEmpty() ? m_fit : m_cropZoom <= 1.0001;
+}
+
+QSizeF PaneroImageCanvas::cropContent() const
+{
+    return QSizeF(PaneroImageOps::canvasArea(m_frame.oriented, m_frame.straighten).size());
+}
+
+double PaneroImageCanvas::cropFitScale() const
+{
+    const QSizeF content = cropContent();
+    const QSizeF area = QSizeF(viewport()->size()) - QSizeF(2 * m_fitMargin, 2 * m_fitMargin);
+    if (content.isEmpty())
+        return 1.0;
+    return qMin(1.0 / devicePixelRatioF(), qMin(qMax(1.0, area.width()) / content.width(), qMax(1.0, area.height()) / content.height()));
+}
+
+double PaneroImageCanvas::maximumCropZoom() const
+{
+    return qMax(1.0, 4.0 / devicePixelRatioF() / qMax(1e-6, cropFitScale()));
+}
+
 double PaneroImageCanvas::effectiveZoom() const
 {
+    if (!m_frame.isEmpty())
+        return cropFitScale() * m_cropZoom;
     if (m_image.isNull() || m_originalSize.width() <= 0)
         return 1.0;
     return displayScale() * m_image.width() / m_originalSize.width();
@@ -133,6 +161,13 @@ void PaneroImageCanvas::zoomTo(double factor)
 {
     if (m_image.isNull())
         return;
+    if (!m_frame.isEmpty()) {
+        m_cropZoom = qBound(1.0, m_cropZoom * factor, maximumCropZoom());
+        updateScrollBars();
+        viewport()->update();
+        emit zoomChanged();
+        return;
+    }
     const double current = effectiveZoom();
     m_fit = false;
     m_zoom = qBound(0.02, current * factor, 32.0);
@@ -143,6 +178,8 @@ void PaneroImageCanvas::zoomTo(double factor)
 
 void PaneroImageCanvas::setFit()
 {
+    if (!m_frame.isEmpty())
+        m_cropZoom = 1.0;
     m_fit = true;
     updateScrollBars();
     viewport()->update();
@@ -153,6 +190,13 @@ void PaneroImageCanvas::setZoomPercent(int percent)
 {
     if (m_image.isNull() || percent <= 0)
         return;
+    if (!m_frame.isEmpty()) {
+        m_cropZoom = qBound(1.0, percent / 100.0 / devicePixelRatioF() / qMax(1e-6, cropFitScale()), maximumCropZoom());
+        updateScrollBars();
+        viewport()->update();
+        emit zoomChanged();
+        return;
+    }
     m_fit = false;
     m_zoom = percent / 100.0 / devicePixelRatioF();
     updateScrollBars();
@@ -162,6 +206,10 @@ void PaneroImageCanvas::setZoomPercent(int percent)
 
 void PaneroImageCanvas::setActualSize()
 {
+    if (!m_frame.isEmpty()) {
+        setZoomPercent(100);
+        return;
+    }
     m_fit = false;
     m_zoom = 1.0 / devicePixelRatioF();
     updateScrollBars();
@@ -172,9 +220,15 @@ void PaneroImageCanvas::setActualSize()
 void PaneroImageCanvas::updateScrollBars()
 {
     if (!m_frame.isEmpty()) {
-        // The crop tool always fits the turned photo.
-        horizontalScrollBar()->setRange(0, 0);
-        verticalScrollBar()->setRange(0, 0);
+        // The crop tool scrolls when zoomed in, with room for the handles.
+        const QSizeF shown = cropContent() * effectiveZoom();
+        const QSize area = viewport()->size();
+        horizontalScrollBar()->setRange(0, qMax(0, qCeil(shown.width() + 2 * m_fitMargin - area.width())));
+        verticalScrollBar()->setRange(0, qMax(0, qCeil(shown.height() + 2 * m_fitMargin - area.height())));
+        horizontalScrollBar()->setPageStep(area.width());
+        verticalScrollBar()->setPageStep(area.height());
+        horizontalScrollBar()->setSingleStep(24);
+        verticalScrollBar()->setSingleStep(24);
         return;
     }
     const double s = displayScale();
@@ -192,13 +246,15 @@ void PaneroImageCanvas::updateScrollBars()
 QRectF PaneroImageCanvas::imageRect() const
 {
     if (!m_frame.isEmpty()) {
-        // The crop tool: the area of the turned photo, fitted with its margin.
-        const QSize content = PaneroImageOps::canvasArea(m_frame.oriented, m_frame.straighten).size();
-        const QSizeF area = QSizeF(viewport()->size()) - QSizeF(2 * m_fitMargin, 2 * m_fitMargin);
-        const double scale = qMin(1.0 / devicePixelRatioF(),
-                                  qMin(qMax(1.0, area.width()) / content.width(), qMax(1.0, area.height()) / content.height()));
-        const QSizeF shown(content.width() * scale, content.height() * scale);
-        return QRectF(QPointF((viewport()->width() - shown.width()) / 2, (viewport()->height() - shown.height()) / 2), shown);
+        // The crop tool: the area of the turned photo, fitted with its margin
+        // and zoomed; centred while it fits, scrolled otherwise.
+        const QSizeF shown = cropContent() * effectiveZoom();
+        const QSize area = viewport()->size();
+        const double x = shown.width() + 2 * m_fitMargin <= area.width() ? (area.width() - shown.width()) / 2
+                                                                           : m_fitMargin - horizontalScrollBar()->value();
+        const double y = shown.height() + 2 * m_fitMargin <= area.height() ? (area.height() - shown.height()) / 2
+                                                                             : m_fitMargin - verticalScrollBar()->value();
+        return QRectF(QPointF(x, y), shown);
     }
     const double scale = displayScale();
     const QSizeF shown(m_image.width() * scale, m_image.height() * scale);
@@ -388,6 +444,8 @@ void PaneroImageCanvas::updateCropCursor(const QPointF &position)
         shape = Qt::SizeVerCursor;
     else if (inside)
         shape = Qt::SizeAllCursor;
+    else if (!isFitted())
+        shape = Qt::OpenHandCursor; // drag to move the zoomed photo
     if (shape == Qt::ArrowCursor)
         viewport()->unsetCursor();
     else
@@ -469,10 +527,13 @@ void PaneroImageCanvas::setCropFrame(const PaneroCropFrame &frame)
             viewport()->unsetCursor();
         }
     } else if (!was) {
-        // Hovering shows which handle the pointer is on.
+        // Hovering shows which handle the pointer is on; the tool starts fitted.
         m_trackingBeforeCrop = viewport()->hasMouseTracking();
         viewport()->setMouseTracking(true);
+        m_cropZoom = 1.0;
     }
+    if (!frame.isEmpty())
+        m_cropZoom = qBound(1.0, m_cropZoom, maximumCropZoom());
     updateScrollBars();
     viewport()->update();
 }
@@ -500,6 +561,17 @@ void PaneroImageCanvas::zoomAt(double factor, const QPointF &position)
 {
     if (m_image.isNull())
         return;
+    if (!m_frame.isEmpty()) {
+        // The point under @p position stays there, as when viewing.
+        const QRectF before = imageRect();
+        const QPointF unit((position.x() - before.left()) / qMax(1.0, before.width()), (position.y() - before.top()) / qMax(1.0, before.height()));
+        zoomTo(factor);
+        const QRectF after = imageRect();
+        horizontalScrollBar()->setValue(horizontalScrollBar()->value() + qRound(after.left() + unit.x() * after.width() - position.x()));
+        verticalScrollBar()->setValue(verticalScrollBar()->value() + qRound(after.top() + unit.y() * after.height() - position.y()));
+        viewport()->update();
+        return;
+    }
     // The photo's point under @p position stays there (owner, 0.3.0~dev.4).
     const QPointF point = (position - imageRect().topLeft()) / displayScale();
     zoomTo(factor);
@@ -609,6 +681,13 @@ void PaneroImageCanvas::mousePressEvent(QMouseEvent *event)
         m_cropOrigin = toCrop(event->localPos());
         m_cropStart = m_frame.crop;
         m_cropDrag = inside || m_cropEdges != Qt::Edges();
+        if (!m_cropDrag && !isFitted()) {
+            // Outside the frame, a zoomed photo is moved by dragging.
+            m_dragging = true;
+            m_dragStart = event->pos();
+            m_dragScroll = QPoint(horizontalScrollBar()->value(), verticalScrollBar()->value());
+            viewport()->setCursor(Qt::ClosedHandCursor);
+        }
         viewport()->update();
         return;
     }
@@ -628,7 +707,7 @@ void PaneroImageCanvas::mouseMoveEvent(QMouseEvent *event)
         Q_EMIT cropMoved(m_frame.crop, false);
         return;
     }
-    if (!m_frame.isEmpty()) {
+    if (!m_frame.isEmpty() && !m_dragging) {
         updateCropCursor(event->localPos());
         return;
     }
@@ -651,6 +730,8 @@ void PaneroImageCanvas::mouseReleaseEvent(QMouseEvent *)
     }
     m_dragging = false;
     viewport()->unsetCursor();
+    if (!m_frame.isEmpty())
+        updateCropCursor(viewport()->mapFromGlobal(QCursor::pos()));
 }
 
 void PaneroImageCanvas::mouseDoubleClickEvent(QMouseEvent *event)

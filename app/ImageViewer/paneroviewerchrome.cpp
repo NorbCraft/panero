@@ -162,6 +162,13 @@ void PaneroHeaderButton::applyStyle(Qt::ToolButtonStyle style)
 QSize PaneroHeaderButton::sizeHint() const
 {
     QSize size = QToolButton::sizeHint();
+    // QToolButton leaves room for the chevron only with MenuButtonPopup.
+    if (m_kind == Kind::Menu && popupMode() == QToolButton::InstantPopup) {
+        QStyleOptionToolButton split;
+        initStyleOption(&split);
+        split.features |= QStyleOptionToolButton::MenuButtonPopup;
+        size.rwidth() += style()->pixelMetric(QStyle::PM_MenuButtonIndicator, &split, this);
+    }
     // As tall as the bar's icon buttons, also when only text is shown.
     QStyleOptionToolButton option;
     initStyleOption(&option);
@@ -211,7 +218,12 @@ void PaneroHeaderButton::paintEvent(QPaintEvent *)
     QRect content = rect().adjusted(4, 2, -4, -2);
     QRect menuArea;
     if (m_kind == Kind::Menu) {
-        menuArea = style()->subControlRect(QStyle::CC_ToolButton, &option, QStyle::SC_ToolButtonMenu, this);
+        // The chevron's room at the right, measured as for a split button
+        // also when a click anywhere opens the menu (Print, D-054): the
+        // style gives InstantPopup no menu part of its own.
+        QStyleOptionToolButton split = option;
+        split.features |= QStyleOptionToolButton::MenuButtonPopup;
+        menuArea = style()->subControlRect(QStyle::CC_ToolButton, &split, QStyle::SC_ToolButtonMenu, this);
         content.setRight(qMin(content.right(), menuArea.left() + 2));
     }
     const Qt::ToolButtonStyle buttonStyle = toolButtonStyle();

@@ -40,8 +40,9 @@ elseif(UNIX AND NOT APPLE)
 endif()
 
 add_library(ImageViewer STATIC paneroimagecanvas.cpp paneroimageviewer.cpp panerothumbstrip.cpp paneroimageinfo.cpp
-    paneroviewertoolbar.cpp paneroviewerchrome.cpp paneroeditwidgets.cpp paneroeditorpanel.cpp paneroimagevieweredit.cpp)
-target_link_libraries(ImageViewer PUBLIC Qt5::Widgets ImageViewerData PRIVATE KF5::ConfigCore KF5::I18n KF5::KIOWidgets KF5::WidgetsAddons Qt5::Concurrent)
+    paneroviewertoolbar.cpp paneroviewerchrome.cpp paneroeditwidgets.cpp paneroeditorpanel.cpp paneroimagevieweredit.cpp
+    paneroprintmode.cpp paneroprintsavedialog.cpp)
+target_link_libraries(ImageViewer PUBLIC Qt5::Widgets ImageViewerData PRIVATE Print PaneroSlowPaths Qt5::PrintSupport KF5::ConfigCore KF5::I18n KF5::KIOWidgets KF5::WidgetsAddons Qt5::Concurrent)
 
 if(UNIX AND NOT APPLE)
     find_package(XCB QUIET COMPONENTS XCB)

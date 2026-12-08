@@ -62,10 +62,11 @@ Upstream files at the repository root (`README`, `AUTHORS`, `CREDITS`,
 | `app/Cloud/` | `panerocloud` (drives and server connections), `panerorclone` and `panerorcclient` (rclone process and API), `panerosecretstore` (the Secret Service keyring), `panerooffline` (offline files), `panerocloudtransfers`, dialogs | cloud drives (D-014, D-016 to D-018; audit: `dev/CLOUD-SECURITY-AUDIT.md`) |
 | `app/JobMan/` | `panerojobwindow`, `paneroactivityrow`, `paneroundo`, `panerorecyclebin` | copy windows, the combined Activity list, Undo (D-022, D-033) |
 | `app/Dialogs/` | `panerosettings`, `paneroquicksettings`, `panerofirststart`, `paneromultirename*`, `panerodestinationdialog` | one Settings window, Quick Settings, first start, Multi-Rename |
-| `app/GUI/` | `panerodialogplacement`, `panerodriveactions`, `panerodrivefilter` | dialog placement, drive menus |
+| `app/GUI/` | `panerodialogplacement`, `paneroresizeband`, `panerodriveactions`, `panerodrivefilter` | dialog placement, the window edge band on GNOME Wayland (D-053 T1), drive menus |
 | `app/Help/` | `panerohelp`, `panerowhatsnew*`, `paneroshortcutsdialog`, `paneroreportproblem`, `panerosettings{archive,transfer}` | help, What's New, shortcuts, problem report, settings export and import |
 | `app/QuickView/` | `QuickViewData` (decoding, no widgets) and `QuickView` (widgets) | Quick View pane (D-022, D-028); the model for a self-contained module |
 | `app/ImageViewer/` | `ImageViewerData`: decoder, metadata (Exiv2), APNG, edit recipe, saver (safe write sequence), rotation (TurboJPEG, static), shared thumbnail cache, viewer/edit sessions, render engine. `ImageViewer`: canvas, viewer window, header bar, notices and floating panels, thumbnail strip, info pane, editor panel. `harness/`: fixtures, test harness, benchmark | image viewer and editor (D-023, D-034; redesign: `dev/REVIEW-2026-12.md`) |
+| `app/Print/` | `PrintData`: sizes and papers, the layout (packing, problems, resolution, each photo's print crop as a `PaneroEditRecipe`), output (photo loading with saved edits, PDF, JPEG photos and sheets, printer). `Print`: the sheets view. The modes Print and Photo Sheet (headers, panel, crop step with `PaneroImageCanvas` and `PaneroCropTools`, printers, output, the question on closing unsaved work) are `ImageViewer/paneroprintmode.*`; the Save popup (name, folder, replacing) is `ImageViewer/paneroprintsavedialog.*` | Print… and Photo Sheet… in the image viewer (D-051…D-054, `dev/PRINT-PLAN.md` §9, §10) |
 | `app/icons/` | the Panero app icons and the "Panero Line" toolbar icons | rendered by `dev/scripts/render-icons.sh` |
 | `app/windows/`, `app/compat/`, `dev/windows/` | Windows build support | portable ZIP and installer (D-015, D-020) |
 
@@ -142,3 +143,71 @@ session, an edit session and a render engine.
 | add user-visible text | `i18n()`; platform words through `PANERO_TEXT` |
 | touch a slow path | a worker or KIO job; never a synchronous call in the GUI thread |
 | add a dependency | ask the owner first; then `debian/control`, `dev/build-deps.txt`, `debian/copyright`, `LICENSING.md` |
+
+## 7. Approved direction, not built yet (D-055, D-056)
+
+This describes where the architecture is going. Sections 1–6 describe the
+code as it is. Details and reasons are in `dev/DIRECTION-2026-12.md`
+section 9.
+
+- **One process, a family of tools.** Panero Photos (today's
+  `ImageViewer`), Panero PDF, Panero Player and later Panero Text run
+  inside the `panero` process. Each has its own window identity
+  (Wayland app ID / WM_CLASS, `.desktop` file and icon), as the viewer
+  has today through `setDesktopFileName` around `show()`. A tool also
+  opens on its own: `panero --tool photos|pdf|player|text`, with
+  `--image-viewer` kept as an alias. A running instance takes over
+  through D-Bus: `/Tools` `open(tool, urls, position, activationToken)`,
+  next to `/ImageViewer`.
+- **Tool kit first** (`app/ToolKit/`). It holds the parts every tool
+  shares:
+  - `PaneroToolWindow`: the header bar, full screen, notices and the
+    closing question;
+  - `PaneroFileSession`: the files, the current file, the marks and the
+    strip model;
+  - the strip, the Save popup and the safe writer;
+  - Undo and Activity hooks, and the window identity.
+
+  It is extracted from the image viewer and polished. Photos moves onto it
+  before PDF is built.
+- **Plugins loaded on first use.** The PDF and Player tools, and the
+  heavy engines (Poppler, libmpv), are Qt plugins such as
+  `panero_pdf.so` and `panero_player.so`. They load the first time they
+  are needed, so the main binary no longer links Poppler or Qt
+  Multimedia, and start time and idle memory do not grow.
+- **Engines:**
+  - **Poppler** shows PDFs and fills forms.
+  - **The qpdf program**, run as a separate process like rclone, makes the
+    page changes (rotate, delete, reorder, extract, combine, split); this
+    also isolates crashes.
+  - **libmpv** (render API) plays video and audio, in Quick View and in
+    Player.
+  - **KTextEditor** stays the text engine.
+- **Crash safety for running operations** (D-055 A1): a crash in a tool
+  or engine must not lose or damage a copy, move or packing in progress.
+  Round 2 specifies how: an operations journal, partial files removed or
+  offered for resuming on the next start, and engines isolated where
+  practical.
+- **Qt 5 until the switch** (D-056). Panero stays on Qt 5.15/KF5 until
+  the primary system offers KF6 (expected Zorin OS 19 on Ubuntu 26.04) or
+  a trigger fires. Until then:
+  1. New work lives in Panero's own modules; a Krusader file changes only
+     where it must, and each change is listed in the phase record.
+  2. Only APIs Qt 6 still has: `QT_DISABLE_DEPRECATED_BEFORE=0x050F00`,
+     KF5 deprecations off where KF6 removed the API. The ~50 Qt 5-only
+     spots are replaced in the foundation phase.
+  3. Engines independent of the Qt version (libmpv, the qpdf program,
+     Poppler).
+  4. Upstream Krusader's fixes are cherry-picked and adapted in the
+     foundation phase, then at every phase end.
+  5. At every phase end, the triggers are checked and recorded in
+     `dev/PLAN.md`:
+     - the primary system offers KF6 (a beta counts);
+     - a target distribution drops KF5;
+     - a needed function exists only in Qt 6;
+     - a Wayland problem can be solved only with Qt 6.
+
+  The switch merges upstream Krusader into Panero, after formatting
+  Panero's Krusader files the way upstream does. It is never a fresh
+  start.
+

@@ -1,0 +1,535 @@
+<!--
+SPDX-FileCopyrightText: 2026 Panero contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
+
+# Panero tools: functional specification
+
+Status: **approved, 2026-12-07 (D-055, D-056, D-057).** This is the
+specification the implementation follows; the phases in `dev/PLAN.md`
+point to its sections. Each choice the owner made on the round 2 page
+https://claude.ai/artifact/Hi4gvWN4sUf86hk3N8ynzB (db doc
+`decisions/round2`) is marked **(D-057 …)**. The page's mockups were shot
+from the real build (local branch `mockup/round2`, never merged). For
+PDF (continuous), Pages, Player (floating controls) and Trim, they are
+the reference designs. Photos' polish gets its own design build first. Once they are recorded, this
+file is the specification the implementation follows, and the phases in
+`dev/PLAN.md` point to its sections. Reasons and research are in
+`dev/DIRECTION-2026-12.md`. The rules every tool follows are in
+`dev/STYLE.md` ("Rules for every tool"), and the architecture is in
+`dev/ARCHITECTURE.md` section 7.
+
+Candidate IDs (PH-, DOC-, MED-, TXT-, FM-) are those of DIRECTION
+section 6.
+
+## 1. The tool kit and the polished Photos
+
+### 1.1 Window anatomy (every tool)
+
+Each tool window has these parts, top to bottom:
+
+1. **Header bar.** One row of commands in groups:
+   - navigate (previous, next, the tool's own navigation);
+   - act on the file (mark, Trash);
+   - view (zoom, full screen, the layout);
+   - change (the tool's modes: Edit, Pages, Trim …);
+   - output (Print, Save, Share);
+   - details (Info).
+
+   The primary action is in the accent colour. Labels can be switched
+   on, and the user arranges the commands as today.
+2. **Content area.** It never moves when panels open or close: panels
+   take room from the side and the content refits.
+3. **Strip** (optional per tool): the files of the folder or session, or
+   the pages of a PDF, with thumbnails, marks and state badges.
+4. **Status line**: the name, then the position ("4 of 6"), then facts
+   (size, page, duration), then the marks.
+
+There are two more layers:
+- **Modes** (Edit, Print, Pages, Trim, Fill & Sign, Markup) replace the
+  header with their own: Cancel on the left, the mode's tools in the
+  middle as a segmented control, and Save or Done on the right. A mode
+  can add a panel on the right. Esc steps back one level.
+- **Full screen** shows the content only. Floating controls appear on
+  mouse movement and hide after 2 s, and the strip can be shown.
+
+### 1.2 Shared parts (`app/ToolKit/`)
+
+| Part | Today | In the kit |
+|---|---|---|
+| Header bar with groups and customizing | `PaneroViewerToolbar`, `PaneroHeaderButton` | `PaneroToolHeader`, groups as above, per-tool command sets |
+| Mode bar (Cancel · segments · Save) | Edit, Print | `PaneroModeBar` |
+| Strip with badges | `PaneroThumbStrip` | `PaneroStrip` with a provider interface (photos, pages, videos) |
+| Notices | `PaneroViewerNotice` | unchanged API, one style |
+| Full screen with floating controls | in `PaneroImageViewer` | `PaneroFullScreen` |
+| Pop-ups: question, closing question, Save popup | delete question, `PaneroPrintSaveDialog` | `PaneroPopup` family, also used by the file manager (FM-11) |
+| Safe writer, Undo, Activity | `PaneroImageSave`, viewer Undo | `PaneroSafeWriter`; Undo and Activity entries per tool |
+| Window identity | `setDesktopFileName` around `show()` | `PaneroToolIdentity` (app ID, icon, `.desktop`) |
+| File session | `PaneroViewerSession` | `PaneroFileSession` (files, current, marks, sort, folder watch) |
+
+### 1.3 Polish (the owner: the viewer is not the model as it is)
+
+These were found in the current build (screenshots on the round 2 page):
+
+| ID | Today | Proposed |
+|---|---|---|
+| K-1 | mixed icon styles: a filled Trash, a filled blue Info circle, heavy filled zoom squares in Edit, a two-colour app button | one family (Panero Line, 1.75 stroke, 20 px in headers), one hover/pressed shape |
+| K-2 | thumbnails start at the left; square white checkboxes with a red tick | strip centred on the current file, rounded thumbnails, the current one with an accent ring; a round mark badge (filled accent with a tick) shown when marked and on hover |
+| K-3 | separate small arrow under the photo to hide the strip | the strip's toggle in the status line (and the existing key) |
+| K-4 | "Fit ⌄" text plus separate zoom buttons | one zoom control: − · 100 % ⌄ · + (the menu holds Fit, Fill, 100 %, 200 %) |
+| K-5 | classic scrollbars with arrows in panels; an old-style "Reset" push button | thin scrollbars without arrows that widen on hover; flat text buttons in panels |
+| K-6 | status line in plain grey text | the name in normal weight and the facts muted, the same in every tool |
+| K-7 | "Print⌄" with no space before the arrow | menu buttons get the arrow with spacing, as in the file manager |
+
+**(D-057 K1):** all seven, in the foundation, with a design build for
+the owner's OK before the other tools copy it.
+
+### 1.4 Quick View and the tools (F1)
+
+| File type | Quick View shows | "Open in …" continues in | F3 opens | Enter opens |
+|---|---|---|---|---|
+| Photos, images | image (today) | Photos, same photo | Photos | default program, or Photos if switched on (F2) |
+| PDF | page with page arrows (Poppler) | PDF, same page | PDF (D-057 F1) | default program, or PDF if switched on |
+| Video | first frame, play in place (libmpv) | Player, same time | Player | default, or Player if switched on |
+| Audio | cover, title, play (libmpv) | Player, same time | Player | default, or Player if switched on |
+| Markdown | formatted, Source toggle | Text (later); until then the editor (F4) | Krusader's viewer | default program |
+| Text, code | highlighted (today) | the editor (F4) | Krusader's viewer | default program |
+
+Quick View's footer shows the type's actions (FM-1), such as Rotate,
+Print, Combine and Trim.
+
+### 1.5 Opening tools on their own
+
+- App menu entries: Panero, Panero Photos, Panero PDF and Panero Player
+  (Text later). Each has its own icon from the drafts in
+  `dev/mockups/tool-icons/`.
+- Started without a file, a tool shows a start page. It has recent
+  files (that tool's own history, which the user can clear) and an
+  "Open…" button that opens a Panero file chooser in the tool's window.
+  The chooser is a panel with places and a filtered list, not the system
+  dialog.
+- F2 (D-055): in Settings → Default programs, one switch per tool ("Open
+  PDFs with Panero PDF"), off by default. When switched on, Panero
+  registers its `.desktop` file for the MIME types through
+  `xdg-mime default`; switching off restores the previous handler, which
+  Panero remembers.
+
+## 2. Panero PDF
+
+### 2.1 Step 1: reading, printing, pages, creating
+
+- **Reading** (DOC-1):
+  - continuous pages with a page column (pages or outline, can be hidden)
+    (D-057 P1);
+  - zoom (Fit Width, Fit Page, 50–400 %, Ctrl+wheel, pinch);
+  - rotate the view;
+  - the outline (bookmarks) in the side column;
+  - links (internal ones jump, external ones ask before opening the
+    browser);
+  - remembers the last page per file;
+  - presentation in full screen (one page per screen, ←/→, Space);
+  - a password prompt for protected files, using Panero's popup.
+- **Search** (Ctrl+F in the tool): a field in the header. Hits are
+  highlighted on the page and listed with the page number; Enter and
+  Shift+Enter move between hits. The text is extracted in a worker, page
+  by page, so the first hits appear at once.
+- **Copy text** (D-057 P4): drag over text to select it, then Ctrl+C;
+  double-click selects a word.
+- **Print** (DOC-2): the PDF itself is sent to the printer (D-057 P2); the printer and paper choice
+  as in Print Photos (D-053), plus the pages (all, the current one, a
+  range, the marked pages), copies, two-sided if the printer offers it,
+  and Actual size or Fit to paper.
+- **Pages mode** (DOC-3): a grid of page thumbnails (mockup on the page).
+  - Commands: Rotate Left, Rotate Right, Delete, Extract…, Insert
+    (from another PDF or from photos), Split…, and moving pages by
+    dragging.
+  - Done saves with the safe writer: the original goes to the Trash and
+    one Undo restores it.
+  - The qpdf program does the page work in a separate process. Progress
+    and cancelling go through Activity.
+- **Combine** (DOC-3): marked PDFs in the file manager → FM-1 "Combine
+  into One PDF…" → Save popup (name, folder) → qpdf.
+- **Create PDF from photos** (DOC-4): marked photos → "Create PDF…", in
+  the file manager (FM-1) or in Photos. A side panel offers:
+  - the page size (A4, Letter, the photo's own size);
+  - margins (none, small);
+  - fit or fill;
+  - quality (original, or smaller for e-mail).
+
+  It reuses Print Photos' PDF writer. The output goes through the Save
+  popup.
+
+### 2.2 Step 2: forms, signature, notes
+
+- **Fill & Sign mode** (DOC-5, DOC-6):
+  - Form fields are highlighted and can be typed into; checkboxes and
+    choices work. Saving writes the field values (Poppler).
+  - **Signature:** "Add Signature" lets the user draw one or take it from
+    a photo (the background is removed: white becomes transparent, with
+    a threshold slider). Panero keeps it in its data folder (owner-only
+    permissions) and places it with the mouse; resizing keeps the
+    proportions. On save it becomes part of the page, as a flattened
+    copy, with the original in the Trash.
+  - The page and the notice say clearly that this is a picture of a
+    signature and not a digital certificate.
+- **Highlights and notes** (DOC-7, D-057 P3): highlight text and add
+  notes with the same drawing tools as Markup in Photos (PH-5), saved
+  into the PDF as standard annotations so other readers show them.
+
+### 2.3 Limits
+
+These are not planned in Panero PDF:
+- editing text, OCR, compressing, PDF/A, redaction → "Open in
+  LibreOffice Draw / Okular / Xournal++" when installed;
+- EPUB, DjVu, XPS → the default program.
+
+### 2.4 Performance
+
+- First page visible in ≤ 300 ms for a 20-page text PDF from a local
+  disk.
+- Rendering runs on worker threads at the screen's resolution, with a
+  cache of ±2 pages, and the strip is drawn lazily.
+- No PDF is read on a slow path or cloud path without the user's open
+  (D-018).
+- The plugin loads only on the first PDF.
+
+## 3. Panero Player and videos in Photos
+
+### 3.1 Player (MED-1, MED-4)
+
+- **Engine:** libmpv through its render API, in the plugin. Hardware
+  decoding is on where it works.
+- **Controls** float over the video and hide after 2 s (D-057 M1,
+  mockup): play/pause, the time, a seek bar
+  with hover previews (a thumbnail every few seconds, made in a worker),
+  volume, subtitles, audio track, speed, full screen and "⋯" (chapters,
+  frame steps).
+- **Folder as playlist:** the strip shows the folder's videos, or for
+  audio a track list with covers. The next file plays when one ends
+  (setting: off, next file, repeat).
+- **Resume:** files longer than 5 minutes resume where they were left,
+  with a notice "Resumed at 12:40 · Start Over".
+- **Subtitles:** files with the same name (`.srt`, `.ass`, `.vtt`) are
+  found automatically, and embedded tracks are listed. Text size is a
+  setting.
+- **Audio files** (D-057 M3): the cover (embedded or `cover.jpg`), the
+  title, artist and album from the tags, and the folder in order without
+  gaps between tracks. There is no music library.
+- **Keys:**
+  - Space: play/pause.
+  - ←/→: 5 s back or forward; Shift+←/→: 1 min.
+  - ↑/↓: volume.
+  - , and . : one frame (paused).
+  - M: mute.
+  - F or F11: full screen.
+  - PgUp/PgDn: previous or next file.
+
+  Every key works on every keyboard layout; speed is only in the menu,
+  because [ ] are not layout-safe.
+- **Frame as photo:** "Save Frame…" saves the current frame as a JPEG or
+  PNG through the Save popup, in full resolution.
+
+### 3.2 Trim (MED-3, phase 29, D-057 M2)
+
+- **Trim mode:** a timeline with frame thumbnails and two handles, and
+  play from the start handle.
+- The cut snaps to the nearest key frame and shows it before saving
+  ("starts at 0:12.4, the nearest key frame").
+- "Save Clip…" writes a copy without re-encoding through the Save popup.
+  It never replaces the original by default.
+- **Engine:** the FFmpeg libraries that libmpv already brings (libavformat
+  remux with stream copy). The cut runs in a small helper process, so a
+  damaged file cannot crash Panero. There is no new package.
+
+### 3.3 Videos in Photos (PH-1)
+
+- The strip shows videos with a duration badge. The canvas plays them
+  inline with a minimal bar: play/pause, seek, mute and "Open in Player".
+- Edit and Print are greyed out for videos; marks, Trash and Copy work as
+  for photos.
+- In a slideshow (PH-6), videos play to the end, or for the first 10 s
+  (a setting).
+
+### 3.4 Quick View (MED-2)
+
+- libmpv replaces Qt Multimedia. The bar is the same as in Photos.
+- "Open in Player" continues at the same time.
+- Never on slow paths without a click: Quick View shows the type and
+  "Play" (D-018).
+
+### 3.5 Limits
+
+These are not planned in Panero Player:
+- re-encoding, converting, a music library, streaming → "Open in
+  HandBrake / Kdenlive / Elisa / Rhythmbox" when installed;
+- editing tags (MED-5) is a future idea.
+
+## 4. Photo work
+
+### 4.1 Import from phone, camera or card (PH-2)
+
+- **Where it starts:**
+  - When a phone (MTP), a camera (gPhoto) or a card with a `DCIM`
+    folder appears in the sidebar, the panel that shows it gets a notice
+    bar: "12 new photos and 3 videos · Import…".
+  - Photos also has "Import…" in its "⋯" menu.
+- **Import view:** a mode of the panel area that shows the device's
+  photos and videos by date taken, with the new ones selected.
+  - "New" means not already in the destination: the same name, size and
+    date taken, or the same content hash when the name differs.
+  - Items already imported are shown dimmed with "Imported".
+- **Destination** (D-057 PH1): `Pictures/YYYY-MM`, a folder per month of
+  the date taken, shown as a path with "Change…". Name
+  clashes get a number, and nothing is overwritten.
+- **Copying** runs through KIO jobs (Activity, cancellable). Each file is
+  verified (size, and the hash for files ≤ 2 GB), and the file dates are
+  kept.
+- **Delete from the device** only on request, after the copies are
+  verified, asked once per import with Panero's question. Undo moves the
+  imported copies to the Trash; it cannot restore the device.
+- **Cloud photos on the phone** are not visible over MTP; the guide says
+  so.
+
+### 4.2 Convert & Resize (PH-3)
+
+- **Where:** a mode in Photos for the marked photos (or the current one),
+  and "Convert & Resize…" in the file manager's context menu (FM-1). Both
+  open the same panel, in Photos.
+- **Panel:**
+  - Format: JPEG, PNG, WebP, or the same as the original. HEIC and RAW are
+    accepted as input wherever the system can decode them.
+  - Size: Original, E-mail (long edge 1600 px), Web (2048 px), Custom
+    (long edge or percent).
+  - Quality (JPEG and WebP).
+  - Remove location (on by default for E-mail and Web).
+  - Names: the original name plus a suffix, or a pattern.
+  - A preview of the first photo's result size ("about 420 KB each").
+- **Output:** a new folder next to the photos (default "Converted") or a
+  folder chosen in the Save popup. Originals are never changed. The work
+  runs in a worker pool and is shown in Activity, with one Undo (the new
+  files to the Trash).
+
+### 4.3 Other photo work
+
+- **PH-4, date taken in Multi-Rename:** new tokens for the date and time
+  taken (`[d:YYYY-MM-DD HH.mm.ss]` style; Exif first, then the file
+  date), and a preset "Date taken".
+- **PH-5, Markup:** a tab in Edit with arrows, rectangles, ellipses,
+  text, a highlighter, and blur or pixelate for an area. It is saved
+  like other edits (a copy or Replace Original); the PDF notes (DOC-7)
+  use the same tools.
+- **PH-6, Slideshow:** in full screen, with the interval (3, 5 or 10 s),
+  the order (as shown, or random) and videos included. Space pauses;
+  ←/→ move. The display stays awake.
+- **PH-7, Ratings**, stars 1–5 (D-057 PH2):
+  - The rating is written as XMP Rating (Exiv2), which other programs
+    read.
+  - Set it with the header's star menu and keys. Digits are not
+    layout-safe (AZERTY), so the keys are Ctrl+Alt plus the physical keys
+    1–5, read by scan code, with the menu always available.
+  - The strip can be filtered by rating, and the panel has a "Rating"
+    column.
+- **PH-8, Similar photos:** photos taken within seconds of each other
+  with a close perceptual hash are grouped, and the sharpest one
+  (Laplacian variance) is suggested. "Keep the best" marks the rest, and
+  the Trash comes with Undo. It runs in a worker on local folders only.
+- **PH-9, Apply to all marked:** Edit's "Paste Edits" gains "Paste to
+  Marked Photos…". It saves copies or replaces the originals (asked
+  once) and runs in a worker with Activity and one Undo.
+
+## 5. File management
+
+### 5.1 Actions for the file type (FM-1)
+
+The context menu has a section named after the type, and Quick View's
+footer and the tools show the same actions.
+
+| Type | Actions |
+|---|---|
+| Photos | Open in Photos, Rotate Left/Right (lossless), Convert & Resize…, Create PDF…, Print…, Photo Sheet…, Send by E-mail…, Slideshow |
+| PDF | Open in PDF, Print…, Combine into One PDF… (2 or more marked), Extract Pages…, Send by E-mail… |
+| Video | Open in Player, Trim…, Save Frame…, Send by E-mail… (with a size warning) |
+| Audio | Open in Player |
+| Archive | Extract Here, Extract To… (Krusader's unpack) |
+| Any file on a cloud drive | Copy Share Link (FM-9) |
+
+### 5.2 Search (FM-2)
+
+- **Where:** the existing in-panel search bar ("Find in This Folder…",
+  Ctrl+F) becomes the one search. Krusader's Search window (Ctrl+S)
+  stays, under Advanced.
+- **The bar:**
+  - a field;
+  - a scope ("This folder" or "and subfolders", the latter as default
+    once a word is typed and Enter pressed);
+  - chips:
+    - type: Photos, Documents, Music, Videos, Archives;
+    - date: Today, This week, This month, This year;
+    - size: over 10 MB, over 100 MB, over 1 GB;
+  - "Inside documents".
+- **Results** replace the panel's list ("Search results in Documents ·
+  48 found") with the usual columns and a Folder column. Marks, actions,
+  Quick View and Undo work there. Esc or the bar's × returns to the
+  folder.
+- **Inside documents** (D-057 S1):
+  - The search finds the files whose content contains the words: text,
+    PDF, office documents (ODF, OOXML), Markdown. There is no position in
+    the file; the user opens the document and searches in it.
+  - Fast path: the desktop's index when it is running. On GNOME (Zorin)
+    that is LocalSearch/Tracker, which is checked on this machine: the
+    content of documents is indexed. On KDE it is Baloo. The query runs
+    over D-Bus in a worker.
+  - Without an index: a direct scan in a worker, streaming the results,
+    with a progress line and Stop. It reads text, PDF text (Poppler) and
+    the XML inside ODF and OOXML. It is limited to local folders and
+    never touches cloud folders (D-018).
+  - **Budget:** with the index, results in under 1 s; with the scan, the
+    first results in under 2 s on an SSD. If a scan of the chosen folder
+    is estimated at over 30 s, the bar says so before starting.
+
+### 5.3 Duplicates (FM-3)
+
+- **Start:** "Find Duplicates…" for the current folder (with or without
+  subfolders) or for the marked folders.
+- **How:** files are grouped by size first, then by a hash of the first
+  64 KB, then by a full hash, in a worker with Activity. Cloud folders
+  are never included.
+- **Results:** a panel with groups, the largest saving first ("12 groups
+  · 3.4 GB can be freed"). The keep rules mark the others: keep the
+  newest, the oldest, the one in folder X, or the shortest path.
+- **Then:** the user reviews, and "Move Marked to Trash" asks once and
+  comes with Undo.
+
+### 5.4 Sidebar: recent places and pinned folders (FM-4)
+
+- Pinned folders by default: Home, Desktop, Documents, Downloads,
+  Pictures, Music and Videos. These are the XDG folders, so the names are
+  localized. The user can unpin or reorder them, as today.
+- **Recent** section: the last 8 folders and files. It combines Panero's
+  own history with the desktop's recently used list
+  (`recently-used.xbel`).
+- The section can be hidden (sidebar menu, and Settings → Sidebar) and
+  cleared. It is shown by default; the owner may hide it.
+
+### 5.5 Metadata columns and Info (FM-5)
+
+- Columns available from the column menu: Dimensions, Date Taken,
+  Duration, Pages, Artist, Album, Camera and Rating. They are hidden by
+  default (the owner: "possible to hide").
+- Values are read with KFileMetaData in a worker, only for visible rows,
+  and cached by path, size and date. They are never read on slow or
+  cloud paths.
+
+### 5.6 Other
+
+- **FM-6, What takes space:** Krusader's Disk Usage view, redesigned: a
+  list of folders sorted by size with bars and drill-down (the radial
+  map stays as a second view). It is computed in a worker and stops on
+  network or cloud folders unless asked.
+- **FM-9, Copy Share Link:** for files on OneDrive, Google Drive and
+  Dropbox, through `rclone link`. The link goes to the clipboard with a
+  notice "Link copied · anyone with the link can view". An expiry is
+  offered where the service supports it.
+- **FM-10, Send by E-mail:** attaches the marked files through
+  `xdg-email --attach`. Photos are made smaller first ("E-mail size",
+  PH-3) when the total is over 10 MB, with the choice shown. When no mail
+  program can take attachments, Panero says so and offers to open the
+  folder in Panero with the files marked.
+- **FM-11, Panero's pop-ups everywhere:** the questions Krusader still
+  shows in its own style get Panero's popup design:
+  - rename on conflict, overwrite, New Folder, New File;
+  - Pack and Unpack, Properties, Change Attributes, Split and Combine
+    files, the confirmations.
+
+  An inventory comes first (a screenshot of each in the real build).
+  This is done in the foundation (D-057 FM11).
+- **FM-8, other programs' Open and Save dialogs** (D-057 FM8, the full
+  version as an opt-in switch, built last in phase 30):
+  - **Minimum (always):** Panero never opens another file manager itself.
+    The Print "Open" button today calls `QDesktopServices::openUrl` and
+    will open the folder in Panero instead. All of Panero's "Show in
+    folder" actions go to a panel.
+  - **Full:** a separate small `panero-portal` process implements
+    `org.freedesktop.impl.portal.FileChooser` and shows Panero's
+    chooser. It is configured per desktop (`portals.conf`) by a switch in
+    Settings that also restores the previous setting.
+  - Safety for the full version: on any error or after 5 s without a
+    window, it hands the request to GNOME's own backend, so another
+    program's dialog never fails.
+  - It applies to programs that use the portal: Flatpak apps, Firefox,
+    Chromium and GTK 4 apps. Older GTK 3 programs keep GNOME's dialog;
+    this is a limit of the desktop.
+
+## 6. Crash safety for running operations (D-055 A1)
+
+What happens today: copies and moves run in KIO's worker processes. If
+Panero crashes, the worker stops with it and leaves a `.part` file.
+Packing runs external programs and leaves a partial archive. The proposal
+(D-057 C1, the journal):
+
+- **Journal:** before an operation starts, Panero writes one line to
+  `~/.local/state/panero/operations.jsonl`: its type, sources,
+  destination and the temporary names. It writes the line again at the
+  end, so an entry without an end marks an interrupted operation. The
+  write uses fsync and follows the one-settings-store rule (no secrets,
+  only paths).
+- **Next start:** a notice says "A copy to Documents was interrupted ·
+  Show". It lists what was done and what was not, with **Continue** (the
+  rest, skipping identical files), **Remove Partial Files** (the `.part`
+  files and the incomplete archive) or **Keep as It Is**.
+- **Cancelling** an archive removes the partial archive (the owner's bug)
+  and a cancelled copy removes its `.part` file. Both are covered by
+  tests.
+- **Engines that can crash** (PDF rendering, video decoding) run where
+  that is cheap:
+  - the qpdf program and the trim helper in their own processes;
+  - Poppler and libmpv in-process, with workers that check the time.
+
+  A separate background process for all operations (copies survive a
+  crash of the window) stays a later option (D-057 C1).
+
+## 7. First start (owner note, D-055)
+
+A short assistant replaces the one-page first start (D-057 FS1). Every
+step has Skip, and "Set up later" always ends it with the defaults.
+
+1. **Welcome and way of working:** Commander (two panels, F-keys),
+   Simple (one panel, a larger sidebar) or Your own. Today's three ways
+   carry over.
+2. **Look:** System, Light or Dark; the icon style; the text size.
+3. **Your folders:** the pinned folders (FM-4), Recent shown or hidden,
+   hidden files.
+4. **Cloud drives:** connect OneDrive, Google Drive, Dropbox and others
+   with Panero's Add Cloud flow (rclone), or "Later". It explains that
+   cloud files are read only when opened.
+5. **Open with Panero:** folders from other programs (the default file
+   manager switch), photos with Photos, PDFs with PDF, videos and music
+   with Player (F2, each off by default and explained).
+6. **Ready:** the three most useful keys and a link to the guide.
+
+## 8. Text and Markdown
+
+- **Markdown in Quick View** (early, TXT-…): rendered with Qt's own
+  Markdown support (`QTextDocument::setMarkdown`, no new dependency).
+  Links open after a click, images load only from local paths, and there
+  is a "Source" toggle; the formatted view is the default.
+- **Panero Text** (last tool phase): a KTextEditor-based window with the
+  kit's header (Save, Find, word wrap, Markdown preview side by side).
+  Its specification is written at the start of its phase.
+
+## 9. Measured budgets and checks (all phases)
+
+- Start to window stays about 325 ms: tools and engines are plugins
+  loaded on first use. Idle memory stays as today, measured with the
+  budget script.
+- **First content:**
+  - Photos as today;
+  - a PDF page within 300 ms;
+  - video playing within 500 ms (local SSD);
+  - a Quick View switch within 100 ms for cached kinds.
+- **No GUI-thread I/O on slow paths:** the cloud freeze test from Phase
+  22 is extended to each tool.
+- **Every phase delivers:** unit tests for the data parts, a window test
+  per new screen (the shared helper), screenshots in light and dark, the
+  budget numbers in `dev/LOG.md`, and an owner test page with
+  copy-paste commands.

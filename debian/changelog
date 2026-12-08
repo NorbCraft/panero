@@ -1,3 +1,64 @@
+panero (0.5.0~dev.5-1) noble; urgency=medium
+
+  * Test build (D-058): landscape sheets go to the printer as an upright
+    page with the sheet turned on it (drivers placed landscape pages
+    wrongly). Printers keep at least 6 mm free at the right and the bottom
+    of the page. Print... can save its papers as JPEG files too, and
+    "JPEG Files for a Photo Lab" says that it saves without a paper.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 08 Dec 2026 16:00:00 +0100
+
+panero (0.5.0~dev.4-1) noble; urgency=medium
+
+  * Test build (D-054): saving a PDF or JPEG files from Print or Photo
+    Sheet opens Panero's Save popup: the name, filled in and selected, and
+    the folder; several files get numbers after the name, and an existing
+    file is replaced only after asking. Closing the viewer with an unsaved
+    photo sheet asks first (Save..., Close Without Saving, Cancel). A click
+    on the viewer's Print button opens its menu. The crop step shows the
+    size chips; Custom's fields are always shown; Enter applies a typed
+    size; the passport size reads 3.5 x 4.5.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Sun, 06 Dec 2026 14:00:00 +0100
+
+panero (0.5.0~dev.3-1) noble; urgency=medium
+
+  * Test build (D-053): two commands in the image viewer and the file
+    menu. Print... prints the photo shown, or each marked photo on its own
+    paper, filling the paper by default. Photo Sheet... arranges photos of
+    any sizes on sheets and saves the sheets as JPEG files for a photo
+    kiosk (no edge) or prints them; it arranges them again whenever photos
+    or sizes change. Crop... is Edit's crop as a step with Cancel and
+    Done, with zoom, straighten, rotate and flip, only for the print; the
+    strip shows added photos with a hollow tick and cropped ones in green.
+    The sheets lie one under the other (the wheel scrolls, Ctrl+wheel
+    zooms). Panero stays a Wayland window on GNOME, now with GNOME's
+    pointer and an 8 px band at the window's edges for resizing; the
+    Wayland setting is gone. Zoom in Edit's crop.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Sat, 05 Dec 2026 22:00:00 +0100
+
+panero (0.5.0~dev.2-1) noble; urgency=medium
+
+  * Test build: Print is a mode of the image viewer (D-052): the tabs Crop
+    (the photo large behind the frame of its print size, zoom and drag)
+    and Sheet (printer, paper, arrangement); photos are chosen in the
+    strip. Real lab sizes (10 x 15 = 10.2 x 15.2 cm), no margin of
+    Panero's own, Borderless when a photo fills the paper, no gap by
+    default. The system title bar is back on GNOME; Settings > Appearance
+    has the Wayland window for dragging files into Flatpak apps.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Sat, 05 Dec 2026 18:00:00 +0100
+
+panero (0.5.0~dev.1-1) noble; urgency=medium
+
+  * Test build: Print Photos (D-051). Photos at exact sizes on sheets of
+    paper, with copies and crop, arranged automatically; print, PDF, or
+    images for photo printing services. From the image viewer (Ctrl+P)
+    and the file menu. The originals are only read.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Sat, 05 Dec 2026 12:00:00 +0100
+
 panero (0.4.0-1) noble; urgency=medium
 
   * Release 0.4.0, the first public beta (D-045, D-050): the welcome page

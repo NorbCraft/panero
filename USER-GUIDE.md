@@ -228,6 +228,65 @@ double-click on the photo goes back to Panero.
 **Panero Image Viewer** also appears in other applications' **Open With**
 menu; **Show in Panero** opens the folder there with the viewer's marks.
 
+## Printing photos
+
+Two commands, in the menu of the image viewer's **Print** button and
+when you right-click photos in a panel. The originals are never
+changed.
+
+- **Print…** (**Ctrl+P**) prints the photo shown, or each marked photo on
+  its own paper. It **fills the paper** unless you choose a size: 9 × 13,
+  10 × 15, 13 × 18, 15 × 20 (the sizes photo labs print, for example
+  10.2 × 15.2 cm), 3.5 × 4.5 (passport photos) or **Custom**: click the
+  grayed width or height, type, and press **Enter**. Copies of a small size
+  share a paper. **Fill the frame** crops to the size; **Whole photo**
+  keeps all of it with white edges. With one photo, the print follows the
+  photo you browse to; **+** in the strip (or **Insert**) adds more.
+  **Print to** a printer, a PDF, **JPEG Files for a Photo Lab** (each
+  photo alone at its print size, no paper: upload them and order that
+  size) or **Sheets as JPEG Files** (each paper as a JPEG, the photo on
+  it at its size).
+- **Photo Sheet…** (**Ctrl+Shift+P**) arranges photos of any sizes on
+  sheets. **Save to** **Sheets as JPEG Files** (one JPEG per sheet at 300
+  ppi, without an edge: print them at a photo kiosk in the sheet's size,
+  for example 10 × 15), a printer, or a PDF. Choose the **Sheet** and its
+  orientation. Click a photo on the sheet to choose its size, copies or
+  crop, or to **Remove** it; **+** in the strip adds photos. The sheets are
+  arranged again whenever photos or sizes change. Drag a photo to move it;
+  **Arrange Again** places all of them again.
+- **Crop…** (or **C**, or double-click a photo on the sheet) is Edit's
+  crop, only for the print: drag the frame or its handles, zoom with
+  **Ctrl+wheel**, straighten, rotate or flip, or choose another size
+  there. **Done** (**Enter**) keeps
+  it, **Cancel** (**Esc**) leaves it as it was. Cropping a photo adds it.
+  In the strip, **✓** means in the print, a **green ✓** cropped by you,
+  **+** not in it. A photo taken out keeps its crop until the viewer
+  closes.
+- The sheets lie one under the other: the wheel scrolls through them,
+  **Ctrl+wheel** zooms, the bar at the bottom shows which one you see.
+- Panero adds no margin. The shaded edge is what the printer cannot
+  reach; Panero keeps at least 6 mm free at the right and the bottom of
+  the page, where home printers often reach less than they report. A
+  landscape sheet is sent to the printer as an upright page with the
+  sheet turned on it, as printer drivers expect. When a photo fills the paper, Panero prints **borderless** if
+  the printer can: the printer then enlarges the photo slightly past the
+  edges, so a thin strip is cut off.
+- If a photo is too large or overlaps another, Panero says so and offers
+  a way out (**Print Borderless**, **Make It Fit**, **Arrange Again**); it
+  never makes photos smaller by itself. **Print…** opens the printer's
+  settings for quality and paper type. Print a PDF at its **actual size**
+  (100 %, not "Fit to page").
+- **Save PDF…** and **Save JPEG…** ask for the **name** (filled in; type
+  over it) and the **folder**: the photos' folder, Pictures, Desktop, the
+  one used last, or **Other folder…**. Several files get numbers after
+  the name ("Photo sheet 1.jpg", "Photo sheet 2.jpg"). A file of the same
+  name is replaced only after asking; on a phone or cloud drive it stays,
+  and the new file gets "(2)" in its name.
+- **Close** (or **Esc**) leaves; your photos and crops stay until the
+  viewer closes. Closing the viewer with an unsaved photo sheet (or a
+  changed print) asks first: **Save…**, **Close Without Saving** or
+  **Cancel**.
+
 ## Multi-Rename (Ctrl+M)
 
 Mark the files and press **Ctrl+M**. The patterns are Total Commander's:

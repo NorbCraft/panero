@@ -963,3 +963,407 @@ build) are in `dev/archive/LOG-history.md`.
 - Noted for 0.4.1: README and release notes show only
   `sudo apt install ./panero_0.4.0-1_amd64.deb`; run from the wrong folder
   apt says "Unsupported file". Add `cd ~/Downloads` first.
+
+## 2026-12-05 — Phase 23: Print Photos (D-051), test build 0.5.0~dev.1
+
+- Owner request: prepare photos for print (D-043 idea), no release. Plan
+  `dev/PRINT-PLAN.md`; decision D-051 (workflow chosen by the agent, five
+  choices on the owner page). Branch `feature/print-photos` from `main`.
+- Measured first: the owner's HP Smart Tank 7300 lists 47 papers, each
+  also Borderless (0 margins); normal minimum margins 8.39 pt (2.96 mm);
+  listing printers takes ~140 ms (done in a worker).
+- New module `app/Print/`: `PrintData` (sizes, papers, layout with
+  MaxRects packing, problems, ppi; photo loading with saved RAW edits,
+  PDF, images, printer with `print-scaling=none`, test sheet) and `Print`
+  (window, sheet view). Qt5::PrintSupport was already a dependency.
+  Hooks: viewer Ctrl+P / photo menu (also marked photos), panel file menu.
+- Found on the way: QAbstractButton::setText() resets a button's
+  shortcut (Ctrl+P is a QShortcut now); KMessageWidget draws every type
+  in the highlight colour under Panero's appearance (own notice bar);
+  KI18n rejects i18np() whose plural form leaves out an argument.
+- Tests: `paneroprinttest` 11/11 (the owner's 5 × 5, 10 × 15, 9 × 11 cm
+  example on one A4; copies; too large; Borderless; Make It Fit; exact
+  size on a 10 dots/mm sheet; PDF, images, unchanged original).
+  `gui-print-test.sh` 31/31: viewer and file menu entry points, PDF photo
+  measured at 300 dpi 1772 × 1182 px for 15 × 10 cm (±0.1 mm), move and
+  overlap, crop, too large, images at exact sizes and 300 ppi (no
+  enlarging), remembered settings.
+- Fixes after the first screenshots: notice colours mixed with the
+  previous tint (the notice's palette follows its style sheet); file
+  access on slow paths removed from the window (D-018); size names use
+  the locale's decimal sign.
+- Suites before the package: ctest 23/23, print 31, panel 73, fileops 17,
+  quickview 40, imageviewer-panel 19, imageviewer-view 10, help 34.
+- Test build 0.5.0~dev.1 (tag `v0.5.0-dev.1` on ccbf6bfb2, local):
+  `dist/panero_0.5.0~dev.1-1_amd64.deb`, 22/22 in the build, lintian
+  without E/W, test-deb 118/0/1 (upgrade from 0.4.0). No AppImage.
+- Owner page: https://claude.ai/artifact/HgzJnGzbn1BeNSBPfBex2r (db doc
+  `tests/print-dev1`). Open: the owner's test, a real print measured on
+  the HP printer, choices C1–C5, N1.
+
+## 2026-12-05 — Print Photos: owner feedback and redesign proposal
+
+- The owner rejected the 0.5.0~dev.1 design without testing it in depth:
+  it belongs into the image viewer, no system file dialog, a large crop
+  with zoom, no margins, real lab sizes and fewer presets (details in
+  `dev/PRINT-PLAN.md` §8).
+- Research: metric photo sizes are inch sizes (10 × 15 = 10.2 × 15.2 cm);
+  the margin was Panero's own 5 mm default; Borderless works by
+  overspray (Canon, Epson).
+- Proposal page with mockups in the editor's style (Crop tab, Sheet tab,
+  photo strip) and questions R1–R7:
+  https://claude.ai/artifact/NdZyzckNddyAeZVxGvkzh5 (db doc
+  `decisions/print-redesign`). Nothing implemented yet; next: the
+  answers (D-052), then `0.5.0~dev.2`.
+
+## 2026-12-05 — Print mode in the image viewer (D-052), test build 0.5.0~dev.2
+
+- The owner answered the redesign page (R1–R7 all as recommended, the gap
+  adjustable) and asked for the system title bar back; recorded as D-052.
+- Built (`dev/PRINT-PLAN.md` §8): `PaneroPrintMode` in ImageViewer (header
+  with Close, Crop | Sheet and the main button; panel; printers, papers,
+  outputs), `PaneroPrintCropView` (photo behind a fixed frame, zoom at the
+  pointer, drag, reset), the sheet view without its small crop, the strip's
+  print badges (✓, +, "2×"), drops in Print mode, Print… in the file menu
+  opening the viewer in Print mode. The separate window is removed.
+  Presets are the real lab sizes; margin and gap 0; Borderless chosen when
+  a photo fills the paper and the printer has it.
+- Title bar: `main.cpp` makes Panero a Wayland window on GNOME only when
+  Settings › Appearance › "Wayland window" is on (`Panero Appearance` /
+  `Wayland Window`, default off); the test profile is now set before
+  that setting is read.
+- Found: mawk compares "0.065" as 0 under a German LC_NUMERIC; test
+  scripts compare numbers with `LC_ALL=C awk`.
+- Tests: ctest 23/23 (paneroprinttest 12), print 39, panel 73, fileops 17,
+  quickview 40, imageviewer-panel 19, imageviewer-view 10, help 34.
+- Test build 0.5.0~dev.2 (tag `v0.5.0-dev.2`, local): 22/22 in the build,
+  lintian without E/W, test-deb 118/0/1 (upgrade from 0.4.0).
+- Owner page: https://claude.ai/artifact/XV5NxFchua9uZcDKyodQcR (db doc
+  `tests/print-dev2`). Not testable here: a real printer's Borderless.
+
+## 2026-12-05 — Owner test of 0.5.0~dev.2 and the Print / Photo Sheet proposal
+
+- Owner results (db doc `tests/print-dev2`): sizes, the strip, A4
+  borderless, PDF and lab files and the Wayland switch work. Problems:
+  - P1/P5: Print… should be the normal print of the photo shown (size,
+    printer); mixing sizes on a sheet should be a separate command, also
+    from the file manager.
+  - P2: one crop in Panero: the print crop must behave like Edit › Crop;
+    zoom in Edit › Crop like in Adjust; straighten, rotate, flip for print.
+  - P7: the aim is a 10 × 15 sheet with several sizes, saved as an image
+    for a dm/BIPA kiosk (also the owner's chat message: sheets as images,
+    not only PDF).
+  - Notes: + on a thumbnail placed the photo only after clicking it (the
+    pixel size was read only when the photo was shown); show cropped vs
+    only added in the strip, or add by cropping; bigger sheet arrows;
+    wheel scrolls through sheets, Ctrl+wheel zooms; a removed photo keeps
+    its crop for the session; selection on the sheet only a frame;
+    remove "Print a test sheet"; Arrange Again as a button.
+  - T1: both window variants looked the same, edges hard to grab, a
+    different pointer. Wayland and drops must stay.
+- Found for T1: Ubuntu's Qt 5.15.13 has no "ignore Wayland on GNOME" rule
+  (no such string in libQt5Gui), so Qt picks Wayland itself; `main.cpp`
+  only forced Wayland when the switch was on, never X11 when off, so the
+  switch did nothing on the owner's system (the running Panero has
+  `libqwayland-generic` loaded, no `Wayland Window` key). QGnomePlatform
+  0.9.2's title bar has a 1 px resize border; on Wayland Qt reads
+  `XCURSOR_THEME`/`XCURSOR_SIZE` only, so it shows the "default" theme
+  (Adwaita, 32) instead of GNOME's Bibata-Modern-Ice 24. Also: on GNOME
+  without QGnomePlatform Panero would get Qt's plain Wayland title bar.
+- Proposal page https://claude.ai/artifact/WhSZ3vPQwFAQmk6gminwVg (db doc
+  `decisions/print-sheet`): Print… (one photo per paper, Fill the paper
+  first) and Photo Sheet… (sheets stacked, JPEG per sheet for labs), the
+  crop as Edit's Crop step (ratio locked to the size, zoom also in Edit),
+  strip badges filled/hollow ✓, a 2 mm edge on lab JPEG sheets, the window
+  as Wayland with GNOME's pointer theme and an 8 px grab band using
+  `QWindow::startSystemResize`. Nothing implemented yet.
+
+## 2026-12-05 — Print… and Photo Sheet… (D-053), test build 0.5.0~dev.3
+
+- The owner answered `decisions/print-sheet`: S1–S4, T1, N1 as
+  recommended; S5 = b (JPEG sheets without an edge, "just at home for
+  the limited printers"); notes: cropped badge filled green, and every
+  added photo arranges the sheets again. Recorded as D-053.
+- Built (`dev/PRINT-PLAN.md` §9): `PaneroPrintMode` rewritten for two
+  kinds (Print, Sheet) with one panel whose sections are reordered per
+  kind; the crop step on its own `PaneroImageCanvas` with
+  `PaneroCropTools` (shared with Edit's crop; `PaneroImageOps::turned` and
+  `flipped` moved out of the editor panel); crop zoom in the canvas (also
+  in Edit); `PaneroPrintItem` keeps the print's turns, flips, angle and
+  frame; the sheet view stacks the sheets (wheel, Ctrl+wheel, sheet bar);
+  `separatePhotos` and upright packing for Print…; the old crop view and
+  the test sheet are removed. Viewer: a Print header button with a menu,
+  Ctrl+Shift+P; file menu: Print… and Photo Sheet….
+- Fixed: + in the strip now arranges and shows the photo at once (the
+  sheet previews are cut when the photo is read); the viewer's zoom keys
+  went to the hidden photo in Print mode (now the sheets' or the crop's).
+- Window (T1): on GNOME Wayland with Qt's Wayland plugin and
+  QGnomePlatform Panero sets `QT_QPA_PLATFORM=wayland;xcb` (otherwise
+  `xcb`), takes `XCURSOR_THEME`/`XCURSOR_SIZE` from
+  `org.gnome.desktop.interface` (GIO loaded at run time, schema and keys
+  checked first), and `PaneroResizeBand` adds the 8 px band (3 px over a
+  scroll bar, 22 px corners) calling `startSystemResize`. The Settings
+  switch "Wayland window" is gone.
+- Tests: ctest 23/23 (paneroprinttest 13), print 56+, imageviewer-editor
+  11, imageviewer-view 10, imageviewer-panel 19, panel 67, settings 24.
+- Test build `dist/panero_0.5.0~dev.3-1_amd64.deb` from 17f3fb3b3, tagged
+  `v0.5.0-dev.3` locally (no release): build tests 22/22, lintian without
+  E/W, test-deb 118/0/1 (upgrade from 0.4.0; codec fixtures not supplied).
+  Window tests on the final build: print 57, imageviewer-editor 11, -view
+  10, -panel 19, panel 73, settings 24, help 34. Owner test page
+  https://claude.ai/artifact/4yaBKDew6v5A4xZ47ZXwV7 (db doc
+  `tests/print-dev3`).
+
+## 2026-12-06 — Owner test of 0.5.0~dev.3; proposal for the fixes
+
+- Owner results (db doc `tests/print-dev3`): P1, P2, P4, P5, S3, S4, E1
+  work; P3 (10 × 15 on A4, measured) at the end; S5 not tried. Problems:
+  S1 the Print button's menu arrow is too small (a click should open the
+  menu); S2 Save JPEG names the files itself (wants a name and a folder,
+  prefilled); T1/T2 wants the X11 title bar together with drops into the
+  Flatpak apps, otherwise keep Wayland. Notes: the size chips also in the
+  crop panel, Custom always shown with grayed fields, Enter applies the
+  typed size, "3.5 × 4.5" instead of "Passport". Later message: closing
+  the window during Photo Sheet loses everything; it should ask.
+- Proposal page https://claude.ai/artifact/KFQeHVWGxYnnkrzr1sHSyn (db doc
+  `decisions/print-dev3`): S2 Panero's Save popup (a) or the system dialog
+  (b); C1 ask on close (a), only in Photo Sheet (b), or keep a draft (c);
+  T1 keep Wayland (a), later Panero's own title bar (b), X11 back (c);
+  N1 test build 0.5.0~dev.4 (a) or merge directly (b).
+- Owner answers (db doc `decisions/print-dev3`): all as recommended →
+  D-054. Built (`dev/PRINT-PLAN.md` §10): Panero's Save popup
+  (`ImageViewer/paneroprintsavedialog.*`: name filled in and selected,
+  folder choices with Other folder…, numbered files, replacing only after
+  asking; `PaneroPrintRender::plannedNames`, `writeImages` takes the file
+  names); closing the viewer with unsaved print work shows the mode again
+  (`PaneroPrintMode::resume`) and asks Save… / Close Without Saving /
+  Cancel (Close and Esc only leave the mode, the work stays for the
+  session, so they do not ask); the Print button opens its menu on click
+  (chevron measured as for a split button); the crop panel borrows the
+  size box; Custom's fields always shown, disabled until chosen (a click
+  chooses Custom); Enter applies a typed size (found: the viewer's Return
+  shortcut for remote photos took the key; now enabled only while a
+  photo waits); passport chip "3.5 × 4.5".
+- Test build `dist/panero_0.5.0~dev.4-1_amd64.deb` from 50dc08af3, tagged
+  `v0.5.0-dev.4` locally (no release): build tests 22/22, lintian without
+  E/W, test-deb 118/0/1. Window tests: print 77 (new: Print menu, Save
+  popup with typed names, numbering and replacing, Custom click and
+  Enter, sizes in the crop step and Cancel, closing asks: Close Without
+  Saving, Cancel, Save… then closing), imageviewer-editor 11, -view 10,
+  -panel 19, panel 73, settings 24, help 34; ctest 23. Owner test page
+  https://claude.ai/artifact/8wcsLJYU3qL5rysTpWGU1y (db doc
+  `tests/print-dev4`).
+
+## 2026-12-06 — Owner's 0.5.0~dev.4 test; calibration prepared
+
+- Owner's test (db doc `tests/print-dev4`): B1, Z1–Z3, V1–V3, C1, C2 work;
+  P3 and S5 not tried. N1 (a) merge into `main` (no release), but first
+  calibrate: charts to print and measure on A4, a plan, and a check that
+  10 × 15 is the lab's size.
+- Calibration (`dev/PRINT-PLAN.md` §11): `dev/scripts/make-print-charts.py`
+  (charts in `dist/calibration`, not committed); unit test
+  `calibrationChain` (5 × 6 on a 10 × 15 sheet JPEG, then that JPEG at
+  10 × 15 on A4: 50 × 60 mm; paneroprinttest 14/14). Lab size: 10 × 15 is
+  4 × 6 in at labs (CEWE 10.2 × 15.2 cm, Epson 102 × 152 mm), as in Panero.
+- Owner page https://claude.ai/artifact/5Pv5eCHepe5VB9cjNvkStX (db doc
+  `tests/print-calibration`, M1–M8 with measured width and height).
+
+## 2026-12-06 — Product direction, round 1 (Phase 24, planning)
+
+- Owner's brief: research and plan Panero's future as a file manager with
+  integrated everyday tools (PDF, video and audio, Markdown, more), the
+  workflows between them, standalone tools with their own icons, the
+  architecture and Qt 6/KF6; two decision rounds, then a master plan for
+  an autonomous implementation agent. No implementation in this process.
+- Read: AGENTS.md, PLAN, ARCHITECTURE, STYLE, IMPROVEMENTS, the decision
+  index and D-033…D-054, the latest LOG, the owner's notes. Measured: the
+  `panero` binary links Poppler, Qt Multimedia, Exiv2 and
+  KSyntaxHighlighting at every start (162 libraries); Panero's own code is
+  about 46,000 of 127,000 lines; upstream's KF6 port (v2.8.1..v2.9.0) is
+  451 commits over 335 files under `app/`. Checked on the host: `libmpv2`
+  0.37, `libqpdf-dev` 11.9, `libpoppler-qt5-dev` 24.02,
+  `libkf5filemetadata3` 5.115 in Ubuntu 24.04.
+- Research (web): Ubuntu 26.04 ships Qt 6.10/KF6 6.24 and keeps Qt 5.15
+  and KF5 5.116 as legacy; Zorin OS 19 not announced; Debian plans to drop
+  KF5 in its next cycle; MSYS2 has current KF6; macOS Quick Actions,
+  Directory Opus, GNOME's new apps, Haruna/libmpv, qpdf, Poppler.
+- Wrote `dev/DIRECTION-2026-12.md` (summary, history, 15 rules from the
+  owner's decisions, identity, workflows, 45 evaluated functions,
+  boundaries, the tool family, architecture A1–A6, Qt 6 options,
+  autonomy rules, questions). Drew icon drafts for Panero PDF, Player and
+  Text (`dev/mockups/tool-icons/`). Fresh viewer screenshots with the
+  desktop's sample photos (`dev/scripts/make-viewer-screenshots.sh`).
+- Decision page https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP (db doc
+  `decisions/direction-round1`, 18 questions; the owner page template got
+  multi-choice questions on this page only). Waiting for the owner.
+
+
+## 2026-12-07 — Round 1 answered (D-055); the base measured, round 1b (Phase 24, planning)
+
+- The owner submitted round 1 (db doc `decisions/direction-round1`).
+  Everything was answered as recommended, with these additions:
+  - more photo and file-management functions (PH-5/7/8/9, FM-4/5/6/8/9/10);
+  - FM-7 rejected;
+  - notes on content search, crash safety, FM-8, the first start and the
+    viewer's polish.
+
+  Recorded as D-055. The owner reopened A4: port to Qt 6 first, or
+  start again from a newer Krusader?
+- Measured (nothing changed on any branch):
+  - `git fetch upstream`: 2.9.0 (2024-12-30) is the newest release;
+    `master` has 140 changes since then (about 40 bug fixes Panero lacks)
+    and needs Qt ≥ 6.5 and KF6 ≥ 6.7.
+  - Upstream's port from 2.8.1 to 2.9.0 is about 5,000 changed lines plus
+    one clang-format commit (25,000 lines).
+  - Trial merges:
+    - `git merge-tree` plain: 227 conflicting files.
+    - In a scratch worktree, with `-X ignore-all-space`: 210 files.
+    - With Panero's side formatted like upstream (clang-format 18 with
+      ECM's `clang-format.in` reproduces 56 of 60 sampled files): 119
+      conflict points in 67 files for v2.9.0, and 198 in 77 for `master`.
+  - Panero's own modules (186 files, about 48,000 lines) conflict nowhere
+    and have about 50 Qt 5-only spots.
+  - Zorin OS 18.1 (`apt-cache`): Qt 6.4.2 and no KF6 packages. Current
+    KF6 needs Qt 6.8.
+- `dev/DIRECTION-2026-12.md` section 9.4 has these results, the options
+  and the recommendation:
+  - B1a: merge upstream rather than start fresh.
+  - B2a: switch when Zorin has KF6 or a trigger fires, following five
+    rules until then.
+  - B3a: take upstream's fixes over now.
+- The round 1b page https://claude.ai/artifact/D6xgjj5js5knN6Fvjrz3te (db
+  doc `decisions/base-round1b`; source `build/owner-page-base-r1b/`, not
+  committed) has a timeline and the three questions.
+- Records updated:
+  - `dev/PLAN.md`: Phase 24 and Known problems (the owner's two bugs,
+    and the Print "Open" button that starts the system file manager);
+  - `dev/OPEN-QUESTIONS.md`;
+  - `AGENTS.md`.
+- Next:
+  - The owner answers round 1b, which becomes D-056.
+  - Then the approved rules and architecture move into STYLE.md,
+    ARCHITECTURE.md and IMPROVEMENTS.md.
+  - Then round 2 in a fresh session, which becomes D-057.
+
+## 2026-12-07 — Round 1b answered (D-056); direction moved into the records
+
+- The owner answered round 1b as recommended. B1: merge upstream
+  Krusader, no fresh start. B2: switch to Qt 6 when Zorin has KF6 or a
+  trigger fires. B3: take upstream's fixes now. Recorded as D-056.
+- The approved direction is now in the authoritative documents:
+  - `dev/STYLE.md`, "Rules for every tool": the 15 rules, with the viewer
+    as the starting point, not the model;
+  - `dev/ARCHITECTURE.md` section 7: the tool family in one process, the
+    tool kit, plugins loaded on first use, the engines, crash safety, and
+    the Qt 5 rules until the switch;
+  - `dev/IMPROVEMENTS.md`: PH-10 and FM-12 as ideas, and FM-7, PH-11 and
+    a fresh start as rejected.
+- Next: round 2 (specifications, workflows, real-build mockups) → D-057.
+
+## 2026-12-07 — Round 2: specification, real-build mockups, decision page (Phase 24, planning)
+
+- `dev/TOOLS-SPEC.md`: the functional specification of the approved
+  direction. It covers the tool kit and the window anatomy; the polish of
+  the viewer (K-1–K-7, found in today's screenshots); Quick View, F3 and
+  Enter; Panero PDF (steps 1 and 2); Player and videos in Photos; photo
+  work (PH-2 … PH-9); file management (FM-1 … FM-11); crash safety
+  (operations journal); the first-start assistant; Markdown; and the
+  budgets.
+- Two facts checked on this machine shape the specification:
+  - GNOME's LocalSearch/Tracker is running and indexes the text of
+    documents, which gives the fast path for "search inside documents".
+  - Ctrl+F is already Krusader's in-panel search bar, which FM-2 grows
+    from.
+- Mockups were shot from the real build, not drawn:
+  - They live on the local branch `mockup/round2` (commit `fccd4032f`,
+    never merged), where `PANERO_R2_MOCKUP` turns the viewer into the PDF
+    layouts A/B, the Pages grid, the Player controls A/B and Trim, using
+    the real header, buttons, segmented control and floating panel.
+  - The sample PDF is fictional, made with LibreOffice in a throwaway
+    profile. Shots were taken under Xvfb with a throwaway home, in light
+    and dark.
+  - Today's viewer screenshots carry numbered markers for the polish
+    list.
+- During the shoot the desktop session crashed: the USB dock
+  disconnected at 09:08:14 and gnome-shell hit a mutter assertion
+  (`meta_window_get_work_area_for_logical_monitor`). This was not caused
+  by the mockup run (Xvfb, its own D-Bus); all 12 shots were already
+  done.
+- The round 2 page https://claude.ai/artifact/Hi4gvWN4sUf86hk3N8ynzB (db
+  doc `decisions/round2`; source `build/owner-page-round2/`) has 16
+  questions and the proposed phases 25–31.
+- After switching back to `feature/print-photos`, the build was rebuilt
+  and restaged; the staged binary has no mockup code.
+- Next: the owner answers → D-057, then the master plan in `dev/PLAN.md`
+  with the handoff and the starting prompt.
+
+## 2026-12-07 — Round 2 answered (D-057); master plan and handoff (Phase 24 done)
+
+- The owner answered round 2 (db doc `decisions/round2`) as recommended,
+  except PH1: imports go to `Pictures/YYYY-MM`. Recorded as D-057, and
+  `dev/TOOLS-SPEC.md` was updated to the answers and is now the approved
+  specification.
+- The master plan is in `dev/PLAN.md`, "Master plan: the tool family":
+  - a handoff ("How to work": reading order, branches, working on its
+    own, seven stop conditions, design checkpoints, test builds,
+    recovery, end-of-phase duties, budgets);
+  - phases 25A (base and robustness; it can start before Phase 23 merges
+    because it does not touch the viewer), 25B (tool kit and the polished
+    Photos, after Phase 23), 26 (PDF), 27 (Player and videos in Photos),
+    28 (photo work), 29 (finishing touches), 30 (file manager) and 31
+    (Text), plus the Qt 6 phase when triggered;
+  - each phase has its checklist, acceptance and test build;
+  - what is outside the plan.
+- Checked on this machine:
+  - `gst-launch-1.0` with `x264enc`, `vp8enc` and `webmmux` is there, so
+    test media can be generated;
+  - `qpdf` and `libmpv-dev` are not installed, so the owner installs them
+    at the start of phases 26 and 27.
+- Phase 24 (planning) is done. Starting prompt for the implementation
+  session:
+
+  > Implement Panero Phase 25A (Base and robustness). Read AGENTS.md,
+  > then in dev/PLAN.md the master plan's "How to work" and Phase 25A,
+  > dev/TOOLS-SPEC.md sections 5.6, 6, 8 and 9, and dev/ARCHITECTURE.md
+  > sections 4 and 7. Create branch feature/p25a-base from
+  > feature/print-photos (Phase 23 is not merged yet) and do not change
+  > the image viewer. Work through the checklist on your own; stop only
+  > for the listed stop conditions. Finish with test build 0.6.0~dev.1
+  > and an owner test page. Do not publish a release.
+
+## 2026-12-08 — Owner's calibration prints; fix proposal
+
+- Charts made white (no tints) at the owner's request (93db7e196).
+- Owner's results (chat): portrait prints measure exactly; the saved
+  10 × 15 JPEG has the right size. Landscape sheets print wrong on the HP
+  (`setUpPrinter` sends a landscape `QPageLayout`); the HP's right edge
+  cuts about 2.5 mm more than its reported minimum margin; Print's
+  "JPEG Files for a Photo Lab" shows no paper and does not say so.
+- Proposal https://claude.ai/artifact/GGAcud8N9bjrTiTGZKDMrr (db doc
+  `decisions/print-calibration`): L1, E1, J1, N2.
+
+## 2026-12-08 — D-058 built; test build 0.5.0~dev.5
+
+- Owner's answers (db doc `decisions/print-calibration`): L1, E1, J1, N2
+  all (a); E1 only at the right and bottom. Recorded as D-058. The HP
+  reports 2.96 mm margins (IPP); 6 mm is used, as 5 mm would still cut.
+- Built (`dev/PRINT-PLAN.md` §12) on `feature/print-photos` in the
+  worktree `.claude/worktrees/print-photos`, because the main checkout is
+  on `feature/p25a-base` (Phase 25A). Two earlier records commits
+  (93db7e196, 8e7b02305) had landed on p25a-base; they are copied here
+  (f4e05fba8, ff2457ff4), so merging print-photos into p25a later may
+  show small LOG/PLAN conflicts.
+- Unit tests `printerEdge`, `landscapeOnUprightPage` (prints through
+  QPrinter to PDF, rasterised with pdftoppm). Window test 83/0 (Sheets
+  as JPEG in Print, the No paper note); the geometry trace is now queued
+  after the layout pass.
+- Package `dist/panero_0.5.0~dev.5-1_amd64.deb`, tag `v0.5.0-dev.5`:
+  build tests 22/22, lintian without E/W, test-deb 118/0/1. Owner page
+  https://claude.ai/artifact/XR1ZfdecVveaTzSANVYEEE (db doc
+  `tests/print-dev5`).
+
+## 2026-12-08 — 0.5.0~dev.5 passed; Print merged into main
+
+- Owner's test (db doc `tests/print-dev5`): L1, L2, E1, J1 work. Phase 23
+  (Print Photos) merged into `main` without a release (N1, N2). The
+  Phase 25A branch `feature/p25a-base` still has to take `main`.

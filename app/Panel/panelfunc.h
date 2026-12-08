@@ -131,6 +131,10 @@ public:
                                        const QSet<QString> &folders = {});
     /// The viewer's question for one photo at @p path (always asked on cloud drives, D-048).
     static bool confirmImageDeletion(QWidget *parent, const QString &path, bool moveToTrash);
+    /// How the image viewer starts: showing the photo, or in Print or Photo Sheet (D-053).
+    enum class ViewerStart { View, Print, Sheet };
+    /// Opens the image viewer on @p name, in @p mode.
+    bool openImageViewer(const QString &name, ViewerStart mode = ViewerStart::View);
 
 protected slots:
     // Load the current url from history and refresh filesystem and panel to it
@@ -144,13 +148,13 @@ protected slots:
     // and perform some steps before the edition
     void slotStatEdit(KJob* job);
 
+
 protected:
     /// pack with @p suggestedFolder as the archive's folder in the dialog
     void packTo(const QUrl &suggestedFolder);
     QUrl cleanPath(const QUrl &url);
     bool isSyncing(const QUrl &url);
     // when externallyExecutable == true, the file can be executed or opened with other software
-    bool openImageViewer(const QString &name);
     void openFileNameInternal(const QString &name, bool externallyExecutable);
     void immediateOpenUrl(const QUrl &url);
     void openUrlInternal(const QUrl &url, const QString& makeCurrent,

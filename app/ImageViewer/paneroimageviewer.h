@@ -23,6 +23,7 @@ class PaneroThumbStrip;
 class PaneroImageInfo;
 class PaneroViewerToolbar;
 class PaneroEditorPanel;
+class PaneroPrintMode;
 class PaneroFloatingPanel;
 class PaneroHeaderButton;
 class PaneroSegmented;
@@ -30,6 +31,7 @@ class PaneroViewerNotice;
 class QAction;
 class QDockWidget;
 class QLabel;
+class QShortcut;
 class QStackedWidget;
 class QToolBar;
 class QToolButton;
@@ -70,6 +72,9 @@ public:
     static void photoChanged(const QString &path);
     /// Turns @p after back by @p quarterTurns on a worker (Undo of a rotation).
     static void undoRotation(const PaneroImageSave::Source &after, int quarterTurns);
+    /// Print, or Photo Sheet with @p sheet (D-053), with the marked photos
+    /// or the current one; with @p resume the work left as it was.
+    void beginPrint(bool sheet = false, bool resume = false);
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
@@ -82,6 +87,8 @@ Q_SIGNALS:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
     void changeEvent(QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -131,6 +138,10 @@ private:
     void showPhotoMenu(const QPoint &globalPosition);
     void copyImage();
     void copyPath();
+    void endPrint();
+    void updatePrintStrip();
+    /// Photos dropped in Print mode join the strip and the print.
+    void addPrintPhotos(const QStringList &paths);
     /// Rotate in View mode: turns and saves the file directly when that keeps
     /// its quality, otherwise opens Edit with the turn staged (D-036 Q2).
     void rotatePhoto(int quarterTurns);
@@ -178,6 +189,12 @@ private:
     QAction *m_zoomOut = nullptr;
     QAction *m_copyImage = nullptr;
     QAction *m_copyPath = nullptr;
+    QAction *m_print = nullptr;
+    QAction *m_photoSheet = nullptr;
+    PaneroPrintMode *m_printMode = nullptr;
+    QStackedWidget *m_modes = nullptr; ///< the photo pages, or the print page
+    bool m_printing = false;
+    bool m_infoBeforePrint = false;
     QAction *m_showInManager = nullptr;
     QAction *m_undo = nullptr;
     QList<QToolButton *> m_zoomButtons;
@@ -277,6 +294,7 @@ private:
     bool m_closeAfterRotation = false;
     QFutureWatcher<PaneroImageRotate::Result> m_rotateWatcher;
     bool m_waiting = false;
+    QList<QShortcut *> m_loadKeys; ///< Enter loads a waiting remote photo
     bool m_allowSlowRead = false;
     bool m_requestedFull = false;
     bool m_refining = false;

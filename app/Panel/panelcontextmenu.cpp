@@ -64,6 +64,7 @@
 #include <QPointer>
 #include <QTimer>
 #endif
+#include "../ImageViewer/paneroimageviewer.h"
 #include "../UserAction/useractionpopupmenu.h"
 #include "../UserAction/useraction.h"
 
@@ -329,6 +330,18 @@ void PanelContextMenu::buildMenu(bool background)
         QAction *openWithAction = addMenu(openWithMenu);
         openWithAction->setText(i18n("Open With"));
         openWithAction->setIcon(Icon("document-open"));
+    }
+
+    // Panero: Print… and Photo Sheet… (D-053) for local photos, next to Open With
+    if (!inTrash) {
+        bool anyPhoto = false;
+        for (FileItem *file : files)
+            anyPhoto = anyPhoto || (!file->isDir() && file->getUrl().isLocalFile()
+                                    && PaneroImageViewer::supportsPath(file->getUrl().toLocalFile()));
+        if (anyPhoto) {
+            addAction(Icon("document-print"), i18n("Print…"))->setData(QVariant(PRINT_ID));
+            addAction(Icon("view-grid"), i18n("Photo Sheet…"))->setData(QVariant(PHOTO_SHEET_ID));
+        }
     }
 
     addSeparator();
@@ -608,6 +621,19 @@ void PanelContextMenu::performAction(int id)
     case EXTRACT_HERE_ID :
         panel->func->unpackHere();
         break;
+    case PRINT_ID :
+    case PHOTO_SHEET_ID : {
+        // D-053: the image viewer opens in Print or Photo Sheet with the
+        // marked photos (or this one), in the panel's order.
+        const auto start = id == PRINT_ID ? ListPanelFunc::ViewerStart::Print : ListPanelFunc::ViewerStart::Sheet;
+        for (const KFileItem &item : qAsConst(_items)) {
+            if (item.url().isLocalFile() && !item.isDir() && PaneroImageViewer::supportsPath(item.url().toLocalFile())) {
+                panel->func->openImageViewer(item.name(), start);
+                break;
+            }
+        }
+        break;
+    }
     case EMPTY_TRASH_ID :
         KrTrashHandler::emptyTrash();
         break;

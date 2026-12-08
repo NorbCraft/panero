@@ -411,7 +411,7 @@ void PaneroImageViewer::setupEditor()
     connect(m_canvas, &PaneroImageCanvas::cropApplied, m_editor, &PaneroEditorPanel::applyCrop);
     // Zoomed in, the edit preview is rendered in full detail (startPreview).
     connect(m_canvas, &PaneroImageCanvas::zoomChanged, this, [this]() {
-        if (m_editing && !m_before && !m_editor->showingCrop()) {
+        if (m_editing && !m_before) {
             ++m_previewRevision;
             startPreview();
         }
@@ -764,7 +764,8 @@ void PaneroImageViewer::startPreview()
     // Rendered at the photo area's size in device pixels (H4), at most 4096;
     // zoomed in, in full detail up to 6144 pixels a side, so 100% and
     // Sharpen show real pixels.
-    const QSize limit = !crop && !m_canvas->isFitted() ? QSize(6144, 6144) : previewBounds().boundedTo(QSize(4096, 4096));
+    // The crop tool zooms too (D-053): zoomed in, it shows the photo in detail.
+    const QSize limit = !m_canvas->isFitted() ? QSize(6144, 6144) : previewBounds().boundedTo(QSize(4096, 4096));
     // Nothing to render when the photo shown is already this one (moving
     // the crop frame or the angle).
     if (m_haveShown && m_shownRecipe == recipe && m_shownCrop == crop && m_shownLimit == limit

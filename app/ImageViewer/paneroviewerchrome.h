@@ -47,7 +47,7 @@ private:
 
 /**
  * A header bar button drawn in one piece (owner, V3.1 test): Edit with the
- * accent colour, or Zoom with its menu chevron inside the button. Both
+ * accent colour, or Zoom and Print with a menu chevron inside the button. Both
  * follow the bar's icon size and text position, so every button of the bar
  * has the same height. Without icons the button shows its text, because
  * Edit is the main command and the zoom level is the information.

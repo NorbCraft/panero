@@ -9,6 +9,14 @@ bottom section.
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
 
+
+## Resolved (product direction, answered 2026-12-07)
+
+- Round 1 (https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP) → D-055;
+  round 1b, the base (https://claude.ai/artifact/D6xgjj5js5knN6Fvjrz3te)
+  → D-056; round 2, the tools in detail
+  (https://claude.ai/artifact/Hi4gvWN4sUf86hk3N8ynzB) → D-057.
+
 ## Resolved (public beta readiness page, answered 2026-12-03, D-045)
 
 - **B01–B27, X1–X6:** answered on

@@ -14,6 +14,7 @@
 #include <functional>
 
 class QButtonGroup;
+class QCheckBox;
 class QLabel;
 class QAbstractSpinBox;
 class QLineEdit;
@@ -121,6 +122,37 @@ protected:
 
 private:
     QButtonGroup *m_group;
+};
+
+/// The crop tool's straighten, rotate and flip controls and the grid
+/// switch, shared by Edit › Crop and the print crop (D-053: one crop). It
+/// only reports what was asked; the owner changes its recipe.
+class PaneroCropTools : public QWidget
+{
+    Q_OBJECT
+
+public:
+    explicit PaneroCropTools(QWidget *parent = nullptr);
+    PaneroSlider *angle() const
+    {
+        return m_angle;
+    }
+    QCheckBox *gridBox() const
+    {
+        return m_grid;
+    }
+
+Q_SIGNALS:
+    /// The angle slider moved (tenths of a degree); @p committed when let go.
+    void angleChanged(int value, bool committed);
+    /// A quarter turn: 1 right, −1 left.
+    void rotateRequested(int step);
+    void flipRequested(bool horizontal);
+    void gridToggled(bool on);
+
+private:
+    PaneroSlider *m_angle;
+    QCheckBox *m_grid;
 };
 
 /// A small heading in the editor's panel ("LIGHT", "COLOUR").

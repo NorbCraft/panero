@@ -71,15 +71,56 @@ Bin). "Krusader" appears only for the import, in About and in the credits.
 - Labels where a symbol alone is unclear (key bar, viewer header); icon-only
   only for universally known symbols (back, forward, up, home, search).
 
-## Patterns from the image viewer (for later viewers)
+## Rules for every tool (D-055)
 
-The viewer is the reference for new integrated tools (PDF, media):
+Panero's tools (Photos, PDF, Player, later Text) and every new mode follow
+these rules, taken from the owner's decisions (sources in
+`dev/DIRECTION-2026-12.md` section 3). The image viewer is where they
+were learned. It is the starting point for the shared tool kit, not a
+model to copy as it is: it gets polished as well (D-055).
 
-- a header bar with grouped commands (navigate · act on the file · view ·
-  edit), labels optional, the primary action in the accent colour;
-- notices over the content instead of message boxes (with an action such
-  as Show or Undo);
-- floating controls in full screen that hide after 2 s;
-- the safe write sequence (temporary file, fsync, verify, Trash copy of the
-  original, one rename) and one Undo for every change;
-- never read cloud or network files unless the user opened them.
+1. **Build into what exists.** A new function is a mode or panel of an
+   existing view (Edit, Print, Photo Sheet). It is never a separate window
+   opened from a menu (D-052).
+2. **Choose files inside Panero**, with the strip, marks or a drop. Do not
+   add content through a system file dialog; the system's folder chooser
+   appears only behind "Other folder…". Panero never opens another file
+   manager itself (D-052, D-054, D-055 FM-8).
+3. **One header bar per tool**, with commands grouped by what the user
+   does (navigate · act on the file · view · change · details). Labels
+   are optional, the primary action uses the accent colour, and space
+   separates the groups.
+4. **Modes have Cancel and Done.** Esc steps back one level at a time, and
+   Cancel sits next to Save.
+5. **Notices over the content**, with an action such as Show or Undo,
+   instead of message boxes.
+6. **Panero's own pop-ups** in one design (the delete question, the Save
+   popup, the closing question), not the system's.
+7. **Nothing is lost and nothing is faked.** Writes use the safe sequence
+   (temporary file, fsync, verify, a Trash copy of the original, one
+   rename). Every change has one Undo, success is reported only after it
+   happened, and closing unsaved work asks first. A crash in a tool must
+   not lose or damage a running file operation (D-055 A1).
+8. **Real standards first.** Lab print sizes, Lightroom-like sliders, and
+   the wording of Windows and Files are researched before presets are
+   chosen.
+9. **Speed is measured.** Start to window takes about 325 ms, and no tool
+   adds to it. Never read files in the GUI thread on slow paths, and
+   never read cloud or network files unless the user opened them.
+10. **Start with a sensible choice, then remember the last one.**
+11. **The same keys everywhere**, chosen to work on every keyboard layout:
+    ←/→ previous and next, F/F11 full screen, middle click full screen,
+    Esc steps back, Ctrl+Enter Show in Panero, Ctrl+P print, Ctrl+S save,
+    Del to the Trash.
+12. **Few controls**, with depth behind Advanced or a menu.
+13. **State is visible:** strip badges, cloud shapes, the cursor row, red
+    marks.
+14. **Plain words** (see Words above).
+15. **The wheel never changes a value by accident.** Only a slider or
+    field the user clicked takes it.
+
+Shared parts that each tool takes from the tool kit (D-055 A2,
+`dev/ARCHITECTURE.md` section 7): the header bar, the strip, full screen
+with floating controls that hide after 2 s, notices, the Save popup, the
+closing question, the safe writer, Undo and Activity, and the window
+identity (an app ID and an icon per tool).

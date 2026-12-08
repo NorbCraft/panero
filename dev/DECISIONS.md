@@ -4,7 +4,7 @@ Format: `D-NNN — title (date, status)`. Supersede rather than edit.
 
 ## Index
 
-Status as of 2026-12-03. "Partly superseded" means the later decision
+Status as of 2026-12-07. "Partly superseded" means the later decision
 replaces only the parts named; the rest still applies. Update this table
 when a new decision supersedes an older one.
 
@@ -60,6 +60,14 @@ when a new decision supersedes an older one.
 | D-048 | B5 answers and 0.4.0~dev.3 test: current top kept (icons only, text as an option, never mixed), the Panero delete question kept and used for non-empty folders too, deleting on cloud drives always asks, phones through the system first with mtp:/ as fallback, Activity flyout with "Open in a window", Panero as the default file manager in the beta, drag & drop into Flatpak apps fixed | active |
 | D-049 | 0.4.0~dev.4 and AppImage test: fixes (phone through gvfs, window to the front, delete question title, Activity rows), the flyout closes after short operations, from where to where in the Activity window, native Wayland to be tried for drag & drop, then the shorter guide; other distributions later | active |
 | D-050 | 0.4.0~dev.5 test: Panero is a Wayland window on GNOME desktops (drops into Flatpak apps), the usual wording for the Activity titles, columns follow the window in both panels, then release 0.4.0 as the public beta | active |
+| D-051 | Print Photos (Phase 23): one window with photos, sheet and output; exact sizes, never resized silently; printer, PDF and images for photo services; test build 0.5.0~dev.1 with the choices C1–C5 open | window parts superseded by D-052 |
+| D-052 | Print Photos redesign: a Print mode in the image viewer (Crop and Sheet tabs, photos chosen in the strip), real lab sizes, no own margin, automatic Borderless, no gap by default; the system title bar back by default with a setting for the Wayland window | crop, tabs and title bar superseded by D-053 |
+| D-053 | Print… (one photo per paper) and Photo Sheet… (several photos and sizes; sheets as JPEG for labs); the crop is Edit's Crop with zoom; strip badges hollow/filled green; no edge on lab sheets; Panero stays a Wayland window on GNOME with GNOME's pointer and an 8 px grab band | active |
+| D-054 | 0.5.0~dev.3 test: Panero's own Save popup (name and folder) for PDF and JPEG, closing unsaved print work asks, the Print button opens its menu, size chips in the crop panel, Custom always shown, "3.5 × 4.5"; the Wayland window stays as it is | active |
+| D-055 | Product direction round 1: a file manager with a family of tools (Photos, PDF, Player, later Text), everyday finish then hand over, shared tool kit first, plugins loaded on first use, Poppler + qpdf program + libmpv, chosen PH/FM functions, crash fallback for running operations; Qt 6 (A4) reopened | active (A4 superseded by D-056) |
+| D-056 | The base: merge upstream Krusader (no fresh start); switch to Qt 6/KF6 when Zorin has KF6 (expected Zorin 19, 2027) or a trigger fires, port-ready rules until then; take upstream's bug fixes now | active |
+| D-057 | The tools in detail (round 2): viewer polish K-1–K-7 with a design build first, PDF continuous with a page column, PDF printed as PDF, notes with forms, text selection, floating player controls, key-frame trim, audio in Player, imports to Pictures/YYYY-MM, star ratings, F3 opens the tools, content search via the desktop index with fallback, portal dialog with fallback, pop-ups in the foundation, operations journal, first-start assistant; phases 25–31 | active |
+| D-058 | Calibration fixes: printers always get an upright page (Panero turns landscape sheets), at least 6 mm free at the right and bottom on printers, Print offers Sheets as JPEG and says lab files have no paper; test build 0.5.0~dev.5, then merge | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1407,3 +1415,368 @@ both open), F1, D3, AF, H1, DD1 and DD2 work. Decisions:
   other distributions later; the release notes say Panero was tested on
   Zorin OS 18. About shows "0.4.0 Beta" (`PANERO_RELEASE_LABEL`).
 
+## D-051 — Print Photos (2026-12-05, owner request; design by the agent)
+
+The owner asked (2026-12-05) for "Prepare for Print" (D-043 idea): photos
+at exact physical sizes, one photo with its crop or several of different
+sizes and copies on one sheet, for beginners; print, PDF and images for
+photo services; non-destructive; from the viewer and the file manager; no
+release. The owner left the workflow to the agent ("determine the most
+intuitive workflow"); D-048 asks to work as far as possible before the
+next test. Plan: `dev/PRINT-PLAN.md`.
+
+Decided (built in test build 0.5.0~dev.1):
+- One window "Print Photos" (photos and per-photo settings left, the sheet
+  in the middle, output right), opened by "Print…": Ctrl+P and the photo
+  menu in the viewer (also "Print N Marked Photos…"), the file menu in
+  the panels. No wizard, no desktop-publishing tools.
+- Sizes are exact: positions in mm on a page of the paper's size, CUPS
+  told not to scale (`print-scaling=none`), the printer's minimum margins
+  respected, Borderless offered when the printer has it. Nothing is made
+  smaller without the user's action: too large → Print Borderless / Make
+  It Fit / another paper; overlaps → Arrange Again.
+- Output at 300 ppi without enlarging; warnings below 150 ppi (soft) and
+  100 ppi (blurry). A saved RAW edit (XMP) is printed as shown.
+- Automatic arrangement (MaxRects, frames may be turned), more sheets when
+  needed, the group centred; dragging makes the layout manual.
+- Settings remembered in `panerorc` [Panero Print]; layouts are not saved.
+- A notice bar of its own (KMessageWidget shows every type in the
+  highlight colour under Panero's appearance).
+
+Open for the owner on the test page: C1 default Fill or Fit, C2 centred
+or top-left, C3 images per photo or per sheet, C4 a Print button in the
+viewer header, C5 saving layouts.
+
+
+## D-052 — Print Photos redesign; the system title bar (2026-12-05, owner)
+
+The owner rejected the design of 0.5.0~dev.1 (a separate window opened
+from a menu, the system file dialog to add photos, a small crop on the
+sheet, a 5 mm margin, 10.0 × 15.0 cm sizes) and answered the proposal
+page https://claude.ai/artifact/NdZyzckNddyAeZVxGvkzh5 (db doc
+`decisions/print-redesign`), all as recommended (supersedes the window
+parts of D-051; its rules on exact sizes, resolution and outputs stay):
+
+- **R1 = a:** printing is a mode of the image viewer like Edit: a Print
+  button in the header and Ctrl+P; Print… in the file manager opens the
+  viewer in this mode. The separate window goes.
+- **R2 = a:** photos are chosen in the strip: ✓ in the print, + to add,
+  a badge with the copies; marked photos start in the print. No file
+  dialog; photos from elsewhere through Panero (marks, a drop).
+- **R3 = a:** a Crop tab shows the photo large behind a fixed frame of
+  the print size; drag and zoom the photo; Whole photo as an option.
+- **R4 = a:** presets 9 × 13 (8.9 × 12.7 cm), 10 × 15 (10.2 × 15.2),
+  13 × 18 (12.7 × 17.8), 15 × 20 (15.2 × 20.3), A4 page, Passport
+  (3.5 × 4.5), Custom.
+- **R5 = a:** no margin of Panero's own; Borderless is chosen
+  automatically when a photo should fill the paper and the printer can;
+  it can be switched off.
+- **R6 = a:** no gap between photos by default (one cut between two),
+  with cut guides; the gap can be changed (owner note).
+- **R7 = a:** build it as test build 0.5.0~dev.2 with a test page.
+
+**Title bar (owner note on the same page):** the owner wants the system
+title bar back: Panero's Wayland window (D-050 W1) does not look like the
+other windows, and its edges and corners are hard to grab (a few pixels).
+On GNOME, Wayland windows draw their own title bar (GNOME offers no
+system frame to them), so the system title bar means an X11 window, and
+then drops into the Flatpak Thunderbird and Firefox fail again (D-049
+DD). Decision for 0.5.0~dev.2, to be confirmed on its test page: the
+system title bar is the default again; Settings › Appearance has a
+switch for the Wayland window, with that trade-off in its text. Supersedes
+the default of D-050 W1.
+
+## D-053 — Print and Photo Sheet; one crop; the Wayland window fixed (2026-12-05, owner)
+
+The owner tested 0.5.0~dev.2 (page
+https://claude.ai/artifact/XV5NxFchua9uZcDKyodQcR, db doc
+`tests/print-dev2`; summary in `dev/LOG.md`) and answered the proposal
+https://claude.ai/artifact/WhSZ3vPQwFAQmk6gminwVg (db doc
+`decisions/print-sheet`). Supersedes the crop, tab and title-bar parts of
+D-052 (sizes, no own margin, automatic Borderless and the gap stay):
+
+- **S1 = a, two commands:** **Print…** (Ctrl+P) is the normal print of
+  the photo shown: printer, paper, size (Fill the paper first), fill or
+  whole photo, copies. **Photo Sheet…** (Ctrl+Shift+P) puts several
+  photos in different sizes on sheets (10 × 15, 13 × 18, A4 …) and saves
+  each sheet as one JPEG at its exact size for a photo lab or kiosk, or
+  prints it, or saves a PDF. Both are in the viewer (Print button and its
+  menu) and in the file manager's menu on photos.
+- **S2 = a:** Print… with several photos chosen prints each photo on its
+  own paper with the same settings; copies of a small size share a paper.
+- **S3 = a, one crop:** cropping for printing is Edit's Crop (the same
+  canvas, frame and handles, straighten, rotate, flip) with the frame
+  locked to the print size, as a step with Cancel and Done; only for the
+  print, the photo file is not changed. Edit › Crop and the print crop
+  zoom like Adjust (−, Fit, +, Ctrl+wheel). The fixed-frame crop of
+  0.5.0~dev.2 goes.
+- **S4 = a, strip badges (Photo Sheet):** hollow ✓ = added with the
+  automatic centred crop; filled **green** ✓ = cropped by the user
+  (owner note); + = not on the sheet. Cropping a photo adds it. Adding a
+  photo always arranges the sheets again (owner note).
+- **S5 = b:** no edge on JPEG sheets for labs: photos may reach the
+  sheet's edge (owner note: edges only matter for home printers, which
+  have their own).
+- **T1 = a, the window:** dev.2's switch did nothing on Zorin: Ubuntu's
+  Qt 5.15 chooses Wayland on GNOME by itself and Panero never forced X11.
+  The owner wants Wayland (drops into Flatpak apps) with easy edges and
+  the system pointer. Panero stays a Wayland window on GNOME when Qt's
+  Wayland plugin and QGnomePlatform's title bar are installed (otherwise
+  X11, so no plain Qt title bar), takes GNOME's pointer theme and size
+  (`XCURSOR_THEME`, `XCURSOR_SIZE`) and adds an 8 px grab band inside the
+  left, right and bottom edges with larger corners, which hands the
+  resize to GNOME (`QWindow::startSystemResize`). The Settings switch
+  goes. Supersedes the title-bar part of D-052.
+- **Also:** sheets lie one under the other (wheel scrolls, Ctrl+wheel
+  zooms, a large "‹ Sheet 1 of 2 ›" bar); the selected photo gets only a
+  frame; Arrange Again is a button; "Print a test sheet" goes; a photo
+  taken out and added again keeps its crop for the session.
+- **N1 = a:** build it as test build 0.5.0~dev.3 with a test page.
+
+## D-054 — Fixes after the 0.5.0~dev.3 test; Save popup; closing asks (2026-12-06, owner)
+
+The owner tested `0.5.0~dev.3` (page
+https://claude.ai/artifact/4yaBKDew6v5A4xZ47ZXwV7, db doc
+`tests/print-dev3`; results in `dev/LOG.md`) and answered the proposal
+https://claude.ai/artifact/KFQeHVWGxYnnkrzr1sHSyn (db doc
+`decisions/print-dev3`), all as recommended.
+
+- **S2 = a, saving:** Save PDF and Save JPEG open one Panero Save popup
+  (in Print and Photo Sheet): a Name, filled in and selected ("Photo
+  sheet 10x15 2026-12-06" for sheets, the photo's name plus the size for
+  a print), Save in (the photos' folder, or Pictures when they are on a
+  slow drive; Pictures, Desktop, the last folder used, Other folder… with
+  the system's folder chooser), a line saying what is written (several
+  files get numbers after the name), Cancel and Save; an existing file is
+  replaced only after asking. Replaces the folder-only JPEG choice and
+  the system Save dialog for the PDF.
+- **C1 = a, closing with unsaved work:** closing the viewer asks
+  "Cancel / Close Without Saving / Save…" when the work is unsaved: in
+  Photo Sheet when a sheet has photos, in Print when the user cropped or
+  changed something. A save or a print counts as saved until the next
+  change. Save… runs the chosen output and closes after it succeeded.
+  Built: Close in the bar and Esc only leave the mode and, as before,
+  keep the photos and crops until the viewer closes, so nothing is lost
+  there and they do not ask; on closing the viewer the mode is shown
+  again with the work before the question.
+- **T1 = a:** the Wayland window stays as in D-053. The system's X11 title
+  bar together with drops into the Flatpak apps is not possible on GNOME
+  (D-049, D-050).
+- **Clear fixes (owner notes):** a click anywhere on the viewer's Print
+  button opens its menu (no small arrow); the crop panel shows the same
+  size chips; Custom's fields are always shown, grayed until Custom is
+  chosen (clicking one chooses Custom); Enter applies a typed size; the
+  passport chip reads "3.5 × 4.5". P3 (measured) and S5 are tested on the
+  next build.
+- **N1 = a:** test build 0.5.0~dev.4 with a test page; merge into `main`
+  after the owner's OK, no release.
+
+## D-055 — Product direction, round 1: a file manager with a family of tools (2026-12-07, owner)
+
+The owner answered the round 1 page
+https://claude.ai/artifact/Cmfon5x947Eav5HGCcVorP (db doc
+`decisions/direction-round1`). The research and proposals are in
+`dev/DIRECTION-2026-12.md`; the candidate IDs (PH-, DOC-, MED-, TXT-, FM-,
+X-) are defined in its section 6. Everything was answered as recommended,
+with the additions and notes below. A4 was reopened (see D-056).
+Nothing is implemented before the master plan (Phase 24).
+
+- **G1 = a:** Panero becomes a file manager with a family of tools:
+  - Panero Photos (today's image viewer);
+  - Panero PDF;
+  - Panero Player;
+  - later, Panero Text.
+
+  Each tool opens from a panel and also on its own from the app menu.
+  All share one design, the same keys, one Undo and one Activity list.
+- **G2 = a:** each tool covers the everyday job, then hands over with
+  "Open in …" (GIMP, LibreOffice, Kdenlive). The limits for each tool are
+  in DIRECTION section 7.
+- **G3 = a:** the tools are named Panero Photos, Panero PDF, Panero Player
+  and Panero Text.
+- **G4 = a:** the icon family as drawn in `dev/mockups/tool-icons/`:
+  Photos teal as today, PDF crimson and coral, Player indigo and violet,
+  Text amber and yellow.
+- **T1 = a:** Panero PDF comes in two steps.
+  - First: reading (page strip, outline, search, zoom, remembers the
+    page), printing through Panero's print, page changes (rotate, delete,
+    reorder, extract, combine, split), and Create PDF from photos.
+  - Then: filling forms and placing a signature from a picture.
+
+  Highlights and notes are decided in round 2.
+- **T2 = a:** Panero Player plays video and audio and trims without
+  re-encoding. It has no media library.
+- **T3 = a:** Photos shows and plays videos (PH-1).
+- **T4 = a:** Panero Text comes late in the order; formatted Markdown in
+  Quick View comes early.
+- **T5, photos:** planned are PH-2 (import), PH-3 (Convert & Resize),
+  PH-4 (date taken in Multi-Rename) and PH-6 (slideshow). The owner also
+  added PH-5 (markup), PH-7 (ratings), PH-9 (apply an edit to all marked
+  photos) and PH-8 (similar photos). PH-10 (histogram) stays an option;
+  PH-11 is no.
+- **T6, file management:** planned are FM-1 (actions for the file type),
+  FM-2 (search bar), FM-3 (duplicates) and FM-11 (modern pop-ups). The
+  owner also added FM-4, FM-5, FM-6, FM-8, FM-9 and FM-10, with these
+  notes:
+  - **FM-2:** an option "Search inside documents". When it is on, the
+    results also list documents that contain the words, without where in
+    the file; the user opens the document and searches there. Offered
+    only if it stays fast, which is measured before it is built.
+  - **FM-4:** recent places can be hidden. The usual folders (Home,
+    Desktop, Documents, Downloads, Pictures, Music, Videos) are pinned by
+    default.
+  - **FM-5:** the metadata columns can be hidden.
+  - **FM-8:** round 2 reviews the risks again before it is planned. Panero
+    should at least never open another file manager or a system file
+    dialog itself. Today the "Open" button after saving in Prepare for
+    Print does exactly that (`QDesktopServices::openUrl` in
+    `PaneroPrintMode::showResult`); this is to be fixed. The owner wants
+    other programs' Save dialogs to be Panero's when that can be done
+    safely.
+  - **FM-7 (tags):** rejected: "never needed, not in the future".
+  - **FM-12 (checksum):** not chosen; it stays a future idea.
+- **F1 = a:** Quick View uses the tools' engines and actions and continues
+  in the tool at the same page or time.
+- **F2 = a:** whether files opened from other programs go to Panero's
+  tools is the owner's choice: one switch per tool, off by default.
+- **A1 = a:** one Panero process; each tool's code is loaded the first
+  time it is used. **Owner requirement:** a crash of a viewer or tool must
+  not lose or damage a copy, move or packing that is running; there must
+  be a fallback. Round 2 specifies it: running operations survive the
+  crash or are recovered, and on the next start partial files are removed
+  or offered for resuming.
+- **A2 = a:** a shared tool kit comes before the first new tool. The
+  owner's note: the image viewer is the starting point but not the model
+  as it is; it gets polished too, and round 2 reviews the kit's design.
+- **A3 = a:** Poppler and the qpdf program (run as a separate process) for
+  PDF; libmpv for playback.
+- **A4, reopened:** the owner asked whether porting first, before the
+  tools, is better, and whether a fresh start from a newer Krusader (2.9,
+  2.10) would be more future-proof. "I do not mind a fresh start, but
+  just if meaningful." Measured in DIRECTION section 9.4 and asked on the
+  round 1b page; decided in D-056. Round 2 waits for it.
+- **O1 = a:** the order is foundation → PDF → Player and videos in Photos
+  → photo work → forms, signature, trimming → file management → Text.
+  Where Qt 6 goes follows D-056.
+- **O2 = a:** one test build per phase. Small phases may share one build.
+- **General notes:**
+  - Retest everything when the work is done.
+  - The owner reported two bugs (now Known problems in `dev/PLAN.md`):
+    the Activity flyout sometimes stays open after a copy has finished,
+    and cancelling a ZIP creation leaves the partial archive behind (it
+    must be removed).
+  - All of Panero's pop-ups get the new design (FM-11).
+  - The first start gets more setup steps, including adding a cloud
+    drive (round 2).
+  - The Qt 6 and Krusader question is settled before round 2.
+
+## D-056 — The base: merge upstream, Qt 6 when Zorin has KF6, upstream fixes now (2026-12-07, owner)
+
+The owner answered the round 1b page
+https://claude.ai/artifact/D6xgjj5js5knN6Fvjrz3te (db doc
+`decisions/base-round1b`), all as recommended. The measurements and
+reasons are in `dev/DIRECTION-2026-12.md` section 9.4. This replaces A4
+of D-055.
+
+- **B1 = a, merge:** Panero gets Krusader's Qt 6 work by merging upstream
+  into Panero, after formatting Panero's Krusader files the way upstream
+  does. There is no fresh start from a newer Krusader. Later Krusader
+  releases come in the same way.
+- **B2 = a, timing:** Panero switches to Qt 6/KF6 in one dedicated phase
+  when Zorin OS offers KF6 (expected Zorin OS 19 on Ubuntu 26.04, 2027;
+  a beta counts). It switches earlier if another trigger fires: a target
+  distribution drops KF5, a needed function exists only in Qt 6, or a
+  Wayland problem can be solved only with Qt 6. The new tools come first.
+  Until the switch, the rules in `dev/ARCHITECTURE.md` section 7 apply:
+  - work stays in Panero's own modules;
+  - only APIs that Qt 6 still has;
+  - engines that do not depend on the Qt version;
+  - upstream fixes are taken over;
+  - the triggers are checked at every phase end.
+- **B3 = a, upstream fixes:** upstream Krusader's bug fixes since 2.9.0
+  that apply to Panero are taken over in the foundation phase. Each one
+  is checked against Panero's code and tested; they include crashes in
+  bookmarks, archives, ISO images, sort order and tabs. After that,
+  upstream fixes are checked at every phase end.
+
+## D-057 — The tools in detail (round 2) (2026-12-07, owner)
+
+The owner answered the round 2 page
+https://claude.ai/artifact/Hi4gvWN4sUf86hk3N8ynzB (db doc
+`decisions/round2`). The specification is `dev/TOOLS-SPEC.md`, now
+updated to these answers. The mockups were shot from the real build
+(local branch `mockup/round2`, never merged). All answers are as
+recommended except PH1.
+
+- **K1 = a:** all seven polish points (K-1–K-7) are part of the
+  foundation. A design build comes first for the owner's OK, before the
+  other tools copy the design.
+- **P1 = a:** Panero PDF shows continuous pages with a page column (pages
+  or outline, can be hidden). One page at a time is used in full screen
+  for presentations.
+- **P2 = a:** a PDF is printed by sending the PDF itself to the printer,
+  with Panero's printer and paper choice.
+- **P3 = a:** highlights and notes come with forms and signature (phase
+  29), using the same drawing tools as Markup in Photos.
+- **P4 = a:** text is selected with the mouse and copied.
+- **M1 = a:** the player's controls float over the video and hide after
+  2 s.
+- **M2 = a:** trimming works as shown: a cut at the nearest key frame
+  without re-encoding, using the FFmpeg libraries that come with mpv in
+  a helper process, saved as a copy.
+- **M3 = a:** audio plays in Player with the cover, the title and the
+  folder as a list. There is no library.
+- **PH1 = b (not the recommendation):** imported photos go to
+  `Pictures/YYYY-MM` (a folder per month, by date taken).
+- **PH2 = a:** ratings are stars 1–5 (XMP Rating), with a filter in the
+  strip and a Rating column.
+- **F1 = a:** F3 opens Panero's tool for PDFs, videos and music, and
+  Krusader's viewer for text until Panero Text exists.
+- **S1 = a:** "Inside documents" uses the desktop's index (LocalSearch or
+  Tracker, Baloo) when it is there, and Panero's own direct search
+  otherwise.
+- **FM8 = a:** Panero can be other programs' Open and Save dialog,
+  through a switch in Settings. A separate `panero-portal` process
+  shows it, with an automatic fallback to GNOME's dialog on any error or
+  delay. It is built last in the file manager phase. Panero never opens
+  another file manager itself.
+- **FM11 = a:** Krusader's remaining pop-ups get Panero's design in the
+  foundation.
+- **C1 = a:** every operation is recorded in a journal. At the next start
+  Panero offers to continue it or to clean up, and cancelling removes
+  partial files. A separate background process for copies stays a later
+  option.
+- **FS1 = a:** the first start becomes a short assistant: way of working,
+  look, folders, cloud drives, what opens with Panero, ready.
+- The phases 25–31 and the Qt 6 phase follow the page; the master plan
+  is in `dev/PLAN.md`.
+
+## D-058 — Print fixes after the owner's calibration prints (2026-12-08, owner)
+
+The owner printed the calibration charts (`dev/PRINT-PLAN.md` §11) on an
+HP Smart Tank 7300 on plain A4: in portrait every size measured exactly,
+and the saved 10 × 15 JPEG has the lab size. Proposal
+https://claude.ai/artifact/GGAcud8N9bjrTiTGZKDMrr (db doc
+`decisions/print-calibration`), all answered (a):
+
+- **L1 = a, landscape:** landscape sheets printed wrongly (the driver
+  turned or placed the landscape page). Printers now always get an
+  upright page; `PaneroPrintRender::print()` turns a landscape sheet a
+  quarter clockwise onto it (the sheet's left edge on the page's top),
+  which matches how the printer's minimum margins are already turned in
+  `PaneroPrintLayout::marginsMm()`. PDF and JPEG keep landscape pages.
+- **E1 = a, the printer's edge, as the owner narrowed it:** only the
+  right and the bottom. The printer reports 2.96 mm on every side (IPP
+  `media-*-margin` 296); the owner measured about 2.5 mm more lost at the
+  right and the bottom. The proposal said "at least 5 mm"; built as 6 mm
+  (`PaneroPrintLayout::printerEdgeMm`), because 5 mm would still cut
+  about 0.5 mm on this printer. Applied in `PaneroPrintSizes::paperFor()`
+  (printers only), not to borderless papers, PDF or JPEG.
+- **J1 = a, Print's JPEG:** Print… offers JPEG Files for a Photo Lab and
+  Sheets as JPEG Files. With the lab files the Paper section stays and
+  says "No paper: each photo is saved as its own file at its print size
+  (10.2 × 15.2 cm → 1800 × 1200 pixels)"; sheets get names with their
+  paper ("beach 10x15 on A4").
+- **N2 = a:** test build 0.5.0~dev.5; the owner prints one landscape
+  sheet and a photo near the right and bottom edges; if right,
+  `feature/print-photos` is merged into `main` (no release).

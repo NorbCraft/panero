@@ -12,6 +12,7 @@ set(GUI_SRCS
     mediabutton.cpp
     panerodrivefilter.cpp
     panerodialogplacement.cpp
+    paneroresizeband.cpp
     panerodriveactions.cpp
     kcmdmodebutton.cpp
     recentlyclosedtabsmenu.cpp

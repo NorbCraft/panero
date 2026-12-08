@@ -37,6 +37,31 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.0~dev.5" date="2026-12-08" type="development">
+      <description>
+        <p>Test build: landscape photo sheets print correctly, photos keep clear of the printer's edge, and Print can save its papers as JPEG files.</p>
+      </description>
+    </release>
+    <release version="0.5.0~dev.4" date="2026-12-06" type="development">
+      <description>
+        <p>Test build: choose the name and folder when saving prints and photo sheets, a question before an unsaved photo sheet is closed, and the print sizes also while cropping.</p>
+      </description>
+    </release>
+    <release version="0.5.0~dev.3" date="2026-12-05" type="development">
+      <description>
+        <p>Test build: Print and Photo Sheet in the image viewer, sheets as JPEG files for photo kiosks, the crop for printing as in Edit, and easier window edges on GNOME.</p>
+      </description>
+    </release>
+    <release version="0.5.0~dev.2" date="2026-12-05" type="development">
+      <description>
+        <p>Test build: printing is a mode of the image viewer, with a large crop, real photo lab sizes and no extra margins; the system title bar is back.</p>
+      </description>
+    </release>
+    <release version="0.5.0~dev.1" date="2026-12-05" type="development">
+      <description>
+        <p>Test build: print photos at exact sizes, several on one sheet, as a PDF or as images for a photo printing service.</p>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-04">
       <description>
         <p>The first public beta: a welcome page with four ways of working, Activity with the file operations and cloud transfers and their history, safer deleting, phones as drives, cloud photos in the image viewer, Panero as the default file manager, dragging files into Flatpak apps, columns that follow the window, and an AppImage for other distributions.</p>

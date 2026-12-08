@@ -65,10 +65,14 @@ files"):
 - **Clarity, Texture, Dehaze** (D-042, D-043 D3 = d): not wanted for now;
   kept here in case editing grows later.
 
-- **Long term (D-045 B26, P4):** formatted Markdown in Quick View
-  (UXR-10); PDF and media viewers built like the image viewer
-  (`dev/STYLE.md`); a move to Qt 6 / KDE Frameworks 6 when the target
-  distribution ships them; a Windows round.
+- **Long term:** the tool family, formatted Markdown in Quick View and the
+  Qt 6 switch are now approved and planned (D-055, D-056, `dev/PLAN.md`).
+  A Windows round is still open.
+- **From the product direction (D-055), not planned:** PH-10, a histogram
+  like Lightroom's in Photos (option); FM-12, verifying a download's
+  checksum (future). Their descriptions are in `dev/DIRECTION-2026-12.md`
+  section 6. The DOC-, MED- and TXT- options are settled in round 2
+  (D-057).
 
 ## Not planned
 
@@ -88,3 +92,11 @@ Rejected in the public beta review (D-045 B26), with the reason:
   maintenance cost; the package and AppImage tools do this.
 - Removing the Ext column or the function-key bar: proven commander
   features.
+
+Rejected in the product direction (D-055, D-056):
+
+- Tags and colour labels (FM-7): "never needed, not in the future".
+- Layers, brushes, healing, masks, panoramas, HDR, faces and maps in
+  Photos (PH-11), editing the text of PDFs, and re-encoding videos (G2):
+  these hand over to GIMP, darktable, digiKam, LibreOffice and Kdenlive.
+- A fresh start from a newer Krusader: Panero merges upstream instead.
