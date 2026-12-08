@@ -1330,3 +1330,14 @@ build) are in `dev/archive/LOG-history.md`.
   > the image viewer. Work through the checklist on your own; stop only
   > for the listed stop conditions. Finish with test build 0.6.0~dev.1
   > and an owner test page. Do not publish a release.
+
+## 2026-12-08 — Owner's calibration prints; fix proposal
+
+- Charts made white (no tints) at the owner's request (93db7e196).
+- Owner's results (chat): portrait prints measure exactly; the saved
+  10 × 15 JPEG has the right size. Landscape sheets print wrong on the HP
+  (`setUpPrinter` sends a landscape `QPageLayout`); the HP's right edge
+  cuts about 2.5 mm more than its reported minimum margin; Print's
+  "JPEG Files for a Photo Lab" shows no paper and does not say so.
+- Proposal https://claude.ai/artifact/GGAcud8N9bjrTiTGZKDMrr (db doc
+  `decisions/print-calibration`): L1, E1, J1, N2.

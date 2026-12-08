@@ -636,11 +636,17 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
       `dev/scripts/make-print-charts.py` (in `dist/calibration`), the
       unit test `calibrationChain` (5 × 6 on a 10 × 15 JPEG, then on A4:
       50 × 60 mm), lab size checked (10 × 15 = 4 × 6 in = 101.6 × 152.4).
-- [ ] Owner measures the prints on
-      https://claude.ai/artifact/5Pv5eCHepe5VB9cjNvkStX (db doc
-      `tests/print-calibration`: M1–M8). All within ±1 mm → merge
-      `feature/print-photos` into `main` (N1, no release); otherwise find
-      the cause (printer scaling or Panero) and propose fixes.
+- [x] Owner measured the prints (2026-12-08, in the chat): portrait
+      sizes exact; the 10 × 15 JPEG has the lab size. Problems: landscape
+      sheets print wrong on the HP; the HP's right edge cuts ~2.5 mm more
+      than it reports; Print's Save JPEG… shows no paper and does not say
+      what it saves on.
+- [ ] Owner answers https://claude.ai/artifact/GGAcud8N9bjrTiTGZKDMrr
+      (db doc `decisions/print-calibration`): L1 landscape (rec. (a)
+      printer always gets a portrait page, Panero turns the sheet), E1
+      edge (rec. (a) at least 5 mm on printers), J1 Print's JPEG (rec. (a)
+      say "no paper" for lab files and offer Sheets as JPEG too), N2
+      (rec. (a) test build 0.5.0~dev.5, then merge). Then build them.
 
 ## Phase 22 — Public beta preparation
 
