@@ -20,12 +20,12 @@ from PIL import Image, ImageDraw, ImageFont
 IN = 25.4
 # name, width mm, height mm (short side first), pixels per mm, tint
 CHARTS = [
-    ("9x13", 3.5 * IN, 5 * IN, 300 / IN, (255, 246, 222)),
-    ("10x15", 4 * IN, 6 * IN, 300 / IN, (226, 240, 255)),
-    ("13x18", 5 * IN, 7 * IN, 300 / IN, (232, 248, 232)),
-    ("15x20", 6 * IN, 8 * IN, 300 / IN, (248, 234, 248)),
-    ("3.5x4.5", 35, 45, 20, (255, 238, 230)),
-    ("5x6", 50, 60, 12, (220, 246, 236)),
+    ("9x13", 3.5 * IN, 5 * IN, 300 / IN, (255, 255, 255)),
+    ("10x15", 4 * IN, 6 * IN, 300 / IN, (255, 255, 255)),
+    ("13x18", 5 * IN, 7 * IN, 300 / IN, (255, 255, 255)),
+    ("15x20", 6 * IN, 8 * IN, 300 / IN, (255, 255, 255)),
+    ("3.5x4.5", 35, 45, 20, (255, 255, 255)),
+    ("5x6", 50, 60, 12, (255, 255, 255)),
 ]
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
