@@ -1573,3 +1573,27 @@ the test reports, apply the backport decisions, and close Phase 25A.
   `PaneroViewerController::reveal` and serves the viewer opened from a
   panel too. gui-print-test 85/85.
 - A pop-up's window title is its heading (screen readers; tests find it).
+- Found in the full run and fixed (1eb932a51): a typed path whose
+  completion list was still open needed two Enters (the list ate the
+  first); Enter with nothing chosen in the list now presses the pop-up's
+  button (`PaneroPathField::eventFilter`); gui-fileops-test answers the
+  Extract pop-up, gui-popups-test types a folder without "/" so the list
+  is open. Checksums: one pop-up width (760 px) for every method, the box
+  measured after layout, sideways scrolling only for longer lines (the
+  pop-up fixes its size when it opens, so a wider box was clipped).
+
+## 2026-12-08 — Test build 0.6.0~dev.2
+
+- `dist/panero_0.6.0~dev.2-1_amd64.deb` from 1eb932a51 (local tag
+  `v0.6.0-dev.2`, not pushed): 26/26 autotests in the container, lintian
+  one info (the known unused override); test-deb 118 passed, 0 failed
+  (1 skipped: no image fixtures), upgrade from 0.6.0~dev.1.
+- Window tests on the final build: panel 75, pop-ups 34 in light and 34
+  in dark, print 85, jobs 27, filemanager 21, fileops 17, crash 15,
+  quickview 43, tools 19, raise 6, dialog 4, rename 2; ctest 27/27.
+- Budget: start to window 291 ms (median of 5), idle RSS 170 MB; the
+  installed 0.5.0~dev.5 measured 322 ms, 170 MB the same way.
+- Owner page (same link as dev.1, now `tests/p25a-dev2`):
+  https://claude.ai/artifact/VTXbk9oNWpUTnr7pXpKmzs — 26 checks (D1–D12
+  pop-ups, P1–P2 Print, the dev.1 checks C, Q, O, V), the backport
+  decisions B1–B5 and N1 (next step). Pictures from gui-popups-test.
