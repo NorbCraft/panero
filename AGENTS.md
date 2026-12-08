@@ -21,12 +21,12 @@ If you are an agent (or a human) picking this work up, read in this order:
 7. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
 
 Current work: the first public beta 0.4.0 (Phase 22, D-045, D-050) is
-released from `main` (tag `v0.4.0`). Print Photos (Phase 23) waits for the
-owner's print measurements before its merge. The product direction is
-decided (Phase 24, D-055–D-057): a file manager with a family of tools
-(Photos, PDF, Player, later Text). The master plan, phases 25–31 with a
-"How to work" handoff, is in `dev/PLAN.md`; the specification is
-`dev/TOOLS-SPEC.md`. Next: Phase 25A. Writing and design rules: `dev/STYLE.md`.
+released from `main` (tag `v0.4.0`); Print Photos (Phase 23) is merged
+into `main`. The product direction is decided (Phase 24, D-055–D-057): a
+file manager with a family of tools (Photos, PDF, Player, later Text). The
+master plan, phases 25–31 with a "How to work" handoff, is in
+`dev/PLAN.md`; the specification is `dev/TOOLS-SPEC.md`. Now: Phase 25A on
+`feature/p25a-base`, test build 0.6.0~dev.2 with the owner; next 25B. Writing and design rules: `dev/STYLE.md`.
 Later work: `dev/IMPROVEMENTS.md`.
 Machine baseline and GitHub access:
 `dev/ENVIRONMENT.md`. Historical material (the original brief, completed

@@ -20,12 +20,13 @@ development build) is in `dev/archive/PLAN-history.md`.
   2026-12-08, so it is the one app with everything: Print Photos and the
   Phase 25A work. Work continues only here; `feature/print-photos` is
   done.
-- **Phase 25A:** the FM-11 answers are in (D-059); converting the
-  dialogs and the Print "Open" fix go into test build `0.6.0~dev.2`.
-  Test build `0.6.0~dev.1` (local tag `v0.6.0-dev.1`) was not tested; its
-  page https://claude.ai/artifact/VTXbk9oNWpUTnr7pXpKmzs becomes the
-  0.6.0~dev.2 page (also the five backport decisions of
-  `dev/BACKPORTS.md`).
+- **Phase 25A:** all work items are done. Test build `0.6.0~dev.2`
+  (local tag `v0.6.0-dev.2`, 2026-12-08) has everything: the D-059
+  pop-ups, the Print "Show in Panero" fix and the dev.1 work (dev.1 was
+  not tested). It is with the owner on
+  https://claude.ai/artifact/VTXbk9oNWpUTnr7pXpKmzs (`tests/p25a-dev2`),
+  together with the five backport decisions of `dev/BACKPORTS.md` and
+  the next step (N1). Then: the fixes, and 25A is done.
 - **Also waiting:** the owner's beta feedback and the phone check below,
   then Stage E (other distributions) and 0.4.x fixes. Discussions and
   private vulnerability reporting are on.
@@ -40,11 +41,10 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **Phase 23, Print Photos:** the owner's print measurements, then the
-   merge into `main`.
-2. **The master plan below:** Phase 25A (it can start now), then 25B
-   after Phase 23 merges, then phases 26–31. The Qt 6 phase comes when it
-   is triggered.
+1. **Phase 25A:** the owner's test of `0.6.0~dev.2` and decisions, then
+   the fixes (page above).
+2. **The master plan below:** Phase 25B (Print Photos is merged), then
+   phases 26–31. The Qt 6 phase comes when it is triggered.
 3. Alongside: the beta feedback, Stage E (other distributions), and
    0.4.x fixes when needed.
 4. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
@@ -149,7 +149,7 @@ new is visible. The viewer is not refactored here.
       2026-12-07: Phase 1b had covered all but four; three taken (rows
       21a–c), the rest skipped with reasons in `dev/BACKPORTS.md`. Five
       behaviour changes still wait for the owner there ("Owner
-      decision"); they go on the 0.6.0~dev.1 test page.
+      decision"); they are on the 0.6.0~dev.2 test page.
 - [x] Crash safety (§6, D-057 C1):
   - [x] the operations journal for copy, move, pack, unpack and delete
         (`app/JobMan/paneroopjournal.*`, `paneroopjournaltest`);
@@ -195,20 +195,29 @@ new is visible. The viewer is not refactored here.
         branch `mockup/fm11` (never merge), and the design page
         https://claude.ai/artifact/NwGb3cuybiM8uivNsXJhUr (questions
         P1–P8, answers in its database doc `decisions/fm11-popups`).
-  - [ ] convert the dialogs as decided in D-059 (owner's answers
-        2026-12-08), each with screenshots in light and dark:
-    - [ ] P8: the wrong titles and texts of the big tool windows;
-    - [ ] the pop-up parts (fields, chips, segments, form rows, More
-          options) in `PaneroPopups`;
-    - [ ] P1: New Folder, New Text File, New Symlink/Hardlink, Redirect
-          Link, a new folder for pins, an archive's password;
-    - [ ] P3/P4 and P7: File exists (Enter = Keep Both) and KIO's
-          read/write questions, through Panero's `AskUserActionInterface`;
-    - [ ] P2: one Copy/Move pop-up for both modes (path, chips, Later);
-    - [ ] P5: Compress, Extract, Split, Combine, Checksums, Folder
-          Sizes, Mark Group, Connect to Server;
-    - [ ] P6: Properties and Change Attributes (All Properties… opens
-          KDE's dialog).
+  - [x] convert the dialogs as decided in D-059 (owner's answers
+        2026-12-08), each with screenshots in light and dark. Done
+        2026-12-08; `dev/scripts/gui-popups-test.sh` (34 checks, light
+        and dark, pictures in `build/popups-shots`) opens every one:
+    - [x] P8: the wrong titles and texts of the big tool windows;
+    - [x] the pop-up parts (fields, chips, segments, form rows, More
+          options) in `PaneroPopups` (`paneropopupparts.*`);
+    - [x] P1: New Folder, New Text File, New Symlink/Hardlink, Redirect
+          Link, a new folder for pins, an archive's password (no longer
+          saved in KWallet; "Remember until Panero closes");
+    - [x] P3/P4 and P7: File exists (Enter = Keep Both, "a (1).txt") and
+          KIO's read/write questions, through `PaneroAskUser`
+          (`app/JobMan/paneroaskuser.*`); Split and Combine ask the same
+          way (`askExists`); archive, viewer and mount jobs now use the
+          default delegate so their questions are Panero's too;
+    - [x] P2: one Copy/Move pop-up for both modes (`PaneroCopyPopup`:
+          path with completion, chips, Later/F2); Extract and Combine use
+          its folder question;
+    - [x] P5: Compress, Extract, Split, Combine, Checksums, Folder
+          Sizes, Mark by Pattern, Connect to Server;
+    - [x] P6: Properties (one item; All Properties… and several items
+          open KDE's dialog). Krusader had no separate Change Attributes
+          dialog.
 - [x] Tools as plugins and the tool service (`dev/ARCHITECTURE.md`
       section 7):
   - loading on first use, tested with a small dev-only test plugin;
@@ -230,9 +239,11 @@ new is visible. The viewer is not refactored here.
   `dev/scripts/budget.sh` (start to window 281 ms against 274 ms for
   0.5.0~dev.4, +2.6 %; idle RSS 172 MB against 171 MB; no plugin loaded
   at start).
-- [ ] Phase 23 is merged (2026-12-08, merged into this branch the same
-      day): the Print "Open" fix (Known problems): saved JPEG files open
-      in Panero, not in the system's file manager.
+- [x] Phase 23 is merged (2026-12-08, merged into this branch the same
+      day): the Print "Open" fix (Known problems). Done 2026-12-08: the
+      notice offers "Show in Panero" (the folder in a panel, the saved
+      files selected; `PaneroViewerController::reveal`), a PDF also
+      "Open"; `gui-print-test.sh` 85/85.
 
 Acceptance:
 - the crash and cancel tests pass;
@@ -245,9 +256,10 @@ Acceptance:
   (measured);
 - Markdown renders.
 
-Test build `0.6.0~dev.1`: built and tagged locally 2026-12-07, with
-the owner (page above). Remaining: the dialogs after the FM-11 answers,
-the backport decisions, the owner's test findings.
+Test builds: `0.6.0~dev.1` (2026-12-07, not tested) and `0.6.0~dev.2`
+(2026-12-08, tag `v0.6.0-dev.2`, local), with the owner (page above).
+Remaining: the owner's findings, the backport decisions (B1–B5) and the
+next step (N1).
 
 ### Phase 25B — Tool kit and the polished Photos (Phase 23 is merged; after 25A)
 
@@ -948,11 +960,8 @@ Elsewhere:
     finished.~~ Fixed in 25A (973408189).
   - ~~Cancelling the creation of a ZIP archive leaves the partial archive
     behind.~~ Fixed in 25A (a37d4e59c).
-  - "Open" in the notice after saving in Prepare for Print opens the
-    system's file manager (`QDesktopServices::openUrl` in
-    `PaneroPrintMode::showResult`); it must open in Panero.
-
-  The third is fixed before Phase 23 merges.
+  - ~~"Open" in the notice after saving in Prepare for Print opens the
+    system's file manager.~~ Fixed in 25A: "Show in Panero".
 - Upstream Krusader fixed about 40 bugs after 2.9.0 that Panero still
   has: crashes in bookmarks, archives that do not open, ISO images, sort
   order, tabs (list: `git log v2.9.0..upstream/master`; DIRECTION section

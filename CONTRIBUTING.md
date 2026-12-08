@@ -57,6 +57,8 @@ Window tests drive the stage install with `xdotool` under Xvfb and
 | image viewer and editor | `gui-imageviewer-test.sh`, `gui-imageviewer-panel-test.sh`, `gui-imageviewer-open-with-test.sh`, `gui-imageviewer-editor-test.sh` |
 | cloud drives (no real accounts) | `gui-cloud-test.sh`, `gui-cloud-freeze-test.sh`, `gui-cloud-restart-test.sh` |
 | settings, dialogs, look | `gui-settings-test.sh`, `gui-dialog-test.sh`, `gui-look-test.sh`, `gui-help-test.sh` |
+| Panero's pop-ups (questions and forms) | `gui-popups-test.sh [light\|dark]` (every pop-up of D-059 opens and answers; pictures in `build/popups-shots`) |
+| Print and Photo Sheet | `gui-print-test.sh` |
 | tools, crash safety | `gui-tools-test.sh` (needs the test tool, below), `gui-crash-test.sh` |
 | desktop integration | `gui-filemanager-test.sh`, `gui-raise-test.sh` (GNOME Shell as the window manager; skips without it), `gui-dnd-flatpak-test.sh [app-id]` (drops into a Flatpak app, default the Flatpak Firefox; skips without it) |
 

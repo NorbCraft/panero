@@ -4,6 +4,24 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.6.0-dev.2
+
+- **Every question is a Panero pop-up now:** New Folder, Copy and Move,
+  "already there", Compress, Extract, Split, Combine, Checksums, Folder
+  Sizes, Mark by Pattern, Connect to Server and Properties. Problems show
+  at once under the field; the button says what it will do.
+- **Copy and Move (F5, F6)** ask with one small pop-up in both modes: the
+  folder with completion, recent and pinned folders as chips, and Later
+  (F2) to queue it.
+- **A file that is already there:** Panero shows both and Enter keeps
+  both ("notes (1).txt"); Replace and Skip are one click away. Folders of
+  the same name are merged.
+- **Properties (Alt+Enter)** of one item: rename it, the program that
+  opens it, what others may do, Run as a program.
+- **Print Photos is in this build** (from 0.5.0): after saving JPEG files
+  or a PDF, **Show in Panero** opens their folder in a panel with the
+  files marked.
+
 ## 0.6.0-dev.1
 
 - **Interrupted copies are not forgotten:** if Panero or the computer

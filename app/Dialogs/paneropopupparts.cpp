@@ -8,13 +8,17 @@
 
 #include "paneropopup.h"
 
+#include <QAbstractItemView>
 #include <QButtonGroup>
 #include <QCompleter>
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileSystemModel>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QItemSelectionModel>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -230,6 +234,7 @@ PaneroPathField::PaneroPathField(QWidget *parent)
     auto *completer = new QCompleter(model, this);
     completer->setCompletionMode(QCompleter::PopupCompletion);
     m_edit->setCompleter(completer);
+    completer->popup()->installEventFilter(this); // installed after QCompleter's own filter, so it runs first
     row->addWidget(m_edit, 1);
     m_browse->setIcon(QIcon::fromTheme(QStringLiteral("folder-open")));
     m_browse->setToolTip(i18n("Choose a folder"));
@@ -243,6 +248,25 @@ PaneroPathField::PaneroPathField(QWidget *parent)
         if (!chosen.isEmpty())
             setText(display(QUrl::fromLocalFile(chosen)));
     });
+}
+
+bool PaneroPathField::eventFilter(QObject *watched, QEvent *event)
+{
+    // Enter while the completion list is open but nothing in it is chosen: the list
+    // closes and Enter goes on to the pop-up's button, so a typed path needs one Enter.
+    // With a folder chosen in the list, Enter takes it (to go on typing below it).
+    QAbstractItemView *list = m_edit->completer() ? m_edit->completer()->popup() : nullptr;
+    if (watched == list && event->type() == QEvent::KeyPress) {
+        auto *key = static_cast<QKeyEvent *>(event);
+        if ((key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter) && !(key->modifiers() & ~Qt::KeypadModifier)
+            && list->selectionModel()->selectedIndexes().isEmpty()) {
+            list->hide();
+            QKeyEvent again(QEvent::KeyPress, key->key(), key->modifiers(), key->text());
+            QCoreApplication::sendEvent(m_edit, &again);
+            return true;
+        }
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 QString PaneroPathField::text() const

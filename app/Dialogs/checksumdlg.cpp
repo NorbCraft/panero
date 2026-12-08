@@ -29,11 +29,13 @@
 #include <QFutureWatcher>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLayout>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSharedPointer>
+#include <QTextDocument>
 #include <QTextStream>
 #include <QtConcurrent/QtConcurrentRun> // krazy:exclude=includes
 
@@ -115,10 +117,23 @@ QPlainTextEdit *resultView(QWidget *parent)
 void showLines(QPlainTextEdit *view, const QStringList &lines)
 {
     view->setPlainText(lines.join(QLatin1Char('\n')));
-    const int shown = qBound(1, int(lines.size()), 7);
-    view->setFixedHeight(view->fontMetrics().lineSpacing() * shown + 2 * view->frameWidth() + 8
-                         + view->horizontalScrollBar()->sizeHint().height());
     view->setVisible(!lines.isEmpty());
+    if (lines.isEmpty())
+        return;
+    // the box takes its width in the pop-up first (the pop-up's width does not change),
+    // then scrolls sideways only when a line is wider; up to 7 lines show without a scroll bar
+    view->setVerticalScrollBarPolicy(lines.size() > 7 ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+    if (QLayout *layout = view->window()->layout())
+        layout->activate();
+    int widest = 0;
+    for (const QString &line : lines)
+        widest = qMax(widest, view->fontMetrics().horizontalAdvance(line));
+    const int margin = 2 * int(view->document()->documentMargin()) + 2;
+    const bool sideways = widest + margin > view->viewport()->width();
+    view->setHorizontalScrollBarPolicy(sideways ? Qt::ScrollBarAlwaysOn : Qt::ScrollBarAlwaysOff);
+    const int shown = qBound(1, int(lines.size()), 7);
+    view->setFixedHeight(view->fontMetrics().lineSpacing() * shown + 2 * view->frameWidth() + margin
+                         + (sideways ? view->horizontalScrollBar()->sizeHint().height() : 0));
 }
 
 /// a name in @p dir that is not taken ("a.sha256", else "a (1).sha256")
@@ -209,7 +224,7 @@ void Checksum::create(const QString &path, const QStringList &fileNames)
     PaneroPopup popup(krMainWindow, PaneroPopup::Information, heading);
     popup.setObjectName(QStringLiteral("paneroChecksums"));
     popup.setBadgeIcon(QIcon::fromTheme(QStringLiteral("document-edit-sign")));
-    popup.setMinimumWidth(580);
+    popup.setMinimumWidth(760); // one width for every method: a SHA-256 line fits
     popup.setMaximumWidth(760);
     auto *method = new PaneroSegments(labels, current, &popup);
     popup.addContent(PaneroPopupParts::form(&popup, {{i18n("Method"), method}}));

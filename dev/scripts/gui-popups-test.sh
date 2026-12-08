@@ -8,7 +8,7 @@
 # - a file that is already there: Panero's pop-up; Enter is Keep Both ("a (1).txt"),
 #   Replace replaces; a folder onto a folder is merged without asking;
 # - a file that cannot be read: the warning pop-up; Enter skips it;
-# - a folder typed into the Copy pop-up (with its completion list open) is used;
+# - a folder typed into the Copy pop-up is used with one Enter, its completion list open;
 # - Esc on the Copy pop-up copies nothing;
 # - Extract asks with the folder pop-up and makes a new folder; Folder sizes, Split (and
 #   its question about parts that are there), Connect, Compress, Checksums; Mark by pattern.
@@ -108,10 +108,10 @@ key Return; sleep 1.5
 tw_check "Enter skips it" has 'ui: ask skip answer=2'
 tw_check "Panero keeps running" tw_alive "$TW_PID"
 
-# ---- a typed folder (the completion list is open while typing)
+# ---- a typed folder: its completion list is still open, and one Enter copies
 cursorTo b.txt
 key F5; popup 'Copy “b.txt”' 2
-key ctrl+a; xdotool type --delay 40 "$R/sub/"; sleep 1
+key ctrl+a; xdotool type --delay 40 "$R/sub"; sleep 1
 tw_shot "$THEME-05-copy-typed" "$(xdotool getactivewindow 2>/dev/null || echo root)"
 key Return; sleep 2
 tw_check "a typed folder: copied there" cmp -s "$L/b.txt" "$R/sub/b.txt"

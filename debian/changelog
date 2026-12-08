@@ -1,3 +1,16 @@
+panero (0.6.0~dev.2-1) noble; urgency=medium
+
+  * Test build (Phase 25A, D-059): the remaining dialogs are Panero's
+    pop-ups: New Folder, New Text File, links, an archive's password; one
+    Copy/Move pop-up with recent and pinned folders and Later; "already
+    there" with both files and Keep Both as Enter, cannot-read questions;
+    Compress, Extract, Split, Combine, Checksums, Folder Sizes, Mark by
+    Pattern, Connect to Server; Properties of one item. Includes Print
+    Photos (0.5.0~dev.5); after saving, Show in Panero opens the folder
+    in a panel instead of the system's file manager.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 08 Dec 2026 21:00:00 +0100
+
 panero (0.6.0~dev.1-1) noble; urgency=medium
 
   * Test build (Phase 25A): an operations journal; an interrupted copy,

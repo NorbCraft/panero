@@ -1521,3 +1521,55 @@ the test reports, apply the backport decisions, and close Phase 25A.
 - Owner's test (db doc `tests/print-dev5`): L1, L2, E1, J1 work. Phase 23
   (Print Photos) merged into `main` without a release (N1, N2). The
   Phase 25A branch `feature/p25a-base` still has to take `main`.
+
+## 2026-12-08 — Main merged into 25A; D-059 converted (FM-11)
+
+- `main` (Print Photos, 0.5.0~dev.5) merged into `feature/p25a-base`
+  (7d1d00854): only version and record files conflicted. The branch is
+  now the one app with everything.
+- The owner confirmed the FM-11 answers (D-059, 9e7d803a3): P1–P8 (a),
+  P4 (b): Enter = Keep Both. All converted (gui-popups-test 34 checks,
+  light and dark):
+  - P8 titles and texts (147581684); the pop-up parts
+    `paneropopupparts.*` (fields, chips, segments, form, More options,
+    `PaneroFieldPopup`);
+  - P1 one-field questions (d199326d6);
+  - P2, P3/P4, P7 (81bfe5ca8, 839eb8eeb): `PaneroCopyPopup` replaces
+    `PaneroDestinationDialog` and KUrlRequesterDlgForCopy;
+    `PaneroAskUser` answers KIO's file-exists and cannot-read questions
+    for every job (installed as the default job UI delegate factory);
+  - P5 (774291554, 2dacd5825): Extract and Combine (folder question),
+    Split, Folder Sizes, Mark by Pattern, Connect to Server, Compress,
+    Checksums; PackGUI, SplitterGUI, KrCalcSpaceDialog, newFTPGUI and the
+    checksum wizards are gone;
+  - P6 (44950ce21): Properties of one item.
+- Deviations from the design page, on purpose:
+  - "Same for the others already there" has no number: KIO asks one file
+    at a time and does not say how many are left;
+  - Keep Both names "a (1).txt" (KDE's rule), not "a (2).txt";
+  - Keep Both is the filled button (it is Enter); Replace is next to it;
+  - the cannot-read question also has Stop;
+  - the archive password is no longer written to KWallet ("Remember
+    until Panero closes"); an existing KWallet entry is still read;
+  - Connect to Server has no password field: the sign-in asks, so no
+    password is remembered (D-016 R3);
+  - Folder Sizes can go on "In the Background" (the Size column fills);
+  - Compress shows an archive that is there in the pop-up (verb Replace
+    or Add to It) instead of a second question;
+  - Split's question about parts that are there has no Keep Both (parts
+    keep their names); Enter = Stop.
+- Found and fixed on the way:
+  - an open Activity flyout (a Qt::Popup) took every key, so a question
+    shown under it was deaf: a pop-up closes open popups first;
+  - a path field's completion list (QCompleter, no parent) counted as
+    "not the pop-up's", so typing stopped after the first "/";
+  - Unpack, Pack, Test, the archive job's copy, the viewer's save and the
+    mount jobs set a plain `KIO::JobUiDelegate`, bypassing Panero's
+    questions; they use `KIO::createDefaultJobUiDelegate()` now;
+  - one-panel F5 no longer suggests a pinned folder it guessed: only a
+    folder used before.
+- Print "Open" fix: the notice says "Show in Panero" (folder in a panel,
+  files selected); `revealViewedPhoto` moved to
+  `PaneroViewerController::reveal` and serves the viewer opened from a
+  panel too. gui-print-test 85/85.
+- A pop-up's window title is its heading (screen readers; tests find it).

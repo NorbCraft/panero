@@ -96,6 +96,9 @@ public:
 Q_SIGNALS:
     void textChanged(const QString &text);
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
     QLineEdit *m_edit;
     QToolButton *m_browse;

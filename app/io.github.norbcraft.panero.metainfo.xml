@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.0~dev.2" date="2026-12-08" type="development">
+      <description>
+        <p>Test build: every question is a Panero pop-up (New Folder, Copy and Move with recent folders, "already there" with Keep Both, Compress, Extract, Split, Checksums, Folder Sizes, Connect to Server, Properties), and Print Photos shows saved files in Panero.</p>
+      </description>
+    </release>
     <release version="0.6.0~dev.1" date="2026-12-07" type="development">
       <description>
         <p>Test build: interrupted copies are offered for continuing at the next start, cancelled packing removes the unfinished archive, questions in Panero's design, and Markdown formatted in Quick View.</p>

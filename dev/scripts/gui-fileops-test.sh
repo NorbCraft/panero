@@ -94,7 +94,7 @@ if [ -n "$ARCH" ]; then
   # 8. unpack it into the left panel... switch to the right panel, select the archive
   k Tab; k End   # the archive sorts last in the right panel
   mkdir -p "$OPS/L/unpacked"
-  dlg alt+shift+u; k ctrl+a; xdotool type --delay 30 "$OPS/L/unpacked"; sleep 0.8; k alt+o; sleep 3; main   # Alt+O: OK (Return could pick a completion)
+  dlg alt+shift+u; k ctrl+a; xdotool type --delay 30 "$OPS/L/unpacked"; sleep 0.8; k Return; sleep 3; main   # Extract pop-up (D-059): Return extracts
   check "unpack extracted the file" cmp -s "$OPS/L/unpacked/a file ü.txt" "$OPS/L/a file ü.txt"
 fi
 

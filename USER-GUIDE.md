@@ -77,17 +77,41 @@ are in Settings › Advanced › Panel › Selection Mode.
 
 ## Copying, moving and deleting
 
-- **F5** copies and **F6** moves to the other panel (to a chosen folder with
-  one panel). Operations run in the background; the **Activity** flyout opens
-  under its toolbar button and closes by itself shortly after a short one.
+- **F5** copies and **F6** moves. A small pop-up asks for the folder: the
+  other panel's (with one panel, the folder used last), typed with
+  completion or chosen with the folder button; the folders used before and
+  the pinned ones are chips under it. **Enter** goes, **Later** (**F2**)
+  queues it after the operations already running. One file can get a new
+  name: type a path that is not a folder ("~/Backup/notes old.txt").
+  Operations run in the background; the **Activity** flyout opens under its
+  toolbar button and closes by itself shortly after a short one.
 - **F8** moves to the Trash without asking: **Ctrl+Z** undoes it, as it undoes
   the last copy, move, rename or new folder.
 - **Shift+Del** deletes permanently after one question that names the items
   and says "This cannot be undone". If folders among them are not empty, a
   second question offers **Skip These Folders**, **Delete All** and Cancel.
   On a cloud drive, deleting always asks and names the drive.
-- When a file of the same name exists, Panero asks whether to replace, skip
-  or rename it.
+- When a file of the same name is already there, Panero shows both (size,
+  date, which is newer or larger) and asks: **Keep Both** (Enter: the new
+  one is saved as "notes (1).txt"), **Replace** or **Skip**; "Same for the
+  others already there" answers the rest at once. A folder onto a folder of
+  the same name is merged without asking (its files are asked about one by
+  one). A file that cannot be read offers **Skip**, **Skip All**, **Retry**
+  and **Stop**.
+- The other questions are the same kind of pop-up: **New Folder** (F7),
+  **New Text File** (Shift+F4) and new links say a problem with the name at
+  once; **Compress** asks for the name, kind and folder (password,
+  compression and parts under **More options**) and says when the archive
+  is already there; **Extract** and **Combine** ask for the folder (a new
+  one is made); **Split** offers part sizes and says how many parts it
+  makes; **Checksums** calculates at once, **Save** writes it next to the
+  files, and **Verify Checksum** on a checksum file says which files
+  differ; **Calculate Folder Sizes** counts in a pop-up that can go on in
+  the background; **Mark by Pattern** (Ctrl++) says how many items match.
+- **Properties** (Alt+Enter) of one item: rename it, see its kind, size,
+  place and dates, change the program that opens files of its kind, what
+  others may do with it, and **Run as a program**. **All Properties…**
+  opens the full dialog (owner, group, special permissions).
 
 ## Activity
 
@@ -120,7 +144,9 @@ the active panel; drag the handles between its parts to give one more room.
 - **Cloud**: your cloud drives and servers. **+** adds a cloud drive (Google
   Drive, OneDrive, Dropbox, pCloud, Box, Nextcloud/WebDAV, import from rclone)
   or **Connect to Server…** (WebDAV, SFTP, Windows shares/SMB, FTP; the system
-  asks for passwords and Panero does not store them).
+  asks for passwords and Panero does not store them). **Connect to
+  Server…** in the panel menu (Ctrl+N) opens a server for this panel: the
+  kind, the address or a whole URL, and the servers used before as chips.
 - **Devices**: connected phones (see *Phones*).
 - **Folders**: a tree that follows the active panel. The options button
   chooses where it starts (Home or the whole file system) and whether hidden
@@ -285,7 +311,9 @@ changed.
   one used last, or **Other folder…**. Several files get numbers after
   the name ("Photo sheet 1.jpg", "Photo sheet 2.jpg"). A file of the same
   name is replaced only after asking; on a phone or cloud drive it stays,
-  and the new file gets "(2)" in its name.
+  and the new file gets "(2)" in its name. After saving, **Show in
+  Panero** opens the folder in a panel with the saved files marked (a PDF
+  also has **Open**).
 - **Close** (or **Esc**) leaves; your photos and crops stay until the
   viewer closes. Closing the viewer with an unsaved photo sheet (or a
   changed print) asks first: **Save…**, **Close Without Saving** or
