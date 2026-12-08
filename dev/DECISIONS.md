@@ -68,6 +68,7 @@ when a new decision supersedes an older one.
 | D-056 | The base: merge upstream Krusader (no fresh start); switch to Qt 6/KF6 when Zorin has KF6 (expected Zorin 19, 2027) or a trigger fires, port-ready rules until then; take upstream's bug fixes now | active |
 | D-057 | The tools in detail (round 2): viewer polish K-1–K-7 with a design build first, PDF continuous with a page column, PDF printed as PDF, notes with forms, text selection, floating player controls, key-frame trim, audio in Player, imports to Pictures/YYYY-MM, star ratings, F3 opens the tools, content search via the desktop index with fallback, portal dialog with fallback, pop-ups in the foundation, operations journal, first-start assistant; phases 25–31 | active |
 | D-058 | Calibration fixes: printers always get an upright page (Panero turns landscape sheets), at least 6 mm free at the right and bottom on printers, Print offers Sheets as JPEG and says lab files have no paper; test build 0.5.0~dev.5, then merge | active |
+| D-059 | FM-11 pop-ups: one-field questions, F5/F6 (both modes), File exists (Enter = Keep Both), KIO's read/write questions, the forms and Properties become Panero pop-ups; big tool windows wait for their phases, only their titles and texts are fixed | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1780,3 +1781,45 @@ https://claude.ai/artifact/GGAcud8N9bjrTiTGZKDMrr (db doc
 - **N2 = a:** test build 0.5.0~dev.5; the owner prints one landscape
   sheet and a photo near the right and bottom edges; if right,
   `feature/print-photos` is merged into `main` (no release).
+
+## D-059 — Panero's pop-ups for the remaining dialogs (FM-11) (2026-12-08, owner)
+
+Design page https://claude.ai/artifact/NwGb3cuybiM8uivNsXJhUr (db doc
+`decisions/fm11-popups`), built from real `PaneroPopup` prototypes
+(branch `mockup/fm11`, never merged). The owner confirmed the answers in
+the chat on 2026-12-08:
+
+- **P1 = a:** questions with one field become Panero pop-ups: New
+  Folder, New Text File, New Symlink and Hardlink, Redirect Link, a new
+  folder for pins, an archive's password. The heading says where;
+  problems with the name show under the field at once; the verb button
+  is greyed until it can work.
+- **P2 = a:** Copy and Move (F5, F6) ask with one pop-up in both modes:
+  the path (with a folder button), recent and pinned folders as chips,
+  and Later (today's queue, F2). It replaces Krusader's
+  `KUrlRequesterDlgForCopy` and the one-panel `PaneroDestinationDialog`.
+- **P3 = a, P4 = b:** "File already exists" is Panero's pop-up: both
+  files with size and date (which is newer or larger), Replace, Keep Both
+  ("notes (2).txt"), Skip, "Same for the other N". **Enter is Keep
+  Both** (files are safe first; Replace is one click). Folders that clash
+  are merged, as today.
+- **P5 = a:** the forms Compress, Extract, Split, Combine, Checksums,
+  Folder Sizes, Mark Group and Connect to Server become pop-ups with a
+  few fields; rarely used options sit under "More options". The checksum
+  wizard becomes one pop-up with the result; Mark Group a pattern field
+  with recent patterns as chips; Folder Sizes shows its result as a
+  message.
+- **P6 = a:** Properties and Change Attributes become Panero's
+  Properties pop-up (rename, type, size, where, dates, Opens with,
+  "Others can: not open it / view it / change it", Run as a program);
+  "All Properties…" opens KDE's dialog for owner, group, special
+  permissions and checksums.
+- **P7 = a:** KIO's other questions during a copy (cannot read, cannot
+  write) become a warning pop-up with the same answers: Skip, Skip All,
+  Retry, Cancel.
+- **P8 = a:** Search, Synchronize Folders, Locate, Manage User Actions,
+  Mount Manager, Frequent Folders and the packing progress window stay
+  until their phases (Search FM-2 and Disk Usage FM-6 in Phase 30;
+  packing moves into the Activity there). Only their wrong titles and
+  texts are fixed now ("Panero::…", "ActionMan - …", "MountMan - …",
+  "Konfigurator").

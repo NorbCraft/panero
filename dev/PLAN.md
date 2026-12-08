@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-07)
+## Where things stand (2026-12-08)
 
 - **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
   https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
@@ -14,28 +14,24 @@ development build) is in `dev/archive/PLAN-history.md`.
   pages were removed on 2026-12-05 at the owner's request, their tags stay.
 - **Approved, local:** 0.2.0 (tag `v0.2.0`, branch `release/0.2.0`), a tag
   only; its changes are in 0.3.0.
-- **Active branch:** `main` (0.4.0 merged from `feature/public-beta`).
-- **Active work:** Phase 23, Print Photos (D-051, `dev/PRINT-PLAN.md`), on
-  branch `feature/print-photos`. Redesigned after the owner's answers
-  (D-052, D-053): Print… and Photo Sheet… in the image viewer, Edit's
-  crop for printing, sheets as JPEG files for kiosks and the GNOME window
-  fix; `0.5.0~dev.4` passed the owner's test; the owner measures the prints
-  (calibration page) before the merge into `main` (no release). Also waiting: the owner's beta feedback and the
-  phone check below, then Stage E (other distributions) and 0.4.x fixes.
-  Discussions and private vulnerability reporting are on.
-- **Planning (Phase 24):** round 1 is answered (D-055: a family of Panero
-  tools, a shared tool kit, plugins, Poppler + qpdf + libmpv). The base
-  is decided in D-056: merge upstream Krusader, switch to Qt 6 when Zorin
-  has KF6, and take upstream's fixes now. Round 2 is decided in D-057.
-  The planning is complete: the master plan (phases 25–31) is below,
-  with the specification in `dev/TOOLS-SPEC.md`.
-- **Phase 25A** (branch `feature/p25a-base`): everything is done except
-  converting the remaining dialogs, which waits for the owner's answers
-  on the FM-11 design page (https://claude.ai/artifact/NwGb3cuybiM8uivNsXJhUr).
-  Test build `0.6.0~dev.1` (local tag `v0.6.0-dev.1`) is with the owner:
-  https://claude.ai/artifact/VTXbk9oNWpUTnr7pXpKmzs (db doc
-  `tests/p25a-dev1`; also the five backport decisions of
+- **`main`:** 0.4.0 plus Print Photos (Phase 23, D-051–D-054, D-058),
+  merged 2026-12-08 after the owner's test of 0.5.0~dev.5 (no release).
+- **Active branch:** `feature/p25a-base` (Phase 25A). It took `main` on
+  2026-12-08, so it is the one app with everything: Print Photos and the
+  Phase 25A work. Work continues only here; `feature/print-photos` is
+  done.
+- **Phase 25A:** the FM-11 answers are in (D-059); converting the
+  dialogs and the Print "Open" fix go into test build `0.6.0~dev.2`.
+  Test build `0.6.0~dev.1` (local tag `v0.6.0-dev.1`) was not tested; its
+  page https://claude.ai/artifact/VTXbk9oNWpUTnr7pXpKmzs becomes the
+  0.6.0~dev.2 page (also the five backport decisions of
   `dev/BACKPORTS.md`).
+- **Also waiting:** the owner's beta feedback and the phone check below,
+  then Stage E (other distributions) and 0.4.x fixes. Discussions and
+  private vulnerability reporting are on.
+- **Planning (Phase 24):** complete (D-055–D-057): the master plan
+  (phases 25–31) is below, with the specification in
+  `dev/TOOLS-SPEC.md`.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -199,7 +195,20 @@ new is visible. The viewer is not refactored here.
         branch `mockup/fm11` (never merge), and the design page
         https://claude.ai/artifact/NwGb3cuybiM8uivNsXJhUr (questions
         P1–P8, answers in its database doc `decisions/fm11-popups`).
-  - [ ] convert the dialogs after the owner's answers (not before).
+  - [ ] convert the dialogs as decided in D-059 (owner's answers
+        2026-12-08), each with screenshots in light and dark:
+    - [ ] P8: the wrong titles and texts of the big tool windows;
+    - [ ] the pop-up parts (fields, chips, segments, form rows, More
+          options) in `PaneroPopups`;
+    - [ ] P1: New Folder, New Text File, New Symlink/Hardlink, Redirect
+          Link, a new folder for pins, an archive's password;
+    - [ ] P3/P4 and P7: File exists (Enter = Keep Both) and KIO's
+          read/write questions, through Panero's `AskUserActionInterface`;
+    - [ ] P2: one Copy/Move pop-up for both modes (path, chips, Later);
+    - [ ] P5: Compress, Extract, Split, Combine, Checksums, Folder
+          Sizes, Mark Group, Connect to Server;
+    - [ ] P6: Properties and Change Attributes (All Properties… opens
+          KDE's dialog).
 - [x] Tools as plugins and the tool service (`dev/ARCHITECTURE.md`
       section 7):
   - loading on first use, tested with a small dev-only test plugin;
@@ -221,8 +230,9 @@ new is visible. The viewer is not refactored here.
   `dev/scripts/budget.sh` (start to window 281 ms against 274 ms for
   0.5.0~dev.4, +2.6 %; idle RSS 172 MB against 171 MB; no plugin loaded
   at start).
-- [ ] If Phase 23 is already merged: the Print "Open" fix (Known
-      problems).
+- [ ] Phase 23 is merged (2026-12-08, merged into this branch the same
+      day): the Print "Open" fix (Known problems): saved JPEG files open
+      in Panero, not in the system's file manager.
 
 Acceptance:
 - the crash and cancel tests pass;
@@ -239,7 +249,7 @@ Test build `0.6.0~dev.1`: built and tagged locally 2026-12-07, with
 the owner (page above). Remaining: the dialogs after the FM-11 answers,
 the backport decisions, the owner's test findings.
 
-### Phase 25B — Tool kit and the polished Photos (after Phase 23 is merged)
+### Phase 25B — Tool kit and the polished Photos (Phase 23 is merged; after 25A)
 
 - [ ] Extract the kit (§1.2) and move Photos onto it without changing
       its behaviour (all viewer window tests green before and after).
@@ -604,7 +614,7 @@ brief, 2026-12-06). Research, proposals and questions:
       handoff ("How to work") and the starting prompt (in `dev/LOG.md`,
       2026-12-07). Phase 24 is done.
 
-## Phase 23 — Print Photos (D-051)
+## Phase 23 — Print Photos (D-051) — done, merged into `main` 2026-12-08
 
 Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
 
