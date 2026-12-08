@@ -95,8 +95,8 @@
 #include "../FileSystem/krpermhandler.h"
 #include "../FileSystem/filesystemprovider.h"
 #include "../FileSystem/sizecalculator.h"
-#include "../Dialogs/packgui.h"
 #include "../Dialogs/krdialogs.h"
+#include "../Dialogs/panerocompresspopup.h"
 #include "../Dialogs/paneroconnectpopup.h"
 #include "../Dialogs/panerocopypopup.h"
 #include "../Dialogs/krpleasewait.h"
@@ -1246,51 +1246,32 @@ void ListPanelFunc::packTo(const QUrl &suggestedFolder)
     QString defaultName = panel->virtualPath().fileName();
     if (defaultName.isEmpty())
         defaultName = "pack";
-    if (fileNames.count() == 1)
+    if (fileNames.count() == 1) {
         defaultName = fileNames.first();
-    // ask the user for archive name and packer
-    new PackGUI(defaultName, suggestedFolder.toDisplayString(QUrl::PreferLocalFile | QUrl::StripTrailingSlash),
-                fileNames.count(), fileNames.first());
-    if (PackGUI::type.isEmpty()) {
-        return ; // the user canceled
+        // one file: its name without the extension ("notes.txt" -> notes.zip)
+        const FileItem *item = files()->getFileItem(defaultName);
+        const int dot = defaultName.lastIndexOf(QLatin1Char('.'));
+        if (item && !item->isDir() && dot > 0)
+            defaultName = defaultName.left(dot);
     }
-
-#ifdef Q_OS_WIN
-    PackGUI::destination = QDir::fromNativeSeparators(PackGUI::destination); // "C:\x" is not a partial path
-#endif
-    // check for partial URLs
-    if (!PackGUI::destination.contains(":/") && !PackGUI::destination.startsWith('/')) {
-        PackGUI::destination = panel->virtualPath().toDisplayString() + '/' + PackGUI::destination;
-    }
-
-    QString destDir = PackGUI::destination;
-    if (!destDir.endsWith('/'))
-        destDir += '/';
-
-    bool packToOtherPanel = (destDir == FileSystem::ensureTrailingSlash(panel->otherPanel()->virtualPath()).toDisplayString(QUrl::PreferLocalFile));
+    // Panero (D-059 P5): name, kind and folder in a pop-up; an archive that is there is
+    // named in it (no second question)
+    const PaneroCompressPopup::Answer answer =
+        PaneroCompressPopup::ask(krMainWindow, fileNames, defaultName, suggestedFolder, panel->virtualPath());
+    if (answer.archive.isEmpty())
+        return; // cancelled
+    const QUrl destURL = answer.archive;
+    const QUrl destFolder = destURL.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+    const bool packToOtherPanel = destFolder.matches(panel->otherPanel()->virtualPath(), QUrl::StripTrailingSlash);
     // folders without a watcher (cloud drives, D-018) show the new archive after a refresh
-    const bool packHere = (destDir == FileSystem::ensureTrailingSlash(panel->virtualPath()).toDisplayString(QUrl::PreferLocalFile));
+    const bool packHere = destFolder.matches(panel->virtualPath(), QUrl::StripTrailingSlash);
 
-    QUrl destURL = QUrl::fromUserInput(destDir + PackGUI::filename + '.' + PackGUI::type, QString(), QUrl::AssumeLocalFile);
-    if (destURL.isLocalFile() && QFile::exists(destURL.toLocalFile())) { // Panero: toLocalFile, "/C:/..." on Windows
-        QString msg = i18n("<qt><p>The archive <b>%1.%2</b> already exists. Do you want to overwrite it?</p><p>All data in the previous archive will be lost.</p></qt>", PackGUI::filename, PackGUI::type);
-        if (PackGUI::type == "zip") {
-            msg = i18n("<qt><p>The archive <b>%1.%2</b> already exists. Do you want to overwrite it?</p><p>Zip will replace identically named entries in the zip archive or add entries for new names.</p></qt>", PackGUI::filename, PackGUI::type);
-        }
-        if (PaneroMessage::warningContinueCancel(krMainWindow, msg, QString(), KStandardGuiItem::overwrite())
-                == KMessageBox::Cancel)
-            return ; // stop operation
-    } else if (destURL.scheme() == QStringLiteral("virt")) {
-        PaneroMessage::error(krMainWindow, i18n("Cannot pack files onto a virtual destination."));
-        return;
-    }
-
-    PackJob * job = PackJob::createPacker(files()->currentDirectory(), destURL, fileNames, PackGUI::type, PackGUI::extraProps);
+    PackJob * job = PackJob::createPacker(files()->currentDirectory(), destURL, fileNames, answer.type, answer.options);
     job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
     // Panero: progress window and jobs button like the other file operations (D-022)
     krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Pack, files()->getUrls(fileNames), destURL,
-                                                       i18n("Pack to %1", destURL.toDisplayString(QUrl::PreferLocalFile)), job),
+                                                       i18n("Compress to %1", destURL.toDisplayString(QUrl::PreferLocalFile)), job),
                                job);
 
     if (packToOtherPanel)
@@ -1384,7 +1365,7 @@ void ListPanelFunc::createChecksum()
     if (fileNames.isEmpty())
         return; // nothing selected and no valid current file
 
-    Checksum::startCreationWizard(panel->virtualPath().toLocalFile(), fileNames);
+    Checksum::create(panel->virtualPath().toLocalFile(), fileNames);
 }
 
 void ListPanelFunc::matchChecksum()
@@ -1395,7 +1376,7 @@ void ListPanelFunc::matchChecksum()
     FileItem *currentItem = files()->getFileItem(panel->getCurrentName());
     const QString checksumFilePath = currentItem ? currentItem->getUrl().toLocalFile() : QString();
 
-    Checksum::startVerifyWizard(panel->virtualPath().toLocalFile(), checksumFilePath);
+    Checksum::verify(panel->virtualPath().toLocalFile(), checksumFilePath);
 }
 
 void ListPanelFunc::calcSpace()

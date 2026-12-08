@@ -10,7 +10,8 @@
 # - a file that cannot be read: the warning pop-up; Enter skips it;
 # - a folder typed into the Copy pop-up (with its completion list open) is used;
 # - Esc on the Copy pop-up copies nothing;
-# - Extract asks with the folder pop-up and makes a new folder; Mark by pattern counts.
+# - Extract asks with the folder pop-up and makes a new folder; Folder sizes, Split (and
+#   its question about parts that are there), Connect, Compress, Checksums; Mark by pattern.
 #   dev/scripts/gui-popups-test.sh [light|dark]   (pictures: build/popups-shots)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
@@ -156,6 +157,33 @@ xdotool type --delay 40 "files.example.invalid/pub"; sleep 0.5
 tw_shot "$THEME-11-connect" "$(xdotool getactivewindow 2>/dev/null || echo root)"
 key Escape; sleep 0.8
 tw_check "Connect to a server: the pop-up; Esc connects nowhere" has 'ui: connect popup answer=2 url=$'
+
+# ---- Compress: name and kind, the folder; an archive that is there is named in the pop-up
+cursorTo b.txt
+key alt+shift+p; popup 'Compress “b.txt”'
+tw_shot "$THEME-12-compress" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key Return; sleep 3
+tw_check "Compress: b.zip in the other panel's folder" bash -c "unzip -l '$R/b.zip' 2>/dev/null | grep -q 'b.txt'"
+cursorTo b.txt
+key alt+shift+p; popup 'Compress “b.txt”' 2
+tw_shot "$THEME-13-compress-there" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key Escape; sleep 0.8
+tw_check "… again: the pop-up says it is there (Add to It)" has 'ui: compress popup answer=2 archive=.*/R/b.zip verb=Add to It'
+
+# ---- Checksums: calculated at once, saved next to the file, then checked
+cursorTo b.txt
+act "create checksum"; popup 'Checksums of “b.txt”'
+sleep 1.5
+tw_shot "$THEME-14-checksums" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+tw_check "Checksums: calculated at once (SHA-256)" has 'ui: checksums method=sha256 lines=1 errors=0'
+key Return; sleep 1
+tw_check "Save writes b.txt.sha256 next to the file" bash -c "cd '$L' && sha256sum -c --status b.txt.sha256"
+sleep 1; cursorTo b.txt.sha256
+act "match checksum"; popup 'Check “b.txt.sha256”'
+sleep 1.5
+tw_shot "$THEME-15-checksum-check" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+tw_check "Check: the file is as recorded" has 'ui: checksum check checked=1 differ=0 fine=1'
+key Escape; sleep 0.5
 
 # ---- Mark by pattern (last: it leaves items marked)
 toTop; key ctrl+KP_Add; popup 'Mark by pattern'

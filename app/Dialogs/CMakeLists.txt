@@ -7,8 +7,7 @@ set(Dialogs_SRCS
     panerodeletequestion.cpp
     panerocopypopup.cpp
     krsqueezedtextlabel.cpp
-    packgui.cpp
-    packguibase.cpp
+    panerocompresspopup.cpp
     paneroconnectpopup.cpp
     krspwidgets.cpp
     krspecialwidgets.cpp
