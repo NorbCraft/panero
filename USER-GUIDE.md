@@ -246,6 +246,10 @@ changed.
   share a paper. **Fill the frame** crops to the size; **Whole photo**
   keeps all of it with white edges. With one photo, the print follows the
   photo you browse to; **+** in the strip (or **Insert**) adds more.
+  **Print to** a printer, a PDF, **JPEG Files for a Photo Lab** (each
+  photo alone at its print size, no paper: upload them and order that
+  size) or **Sheets as JPEG Files** (each paper as a JPEG, the photo on
+  it at its size).
 - **Photo Sheet…** (**Ctrl+Shift+P**) arranges photos of any sizes on
   sheets. **Save to** **Sheets as JPEG Files** (one JPEG per sheet at 300
   ppi, without an edge: print them at a photo kiosk in the sheet's size,
@@ -265,7 +269,10 @@ changed.
 - The sheets lie one under the other: the wheel scrolls through them,
   **Ctrl+wheel** zooms, the bar at the bottom shows which one you see.
 - Panero adds no margin. The shaded edge is what the printer cannot
-  reach. When a photo fills the paper, Panero prints **borderless** if
+  reach; Panero keeps at least 6 mm free at the right and the bottom of
+  the page, where home printers often reach less than they report. A
+  landscape sheet is sent to the printer as an upright page with the
+  sheet turned on it, as printer drivers expect. When a photo fills the paper, Panero prints **borderless** if
   the printer can: the printer then enlarges the photo slightly past the
   edges, so a thin strip is cut off.
 - If a photo is too large or overlaps another, Panero says so and offers

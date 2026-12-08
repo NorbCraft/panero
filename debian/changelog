@@ -11,6 +11,16 @@ panero (0.6.0~dev.1-1) noble; urgency=medium
 
  -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Mon, 07 Dec 2026 15:15:00 +0100
 
+panero (0.5.0~dev.5-1) noble; urgency=medium
+
+  * Test build (D-058): landscape sheets go to the printer as an upright
+    page with the sheet turned on it (drivers placed landscape pages
+    wrongly). Printers keep at least 6 mm free at the right and the bottom
+    of the page. Print... can save its papers as JPEG files too, and
+    "JPEG Files for a Photo Lab" says that it saves without a paper.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 08 Dec 2026 16:00:00 +0100
+
 panero (0.5.0~dev.4-1) noble; urgency=medium
 
   * Test build (D-054): saving a PDF or JPEG files from Print or Photo

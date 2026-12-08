@@ -23,6 +23,7 @@
 #include <QPrinter>
 #include <QSaveFile>
 
+#include <algorithm>
 #include <cmath>
 
 namespace
@@ -60,14 +61,21 @@ void paintGuides(QPainter &painter, const QRectF &frame)
 
 /// Paints in mm with text at a size in mm (fonts do not follow the scale
 /// the same way on every device).
+/// Paints every sheet. With @p turnedOnWidthMm (a landscape sheet on a
+/// portrait page of that width) each sheet is turned a quarter clockwise:
+/// its left edge lies on the page's top, its top on the page's right.
 bool paintAll(QPainter &painter, const PaneroPrintLayout &layout, const PaneroPrintRender::Images &images, double dotsPerMm,
-              const std::function<bool()> &newPage)
+              const std::function<bool()> &newPage, double turnedOnWidthMm = 0)
 {
     for (int sheet = 0; sheet < layout.sheets; ++sheet) {
         if (sheet > 0 && !newPage())
             return false;
         painter.save();
         painter.scale(dotsPerMm, dotsPerMm);
+        if (turnedOnWidthMm > 0) {
+            painter.translate(turnedOnWidthMm, 0);
+            painter.rotate(90);
+        }
         PaneroPrintRender::paintSheet(painter, layout, sheet, images);
         painter.restore();
     }
@@ -342,7 +350,10 @@ QString writeImages(const PaneroPrintLayout &layout, const QStringList &files, b
 void setUpPrinter(QPrinter *printer, const PaneroPrintLayout &layout)
 {
     printer->setFullPage(true);
-    printer->setPageLayout(pageLayout(layout));
+    // D-058 L1: printers always get an upright page; print() turns a
+    // landscape sheet onto it. Drivers (HP's among them) turn or place
+    // landscape pages wrongly.
+    printer->setPageLayout(QPageLayout(layout.paper.pageSize(), QPageLayout::Portrait, QMarginsF(0, 0, 0, 0), QPageLayout::Millimeter));
     printer->setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout::Millimeter);
 #if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     // Qt's CUPS options (qcups_p.h, PPK_CupsOptions): key, value pairs. The
@@ -375,9 +386,12 @@ QString print(QPrinter *printer, const PaneroPrintLayout &layout, const Progress
     if (!painter.begin(printer))
         return i18n("The printer could not be started.");
     const double dotsPerMm = printer->resolution() / mmPerInch;
-    const bool ok = paintAll(painter, layout, images, dotsPerMm, [printer]() {
-        return printer->newPage();
-    });
+    const bool ok = paintAll(
+        painter, layout, images, dotsPerMm,
+        [printer]() {
+            return printer->newPage();
+        },
+        layout.landscapePaper ? std::min(layout.paper.mm.width(), layout.paper.mm.height()) : 0);
     painter.end();
     return ok ? QString() : i18n("Printing stopped.");
 }

@@ -378,3 +378,23 @@ The owner's 0.5.0~dev.4 test passed (all 11 checks); before the merge into
   10.2 × 15.2 cm, Epson's 4 × 6 paper 102 × 152 mm): the same as Panero's
   101.6 × 152.4 mm, 2:3, so a lab prints the file without cutting it to
   shape. Borderless lab prints are trimmed slightly at the edges.
+
+## 12. Fixes after the calibration prints (D-058, built in 0.5.0~dev.5)
+
+- **Landscape on printers:** `setUpPrinter()` always sets an upright
+  `QPageLayout`; `print()` passes the portrait page width to `paintAll()`,
+  which turns each landscape sheet (translate by the width, rotate 90°):
+  sheet (x, y) lands at page (width − y, x). Unit test
+  `landscapeOnUprightPage` prints to a PDF through `QPrinter` and checks
+  the page is upright and the photo lies where the turn puts it.
+- **Printer edge:** `paperFor()` raises the right and bottom minimum
+  margins to `printerEdgeMm` (6 mm) unless borderless; `marginsMm()` turns
+  them with a landscape sheet. Unit test `printerEdge`. The paper note
+  reads "cannot print near the edges of the paper (shaded, up to … mm)".
+- **Print's JPEG targets:** Print… lists JPEG Files for a Photo Lab and
+  Sheets as JPEG Files. For lab files the Paper section shows only the
+  note "No paper: …" with the file's pixel size; the chips are hidden.
+  Window test: the note, the sheets target, the name "Photos 10x15 on
+  A4", A4 JPEGs at 300 ppi. The geometry trace for the window test is now
+  written after the panel's layout pass (a queued call), so positions are
+  current after sections are shown or hidden.

@@ -13,8 +13,13 @@
 #include <QImage>
 #include <QImageReader>
 #include <QPainter>
+#include <QPrinter>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <cmath>
 
 namespace
 {
@@ -373,6 +378,66 @@ private Q_SLOTS:
         const QSize pageBox = (across != turned) ? QSize(600, 500) : QSize(500, 600);
         QVERIFY2(qAbs(onPage.width() - pageBox.width()) <= 3 && qAbs(onPage.height() - pageBox.height()) <= 3,
                  qPrintable(QStringLiteral("%1x%2").arg(onPage.width()).arg(onPage.height())));
+    }
+
+    /// D-058 E1: printers keep 6 mm free at the right and bottom; borderless
+    /// papers none.
+    void printerEdge()
+    {
+        const QPageSize a4(QPageSize::A4);
+        const PaneroPrintPaper paper = PaneroPrintSizes::paperFor(a4, QMarginsF(2.96, 2.96, 2.96, 2.96));
+        QCOMPARE(paper.minimumMargins, QMarginsF(2.96, 2.96, 6, 6));
+        const PaneroPrintPaper wide = PaneroPrintSizes::paperFor(a4, QMarginsF(8, 8, 8, 8));
+        QCOMPARE(wide.minimumMargins, QMarginsF(8, 8, 8, 8));
+        const QPageSize borderless(QSizeF(210, 297), QPageSize::Millimeter, QStringLiteral("A4 Borderless"));
+        QCOMPARE(PaneroPrintSizes::paperFor(borderless, QMarginsF()).minimumMargins, QMarginsF());
+        // Landscape: the page's right and bottom are the sheet's top and right.
+        PaneroPrintLayout layout;
+        layout.paper = paper;
+        layout.landscapePaper = true;
+        QCOMPARE(layout.marginsMm(), QMarginsF(2.96, 6, 6, 2.96));
+    }
+
+    /// D-058 L1: a landscape sheet goes to the printer on an upright page,
+    /// turned a quarter clockwise (its left edge on the page's top).
+    void landscapeOnUprightPage()
+    {
+        const QString pdftoppm = QStandardPaths::findExecutable(QStringLiteral("pdftoppm"));
+        if (pdftoppm.isEmpty())
+            QSKIP("pdftoppm is not installed");
+        QTemporaryDir dir;
+        PaneroPrintLayout layout;
+        layout.paper = a4();
+        layout.landscapePaper = true;
+        layout.cutGuides = false;
+        layout.centred = false;
+        const QString path = photo(dir, QStringLiteral("red.png"), QSize(1800, 1200), Qt::red);
+        layout.addItem(path, QSize(1800, 1200), QStringLiteral("10x15"), QSizeF(101.6, 152.4));
+        layout.items[0].landscape = true;
+        layout.syncPlacements();
+        layout.arrange();
+        QVERIFY(layout.printable());
+        const QPointF at = layout.placements[0].topLeftMm;
+        const QSizeF frame = layout.items[0].frameMm();
+        const QSizeF onSheet = layout.placements[0].turned ? frame.transposed() : frame;
+        QPrinter printer(QPrinter::HighResolution);
+        printer.setOutputFormat(QPrinter::PdfFormat);
+        printer.setOutputFileName(dir.filePath(QStringLiteral("page.pdf")));
+        PaneroPrintRender::setUpPrinter(&printer, layout);
+        QCOMPARE(PaneroPrintRender::print(&printer, layout, nullptr), QString());
+        // 254 dpi: 10 pixels per mm.
+        QCOMPARE(QProcess::execute(pdftoppm, {QStringLiteral("-r"), QStringLiteral("254"), QStringLiteral("-png"), QStringLiteral("-singlefile"),
+                                             dir.filePath(QStringLiteral("page.pdf")), dir.filePath(QStringLiteral("page"))}),
+                 0);
+        const QImage page(dir.filePath(QStringLiteral("page.png")));
+        QVERIFY(qAbs(page.width() - 2100) <= 2 && qAbs(page.height() - 2970) <= 2); // upright A4
+        const QRect box = bounds(page, Qt::red);
+        // Across on the sheet → down the page.
+        QVERIFY2(qAbs(box.width() - onSheet.height() * 10) <= 3 && qAbs(box.height() - onSheet.width() * 10) <= 3,
+                 qPrintable(QStringLiteral("%1x%2").arg(box.width()).arg(box.height())));
+        // The sheet's (x, y) lies at the page's (210 − y − height, x).
+        QVERIFY2(qAbs(box.left() - (210 - at.y() - onSheet.height()) * 10) <= 3 && qAbs(box.top() - at.x() * 10) <= 3,
+                 qPrintable(QStringLiteral("%1,%2 for %3,%4").arg(box.left()).arg(box.top()).arg(at.x()).arg(at.y())));
     }
 
     void outputs()

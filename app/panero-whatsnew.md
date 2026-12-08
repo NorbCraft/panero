@@ -17,7 +17,7 @@ Text above the first section (this note) is not shown.
 - **Markdown in Quick View:** `.md` files appear formatted; Source shows
   the plain text.
 
-## 0.5.0-dev.4
+## 0.5.0-dev.5
 
 - **Print… prints the photo you see** (Ctrl+P in the image viewer, or
   Print… on photos in a panel). It fills the paper unless you choose a
@@ -32,6 +32,9 @@ Text above the first section (this note) is not shown.
 - **You name what you save:** Save PDF… and Save JPEG… ask for the name
   and the folder. Closing the viewer with an unsaved photo sheet asks
   first.
+- **Measured on a real printer:** sizes print exactly, landscape sheets
+  come out right, and photos keep clear of the edge the printer cannot
+  reach. Print can also save its papers as JPEG files.
 - **Easier window edges on GNOME:** the pointer and its size follow
   GNOME, and the edges are easy to grab. Dragging files into Flatpak apps
   keeps working.

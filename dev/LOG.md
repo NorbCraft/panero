@@ -1495,3 +1495,29 @@ the test reports, apply the backport decisions, and close Phase 25A.
   "JPEG Files for a Photo Lab" shows no paper and does not say so.
 - Proposal https://claude.ai/artifact/GGAcud8N9bjrTiTGZKDMrr (db doc
   `decisions/print-calibration`): L1, E1, J1, N2.
+
+## 2026-12-08 — D-058 built; test build 0.5.0~dev.5
+
+- Owner's answers (db doc `decisions/print-calibration`): L1, E1, J1, N2
+  all (a); E1 only at the right and bottom. Recorded as D-058. The HP
+  reports 2.96 mm margins (IPP); 6 mm is used, as 5 mm would still cut.
+- Built (`dev/PRINT-PLAN.md` §12) on `feature/print-photos` in the
+  worktree `.claude/worktrees/print-photos`, because the main checkout is
+  on `feature/p25a-base` (Phase 25A). Two earlier records commits
+  (93db7e196, 8e7b02305) had landed on p25a-base; they are copied here
+  (f4e05fba8, ff2457ff4), so merging print-photos into p25a later may
+  show small LOG/PLAN conflicts.
+- Unit tests `printerEdge`, `landscapeOnUprightPage` (prints through
+  QPrinter to PDF, rasterised with pdftoppm). Window test 83/0 (Sheets
+  as JPEG in Print, the No paper note); the geometry trace is now queued
+  after the layout pass.
+- Package `dist/panero_0.5.0~dev.5-1_amd64.deb`, tag `v0.5.0-dev.5`:
+  build tests 22/22, lintian without E/W, test-deb 118/0/1. Owner page
+  https://claude.ai/artifact/XR1ZfdecVveaTzSANVYEEE (db doc
+  `tests/print-dev5`).
+
+## 2026-12-08 — 0.5.0~dev.5 passed; Print merged into main
+
+- Owner's test (db doc `tests/print-dev5`): L1, L2, E1, J1 work. Phase 23
+  (Print Photos) merged into `main` without a release (N1, N2). The
+  Phase 25A branch `feature/p25a-base` still has to take `main`.

@@ -42,6 +42,11 @@
         <p>Test build: interrupted copies are offered for continuing at the next start, cancelled packing removes the unfinished archive, questions in Panero's design, and Markdown formatted in Quick View.</p>
       </description>
     </release>
+    <release version="0.5.0~dev.5" date="2026-12-08" type="development">
+      <description>
+        <p>Test build: landscape photo sheets print correctly, photos keep clear of the printer's edge, and Print can save its papers as JPEG files.</p>
+      </description>
+    </release>
     <release version="0.5.0~dev.4" date="2026-12-06" type="development">
       <description>
         <p>Test build: choose the name and folder when saving prints and photo sheets, a question before an unsaved photo sheet is closed, and the print sizes also while cropping.</p>
