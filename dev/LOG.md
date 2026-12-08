@@ -1361,3 +1361,9 @@ build) are in `dev/archive/LOG-history.md`.
   build tests 22/22, lintian without E/W, test-deb 118/0/1. Owner page
   https://claude.ai/artifact/XR1ZfdecVveaTzSANVYEEE (db doc
   `tests/print-dev5`).
+
+## 2026-12-08 — 0.5.0~dev.5 passed; Print merged into main
+
+- Owner's test (db doc `tests/print-dev5`): L1, L2, E1, J1 work. Phase 23
+  (Print Photos) merged into `main` without a release (N1, N2). The
+  Phase 25A branch `feature/p25a-base` still has to take `main`.

@@ -651,11 +651,12 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
       `v0.5.0-dev.5`, local): build tests 22/22, lintian without E/W,
       test-deb 118/0/1. Window tests: print 83, imageviewer-editor 8,
       -view 10, -panel 19, panel 73, settings 24, help 34; ctest 23.
-- [ ] Owner tests `0.5.0~dev.5` on
+- [x] Owner tests `0.5.0~dev.5` on
       https://claude.ai/artifact/XR1ZfdecVveaTzSANVYEEE (db doc
-      `tests/print-dev5`: L1, L2, E1, J1). All work → merge
-      `feature/print-photos` into `main` (N2, no release), then into
-      `feature/p25a-base`.
+      `tests/print-dev5`): L1, L2, E1, J1 all work (2026-12-08).
+- [x] Merged `feature/print-photos` into `main` (N2, no release).
+- [ ] Merge `main` into `feature/p25a-base` (the Phase 25A session; small
+      LOG/PLAN conflicts expected, see `dev/LOG.md` 2026-12-08).
 
 ## Phase 22 — Public beta preparation
 
