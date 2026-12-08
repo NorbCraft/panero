@@ -232,6 +232,13 @@ sizes=$(identify -format '%w %h %x\n' -units PixelsPerInch "$DATA/out/lab 1.jpg"
 check "red at 10 × 15: 1800 × 1200 px, 300 ppi" bash -c "grep -qx '1800 1200 300' <<<'$sizes'"
 check "small keeps its own pixels (no enlarging)" bash -c "awk '\$1 <= 400 && \$2 <= 300 { ok = 1 } END { exit !ok }' <<<'$sizes'"
 shot print-images
+# Show in Panero: the saved files in a panel, never the system's file manager
+check "the notice offers Show in Panero" wait_for "ui: print notice show-in-panero="
+click_at "$(lastline "print notice show-in-panero" | sed 's/^.*show-in-panero=//')"
+check "Show in Panero: the folder in a panel, the files selected" \
+  bash -c "for _ in \$(seq 1 20); do grep 'ui: reveal' '$RUNLOG' | tail -1 | grep -q 'folder=$DATA/out current=lab 1.jpg selected=2' && exit 0; sleep 0.25; done; exit 1"
+# the viewer in front again (no window manager here)
+v=$(xdotool search --onlyvisible --name '^(red|small|square|tall)' 2>/dev/null | tail -1); [ -n "$v" ] && xdotool windowraise "$v" windowfocus "$v"; sleep 0.5
 
 # Print… can also save its sheets as JPEG: the photo on the paper (D-058 J1).
 click_at "$(geo target)"

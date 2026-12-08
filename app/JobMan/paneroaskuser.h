@@ -49,6 +49,10 @@ public:
     /// Where Keep Both puts the new one: "notes (1).txt" next to @p dest (KDE's naming,
     /// as KIO uses for the others); on a slow drive without looking at the folder.
     static QUrl keepBothUrl(const QUrl &dest);
+    /// The same "already there" question for code that asks by itself (Split, Combine):
+    /// waits for the answer. Stop answers Result_Skip (or AutoSkip); @p newUrl gets Keep
+    /// Both's name (Result_Rename). RenameDialog_NoRename: no Keep Both.
+    static KIO::RenameDialog_Result askExists(QWidget *parent, const QUrl &dest, KIO::RenameDialog_Options options, QUrl *newUrl = nullptr);
 
 private:
     KIO::AskUserActionInterface *m_kio; // KIO's own handler for the other questions

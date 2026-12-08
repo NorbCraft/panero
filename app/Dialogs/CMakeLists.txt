@@ -9,7 +9,7 @@ set(Dialogs_SRCS
     krsqueezedtextlabel.cpp
     packgui.cpp
     packguibase.cpp
-    newftpgui.cpp
+    paneroconnectpopup.cpp
     krspwidgets.cpp
     krspecialwidgets.cpp
     krpleasewait.cpp

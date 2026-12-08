@@ -9,6 +9,7 @@
 #include "krslots.h"
 #include "Dialogs/paneromessage.h"
 #include "panerowording.h"
+#include "Dialogs/panerocopypopup.h"
 #include "Dialogs/paneromultirenamedialog.h"
 
 #include <QStandardPaths>
@@ -29,6 +30,9 @@
 #include <QKeyEvent>
 // QtWidgets
 #include <QApplication>
+#include <QLabel>
+#include <QPushButton>
+#include <QSpinBox>
 
 #include <KConfigCore/KSharedConfig>
 #include <KCoreAddons/KShell>
@@ -79,7 +83,8 @@
 #include "Search/krsearchmod.h"
 #include "Splitter/combiner.h"
 #include "Splitter/splitter.h"
-#include "Splitter/splittergui.h"
+#include "Dialogs/paneropopupparts.h"
+#include "FileSystem/paneroslowpaths.h"
 #ifdef Q_OS_WIN
 #include "Panel/panerowinshell.h"
 #endif
@@ -629,20 +634,96 @@ void KrSlots::slotSplit()
         return;
     }
 
-    const QUrl destDir = ACTIVE_PANEL->otherPanel()->virtualPath();
+    // Panero (D-059 P5): the part size as choices, the folder, and what will be made
+    const KIO::filesize_t fileSize = ACTIVE_FUNC->files()->getFileItem(name)->getSize();
+    const bool onePanel = MAIN_VIEW->isOnePanel();
+    const QUrl current = ACTIVE_PANEL->virtualPath();
+    const QUrl suggested = onePanel ? current : ACTIVE_PANEL->otherPanel()->virtualPath();
+    KConfigGroup cfg(krConfig, "Splitter");
+    const QList<QPair<QString, KIO::filesize_t>> sizes{{i18n("1 MiB"), KIO::filesize_t(1) << 20},
+                                                       {i18n("100 MiB"), KIO::filesize_t(100) << 20},
+                                                       {i18n("700 MiB"), KIO::filesize_t(700) << 20},
+                                                       {i18n("4 GiB"), (KIO::filesize_t(4) << 30) - 1}}; // fits FAT32
+    QStringList labels;
+    for (const auto &size : sizes)
+        labels << size.first;
+    labels << i18n("Other");
+    const int lastChoice = qBound(0, cfg.readEntry("Part Size Choice", 2), int(sizes.size()));
 
-    SplitterGUI splitterGUI(MAIN_VIEW, fileURL, destDir);
+    PaneroPopup popup(MAIN_VIEW, PaneroPopup::Question, i18n("Split “%1”", name),
+                      i18n("%1, into parts that can be combined again.", KIO::convertSize(fileSize)));
+    popup.setObjectName(QStringLiteral("paneroSplit"));
+    popup.setBadgeIcon(QIcon::fromTheme(QStringLiteral("split")));
+    auto *choice = new PaneroSegments(labels, lastChoice, &popup);
+    choice->button(3)->setToolTip(i18n("The largest part a USB stick formatted with FAT32 can hold"));
+    auto *other = new QSpinBox(&popup);
+    other->setObjectName(QStringLiteral("paneroSplitOther"));
+    other->setRange(1, 1000000);
+    other->setSuffix(i18nc("size unit after a number", " MiB"));
+    other->setValue(cfg.readEntry("Part Size MiB", 50));
+    PaneroPopupParts::styleField(other);
+    auto *path = new PaneroPathField(&popup);
+    path->setObjectName(QStringLiteral("paneroSplitPath"));
+    path->setText(PaneroPathField::display(suggested));
+    popup.addContent(PaneroPopupParts::form(&popup, {{i18n("Part size"), choice}, {QString(), other}, {i18n("Save in"), path}}));
+    QLabel *note = PaneroPopupParts::note(QString(), &popup);
+    popup.addContent(note);
+    popup.setMinimumWidth(560);
+    popup.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel);
+    QPushButton *go = popup.addButton(i18n("Split"), QIcon::fromTheme(QStringLiteral("split")), 1, PaneroPopup::Primary);
 
-    if (splitterGUI.exec() == QDialog::Accepted) {
-        bool splitToOtherPanel = splitterGUI.getDestinationDir().matches(ACTIVE_PANEL->otherPanel()->virtualPath(),
-                                                                         QUrl::StripTrailingSlash);
-
-        Splitter split(MAIN_VIEW, fileURL, splitterGUI.getDestinationDir(), splitterGUI.overWriteFiles());
-        split.split(splitterGUI.getSplitSize());
-
-        if (splitToOtherPanel)
-            ACTIVE_PANEL->otherPanel()->func->refresh();
+    auto partSize = [&]() -> KIO::filesize_t {
+        const int i = choice->current();
+        return i >= 0 && i < sizes.size() ? sizes[i].second : KIO::filesize_t(other->value()) << 20;
+    };
+    auto update = [&]() {
+        other->setVisible(choice->current() == int(sizes.size()));
+        const KIO::filesize_t part = partSize();
+        const KIO::filesize_t parts = part ? qMax<KIO::filesize_t>(1, (fileSize + part - 1) / part) : 0;
+        QString text = parts == 1 ? i18n("One part, “%1.001”, and “%1.crc” to check it.", name)
+                                  : i18n("%1 parts, “%2.001” to “%2.%3”, and “%2.crc” to check them.", QString::number(parts), name,
+                                         QString::number(parts).rightJustified(3, QLatin1Char('0')));
+        const QUrl folder = path->url(current);
+        bool ok = folder.isValid() && !path->text().trimmed().isEmpty();
+        if (ok && folder.isLocalFile() && !PaneroSlowPaths::isSlowPath(folder.toLocalFile())) {
+            const QFileInfo info(folder.toLocalFile());
+            if (info.exists() && !info.isDir()) {
+                text = i18n("“%1” is a file, not a folder.", info.fileName());
+                ok = false;
+            } else if (!info.exists()) {
+                text += QLatin1Char(' ') + i18n("The folder “%1” will be made.", info.fileName());
+            }
+        }
+        note->setText(text);
+        go->setEnabled(ok && part > 0);
+        popup.updateSize();
+    };
+    connect(choice, &PaneroSegments::currentChanged, &popup, update);
+    connect(other, QOverload<int>::of(&QSpinBox::valueChanged), &popup, update);
+    connect(path, &PaneroPathField::textChanged, &popup, update);
+    update();
+    const int answer = popup.run();
+    const QUrl dest = path->url(current);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: split popup answer=%d size=%llu dest=%s\n", answer, static_cast<unsigned long long>(partSize()),
+                qPrintable(dest.toDisplayString(QUrl::PreferLocalFile)));
+    if (answer != 1)
+        return;
+    cfg.writeEntry("Part Size Choice", choice->current());
+    cfg.writeEntry("Part Size MiB", other->value());
+    if (dest.isLocalFile() && !PaneroSlowPaths::isSlowPath(dest.toLocalFile()) && !QFileInfo::exists(dest.toLocalFile())
+        && !QDir().mkpath(dest.toLocalFile())) {
+        PaneroMessage::error(MAIN_VIEW, i18n("Panero cannot make the folder “%1”.", dest.toDisplayString(QUrl::PreferLocalFile)));
+        return;
     }
+
+    Splitter split(MAIN_VIEW, fileURL, dest, false);
+    split.split(partSize());
+
+    if (dest.matches(ACTIVE_PANEL->otherPanel()->virtualPath(), QUrl::StripTrailingSlash))
+        ACTIVE_PANEL->otherPanel()->func->refresh();
+    else if (dest.matches(current, QUrl::StripTrailingSlash))
+        ACTIVE_FUNC->refresh();
 }
 
 void KrSlots::slotCombine()
@@ -741,9 +822,16 @@ void KrSlots::slotCombine()
         }
     }
 
-    // ask the user for the copy dest
-    QUrl dest = KChooseDir::getDir(i18n("Combining %1.* to folder:", baseURL.toDisplayString(QUrl::PreferLocalFile)),
-                                   ACTIVE_PANEL->otherPanel()->virtualPath(), ACTIVE_PANEL->virtualPath());
+    // Panero (D-059 P5): the folder pop-up; one-panel mode suggests this folder (D-024)
+    const bool onePanel = MAIN_VIEW->isOnePanel();
+    QList<QUrl> visited;
+    if (onePanel)
+        visited << ACTIVE_PANEL->otherPanel()->virtualPath();
+    QUrl dest = PaneroCopyPopup::askFolder(MAIN_VIEW, i18n("Combine “%1.*”", baseURL.fileName()), i18n("Combine"),
+                                           QIcon::fromTheme(QStringLiteral("kr_combine"), QIcon::fromTheme(QStringLiteral("merge"))),
+                                           QStringLiteral("combine"),
+                                           onePanel ? ACTIVE_PANEL->virtualPath() : ACTIVE_PANEL->otherPanel()->virtualPath(),
+                                           ACTIVE_PANEL->virtualPath(), visited);
     if (dest.isEmpty()) return ;   // the user canceled
 
     bool combineToOtherPanel = (dest.matches(ACTIVE_PANEL->otherPanel()->virtualPath(), QUrl::StripTrailingSlash));

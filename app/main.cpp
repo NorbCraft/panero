@@ -78,6 +78,7 @@
 #include "Panel/krpanel.h"
 #include "Panel/PanelView/krview.h"
 #include "Panel/PanelView/krviewitem.h"
+#include "paneroviewercontroller.h"
 #include "JobMan/jobman.h"
 #include "GUI/panerodialogplacement.h"
 #include "GUI/paneroresizeband.h"
@@ -98,45 +99,6 @@ static void registerFileManagerObjects(QDBusConnection &dbus, const QString &nam
     registerObject(instance, manager);
     registerObject(instance + QStringLiteral("/left_manager"), LEFT_MNG);
     registerObject(instance + QStringLiteral("/right_manager"), RIGHT_MNG);
-}
-
-static void revealViewedPhoto(const QString &path, const QSet<QString> &marks)
-{
-    if (!MAIN_VIEW)
-        return;
-    const QUrl photo = QUrl::fromLocalFile(path);
-    const QUrl folder = QUrl::fromLocalFile(QFileInfo(path).path());
-    ListPanel *panel = MAIN_VIEW->activePanel()->gui;
-    if (panel->isLocked() && !panel->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
-        panel->manager()->newTab(folder);
-        panel = MAIN_VIEW->activePanel()->gui;
-    }
-
-    const auto selectPhoto = [panel, photo, marks]() {
-        for (const QString &marked : marks) {
-            if (KrViewItem *item = panel->view->findItemByUrl(QUrl::fromLocalFile(marked)))
-                item->setSelected(true);
-        }
-        if (KrViewItem *item = panel->view->findItemByUrl(photo))
-            panel->view->setCurrentKrViewItem(item);
-        panel->slotFocusOnMe();
-        panel->view->widget()->setFocus();
-    };
-    if (panel->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
-        selectPhoto();
-    } else {
-        auto connection = std::make_shared<QMetaObject::Connection>();
-        *connection = QObject::connect(panel, &ListPanel::pathChanged, panel, [panel, folder, selectPhoto, connection](const QUrl &current) {
-            if (current.matches(folder, QUrl::StripTrailingSlash)) {
-                QObject::disconnect(*connection);
-                QTimer::singleShot(0, panel, selectPhoto);
-            }
-        });
-        panel->func->openUrl(folder, photo.fileName());
-    }
-    krMainWindow->show();
-    krMainWindow->raise();
-    krMainWindow->activateWindow();
 }
 
 static void handleCrash(const int signal)
@@ -625,7 +587,7 @@ int main(int argc, char *argv[])
                     PaneroCloud::instance()->setPlacesEnabled(true);
 #endif
                 }
-                revealViewedPhoto(path, marks);
+                PaneroViewerController::reveal(path, marks);
             });
         if (!imageViewer.openImages(paths)) {
             qWarning().noquote() << i18n("Pass at least one supported image file to --image-viewer.");
@@ -758,7 +720,7 @@ int main(int argc, char *argv[])
         PaneroDefaultFileManager::startService();
 #endif
     }
-    QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app, &revealViewedPhoto);
+    QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app, &PaneroViewerController::reveal);
 
     // catching SIGTERM, SIGHUP, SIGINT
     std::signal(SIGTERM, handleExitSignal);

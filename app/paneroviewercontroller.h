@@ -43,6 +43,10 @@ public:
 
     PaneroImageViewer *window() const { return m_window; }
 
+    /// Shows @p path in the active panel (its folder, the cursor on it, @p marks
+    /// selected) and brings Panero's window forward.
+    static void reveal(const QString &path, const QSet<QString> &marks);
+
 Q_SIGNALS:
     void showInManager(const QString &path, const QSet<QString> &marks);
     /// A deletion started; the job may outlive the window.

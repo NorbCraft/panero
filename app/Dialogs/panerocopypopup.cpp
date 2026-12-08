@@ -7,6 +7,7 @@
 #include "panerocopypopup.h"
 
 #include "paneropopup.h"
+#include "paneromessage.h"
 #include "paneropopupparts.h"
 
 #include "../krglobal.h"
@@ -14,6 +15,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -74,29 +76,38 @@ void PaneroCopyPopup::rememberDestination(const QUrl &url)
     group.writeEntry("Recent Destinations", list);
 }
 
-PaneroCopyPopup::Answer PaneroCopyPopup::ask(QWidget *parent, const QStringList &names, int folders, bool move, const QUrl &suggested,
-                                             const QUrl &current, const QList<QUrl> &more)
+namespace
 {
-    const int count = int(names.size());
+/// what the folder pop-up asks (Copy, Move, Extract, Combine)
+struct Spec {
     QString heading;
-    if (count == 1)
-        heading = move ? i18n("Move “%1”", names.first()) : i18n("Copy “%1”", names.first());
-    else
-        heading = move ? i18np("Move %1 item", "Move %1 items", count) : i18np("Copy %1 item", "Copy %1 items", count);
-    PaneroPopup popup(parent, PaneroPopup::Question, heading, i18n("To the folder:"));
-    popup.setObjectName(QStringLiteral("paneroCopyPopup"));
-    popup.setBadgeIcon(QIcon::fromTheme(move ? QStringLiteral("edit-move") : QStringLiteral("edit-copy"),
-                                        QIcon::fromTheme(QStringLiteral("edit-copy"))));
+    QIcon badge;
+    QString verb;
+    QIcon verbIcon;
+    QString name;          ///< object name and trace ("copy", "extract", …)
+    bool offerLater = false;
+    bool oneFile = false;  ///< one file: a path that is not a folder is its new name
+    QUrl suggested;
+    QUrl current;
+    QList<QUrl> more;
+};
+
+PaneroCopyPopup::Answer runPopup(QWidget *parent, const Spec &spec)
+{
+    PaneroPopup popup(parent, PaneroPopup::Question, spec.heading, i18n("To the folder:"));
+    const QString title = spec.name.left(1).toUpper() + spec.name.mid(1);
+    popup.setObjectName(QStringLiteral("panero%1Popup").arg(title));
+    popup.setBadgeIcon(spec.badge);
 
     auto *path = new PaneroPathField(&popup);
-    path->setObjectName(QStringLiteral("paneroCopyPath"));
+    path->setObjectName(QStringLiteral("panero%1Path").arg(title));
     popup.addContent(path);
     QLabel *hint = PaneroPopupParts::note(QString(), &popup);
     hint->hide();
     popup.addContent(hint);
 
     // chips: the folders chosen here before, the pinned folders, the panel's history
-    QList<QUrl> candidates = recentDestinations();
+    QList<QUrl> candidates = PaneroCopyPopup::recentDestinations();
     const int recentCount = int(candidates.size());
     const KConfigGroup pins(krConfig, PinGroup);
     QStringList pinUrls = pins.readEntry("Urls", QStringList());
@@ -104,13 +115,13 @@ PaneroCopyPopup::Answer PaneroCopyPopup::ask(QWidget *parent, const QStringList 
         pinUrls << QUrl::fromLocalFile(QDir::homePath()).toString();
     for (const QString &u : pinUrls)
         candidates << QUrl(u);
-    candidates << more;
+    candidates << spec.more;
     QList<QPair<QString, QString>> chips;
     QList<QUrl> listed;
-    QUrl first = suggested;
+    QUrl first = spec.suggested;
     for (int i = 0; i < candidates.size(); ++i) {
         const QUrl &url = candidates.at(i);
-        if (!url.isValid() || sameFolder(url, current) || sameFolder(url, suggested))
+        if (!url.isValid() || sameFolder(url, spec.current) || sameFolder(url, spec.suggested))
             continue;
         bool known = false;
         for (const QUrl &u : qAsConst(listed))
@@ -129,7 +140,7 @@ PaneroCopyPopup::Answer PaneroCopyPopup::ask(QWidget *parent, const QStringList 
     if (!chips.isEmpty()) {
         popup.addContent(PaneroPopupParts::note(i18n("Recent and pinned"), &popup));
         auto *row = new PaneroChips(&popup);
-        row->setObjectName(QStringLiteral("paneroCopyChips"));
+        row->setObjectName(QStringLiteral("panero%1Chips").arg(title));
         row->setChips(chips, QIcon::fromTheme(QStringLiteral("folder")));
         QObject::connect(row, &PaneroChips::chosen, path, [path](const QString &value) {
             path->setText(value);
@@ -138,18 +149,22 @@ PaneroCopyPopup::Answer PaneroCopyPopup::ask(QWidget *parent, const QStringList 
         popup.addContent(row);
     }
 
-    popup.addButton(i18n("Later"), QIcon::fromTheme(QStringLiteral("view-list-details")), Later, PaneroPopup::Secondary)
-        ->setToolTip(i18n("Add to the queue; it starts when the operations before it are done (F2)"));
+    if (spec.offerLater) {
+        popup.addButton(i18n("Later"), QIcon::fromTheme(QStringLiteral("view-list-details")), Later, PaneroPopup::Secondary)
+            ->setToolTip(i18n("Add to the queue; it starts when the operations before it are done (F2)"));
+    }
     popup.addButton(i18n("Cancel"), QIcon(), Cancelled, PaneroPopup::Cancel);
-    QPushButton *go = popup.addButton(move ? i18n("Move") : i18n("Copy"),
-                                      QIcon::fromTheme(move ? QStringLiteral("edit-move") : QStringLiteral("edit-copy")), Go, PaneroPopup::Primary);
-    auto *queue = new QShortcut(QKeySequence(Qt::Key_F2), &popup);
-    QObject::connect(queue, &QShortcut::activated, &popup, [&popup, go]() {
-        if (go->isEnabled())
-            popup.done(Later);
-    });
+    QPushButton *go = popup.addButton(spec.verb, spec.verbIcon, Go, PaneroPopup::Primary);
+    if (spec.offerLater) {
+        auto *queue = new QShortcut(QKeySequence(Qt::Key_F2), &popup);
+        QObject::connect(queue, &QShortcut::activated, &popup, [&popup, go]() {
+            if (go->isEnabled())
+                popup.done(Later);
+        });
+    }
 
-    const bool oneFile = count == 1 && folders == 0;
+    const bool oneFile = spec.oneFile;
+    const QUrl current = spec.current;
     auto update = [&]() {
         const QUrl url = path->url(current);
         go->setEnabled(url.isValid() && !path->text().trimmed().isEmpty());
@@ -162,6 +177,12 @@ PaneroCopyPopup::Answer PaneroCopyPopup::ask(QWidget *parent, const QStringList 
             else if (!info.exists())
                 text = oneFile ? i18n("No folder “%1” there: the file is saved under this name.", info.fileName())
                                : i18n("The folder “%1” will be made.", info.fileName());
+        }
+        // a file where the folder should be: nothing can go into it
+        if (!oneFile && url.isValid() && canLook(url)) {
+            const QFileInfo info(url.toLocalFile());
+            if (info.exists() && !info.isDir())
+                go->setEnabled(false);
         }
         hint->setText(text);
         hint->setVisible(!text.isEmpty());
@@ -176,11 +197,12 @@ PaneroCopyPopup::Answer PaneroCopyPopup::ask(QWidget *parent, const QStringList 
         QStringList labels;
         for (const auto &chip : qAsConst(chips))
             labels << chip.first;
-        fprintf(stderr, "ui: copy popup suggested=%s chips=[%s]\n", qPrintable(path->text()), qPrintable(labels.join(QLatin1Char('|'))));
+        fprintf(stderr, "ui: %s popup suggested=%s chips=[%s]\n", qPrintable(spec.name), qPrintable(path->text()),
+                qPrintable(labels.join(QLatin1Char('|'))));
     }
 
     const int result = popup.run();
-    Answer answer;
+    PaneroCopyPopup::Answer answer;
     if (result != Go && result != Later)
         return answer;
     QUrl url = path->url(current);
@@ -192,14 +214,57 @@ PaneroCopyPopup::Answer PaneroCopyPopup::ask(QWidget *parent, const QStringList 
     if (intoFolder) {
         url = url.adjusted(QUrl::StripTrailingSlash);
         url.setPath(url.path() + QLatin1Char('/'));
-        rememberDestination(url);
+        PaneroCopyPopup::rememberDestination(url);
     } else {
-        rememberDestination(url.adjusted(QUrl::RemoveFilename));
+        PaneroCopyPopup::rememberDestination(url.adjusted(QUrl::RemoveFilename));
     }
     answer.destination = url;
     answer.later = result == Later;
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-        fprintf(stderr, "ui: copy popup destination=%s later=%d\n", qPrintable(url.toDisplayString(QUrl::PreferLocalFile)),
-                int(answer.later));
+        fprintf(stderr, "ui: %s popup destination=%s later=%d\n", qPrintable(spec.name),
+                qPrintable(url.toDisplayString(QUrl::PreferLocalFile)), int(answer.later));
     return answer;
+}
+} // namespace
+
+PaneroCopyPopup::Answer PaneroCopyPopup::ask(QWidget *parent, const QStringList &names, int folders, bool move, const QUrl &suggested,
+                                             const QUrl &current, const QList<QUrl> &more)
+{
+    const int count = int(names.size());
+    Spec spec;
+    if (count == 1)
+        spec.heading = move ? i18n("Move “%1”", names.first()) : i18n("Copy “%1”", names.first());
+    else
+        spec.heading = move ? i18np("Move %1 item", "Move %1 items", count) : i18np("Copy %1 item", "Copy %1 items", count);
+    spec.badge = QIcon::fromTheme(move ? QStringLiteral("edit-move") : QStringLiteral("edit-copy"), QIcon::fromTheme(QStringLiteral("edit-copy")));
+    spec.verb = move ? i18n("Move") : i18n("Copy");
+    spec.verbIcon = QIcon::fromTheme(move ? QStringLiteral("edit-move") : QStringLiteral("edit-copy"));
+    spec.name = QStringLiteral("copy");
+    spec.offerLater = true;
+    spec.oneFile = count == 1 && folders == 0;
+    spec.suggested = suggested;
+    spec.current = current;
+    spec.more = more;
+    return runPopup(parent, spec);
+}
+
+QUrl PaneroCopyPopup::askFolder(QWidget *parent, const QString &heading, const QString &verb, const QIcon &icon, const QString &name,
+                                const QUrl &suggested, const QUrl &current, const QList<QUrl> &more)
+{
+    Spec spec;
+    spec.heading = heading;
+    spec.badge = icon;
+    spec.verb = verb;
+    spec.verbIcon = icon;
+    spec.name = name;
+    spec.suggested = suggested;
+    spec.current = current;
+    spec.more = more;
+    QUrl url = runPopup(parent, spec).destination;
+    // the hint said it: a folder that is not there is made (local folders; others by the job)
+    if (!url.isEmpty() && canLook(url) && !QFileInfo::exists(url.toLocalFile()) && !QDir().mkpath(url.toLocalFile())) {
+        PaneroMessage::error(parent, i18n("Panero cannot make the folder “%1”.", url.toDisplayString(QUrl::PreferLocalFile | QUrl::StripTrailingSlash)));
+        return QUrl();
+    }
+    return url;
 }

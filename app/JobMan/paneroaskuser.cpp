@@ -10,6 +10,7 @@
 #include "../Dialogs/paneropopupparts.h"
 #include "../FileSystem/paneroslowpaths.h"
 
+#include <QFileInfo>
 #include <QApplication>
 #include <QCheckBox>
 #include <QFrame>
@@ -151,6 +152,107 @@ void ask(PaneroPopup *popup, KJob *job, int onGone, const std::function<void(int
             answered(answer, all);
     });
 }
+/// the "already there" question; @p src empty: asked by Split or Combine (no cards for
+/// the new one, Stop instead of Skip)
+struct Exists {
+    PaneroPopup *popup = nullptr;
+    QCheckBox *same = nullptr;
+    QUrl renamed;
+};
+
+Exists buildExists(QWidget *parent, const QString &mine, const QUrl &src, const QUrl &dest, KIO::RenameDialog_Options options,
+                   KIO::filesize_t sizeSrc, KIO::filesize_t sizeDest, const QDateTime &mtimeSrc, const QDateTime &mtimeDest)
+{
+    const bool srcFolder = options & KIO::RenameDialog_SourceIsDirectory;
+    const bool destFolder = options & KIO::RenameDialog_DestIsDirectory;
+    const QString name = dest.fileName();
+    const bool itself = options & KIO::RenameDialog_OverwriteItself;
+    const bool mismatch = srcFolder != destFolder; // a file onto a folder or the other way
+    const bool canReplace = !itself && !mismatch && (options & KIO::RenameDialog_Overwrite);
+    const bool multiple = options & KIO::RenameDialog_MultipleItems;
+    const bool keepBoth = !(options & KIO::RenameDialog_NoRename);
+    const QUrl renamed = PaneroAskUser::keepBothUrl(dest);
+
+    QString heading;
+    QString text;
+    if (itself) {
+        heading = i18n("“%1” cannot replace itself", name);
+        text = i18n("Keep Both makes a second one next to it.");
+    } else if (mismatch) {
+        heading = i18n("“%1” is already there", name);
+        text = destFolder ? i18n("“%1” has a folder with this name.", place(dest)) : i18n("“%1” has a file with this name.", place(dest));
+    } else {
+        heading = i18n("Replace “%1”?", name);
+        text = i18n("“%1” already has a file with this name.", place(dest));
+    }
+    auto *popup = new PaneroPopup(parent, PaneroPopup::Warning, heading, text);
+    popup->setObjectName(QStringLiteral("paneroFileExists"));
+    popup->setBadgeIcon(QIcon::fromTheme(QStringLiteral("document-replace"), QIcon::fromTheme(QStringLiteral("dialog-warning"))));
+
+    if (!itself && !src.isEmpty()) {
+        const bool newer = mtimeSrc.isValid() && mtimeDest.isValid() && mtimeSrc > mtimeDest.addSecs(1);
+        const bool older = mtimeSrc.isValid() && mtimeDest.isValid() && mtimeDest > mtimeSrc.addSecs(1);
+        auto mark = [](bool newerOne, bool largerOne) {
+            QStringList marks;
+            if (newerOne)
+                marks << i18nc("@info the newer of two files", "Newer");
+            if (largerOne)
+                marks << i18nc("@info the larger of two files", "Larger");
+            return marks.join(QStringLiteral(" · "));
+        };
+        auto *cards = new QWidget(popup);
+        auto *row = new QHBoxLayout(cards);
+        row->setContentsMargins(0, 6, 0, 0);
+        row->setSpacing(8);
+        row->addWidget(fileCard(mine, src, srcFolder, sizeSrc, mtimeSrc, mark(newer, !srcFolder && sizeSrc > sizeDest), cards), 1);
+        auto *arrow = new QLabel(cards);
+        arrow->setPixmap(QIcon::fromTheme(QStringLiteral("go-next")).pixmap(20, 20));
+        row->addWidget(arrow);
+        row->addWidget(fileCard(i18n("Already in “%1”", place(dest)), dest, destFolder, sizeDest, mtimeDest,
+                                mark(older, !destFolder && sizeDest > sizeSrc), cards),
+                       1);
+        popup->addContent(cards);
+        if (!srcFolder && sizeSrc == sizeDest && mtimeSrc.isValid() && !newer && !older)
+            popup->addContent(PaneroPopupParts::note(i18n("Both have the same size and date."), popup));
+    } else if (src.isEmpty() && mtimeDest.isValid()) {
+        popup->addContent(fileCard(i18n("Already in “%1”", place(dest)), dest, destFolder, sizeDest, mtimeDest, QString(), popup));
+    }
+    if (keepBoth)
+        popup->addContent(PaneroPopupParts::note(i18n("Keep Both saves the new one as “%1”.", renamed.fileName()), popup));
+    popup->setMinimumWidth(560);
+    popup->setMaximumWidth(660);
+
+    QCheckBox *same = multiple && !itself ? popup->addCheckBox(i18n("Same for the others already there")) : nullptr;
+    // Split and Combine ask by themselves: not taking it stops them
+    popup->addButton(src.isEmpty() ? i18n("Stop") : i18n("&Skip"), QIcon(), Skip, PaneroPopup::Cancel);
+    if (canReplace)
+        popup->addButton(i18n("&Replace"), QIcon::fromTheme(QStringLiteral("document-replace")), Replace,
+                         keepBoth ? PaneroPopup::Secondary : PaneroPopup::Primary);
+    if (keepBoth) {
+        // the filled button and Enter: Keep Both, which never loses a file (D-059 P4)
+        popup->addButton(i18n("&Keep Both"), QIcon::fromTheme(QStringLiteral("edit-copy")), KeepBoth, PaneroPopup::Primary);
+        popup->setDefaultResult(KeepBoth);
+    } else {
+        popup->setDefaultResult(Skip); // without Keep Both, Enter loses nothing either
+    }
+    Exists e;
+    e.popup = popup;
+    e.same = same;
+    e.renamed = renamed;
+    return e;
+}
+
+KIO::RenameDialog_Result renameResult(int answer, bool all)
+{
+    switch (answer) {
+    case Replace:
+        return all ? KIO::Result_OverwriteAll : KIO::Result_Overwrite;
+    case KeepBoth:
+        return all ? KIO::Result_AutoRename : KIO::Result_Rename;
+    default:
+        return all ? KIO::Result_AutoSkip : KIO::Result_Skip;
+    }
+}
 } // namespace
 
 PaneroAskUser::PaneroAskUser(QObject *parent)
@@ -199,87 +301,17 @@ void PaneroAskUser::askUserRename(KJob *job, const QString &, const QUrl &src, c
         return;
     }
 
-    const QString name = dest.fileName();
-    const bool itself = options & KIO::RenameDialog_OverwriteItself;
-    const bool mismatch = srcFolder != destFolder; // a file onto a folder or the other way
-    const bool canReplace = !itself && !mismatch && (options & KIO::RenameDialog_Overwrite);
-    const bool multiple = options & KIO::RenameDialog_MultipleItems;
-    const QUrl renamed = keepBothUrl(dest);
+    const QString mine = isMove(job) ? i18n("The one you move") : i18n("The one you copy");
+    const Exists e = buildExists(windowFor(job), mine, src, dest, options, sizeSrc, sizeDest, mtimeSrc, mtimeDest);
+    const QUrl renamed = e.renamed;
 
-    QString heading;
-    QString text;
-    if (itself) {
-        heading = i18n("“%1” cannot replace itself", name);
-        text = i18n("Keep Both makes a second one next to it.");
-    } else if (mismatch) {
-        heading = i18n("“%1” is already there", name);
-        text = destFolder ? i18n("“%1” has a folder with this name.", place(dest)) : i18n("“%1” has a file with this name.", place(dest));
-    } else {
-        heading = i18n("Replace “%1”?", name);
-        text = i18n("“%1” already has a file with this name.", place(dest));
-    }
-    auto *popup = new PaneroPopup(windowFor(job), PaneroPopup::Warning, heading, text);
-    popup->setObjectName(QStringLiteral("paneroFileExists"));
-    popup->setBadgeIcon(QIcon::fromTheme(QStringLiteral("document-replace"), QIcon::fromTheme(QStringLiteral("dialog-warning"))));
-
-    if (!itself) {
-        const bool newer = mtimeSrc.isValid() && mtimeDest.isValid() && mtimeSrc > mtimeDest.addSecs(1);
-        const bool older = mtimeSrc.isValid() && mtimeDest.isValid() && mtimeDest > mtimeSrc.addSecs(1);
-        auto mark = [](bool newerOne, bool largerOne) {
-            QStringList marks;
-            if (newerOne)
-                marks << i18nc("@info the newer of two files", "Newer");
-            if (largerOne)
-                marks << i18nc("@info the larger of two files", "Larger");
-            return marks.join(QStringLiteral(" · "));
-        };
-        auto *cards = new QWidget(popup);
-        auto *row = new QHBoxLayout(cards);
-        row->setContentsMargins(0, 6, 0, 0);
-        row->setSpacing(8);
-        const QString mine = isMove(job) ? i18n("The one you move") : i18n("The one you copy");
-        row->addWidget(fileCard(mine, src, srcFolder, sizeSrc, mtimeSrc, mark(newer, !srcFolder && sizeSrc > sizeDest), cards), 1);
-        auto *arrow = new QLabel(cards);
-        arrow->setPixmap(QIcon::fromTheme(QStringLiteral("go-next")).pixmap(20, 20));
-        row->addWidget(arrow);
-        row->addWidget(fileCard(i18n("Already in “%1”", place(dest)), dest, destFolder, sizeDest, mtimeDest,
-                                mark(older, !destFolder && sizeDest > sizeSrc), cards),
-                       1);
-        popup->addContent(cards);
-        if (!srcFolder && sizeSrc == sizeDest && mtimeSrc.isValid() && !newer && !older)
-            popup->addContent(PaneroPopupParts::note(i18n("Both have the same size and date."), popup));
-    }
-    popup->addContent(PaneroPopupParts::note(i18n("Keep Both saves the new one as “%1”.", renamed.fileName()), popup));
-    popup->setMinimumWidth(560);
-    popup->setMaximumWidth(660);
-
-    QCheckBox *same = multiple && !itself ? popup->addCheckBox(i18n("Same for the others already there")) : nullptr;
-    popup->addButton(i18n("&Skip"), QIcon(), Skip, PaneroPopup::Cancel);
-    if (canReplace)
-        popup->addButton(i18n("&Replace"), QIcon::fromTheme(QStringLiteral("document-replace")), Replace, PaneroPopup::Secondary);
-    // the filled button and Enter: Keep Both, which never loses a file (D-059 P4)
-    popup->addButton(i18n("&Keep Both"), QIcon::fromTheme(QStringLiteral("edit-copy")), KeepBoth, PaneroPopup::Primary);
-    popup->setDefaultResult(KeepBoth);
-
-    ask(popup, job, Skip, [this, job, renamed, trace](int answer, bool all) {
-        KIO::RenameDialog_Result result = KIO::Result_Skip;
-        QUrl newUrl;
-        switch (answer) {
-        case Replace:
-            result = all ? KIO::Result_OverwriteAll : KIO::Result_Overwrite;
-            break;
-        case KeepBoth:
-            result = all ? KIO::Result_AutoRename : KIO::Result_Rename;
-            newUrl = renamed;
-            break;
-        default:
-            result = all ? KIO::Result_AutoSkip : KIO::Result_Skip;
-            break;
-        }
+    ask(e.popup, job, Skip, [this, job, renamed, trace](int answer, bool all) {
+        const KIO::RenameDialog_Result result = renameResult(answer, all);
+        const QUrl newUrl = answer == KeepBoth ? renamed : QUrl();
         if (trace)
             fprintf(stderr, "ui: ask exists answer=%d all=%d new=%s\n", int(result), int(all), qPrintable(newUrl.fileName()));
         Q_EMIT askUserRenameResult(result, newUrl, job);
-    }, same);
+    }, e.same);
 }
 
 void PaneroAskUser::askUserSkip(KJob *job, KIO::SkipDialog_Options options, const QString &errorText)
@@ -343,4 +375,25 @@ void PaneroAskUser::requestUserMessageBox(MessageDialogType type, const QString 
 {
     m_kio->requestUserMessageBox(type, text, title, primaryActionText, secondaryActionText, primaryActionIconName, secondaryActionIconName,
                                  dontAskAgainName, details, sslMetaData, parent);
+}
+
+KIO::RenameDialog_Result PaneroAskUser::askExists(QWidget *parent, const QUrl &dest, KIO::RenameDialog_Options options, QUrl *newUrl)
+{
+    KIO::filesize_t size = 0;
+    QDateTime mtime;
+    if (dest.isLocalFile() && !PaneroSlowPaths::isSlowPath(dest.toLocalFile())) {
+        const QFileInfo info(dest.toLocalFile());
+        size = KIO::filesize_t(info.size());
+        mtime = info.lastModified();
+    }
+    const Exists e = buildExists(parent, QString(), QUrl(), dest, options, 0, size, QDateTime(), mtime);
+    const int answer = e.popup->run();
+    const bool all = e.same && e.same->isChecked();
+    delete e.popup;
+    const KIO::RenameDialog_Result result = renameResult(answer, all);
+    if (newUrl)
+        *newUrl = answer == KeepBoth ? e.renamed : QUrl();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: ask exists answer=%d all=%d new=%s\n", int(result), int(all), qPrintable(answer == KeepBoth ? e.renamed.fileName() : QString()));
+    return result;
 }

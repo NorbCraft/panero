@@ -138,6 +138,8 @@ Q_SIGNALS:
     void includedChanged();
     /// The viewer should show @p path (a photo chosen on the sheet).
     void photoRequested(const QString &path);
+    /// Show what was saved in Panero: @p path under the cursor, @p files selected.
+    void showFilesRequested(const QString &path, const QSet<QString> &files);
 
 private:
     struct Target {
@@ -202,7 +204,7 @@ private:
     void runOutput(const QString &what, const std::function<QString(const std::function<bool(int, int)> &)> &work,
                    const std::function<void()> &done);
     void setBusy(bool busy);
-    void showResult(const QString &text, const QString &openPath);
+    void showResult(const QString &text, const QStringList &saved, bool openFile = false);
     void showProblem(const QString &text);
     void trace(const QString &what) const;
     void traceGeometry() const;

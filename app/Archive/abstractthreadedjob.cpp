@@ -19,6 +19,7 @@
 #include <QApplication>
 
 #include <KI18n/KLocalizedString>
+#include <KIO/JobUiDelegateFactory>
 #include <KIO/JobUiDelegate>
 #include <KWidgetsAddons/KMessageBox>
 
@@ -111,7 +112,7 @@ bool AbstractThreadedJob::event(QEvent *e)
             QUrl dest = event->args()[ 1 ].value<QUrl>();
             KIO::Job *job = KIO::copy(sources, dest, KIO::HideProgressInfo);
             addSubjob(job);
-            job->setUiDelegate(new KIO::JobUiDelegate());
+            job->setUiDelegate(KIO::createDefaultJobUiDelegate());
 
             connect(job, &KIO::Job::result, this, &AbstractThreadedJob::slotDownloadResult);
             connect(job, SIGNAL(processedAmount(KJob*,KJob::Unit,qulonglong)),

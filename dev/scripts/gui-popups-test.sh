@@ -9,7 +9,8 @@
 #   Replace replaces; a folder onto a folder is merged without asking;
 # - a file that cannot be read: the warning pop-up; Enter skips it;
 # - a folder typed into the Copy pop-up (with its completion list open) is used;
-# - Esc on the Copy pop-up copies nothing.
+# - Esc on the Copy pop-up copies nothing;
+# - Extract asks with the folder pop-up and makes a new folder; Mark by pattern counts.
 #   dev/scripts/gui-popups-test.sh [light|dark]   (pictures: build/popups-shots)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
@@ -26,6 +27,9 @@ echo "new text" > "$L/a.txt"; echo "old" > "$R/a.txt"; touch -d '2026-01-01 10:0
 echo "bee" > "$L/b.txt"
 echo "secret" > "$L/locked.txt"; chmod 000 "$L/locked.txt"
 echo x > "$L/sub/x.txt"; echo y > "$R/sub/y.txt"
+head -c 2500000 /dev/urandom > "$L/big.bin"
+printf '\n[Splitter]\nPart Size Choice=0\n' >> "$XDG_CONFIG_HOME/panerorc"
+python3 -I -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],'w'); z.writestr('inside.txt','hi\n'); z.close()" "$L/arc.zip"
 
 has() { grep -q -- "$1" "$TW_LOG"; }
 popup() { # wait until a pop-up whose heading contains the text has opened (N-th time)
@@ -38,6 +42,9 @@ popup() { # wait until a pop-up whose heading contains the text has opened (N-th
   "$TW_ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3
 }
 key() { xdotool key --delay 80 "$@"; sleep 0.4; }
+# an action without a shortcut, by its name (in the background: a pop-up waits for its answer)
+act() { gdbus call --session --dest io.github.norbcraft.panero --object-path /panero/MainWindow_1 \
+        --method org.kde.KMainWindow.activateAction "$1" >/dev/null 2>&1 & sleep 1; }
 toTop() { "$TW_ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3; }
 # the cursor on an item of the left panel: Home, then type its name (quick search) and Esc
 cursorTo() { toTop; xdotool mousemove "$((MX + 300))" "$((MY + 300))"; key Home; xdotool type --delay 60 "$1"; sleep 0.6; key Escape; }
@@ -112,6 +119,50 @@ tw_check "a typed folder: copied there" cmp -s "$L/b.txt" "$R/sub/b.txt"
 cursorTo Fresh
 key F5; popup 'Copy “Fresh”'; key Escape; sleep 1.5
 tw_check "Esc copies nothing" test ! -e "$R/Fresh"
+
+# ---- Extract: the folder pop-up; a folder that is not there is made
+cursorTo arc.zip
+key alt+shift+u; popup 'Extract “arc.zip”'
+tw_check "Extract asks with the folder pop-up" has 'heading="Extract “arc.zip”"'
+key ctrl+a; xdotool type --delay 40 "$R/unz"; sleep 0.8
+tw_shot "$THEME-06-extract" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key Return; sleep 3
+tw_check "Extract: into the new folder" grep -qx hi "$R/unz/inside.txt"
+
+# ---- Folder sizes: the count in a pop-up
+cursorTo sub
+act calculate; popup 'Size of “sub”'
+sleep 1
+tw_shot "$THEME-08-folder-sizes" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key Return; sleep 0.5
+tw_check "Folder sizes: counted, then OK" has 'ui: folder sizes answer=1 finished=1 .* in 1 folder and 1 file'
+
+# ---- Split: part size, folder, what will be made; parts that are there are asked about
+cursorTo big.bin
+key ctrl+p; popup 'Split “big.bin”'
+tw_shot "$THEME-09-split" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key Return; sleep 3
+tw_check "Split: three parts and the check file" bash -c "test -f '$R/big.bin.001' && test -f '$R/big.bin.003' && test ! -e '$R/big.bin.004' && test -f '$R/big.bin.crc'"
+cursorTo big.bin
+key ctrl+p; popup 'Split “big.bin”' 2; key Return
+popup 'Replace “big.bin.001”?'
+tw_check "split again: Panero's question, Stop is the default" bash -c "grep 'heading=\"Replace “big.bin.001”' '$TW_LOG' | tail -1 | grep -q 'Stop\*|Replace'"
+tw_shot "$THEME-10-split-exists" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key Escape; sleep 1.5
+
+# ---- Connect to a server
+act "ftp new connection"; popup 'Connect to a server'
+xdotool type --delay 40 "files.example.invalid/pub"; sleep 0.5
+tw_shot "$THEME-11-connect" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key Escape; sleep 0.8
+tw_check "Connect to a server: the pop-up; Esc connects nowhere" has 'ui: connect popup answer=2 url=$'
+
+# ---- Mark by pattern (last: it leaves items marked)
+toTop; key ctrl+KP_Add; popup 'Mark by pattern'
+xdotool type --delay 40 "*.txt"; sleep 0.6
+tw_shot "$THEME-07-mark-pattern" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key Return; sleep 1
+tw_check "Mark by pattern: the pop-up counts and marks" has 'ui: mark pattern answer=1 pattern=\*.txt folders=0 found=3'
 
 chmod 600 "$L/locked.txt"
 tw_finish

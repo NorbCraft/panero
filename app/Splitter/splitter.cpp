@@ -6,6 +6,7 @@
 */
 
 #include "splitter.h"
+#include "../JobMan/paneroaskuser.h"
 #include "../Dialogs/paneromessage.h"
 #include "../FileSystem/filesystem.h"
 
@@ -178,9 +179,9 @@ void Splitter::statOutputFileResult(KJob* job)
             reject();
         }
     } else { // destination already exists
-        KIO::RenameDialog dlg(this, i18n("File Already Exists"), QUrl(), writeURL,
-                static_cast<KIO::RenameDialog_Options>(KIO::M_MULTI | KIO::M_OVERWRITE | KIO::M_NORENAME));
-        switch (dlg.exec()) {
+        // Panero (D-059 P3): Panero's question; the parts keep their names (no Keep Both)
+        switch (PaneroAskUser::askExists(this, writeURL, static_cast<KIO::RenameDialog_Options>(
+                                             KIO::RenameDialog_MultipleItems | KIO::RenameDialog_Overwrite | KIO::RenameDialog_NoRename))) {
         case KIO::Result_Overwrite:
             openOutputFile();
             break;

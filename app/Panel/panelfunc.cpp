@@ -33,7 +33,10 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QInputDialog>
+#include <QLabel>
+#include <QLocale>
 #include <QPushButton>
+#include <QTimer>
 
 #include <KArchive/KTar>
 #include <KConfigCore/KDesktopFile>
@@ -42,6 +45,7 @@
 #include <KCoreAddons/KShell>
 #include <KCoreAddons/KUrlMimeData>
 #include <KI18n/KLocalizedString>
+#include <KIO/JobUiDelegateFactory>
 #include <KIO/DesktopExecParser>
 #include <KIO/JobUiDelegate>
 
@@ -65,7 +69,6 @@
 #include <KWidgetsAddons/KToggleAction>
 
 #include "dirhistoryqueue.h"
-#include "krcalcspacedialog.h"
 #include "../JobMan/jobman.h"
 #include "../JobMan/krjob.h"
 #include "../JobMan/paneroactivity.h"
@@ -94,6 +97,7 @@
 #include "../FileSystem/sizecalculator.h"
 #include "../Dialogs/packgui.h"
 #include "../Dialogs/krdialogs.h"
+#include "../Dialogs/paneroconnectpopup.h"
 #include "../Dialogs/panerocopypopup.h"
 #include "../Dialogs/krpleasewait.h"
 #include "../Dialogs/krspwidgets.h"
@@ -1282,7 +1286,7 @@ void ListPanelFunc::packTo(const QUrl &suggestedFolder)
     }
 
     PackJob * job = PackJob::createPacker(files()->currentDirectory(), destURL, fileNames, PackGUI::type, PackGUI::extraProps);
-    job->setUiDelegate(new KIO::JobUiDelegate());
+    job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
     // Panero: progress window and jobs button like the other file operations (D-022)
     krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Pack, files()->getUrls(fileNames), destURL,
@@ -1306,7 +1310,7 @@ void ListPanelFunc::testArchive()
         return ;  // safety
 
     TestArchiveJob * job = TestArchiveJob::testArchives(files()->currentDirectory(), fileNames);
-    job->setUiDelegate(new KIO::JobUiDelegate());
+    job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
     krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Test, files()->getUrls(fileNames), QUrl(),
                                                        i18n("Test archives"), job),
@@ -1319,24 +1323,28 @@ void ListPanelFunc::unpack()
     if (fileNames.isEmpty())
         return ;  // safety
 
-    QString s;
-    if (fileNames.count() == 1)
-        s = i18n("Unpack %1 to:", fileNames[0]);
-    else
-        s = i18np("Unpack %1 file to:", "Unpack %1 files to:", fileNames.count());
+    const QString heading = fileNames.count() == 1 ? i18n("Extract “%1”", fileNames[0])
+                                                   : i18np("Extract %1 archive", "Extract %1 archives", fileNames.count());
 
-    // ask the user for the copy dest (Panero, D-024: one-panel mode suggests this folder)
+    // Panero (D-059 P5): the folder pop-up; one-panel mode suggests this folder (D-024)
     const bool onePanel = MAIN_VIEW && MAIN_VIEW->isOnePanel();
-    QUrl dest = KChooseDir::getDir(s, onePanel ? panel->virtualPath() : panel->otherPanel()->virtualPath(), panel->virtualPath());
+    QList<QUrl> visited;
+    if (onePanel)
+        visited << panel->otherPanel()->virtualPath();
+    for (int i = 0; i < history->count(); ++i)
+        visited << history->get(i);
+    QUrl dest = PaneroCopyPopup::askFolder(krMainWindow, heading, i18n("Extract"), QIcon::fromTheme(QStringLiteral("archive-extract")),
+                                           QStringLiteral("extract"), onePanel ? panel->virtualPath() : panel->otherPanel()->virtualPath(),
+                                           panel->virtualPath(), visited);
     if (dest.isEmpty()) return ;   // the user canceled
 
     bool packToOtherPanel = (dest.matches(panel->otherPanel()->virtualPath(), QUrl::StripTrailingSlash));
 
     UnpackJob * job = UnpackJob::createUnpacker(files()->currentDirectory(), dest, fileNames);
-    job->setUiDelegate(new KIO::JobUiDelegate());
+    job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
     krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Unpack, files()->getUrls(fileNames), dest,
-                                                       i18n("Unpack to %1", dest.toDisplayString(QUrl::PreferLocalFile)), job),
+                                                       i18n("Extract to %1", dest.toDisplayString(QUrl::PreferLocalFile)), job),
                                job);
 
     if (packToOtherPanel)
@@ -1351,10 +1359,10 @@ void ListPanelFunc::unpackHere()
         return;
     const QUrl dest = panel->virtualPath();
     UnpackJob *job = UnpackJob::createUnpacker(files()->currentDirectory(), dest, fileNames);
-    job->setUiDelegate(new KIO::JobUiDelegate());
+    job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
     krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Unpack, files()->getUrls(fileNames), dest,
-                                                       i18n("Unpack to %1", dest.toDisplayString(QUrl::PreferLocalFile)), job),
+                                                       i18n("Extract to %1", dest.toDisplayString(QUrl::PreferLocalFile)), job),
                                job);
     // folders without a watcher (cloud drives, D-018) show the files after a refresh
     connect(job, &UnpackJob::result, this, &ListPanelFunc::refresh);
@@ -1402,7 +1410,62 @@ void ListPanelFunc::calcSpace()
     }
 
     SizeCalculator *sizeCalculator = createAndConnectSizeCalculator(files()->getUrls(fileNames));
-    KrCalcSpaceDialog::showDialog(panel, sizeCalculator);
+
+    // Panero (D-059 P5): the count in a pop-up. It can go on in the background: the Size
+    // column shows each folder's size as it is counted.
+    enum { Done = 1, Stopped, Background };
+    QPointer<SizeCalculator> calculator(sizeCalculator);
+    const QString heading = fileNames.count() == 1 ? i18n("Size of “%1”", fileNames.first())
+                                                   : i18np("Size of %1 item", "Size of %1 items", fileNames.count());
+    PaneroPopup popup(krMainWindow, PaneroPopup::Information, heading);
+    popup.setObjectName(QStringLiteral("paneroFolderSizes"));
+    popup.setBadgeIcon(QIcon::fromTheme(QStringLiteral("accessories-calculator")));
+    auto *result = new QLabel(&popup);
+    result->setWordWrap(true);
+    result->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    popup.addContent(result);
+    QPushButton *background = popup.addButton(i18n("In the Background"), QIcon(), Background, PaneroPopup::Secondary);
+    background->setToolTip(i18n("Keep counting; each folder's size appears in the Size column"));
+    QPushButton *stop = popup.addButton(i18n("Stop"), QIcon(), Stopped, PaneroPopup::Cancel);
+    QPushButton *ok = popup.addButton(i18n("OK"), QIcon(), Done, PaneroPopup::Primary);
+    ok->hide();
+    popup.setDefaultResult(Background);
+
+    bool finished = false;
+    QString summary;
+    auto describe = [&]() {
+        if (!calculator)
+            return;
+        const KIO::filesize_t size = calculator->totalSize();
+        QString text = KIO::convertSize(size);
+        if (size >= 1024)
+            text = i18nc("size (bytes)", "%1 (%2 bytes)", text, QLocale().toString(size));
+        summary = i18nc("in N folders and M files", "%1 in %2 and %3", text,
+                        i18np("%1 folder", "%1 folders", calculator->totalDirs()), i18np("%1 file", "%1 files", calculator->totalFiles()));
+        result->setText(finished ? summary : summary + QLatin1Char('\n') + i18n("Counting…"));
+        popup.updateSize();
+    };
+    QTimer timer;
+    connect(&timer, &QTimer::timeout, &popup, describe);
+    timer.start(400);
+    connect(sizeCalculator, &SizeCalculator::finished, &popup, [&](bool canceled) {
+        if (canceled)
+            return;
+        finished = true;
+        timer.stop();
+        describe();
+        background->hide();
+        stop->hide();
+        ok->show();
+        ok->setDefault(true);
+        ok->setFocus();
+    });
+    describe();
+    const int answer = popup.run();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: folder sizes answer=%d finished=%d %s\n", answer, int(finished), qPrintable(summary));
+    if (answer == Stopped && !finished && calculator)
+        calculator->cancel();
 }
 
 void ListPanelFunc::quickCalcSpace()
@@ -1454,7 +1517,7 @@ void ListPanelFunc::FTPDisconnect()
 
 void ListPanelFunc::newFTPconnection()
 {
-    QUrl url = KrSpWidgets::newFTP();
+    QUrl url = PaneroConnectPopup::ask(krMainWindow); // Panero (D-059 P5)
     // if the user canceled - quit
     if (url.isEmpty())
         return;

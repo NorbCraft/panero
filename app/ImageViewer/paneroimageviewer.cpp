@@ -1355,6 +1355,7 @@ void PaneroImageViewer::beginPrint(bool sheet, bool resume)
         m_modes->addWidget(m_printMode->page());
         connect(m_printMode, &PaneroPrintMode::leaveRequested, this, &PaneroImageViewer::endPrint);
         connect(m_printMode, &PaneroPrintMode::includedChanged, this, &PaneroImageViewer::updatePrintStrip);
+        connect(m_printMode, &PaneroPrintMode::showFilesRequested, this, &PaneroImageViewer::showInManager);
         connect(m_printMode, &PaneroPrintMode::photoRequested, this, [this](const QString &path) {
             const int row = m_session->paths().indexOf(path);
             if (row >= 0 && row != m_session->current()) {

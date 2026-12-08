@@ -1,6 +1,5 @@
 set(Splitter_SRCS
     crc32.cpp
-    splittergui.cpp
     splitter.cpp
     combiner.cpp)
 
@@ -11,4 +10,5 @@ target_link_libraries(Splitter
     KF5::I18n
     KF5::KIOWidgets
     KF5::WidgetsAddons
+    JobMan
 )

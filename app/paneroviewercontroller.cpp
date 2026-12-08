@@ -82,11 +82,55 @@ PaneroViewerController::PaneroViewerController(const QStringList &paths, int sta
 void PaneroViewerController::connectPanel(ListPanel *source)
 {
     m_source = source;
+    // the files Print saved (the window stays; Panero comes forward)
+    connect(m_window, &PaneroImageViewer::showInManager, this, &PaneroViewerController::reveal);
     m_folder = source->virtualPath();
     syncMarksFromPanel();
     connect(source->view->op(), &KrViewOperator::selectionChanged, this, &PaneroViewerController::syncMarksFromPanel);
     connect(m_window, &PaneroImageViewer::markChanged, this, &PaneroViewerController::markInPanel);
     connect(m_window, &PaneroImageViewer::finished, this, &PaneroViewerController::returnToPanel);
+}
+
+void PaneroViewerController::reveal(const QString &path, const QSet<QString> &marks)
+{
+    if (!MAIN_VIEW)
+        return;
+    const QUrl photo = QUrl::fromLocalFile(path);
+    const QUrl folder = QUrl::fromLocalFile(QFileInfo(path).path());
+    ListPanel *panel = MAIN_VIEW->activePanel()->gui;
+    if (panel->isLocked() && !panel->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
+        panel->manager()->newTab(folder);
+        panel = MAIN_VIEW->activePanel()->gui;
+    }
+
+    const auto selectPhoto = [panel, photo, marks]() {
+        for (const QString &marked : marks) {
+            if (KrViewItem *item = panel->view->findItemByUrl(QUrl::fromLocalFile(marked)))
+                item->setSelected(true);
+        }
+        if (KrViewItem *item = panel->view->findItemByUrl(photo))
+            panel->view->setCurrentKrViewItem(item);
+        panel->slotFocusOnMe();
+        panel->view->widget()->setFocus();
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            fprintf(stderr, "ui: reveal folder=%s current=%s selected=%d\n", qPrintable(panel->virtualPath().toLocalFile()),
+                    qPrintable(panel->view->getCurrentItem()), int(panel->view->numSelected()));
+    };
+    if (panel->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
+        selectPhoto();
+    } else {
+        auto connection = std::make_shared<QMetaObject::Connection>();
+        *connection = QObject::connect(panel, &ListPanel::pathChanged, panel, [panel, folder, selectPhoto, connection](const QUrl &current) {
+            if (current.matches(folder, QUrl::StripTrailingSlash)) {
+                QObject::disconnect(*connection);
+                QTimer::singleShot(0, panel, selectPhoto);
+            }
+        });
+        panel->func->openUrl(folder, photo.fileName());
+    }
+    krMainWindow->show();
+    krMainWindow->raise();
+    krMainWindow->activateWindow();
 }
 
 void PaneroViewerController::connectStandalone()

@@ -16,7 +16,6 @@
 #include <KCompletion/KLineEdit>
 
 #include "krmaskchoice.h"
-#include "newftpgui.h"
 #include "../FileSystem/krquery.h"
 
 class KrMaskChoiceSub;
@@ -29,22 +28,9 @@ public:
     KrSpWidgets();
 
     static KrQuery getMask(const QString& caption, bool nameOnly = false, QWidget * parent = nullptr); // get file-mask for (un)selecting files
-    static QUrl newFTP();
 
 private:
     static QStringList maskList;  // used by KrMaskChoiceSub
-};
-
-/////////////////////////// newFTPSub ///////////////////////////////////////
-class newFTPSub : public newFTPGUI
-{
-public:
-    newFTPSub();
-    ~newFTPSub() override;
-
-protected:
-    void reject() override;
-    void accept() override;
 };
 
 /////////////////////////// KrMaskChoiceSub /////////////////////////////////

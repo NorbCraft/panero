@@ -41,6 +41,7 @@
 #include <KConfigCore/KSharedConfig>
 #include <KCoreAddons/KJobTrackerInterface>
 #include <KI18n/KLocalizedString>
+#include <KIO/JobUiDelegateFactory>
 #include <KIO/CopyJob>
 #include <KIO/TransferJob>
 #include <KIO/JobUiDelegate>
@@ -1898,7 +1899,7 @@ void Lister::saveAs()
     urlList << sourceUrl;
 
     KIO::Job *job = KIO::copy(urlList, url);
-    job->setUiDelegate(new KIO::JobUiDelegate());
+    job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     KIO::getJobTracker()->registerJob(job);
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
 }
@@ -1928,7 +1929,7 @@ void Lister::saveSelected()
     connect(saveJob, &KIO::TransferJob::dataReq, this, &Lister::slotDataSend);
     connect(saveJob, &KIO::TransferJob::result, this, &Lister::slotSendFinished);
 
-    saveJob->setUiDelegate(new KIO::JobUiDelegate());
+    saveJob->setUiDelegate(KIO::createDefaultJobUiDelegate());
     KIO::getJobTracker()->registerJob(saveJob);
     saveJob->uiDelegate()->setAutoErrorHandlingEnabled(true);
 

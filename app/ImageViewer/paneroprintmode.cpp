@@ -273,11 +273,12 @@ public:
         }
     }
 
-    void addButton(const QString &text, const std::function<void()> &action)
+    QPushButton *addButton(const QString &text, const std::function<void()> &action)
     {
         auto *button = new QPushButton(text, this);
         connect(button, &QPushButton::clicked, this, action);
         m_buttons->addWidget(button);
+        return button;
     }
 
 private:
@@ -2252,14 +2253,31 @@ void PaneroPrintMode::runOutput(const QString &what, const std::function<QString
     }));
 }
 
-void PaneroPrintMode::showResult(const QString &text, const QString &openPath)
+void PaneroPrintMode::showResult(const QString &text, const QStringList &saved, bool openFile)
 {
     m_notice->clearActions();
     m_notice->setType(PaneroPrintNotice::Positive);
     m_notice->setText(text);
-    if (!openPath.isEmpty())
-        m_notice->addButton(i18n("Open"), [openPath]() { QDesktopServices::openUrl(QUrl::fromLocalFile(openPath)); });
+    // a PDF opens in its program; what was saved is shown in Panero (never the system's file manager)
+    if (openFile && !saved.isEmpty()) {
+        const QString file = saved.first();
+        m_notice->addButton(i18n("Open"), [file]() { QDesktopServices::openUrl(QUrl::fromLocalFile(file)); });
+    }
+    QPushButton *show = nullptr;
+    if (!saved.isEmpty()) {
+        show = m_notice->addButton(i18n("Show in Panero"), [this, saved]() {
+            trace(QStringLiteral("show saved %1").arg(saved.join(QLatin1Char('|'))));
+            Q_EMIT showFilesRequested(saved.first(), QSet<QString>(saved.begin(), saved.end()));
+        });
+    }
     m_notice->show();
+    if (show && qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        QPointer<QPushButton> button(show);
+        QTimer::singleShot(100, this, [this, button]() {
+            if (button)
+                trace(QStringLiteral("notice show-in-panero=%1").arg(centreOf(button)));
+        });
+    }
 }
 
 void PaneroPrintMode::go()
@@ -2442,7 +2460,7 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
                 return PaneroPrintRender::writePdf(layout, *written, progress);
             }, [this, written, succeeded]() {
                 trace(QStringLiteral("saved pdf %1").arg(*written));
-                showResult(i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", QFileInfo(*written).fileName()), *written);
+                showResult(i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", QFileInfo(*written).fileName()), {*written}, true);
                 succeeded();
             });
             return;
@@ -2454,7 +2472,7 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
             return PaneroPrintRender::writeImages(layout, files, sheets, keep, progress, written.data());
         }, [this, chosen, written, succeeded]() {
             trace(QStringLiteral("saved images %1").arg(written->join(QLatin1Char('|'))));
-            showResult(i18np("Saved one JPEG file in %2.", "Saved %1 JPEG files in %2.", written->size(), chosen), chosen);
+            showResult(i18np("Saved one JPEG file in %2.", "Saved %1 JPEG files in %2.", written->size(), chosen), *written);
             succeeded();
         });
         return;
@@ -2501,7 +2519,7 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
         return PaneroPrintRender::print(printer.data(), layout, progress);
     }, [this, printerName, succeeded]() {
         trace(QStringLiteral("printed"));
-        showResult(i18n("Sent to %1.", printerName), QString());
+        showResult(i18n("Sent to %1.", printerName), QStringList());
         succeeded();
     });
 }

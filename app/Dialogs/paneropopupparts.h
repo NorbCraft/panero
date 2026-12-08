@@ -153,9 +153,10 @@ public:
     /// Shows it and waits: the text when the verb was chosen; @p ok tells it apart from
     /// an empty answer.
     QString ask(bool *ok = nullptr);
+    /// Checks the text again and follows it with the hint (after something else changed).
+    void update();
 
 private:
-    void update();
 
     QLineEdit *m_field;
     QLabel *m_problem;

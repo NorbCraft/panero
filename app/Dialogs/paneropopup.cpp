@@ -134,7 +134,8 @@ PaneroPopup::PaneroPopup(QWidget *parent, Tone tone, const QString &heading, con
     , m_tone(tone)
 {
     setObjectName(QStringLiteral("paneroPopup"));
-    setWindowTitle(QStringLiteral("Panero"));
+    // the heading names the window for screen readers (the window has no title bar)
+    setWindowTitle(heading.isEmpty() ? QStringLiteral("Panero") : heading);
 
     m_layout = new QVBoxLayout(this);
     m_layout->setContentsMargins(22, 20, 22, 16);

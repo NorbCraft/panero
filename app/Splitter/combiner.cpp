@@ -6,6 +6,7 @@
 */
 
 #include "combiner.h"
+#include "../JobMan/paneroaskuser.h"
 #include "../Dialogs/paneromessage.h"
 #include "../FileSystem/filesystem.h"
 
@@ -173,15 +174,16 @@ void Combiner::statDestResult(KJob* job)
             reject();
         }
     } else { // destination already exists
+        // Panero (D-059 P3): Panero's question (Keep Both makes "name (1)")
         KIO::RenameDialog_Options mode = dynamic_cast<KIO::StatJob*>(job)->statResult().isDir() ?
-            KIO::RenameDialog_IsDirectory : KIO::RenameDialog_Overwrite;
-        KIO::RenameDialog dlg(this, i18n("File Already Exists"), QUrl(), writeURL, mode);
-        switch (dlg.exec()) {
+            KIO::RenameDialog_DestIsDirectory : KIO::RenameDialog_Overwrite;
+        QUrl renamed;
+        switch (PaneroAskUser::askExists(this, writeURL, mode, &renamed)) {
         case KIO::Result_Overwrite:
             openNextFile();
             break;
         case KIO::Result_Rename: {
-            writeURL = dlg.newDestUrl();
+            writeURL = renamed;
             statDest();
             break;
         }

@@ -4,7 +4,6 @@ set(Panel_SRCS
     panerotheme.cpp
     paneroappearance.cpp
     dirhistoryqueue.cpp
-    krcalcspacedialog.cpp
     krcolorcache.cpp
     krerrordisplay.cpp
     krfiletreeview.cpp

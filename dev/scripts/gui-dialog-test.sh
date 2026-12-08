@@ -55,7 +55,7 @@ grep -q 'krarc' "$DEVHOME/dialog-run.log" && grep -i 'does not exist' "$DEVHOME/
 
 # New Folder (F7): centred on the main window
 xdotool key Escape; sleep 0.5; xdotool key Tab; sleep 1; xdotool key F7; sleep 2; shot 03-new-folder
-DLG=$(xdotool search --onlyvisible --name '^New Folder$' | head -1)
+DLG=$(xdotool search --onlyvisible --name '^New folder$' | head -1)   # Panero's pop-up (D-059)
 if [ -n "$DLG" ]; then
   eval $(xdotool getwindowgeometry --shell "$DLG" | sed 's/^/D_/')
   dx=$(( (D_X + D_WIDTH/2) - (M_X + M_WIDTH/2) )); dy=$(( (D_Y + D_HEIGHT/2) - (M_Y + M_HEIGHT/2) ))

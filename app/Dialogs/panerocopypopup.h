@@ -11,6 +11,7 @@
 #include <QStringList>
 #include <QUrl>
 
+class QIcon;
 class QWidget;
 
 /**
@@ -37,6 +38,14 @@ struct Answer {
  */
 Answer ask(QWidget *parent, const QStringList &names, int folders, bool move, const QUrl &suggested, const QUrl &current,
            const QList<QUrl> &more);
+
+/**
+ * The same question for a folder only (Extract, Combine): no Later, no new file name. A
+ * local folder that is not there is made. Empty when cancelled.
+ * @param name  for the object name and the trace ("ui: <name> popup …")
+ */
+QUrl askFolder(QWidget *parent, const QString &heading, const QString &verb, const QIcon &icon, const QString &name,
+               const QUrl &suggested, const QUrl &current, const QList<QUrl> &more = QList<QUrl>());
 
 /// The folders chosen before (newest first), from "Panero" / "Recent Destinations".
 QList<QUrl> recentDestinations();
