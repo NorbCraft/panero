@@ -98,6 +98,7 @@
 #include "../Dialogs/krdialogs.h"
 #include "../Dialogs/panerocompresspopup.h"
 #include "../Dialogs/paneroconnectpopup.h"
+#include "../Dialogs/paneropropertiespopup.h"
 #include "../Dialogs/panerocopypopup.h"
 #include "../Dialogs/krpleasewait.h"
 #include "../Dialogs/krspwidgets.h"
@@ -1531,7 +1532,13 @@ void ListPanelFunc::properties()
     if (fileItems.isEmpty())
         return;
 
-    // Show the properties dialog
+    // Panero (D-059 P6): one item in Panero's pop-up; several in KDE's dialog
+    if (fileItems.size() == 1) {
+        const QString oldName = names.first();
+        if (PaneroPropertiesPopup::ask(krMainWindow, fileItems.first(), [this, oldName](const QString &newName) { rename(oldName, newName); }))
+            refresh();
+        return;
+    }
     auto *dialog = new KPropertiesDialog(fileItems, krMainWindow);
     connect(dialog, &KPropertiesDialog::applied, this, &ListPanelFunc::refresh);
     dialog->show();

@@ -8,6 +8,7 @@ set(Dialogs_SRCS
     panerocopypopup.cpp
     krsqueezedtextlabel.cpp
     panerocompresspopup.cpp
+    paneropropertiespopup.cpp
     paneroconnectpopup.cpp
     krspwidgets.cpp
     krspecialwidgets.cpp

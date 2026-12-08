@@ -185,6 +185,20 @@ tw_shot "$THEME-15-checksum-check" "$(xdotool getactivewindow 2>/dev/null || ech
 tw_check "Check: the file is as recorded" has 'ui: checksum check checked=1 differ=0 fine=1'
 key Escape; sleep 0.5
 
+# ---- Properties: rename, what others may do, Run as a program
+echo 'echo hi' > "$L/tool.sh"; chmod 644 "$L/tool.sh"; sleep 1
+cursorTo tool.sh
+key alt+Return   # no heading: its window title names it
+for _ in $(seq 1 40); do xdotool search --onlyvisible --name 'Properties of “tool.sh”' >/dev/null && break; sleep 0.25; done
+sleep 0.4; toTop
+tw_check "Properties: Panero's pop-up for one item" bash -c "xdotool search --onlyvisible --name 'Properties of “tool.sh”' >/dev/null"
+tw_shot "$THEME-16-properties" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key ctrl+a; xdotool type --delay 40 "run.sh"; sleep 0.4
+key Return; sleep 1.5
+tw_check "Save renames it" bash -c "test -f '$L/run.sh' && test ! -e '$L/tool.sh'"
+tw_check "… it showed others: view it, not a program" has 'ui: properties answer=1 name=run.sh others=1 program=0'
+tw_check "… and nothing else changed" bash -c "[ \"\$(stat -c %a '$L/run.sh')\" = 644 ]"
+
 # ---- Mark by pattern (last: it leaves items marked)
 toTop; key ctrl+KP_Add; popup 'Mark by pattern'
 xdotool type --delay 40 "*.txt"; sleep 0.6
