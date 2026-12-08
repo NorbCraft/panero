@@ -641,12 +641,21 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
       sheets print wrong on the HP; the HP's right edge cuts ~2.5 mm more
       than it reports; Print's Save JPEG… shows no paper and does not say
       what it saves on.
-- [ ] Owner answers https://claude.ai/artifact/GGAcud8N9bjrTiTGZKDMrr
-      (db doc `decisions/print-calibration`): L1 landscape (rec. (a)
-      printer always gets a portrait page, Panero turns the sheet), E1
-      edge (rec. (a) at least 5 mm on printers), J1 Print's JPEG (rec. (a)
-      say "no paper" for lab files and offer Sheets as JPEG too), N2
-      (rec. (a) test build 0.5.0~dev.5, then merge). Then build them.
+- [x] Owner answers https://claude.ai/artifact/GGAcud8N9bjrTiTGZKDMrr
+      (db doc `decisions/print-calibration`): all (a), E1 only right and
+      bottom → D-058. Built (`dev/PRINT-PLAN.md` §12): upright pages for
+      printers with landscape sheets turned by Panero, 6 mm free at the
+      right and bottom on printers, Sheets as JPEG Files in Print and a
+      "No paper" note for lab files.
+- [x] Test build `dist/panero_0.5.0~dev.5-1_amd64.deb` (tag
+      `v0.5.0-dev.5`, local): build tests 22/22, lintian without E/W,
+      test-deb 118/0/1. Window tests: print 83, imageviewer-editor 8,
+      -view 10, -panel 19, panel 73, settings 24, help 34; ctest 23.
+- [ ] Owner tests `0.5.0~dev.5` on
+      https://claude.ai/artifact/XR1ZfdecVveaTzSANVYEEE (db doc
+      `tests/print-dev5`: L1, L2, E1, J1). All work → merge
+      `feature/print-photos` into `main` (N2, no release), then into
+      `feature/p25a-base`.
 
 ## Phase 22 — Public beta preparation
 
