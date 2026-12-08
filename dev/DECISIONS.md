@@ -67,6 +67,7 @@ when a new decision supersedes an older one.
 | D-055 | Product direction round 1: a file manager with a family of tools (Photos, PDF, Player, later Text), everyday finish then hand over, shared tool kit first, plugins loaded on first use, Poppler + qpdf program + libmpv, chosen PH/FM functions, crash fallback for running operations; Qt 6 (A4) reopened | active (A4 superseded by D-056) |
 | D-056 | The base: merge upstream Krusader (no fresh start); switch to Qt 6/KF6 when Zorin has KF6 (expected Zorin 19, 2027) or a trigger fires, port-ready rules until then; take upstream's bug fixes now | active |
 | D-057 | The tools in detail (round 2): viewer polish K-1–K-7 with a design build first, PDF continuous with a page column, PDF printed as PDF, notes with forms, text selection, floating player controls, key-frame trim, audio in Player, imports to Pictures/YYYY-MM, star ratings, F3 opens the tools, content search via the desktop index with fallback, portal dialog with fallback, pop-ups in the foundation, operations journal, first-start assistant; phases 25–31 | active |
+| D-058 | Calibration fixes: printers always get an upright page (Panero turns landscape sheets), at least 6 mm free at the right and bottom on printers, Print offers Sheets as JPEG and says lab files have no paper; test build 0.5.0~dev.5, then merge | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1749,3 +1750,33 @@ recommended except PH1.
   look, folders, cloud drives, what opens with Panero, ready.
 - The phases 25–31 and the Qt 6 phase follow the page; the master plan
   is in `dev/PLAN.md`.
+
+## D-058 — Print fixes after the owner's calibration prints (2026-12-08, owner)
+
+The owner printed the calibration charts (`dev/PRINT-PLAN.md` §11) on an
+HP Smart Tank 7300 on plain A4: in portrait every size measured exactly,
+and the saved 10 × 15 JPEG has the lab size. Proposal
+https://claude.ai/artifact/GGAcud8N9bjrTiTGZKDMrr (db doc
+`decisions/print-calibration`), all answered (a):
+
+- **L1 = a, landscape:** landscape sheets printed wrongly (the driver
+  turned or placed the landscape page). Printers now always get an
+  upright page; `PaneroPrintRender::print()` turns a landscape sheet a
+  quarter clockwise onto it (the sheet's left edge on the page's top),
+  which matches how the printer's minimum margins are already turned in
+  `PaneroPrintLayout::marginsMm()`. PDF and JPEG keep landscape pages.
+- **E1 = a, the printer's edge, as the owner narrowed it:** only the
+  right and the bottom. The printer reports 2.96 mm on every side (IPP
+  `media-*-margin` 296); the owner measured about 2.5 mm more lost at the
+  right and the bottom. The proposal said "at least 5 mm"; built as 6 mm
+  (`PaneroPrintLayout::printerEdgeMm`), because 5 mm would still cut
+  about 0.5 mm on this printer. Applied in `PaneroPrintSizes::paperFor()`
+  (printers only), not to borderless papers, PDF or JPEG.
+- **J1 = a, Print's JPEG:** Print… offers JPEG Files for a Photo Lab and
+  Sheets as JPEG Files. With the lab files the Paper section stays and
+  says "No paper: each photo is saved as its own file at its print size
+  (10.2 × 15.2 cm → 1800 × 1200 pixels)"; sheets get names with their
+  paper ("beach 10x15 on A4").
+- **N2 = a:** test build 0.5.0~dev.5; the owner prints one landscape
+  sheet and a photo near the right and bottom edges; if right,
+  `feature/print-photos` is merged into `main` (no release).

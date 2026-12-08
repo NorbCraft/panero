@@ -187,6 +187,12 @@ PaneroPrintPaper paperFor(const QPageSize &pageSize, const QMarginsF &minimumMar
     p.borderless = p.key.endsWith(QLatin1String(".Borderless"), Qt::CaseInsensitive)
         || (minimumMarginsMm.isNull() && p.label.contains(QLatin1String("Borderless"), Qt::CaseInsensitive));
     p.minimumMargins = minimumMarginsMm;
+    // D-058 E1: home printers leave more blank at the right and the bottom
+    // than they report (an HP Smart Tank: 2.96 mm reported, 5.5 mm real).
+    if (!p.borderless) {
+        p.minimumMargins.setRight(std::max(p.minimumMargins.right(), PaneroPrintLayout::printerEdgeMm));
+        p.minimumMargins.setBottom(std::max(p.minimumMargins.bottom(), PaneroPrintLayout::printerEdgeMm));
+    }
     p.page = pageSize;
     return p;
 }

@@ -1092,6 +1092,8 @@ void PaneroPrintMode::fillTargets()
         addPrinters();
         addPdf();
         m_target->addItem(QIcon::fromTheme(QStringLiteral("image-jpeg")), i18n("JPEG Files for a Photo Lab"), QStringLiteral("images"));
+        // D-058 J1: the photos on the chosen paper, as JPEG files.
+        m_target->addItem(QIcon::fromTheme(QStringLiteral("image-jpeg")), i18n("Sheets as JPEG Files"), QStringLiteral("sheets"));
     } else {
         // D-053: sheets as JPEG files for a photo kiosk (dm, BIPA, …) first.
         m_target->addItem(QIcon::fromTheme(QStringLiteral("image-jpeg")), i18n("Sheets as JPEG Files"), QStringLiteral("sheets"));
@@ -1598,6 +1600,8 @@ void PaneroPrintMode::targetChanged()
     QString note;
     if (t.images)
         note = i18n("Each photo as a JPEG at its exact print size and 300 ppi: upload them and order that size.");
+    else if (t.sheets && m_kind == Kind::Print)
+        note = i18n("Each sheet as a JPEG at the paper's size and 300 ppi, the photos on it at their print size.");
     else if (t.sheets)
         note = i18n("Each sheet as a JPEG at the sheet's size and 300 ppi, without an edge: print them at a photo kiosk or "
                     "lab in that size (10 × 15 sheet: order 10 × 15).");
@@ -1687,7 +1691,15 @@ void PaneroPrintMode::applyPaper()
     const QMarginsF edge = paper.minimumMargins;
     const double minimum = std::max({edge.left(), edge.top(), edge.right(), edge.bottom()});
     QString note;
-    if (t.pdf)
+    if (t.images) {
+        // D-058 J1: no paper; say so, with the file's size.
+        const QSizeF mm = m_layout.items.isEmpty() ? QSizeF(101.6, 152.4) : m_layout.items.first().frameMm();
+        const auto pixels = [](double v) {
+            return int(std::lround(v / 25.4 * PaneroPrintLayout::outputPpi));
+        };
+        note = i18n("No paper: each photo is saved as its own file at its print size (%1 → %2 × %3 pixels).",
+                    PaneroPrintSizes::label(mm), pixels(mm.width()), pixels(mm.height()));
+    } else if (t.pdf)
         note = i18n("The PDF has the exact paper size. Print it at 100 % (actual size), not “Fit to page”.");
     else if (t.printer.isEmpty())
         note = QString();
@@ -1697,9 +1709,12 @@ void PaneroPrintMode::applyPaper()
     else if (twin.isEmpty() && fills)
         note = i18n("This printer cannot print borderless on this paper; it leaves its edge white.");
     else if (minimum > 0.05)
-        note = i18n("The printer cannot print the outer %1 mm of the paper (shaded).", QLocale().toString(std::ceil(minimum * 10) / 10, 'f', 1));
+        note = i18n("The printer cannot print near the edges of the paper (shaded, up to %1 mm).",
+                    QLocale().toString(std::ceil(minimum * 10) / 10, 'f', 1));
     m_paperNote->setText(note);
     m_paperNote->setVisible(!note.isEmpty());
+    if (!note.isEmpty())
+        trace(QStringLiteral("paper note %1").arg(note));
     trace(QStringLiteral("paper %1 borderless=%2 landscape=%3").arg(m_layout.paper.key).arg(m_layout.paper.borderless).arg(m_layout.landscapePaper));
 }
 
@@ -1735,7 +1750,11 @@ void PaneroPrintMode::refreshPanel()
     m_updating = true;
     m_targetTitle->setText(print ? i18n("Print to") : i18n("Save to"));
     m_paperTitle->setText(print ? i18n("Paper") : i18n("Sheet"));
-    m_paperBox->setVisible(!t.images);
+    // Lab files have no paper: the section stays and says so (D-058 J1).
+    m_paperBox->setVisible(true);
+    for (PaneroChip *chip : qAsConst(m_paperChips))
+        chip->setVisible(!t.images);
+    m_morePapers->setVisible(!t.images);
     m_paperOrientation->setVisible(!print);
     m_paperOrientation->setCurrent(m_layout.landscapePaper ? 1 : 0);
     const QSizeF current = portrait(selectedPaper().mm);
@@ -1933,7 +1952,9 @@ void PaneroPrintMode::refreshStatus()
     }
     m_status->setText(status);
     m_goAction->setEnabled(problem.isEmpty() && (eachPhoto || !m_layout.placements.isEmpty()));
-    traceGeometry();
+    // After the panel's layout has followed (sections shown or hidden).
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        QMetaObject::invokeMethod(this, [this]() { traceGeometry(); }, Qt::QueuedConnection);
     trace(QStringLiteral("status items=%1 sheets=%2 printable=%3 low=%4 problem=%5")
               .arg(m_layout.items.size())
               .arg(m_layout.sheets)
@@ -2358,9 +2379,12 @@ QString PaneroPrintMode::suggestedName() const
     const QString size = lab ? first.sizeKey
         : first.sizeKey == QLatin1String("page") ? paperTag(m_layout.paper)
                                                   : PaneroPrintSizes::fileTag(first.frameMm());
-    if (m_layout.items.size() == 1)
-        return QFileInfo(first.path).completeBaseName() + QLatin1Char(' ') + size;
-    return i18nc("@info file name: %1 the size (10x15)", "Photos %1", size);
+    QString name = m_layout.items.size() == 1 ? QFileInfo(first.path).completeBaseName() + QLatin1Char(' ') + size
+                                              : i18nc("@info file name: %1 the size (10x15)", "Photos %1", size);
+    // Sheets name their paper: "beach 10x15 on A4" (D-058 J1).
+    if (target().sheets && first.sizeKey != QLatin1String("page"))
+        name = i18nc("@info file name: %1 photo and size, %2 the paper", "%1 on %2", name, paperTag(m_layout.paper));
+    return name;
 }
 
 void PaneroPrintMode::output(const std::function<void()> &afterSave)

@@ -69,8 +69,9 @@ int imageCount(const PaneroPrintLayout &layout, bool sheets);
 /// Prints all sheets on @p printer (already set up by the window).
 QString print(QPrinter *printer, const PaneroPrintLayout &layout, const Progress &progress);
 
-/// Sets up @p printer for @p layout: full page, the paper, no margins, and
-/// CUPS told not to scale (print-scaling=none).
+/// Sets up @p printer for @p layout: full page, the paper upright (a
+/// landscape sheet is turned by print()), no margins, and CUPS told not to
+/// scale (print-scaling=none).
 void setUpPrinter(QPrinter *printer, const PaneroPrintLayout &layout);
 
 

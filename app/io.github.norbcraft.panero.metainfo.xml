@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.0~dev.5" date="2026-12-08" type="development">
+      <description>
+        <p>Test build: landscape photo sheets print correctly, photos keep clear of the printer's edge, and Print can save its papers as JPEG files.</p>
+      </description>
+    </release>
     <release version="0.5.0~dev.4" date="2026-12-06" type="development">
       <description>
         <p>Test build: choose the name and folder when saving prints and photo sheets, a question before an unsaved photo sheet is closed, and the print sizes also while cropping.</p>

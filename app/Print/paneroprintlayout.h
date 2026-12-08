@@ -46,7 +46,8 @@ namespace PaneroPrintSizes
 QVector<PaneroPrintPreset> photoSizes();
 /// Papers for PDF and images (printers list their own).
 QVector<PaneroPrintPaper> papers();
-/// The paper for @p pageSize as printers report it.
+/// The paper for @p pageSize as printers report it, with at least
+/// PaneroPrintLayout::printerEdgeMm at the right and bottom unless borderless.
 PaneroPrintPaper paperFor(const QPageSize &pageSize, const QMarginsF &minimumMarginsMm);
 /// "10 × 15 cm", "3.5 × 4.5 cm", or "4 × 6 in" when @p inches.
 QString label(const QSizeF &mm, bool inches = false);
@@ -123,6 +124,9 @@ public:
     /// Rounding of printers' paper sizes (a 100 × 150 mm paper is reported
     /// as 99.8 × 149.9 mm): a photo this much larger still fits.
     static constexpr double toleranceMm = 0.5;
+    /// Kept free at the right and the bottom of a printer's page (as it
+    /// leaves the printer) unless borderless (D-058 E1).
+    static constexpr double printerEdgeMm = 6;
 
     PaneroPrintPaper paper;
     bool landscapePaper = false;

@@ -220,8 +220,9 @@ check "Esc cancels the crop step, the size too, and stays in Print" bash -c "sle
 
 # JPEG files for a photo lab: one per photo at its exact size.
 click_at "$(geo target)"
-k End; k Return
+k End; k Up; k Return
 check "JPEG files for a lab chosen" wait_for "ui: print target images"
+check "the paper section says there is no paper (D-058 J1)" bash -c "sleep 0.3; grep 'ui: print paper note' '$RUNLOG' | tail -1 | grep -q 'No paper: each photo is saved as its own file'"
 before=$(count "print saved images")
 save_with lab
 check "two photos: the suggested name is Photos 10x15" bash -c "grep 'ui: print save dialog' '$RUNLOG' | tail -1 | grep -q 'name=Photos 10x15 files=2'"
@@ -231,6 +232,21 @@ sizes=$(identify -format '%w %h %x\n' -units PixelsPerInch "$DATA/out/lab 1.jpg"
 check "red at 10 × 15: 1800 × 1200 px, 300 ppi" bash -c "grep -qx '1800 1200 300' <<<'$sizes'"
 check "small keeps its own pixels (no enlarging)" bash -c "awk '\$1 <= 400 && \$2 <= 300 { ok = 1 } END { exit !ok }' <<<'$sizes'"
 shot print-images
+
+# Print… can also save its sheets as JPEG: the photo on the paper (D-058 J1).
+click_at "$(geo target)"
+k End; k Return
+check "Sheets as JPEG Files in Print" wait_for "ui: print target sheets"
+before=$(count "print saved images")
+save_with "print sheets"
+check "the suggested name says the paper: Photos 10x15 on A4" bash -c "grep 'ui: print save dialog' '$RUNLOG' | tail -1 | grep -q 'name=Photos 10x15 on A4 files=2'"
+check "Print saves one A4 sheet per photo" wait_more "ui: print saved images" "$before"
+sizes=$(identify -format '%w %h\n' "$DATA/out/print sheets 1.jpg" 2>/dev/null)
+check "each sheet is an A4 at 300 ppi" bash -c "grep -Eqx '(2480 3508|3508 2480)' <<<'$sizes'"
+click_at "$(geo target)"
+k End; k Up; k Return
+check "back to JPEG files for a lab" wait_for "ui: print target images"
+shot print-sheets-jpeg
 
 # The way to Photo Sheet, with the two photos.
 click_at "$(geo link)"
