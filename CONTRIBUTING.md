@@ -53,6 +53,7 @@ Window tests drive the stage install with `xdotool` under Xvfb and
 | Area | Scripts |
 |---|---|
 | panels, marks, file operations | `gui-panel-test.sh`, `gui-fileops-test.sh`, `gui-jobs-test.sh` |
+| browsing into archives (.deb, .war, .zip) | `gui-archive-test.sh` (needs `dpkg-deb` and `zip`) |
 | Quick View, Date Taken | `gui-quickview-test.sh`, `gui-date-taken-test.sh` |
 | image viewer and editor | `gui-imageviewer-test.sh`, `gui-imageviewer-panel-test.sh`, `gui-imageviewer-open-with-test.sh`, `gui-imageviewer-editor-test.sh` |
 | cloud drives (no real accounts) | `gui-cloud-test.sh`, `gui-cloud-freeze-test.sh`, `gui-cloud-restart-test.sh` |

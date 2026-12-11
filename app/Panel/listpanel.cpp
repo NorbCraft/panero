@@ -31,6 +31,7 @@
 // QtWidgets
 #include <QHBoxLayout>
 #include <QAbstractScrollArea>
+#include <QFileInfo>
 #include <QFrame>
 #include <QMenu>
 #include <QSplitter>
@@ -1534,9 +1535,43 @@ void ListPanel::duplicateTab(const QUrl &url, bool nextToThis)
     _manager->duplicateTab(url, nextToThis ? this : nullptr);
 }
 
-void ListPanel::slotNavigatorUrlChanged(const QUrl &url)
+/// Panero (D-060 B2, upstream 3ff36af32 done Panero's way): KUrlNavigator rewrites
+/// some archive addresses (krarc: into a .deb, .rpm or .war) to the archive's own
+/// local path and reports that as a new location (also for such an address typed
+/// into the bar). Taken as a request, it cancelled the listing and the panel said
+/// "does not exist". A local address at or inside the archive file goes back to
+/// krarc:; any other address is left as it is.
+static QUrl backIntoArchive(const QUrl &url, const QUrl &shown)
 {
-    if (url == _navigatorUrl)
+    if (shown.scheme() != QLatin1String("krarc") || !url.isLocalFile())
+        return url;
+    // the deepest part of the path that is there: a file is the archive itself
+    // (local, as krarc: archives are); a folder means the address left the archive
+    QString path = QDir::cleanPath(url.toLocalFile());
+    while (path.length() > 1) {
+        const QFileInfo info(path);
+        if (info.exists()) {
+            if (!info.isFile())
+                return url;
+            QUrl inArchive(url);
+            inArchive.setScheme(QStringLiteral("krarc"));
+            inArchive.setHost(QString());
+            return inArchive;
+        }
+        path = QFileInfo(path).path();
+    }
+    return url;
+}
+
+void ListPanel::slotNavigatorUrlChanged(const QUrl &address)
+{
+    // the archive shown, or one typed into the location bar
+    QUrl url = backIntoArchive(address, _navigatorUrl);
+    if (url == address)
+        url = backIntoArchive(address, urlNavigator->uncommittedUrl());
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && url != address)
+        fprintf(stderr, "ui: navigator archive %s -> %s\n", qPrintable(address.toString()), qPrintable(url.toString()));
+    if (url.matches(_navigatorUrl, QUrl::StripTrailingSlash))
         return; // this is the URL we just set ourself
 
     if (!isNavigatorEditModeSet()) {
