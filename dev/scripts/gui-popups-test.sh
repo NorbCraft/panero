@@ -72,6 +72,21 @@ tw_check "a name that is here shows a problem" has 'ui: popup problem "A folder 
 tw_shot "$THEME-01-new-folder-exists" "$(xdotool getactivewindow 2>/dev/null || echo root)"
 key ctrl+a; xdotool type --delay 40 "Fresh"; sleep 0.4; key Return; sleep 1.5
 tw_check "Create makes the folder" test -d "$L/Fresh"
+toTop; key F5; popup 'Copy “Fresh”'; key Escape; sleep 0.8
+tw_check "… and the cursor is on it" has 'heading="Copy “Fresh”"'
+
+# ---- Shift+F4: New text file, the same way (D-060 D1)
+toTop; key shift+F4; popup "New text file"
+key ctrl+a; xdotool type --delay 40 "b.txt"; sleep 0.6
+tw_shot "$THEME-22-new-file-there" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key ctrl+a; xdotool type --delay 40 "fresh.md"; sleep 0.4; key Return; sleep 2.5
+tw_check "Shift+F4 makes the file" test -f "$L/fresh.md"
+ed=$(xdotool search --onlyvisible --name 'fresh.md' 2>/dev/null | head -1)
+tw_check "… and opens it in the editor" test -n "$ed"
+[ -n "$ed" ] && { xdotool windowraise "$ed" windowfocus "$ed"; sleep 0.3; key ctrl+w; sleep 1; }
+tw_check "… which closes with Ctrl+W" bash -c "! xdotool search --onlyvisible --name 'fresh.md' >/dev/null"
+toTop; key F5; popup 'Copy “fresh.md”'; key Escape; sleep 0.8
+tw_check "… with the cursor on it" has 'heading="Copy “fresh.md”"'
 
 # ---- F5 with two panels: the Copy pop-up
 cursorTo b.txt
@@ -125,7 +140,7 @@ tw_check "a typed folder: copied there" cmp -s "$L/b.txt" "$R/sub/b.txt"
 
 # ---- Esc on the Copy pop-up copies nothing
 cursorTo Fresh
-key F5; popup 'Copy “Fresh”'; key Escape; sleep 1.5
+key F5; popup 'Copy “Fresh”' 2; key Escape; sleep 1.5
 tw_check "Esc copies nothing" test ! -e "$R/Fresh"
 
 # ---- Extract: the folder pop-up; a folder that is not there is made

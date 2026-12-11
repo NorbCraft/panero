@@ -760,6 +760,8 @@ void ListPanelFunc::slotFileCreated(KJob *job, const QUrl filePath)
         KrViewer::edit(filePath);
 
         if (KIO::upUrl(filePath).matches(panel->virtualPath(), QUrl::StripTrailingSlash)) {
+            // Panero (D-060 D1): the cursor on the new file, as on a new folder (F7)
+            panel->view->setNameToMakeCurrent(filePath.fileName());
             refresh();
         }
         if (KIO::upUrl(filePath).matches(panel->otherPanel()->virtualPath(), QUrl::StripTrailingSlash)) {
