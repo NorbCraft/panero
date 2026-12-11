@@ -1597,3 +1597,30 @@ the test reports, apply the backport decisions, and close Phase 25A.
   https://claude.ai/artifact/VTXbk9oNWpUTnr7pXpKmzs — 26 checks (D1–D12
   pop-ups, P1–P2 Print, the dev.1 checks C, Q, O, V), the backport
   decisions B1–B5 and N1 (next step). Pictures from gui-popups-test.
+
+## 2026-12-11 — Owner pages as local files
+
+- Why: the owner may run Claude Code on another account than their own
+  claude.ai account; an artifact and its answers belong to the account
+  that published it, so a session on the other account can neither open
+  the page nor read the answers.
+- `dev/pages/template.html` (from the 0.6.0~dev.2 page) and
+  `dev/scripts/owner-page.py`: a JSON spec (`dev/pages/<id>.json`) becomes
+  one self-contained HTML file in `build/owner-pages/` with the pictures
+  inside (the owner's Firefox is a Flatpak that only receives the one
+  file, not a folder beside it). Opened from the disk the page keeps the
+  answers in the browser, **Save results** writes `<id>-results.json`
+  (answers and the readable summary) to the Downloads folder, **Load
+  results…** fills it again; pictures enlarge on a click. On claude.ai the
+  same page still saves to its database (Submit). The summary names the
+  spec, so a session has the full questions with the answers.
+- Fixed in the template: a long command pushed its Copy button out of the
+  card (`.card > * { min-width: 0 }`).
+- `dev/scripts/owner-page-test.py`: the page in WebKitGTK under Xvfb
+  (private context, nothing kept on the disk): local mode, rows and
+  cards, pictures, zoom, marks and count, Save results, the file's
+  contents, a fresh page, Load results, a file of another page refused;
+  14/14, three runs in a row.
+- `dev/pages/p25a-dev2.json`: the 0.6.0~dev.2 page as a spec;
+  `dev/pages/owner-test-page.html` (the old template) removed; README in
+  `dev/pages/`, CONTRIBUTING §7 and the test table updated.

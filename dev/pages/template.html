@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{TITLE}}</title>
+<meta name="claude:search" content="A test checklist for a file manager test build: install and setup commands with Copy buttons, screenshots, things to try with a Works / Problem / Not tried mark each, and multiple-choice decisions with a recommended answer. Answers are kept as a draft and saved together.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one reading column; install card with copy buttons; screenshots of what changed; a checklist where each row gets a verdict; one question; sticky action bar. */
+:root {
+  --bg: #f3f5f9; --surface: #ffffff; --fg: #18202c; --muted: #5a6577; --line: #d9dfe8;
+  --accent: #2563c9; --accent-soft: #e6eefb; --rec: #1d7a4a; --rec-soft: #e3f3ea; --bad: #b3261e; --bad-soft: #fbe9e7;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12161d; --surface: #1a2029; --fg: #e6eaf1; --muted: #9aa5b6; --line: #2c3442;
+    --accent: #6b9cf0; --accent-soft: #1f2c44; --rec: #5cc38c; --rec-soft: #183126; --bad: #f08a80; --bad-soft: #3a1d1b;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 120px;
+}
+[hidden] { display: none !important; }
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 28px; }
+header { display: grid; gap: 10px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: 30px; line-height: 1.15; margin: 0; font-weight: 700; text-wrap: balance; }
+.lead { margin: 0; color: var(--muted); max-width: 72ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.fact { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.fact b { font-family: var(--font-mono); font-weight: 500; color: var(--rec); margin-right: 6px; }
+section.group { display: grid; gap: 12px; }
+section.group > h2 { font-size: 13px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 0; font-weight: 600; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
+.card > * { min-width: 0; } /* a long command scrolls inside its box; its Copy button stays in view */
+.card h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.card p { margin: 0; max-width: 75ch; }
+.hint { font-size: 13px; color: var(--muted); margin: 0; }
+.cmd { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.cmd code { flex: 1 1 360px; min-width: 0; overflow-x: auto; white-space: nowrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.gallery.wide { grid-template-columns: 1fr; }
+.gallery figure { margin: 0; display: grid; gap: 4px; min-width: 0; }
+.gallery img { display: block; width: 100%; height: auto; }
+.gallery figcaption { font-size: 12.5px; color: var(--muted); }
+.gallery img { border: 1px solid var(--line); border-radius: 8px; cursor: zoom-in; }
+.gallery img:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+dialog#zoom { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 94vh; }
+dialog#zoom::backdrop { background: rgba(0, 0, 0, .75); }
+dialog#zoom img { display: block; max-width: 96vw; max-height: 94vh; width: auto; height: auto; border-radius: 8px; cursor: zoom-out; }
+.check { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.check:first-of-type { border-top: 0; padding-top: 0; }
+.check .what { min-width: 0; }
+.check .what b { display: block; font-weight: 600; }
+.check .what span { color: var(--muted); font-size: 13.5px; }
+.check .note { grid-column: 1 / -1; }
+.sub { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding-top: 14px; border-top: 1px solid var(--line); }
+.sub:first-child { padding-top: 0; border-top: 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.verdict button { border: 0; border-radius: 0; background: transparent; padding: 6px 12px; font-weight: 500; }
+.verdict button[aria-pressed="true"] { color: #fff; }
+.verdict button[data-v="works"][aria-pressed="true"] { background: var(--rec); }
+.verdict button[data-v="problem"][aria-pressed="true"] { background: var(--bad); }
+.verdict button[data-v="skip"][aria-pressed="true"] { background: var(--muted); }
+.q { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 12px; }
+.q-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.qid { font-family: var(--font-mono); font-size: 12px; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 1px 7px; }
+.q h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.q p.ctx { margin: 0; color: var(--muted); font-size: 14px; max-width: 75ch; }
+.opts { display: grid; gap: 8px; }
+.opt { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.opt:hover { border-color: var(--accent); }
+.opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.opt input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--accent); }
+.opt .lbl { font-weight: 600; }
+.opt .det { display: block; color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+.tag { display: inline-block; margin-left: 8px; font-size: 11.5px; font-weight: 600; color: var(--rec); background: var(--rec-soft); border-radius: 999px; padding: 0 8px; vertical-align: 1px; }
+.note { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--fg); font: inherit; font-size: 14px; padding: 7px 10px; }
+.note::placeholder { color: var(--muted); }
+textarea { width: 100%; min-height: 90px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--fg); font: inherit; padding: 8px 10px; resize: vertical; }
+.note:focus-visible, textarea:focus-visible, .opt input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+table.facts-table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+table.facts-table th { text-align: left; font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 6px 10px; background: var(--bg); }
+table.facts-table td { padding: 6px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--line);
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.bar-in { max-width: 1040px; margin: 0 auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.status { flex: 1 1 220px; color: var(--muted); font-size: 13.5px; min-width: 0; }
+.count { font-family: var(--font-mono); font-size: 12.5px; }
+button { font: inherit; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .6; cursor: default; }
+#summaryBox { width: 100%; min-height: 160px; font-family: var(--font-mono); font-size: 12.5px; }
+code { font-family: var(--font-mono); font-size: 13px; }
+@media (max-width: 680px) { h1 { font-size: 25px; } .check { grid-template-columns: 1fr; } .card, .q { padding: 14px; } }
+@media (prefers-reduced-motion: no-preference) { .opt { transition: border-color .12s, background-color .12s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">{{EYEBROW}}</div>
+    <h1>{{HEADING}}</h1>
+    <p class="lead">{{LEAD}}</p>
+    <div class="facts" aria-label="Facts about this build">
+{{FACTS}}
+    </div>
+  </header>
+{{SETUP}}
+{{GALLERY}}
+  <section class="group" aria-labelledby="checks-h">
+    <h2 id="checks-h">Try these <span class="count" id="checkCount"></span></h2>
+    <div class="card" id="checks"></div>
+  </section>
+
+  <div id="groups"></div>
+
+  <section class="group" aria-labelledby="end-h">
+    <h2 id="end-h">Anything else</h2>
+    <div class="q">
+      <label for="general" class="ctx" style="color:var(--muted);font-size:14px">Other notes (anything that looks wrong, is hard to understand, or is still missing):</label>
+      <textarea id="general" placeholder="Optional"></textarea>
+    </div>
+  </section>
+
+  <section class="group" id="summarySection" hidden aria-labelledby="sum-h">
+    <h2 id="sum-h">Summary to paste into the chat</h2>
+    <div class="q"><textarea id="summaryBox" readonly></textarea></div>
+  </section>
+</div>
+
+<dialog id="zoom" aria-label="Picture, enlarged"><img alt=""></dialog>
+
+<div class="bar">
+  <div class="bar-in">
+    <div class="status" id="status" role="status">Loading saved answers…</div>
+    <button type="button" id="loadBtn" title="Fill the page from a results file saved earlier">Load results…</button>
+    <input type="file" id="loadFile" accept=".json,application/json" hidden>
+    <button type="button" id="copyBtn">Copy summary</button>
+    <button type="button" id="saveFileBtn" class="primary" hidden>Save results</button>
+    <button type="button" id="submitBtn" class="primary" hidden>Submit</button>
+  </div>
+</div>
+
+<script>
+{{DATA}}
+const statusEl = document.getElementById("status");
+let docRef = null, saveTimer = null, ready = false;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function copyCode(code) {
+  const select = () => { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); statusEl.textContent = "Command selected. Copy it with Ctrl+C."; };
+  try { navigator.clipboard.writeText(code.textContent).then(() => { statusEl.textContent = "Command copied."; }, select); } catch (e) { select(); }
+}
+// a picture opens large; a click, Esc or Enter closes it
+const zoom = document.getElementById("zoom");
+document.querySelectorAll(".gallery img").forEach(img => {
+  const open = () => { const big = zoom.querySelector("img"); big.src = img.src; big.alt = img.alt; zoom.showModal(); };
+  img.addEventListener("click", open);
+  img.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+});
+zoom.addEventListener("click", () => zoom.close());
+zoom.addEventListener("keydown", e => { if (e.key === "Enter") zoom.close(); });
+
+document.querySelectorAll(".cmd button[data-copy]").forEach(btn => btn.addEventListener("click", () => copyCode(document.getElementById(btn.dataset.copy))));
+
+const ITEMS = CHECKS.filter(c => c.id);
+const VERDICTS = [["works", "Works"], ["problem", "Problem"], ["skip", "Not tried"]];
+function renderChecks() {
+  const box = document.getElementById("checks");
+  CHECKS.forEach(c => {
+    if (c.sub) { box.appendChild(el("div", "sub", c.sub)); return; }
+    const row = el("div", "check");
+    const what = el("div", "what");
+    what.appendChild(el("b", null, c.id + "  " + c.what));
+    what.appendChild(el("span", null, c.how));
+    if (c.cmd) {
+      const line = el("div", "cmd"); line.style.marginTop = "8px";
+      const code = el("code", null, c.cmd);
+      const btn = el("button", null, "Copy"); btn.type = "button";
+      btn.addEventListener("click", () => copyCode(code));
+      line.appendChild(code); line.appendChild(btn); what.appendChild(line);
+    }
+    if (c.link) {
+      const a = el("a", null, c.link.text); a.href = c.link.href; a.target = "_blank"; a.rel = "noopener";
+      a.style.display = "inline-block"; a.style.marginTop = "6px"; what.appendChild(a);
+    }
+    const seg = el("span", "seg verdict");
+    seg.setAttribute("role", "group"); seg.setAttribute("aria-label", c.id + " result"); seg.dataset.id = c.id;
+    VERDICTS.forEach(([v, label]) => {
+      const btn = el("button", null, label); btn.type = "button"; btn.dataset.v = v; btn.setAttribute("aria-pressed", "false");
+      btn.addEventListener("click", () => { setVerdict(c.id, btn.getAttribute("aria-pressed") === "true" ? "" : v); scheduleSave(); });
+      seg.appendChild(btn);
+    });
+    const note = document.createElement("input");
+    note.type = "text"; note.className = "note"; note.id = c.id + "-note"; note.placeholder = "What happened? (optional)";
+    note.setAttribute("aria-label", c.id + " note"); note.hidden = true;
+    note.addEventListener("input", scheduleSave);
+    row.appendChild(what); row.appendChild(seg); row.appendChild(note);
+    box.appendChild(row);
+  });
+}
+function verdictOf(id) { const p = document.querySelector('.verdict[data-id="' + id + '"] button[aria-pressed="true"]'); return p ? p.dataset.v : ""; }
+function setVerdict(id, v) {
+  document.querySelectorAll('.verdict[data-id="' + id + '"] button').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  const note = document.getElementById(id + "-note");
+  note.hidden = !(v === "problem" || note.value);
+  updateCount();
+}
+function updateCount() {
+  const done = ITEMS.filter(c => verdictOf(c.id)).length;
+  const problems = ITEMS.filter(c => verdictOf(c.id) === "problem").length;
+  document.getElementById("checkCount").textContent = "· " + done + " of " + ITEMS.length + " marked" + (problems ? ", " + problems + " with problems" : "");
+}
+
+function renderQuestions() {
+  const groupsEl = document.getElementById("groups");
+  const byGroup = new Map();
+  QUESTIONS.forEach(q => { if (!byGroup.has(q.group)) byGroup.set(q.group, []); byGroup.get(q.group).push(q); });
+  for (const [name, qs] of byGroup) {
+    const sec = el("section", "group"); sec.appendChild(el("h2", null, name));
+    qs.forEach(q => {
+      const card = el("div", "q");
+      card.setAttribute("role", "radiogroup"); card.setAttribute("aria-labelledby", q.id + "-title");
+      const head = el("div", "q-head");
+      const h3 = el("h3", null, q.title); h3.id = q.id + "-title";
+      head.appendChild(el("span", "qid", q.id)); head.appendChild(h3);
+      card.appendChild(head);
+      card.appendChild(el("p", "ctx", q.ctx));
+      const opts = el("div", "opts");
+      q.options.forEach(o => {
+        const lab = el("label", "opt");
+        const input = document.createElement("input");
+        input.type = "radio"; input.name = q.id; input.value = o.v; input.id = q.id + "-" + o.v; input.checked = !!o.rec;
+        input.addEventListener("change", scheduleSave);
+        const txt = el("span");
+        txt.appendChild(el("span", "lbl", o.label));
+        if (o.rec) txt.appendChild(el("span", "tag", "Recommended"));
+        txt.appendChild(el("span", "det", o.det));
+        lab.appendChild(input); lab.appendChild(txt); opts.appendChild(lab);
+      });
+      card.appendChild(opts);
+      const note = document.createElement("input");
+      note.type = "text"; note.className = "note"; note.id = q.id + "-note"; note.placeholder = "Note (optional)";
+      note.setAttribute("aria-label", q.id + " note"); note.addEventListener("input", scheduleSave);
+      card.appendChild(note);
+      sec.appendChild(card);
+    });
+    groupsEl.appendChild(sec);
+  }
+  document.getElementById("general").addEventListener("input", scheduleSave);
+}
+
+function collect() {
+  const checks = {};
+  ITEMS.forEach(c => { checks[c.id] = { verdict: verdictOf(c.id), note: document.getElementById(c.id + "-note").value.trim() }; });
+  const answers = {};
+  QUESTIONS.forEach(q => {
+    const picked = document.querySelector('input[name="' + q.id + '"]:checked');
+    answers[q.id] = { choice: picked ? picked.value : "", note: document.getElementById(q.id + "-note").value.trim() };
+  });
+  return { checks, answers, general: document.getElementById("general").value.trim() };
+}
+
+function apply(state) {
+  if (!state) return;
+  if (state.checks) ITEMS.forEach(c => {
+    const a = state.checks[c.id]; if (!a) return;
+    document.getElementById(c.id + "-note").value = a.note || "";
+    setVerdict(c.id, a.verdict || "");
+  });
+  if (state.answers) QUESTIONS.forEach(q => {
+    const a = state.answers[q.id]; if (!a) return;
+    document.querySelectorAll('input[name="' + q.id + '"]').forEach(i => { i.checked = i.value === a.choice; });
+    document.getElementById(q.id + "-note").value = a.note || "";
+  });
+  document.getElementById("general").value = state.general || "";
+}
+
+function summary() {
+  const s = collect();
+  const names = { works: "works", problem: "PROBLEM", skip: "not tried", "": "not marked" };
+  const lines = [SUMMARY_TITLE];
+  ITEMS.forEach(c => { const a = s.checks[c.id]; lines.push(c.id + " " + c.what + ": " + names[a.verdict] + (a.note ? " — " + a.note : "")); });
+  QUESTIONS.forEach(q => {
+    const a = s.answers[q.id];
+    const o = q.options.find(x => x.v === a.choice);
+    lines.push(q.id + " " + q.title + ": " + (o ? "(" + o.v + ") " + o.label + (o.rec ? "" : " [not the recommendation]") : "no answer") + (a.note ? " — note: " + a.note : ""));
+  });
+  if (s.general) lines.push("Notes: " + s.general);
+  lines.push("(The full questions and options: dev/pages/" + PAGE_ID + ".json in the Panero repository.)");
+  return lines.join("\n");
+}
+
+function local(write, value) {
+  try { if (write) localStorage.setItem(LOCAL_KEY, JSON.stringify(value)); else return JSON.parse(localStorage.getItem(LOCAL_KEY) || "null"); } catch (e) { return null; }
+}
+
+function scheduleSave() {
+  if (!ready) return;
+  local(true, collect());
+  if (!docRef) { statusEl.textContent = "Kept in this browser. When you are done, press Save results."; return; }
+  clearTimeout(saveTimer);
+  statusEl.textContent = "Saving draft…";
+  saveTimer = setTimeout(() => save(false), 700);
+}
+
+async function save(submitted) {
+  const state = collect(); local(true, state);
+  if (!docRef) { statusEl.textContent = "Saving is not available here. Use Copy summary and paste it into the chat."; return false; }
+  try {
+    await docRef.set(Object.assign({}, state, { submitted: !!submitted, updatedAt: new Date().toISOString(), summary: summary() }));
+    statusEl.textContent = submitted ? "Submitted. Claude can read your results now." : "Draft saved.";
+    return true;
+  } catch (e) {
+    statusEl.textContent = "Could not save (" + ((e && e.code) || "error") + "). Use Copy summary instead.";
+    return false;
+  }
+}
+
+function showSummary() {
+  const box = document.getElementById("summaryBox");
+  box.value = summary();
+  document.getElementById("summarySection").hidden = false;
+  return box;
+}
+
+document.getElementById("submitBtn").addEventListener("click", async (ev) => {
+  const b = ev.currentTarget; b.disabled = true;
+  const ok = await save(true);
+  if (!ok) showSummary();
+  b.disabled = false;
+});
+
+// A results file: the page's answers and its summary, for Claude to read from the Downloads
+// folder (or to fill this page again in another browser with Load results).
+function localStamp() {
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+document.getElementById("saveFileBtn").addEventListener("click", () => {
+  const state = collect(); local(true, state);
+  const data = { page: PAGE_ID, title: SUMMARY_TITLE, savedAt: localStamp(), summary: summary(), state };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1) + "\n"], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = PAGE_ID + "-results.json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  statusEl.textContent = "Saved as " + a.download + " (normally in your Downloads folder). Tell Claude it is there.";
+});
+document.getElementById("loadBtn").addEventListener("click", () => document.getElementById("loadFile").click());
+document.getElementById("loadFile").addEventListener("change", (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  file.text().then(text => {
+    const data = JSON.parse(text);
+    if (!data || !data.state) throw new Error("no answers");
+    if (data.page && data.page !== PAGE_ID) { statusEl.textContent = "This file belongs to another page (" + String(data.page) + ")."; return; }
+    apply(data.state); scheduleSave();
+    statusEl.textContent = "Answers loaded from " + file.name + ".";
+  }).catch(() => { statusEl.textContent = "This file has no answers for this page."; });
+});
+
+document.getElementById("copyBtn").addEventListener("click", () => {
+  const text = summary();
+  const fallback = () => { const box = showSummary(); box.focus(); box.select(); statusEl.textContent = "Summary selected below. Copy it with Ctrl+C."; };
+  try { navigator.clipboard.writeText(text).then(() => { statusEl.textContent = "Summary copied. Paste it into the chat."; }, fallback); } catch (e) { fallback(); }
+});
+
+renderChecks();
+renderQuestions();
+updateCount();
+const saved = local(false); if (saved) apply(saved);
+
+(async () => {
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; ready = true; document.getElementById("saveFileBtn").hidden = false; statusEl.textContent = "Saved results could not be loaded. You can still mark items and save the results as a file."; }, 10000);
+  try {
+    const db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+    if (db) {
+      docRef = db.doc(DOC_PATH);
+      const snap = await docRef.get();
+      if (!timedOut && snap.exists) apply(snap.data());
+    }
+  } catch (e) { docRef = null; }
+  clearTimeout(timer);
+  ready = true;
+  // on claude.ai the answers go to the page's database (Submit); opened from the disk they
+  // stay in this browser and leave as a file (Save results), whatever account is signed in
+  document.getElementById("submitBtn").hidden = !docRef;
+  document.getElementById("saveFileBtn").hidden = !!docRef;
+  if (!timedOut) statusEl.textContent = docRef ? "Mark each item as you try it. Changes save as a draft; press Submit when done."
+                                               : "Mark each item as you try it. Answers stay in this browser; press Save results when done.";
+})();
+</script>
+</body>
+</html>

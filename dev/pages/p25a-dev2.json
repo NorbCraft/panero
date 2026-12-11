@@ -1,0 +1,385 @@
+{
+ "id": "p25a-dev2",
+ "title": "Panero test 0.6.0~dev.2",
+ "summaryTitle": "Panero test 0.6.0~dev.2 (Phase 25A)",
+ "eyebrow": "Panero · Phase 25A, base and robustness · test build 0.6.0~dev.2 · 2026-12-08",
+ "heading": "Panero's pop-ups, safer copies and Print Photos: test it",
+ "lead": "This build is one app with everything: the Phase 25A work and Print Photos from 0.5.0. New since dev.1: every question of the file manager is now Panero's own pop-up, as you chose on the dialog page (Copy and Move, a file that is already there, New Folder, Compress, Extract, Split, Combine, Checksums, Folder Sizes, Mark by Pattern, Connect to Server, Properties). After saving prints, <b>Show in Panero</b> opens the folder in Panero. The dev.1 checks (interrupted copies, Markdown) are here too, as dev.1 was not tested. At the end: five changes from upstream Krusader that need your decision.",
+ "facts": [
+  [
+   "auto",
+   "things to try"
+  ],
+  [
+   "459",
+   "automatic checks passed"
+  ],
+  [
+   "291 ms",
+   "start to the window (0.5.0~dev.5: 322 ms)"
+  ]
+ ],
+ "setup": {
+  "title": "Install and prepare",
+  "items": [
+   {
+    "heading": "The installed Panero (.deb)",
+    "cmd": "sudo apt install ~/Projects/panero/dist/panero_0.6.0~dev.2-1_amd64.deb",
+    "hint": "Close Panero first; your settings stay. To go back later: <code>sudo apt install ~/Projects/panero/dist/panero_0.5.0~dev.5-1_amd64.deb --allow-downgrades</code> (the build you have now)."
+   },
+   {
+    "heading": "A test folder",
+    "cmd": "mkdir -p ~/panero-test/big ~/panero-test/target && cd ~/panero-test && printf '# Panero test\\n\\nA **bold** word and a [link](https://kde.org).\\n\\n- one\\n- two\\n\\n| Name | Size |\\n|---|---|\\n| a | 1 |\\n| b | 2 |\\n' > readme.md && echo hello > 'my notes.txt' && gzip -f 'my notes.txt' && echo text > file.txt && mkdir -p folder && echo inside > folder/inside.txt && echo old > target/file.txt && touch -d 2026-01-01 target/file.txt && echo secret > locked.txt && chmod 000 locked.txt && printf '#!/bin/sh\\necho hi\\n' > tool.sh && tar czf docs.tar.gz readme.md file.txt && for i in 1 2 3 4 5; do head -c 1G /dev/urandom > big/part-$i.bin; done",
+    "hint": "Makes <code>~/panero-test</code>: a Markdown file, a packed text file with a space in its name, a folder <code>target</code> with an older <code>file.txt</code>, a file you cannot read (<code>locked.txt</code>), a script, an archive, and five 1 GB files for the copy checks (about 15 seconds, 5 GB). Delete it afterwards:"
+   },
+   {
+    "cmd": "chmod -R u+rwX ~/panero-test; rm -rf ~/panero-test"
+   }
+  ]
+ },
+ "images": {
+  "title": "What it looks like",
+  "items": [
+   {
+    "file": "copy.jpg",
+    "src": "build/owner-page-p25a-dev2/img/copy.jpg",
+    "alt": "The Copy pop-up: Copy “b.txt”, To the folder with the path selected, Recent and pinned chips, Later, Cancel and Copy buttons",
+    "caption": "Copy (F5): the folder, chips, Later"
+   },
+   {
+    "file": "exists.jpg",
+    "src": "build/owner-page-p25a-dev2/img/exists.jpg",
+    "alt": "The question for a file that is already there, dark: Replace “a.txt”?, the copy and the file already there side by side with size and date, Newer and Larger marked, Skip, Replace and Keep Both",
+    "caption": "A file already there: Enter keeps both"
+   },
+   {
+    "file": "compress.jpg",
+    "src": "build/owner-page-p25a-dev2/img/compress.jpg",
+    "alt": "The Compress pop-up: Name with a .zip kind list, Save in, More options, Cancel and Compress",
+    "caption": "Compress: name, kind, folder"
+   },
+   {
+    "file": "split.jpg",
+    "src": "build/owner-page-p25a-dev2/img/split.jpg",
+    "alt": "The Split pop-up, dark: part sizes 1 MiB, 100 MiB, 700 MiB, 4 GiB, Other; Save in; a line saying how many parts it makes",
+    "caption": "Split: says how many parts"
+   },
+   {
+    "file": "checksums.jpg",
+    "src": "build/owner-page-p25a-dev2/img/checksums.jpg",
+    "alt": "The Checksums pop-up: MD5, SHA-1, SHA-256, SHA-512, the checksum line, a Copy button, Close and Save",
+    "caption": "Checksums: calculated at once"
+   },
+   {
+    "file": "properties.jpg",
+    "src": "build/owner-page-p25a-dev2/img/properties.jpg",
+    "alt": "The Properties pop-up, dark: the name, kind and size, Where, Changed, Opens with and Change…, Others can: Not open it, View it, Change it; Run as a program; All Properties…, Cancel, Save",
+    "caption": "Properties (Alt+Enter) of one item"
+   },
+   {
+    "file": "interrupted.jpg",
+    "src": "build/owner-page-p25a-dev2/img/interrupted.jpg",
+    "alt": "The question for an interrupted copy, in Panero's pop-up design: Continue, Remove Partial Files, Keep as It Is",
+    "caption": "An interrupted copy at the next start (dev.1)"
+   },
+   {
+    "file": "markdown.jpg",
+    "src": "build/owner-page-p25a-dev2/img/markdown.jpg",
+    "alt": "Quick View showing a Markdown file formatted: headings, a list, a table and a picture, with Formatted and Source buttons above",
+    "caption": "Markdown in Quick View (dev.1)"
+   }
+  ]
+ },
+ "checks": [
+  {
+   "sub": "Panero's pop-ups (new in dev.2)"
+  },
+  {
+   "id": "D1",
+   "what": "New Folder (F7)",
+   "how": "In ~/panero-test press F7 and type folder: the line under the field says at once that it is already there. Type another name and press Enter: the folder is made and the cursor is on it. New Text File (Shift+F4) works the same way."
+  },
+  {
+   "id": "D2",
+   "what": "Copy and Move (F5, F6)",
+   "how": "Open ~/panero-test on the left and ~/panero-test/target on the right. Cursor on readme.md, F5: one small pop-up with the right panel's folder. Under it, chips with the folders used before and your pinned ones; a click on a chip fills the field. Enter copies. F6 is the same for moving. With one panel (F11), the folder used last is suggested."
+  },
+  {
+   "id": "D3",
+   "what": "Typing a folder or a new name",
+   "how": "Mark readme.md and file.txt (Insert), F5, type ~/panero-test/new (folders are completed as you type): the line under the field says the folder will be made; Enter makes it and copies both. With one file, a path that is not a folder saves the copy under that name, for example ~/panero-test/target/readme old.md (the line says so)."
+  },
+  {
+   "id": "D4",
+   "what": "Later (F2 in the Copy pop-up)",
+   "how": "Copy big into folder (F5, Enter). While it copies, F5 on readme.md and choose Later (or F2): in the Activity list (right edge) it waits and starts when the big copy is done."
+  },
+  {
+   "id": "D5",
+   "what": "A file that is already there",
+   "how": "Copy file.txt into target (it has an older file.txt): Panero shows both, with which one is newer or larger. Enter keeps both (the copy becomes file (1).txt). Try again with Replace and with Skip. With several files, “Same for the others already there” answers the rest at once."
+  },
+  {
+   "id": "D6",
+   "what": "Folders merged; a file that cannot be read",
+   "how": "Copy folder into target twice: the second time the folders are merged without a question, and only inside.txt is asked about. Copy locked.txt anywhere: the pop-up offers Skip, Skip All, Retry and Stop."
+  },
+  {
+   "id": "D7",
+   "what": "Compress and Extract",
+   "how": "Mark readme.md and file.txt, Alt+Shift+P: the name, the kind (.zip, .7z, .tar.gz, …) and the folder; More options has a password, the compression and parts. Do it again with the same name: the button says Replace (for .zip: Add to It). Then Alt+Shift+U on docs.tar.gz and type a folder that is not there: it is made and the files are extracted into it."
+  },
+  {
+   "id": "D8",
+   "what": "Split and Combine",
+   "how": "Cursor on big/part-1.bin, Ctrl+P (Split File): part sizes as buttons (Other for your own) and a line saying how many parts it makes. Split it with 700 MiB. Then cursor on part-1.bin.001 and Combine Files… in the menu: it asks only for the folder; the combined file is the same as the original."
+  },
+  {
+   "id": "D9",
+   "what": "Checksums",
+   "how": "Cursor on file.txt, Create Checksum… in the menu: the checksum appears at once; MD5, SHA-1, SHA-256, SHA-512 switch it. Copy puts it on the clipboard, Save writes file.txt.sha256. Then Verify Checksum… on file.txt.sha256: it says the file is fine. Change file.txt and verify again: it says which file differs."
+  },
+  {
+   "id": "D10",
+   "what": "Folder Sizes and Mark by Pattern",
+   "how": "Cursor on big, Calculate Folder Sizes in the menu: it counts in a pop-up (In the Background closes it; the size appears in the Size column). Ctrl++ (Mark by Pattern): type *.md; the pop-up says how many items match before you mark them."
+  },
+  {
+   "id": "D11",
+   "what": "Connect to Server (Ctrl+N)",
+   "how": "The kind (SFTP, SMB, FTP, WebDAV), the address or a whole URL, and the servers used before as chips. Connect opens it in this panel; the password is asked by the system and Panero does not store it. (Only if you have a server or a NAS at hand.)"
+  },
+  {
+   "id": "D12",
+   "what": "Properties (Alt+Enter)",
+   "how": "Cursor on tool.sh, Alt+Enter: rename it in the field, see its kind, size, place and dates; Change… chooses the program that opens .sh files; Others can: Not open it, View it, Change it; tick Run as a program and Save; Alt+Enter again shows it ticked. All Properties… opens the full dialog. With several items marked, the full dialog opens as before."
+  },
+  {
+   "sub": "Print Photos (from 0.5.0)"
+  },
+  {
+   "id": "P1",
+   "what": "Save as JPEG, then Show in Panero",
+   "how": "Open a photo (the command below), Ctrl+Shift+P (Photo Sheet), add two or three photos from the strip (+), choose Sheets as JPEG Files in Print to, and save. The notice after saving has Show in Panero: Panero's panel opens the folder with the saved files marked.",
+   "cmd": "find \"$(xdg-user-dir PICTURES)\" -maxdepth 2 -iname '*.jpg' | head -1 | xargs -d '\\n' panero --tool photos"
+  },
+  {
+   "id": "P2",
+   "what": "Save as PDF, then Open or Show in Panero",
+   "how": "As P1, but choose Save as PDF: the notice offers Open (the PDF in its program) and Show in Panero. Ctrl+P on a single photo works the same way."
+  },
+  {
+   "sub": "Interrupted and cancelled operations (from dev.1)"
+  },
+  {
+   "id": "C1",
+   "what": "An interrupted copy, continued",
+   "how": "Open ~/panero-test in one panel and ~/panero-test/folder in the other. Copy big (F5). While it copies, end Panero hard with the command below (it closes every Panero window at once, like a crash). Start Panero again: a line says the copy was interrupted. Show › Continue: the copy finishes, and all five files are complete (1.0 GB each).",
+   "cmd": "pkill -KILL -x panero"
+  },
+  {
+   "id": "C2",
+   "what": "Interrupted, partial files removed",
+   "how": "As C1, but delete the copied folder first and choose Remove Partial Files: the half-copied file is gone, the files that were finished stay. Keep as It Is leaves everything as it was."
+  },
+  {
+   "id": "C3",
+   "what": "Cancelled packing",
+   "how": "Select big and press Alt+Shift+P, ZIP, Compress. While it packs, cancel it in the Activity list (right edge): no unfinished big.zip is left in the folder."
+  },
+  {
+   "id": "C4",
+   "what": "The Activity list closes",
+   "how": "Copy big again. Move the pointer onto the Activity list and leave it there until the copy has finished: the list closes by itself shortly after. A click into the list keeps it open."
+  },
+  {
+   "sub": "Messages and Quick View (from dev.1)"
+  },
+  {
+   "id": "Q1",
+   "what": "Messages in Panero's design",
+   "how": "Put the cursor on folder in one panel and on file.txt in the other, then Compare by Content in the menu: the message “A folder can only be compared with a folder …” is Panero's pop-up, in light and dark. Enter or Esc closes it. Any other message or question you meet should look the same."
+  },
+  {
+   "id": "Q2",
+   "what": "Markdown formatted",
+   "how": "Cursor on readme.md, then Quick View (Ctrl+Q): a heading, bold text, a list and a table, formatted. The link opens in your browser. Your own README files with pictures next to them show the pictures."
+  },
+  {
+   "id": "Q3",
+   "what": "Markdown source",
+   "how": "Source above the text shows the plain Markdown; Formatted goes back. The choice stays while Panero runs. Find (Ctrl+F in Quick View) works in both."
+  },
+  {
+   "sub": "Other changes (from dev.1)"
+  },
+  {
+   "id": "O1",
+   "what": "Photos from a terminal",
+   "how": "The command in P1 opens the first JPEG in your Pictures folder in the image viewer only. When Panero is already running, it opens there and the command ends at once."
+  },
+  {
+   "id": "O2",
+   "what": "A packed file with a space in its name (fix from Krusader)",
+   "how": "In ~/panero-test, Enter on “my notes.txt.gz”: it opens like a folder and shows “my notes.txt”, which opens with F3. Before, the name was cut at the space."
+  },
+  {
+   "id": "O3",
+   "what": "Sorting backwards (fix from Krusader)",
+   "how": "In a large folder (for example /usr/bin) click a column header twice to sort backwards by name, size and date: the order is right and Panero does not stop responding."
+  },
+  {
+   "sub": "For the decisions below"
+  },
+  {
+   "id": "V1",
+   "what": "The text viewer's toolbar",
+   "how": "F3 on file.txt opens the viewer window. Right-click its toolbar and choose any entry (for example Text Position or Show Toolbar): does the viewer keep running? (Decision B4.)"
+  },
+  {
+   "id": "V2",
+   "what": "The window's place after a restart",
+   "how": "Make Panero's window smaller than the screen (not maximised) and move it to another place. Quit Panero (File › Quit) and start it again: does it come back in the same place and size? (Decision B5.)"
+  }
+ ],
+ "questions": [
+  {
+   "group": "Changes from upstream Krusader",
+   "id": "B1",
+   "title": "Editing a file on a server in your own editor",
+   "ctx": "With an external editor set in Settings, F4 on a file on a server (sftp, smb) or inside an archive gives the editor the network address, and many editors cannot save there. Upstream Krusader now gives the editor a local copy and puts it back when the editor closes. It needs adapting to Panero's Qt 5 and testing with and without kio-fuse.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Take it over in Phase 30 (file manager), with tests",
+     "det": "Editing remote files is rare; Phase 30 works on the file manager anyway.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Take it over now, before Phase 25A ends",
+     "det": "About half a day with the tests."
+    },
+    {
+     "v": "c",
+     "label": "Leave it",
+     "det": "I edit remote files with Panero's own editor (the default) or not at all."
+    }
+   ]
+  },
+  {
+   "group": "Changes from upstream Krusader",
+   "id": "B2",
+   "title": "Entering .rpm, .deb and .war archives",
+   "ctx": "Upstream fixed going into sub-folders of .rpm, .deb and .war archives by updating the location bar only after a folder has been listed. In Panero, the location bar, the breadcrumb and the pins would then react later on every folder change, noticeable on slow network and cloud folders.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Fix only the archive case, keep the location bar immediate",
+     "det": "Panero's own small fix with a window test; navigation stays as fast as now.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Take upstream's change as it is",
+     "det": "Simplest to merge later; the location bar waits for every listing."
+    },
+    {
+     "v": "c",
+     "label": "Leave it",
+     "det": "These archives stay as they are (their top level opens; sub-folders may not)."
+    }
+   ]
+  },
+  {
+   "group": "Changes from upstream Krusader",
+   "id": "B3",
+   "title": "A message when deleting fails",
+   "ctx": "When deleting or moving to the Trash cannot be done (a read-only folder, a drive without a Trash), Krusader's code can end without saying anything: the file stays and nobody knows why. Upstream shows an error.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Take it over, as a Panero pop-up, with a window test",
+     "det": "Panero never reports success, or silence, when an operation failed. Your marks stay on the files that were not deleted.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Leave it",
+     "det": ""
+    }
+   ]
+  },
+  {
+   "group": "Changes from upstream Krusader",
+   "id": "B4",
+   "title": "A crash from the toolbar's right-click menu",
+   "ctx": "Upstream fixed a crash when an entry of a toolbar's right-click menu is chosen, by switching to KDE's standard toolbar menus. Panero's main window has its own right-click menu (icon size, text position), so it is not affected; the text viewer (F3) still has Krusader's menu. Check V1 shows whether it crashes for you.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Fix the viewer's menu only if V1 crashes; keep Panero's menus",
+     "det": "Upstream's two-line viewer fix; the main window stays as it is.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Take upstream's whole change",
+     "det": "KDE's standard toolbar menus everywhere; your saved toolbar layout and Panero's labels would be reset."
+    },
+    {
+     "v": "c",
+     "label": "Leave it",
+     "det": ""
+    }
+   ]
+  },
+  {
+   "group": "Changes from upstream Krusader",
+   "id": "B5",
+   "title": "The window's place after a restart",
+   "ctx": "Upstream fixed the main window coming back in the wrong place after a restart (Krusader bug 498325). Panero has its own start size (about 1280 × 800), and on Wayland no app can choose its window's place. Check V2 shows whether Panero comes back where you left it.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Only if V2 shows a problem: adapt it to Panero's start size, with a test",
+     "det": "No change when it already works.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Take it over now in any case",
+     "det": ""
+    },
+    {
+     "v": "c",
+     "label": "Leave it",
+     "det": ""
+    }
+   ]
+  },
+  {
+   "group": "Next step",
+   "id": "N1",
+   "title": "After this test",
+   "options": [
+    {
+     "v": "a",
+     "label": "Fix what I report and the backports I chose in a 0.6.0~dev.3; then Phase 25A is done and 25B starts",
+     "det": "25B: the shared tool kit and the polished Photos (Print Photos is merged now). No public release until a later phase.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Fix what I report, then a public 0.5.0 beta with the pop-ups and Print Photos, before 25B",
+     "det": "A second public beta now; it costs about a day for the release checks and notes."
+    },
+    {
+     "v": "c",
+     "label": "Go straight on to 25B; the fixes come along the way",
+     "det": ""
+    }
+   ]
+  }
+ ]
+}

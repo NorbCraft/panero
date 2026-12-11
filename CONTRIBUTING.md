@@ -59,6 +59,7 @@ Window tests drive the stage install with `xdotool` under Xvfb and
 | settings, dialogs, look | `gui-settings-test.sh`, `gui-dialog-test.sh`, `gui-look-test.sh`, `gui-help-test.sh` |
 | Panero's pop-ups (questions and forms) | `gui-popups-test.sh [light\|dark]` (every pop-up of D-059 opens and answers; pictures in `build/popups-shots`) |
 | Print and Photo Sheet | `gui-print-test.sh` |
+| An owner page (marks, Save and Load results, pictures) | `xvfb-run -a dev/scripts/owner-page-test.py build/owner-pages/<id>.html` |
 | tools, crash safety | `gui-tools-test.sh` (needs the test tool, below), `gui-crash-test.sh` |
 | desktop integration | `gui-filemanager-test.sh`, `gui-raise-test.sh` (GNOME Shell as the window manager; skips without it), `gui-dnd-flatpak-test.sh [app-id]` (drops into a Flatpak app, default the Flatpak Firefox; skips without it) |
 
@@ -207,10 +208,11 @@ At the end of each work session, and before any long-running step:
 - record product decisions in `dev/DECISIONS.md` (supersede, never edit
   an old entry) and questions for the owner in `dev/OPEN-QUESTIONS.md`.
 
-Test builds and decisions go to the owner on one page: start from
-`dev/pages/owner-test-page.html` and change only its data (header text,
-screenshots, `CHECKS`, `QUESTIONS`, `DOC_PATH`, `LOCAL_KEY`). The answers
-are stored in the page's database document named by `DOC_PATH`.
+Test builds and decisions go to the owner on one page: a JSON spec
+`dev/pages/<id>.json` made into one self-contained HTML file with
+`dev/scripts/owner-page.py` and checked with `owner-page-test.py`; the
+owner opens it from the disk (no account involved) and saves the answers
+as `<id>-results.json` for the next session (`dev/pages/README.md`).
 
 Never commit credentials, tokens, private keys, personal paths or data,
 downloaded camera samples or build outputs.

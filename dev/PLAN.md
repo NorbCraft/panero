@@ -24,9 +24,15 @@ development build) is in `dev/archive/PLAN-history.md`.
   (local tag `v0.6.0-dev.2`, 2026-12-08) has everything: the D-059
   pop-ups, the Print "Show in Panero" fix and the dev.1 work (dev.1 was
   not tested). It is with the owner on
-  https://claude.ai/artifact/VTXbk9oNWpUTnr7pXpKmzs (`tests/p25a-dev2`),
+  https://claude.ai/artifact/VTXbk9oNWpUTnr7pXpKmzs (`tests/p25a-dev2`;
+  the same page as a local file from `dev/pages/p25a-dev2.json`),
   together with the five backport decisions of `dev/BACKPORTS.md` and
-  the next step (N1). Then: the fixes, and 25A is done.
+  the next step (N1). The owner pastes the summary or saves
+  `p25a-dev2-results.json`. Then: the fixes, and 25A is done.
+- **Owner pages are local files from now on** (2026-12-11, owner): one
+  self-contained HTML file per page, made from a JSON spec in
+  `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
+  account a session uses.
 - **Also waiting:** the owner's beta feedback and the phone check below,
   then Stage E (other distributions) and 0.4.x fixes. Discussions and
   private vulnerability reporting are on.
