@@ -8,7 +8,8 @@
 # as a new location; the listing was cancelled and the panel said "does not exist".
 # Checked: a .deb, a .war and a .zip open, their sub-folders open one after another
 # with Enter, Backspace goes up inside and then out of the archive, and the
-# location bar follows (pictures in build/archive-shots).
+# location bar follows; a .gz whose name has a space opens and its file views
+# (D-060 O2). Pictures in build/archive-shots.
 #
 #   dev/scripts/gui-archive-test.sh        # needs dpkg-deb and zip
 
@@ -24,6 +25,7 @@ echo hi > "$D/pkg/usr/share/doc/demo/readme.txt"
 dpkg-deb --build "$D/pkg" "$D/demo.deb" >/dev/null
 (cd "$D/pkg" && zip -qr ../demo.zip usr && cp ../demo.zip ../demo.war)
 rm -rf "$D/pkg"
+printf 'notes\n' > "$D/my notes.txt"; gzip "$D/my notes.txt"      # a name with a space (D-060 O2)
 
 tw_start --left="krarc:$D/demo.deb/" --right="$D"
 w=$(tw_main_window 20)
@@ -61,6 +63,14 @@ for arc in demo.deb demo.war demo.zip; do
 done
 up
 tw_check "and out of the archive to its folder" shown "file://$D"
+# a gzip file whose name has a space: Enter opens it like a folder, its file whole
+xdotool key Home; xdotool type --delay 60 "my notes"; sleep 0.6; xdotool key Escape Return; sleep 1.5
+tw_check "“my notes.txt.gz”: Enter opens it like a folder" shown "krarc:$D/my notes.txt.gz"
+xdotool key Home Down F3; sleep 2.5
+tw_check "… and F3 opens “my notes.txt” in it (the name not cut at the space)" \
+  bash -c "xdotool search --onlyvisible --name 'my notes.txt' >/dev/null"
+tw_shot 03-gz-viewer root
+xdotool key Escape; sleep 0.5
 tw_check "no listing was cut off on the way" bash -c "! grep -q 'ok=0' '$TW_LOG'"
 tw_shot 02-out "$w"
 tw_finish

@@ -898,6 +898,14 @@ QString KrArcHandler::registeredProtocol(const QString& mimetype)
             // for example, the file is a text one (therefore, it's not an archive)
         }
     }
+#ifdef KRARC_ENABLED
+    // Panero (D-060 O2): KIO's gzip:, bzip2:, xz: and lzma: are filters that cannot list
+    // a folder, so Enter on "notes.txt.gz" ended in an error; krarc opens such a file like
+    // a folder with its one file inside
+    if (!protocol.isEmpty() && protocol != QLatin1String("krarc") && arcProtocols.contains(protocol)
+        && !KProtocolManager::supportsListing(QUrl(protocol + QStringLiteral(":/"))))
+        return QStringLiteral("krarc");
+#endif
 #ifdef Q_OS_WIN
     // Panero (Windows): no tar:/zip: KIO workers; krarc opens these with the bundled 7-Zip
     static const QSet<QString> windowsKrarc = {
