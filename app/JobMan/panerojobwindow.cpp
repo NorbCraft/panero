@@ -266,11 +266,21 @@ void PaneroJobWindow::attach(KJob *job)
     m_kjob = job;
     m_clock.start();
     m_samples.clear();
+    const bool packing = m_job && m_job->type() == KrJob::Pack;
     connect(job, &KJob::description, this,
-            [this](KJob *, const QString &, const QPair<QString, QString> &field1, const QPair<QString, QString> &field2) {
+            [this, packing](KJob *, const QString &, const QPair<QString, QString> &field1, const QPair<QString, QString> &field2) {
+                if (packing)
+                    return; // the packer's "Processed files: 3/5", not a file (the file comes below)
                 m_field1 = field1;
                 m_field2 = field2;
             });
+    // packing names the file it packs now, relative to the packed folder (C3, D-060)
+    if (packing) {
+        connect(job, &KJob::infoMessage, this, [this](KJob *, const QString &text) {
+            if (m_job && !m_job->sources().isEmpty() && !text.isEmpty())
+                m_field1 = {QString(), m_job->sources().first().adjusted(QUrl::RemoveFilename).toString() + text};
+        });
+    }
     connect(job, &KJob::suspended, this, &PaneroJobWindow::tick);
     connect(job, &KJob::resumed, this, &PaneroJobWindow::tick);
     // archive jobs run an external packer: they cannot pause

@@ -62,6 +62,7 @@ public:
     QWaitCondition            _waiter;
     QStack<QList<QVariant> *> _stack;
     QString                   _title;
+    QString                   _currentFile; ///< Panero: the file being packed (infoMessage)
     qulonglong                _maxProgressValue;
     qulonglong                _currentProgress;
     QTime                     _time;
@@ -106,6 +107,7 @@ protected:
     void sendMessage(const QString &message);
     void sendMaxProgressValue(qulonglong value);
     void sendAddProgress(qulonglong value, const QString &progress = QString());
+    void sendBytesProgress(qulonglong done, qulonglong total, const QString &current, qulonglong filesDone, qulonglong files);
 
     void setProgressTitle(const QString &title) {
         _progressTitle = title;
@@ -151,7 +153,8 @@ enum PossibleCommands {
     CMD_MAXPROGRESSVALUE     =  7,
     CMD_ADD_PROGRESS         =  8,
     CMD_GET_PASSWORD         =  9,
-    CMD_MESSAGE              = 10
+    CMD_MESSAGE              = 10,
+    CMD_BYTES_PROGRESS       = 11
 };
 
 class UserEvent : public QEvent

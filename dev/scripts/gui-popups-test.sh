@@ -29,6 +29,7 @@ echo "bee" > "$L/b.txt"
 echo "secret" > "$L/locked.txt"; chmod 000 "$L/locked.txt"
 echo x > "$L/sub/x.txt"; echo y > "$R/sub/y.txt"
 head -c 2500000 /dev/urandom > "$L/big.bin"
+mkdir -p "$L/pk"; head -c 300M /dev/urandom > "$L/pk/huge.bin"   # packing progress (D-060 C3)
 printf '\n[Splitter]\nPart Size Choice=0\n' >> "$XDG_CONFIG_HOME/panerorc"
 python3 -I -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],'w'); z.writestr('inside.txt','hi\n'); z.close()" "$L/arc.zip"
 
@@ -169,6 +170,17 @@ key alt+shift+p; popup 'Compress “b.txt”' 2
 tw_shot "$THEME-13-compress-there" "$(xdotool getactivewindow 2>/dev/null || echo root)"
 key Escape; sleep 0.8
 tw_check "… again: the pop-up says it is there (Add to It)" has 'ui: compress popup answer=2 archive=.*/R/b.zip verb=Add to It'
+
+# ---- Packing a big file: the Activity shows the bytes and the file packed now (D-060 C3)
+cursorTo pk
+key alt+shift+p; popup 'Compress “pk”'
+key Return
+for i in $(seq 1 80); do has 'ui: activity packing pk/huge.bin' && grep -Eq 'ui: activity pack done=[1-9][0-9]* total=' "$TW_LOG" && break; sleep 0.25; done
+tw_shot "$THEME-17-packing" root
+tw_check "Packing: the Activity names the file packed now" has 'ui: activity packing pk/huge.bin'
+tw_check "Packing: the progress moves in bytes while it packs" bash -c "grep -oE 'ui: activity pack done=[0-9]+ total=[0-9]+' '$TW_LOG' | tr '=' ' ' | awk '\$5 > 0 && \$5 < \$7 { ok = 1 } END { exit !ok }'"
+for i in $(seq 1 120); do [ -f "$R/pk.zip" ] && break; sleep 0.5; done
+tw_check "Packing: the archive is there at the end" bash -c "unzip -l '$R/pk.zip' 2>/dev/null | grep -q 'pk/huge.bin'"
 
 # ---- Checksums: calculated at once, saved next to the file, then checked
 cursorTo b.txt

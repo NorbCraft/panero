@@ -131,6 +131,22 @@ bool AbstractThreadedJob::event(QEvent *e)
             _currentProgress = 0;
         }
         break;
+        case CMD_BYTES_PROGRESS: {
+            // Panero: the packer's progress in bytes, the file it packs now (Activity)
+            const QList<QVariant> args = event->args();
+            setTotalAmount(KJob::Bytes, args[1].value<qulonglong>());
+            setProcessedAmount(KJob::Bytes, args[0].value<qulonglong>());
+            if (args[4].value<qulonglong>() > 0) {
+                setTotalAmount(KJob::Files, args[4].value<qulonglong>());
+                setProcessedAmount(KJob::Files, args[3].value<qulonglong>());
+            }
+            const QString current = args[2].toString();
+            if (current != _currentFile) {
+                _currentFile = current;
+                emit infoMessage(this, current);
+            }
+        }
+        break;
         case CMD_ADD_PROGRESS: {
             auto progress = event->args()[ 0 ].value<qulonglong>();
             _currentProgress += progress;
@@ -241,6 +257,7 @@ class AbstractJobObserver : public KrArcObserver
 {
 protected:
     AbstractJobThread * _jobThread;
+    qulonglong _files = 0;
 public:
     explicit AbstractJobObserver(AbstractJobThread * thread): _jobThread(thread) {}
     ~AbstractJobObserver() override = default;
@@ -251,6 +268,7 @@ public:
     }
 
     void subJobStarted(const QString & jobTitle, qulonglong count) override {
+        _files = count;
         _jobThread->sendReset(jobTitle);
         _jobThread->sendMaxProgressValue(count);
     }
@@ -268,6 +286,10 @@ public:
 
     void detailedError(const QString & error, const QString & details) override {
         _jobThread->sendError(KIO::ERR_NO_CONTENT, error + '\n' + details);
+    }
+
+    void bytesProgress(qulonglong done, qulonglong total, const QString &current, qulonglong filesDone) override {
+        _jobThread->sendBytesProgress(done, total, current, filesDone, _files);
     }
 
     void incrementProgress(int c) override {
@@ -458,6 +480,13 @@ void AbstractJobThread::sendMaxProgressValue(qulonglong value)
 
     auto * infoEvent = new UserEvent(CMD_MAXPROGRESSVALUE, args);
     _job->sendEvent(infoEvent);
+}
+
+void AbstractJobThread::sendBytesProgress(qulonglong done, qulonglong total, const QString &current, qulonglong filesDone, qulonglong files)
+{
+    QList<QVariant> args;
+    args << done << total << current << filesDone << files;
+    _job->sendEvent(new UserEvent(CMD_BYTES_PROGRESS, args));
 }
 
 void AbstractJobThread::sendAddProgress(qulonglong value, const QString &progress)

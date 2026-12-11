@@ -47,6 +47,7 @@ struct PaneroActivityTransfer {
     QString state;    ///< "Waiting to upload", "Paused", "Queued"; empty while it runs
     QString where;    ///< "OneDrive › Photos" (cloud), empty for file jobs (in the name)
     QString paths;    ///< file jobs: the whole folders for the tooltip ("From: …\nTo: …")
+    QString current;  ///< what it works on now ("big/part-3.bin" while packing), empty if unknown
     qint64 done = -1; ///< bytes; -1 unknown
     qint64 total = -1;
     qint64 rate = 0;  ///< bytes per second

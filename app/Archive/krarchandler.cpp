@@ -11,6 +11,7 @@
 // QtCore
 #include <QDebug>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryDir>
@@ -505,7 +506,38 @@ bool KrArcHandler::test(const QString& archive, const QString& type, const QStri
     return true; // SUCCESS
 }
 
-bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest, qulonglong count, QMap<QString, QString> extraProps, KrArcObserver *observer)
+#ifdef Q_OS_LINUX
+namespace
+{
+/// Which file below @p base the packer @p pid reads now and how far (Linux: /proc). A
+/// file below @p skip (the packer's own work folder) does not count.
+bool packerReads(qint64 pid, const QString &base, const QString &skip, QString *file, qulonglong *pos)
+{
+    const QString fdDir = QStringLiteral("/proc/%1/fd").arg(pid);
+    const QStringList fds = QDir(fdDir).entryList(QDir::Files | QDir::System | QDir::NoDotAndDotDot);
+    for (const QString &fd : fds) {
+        const QString target = QFile::symLinkTarget(fdDir + QLatin1Char('/') + fd);
+        if (!target.startsWith(base + QLatin1Char('/')) || (!skip.isEmpty() && target.startsWith(skip + QLatin1Char('/'))))
+            continue;
+        QFile info(QStringLiteral("/proc/%1/fdinfo/%2").arg(pid).arg(fd));
+        if (!info.open(QIODevice::ReadOnly))
+            continue;
+        const QByteArray text = info.readAll(); // "pos:\t123\nflags: ..."
+        const int at = text.indexOf("pos:");
+        if (at < 0)
+            continue;
+        const int end = text.indexOf('\n', at);
+        *pos = text.mid(at + 4, end < 0 ? -1 : end - at - 4).trimmed().toULongLong();
+        *file = target;
+        return true;
+    }
+    return false;
+}
+} // namespace
+#endif
+
+bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest, qulonglong count, QMap<QString, QString> extraProps, KrArcObserver *observer,
+                        qulonglong bytes)
 {
     // set the right packer to do the job
     QStringList packer;
@@ -640,6 +672,18 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
             connect(&proc, &KrLinecountingProcess::newErrorLines, observer, &KrArcObserver::incrementProgress);
     }
 
+    // Panero (C3, D-060): the progress in bytes and the file packed now. The packers
+    // report a file only when it is done (zip) or not at all, so Panero looks at which
+    // file the packer has open and how far it has read it; the files it reported done
+    // keep the count right when many small files pass between two looks.
+    qulonglong linesDone = 0;
+    connect(&proc, &KrLinecountingProcess::newOutputLines, observer, [&linesDone](int n) { linesDone += qulonglong(qMax(0, n)); });
+    const QString base = QDir::currentPath(); // the packer runs in the packed folder
+    QString current;
+    qulonglong finished = 0, currentSize = 0, seenDone = 0;
+    QElapsedTimer sampled;
+    sampled.start();
+
     // start the packing process
     proc.start();
     // TODO make use of asynchronous process starting. waitForStarted(int msec = 30000) is blocking
@@ -649,6 +693,27 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
             observer->processEvents();
             if (observer->wasCancelled())
                 proc.kill();
+#ifdef Q_OS_LINUX
+            if (bytes > 0 && sampled.elapsed() >= 250) {
+                sampled.restart();
+                QString file;
+                qulonglong pos = 0;
+                if (packerReads(proc.processId(), base, work.isValid() ? work.path() : QString(), &file, &pos)) {
+                    if (file != current) {
+                        if (!current.isEmpty()) {
+                            finished += currentSize;
+                            ++seenDone;
+                        }
+                        current = file;
+                        currentSize = qulonglong(qMax<qint64>(0, QFileInfo(file).size()));
+                    }
+                    const qulonglong filesDone = qMax(seenDone, qMin(linesDone, count));
+                    const qulonglong byCount = count > 0 ? qulonglong(double(bytes) * double(filesDone) / double(count)) : 0;
+                    const qulonglong done = qMin(bytes, qMax(finished + qMin(pos, currentSize), byCount));
+                    observer->bytesProgress(done, bytes, file.mid(base.size() + 1), filesDone);
+                }
+            }
+#endif
         }
     ; // busy wait - need to find something better...
     observer->subJobStopped();

@@ -26,6 +26,7 @@
 #include <KIO/CopyJob>
 
 #include <algorithm>
+#include <cstdio>
 
 namespace
 {
@@ -248,6 +249,8 @@ void PaneroActivity::jobStarted(KrJob *job, KJob *kjob)
             const qulonglong files = k->totalAmount(KJob::Files);
             t.filesTotal = files > 0 ? qint64(files) : -1;
             t.filesDone = files > 0 ? qint64(k->processedAmount(KJob::Files)) : -1;
+            if (job->type() == KrJob::Pack && t.total > 0 && qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                fprintf(stderr, "ui: activity pack done=%lld total=%lld files=%lld/%lld\n", t.done, t.total, t.filesDone, t.filesTotal);
         }
         if (t.paused)
             t.rate = 0;
@@ -257,6 +260,16 @@ void PaneroActivity::jobStarted(KrJob *job, KJob *kjob)
     connect(kjob, &KJob::processedAmountChanged, this, update);
     connect(kjob, &KJob::totalAmountChanged, this, update);
     connect(kjob, &KJob::suspended, this, update);
+    // packing says which file it packs now (C3, D-060)
+    connect(kjob, &KJob::infoMessage, this, [this, job](KJob *, const QString &text) {
+        auto it = m_jobs.find(job);
+        if (it == m_jobs.end() || job->type() != KrJob::Pack)
+            return;
+        it->transfer.current = text;
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            fprintf(stderr, "ui: activity packing %s\n", qPrintable(text));
+        scheduleChanged();
+    });
     connect(kjob, &KJob::resumed, this, update);
     connect(kjob, &KJob::speed, this, [this, job](KJob *, unsigned long bytesPerSecond) {
         auto it = m_jobs.find(job);

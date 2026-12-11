@@ -382,7 +382,7 @@ public:
                 : t.upload ? i18nc("activity: uploading to <drive › folder>", "Uploading to %1", t.where)
                            : i18nc("activity: downloading from <drive › folder>", "Downloading from %1", t.where);
             QStringList detail;
-            for (const QString &part : {t.state, cloud, counts}) {
+            for (const QString &part : {t.state, cloud, t.current, counts}) {
                 if (!part.isEmpty())
                     detail << part;
             }
@@ -392,7 +392,7 @@ public:
             fitDetail();
         } else {
             QStringList detail;
-            for (const QString &part : {t.state, t.where, counts, rate}) {
+            for (const QString &part : {t.state, t.where, t.current, counts, rate}) {
                 if (!part.isEmpty())
                     detail << part;
             }
