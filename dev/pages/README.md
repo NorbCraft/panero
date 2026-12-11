@@ -20,7 +20,11 @@ browser (Firefox as a Flatpak only receives the one file).
    - `images.items`: `src` (a screenshot, relative to the repository),
      optional `crop` and `resize` (ImageMagick geometry), `alt`, `caption`;
    - `checks`: `{"sub": "group name"}` rows and
-     `{"id", "what", "how", "cmd"?}` items;
+     `{"id", "what", "how", "cmd"?, "img"?}` items. With `img` (`src`,
+     optional `crop`, `resize`, `alt`) the check shows that picture and is
+     marked **Accept / Reject / Skip**: what Claude tested itself, for the
+     owner to accept or reject from the picture (D-060). Without it: Works /
+     Problem / Not tried, for what only the owner can try;
    - `questions`: `{"group", "id", "title", "ctx", "options": [{"v",
      "label", "det", "rec"?}]}`; the recommended option is preselected.
 2. Make the page and test it:

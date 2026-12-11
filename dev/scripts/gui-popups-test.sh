@@ -162,11 +162,12 @@ tw_check "Folder sizes: counted, then OK" has 'ui: folder sizes answer=1 finishe
 
 # ---- Split: part size, folder, what will be made; parts that are there are asked about
 cursorTo big.bin
-menu() { # the right-click menu of the current file, traced, then closed
+menu() { # the right-click menu of the current file, traced, [a picture,] then closed
   local before; before=$(grep -c 'ui: menu file' "$TW_LOG"); key shift+F10
   for _ in $(seq 1 20); do [ "$(grep -c 'ui: menu file' "$TW_LOG")" -gt "$before" ] && break; sleep 0.2; done
+  [ -n "${1:-}" ] && { sleep 0.4; tw_shot "$1"; }
   key Escape; }
-menu
+menu "$THEME-23-menu-split"
 tw_check "Split is in the file's right-click menu (no Ctrl+P: that is Print)" bash -c "grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Split File…' && ! grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Combine Files'"
 act split; popup 'Split “big.bin”'
 tw_shot "$THEME-09-split" "$(xdotool getactivewindow 2>/dev/null || echo root)"

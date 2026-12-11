@@ -1624,3 +1624,48 @@ the test reports, apply the backport decisions, and close Phase 25A.
 - `dev/pages/p25a-dev2.json`: the 0.6.0~dev.2 page as a spec;
   `dev/pages/owner-test-page.html` (the old template) removed; README in
   `dev/pages/`, CONTRIBUTING §7 and the test table updated.
+
+## 2026-12-11 — 0.6.0~dev.3 fix round (D-060)
+
+The owner's results of 0.6.0~dev.2 and decisions are D-060. Done, each
+with a window test:
+
+- **C1** a continued copy ended with smaller files: KIO's local copy
+  writes straight to the final name (no `.part`), so a kill leaves a
+  shorter file under the real name, and Continue skipped it as "already
+  there". `PaneroOperationJournal::isUnfinishedCopy` (size differs,
+  modified since the copy began) finds such files; Continue overwrites
+  them, Remove Partial Files removes them (never folders, never files
+  older than the operation). Crash test: a cut-off file after the real
+  kill is made whole.
+- **C3** packing: the packer's open file and offset from `/proc` (Linux)
+  every 250 ms give bytes and the current file; Activity and the copy
+  window show them.
+- **D4** "Add to Queue"; **D8** Split without Ctrl+P, Split / Combine in
+  the file's right-click menu; **D11** the port is a plain field.
+- **B2** (upstream 3ff36af32, Panero's way): KUrlNavigator rewrites a
+  krarc: address into some archives (.deb, .war) to the archive's local
+  path and reports it as new, also for a typed address; Panero maps a
+  local address at or inside the archive file back to krarc:. The bar
+  stays immediate. New `gui-archive-test.sh`. .rpm not tested (no rpm
+  tool on this machine); it takes the same path.
+- **B3** (upstream 6713c4132): a failed Trash/Delete shows Panero's
+  error pop-up with the reason (KIO's text behind Details, it named a
+  path inside the Trash); a Trash refusal (KF5: ERR_TRASH_FILE_TOO_LARGE;
+  KF6 also ERR_TRASH_NOT_AVAILABLE) asks with the delete question first.
+  Tested with a read-only folder and a Trash size limit in ktrashrc.
+- **B4, B5** checked, nothing to fix: every entry of the viewer toolbar's
+  right-click menu works; the window comes back in place under GNOME
+  Shell (three restarts) and without a window manager.
+- **Own checks** of what the owner did not try: C2 (Remove Partial Files,
+  Keep as It Is: crash test), Q1 (a message is Panero's pop-up), O1
+  (open-with test), O3 (new `gui-sort-test.sh`, 30,000 equal files).
+  Found two bugs: Enter on a .gz went to KIO's gzip filter, which cannot
+  list (the dev.2 krarc fix for spaces was never reached) — listing-less
+  archive filters now give way to krarc; Shift+F4 left the cursor where
+  it was — it goes to the new file.
+- PaneroPopup traces its answers; owner pages: a check may carry its own
+  picture, marked Accept / Reject / Skip (the owner's request in D-060).
+- A test stopped from outside can leave its Panero saving settings into
+  the test home while the next run starts (one false failure seen); stop
+  test runs only through their own timeout.

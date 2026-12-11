@@ -4,6 +4,23 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.6.0-dev.3
+
+- **A continued copy makes cut-off files whole:** after an interruption,
+  Continue copies again the files that were cut off, not only the missing
+  ones; Remove Partial Files removes them too.
+- **Packing shows its progress** in bytes and the file being packed.
+- **A delete or a move to the Trash that fails says so** in Panero's
+  pop-up, with the reason; items too large for the Trash are only deleted
+  after you agree.
+- **Archives:** .deb, .rpm and .war files open with their folders, and
+  Enter on a .gz, .bz2 or .xz file shows the file inside (also with
+  spaces in the name).
+- **Split and Combine** are in a file's right-click menu; Ctrl+P is only
+  Print. "Later" in Copy and Move is now **Add to Queue**. The port in
+  Connect to Server is a plain field.
+- **New Text File (Shift+F4)** puts the cursor on the new file.
+
 ## 0.6.0-dev.2
 
 - **Every question is a Panero pop-up now:** New Folder, Copy and Move,

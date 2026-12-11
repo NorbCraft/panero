@@ -268,22 +268,26 @@ Test builds: `0.6.0~dev.1` (2026-12-07, not tested) and `0.6.0~dev.2`
 (D-060).
 
 Fix round `0.6.0~dev.3` (D-060), then 25A is done:
-- [ ] C1 **a continued copy can end with a smaller file** (reliability,
-      first): reproduce with a window test, fix, test.
-- [ ] C3 packing shows its progress and the file being packed.
-- [ ] D4 "Later" becomes "Add to Queue" (F2 stays).
-- [ ] D8 Split loses Ctrl+P; Split and Combine in the right-click menu.
-- [ ] D11 the port field's arrows in Connect to Server.
-- [ ] B2 entering sub-folders of .rpm/.deb/.war archives (Panero's own
-      fix, the location bar stays immediate).
-- [ ] B3 a failed delete or move to the Trash says so (pop-up, window
-      test).
-- [ ] B4, B5: check the viewer toolbar's right-click menu and the window's
-      place after a restart; fix only what fails.
-- [ ] Check what the owner did not try (D1, C2, Q1, O1–O3) with window
-      tests.
-- [ ] Owner page with screenshots to accept (local file; see Known
-      problems for `xdg-open`).
+- [x] C1 a continued copy makes cut-off files whole (KIO writes local
+      copies under the final name; size and time decide), crash test.
+- [x] C3 packing shows bytes and the file being packed (Activity, copy
+      window).
+- [x] D4 "Later" is "Add to Queue" (F2 stays).
+- [x] D8 Split has no shortcut; Split / Combine in the file's right-click
+      menu.
+- [x] D11 the port in Connect to Server is a plain number field.
+- [x] B2 .deb/.rpm/.war archives: the location bar's rewrite of an archive
+      address goes back to krarc: (gui-archive-test).
+- [x] B3 a failed delete or move to the Trash shows Panero's pop-up with
+      the reason; a Trash refusal (too large) asks before deleting.
+- [x] B4, B5 checked: no crash in the viewer toolbar menu, the window
+      place comes back under GNOME Shell; nothing to fix.
+- [x] Own checks D1, C2, Q1, O1–O3. Found and fixed: Enter on a .gz went
+      to KIO's gzip filter (no listing) — now krarc (O2); the cursor did
+      not go to a new text file (D1). New tests: gui-archive-test,
+      gui-sort-test; crash test with Remove Partial Files / Keep.
+- [ ] Test build `0.6.0~dev.3` and the owner page with pictures to accept
+      (`dev/pages/p25a-dev3.json`).
 
 ### Phase 25B — Tool kit and the polished Photos (Phase 23 is merged; after 25A)
 

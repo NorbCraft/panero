@@ -92,6 +92,10 @@ def main():
     img_dir = tempfile.mkdtemp(prefix='owner-page-')
 
     checks = spec.get('checks', [])
+    for check in checks:  # a check's own picture, embedded like the gallery's
+        if check.get('img'):
+            uri, w, h = picture(check['img'], img_dir)
+            check['img'] = {'uri': uri, 'w': w, 'h': h, 'alt': check['img'].get('alt', '')}
     count = len([c for c in checks if c.get('id')])
     facts = '\n'.join('      <span class="fact"><b>%s</b>%s</span>' % (esc(count if value == 'auto' else value), esc(label))
                       for value, label in spec.get('facts', []))

@@ -129,7 +129,23 @@ def main():
         closed = js('document.getElementById("zoom").click(); return !document.getElementById("zoom").open;')
         check('a picture enlarges and closes again', opened and closed)
 
-    first, second = js('const ids = CHECKS.filter(c => c.id).map(c => c.id); return [ids[0], ids[1]];')
+    # a check with its own picture: Accept / Reject / Skip, and "accepted" in the summary
+    shot = js('''const c = CHECKS.find(c => c.id && c.img); if (!c) return null;
+        const row = document.querySelector('.verdict[data-id="' + c.id + '"]');
+        const img = row.parentElement.querySelector("img.shot");
+        const labels = [...row.querySelectorAll("button")].map(b => b.textContent);
+        row.querySelector('button[data-v="works"]').click();
+        const line = summary().split("\\n").find(l => l.startsWith(c.id + " "));
+        row.querySelector('button[data-v="works"]').click();
+        return { id: c.id, labels: labels.join("|"), shown: !!img && img.complete && img.naturalWidth > 0, line: line };''')
+    if shot:
+        check('a check with a picture shows it, Accept / Reject / Skip (%s)' % shot['id'],
+              shot['shown'] and shot['labels'] == 'Accept|Reject|Skip')
+        check('… and the summary says "accepted"', shot['line'].endswith(': accepted'))
+
+    # two checks without a picture if there are (their Problem reads "PROBLEM" in the summary)
+    first, second = js('''const plain = CHECKS.filter(c => c.id && !c.img).map(c => c.id);
+        const ids = plain.length >= 2 ? plain : CHECKS.filter(c => c.id).map(c => c.id); return [ids[0], ids[1]];''')
     q = js('const q = QUESTIONS[0]; return q ? [q.id, q.options[q.options.length - 1].v] : null;')
     js('''document.querySelector('.verdict[data-id="%s"] button[data-v="works"]').click();
           document.querySelector('.verdict[data-id="%s"] button[data-v="problem"]').click();

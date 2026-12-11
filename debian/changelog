@@ -1,3 +1,17 @@
+panero (0.6.0~dev.3-1) noble; urgency=medium
+
+  * Test build (Phase 25A, D-060): Continue after an interrupted copy
+    copies cut-off files again; packing reports bytes and the file being
+    packed; a failed delete or move to the Trash shows Panero's pop-up
+    with the reason, and items the Trash refuses are deleted only after
+    asking; .deb, .rpm and .war archives open with their sub-folders;
+    Enter on .gz/.bz2/.xz files opens them with krarc; Split and Combine
+    in the file's right-click menu (Split no longer on Ctrl+P); "Later"
+    is "Add to Queue"; the port in Connect to Server is a plain field;
+    the cursor goes to a new text file.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 11 Dec 2026 18:00:00 +0100
+
 panero (0.6.0~dev.2-1) noble; urgency=medium
 
   * Test build (Phase 25A, D-059): the remaining dialogs are Panero's

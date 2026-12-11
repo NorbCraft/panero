@@ -53,6 +53,8 @@ section.group > h2 { font-size: 13px; letter-spacing: .07em; text-transform: upp
 .gallery figcaption { font-size: 12.5px; color: var(--muted); }
 .gallery img { border: 1px solid var(--line); border-radius: 8px; cursor: zoom-in; }
 .gallery img:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.check img.shot { display: block; width: auto; max-width: 100%; height: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; cursor: zoom-in; }
+.check img.shot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 dialog#zoom { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 94vh; }
 dialog#zoom::backdrop { background: rgba(0, 0, 0, .75); }
 dialog#zoom img { display: block; max-width: 96vw; max-height: 94vh; width: auto; height: auto; border-radius: 8px; cursor: zoom-out; }
@@ -165,11 +167,12 @@ function copyCode(code) {
 }
 // a picture opens large; a click, Esc or Enter closes it
 const zoom = document.getElementById("zoom");
-document.querySelectorAll(".gallery img").forEach(img => {
+function zoomable(img) {
   const open = () => { const big = zoom.querySelector("img"); big.src = img.src; big.alt = img.alt; zoom.showModal(); };
   img.addEventListener("click", open);
   img.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
-});
+}
+document.querySelectorAll(".gallery img").forEach(zoomable);
 zoom.addEventListener("click", () => zoom.close());
 zoom.addEventListener("keydown", e => { if (e.key === "Enter") zoom.close(); });
 
@@ -177,6 +180,8 @@ document.querySelectorAll(".cmd button[data-copy]").forEach(btn => btn.addEventL
 
 const ITEMS = CHECKS.filter(c => c.id);
 const VERDICTS = [["works", "Works"], ["problem", "Problem"], ["skip", "Not tried"]];
+// a check with a picture (Claude tested it; the owner accepts what it shows)
+const PICTURE_VERDICTS = [["works", "Accept"], ["problem", "Reject"], ["skip", "Skip"]];
 function renderChecks() {
   const box = document.getElementById("checks");
   CHECKS.forEach(c => {
@@ -185,6 +190,10 @@ function renderChecks() {
     const what = el("div", "what");
     what.appendChild(el("b", null, c.id + "  " + c.what));
     what.appendChild(el("span", null, c.how));
+    if (c.img) {
+      const shot = el("img", "shot"); shot.src = c.img.uri; shot.width = c.img.w; shot.height = c.img.h;
+      shot.alt = c.img.alt || ""; shot.tabIndex = 0; zoomable(shot); what.appendChild(shot);
+    }
     if (c.cmd) {
       const line = el("div", "cmd"); line.style.marginTop = "8px";
       const code = el("code", null, c.cmd);
@@ -198,13 +207,13 @@ function renderChecks() {
     }
     const seg = el("span", "seg verdict");
     seg.setAttribute("role", "group"); seg.setAttribute("aria-label", c.id + " result"); seg.dataset.id = c.id;
-    VERDICTS.forEach(([v, label]) => {
+    (c.img ? PICTURE_VERDICTS : VERDICTS).forEach(([v, label]) => {
       const btn = el("button", null, label); btn.type = "button"; btn.dataset.v = v; btn.setAttribute("aria-pressed", "false");
       btn.addEventListener("click", () => { setVerdict(c.id, btn.getAttribute("aria-pressed") === "true" ? "" : v); scheduleSave(); });
       seg.appendChild(btn);
     });
     const note = document.createElement("input");
-    note.type = "text"; note.className = "note"; note.id = c.id + "-note"; note.placeholder = "What happened? (optional)";
+    note.type = "text"; note.className = "note"; note.id = c.id + "-note"; note.placeholder = c.img ? "What should change? (optional)" : "What happened? (optional)";
     note.setAttribute("aria-label", c.id + " note"); note.hidden = true;
     note.addEventListener("input", scheduleSave);
     row.appendChild(what); row.appendChild(seg); row.appendChild(note);
@@ -291,8 +300,9 @@ function apply(state) {
 function summary() {
   const s = collect();
   const names = { works: "works", problem: "PROBLEM", skip: "not tried", "": "not marked" };
+  const pictureNames = { works: "accepted", problem: "REJECTED", skip: "skipped", "": "not marked" };
   const lines = [SUMMARY_TITLE];
-  ITEMS.forEach(c => { const a = s.checks[c.id]; lines.push(c.id + " " + c.what + ": " + names[a.verdict] + (a.note ? " — " + a.note : "")); });
+  ITEMS.forEach(c => { const a = s.checks[c.id]; lines.push(c.id + " " + c.what + ": " + (c.img ? pictureNames : names)[a.verdict] + (a.note ? " — " + a.note : "")); });
   QUESTIONS.forEach(q => {
     const a = s.answers[q.id];
     const o = q.options.find(x => x.v === a.choice);
