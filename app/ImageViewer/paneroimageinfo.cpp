@@ -6,6 +6,7 @@
 
 #include "paneroimageinfo.h"
 #include "paneroimagemetadata.h"
+#include "panerotoolchrome.h"
 
 #include <KLocalizedString>
 #include <QFileInfo>
@@ -117,6 +118,7 @@ QTabWidget *propertiesTabs(const QString &path, const Properties &properties)
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
     scroll->setWidget(general);
+    paneroThinScrollBars(scroll);
     tabs->addTab(scroll, i18n("General"));
 
     if (!properties.exif.isEmpty())

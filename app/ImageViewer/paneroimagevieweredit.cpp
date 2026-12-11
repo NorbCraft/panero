@@ -10,6 +10,7 @@
 #include "panerorenderengine.h"
 #include "paneroimagecanvas.h"
 #include "paneromodebar.h"
+#include "panerotoolicons.h"
 #include "panerostrip.h"
 #include "panerotoolchrome.h"
 #include "panerotoolheader.h"
@@ -282,25 +283,25 @@ void PaneroImageViewer::setupEditor()
     addDockWidget(Qt::RightDockWidgetArea, m_editorDock);
     m_editorDock->hide();
 
-    m_cancelEdit = new QAction(QIcon::fromTheme(QStringLiteral("dialog-cancel"), QIcon::fromTheme(QStringLiteral("window-close"))),
+    m_cancelEdit = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-cancel")),
                                i18n("Cancel"), this);
     m_cancelEdit->setToolTip(i18n("Leave Edit; asks first when there are changes (Esc)"));
-    m_pasteEdit = new QAction(QIcon::fromTheme(QStringLiteral("edit-paste")), i18n("Paste Previous Edit"), this);
+    m_pasteEdit = new QAction(PaneroToolIcons::icon(QStringLiteral("edit-paste")), i18n("Paste Previous Edit"), this);
     m_pasteEdit->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_V));
     m_pasteEdit->setToolTip(i18n("Paste the last saved edit onto this photo (Ctrl+Shift+V)"));
     m_pasteEdit->setEnabled(false);
     addAction(m_pasteEdit);
-    m_undoEdit = new QAction(QIcon::fromTheme(QStringLiteral("edit-undo")), i18n("Undo"), this);
+    m_undoEdit = new QAction(PaneroToolIcons::icon(QStringLiteral("edit-undo")), i18n("Undo"), this);
     m_undoEdit->setToolTip(i18n("Undo (Ctrl+Z)"));
-    m_redoEdit = new QAction(QIcon::fromTheme(QStringLiteral("edit-redo")), i18n("Redo"), this);
+    m_redoEdit = new QAction(PaneroToolIcons::icon(QStringLiteral("edit-redo")), i18n("Redo"), this);
     m_redoEdit->setToolTip(i18n("Redo (Ctrl+Shift+Z)"));
-    m_saveEdit = new QAction(QIcon::fromTheme(QStringLiteral("document-save-as")), i18n("Save…"), this);
+    m_saveEdit = new QAction(PaneroToolIcons::icon(QStringLiteral("document-save-as")), i18n("Save…"), this);
     m_saveEdit->setToolTip(i18n("Save the edited photo (Ctrl+S)"));
     // Compare (owner, V4 test: "Before" was unclear): the original shows
     // while the button is held (D-041), with a label on the photo.
     m_beforeButton = new QToolButton(this);
     m_beforeButton->setText(i18n("Compare"));
-    m_beforeButton->setIcon(QIcon::fromTheme(QStringLiteral("view-split-left-right"), QIcon::fromTheme(QStringLiteral("document-compare"))));
+    m_beforeButton->setIcon(PaneroToolIcons::icon(QStringLiteral("view-split-left-right")));
     m_beforeButton->setIconSize(QSize(20, 20));
     m_beforeButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_beforeButton->setAutoRaise(true);
@@ -314,14 +315,12 @@ void PaneroImageViewer::setupEditor()
     m_editBar->addWidget(m_beforeButton);
     for (QAction *action : {m_undoEdit, m_redoEdit, m_pasteEdit})
         m_editBar->addButton(action);
-    // Zoom while editing (owner, 0.3.0~dev.4): −, the zoom level (Fit or
-    // 100% on a click, more in its menu), +.
+    // Zoom while editing (owner, 0.3.0~dev.4; K-4): −, the zoom level (Fit
+    // or 100% on a click, more in its menu), + in one control.
     m_editBar->addGap();
     PaneroHeaderButton *zoom = createZoomButton(m_editBar);
     zoom->applyStyle(Qt::ToolButtonTextOnly);
-    m_editBar->addButton(m_zoomOut);
-    m_editBar->addWidget(zoom);
-    m_editBar->addButton(m_zoomIn);
+    m_editBar->addWidget(new PaneroZoomGroup(m_zoomOut, zoom, m_zoomIn, m_editBar));
     m_editBar->addStretch();
     m_editTools = new PaneroSegmented(m_editBar);
     m_editTools->addOption(i18n("Adjust"), i18n("Light and color"));
@@ -346,16 +345,16 @@ void PaneroImageViewer::setupEditor()
     });
 
     using Group = PaneroToolHeader::Group;
-    m_rotateLeft = m_toolbar->addCommand(QStringLiteral("rotate-left"), Group::Change, QIcon::fromTheme(QStringLiteral("object-rotate-left")),
+    m_rotateLeft = m_toolbar->addCommand(QStringLiteral("rotate-left"), Group::Change, PaneroToolIcons::icon(QStringLiteral("object-rotate-left")),
                                          i18n("Rotate Left"));
     m_rotateRight = m_toolbar->addCommand(QStringLiteral("rotate-right"), Group::Change,
-                                          QIcon::fromTheme(QStringLiteral("object-rotate-right")), i18n("Rotate Right"));
+                                          PaneroToolIcons::icon(QStringLiteral("object-rotate-right")), i18n("Rotate Right"));
     // Letters exist on every keyboard layout; brackets need AltGr on many
     // (German, Hungarian…). Ctrl+L and Ctrl+R as in Gwenview (owner, V3 test).
     m_rotateLeft->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
     m_rotateRight->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
     // Edit is the bar's main button; while editing it reads Done.
-    m_edit = new QAction(paneroUniformIcon(QIcon::fromTheme(QStringLiteral("document-edit"))), i18n("Edit"), this);
+    m_edit = new QAction(paneroUniformIcon(PaneroToolIcons::icon(QStringLiteral("document-edit"))), i18n("Edit"), this);
     m_edit->setShortcut(QKeySequence(Qt::Key_E));
     addAction(m_edit);
     // The accent button follows the bar's text position like its neighbours.
@@ -364,7 +363,7 @@ void PaneroImageViewer::setupEditor()
     editButton->follow(m_toolbar);
     m_toolbar->addWidgetCommand(QStringLiteral("edit"), Group::Change, m_edit->icon(), i18n("Edit"), editButton);
     // Crop is part of Edit mode (5.11); C stays its shortcut.
-    m_crop = new QAction(QIcon::fromTheme(QStringLiteral("transform-crop")), i18n("Crop"), this);
+    m_crop = new QAction(PaneroToolIcons::icon(QStringLiteral("transform-crop")), i18n("Crop"), this);
     m_crop->setShortcut(QKeySequence(Qt::Key_C));
     addAction(m_crop);
 
@@ -670,8 +669,6 @@ void PaneroImageViewer::showBeforeBadge(bool shown)
 void PaneroImageViewer::changeEvent(QEvent *event)
 {
     QMainWindow::changeEvent(event);
-    if (event->type() == QEvent::PaletteChange && m_statusDetail)
-        updateTitleColours();
     if (event->type() == QEvent::ActivationChange && !isActiveWindow())
         setBefore(false);
 }

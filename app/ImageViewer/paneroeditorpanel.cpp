@@ -6,6 +6,7 @@
 
 #include "paneroeditorpanel.h"
 #include "paneroeditwidgets.h"
+#include "panerotoolchrome.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -236,6 +237,7 @@ QScrollArea *scrollable(QWidget *page)
     area->setWidgetResizable(true);
     area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     area->setWidget(page);
+    paneroThinScrollBars(area);
     // Scrolling the panel keeps the wheel off the sliders for a moment (5.4).
     QObject::connect(area->verticalScrollBar(), &QScrollBar::valueChanged, area, []() { PaneroSlider::noteScrolling(); });
     return area;
@@ -317,6 +319,7 @@ QWidget *PaneroEditorPanel::createAdjustPage()
     histogramToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     histogramToggle->setToolTip(i18n("Show or hide the histogram"));
     auto *reset = new QPushButton(i18n("Reset"), page);
+    paneroFlatTextButton(reset);
     reset->setToolTip(i18n("Set light and color back to the original"));
     auto *topRow = new QHBoxLayout;
     topRow->addWidget(histogramToggle);
@@ -560,6 +563,7 @@ QWidget *PaneroEditorPanel::createCropPage()
     hint->setPalette(quiet);
     layout->addWidget(hint);
     auto *reset = new QPushButton(i18n("Reset"), page);
+    paneroFlatTextButton(reset);
     reset->setToolTip(i18n("Undo the crop, the angle, the turns and the flips"));
     auto *apply = new QPushButton(QIcon::fromTheme(QStringLiteral("dialog-ok-apply")), i18n("Apply Crop"), page);
     apply->setToolTip(i18n("Crop the photo and go back to Adjust (Enter)"));
@@ -639,6 +643,7 @@ QWidget *PaneroEditorPanel::createResizePage()
     m_resizeInfo->setWordWrap(true);
     layout->addWidget(m_resizeInfo);
     auto *original = new QPushButton(i18n("Original Size"), page);
+    paneroFlatTextButton(original);
     original->setToolTip(i18n("Save the photo at the size of the crop"));
     auto *row = new QHBoxLayout;
     row->addStretch();

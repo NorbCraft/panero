@@ -6,9 +6,12 @@
 
 #include "panerotoolchrome.h"
 
+#include <QAbstractScrollArea>
 #include <QAction>
 #include <QEvent>
 #include <QHBoxLayout>
+#include <QPushButton>
+#include <QScrollBar>
 #include <QIconEngine>
 #include <QLabel>
 #include <QPainter>
@@ -169,6 +172,8 @@ QSize PaneroHeaderButton::sizeHint() const
         split.features |= QStyleOptionToolButton::MenuButtonPopup;
         size.rwidth() += style()->pixelMetric(QStyle::PM_MenuButtonIndicator, &split, this);
     }
+    if (m_kind == Kind::Menu)
+        size.rwidth() += 5;
     // As tall as the bar's icon buttons, also when only text is shown.
     QStyleOptionToolButton option;
     initStyleOption(&option);
@@ -224,7 +229,8 @@ void PaneroHeaderButton::paintEvent(QPaintEvent *)
         QStyleOptionToolButton split = option;
         split.features |= QStyleOptionToolButton::MenuButtonPopup;
         menuArea = style()->subControlRect(QStyle::CC_ToolButton, &split, QStyle::SC_ToolButtonMenu, this);
-        content.setRight(qMin(content.right(), menuArea.left() + 2));
+        // K-7: the label keeps a gap before the chevron, as in the file manager's menus.
+        content.setRight(qMin(content.right(), menuArea.left() - 3));
     }
     const Qt::ToolButtonStyle buttonStyle = toolButtonStyle();
     const bool withIcon = buttonStyle == Qt::ToolButtonTextUnderIcon || buttonStyle == Qt::ToolButtonTextBesideIcon;
@@ -372,4 +378,94 @@ bool PaneroNotice::eventFilter(QObject *watched, QEvent *event)
     if (watched == m_area && isVisible() && (event->type() == QEvent::Resize || event->type() == QEvent::Move))
         place();
     return PaneroFloatingPanel::eventFilter(watched, event);
+}
+
+PaneroStatusLine::PaneroStatusLine(QWidget *parent)
+    : QStatusBar(parent)
+    , m_name(new QLabel(this))
+    , m_facts(new QLabel(this))
+{
+    setSizeGripEnabled(false);
+    m_name->setTextFormat(Qt::PlainText);
+    m_facts->setTextFormat(Qt::PlainText);
+    addWidget(m_name);
+    addWidget(m_facts, 1);
+    recolour();
+}
+
+QToolButton *PaneroStatusLine::addToggle(const QIcon &icon)
+{
+    auto *button = new PaneroFlatButton(nullptr, this, 16, 5);
+    button->setIcon(icon);
+    button->setCheckable(true);
+    button->setFixedSize(30, 22);
+    addPermanentWidget(button);
+    return button;
+}
+
+void PaneroStatusLine::changeEvent(QEvent *event)
+{
+    QStatusBar::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange)
+        recolour();
+}
+
+void PaneroStatusLine::recolour()
+{
+    // Some styles draw status bar text dimmed; the name stays plain text and
+    // the facts are quieter, in light and dark themes.
+    QPalette plain = palette();
+    plain.setColor(QPalette::WindowText, palette().color(QPalette::WindowText));
+    m_name->setPalette(plain);
+    QPalette quiet = palette();
+    quiet.setColor(QPalette::WindowText, palette().color(QPalette::PlaceholderText));
+    m_facts->setPalette(quiet);
+}
+
+PaneroZoomGroup::PaneroZoomGroup(QAction *zoomOut, QToolButton *level, QAction *zoomIn, QWidget *parent)
+    : QWidget(parent)
+{
+    auto *layout = new QHBoxLayout(this);
+    layout->setContentsMargins(2, 2, 2, 2);
+    layout->setSpacing(0);
+    layout->addWidget(new PaneroFlatButton(zoomOut, this, 16, 5));
+    level->setParent(this);
+    layout->addWidget(level);
+    layout->addWidget(new PaneroFlatButton(zoomIn, this, 16, 5));
+    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+}
+
+void PaneroZoomGroup::paintEvent(QPaintEvent *)
+{
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    QColor border = palette().color(QPalette::WindowText);
+    border.setAlpha(45);
+    painter.setPen(QPen(border, 1));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawRoundedRect(QRectF(rect()).adjusted(1.5, 3.5, -1.5, -3.5), 7, 7);
+}
+
+void paneroThinScrollBars(QAbstractScrollArea *area)
+{
+    const QString thin = QStringLiteral(
+        "QScrollBar:vertical { background: transparent; width: 8px; margin: 2px 1px 2px 1px; }"
+        " QScrollBar:horizontal { background: transparent; height: 8px; margin: 1px 2px 1px 2px; }"
+        " QScrollBar::handle { background: rgba(128, 128, 128, 110); border-radius: 3px; }"
+        " QScrollBar::handle:vertical { min-height: 32px; } QScrollBar::handle:horizontal { min-width: 32px; }"
+        " QScrollBar::handle:hover, QScrollBar::handle:pressed { background: rgba(128, 128, 128, 180); }"
+        " QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; border: none; background: none; }"
+        " QScrollBar::add-page, QScrollBar::sub-page { background: none; }");
+    area->verticalScrollBar()->setStyleSheet(thin);
+    area->horizontalScrollBar()->setStyleSheet(thin);
+}
+
+void paneroFlatTextButton(QPushButton *button)
+{
+    button->setFlat(true);
+    button->setCursor(Qt::PointingHandCursor);
+    button->setStyleSheet(QStringLiteral("QPushButton { color: palette(highlight); border: none; padding: 4px 8px; background: transparent; }"
+                                         " QPushButton:hover { background: rgba(128, 128, 128, 40); border-radius: 6px; }"
+                                         " QPushButton:pressed { background: rgba(128, 128, 128, 70); border-radius: 6px; }"
+                                         " QPushButton:disabled { color: palette(mid); }"));
 }

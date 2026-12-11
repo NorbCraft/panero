@@ -14,6 +14,7 @@
 
 #include <QElapsedTimer>
 #include <QMainWindow>
+#include <QPointer>
 #include <QSet>
 #include <QStringList>
 #include <functional>
@@ -30,6 +31,7 @@ class PaneroHeaderButton;
 class PaneroModeBar;
 class PaneroSegmented;
 class PaneroNotice;
+class PaneroStatusLine;
 class QAction;
 class QDockWidget;
 class QLabel;
@@ -129,7 +131,6 @@ private:
     void choosePhoto(int row);
     void setupEditor();
     void createStatusLine();
-    void updateTitleColours();
     /// A Fit ⇄ 100% button with a zoom menu; every copy shows the same state.
     PaneroHeaderButton *createZoomButton(QWidget *parent);
     void updateZoomButtons();
@@ -198,8 +199,9 @@ private:
     bool m_infoBeforePrint = false;
     QAction *m_showInManager = nullptr;
     QAction *m_undo = nullptr;
-    QList<QToolButton *> m_zoomButtons;
+    QList<QPointer<QToolButton>> m_zoomButtons;
     QWidget *m_stripHandle = nullptr;
+    PaneroStatusLine *m_statusLine = nullptr;
     QLabel *m_statusName = nullptr;
     QLabel *m_statusDetail = nullptr;
     PaneroNotice *m_notice = nullptr;

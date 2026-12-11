@@ -7,13 +7,16 @@
 #ifndef PANEROTOOLCHROME_H
 #define PANEROTOOLCHROME_H
 
+#include <QStatusBar>
 #include <QTimer>
 #include <QToolButton>
 #include <QWidget>
 
 #include <functional>
 
+class QAbstractScrollArea;
 class QLabel;
+class QPushButton;
 class QToolBar;
 
 /// A rounded, slightly translucent panel in the theme's window colour for
@@ -109,5 +112,54 @@ private:
     std::function<void()> m_callback;
     int m_bottomMargin = 0;
 };
+
+/**
+ * A tool's status line (TOOLS-SPEC §1.1, K-6): the name in the normal
+ * weight, then the position and the facts in a quieter colour; toggles
+ * such as the strip's sit at the right end (K-3). The same in every tool.
+ */
+class PaneroStatusLine : public QStatusBar
+{
+public:
+    explicit PaneroStatusLine(QWidget *parent);
+    QLabel *nameLabel() const
+    {
+        return m_name;
+    }
+    QLabel *factsLabel() const
+    {
+        return m_facts;
+    }
+    /// A flat checkable button at the right end (highlighted when on).
+    QToolButton *addToggle(const QIcon &icon);
+
+protected:
+    void changeEvent(QEvent *event) override;
+
+private:
+    void recolour();
+    QLabel *m_name;
+    QLabel *m_facts;
+};
+
+/**
+ * One zoom control (K-4): − · level ⌄ · + in one rounded outline. The
+ * level button is the tool's own (its text is the zoom level, its menu
+ * the levels).
+ */
+class PaneroZoomGroup : public QWidget
+{
+public:
+    PaneroZoomGroup(QAction *zoomOut, QToolButton *level, QAction *zoomIn, QWidget *parent);
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+};
+
+/// Thin scroll bars without arrows for a tool's side panels (K-5).
+void paneroThinScrollBars(QAbstractScrollArea *area);
+/// A flat text button in the accent colour for a panel's secondary
+/// commands, such as Reset (K-5).
+void paneroFlatTextButton(QPushButton *button);
 
 #endif // PANEROTOOLCHROME_H

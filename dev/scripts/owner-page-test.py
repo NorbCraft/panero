@@ -174,7 +174,9 @@ def main():
               and st['checks'][second] == {'verdict': 'problem', 'note': 'the list <b>flickers</b>'}
               and st.get('general') == 'all fine' and (not q or st['answers'][q[0]]['choice'] == q[1]))
         check('the file has the marks, the note, the answer and the notes', ok)
-        check('the file has the readable summary', 'PROBLEM' in data.get('summary', '') and data.get('savedAt'))
+        # a rejected picture check reads "REJECTED", a plain check's problem "PROBLEM"
+        summary_text = data.get('summary', '')
+        check('the file has the readable summary', ('PROBLEM' in summary_text or 'REJECTED' in summary_text) and data.get('savedAt'))
 
     # a fresh page (nothing kept in this browser) filled from the file
     js('localStorage.clear(); return true;')

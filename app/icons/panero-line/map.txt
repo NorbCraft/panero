@@ -65,3 +65,19 @@ view-restore minimize
 transform-crop crop
 pan-up-symbolic chevron-up
 pan-down-symbolic chevron-down
+# The tools' headers and mode bars (Phase 25B, dev/TOOLS-SPEC.md §1.3 K-1)
+document-print printer
+edit-undo undo-2
+edit-redo redo-2
+document-save save
+document-save-as save
+dialog-cancel x
+view-split-left-right square-split-horizontal
+dialog-information info
+system-file-manager folder-open
+pan-start-symbolic chevron-left
+pan-end-symbolic chevron-right
+view-grid layout-grid
+dialog-ok-apply check
+# The strip toggle in a tool's status line (K-3); a Panero name for a Lucide icon
+panero-strip gallery-thumbnails

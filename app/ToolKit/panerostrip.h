@@ -76,9 +76,11 @@ Q_SIGNALS:
 protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     int badgeAt(const QPoint &point) const;
+    void centreRow();
     std::unique_ptr<PaneroStripProvider> m_provider;
     int m_markPressed = -1;
     QSet<QString> m_marks;

@@ -66,7 +66,7 @@ public:
             return {};
 
         const QString &key = m_keys.at(index.row());
-        if (role == Qt::CheckStateRole && (m_choosing || !m_marks.isEmpty()))
+        if (role == Qt::CheckStateRole)
             return m_marks.contains(key) ? Qt::Checked : Qt::Unchecked;
         if (role == ChooseRole)
             return m_choosing;
@@ -232,17 +232,10 @@ public:
             painter->setBrush(Qt::NoBrush);
             painter->drawRoundedRect(QRectF(picture).adjusted(-1.5, -1.5, 1.5, 1.5), 7, 7);
         }
-        const QVariant checked = index.data(Qt::CheckStateRole);
-        if (choosing) {
+        if (choosing)
             paintChooseBadge(painter, option, badgeRect(option.rect, true), chosen, index.data(AdjustedRole).toBool(), index.data(CopiesRole).toInt());
-        } else if (checked.isValid()) {
-            QStyleOptionButton check;
-            check.rect = badgeRect(option.rect);
-            check.palette = option.palette;
-            check.palette.setColor(QPalette::Text, QColor(194, 31, 47));
-            check.state = QStyle::State_Enabled | (checked.toInt() == Qt::Checked ? QStyle::State_On : QStyle::State_Off);
-            option.widget->style()->drawPrimitive(QStyle::PE_IndicatorCheckBox, &check, painter, option.widget);
-        }
+        else if (chosen || (option.state & QStyle::State_MouseOver))
+            paintMarkBadge(painter, option, badgeRect(option.rect), chosen);
         painter->restore();
     }
     static QRect pictureRect(const QRect &item)
@@ -251,10 +244,31 @@ public:
     }
     static QRect badgeRect(const QRect &item, bool choosing = false)
     {
-        // Choosing: a round ✓ or + at the top right, larger to hit.
+        // A round badge at the top right; choosing's is larger to hit.
         if (choosing)
             return QRect(item.left() + Gap / 2 + Cell - 26, item.top() + Gap / 2 + 4, 22, 22);
-        return QRect(item.left() + Gap / 2 + 4, item.top() + Gap / 2 + 4, 18, 18);
+        return QRect(item.left() + Gap / 2 + Cell - 24, item.top() + Gap / 2 + 4, 20, 20);
+    }
+
+    /// K-2: a marked item has a filled accent circle with a tick; on hover an
+    /// unmarked one shows the empty circle to click.
+    static void paintMarkBadge(QPainter *painter, const QStyleOptionViewItem &option, const QRect &badge, bool marked)
+    {
+        const QRectF circle = QRectF(badge).adjusted(0.5, 0.5, -0.5, -0.5);
+        const QPointF c = circle.center();
+        if (marked) {
+            painter->setPen(QPen(QColor(255, 255, 255, 230), 1.5));
+            painter->setBrush(option.palette.color(QPalette::Highlight));
+            painter->drawEllipse(circle);
+            painter->setPen(QPen(option.palette.color(QPalette::HighlightedText), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        } else {
+            painter->setPen(QPen(QColor(255, 255, 255, 235), 1.75));
+            painter->setBrush(QColor(0, 0, 0, 70));
+            painter->drawEllipse(circle.adjusted(0.5, 0.5, -0.5, -0.5));
+            painter->setPen(QPen(QColor(255, 255, 255, 200), 1.75, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        }
+        painter->setBrush(Qt::NoBrush);
+        painter->drawPolyline(QVector<QPointF>{c + QPointF(-4.5, 0.5), c + QPointF(-1.3, 3.6), c + QPointF(4.5, -3)});
     }
 
     /// D-053 S4: + on white when the item is not chosen, a hollow ✓ (white
@@ -322,6 +336,11 @@ PaneroStrip::PaneroStrip(PaneroStripProvider *provider, const QStringList &keys,
     setFrameShape(QFrame::NoFrame);
     setSpacing(0);
     setFixedHeight(Cell + Gap + 14);
+    // The round mark badge shows on hover (K-2).
+    setMouseTracking(true);
+    viewport()->setAttribute(Qt::WA_Hover);
+    // The margins that centre a short row are painted like the strip.
+    setAutoFillBackground(true);
     setModel(new Thumbnails(m_provider.get(), keys, [this](int row) {
         const QRect near = viewport()->rect().adjusted(-2 * Cell, 0, 2 * Cell, 0);
         return near.intersects(visualRect(model()->index(row, 0)));
@@ -330,6 +349,22 @@ PaneroStrip::PaneroStrip(PaneroStripProvider *provider, const QStringList &keys,
     connect(this, &QListView::clicked, this, [this](const QModelIndex &index) {
         Q_EMIT itemChosen(index.row());
     });
+    connect(model(), &QAbstractItemModel::modelReset, this, &PaneroStrip::centreRow);
+}
+
+void PaneroStrip::centreRow()
+{
+    // K-2: a row shorter than the strip sits in its middle; a longer one
+    // scrolls so that the current item is in the middle (setCurrentRow).
+    const int content = model()->rowCount() * gridSize().width();
+    const int free = qMax(0, width() - content);
+    setViewportMargins(free / 2, 0, free - free / 2, 0);
+}
+
+void PaneroStrip::resizeEvent(QResizeEvent *event)
+{
+    QListView::resizeEvent(event);
+    centreRow();
 }
 
 // The model, which uses the provider, goes first (it is a child).
