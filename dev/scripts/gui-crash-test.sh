@@ -3,7 +3,9 @@
 #
 # Crash safety (Phase 25A, D-057 C1): Panero is killed (SIGKILL, by its own PID) while
 # it copies many files; the next start finds the interrupted copy in the operations
-# journal. Also checks that a copy that ends normally leaves no open entry.
+# journal; Continue makes the copy whole. Also checks that a copy that ends normally
+# leaves no open entry, and the other answers: Remove Partial Files and Keep as It Is
+# (D-060 C2).
 # Runs the staged build under Xvfb with an isolated profile on disposable files.
 #
 #   dev/scripts/gui-crash-test.sh     (after dev/scripts/run-dev.sh has staged a build)
@@ -130,6 +132,41 @@ stop_panero
 # 5. the start after that: nothing pending
 start_panero
 check "third start: nothing interrupted" grep -q 'ui: journal checked interrupted=0' "$DEVHOME/run3.log"
+stop_panero
+
+# 6. the other answers (D-060 C2), with an interrupted copy as the journal records it:
+# a finished file, a cut-off one and a .part file in the destination
+interrupted_copy() { # id -> the journal says a copy of L/two to R began now
+  rm -rf "$OPS/R/two"; mkdir -p "$OPS/R/two"
+  cp "$OPS/L/two/done.dat" "$OPS/R/two/done.dat"
+  head -c 500 "$OPS/L/two/cut.dat" > "$OPS/R/two/cut.dat"
+  printf 'part' > "$OPS/R/two/next.dat.part"
+  printf '{"id":"%s","event":"begin","type":"copy","sources":["file://%s/L/two"],"destination":"file://%s/R/","time":"%s"}\n' \
+    "$1" "$OPS" "$OPS" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$JOURNAL"
+}
+answer_interrupted() { # mnemonic key; run number
+  local sh; sh=$(grep -o 'ui: activity flyout interrupted-show at [0-9]*,[0-9]*' "$DEVHOME/run$2.log" | tail -1 | sed 's/.* at //')
+  [ -n "$sh" ] || return 1
+  xdotool mousemove "${sh%,*}" "${sh#*,}" click 1; sleep 2
+  "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3; k "$1"; sleep 2
+}
+mkdir -p "$OPS/L/two"; head -c 4000 /dev/urandom > "$OPS/L/two/done.dat"; head -c 4000 /dev/urandom > "$OPS/L/two/cut.dat"
+interrupted_copy c2-remove
+PANERO_DEV_ACTIVITY=4000 start_panero; sleep 2.5
+check "C2: the interrupted copy is found with its partial files" grep -Eq "ui: interrupted copy to $OPS/R/? partial=2" "$DEVHOME/run$RUN.log"
+answer_interrupted alt+r "$RUN"
+shot c2-remove
+check "Remove Partial Files: the .part file and the cut-off file are gone" \
+  bash -c "test ! -e '$OPS/R/two/next.dat.part' && test ! -e '$OPS/R/two/cut.dat'"
+check "… the finished file stays, the sources too" \
+  bash -c "cmp -s '$OPS/L/two/done.dat' '$OPS/R/two/done.dat' && test -f '$OPS/L/two/cut.dat'"
+stop_panero
+interrupted_copy c2-keep
+PANERO_DEV_ACTIVITY=4000 start_panero; sleep 2.5
+answer_interrupted alt+k "$RUN"
+check "Keep as It Is: everything stays as it was" \
+  bash -c "test -f '$OPS/R/two/next.dat.part' && test \"\$(stat -c %s '$OPS/R/two/cut.dat')\" = 500 && test -f '$OPS/R/two/done.dat'"
+check "… and the copy is resolved" grep -q 'ui: interrupted copy resolved' "$DEVHOME/run$RUN.log"
 stop_panero
 
 kill "$XPID" 2>/dev/null

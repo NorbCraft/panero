@@ -324,6 +324,8 @@ void PaneroPopup::done(int result)
             return;
     }
     m_answer = result;
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: popup answered %d \"%s\"\n", result, qPrintable(m_heading ? m_heading->text() : QString()));
     QDialog::done(result);
 }
 

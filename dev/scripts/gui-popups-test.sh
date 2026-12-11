@@ -247,6 +247,16 @@ tw_shot "$THEME-20-too-large" "$(xdotool getactivewindow 2>/dev/null || echo roo
 key alt+d; sleep 1.5
 tw_check "… Delete Permanently deletes it" test ! -e "$L/large.dat"
 
+# ---- A message is Panero's pop-up too: Compare by Content with a folder and a file
+cursorTo sub; key Tab; key Home; xdotool type --delay 60 a.txt; sleep 0.6; key Escape
+act compare; popup 'A folder can only be compared'
+tw_check "Compare a folder with a file: Panero's pop-up says why" \
+  bash -c "grep 'heading=\"A folder can only be compared' '$TW_LOG' | tail -1 | grep -q 'tone=error'"
+tw_shot "$THEME-21-compare-message" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key Escape; sleep 0.5
+tw_check "… Esc closes it" has 'ui: popup answered [0-9]* "A folder can only be compared'
+toTop; key Tab
+
 # ---- Mark by pattern (last: it leaves items marked)
 toTop; key ctrl+KP_Add; popup 'Mark by pattern'
 xdotool type --delay 40 "*.txt"; sleep 0.6
