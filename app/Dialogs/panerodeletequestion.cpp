@@ -62,6 +62,13 @@ PaneroDeleteQuestion::Answer PaneroDeleteQuestion::run(QWidget *parent, Kind kin
             : PANERO_TEXT(i18n("There is no Trash here (a server, a phone or an archive). This cannot be undone."),
                           i18n("There is no Recycle Bin here (a server, a phone or an archive). This cannot be undone."));
         break;
+    case TooLargeForTrash:
+        title = i18np("Delete this item permanently?", "Delete these %1 items permanently?", count);
+        consequence = PANERO_TEXT(i18np("It is too large for the Trash. This cannot be undone.",
+                                        "They are too large for the Trash. This cannot be undone.", count),
+                                  i18np("It is too large for the Recycle Bin. This cannot be undone.",
+                                        "They are too large for the Recycle Bin. This cannot be undone.", count));
+        break;
     case SearchResults:
         title = i18np("Delete this file permanently from the disk?", "Delete these %1 files permanently from the disk?", count);
         consequence = i18n("Not only from these results. This cannot be undone.");

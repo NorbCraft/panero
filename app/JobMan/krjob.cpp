@@ -6,14 +6,19 @@
 
 #include "krjob.h"
 #include "panerorecyclebin.h"
+#include "../krglobal.h"
 #include "../panerowording.h"
+#include "../Dialogs/paneropopup.h"
 
 #include <KI18n/KLocalizedString>
 #include <KIO/DeleteJob>
 #include <KIO/FileUndoManager>
+#include <kio_version.h>
 #include <KCoreAddons/KJobUiDelegate>
+#include <KWidgetsAddons/KStandardGuiItem>
 
 #include <QDebug>
+#include <QTimer>
 
 KrJob *KrJob::createCopyJob(KIO::CopyJob::CopyMode mode, const QList<QUrl> &src,
                             const QUrl &destination, KIO::JobFlags flags)
@@ -137,6 +142,58 @@ void KrJob::start()
 }
 
 
+bool KrJob::trashRefused(int error)
+{
+#if KIO_VERSION >= QT_VERSION_CHECK(5, 240, 0)
+    if (error == KIO::ERR_TRASH_NOT_AVAILABLE)
+        return true;
+#endif
+    return error == KIO::ERR_TRASH_FILE_TOO_LARGE;
+}
+
+/// Panero (D-060 B3, upstream 6713c4132): a delete or move to the Trash that failed says
+/// so in Panero's pop-up: what was not done, why in plain words (KIO's text, which may
+/// name a path inside the Trash, is behind Details). Shown after the job has ended.
+static void showDeleteFailed(KrJob::Type type, const QList<QUrl> &urls, int error, const QString &errorText)
+{
+    const int count = urls.size();
+    const QString name = count == 1 ? urls.first().fileName() : QString();
+    const QString folder = urls.value(0).adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash).fileName();
+    const bool trash = type == KrJob::Trash;
+    const QString heading = trash ? (count == 1 ? i18n("Could not move “%1” to the Trash", name)
+                                                : i18np("Could not move %1 item to the Trash", "Could not move %1 items to the Trash", count))
+                                  : (count == 1 ? i18n("Could not delete “%1”", name)
+                                                : i18np("Could not delete %1 item", "Could not delete %1 items", count));
+    QString why;
+    switch (error) {
+    case KIO::ERR_ACCESS_DENIED:
+    case KIO::ERR_WRITE_ACCESS_DENIED:
+    case KIO::ERR_CANNOT_DELETE:
+    case KIO::ERR_CANNOT_RMDIR:
+        why = count == 1 ? i18n("There is no permission to change “%1”, the folder it is in.", folder)
+                         : i18n("There is no permission to change “%1”, the folder they are in.", folder);
+        break;
+    case KIO::ERR_DOES_NOT_EXIST:
+        why = i18n("It is no longer there.");
+        break;
+    case KIO::ERR_DISK_FULL:
+        why = i18n("The disk is full.");
+        break;
+    default:
+        why = errorText;
+        break;
+    }
+    if (count > 1)
+        why += QLatin1Char(' ') + i18n("The panel shows what is still there.");
+    const QString details = why == errorText ? QString() : errorText;
+    QTimer::singleShot(0, krMainWindow, [heading, why, details]() {
+        PaneroPopup popup(krMainWindow, PaneroPopup::Error, heading, why);
+        popup.setDetails(details);
+        popup.addButton(KStandardGuiItem::ok().text(), KStandardGuiItem::ok().icon(), 1, PaneroPopup::Primary);
+        popup.run();
+    });
+}
+
 void KrJob::connectStartedJob()
 {
     // Panero: never fail silently. Progress is hidden, and deleting or trashing has no copy
@@ -145,9 +202,14 @@ void KrJob::connectStartedJob()
     connect(m_job, &KJob::result, this, [this](KJob *job) {
         if (job->error() && job->error() != KJob::KilledJobError) {
             qWarning() << "Panero job failed:" << job->error() << job->errorString();
+            if (m_type == Delete || m_type == Trash) {
+                // the Trash refused them: FileSystem asks to delete permanently instead
+                if (m_type == Delete || !trashRefused(job->error()))
+                    showDeleteFailed(m_type, m_urls, job->error(), job->errorString());
+                return;
+            }
 #ifndef Q_OS_WIN
-            if (m_type != Delete && m_type != Trash)
-                return; // the copy window and Activity show the others
+            return; // the copy window and Activity show the others
 #endif
             if (job->uiDelegate() && !job->uiDelegate()->isAutoErrorHandlingEnabled())
                 job->uiDelegate()->showErrorMessage();

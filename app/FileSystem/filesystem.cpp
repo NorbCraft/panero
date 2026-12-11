@@ -24,11 +24,13 @@
 
 #include <algorithm>
 #include <QFile>
+#include <QTimer>
 
 #include "fileitem.h"
 #include "krpermhandler.h"
 #include "../defaults.h"
 #include "../krglobal.h"
+#include "../Dialogs/panerodeletequestion.h"
 #include "../JobMan/jobman.h"
 #include "../JobMan/krjob.h"
 
@@ -157,7 +159,25 @@ KrJob *FileSystem::createDeleteJob(const QList<QUrl> &urls, bool moveToTrash)
         // update destination: the trash bin (in case a panel/tab is showing it)
         connect(krJob, &KrJob::started, this, [=](KIO::Job *job) {
             // Note: the "trash" protocol should always have only one "/" after the "scheme:" part
-            connect(job, &KIO::Job::result, this, [=]() { emit fileSystemChanged(QUrl("trash:/"), false); });
+            connect(job, &KIO::Job::result, this, [=](KJob *done) {
+                if (!KrJob::trashRefused(done->error())) {
+                    emit fileSystemChanged(QUrl("trash:/"), false);
+                    return;
+                }
+                // Panero (D-060 B3, upstream 6713c4132): the Trash refused these items (too
+                // large for it, or none there: the panel checks that before, D-045 B16, but
+                // not every place says so in advance). Never deleted without asking: the
+                // question, after the job has ended.
+                const auto kind = done->error() == KIO::ERR_TRASH_FILE_TOO_LARGE ? PaneroDeleteQuestion::TooLargeForTrash
+                                                                                 : PaneroDeleteQuestion::NoTrash;
+                QTimer::singleShot(0, this, [this, urls, kind]() {
+                    QStringList names;
+                    for (const QUrl &url : urls)
+                        names << url.fileName();
+                    if (PaneroDeleteQuestion::ask(krMainWindow, kind, names))
+                        deleteFiles(urls, false);
+                });
+            });
         });
     }
 

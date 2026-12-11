@@ -11,7 +11,8 @@
 # - a folder typed into the Copy pop-up is used with one Enter, its completion list open;
 # - Esc on the Copy pop-up copies nothing;
 # - Extract asks with the folder pop-up and makes a new folder; Folder sizes, Split (and
-#   its question about parts that are there), Connect, Compress, Checksums; Mark by pattern.
+#   its question about parts that are there), Connect, Compress, Checksums; a refused
+#   Trash and Delete and "too large for the Trash" (D-060 B3); Mark by pattern.
 #   dev/scripts/gui-popups-test.sh [light|dark]   (pictures: build/popups-shots)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
@@ -23,10 +24,14 @@ if [ "$THEME" = dark ]; then
 fi
 
 L="$TW_HOME/Data/L"; R="$TW_HOME/Data/R"
-rm -rf "$TW_HOME/Data"; mkdir -p "$L/sub" "$L/Existing" "$R/sub"
+chmod -R u+w "$TW_HOME/Data" 2>/dev/null; rm -rf "$TW_HOME/Data"; mkdir -p "$L/sub" "$L/Existing" "$R/sub"
 echo "new text" > "$L/a.txt"; echo "old" > "$R/a.txt"; touch -d '2026-01-01 10:00' "$R/a.txt"
 echo "bee" > "$L/b.txt"
 echo "secret" > "$L/locked.txt"; chmod 000 "$L/locked.txt"
+mkdir -p "$L/ro"; echo kept > "$L/ro/f.dat"; chmod 555 "$L/ro"         # a refused delete (D-060 B3)
+head -c 3000000 /dev/urandom > "$L/large.dat"                            # too large for the Trash (below)
+mkdir -p "$XDG_DATA_HOME/Trash/files" "$XDG_DATA_HOME/Trash/info"
+printf '[%s]\nUseSizeLimit=true\nPercent=0.0001\nLimitReachedAction=0\n' "$XDG_DATA_HOME/Trash" > "$XDG_CONFIG_HOME/ktrashrc"
 echo x > "$L/sub/x.txt"; echo y > "$R/sub/y.txt"
 head -c 2500000 /dev/urandom > "$L/big.bin"; echo p > "$L/parts.001"
 mkdir -p "$L/pk"; head -c 300M /dev/urandom > "$L/pk/huge.bin"   # packing progress (D-060 C3)
@@ -220,6 +225,28 @@ tw_check "Save renames it" bash -c "test -f '$L/run.sh' && test ! -e '$L/tool.sh
 tw_check "… it showed others: view it, not a program" has 'ui: properties answer=1 name=run.sh others=1 program=0'
 tw_check "… and nothing else changed" bash -c "[ \"\$(stat -c %a '$L/run.sh')\" = 644 ]"
 
+# ---- A delete or move to the Trash that fails says so (D-060 B3)
+cursorTo ro; key Return; sleep 1; key Home Down
+key F8; popup 'Could not move “f.dat” to the Trash'
+tw_check "Trash refused: Panero's pop-up names the item and the folder" \
+  bash -c "grep 'heading=\"Could not move “f.dat” to the Trash' '$TW_LOG' | tail -1 | grep -q 'tone=error'"
+tw_shot "$THEME-18-trash-failed" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key Return; sleep 0.5; toTop   # no window manager: the focus goes back by hand
+key Home Down shift+Delete; popup 'Delete this item permanently?'; key alt+d
+popup 'Could not delete “f.dat”'
+tw_check "Delete refused: the pop-up says so" has 'heading="Could not delete “f.dat”"'
+tw_shot "$THEME-19-delete-failed" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key Return; sleep 0.5; toTop
+tw_check "… and the file is still there" test -f "$L/ro/f.dat"
+key BackSpace; sleep 1
+cursorTo large.dat; key F8
+popup 'Delete this item permanently?' 2
+tw_check "Too large for the Trash: asked, Cancel first" \
+  bash -c "grep 'heading=\"Delete this item permanently?' '$TW_LOG' | tail -1 | grep -q 'Cancel\*|Delete Permanently' && test -f '$L/large.dat'"
+tw_shot "$THEME-20-too-large" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+key alt+d; sleep 1.5
+tw_check "… Delete Permanently deletes it" test ! -e "$L/large.dat"
+
 # ---- Mark by pattern (last: it leaves items marked)
 toTop; key ctrl+KP_Add; popup 'Mark by pattern'
 xdotool type --delay 40 "*.txt"; sleep 0.6
@@ -227,5 +254,5 @@ tw_shot "$THEME-07-mark-pattern" "$(xdotool getactivewindow 2>/dev/null || echo 
 key Return; sleep 1
 tw_check "Mark by pattern: the pop-up counts and marks" has 'ui: mark pattern answer=1 pattern=\*.txt folders=0 found=3'
 
-chmod 600 "$L/locked.txt"
+chmod 600 "$L/locked.txt"; chmod 755 "$L/ro"
 tw_finish

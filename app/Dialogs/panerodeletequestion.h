@@ -26,6 +26,7 @@ public:
         Trash,           ///< Move to Trash (only when "Confirm Trash" is on)
         Permanent,       ///< Delete Permanently (Shift+Delete, or Trash off)
         NoTrash,         ///< Move to Trash asked where there is none: permanent
+        TooLargeForTrash, ///< Move to Trash refused: the items are too large for it
         SearchResults,   ///< permanent, from search results (not only from the list)
         NonEmptyFolders, ///< after Delete Permanently: folders that still contain files
     };

@@ -58,6 +58,10 @@ public:
      */
     QString description() const { return m_description; }
     // Panero: for the progress windows and the jobs button
+    /// A move to the Trash the Trash refused (none there, or the items are too large
+    /// for it): FileSystem asks to delete permanently instead (D-060 B3).
+    static bool trashRefused(int error);
+
     Type type() const { return m_type; }
     QUrl destination() const { return m_dest; }
     QList<QUrl> sources() const { return m_urls; }
