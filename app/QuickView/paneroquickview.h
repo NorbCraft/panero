@@ -8,6 +8,7 @@
 #define PANEROQUICKVIEW_H
 
 #include "paneroquickviewdata.h"
+#include "../ToolKit/panerotypeactions.h"
 
 #include <QDateTime>
 #include <QPointer>
@@ -85,6 +86,8 @@ public:
 signals:
     void closeRequested();
     void openRequested(const QUrl &url);
+    /// A file-type action (FM-1, PaneroTypeActions) chosen in the footer.
+    void typeActionRequested(const QString &id, const QUrl &url);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -95,6 +98,7 @@ private:
     void startLoad(bool force);
     void showLoaded(const std::shared_ptr<Loaded> &loaded);
     void showWaiting();
+    void updateFooter(const QString &path);
     void showInfo(const QString &note = QString());
     void startFolderStats();
     void showFolderStats(const PaneroQuickViewData::FolderStats &stats);
@@ -137,6 +141,8 @@ private:
     QLabel *m_details = nullptr;
     QToolButton *m_close = nullptr;
     QStackedWidget *m_stack = nullptr;
+    QWidget *m_footer = nullptr;
+    PaneroTypeActions::Type m_footerType = PaneroTypeActions::Type::None;
 
     // pages
     QWidget *m_emptyPage = nullptr;

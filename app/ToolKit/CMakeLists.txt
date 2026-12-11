@@ -4,11 +4,12 @@
 # The tool kit (D-055, TOOLS-SPEC §1.2): the parts every Panero tool builds on.
 # Static and position-independent: linked into the program and into each tool plugin.
 
-# Without widgets: the file session (the files a tool shows, marks, removals) and the safe writer
-add_library(ToolKitData STATIC panerofilesession.cpp panerosafewriter.cpp)
+# Without widgets: the file session (the files a tool shows, marks, removals), the safe
+# writer and the actions for the file type (FM-1)
+add_library(ToolKitData STATIC panerofilesession.cpp panerosafewriter.cpp panerotypeactions.cpp)
 set_target_properties(ToolKitData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKitData PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ToolKitData PUBLIC Qt5::Core)
+target_link_libraries(ToolKitData PUBLIC Qt5::Core PRIVATE KF5::I18n)
 
 # The widgets: header bar, its buttons, the full screen chrome, the strip, the mode bar, full screen and the icons
 add_library(ToolKit STATIC panerotoolheader.cpp panerotoolchrome.cpp panerostrip.cpp paneromodebar.cpp panerofullscreen.cpp panerotoolicons.cpp)

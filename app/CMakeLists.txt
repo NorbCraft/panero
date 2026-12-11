@@ -80,6 +80,7 @@ set(krusader_SRCS
     paneroimport.cpp
     paneroimageviewerservice.cpp
     paneroviewercontroller.cpp
+    panerophotorotation.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp
     panerotoolbar.cpp

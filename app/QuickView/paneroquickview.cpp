@@ -7,6 +7,9 @@
 #include "paneroquickview.h"
 #include "paneroquickviewwidgets.h"
 #include "../ImageViewer/paneroimagecanvas.h"
+#include "../ImageViewer/paneroimageviewer.h"
+#include "../ToolKit/panerotoolicons.h"
+#include "../Tools/panerotools.h"
 
 #include "../FileSystem/paneroslowpaths.h"
 #ifdef Q_OS_WIN
@@ -199,6 +202,18 @@ PaneroQuickView::PaneroQuickView(QWidget *parent)
 
     m_stack = new QStackedWidget(this);
     layout->addWidget(m_stack, 1);
+
+    // footer: the file type's actions (FM-1), as in the context menu's section
+    m_footer = new QWidget(this);
+    m_footer->setObjectName(QStringLiteral("paneroQuickViewFooter"));
+    m_footer->setAutoFillBackground(true);
+    m_footer->setBackgroundRole(QPalette::Window);
+    auto *fl = new QHBoxLayout(m_footer);
+    fl->setContentsMargins(6, 3, 6, 3);
+    fl->setSpacing(2);
+    fl->addStretch();
+    m_footer->hide();
+    layout->addWidget(m_footer);
 
     m_emptyPage = buildEmptyPage();
     m_waitingPage = buildWaitingPage();
@@ -684,12 +699,14 @@ void PaneroQuickView::showItem(const Item &item)
     setDetails(QString());
 
     if (item.isParent || !item.url.isValid()) {
+        updateFooter(QString());
         m_icon->setPixmap(Icon(QStringLiteral("go-up")).pixmap(22, 22));
         m_emptyLabel->setText(i18n("Move the cursor to a file or folder to see it here."));
         setPage(m_emptyPage);
         return;
     }
     const QString path = localPath();
+    updateFooter(path);
     if (path.isEmpty()) {
         // remote or virtual (sftp, archives, trash): only what the listing knows
         showInfo(i18n("Preview is available for local files."));
@@ -703,6 +720,49 @@ void PaneroQuickView::showItem(const Item &item)
         return;
     }
     startLoad(false);
+}
+
+void PaneroQuickView::updateFooter(const QString &path)
+{
+    // Photos so far: the type comes from the name (no file is read here)
+    const auto type = !m_item.isDir && !path.isEmpty() && PaneroImageViewer::supportsPath(path) ? PaneroTypeActions::Type::Photos
+                                                                                               : PaneroTypeActions::Type::None;
+    if (type == m_footerType)
+        return;
+    m_footerType = type;
+    QLayout *row = m_footer->layout();
+    while (row->count() > 1) {
+        QLayoutItem *item = row->takeAt(0);
+        delete item->widget();
+        delete item;
+    }
+    const auto actions = PaneroTypeActions::actions(type, 1, PaneroTools::self()->available());
+    int index = 0;
+    for (const auto &action : actions) {
+        auto *button = new QToolButton(m_footer);
+        button->setObjectName(QStringLiteral("quickViewAction-") + action.id);
+        button->setAutoRaise(true);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setIcon(PaneroToolIcons::icon(action.icon));
+        QString text = action.text;
+        text.remove(QLatin1Char('&'));
+        button->setToolTip(text);
+        // the first action (Open in …) is named; the others are icons with tooltips
+        if (index == 0) {
+            button->setText(text);
+            button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        }
+        const QString id = action.id;
+        connect(button, &QToolButton::clicked, this, [this, id]() { emit typeActionRequested(id, m_item.url); });
+        static_cast<QHBoxLayout *>(row)->insertWidget(index++, button);
+    }
+    m_footer->setVisible(!actions.isEmpty());
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        QStringList ids;
+        for (const auto &action : actions)
+            ids << action.id;
+        qInfo("ui: quick view actions %s", ids.isEmpty() ? "none" : qPrintable(ids.join(QLatin1Char(','))));
+    }
 }
 
 void PaneroQuickView::showWaiting()

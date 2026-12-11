@@ -66,6 +66,8 @@
 #include <QTimer>
 #endif
 #include "../ImageViewer/paneroimageviewer.h"
+#include "../ToolKit/panerotypeactions.h"
+#include "../Tools/panerotools.h"
 #include "../UserAction/useractionpopupmenu.h"
 #include "../UserAction/useraction.h"
 
@@ -333,15 +335,27 @@ void PanelContextMenu::buildMenu(bool background)
         openWithAction->setIcon(Icon("document-open"));
     }
 
-    // Panero: Print… and Photo Sheet… (D-053) for local photos, next to Open With
+    // Panero (FM-1): a section named after the file type with its actions
+    // (PaneroTypeActions), as in Quick View's footer; for local photos so far
+    // (Print… and Photo Sheet…, D-053, among them)
     if (!inTrash) {
-        bool anyPhoto = false;
-        for (FileItem *file : files)
-            anyPhoto = anyPhoto || (!file->isDir() && file->getUrl().isLocalFile()
-                                    && PaneroImageViewer::supportsPath(file->getUrl().toLocalFile()));
-        if (anyPhoto) {
-            addAction(Icon("document-print"), i18n("Print…"))->setData(QVariant(PRINT_ID));
-            addAction(Icon("view-grid"), i18n("Photo Sheet…"))->setData(QVariant(PHOTO_SHEET_ID));
+        QStringList photos;
+        for (FileItem *file : files) {
+            if (!file->isDir() && file->getUrl().isLocalFile() && PaneroImageViewer::supportsPath(file->getUrl().toLocalFile()))
+                photos << file->getName();
+        }
+        if (!photos.isEmpty()) {
+            const auto type = PaneroTypeActions::Type::Photos;
+            addSection(PaneroTypeActions::sectionTitle(type));
+            for (const auto &typeAction : PaneroTypeActions::actions(type, photos.size(), PaneroTools::self()->available())) {
+                QAction *action = addAction(Icon(typeAction.icon), typeAction.text);
+                action->setData(QVariant(-1));
+                const QString id = typeAction.id;
+                KrPanel *target = panel;
+                connect(action, &QAction::triggered, this, [target, id, photos]() {
+                    target->func->typeAction(id, photos);
+                });
+            }
         }
     }
 
@@ -630,19 +644,6 @@ void PanelContextMenu::performAction(int id)
     case EXTRACT_HERE_ID :
         panel->func->unpackHere();
         break;
-    case PRINT_ID :
-    case PHOTO_SHEET_ID : {
-        // D-053: the image viewer opens in Print or Photo Sheet with the
-        // marked photos (or this one), in the panel's order.
-        const auto start = id == PRINT_ID ? ListPanelFunc::ViewerStart::Print : ListPanelFunc::ViewerStart::Sheet;
-        for (const KFileItem &item : qAsConst(_items)) {
-            if (item.url().isLocalFile() && !item.isDir() && PaneroImageViewer::supportsPath(item.url().toLocalFile())) {
-                panel->func->openImageViewer(item.name(), start);
-                break;
-            }
-        }
-        break;
-    }
     case EMPTY_TRASH_ID :
         KrTrashHandler::emptyTrash();
         break;

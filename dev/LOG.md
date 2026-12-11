@@ -1689,3 +1689,48 @@ with a window test:
   `dev/pages/p25a-dev3.json`): 14 pictures from the window tests to
   accept or reject, two things to try, N1; owner-page-test 15/15 (the
   dev.2 page still 14/14).
+
+## 2026-12-11 — Work in advance: Phase 25B on `feature/p25b-toolkit`
+
+The owner asked to build the next phases ahead while the dev.3 test
+waits ("continue to implement in advance … stop just if you have a
+blocker"). Branches are stacked: `feature/p25b-toolkit` from
+`feature/p25a-base`; later phases branch from the phase before; dev.3
+fixes go on `feature/p25a-base` and are merged forward.
+
+- **Kit (3c22ccc6b):** `app/ToolKit` with ToolKitData (file session,
+  safe writer) and ToolKit (tool header, mode bar, strip, full screen,
+  chrome); Photos moved onto it without changing behaviour; unit test
+  `panerosafewritertest`; renamed to Panero Photos (`.desktop` with
+  Keywords). Viewer window tests and ctest green before and after.
+- **Design build K-1–K-7 (§1.3):** Panero Line icons in the header, mode
+  bars and full screen (`PaneroToolIcons`, light/dark chosen at paint
+  time; 15 more Lucide icons in `map.txt`); the strip's mark circle at a
+  thumbnail's corner (outline on hover, filled when marked) and the row
+  centred; a status line (`PaneroStatusLine`) with the strip toggle; one
+  outlined zoom group (`PaneroZoomGroup`); thin scroll bars; flat text
+  buttons for Reset and Original Size; space before a header button's
+  menu arrow. Owner page `build/owner-pages/p25b-design.html` (spec
+  `dev/pages/p25b-design.json`: 10 before/after pictures, D1, T1);
+  owner-page-test 15/15. `owner-page-test.py` accepts a page with only
+  picture checks.
+- **Bug found by the suite:** the zoom group's `destroyed` hook edited the
+  viewer's button list after it was destroyed (QWidget deletes children
+  after the subclass's members): heap corruption and crashes on close in
+  four window tests. The list now holds `QPointer`s.
+- **FM-1 framework (§5.1):** `PaneroTypeActions` (ToolKitData) says which
+  actions a type has in this build; the file menu has a section named
+  after the type ("Photos": Open in Photos, Rotate Left/Right, Print…,
+  Photo Sheet…, replacing the D-053 Print/Photo Sheet entries); Quick
+  View's footer shows the same actions; `ListPanelFunc::typeAction()` runs
+  them. Rotating from the panel (`app/panerophotorotation`) turns the
+  photos on a worker with Photos' lossless rotation, lists refused photos
+  in one pop-up, and records one Undo for all. Window test
+  `dev/scripts/gui-type-actions-test.sh`.
+- Test environment: leaked processes from earlier test sessions used up
+  the inotify instances ("Too many open files"); 117 orphaned test
+  processes (private session buses under /tmp) were stopped by PID.
+- **Checks:** viewer window tests on the final 25B build: panel 19,
+  view 10, editor 11, activation 2, open-with 6, print 85 (the menu's new
+  section), Quick View 43; ctest 28/28; type actions 8/8 (screenshots in
+  `build/type-actions-shots`).

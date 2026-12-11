@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Panero contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Actions for the file type (FM-1, TOOLS-SPEC §5.1) in a private Xvfb session
+# with a temporary HOME: the file menu's "Photos" section for marked photos
+# (none for a text file), Rotate Right on two photos from the panel, one
+# Undo (Ctrl+Z) that turns both back, and Quick View's footer with the same
+# actions (none for a text file).
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+DATA="$(mktemp -d /tmp/panero-type-actions.XXXXXX)"
+export PANERO_DEV_HOME="$DATA/home"
+DEVHOME="$PANERO_DEV_HOME"
+SHOTS="$ROOT/build/type-actions-shots"
+rm -rf "$SHOTS"; mkdir -p "$SHOTS"
+PASS=0; FAIL=0
+check() { # name, command...
+  local name="$1"; shift
+  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1))
+  else echo "FAIL  $name"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name//[^A-Za-z0-9]/_}.png" 2>/dev/null; fi
+}
+shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
+
+"$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
+kwriteconfig5 --file "$DEVHOME/config/panerorc" --group "Panero Appearance" --key "Show Drive Buttons" false
+L="$DATA/L"; R="$DATA/R"
+mkdir -p "$L" "$R"
+convert -size 320x240 gradient:'#2563eb'-'#f59e0b' -quality 92 "$L/a.jpg"
+convert -size 160x96 gradient:'#16a34a'-'#facc15' -quality 92 "$L/b.jpg"
+printf 'not a photo\n' > "$L/note.txt"
+shown() { convert "$1" -auto-orient -format '%wx%h' info: 2>/dev/null; } # size as displayed
+
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
+LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
+RUNTIME="$DATA/run"; mkdir -p "$RUNTIME"; chmod 700 "$RUNTIME"
+export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
+       XDG_RUNTIME_DIR="$RUNTIME" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
+       PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1
+unset WAYLAND_DISPLAY SESSION_MANAGER
+Xvfb -displayfd 3 -screen 0 1400x900x24 -nolisten tcp 3>"$RUNTIME/display" >/dev/null 2>&1 & XPID=$!
+for _ in $(seq 1 20); do [ -s "$RUNTIME/display" ] && break; sleep 0.2; done
+[ -s "$RUNTIME/display" ] || { echo "FAIL  Xvfb could not start" >&2; kill "$XPID"; rm -rf "$DATA"; exit 1; }
+export DISPLAY=":$(cat "$RUNTIME/display")"
+RUNLOG="$DATA/run.log"
+PIDFILE="$RUNTIME/panero.pid"
+APID=
+k() { xdotool key --clearmodifiers "$@"; sleep 0.5; }
+lastline() { grep "ui: $1" "$RUNLOG" | tail -1; }
+count() { grep -c "ui: $1" "$RUNLOG"; }
+wait_for() { # pattern [tries]
+  for _ in $(seq 1 "${2:-40}"); do grep -q "$1" "$RUNLOG" && return 0; sleep 0.25; done; return 1
+}
+wait_more() { # pattern before-count
+  for _ in $(seq 1 40); do [ "$(grep -c "$1" "$RUNLOG")" -gt "$2" ] && return 0; sleep 0.25; done; return 1
+}
+menu_entries() { lastline "menu file" | sed 's/^.*ui: menu file: //' | tr '|' '\n' | grep -v -e '^---$' -e '^Marked:'; }
+stop() {
+  [ -n "$APID" ] || return 0
+  local p; p=$(cat "$PIDFILE" 2>/dev/null)
+  [ -n "$p" ] && kill "$p" 2>/dev/null
+  sleep 2
+  [ -n "$p" ] && kill -9 "$p" 2>/dev/null
+  kill "$APID" 2>/dev/null; sleep 0.5; kill -9 "$APID" 2>/dev/null; wait "$APID" 2>/dev/null
+  APID=
+}
+trap 'stop; kill "$XPID" 2>/dev/null; rm -rf "$DATA"' EXIT
+
+: > "$RUNLOG"
+dbus-run-session -- bash -c '"$1/usr/bin/panero" --left="$2" --right="$3" & p=$!; echo $p > "$4"; wait $p' \
+  bash "$STAGE" "$L" "$R" "$PIDFILE" >>"$RUNLOG" 2>&1 & APID=$!
+win=
+for _ in $(seq 1 60); do win=$(xdotool search --onlyvisible --class panero 2>/dev/null | head -1); [ -n "$win" ] && break; sleep 0.25; done
+check "Panero starts" test -n "$win"
+sleep 2
+xdotool windowactivate --sync "$win" 2>/dev/null; sleep 0.3
+eval "$("$ROOT/dev/scripts/xwin.sh")"
+xdotool mousemove $((X+300)) $((Y+174)) click 1; sleep 0.5
+
+# --- the file menu: a text file has no Photos actions --------------------------
+k End
+before=$(count "menu file")
+k shift+F10
+wait_more "ui: menu file" "$before"
+entries=$(menu_entries)
+check "file menu of a text file has no Photos actions" bash -c "! grep -qx -e 'Rotate Right' -e 'Open in Photos' <<<'$entries'"
+k Escape
+
+# --- two marked photos: Rotate Right, then Undo ---------------------------------
+a_before=$(shown "$L/a.jpg"); b_before=$(shown "$L/b.jpg")
+k Home; k Down; k Insert; k Insert
+before=$(count "menu file")
+k shift+F10
+wait_more "ui: menu file" "$before"
+shot "menu-photos"
+entries=$(menu_entries)
+check "file menu of marked photos has Open in Photos, Rotate, Print and Photo Sheet" \
+  bash -c "grep -qx 'Open in Photos' <<<'$entries' && grep -qx 'Rotate Left' <<<'$entries' && grep -qx 'Rotate Right' <<<'$entries' && grep -qx 'Print…' <<<'$entries' && grep -qx 'Photo Sheet…' <<<'$entries'"
+index=$(grep -nx 'Rotate Right' <<<"$entries" | cut -d: -f1)
+before=$(count "panel rotated")
+for _ in $(seq 1 "${index:-1}"); do xdotool key Down; sleep 0.1; done
+k Return
+check "Rotate Right turns both photos" wait_more "ui: panel rotated 2 photos, 0 left unchanged" "$before"
+sleep 0.5
+check "both photos are turned on disk ($a_before → $(shown "$L/a.jpg"), $b_before → $(shown "$L/b.jpg"))" \
+  bash -c "[ '$(shown "$L/a.jpg")' = '240x320' ] && [ '$(shown "$L/b.jpg")' = '96x160' ]"
+k ctrl+z
+for _ in $(seq 1 40); do [ "$(shown "$L/a.jpg")" = "$a_before" ] && [ "$(shown "$L/b.jpg")" = "$b_before" ] && break; sleep 0.25; done
+check "one Undo turns both back" bash -c "[ '$(shown "$L/a.jpg")' = '$a_before' ] && [ '$(shown "$L/b.jpg")' = '$b_before' ]"
+
+# --- Quick View's footer: the same actions --------------------------------------
+k Home; k Down
+before=$(count "quick view actions")
+k ctrl+q
+check "Quick View's footer has the photo's actions" \
+  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-photos,rotate-left,rotate-right,print,photo-sheet' && exit 0; sleep 0.25; done; exit 1"
+sleep 1; shot "quickview-photo"
+k End
+check "Quick View's footer is empty for a text file" \
+  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'actions none' && exit 0; sleep 0.25; done; exit 1"
+k ctrl+q
+
+stop
+echo "type actions: $PASS passed, $FAIL failed (screenshots: $SHOTS)"
+[ "$FAIL" -eq 0 ]

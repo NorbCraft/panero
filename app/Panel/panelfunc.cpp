@@ -85,6 +85,7 @@
 #include "../defaults.h"
 #include "../abstractpanelmanager.h"
 #include "../ImageViewer/paneroimageviewer.h"
+#include "../panerophotorotation.h"
 #include "../paneroviewercontroller.h"
 #include "../panelmanager.h"
 #include "../krservices.h"
@@ -1194,6 +1195,33 @@ void ListPanelFunc::execute(const QString& name)
 {
     if (!openImageViewer(name))
         openFileNameInternal(name, true);
+}
+
+void ListPanelFunc::typeAction(const QString &id, const QStringList &names)
+{
+    QStringList photos;
+    QString first;
+    for (const QString &name : names) {
+        const QUrl url = files()->getUrl(name);
+        if (url.isLocalFile() && PaneroImageViewer::supportsPath(url.toLocalFile())) {
+            photos << url.toLocalFile();
+            if (first.isEmpty())
+                first = name;
+        }
+    }
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+    if (photos.isEmpty())
+        return;
+    if (id == QLatin1String("open-photos"))
+        openImageViewer(first);
+    // D-053: Print and Photo Sheet start with the marked photos (or this one), in the panel's order.
+    else if (id == QLatin1String("print"))
+        openImageViewer(first, ViewerStart::Print);
+    else if (id == QLatin1String("photo-sheet"))
+        openImageViewer(first, ViewerStart::Sheet);
+    else if (id == QLatin1String("rotate-left") || id == QLatin1String("rotate-right"))
+        PaneroPhotoRotation::rotate(photos, id == QLatin1String("rotate-right") ? 1 : -1, krMainWindow);
 }
 
 bool ListPanelFunc::openImageViewer(const QString &name, ViewerStart mode)

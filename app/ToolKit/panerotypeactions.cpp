@@ -1,0 +1,68 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#include "panerotypeactions.h"
+
+#include <KLocalizedString>
+
+PaneroTypeActions::Type PaneroTypeActions::typeOf(const QString &mimeType, bool photo)
+{
+    if (photo)
+        return Type::Photos;
+    if (mimeType == QLatin1String("application/pdf"))
+        return Type::Pdf;
+    if (mimeType.startsWith(QLatin1String("video/")))
+        return Type::Video;
+    if (mimeType.startsWith(QLatin1String("audio/")))
+        return Type::Audio;
+    return Type::None;
+}
+
+QString PaneroTypeActions::sectionTitle(Type type)
+{
+    switch (type) {
+    case Type::Photos:
+        return i18nc("@title:menu actions for photos", "Photos");
+    case Type::Pdf:
+        return i18nc("@title:menu actions for PDF files", "PDF");
+    case Type::Video:
+        return i18nc("@title:menu actions for videos", "Video");
+    case Type::Audio:
+        return i18nc("@title:menu actions for audio files", "Audio");
+    case Type::None:
+        break;
+    }
+    return QString();
+}
+
+QList<PaneroTypeActions::Action> PaneroTypeActions::actions(Type type, int count, const QStringList &tools)
+{
+    QList<Action> list;
+    if (count < 1)
+        return list;
+    switch (type) {
+    case Type::Photos:
+        // Later (phases 26–30): Convert & Resize…, Create PDF…, Send by E-mail…, Slideshow.
+        list << Action{QStringLiteral("open-photos"), i18n("Open in Photos"), QStringLiteral("io.github.norbcraft.panero.imageviewer")}
+             << Action{QStringLiteral("rotate-left"), i18n("Rotate Left"), QStringLiteral("object-rotate-left")}
+             << Action{QStringLiteral("rotate-right"), i18n("Rotate Right"), QStringLiteral("object-rotate-right")}
+             << Action{QStringLiteral("print"), i18n("Print…"), QStringLiteral("document-print")}
+             << Action{QStringLiteral("photo-sheet"), i18n("Photo Sheet…"), QStringLiteral("view-grid")};
+        break;
+    case Type::Pdf:
+        if (tools.contains(QLatin1String("pdf")))
+            list << Action{QStringLiteral("open-pdf"), i18n("Open in PDF"), QStringLiteral("io.github.norbcraft.panero.pdf")};
+        break;
+    case Type::Video:
+    case Type::Audio:
+        if (tools.contains(QLatin1String("player")))
+            list << Action{QStringLiteral("open-player"), i18n("Open in Player"), QStringLiteral("io.github.norbcraft.panero.player")};
+        break;
+    case Type::None:
+        break;
+    }
+    return list;
+}

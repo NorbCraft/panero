@@ -168,6 +168,12 @@ the active panel; drag the handles between its parts to give one more room.
   their headings, lists, tables and local pictures; **Source** above
   them shows the plain text, **Formatted** goes back. Links open in your
   browser.
+- **Actions for the file type:** the right-click menu of photos has a
+  **Photos** section (**Open in Photos**, **Rotate Left**, **Rotate Right**,
+  **Print…**, **Photo Sheet…**), for the marked photos or the one under the
+  cursor; Quick View shows the same actions below the photo. Rotating there
+  works as in Panero Photos, for all of them at once, and one **Ctrl+Z**
+  turns them all back.
 
 ## Phones
 
@@ -241,6 +247,9 @@ also in the applications menu.
   photos load when you press **Enter** or click **Load image**.
 - **Full screen**: **F**, **F11** or a middle-click. The controls hide after
   two seconds; **Ctrl+Shift+F** shows or hides the photo strip.
+- The **status line** below the photo shows its name and details; the
+  button at its right shows or hides the photo strip, where the circle at
+  a thumbnail's corner marks it.
 - **Edit** (**E**, crop: **C**):
   - **Adjust**: the histogram with black point, midtones and white point;
     Exposure, Contrast, Highlights, Shadows, Whites, Blacks (**Auto Light**);

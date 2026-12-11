@@ -112,6 +112,11 @@ void PaneroQuickViewController::open()
             if (panel && panel->func && url.isValid())
                 panel->func->execute(url.fileName());
         });
+        connect(m_view, &PaneroQuickView::typeActionRequested, this, [this](const QString &id, const QUrl &url) {
+            ListPanel *panel = sourcePanel();
+            if (panel && panel->func && url.isValid())
+                panel->func->typeAction(id, {url.fileName()});
+        });
     }
     MAIN_VIEW->setQuickViewLayout(m_source);
     m_host->setOverlay(m_view);

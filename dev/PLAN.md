@@ -28,6 +28,15 @@ development build) is in `dev/archive/PLAN-history.md`.
   accept or reject, two things to try, N1 (25A done → 25B). The owner
   saves `p25a-dev3-results.json` or pastes the summary. Then: rejected
   pictures fixed at the start of 25B.
+- **Work in advance (2026-12-11, owner: "continue to implement in
+  advance … stop just if you have a blocker"):** while the owner has not
+  yet tested 0.6.0~dev.3, the next phases are built ahead on stacked
+  branches, each from the one before: `feature/p25b-toolkit` (Phase 25B,
+  from `feature/p25a-base`), then `feature/p26-pdf`, and so on. Fixes from
+  the dev.3 test go on `feature/p25a-base` and are merged forward. Each
+  branch's state is in its own copy of this plan (its phase section) and
+  in `dev/LOG.md`. Owner pages for advance work are made but not urgent:
+  `build/owner-pages/p25b-design.html` (the K-1–K-7 look, D1, T1).
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -290,16 +299,35 @@ Fix round `0.6.0~dev.3` (D-060), then 25A is done:
 
 ### Phase 25B — Tool kit and the polished Photos (Phase 23 is merged; after 25A)
 
-- [ ] Extract the kit (§1.2) and move Photos onto it without changing
+Branch `feature/p25b-toolkit` (from `feature/p25a-base`, work in advance).
+
+- [x] Extract the kit (§1.2) and move Photos onto it without changing
       its behaviour (all viewer window tests green before and after).
-- [ ] Design build of the polish K-1–K-7 (§1.3). **Stop point:** the
-      owner's OK.
-- [ ] Implement the approved polish.
-- [ ] Rename to Panero Photos (app menu, titles, `.desktop` with a
+      `app/ToolKit`: ToolKitData (file session, safe writer, type
+      actions) and ToolKit (header, mode bar, strip, full screen, chrome,
+      status line, zoom group, Panero Line icons); ARCHITECTURE.md lists
+      the parts and "build a tool".
+- [~] Design build of the polish K-1–K-7 (§1.3), built in advance
+      (owner: continue; adjust after the answers). **Stop point:** the
+      owner's OK on `build/owner-pages/p25b-design.html`
+      (`dev/pages/p25b-design.json`: 10 before/after pictures, D1 the
+      look, T1 the window title).
+- [ ] Implement the approved polish (the design build is the
+      implementation; only the owner's changes are left).
+- [x] Rename to Panero Photos (app menu, titles, `.desktop` with a
       `Keywords=` line: lintian notes it is missing) and keep its teal icon.
-- [ ] Build the FM-1 framework (§5.1): actions for the file type in the
-      context menu, Quick View's footer and the tool header, with the
-      photo actions.
+- [x] Build the FM-1 framework (§5.1): actions for the file type in the
+      context menu (a section named after the type), Quick View's footer
+      and the tool header (Photos' header already has Rotate and Print),
+      with the photo actions: Open in Photos, Rotate Left/Right (lossless,
+      one Undo for all, refused photos listed), Print…, Photo Sheet….
+      Window test `dev/scripts/gui-type-actions-test.sh`.
+
+Agent decisions (25B, owner may change): window titles stay
+"photo.jpg — Panero" (T1 on the design page); no wider scroll bars on
+hover (thin 8 px bars, K-6); no Fill zoom step yet (Fit and 100% as
+before); in Quick View's footer the first action is named and the others
+are icons with tooltips (narrow panels).
 
 Acceptance:
 - the viewer tests and the harness benchmarks show no regression;
