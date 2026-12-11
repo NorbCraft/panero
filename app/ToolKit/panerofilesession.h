@@ -4,8 +4,8 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#ifndef PANEROVIEWERSESSION_H
-#define PANEROVIEWERSESSION_H
+#ifndef PANEROFILESESSION_H
+#define PANEROFILESESSION_H
 
 #include <QObject>
 #include <QSet>
@@ -17,12 +17,12 @@
  * (which photo follows a deletion, which marks belong to the session, where
  * to return in the panel) are unit-tested without a display.
  */
-class PaneroViewerSession : public QObject
+class PaneroFileSession : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit PaneroViewerSession(const QStringList &paths, int current, QObject *parent = nullptr);
+    explicit PaneroFileSession(const QStringList &paths, int current, QObject *parent = nullptr);
 
     const QStringList &paths() const { return m_paths; }
     int count() const { return m_paths.size(); }
@@ -71,4 +71,4 @@ private:
     int m_current = -1;
 };
 
-#endif // PANEROVIEWERSESSION_H
+#endif // PANEROFILESESSION_H

@@ -1,6 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Panero Image Viewer
+Name=Panero Photos
+GenericName=Photo Viewer
+Comment=View, edit and print photos
+Keywords=photo;picture;image;viewer;editor;print;
 Exec=panero --image-viewer %F
 Icon=io.github.norbcraft.panero.imageviewer
 Terminal=false

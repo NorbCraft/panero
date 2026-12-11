@@ -272,6 +272,7 @@ viewer_desktop=/usr/share/applications/io.github.norbcraft.panero.imageviewer.de
 if [ -f "$viewer_desktop" ]; then
     check "viewer desktop entry validates" desktop-file-validate "$viewer_desktop"
     check "Open With launches the image viewer" grep -Fxq 'Exec=panero --image-viewer %F' "$viewer_desktop"
+    check "the menu names it Panero Photos, with keywords" bash -c "grep -Fxq 'Name=Panero Photos' '$viewer_desktop' && grep -q '^Keywords=' '$viewer_desktop'"
     check "KDE image format plugins installed" pkg_installed kimageformat-plugins
     check "Qt image format plugins installed" pkg_installed qt5-image-formats-plugins
     if [ -d /debs/image-fixtures ]; then

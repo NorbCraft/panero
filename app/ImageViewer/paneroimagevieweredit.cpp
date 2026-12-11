@@ -9,9 +9,10 @@
 #include "paneroeditwidgets.h"
 #include "panerorenderengine.h"
 #include "paneroimagecanvas.h"
-#include "panerothumbstrip.h"
-#include "paneroviewerchrome.h"
-#include "paneroviewertoolbar.h"
+#include "paneromodebar.h"
+#include "panerostrip.h"
+#include "panerotoolchrome.h"
+#include "panerotoolheader.h"
 
 #include <KAcceleratorManager>
 #include <KIO/CopyJob>
@@ -295,14 +296,6 @@ void PaneroImageViewer::setupEditor()
     m_redoEdit->setToolTip(i18n("Redo (Ctrl+Shift+Z)"));
     m_saveEdit = new QAction(QIcon::fromTheme(QStringLiteral("document-save-as")), i18n("Save…"), this);
     m_saveEdit->setToolTip(i18n("Save the edited photo (Ctrl+S)"));
-    auto flat = [](QAction *action, QWidget *parent, Qt::ToolButtonStyle style) {
-        auto *button = new QToolButton(parent);
-        button->setDefaultAction(action);
-        button->setAutoRaise(true);
-        button->setIconSize(QSize(20, 20));
-        button->setToolButtonStyle(style);
-        return button;
-    };
     // Compare (owner, V4 test: "Before" was unclear): the original shows
     // while the button is held (D-041), with a label on the photo.
     m_beforeButton = new QToolButton(this);
@@ -312,42 +305,24 @@ void PaneroImageViewer::setupEditor()
     m_beforeButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_beforeButton->setAutoRaise(true);
     m_beforeButton->setToolTip(i18n("Hold to see the original photo (\\)"));
-    auto *save = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, this);
-    save->setDefaultAction(m_saveEdit);
-    save->setIconSize(QSize(20, 20));
-    save->applyStyle(Qt::ToolButtonTextOnly);
 
     // The edit header (layout B, D-040) replaces the window's header while
     // editing: compare and history on the left, the tools in the middle,
     // Cancel and Save on the right, where Edit was (owner, V4 test).
-    m_editBar = new QToolBar(i18n("Photo Editing"), this);
-    m_editBar->setObjectName(QStringLiteral("imageEditBar"));
-    m_editBar->setMovable(false);
-    m_editBar->setFloatable(false);
-    m_editBar->setContextMenuPolicy(Qt::PreventContextMenu);
-    m_editBar->setContentsMargins(6, 2, 6, 2);
-    addToolBar(Qt::TopToolBarArea, m_editBar);
-    m_editBar->hide();
-    auto stretch = [this]() {
-        auto *gap = new QWidget(m_editBar);
-        gap->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        return gap;
-    };
+    m_editBar = new PaneroModeBar(i18n("Photo Editing"), QStringLiteral("imageEditBar"), this);
     m_beforeButton->setParent(m_editBar);
     m_editBar->addWidget(m_beforeButton);
     for (QAction *action : {m_undoEdit, m_redoEdit, m_pasteEdit})
-        m_editBar->addWidget(flat(action, m_editBar, Qt::ToolButtonIconOnly));
+        m_editBar->addButton(action);
     // Zoom while editing (owner, 0.3.0~dev.4): −, the zoom level (Fit or
     // 100% on a click, more in its menu), +.
-    auto *zoomGap = new QWidget(m_editBar);
-    zoomGap->setFixedWidth(12);
-    m_editBar->addWidget(zoomGap);
+    m_editBar->addGap();
     PaneroHeaderButton *zoom = createZoomButton(m_editBar);
     zoom->applyStyle(Qt::ToolButtonTextOnly);
-    m_editBar->addWidget(flat(m_zoomOut, m_editBar, Qt::ToolButtonIconOnly));
+    m_editBar->addButton(m_zoomOut);
     m_editBar->addWidget(zoom);
-    m_editBar->addWidget(flat(m_zoomIn, m_editBar, Qt::ToolButtonIconOnly));
-    m_editBar->addWidget(stretch());
+    m_editBar->addButton(m_zoomIn);
+    m_editBar->addStretch();
     m_editTools = new PaneroSegmented(m_editBar);
     m_editTools->addOption(i18n("Adjust"), i18n("Light and color"));
     m_editTools->addOption(i18n("Crop"), i18n("Crop, straighten, rotate and flip (C)"));
@@ -362,20 +337,18 @@ void PaneroImageViewer::setupEditor()
         if (tool != PaneroEditorPanel::Tool::Crop)
             m_cropOnly = false;
     });
-    m_editBar->addWidget(stretch());
-    m_editBar->addWidget(flat(m_cancelEdit, m_editBar, Qt::ToolButtonTextBesideIcon));
-    save->setParent(m_editBar);
-    m_editBar->addWidget(save);
-    KAcceleratorManager::setNoAccel(m_editBar);
+    m_editBar->addStretch();
+    m_editBar->addButton(m_cancelEdit, Qt::ToolButtonTextBesideIcon);
+    m_editBar->addPrimary(m_saveEdit);
     connect(m_cancelEdit, &QAction::triggered, this, [this]() {
         if (confirmLeave([this]() { endEdit(); }))
             endEdit();
     });
 
-    using Group = PaneroViewerToolbar::Group;
-    m_rotateLeft = m_toolbar->addCommand(QStringLiteral("rotate-left"), Group::Changing, QIcon::fromTheme(QStringLiteral("object-rotate-left")),
+    using Group = PaneroToolHeader::Group;
+    m_rotateLeft = m_toolbar->addCommand(QStringLiteral("rotate-left"), Group::Change, QIcon::fromTheme(QStringLiteral("object-rotate-left")),
                                          i18n("Rotate Left"));
-    m_rotateRight = m_toolbar->addCommand(QStringLiteral("rotate-right"), Group::Changing,
+    m_rotateRight = m_toolbar->addCommand(QStringLiteral("rotate-right"), Group::Change,
                                           QIcon::fromTheme(QStringLiteral("object-rotate-right")), i18n("Rotate Right"));
     // Letters exist on every keyboard layout; brackets need AltGr on many
     // (German, Hungarian…). Ctrl+L and Ctrl+R as in Gwenview (owner, V3 test).
@@ -389,7 +362,7 @@ void PaneroImageViewer::setupEditor()
     auto *editButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, m_toolbar);
     editButton->setDefaultAction(m_edit);
     editButton->follow(m_toolbar);
-    m_toolbar->addWidgetCommand(QStringLiteral("edit"), Group::Changing, m_edit->icon(), i18n("Edit"), editButton);
+    m_toolbar->addWidgetCommand(QStringLiteral("edit"), Group::Change, m_edit->icon(), i18n("Edit"), editButton);
     // Crop is part of Edit mode (5.11); C stays its shortcut.
     m_crop = new QAction(QIcon::fromTheme(QStringLiteral("transform-crop")), i18n("Crop"), this);
     m_crop->setShortcut(QKeySequence(Qt::Key_C));
@@ -884,7 +857,7 @@ void PaneroImageViewer::finishSave(const PaneroImageSave::Result &result)
     if (m_saveOptions.replace) {
         endEdit();
         m_decoder.forget(m_session->currentPath());
-        m_strip->refreshPhoto(m_session->currentPath());
+        m_strip->refreshKey(m_session->currentPath());
         openPhoto(m_session->current(), m_allowSlowRead);
     }
     // A copy saved next to its original joins the photos after it; one saved
@@ -914,9 +887,9 @@ void PaneroImageViewer::addSavedCopy(const QString &path)
     m_session->insertAfter(m_session->current(), path);
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: saved copy added %s", qPrintable(QFileInfo(path).fileName()));
-    m_strip->setPhotos(m_session->paths());
+    m_strip->setKeys(m_session->paths());
     m_strip->setMarks(m_session->marks());
-    m_strip->setCurrentPhoto(m_session->current());
+    m_strip->setCurrentRow(m_session->current());
     updateFileActions();
     updateStatus();
 }

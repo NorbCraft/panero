@@ -4,8 +4,8 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#ifndef PANEROVIEWERCHROME_H
-#define PANEROVIEWERCHROME_H
+#ifndef PANEROTOOLCHROME_H
+#define PANEROTOOLCHROME_H
 
 #include <QTimer>
 #include <QToolButton>
@@ -81,11 +81,11 @@ QIcon paneroUniformIcon(const QIcon &icon);
  * action such as Undo. A message is shown only after the work it reports
  * has finished.
  */
-class PaneroViewerNotice : public PaneroFloatingPanel
+class PaneroNotice : public PaneroFloatingPanel
 {
 public:
     /// Floats over @p area, a sibling in the same parent widget.
-    PaneroViewerNotice(QWidget *area, QWidget *parent);
+    PaneroNotice(QWidget *area, QWidget *parent);
     void showMessage(const QString &text, const QString &actionText = QString(), const std::function<void()> &action = {});
     /// Work in progress; appears only if it takes longer than a moment and
     /// stays until replaced or dismissed.
@@ -110,4 +110,4 @@ private:
     int m_bottomMargin = 0;
 };
 
-#endif // PANEROVIEWERCHROME_H
+#endif // PANEROTOOLCHROME_H

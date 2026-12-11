@@ -37,9 +37,9 @@ what does not work. The release notes list the known limitations.
   rclone) as folders, with files kept offline on request.
 - **Phones and tablets** as drives, **SFTP and SMB** shares, archives as
   folders.
-- **Quick View** (Ctrl+Q), an **image viewer with an editor** (light, color,
-  crop, resize), Multi-Rename (Ctrl+M), folder comparison and
-  synchronization.
+- **Quick View** (Ctrl+Q), **Panero Photos**, a photo viewer with an editor
+  (light, color, crop, resize) and printing, Multi-Rename (Ctrl+M), folder
+  comparison and synchronization.
 - **Panero as your default file manager**, and drag and drop into other
   applications, Flatpak ones included.
 
@@ -106,7 +106,7 @@ named "PANERO" exists.
 
 See [USER-GUIDE.md](USER-GUIDE.md) (also Help › User Guide) for the ways of
 working, marks and the cursor, Activity, the sidebar, phones, cloud drives,
-the image viewer and editor, and the settings.
+Panero Photos, and the settings.
 
 ## Reporting problems
 

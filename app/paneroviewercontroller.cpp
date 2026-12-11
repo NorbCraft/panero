@@ -9,7 +9,7 @@
 #include "FileSystem/filesystem.h"
 #include "FileSystem/paneroslowpaths.h"
 #include "ImageViewer/paneroimageviewer.h"
-#include "ImageViewer/paneroviewersession.h"
+#include "ToolKit/panerofilesession.h"
 #include "JobMan/jobman.h"
 #include "JobMan/krjob.h"
 #include "JobMan/paneroundo.h"
@@ -52,7 +52,7 @@ PaneroViewerController *PaneroViewerController::open(const QStringList &paths, i
 
 PaneroViewerController::PaneroViewerController(const QStringList &paths, int start, ListPanel *source)
 {
-    m_session = new PaneroViewerSession(paths, start, this);
+    m_session = new PaneroFileSession(paths, start, this);
     m_window = new PaneroImageViewer(m_session);
     // The window deletes itself when closed and takes the controller with it.
     setParent(m_window);

@@ -4,7 +4,7 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "paneroviewerchrome.h"
+#include "panerotoolchrome.h"
 
 #include <QAction>
 #include <QEvent>
@@ -285,7 +285,7 @@ void PaneroFloatingPanel::paintEvent(QPaintEvent *)
     painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
 }
 
-PaneroViewerNotice::PaneroViewerNotice(QWidget *area, QWidget *parent)
+PaneroNotice::PaneroNotice(QWidget *area, QWidget *parent)
     : PaneroFloatingPanel(parent, 18)
     , m_area(area)
 {
@@ -301,7 +301,7 @@ PaneroViewerNotice::PaneroViewerNotice(QWidget *area, QWidget *parent)
     m_hide.setSingleShot(true);
     m_delay.setSingleShot(true);
     m_delay.setInterval(300);
-    connect(&m_hide, &QTimer::timeout, this, &PaneroViewerNotice::dismiss);
+    connect(&m_hide, &QTimer::timeout, this, &PaneroNotice::dismiss);
     connect(&m_delay, &QTimer::timeout, this, [this]() { present(m_busyText, QString(), 0); });
     connect(m_action, &QToolButton::clicked, this, [this]() {
         const auto callback = m_callback;
@@ -313,14 +313,14 @@ PaneroViewerNotice::PaneroViewerNotice(QWidget *area, QWidget *parent)
     hide();
 }
 
-void PaneroViewerNotice::showMessage(const QString &text, const QString &actionText, const std::function<void()> &action)
+void PaneroNotice::showMessage(const QString &text, const QString &actionText, const std::function<void()> &action)
 {
     m_delay.stop();
     m_callback = action;
     present(text, actionText, actionText.isEmpty() ? 3000 : 6000);
 }
 
-void PaneroViewerNotice::showBusy(const QString &text)
+void PaneroNotice::showBusy(const QString &text)
 {
     m_busyText = text;
     m_callback = {};
@@ -330,7 +330,7 @@ void PaneroViewerNotice::showBusy(const QString &text)
         m_delay.start();
 }
 
-void PaneroViewerNotice::dismiss()
+void PaneroNotice::dismiss()
 {
     m_delay.stop();
     m_hide.stop();
@@ -338,14 +338,14 @@ void PaneroViewerNotice::dismiss()
     hide();
 }
 
-void PaneroViewerNotice::setBottomMargin(int margin)
+void PaneroNotice::setBottomMargin(int margin)
 {
     m_bottomMargin = margin;
     if (isVisible())
         place();
 }
 
-void PaneroViewerNotice::present(const QString &text, const QString &actionText, int timeout)
+void PaneroNotice::present(const QString &text, const QString &actionText, int timeout)
 {
     m_text->setText(text);
     m_action->setText(actionText);
@@ -360,14 +360,14 @@ void PaneroViewerNotice::present(const QString &text, const QString &actionText,
     raise();
 }
 
-void PaneroViewerNotice::place()
+void PaneroNotice::place()
 {
     const QRect area = m_area->geometry();
     adjustSize();
     move(area.center().x() - width() / 2, area.bottom() - height() - 16 - m_bottomMargin);
 }
 
-bool PaneroViewerNotice::eventFilter(QObject *watched, QEvent *event)
+bool PaneroNotice::eventFilter(QObject *watched, QEvent *event)
 {
     if (watched == m_area && isVisible() && (event->type() == QEvent::Resize || event->type() == QEvent::Move))
         place();

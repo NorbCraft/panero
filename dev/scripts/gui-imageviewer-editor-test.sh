@@ -231,7 +231,7 @@ xdotool windowfocus "$viewer"
 xdotool mousemove --window "$viewer" 25 16 click 3
 sleep .2
 key Down Down Down Return
-config=$(wait_window '^Configure Image Viewer Toolbar$')
+config=$(wait_window '^Configure Photos Toolbar$')
 xdotool windowfocus "$config"
 import -window "$config" "$shots/imageviewer-toolbar-options.png"
 eval "$(xdotool getwindowgeometry --shell "$config")"

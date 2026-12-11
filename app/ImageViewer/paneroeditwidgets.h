@@ -7,6 +7,8 @@
 #ifndef PANEROEDITWIDGETS_H
 #define PANEROEDITWIDGETS_H
 
+#include "paneromodebar.h"
+
 #include <QTimer>
 #include <QToolButton>
 #include <QWidget>
@@ -90,38 +92,6 @@ private:
     int m_wheel = 0;
     bool m_sign = true;
     bool m_dragging = false;
-};
-
-/// A rounded, checkable chip (aspect ratios) or segment (tools).
-class PaneroChip : public QToolButton
-{
-public:
-    explicit PaneroChip(const QString &text, QWidget *parent = nullptr);
-    QSize sizeHint() const override;
-
-protected:
-    void paintEvent(QPaintEvent *event) override;
-};
-
-/// One row of exclusive options drawn as a single segmented control.
-class PaneroSegmented : public QWidget
-{
-    Q_OBJECT
-
-public:
-    explicit PaneroSegmented(QWidget *parent = nullptr);
-    void addOption(const QString &text, const QString &toolTip = QString());
-    int current() const;
-    void setCurrent(int index);
-
-Q_SIGNALS:
-    void currentChanged(int index);
-
-protected:
-    void paintEvent(QPaintEvent *event) override;
-
-private:
-    QButtonGroup *m_group;
 };
 
 /// The crop tool's straighten, rotate and flip controls and the grid

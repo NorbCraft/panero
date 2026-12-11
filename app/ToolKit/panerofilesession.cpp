@@ -4,22 +4,22 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "paneroviewersession.h"
+#include "panerofilesession.h"
 
-PaneroViewerSession::PaneroViewerSession(const QStringList &paths, int current, QObject *parent)
+PaneroFileSession::PaneroFileSession(const QStringList &paths, int current, QObject *parent)
     : QObject(parent)
     , m_paths(paths)
     , m_current(paths.isEmpty() ? -1 : qBound(0, current, paths.size() - 1))
 {
 }
 
-void PaneroViewerSession::setCurrent(int row)
+void PaneroFileSession::setCurrent(int row)
 {
     if (isValidRow(row))
         m_current = row;
 }
 
-int PaneroViewerSession::insertAfter(int row, const QString &path)
+int PaneroFileSession::insertAfter(int row, const QString &path)
 {
     const int existing = m_paths.indexOf(path);
     if (existing >= 0)
@@ -33,7 +33,7 @@ int PaneroViewerSession::insertAfter(int row, const QString &path)
     return at;
 }
 
-int PaneroViewerSession::insertAt(int row, const QString &path)
+int PaneroFileSession::insertAt(int row, const QString &path)
 {
     const int existing = m_paths.indexOf(path);
     if (existing >= 0)
@@ -47,7 +47,7 @@ int PaneroViewerSession::insertAt(int row, const QString &path)
     return at;
 }
 
-void PaneroViewerSession::setMarks(const QSet<QString> &marks)
+void PaneroFileSession::setMarks(const QSet<QString> &marks)
 {
     m_marks.clear();
     for (const QString &path : qAsConst(m_paths)) {
@@ -56,7 +56,7 @@ void PaneroViewerSession::setMarks(const QSet<QString> &marks)
     }
 }
 
-bool PaneroViewerSession::toggleMark(int row)
+bool PaneroFileSession::toggleMark(int row)
 {
     if (!isValidRow(row))
         return false;
@@ -67,7 +67,7 @@ bool PaneroViewerSession::toggleMark(int row)
     return marked;
 }
 
-bool PaneroViewerSession::beginDelete(const QString &path)
+bool PaneroFileSession::beginDelete(const QString &path)
 {
     if (deletePending() || !m_paths.contains(path))
         return false;
@@ -75,7 +75,7 @@ bool PaneroViewerSession::beginDelete(const QString &path)
     return true;
 }
 
-PaneroViewerSession::DeleteOutcome PaneroViewerSession::finishDelete(const QString &path, bool removed)
+PaneroFileSession::DeleteOutcome PaneroFileSession::finishDelete(const QString &path, bool removed)
 {
     if (m_pendingDelete != path)
         return DeleteOutcome::Ignored;
@@ -99,7 +99,7 @@ PaneroViewerSession::DeleteOutcome PaneroViewerSession::finishDelete(const QStri
     return DeleteOutcome::Removed;
 }
 
-QStringList PaneroViewerSession::byDistanceFrom(int row) const
+QStringList PaneroFileSession::byDistanceFrom(int row) const
 {
     QStringList ordered;
     if (m_paths.isEmpty())

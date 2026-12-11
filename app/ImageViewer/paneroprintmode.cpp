@@ -7,9 +7,10 @@
 #include "paneroprintmode.h"
 
 #include "paneroeditwidgets.h"
+#include "paneromodebar.h"
 #include "paneroimagecanvas.h"
 #include "paneroprintsavedialog.h"
-#include "paneroviewerchrome.h"
+#include "panerotoolchrome.h"
 
 #include "paneroimagedecoder.h"
 
@@ -423,65 +424,25 @@ void PaneroPrintMode::buildBars(QMainWindow *window)
     // As the edit header (layout B, D-040): Close on the left, the title in
     // the middle, the main button on the right. The crop step has its own:
     // Cancel, the title and zoom, Done.
-    const auto makeBar = [window](const char *name, const QString &title) {
-        auto *bar = new QToolBar(title, window);
-        bar->setObjectName(QLatin1String(name));
-        bar->setMovable(false);
-        bar->setFloatable(false);
-        bar->setContextMenuPolicy(Qt::PreventContextMenu);
-        bar->setContentsMargins(6, 2, 6, 2);
-        window->addToolBar(Qt::TopToolBarArea, bar);
-        bar->hide();
-        return bar;
-    };
-    const auto stretch = [](QToolBar *bar) {
-        auto *gap = new QWidget(bar);
-        gap->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        bar->addWidget(gap);
-    };
-    const auto textButton = [](QToolBar *bar, QAction *action, const char *icon) {
-        action->setIcon(QIcon::fromTheme(QLatin1String(icon)));
-        auto *button = new QToolButton(bar);
-        button->setDefaultAction(action);
-        button->setAutoRaise(true);
-        button->setIconSize(QSize(20, 20));
-        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        bar->addWidget(button);
-        return button;
-    };
-    const auto title = [](QToolBar *bar) {
-        auto *label = new QLabel(bar);
-        QFont font = label->font();
-        font.setBold(true);
-        label->setFont(font);
-        bar->addWidget(label);
-        return label;
-    };
-
-    m_bar = makeBar("imagePrintBar", i18n("Print"));
-    auto *close = new QAction(i18n("Close"), this);
+    m_bar = new PaneroModeBar(i18n("Print"), QStringLiteral("imagePrintBar"), window);
+    auto *close = new QAction(QIcon::fromTheme(QStringLiteral("window-close")), i18n("Close"), this);
     close->setToolTip(i18n("Leave (Esc); the photos and crops stay until the viewer closes"));
-    textButton(m_bar, close, "window-close");
-    stretch(m_bar);
-    m_title = title(m_bar);
-    stretch(m_bar);
+    m_bar->addButton(close, Qt::ToolButtonTextBesideIcon);
+    m_bar->addStretch();
+    m_title = m_bar->addTitle();
+    m_bar->addStretch();
     m_goAction = new QAction(QIcon::fromTheme(QStringLiteral("document-print")), i18n("Print…"), this);
-    m_goButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, m_bar);
-    m_goButton->setDefaultAction(m_goAction);
-    m_goButton->setIconSize(QSize(20, 20));
-    m_goButton->applyStyle(Qt::ToolButtonTextOnly);
-    m_bar->addWidget(m_goButton);
-    KAcceleratorManager::setNoAccel(m_bar);
+    m_goButton = m_bar->addPrimary(m_goAction);
     connect(close, &QAction::triggered, this, &PaneroPrintMode::leaveRequested);
     connect(m_goAction, &QAction::triggered, this, [this]() { output({}); });
 
-    m_cropBar = makeBar("imagePrintCropBar", i18n("Crop for Printing"));
-    auto *cancel = new QAction(i18n("Cancel"), this);
+    m_cropBar = new PaneroModeBar(i18n("Crop for Printing"), QStringLiteral("imagePrintCropBar"), window);
+    auto *cancel = new QAction(QIcon::fromTheme(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
     cancel->setToolTip(i18n("Leave the crop as it was (Esc)"));
-    textButton(m_cropBar, cancel, "dialog-cancel");
-    stretch(m_cropBar);
-    m_cropTitle = title(m_cropBar);
-    stretch(m_cropBar);
+    m_cropBar->addButton(cancel, Qt::ToolButtonTextBesideIcon);
+    m_cropBar->addStretch();
+    m_cropTitle = m_cropBar->addTitle();
+    m_cropBar->addStretch();
     const auto zoomButton = [this](const QString &text, const QString &name) {
         auto *button = new QToolButton(m_cropBar);
         button->setText(text);
@@ -496,17 +457,10 @@ void PaneroPrintMode::buildBars(QMainWindow *window)
     m_zoomLabel = zoomButton(i18nc("@action zoom", "Fit"), i18n("Fit the photo in the window"));
     m_zoomLabel->setMinimumWidth(m_zoomLabel->fontMetrics().horizontalAdvance(QStringLiteral("1600%")) + 16);
     m_zoomIn = zoomButton(QStringLiteral("+"), i18n("Zoom in (Ctrl+wheel)"));
-    auto *space = new QWidget(m_cropBar);
-    space->setFixedWidth(12);
-    m_cropBar->addWidget(space);
+    m_cropBar->addGap();
     auto *done = new QAction(QIcon::fromTheme(QStringLiteral("dialog-ok-apply")), i18n("Done"), this);
     done->setToolTip(i18n("Keep this crop for printing (Enter)"));
-    m_doneButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, m_cropBar);
-    m_doneButton->setDefaultAction(done);
-    m_doneButton->setIconSize(QSize(20, 20));
-    m_doneButton->applyStyle(Qt::ToolButtonTextOnly);
-    m_cropBar->addWidget(m_doneButton);
-    KAcceleratorManager::setNoAccel(m_cropBar);
+    m_doneButton = m_cropBar->addPrimary(done);
     connect(cancel, &QAction::triggered, this, &PaneroPrintMode::cancelCrop);
     connect(done, &QAction::triggered, this, &PaneroPrintMode::finishCrop);
     connect(m_zoomOut, &QToolButton::clicked, this, [this]() { m_cropCanvas->zoomBy(0.8); });

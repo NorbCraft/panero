@@ -52,7 +52,7 @@
 #include "JobMan/paneroopjournal.h"
 #include "JobMan/panerointerrupted.h"
 #include "JobMan/paneroaskuser.h"
-#include "ImageViewer/paneroviewerchrome.h"
+#include "ToolKit/panerotoolchrome.h"
 #include "Dialogs/paneropopup.h"
 #include "Tools/panerotools.h"
 #include "Panel/panerotheme.h"
@@ -425,7 +425,7 @@ int main(int argc, char *argv[])
     parser.addOption(QCommandLineOption(QStringList() << QLatin1String("right"), i18n("Start right panel at <path>"), QLatin1String("path")));
     parser.addOption(QCommandLineOption(QStringList() << QLatin1String("profile"), i18n("Load this profile on startup"), QLatin1String("panel-profile")));
     parser.addOption(QCommandLineOption(QStringList() << "d" << QLatin1String("debug"), i18n("Enable debug output")));
-    parser.addOption(QCommandLineOption(QStringLiteral("image-viewer"), i18n("Open image files in Panero Image Viewer (the same as --tool photos)")));
+    parser.addOption(QCommandLineOption(QStringLiteral("image-viewer"), i18n("Open image files in Panero Photos (the same as --tool photos)")));
     // Panero (D-055): a tool on its own; a running Panero takes over through D-Bus /Tools
     parser.addOption(QCommandLineOption(QStringLiteral("tool"), i18n("Open the files in one of Panero's tools: photos, pdf, player or text"),
                                         QStringLiteral("tool")));
@@ -699,7 +699,7 @@ int main(int argc, char *argv[])
         const QString text = PaneroInterrupted::notice();
         if (text.isEmpty() || !krusader->centralWidget())
             return;
-        auto *notice = new PaneroViewerNotice(krusader->centralWidget(), krusader);
+        auto *notice = new PaneroNotice(krusader->centralWidget(), krusader);
         notice->setObjectName(QStringLiteral("paneroInterruptedNotice"));
         notice->showMessage(text, i18n("Show"), [krusader]() { PaneroInterrupted::resolve(krusader); });
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))

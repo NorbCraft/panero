@@ -22,6 +22,7 @@ class PaneroChip;
 class PaneroCropTools;
 class PaneroHeaderButton;
 class PaneroImageCanvas;
+class PaneroModeBar;
 class PaneroPrintNotice;
 class PaneroPrintSheetView;
 class PaneroSegmented;
@@ -253,11 +254,11 @@ private:
     PaneroPrintSheetView *m_sheet = nullptr;
     PaneroImageCanvas *m_cropCanvas = nullptr;
 
-    QToolBar *m_bar = nullptr;
+    PaneroModeBar *m_bar = nullptr;
     QLabel *m_title = nullptr;
     QAction *m_goAction = nullptr;
     PaneroHeaderButton *m_goButton = nullptr;
-    QToolBar *m_cropBar = nullptr;
+    PaneroModeBar *m_cropBar = nullptr;
     QLabel *m_cropTitle = nullptr;
     QToolButton *m_zoomOut = nullptr;
     QToolButton *m_zoomLabel = nullptr;

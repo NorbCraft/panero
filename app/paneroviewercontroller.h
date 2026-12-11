@@ -16,7 +16,7 @@
 class KrJob;
 class ListPanel;
 class PaneroImageViewer;
-class PaneroViewerSession;
+class PaneroFileSession;
 
 /**
  * Connects one image viewer window to the file manager: deleting photos,
@@ -61,7 +61,7 @@ private:
     void deletePhoto(const QString &path);
     void returnToPanel();
 
-    PaneroViewerSession *m_session = nullptr;
+    PaneroFileSession *m_session = nullptr;
     PaneroImageViewer *m_window = nullptr;
     QPointer<ListPanel> m_source;
     QUrl m_folder;

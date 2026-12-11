@@ -10,7 +10,7 @@
 #include "paneroimagedecoder.h"
 #include "paneroimagerotate.h"
 #include "paneroimagesaver.h"
-#include "paneroviewersession.h"
+#include "panerofilesession.h"
 
 #include <QElapsedTimer>
 #include <QMainWindow>
@@ -19,15 +19,17 @@
 #include <functional>
 
 class PaneroImageCanvas;
-class PaneroThumbStrip;
+class PaneroStrip;
 class PaneroImageInfo;
-class PaneroViewerToolbar;
+class PaneroToolHeader;
 class PaneroEditorPanel;
 class PaneroPrintMode;
 class PaneroFloatingPanel;
+class PaneroFullScreen;
 class PaneroHeaderButton;
+class PaneroModeBar;
 class PaneroSegmented;
-class PaneroViewerNotice;
+class PaneroNotice;
 class QAction;
 class QDockWidget;
 class QLabel;
@@ -56,7 +58,7 @@ class PaneroImageViewer : public QMainWindow
 public:
     static bool supportsPath(const QString &path);
     /// Shows the photos of @p session, which must outlive the window.
-    explicit PaneroImageViewer(PaneroViewerSession *session);
+    explicit PaneroImageViewer(PaneroFileSession *session);
     void showViewer();
     void enableShowInManager();
     void setMarkedPhotos(const QSet<QString> &marks);
@@ -134,7 +136,6 @@ private:
     void setupFullScreen();
     void positionFullScreenControls();
     /// Full screen: shows the floating controls and the cursor, or hides them.
-    void showControls(bool shown);
     void showPhotoMenu(const QPoint &globalPosition);
     void copyImage();
     void copyPath();
@@ -166,14 +167,14 @@ private:
     void runSave(const PaneroImageSave::Options &options);
     void finishSave(const PaneroImageSave::Result &result);
 
-    PaneroViewerSession *m_session;
+    PaneroFileSession *m_session;
     PaneroImageDecoder m_decoder;
     PaneroImageCanvas *m_canvas = nullptr;
-    PaneroThumbStrip *m_strip = nullptr;
+    PaneroStrip *m_strip = nullptr;
     QStackedWidget *m_pages = nullptr;
     QWidget *m_messagePage = nullptr;
     QLabel *m_message = nullptr;
-    PaneroViewerToolbar *m_toolbar = nullptr;
+    PaneroToolHeader *m_toolbar = nullptr;
     PaneroImageInfo *m_infoPane = nullptr;
     QToolButton *m_stripToggle = nullptr;
     QToolButton *m_load = nullptr;
@@ -201,7 +202,7 @@ private:
     QWidget *m_stripHandle = nullptr;
     QLabel *m_statusName = nullptr;
     QLabel *m_statusDetail = nullptr;
-    PaneroViewerNotice *m_notice = nullptr;
+    PaneroNotice *m_notice = nullptr;
     PaneroFloatingPanel *m_fullScreenTitle = nullptr;
     QLabel *m_fullScreenName = nullptr;
     PaneroFloatingPanel *m_fullScreenBar = nullptr;
@@ -214,8 +215,7 @@ private:
     QWidget *m_fullScreenMore = nullptr;
     bool m_fullScreenStrip = false;
     bool m_barExpanded = false;
-    QTimer *m_controlsTimer = nullptr;
-    bool m_controlsShown = true;
+    PaneroFullScreen *m_fullScreenControls = nullptr;
     bool m_immersive = false;
     bool m_wasMaximized = false;
     QAction *m_info = nullptr;
@@ -227,7 +227,7 @@ private:
     QAction *m_undoEdit = nullptr;
     QAction *m_redoEdit = nullptr;
     QAction *m_saveEdit = nullptr;
-    QToolBar *m_editBar = nullptr;
+    PaneroModeBar *m_editBar = nullptr;
     QAction *m_cancelEdit = nullptr;
     PaneroSegmented *m_editTools = nullptr;
     PaneroEditPreview m_previewCache;

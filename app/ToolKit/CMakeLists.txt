@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Panero contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# The tool kit (D-055, TOOLS-SPEC §1.2): the parts every Panero tool builds on.
+# Static and position-independent: linked into the program and into each tool plugin.
+
+# Without widgets: the file session (the files a tool shows, marks, removals) and the safe writer
+add_library(ToolKitData STATIC panerofilesession.cpp panerosafewriter.cpp)
+set_target_properties(ToolKitData PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(ToolKitData PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(ToolKitData PUBLIC Qt5::Core)
+
+# The widgets: header bar, its buttons, the full screen chrome, the strip, the mode bar and full screen
+add_library(ToolKit STATIC panerotoolheader.cpp panerotoolchrome.cpp panerostrip.cpp paneromodebar.cpp panerofullscreen.cpp)
+set_target_properties(ToolKit PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(ToolKit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(ToolKit PUBLIC Qt5::Widgets ToolKitData PRIVATE KF5::ConfigCore KF5::I18n KF5::WidgetsAddons)
+
+panero_port_ready(ToolKitData)
+panero_port_ready(ToolKit)

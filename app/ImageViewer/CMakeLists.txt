@@ -3,9 +3,9 @@
 
 find_package(ZLIB REQUIRED)
 add_library(ImageViewerData STATIC paneroimagedecoder.cpp paneroimagemetadata.cpp paneroapng.cpp paneroeditrecipe.cpp paneroimagesaver.cpp
-    paneroimagerotate.cpp panerothumbnailcache.cpp paneroviewersession.cpp paneroeditsession.cpp panerorenderengine.cpp)
+    paneroimagerotate.cpp panerothumbnailcache.cpp paneroeditsession.cpp panerorenderengine.cpp)
 target_link_libraries(ImageViewerData
-    PUBLIC Qt5::Gui
+    PUBLIC Qt5::Gui ToolKitData
     PRIVATE Qt5::Concurrent KF5::I18n PaneroSlowPaths PaneroCloudFiles ZLIB::ZLIB
 )
 
@@ -39,18 +39,10 @@ elseif(UNIX AND NOT APPLE)
     message(FATAL_ERROR "Install libturbojpeg0-dev (or run dev/scripts/local-sdk.sh) to build lossless JPEG rotation.")
 endif()
 
-add_library(ImageViewer STATIC paneroimagecanvas.cpp paneroimageviewer.cpp panerothumbstrip.cpp paneroimageinfo.cpp
-    paneroviewertoolbar.cpp paneroviewerchrome.cpp paneroeditwidgets.cpp paneroeditorpanel.cpp paneroimagevieweredit.cpp
+add_library(ImageViewer STATIC paneroimagecanvas.cpp paneroimageviewer.cpp panerophotostrip.cpp paneroimageinfo.cpp
+    paneroeditwidgets.cpp paneroeditorpanel.cpp paneroimagevieweredit.cpp
     paneroprintmode.cpp paneroprintsavedialog.cpp)
-target_link_libraries(ImageViewer PUBLIC Qt5::Widgets ImageViewerData PRIVATE Print PaneroSlowPaths Qt5::PrintSupport KF5::ConfigCore KF5::I18n KF5::KIOWidgets KF5::WidgetsAddons Qt5::Concurrent)
-
-if(UNIX AND NOT APPLE)
-    find_package(XCB QUIET COMPONENTS XCB)
-    if(TARGET XCB::XCB)
-        target_link_libraries(ImageViewer PRIVATE XCB::XCB)
-        target_compile_definitions(ImageViewer PRIVATE PANERO_HAVE_VIEWER_XCB)
-    endif()
-endif()
+target_link_libraries(ImageViewer PUBLIC Qt5::Widgets ImageViewerData ToolKit PRIVATE PaneroToolIdentity Print PaneroSlowPaths Qt5::PrintSupport KF5::ConfigCore KF5::I18n KF5::KIOWidgets KF5::WidgetsAddons Qt5::Concurrent)
 
 install(FILES io.github.norbcraft.panero.imageviewer.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 install(FILES ../icons/panero/panero-image-viewer.svg

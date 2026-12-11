@@ -221,13 +221,14 @@ says it did not open, close it in the other program and try again.
 - Right-click the drive › **Offline Files…** shows the synced folders,
   **Synchronize Now**, **Repair** and the space used.
 
-## Image viewer and editor
+## Panero Photos
 
-**F3**, **Enter** or a double-click on an image opens it in the viewer, in
+**F3**, **Enter** or a double-click on an image opens it in Panero Photos, in
 the order and filter of the panel. Arrows or the wheel browse; **Space** and
 **Backspace** wrap around; **Esc** returns to the photo in its panel; a
 double-click on the photo goes back to Panero. From a terminal,
-`panero --tool photos FILE…` opens photos in the viewer only.
+`panero --tool photos FILE…` opens photos in Panero Photos only; it is
+also in the applications menu.
 
 - The header: Previous, Next, **Mark**, **Trash**, Zoom (**0** fits, **1**
   is 100%), Full Screen, Rotate Left (**Ctrl+L**) and Right (**Ctrl+R**),
@@ -255,12 +256,12 @@ double-click on the photo goes back to Panero. From a terminal,
   RAW files are never changed: **Save Edit** keeps the adjustments in an XMP
   file next to them, **Export a Copy…** writes a JPEG.
 
-**Panero Image Viewer** also appears in other applications' **Open With**
-menu; **Show in Panero** opens the folder there with the viewer's marks.
+**Panero Photos** also appears in other applications' **Open With** menu;
+**Show in Panero** opens the folder there with its marks.
 
 ## Printing photos
 
-Two commands, in the menu of the image viewer's **Print** button and
+Two commands, in the menu of Photos' **Print** button and
 when you right-click photos in a panel. The originals are never
 changed.
 

@@ -1,0 +1,68 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#ifndef PANEROSAFEWRITER_H
+#define PANEROSAFEWRITER_H
+
+#include <QDateTime>
+#include <QSharedPointer>
+#include <QString>
+
+class QTemporaryFile;
+
+/**
+ * Writing a file in place without risking it (tool kit, TOOLS-SPEC §1.2;
+ * dev/REVIEW-2026-12.md 7.5): the new content is written to a hidden file
+ * next to the original, verified by the tool, flushed to the disk and then
+ * renamed over the original in one step. The original's path never
+ * disappears, and on any failure the original is untouched. Photos (Save,
+ * Rotate) and PDF's page operations use it; the tool words the messages.
+ */
+namespace PaneroSafeWriter
+{
+/// The original as it was read: a write is refused when it has changed since.
+struct Original {
+    QString path;
+    qint64 size = -1;
+    QDateTime modified;
+};
+
+/// The state of @p path now (its canonical path; an empty path when it is missing).
+Original snapshot(const QString &path);
+/// The file is gone or was changed by another program since @p original was taken.
+bool changed(const Original &original);
+
+/// A hidden temporary file in @p folder ("<prefix>XXXXXX"); it is removed
+/// unless commit() moves it into place.
+QSharedPointer<QTemporaryFile> stage(const QString &folder, const QString &prefix = QStringLiteral(".panero-"));
+/// Flushes a written file to the storage device (fsync).
+bool syncFile(const QString &path);
+/// Flushes a folder, so a rename in it is on the disk.
+bool syncFolder(const QString &folder);
+/// Tags, ratings and comments (user.*) and the access ACL go from @p from to @p to.
+void copyAttributes(const QString &from, const QString &to);
+
+enum class Outcome {
+    Done,
+    NotWritten, ///< the new file could not be flushed to the disk
+    Changed, ///< the original was changed by another program
+    NotReplaced, ///< the rename failed; detail says why
+};
+
+struct Commit {
+    Outcome outcome = Outcome::Done;
+    QString detail;
+};
+
+/// The last steps of every in-place write. The staged file must be complete
+/// and verified. Flushes it, checks that the original has not changed since
+/// @p original was taken, gives the staged file the original's permissions
+/// and extended attributes, renames it over the original and flushes the
+/// folder.
+Commit commit(QTemporaryFile &staged, const Original &original);
+}
+
+#endif // PANEROSAFEWRITER_H

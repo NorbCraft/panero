@@ -4,8 +4,8 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "paneroviewertoolbar.h"
-#include "paneroviewerchrome.h"
+#include "panerotoolheader.h"
+#include "panerotoolchrome.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -26,13 +26,6 @@
 
 namespace
 {
-// The header bar's own group (D-037): its default order applies once to
-// everyone, also to users of the earlier toolbar ("Image Viewer Toolbar").
-KConfigGroup settings()
-{
-    return KConfigGroup(KSharedConfig::openConfig(), "Image Viewer Header");
-}
-
 const QList<int> iconSizes{16, 20, 24};
 const QList<Qt::ToolButtonStyle> buttonStyles{
     Qt::ToolButtonIconOnly, Qt::ToolButtonTextOnly,
@@ -46,15 +39,17 @@ const auto spaceId = QStringLiteral("space");
 const auto formerTitleId = QStringLiteral("title");
 }
 
-PaneroViewerToolbar::PaneroViewerToolbar(QWidget *parent)
-    : QToolBar(i18n("Image Viewer"), parent)
+PaneroToolHeader::PaneroToolHeader(const QString &title, const QString &settingsGroup, QWidget *parent)
+    : QToolBar(title, parent)
+    , m_title(title)
+    , m_settingsGroup(settingsGroup)
 {
-    setObjectName(QStringLiteral("imageViewerToolbar"));
+    setObjectName(QStringLiteral("toolHeader"));
     setMovable(false);
     setFloatable(false);
     setContentsMargins(6, 2, 6, 2);
     setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(this, &QToolBar::customContextMenuRequested, this, &PaneroViewerToolbar::showOptions);
+    connect(this, &QToolBar::customContextMenuRequested, this, &PaneroToolHeader::showOptions);
     const int size = settings().readEntry("Icon Size", defaultSize);
     const int style = settings().readEntry("Button Style", int(defaultStyle));
     const int appliedSize = iconSizes.contains(size) ? size : defaultSize;
@@ -63,7 +58,12 @@ PaneroViewerToolbar::PaneroViewerToolbar(QWidget *parent)
     // Options are in the toolbar's right-click menu (no extra button, 5.12).
 }
 
-QAction *PaneroViewerToolbar::addCommand(const QString &id, Group group, const QIcon &icon, const QString &label)
+KConfigGroup PaneroToolHeader::settings() const
+{
+    return KConfigGroup(KSharedConfig::openConfig(), m_settingsGroup);
+}
+
+QAction *PaneroToolHeader::addCommand(const QString &id, Group group, const QIcon &icon, const QString &label)
 {
     // Labels under icons line up even when a theme lacks the icon size.
     auto *command = new QAction(paneroUniformIcon(icon), label, parentWidget());
@@ -74,7 +74,7 @@ QAction *PaneroViewerToolbar::addCommand(const QString &id, Group group, const Q
     return command;
 }
 
-QAction *PaneroViewerToolbar::addWidgetCommand(const QString &id, Group group, const QIcon &icon, const QString &label, QWidget *widget)
+QAction *PaneroToolHeader::addWidgetCommand(const QString &id, Group group, const QIcon &icon, const QString &label, QWidget *widget)
 {
     auto *command = new QWidgetAction(parentWidget());
     command->setIcon(icon);
@@ -86,13 +86,13 @@ QAction *PaneroViewerToolbar::addWidgetCommand(const QString &id, Group group, c
     return command;
 }
 
-void PaneroViewerToolbar::addSpaceCommand()
+void PaneroToolHeader::addSpaceCommand()
 {
     addWidgetCommand(spaceId, Group::Space, QIcon::fromTheme(QStringLiteral("distribute-horizontal-x")), i18n("Space"),
                      new QWidget(this));
 }
 
-QStringList PaneroViewerToolbar::savedList(const char *key, const QStringList &fallback) const
+QStringList PaneroToolHeader::savedList(const char *key, const QStringList &fallback) const
 {
     QStringList ids = settings().readEntry(key, fallback);
     std::replace(ids.begin(), ids.end(), formerTitleId, spaceId);
@@ -101,7 +101,7 @@ QStringList PaneroViewerToolbar::savedList(const char *key, const QStringList &f
     return ids;
 }
 
-QAction *PaneroViewerToolbar::addSpacer(bool expanding)
+QAction *PaneroToolHeader::addSpacer(bool expanding)
 {
     auto *spacer = new QWidget(this);
     if (expanding)
@@ -115,7 +115,7 @@ QAction *PaneroViewerToolbar::addSpacer(bool expanding)
     return action;
 }
 
-void PaneroViewerToolbar::restoreCommands()
+void PaneroToolHeader::restoreCommands()
 {
     QStringList order = savedList("Order", m_defaultOrder);
     const auto hidden = savedList("Hidden", {});
@@ -156,7 +156,7 @@ void PaneroViewerToolbar::restoreCommands()
         addSpacer(true);
 }
 
-QList<QAction *> PaneroViewerToolbar::visibleCommands() const
+QList<QAction *> PaneroToolHeader::visibleCommands() const
 {
     QStringList order = savedList("Order", m_defaultOrder);
     const auto hidden = savedList("Hidden", {});
@@ -182,7 +182,7 @@ QList<QAction *> PaneroViewerToolbar::visibleCommands() const
     return result;
 }
 
-bool PaneroViewerToolbar::eventFilter(QObject *watched, QEvent *event)
+bool PaneroToolHeader::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::ContextMenu) {
         showOptions(mapFromGlobal(static_cast<QContextMenuEvent *>(event)->globalPos()));
@@ -191,7 +191,7 @@ bool PaneroViewerToolbar::eventFilter(QObject *watched, QEvent *event)
     return QToolBar::eventFilter(watched, event);
 }
 
-void PaneroViewerToolbar::showOptions(const QPoint &point)
+void PaneroToolHeader::showOptions(const QPoint &point)
 {
     QMenu menu(this);
     auto *sizes = menu.addMenu(i18n("Icon Size"));
@@ -226,14 +226,14 @@ void PaneroViewerToolbar::showOptions(const QPoint &point)
             config.sync();
         });
     }
-    menu.addAction(i18n("Configure Toolbar…"), this, &PaneroViewerToolbar::configureCommands);
+    menu.addAction(i18n("Configure Toolbar…"), this, &PaneroToolHeader::configureCommands);
     menu.exec(mapToGlobal(point));
 }
 
-void PaneroViewerToolbar::configureCommands()
+void PaneroToolHeader::configureCommands()
 {
     QDialog dialog(this);
-    dialog.setWindowTitle(i18n("Configure Image Viewer Toolbar"));
+    dialog.setWindowTitle(i18nc("@title:window, %1 is a tool name", "Configure %1 Toolbar", m_title));
     dialog.resize(360, 440);
     auto *layout = new QVBoxLayout(&dialog);
     auto *hint = new QLabel(i18n("Check the buttons to show and move them to change their order. Buttons above the space sit on the left, the others on the right."), &dialog);

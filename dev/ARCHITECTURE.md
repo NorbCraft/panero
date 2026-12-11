@@ -67,7 +67,8 @@ Upstream files at the repository root (`README`, `AUTHORS`, `CREDITS`,
 | `app/GUI/` | `panerodialogplacement`, `paneroresizeband`, `panerodriveactions`, `panerodrivefilter` | dialog placement, the window edge band on GNOME Wayland (D-053 T1), drive menus |
 | `app/Help/` | `panerohelp`, `panerowhatsnew*`, `paneroshortcutsdialog`, `paneroreportproblem`, `panerosettings{archive,transfer}` | help, What's New, shortcuts, problem report, settings export and import |
 | `app/QuickView/` | `QuickViewData` (decoding, no widgets) and `QuickView` (widgets) | Quick View pane (D-022, D-028); the model for a self-contained module |
-| `app/ImageViewer/` | `ImageViewerData`: decoder, metadata (Exiv2), APNG, edit recipe, saver (safe write sequence), rotation (TurboJPEG, static), shared thumbnail cache, viewer/edit sessions, render engine. `ImageViewer`: canvas, viewer window, header bar, notices and floating panels, thumbnail strip, info pane, editor panel. `harness/`: fixtures, test harness, benchmark | image viewer and editor (D-023, D-034; redesign: `dev/REVIEW-2026-12.md`) |
+| `app/ToolKit/` | `ToolKitData` (no widgets): `PaneroFileSession` (the files, the current one, marks, removals) and `PaneroSafeWriter` (stage next to the original, flush, check it is unchanged, rename over it in one step). `ToolKit`: `PaneroToolHeader` (the header bar: groups Navigate, Act, View, Change, Output, Details; the user's arrangement in the tool's own settings group), `PaneroModeBar` (a mode's header: buttons, title, `PaneroSegmented`, the accent button), `PaneroStrip` with a `PaneroStripProvider` (thumbnails of photos, pages or videos; marks and the choosing badges), `PaneroFullScreen` (floating controls that hide after 2 s), `PaneroNotice`, `PaneroFloatingPanel`, `PaneroFlatButton`, `PaneroHeaderButton`, `PaneroChip`. Static and position-independent: linked into the program and into each tool plugin | the tool kit every tool builds on (D-055, `dev/TOOLS-SPEC.md` §1.2) |
+| `app/ImageViewer/` | Panero Photos. `ImageViewerData`: decoder, metadata (Exiv2), APNG, edit recipe, saver (through `PaneroSafeWriter`), rotation (TurboJPEG, static), shared thumbnail cache, edit session, render engine. `ImageViewer`: canvas, the Photos window on the kit, the photo strip provider, info pane, editor panel. `harness/`: fixtures, test harness, benchmark | Panero Photos, the photo viewer and editor (D-023, D-034; redesign: `dev/REVIEW-2026-12.md`) |
 | `app/Print/` | `PrintData`: sizes and papers, the layout (packing, problems, resolution, each photo's print crop as a `PaneroEditRecipe`), output (photo loading with saved edits, PDF, JPEG photos and sheets, printer). `Print`: the sheets view. The modes Print and Photo Sheet (headers, panel, crop step with `PaneroImageCanvas` and `PaneroCropTools`, printers, output, the question on closing unsaved work) are `ImageViewer/paneroprintmode.*`; the Save popup (name, folder, replacing) is `ImageViewer/paneroprintsavedialog.*` | Print… and Photo Sheet… in the image viewer (D-051…D-054, `dev/PRINT-PLAN.md` §9, §10) |
 | `app/Tools/` | `PaneroTools` (the tool service, D-Bus `/Tools`), `PaneroToolPlugin` (the plugin interface), `PaneroToolIdentity` (a window's desktop file name and WM_CLASS per tool), `testtool/` (`panero_test`, a development plugin, installed only with `-DPANERO_INSTALL_TEST_TOOL=ON`) | tools as plugins (D-055); a plugin is `tools/panero_<tool>.so` below Panero's plugin folder and is loaded the first time it is opened |
 | `app/compat/paneroqtcompat.h` | `PaneroQt::position()`, `globalPosition()`, `EnterEvent`, `decode()` | the few calls that differ between Qt 5 and Qt 6, so Panero's files build on both |
@@ -142,6 +143,7 @@ session, an edit session and a render engine.
 |---|---|
 | change behaviour of panels or views | the Krusader class, with a minimal `// Panero:` change, or a Panero helper next to it |
 | add a self-contained feature | a new `app/<Feature>/` with a data library (no widgets, unit-testable offscreen) and a widget library, like `app/QuickView/` |
+| build a tool or a tool's part | the tool's window and modes from `app/ToolKit/` (header, mode bar, strip, full screen, notices, safe writer); a part two tools need goes into the kit |
 | add a setting | the Settings window (`app/Dialogs/panerosettings.*`); store it in `panerorc` under a `Panero …` group |
 | add an action or shortcut | the action collection (`kractions`/`krslots`, or the module's own collection) so it appears in the shortcut editor |
 | add user-visible text | `i18n()`; platform words through `PANERO_TEXT` |
@@ -155,7 +157,8 @@ This describes where the architecture is going. Built so far (Phase
 first use, the window identity per tool and the port-ready flags (rule 2
 below, through `panero_port_ready()` in the top `CMakeLists.txt`; files
 that still need a Qt 5-only API are listed there with the phase that
-removes it). Sections 1–6 describe the
+removes it). Phase 25B: the tool kit (`app/ToolKit/`, section 3), with
+Photos on it. Sections 1–6 describe the
 code as it is. Details and reasons are in `dev/DIRECTION-2026-12.md`
 section 9.
 
