@@ -28,9 +28,10 @@ echo "new text" > "$L/a.txt"; echo "old" > "$R/a.txt"; touch -d '2026-01-01 10:0
 echo "bee" > "$L/b.txt"
 echo "secret" > "$L/locked.txt"; chmod 000 "$L/locked.txt"
 echo x > "$L/sub/x.txt"; echo y > "$R/sub/y.txt"
-head -c 2500000 /dev/urandom > "$L/big.bin"
+head -c 2500000 /dev/urandom > "$L/big.bin"; echo p > "$L/parts.001"
 mkdir -p "$L/pk"; head -c 300M /dev/urandom > "$L/pk/huge.bin"   # packing progress (D-060 C3)
 printf '\n[Splitter]\nPart Size Choice=0\n' >> "$XDG_CONFIG_HOME/panerorc"
+printf '\n[Panero Popups]\nConnect=true\n' >> "$XDG_CONFIG_HOME/panerorc"   # Connect opens with More options (the port field)
 python3 -I -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],'w'); z.writestr('inside.txt','hi\n'); z.close()" "$L/arc.zip"
 
 has() { grep -q -- "$1" "$TW_LOG"; }
@@ -141,12 +142,20 @@ tw_check "Folder sizes: counted, then OK" has 'ui: folder sizes answer=1 finishe
 
 # ---- Split: part size, folder, what will be made; parts that are there are asked about
 cursorTo big.bin
-key ctrl+p; popup 'Split “big.bin”'
+menu() { # the right-click menu of the current file, traced, then closed
+  local before; before=$(grep -c 'ui: menu file' "$TW_LOG"); key shift+F10
+  for _ in $(seq 1 20); do [ "$(grep -c 'ui: menu file' "$TW_LOG")" -gt "$before" ] && break; sleep 0.2; done
+  key Escape; }
+menu
+tw_check "Split is in the file's right-click menu (no Ctrl+P: that is Print)" bash -c "grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Split File…' && ! grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Combine Files'"
+act split; popup 'Split “big.bin”'
 tw_shot "$THEME-09-split" "$(xdotool getactivewindow 2>/dev/null || echo root)"
 key Return; sleep 3
 tw_check "Split: three parts and the check file" bash -c "test -f '$R/big.bin.001' && test -f '$R/big.bin.003' && test ! -e '$R/big.bin.004' && test -f '$R/big.bin.crc'"
+cursorTo parts.001; menu
+tw_check "… and a part's menu offers Combine instead" bash -c "grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Combine Files…' && ! grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Split File'"
 cursorTo big.bin
-key ctrl+p; popup 'Split “big.bin”' 2; key Return
+act split; popup 'Split “big.bin”' 2; key Return
 popup 'Replace “big.bin.001”?'
 tw_check "split again: Panero's question, Stop is the default" bash -c "grep 'heading=\"Replace “big.bin.001”' '$TW_LOG' | tail -1 | grep -q 'Stop\*|Replace'"
 tw_shot "$THEME-10-split-exists" "$(xdotool getactivewindow 2>/dev/null || echo root)"

@@ -11,10 +11,10 @@
 
 #include "../krglobal.h"
 
+#include <QIntValidator>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
-#include <QSpinBox>
 
 #include <KConfigCore/KConfig>
 #include <KConfigCore/KConfigGroup>
@@ -124,10 +124,12 @@ QUrl PaneroConnectPopup::ask(QWidget *parent)
     user->setObjectName(QStringLiteral("paneroConnectUser"));
     user->setPlaceholderText(KUser().loginName());
     PaneroPopupParts::styleField(user);
-    auto *port = new QSpinBox(&popup);
+    // a port is typed, not stepped: a plain field (empty: the kind's usual port, D-060)
+    auto *port = new QLineEdit(&popup);
     port->setObjectName(QStringLiteral("paneroConnectPort"));
-    port->setRange(0, 65535);
-    port->setSpecialValueText(i18nc("network port", "Usual"));
+    port->setValidator(new QIntValidator(1, 65535, port));
+    port->setPlaceholderText(i18nc("network port", "Usual"));
+    port->setMaximumWidth(port->fontMetrics().horizontalAdvance(QStringLiteral("0000000000")) + 24);
     PaneroPopupParts::styleField(port);
     more->setContent(PaneroPopupParts::form(&popup, {{i18n("User name"), user}, {i18n("Port"), port}}));
     popup.addContent(more);
@@ -140,7 +142,7 @@ QUrl PaneroConnectPopup::ask(QWidget *parent)
         return i >= 0 && i < list.size() ? list[i].scheme : QStringLiteral("sftp");
     };
     auto update = [&]() {
-        const QUrl url = urlFor(address->text(), scheme(), user->text(), port->value());
+        const QUrl url = urlFor(address->text(), scheme(), user->text(), port->text().toInt());
         go->setEnabled(url.isValid() && !url.isEmpty());
         hint->setText(url.isEmpty() ? QString() : i18n("Opens %1", url.toDisplayString()));
         hint->setVisible(!url.isEmpty());
@@ -148,13 +150,13 @@ QUrl PaneroConnectPopup::ask(QWidget *parent)
     };
     QObject::connect(address, &QLineEdit::textChanged, &popup, update);
     QObject::connect(user, &QLineEdit::textChanged, &popup, update);
-    QObject::connect(port, QOverload<int>::of(&QSpinBox::valueChanged), &popup, update);
+    QObject::connect(port, &QLineEdit::textChanged, &popup, update);
     QObject::connect(kind, &PaneroSegments::currentChanged, &popup, update);
     popup.setInitialFocus(address);
     update();
 
     const int answer = popup.run();
-    const QUrl url = answer == 1 ? urlFor(address->text(), scheme(), user->text(), port->value()) : QUrl();
+    const QUrl url = answer == 1 ? urlFor(address->text(), scheme(), user->text(), port->text().toInt()) : QUrl();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         fprintf(stderr, "ui: connect popup answer=%d url=%s\n", answer, qPrintable(url.toDisplayString()));
     if (url.isEmpty())

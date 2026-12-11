@@ -150,8 +150,8 @@ PaneroCopyPopup::Answer runPopup(QWidget *parent, const Spec &spec)
     }
 
     if (spec.offerLater) {
-        popup.addButton(i18n("Later"), QIcon::fromTheme(QStringLiteral("view-list-details")), Later, PaneroPopup::Secondary)
-            ->setToolTip(i18n("Add to the queue; it starts when the operations before it are done (F2)"));
+        popup.addButton(i18n("Add to Queue"), QIcon::fromTheme(QStringLiteral("view-list-details")), Later, PaneroPopup::Secondary)
+            ->setToolTip(i18n("It starts when the operations before it are done (F2)"));
     }
     popup.addButton(i18n("Cancel"), QIcon(), Cancelled, PaneroPopup::Cancel);
     QPushButton *go = popup.addButton(spec.verb, spec.verbIcon, Go, PaneroPopup::Primary);

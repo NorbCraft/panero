@@ -80,7 +80,7 @@ are in Settings › Advanced › Panel › Selection Mode.
 - **F5** copies and **F6** moves. A small pop-up asks for the folder: the
   other panel's (with one panel, the folder used last), typed with
   completion or chosen with the folder button; the folders used before and
-  the pinned ones are chips under it. **Enter** goes, **Later** (**F2**)
+  the pinned ones are chips under it. **Enter** goes, **Add to Queue** (**F2**)
   queues it after the operations already running. One file can get a new
   name: type a path that is not a folder ("~/Backup/notes old.txt").
   Operations run in the background; the **Activity** flyout opens under its
@@ -104,7 +104,7 @@ are in Settings › Advanced › Panel › Selection Mode.
   compression and parts under **More options**) and says when the archive
   is already there; **Extract** and **Combine** ask for the folder (a new
   one is made); **Split** offers part sizes and says how many parts it
-  makes; **Checksums** calculates at once, **Save** writes it next to the
+  makes (Split and Combine are in a file's right-click menu); **Checksums** calculates at once, **Save** writes it next to the
   files, and **Verify Checksum** on a checksum file says which files
   differ; **Calculate Folder Sizes** counts in a pop-up that can go on in
   the background; **Mark by Pattern** (Ctrl++) says how many items match.

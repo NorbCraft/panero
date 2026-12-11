@@ -87,7 +87,7 @@ if [ "${1:-}" = --driver ]; then
   one 07-properties   "Properties (Alt+Return)"              $ROW_NOTES  properties
   # Change Attributes = the Permissions page of Properties
   one 08-attributes   "Change Attributes (Properties, Permissions page)" $ROW_NOTES properties 2.5 "click:185,36"
-  one 09-split        "Split File (Ctrl+P)"                  $ROW_BIG    split
+  one 09-split        "Split File (right-click)"             $ROW_BIG    split
   one 10-combine      "Combine Files"                        $ROW_PART   combine
   one 11-checksum     "Create Checksum"                      $ROW_NOTES  "create checksum" 3
   one 12-verify       "Verify Checksum"                      $ROW_NOTES  "match checksum" 3

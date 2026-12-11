@@ -250,7 +250,8 @@ void KrActions::setupActions(Krusader *krusaderApp)
     tmp->setVisible(KrServices::isExecutable(KDESU_PATH));
 #endif
     NEW_KACTION(actProfiles, i18n("Pro&files"), "user-identity", Qt::ALT + Qt::SHIFT + Qt::Key_L, MAIN_VIEW, SLOT(profiles()), "profile");
-    NEW_KACTION(actSplit, i18n("Sp&lit File…"), "split", Qt::CTRL + Qt::Key_P, SLOTS, SLOT(slotSplit()), "split");
+    // no shortcut: Ctrl+P is Print everywhere else (D-060); Split is in the right-click menu
+    NEW_KACTION(actSplit, i18n("Sp&lit File…"), "split", 0, SLOTS, SLOT(slotSplit()), "split");
     NEW_KACTION(actCombine, i18n("Com&bine Files…"), "kr_combine", 0, SLOTS, SLOT(slotCombine()), "combine");
     NEW_KACTION(actSelectNewerAndSingle, i18n("Mark &Newer and Single"), nullptr, 0, SLOTS, SLOT(compareSetup()), "select_newer_and_single");
     NEW_KACTION(actSelectNewer, i18n("Mark N&ewer"), nullptr, 0, SLOTS, SLOT(compareSetup()), "select_newer");

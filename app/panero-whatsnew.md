@@ -11,7 +11,7 @@ Text above the first section (this note) is not shown.
   Sizes, Mark by Pattern, Connect to Server and Properties. Problems show
   at once under the field; the button says what it will do.
 - **Copy and Move (F5, F6)** ask with one small pop-up in both modes: the
-  folder with completion, recent and pinned folders as chips, and Later
+  folder with completion, recent and pinned folders as chips, and Add to Queue
   (F2) to queue it.
 - **A file that is already there:** Panero shows both and Enter keeps
   both ("notes (1).txt"); Replace and Skip are one click away. Folders of

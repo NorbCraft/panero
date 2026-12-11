@@ -372,6 +372,14 @@ void PanelContextMenu::buildMenu(bool background)
             allArchives = allArchives && !f->isDir() && KrArcHandler::arcSupported(f->getMime());
         if (allArchives)
             addAction(Icon("archive-extract"), i18n("Extract Here"))->setData(QVariant(EXTRACT_HERE_ID));
+        // Split one file; Combine on its first part or its check file (D-060)
+        if (files.size() == 1 && !files.first()->isDir()) {
+            const QString name = files.first()->getName();
+            if (KrActions::actCombine && (name.endsWith(QLatin1String(".001")) || name.endsWith(QLatin1String(".crc"))))
+                addAction(KrActions::actCombine);
+            else if (KrActions::actSplit)
+                addAction(KrActions::actSplit);
+        }
         addSeparator();
     }
 
