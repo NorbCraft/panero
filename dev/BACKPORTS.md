@@ -112,6 +112,10 @@ the upstream commit; **skipped** = not taken (why is noted).
 
 ## Owner decision (not applied)
 
+Decided 2026-12-11 (D-060): cfae74772 in Phase 30; 3ff36af32 as Panero's own
+archive-only fix; 6713c4132 taken as a Panero pop-up; 4a0d063a3 + c7a4ac114 and
+e78991813 only if Claude's own check shows the crash or the wrong place.
+
 | Upstream | Subject | What it would change |
 |----------|---------|----------------------|
 | cfae74772 | KrViewer: fix editing a non-local file in an external editor | F4 with an external editor on sftp:// or in-archive files would pass a kio-fuse path or a kioexec temp copy (uploaded back after the editor exits) instead of a raw URL; behaviour change for remote editing, needs a KF5 port of `KIO::DesktopExecParser` usage and testing with/without kio-fuse. |

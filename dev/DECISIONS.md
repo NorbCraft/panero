@@ -69,6 +69,7 @@ when a new decision supersedes an older one.
 | D-057 | The tools in detail (round 2): viewer polish K-1–K-7 with a design build first, PDF continuous with a page column, PDF printed as PDF, notes with forms, text selection, floating player controls, key-frame trim, audio in Player, imports to Pictures/YYYY-MM, star ratings, F3 opens the tools, content search via the desktop index with fallback, portal dialog with fallback, pop-ups in the foundation, operations journal, first-start assistant; phases 25–31 | active |
 | D-058 | Calibration fixes: printers always get an upright page (Panero turns landscape sheets), at least 6 mm free at the right and bottom on printers, Print offers Sheets as JPEG and says lab files have no paper; test build 0.5.0~dev.5, then merge | active |
 | D-059 | FM-11 pop-ups: one-field questions, F5/F6 (both modes), File exists (Enter = Keep Both), KIO's read/write questions, the forms and Properties become Panero pop-ups; big tool windows wait for their phases, only their titles and texts are fixed | active |
+| D-060 | 0.6.0~dev.2 tested: backports B1 in Phase 30, B2 archive-only fix, B3 delete errors as pop-ups, B4/B5 only if Claude's own check shows the problem; fix round 0.6.0~dev.3 (queue name, Split off Ctrl+P, port arrows, continued copy incomplete, packing progress), then 25A is done; Claude tests itself and owner pages show screenshots to accept | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1823,3 +1824,37 @@ the chat on 2026-12-08:
   packing moves into the Activity there). Only their wrong titles and
   texts are fixed now ("Panero::…", "ActionMan - …", "MountMan - …",
   "Konfigurator").
+
+## D-060 — 0.6.0~dev.2 tested; the backports; how testing works from now on (2026-12-11, owner)
+
+The owner's results (pasted summary; the questions are in
+`dev/pages/p25a-dev2.json`):
+
+- **Works:** D2, D3, D5, D6, D7, D9, D10, D12, P1, P2, C4, Q2, Q3.
+- **Findings for 0.6.0~dev.3:**
+  - D4: Later works; its name should say what it does, for example
+    "Add to Queue".
+  - D8: Ctrl+P is the usual Print; Split must not take it. Split and
+    Combine belong in the right-click menu.
+  - D11: the port field's up/down arrows are drawn wrongly.
+  - C1: a copy continued after an interruption sometimes ends with a
+    file smaller than the original. **Reliability bug, first.**
+  - C3: while packing, no progress and no name of the file being packed
+    are visible.
+- **Not tried** (D1, C2, Q1, O1–O3, V1, V2): Claude checks these itself.
+- **Backports (`dev/BACKPORTS.md`):** B1 = a (remote editing with an
+  external editor, Phase 30, with tests); B2 = a (fix only the rpm/deb/war
+  archive case, the location bar stays immediate); B3 = a (a failed delete
+  or move to the Trash says so in a Panero pop-up, with a window test);
+  B4 = a and B5 = a (only if the check shows the crash or the wrong
+  window place; Claude makes these checks itself).
+- **N1 = a:** fix the findings and the chosen backports in 0.6.0~dev.3;
+  then Phase 25A is done and 25B starts.
+- **How testing works from now on (owner's note):** most of the checks
+  could have been done by Claude. Claude tests by itself (window tests,
+  screenshots) and puts screenshots of what the owner should judge on the
+  page for accept / reject / comment; the owner tries only what needs a
+  person (real hardware, feel, taste). Work continues phase after phase
+  until a decision of the owner or a blocker is needed. It must make no
+  difference which Claude account a session uses (owner pages are local
+  files, D-060 and `dev/pages/README.md`).

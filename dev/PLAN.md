@@ -20,7 +20,8 @@ development build) is in `dev/archive/PLAN-history.md`.
   2026-12-08, so it is the one app with everything: Print Photos and the
   Phase 25A work. Work continues only here; `feature/print-photos` is
   done.
-- **Phase 25A:** all work items are done. Test build `0.6.0~dev.2`
+- **Phase 25A:** the owner tested 0.6.0~dev.2 (D-060); the fix round
+  `0.6.0~dev.3` is under way (list in Phase 25A), then 25B. Test build `0.6.0~dev.2`
   (local tag `v0.6.0-dev.2`, 2026-12-08) has everything: the D-059
   pop-ups, the Print "Show in Panero" fix and the dev.1 work (dev.1 was
   not tested). It is with the owner on
@@ -263,9 +264,26 @@ Acceptance:
 - Markdown renders.
 
 Test builds: `0.6.0~dev.1` (2026-12-07, not tested) and `0.6.0~dev.2`
-(2026-12-08, tag `v0.6.0-dev.2`, local), with the owner (page above).
-Remaining: the owner's findings, the backport decisions (B1–B5) and the
-next step (N1).
+(2026-12-08, tag `v0.6.0-dev.2`, local), tested by the owner 2026-12-11
+(D-060).
+
+Fix round `0.6.0~dev.3` (D-060), then 25A is done:
+- [ ] C1 **a continued copy can end with a smaller file** (reliability,
+      first): reproduce with a window test, fix, test.
+- [ ] C3 packing shows its progress and the file being packed.
+- [ ] D4 "Later" becomes "Add to Queue" (F2 stays).
+- [ ] D8 Split loses Ctrl+P; Split and Combine in the right-click menu.
+- [ ] D11 the port field's arrows in Connect to Server.
+- [ ] B2 entering sub-folders of .rpm/.deb/.war archives (Panero's own
+      fix, the location bar stays immediate).
+- [ ] B3 a failed delete or move to the Trash says so (pop-up, window
+      test).
+- [ ] B4, B5: check the viewer toolbar's right-click menu and the window's
+      place after a restart; fix only what fails.
+- [ ] Check what the owner did not try (D1, C2, Q1, O1–O3) with window
+      tests.
+- [ ] Owner page with screenshots to accept (local file; see Known
+      problems for `xdg-open`).
 
 ### Phase 25B — Tool kit and the polished Photos (Phase 23 is merged; after 25A)
 
@@ -935,6 +953,11 @@ The owner checks these when the files are at hand (D-038):
 
 ## Known problems
 
+- Owner pages as local files (2026-12-11): `xdg-open
+  build/owner-pages/<id>.html` did not open the page for the owner
+  (Firefox as a Flatpak; not investigated yet, owner: "do not fix it
+  now"). Until then the owner gets the page in a way that works for them
+  and pastes Copy summary.
 - `dev/scripts/gui-followup-test.sh` (2026-11-30) stops after its second
   check: its fixed click position on the folder name no longer matches
   the toolbar since the beta. Same on 0.5.0~dev.4, so not a regression;
