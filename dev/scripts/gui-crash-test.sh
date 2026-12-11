@@ -86,11 +86,15 @@ sleep 1
 
 # a partial file of the copy, as a crash in the middle of a bigger file leaves it
 printf 'part' > "$OPS/R/many/f99999.dat.part"
+# and what a kill leaves of a local copy (D-060 C1): KIO writes it under its final
+# name, so the file is there, only shorter (seen with 400 MB files and a real kill)
+head -c 1000 "$OPS/L/many/f00000.dat" > "$OPS/R/many/f00000.dat"
 
 # 3. the next start finds it, says so, and the Activity offers it (opened by itself)
 PANERO_DEV_ACTIVITY=4000 start_panero
 sleep 2.5
 check "next start: the interrupted copy is found" grep -Eq "ui: interrupted copy to $OPS/R/? partial=[0-9]+" "$DEVHOME/run2.log"
+check "the cut-off file counts as partial too" grep -Eq "ui: interrupted copy to $OPS/R/? partial=([2-9]|[1-9][0-9]+)" "$DEVHOME/run2.log"
 check "next start: only that one" grep -q 'ui: journal checked interrupted=1' "$DEVHOME/run2.log"
 grep -h "ui: interrupted" "$DEVHOME/run2.log" | sed "s|$OPS|<ops>|" | tee -a "$LOG"
 check "journal compacted to the open entry" test "$(wc -l < "$JOURNAL")" -eq 1
@@ -117,6 +121,7 @@ if [ -n "$SH" ]; then
   echo "copied after Continue: $(ls "$OPS/R/many" | grep -c '\.dat$') of ${PANERO_CRASH_TEST_FILES:-40000}" | tee -a "$LOG"
   check "Continue removed the partial file" test ! -e "$OPS/R/many/f99999.dat.part"
   check "Continue copied the rest" test "$(ls "$OPS/R/many" | grep -c '\.dat$')" -ge "${PANERO_CRASH_TEST_FILES:-40000}"
+  check "Continue made the cut-off file whole" cmp -s "$OPS/L/many/f00000.dat" "$OPS/R/many/f00000.dat"
   check "the interrupted copy is resolved" grep -q 'ui: interrupted copy resolved' "$DEVHOME/run2.log"
 fi
 sleep 2

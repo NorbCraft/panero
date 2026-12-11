@@ -239,14 +239,24 @@ QStringList PaneroOperationJournal::partialFiles(const PaneroJournalEntry &entry
         return path.endsWith(QLatin1String(".part")) && info.isFile() && !info.isSymLink()
             && (!entry.started.isValid() || info.lastModified() >= since);
     };
-    auto scanFolder = [&](const QString &folder) {
+    // KIO copies a local file under its final name (no ".part"): a file of the copy
+    // that was written after the operation began and differs in size from its source
+    // was cut off
+    auto isCutOff = [&](const QString &path, const QString &source) {
+        return !source.isEmpty() && isUnfinishedCopy(QFileInfo(source), QFileInfo(path), entry.started);
+    };
+    // folder: in the destination; from: the matching source folder (empty when unknown)
+    auto scanFolder = [&](const QString &folder, const QString &from) {
         QDirIterator it(folder, QDir::Files | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
         while (it.hasNext() && looked < limit) {
             const QString path = it.next();
             ++looked;
-            if (isPartial(path))
+            if (isPartial(path) || isCutOff(path, from.isEmpty() ? QString() : from + path.mid(folder.size())))
                 found.append(path);
         }
+    };
+    auto localSource = [](const QUrl &url) {
+        return url.isLocalFile() ? url.adjusted(QUrl::StripTrailingSlash).toLocalFile() : QString();
     };
 
     if (entry.type == QLatin1String("pack")) {
@@ -262,9 +272,11 @@ QStringList PaneroOperationJournal::partialFiles(const PaneroJournalEntry &entry
         return found; // delete and unpack leave no partial files Panero knows of
 
     if (!QFileInfo(dest).isDir()) {
-        // one file copied to a new name: "name.part"
+        // one file copied to a new name: "name.part", or the name itself cut off
         if (isPartial(dest + QStringLiteral(".part")))
             found.append(dest + QStringLiteral(".part"));
+        else if (entry.sources.size() == 1 && isCutOff(dest, localSource(entry.sources.first())))
+            found.append(dest);
         return found;
     }
     // into a folder: the items keep their names there. One folder copied to a new
@@ -278,27 +290,39 @@ QStringList PaneroOperationJournal::partialFiles(const PaneroJournalEntry &entry
         const QFileInfo info(target);
         if (info.isDir() && !info.isSymLink()) {
             inside = true;
-            scanFolder(target);
+            scanFolder(target, localSource(source));
         } else if (info.exists() || isPartial(target + QStringLiteral(".part"))) {
             inside = true;
             if (isPartial(target + QStringLiteral(".part")))
                 found.append(target + QStringLiteral(".part"));
+            else if (isCutOff(target, localSource(source)))
+                found.append(target);
         }
     }
     if (!inside && entry.sources.size() == 1 && QFileInfo(dest).lastModified() >= since)
-        scanFolder(dest);
+        scanFolder(dest, localSource(entry.sources.first()));
     return found;
 }
 
-bool PaneroOperationJournal::removePartialFiles(const QStringList &paths)
+bool PaneroOperationJournal::isUnfinishedCopy(const QFileInfo &source, const QFileInfo &copy, const QDateTime &started)
+{
+    // a finished copy has its source's size (and KIO gives it the source's date at the end)
+    return copy.isFile() && !copy.isSymLink() && source.isFile() && copy.size() != source.size()
+        && (!started.isValid() || copy.lastModified() >= started.addSecs(-60));
+}
+
+bool PaneroOperationJournal::removePartialFiles(const QStringList &paths, const QDateTime &started)
 {
     bool all = true;
     for (const QString &path : paths) {
         const QFileInfo info(path);
-        // only what partialFiles() finds: ".part" files and the packer's work folders
+        // only what partialFiles() finds: ".part" files, the packer's work folders, and
+        // files a copy cut off (written since the operation began); never a folder and
+        // never an older file
+        const bool cutOff = started.isValid() && info.isFile() && !info.isSymLink() && info.lastModified() >= started.addSecs(-60);
         if (info.isDir() && !info.isSymLink() && info.fileName().startsWith(QLatin1String(".panero-pack-"))) {
             all = QDir(path).removeRecursively() && all;
-        } else if (path.endsWith(QLatin1String(".part")) && (info.isFile() || info.isSymLink())) {
+        } else if ((path.endsWith(QLatin1String(".part")) && (info.isFile() || info.isSymLink())) || cutOff) {
             all = QFile::remove(path) && all;
         } else if (info.exists() || info.isSymLink()) {
             all = false;

@@ -147,6 +147,54 @@ private Q_SLOTS:
         QVERIFY(QFile::exists(dest + QStringLiteral("/done.txt")));
     }
 
+    void cutOffCopies()
+    {
+        // KIO writes a local copy under its final name: a killed copy leaves a shorter file
+        QTemporaryDir dir;
+        const QString src = dir.filePath(QStringLiteral("src"));
+        const QString dest = dir.filePath(QStringLiteral("dest"));
+        writeFile(src + QStringLiteral("/big/one.bin"), QByteArray(4000, 'a'));
+        writeFile(src + QStringLiteral("/big/two.bin"), QByteArray(4000, 'b'));
+        writeFile(src + QStringLiteral("/big/three.bin"), QByteArray(4000, 'c'));
+        writeFile(src + QStringLiteral("/single.bin"), QByteArray(4000, 'd'));
+        writeFile(dest + QStringLiteral("/big/one.bin"), QByteArray(4000, 'a')); // finished
+        writeFile(dest + QStringLiteral("/big/two.bin"), QByteArray(1500, 'b')); // cut off
+        writeFile(dest + QStringLiteral("/big/three.bin"), QByteArray(10, 'x')); // older, someone else's
+        makeOld(dest + QStringLiteral("/big/three.bin"));
+        writeFile(dest + QStringLiteral("/single.bin"), QByteArray(100, 'd')); // cut off
+
+        PaneroJournalEntry e;
+        e.type = QStringLiteral("copy");
+        e.started = QDateTime::currentDateTime().addSecs(-5);
+        e.destination = QUrl::fromLocalFile(dest);
+        e.sources = {QUrl::fromLocalFile(src + QStringLiteral("/big")), QUrl::fromLocalFile(src + QStringLiteral("/single.bin"))};
+        const QStringList found = PaneroOperationJournal::partialFiles(e);
+        QCOMPARE(sorted(found), sorted({dest + QStringLiteral("/big/two.bin"), dest + QStringLiteral("/single.bin")}));
+        QVERIFY(PaneroOperationJournal::isUnfinishedCopy(QFileInfo(src + QStringLiteral("/big/two.bin")),
+                                                          QFileInfo(dest + QStringLiteral("/big/two.bin")), e.started));
+        QVERIFY(!PaneroOperationJournal::isUnfinishedCopy(QFileInfo(src + QStringLiteral("/big/one.bin")),
+                                                           QFileInfo(dest + QStringLiteral("/big/one.bin")), e.started));
+        QVERIFY(!PaneroOperationJournal::isUnfinishedCopy(QFileInfo(src + QStringLiteral("/big/three.bin")),
+                                                           QFileInfo(dest + QStringLiteral("/big/three.bin")), e.started));
+
+        // without the operation's start nothing but ".part" files goes
+        QVERIFY(!PaneroOperationJournal::removePartialFiles(found));
+        QVERIFY(QFile::exists(dest + QStringLiteral("/big/two.bin")));
+        QVERIFY(PaneroOperationJournal::removePartialFiles(found, e.started));
+        QVERIFY(!QFile::exists(dest + QStringLiteral("/big/two.bin")));
+        QVERIFY(!QFile::exists(dest + QStringLiteral("/single.bin")));
+        QVERIFY(QFile::exists(dest + QStringLiteral("/big/one.bin")));
+        QVERIFY(QFile::exists(dest + QStringLiteral("/big/three.bin")));
+
+        // one file copied to a new name, cut off
+        const QString renamed = dir.filePath(QStringLiteral("renamed.bin"));
+        writeFile(renamed, QByteArray(7, 'd'));
+        PaneroJournalEntry one = e;
+        one.sources = {QUrl::fromLocalFile(src + QStringLiteral("/single.bin"))};
+        one.destination = QUrl::fromLocalFile(renamed);
+        QCOMPARE(PaneroOperationJournal::partialFiles(one), QStringList{renamed});
+    }
+
     void partialFilesOfACopyToANewName()
     {
         QTemporaryDir dir;

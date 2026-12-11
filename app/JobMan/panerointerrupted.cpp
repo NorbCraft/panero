@@ -57,7 +57,7 @@ QStringList itemsOf(const PaneroJournalEntry &e, const QStringList &partial)
 }
 
 /// removes the partial files outside the GUI thread, then @p then (in the GUI thread)
-void removeInBackground(QWidget *parent, const QStringList &partial, const std::function<void()> &then = {})
+void removeInBackground(QWidget *parent, const QStringList &partial, const QDateTime &started, const std::function<void()> &then = {})
 {
     auto *watcher = new QFutureWatcher<bool>();
     QPointer<QWidget> guard(parent);
@@ -70,19 +70,22 @@ void removeInBackground(QWidget *parent, const QStringList &partial, const std::
             then();
         watcher->deleteLater();
     });
-    watcher->setFuture(QtConcurrent::run([partial]() { return PaneroOperationJournal::removePartialFiles(partial); }));
+    watcher->setFuture(QtConcurrent::run([partial, started]() { return PaneroOperationJournal::removePartialFiles(partial, started); }));
 }
 
-/// Answers "the file is already there" with Skip All; every other question goes to
-/// the job's usual handler. KIO (KF5 >= 5.78) asks the first child of the job's UI
-/// delegate that implements AskUserActionInterface, so this one takes that place and
-/// keeps the usual handler below it.
+/// Answers "the file is already there" for the rest of an interrupted copy: a file
+/// the copy finished is skipped, one it was still writing (KIO writes a local copy
+/// under its final name) is copied again. Every other question goes to the job's usual
+/// handler. KIO (KF5 >= 5.78) asks the first child of the job's UI delegate that
+/// implements AskUserActionInterface, so this one takes that place and keeps the usual
+/// handler below it.
 class SkipExistingFiles : public KIO::AskUserActionInterface
 {
 public:
-    SkipExistingFiles(KIO::AskUserActionInterface *next, QObject *parent)
+    SkipExistingFiles(KIO::AskUserActionInterface *next, const QDateTime &started, QObject *parent)
         : KIO::AskUserActionInterface(parent)
         , m_next(next)
+        , m_started(started)
     {
         if (!m_next)
             return;
@@ -93,14 +96,19 @@ public:
         connect(m_next, &AskUserActionInterface::askUserRenameResult, this, &AskUserActionInterface::askUserRenameResult);
     }
 
-    void askUserRename(KJob *job, const QString &, const QUrl &, const QUrl &, KIO::RenameDialog_Options, KIO::filesize_t,
+    void askUserRename(KJob *job, const QString &, const QUrl &src, const QUrl &dest, KIO::RenameDialog_Options, KIO::filesize_t,
                        KIO::filesize_t, const QDateTime &, const QDateTime &, const QDateTime &, const QDateTime &) override
     {
+        // one file at a time (Skip, not AutoSkip, so the next file is asked about too)
+        const bool again = src.isLocalFile() && dest.isLocalFile()
+            && PaneroOperationJournal::isUnfinishedCopy(QFileInfo(src.toLocalFile()), QFileInfo(dest.toLocalFile()), m_started);
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && again)
+            fprintf(stderr, "ui: interrupted continue copies again %s\n", qPrintable(dest.fileName()));
         // answered after the call returns, as a dialog would
         QPointer<KJob> guard(job);
-        QTimer::singleShot(0, this, [this, guard]() {
+        QTimer::singleShot(0, this, [this, guard, again]() {
             if (guard)
-                Q_EMIT askUserRenameResult(KIO::Result_AutoSkip, QUrl(), guard);
+                Q_EMIT askUserRenameResult(again ? KIO::Result_Overwrite : KIO::Result_Skip, QUrl(), guard);
         });
     }
     void askUserSkip(KJob *job, KIO::SkipDialog_Options options, const QString &errorText) override
@@ -124,6 +132,7 @@ public:
 
 private:
     KIO::AskUserActionInterface *m_next;
+    QDateTime m_started;
 };
 
 /// the rest of a copy or move: what is missing; files already there are skipped
@@ -142,14 +151,15 @@ void continueOperation(const PaneroJournalEntry &e)
         return;
     KrJob *job = KrJob::createCopyJob(e.type == QLatin1String("move") ? KIO::CopyJob::Move : KIO::CopyJob::Copy, sources, e.destination,
                                       KIO::DefaultFlags);
-    QObject::connect(job, &KrJob::started, job, [](KIO::Job *kjob) {
+    const QDateTime started = e.started;
+    QObject::connect(job, &KrJob::started, job, [started](KIO::Job *kjob) {
         if (auto *copy = qobject_cast<KIO::CopyJob *>(kjob)) {
             // into the folders already there; files already there are skipped
             // (setAutoSkip() would skip the folders already there as a whole)
             copy->setWriteIntoExistingDirectories(true);
             if (KJobUiDelegate *ui = copy->uiDelegate()) {
                 auto *next = ui->findChild<KIO::AskUserActionInterface *>(QString(), Qt::FindDirectChildrenOnly);
-                new SkipExistingFiles(next, ui);
+                new SkipExistingFiles(next, started, ui);
             }
         }
     });
@@ -197,7 +207,7 @@ void PaneroInterrupted::resolve(QWidget *parent)
         if (!partial.isEmpty())
             text += QLatin1Char(' ') + i18np("One partial file was left behind.", "%1 partial files were left behind.", partial.size());
         if (copyOrMove)
-            text += QLatin1Char(' ') + i18n("Continue copies what is missing; files already there are skipped.");
+            text += QLatin1Char(' ') + i18n("Continue copies what is missing and what was cut off; finished files are kept.");
 
         PaneroPopup popup(parent, PaneroPopup::Warning, summary(e) + QLatin1Char('.'), text);
         popup.setObjectName(QStringLiteral("paneroInterruptedQuestion"));
@@ -213,10 +223,10 @@ void PaneroInterrupted::resolve(QWidget *parent)
         switch (popup.run()) {
         case Continue:
             // the partial files first: the copy writes those files anew
-            removeInBackground(parent, partial, [e]() { continueOperation(e); });
+            removeInBackground(parent, partial, e.started, [e]() { continueOperation(e); });
             break;
         case RemovePartial:
-            removeInBackground(parent, partial);
+            removeInBackground(parent, partial, e.started);
             break;
         default:
             break;

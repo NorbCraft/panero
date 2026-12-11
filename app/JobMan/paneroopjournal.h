@@ -8,6 +8,7 @@
 #define PANEROOPJOURNAL_H
 
 #include <QDateTime>
+#include <QFileInfo>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -37,7 +38,8 @@ struct PaneroJournalEntry {
  *
  * At start, interrupted() reads the journal and compact() rewrites it with only the
  * entries still to be resolved. partialFiles() finds what such an operation left
- * behind (KIO's ".part" files, the packer's work folder); removePartialFiles()
+ * behind (KIO's ".part" files, local files a copy cut off, the packer's work
+ * folder); removePartialFiles()
  * removes exactly those.
  */
 class PaneroOperationJournal : public QObject
@@ -78,8 +80,12 @@ public:
     /// What @p entry left behind: ".part" files of the copied items (local folders
     /// only, at most @p limit entries looked at) and the packer's work folders.
     static QStringList partialFiles(const PaneroJournalEntry &entry, int limit = 20000);
+    /// True when @p copy is a file an operation begun at @p started was still writing
+    /// (KIO writes a local copy under its final name): written since then, and its
+    /// size differs from @p source's.
+    static bool isUnfinishedCopy(const QFileInfo &source, const QFileInfo &copy, const QDateTime &started);
     /// Removes the files and folders partialFiles() found; false if one stayed.
-    static bool removePartialFiles(const QStringList &paths);
+    static bool removePartialFiles(const QStringList &paths, const QDateTime &started = QDateTime());
 
 Q_SIGNALS:
     void interruptedFound();
