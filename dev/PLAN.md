@@ -28,6 +28,13 @@ development build) is in `dev/archive/PLAN-history.md`.
   accept or reject, two things to try, N1 (25A done → 25B). The owner
   saves `p25a-dev3-results.json` or pastes the summary. Then: rejected
   pictures fixed at the start of 25B.
+- **Work in advance (2026-12-11, owner: "continue to implement in
+  advance … stop just if you have a blocker"):** the next phases are
+  built ahead on stacked branches, each from the one before:
+  `feature/p25b-toolkit` (Phase 25B: the kit, the K-1–K-7 design build,
+  Panero Photos, FM-1), then `feature/p26-pdf` and later phases. Each
+  branch's own `dev/PLAN.md` and `dev/LOG.md` say what is done there.
+  Fixes from the dev.3 test stay on this branch and are merged forward.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
