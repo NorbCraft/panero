@@ -1669,3 +1669,23 @@ with a window test:
 - A test stopped from outside can leave its Panero saving settings into
   the test home while the next run starts (one false failure seen); stop
   test runs only through their own timeout.
+
+### Test build 0.6.0~dev.3
+
+- `dist/panero_0.6.0~dev.3-1_amd64.deb` from 937250224 (local tag
+  `v0.6.0-dev.3`, not pushed): 26/26 autotests in the container; lintian
+  without E/W, three infos: the known unused override, no `Keywords=` in
+  the image viewer's .desktop (for the Photos rename in 25B), a spelling
+  hint inside a linked library; test-deb 118 passed, 0 failed (1
+  skipped), upgrade from 0.6.0~dev.2.
+- Window tests: panel 75, fileops 17, jobs 27, crash 22, filemanager 21,
+  rename 2, dialog 4, print 85, quickview 43, tools 19, raise 6, archive
+  17, sort 8, pop-ups 51 in light and 51 in dark, open-with 6; ctest
+  27/27. `gui-followup-test.sh` still stops at its stale click (Known
+  problems).
+- Budget: start to window 280 ms (median of 5), idle RSS 172 MB (dev.2:
+  291 ms, 170 MB).
+- Owner page `build/owner-pages/p25a-dev3.html` (spec
+  `dev/pages/p25a-dev3.json`): 14 pictures from the window tests to
+  accept or reject, two things to try, N1; owner-page-test 15/15 (the
+  dev.2 page still 14/14).

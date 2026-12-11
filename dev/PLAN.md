@@ -20,16 +20,14 @@ development build) is in `dev/archive/PLAN-history.md`.
   2026-12-08, so it is the one app with everything: Print Photos and the
   Phase 25A work. Work continues only here; `feature/print-photos` is
   done.
-- **Phase 25A:** the owner tested 0.6.0~dev.2 (D-060); the fix round
-  `0.6.0~dev.3` is under way (list in Phase 25A), then 25B. Test build `0.6.0~dev.2`
-  (local tag `v0.6.0-dev.2`, 2026-12-08) has everything: the D-059
-  pop-ups, the Print "Show in Panero" fix and the dev.1 work (dev.1 was
-  not tested). It is with the owner on
-  https://claude.ai/artifact/VTXbk9oNWpUTnr7pXpKmzs (`tests/p25a-dev2`;
-  the same page as a local file from `dev/pages/p25a-dev2.json`),
-  together with the five backport decisions of `dev/BACKPORTS.md` and
-  the next step (N1). The owner pastes the summary or saves
-  `p25a-dev2-results.json`. Then: the fixes, and 25A is done.
+- **Phase 25A:** the owner tested 0.6.0~dev.2 (D-060); the fix round is
+  done: test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`,
+  `dist/panero_0.6.0~dev.3-1_amd64.deb`) with the owner page
+  `build/owner-pages/p25a-dev3.html` (from `dev/pages/p25a-dev3.json`; a
+  copy in `~/Downloads` for the owner's Flatpak browser): 14 pictures to
+  accept or reject, two things to try, N1 (25A done → 25B). The owner
+  saves `p25a-dev3-results.json` or pastes the summary. Then: rejected
+  pictures fixed at the start of 25B.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -286,8 +284,9 @@ Fix round `0.6.0~dev.3` (D-060), then 25A is done:
       to KIO's gzip filter (no listing) — now krarc (O2); the cursor did
       not go to a new text file (D1). New tests: gui-archive-test,
       gui-sort-test; crash test with Remove Partial Files / Keep.
-- [ ] Test build `0.6.0~dev.3` and the owner page with pictures to accept
-      (`dev/pages/p25a-dev3.json`).
+- [x] Test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`) and
+      the owner page with pictures to accept (`dev/pages/p25a-dev3.json`).
+- [ ] The owner's answers (N1: 25A done, start 25B).
 
 ### Phase 25B — Tool kit and the polished Photos (Phase 23 is merged; after 25A)
 
@@ -296,8 +295,8 @@ Fix round `0.6.0~dev.3` (D-060), then 25A is done:
 - [ ] Design build of the polish K-1–K-7 (§1.3). **Stop point:** the
       owner's OK.
 - [ ] Implement the approved polish.
-- [ ] Rename to Panero Photos (app menu, titles, `.desktop`) and keep its
-      teal icon.
+- [ ] Rename to Panero Photos (app menu, titles, `.desktop` with a
+      `Keywords=` line: lintian notes it is missing) and keep its teal icon.
 - [ ] Build the FM-1 framework (§5.1): actions for the file type in the
       context menu, Quick View's footer and the tool header, with the
       photo actions.
