@@ -396,7 +396,12 @@ For development, qpdf 11.9 is unpacked without sudo into
         them on a worker (a PDF with a password or a damaged one is named
         in a Warning popup, nothing written), then the Save popup in
         Panero's window and `PaneroPdfNewFiles`;
-  - [ ] photos inserted as pages (with DOC-4).
+  - [x] photos inserted as pages (Insert… and dropping take photos):
+        `PaneroPdfPhotoPage` (PdfToolData, unit test) writes each as a
+        one-page PDF in a private temporary folder, the size of the page
+        before it, turned like the photo, the whole photo inside a 10 mm
+        margin at no more than 300 ppi; the page is then inserted like a
+        PDF's.
 - [x] Create PDF from photos (DOC-4), reusing Print Photos' PDF writer:
       "Create PDF…" in the file menu's Photos section (FM-1), in Quick
       View's footer and in the menu of Photos' Print button; Print mode
@@ -413,7 +418,7 @@ For development, qpdf 11.9 is unpacked without sudo into
       (`PaneroDefaultPrograms`, unit test `panerodefaultprogramstest`,
       window test in `gui-settings-test.sh`).
 
-Window test `dev/scripts/gui-pdf-test.sh` (108 checks; test PDFs from
+Window test `dev/scripts/gui-pdf-test.sh` (111 checks; test PDFs from
 `dev/scripts/make-test-pdfs.py`, no library; link openers and lp are
 stubs, so no browser starts and nothing is printed; test printers come
 from `PANERO_PRINT_TEST_PRINTERS`).
@@ -453,7 +458,10 @@ listed only when its launcher is installed; Create PDF is Photos' Print
 mode started with "Save as PDF" (not a mode of its own): the target
 stays "pdf" while it lasts, Print… afterwards starts with the printer
 or target it had, the Quality choice is remembered, and the notice says
-only "Saved X." (no "print at 100 %"); Rotate View is Ctrl+L/Ctrl+R as Photos' rotate keys. Print:
+only "Saved X." (no "print at 100 %"); a photo inserted in Pages gets
+the size of the page before it (A4 when there is none) so a document
+stays one size for printing, turned to the photo, with a 10 mm margin
+so a printer's edge cuts nothing; Rotate View is Ctrl+L/Ctrl+R as Photos' rotate keys. Print:
 the panel notice and the section titles moved from Photos into the kit
 (`PaneroPanelNotice`, `paneroSectionTitle`, `paneroStyleField`); Print
 mode stays open after sending, with "Sent N pages to X." as in Photos;

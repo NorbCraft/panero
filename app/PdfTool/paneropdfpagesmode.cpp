@@ -7,6 +7,7 @@
 #include "paneropdfpagesmode.h"
 
 #include "paneropdfnewfiles.h"
+#include "paneropdfphotopage.h"
 
 #include "../Dialogs/paneropopup.h"
 #include "../Dialogs/paneropopupparts.h"
@@ -25,6 +26,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QDataStream>
+#include <QDir>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QGuiApplication>
@@ -40,11 +42,13 @@
 #include <QVBoxLayout>
 #include <QStandardPaths>
 #include <QStyledItemDelegate>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTimer>
 #include <QToolButton>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <algorithm>
 #include <memory>
 
 namespace
@@ -197,6 +201,15 @@ void findInTrash(const QString &path, const std::function<void(const QUrl &)> &d
 }
 
 // ---- the model ------------------------------------------------------------------
+
+namespace
+{
+/// Insert… and dropping take PDFs and photos (a photo becomes a page).
+bool insertable(const QString &path)
+{
+    return path.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive) || PaneroPdfPhotoPage::isPhoto(path);
+}
+}
 
 PaneroPdfPagesModel::PaneroPdfPagesModel(const PaneroPdfPageEdit *edit, int side, QObject *parent)
     : QAbstractListModel(parent)
@@ -364,7 +377,7 @@ bool PaneroPdfPagesModel::canDropMimeData(const QMimeData *data, Qt::DropAction,
     if (data->hasFormat(QString::fromLatin1(PagesMime)))
         return true;
     for (const QUrl &url : data->urls()) {
-        if (url.isLocalFile() && url.toLocalFile().endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive))
+        if (url.isLocalFile() && insertable(url.toLocalFile()))
             return true;
     }
     return false;
@@ -388,7 +401,7 @@ bool PaneroPdfPagesModel::dropMimeData(const QMimeData *data, Qt::DropAction, in
     }
     QStringList paths;
     for (const QUrl &url : data->urls()) {
-        if (url.isLocalFile() && url.toLocalFile().endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive))
+        if (url.isLocalFile() && insertable(url.toLocalFile()))
             paths.append(url.toLocalFile());
     }
     if (paths.isEmpty())
@@ -543,6 +556,7 @@ void PaneroPdfPagesMode::begin(const QString &path, const std::shared_ptr<Panero
     m_path = path;
     m_currentPage = currentPage;
     m_original = PaneroSafeWriter::snapshot(path);
+    m_photoPages.reset();
     m_edit.reset(path, document->pageCount());
     m_model->clear();
     m_model->setDocument(0, document);
@@ -718,12 +732,31 @@ void PaneroPdfPagesMode::insertFiles(const QStringList &paths, int before)
 {
     if (!m_active || m_busy || paths.isEmpty())
         return;
-    // Opened on a worker; the pages go in once all are read.
+    // Opened on a worker; the pages go in once all are read. A photo is
+    // first written as a one-page PDF, the size of the page before it.
     struct Opened {
-        QString path;
+        QString path; ///< the PDF inserted (a photo's page in m_photoPages)
+        QString name; ///< the file chosen
+        QString photoPage; ///< for the window test: "name WxH" in points
         std::shared_ptr<PaneroPdfDocument> document;
         PaneroPdfDocument::Status status = PaneroPdfDocument::Status::Damaged;
     };
+    QSizeF pageSize;
+    if (m_edit.count() > 0) {
+        const PaneroPdfPageEdit::Page &page = m_edit.pages().at(qBound(0, before - 1, m_edit.count() - 1));
+        if (const auto document = m_model->document(page.source)) {
+            pageSize = document->pageSize(page.page);
+            if (page.turns % 2)
+                pageSize.transpose();
+        }
+    }
+    QString photoFolder;
+    if (std::any_of(paths.begin(), paths.end(), [](const QString &path) { return PaneroPdfPhotoPage::isPhoto(path); })) {
+        if (!m_photoPages || !m_photoPages->isValid())
+            m_photoPages.reset(new QTemporaryDir(QDir::tempPath() + QStringLiteral("/panero-pdf-photos-XXXXXX")));
+        if (m_photoPages->isValid())
+            photoFolder = m_photoPages->path();
+    }
     auto *watcher = new QFutureWatcher<QVector<Opened>>(this);
     connect(watcher, &QFutureWatcher<QVector<Opened>>::finished, this, [this, watcher, before]() {
         const QVector<Opened> opened = watcher->result();
@@ -735,9 +768,11 @@ void PaneroPdfPagesMode::insertFiles(const QStringList &paths, int before)
         QList<int> inserted;
         for (const Opened &file : opened) {
             if (!file.document || file.status != PaneroPdfDocument::Status::Ok) {
-                refused << fileName(file.path);
+                refused << file.name;
                 continue;
             }
+            if (!file.photoPage.isEmpty())
+                trace(QStringLiteral("photo page %1").arg(file.photoPage));
             const QList<int> rows = m_edit.insert(at, file.path, file.document->pageCount());
             m_model->setDocument(m_edit.sources().indexOf(file.path), file.document);
             inserted += rows;
@@ -749,17 +784,38 @@ void PaneroPdfPagesMode::insertFiles(const QStringList &paths, int before)
             m_grid->scrollTo(m_model->index(inserted.first(), 0));
         if (!refused.isEmpty()) {
             PaneroPopup popup(m_window, PaneroPopup::Warning, i18np("A file was not inserted", "%1 files were not inserted", refused.size()),
-                              i18n("These files are protected with a password or are not readable PDFs: %1", refused.join(QStringLiteral(", "))));
+                              i18n("These files are protected with a password, or are not PDFs or photos Panero can read: %1",
+                                   refused.join(QStringLiteral(", "))));
             popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
             popup.run();
         }
     });
-    watcher->setFuture(QtConcurrent::run([paths]() {
+    watcher->setFuture(QtConcurrent::run([paths, pageSize, photoFolder]() {
         QVector<Opened> result;
         for (const QString &path : paths) {
             Opened file;
             file.path = QFileInfo(path).absoluteFilePath();
+            file.name = QFileInfo(path).fileName();
+            if (PaneroPdfPhotoPage::isPhoto(path)) {
+                QTemporaryFile page(photoFolder + QStringLiteral("/photo-XXXXXX.pdf"));
+                page.setAutoRemove(false);
+                if (photoFolder.isEmpty() || !page.open()) {
+                    result.append(file);
+                    continue;
+                }
+                page.close();
+                if (!PaneroPdfPhotoPage::write(file.path, pageSize, page.fileName()).isEmpty()) {
+                    QFile::remove(page.fileName());
+                    result.append(file);
+                    continue;
+                }
+                file.path = page.fileName();
+            }
             file.document = PaneroPdfDocument::open(file.path, QByteArray(), &file.status);
+            if (file.document && file.path != QFileInfo(path).absoluteFilePath()) {
+                const QSizeF size = file.document->pageSize(0);
+                file.photoPage = QStringLiteral("%1 %2x%3").arg(file.name).arg(qRound(size.width())).arg(qRound(size.height()));
+            }
             result.append(file);
         }
         return result;
@@ -776,7 +832,8 @@ void PaneroPdfPagesMode::chooseInsert()
     PaneroFileChooser::Request request;
     request.title = i18n("Insert Pages From");
     request.action = i18n("Insert");
-    request.nameFilters = QStringList{QStringLiteral("*.pdf"), QStringLiteral("*.PDF")};
+    // PDFs and photos (each photo becomes a page)
+    request.nameFilters = QStringList{QStringLiteral("*.pdf"), QStringLiteral("*.PDF")} + PaneroPdfPhotoPage::nameFilters();
     request.multiple = true;
     request.startFolder = QFileInfo(m_path).absolutePath();
     request.settingsGroup = QStringLiteral("PDF");

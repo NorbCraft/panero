@@ -27,6 +27,7 @@ class PaneroToolHost;
 class QAction;
 class QMainWindow;
 class QProcess;
+class QTemporaryDir;
 class QTemporaryFile;
 
 /// The pages being changed as pictures (rotated as they will be), for the grid.
@@ -37,6 +38,7 @@ public:
     PaneroPdfPagesModel(const PaneroPdfPageEdit *edit, int side, QObject *parent);
     /// The document of the edit's source @p source (0: the open file).
     void setDocument(int source, const std::shared_ptr<PaneroPdfDocument> &document);
+    std::shared_ptr<PaneroPdfDocument> document(int source) const { return m_documents.value(source); }
     void clear();
     /// The edit changed: the grid is laid out again.
     void reload();
@@ -55,7 +57,7 @@ public:
 Q_SIGNALS:
     /// Pages dragged within the grid, to stand before the page at @p before.
     void moveRequested(const QList<int> &rows, int before);
-    /// PDF files dropped from the file manager.
+    /// PDF files and photos dropped from the file manager.
     void filesDropped(const QStringList &paths, int before);
 
 private:
@@ -156,6 +158,9 @@ private:
     QAction *m_save = nullptr;
     QList<QAction *> m_keys; ///< the mode's own keys, on only while it is open
     QList<int> m_tracedSelection; ///< the window tests' last "selected" line
+    /// Photos inserted as pages, each written as a one-page PDF here (private,
+    /// removed when Pages starts again or the window closes).
+    std::unique_ptr<QTemporaryDir> m_photoPages;
 
     QString m_path;
     int m_currentPage = 0;

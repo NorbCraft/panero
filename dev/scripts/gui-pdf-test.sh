@@ -11,7 +11,8 @@
 # damaged file, and 300 pages. Pages mode: turn, take out, move (keys and
 # dragging), the mode's Undo and Redo, Save (qpdf, the original to the
 # Trash), Panero's Undo bringing it back, the question when leaving, Insert…
-# through Panero's file chooser (also Open… on the start page, Clear the List),
+# through Panero's file chooser (PDFs and a photo as a page; also Open… on
+# the start page, Clear the List),
 # Extract… and Split… through the kit's Save popup (and its replace question),
 # Panero's Undo moving the new files to the Trash. Print mode (the PDF itself to the printer): the
 # pages, a range, copies, both sides, actual size, the lp call, lp's error,
@@ -402,6 +403,18 @@ check "the Pages bar is back after the chooser" bash -c "grep 'ui: chooser resto
 sleep 0.5; shot "24-pages-inserted"
 k ctrl+z
 check "the mode's Undo takes the inserted pages out again" bash -c "grep 'ui: pdf pages state' '$RUNLOG' | tail -1 | grep -q 'changed=0'"
+# Insert… takes photos too: a page the size of the one before it, turned like the photo
+mkdir -p "$DATA/photos"; convert -size 600x400 xc:'#dc2626' "$DATA/photos/photo.jpg"
+k Home; cell 0 click 1
+before=$(count "chooser open title=Insert Pages From")
+k ctrl+i
+for _ in $(seq 1 20); do [ "$(count "chooser open title=Insert Pages From")" -gt "$before" ] && break; sleep 0.25; done
+k ctrl+l; xdotool type --delay 20 "$DATA/photos/photo.jpg"; k Return
+check "a photo goes in as one A4 page, landscape like the photo" wait_more "ui: pdf pages photo page photo.jpg 842x595" 0
+check "it goes after the selected page, as a page of its own" bash -c "for _ in \$(seq 1 20); do grep 'ui: pdf pages state' '$RUNLOG' | tail -1 | grep -Eq -- '--pages \. 1 [^ ]*/panero-pdf-photos-[^/ ]*/photo-[^ ]*\.pdf 1 \. 2-20 --.*changed=1' && exit 0; sleep 0.25; done; exit 1"
+sleep 0.5; shot "24b-photo-inserted"
+k ctrl+z
+check "Undo takes the photo's page out again" bash -c "sleep 0.3; grep 'ui: pdf pages state' '$RUNLOG' | tail -1 | grep -q 'changed=0'"
 # Extract…: pages 3-5 into a new PDF through the kit's Save popup; the file stays as it is
 popup_focus() { "$ROOT/dev/scripts/xfocus-top.sh" "${1:-}"; sleep 0.3; }
 k Home; cell 2 click 1; xdotool keydown shift; cell 4 click 1; xdotool keyup shift; sleep 0.3
@@ -482,9 +495,10 @@ before=$(count 'pdf start open=')
 tool
 win=$(window '^Panero PDF$'); [ -n "$win" ] && xdotool windowfocus "$win"
 wait_more "ui: pdf start open=" "$before"
-before=$(count "chooser open title=Open a PDF folder=$F\$")
+# the photo inserted last came from $DATA/photos
+before=$(count "chooser open title=Open a PDF folder=$DATA/photos\$")
 k ctrl+o
-check "the chooser starts in the folder used last" bash -c "for _ in \$(seq 1 20); do [ \$(grep -c 'ui: chooser open title=Open a PDF folder=$F\$' '$RUNLOG') -gt $before ] && exit 0; sleep 0.25; done; exit 1"
+check "the chooser starts in the folder used last" bash -c "for _ in \$(seq 1 20); do [ \$(grep -c 'ui: chooser open title=Open a PDF folder=$DATA/photos\$' '$RUNLOG') -gt $before ] && exit 0; sleep 0.25; done; exit 1"
 k Escape
 xdotool mousemove $(lastline "pdf start open=" | grep -o 'clear=[^ ]*' | cut -d= -f2 | tr , ' ') click 1; sleep 0.5
 check "Clear the List forgets the recent files and the folders used last" bash -c "grep -q 'ui: pdf recent cleared' '$RUNLOG' && ! grep -q '^Recent Files=' '$DEVHOME/config/panerorc' 2>/dev/null && ! grep -q '^Chooser Folders=' '$DEVHOME/config/panerorc' 2>/dev/null"

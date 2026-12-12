@@ -1951,5 +1951,23 @@ Branch `feature/p26-pdf` from `feature/p25b-toolkit`.
   `gui-type-actions-test.sh` 8 (Create PDF in the menu and the footer);
   Quick View 43.
 - Not yet (DOC-4): margins (none, small) and the photo's own size as the
-  page; photos inserted as pages in Panero PDF.
+  page.
+
+## 2026-12-12 — Work in advance: Phase 26, photos inserted as pages
+
+- **`PaneroPdfPhotoPage`** (PdfToolData): a photo as a one-page PDF
+  (QImageReader with the camera's orientation, QPdfWriter at 300 ppi;
+  the page size given, turned to the photo; the whole photo inside a
+  10 mm margin, reduced to 300 ppi, never enlarged; transparency on
+  white). Unit test `paneropdfphotopagetest` (landscape turns an A4
+  page, a transparent PNG on Letter, A4 without a size, a non-photo
+  refused and nothing written).
+- **Pages:** Insert… offers PDFs and photos; dropping photos works too.
+  Each photo is written on a worker into a private temporary folder
+  (`panero-pdf-photos-XXXXXX`, removed when Pages starts again or the
+  window closes), the size of the page before it, and then inserted as
+  that PDF's page. Unreadable files are named in the Warning popup.
+- **Tests:** `gui-pdf-test.sh` 111 checks (a 600 × 400 photo goes in
+  after page 1 as a landscape A4 page, Undo takes it out; the folder
+  used last is now the photo's); ctest 32/32.
 

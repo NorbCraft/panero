@@ -319,6 +319,9 @@ is written.
   **Insert…** (**Ctrl+I**) puts the pages of other PDFs, chosen in the
   file chooser, after the selected pages; dropping PDF files from
   Panero's panels on the grid does the same where they are dropped.
+  Photos can be inserted the same way: each becomes a page of the size
+  of the page before it, turned like the photo, with the whole photo
+  on it.
   **Extract…** (**Ctrl+E**) saves the selected pages, as they are shown,
   as a new PDF; **Split…** saves all pages as several PDFs, a new one
   beginning at each selected page or every few pages. Both ask for the
