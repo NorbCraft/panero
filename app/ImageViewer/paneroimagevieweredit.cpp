@@ -520,6 +520,7 @@ void PaneroImageViewer::beginEdit(bool crop)
 {
     if (!m_canEdit || m_saving)
         return;
+    stopSlideshow();
     // Edit keeps full screen but needs its panel and bars (owner, V3 test).
     setImmersive(false);
     if (!m_editing) {

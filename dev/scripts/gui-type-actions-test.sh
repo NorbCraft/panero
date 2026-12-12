@@ -5,8 +5,8 @@
 # Actions for the file type (FM-1, TOOLS-SPEC §5.1) in a private Xvfb session
 # with a temporary HOME: the file menu's "Photos" section for marked photos
 # (none for a text file), Rotate Right on two photos from the panel, one
-# Undo (Ctrl+Z) that turns both back, and Quick View's footer with the same
-# actions (none for a text file).
+# Undo (Ctrl+Z) that turns both back, Quick View's footer with the same
+# actions (none for a text file), and Slideshow (PH-6) from the menu.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$(mktemp -d /tmp/panero-type-actions.XXXXXX)"
@@ -114,12 +114,31 @@ k Home; k Down
 before=$(count "quick view actions")
 k ctrl+q
 check "Quick View's footer has the photo's actions" \
-  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-photos,rotate-left,rotate-right,create-pdf,print,photo-sheet' && exit 0; sleep 0.25; done; exit 1"
+  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-photos,rotate-left,rotate-right,create-pdf,print,photo-sheet,slideshow' && exit 0; sleep 0.25; done; exit 1"
 sleep 1; shot "quickview-photo"
 k End
 check "Quick View's footer is empty for a text file" \
   bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'actions none' && exit 0; sleep 0.25; done; exit 1"
 k ctrl+q
+
+# --- Slideshow: Photos in full screen with the two marked photos (PH-6) --------
+k Home; k Down
+before=$(count "menu file")
+k shift+F10
+wait_more "ui: menu file" "$before"
+entries=$(menu_entries)
+index=$(grep -nx 'Slideshow' <<<"$entries" | cut -d: -f1)
+check "file menu of marked photos has Slideshow" test -n "$index"
+for _ in $(seq 1 "${index:-1}"); do xdotool key Down; sleep 0.1; done
+k Return
+check "Slideshow opens Photos in full screen with the two marked photos" \
+  bash -c "for _ in \$(seq 1 40); do grep -q 'ui: slideshow on interval=5 order=shown photos=2' '$RUNLOG' && grep -q 'ui: full screen on' '$RUNLOG' && exit 0; sleep 0.25; done; exit 1"
+sleep 0.5; shot "slideshow"
+viewer=$(xdotool search --onlyvisible --name '^a\.jpg' 2>/dev/null | tail -1)
+[ -n "$viewer" ] && xdotool windowfocus "$viewer" 2>/dev/null
+k Escape
+check "Esc ends the slideshow and full screen" bash -c "grep -q 'ui: slideshow off' '$RUNLOG' && grep -q 'ui: full screen off' '$RUNLOG'"
+k Escape
 
 stop
 echo "type actions: $PASS passed, $FAIL failed (screenshots: $SHOTS)"

@@ -30,6 +30,7 @@ class PaneroFullScreen;
 class PaneroHeaderButton;
 class PaneroModeBar;
 class PaneroSegmented;
+class PaneroSlideshow;
 class PaneroNotice;
 class PaneroStatusLine;
 class QAction;
@@ -80,6 +81,9 @@ public:
     /// or the current one; with @p resume the work left as it was.
     /// @p pdf: Create PDF… (DOC-4), Print with "Save as PDF".
     void beginPrint(bool sheet = false, bool resume = false, bool pdf = false);
+    /// The slideshow (PH-6) in full screen: the marked photos when two or
+    /// more are marked, otherwise all, from the one shown.
+    void startSlideshow();
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
@@ -108,6 +112,13 @@ private:
     void refinePreview();
     void updateStatus();
     void toggleFullScreen();
+    void stopSlideshow();
+    void setupSlideshow();
+    /// The slideshow's bar follows its state (playing, interval, order).
+    void updateSlideshowBar();
+    /// The photo after (or before) the one shown: the slideshow's order
+    /// while it runs, otherwise the next in the window (for reading ahead).
+    QString neighbourPath(int direction) const;
     /// Closes the viewer and shows the photo in Panero (double-click).
     void returnToPanero();
     /// Shows or hides the strip; full screen has its own state (owner, V3.1).
@@ -220,6 +231,14 @@ private:
     bool m_fullScreenStrip = false;
     bool m_barExpanded = false;
     PaneroFullScreen *m_fullScreenControls = nullptr;
+    PaneroSlideshow *m_slideshow = nullptr;
+    QAction *m_slideshowAction = nullptr;
+    QAction *m_slideshowPause = nullptr;
+    QAction *m_slideshowShuffle = nullptr;
+    QAction *m_slideshowStop = nullptr;
+    PaneroSegmented *m_slideshowInterval = nullptr;
+    PaneroFloatingPanel *m_slideshowBar = nullptr;
+    bool m_slideshowFullScreen = false; ///< the slideshow turned full screen on
     bool m_immersive = false;
     bool m_wasMaximized = false;
     QAction *m_info = nullptr;

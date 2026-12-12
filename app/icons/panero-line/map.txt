@@ -89,3 +89,8 @@ document-import file-input
 document-export file-output
 panero-split scissors-line-dashed
 panero-combine combine
+media-playback-start play
+media-playback-pause pause
+media-playback-stop square
+media-playlist-shuffle shuffle
+view-presentation presentation

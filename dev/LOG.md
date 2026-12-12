@@ -2013,3 +2013,31 @@ with sudo), so Phase 28 is built first.
 - **Tests:** unit test `paneromultirenametest` (dateTaken);
   `gui-rename-test.sh` 5 (three photos with Exif dates and a text file
   renamed by `[d:YYYY-MM-DD HH.mm.ss]`, then Undo).
+- **PH-6, the slideshow:** `PaneroSlideshow` (ImageViewer) keeps the
+  timer, the order (paths: as shown from the photo shown, or random with
+  it first; photos trashed meanwhile are passed over) and the display
+  awake (the portal's `Inhibit` with the idle flag, else
+  `org.freedesktop.ScreenSaver.Inhibit`, asynchronous; an answer after
+  the show ended is released at once). Photos: the header command
+  "Slideshow" (F5, after Full Screen; checkable while it runs), the
+  marked photos when two or more are marked, a floating bar above the
+  strip's chevron (Play/Pause, 3/5/10 s, random order, end), the
+  interval and order remembered ("Slideshow Interval", "Slideshow
+  Shuffle"); Space pauses, ←/→/Backspace move in the show's order and
+  start the time again, the photo read ahead is the show's next; Esc
+  ends the show and full screen; the end button leaves full screen only
+  when the show turned it on; leaving full screen, Edit and Print end
+  the show. FM-1: "Slideshow" in the Photos section of the file menu
+  and Quick View's footer (`ViewerStart::Slideshow`). Agent decisions:
+  F5 (as in presentation programs), the show needs two photos, and
+  marked photos make the show (as Print does). Videos in the show come
+  with Phase 27. Icons: play, pause, square, shuffle, presentation
+  (lucide) as `media-playback-*`, `media-playlist-shuffle`,
+  `view-presentation`.
+- **Tests:** `gui-slideshow-test.sh` 10 (F5 with four photos, the
+  portal answered in the private bus; 3 s set and remembered, the next
+  photo in time; paused: no next photo; → and on; random order on and
+  off; Esc; two marked photos only; the end button; leaving full
+  screen); `gui-type-actions-test.sh` 11 (Slideshow from the menu with
+  two marked photos, then Esc); `gui-imageviewer-view-test.sh` 10;
+  ctest 33/33.

@@ -540,7 +540,13 @@ Test build `0.8.0~dev.N`.
       taken", read on a worker with Photos' `captureForListing` only when
       a mask asks for it (local folders; cloud and remote keep the file
       date), Start waits for it. Unit test and `gui-rename-test.sh` (5).
-- [ ] The slideshow (PH-6).
+- [x] The slideshow (PH-6): F5 or the header's Slideshow (and FM-1's
+      "Slideshow"), full screen, the marked photos when two or more,
+      3/5/10 s and random order (remembered), Space pauses, ←/→ in the
+      show's order, Esc ends with full screen; the display kept awake by
+      the portal's Inhibit, else org.freedesktop.ScreenSaver
+      (`PaneroSlideshow`). Videos in the show come with Phase 27 (MED-1).
+      `gui-slideshow-test.sh` (10), type actions (11).
 - [ ] Star ratings (PH-7, PH2): the strip filter and a Rating column.
 - [ ] Paste edits to the marked photos (PH-9).
 

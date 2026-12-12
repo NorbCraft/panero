@@ -237,8 +237,8 @@ double-click on the photo goes back to Panero. From a terminal,
 also in the applications menu.
 
 - The header: Previous, Next, **Mark**, **Trash**, Zoom (**0** fits, **1**
-  is 100%), Full Screen, Rotate Left (**Ctrl+L**) and Right (**Ctrl+R**),
-  **Edit**, **Info** (**I**). Right-click it to configure the buttons.
+  is 100%), Full Screen, **Slideshow** (**F5**), Rotate Left (**Ctrl+L**)
+  and Right (**Ctrl+R**), **Edit**, **Info** (**I**). Right-click it to configure the buttons.
 - **Rotating** saves at once without quality loss (JPEG losslessly, PNG,
   TIFF, BMP and lossless WebP pixel for pixel) and keeps the file date;
   **Ctrl+Z** turns it back. Formats that cannot be turned losslessly, and
@@ -247,6 +247,12 @@ also in the applications menu.
   photos load when you press **Enter** or click **Load image**.
 - **Full screen**: **F**, **F11** or a middle-click. The controls hide after
   two seconds; **Ctrl+Shift+F** shows or hides the photo strip.
+- **Slideshow** (**F5**, or Slideshow in a photo's menu in the file
+  manager): full screen, one photo after another; with two or more photos
+  marked, only those. The bar at the bottom sets 3, 5 or 10 seconds and a
+  random order (both remembered); **Space** pauses and plays, the arrows
+  move, **Esc** ends the show and full screen. The display does not dim
+  or lock while the show runs.
 - The **status line** below the photo shows its name and details; the
   button at its right shows or hides the photo strip, where the circle at
   a thumbnail's corner marks it.
