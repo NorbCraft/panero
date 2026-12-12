@@ -12,12 +12,12 @@ target_include_directories(ToolKitData PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ToolKitData PUBLIC Qt5::Core PRIVATE KF5::I18n)
 
 # The widgets: header bar, its buttons, the full screen chrome, the strip, the mode bar, full screen, the icons
-# and Panero's file chooser
+# and Panero's file chooser and Save popup
 add_library(ToolKit STATIC panerotoolheader.cpp panerotoolchrome.cpp panerostrip.cpp paneromodebar.cpp panerofullscreen.cpp panerotoolicons.cpp
-    panerofilechooser.cpp)
+    panerofilechooser.cpp panerosavepopup.cpp)
 set_target_properties(ToolKit PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ToolKit PUBLIC Qt5::Widgets ToolKitData PRIVATE KF5::ConfigCore KF5::I18n KF5::WidgetsAddons)
+target_link_libraries(ToolKit PUBLIC Qt5::Widgets ToolKitData PRIVATE KF5::ConfigCore KF5::I18n KF5::WidgetsAddons PaneroSlowPaths)
 
 panero_port_ready(ToolKitData)
 panero_port_ready(ToolKit)

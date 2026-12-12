@@ -6,9 +6,13 @@
 
 #include "paneropdfpagesmode.h"
 
+#include "paneropdfnewfiles.h"
+
 #include "../Dialogs/paneropopup.h"
+#include "../Dialogs/paneropopupparts.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromodebar.h"
+#include "../ToolKit/panerosavepopup.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolicons.h"
 #include "../Tools/panerotoolhost.h"
@@ -23,14 +27,22 @@
 #include <QDataStream>
 #include <QFileInfo>
 #include <QFutureWatcher>
+#include <QGuiApplication>
+#include <QKeyEvent>
 #include <QMainWindow>
 #include <QMimeData>
+#include <QMouseEvent>
 #include <QPainter>
+#include <QLabel>
 #include <QProcess>
+#include <QPushButton>
+#include <QSpinBox>
+#include <QVBoxLayout>
 #include <QStandardPaths>
 #include <QStyledItemDelegate>
 #include <QTemporaryFile>
 #include <QTimer>
+#include <QToolButton>
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <memory>
@@ -104,6 +116,60 @@ private:
 QString fileName(const QString &path)
 {
     return QFileInfo(path).fileName();
+}
+
+/// The grid of pages. Shift+click and Shift+arrows select the pages from the
+/// anchor (the page clicked or reached last without Shift) to the current one in
+/// reading order, as a file manager does; a wrapping QListView would select the
+/// rectangle between them on the screen.
+class PagesGrid : public QListView
+{
+public:
+    using QListView::QListView;
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        QListView::mousePressEvent(event);
+        if (!(event->modifiers() & Qt::ShiftModifier))
+            m_anchor = currentIndex().row();
+    }
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        QListView::keyPressEvent(event);
+        if (!(event->modifiers() & Qt::ShiftModifier))
+            m_anchor = currentIndex().row();
+    }
+    void setSelection(const QRect &rect, QItemSelectionModel::SelectionFlags command) override
+    {
+        const Qt::KeyboardModifiers keys = QGuiApplication::keyboardModifiers();
+        const int current = currentIndex().row();
+        if (!(keys & Qt::ShiftModifier) || m_anchor < 0 || m_anchor >= model()->rowCount() || current < 0 || state() == DragSelectingState) {
+            QListView::setSelection(rect, command);
+            return;
+        }
+        const QItemSelection run(model()->index(qMin(m_anchor, current), 0), model()->index(qMax(m_anchor, current), 0));
+        // Shift: this run only; Ctrl+Shift: the run added to what is selected
+        selectionModel()->select(run, (keys & Qt::ControlModifier) ? QItemSelectionModel::Select : QItemSelectionModel::ClearAndSelect);
+    }
+
+private:
+    int m_anchor = -1;
+};
+
+/// "1-3,5": positions in the grid (from 0) as the page numbers shown.
+QString numbers(const QList<int> &rows)
+{
+    QStringList parts;
+    int i = 0;
+    while (i < rows.size()) {
+        int j = i;
+        while (j + 1 < rows.size() && rows[j + 1] == rows[j] + 1)
+            ++j;
+        parts << (i == j ? QString::number(rows[i] + 1) : QStringLiteral("%1-%2").arg(rows[i] + 1).arg(rows[j] + 1));
+        i = j + 1;
+    }
+    return parts.join(QLatin1Char(','));
 }
 
 /// The Trash's newest item that came from @p path (its original place and
@@ -340,7 +406,7 @@ PaneroPdfPagesMode::PaneroPdfPagesMode(QMainWindow *window, PaneroToolHost *host
     , m_window(window)
     , m_host(host)
 {
-    m_grid = new QListView;
+    m_grid = new PagesGrid;
     m_grid->setObjectName(QStringLiteral("pdfPagesGrid"));
     m_model = new PaneroPdfPagesModel(&m_edit, 190, this);
     m_grid->setModel(m_model);
@@ -409,7 +475,11 @@ void PaneroPdfPagesMode::buildBar(QMainWindow *window)
     m_delete->setToolTip(i18n("Take the selected pages out (Delete); nothing is written before Save"));
     m_insert = make("document-import", i18n("Insert…"), QKeySequence(Qt::CTRL | Qt::Key_I));
     m_insert->setToolTip(i18n("Put the pages of other PDFs after the selected pages (Ctrl+I); you can also drop PDFs on the pages"));
-    for (QAction *action : {m_rotateLeft, m_rotateRight, m_delete, m_insert})
+    m_extract = make("document-export", i18n("Extract…"), QKeySequence(Qt::CTRL | Qt::Key_E));
+    m_extract->setToolTip(i18n("Save the selected pages as a new PDF (Ctrl+E); this file stays as it is"));
+    m_split = make("panero-split", i18n("Split…"), QKeySequence());
+    m_split->setToolTip(i18n("Save the pages as several PDFs: a new one begins at each selected page, or every few pages"));
+    for (QAction *action : {m_rotateLeft, m_rotateRight, m_delete, m_insert, m_extract, m_split})
         m_bar->addButton(action, Qt::ToolButtonTextBesideIcon);
     m_bar->addStretch();
     m_cancel = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
@@ -459,6 +529,8 @@ void PaneroPdfPagesMode::buildBar(QMainWindow *window)
     });
     connect(m_delete, &QAction::triggered, this, &PaneroPdfPagesMode::removeSelected);
     connect(m_insert, &QAction::triggered, this, &PaneroPdfPagesMode::chooseInsert);
+    connect(m_extract, &QAction::triggered, this, &PaneroPdfPagesMode::extractSelected);
+    connect(m_split, &QAction::triggered, this, &PaneroPdfPagesMode::splitPages);
     connect(m_cancel, &QAction::triggered, this, [this]() {
         if (confirmLeave())
             Q_EMIT leaveRequested();
@@ -498,6 +570,16 @@ void PaneroPdfPagesMode::begin(const QString &path, const std::shared_ptr<Panero
                       .arg(first.width() + 2 * m_grid->spacing())
                       .arg(first.height() + 2 * m_grid->spacing())
                       .arg(qMax(1, m_grid->viewport()->width() / (first.width() + 2 * m_grid->spacing()))));
+            QStringList buttons;
+            for (QToolButton *button : m_bar->findChildren<QToolButton *>()) {
+                const QAction *action = button->defaultAction();
+                if (action != m_insert && action != m_extract && action != m_split)
+                    continue;
+                const QPoint centre = button->mapToGlobal(button->rect().center());
+                const QString name = action == m_insert ? QStringLiteral("insert") : action == m_extract ? QStringLiteral("extract") : QStringLiteral("split");
+                buttons << QStringLiteral("%1=%2,%3").arg(name).arg(centre.x()).arg(centre.y());
+            }
+            trace(QStringLiteral("bar %1").arg(buttons.join(QLatin1Char(' '))));
         });
     }
 }
@@ -564,6 +646,8 @@ void PaneroPdfPagesMode::refresh(const QList<int> &select)
     m_rotateRight->setEnabled(idle && !rows.isEmpty());
     m_delete->setEnabled(idle && !rows.isEmpty() && rows.size() < m_edit.count());
     m_insert->setEnabled(idle);
+    m_extract->setEnabled(idle && !rows.isEmpty());
+    m_split->setEnabled(idle && m_edit.count() > 1);
     m_cancel->setEnabled(!m_busy);
     m_save->setEnabled(idle && m_edit.isChanged());
     m_grid->setEnabled(!m_busy);
@@ -572,6 +656,9 @@ void PaneroPdfPagesMode::refresh(const QList<int> &select)
         facts += QStringLiteral(" · ") + i18np("1 selected", "%1 selected", rows.size());
     facts += QStringLiteral(" · ") + (m_busy ? i18n("saving…") : i18n("drag to move them"));
     Q_EMIT factsChanged(facts);
+    if (onlyState && tracing() && rows != m_tracedSelection)
+        trace(QStringLiteral("selected %1").arg(numbers(rows)));
+    m_tracedSelection = rows;
     if (!onlyState)
         trace(QStringLiteral("state %1 selected=%2 changed=%3 undo=%4 redo=%5")
                   .arg(m_edit.qpdfArguments(QStringLiteral("out")).mid(1).join(QLatin1Char(' ')))
@@ -699,6 +786,169 @@ void PaneroPdfPagesMode::chooseInsert()
             return;
         self->m_grid->setFocus();
         self->insertFiles(paths, before);
+    });
+}
+
+void PaneroPdfPagesMode::extractSelected()
+{
+    const QList<int> rows = selectedRows();
+    if (!m_active || m_busy || rows.isEmpty())
+        return;
+    const QString base = QFileInfo(m_path).completeBaseName();
+    const QString name = rows.size() == 1 ? i18nc("@item file name: the PDF's name, the page", "%1 page %2", base, numbers(rows))
+                                          : i18nc("@item file name: the PDF's name, the pages", "%1 pages %2", base, numbers(rows));
+    writeNew({rows}, i18np("Extract 1 Page", "Extract %1 Pages", rows.size()), i18n("Extract"), name, i18np("1 page", "%1 pages", rows.size()));
+}
+
+void PaneroPdfPagesMode::splitPages()
+{
+    if (!m_active || m_busy || m_edit.count() < 2 || !m_window)
+        return;
+    // Where the parts begin: before each selected page (not the first), or every N pages.
+    QList<int> starts = selectedRows();
+    starts.removeAll(0);
+    PaneroPopup popup(m_window, PaneroPopup::Question, i18n("Split “%1”", fileName(m_path)),
+                      i18n("The pages, as they are shown here, go into several new PDFs; this file stays as it is."));
+    popup.setObjectName(QStringLiteral("pdfSplitPopup"));
+    popup.setBadgeIcon(PaneroToolIcons::icon(QStringLiteral("panero-split")));
+    auto *content = new QWidget(&popup);
+    auto *column = new QVBoxLayout(content);
+    column->setContentsMargins(0, 0, 0, 0);
+    auto *how = new PaneroSegments({i18n("At the Selected Pages"), i18n("Every Few Pages")}, starts.isEmpty() ? 1 : 0, content);
+    how->setObjectName(QStringLiteral("pdfSplitHow"));
+    column->addWidget(how);
+    auto *every = new QSpinBox(content);
+    every->setObjectName(QStringLiteral("pdfSplitEvery"));
+    every->setRange(1, qMax(1, m_edit.count() - 1));
+    every->setValue(1);
+    every->setSuffix(i18nc("@label after the number in “Every [1] pages”", " pages"));
+    every->setPrefix(i18nc("@label before the number in “Every [1] pages”", "Every "));
+    PaneroPopupParts::styleField(every);
+    column->addWidget(every, 0, Qt::AlignLeft);
+    QLabel *result = PaneroPopupParts::note(QString(), content);
+    result->setObjectName(QStringLiteral("pdfSplitResult"));
+    column->addWidget(result);
+    popup.addContent(content);
+    popup.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel);
+    QPushButton *next = popup.addButton(i18n("Split…"), QIcon(), 1, PaneroPopup::Primary);
+
+    const int count = m_edit.count();
+    const auto parts = [this, how, every, starts, count]() {
+        QList<int> cuts;
+        if (how->current() == 0) {
+            cuts = starts;
+        } else {
+            for (int at = every->value(); at < count; at += every->value())
+                cuts << at;
+        }
+        return m_edit.splitAt(cuts);
+    };
+    const auto update = [this, how, every, result, next, parts, starts, &popup]() {
+        every->setVisible(how->current() == 1);
+        const QList<QList<int>> chosen = parts();
+        QStringList ranges;
+        for (const QList<int> &part : chosen)
+            ranges << numbers(part);
+        QString list = ranges.join(QStringLiteral("; "));
+        if (ranges.size() > 6)
+            list = QStringLiteral("%1; %2; … %3").arg(ranges.at(0), ranges.at(1), ranges.last());
+        if (how->current() == 0 && starts.isEmpty())
+            result->setText(i18n("Select the pages where a new PDF begins, or choose Every Few Pages."));
+        else
+            result->setText(i18np("1 PDF: %2", "%1 PDFs: pages %2", chosen.size(), list));
+        next->setEnabled(chosen.size() > 1);
+        popup.updateSize();
+        trace(QStringLiteral("split parts %1 %2").arg(chosen.size()).arg(ranges.join(QLatin1Char(';'))));
+    };
+    connect(how, &PaneroSegments::currentChanged, &popup, update);
+    connect(every, QOverload<int>::of(&QSpinBox::valueChanged), &popup, update);
+    update();
+    if (tracing()) {
+        // where the controls are, for the window tests: at first and after each change
+        QPointer<PaneroPopup> shown(&popup);
+        const auto geometry = [this, shown, how, every, next]() {
+            if (!shown || !shown->isVisible())
+                return;
+            const auto centre = [](const QWidget *widget) {
+                const QPoint point = widget->mapToGlobal(widget->rect().center());
+                return QStringLiteral("%1,%2").arg(point.x()).arg(point.y());
+            };
+            const QPoint left = how->mapToGlobal(QPoint(how->width() / 4, how->height() / 2));
+            const QPoint right = how->mapToGlobal(QPoint(how->width() * 3 / 4, how->height() / 2));
+            trace(QStringLiteral("split geometry selected=%1,%2 every=%3,%4 number=%5 next=%6")
+                      .arg(left.x())
+                      .arg(left.y())
+                      .arg(right.x())
+                      .arg(right.y())
+                      .arg(every->isVisible() ? centre(every) : QStringLiteral("-"), centre(next)));
+        };
+        QTimer::singleShot(400, &popup, geometry);
+        connect(how, &PaneroSegments::currentChanged, &popup, [&popup, geometry]() {
+            QTimer::singleShot(150, &popup, geometry);
+        });
+    }
+    if (popup.run() != 1)
+        return;
+    const QList<QList<int>> chosen = parts();
+    if (chosen.size() < 2)
+        return;
+    writeNew(chosen, i18np("Split into 1 PDF", "Split into %1 PDFs", chosen.size()), i18n("Split"), QFileInfo(m_path).completeBaseName(),
+             i18np("1 PDF", "%1 PDFs", chosen.size()));
+}
+
+void PaneroPdfPagesMode::writeNew(const QList<QList<int>> &parts, const QString &title, const QString &action, const QString &name, const QString &what)
+{
+    if (!m_active || m_busy || !m_window || parts.isEmpty())
+        return;
+    if (PaneroSafeWriter::changed(m_original)) {
+        fail(i18n("“%1” was changed by another program", fileName(m_path)), i18n("Nothing was written. Leave Pages and open the file again to see the changes."));
+        return;
+    }
+    PaneroSavePopup::Request request;
+    request.title = title;
+    request.action = action;
+    request.name = name;
+    request.suffix = QStringLiteral("pdf");
+    request.count = parts.size();
+    request.what = what;
+    request.fileFolder = QFileInfo(m_path).absolutePath();
+    request.settingsGroup = QStringLiteral("PDF");
+    QPointer<PaneroPdfPagesMode> self(this);
+    const QString source = m_path;
+    PaneroSavePopup::ask(m_window, request, [self, parts, source](const PaneroSavePopup::Result &result) {
+        if (!self || !self->m_active || self->m_busy || result.files.size() != parts.size() || self->m_path != source)
+            return;
+        QList<PaneroPdfNewFiles::Output> outputs;
+        for (int i = 0; i < parts.size(); ++i) {
+            PaneroPdfNewFiles::Output output;
+            output.arguments = self->m_edit.qpdfArguments(QStringLiteral("out"), parts.at(i));
+            output.pages = parts.at(i).size();
+            output.target = result.files.at(i);
+            outputs << output;
+        }
+        const QString running = parts.size() == 1 ? i18np("Extracting 1 page of %2", "Extracting %1 pages of %2", parts.first().size(), fileName(source))
+                                                  : i18np("Splitting %2 into 1 PDF", "Splitting %2 into %1 PDFs", parts.size(), fileName(source));
+        auto *job = new PaneroPdfNewFiles(outputs, result.keepExisting, self->m_host, running, self);
+        self->setBusy(true);
+        self->trace(QStringLiteral("new files %1").arg(result.files.join(QLatin1Char('|'))));
+        connect(job, &PaneroPdfNewFiles::finished, self, [self, parts](const QStringList &written, const QString &error) {
+            if (!self)
+                return;
+            self->setBusy(false);
+            if (!error.isEmpty()) {
+                PaneroPopup popup(self->m_window, PaneroPopup::Error, i18n("The new PDF was not written"), error);
+                popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+                popup.run();
+                return;
+            }
+            const QString message = written.size() == 1
+                ? i18np("Saved 1 page as “%2”.", "Saved %1 pages as “%2”.", parts.first().size(), fileName(written.first()))
+                : i18n("Saved %1 PDFs in “%2”: %3 … %4.", written.size(), QFileInfo(QFileInfo(written.first()).absolutePath()).fileName(),
+                       fileName(written.first()), fileName(written.last()));
+            self->trace(QStringLiteral("created %1").arg(written.join(QLatin1Char('|'))));
+            Q_EMIT self->created(written, message);
+        });
+        job->start();
     });
 }
 

@@ -273,7 +273,11 @@ also in the applications menu.
 **F3** on a PDF opens it in Panero PDF; so do **Open in PDF** in its
 right-click menu and in Quick View (at the page Quick View shows). From
 a terminal, `panero --tool pdf FILE…`; it is also in the applications
-menu. A file opens where you left it.
+menu. A file opens where you left it. With two or more PDFs marked,
+**Combine into One PDF…** in the right-click menu puts all their pages,
+in the panel's order, in a new PDF; it asks for the name and the folder
+like Extract… below. PDFs that need a password are named, and nothing
+is written.
 
 - **Open…** (**Ctrl+O**, also on the start page when Panero PDF is
   started without a file) shows Panero's own file chooser in the
@@ -315,6 +319,14 @@ menu. A file opens where you left it.
   **Insert…** (**Ctrl+I**) puts the pages of other PDFs, chosen in the
   file chooser, after the selected pages; dropping PDF files from
   Panero's panels on the grid does the same where they are dropped.
+  **Extract…** (**Ctrl+E**) saves the selected pages, as they are shown,
+  as a new PDF; **Split…** saves all pages as several PDFs, a new one
+  beginning at each selected page or every few pages. Both ask for the
+  name and the folder (**Other Folder…** opens the file chooser); several
+  files get numbers after the name. A file of the same name is replaced
+  only after asking, and goes to the Trash. The open PDF stays as it is;
+  **Ctrl+Z** after leaving Pages moves the new files to the Trash.
+  **Shift**+click selects the pages from the one clicked before.
   **Undo**/**Redo** (**Ctrl+Z**, **Ctrl+Shift+Z**) step through the
   changes. Nothing is written until **Save** (**Ctrl+S**): the original
   goes to the Trash, and **Ctrl+Z** afterwards (Panero's Undo) brings it

@@ -384,14 +384,25 @@ For development, qpdf 11.9 is unpacked without sudo into
         used last; used by Open… (start page, header, Ctrl+O) and by
         Insert… (Ctrl+I, after the selected pages); the start page's
         Clear the List;
-  - [ ] Extract… and Split… (they need the kit's Save popup, next),
-        photos inserted as pages (with DOC-4), Combine (FM-1).
+  - [x] the kit's Save popup (`PaneroSavePopup`, on `PaneroFieldPopup`:
+        name, Save in, Other Folder… through the file chooser, numbers
+        for several files, the replace question); Extract… (Ctrl+E) and
+        Split… (at the selected pages, or every N pages) write new PDFs
+        through `PaneroPdfNewFiles` (qpdf, checked, a replaced file to the
+        Trash, Activity "Created", Panero's Undo moves them to the Trash);
+        Shift selects runs of pages in reading order;
+  - [x] Combine into One PDF… (FM-1, DOC-3): the file menu's PDF
+        section for two or more marked PDFs; `PaneroPdfCombine` checks
+        them on a worker (a PDF with a password or a damaged one is named
+        in a Warning popup, nothing written), then the Save popup in
+        Panero's window and `PaneroPdfNewFiles`;
+  - [ ] photos inserted as pages (with DOC-4).
 - [ ] Create PDF from photos (DOC-4), reusing Print Photos' PDF writer.
 - [~] Quick View on the plugin's engine; [x] "Open in PDF" at the same
       page (file menu section "PDF" and Quick View's footer); [x] F3
       opens PDF (F1); [ ] the default-program switch for PDFs (F2).
 
-Window test `dev/scripts/gui-pdf-test.sh` (87 checks; test PDFs from
+Window test `dev/scripts/gui-pdf-test.sh` (108 checks; test PDFs from
 `dev/scripts/make-test-pdfs.py`, no library; link openers and lp are
 stubs, so no browser starts and nothing is printed; test printers come
 from `PANERO_PRINT_TEST_PRINTERS`).
@@ -406,7 +417,21 @@ start page's accent button; the file chooser remembers only folders
 from which something was chosen (not where it was cancelled), keeps the
 last 5 per tool, and Clear the List also forgets them and the
 remembered pages; Insert… puts the pages after the last selected page
-(at the end when none is selected); Rotate View is Ctrl+L/Ctrl+R as Photos' rotate keys. Print:
+(at the end when none is selected); the kit's Save popup uses Panero's
+file chooser for Other Folder… (Photos' Print keeps the system's folder
+chooser, D-054, until the owner says otherwise: open question); Extract
+and Split start in the PDF's folder, name the files "report pages
+3-5.pdf" and "report 1.pdf" …; Split asks first how (at the selected
+pages, or every N pages) and then for the name; a replaced file goes to
+the Trash (Photos' Save replaces without it); Undo of Extract/Split
+moves the new files to the Trash (a file they replaced stays there);
+in Pages, Ctrl+Z is the mode's own Undo, so Panero's Undo of new files
+works after leaving Pages; Shift+click and Shift+arrows in the grid
+select a run of pages in reading order (Qt's wrapping list selected a
+rectangle); Combine takes the PDFs in the panel's order (the marked
+ones), names the file after the first ("report combined.pdf") and
+saves in its folder by default; it refuses PDFs that need a password
+rather than asking for each (a later step could ask); Rotate View is Ctrl+L/Ctrl+R as Photos' rotate keys. Print:
 the panel notice and the section titles moved from Photos into the kit
 (`PaneroPanelNotice`, `paneroSectionTitle`, `paneroStyleField`); Print
 mode stays open after sending, with "Sent N pages to X." as in Photos;

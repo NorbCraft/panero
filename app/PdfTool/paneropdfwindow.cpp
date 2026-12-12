@@ -55,6 +55,7 @@ namespace
 {
 constexpr int RecentLimit = 50;
 PaneroToolHost *s_host = nullptr;
+std::function<void(const QString &)> s_opener;
 
 bool tracing()
 {
@@ -1012,6 +1013,11 @@ void PaneroPdfWindow::setHost(PaneroToolHost *host)
     s_host = host;
 }
 
+void PaneroPdfWindow::setOpener(const std::function<void(const QString &)> &opener)
+{
+    s_opener = opener;
+}
+
 void PaneroPdfWindow::beginPages()
 {
     if (!m_document || !m_password.isEmpty() || (m_pagesMode && m_pagesMode->isActive()))
@@ -1024,6 +1030,14 @@ void PaneroPdfWindow::beginPages()
         connect(m_pagesMode, &PaneroPdfPagesMode::leaveRequested, this, &PaneroPdfWindow::endPages);
         connect(m_pagesMode, &PaneroPdfPagesMode::factsChanged, this, [this](const QString &facts) {
             m_status->factsLabel()->setText(facts);
+        });
+        connect(m_pagesMode, &PaneroPdfPagesMode::created, this, [this](const QStringList &files, const QString &message) {
+            // Extract and Split: new files; this one stays open in Pages
+            const QString file = files.value(0);
+            m_notice->showMessage(message, files.size() == 1 && s_opener ? i18n("Open") : QString(), [file]() {
+                if (s_opener)
+                    s_opener(file);
+            });
         });
         connect(m_pagesMode, &PaneroPdfPagesMode::saved, this, [this](const QString &path, int page, const QString &message) {
             endPages();

@@ -7,6 +7,7 @@
 // Panero PDF as a tool plugin (D-055, Phase 26): loaded the first time Panero
 // opens a PDF in it (F3, "Open in PDF", `panero --tool pdf`).
 
+#include "paneropdfcombine.h"
 #include "paneropdfwindow.h"
 
 #include "../Tools/panerotoolidentity.h"
@@ -15,6 +16,7 @@
 #include <QFileInfo>
 #include <QObject>
 #include <QPointer>
+#include <QUrl>
 
 class PaneroPdfTool : public QObject, public PaneroToolPlugin
 {
@@ -29,6 +31,14 @@ public:
         bool ok = false;
         const int page = position.toInt(&ok) - 1;
         const bool print = position == QLatin1String("print");
+        if (position == QLatin1String("combine")) {
+            // Combine into One PDF… (FM-1): no window of its own; the Save popup in Panero's
+            QStringList files;
+            for (const QString &path : paths)
+                files << QFileInfo(QUrl(path).isLocalFile() ? QUrl(path).toLocalFile() : path).absoluteFilePath();
+            PaneroPdfCombine::combine(files, m_host);
+            return files.size() > 1;
+        }
         if (paths.isEmpty()) {
             show(new PaneroPdfWindow);
             return true;
@@ -59,7 +69,12 @@ public:
 
     void setHost(PaneroToolHost *host) override
     {
+        m_host = host;
         PaneroPdfWindow::setHost(host);
+        // a window's "Open" after Extract: the new file in a window of its own
+        PaneroPdfWindow::setOpener([this](const QString &path) {
+            open({path}, QString());
+        });
     }
 
     int windowCount() const override
@@ -67,6 +82,8 @@ public:
         int count = 0;
         for (const QPointer<PaneroPdfWindow> &window : m_windows)
             count += window ? 1 : 0;
+        // a combine (no window of its own) keeps a Panero started for the tool alive
+        count += PaneroPdfCombine::running();
         return count;
     }
 
@@ -90,6 +107,7 @@ private:
     }
 
     QList<QPointer<PaneroPdfWindow>> m_windows;
+    PaneroToolHost *m_host = nullptr;
 };
 
 #include "paneropdftool.moc"

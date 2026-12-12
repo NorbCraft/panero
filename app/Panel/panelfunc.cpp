@@ -1201,6 +1201,20 @@ void ListPanelFunc::execute(const QString& name)
 
 void ListPanelFunc::typeAction(const QString &id, const QStringList &names, const QString &position)
 {
+    if (id == QLatin1String("combine-pdf")) {
+        // Combine into One PDF… (FM-1, DOC-3): the PDFs in the panel's order; the tool asks where
+        QStringList urls;
+        for (const QString &name : names) {
+            const QUrl url = files()->getUrl(name);
+            if (url.isLocalFile() && PaneroTypeActions::typeOfName(name, false) == PaneroTypeActions::Type::Pdf)
+                urls << url.toString();
+        }
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(urls.size()));
+        if (urls.size() > 1 && !PaneroTools::self()->open(QStringLiteral("pdf"), urls, QStringLiteral("combine"), QString()))
+            PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
+        return;
+    }
     if (id == QLatin1String("open-pdf") || id == QLatin1String("print-pdf")) {
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
             qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));

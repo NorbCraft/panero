@@ -15,6 +15,7 @@
 #include <QPointer>
 #include <QTimer>
 
+#include <functional>
 #include <memory>
 
 class PaneroNotice;
@@ -65,6 +66,9 @@ public:
 
     /// Panero's Undo and Activity, from the plugin's host (paneropdftool.cpp).
     static void setHost(PaneroToolHost *host);
+    /// How a window opens another PDF in a window of its own (set by the plugin,
+    /// which keeps the windows).
+    static void setOpener(const std::function<void(const QString &)> &opener);
 
     /// The recent files of Panero PDF, most recent first.
     static QStringList recentFiles();

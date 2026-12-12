@@ -1853,3 +1853,54 @@ Branch `feature/p26-pdf` from `feature/p25b-toolkit`.
   check now counts only "open 1 file" lines (the tool started without
   a file writes "open 0 file(s)").
 
+## 2026-12-12 — Work in advance: Phase 26, the Save popup, Extract… and Split…
+
+- **`PaneroSavePopup`** (`app/ToolKit/panerosavepopup.{h,cpp}`): the
+  kit's Save popup, built on `PaneroFieldPopup` (name with its problem
+  line and a hint "3 pages → name.pdf"), Save in (the file's folder,
+  Documents, Desktop, the folder used last, Home, Other Folder…). Other
+  Folder… ends the popup, opens Panero's file chooser (Folder) in the
+  window and asks again with the typed name. Existing files: a Warning
+  "Replace …?" (Cancel is the default) and back to the popup when not.
+  Slow drives (`PaneroSlowPaths`, now position-independent so the kit
+  can link it into plugins; `isSlowPath` keeps no state) are not looked
+  at: files there stay and the new ones get a free name.
+- **`PaneroPdfNewFiles`** (PdfTool): qpdf writes each new PDF under a
+  hidden name next to its target, all on a worker (QProcess with
+  waitForFinished, Stop through Activity), Poppler counts the pages,
+  then a file of the same name goes to the Trash (KIO) and the new one
+  is renamed into place. Activity "Created"; Panero's Undo step moves
+  the new files to the Trash.
+- **Pages:** Extract… (Ctrl+E) and Split… (a question first: at the
+  selected pages, or every N pages, with the parts listed); the notice
+  "Saved 3 pages as “…”." with Open (a window of its own, through an
+  opener the plugin sets).
+- **Found and fixed:** Shift+click in the grid selected a rectangle on
+  the screen (QListView with wrapping), so "click 3, Shift+click 5"
+  took pages 1–5 after Home. The grid (`PagesGrid`) now selects the run
+  from the anchor in reading order (also Shift+arrows; Ctrl+Shift adds).
+  The popup's primary button must keep its object name (its accent
+  style is keyed to it).
+- **Tests:** `gui-pdf-test.sh` 104 checks (Extract, the replace
+  question and Esc back, Replace with the old file in the Trash, Split
+  at the selected pages and every 6 pages, the 3 files' page counts,
+  Panero's Undo moving them to the Trash).
+- **Combine into One PDF…** (FM-1, DOC-3): in the file menu's PDF
+  section for two or more marked PDFs. The file manager hands the local
+  PDFs, in the panel's order, to the tool with position "combine";
+  `PaneroPdfCombine` (PdfTool) opens each on a worker, names PDFs with a
+  password or damaged ones in a Warning popup ("These PDFs cannot be
+  combined", nothing written), else asks with the Save popup in
+  Panero's window ("Combine 2 PDFs", name "pages combined") and writes
+  through `PaneroPdfNewFiles` (qpdf `--pages a 1-z b 1-z --`). The tool
+  counts a running Combine as a window, so the plugin stays loaded.
+  Agent decision: no PDF window opens; the notice is the Activity and
+  the new file appears in the panel.
+- **Tests:** `gui-pdf-test.sh` 108 checks (Combine: the menu entry, the
+  Save popup, 40 pages written; a protected PDF named, nothing
+  written). The test counted the disabled "Marked: N items" heading as a
+  menu row at first and chose Copy to Other Panel; it now leaves it out
+  as the other suites do. Regression run before Combine: tools 20,
+  type actions 8, pdf 104, Quick View 43, print 85, popups 51, ctest
+  30, all passed.
+

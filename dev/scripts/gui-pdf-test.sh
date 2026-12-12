@@ -11,10 +11,13 @@
 # damaged file, and 300 pages. Pages mode: turn, take out, move (keys and
 # dragging), the mode's Undo and Redo, Save (qpdf, the original to the
 # Trash), Panero's Undo bringing it back, the question when leaving, Insert…
-# through Panero's file chooser (also Open… on the start page, Clear the List). Print mode (the PDF itself to the printer): the
+# through Panero's file chooser (also Open… on the start page, Clear the List),
+# Extract… and Split… through the kit's Save popup (and its replace question),
+# Panero's Undo moving the new files to the Trash. Print mode (the PDF itself to the printer): the
 # pages, a range, copies, both sides, actual size, the lp call, lp's error,
 # a protected file printed from an opened copy. From the file manager: F3, the
-# file menu's PDF section (Open in PDF, Print…) and Quick View's footer. The
+# file menu's PDF section (Open in PDF, Print…, Combine into One PDF… for two
+# marked PDFs, and a protected one refused) and Quick View's footer. The
 # test PDFs come from make-test-pdfs.py; the protected copy needs qpdf (the
 # system's, or build/sdk-qpdf). Nothing is printed: lp is a stub that writes
 # down its arguments, and the printers are test printers.
@@ -399,9 +402,79 @@ check "the Pages bar is back after the chooser" bash -c "grep 'ui: chooser resto
 sleep 0.5; shot "24-pages-inserted"
 k ctrl+z
 check "the mode's Undo takes the inserted pages out again" bash -c "grep 'ui: pdf pages state' '$RUNLOG' | tail -1 | grep -q 'changed=0'"
+# Extract…: pages 3-5 into a new PDF through the kit's Save popup; the file stays as it is
+popup_focus() { "$ROOT/dev/scripts/xfocus-top.sh" "${1:-}"; sleep 0.3; }
+k Home; cell 2 click 1; xdotool keydown shift; cell 4 click 1; xdotool keyup shift; sleep 0.3
+check "pages 3-5 are selected" bash -c "lastline() { grep \"ui: \$1\" '$RUNLOG' | tail -1; }; lastline 'pdf pages selected' | grep -q 'selected 3-5\$'"
+before=$(count "save popup open title=Extract 3 Pages")
+k ctrl+e
+check "Extract… (Ctrl+E) asks with the Save popup: the name and the PDF's folder" bash -c "for _ in \$(seq 1 20); do [ \$(grep -c 'ui: save popup open title=Extract 3 Pages name=insert pages 3-5 folder=$F\$' '$RUNLOG') -gt $before ] && exit 0; sleep 0.25; done; exit 1"
+sleep 0.4; shot "25-extract-save"
+popup_focus 'Extract 3 Pages'
+before=$(count "pdf pages created $F/insert pages 3-5.pdf")
+k Return
+check "Enter extracts: qpdf writes, Panero checks, the new file is in place" wait_more "ui: pdf pages created $F/insert pages 3-5.pdf" "$before"
+check "the new PDF has the 3 pages" test "$(npages "$F/insert pages 3-5.pdf")" = 3
+check "this PDF is as it was (20 pages)" test "$(npages "$F/insert.pdf")" = 20
+check "no staged file is left in the folder" bash -c "! ls -a '$F' | grep -q '^\.panero-pdf-'"
+sleep 0.5; shot "26-extracted"
+# the same again: the name is taken, Panero asks; Esc keeps the old file
+xdotool windowfocus "$win"; sleep 0.3
+before=$(count "save popup replace asked")
+k ctrl+e; sleep 0.6; popup_focus 'Extract 3 Pages'; k Return
+check "a file of the same name: Panero asks before replacing" wait_more "ui: save popup replace asked insert pages 3-5.pdf" "$before"
+sleep 0.3; shot "27-extract-replace"
+before=$(count "save popup open title=Extract 3 Pages")
+popup_focus; k Escape
+check "Esc on the question goes back to the Save popup" wait_more "ui: save popup open title=Extract 3 Pages" "$before"
+popup_focus 'Extract 3 Pages'; k Escape
+check "Esc there writes nothing" bash -c "sleep 0.4; grep 'ui: save popup' '$RUNLOG' | tail -1 | grep -q 'canceled' && [ \$(ls '$F' | grep -c '^insert pages 3-5') -eq 1 ]"
+# again, and Replace: the old file goes to the Trash, the new one takes its place
+xdotool windowfocus "$win"; sleep 0.3
+before=$(count "save popup replace asked")
+k ctrl+e; sleep 0.6; popup_focus 'Extract 3 Pages'; k Return
+wait_more "ui: save popup replace asked" "$before"
+before=$(count "pdf new files replacing $F/insert pages 3-5.pdf")
+popup_focus; k Tab; k space
+check "Replace: the old file goes to the Trash first" wait_more "ui: pdf new files replacing $F/insert pages 3-5.pdf" "$before"
+check "the new file is in its place (3 pages)" bash -c "sleep 0.5; [ \"\$('$(command -v qpdf || echo "$ROOT/build/sdk-qpdf/usr/bin/qpdf")' --show-npages '$F/insert pages 3-5.pdf')\" = 3 ] && ls '$DEVHOME/data/Trash/files/' | grep -q '^insert pages 3-5'"
+# Split…: before the selected pages 6 and 11
+xdotool windowfocus "$win"; sleep 0.3
+k Home; cell 5 click 1; xdotool keydown ctrl; cell 10 click 1; xdotool keyup ctrl; sleep 0.3
+bar=$(lastline "pdf pages bar")
+before=$(count "pdf pages split parts")
+xdotool mousemove $(echo "$bar" | grep -o 'split=[^ ]*' | cut -d= -f2 | tr , ' ') click 1; sleep 0.6
+check "Split… shows the parts: before each selected page" bash -c "for _ in \$(seq 1 20); do grep 'ui: pdf pages split parts' '$RUNLOG' | tail -1 | grep -q 'parts 3 1-5;6-10;11-20' && exit 0; sleep 0.25; done; exit 1"
+sleep 0.3; shot "28-split"
+sg() { lastline "pdf pages split geometry" | grep -o " $1=[^ ]*" | cut -d= -f2 | tr , ' '; }
+wait_more "ui: pdf pages split geometry" 0
+before=$(count "pdf pages split geometry")
+xdotool mousemove $(sg every) click 1
+wait_more "ui: pdf pages split geometry" "$before"
+xdotool mousemove $(sg number) click 1; sleep 0.2
+k ctrl+a; xdotool type --delay 30 "6"; sleep 0.5
+check "or every few pages (6: 4 parts)" bash -c "grep 'ui: pdf pages split parts' '$RUNLOG' | tail -1 | grep -q 'parts 4 1-6;7-12;13-18;19-20'"
+before=$(count "pdf pages split geometry")
+xdotool mousemove $(sg selected) click 1
+wait_more "ui: pdf pages split geometry" "$before"
+before=$(count "save popup open title=Split into 3 PDFs")
+xdotool mousemove $(sg next) click 1; sleep 0.4
+check "Split… goes on to the Save popup for 3 PDFs" wait_more "ui: save popup open title=Split into 3 PDFs name=insert" "$before"
+popup_focus 'Split into 3 PDFs'
+before=$(count "pdf pages created $F/insert 1.pdf")
+k Return
+check "the 3 PDFs are written with numbers after the name" wait_more "ui: pdf pages created $F/insert 1.pdf|$F/insert 2.pdf|$F/insert 3.pdf" "$before"
+check "they have 5, 5 and 10 pages" test "$(npages "$F/insert 1.pdf") $(npages "$F/insert 2.pdf") $(npages "$F/insert 3.pdf")" = "5 5 10"
+sleep 0.5; shot "29-split-done"
+# leaving Pages, Panero's Undo moves the new files to the Trash
+xdotool windowfocus "$win"; sleep 0.3
 before=$(count "pdf pages off")
 k Escape
-check "Esc leaves Pages at once (nothing changed)" wait_more "ui: pdf pages off" "$before"
+wait_more "ui: pdf pages off" "$before"
+before=$(count "pdf new files undo trashed")
+k ctrl+z
+check "Panero's Undo (Ctrl+Z) moves the 3 new PDFs to the Trash" bash -c "for _ in \$(seq 1 40); do [ \$(grep -c 'ui: pdf new files undo trashed 3' '$RUNLOG') -gt $before ] && [ ! -e '$F/insert 1.pdf' ] && exit 0; sleep 0.25; done; exit 1"
+check "they are in the Trash" bash -c "ls '$DEVHOME/data/Trash/files/' | grep -q '^insert 1'"
 k Escape
 ended || stop
 # the folder used last, and the start page's Clear the List
@@ -492,6 +565,38 @@ k ctrl+q
 check "Quick View's footer has Open in PDF" bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'actions open-pdf,print-pdf' && exit 0; sleep 0.25; done; exit 1"
 sleep 1; shot "12-quickview"
 k ctrl+q
+# Combine into One PDF…: pages.pdf and text.pdf marked (Insert marks and moves down)
+xdotool windowfocus "$main"; sleep 0.3
+k End; k Insert; k Up; k Up; k Insert
+before=$(count "menu file")
+k shift+F10
+for _ in $(seq 1 40); do [ "$(count "menu file")" -gt "$before" ] && break; sleep 0.25; done
+menu=$(lastline "menu file" | sed 's/.*ui: menu file: //')
+check "two marked PDFs: the file menu has Combine into One PDF…" bash -c "echo '$menu' | tr '|' '\n' | grep -qx 'Combine into One PDF…'"
+shot "30-combine-menu"
+# the arrow keys skip the separators and the disabled "Marked: N items" heading
+downs=$(echo "$menu" | tr '|' '\n' | grep -v -e '^---$' -e '^Marked:' | grep -n -x 'Combine into One PDF…' | cut -d: -f1)
+before=$(count "save popup open title=Combine 2 PDFs")
+for _ in $(seq 1 "${downs:-1}"); do xdotool key --clearmodifiers Down; done; k Return
+check "it asks with the Save popup in Panero's window (pages, then text)" bash -c "for _ in \$(seq 1 40); do [ \$(grep -c 'ui: save popup open title=Combine 2 PDFs name=pages combined folder=$F\$' '$RUNLOG') -gt $before ] && exit 0; sleep 0.25; done; exit 1"
+sleep 0.3; shot "31-combine-save"
+popup_focus 'Combine 2 PDFs'
+before=$(count "pdf combine written $F/pages combined.pdf")
+k Return
+check "Combine writes one PDF with the pages of both (40)" bash -c "for _ in \$(seq 1 40); do [ \$(grep -c 'ui: pdf combine written $F/pages combined.pdf' '$RUNLOG') -gt $before ] && [ \"\$('$(command -v qpdf || echo "$ROOT/build/sdk-qpdf/usr/bin/qpdf")' --show-npages '$F/pages combined.pdf' 2>/dev/null)\" = 40 ] && exit 0; sleep 0.25; done; exit 1"
+# a protected PDF among them: named, nothing written
+xdotool windowfocus "$main"; sleep 0.3
+k Insert   # protected.pdf, where the cursor is, joins the two marked ones
+before=$(count "menu file")
+k shift+F10
+for _ in $(seq 1 40); do [ "$(count "menu file")" -gt "$before" ] && break; sleep 0.25; done
+menu=$(lastline "menu file" | sed 's/.*ui: menu file: //')
+downs=$(echo "$menu" | tr '|' '\n' | grep -v -e '^---$' -e '^Marked:' | grep -n -x 'Combine into One PDF…' | cut -d: -f1)
+before=$(count "pdf combine refused")
+for _ in $(seq 1 "${downs:-1}"); do xdotool key --clearmodifiers Down; done; k Return
+check "a protected PDF among them is named and nothing is written" bash -c "for _ in \$(seq 1 40); do grep 'ui: pdf combine refused' '$RUNLOG' | tail -1 | grep -q 'protected.pdf: protected with a password' && exit 0; sleep 0.25; done; exit 1"
+sleep 0.3; shot "32-combine-refused"
+popup_focus; k Escape
 stop
 
 echo "pdf: $PASS passed, $FAIL failed (screenshots: $SHOTS)"

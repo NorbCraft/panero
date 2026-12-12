@@ -109,6 +109,8 @@ Q_SIGNALS:
     /// The new file is in place: the window opens it again at @p page.
     void saved(const QString &path, int page, const QString &message);
     void factsChanged(const QString &facts);
+    /// New PDFs were written (Extract, Split); @p message says so.
+    void created(const QStringList &files, const QString &message);
 
 private:
     void buildBar(QMainWindow *window);
@@ -121,6 +123,12 @@ private:
     void insertFiles(const QStringList &paths, int before);
     /// Insert…: PDFs chosen in Panero's file chooser go after the selected pages.
     void chooseInsert();
+    /// Extract…: the selected pages, as they are shown, into a new PDF (Save popup).
+    void extractSelected();
+    /// Split…: parts before each selected page, or every N pages, as new PDFs.
+    void splitPages();
+    /// Writes new PDFs from the pages as they are shown (Extract, Split).
+    void writeNew(const QList<QList<int>> &parts, const QString &title, const QString &action, const QString &name, const QString &what);
     void written(int exitCode, const QString &errors);
     void verified(bool ok, const QString &detail);
     void trashed(const QUrl &copy);
@@ -142,9 +150,12 @@ private:
     QAction *m_rotateRight = nullptr;
     QAction *m_delete = nullptr;
     QAction *m_insert = nullptr;
+    QAction *m_extract = nullptr;
+    QAction *m_split = nullptr;
     QAction *m_cancel = nullptr;
     QAction *m_save = nullptr;
     QList<QAction *> m_keys; ///< the mode's own keys, on only while it is open
+    QList<int> m_tracedSelection; ///< the window tests' last "selected" line
 
     QString m_path;
     int m_currentPage = 0;

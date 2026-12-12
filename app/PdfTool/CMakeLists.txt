@@ -14,6 +14,8 @@ add_library(panero_pdf MODULE
     paneropdfpages.cpp
     paneropdfprintmode.cpp
     paneropdfpagesmode.cpp
+    paneropdfnewfiles.cpp
+    paneropdfcombine.cpp
 )
 target_link_libraries(panero_pdf
     PdfToolData

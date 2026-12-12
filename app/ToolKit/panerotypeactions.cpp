@@ -61,10 +61,13 @@ QList<PaneroTypeActions::Action> PaneroTypeActions::actions(Type type, int count
              << Action{QStringLiteral("photo-sheet"), i18n("Photo Sheet…"), QStringLiteral("view-grid")};
         break;
     case Type::Pdf:
-        // Later (phase 26): Combine into One PDF…, Extract Pages…; Send by E-mail… (phase 30).
-        if (tools.contains(QLatin1String("pdf")))
+        // Later: Extract Pages… (in Pages for now); Send by E-mail… (phase 30).
+        if (tools.contains(QLatin1String("pdf"))) {
             list << Action{QStringLiteral("open-pdf"), i18n("Open in PDF"), QStringLiteral("io.github.norbcraft.panero.pdf")}
                  << Action{QStringLiteral("print-pdf"), i18n("Print…"), QStringLiteral("document-print")};
+            if (count >= 2)
+                list << Action{QStringLiteral("combine-pdf"), i18n("Combine into One PDF…"), QStringLiteral("kr_combine")};
+        }
         break;
     case Type::Video:
     case Type::Audio:

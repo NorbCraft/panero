@@ -8,6 +8,18 @@ bottom section.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
+- **Phase 26, work in advance (asked 2026-12-12), for the review of
+  `feature/p26-pdf`:**
+  - **W1 Photos' "Other folder…":** Print and Photo Sheet's Save popup
+    opens the system's folder chooser (D-054); the new kit Save popup
+    (Panero PDF) opens Panero's own file chooser in the window (§1.5).
+    a) Photos also uses Panero's chooser and the kit's Save popup
+    (recommended: one Save popup everywhere, no system dialog);
+    b) keep the system's chooser in Photos.
+  - **W2 Replacing a file when saving:** the PDF tool puts a replaced
+    file in the Trash; Photos' Save replaces it for good (after asking).
+    a) both put it in the Trash (recommended: Reliable, same everywhere);
+    b) leave Photos as it is.
 
 
 ## Resolved (product direction, answered 2026-12-07)
