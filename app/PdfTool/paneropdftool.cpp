@@ -8,6 +8,7 @@
 // opens a PDF in it (F3, "Open in PDF", `panero --tool pdf`).
 
 #include "paneropdfcombine.h"
+#include "paneropdfpreview.h"
 #include "paneropdfwindow.h"
 
 #include "../Tools/panerotoolidentity.h"
@@ -67,6 +68,11 @@ public:
         return true;
     }
 
+    const PaneroPageRenderer *pageRenderer() const override
+    {
+        return &m_renderer;
+    }
+
     void setHost(PaneroToolHost *host) override
     {
         m_host = host;
@@ -108,6 +114,7 @@ private:
 
     QList<QPointer<PaneroPdfWindow>> m_windows;
     PaneroToolHost *m_host = nullptr;
+    PaneroPdfPreview::Renderer m_renderer; ///< Quick View's PDF pages
 };
 
 #include "paneropdftool.moc"

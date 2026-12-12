@@ -1971,3 +1971,27 @@ Branch `feature/p26-pdf` from `feature/p25b-toolkit`.
   after page 1 as a landscape A4 page, Undo takes it out; the folder
   used last is now the photo's); ctest 32/32.
 
+## 2026-12-12 — Work in advance: Phase 26, Quick View on Panero PDF's engine
+
+- **`PaneroPageRenderer`** (`app/Tools/paneropagerenderer.h`): what a tool
+  plugin offers Quick View, a document's pages rendered on workers.
+  `PaneroToolPlugin::pageRenderer()` (default none; the interface is
+  now `ToolPlugin/3`); `PaneroTools::pageRenderer(tool)` loads the
+  plugin on the GUI thread.
+- **Panero PDF:** `PaneroPdfPreview` (PdfToolData, on
+  `PaneroPdfDocument`; unit test `paneropdfpreviewtest`, moved from
+  the Quick View test) is the plugin's renderer.
+- **Quick View:** `pdfSupported()` is now "Panero PDF is installed"
+  (set from `PaneroTools::available()`, no loading); the engine is
+  loaded before a file named .pdf is read, and a PDF found without that
+  name is read again once it is loaded. `QuickViewData` no longer links
+  Poppler (and is no longer a port-ready exception); neither does the
+  program (`readelf -d`: only `panero_pdf.so` needs libpoppler-qt5).
+- **Measured** (`budget.sh`, 5 runs): start to window 258 ms (was 285
+  ms), idle RSS 167 MB (was 172), no plugin loaded at start. The PDF
+  plugin now loads in 7 ms (Poppler with it); the first page in 37 ms
+  (300 pages: 30 ms), budget 300 ms.
+- **Tests:** ctest 33/33; `gui-quickview-test.sh` 45 (the program links
+  no Poppler; Panero PDF's engine loaded for the PDF; its pages as
+  before); `gui-pdf-test.sh` 111; `gui-tools-test.sh` 20.
+

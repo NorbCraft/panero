@@ -32,10 +32,6 @@
 #include <cstring>
 #include <memory>
 
-#ifdef PANERO_HAVE_POPPLER
-#include <poppler-qt5.h>
-#endif
-
 namespace PaneroQuickViewData
 {
 namespace
@@ -223,13 +219,19 @@ bool runTool(const QString &program, const QStringList &args, QString *out, QStr
 }
 } // namespace
 
+namespace
+{
+std::atomic<bool> s_pdfSupported{false};
+}
+
 bool pdfSupported()
 {
-#ifdef PANERO_HAVE_POPPLER
-    return true;
-#else
-    return false;
-#endif
+    return s_pdfSupported;
+}
+
+void setPdfSupported(bool supported)
+{
+    s_pdfSupported = supported;
 }
 
 bool isArchiveMime(const QString &mimeName)
@@ -661,64 +663,6 @@ ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxE
             r.totalSize += e.size;
         }
     }
-    return r;
-}
-
-// ----- PDF -----
-
-PdfResult renderPdfPage(const QString &path, int index, int width, bool includeLayout)
-{
-    PdfResult r;
-#ifdef PANERO_HAVE_POPPLER
-    std::unique_ptr<Poppler::Document> doc(Poppler::Document::load(path));
-    if (!doc) {
-        r.error = QStringLiteral("open");
-        return r;
-    }
-    if (doc->isLocked()) {
-        r.error = QStringLiteral("locked");
-        return r;
-    }
-    r.pageCount = doc->numPages();
-    r.title = doc->info(QStringLiteral("Title"));
-    if (r.pageCount <= 0) {
-        r.error = QStringLiteral("empty");
-        return r;
-    }
-    if (includeLayout) {
-        r.pageSizes.reserve(r.pageCount);
-        for (int i = 0; i < r.pageCount; ++i) {
-            const std::unique_ptr<Poppler::Page> page(doc->page(i));
-            const QSizeF size = page ? page->pageSizeF() : QSizeF();
-            r.pageSizes.append(size.width() > 0 && size.height() > 0 ? size : QSizeF(595, 842));
-        }
-    }
-    r.pageIndex = qBound(0, index, r.pageCount - 1);
-    doc->setRenderHint(Poppler::Document::Antialiasing);
-    doc->setRenderHint(Poppler::Document::TextAntialiasing);
-    doc->setRenderHint(Poppler::Document::TextHinting);
-    std::unique_ptr<Poppler::Page> page(doc->page(r.pageIndex));
-    if (!page) {
-        r.error = QStringLiteral("page");
-        return r;
-    }
-    const QSizeF points = page->pageSizeF();
-    if (points.width() <= 0 || points.height() <= 0) {
-        r.error = QStringLiteral("page");
-        return r;
-    }
-    // Keep each page bounded, including unusually tall PDFs and HiDPI output.
-    const double dpi = qMin(600.0, 72.0 * qMin(qMin(width, 2048) / points.width(), 3072.0 / points.height()));
-    r.page = page->renderToImage(dpi, dpi);
-    if (r.page.isNull())
-        r.error = QStringLiteral("render");
-#else
-    Q_UNUSED(path)
-    Q_UNUSED(index)
-    Q_UNUSED(width)
-    Q_UNUSED(includeLayout)
-    r.error = QStringLiteral("unsupported");
-#endif
     return r;
 }
 

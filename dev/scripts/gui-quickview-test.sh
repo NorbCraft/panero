@@ -178,8 +178,11 @@ k Down; check "animated GIF" wait_page image 2-anim.gif; sleep 0.5; shot 04-gif
 k Down; check "code" wait_page text 3-code.cpp; sleep 0.5; shot 05-code
 k Down; check "Latin-1 text" wait_page text 4-notes.txt; sleep 0.5; shot 06-latin1
 k Down; check "zip contents" wait_page archive 5-archive.zip; sleep 0.5; shot 07-zip
-if [[ "$LIBS" == *libpoppler-qt5* ]]; then
+# PDF pages come from Panero PDF's engine (the plugin); the program links no Poppler
+check "the program itself links no Poppler" bash -c "[[ '$LIBS' != *libpoppler* ]]"
+if [ -f "$STAGE/usr/lib/$LIBDIR/plugins/tools/panero_pdf.so" ]; then
   k Down; check "PDF page" wait_page pdf 6-doc.pdf; sleep 0.5; shot 08-pdf
+  check "Panero PDF's engine was loaded for it" grep -q 'quickview: pdf engine loaded' "$RUNLOG"
   check "PDF starts without rendering the other pages" bash -c "! grep -q 'pdf rendered page=' '$RUNLOG'"
   xdotool mousemove $((X+950)) $((Y+392)) click --repeat 5 --delay 70 5
   check "wheel scroll renders the next page" wait_rendered 2
@@ -189,7 +192,7 @@ if [[ "$LIBS" == *libpoppler-qt5* ]]; then
   shot 08-pdf-last
   k Escape
 else
-  k Down; check "PDF (no Poppler: file info)" wait_page info 6-doc.pdf; shot 08-pdf-info
+  k Down; check "PDF (no Panero PDF: file info)" wait_page info 6-doc.pdf; shot 08-pdf-info
 fi
 if [[ "$LIBS" == *libQt5Multimedia* ]]; then
   k Down; check "WAV player" wait_page media 7-sound.wav; sleep 0.5; shot 09-wav

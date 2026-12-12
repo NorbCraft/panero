@@ -13,6 +13,7 @@
 
 #include <functional>
 
+class PaneroPageRenderer;
 class PaneroToolPlugin;
 class PaneroToolHost;
 class QPluginLoader;
@@ -56,6 +57,8 @@ public:
 
     /// Why the last open() failed, for the command line; empty after a success.
     QString lastError() const { return m_lastError; }
+    /// The page renderer of @p tool for Quick View (loads the plugin; GUI thread), or none.
+    const PaneroPageRenderer *pageRenderer(const QString &tool);
 
 public Q_SLOTS:
     /// Opens @p urls (local paths or file: URLs; none for the tool's start page) in

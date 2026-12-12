@@ -157,6 +157,14 @@ PaneroToolPlugin *PaneroTools::plugin(const QString &tool)
     return tool_;
 }
 
+const PaneroPageRenderer *PaneroTools::pageRenderer(const QString &tool)
+{
+    if (m_builtins.contains(tool) || !known().contains(tool))
+        return nullptr;
+    PaneroToolPlugin *instance = plugin(tool);
+    return instance ? instance->pageRenderer() : nullptr;
+}
+
 bool PaneroTools::open(const QString &tool, const QStringList &urls, const QString &position, const QString &activationToken)
 {
     m_lastError.clear();

@@ -80,16 +80,17 @@ if(Qt5Multimedia_FOUND AND Qt5MultimediaWidgets_FOUND)
     set(PANERO_HAVE_MULTIMEDIA ON)
 endif()
 add_feature_info("Quick View audio/video" PANERO_HAVE_MULTIMEDIA "Qt5 Multimedia player in Quick View")
-# PDF pages: Linux only for now (Windows shows the file information, D-022)
-option(PANERO_QUICKVIEW_PDF "PDF pages in Quick View (Poppler-Qt5)" ${UNIX})
+# Panero PDF (Poppler-Qt5), whose engine also renders Quick View's PDF pages: Linux only
+# for now (Windows shows the file information, D-022). The program itself links no Poppler.
+option(PANERO_QUICKVIEW_PDF "Panero PDF and Quick View's PDF pages (Poppler-Qt5)" ${UNIX})
 if(PANERO_QUICKVIEW_PDF)
     find_package(Poppler COMPONENTS Qt5)
-    set_package_properties(Poppler PROPERTIES TYPE RECOMMENDED PURPOSE "Quick View: PDF pages")
+    set_package_properties(Poppler PROPERTIES TYPE RECOMMENDED PURPOSE "Panero PDF and Quick View's PDF pages")
     if(Poppler_Qt5_FOUND)
         set(PANERO_HAVE_POPPLER ON)
     endif()
 endif()
-add_feature_info("Quick View PDF" PANERO_HAVE_POPPLER "PDF pages in Quick View (Poppler-Qt5)")
+add_feature_info("Panero PDF" PANERO_HAVE_POPPLER "Panero PDF and Quick View's PDF pages (Poppler-Qt5)")
 
 # ===== Get GIT revision =====
 
@@ -156,12 +157,12 @@ add_definitions(-DQT_NO_URL_CAST_FROM_STRING)
 # panero_port_ready(<target>) for its targets; the image viewer follows in Phase 25B.
 set(PANERO_PORT_READY_DEFINITIONS QT_DISABLE_DEPRECATED_BEFORE=0x050F00 KF_DISABLE_DEPRECATED_BEFORE_AND_AT=0x057300)
 # Exceptions, each changed in a later phase:
-# - paneroquickviewdata.cpp and paneropdfdocument.cpp include Poppler-Qt5, whose headers use
+# - paneropdfdocument.cpp (the only file with Poppler) includes Poppler-Qt5, whose headers use
 #   removed Qt 5 API (the Qt 6 phase uses Poppler-Qt6);
 # - panerodefaultfilemanager.cpp sets the X11 user time with KWindowSystem::setUserTime, whose
 #   KF5 replacement is QX11Info (Qt 5 only); the Qt 6 phase uses NETWinInfo with Qt 6's
 #   QNativeInterface::QX11Application connection.
-set(PANERO_PORT_READY_EXCEPTIONS paneroquickviewdata.cpp paneropdfdocument.cpp panerodefaultfilemanager.cpp)
+set(PANERO_PORT_READY_EXCEPTIONS paneropdfdocument.cpp panerodefaultfilemanager.cpp)
 function(panero_port_ready target)
     get_target_property(_sources ${target} SOURCES)
     foreach(_source ${_sources})

@@ -410,7 +410,10 @@ For development, qpdf 11.9 is unpacked without sudo into
       Fill the frame / Whole photo come from Print. [ ] Margins
       (none, small) and "the photo's own size" as the page: after the
       owner's look at it.
-- [~] Quick View on the plugin's engine; [x] "Open in PDF" at the same
+- [x] Quick View on the plugin's engine: Quick View asks the tool service
+      for Panero PDF's `PaneroPageRenderer` (loaded with the first PDF it
+      shows) and the program links no Poppler any more (start to window
+      285 → 258 ms, idle RSS 172 → 167 MB); [x] "Open in PDF" at the same
       page (file menu section "PDF" and Quick View's footer); [x] F3
       opens PDF (F1); [x] the default-program switches (F2): Settings ›
       Desktop Integration › Default programs, "Open photos with Panero
@@ -506,7 +509,7 @@ Before starting: the owner installs `libmpv-dev`.
 Acceptance:
 - video plays within 500 ms;
 - the main binary no longer links Qt Multimedia or Poppler (both are in
-  plugins);
+  plugins; Poppler: done in Phase 26);
 - the start time is unchanged;
 - generated media fixtures play under Wayland and X11.
 

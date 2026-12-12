@@ -5,10 +5,7 @@
 # file reading and parsing (worker threads, unit-tested)
 add_library(QuickViewData STATIC paneroquickviewdata.cpp)
 target_link_libraries(QuickViewData PUBLIC Qt5::Core Qt5::Gui KF5::Archive KF5::Codecs)
-if(PANERO_HAVE_POPPLER)
-    target_link_libraries(QuickViewData PRIVATE Poppler::Qt5)
-    target_compile_definitions(QuickViewData PRIVATE PANERO_HAVE_POPPLER)
-endif()
+# PDF pages come from Panero PDF's engine (PaneroPageRenderer): no Poppler here
 
 add_library(QuickView STATIC
     paneroquickview.cpp
@@ -21,6 +18,7 @@ target_link_libraries(QuickView
     PaneroSlowPaths
     PaneroCloudFiles
     Panel
+    Tools
     Qt5::Widgets
     Qt5::Concurrent
     KF5::CoreAddons

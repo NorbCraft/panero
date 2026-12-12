@@ -11,6 +11,7 @@
 #include <QStringList>
 #include <QtPlugin>
 
+class PaneroPageRenderer;
 class PaneroToolHost;
 
 /**
@@ -40,9 +41,15 @@ public:
     /// Panero's Undo and Activity (panerotoolhost.h), given right after loading; it
     /// lives as long as the program.
     virtual void setHost(PaneroToolHost *host) = 0;
+    /// The pages of the tool's documents for Quick View (paneropagerenderer.h), or
+    /// none; it lives as long as the plugin, which stays loaded.
+    virtual const PaneroPageRenderer *pageRenderer() const
+    {
+        return nullptr;
+    }
 };
 
-#define PaneroToolPlugin_iid "io.github.norbcraft.panero.ToolPlugin/2"
+#define PaneroToolPlugin_iid "io.github.norbcraft.panero.ToolPlugin/3"
 Q_DECLARE_INTERFACE(PaneroToolPlugin, PaneroToolPlugin_iid)
 
 #endif // PANEROTOOLPLUGIN_H
