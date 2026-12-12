@@ -43,12 +43,38 @@ struct Properties {
     QString profileName;
     QString profileSpace;
     bool hasProfile = false;
+    /// Stars 0–5 (PH-7): XMP Rating, else the EXIF one; from the sidecar
+    /// for formats that keep it there (ratingInSidecar()).
+    int rating = 0;
+};
+
+/// What a folder listing shows of a photo.
+struct ListingFacts {
+    CaptureTime capture;
+    int rating = 0;
 };
 
 /// Run on a worker. Remote paths are read only for an explicitly loaded photo.
 Properties read(const QString &path, bool allowSlowRead = false);
 /// Worker-side directory scan. On slow paths, only returns an existing cache entry.
 CaptureTime captureForListing(const QString &path, qint64 size, qint64 modifiedSeconds);
+/// The same scan with the rating as well.
+ListingFacts factsForListing(const QString &path, qint64 size, qint64 modifiedSeconds);
+/// Drops what was read of @p path, after Panero changed its metadata.
+void forget(const QString &path);
+/// The rating of @p path is kept in `path.xmp` next to it (as darktable and
+/// digiKam do): RAW, HEIC, AVIF, GIF … Photos that hold XMP themselves
+/// (JPEG, PNG, TIFF, WebP) keep it inside.
+bool ratingInSidecar(const QString &path);
+/// Sets XMP Rating in the photo @p path itself (a staged copy; see
+/// PaneroImageRating), and the EXIF and Microsoft ratings when the photo
+/// has them; 0 removes them.
+bool writeRating(const QString &path, int stars);
+/// The rating in the XMP sidecar @p xmpPath, or -1 without one.
+int sidecarRating(const QString &xmpPath);
+/// Sets the rating in the sidecar @p xmpPath, keeping what else it holds; a
+/// sidecar left empty is removed.
+bool writeSidecarRating(const QString &xmpPath, int stars);
 /// Camera clock ordering ignores the UTC offset. Fractions compare digit by digit.
 int compareCaptureTime(const CaptureTime &left, const CaptureTime &right);
 bool copyForEdit(const QString &original, const QString &output, const QSize &pixels, bool removeLocation = false);

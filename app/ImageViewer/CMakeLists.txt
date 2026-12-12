@@ -3,7 +3,7 @@
 
 find_package(ZLIB REQUIRED)
 add_library(ImageViewerData STATIC paneroimagedecoder.cpp paneroimagemetadata.cpp paneroapng.cpp paneroeditrecipe.cpp paneroimagesaver.cpp
-    paneroimagerotate.cpp panerothumbnailcache.cpp paneroeditsession.cpp panerorenderengine.cpp)
+    paneroimagerotate.cpp panerothumbnailcache.cpp paneroeditsession.cpp panerorenderengine.cpp paneroimagerating.cpp)
 target_link_libraries(ImageViewerData
     PUBLIC Qt5::Gui ToolKitData
     PRIVATE Qt5::Concurrent KF5::I18n PaneroSlowPaths PaneroCloudFiles ZLIB::ZLIB
@@ -70,5 +70,8 @@ if(BUILD_TESTING)
         ecm_add_test(../../autotests/paneroimagerotatetest.cpp
             LINK_LIBRARIES Qt5::Test ImageViewerData ${panero_exiv2_target})
         kde_target_enable_exceptions(paneroimagerotatetest PRIVATE)
+        ecm_add_test(../../autotests/paneroimageratingtest.cpp
+            LINK_LIBRARIES Qt5::Test ImageViewerData ${panero_exiv2_target})
+        kde_target_enable_exceptions(paneroimageratingtest PRIVATE)
     endif()
 endif()
