@@ -11,6 +11,8 @@
 #include <QStringList>
 #include <QtPlugin>
 
+class PaneroToolHost;
+
 /**
  * A Panero tool loaded on first use (D-055, dev/ARCHITECTURE.md section 7): Panero PDF,
  * Panero Player and later Panero Text are Qt plugins (panero_pdf, panero_player, …) in
@@ -34,9 +36,13 @@ public:
 
     /// The tool's open windows; 0 when it is idle.
     virtual int windowCount() const = 0;
+
+    /// Panero's Undo and Activity (panerotoolhost.h), given right after loading; it
+    /// lives as long as the program.
+    virtual void setHost(PaneroToolHost *host) = 0;
 };
 
-#define PaneroToolPlugin_iid "io.github.norbcraft.panero.ToolPlugin/1"
+#define PaneroToolPlugin_iid "io.github.norbcraft.panero.ToolPlugin/2"
 Q_DECLARE_INTERFACE(PaneroToolPlugin, PaneroToolPlugin_iid)
 
 #endif // PANEROTOOLPLUGIN_H

@@ -7,6 +7,7 @@
 #ifndef PANEROTOOLCHROME_H
 #define PANEROTOOLCHROME_H
 
+#include <QFrame>
 #include <QStatusBar>
 #include <QTimer>
 #include <QToolButton>
@@ -15,6 +16,8 @@
 #include <functional>
 
 class QAbstractScrollArea;
+class QAbstractSpinBox;
+class QHBoxLayout;
 class QLabel;
 class QPushButton;
 class QToolBar;
@@ -161,5 +164,39 @@ void paneroThinScrollBars(QAbstractScrollArea *area);
 /// A flat text button in the accent colour for a panel's secondary
 /// commands, such as Reset (K-5).
 void paneroFlatTextButton(QPushButton *button);
+/// A small heading in a tool's side panel ("LIGHT", "PRINT TO").
+QLabel *paneroSectionTitle(const QString &text, QWidget *parent);
+/// Styles a number field the Panero way (no arrows, rounded, accent focus).
+void paneroStyleField(QAbstractSpinBox *field);
+
+/**
+ * A notice under a side panel: a tinted bar with an icon, the text and
+ * buttons for its actions ("Sent to Office.", an error). KMessageWidget
+ * follows the highlight colour in Panero, so errors and successes looked
+ * alike. Hidden until a text is set and it is shown.
+ */
+class PaneroPanelNotice : public QFrame
+{
+public:
+    enum Type { Information, Positive, Warning, Error };
+
+    explicit PaneroPanelNotice(QWidget *parent);
+    Type type() const
+    {
+        return m_type;
+    }
+    void setType(Type type);
+    void setText(const QString &text);
+    QString text() const;
+    /// Removes the buttons (one of them may be the one being clicked).
+    void clearActions();
+    QPushButton *addButton(const QString &text, const std::function<void()> &action);
+
+private:
+    Type m_type = Information;
+    QLabel *m_icon;
+    QLabel *m_text;
+    QHBoxLayout *m_buttons;
+};
 
 #endif // PANEROTOOLCHROME_H

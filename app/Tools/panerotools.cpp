@@ -148,6 +148,7 @@ PaneroToolPlugin *PaneroTools::plugin(const QString &tool)
         return nullptr;
     }
     m_loaders.insert(tool, loader);
+    tool_->setHost(m_host);
     // a plugin announces its last closed window with idle()
     if (root->metaObject()->indexOfSignal("idle()") >= 0)
         connect(root, SIGNAL(idle()), this, SIGNAL(idle()));

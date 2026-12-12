@@ -268,6 +268,52 @@ also in the applications menu.
 **Panero Photos** also appears in other applications' **Open With** menu;
 **Show in Panero** opens the folder there with its marks.
 
+## Panero PDF
+
+**F3** on a PDF opens it in Panero PDF; so do **Open in PDF** in its
+right-click menu and in Quick View (at the page Quick View shows). From
+a terminal, `panero --tool pdf FILE…`; it is also in the applications
+menu. A file opens where you left it.
+
+- The pages run one below the other. The **page column** on the left
+  (**F9**) shows the pages or, under **Outline**, the chapters; a click
+  goes there. Type a page number in the header (**Ctrl+G**) and press
+  **Enter**.
+- **Zoom**: Fit Width (**W**), Fit Page (**0**), 100% (**1**), **+** and
+  **−**, or **Ctrl** + wheel. **Rotate View** (**Ctrl+L**, **Ctrl+R**)
+  turns the pages on the screen only; the file stays as it is.
+- **Search** (**Ctrl+F**): the hits are marked on the pages, the status
+  line counts them; **Enter** or **F3** goes to the next, **Shift+Enter**
+  or **Shift+F3** to the previous. **Esc** clears the search.
+- **Copy text**: drag over it, or double-click a word, then **Ctrl+C**.
+- **Links** inside the file jump to their page; a web or e-mail link asks
+  before it opens your browser. Other links are not followed.
+- **Presentation** (**F5**): one page per screen; arrows, **Space** or a
+  click move, **Esc** ends it.
+- A protected PDF asks for its password; Panero never saves it.
+- **Print** (**Ctrl+P**, or **Print…** in a PDF's right-click menu and
+  in Quick View): the PDF itself goes to the printer. On the right,
+  choose the printer, the pages (**All**, **This Page** or a **Range**
+  such as `1-3, 5, 8-`), the copies, **Both Sides** when the printer
+  can, the paper and **Fit to Paper** or **Actual Size**. The pages
+  that are not printed are faded. **Print** (or **Ctrl+P** again)
+  sends them; **Esc** or **Close** goes back to reading. Printing needs
+  CUPS' `lp` (package `cups-client`); a protected PDF is sent as an
+  opened copy that Panero deletes at once.
+- **Pages** (the blue button in the header) shows the pages as a grid.
+  Select pages (click, **Ctrl**/**Shift**+click, **Ctrl+A**), then
+  **Rotate Left**/**Rotate Right** (**Ctrl+L**, **Ctrl+R**) or **Delete**.
+  Drag pages to move them (or **Alt+←**/**Alt+→**, **Alt+Home**/**Alt+End**);
+  drop PDF files from Panero's panels on the grid to insert their pages.
+  **Undo**/**Redo** (**Ctrl+Z**, **Ctrl+Shift+Z**) step through the
+  changes. Nothing is written until **Save** (**Ctrl+S**): the original
+  goes to the Trash, and **Ctrl+Z** afterwards (Panero's Undo) brings it
+  back. **Cancel** or **Esc** leaves without saving (Panero asks when
+  something was changed). The pages of a protected PDF cannot be changed.
+  Saving needs the program qpdf.
+- **Properties** (**I**) shows the pages, the page size and the file
+  size. **Esc** closes the window.
+
 ## Printing photos
 
 Two commands, in the menu of Photos' **Print** button and

@@ -1734,3 +1734,93 @@ fixes go on `feature/p25a-base` and are merged forward.
   view 10, editor 11, activation 2, open-with 6, print 85 (the menu's new
   section), Quick View 43; ctest 28/28; type actions 8/8 (screenshots in
   `build/type-actions-shots`).
+
+## 2026-12-12 — Work in advance: Phase 26 (Panero PDF, reading) on `feature/p26-pdf`
+
+Branch `feature/p26-pdf` from `feature/p25b-toolkit`.
+
+- **The plugin** `panero_pdf` (`app/PdfTool/`): `PaneroPdfDocument` (the
+  only Poppler file, a lock per document), `PaneroPdfView` (continuous
+  pages rendered on workers, visible first, ±2 kept; zoom; the view
+  turned; links; selection; hits), the page column with page pictures
+  and the outline, search on a worker from the page being read,
+  presentation (F5), the password pop-up (never saved), remembered pages
+  (the last 50 files, keys hashed), a start page with recent files,
+  Properties. Its `.desktop` entry is shown (MimeType application/pdf)
+  when the plugin is built.
+- **The file manager:** F3 on a PDF opens Panero PDF (D-057 F1); the file
+  menu has a "PDF" section with Open in PDF; Quick View's footer too, at
+  the page Quick View shows.
+- **Bugs found on the way:** `QKeySequence::FindNext` holds Ctrl+G on
+  Linux, which made Go to Page ambiguous (neither fired): F3 only. A
+  pop-up button with the result 0 cannot be chosen with Esc (0 means no
+  answer, as paneropopup.h says): the PDF pop-ups use 2 for Cancel. A
+  widget's `destroyed()` comes before its QPointers are cleared, so the
+  plugin counted a closing window as open and `panero --tool pdf` did
+  not end: the window is dropped by address.
+- **A test opened a real program:** the first runs of the new test
+  answered the link question with Enter (the Esc above did not cancel),
+  and xdg-open started the desktop's handler for https links inside the
+  test's Xvfb with the temporary HOME. It ended with the test session;
+  the owner's own instance was not touched. The test now puts stub
+  openers (xdg-open, gio, kde-open …) first on PATH and checks that
+  "Open Link" reaches the stub. Any test that can open a link must do
+  the same.
+- **Tests:** `dev/scripts/make-test-pdfs.py` writes the test PDFs (text,
+  outline, links, a landscape page, a page with /Rotate, 300 pages, a
+  damaged file) without a library; qpdf makes the protected copy.
+  `gui-pdf-test.sh`: 34 checks (first page 33 ms for 20 pages, 22 ms for
+  300 pages; budget 300 ms). `gui-tools-test.sh` uses Player as the
+  missing tool now and checks that PDF is listed.
+- Tooling: qpdf 11.9 unpacked without sudo into `build/sdk-qpdf`
+  (`dev/ENVIRONMENT.md`); `bootstrap-host.sh` lists qpdf.
+
+## 2026-12-12 — Work in advance: Phase 26, printing a PDF (P2) on `feature/p26-pdf`
+
+- **Print mode** (`PaneroPdfPrintMode`): Ctrl+P, or "Print…" in a PDF's
+  file menu section and Quick View's footer (`--position print`). Mode
+  bar and panel as Photos' Print: printer, pages (All, This Page, a
+  range), copies, both sides when the printer offers it, paper chips and
+  More…, Fit to Paper or Actual Size; the pages not printed are faded in
+  the view. The PDF itself goes to CUPS' `lp`; the arguments come from
+  `PaneroPdfPrintJob` (unit test `paneropdfprintjobtest`). A protected
+  PDF is opened by qpdf (`--password-file=-`, the password on stdin)
+  into a private temporary folder and deleted when lp has it.
+- **Moved into the tool kit:** Photos' panel notice (now
+  `PaneroPanelNotice`; the kit already had a floating `PaneroNotice`),
+  `paneroSectionTitle` and `paneroStyleField`.
+- **Package:** Depends qpdf, Recommends cups-client (agent decision; the
+  spec already names qpdf for the Pages mode).
+- **Tests:** `gui-pdf-test.sh` 53 checks: lp and lpr are stubs (nothing
+  is printed), test printers from `PANERO_PRINT_TEST_PRINTERS`,
+  `TMPDIR` private to check that the opened copy is deleted and that the
+  password is in no command line or trace. `panerotoolstest` uses Player
+  as the missing tool (it loaded the real PDF plugin once that was
+  built). A real printer is the owner's check.
+
+## 2026-12-12 — Work in advance: Phase 26, the Pages mode on `feature/p26-pdf`
+
+- **PaneroToolHost** (`app/Tools/panerotoolhost.h`): a plugin gets
+  Panero's one Undo and the Activity list from the program
+  (`app/paneroprogramtoolhost.cpp`, set in `main.cpp`); the plugin
+  interface is now `ToolPlugin/2` with `setHost()`. A plugin linking
+  the static libraries has its own copies of their singletons, so this
+  is the way across. The Activity history has two new actions, Changed
+  and Created.
+- **Pages mode** (`PaneroPdfPagesMode`, `PaneroPdfPageEdit` with
+  `paneropdfpageedittest`): the grid (a wrapping list, so dragging moves
+  pages through the model), Rotate Left/Right, Delete, moving by
+  dragging and with Alt+arrows, PDFs dropped on the grid inserted, the
+  mode's Undo/Redo, Cancel asking. Save: qpdf (the open file as primary
+  input, so the outline stays) writes next to the original, Poppler
+  checks the page count, KIO copies the original to the Trash, the
+  safe writer puts the new file in place. Panero's Undo restores it
+  (the version it replaces goes to the Trash first).
+- **Found:** KIO's copy into `trash:/` carries no `trashURL-` metadata
+  (only moves do), so the copy is found by listing `trash:/` and taking
+  the newest item with the file's original path.
+- **Tests:** `gui-pdf-test.sh` 73 checks (Pages: 20, including a drag,
+  Save, the Trash copy, Panero's Undo and the question when leaving).
+  Full regression after the print step: tools 20, type actions 8,
+  Quick View 43, Photos print 85, popups 51, viewer suites (panel 19,
+  view 10, editor 11, activation 2, open-with 6), ctest all.

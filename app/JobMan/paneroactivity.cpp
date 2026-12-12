@@ -34,7 +34,7 @@ constexpr int KeepDays = 30;
 constexpr int KeepEntries = 500;
 
 const char *const ActionNames[] = {"trashed", "deleted", "copied", "moved", "linked", "renamed",
-                                   "compressed", "extracted", "downloaded", "uploaded"};
+                                   "compressed", "extracted", "downloaded", "uploaded", "changed", "created"};
 constexpr int ActionCount = int(sizeof(ActionNames) / sizeof(ActionNames[0]));
 
 /// "Documents", "Home", "/" or the server's name: the folder as the user knows it.
@@ -515,6 +515,10 @@ QString PaneroActivity::actionText(PaneroActivityEntry::Action action)
         return i18n("Downloaded");
     case PaneroActivityEntry::Uploaded:
         return i18n("Uploaded");
+    case PaneroActivityEntry::Changed:
+        return i18n("Changed");
+    case PaneroActivityEntry::Created:
+        return i18n("Created");
     }
     return QString();
 }
@@ -542,6 +546,10 @@ QIcon PaneroActivity::actionIcon(PaneroActivityEntry::Action action)
         return Icon(QStringLiteral("cloud-download"), Icon(QStringLiteral("go-down")));
     case PaneroActivityEntry::Uploaded:
         return Icon(QStringLiteral("cloud-upload"), Icon(QStringLiteral("go-up")));
+    case PaneroActivityEntry::Changed:
+        return Icon(QStringLiteral("document-edit"));
+    case PaneroActivityEntry::Created:
+        return Icon(QStringLiteral("document-new"));
     }
     return QIcon();
 }

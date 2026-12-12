@@ -336,24 +336,31 @@ void PanelContextMenu::buildMenu(bool background)
     }
 
     // Panero (FM-1): a section named after the file type with its actions
-    // (PaneroTypeActions), as in Quick View's footer; for local photos so far
-    // (Print… and Photo Sheet…, D-053, among them)
+    // (PaneroTypeActions), as in Quick View's footer: local photos (Print…
+    // and Photo Sheet…, D-053, among them) and PDFs
     if (!inTrash) {
-        QStringList photos;
+        // the photos among the files, or else the PDFs
+        QStringList photos, pdfs;
         for (FileItem *file : files) {
-            if (!file->isDir() && file->getUrl().isLocalFile() && PaneroImageViewer::supportsPath(file->getUrl().toLocalFile()))
+            if (file->isDir() || !file->getUrl().isLocalFile())
+                continue;
+            if (PaneroImageViewer::supportsPath(file->getUrl().toLocalFile()))
                 photos << file->getName();
+            else if (PaneroTypeActions::typeOfName(file->getName(), false) == PaneroTypeActions::Type::Pdf)
+                pdfs << file->getName();
         }
-        if (!photos.isEmpty()) {
-            const auto type = PaneroTypeActions::Type::Photos;
+        const auto type = !photos.isEmpty() ? PaneroTypeActions::Type::Photos : PaneroTypeActions::Type::Pdf;
+        const QStringList chosen = !photos.isEmpty() ? photos : pdfs;
+        const auto typeActions = PaneroTypeActions::actions(type, chosen.size(), PaneroTools::self()->available());
+        if (!chosen.isEmpty() && !typeActions.isEmpty()) {
             addSection(PaneroTypeActions::sectionTitle(type));
-            for (const auto &typeAction : PaneroTypeActions::actions(type, photos.size(), PaneroTools::self()->available())) {
+            for (const auto &typeAction : typeActions) {
                 QAction *action = addAction(Icon(typeAction.icon), typeAction.text);
                 action->setData(QVariant(-1));
                 const QString id = typeAction.id;
                 KrPanel *target = panel;
-                connect(action, &QAction::triggered, this, [target, id, photos]() {
-                    target->func->typeAction(id, photos);
+                connect(action, &QAction::triggered, this, [target, id, chosen]() {
+                    target->func->typeAction(id, chosen);
                 });
             }
         }

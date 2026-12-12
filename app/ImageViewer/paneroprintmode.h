@@ -23,7 +23,7 @@ class PaneroCropTools;
 class PaneroHeaderButton;
 class PaneroImageCanvas;
 class PaneroModeBar;
-class PaneroPrintNotice;
+class PaneroPanelNotice;
 class PaneroPrintSheetView;
 class PaneroSegmented;
 class QAction;
@@ -342,7 +342,7 @@ private:
     QLabel *m_cropNote = nullptr;
 
     // Under the panel
-    PaneroPrintNotice *m_notice = nullptr;
+    PaneroPanelNotice *m_notice = nullptr;
     QLabel *m_status = nullptr;
     QProgressBar *m_progress = nullptr;
     QToolButton *m_cancelButton = nullptr;

@@ -724,9 +724,9 @@ void PaneroQuickView::showItem(const Item &item)
 
 void PaneroQuickView::updateFooter(const QString &path)
 {
-    // Photos so far: the type comes from the name (no file is read here)
-    const auto type = !m_item.isDir && !path.isEmpty() && PaneroImageViewer::supportsPath(path) ? PaneroTypeActions::Type::Photos
-                                                                                               : PaneroTypeActions::Type::None;
+    // the type comes from the name (no file is read here)
+    const auto type = m_item.isDir || path.isEmpty() ? PaneroTypeActions::Type::None
+                                                     : PaneroTypeActions::typeOfName(path, PaneroImageViewer::supportsPath(path));
     if (type == m_footerType)
         return;
     m_footerType = type;
@@ -753,7 +753,11 @@ void PaneroQuickView::updateFooter(const QString &path)
             button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         }
         const QString id = action.id;
-        connect(button, &QToolButton::clicked, this, [this, id]() { emit typeActionRequested(id, m_item.url); });
+        connect(button, &QToolButton::clicked, this, [this, id]() {
+            // a PDF continues at the page shown here (TOOLS-SPEC §1.4)
+            const QString position = m_loaded && m_loaded->kind == Kind::Pdf ? QString::number(m_pdfPageNumber->value()) : QString();
+            emit typeActionRequested(id, m_item.url, position);
+        });
         static_cast<QHBoxLayout *>(row)->insertWidget(index++, button);
     }
     m_footer->setVisible(!actions.isEmpty());

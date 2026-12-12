@@ -87,7 +87,7 @@ signals:
     void closeRequested();
     void openRequested(const QUrl &url);
     /// A file-type action (FM-1, PaneroTypeActions) chosen in the footer.
-    void typeActionRequested(const QString &id, const QUrl &url);
+    void typeActionRequested(const QString &id, const QUrl &url, const QString &position);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

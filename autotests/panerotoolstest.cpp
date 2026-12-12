@@ -27,8 +27,8 @@ private Q_SLOTS:
     {
         PaneroTools *tools = PaneroTools::self();
         QVERIFY(tools->available().contains(QStringLiteral("test")));
-        // the real tools come in later phases; nothing is loaded before it is used
-        QVERIFY(!tools->available().contains(QStringLiteral("pdf")));
+        // Player comes in a later phase; nothing is loaded before it is used
+        QVERIFY(!tools->available().contains(QStringLiteral("player")));
         QVERIFY(tools->loaded().isEmpty());
     }
 
@@ -37,8 +37,8 @@ private Q_SLOTS:
         PaneroTools *tools = PaneroTools::self();
         QVERIFY(!tools->open(QStringLiteral("nonsense"), {}, QString(), QString()));
         QVERIFY(tools->lastError().contains(QStringLiteral("nonsense")));
-        QVERIFY(!tools->open(QStringLiteral("pdf"), {}, QString(), QString()));
-        QVERIFY(tools->lastError().contains(QStringLiteral("Panero PDF")));
+        QVERIFY(!tools->open(QStringLiteral("player"), {}, QString(), QString()));
+        QVERIFY(tools->lastError().contains(QStringLiteral("Panero Player")));
         QVERIFY(tools->loaded().isEmpty());
     }
 

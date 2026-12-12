@@ -198,99 +198,6 @@ QString centreOf(const QWidget *w)
 }
 }
 
-/// A notice under the panel: a tinted bar with an icon, the text and buttons
-/// for its actions. (KMessageWidget follows the highlight colour in Panero,
-/// so errors and successes looked alike.)
-class PaneroPrintNotice : public QFrame
-{
-public:
-    enum Type { Information, Positive, Warning, Error };
-
-    explicit PaneroPrintNotice(QWidget *parent)
-        : QFrame(parent)
-    {
-        setObjectName(QStringLiteral("paneroPrintNotice"));
-        auto *column = new QVBoxLayout(this);
-        column->setContentsMargins(10, 8, 10, 8);
-        auto *row = new QHBoxLayout;
-        m_icon = new QLabel(this);
-        m_icon->setAlignment(Qt::AlignTop);
-        m_text = new QLabel(this);
-        m_text->setWordWrap(true);
-        m_text->setTextInteractionFlags(Qt::TextSelectableByMouse);
-        row->addWidget(m_icon);
-        row->addWidget(m_text, 1);
-        column->addLayout(row);
-        m_buttons = new QHBoxLayout;
-        m_buttons->addStretch();
-        column->addLayout(m_buttons);
-        setType(Information);
-        hide();
-    }
-
-    Type type() const
-    {
-        return m_type;
-    }
-
-    void setType(Type type)
-    {
-        m_type = type;
-        static const char *icons[] = {"dialog-information", "dialog-positive", "dialog-warning", "dialog-error"};
-        // The window's palette: this widget's own follows its style sheet,
-        // so the previous tint would mix into the next.
-        const QPalette base = parentWidget() ? parentWidget()->palette() : QPalette();
-        const QColor colours[] = {base.color(QPalette::Highlight), QColor(39, 174, 96), QColor(246, 116, 0), QColor(218, 68, 83)};
-        const QColor edge = colours[type];
-        const QColor window = base.color(QPalette::Window);
-        const auto mix = [&](double amount) {
-            return QColor::fromRgbF(window.redF() * (1 - amount) + edge.redF() * amount, window.greenF() * (1 - amount) + edge.greenF() * amount,
-                                    window.blueF() * (1 - amount) + edge.blueF() * amount);
-        };
-        setStyleSheet(QStringLiteral("#paneroPrintNotice { background: %1; border: 1px solid %2; border-radius: 8px; }")
-                          .arg(mix(0.15).name(), mix(0.6).name()));
-        const int size = style()->pixelMetric(QStyle::PM_SmallIconSize);
-        m_icon->setPixmap(QIcon::fromTheme(QString::fromLatin1(icons[type])).pixmap(size, size));
-    }
-
-    void setText(const QString &text)
-    {
-        m_text->setText(text);
-    }
-
-    QString text() const
-    {
-        return m_text->text();
-    }
-
-    void clearActions()
-    {
-        // Later: a button's own click may have led here.
-        while (m_buttons->count() > 1) {
-            QLayoutItem *item = m_buttons->takeAt(1);
-            if (QWidget *button = item->widget()) {
-                button->hide();
-                button->deleteLater();
-            }
-            delete item;
-        }
-    }
-
-    QPushButton *addButton(const QString &text, const std::function<void()> &action)
-    {
-        auto *button = new QPushButton(text, this);
-        connect(button, &QPushButton::clicked, this, action);
-        m_buttons->addWidget(button);
-        return button;
-    }
-
-private:
-    Type m_type = Information;
-    QLabel *m_icon;
-    QLabel *m_text;
-    QHBoxLayout *m_buttons;
-};
-
 namespace
 {
 bool isTyping()
@@ -356,7 +263,7 @@ PaneroPrintMode::PaneroPrintMode(QMainWindow *window)
     panelLayout->addWidget(m_panels, 1);
     auto *bottom = new QVBoxLayout;
     bottom->setContentsMargins(14, 0, 14, 0);
-    m_notice = new PaneroPrintNotice(panel);
+    m_notice = new PaneroPanelNotice(panel);
     bottom->addWidget(m_notice);
     m_status = new QLabel(panel);
     m_status->setWordWrap(true);
@@ -1679,9 +1586,9 @@ void PaneroPrintMode::applyPaper()
 void PaneroPrintMode::relayout()
 {
     // A result ("Saved …") is about the print before this change.
-    if (!m_busy && m_notice->type() == PaneroPrintNotice::Positive) {
+    if (!m_busy && m_notice->type() == PaneroPanelNotice::Positive) {
         m_notice->clearActions();
-        m_notice->setType(PaneroPrintNotice::Information);
+        m_notice->setType(PaneroPanelNotice::Information);
         m_notice->hide();
     }
     applyPaper();
@@ -1807,7 +1714,7 @@ void PaneroPrintMode::refreshPanel()
 void PaneroPrintMode::showProblem(const QString &text)
 {
     m_notice->clearActions();
-    m_notice->setType(PaneroPrintNotice::Warning);
+    m_notice->setType(PaneroPanelNotice::Warning);
     m_notice->setText(text);
     m_notice->show();
 }
@@ -1820,7 +1727,7 @@ void PaneroPrintMode::refreshStatus()
     m_goAction->setEnabled(false);
     if (m_layout.items.isEmpty()) {
         m_status->setText(i18n("Add photos with + in the strip below."));
-        if (m_notice->type() != PaneroPrintNotice::Warning)
+        if (m_notice->type() != PaneroPanelNotice::Warning)
             m_notice->hide();
         trace(QStringLiteral("status items=0 sheets=0 printable=0 low=0 problem=empty"));
         return;
@@ -1871,7 +1778,7 @@ void PaneroPrintMode::refreshStatus()
         });
     }
     if (!problem.isEmpty()) {
-        m_notice->setType(PaneroPrintNotice::Error);
+        m_notice->setType(PaneroPanelNotice::Error);
         m_notice->setText(problem);
         m_notice->show();
     } else {
@@ -1883,9 +1790,9 @@ void PaneroPrintMode::refreshStatus()
                 blurry += item.ppi() < PaneroPrintLayout::blurryPpi;
             }
         }
-        if (!soft.isEmpty() && m_notice->type() != PaneroPrintNotice::Positive) {
+        if (!soft.isEmpty() && m_notice->type() != PaneroPanelNotice::Positive) {
             m_notice->clearActions();
-            m_notice->setType(PaneroPrintNotice::Warning);
+            m_notice->setType(PaneroPanelNotice::Warning);
             if (soft.size() == 1)
                 m_notice->setText(blurry ? i18n("%1 has too few pixels for this size and will look blurry. A smaller size prints sharper.", soft.first())
                                          : i18n("%1 has few pixels for this size and may look soft. A smaller size prints sharper.", soft.first()));
@@ -1893,7 +1800,7 @@ void PaneroPrintMode::refreshStatus()
                 m_notice->setText(blurry ? i18n("%1 photos have too few pixels for their sizes and may look blurry. Smaller sizes print sharper.", soft.size())
                                          : i18n("%1 photos have few pixels for their sizes and may look soft. Smaller sizes print sharper.", soft.size()));
             m_notice->show();
-        } else if (soft.isEmpty() && m_notice->type() != PaneroPrintNotice::Positive) {
+        } else if (soft.isEmpty() && m_notice->type() != PaneroPanelNotice::Positive) {
             m_notice->hide();
         }
     }
@@ -2185,7 +2092,7 @@ void PaneroPrintMode::runOutput(const QString &what, const std::function<QString
         setBusy(false);
         if (!error.isEmpty()) {
             m_notice->clearActions();
-            m_notice->setType(PaneroPrintNotice::Error);
+            m_notice->setType(PaneroPanelNotice::Error);
             m_notice->setText(error);
             m_notice->show();
             trace(QStringLiteral("output failed: %1").arg(error));
@@ -2213,7 +2120,7 @@ void PaneroPrintMode::runOutput(const QString &what, const std::function<QString
 void PaneroPrintMode::showResult(const QString &text, const QStringList &saved, bool openFile)
 {
     m_notice->clearActions();
-    m_notice->setType(PaneroPrintNotice::Positive);
+    m_notice->setType(PaneroPanelNotice::Positive);
     m_notice->setText(text);
     // a PDF opens in its program; what was saved is shown in Panero (never the system's file manager)
     if (openFile && !saved.isEmpty()) {
@@ -2465,7 +2372,7 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
         m_updating = false;
         targetChanged();
         m_notice->clearActions();
-        m_notice->setType(PaneroPrintNotice::Information);
+        m_notice->setType(PaneroPanelNotice::Information);
         m_notice->setText(i18n("The print settings use another paper. The sheets were arranged for it: check them and press Print again."));
         m_notice->show();
         return;

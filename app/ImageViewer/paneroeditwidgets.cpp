@@ -343,18 +343,6 @@ void PaneroSlider::changeEvent(QEvent *event)
         update();
 }
 
-void paneroStyleField(QAbstractSpinBox *field)
-{
-    // Panero's value fields: no arrows, a rounded field, the accent when
-    // typing; the arrow keys still step (owner, 0.3.0~dev.4).
-    field->setButtonSymbols(QAbstractSpinBox::NoButtons);
-    field->setFocusPolicy(Qt::StrongFocus);
-    field->setStyleSheet(QStringLiteral("QAbstractSpinBox { border: 1px solid palette(mid); border-radius: 6px; padding: 4px 8px;"
-                                        " background: palette(base); min-height: 18px; }"
-                                        " QAbstractSpinBox:hover { border-color: palette(dark); }"
-                                        " QAbstractSpinBox:focus { border: 2px solid palette(highlight); padding: 3px 7px; }"));
-}
-
 PaneroCropTools::PaneroCropTools(QWidget *parent)
     : QWidget(parent)
 {
@@ -404,18 +392,3 @@ PaneroCropTools::PaneroCropTools(QWidget *parent)
     connect(m_grid, &QCheckBox::toggled, this, &PaneroCropTools::gridToggled);
 }
 
-QLabel *paneroSectionTitle(const QString &text, QWidget *parent)
-{
-    auto *title = new QLabel(text, parent);
-    QFont font = title->font();
-    font.setBold(true);
-    font.setCapitalization(QFont::AllUppercase);
-    font.setLetterSpacing(QFont::PercentageSpacing, 108);
-    font.setPointSizeF(font.pointSizeF() * 0.85);
-    title->setFont(font);
-    QPalette quiet = title->palette();
-    quiet.setColor(QPalette::WindowText, title->palette().color(QPalette::PlaceholderText));
-    title->setPalette(quiet);
-    title->setContentsMargins(0, 10, 0, 2);
-    return title;
-}

@@ -16,6 +16,13 @@ steps. Building, testing and packaging: `CONTRIBUTING.md`.
 | libvirt/qemu | available (user in the `libvirt` group); a Windows 11 VM for Windows rounds (`dev/windows/vm.sh`) |
 | Tools | `gh`, CMake, Ninja, GCC, Xvfb, xdotool, ImageMagick, lintian, reuse, rsvg-convert, KDiff3 (installed by `dev/scripts/bootstrap-host.sh`) |
 
+Libraries and programs without sudo (the build tree, never committed):
+Poppler-Qt5's headers come from `build/verify-0.1.2-release/sdk/usr`
+(the runtime library is installed); qpdf 11.9 for Panero PDF's page work
+was unpacked from the Ubuntu packages into `build/sdk-qpdf/usr/bin/qpdf`
+(2026-12-11). A new machine installs `libpoppler-qt5-dev` and `qpdf`
+instead (`bootstrap-host.sh` lists both).
+
 Window tests run under Xvfb with `QT_QPA_PLATFORM=xcb`. The owner's desktop
 is Wayland, so Wayland-specific behaviour (app ID, activation) is checked
 in a headless GNOME Shell and reported as such.

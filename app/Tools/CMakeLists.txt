@@ -30,7 +30,16 @@ endif()
 
 # The tools' menu entries and icons, hidden until each tool exists (NoDisplay)
 foreach(tool pdf player text)
-    install(FILES io.github.norbcraft.panero.${tool}.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+    set(_entry io.github.norbcraft.panero.${tool}.desktop)
+    if(tool STREQUAL "pdf" AND PANERO_HAVE_POPPLER)
+        # Panero PDF is built (Phase 26): shown in the menu, offered for PDFs in Open With
+        file(READ ${_entry} _text)
+        string(REGEX REPLACE "# Hidden until[^\n]*\n" "" _text "${_text}")
+        string(REPLACE "NoDisplay=true\n" "MimeType=application/pdf;\nKeywords=pdf;document;reader;viewer;print;pages;\n" _text "${_text}")
+        file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/${_entry} "${_text}")
+        set(_entry ${CMAKE_CURRENT_BINARY_DIR}/${_entry})
+    endif()
+    install(FILES ${_entry} DESTINATION ${KDE_INSTALL_APPDIR})
     install(FILES ../icons/panero/panero-${tool}.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps
         RENAME io.github.norbcraft.panero.${tool}.svg)
 endforeach()

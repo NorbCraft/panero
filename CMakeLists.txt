@@ -156,11 +156,12 @@ add_definitions(-DQT_NO_URL_CAST_FROM_STRING)
 # panero_port_ready(<target>) for its targets; the image viewer follows in Phase 25B.
 set(PANERO_PORT_READY_DEFINITIONS QT_DISABLE_DEPRECATED_BEFORE=0x050F00 KF_DISABLE_DEPRECATED_BEFORE_AND_AT=0x057300)
 # Exceptions, each changed in a later phase:
-# - paneroquickviewdata.cpp includes Poppler-Qt5, whose headers use removed Qt 5 API (Phase 26);
+# - paneroquickviewdata.cpp and paneropdfdocument.cpp include Poppler-Qt5, whose headers use
+#   removed Qt 5 API (the Qt 6 phase uses Poppler-Qt6);
 # - panerodefaultfilemanager.cpp sets the X11 user time with KWindowSystem::setUserTime, whose
 #   KF5 replacement is QX11Info (Qt 5 only); the Qt 6 phase uses NETWinInfo with Qt 6's
 #   QNativeInterface::QX11Application connection.
-set(PANERO_PORT_READY_EXCEPTIONS paneroquickviewdata.cpp panerodefaultfilemanager.cpp)
+set(PANERO_PORT_READY_EXCEPTIONS paneroquickviewdata.cpp paneropdfdocument.cpp panerodefaultfilemanager.cpp)
 function(panero_port_ready target)
     get_target_property(_sources ${target} SOURCES)
     foreach(_source ${_sources})

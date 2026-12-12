@@ -58,11 +58,14 @@ Architecture: any
 #   non-KDE desktops (Zorin/GNOME) toolbars and menus lose most icons without it.
 # kimageformat-plugins and qt5-image-formats-plugins: HEIC, AVIF, JPEG XL,
 #   camera RAW, WebP and TIFF for the image viewer and Quick View.
+# qpdf: Panero PDF's page work (Pages mode, Combine) and printing a protected
+#   PDF from an opened copy (TOOLS-SPEC §2.1).
 Depends: breeze-icon-theme,
          kimageformat-plugins,
          kinit,
          kio,
          ktexteditor-katepart,
+         qpdf,
          qt5-image-formats-plugins,
          ${misc:Depends},
          ${shlibs:Depends},
@@ -76,7 +79,9 @@ Depends: breeze-icon-theme,
 # fuse3: cloud drives are mounted with Panero's own rclone (FUSE);
 # gnome-keyring | kwalletmanager: the key of the encrypted cloud sign-ins is
 #   kept in the desktop keyring (Secret Service); Zorin/GNOME has gnome-keyring.
-Recommends: ffmpegthumbs,
+# cups-client: Panero PDF prints by sending the PDF itself with CUPS' lp (D-057 P2).
+Recommends: cups-client,
+            ffmpegthumbs,
             fuse3,
             gnome-keyring | kwalletmanager,
             gstreamer1.0-plugins-good,

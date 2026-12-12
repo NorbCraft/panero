@@ -1,5 +1,6 @@
 # Panero's pop-ups (FM-11): every module asks its questions through PaneroMessage
 add_library(PaneroPopups STATIC Dialogs/paneropopup.cpp Dialogs/paneromessage.cpp Dialogs/paneropopupparts.cpp)
+set_target_properties(PaneroPopups PROPERTIES POSITION_INDEPENDENT_CODE ON) # also linked into the tool plugins
 target_link_libraries(PaneroPopups Qt5::Widgets KF5::WidgetsAddons KF5::I18n KF5::ConfigCore)
 link_libraries(PaneroPopups)
 
@@ -29,6 +30,9 @@ add_subdirectory(MountMan)
 add_subdirectory(Panel)
 add_subdirectory(QuickView)
 add_subdirectory(Tools)
+if(PANERO_HAVE_POPPLER)
+    add_subdirectory(PdfTool)
+endif()
 add_subdirectory(Search)
 add_subdirectory(Splitter)
 add_subdirectory(UserAction)
@@ -80,6 +84,7 @@ set(krusader_SRCS
     paneroimport.cpp
     paneroimageviewerservice.cpp
     paneroviewercontroller.cpp
+    paneroprogramtoolhost.cpp
     panerophotorotation.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp

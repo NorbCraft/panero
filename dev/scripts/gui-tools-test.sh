@@ -28,7 +28,10 @@ tw_check "Panero started" test -n "$main"
 sleep 1
 has() { [[ "$1" == *"$2"* ]]; }
 avail=$(tw_tools available); echo "available: $avail"
-tw_check "/Tools lists photos and the test tool" has "$avail" "'photos', 'test'"
+tw_check "/Tools lists photos and the test tool" bash -c "[[ \"\$1\" == *\"'photos'\"* && \"\$1\" == *\"'test'\"* ]]" _ "$avail"
+if ls "$PANERO_PLUGIN_DIR"/tools/panero_pdf.* >/dev/null 2>&1; then
+  tw_check "/Tools lists Panero PDF (Phase 26)" has "$avail" "'pdf'"
+fi
 tw_check "no plugin is loaded at start" test "$(tw_tools loaded)" = "(@as [],)"
 tw_shot 01-main "$main"
 
@@ -51,10 +54,10 @@ tw_check "Panero keeps running after the tool's window closed" tw_alive "$TW_PID
 r=$(tw_tools open test "['$D/report.pdf']" 12 '')
 tw_check "/Tools open(test) answers true" test "$r" = "(true,)"
 tool=$(tw_wait_window '^Panero Test Tool' 10); [ -n "$tool" ] && tw_close "$tool"
-tw_run --tool pdf "$D/report.pdf"
-echo "--tool pdf: rc=$TW_RC: $TW_OUT"
+tw_run --tool player "$D/report.pdf"
+echo "--tool player: rc=$TW_RC: $TW_OUT"
 tw_check "a tool that is not installed: exit code 2" test "$TW_RC" = 2
-tw_check "… with a message" has "$TW_OUT" "Panero PDF"
+tw_check "… with a message" has "$TW_OUT" "Panero Player"
 
 # ---- 4. --tool photos is the image viewer
 tw_run --tool photos "$D/photo.png"

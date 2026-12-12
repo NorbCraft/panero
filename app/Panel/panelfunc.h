@@ -137,7 +137,10 @@ public:
     bool openImageViewer(const QString &name, ViewerStart mode = ViewerStart::View);
     /// FM-1: runs the file-type action @p id (PaneroTypeActions) on the files
     /// @p names of this panel, from the context menu or Quick View.
-    void typeAction(const QString &id, const QStringList &names);
+    void typeAction(const QString &id, const QStringList &names, const QString &position = QString());
+    /// Opens the PDF @p name in Panero PDF (D-057 F1) at @p position (a page,
+    /// from 1); false when it is not a local PDF or the tool is missing.
+    bool openPdf(const QString &name, const QString &position = QString());
 
 protected slots:
     // Load the current url from history and refresh filesystem and panel to it

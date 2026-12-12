@@ -337,24 +337,81 @@ Test build `0.6.0~dev.N`.
 
 ### Phase 26 — Panero PDF, step 1 (§2.1, §2.3, §2.4)
 
-Before starting: the owner installs `qpdf` (the agent gives the command);
-the package gets it as a dependency.
+Branch `feature/p26-pdf` (from `feature/p25b-toolkit`, work in advance).
+For development, qpdf 11.9 is unpacked without sudo into
+`build/sdk-qpdf/usr/bin` (`dev/ENVIRONMENT.md`); the package depends on
+`qpdf` (Pages mode, printing a protected PDF) and recommends
+`cups-client` (lp). Poppler-Qt5 comes from the existing SDK
+(`build/verify-0.1.2-release/sdk`).
 
-- [ ] The PDF plugin (Poppler-Qt5, rendering workers, cache):
-  - continuous pages and the page column (D-057 P1, mockup pdf-b);
-  - outline, zoom, rotate the view, links;
-  - remembers the page;
-  - presentation in full screen;
-  - the password prompt.
-- [ ] Search in the document, and copying text (P4).
-- [ ] Print by sending the PDF itself (P2): Panero's printer and paper
-      choice, pages, copies, two-sided, fit.
-- [ ] The Pages mode (mockup pages) with the qpdf program: Combine (FM-1),
-      Extract, Insert and Split, with the safe writer, Undo and
-      Activity.
+- [x] The PDF plugin `panero_pdf` (`app/PdfTool/`, Poppler-Qt5, rendering
+      workers, cache of the visible pages ±2):
+  - continuous pages and the page column with page pictures (D-057 P1);
+  - outline, zoom (Fit Width, Fit Page, 50–400 %, Ctrl+wheel), rotate
+    the view, links (inside: jump; web and e-mail: ask first; others are
+    not followed);
+  - remembers the page per file (the last 50 files);
+  - presentation in full screen (F5);
+  - the password prompt (Panero's pop-up; never saved);
+  - a start page with the recent files when started without a file.
+- [x] Search in the document (a worker, from the page being read), and
+      copying text (drag, double-click a word, Ctrl+C) (P4).
+- [x] Print by sending the PDF itself (P2): Print mode (Ctrl+P; the
+      file menu's and Quick View's "Print…" open the window in it) with
+      Photos' mode bar and panel: printer, pages (All, This Page, a
+      range such as `1-3, 5, 8-`), copies, both sides when the printer
+      has them (flip on the short edge), paper chips and More…, Fit to
+      Paper or Actual Size; the pages not printed are faded. `lp` gets
+      the file (`PaneroPdfPrintJob`, unit test
+      `autotests/paneropdfprintjobtest.cpp`); a protected PDF goes as a
+      copy opened by qpdf (password on qpdf's stdin) in a private
+      temporary folder, deleted when lp has it. Checked on a test
+      backend (stub lp, test printers); [ ] a real printer is the
+      owner's check. "The marked pages" come with the Pages mode.
+- [~] The Pages mode (mockup pages) with the qpdf program:
+  - [x] the grid; Rotate Left/Right, Delete, moving by dragging (and
+        Alt+arrows, Alt+Home/End); PDFs dropped on the grid are inserted;
+        the mode's own Undo/Redo; Cancel asks when something changed;
+  - [x] Save: qpdf writes next to the original (a separate process,
+        shown in Activity and stoppable there), Panero opens the result
+        and checks the page count, copies the original to the Trash and
+        puts the new file in place (`PaneroSafeWriter`); Panero's one
+        Undo (Ctrl+Z, also in the panel) brings the original back. The
+        plugin reaches Undo and Activity through `PaneroToolHost`;
+  - [ ] Extract…, Insert… and Split… (they need the kit's Save popup and
+        Panero's file chooser, §1.5, next), photos inserted as pages
+        (with DOC-4), Combine (FM-1).
 - [ ] Create PDF from photos (DOC-4), reusing Print Photos' PDF writer.
-- [ ] Quick View on the plugin's engine; "Open in PDF" at the same page;
-      F3 opens PDF (F1); the default-program switch for PDFs (F2).
+- [~] Quick View on the plugin's engine; [x] "Open in PDF" at the same
+      page (file menu section "PDF" and Quick View's footer); [x] F3
+      opens PDF (F1); [ ] the default-program switch for PDFs (F2).
+
+Window test `dev/scripts/gui-pdf-test.sh` (73 checks; test PDFs from
+`dev/scripts/make-test-pdfs.py`, no library; link openers and lp are
+stubs, so no browser starts and nothing is printed; test printers come
+from `PANERO_PRINT_TEST_PRINTERS`).
+
+Agent decisions (26, owner may change): the page column is the tool's
+own list of page pictures with numbers (the kit's strip is a row of
+square cells; the Pages grid will share the page model); window titles
+"file.pdf — Panero" as in Photos (T1); a very large zoom draws a page
+picture of at most 16 MP enlarged (sharp tiles are later work); the
+start page has no "Open…" yet (it needs Panero's own file chooser,
+§1.5); Rotate View is Ctrl+L/Ctrl+R as Photos' rotate keys. Print:
+the panel notice and the section titles moved from Photos into the kit
+(`PaneroPanelNotice`, `paneroSectionTitle`, `paneroStyleField`); Print
+mode stays open after sending, with "Sent N pages to X." as in Photos;
+copies always start at 1, the printer, paper, sides and size are
+remembered ("PDF Print"); one-sided is sent explicitly so a printer's
+two-sided default does not surprise; Fit sends both `print-scaling=fit`
+and `fit-to-page` (IPP and older cups-filters queues). Pages: the pages
+of a protected PDF cannot be changed (saving would drop its protection,
+and a password must not go on qpdf's command line); the open file stays
+qpdf's primary input, so its outline and information are kept; the
+Pages button is an accent button as Edit in Photos (mockup); KIO does
+not say where a copy into the Trash went, so the Trash's newest item
+from the file's path is taken for Undo; the Activity history has two
+new actions, Changed and Created.
 
 Acceptance:
 - the budgets are met with the generated PDFs;

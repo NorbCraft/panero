@@ -1,0 +1,46 @@
+# Panero PDF (Phase 26, TOOLS-SPEC §2): a tool plugin on the tool kit, with Poppler-Qt5.
+# Built when Poppler-Qt5 is found (as Quick View's PDF pages); loaded on the first PDF.
+
+# The document and its views: no plugin code, so the tests can link it
+add_library(PdfToolData STATIC paneropdfdocument.cpp paneropdfprintjob.cpp paneropdfpageedit.cpp)
+set_target_properties(PdfToolData PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(PdfToolData PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(PdfToolData PUBLIC Qt5::Gui PRIVATE Poppler::Qt5 KF5::I18n)
+
+add_library(panero_pdf MODULE
+    paneropdftool.cpp
+    paneropdfwindow.cpp
+    paneropdfview.cpp
+    paneropdfpages.cpp
+    paneropdfprintmode.cpp
+    paneropdfpagesmode.cpp
+)
+target_link_libraries(panero_pdf
+    PdfToolData
+    ToolKit
+    PaneroToolIdentity
+    PaneroPopups
+    Qt5::Widgets
+    Qt5::Concurrent
+    Qt5::PrintSupport
+    KF5::ConfigCore
+    KF5::CoreAddons
+    KF5::I18n
+    KF5::KIOCore
+    KF5::WidgetsAddons
+)
+set_target_properties(panero_pdf PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/tools)
+install(TARGETS panero_pdf DESTINATION ${PANERO_PRIVATE_PLUGIN_DIR}/tools)
+
+if(BUILD_TESTING)
+    include(ECMAddTests)
+    find_package(Qt5Test REQUIRED)
+    ecm_add_test(../../autotests/paneropdfprintjobtest.cpp
+        LINK_LIBRARIES Qt5::Test PdfToolData KF5::I18n)
+    ecm_add_test(../../autotests/paneropdfpageedittest.cpp
+        LINK_LIBRARIES Qt5::Test PdfToolData)
+endif()
+
+# port-ready code (D-056); paneropdfdocument.cpp includes Poppler (an exception)
+panero_port_ready(PdfToolData)
+panero_port_ready(panero_pdf)

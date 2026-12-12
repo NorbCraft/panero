@@ -7,6 +7,7 @@
 #include "panerotypeactions.h"
 
 #include <KLocalizedString>
+#include <QMimeDatabase>
 
 PaneroTypeActions::Type PaneroTypeActions::typeOf(const QString &mimeType, bool photo)
 {
@@ -19,6 +20,13 @@ PaneroTypeActions::Type PaneroTypeActions::typeOf(const QString &mimeType, bool 
     if (mimeType.startsWith(QLatin1String("audio/")))
         return Type::Audio;
     return Type::None;
+}
+
+PaneroTypeActions::Type PaneroTypeActions::typeOfName(const QString &fileName, bool photo)
+{
+    if (photo)
+        return Type::Photos;
+    return typeOf(QMimeDatabase().mimeTypeForFile(fileName, QMimeDatabase::MatchExtension).name(), false);
 }
 
 QString PaneroTypeActions::sectionTitle(Type type)
@@ -53,8 +61,10 @@ QList<PaneroTypeActions::Action> PaneroTypeActions::actions(Type type, int count
              << Action{QStringLiteral("photo-sheet"), i18n("Photo Sheet…"), QStringLiteral("view-grid")};
         break;
     case Type::Pdf:
+        // Later (phase 26): Combine into One PDF…, Extract Pages…; Send by E-mail… (phase 30).
         if (tools.contains(QLatin1String("pdf")))
-            list << Action{QStringLiteral("open-pdf"), i18n("Open in PDF"), QStringLiteral("io.github.norbcraft.panero.pdf")};
+            list << Action{QStringLiteral("open-pdf"), i18n("Open in PDF"), QStringLiteral("io.github.norbcraft.panero.pdf")}
+                 << Action{QStringLiteral("print-pdf"), i18n("Print…"), QStringLiteral("document-print")};
         break;
     case Type::Video:
     case Type::Audio:
