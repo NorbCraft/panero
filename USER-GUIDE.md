@@ -238,7 +238,8 @@ also in the applications menu.
 
 - The header: Previous, Next, **Mark**, **Rating**, **Trash**, Zoom (**0** fits, **1**
   is 100%), Full Screen, **Slideshow** (**F5**), Rotate Left (**Ctrl+L**)
-  and Right (**Ctrl+R**), **Edit**, **Info** (**I**). Right-click it to configure the buttons.
+  and Right (**Ctrl+R**), **Edit**, **Convert & Resize**, **Print**, **Info** (**I**).
+  Right-click it to configure the buttons.
 - **Rotating** saves at once without quality loss (JPEG losslessly, PNG,
   TIFF, BMP and lossless WebP pixel for pixel) and keeps the file date;
   **Ctrl+Z** turns it back. Formats that cannot be turned losslessly, and
@@ -280,6 +281,20 @@ also in the applications menu.
   their metadata at full quality; **Advanced** can leave out the location.
   RAW files are never changed: **Save Edit** keeps the adjustments in an XMP
   file next to them, **Export a Copy…** writes a JPEG.
+- **Convert & Resize** (the header's button, a photo's right-click menu,
+  or **Convert & Resize…** on marked photos in the file manager): new
+  files for the marked photos, or the one shown; the originals stay as
+  they are. The panel sets the **format** (the same as the original, JPEG,
+  PNG or WebP; HEIC, RAW and other photos become JPEG), the **size**
+  (Original, E-mail 1600 pixels, Web 2048 pixels, or Custom as a long edge
+  or a percentage; photos are never made larger), the **quality**, whether
+  the **location** is removed (on for E-mail and Web) and the **names**
+  (`[N]` the name, `[C]` a number, `[d]` the date taken, as in
+  Multi-Rename; `[N]-small` gives `IMG_0412-small.jpg`). It shows the photo
+  shown at its new size and about how large its file will be. **Convert…**
+  asks for the folder: a new folder "Converted" next to the photos at
+  first; a file already there is never replaced. It runs in the
+  background (Activity), and **Ctrl+Z** moves the new files to the Trash.
 - **The same edit on other photos**: after saving, **Ctrl+Shift+V** in Edit
   pastes it onto the photo shown. **Paste Edit to Marked Photos…** (in the
   menu of Edit's paste button, and in the photo's right-click menu) puts it

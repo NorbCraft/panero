@@ -764,8 +764,7 @@ void PaneroQuickView::updateFooter(const QString &path)
         button->setAutoRaise(true);
         button->setFocusPolicy(Qt::NoFocus);
         button->setIcon(PaneroToolIcons::icon(action.icon));
-        QString text = action.text;
-        text.remove(QLatin1Char('&'));
+        const QString text = KLocalizedString::removeAcceleratorMarker(action.text);
         button->setToolTip(text);
         // the first action (Open in …) is named; the others are icons with tooltips
         if (index == 0) {

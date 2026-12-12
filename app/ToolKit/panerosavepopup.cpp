@@ -163,6 +163,12 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
         const QString name = cleanName(text, request.suffix);
         if (name.isEmpty())
             return QString();
+        if (request.folder) {
+            const QFileInfo target(QDir(folder()).filePath(name));
+            const QString into = target.isDir() ? i18nc("@info into a folder already there", "into the folder %1 (already there)", name)
+                                                : i18nc("@info into a new folder", "into a new folder %1", name);
+            return request.what.isEmpty() ? into : i18nc("@info what is saved → where", "%1 → %2", request.what, into);
+        }
         QStringList names;
         for (const QString &file : plannedNames(folder(), name, request.suffix, request.count))
             names << QFileInfo(file).fileName();
@@ -206,8 +212,24 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
 
     Result result;
     result.folder = chosen;
-    result.files = plannedNames(chosen, cleanName(typed, request.suffix), request.suffix, request.count);
-    result.keepExisting = PaneroSlowPaths::isSlowPath(chosen);
+    result.files = request.folder ? QStringList{QDir(chosen).filePath(cleanName(typed, request.suffix))}
+                                  : plannedNames(chosen, cleanName(typed, request.suffix), request.suffix, request.count);
+    result.keepExisting = PaneroSlowPaths::isSlowPath(chosen) || request.folder;
+    if (request.folder && !PaneroSlowPaths::isSlowPath(chosen)) {
+        const QFileInfo info(chosen);
+        const QFileInfo target(result.files.first());
+        const QString problem = !info.isDir() || !info.isWritable() ? i18n("Panero cannot save in “%1”", folderName(chosen))
+            : target.exists() && !target.isDir()                    ? i18n("“%1” is a file", target.fileName())
+            : target.isDir() && !target.isWritable()                ? i18n("Panero cannot save in “%1”", target.fileName())
+                                                                    : QString();
+        if (!problem.isEmpty()) {
+            PaneroPopup error(window, PaneroPopup::Error, problem, i18n("Choose another folder or name."));
+            error.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+            error.run();
+            ask(window, again, done);
+            return;
+        }
+    }
     if (!result.keepExisting) {
         const QFileInfo info(chosen);
         if (!info.isDir() || !info.isWritable()) {

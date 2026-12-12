@@ -114,7 +114,7 @@ k Home; k Down
 before=$(count "quick view actions")
 k ctrl+q
 check "Quick View's footer has the photo's actions" \
-  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-photos,rotate-left,rotate-right,create-pdf,print,photo-sheet,slideshow' && exit 0; sleep 0.25; done; exit 1"
+  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-photos,rotate-left,rotate-right,convert,create-pdf,print,photo-sheet,slideshow' && exit 0; sleep 0.25; done; exit 1"
 sleep 1; shot "quickview-photo"
 k End
 check "Quick View's footer is empty for a text file" \
@@ -138,6 +138,26 @@ viewer=$(xdotool search --onlyvisible --name '^a\.jpg' 2>/dev/null | tail -1)
 [ -n "$viewer" ] && xdotool windowfocus "$viewer" 2>/dev/null
 k Escape
 check "Esc ends the slideshow and full screen" bash -c "grep -q 'ui: slideshow off' '$RUNLOG' && grep -q 'ui: full screen off' '$RUNLOG'"
+k Escape
+
+# --- Convert & Resize: Photos in its Convert mode with the two marked photos (PH-3)
+sleep 0.5
+k Home; k Down
+before=$(count "menu file")
+k shift+F10
+wait_more "ui: menu file" "$before"
+entries=$(menu_entries)
+index=$(grep -nx 'Convert & Resize…' <<<"$entries" | cut -d: -f1)
+check "file menu of marked photos has Convert & Resize…" test -n "$index"
+for _ in $(seq 1 "${index:-1}"); do xdotool key Down; sleep 0.1; done
+k Return
+check "Convert & Resize opens Photos in its Convert mode with the two marked photos" \
+  bash -c "for _ in \$(seq 1 40); do grep -q 'ui: convert mode on photos=2' '$RUNLOG' && exit 0; sleep 0.25; done; exit 1"
+sleep 0.8; shot "convert-mode"
+viewer=$(xdotool search --onlyvisible --name '^a\.jpg' 2>/dev/null | tail -1)
+[ -n "$viewer" ] && xdotool windowfocus "$viewer" 2>/dev/null
+k Escape
+check "Esc leaves the Convert mode" bash -c "for _ in \$(seq 1 20); do grep -q 'ui: convert mode off' '$RUNLOG' && exit 0; sleep 0.25; done; exit 1"
 k Escape
 
 stop

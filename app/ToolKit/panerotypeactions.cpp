@@ -53,10 +53,11 @@ QList<PaneroTypeActions::Action> PaneroTypeActions::actions(Type type, int count
         return list;
     switch (type) {
     case Type::Photos:
-        // Later (phases 28–30): Convert & Resize…, Send by E-mail….
+        // Later (phase 30): Send by E-mail….
         list << Action{QStringLiteral("open-photos"), i18n("Open in Photos"), QStringLiteral("io.github.norbcraft.panero.imageviewer")}
              << Action{QStringLiteral("rotate-left"), i18n("Rotate Left"), QStringLiteral("object-rotate-left")}
              << Action{QStringLiteral("rotate-right"), i18n("Rotate Right"), QStringLiteral("object-rotate-right")}
+             << Action{QStringLiteral("convert"), i18nc("@action menu and button text; && is one &", "Convert && Resize…"), QStringLiteral("transform-scale")}
              << Action{QStringLiteral("create-pdf"), i18n("Create PDF…"), QStringLiteral("document-export")}
              << Action{QStringLiteral("print"), i18n("Print…"), QStringLiteral("document-print")}
              << Action{QStringLiteral("photo-sheet"), i18n("Photo Sheet…"), QStringLiteral("view-grid")}

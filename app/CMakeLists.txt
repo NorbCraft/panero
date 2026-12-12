@@ -3,6 +3,10 @@ add_library(PaneroPopups STATIC Dialogs/paneropopup.cpp Dialogs/paneromessage.cp
 set_target_properties(PaneroPopups PROPERTIES POSITION_INDEPENDENT_CODE ON) # also linked into the tool plugins
 target_link_libraries(PaneroPopups Qt5::Widgets KF5::WidgetsAddons KF5::I18n KF5::ConfigCore)
 link_libraries(PaneroPopups)
+# Multi-Rename's rules (pure Qt Core): also Photos' Convert & Resize names
+add_library(PaneroRenameRules STATIC Dialogs/paneromultirenamerules.cpp)
+set_target_properties(PaneroRenameRules PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(PaneroRenameRules Qt5::Core)
 
 configure_file(krusaderversion.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/krusaderversion.h)
 
@@ -87,6 +91,7 @@ set(krusader_SRCS
     paneroprogramtoolhost.cpp
     panerophotorotation.cpp
     panerophotoeditpaste.cpp
+    panerophotoconvert.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp
     panerotoolbar.cpp

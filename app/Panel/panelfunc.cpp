@@ -1249,6 +1249,8 @@ void ListPanelFunc::typeAction(const QString &id, const QStringList &names, cons
         openImageViewer(first, ViewerStart::Pdf);
     else if (id == QLatin1String("slideshow"))
         openImageViewer(first, ViewerStart::Slideshow);
+    else if (id == QLatin1String("convert"))
+        openImageViewer(first, ViewerStart::Convert); // PH-3: the marked photos, or this one
     else if (id == QLatin1String("rotate-left") || id == QLatin1String("rotate-right"))
         PaneroPhotoRotation::rotate(photos, id == QLatin1String("rotate-right") ? 1 : -1, krMainWindow);
 }
@@ -1297,6 +1299,8 @@ bool ListPanelFunc::openImageViewer(const QString &name, ViewerStart mode)
     PaneroViewerController *viewer = PaneroViewerController::open(images, start, panel);
     if (mode == ViewerStart::Slideshow)
         viewer->window()->startSlideshow(); // PH-6: the marked photos, or all from this one
+    else if (mode == ViewerStart::Convert)
+        viewer->window()->beginConvert();
     else if (mode != ViewerStart::View)
         viewer->window()->beginPrint(mode == ViewerStart::Sheet, false, mode == ViewerStart::Pdf);
     return true;

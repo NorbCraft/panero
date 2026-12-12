@@ -149,7 +149,14 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
         result.error = frame.error.isEmpty() ? i18n("The original image could not be read.") : frame.error;
         return result;
     }
-    const auto exportRecipe = recipeSize.isValid() ? PaneroImageOps::adapt(recipe, recipeSize, frame.originalSize) : recipe;
+    auto exportRecipe = recipeSize.isValid() ? PaneroImageOps::adapt(recipe, recipeSize, frame.originalSize) : recipe;
+    if (options.resize) {
+        // the Resize width at the crop's ratio, as Edit's Resize
+        const QSize natural = PaneroImageOps::outputSize(frame.image.size(), exportRecipe);
+        const QSize wanted = options.resize(natural);
+        if (wanted.isValid() && wanted.width() < natural.width())
+            exportRecipe.resizeWidth = wanted.width();
+    }
     const auto profile = frame.image.colorSpace();
     if (profile.isValid())
         frame.image.convertToColorSpace(QColorSpace::SRgb);

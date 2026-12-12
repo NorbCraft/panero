@@ -7,6 +7,7 @@
 #ifndef PANEROIMAGEVIEWER_H
 #define PANEROIMAGEVIEWER_H
 
+#include "paneroconvert.h"
 #include "paneroimagedecoder.h"
 #include "paneroimagerating.h"
 #include "paneroimagerotate.h"
@@ -35,6 +36,7 @@ class PaneroModeBar;
 class PaneroSegmented;
 class PaneroSlideshow;
 class PaneroNotice;
+class PaneroConvertMode;
 class PaneroStatusLine;
 class QAction;
 class QDockWidget;
@@ -98,6 +100,8 @@ public:
     /// The slideshow (PH-6) in full screen: the marked photos when two or
     /// more are marked, otherwise all, from the one shown.
     void startSlideshow();
+    /// Convert & Resize (PH-3): the marked photos, or the one shown.
+    void beginConvert();
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
@@ -113,6 +117,9 @@ Q_SIGNALS:
     /// @p recipeSize named @p fromName and saved with @p saved's choices, for @p paths.
     void pasteEditRequested(const QStringList &paths, const PaneroEditRecipe &recipe, const QSize &recipeSize,
                             const QString &fromName, const PaneroImageSave::Options &saved);
+    /// Convert & Resize (PH-3): @p paths with @p settings into @p folder
+    /// (made when it is not there yet).
+    void convertRequested(const QStringList &paths, const PaneroConvert::Settings &settings, const QString &folder);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -202,6 +209,12 @@ private:
     void copyImage();
     void copyPath();
     void endPrint();
+    /// Convert & Resize (paneroimageviewerconvert.cpp)
+    void setupConvert();
+    void endConvert();
+    bool converting() const;
+    QStringList convertTargets() const;
+    void askConvert();
     void updatePrintStrip();
     /// Photos dropped in Print mode join the strip and the print.
     void addPrintPhotos(const QStringList &paths);
@@ -259,6 +272,9 @@ private:
     QStackedWidget *m_modes = nullptr; ///< the photo pages, or the print page
     bool m_printing = false;
     bool m_infoBeforePrint = false;
+    PaneroConvertMode *m_convertMode = nullptr;
+    QAction *m_convertAction = nullptr;
+    bool m_infoBeforeConvert = false;
     QAction *m_showInManager = nullptr;
     QAction *m_undo = nullptr;
     QList<QPointer<QToolButton>> m_zoomButtons;

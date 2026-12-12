@@ -3,10 +3,11 @@
 
 find_package(ZLIB REQUIRED)
 add_library(ImageViewerData STATIC paneroimagedecoder.cpp paneroimagemetadata.cpp paneroapng.cpp paneroeditrecipe.cpp paneroimagesaver.cpp
-    paneroimagerotate.cpp panerothumbnailcache.cpp paneroeditsession.cpp panerorenderengine.cpp paneroimagerating.cpp)
+    paneroimagerotate.cpp panerothumbnailcache.cpp paneroeditsession.cpp panerorenderengine.cpp paneroimagerating.cpp
+    paneroconvert.cpp)
 target_link_libraries(ImageViewerData
     PUBLIC Qt5::Gui ToolKitData
-    PRIVATE Qt5::Concurrent KF5::I18n PaneroSlowPaths PaneroCloudFiles ZLIB::ZLIB
+    PRIVATE Qt5::Concurrent KF5::I18n PaneroSlowPaths PaneroCloudFiles PaneroRenameRules ZLIB::ZLIB
 )
 
 find_package(exiv2 CONFIG QUIET)
@@ -42,7 +43,7 @@ endif()
 add_library(ImageViewer STATIC paneroimagecanvas.cpp paneroimageviewer.cpp panerophotostrip.cpp paneroimageinfo.cpp
     paneroeditwidgets.cpp paneroeditorpanel.cpp paneroimagevieweredit.cpp
     paneroprintmode.cpp paneroprintsavedialog.cpp paneroslideshow.cpp paneroimageviewerrating.cpp
-    paneroimageviewerpaste.cpp)
+    paneroimageviewerpaste.cpp paneroimageviewerconvert.cpp paneroconvertmode.cpp)
 target_link_libraries(ImageViewer PUBLIC Qt5::Widgets ImageViewerData ToolKit PRIVATE PaneroToolIdentity Print PaneroSlowPaths Qt5::PrintSupport Qt5::DBus KF5::ConfigCore KF5::I18n KF5::KIOWidgets KF5::WidgetsAddons Qt5::Concurrent)
 
 install(FILES io.github.norbcraft.panero.imageviewer.desktop DESTINATION ${KDE_INSTALL_APPDIR})
@@ -59,6 +60,9 @@ endforeach()
 if(BUILD_TESTING)
     add_executable(imageviewer-harness harness/main.cpp harness/fixtures.cpp harness/bench.cpp)
     target_link_libraries(imageviewer-harness ImageViewer Qt5::Concurrent KF5::I18n)
+    include(ECMAddTests)
+    find_package(Qt5Test REQUIRED)
+    ecm_add_test(../../autotests/paneroconverttest.cpp LINK_LIBRARIES Qt5::Test ImageViewerData)
     if(panero_exiv2_target)
         include(ECMAddTests)
         find_package(Qt5Test REQUIRED)

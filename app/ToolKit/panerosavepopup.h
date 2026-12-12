@@ -36,10 +36,13 @@ struct Request {
     QString fileFolder; ///< the file's own folder (listed first); empty when it cannot be written
     QString startFolder; ///< chosen at first; empty: the folder used last, or the file's folder
     QString settingsGroup; ///< the tool's settings group, for the folder used last
+    /// The name is a folder's (Convert & Resize): the files go into it, a new
+    /// folder or one already there (its files stay; new ones get free names).
+    bool folder = false;
 };
 
 struct Result {
-    QStringList files; ///< the files to write, in order; empty when cancelled
+    QStringList files; ///< the files to write, in order (a folder request: the folder); empty when cancelled
     QString folder;
     bool keepExisting = false; ///< a slow drive: do not replace, take a free name
 };

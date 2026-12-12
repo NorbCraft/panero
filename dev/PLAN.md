@@ -534,7 +534,18 @@ Test build `0.8.0~dev.N`.
   - deleting from the device only when asked.
 
   **Owner check** with the phone.
-- [ ] Convert & Resize (PH-3).
+- [x] Convert & Resize (PH-3): a mode of Photos (header button, the
+      photo's menu, FM-1 "Convert & Resize…") for the marked photos or the
+      one shown; the panel: format (same / JPEG / PNG / WebP), size
+      (Original, E-mail 1600, Web 2048, Custom px or %; never larger),
+      quality, Remove location (on for E-mail and Web), names as
+      Multi-Rename's pattern, this photo's result and estimated file size;
+      Convert… asks with the kit's Save popup (its new folder variant:
+      "Converted" next to the photos); the program writes the files with
+      two workers through Photos' safe save (`PaneroPhotoConvert`),
+      Activity with Stop, one Undo (the files to the Trash, the folder
+      removed when Panero made it). Unit test `paneroconverttest`,
+      `gui-convert-test.sh` (5), type actions (14).
 - [x] The date taken in Multi-Rename (PH-4): `[d]` and `[d:YYYY-MM-DD
       HH.mm.ss]` (the user's letters, not Qt's), the built-in preset "Date
       taken", read on a worker with Photos' `captureForListing` only when

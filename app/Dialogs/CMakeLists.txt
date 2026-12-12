@@ -1,5 +1,4 @@
 set(Dialogs_SRCS
-    paneromultirenamerules.cpp
     paneromultirenamedialog.cpp
     panerosettings.cpp
     paneroquicksettings.cpp
@@ -25,6 +24,7 @@ add_library(Dialogs STATIC ${Dialogs_SRCS})
 
 target_link_libraries(Dialogs
     PaneroSlowPaths
+    PaneroRenameRules
     ImageViewerData
     Qt5::Concurrent
     KF5::Completion

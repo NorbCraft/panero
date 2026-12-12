@@ -6,6 +6,7 @@
 
 #include "paneroimageviewer.h"
 
+#include "paneroconvertmode.h"
 #include "paneroprintmode.h"
 #include "paneroslideshow.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -84,7 +85,7 @@ const QStringList headerOrder{
     QStringLiteral("mark"), QStringLiteral("rating"), QStringLiteral("delete"),
     QStringLiteral("space"),
     QStringLiteral("zoom"), QStringLiteral("full-screen"), QStringLiteral("slideshow"),
-    QStringLiteral("rotate-left"), QStringLiteral("rotate-right"), QStringLiteral("edit"), QStringLiteral("print"),
+    QStringLiteral("rotate-left"), QStringLiteral("rotate-right"), QStringLiteral("edit"), QStringLiteral("convert"), QStringLiteral("print"),
     QStringLiteral("info")};
 }
 
@@ -197,6 +198,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
             qInfo("ui: viewer header print=%d,%d", centre.x(), centre.y());
         });
     }
+    setupConvert();
     m_toolbar->addWidgetCommand(QStringLiteral("print"), Group::Change, m_print->icon(), i18n("Print"), printButton);
     m_info = addCommand("info", Group::Details, "dialog-information", i18n("Info"));
     m_info->setShortcut(QKeySequence(Qt::Key_I));
@@ -396,6 +398,10 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     });
     connect(new QShortcut(QKeySequence(Qt::Key_Backspace), this), &QShortcut::activated, this, [this]() { browse(-1, true); });
     connect(new QShortcut(QKeySequence(Qt::Key_Escape), this), &QShortcut::activated, this, [this]() {
+        if (converting()) {
+            endConvert();
+            return;
+        }
         if (m_printing) {
             // Esc leaves the crop step first, as it was.
             if (m_printMode->cropping())
@@ -769,6 +775,11 @@ void PaneroImageViewer::updateFileActions()
     m_fullScreen->setEnabled(!m_editing && !m_printing);
     m_slideshowAction->setEnabled(!m_editing && !m_printing && m_session->count() >= 2);
     m_print->setEnabled(m_printing || (havePhoto && !m_editing && !m_saving));
+    m_convertAction->setEnabled(havePhoto && !m_editing && !m_printing && !m_saving);
+    if (converting()) {
+        m_convertMode->setCurrent(m_session->currentPath());
+        m_convertMode->setPhotos(convertTargets());
+    }
     m_photoSheet->setEnabled(havePhoto && !m_editing && !m_saving);
     const bool editable = m_canEdit && !m_saving && !m_printing && !m_session->deletePending() &&
         (m_haveSource || !PaneroImageSave::isRaw(m_session->pathAt(m_session->current())));
@@ -1465,12 +1476,16 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
     QMenu menu(this);
     KAcceleratorManager::setNoAccel(&menu);
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
-        // where Paste Edit to Marked Photos is, for the window tests
+        // where Paste Edit to Marked Photos and Convert & Resize are, for the window tests
         QPointer<QMenu> shown(&menu);
         QTimer::singleShot(250, this, [this, shown]() {
             if (shown && shown->isVisible() && shown->actions().contains(m_pasteMarked)) {
                 const QPoint at = shown->mapToGlobal(shown->actionGeometry(m_pasteMarked).center());
                 qInfo("ui: photo menu paste marked=%d,%d %s", at.x(), at.y(), m_pasteMarked->isEnabled() ? "on" : "off");
+            }
+            if (shown && shown->isVisible() && shown->actions().contains(m_convertAction)) {
+                const QPoint at = shown->mapToGlobal(shown->actionGeometry(m_convertAction).center());
+                qInfo("ui: photo menu convert=%d,%d %s", at.x(), at.y(), m_convertAction->isEnabled() ? "on" : "off");
             }
         });
     }
@@ -1496,7 +1511,7 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
         updatePasteMarked();
         menu.addAction(m_pasteMarked);
     }
-    menu.addAction(m_fullScreen);
+    menu.addActions({m_convertAction, m_fullScreen});
     menu.addSeparator();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: photo menu shown");
@@ -1524,6 +1539,7 @@ void PaneroImageViewer::beginPrint(bool sheet, bool resume, bool pdf)
 {
     if (m_editing || m_saving || m_session->current() < 0)
         return;
+    endConvert();
     const auto kind = sheet ? PaneroPrintMode::Kind::Sheet : PaneroPrintMode::Kind::Print;
     if (m_printing) {
         // From Print to Photo Sheet (or to Create PDF) with the photos of the print.

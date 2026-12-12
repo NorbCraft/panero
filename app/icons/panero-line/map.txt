@@ -95,3 +95,4 @@ media-playback-stop square
 media-playlist-shuffle shuffle
 view-presentation presentation
 rating star
+transform-scale scaling

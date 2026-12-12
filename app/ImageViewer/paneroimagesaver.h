@@ -12,6 +12,8 @@
 #include <QDateTime>
 #include <QSharedPointer>
 
+#include <functional>
+
 class QTemporaryFile;
 
 namespace PaneroImageSave
@@ -45,6 +47,9 @@ struct Options {
     bool keepFileDate = false;
     bool replace = false;
     bool sidecar = false;
+    /// Convert & Resize (PH-3): the saved size for the photo's size after the
+    /// edit (never larger); empty: as the edit makes it.
+    std::function<QSize(const QSize &)> resize;
 };
 
 struct Result {

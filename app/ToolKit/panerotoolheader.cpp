@@ -251,7 +251,7 @@ void PaneroToolHeader::configureCommands()
         for (const auto &id : order) {
             for (auto *action : m_commands) {
                 if (action->objectName() == id) {
-                    auto *item = new QListWidgetItem(action->icon(), action->text(), list);
+                    auto *item = new QListWidgetItem(action->icon(), KLocalizedString::removeAcceleratorMarker(action->text()), list);
                     item->setData(Qt::UserRole, id);
                     if (id == spaceId)
                         item->setFlags(item->flags() & ~Qt::ItemIsUserCheckable);

@@ -2124,3 +2124,47 @@ with sudo), so Phase 28 is built first.
   Trash and out of the strip; Replace Originals: JPEG and PNG in place,
   originals in the Trash byte for byte, the GIF listed; Undo: originals
   back byte for byte; the edit bar's menu).
+- **PH-3, Convert & Resize:** a mode of Photos like Edit and Print: the
+  header's new button (Change group, after Edit; icon `transform-scale`
+  from lucide "scaling"), the photo's right-click menu, and FM-1's
+  "Convert & Resize…" in the file manager (`ViewerStart::Convert`). The
+  photos are the marked ones, or the one shown; marking in the strip
+  changes them while the mode is open. The panel (`PaneroConvertMode`):
+  Format (Same as the Original, JPEG, PNG, WebP when Qt writes it),
+  Size (Original, E-mail 1600 px, Web 2048 px, Custom as a long edge or
+  a percentage; never enlarged), Quality (JPEG and WebP), Remove the
+  location (ticked when E-mail or Web is chosen), Names (Multi-Rename's
+  pattern; its rules are now the `PaneroRenameRules` library, shared
+  with Photos), Result (the photo shown at its new size and its encoded
+  size, worked out on a worker). The settings are remembered ("Convert
+  Settings"). Convert… asks with the kit's Save popup in its new folder
+  variant (`Request::folder`: the name is a folder's; one already there
+  takes the files; a file of that name is refused), "Converted" next to
+  the photos first. The program (`app/panerophotoconvert.*`) plans the
+  names (the date taken read when the pattern has [d]; a name twice gets
+  "-2"), makes the folder, then two workers write the photos through
+  `PaneroImageSave::save` (new: `Options::resize`, the Resize width for
+  the photo's size, so Edit's resize path is used; metadata kept, the
+  location removed when asked; read back; a file already there is never
+  replaced). Activity "Converting N photos into Converted" with Stop and
+  its history entry; one Undo moves the new files to the Trash and
+  removes the folder when Panero made it and it is empty.
+  Agent decisions: the names are one pattern field ([N] alone keeps the
+  names; [N]-small adds a suffix) instead of two controls; the estimate is
+  for the photo shown; local folders only; PNG and TIFF use their own
+  compression (the quality field is hidden for PNG); the new files never
+  join the strip (they are in another folder).
+  Tests: unit `paneroconverttest` (sizes, formats, names, settings);
+  `gui-convert-test.sh` 5 (the menu opens the mode with two marked
+  photos and the 1600 × 1067 estimate; the names typed; Convert… → Save
+  popup → Converted/a-small.jpg 1600 × 1067 and b-small.jpg not enlarged
+  as JPEG, GPS gone, camera kept, originals byte for byte, settings
+  remembered; Undo: the files in the Trash, the folder removed; Esc);
+  `gui-type-actions-test.sh` 14 (+3: FM-1's Convert & Resize… opens the
+  mode with the two marked photos; Esc; Quick View's footer list).
+  The first run failed there: "Convert & Resize…" has a single "&", which
+  Qt takes as a mnemonic. Fixed: labels write "&&"; the panel menu's
+  trace, Quick View's footer tooltips and the header's button list show
+  the plain text (`KLocalizedString::removeAcceleratorMarker`).
+  Regression: view 10, editor 11, paste-marked 5, pdf 111, panel 75,
+  rename 5, ctest 35/35.
