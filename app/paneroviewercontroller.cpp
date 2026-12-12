@@ -20,6 +20,7 @@
 #include "krglobal.h"
 #include "krusaderview.h"
 #include "panelmanager.h"
+#include "panerophotoeditpaste.h"
 
 #include <KLocalizedString>
 #include <KStartupInfo>
@@ -73,6 +74,12 @@ PaneroViewerController::PaneroViewerController(const QStringList &paths, int sta
         PaneroUndo::self()->recordCommand(i18nc("@action undo", "Und&o: Rotate %1", QFileInfo(path).fileName()),
                                           [after, turns]() { PaneroImageViewer::undoRotation(after, turns); });
     });
+    // Paste Edit to Marked Photos (PH-9): the program asks and does the work
+    connect(m_window, &PaneroImageViewer::pasteEditRequested, this,
+            [this](const QStringList &paths, const PaneroEditRecipe &recipe, const QSize &recipeSize, const QString &fromName,
+                   const PaneroImageSave::Options &saved) {
+                PaneroPhotoEditPaste::start(m_window, paths, recipe, recipeSize, fromName, saved);
+            });
     if (source)
         connectPanel(source);
     else

@@ -71,7 +71,8 @@ public:
     void enableShowInManager();
     void setMarkedPhotos(const QSet<QString> &marks);
     const QSet<QString> &markedPhotos() const { return m_session->marks(); }
-    void finishDelete(const QString &path, bool removed);
+    /// @p remember: Undo of the deletion brings it back (restoreTrashed()).
+    void finishDelete(const QString &path, bool removed, bool remember = true);
     /// After Undo: photos this window moved to the Trash that are back come back into the
     /// viewer at their place, the last one shown (D-046).
     void restoreTrashed();
@@ -82,6 +83,14 @@ public:
     static void photoChanged(const QString &path);
     /// Turns @p after back by @p quarterTurns on a worker (Undo of a rotation).
     static void undoRotation(const PaneroImageSave::Source &after, int quarterTurns);
+    /// A copy of @p original was saved elsewhere in Panero (Paste Edit to Marked
+    /// Photos): every viewer showing @p original adds it after it, as Edit's own copies.
+    static void photoCopied(const QString &original, const QString &copy);
+    /// @p path went to the Trash outside the viewers (Undo of a paste): every
+    /// viewer showing it leaves it out.
+    static void photoRemoved(const QString &path);
+    /// A short message over the photo (the result of work the program did for it).
+    void showMessage(const QString &text);
     /// Print, or Photo Sheet with @p sheet (D-053), with the marked photos
     /// or the current one; with @p resume the work left as it was.
     /// @p pdf: Create PDF… (DOC-4), Print with "Save as PDF".
@@ -100,6 +109,10 @@ Q_SIGNALS:
     void photoRotated(const QString &path, int quarterTurns, const PaneroImageSave::Source &after);
     /// The rating of @p path was written (PH-7).
     void photoRated(const QString &path, int stars);
+    /// Paste Edit to Marked Photos (PH-9): @p recipe, made on a photo of
+    /// @p recipeSize named @p fromName and saved with @p saved's choices, for @p paths.
+    void pasteEditRequested(const QStringList &paths, const PaneroEditRecipe &recipe, const QSize &recipeSize,
+                            const QString &fromName, const PaneroImageSave::Options &saved);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -162,6 +175,12 @@ private:
     QList<QWidget *> floatingControls() const;
     /// A saved copy joins the photos after the current one (owner, V3.1).
     void addSavedCopy(const QString &path);
+    /// Paste Edit to Marked Photos (PH-9, paneroimageviewerpaste.cpp)
+    void updatePasteMarked();
+    QStringList pasteTargets() const;
+    void pasteToMarked();
+    /// The strip and the status after photos were added or removed.
+    void refreshPhotoList();
     /// Viewing in full screen: black, the bars hidden, floating controls
     /// that hide after 2 s. Off while editing in full screen.
     void setImmersive(bool immersive);
@@ -277,6 +296,7 @@ private:
     QAction *m_rotateLeft = nullptr;
     QAction *m_rotateRight = nullptr;
     QAction *m_pasteEdit = nullptr;
+    QAction *m_pasteMarked = nullptr;
     QAction *m_undoEdit = nullptr;
     QAction *m_redoEdit = nullptr;
     QAction *m_saveEdit = nullptr;
@@ -333,6 +353,7 @@ private:
     PaneroEditRecipe m_previousEdit;
     QSize m_previousEditSize;
     QString m_previousEditName;
+    QStringList m_previousEditPaths;
     QFutureWatcher<PaneroImageSave::Source> m_sourceWatcher;
     QFutureWatcher<PaneroEditPreview> m_previewWatcher;
     QFutureWatcher<PaneroImageSave::Result> m_saveWatcher;

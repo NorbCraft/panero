@@ -50,6 +50,7 @@
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QStyleOptionButton>
+#include <QPointer>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
@@ -798,9 +799,9 @@ void PaneroImageViewer::updateInfo()
         m_infoPane->setPhoto({}, false);
 }
 
-void PaneroImageViewer::finishDelete(const QString &path, bool removed)
+void PaneroImageViewer::finishDelete(const QString &path, bool removed, bool remember)
 {
-    if (removed) {
+    if (removed && remember) {
         const int row = m_session->paths().indexOf(path);
         m_trashed.append({path, row > 0 ? m_session->paths().at(row - 1) : QString()});
     }
@@ -1463,11 +1464,25 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
         return;
     QMenu menu(this);
     KAcceleratorManager::setNoAccel(&menu);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        // where Paste Edit to Marked Photos is, for the window tests
+        QPointer<QMenu> shown(&menu);
+        QTimer::singleShot(250, this, [this, shown]() {
+            if (shown && shown->isVisible() && shown->actions().contains(m_pasteMarked)) {
+                const QPoint at = shown->mapToGlobal(shown->actionGeometry(m_pasteMarked).center());
+                qInfo("ui: photo menu paste marked=%d,%d %s", at.x(), at.y(), m_pasteMarked->isEnabled() ? "on" : "off");
+            }
+        });
+    }
     if (!m_canvas->fitsAtActualSize())
         menu.addAction(m_canvas->isFitted() ? m_zoomActual : m_zoomFit);
     if (m_editing) {
         menu.addSeparator();
         menu.addActions({m_undoEdit, m_redoEdit});
+        if (m_previousEditSize.isValid()) {
+            updatePasteMarked();
+            menu.addActions({m_pasteEdit, m_pasteMarked});
+        }
         menu.addSeparator();
         menu.addActions({m_rotateLeft, m_rotateRight});
         menu.addSeparator();
@@ -1475,7 +1490,13 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
         menu.exec(globalPosition);
         return;
     }
-    menu.addActions({m_rotateLeft, m_rotateRight, m_edit, m_fullScreen});
+    menu.addActions({m_rotateLeft, m_rotateRight, m_edit});
+    // after an edit was saved (PH-9)
+    if (m_previousEditSize.isValid()) {
+        updatePasteMarked();
+        menu.addAction(m_pasteMarked);
+    }
+    menu.addAction(m_fullScreen);
     menu.addSeparator();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: photo menu shown");

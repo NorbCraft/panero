@@ -280,6 +280,17 @@ also in the applications menu.
   their metadata at full quality; **Advanced** can leave out the location.
   RAW files are never changed: **Save Edit** keeps the adjustments in an XMP
   file next to them, **Export a Copy…** writes a JPEG.
+- **The same edit on other photos**: after saving, **Ctrl+Shift+V** in Edit
+  pastes it onto the photo shown. **Paste Edit to Marked Photos…** (in the
+  menu of Edit's paste button, and in the photo's right-click menu) puts it
+  on all marked photos at once, after one question: **Save Copies** writes
+  `name-edited.jpg` (or `.png`, `.tif`) next to each photo, **Replace
+  Originals** changes them in place with each original in the Trash (RAW
+  photos keep the edit in their XMP file; photos that can only be saved as
+  a copy are listed and left alone). The crop follows each photo's shape.
+  It runs in the background (Activity shows it and can stop it), and one
+  **Ctrl+Z** undoes all of it: the copies go to the Trash, the originals
+  come back. Photos in network and cloud folders are left out.
 
 **Panero Photos** also appears in other applications' **Open With** menu;
 **Show in Panero** opens the folder there with its marks.

@@ -561,7 +561,15 @@ Test build `0.8.0~dev.N`.
         column menu shows it), Sort By "Rating", the info pane's row. The
         panel reads the rating with the date taken (one worker, one
         cache).
-- [ ] Paste edits to the marked photos (PH-9).
+- [x] Paste edits to the marked photos (PH-9): "Paste Edit to Marked
+      Photos…" in Edit's paste button menu and the photo's menu; asked
+      once (Save Copies `NAME-edited.*` / Replace Originals, the original
+      to the Trash first, RAW: the sidecar); the crop fitted to each
+      photo; one photo after another on a worker in the program
+      (`PaneroPhotoEditPaste`), Activity with Stop, one Undo (copies to
+      the Trash, originals back with `PaneroTrashCopy`, shared with PDF's
+      Pages). `gui-paste-marked-test.sh` (5); PDF 111, editor 11, view 10,
+      rating 9, slideshow 10, ctest 34/34 after the change.
 
 Test build `0.9.0~dev.N`.
 

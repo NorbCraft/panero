@@ -59,7 +59,10 @@ struct Result {
 Source inspect(const QString &path, bool allowSlowRead);
 bool isRaw(const QString &path);
 bool changed(const Source &source);
-Result save(const Source &source, const Options &options, const PaneroEditRecipe &recipe, bool allowSlowRead);
+/// @p recipeSize: the size of the photo the edit was made on (Paste Edit), so
+/// its crop is fitted to this photo (PaneroImageOps::adapt); empty: made on this one.
+Result save(const Source &source, const Options &options, const PaneroEditRecipe &recipe, bool allowSlowRead,
+            const QSize &recipeSize = QSize());
 /// Replace original, after the original was copied to the Trash: commits
 /// the staged file (see commit()).
 Result finishReplace(Result result, const Source &source);

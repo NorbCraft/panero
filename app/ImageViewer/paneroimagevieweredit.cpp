@@ -34,11 +34,13 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QShortcut>
 #include <QSpinBox>
 #include <QToolBar>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QtConcurrentRun>
@@ -291,6 +293,11 @@ void PaneroImageViewer::setupEditor()
     m_pasteEdit->setToolTip(i18n("Paste the last saved edit onto this photo (Ctrl+Shift+V)"));
     m_pasteEdit->setEnabled(false);
     addAction(m_pasteEdit);
+    // PH-9: the same edit onto the marked photos, asked once (the program
+    // does the work: PaneroPhotoEditPaste)
+    m_pasteMarked = new QAction(PaneroToolIcons::icon(QStringLiteral("edit-paste")), i18n("Paste Edit to Marked Photos…"), this);
+    m_pasteMarked->setToolTip(i18n("Paste the last saved edit onto the marked photos, as copies or in place of the originals"));
+    m_pasteMarked->setEnabled(false);
     m_undoEdit = new QAction(PaneroToolIcons::icon(QStringLiteral("edit-undo")), i18n("Undo"), this);
     m_undoEdit->setToolTip(i18n("Undo (Ctrl+Z)"));
     m_redoEdit = new QAction(PaneroToolIcons::icon(QStringLiteral("edit-redo")), i18n("Redo"), this);
@@ -313,8 +320,21 @@ void PaneroImageViewer::setupEditor()
     m_editBar = new PaneroModeBar(i18n("Photo Editing"), QStringLiteral("imageEditBar"), this);
     m_beforeButton->setParent(m_editBar);
     m_editBar->addWidget(m_beforeButton);
-    for (QAction *action : {m_undoEdit, m_redoEdit, m_pasteEdit})
+    for (QAction *action : {m_undoEdit, m_redoEdit})
         m_editBar->addButton(action);
+    // Paste Previous Edit, with Paste Edit to Marked Photos… in its menu (PH-9)
+    QToolButton *paste = m_editBar->addButton(m_pasteEdit);
+    auto *pasteMenu = new QMenu(paste);
+    KAcceleratorManager::setNoAccel(pasteMenu);
+    pasteMenu->addActions({m_pasteEdit, m_pasteMarked});
+    paste->setMenu(pasteMenu);
+    paste->setPopupMode(QToolButton::MenuButtonPopup);
+    paste->setObjectName(QStringLiteral("pasteEditButton"));
+    connect(pasteMenu, &QMenu::aboutToShow, this, [this]() {
+        updatePasteMarked();
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: paste menu shown marked=%s", m_pasteMarked->isEnabled() ? "on" : "off");
+    });
     // Zoom while editing (owner, 0.3.0~dev.4; K-4): −, the zoom level (Fit
     // or 100% on a click, more in its menu), + in one control.
     m_editBar->addGap();
@@ -398,6 +418,7 @@ void PaneroImageViewer::setupEditor()
         m_editor->paste(PaneroImageOps::adapt(m_previousEdit, m_previousEditSize, m_originalSize));
         m_notice->showMessage(i18n("Edits pasted from %1", m_previousEditName));
     });
+    connect(m_pasteMarked, &QAction::triggered, this, &PaneroImageViewer::pasteToMarked);
 
     connect(&m_sourceWatcher, &QFutureWatcher<PaneroImageSave::Source>::finished, this, [this]() {
         m_inspecting = false;
@@ -534,8 +555,16 @@ void PaneroImageViewer::beginEdit(bool crop)
                                     ? m_baseImage.scaled(512, 512, Qt::KeepAspectRatio, Qt::FastTransformation)
                                     : m_baseImage);
         m_editing = true;
-        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
             qInfo("ui: image edit started");
+            // where the paste button's menu arrow is, for the window tests
+            QTimer::singleShot(400, this, [this]() {
+                if (auto *paste = m_editBar->findChild<QToolButton *>(QStringLiteral("pasteEditButton"))) {
+                    const QPoint arrow = paste->mapToGlobal(QPoint(paste->width() - 5, paste->height() / 2));
+                    qInfo("ui: edit paste button=%d,%d %s", arrow.x(), arrow.y(), paste->isEnabled() ? "on" : "off");
+                }
+            });
+        }
         m_edit->setText(i18n("Done"));
         m_edit->setToolTip(i18n("Leave Edit (Esc)"));
         // Edit shortcuts must win over focused sliders and spin boxes, which
@@ -685,6 +714,7 @@ void PaneroImageViewer::refreshEditor()
     const auto pixels = PaneroImageOps::outputSize(m_originalSize, recipe);
     updateCropFrame();
     m_pasteEdit->setEnabled(!m_saving && m_previousEditSize.isValid());
+    updatePasteMarked();
     m_undoEdit->setEnabled(!m_saving && m_editor->canUndo());
     m_redoEdit->setEnabled(!m_saving && m_editor->canRedo());
     m_saveEdit->setEnabled(!m_saving && m_haveSource && PaneroImageOps::savableSize(pixels));
@@ -847,6 +877,9 @@ void PaneroImageViewer::finishSave(const PaneroImageSave::Result &result)
     m_previousEdit = m_editor->recipe();
     m_previousEditSize = m_originalSize;
     m_previousEditName = QFileInfo(m_session->currentPath()).fileName();
+    // the photo the edit was made on and the file it went to: Paste Edit to
+    // Marked Photos leaves them out (they have it)
+    m_previousEditPaths = QStringList{m_session->currentPath(), result.path, QFileInfo(result.path).canonicalFilePath()};
     if (m_saveOptions.sidecar) {
         m_editSource.hasSidecar = true;
         m_editSource.sidecar = m_previousEdit;

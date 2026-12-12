@@ -2090,3 +2090,37 @@ with sudo), so Phase 28 is built first.
   Rating opens the ★★★★★ one first), `gui-panel-test.sh` (Sort By list),
   `gui-imageviewer-editor-test.sh` (the saved header order has
   "rating").
+- **PH-9, Paste Edit to Marked Photos:** the last edit saved in Photos
+  onto the marked photos, from the menu of Edit's paste button (Paste
+  Previous Edit stays its click) and from the photo's right-click menu.
+  Photos leaves Edit first (asking when there are changes; after a save
+  the edit just saved is the one pasted) and hands the photos to the
+  program (`pasteEditRequested`); `app/panerophotoeditpaste.*` asks once
+  with Panero's pop-up and does the work there, so it goes on when the
+  window closes. Save Copies writes `NAME-edited.*` next to each photo
+  (its own format where Panero writes it, else JPEG; "-2" … when taken)
+  and adds them to the strips after their originals; Replace Originals
+  stages and checks each photo, copies the original to the Trash, then
+  renames over it (as Edit's Replace Original); RAW photos get the edit
+  in their sidecar. The crop is fitted to each photo
+  (`PaneroImageSave::save(…, recipeSize)` with `PaneroImageOps::adapt`).
+  One photo after another on a worker; Activity shows "Pasting the edit
+  to N photos" with Stop and keeps the result in its history. One Undo
+  ("Undo: Paste Edit to N Photos"): copies to the Trash (and out of the
+  strips), originals back from the Trash (the edited version to the
+  Trash first), sidecars as they were. A notice says what happened; the
+  photos left alone are listed ("GIF photos can only be saved as a
+  copy."). `PaneroTrashCopy` (ToolKitData, KIO: keep, find, restore) is
+  the Trash part of PDF's Pages mode, moved out and shared.
+  Agent decisions: the photo the edit came from (and the file it was
+  saved to) is left out; the quality and metadata choices of the edit's
+  own save are used and the file date follows "Keep the original file
+  date"; Replace Originals never turns into a copy by itself (the photos
+  that cannot be replaced are listed and stay marked, so Save Copies can
+  follow); the choice is remembered as "Paste Choice" (first time: Save
+  Copies); local folders only (as rotating from the panel).
+  Tests: `gui-paste-marked-test.sh` 5 (Save Copies: three copies turned,
+  originals and the edit's own photo untouched; Undo: copies in the
+  Trash and out of the strip; Replace Originals: JPEG and PNG in place,
+  originals in the Trash byte for byte, the GIF listed; Undo: originals
+  back byte for byte; the edit bar's menu).
