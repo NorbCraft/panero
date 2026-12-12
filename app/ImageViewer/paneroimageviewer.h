@@ -37,6 +37,7 @@ class PaneroSegmented;
 class PaneroSlideshow;
 class PaneroNotice;
 class PaneroConvertMode;
+class PaneroSimilarMode;
 class PaneroStatusLine;
 class QAction;
 class QDockWidget;
@@ -102,11 +103,17 @@ public:
     void startSlideshow();
     /// Convert & Resize (PH-3): the marked photos, or the one shown.
     void beginConvert();
+    /// Similar Photos (PH-8): the folder's photos grouped, the sharpest suggested.
+    void beginSimilar();
+    /// The program moved @p paths to the Trash in one step (those still there failed).
+    void finishTrashMany(const QStringList &paths);
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
     void markChanged(const QString &path, bool marked);
     void deleteRequested(const QString &path);
+    /// Move the marked photos @p paths to the Trash in one step (PH-8).
+    void trashManyRequested(const QStringList &paths);
     void showInManager(const QString &path, const QSet<QString> &marks);
     /// The photo at @p path was turned by @p quarterTurns and saved; @p after
     /// is its new state on disk.
@@ -215,6 +222,11 @@ private:
     bool converting() const;
     QStringList convertTargets() const;
     void askConvert();
+    void setupSimilar();
+    void endSimilar();
+    bool similarActive() const;
+    void setMarked(const QStringList &paths, bool marked);
+    void trashMarked();
     void updatePrintStrip();
     /// Photos dropped in Print mode join the strip and the print.
     void addPrintPhotos(const QStringList &paths);
@@ -275,6 +287,9 @@ private:
     PaneroConvertMode *m_convertMode = nullptr;
     QAction *m_convertAction = nullptr;
     bool m_infoBeforeConvert = false;
+    PaneroSimilarMode *m_similarMode = nullptr;
+    QAction *m_similarAction = nullptr;
+    bool m_infoBeforeSimilar = false;
     QAction *m_showInManager = nullptr;
     QAction *m_undo = nullptr;
     QList<QPointer<QToolButton>> m_zoomButtons;

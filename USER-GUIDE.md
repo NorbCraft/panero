@@ -319,6 +319,14 @@ also in the applications menu.
   asks for the folder: a new folder "Converted" next to the photos at
   first; a file already there is never replaced. It runs in the
   background (Activity), and **Ctrl+Z** moves the new files to the Trash.
+- **Find Similar Photos** (a photo's right-click menu): the photos of the
+  folder taken within seconds of each other with the same view (a burst,
+  the same shot again) are shown in groups on the right, the sharpest of
+  each with a star. A thumbnail shows its photo. **Keep the Best** marks
+  the other photos of a group, **Keep the Best of Every Group** those of
+  all groups; marks can be changed in the strip as always. **Move N to
+  Trash** puts the marked photos in the Trash at once, and **Ctrl+Z**
+  brings them all back. Photos in network and cloud folders are left out.
 - **The same edit on other photos**: after saving, **Ctrl+Shift+V** in Edit
   pastes it onto the photo shown. **Paste Edit to Marked Photos…** (in the
   menu of Edit's paste button, and in the photo's right-click menu) puts it

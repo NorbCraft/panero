@@ -1016,16 +1016,26 @@ static QString cloudDriveOf(const QList<QUrl> &urls)
 
 bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QString &path, bool moveToTrash)
 {
-    const QString name = QFileInfo(path).fileName();
-    const QString cloud = cloudDriveOf({QUrl::fromLocalFile(path)});
+    return confirmImageDeletion(parent, QStringList{path}, moveToTrash);
+}
+
+bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QStringList &paths, bool moveToTrash)
+{
+    QStringList names;
+    QList<QUrl> urls;
+    for (const QString &path : paths) {
+        names.append(QFileInfo(path).fileName());
+        urls.append(QUrl::fromLocalFile(path));
+    }
+    const QString cloud = cloudDriveOf(urls);
     if (moveToTrash) {
         // Panero: Ctrl+Z restores a trashed photo; the question is off by default (D-045 B15),
         // always on cloud drives (D-048)
         return (cloud.isEmpty() && !KConfigGroup(krConfig, "Advanced").readEntry("Confirm Trash", _ConfirmTrash))
-            || PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::Trash, {name}, {}, cloud);
+            || PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::Trash, names, {}, cloud);
     }
     // The viewer never falls back to permanent deletion without an explicit confirmation.
-    return PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::NoTrash, {name}, {}, cloud);
+    return PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::NoTrash, names, {}, cloud);
 }
 
 QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToTrash,

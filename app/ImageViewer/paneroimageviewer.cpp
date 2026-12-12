@@ -7,6 +7,7 @@
 #include "paneroimageviewer.h"
 
 #include "paneroconvertmode.h"
+#include "paneroimagesimilarmode.h"
 #include "paneroprintmode.h"
 #include "paneroslideshow.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -199,6 +200,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
         });
     }
     setupConvert();
+    setupSimilar();
     m_toolbar->addWidgetCommand(QStringLiteral("print"), Group::Change, m_print->icon(), i18n("Print"), printButton);
     m_info = addCommand("info", Group::Details, "dialog-information", i18n("Info"));
     m_info->setShortcut(QKeySequence(Qt::Key_I));
@@ -400,6 +402,10 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     connect(new QShortcut(QKeySequence(Qt::Key_Escape), this), &QShortcut::activated, this, [this]() {
         if (converting()) {
             endConvert();
+            return;
+        }
+        if (similarActive()) {
+            endSimilar();
             return;
         }
         if (m_printing) {
@@ -780,6 +786,9 @@ void PaneroImageViewer::updateFileActions()
         m_convertMode->setCurrent(m_session->currentPath());
         m_convertMode->setPhotos(convertTargets());
     }
+    m_similarAction->setEnabled(m_session->count() >= 2 && !m_editing && !m_printing && !m_saving);
+    if (similarActive())
+        m_similarMode->setMarks(m_session->marks());
     m_photoSheet->setEnabled(havePhoto && !m_editing && !m_saving);
     const bool editable = m_canEdit && !m_saving && !m_printing && !m_session->deletePending() &&
         (m_haveSource || !PaneroImageSave::isRaw(m_session->pathAt(m_session->current())));
@@ -1487,6 +1496,10 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
                 const QPoint at = shown->mapToGlobal(shown->actionGeometry(m_convertAction).center());
                 qInfo("ui: photo menu convert=%d,%d %s", at.x(), at.y(), m_convertAction->isEnabled() ? "on" : "off");
             }
+            if (shown && shown->isVisible() && shown->actions().contains(m_similarAction)) {
+                const QPoint at = shown->mapToGlobal(shown->actionGeometry(m_similarAction).center());
+                qInfo("ui: photo menu similar=%d,%d %s", at.x(), at.y(), m_similarAction->isEnabled() ? "on" : "off");
+            }
         });
     }
     if (!m_canvas->fitsAtActualSize())
@@ -1511,7 +1524,7 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
         updatePasteMarked();
         menu.addAction(m_pasteMarked);
     }
-    menu.addActions({m_convertAction, m_fullScreen});
+    menu.addActions({m_convertAction, m_similarAction, m_fullScreen});
     menu.addSeparator();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: photo menu shown");
@@ -1540,6 +1553,7 @@ void PaneroImageViewer::beginPrint(bool sheet, bool resume, bool pdf)
     if (m_editing || m_saving || m_session->current() < 0)
         return;
     endConvert();
+    endSimilar();
     const auto kind = sheet ? PaneroPrintMode::Kind::Sheet : PaneroPrintMode::Kind::Print;
     if (m_printing) {
         // From Print to Photo Sheet (or to Create PDF) with the photos of the print.

@@ -2221,3 +2221,37 @@ with sudo), so Phase 28 is built first.
   4 in the Trash, two month folders removed, the record empty; again
   with Delete: exactly the four gone from the card, the view shows the
   one left; Show opens the month folder).
+- **PH-8, Similar photos** (Phase 29, built ahead; needs no new
+  package). "Find Similar Photos" in the photo's right-click menu opens a
+  mode of Photos like Convert: Close · "Similar Photos among N Photos" ·
+  the accent "Move N to Trash"; the panel lists the groups ("3 photos ·
+  the time", Keep the Best, the thumbnails in rows of three, the sharpest
+  with a star on an accent disc, marked ones faded), with "Keep the Best
+  of Every Group" at the bottom. `PaneroImageSimilar` (ImageViewerData):
+  `differenceHash` (9 × 8 greys, 64 bits), `distance`, `sharpness`
+  (variance of the Laplacian), `groups` (time order; a photo joins the
+  group of the one before when ≤ 10 s later and ≤ 12 bits apart),
+  `best`, `analyse` (decoded at 640 px through `PaneroImageDecoder`, the
+  date taken else the file date). The photos are read with
+  `QtConcurrent::mapped` (all cores; leaving the mode cancels). Keep the
+  Best marks through the viewer's own marks (so the panel's marks
+  follow). Move to Trash: the viewer emits `trashManyRequested`; the
+  controller asks once (`ListPanelFunc::confirmImageDeletion` now takes a
+  list; the question only when "Confirm Trash" is on, as for one photo)
+  and runs one KrJob, so one Undo brings all back (`restoreTrashed`
+  already puts them back in the strip); the groups are worked out again
+  without them.
+  Agent decisions: the entry is in the photo's menu only (the header is
+  full; Photos has no "⋯" menu yet); the thresholds (10 s, 12 bits)
+  suit bursts and retakes; photos in network and cloud folders are left
+  out (TOOLS-SPEC: local folders only); a group shows its first photo's
+  time.
+  Tests: unit `paneroimagesimilartest` (the hash is the same at another
+  size and close when brighter, moved or softer, far for another view;
+  a soft photo is less sharp; groups out of order, the best of each);
+  `gui-similar-test.sh` 5 (seven photos: two groups found, s2 and u2
+  starred; Keep the Best marks 2, of every group 3; Move 3 to Trash; the
+  groups go; one Undo brings the three back; Esc).
+  Regression: view 10, editor 11, imageviewer-panel 19, convert 5,
+  paste-marked 5, slideshow 10, rating 9, type-actions 14, all passed;
+  ctest 37/37.

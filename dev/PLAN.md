@@ -612,7 +612,16 @@ libraries themselves come with libmpv).
 - [ ] Markup in Edit (PH-5), with drawing tools shared with PDF.
 - [ ] PDF Fill & Sign (DOC-5, DOC-6), highlights and notes (DOC-7, P3).
 - [ ] Trim (MED-3, M2) with the helper process.
-- [ ] Similar photos (PH-8).
+- [x] Similar photos (PH-8), built ahead: "Find Similar Photos" in the
+      photo's menu opens a mode of Photos (`PaneroSimilarMode`): the
+      folder's local photos read on all cores at 640 px (a 64-bit
+      difference hash, the Laplacian variance, the date taken; module
+      `PaneroImageSimilar`, unit-tested); a group is photos within 10 s of
+      the one before with a hash at most 12 bits apart; the sharpest is
+      starred; Keep the Best (a group, every group) marks the others; the
+      header's "Move N to Trash" moves the marked photos in one job (one
+      question when "Confirm Trash" is on), one Undo brings them back.
+      `gui-similar-test.sh` (5).
 
 Test build `0.10.0~dev.N`.
 

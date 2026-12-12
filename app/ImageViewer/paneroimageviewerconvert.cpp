@@ -55,6 +55,7 @@ void PaneroImageViewer::beginConvert()
     if (m_editing || m_printing || m_saving || m_session->current() < 0 || converting())
         return;
     stopSlideshow();
+    endSimilar();
     if (!m_convertMode) {
         m_convertMode = new PaneroConvertMode(this);
         connect(m_convertMode, &PaneroConvertMode::leaveRequested, this, &PaneroImageViewer::endConvert);
