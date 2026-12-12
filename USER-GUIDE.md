@@ -184,6 +184,30 @@ does. iPhones and iPads show their photos and videos after you unlock them
 and tap **Trust**. Only one program can open a phone at a time: if Panero
 says it did not open, close it in the other program and try again.
 
+### Importing photos and videos
+
+When a panel shows a phone, a camera or a memory card with a camera folder
+(DCIM), a bar on top of the panel says what is new there: "12 new photos
+and 3 videos on Pixel 7". **Import…** shows them in the panel, the newest
+first, with the new ones ticked; those imported before are dimmed and say
+"Imported". A click ticks or unticks one, **Space** the selected ones, and
+**Tick: New / All / None** changes them all. **Not Now** hides the bar for
+that device until Panero starts again.
+
+**Import** copies the ticked ones into **Pictures**, a folder for each month
+of the date the photo was taken (**Pictures/2026-03**; a video by its file
+date). **Change…** chooses another folder. Each copy is checked against the
+original before it counts, keeps the original's date, and never replaces a
+file: a name already there gets a number ("IMG_0003 (2).jpg"). The progress
+is in Activity, where **Stop** ends it. **Undo** (**Ctrl+Z**) moves the
+copies to the Trash.
+
+To make room on the device, tick **Delete from the device after
+importing**. When the copies are verified, Panero asks once, listing the
+files; the device has no Trash, so this cannot be undone. **Show** opens
+the folder with the new copies. Photos kept only in a cloud (Google
+Photos, iCloud) are not on the phone and cannot be imported from it.
+
 ## Cloud drives
 
 **Sign-in and safety**

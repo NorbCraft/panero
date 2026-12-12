@@ -2168,3 +2168,56 @@ with sudo), so Phase 28 is built first.
   the plain text (`KLocalizedString::removeAcceleratorMarker`).
   Regression: view 10, editor 11, paste-marked 5, pdf 111, panel 75,
   rename 5, ctest 35/35.
+- **PH-2, Import from a phone, a camera or a card** (`app/PhotoImport/`,
+  built ahead of the dev.3 tests). A file panel on a device with a DCIM
+  folder shows a notice on top ("3 new photos and 1 video on CARD", Not
+  Now · Import…); Import… replaces the panel's view and sidebar splitter
+  with the Import view: the newest first, new ones ticked, imported ones
+  dimmed with "Imported", thumbnails (KIO previews) only for what is in
+  view, a click ticks, Space ticks the selected, Tick: New / All / None,
+  "N of M ticked · size", the accent Import N. Below: "Into
+  ~/Pictures/YYYY-MM …" with Change… (the kit's file chooser on the main
+  window, remembered in "Photo Import") and "Delete from the device after
+  importing". The copy (`PaneroImportRun`, one file at a time): staged as
+  a hidden file in the destination, hashed while read (SHA-1) and read
+  back, size checked; the month folder from the date taken
+  (`PaneroImageMetadata::read` of the staged copy; videos and photos
+  without one: the file date); the device's file date set; a free name
+  "name (2).ext" and `QFile::rename`, which never replaces. KIO-only
+  devices (Plasma's mtp:/) go through `KIO::file_copy` and a second
+  hashed read with `KIO::get`. Activity "Importing 3 photos and 1 video
+  from CARD" with bytes, Stop; the history entry (Copied "to Pictures");
+  one Undo moves the copies to the Trash, removes the month folders
+  Panero made (when empty) and takes the entries out of the record. The
+  delete question (Danger, default Keep, the files listed) comes only when
+  the box is ticked and only for verified copies; `KIO::del`, then the
+  view looks at the device again.
+  Agent decisions: "new" uses Panero's record (name, size, file date of
+  each imported file, `imported-photos.txt` in Panero's data folder) plus
+  the same name and size in the month folder of the file date; the
+  content-hash match for renamed copies is not done yet (every device
+  file would have to be read). The list is sorted by the file date (fast
+  over MTP); the date taken decides the folder when copying. One file at
+  a time (a phone answers one request at a time). Cards are the
+  removable mounts under /media, /run/media and /mnt (not /home on its
+  own partition). The delete choice is not remembered. "Not Now" lasts
+  for the session. The Photos "⋯" menu entry "Import…" waits for a device
+  list. A test variable `PANERO_IMPORT_TEST_DEVICES` names folders that
+  stand for cards (as `PANERO_PRINT_TEST_PRINTERS`).
+  Found by the test and fixed: the items took their size from the first
+  placeholder icon, so the names under thumbnails were cut (icons are
+  now square canvases of the thumbnail size); the Import button disables
+  itself while copying and Qt moved the focus to the panel's drive
+  button, so keys went to the hidden panel (the list takes the focus; a
+  guard sends focus that lands in the hidden panel back to the view); the
+  accent header button always draws Edit's pencil unless text-only.
+  Tests: unit `paneroimportrulestest` (kinds, devices and names, months,
+  free names, the record); `gui-import-test.sh` 11 (a folder stands for a
+  card: the notice counts 3 photos and 1 video with one imported before;
+  the view; Import with Delete ticked, Keep: the four copies in
+  2026-03, 2025-12 (date taken, not the file date), 2026-02 (the video),
+  "IMG_0003 (2).jpg" beside another IMG_0003, byte for byte, file dates
+  kept, nothing staged left, the record has 4, the card unchanged; Undo:
+  4 in the Trash, two month folders removed, the record empty; again
+  with Delete: exactly the four gone from the card, the view shows the
+  one left; Show opens the month folder).
