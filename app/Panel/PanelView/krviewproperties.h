@@ -52,7 +52,8 @@ public:
         Changed = 0x9,
         Accessed = 0xa,
         DateTaken = 0xb,
-        MAX_COLUMNS = 0x0c
+        Rating = 0xc, ///< Panero: stars 0–5 (PH-7)
+        MAX_COLUMNS = 0x0d
     };
     enum SortOptions {
         Descending = 0x200,

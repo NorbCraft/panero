@@ -8,6 +8,7 @@
 #define PANEROIMAGEVIEWER_H
 
 #include "paneroimagedecoder.h"
+#include "paneroimagerating.h"
 #include "paneroimagerotate.h"
 #include "paneroimagesaver.h"
 #include "panerofilesession.h"
@@ -17,7 +18,9 @@
 #include <QPointer>
 #include <QSet>
 #include <QStringList>
+#include <atomic>
 #include <functional>
+#include <memory>
 
 class PaneroImageCanvas;
 class PaneroStrip;
@@ -35,7 +38,9 @@ class PaneroNotice;
 class PaneroStatusLine;
 class QAction;
 class QDockWidget;
+class QKeyEvent;
 class QLabel;
+class QMenu;
 class QShortcut;
 class QStackedWidget;
 class QToolBar;
@@ -93,9 +98,12 @@ Q_SIGNALS:
     /// The photo at @p path was turned by @p quarterTurns and saved; @p after
     /// is its new state on disk.
     void photoRotated(const QString &path, int quarterTurns, const PaneroImageSave::Source &after);
+    /// The rating of @p path was written (PH-7).
+    void photoRated(const QString &path, int stars);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dropEvent(QDropEvent *event) override;
     void changeEvent(QEvent *event) override;
@@ -114,6 +122,28 @@ private:
     void toggleFullScreen();
     void stopSlideshow();
     void setupSlideshow();
+    /// Star ratings (PH-7): the header's menu and Ctrl+Alt + 0–5.
+    void setupRating();
+    void ratePhoto(int stars);
+    /// Reads the rating of the photo shown, on a worker.
+    void readRating();
+    /// Writes the rating waiting, once no rotation or other write of a
+    /// photo is running.
+    void startNextRating();
+    void finishRating();
+    void updateRatingActions();
+    /// A rotation or a rating is being written or waits.
+    bool writingPhoto() const;
+    /// Ctrl+Alt plus the physical keys 1–5 above the letters, whatever
+    /// the layout (AZERTY), and 0 to remove: the stars, or -1.
+    static int ratingKey(const QKeyEvent *event);
+    /// The strip's filter (PH-7): photos with @p stars or more; 0 shows all.
+    void setupRatingFilter();
+    void setRatingFilter(int stars);
+    void applyRatingFilter();
+    bool passesFilter(const QString &path) const;
+    /// The ratings of all the window's photos, on a worker (local folders).
+    void loadRatings();
     /// The slideshow's bar follows its state (playing, interval, order).
     void updateSlideshowBar();
     /// The photo after (or before) the one shown: the slideshow's order
@@ -315,6 +345,26 @@ private:
     QList<PendingRotation> m_rotations; ///< waiting, in order; the first runs
     bool m_rotating = false;
     bool m_closeAfterRotation = false;
+    PaneroHeaderButton *m_ratingButton = nullptr;
+    QMenu *m_ratingMenu = nullptr;
+    QAction *m_rateAction = nullptr;
+    QVector<QAction *> m_ratingActions; ///< by stars, 0–5
+    QString m_ratingReason; ///< why the photo shown cannot be rated
+    int m_rating = 0;
+    bool m_ratingKnown = false;
+    int m_ratingRevision = 0;
+    bool m_ratingBusy = false;
+    QString m_ratingPath; ///< being written
+    int m_ratingStars = 0;
+    QString m_pendingRatingPath; ///< waits to be written (the last choice)
+    int m_pendingRating = -1;
+    QFutureWatcher<PaneroImageRating::Result> m_ratingWriter;
+    QHash<QString, int> m_ratings; ///< the window's rated photos
+    QSet<QString> m_ratedHere; ///< written by this window: newer than a listing read
+    std::shared_ptr<std::atomic_bool> m_cancelRatings;
+    QToolButton *m_ratingFilterButton = nullptr;
+    QVector<QAction *> m_ratingFilterActions; ///< by stars, 0 = all
+    int m_ratingFilter = 0;
     QFutureWatcher<PaneroImageRotate::Result> m_rotateWatcher;
     bool m_waiting = false;
     QList<QShortcut *> m_loadKeys; ///< Enter loads a waiting remote photo

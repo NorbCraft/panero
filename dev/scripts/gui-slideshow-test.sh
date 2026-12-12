@@ -31,6 +31,7 @@ export XDG_DATA_DIRS="$stage/usr/share:/usr/local/share:/usr/share"
 export PANERO_PLUGIN_DIR
 PANERO_PLUGIN_DIR=$(find "$stage/usr/lib" -type d -path '*/panero/plugins' -print -quit)
 export QT_QPA_PLATFORM=xcb PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW=1 PANERO_UI_TRACE=1
+export MESA_SHADER_CACHE_DISABLE=true # Xvfb would write it after the folder is gone
 unset WAYLAND_DISPLAY SESSION_MANAGER
 
 xvfb-run -a -s '-screen 0 1450x1000x24' dbus-run-session -- bash -euo pipefail -s -- \

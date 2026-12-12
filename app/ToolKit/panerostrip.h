@@ -68,6 +68,10 @@ public:
     /// An image the tool read anyway becomes the thumbnail when there is
     /// none yet (D-046, cloud photos).
     void offerThumbnail(const QString &key, const QImage &image);
+    /// Stars shown on the items (PH-7); items not in @p ratings have none.
+    void setRatings(const QHash<QString, int> &ratings);
+    /// Items left out of the row, for example by a rating filter (PH-7).
+    void setHiddenKeys(const QSet<QString> &hidden);
 
 Q_SIGNALS:
     void itemChosen(int row);

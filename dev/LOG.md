@@ -2041,3 +2041,52 @@ with sudo), so Phase 28 is built first.
   screen); `gui-type-actions-test.sh` 11 (Slideshow from the menu with
   two marked photos, then Esc); `gui-imageviewer-view-test.sh` 10;
   ctest 33/33.
+- **PH-7, star ratings (Photos part):**
+  - Data (`app/ImageViewer/paneroimagerating.*`, metadata): XMP Rating
+    inside JPEG, PNG, TIFF and WebP; for RAW, HEIC, AVIF, GIF … in
+    `NAME.EXT.xmp` next to the photo (darktable's and digiKam's naming;
+    the sidecar Panero's RAW edits already use), kept with what else it
+    holds, removed when nothing is left, never replaced when it cannot be
+    read. EXIF Rating/RatingPercent and MicrosoftPhoto:Rating follow when
+    the photo has them. A photo is written like a rotation: a staged
+    copy, rating and pixels read back, file date + 1 s, one rename
+    (`PaneroImageSave::commit`). `factsForListing` reads the rating with
+    the date taken (one cache). Unit test `paneroimageratingtest` (8).
+  - Photos (`paneroimageviewerrating.cpp`): the header's "Rating" menu
+    (after Mark), Ctrl+Alt + the keys 1–5 above the letters by scan code
+    (X11/xkb 10–14, Windows 2–6; 0 removes), stars in the status line and
+    full screen's title, "Rated ★★★★☆"; writes queue behind rotations
+    and the photo's inspection (and rotations wait for a rating), the
+    last choice wins, closing waits. The strip shows "★ 4" on rated
+    photos; the star button in the status line filters (★ … ★★★★★ or
+    more), the arrows, Space and the slideshow pass over the others, the
+    status says "2 of 5 with ★★★ or more". Agent decisions: ratings only
+    in local folders (as in-place rotation); Ctrl+Alt+0 removes; the
+    filter is not remembered (a forgotten filter would hide photos next
+    time); the stars are shown, the label stays "Rating".
+  - Fixed on the way: the canvas took 0 and 1 (Fit, 100 %) with any
+    modifiers, so Ctrl+Alt+0/1 never arrived.
+  - **Build fix:** the top `CMakeLists.txt` (from Krusader) wrote its
+    warning flags into the cache with FORCE, so every reconfigure added
+    them (and KDE's) again; after many sessions one compile command was
+    128 KB and ninja stopped with "posix_spawn: Argument list too long".
+    Now a normal variable; the build's `CMAKE_CXX_FLAGS` cache entry was
+    reset (same flags, one full rebuild). Owner: an older build folder
+    with this problem needs `CMAKE_CXX_FLAGS` emptied in its
+    `CMakeCache.txt` once (or a fresh build folder). Also wanted on
+    `feature/p25a-base` when the branches are merged.
+  - **Tests:** `gui-rating-test.sh` 9 (Ctrl+Alt+4 into a JPEG with
+    pixels and date checked; the menu rates a PNG; a GIF's sidecar
+    written and removed; read back; quick presses; a rating during a
+    rotation; AZERTY é and ( ; the filter ★★★ or more and All Photos).
+- **PH-7, the panel:** column `KrViewProperties::Rating` (0xc; "Show
+  Rating" in the view's settings, hidden by default and in the brief
+  view), ★★★☆☆ with "Rated 3 stars" as its tooltip, Sort By "Rating"
+  (stars, then the name). `ListModel`'s date-taken loader became the
+  "photo facts" loader: one worker reads the date taken and the rating
+  (`factsForListing`) while either column shows or sorts. The info pane
+  has a "Rating" row (read again after a rating). Tests:
+  `gui-date-taken-test.sh` (+1: two photos with XMP ratings, Sort By
+  Rating opens the ★★★★★ one first), `gui-panel-test.sh` (Sort By list),
+  `gui-imageviewer-editor-test.sh` (the saved header order has
+  "rating").

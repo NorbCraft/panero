@@ -648,6 +648,12 @@ bool PaneroImageCanvas::viewportEvent(QEvent *event)
 
 void PaneroImageCanvas::keyPressEvent(QKeyEvent *event)
 {
+    // 0 and 1 alone; with Ctrl+Alt they rate the photo (PH-7).
+    const bool plainDigit = !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier));
+    if ((event->key() == Qt::Key_0 || event->key() == Qt::Key_1) && !plainDigit) {
+        QAbstractScrollArea::keyPressEvent(event);
+        return;
+    }
     switch (event->key()) {
     case Qt::Key_Plus:
     case Qt::Key_Equal:

@@ -404,11 +404,13 @@ void PaneroImageViewer::setupEditor()
         if (m_inspectionRevision != m_photoRevision) {
             if (m_canEdit && (m_editing || PaneroImageSave::isRaw(m_session->currentPath())))
                 inspectSource();
+            startNextRating();
             return;
         }
         m_editSource = m_sourceWatcher.result();
         m_haveSource = !m_editSource.path.isEmpty();
         updateFileActions();
+        startNextRating(); // a rating waited for the inspection
         // Turns pressed while the photo was being inspected.
         int waiting = 0;
         for (int i = m_rotations.size() - 1; i >= 0; --i) {
@@ -886,6 +888,7 @@ void PaneroImageViewer::addSavedCopy(const QString &path)
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: saved copy added %s", qPrintable(QFileInfo(path).fileName()));
     m_strip->setKeys(m_session->paths());
+    applyRatingFilter();
     m_strip->setMarks(m_session->marks());
     m_strip->setCurrentRow(m_session->current());
     updateFileActions();

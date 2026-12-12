@@ -214,10 +214,14 @@ endif(ACL_HEADERS_FOUND AND ACL_LIBS AND ATTR_LIBS)
 # ===== Compile options =====
 
 if (CMAKE_COMPILER_IS_GNUCXX)
+    # Panero: a normal variable, not the cache. Krusader wrote these into the
+    # cache with FORCE, so every new configure added them again (and KDE's
+    # flags with them) until one compile command no longer fitted into a
+    # command line ("posix_spawn: Argument list too long").
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -fno-common -ansi -Wpedantic -Wconversion -Wpointer-arith \
                          -Wcast-qual -Wcast-align -Wwrite-strings -Wsuggest-override -Wfloat-equal \
                          -Woverloaded-virtual -Wundef -Wlogical-op -Wuninitialized -Wredundant-decls -Wnoexcept \
-                         -Wnon-virtual-dtor -Wctor-dtor-privacy -Wzero-as-null-pointer-constant" CACHE STRING "" FORCE)
+                         -Wnon-virtual-dtor -Wctor-dtor-privacy -Wzero-as-null-pointer-constant")
 endif()
 
 

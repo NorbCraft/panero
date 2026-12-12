@@ -547,7 +547,20 @@ Test build `0.8.0~dev.N`.
       the portal's Inhibit, else org.freedesktop.ScreenSaver
       (`PaneroSlideshow`). Videos in the show come with Phase 27 (MED-1).
       `gui-slideshow-test.sh` (10), type actions (11).
-- [ ] Star ratings (PH-7, PH2): the strip filter and a Rating column.
+- [x] Star ratings (PH-7, PH2): the strip filter and a Rating column.
+  - [x] Reading and writing (`PaneroImageRating`, metadata): XMP Rating
+        in JPEG, PNG, TIFF and WebP, `NAME.EXT.xmp` for the others; EXIF
+        and Microsoft ratings kept in step; a staged copy checked and
+        renamed (as rotation, D-041: file date + 1 s).
+  - [x] Photos: the header's Rating menu, Ctrl+Alt + the physical keys
+        0–5 (scan code; AZERTY tested), stars in the status line and the
+        full screen title, a write queue that never overlaps a rotation,
+        stars on the strip and the status line's filter (★ … ★★★★★ or
+        more; arrows and slideshows follow it).
+  - [x] The panel's Rating column (hidden by default; the header's
+        column menu shows it), Sort By "Rating", the info pane's row. The
+        panel reads the rating with the date taken (one worker, one
+        cache).
 - [ ] Paste edits to the marked photos (PH-9).
 
 Test build `0.9.0~dev.N`.

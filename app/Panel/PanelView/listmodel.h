@@ -88,6 +88,7 @@ public:
         _alternatingTable = altTable;
     }
     void setDateTakenVisible(bool visible);
+    void setRatingVisible(bool visible);
 
 public slots:
     void sort(int column, Qt::SortOrder order = Qt::AscendingOrder) override;
@@ -107,15 +108,24 @@ private:
     void updateIndices(FileItem *file, int index);
     QString toolTipText(FileItem *fileItem) const;
     static QString dateText(time_t time);
-    void queueDateTaken();
-    void loadDateTaken();
+    /// The date taken and the rating of the photos (Panero, PH-4/PH-7),
+    /// read on a worker while one of their columns shows or sorts.
+    void queuePhotoFacts();
+    void loadPhotoFacts();
     using CaptureTimes = QHash<QString, PaneroImageMetadata::CaptureTime>;
+    using Ratings = QHash<QString, int>;
+    struct PhotoFacts {
+        CaptureTimes times;
+        Ratings ratings;
+    };
     CaptureTimes _dateTaken;
-    QFutureWatcher<CaptureTimes> _dateTakenTask;
-    QTimer _dateTakenTimer;
-    std::shared_ptr<std::atomic_bool> _cancelDateTaken;
+    Ratings _ratings;
+    QFutureWatcher<PhotoFacts> _photoFactsTask;
+    QTimer _photoFactsTimer;
+    std::shared_ptr<std::atomic_bool> _cancelPhotoFacts;
     bool _dateTakenVisible = false;
-    bool _dateTakenRunning = false;
+    bool _ratingVisible = false;
+    bool _photoFactsRunning = false;
 
     QList<FileItem*>               _fileItems;
     QHash<FileItem *, QModelIndex> _fileItemNdx;

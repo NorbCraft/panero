@@ -51,6 +51,8 @@ public:
     void setBuiltin(const QString &tool, const Handler &handler);
     /// Panero's Undo and Activity for the plugins (main.cpp sets the program's).
     void setHost(PaneroToolHost *host) { m_host = host; }
+    /// The same for the program's own tools (Photos): none in tests without the program.
+    PaneroToolHost *host() const { return m_host; }
 
     /// True when no tool has a window open (built-in tools count themselves).
     bool isIdle() const;

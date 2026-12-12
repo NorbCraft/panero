@@ -80,7 +80,7 @@ QIcon chevronIcon(bool up)
 /// Groups of the header bar, left to right (D-037).
 const QStringList headerOrder{
     QStringLiteral("show-in-panero"), QStringLiteral("previous"), QStringLiteral("next"),
-    QStringLiteral("mark"), QStringLiteral("delete"),
+    QStringLiteral("mark"), QStringLiteral("rating"), QStringLiteral("delete"),
     QStringLiteral("space"),
     QStringLiteral("zoom"), QStringLiteral("full-screen"), QStringLiteral("slideshow"),
     QStringLiteral("rotate-left"), QStringLiteral("rotate-right"), QStringLiteral("edit"), QStringLiteral("print"),
@@ -151,6 +151,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     m_delete = addCommand("delete", Group::Act, "user-trash", PANERO_TEXT(i18n("Trash"), i18n("Delete")));
     m_delete->setShortcut(QKeySequence(Qt::Key_Delete));
     m_delete->setAutoRepeat(false);
+    setupRating();
     // The photo's name and details are in the status line at the bottom; the
     // window title has the name too (owner, V3 test). The space keeps the
     // left and right groups apart.
@@ -266,6 +267,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     handleLayout->addStretch();
     layout->insertWidget(layout->indexOf(m_strip), m_stripHandle);
     m_stripHandle->hide();
+    setupRatingFilter();
     m_stripToggle = m_statusLine->addToggle(PaneroToolIcons::icon(QStringLiteral("panero-strip")));
     connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F), this), &QShortcut::activated, this, [this]() {
         if (m_immersive)
@@ -489,6 +491,9 @@ void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
     m_canEdit = false;
     m_editSource = PaneroImageSave::Source();
     m_session->setCurrent(row);
+    readRating();
+    if (m_ratingFilter > 0)
+        applyRatingFilter(); // a photo rated down leaves the strip once another shows
     if (m_printing)
         m_printMode->showPhoto(m_session->currentPath());
     m_page = page;
@@ -555,11 +560,21 @@ void PaneroImageViewer::browse(int step, bool wrap)
             choosePhoto(row);
         return;
     }
-    int row = m_session->current() + step;
-    if (wrap && !m_session->isEmpty())
-        row = (row + m_session->count()) % m_session->count();
-    if (row >= 0 && row < m_session->count() && row != m_session->current())
-        choosePhoto(row);
+    // The photos the strip's rating filter leaves out are passed over.
+    const int count = m_session->count();
+    const int direction = step < 0 ? -1 : 1;
+    int row = m_session->current();
+    for (int tried = 0; tried < count; ++tried) {
+        row += direction;
+        if (wrap)
+            row = (row + count) % count;
+        if (row < 0 || row >= count || row == m_session->current())
+            return;
+        if (passesFilter(m_session->pathAt(row))) {
+            choosePhoto(row);
+            return;
+        }
+    }
 }
 
 void PaneroImageViewer::choosePhoto(int row)
@@ -683,8 +698,24 @@ void PaneroImageViewer::updateStatus()
         return;
     const QString name = QFileInfo(m_session->currentPath()).fileName();
     QString detail = i18n("%1 of %2", m_session->current() + 1, m_session->count());
+    if (m_ratingFilter > 0) {
+        // the position among the photos the filter shows
+        int shown = 0;
+        int position = 0;
+        for (int row = 0; row < m_session->count(); ++row) {
+            if (row == m_session->current() || passesFilter(m_session->pathAt(row))) {
+                ++shown;
+                if (row == m_session->current())
+                    position = shown;
+            }
+        }
+        detail = i18nc("@info position among the filtered photos; stars", "%1 of %2 with %3 or more", position, shown,
+                       QString(m_ratingFilter, QChar(0x2605)));
+    }
     if (m_originalSize.isValid())
         detail = i18nc("@info position · pixel size", "%1 · %2 × %3", detail, m_originalSize.width(), m_originalSize.height());
+    if (m_rating > 0)
+        detail = i18nc("@info details · stars", "%1 · %2", detail, PaneroImageRating::starText(m_rating));
     if (!m_session->marks().isEmpty())
         detail = i18nc("@info details · marks", "%1 · %2", detail, i18np("1 marked", "%1 marked", m_session->marks().size()));
     // Long names are shortened in the middle; the tooltip has the whole name.
@@ -692,7 +723,10 @@ void PaneroImageViewer::updateStatus()
     m_statusName->setText(m_statusName->fontMetrics().elidedText(name, Qt::ElideMiddle, room));
     m_statusName->setToolTip(name);
     m_statusDetail->setText(detail);
-    m_fullScreenName->setText(i18nc("@info name  details", "%1   %2", name, i18n("%1 of %2", m_session->current() + 1, m_session->count())));
+    QString position = i18n("%1 of %2", m_session->current() + 1, m_session->count());
+    if (m_rating > 0)
+        position = i18nc("@info position  stars", "%1   %2", position, PaneroImageRating::starText(m_rating));
+    m_fullScreenName->setText(i18nc("@info name  details", "%1   %2", name, position));
     if (m_immersive)
         positionFullScreenControls();
 }
@@ -723,7 +757,11 @@ void PaneroImageViewer::updateFileActions()
     m_next->setEnabled(havePhoto && m_session->current() < m_session->count() - 1);
     m_mark->setEnabled(havePhoto);
     m_mark->setChecked(havePhoto && m_session->marks().contains(m_session->currentPath()));
-    m_delete->setEnabled(!m_editing && !m_printing && !m_rotating && havePhoto && !m_session->deletePending());
+    m_delete->setEnabled(!m_editing && !m_printing && !m_rotating && !m_ratingBusy && havePhoto && !m_session->deletePending());
+    // A rating waits for a rotation or an inspection of the photo (startNextRating()).
+    m_ratingReason = havePhoto ? PaneroImageRating::unavailableReason(m_session->currentPath()) : QString();
+    m_ratingButton->setEnabled(havePhoto && !m_editing && !m_printing && !m_saving && !m_session->deletePending() && m_ratingReason.isEmpty());
+    updateRatingActions();
     m_info->setEnabled(m_showInfo || (havePhoto && m_originalSize.isValid()));
     m_copyImage->setEnabled(havePhoto && m_originalSize.isValid());
     m_copyPath->setEnabled(havePhoto);
@@ -735,7 +773,7 @@ void PaneroImageViewer::updateFileActions()
         (m_haveSource || !PaneroImageSave::isRaw(m_session->pathAt(m_session->current())));
     for (auto *action : {m_crop, m_rotateLeft, m_rotateRight})
         action->setEnabled(editable);
-    m_edit->setEnabled(m_editing ? !m_saving : editable && !m_rotating);
+    m_edit->setEnabled(m_editing ? !m_saving : editable && !m_rotating && !m_ratingBusy);
     // Rotate says whether it saves the photo directly or opens Edit (Q2).
     QString how;
     if (m_editing)
@@ -777,11 +815,13 @@ void PaneroImageViewer::finishDelete(const QString &path, bool removed)
         return;
     case PaneroFileSession::DeleteOutcome::CurrentRemoved:
         m_strip->setKeys(m_session->paths());
+        applyRatingFilter();
         m_strip->setMarks(m_session->marks());
         openPhoto(m_session->current());
         return;
     case PaneroFileSession::DeleteOutcome::Removed:
         m_strip->setKeys(m_session->paths());
+        applyRatingFilter();
         m_strip->setMarks(m_session->marks());
         m_strip->setCurrentRow(m_session->current());
         updateFileActions();
@@ -810,6 +850,7 @@ void PaneroImageViewer::restoreTrashed()
     if (shown < 0)
         return;
     m_strip->setKeys(m_session->paths());
+    applyRatingFilter();
     m_strip->setMarks(m_session->marks());
     openPhoto(shown);
     m_notice->showMessage(i18n("Restored %1", QFileInfo(m_session->pathAt(shown)).fileName()));
@@ -966,8 +1007,17 @@ void PaneroImageViewer::startSlideshow()
             if (m_session->marks().contains(path))
                 photos.append(path);
     }
-    if (photos.size() < 2)
-        photos = m_session->paths();
+    if (photos.size() < 2) {
+        photos.clear();
+        for (const QString &path : m_session->paths())
+            if (passesFilter(path))
+                photos.append(path);
+    }
+    if (photos.size() < 2) {
+        m_notice->showMessage(i18n("A slideshow needs two photos or more."));
+        updateSlideshowBar();
+        return;
+    }
     // From the photo shown, or the first of the show after it.
     QString first = m_session->currentPath();
     for (int i = 1; !photos.contains(first) && i < m_session->count(); ++i)
@@ -1243,7 +1293,12 @@ void PaneroImageViewer::buildFullScreenCommands()
             edit->setIconSize(QSize(20, 20));
             row->addWidget(edit);
         }
-        else
+        else if (id == QLatin1String("rating")) {
+            auto *rating = new PaneroFlatButton(m_rateAction, m_fullScreenMore);
+            rating->setMenu(m_ratingMenu);
+            rating->setPopupMode(QToolButton::InstantPopup);
+            row->addWidget(rating);
+        } else
             row->addWidget(new PaneroFlatButton(command, m_fullScreenMore));
         haveFullScreen = haveFullScreen || command == m_fullScreen;
     }
@@ -1370,8 +1425,8 @@ void PaneroImageViewer::resizeEvent(QResizeEvent *event)
 
 void PaneroImageViewer::closeEvent(QCloseEvent *event)
 {
-    // A rotation being saved finishes first; the window closes after it.
-    if (m_rotating || !m_rotations.isEmpty()) {
+    // A rotation or a rating being saved finishes first; the window closes after it.
+    if (writingPhoto()) {
         m_closeAfterRotation = true;
         event->ignore();
         return;
@@ -1541,6 +1596,7 @@ void PaneroImageViewer::addPrintPhotos(const QStringList &paths)
     if (photos.isEmpty())
         return;
     m_strip->setKeys(m_session->paths());
+    applyRatingFilter();
     m_strip->setCurrentRow(m_session->current());
     m_printMode->include(photos);
     updatePrintStrip();
@@ -1654,7 +1710,8 @@ void PaneroImageViewer::rotatePhoto(int quarterTurns)
 
 void PaneroImageViewer::startNextRotation()
 {
-    while (!m_rotating && !m_rotations.isEmpty()) {
+    // A rating being written goes first (startNextRating()).
+    while (!m_rotating && !m_ratingBusy && !m_rotations.isEmpty()) {
         const PendingRotation next = m_rotations.first();
         if (next.source.path.isEmpty())
             return; // waits for the photo's inspection
@@ -1667,8 +1724,8 @@ void PaneroImageViewer::startNextRotation()
         m_notice->showBusy(i18n("Saving the rotated photo…"));
         m_rotateWatcher.setFuture(QtConcurrent::run([next]() { return PaneroImageRotate::rotate(next.source, next.turns); }));
     }
-    if (!m_rotating && m_closeAfterRotation)
-        close();
+    if (!m_rotating)
+        startNextRating(); // waited for the rotations; closes when asked and done
 }
 
 void PaneroImageViewer::finishRotation()

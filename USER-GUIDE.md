@@ -236,7 +236,7 @@ double-click on the photo goes back to Panero. From a terminal,
 `panero --tool photos FILE…` opens photos in Panero Photos only; it is
 also in the applications menu.
 
-- The header: Previous, Next, **Mark**, **Trash**, Zoom (**0** fits, **1**
+- The header: Previous, Next, **Mark**, **Rating**, **Trash**, Zoom (**0** fits, **1**
   is 100%), Full Screen, **Slideshow** (**F5**), Rotate Left (**Ctrl+L**)
   and Right (**Ctrl+R**), **Edit**, **Info** (**I**). Right-click it to configure the buttons.
 - **Rotating** saves at once without quality loss (JPEG losslessly, PNG,
@@ -247,6 +247,16 @@ also in the applications menu.
   photos load when you press **Enter** or click **Load image**.
 - **Full screen**: **F**, **F11** or a middle-click. The controls hide after
   two seconds; **Ctrl+Shift+F** shows or hides the photo strip.
+- **Rating**: one to five stars from the header's **Rating** menu or
+  **Ctrl+Alt+1** … **5** (the keys above the letters, whatever the
+  keyboard layout; **Ctrl+Alt+0** removes the rating). The stars are
+  saved as the standard XMP rating that other photo programs read: inside
+  JPEG, PNG, TIFF and WebP photos (the picture and the file date stay;
+  the date moves on by one second), and in a `photo.ext.xmp` file next to
+  RAW, HEIC and other photos. Ratings are set in folders on this
+  computer. The strip shows the stars; the **star button** in the status
+  line shows only photos with that many stars or more (the arrows and a
+  slideshow pass over the others).
 - **Slideshow** (**F5**, or Slideshow in a photo's menu in the file
   manager): full screen, one photo after another; with two or more photos
   marked, only those. The bar at the bottom sets 3, 5 or 10 seconds and a
