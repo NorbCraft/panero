@@ -78,6 +78,9 @@ private:
     void buildHeader();
     void buildSideColumn();
     void buildStartPage();
+    void fillRecent();
+    /// Panero's file chooser in this window (TOOLS-SPEC §1.5).
+    void chooseFile();
     void load(const QString &path, const QByteArray &password, int page);
     void loaded(const std::shared_ptr<PaneroPdfDocument> &document, PaneroPdfDocument::Status status, const QString &path,
                 const QByteArray &password, int page);
@@ -108,6 +111,9 @@ private:
     QStackedWidget *m_stack = nullptr;
     QWidget *m_startPage = nullptr;
     QListWidget *m_recent = nullptr;
+    QLabel *m_recentHint = nullptr;
+    QWidget *m_clearRecent = nullptr;
+    QAction *m_open = nullptr;
     QLabel *m_message = nullptr;
     QWidget *m_reader = nullptr;
     QWidget *m_side = nullptr;

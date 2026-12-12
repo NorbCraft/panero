@@ -10,7 +10,8 @@
 # remembered page, a protected file (wrong password, then the right one), a
 # damaged file, and 300 pages. Pages mode: turn, take out, move (keys and
 # dragging), the mode's Undo and Redo, Save (qpdf, the original to the
-# Trash), Panero's Undo bringing it back, the question when leaving. Print mode (the PDF itself to the printer): the
+# Trash), Panero's Undo bringing it back, the question when leaving, Insert…
+# through Panero's file chooser (also Open… on the start page, Clear the List). Print mode (the PDF itself to the printer): the
 # pages, a range, copies, both sides, actual size, the lp call, lp's error,
 # a protected file printed from an opened copy. From the file manager: F3, the
 # file menu's PDF section (Open in PDF, Print…) and Quick View's footer. The
@@ -355,6 +356,68 @@ check "the file is as it was before Pages" test "$(npages "$F/pages.pdf")" = 20
 k Escape
 ended
 
+# --- Panero's file chooser: Open… on the start page, Insert… in Pages ------------------
+echo "not a PDF" > "$F/notes.txt"; mkdir -p "$F/sub"
+tool
+win=$(window '^Panero PDF$'); [ -n "$win" ] && xdotool windowfocus "$win"
+check "started without a file, the tool shows its start page" test -n "$win"
+wait_more "ui: pdf start open=" 0
+start=$(lastline "pdf start open=")
+before=$(count "chooser open")
+xdotool mousemove $(echo "$start" | grep -o 'open=[^ ]*' | cut -d= -f2 | tr , ' ') click 1; sleep 0.6
+check "Open… opens Panero's file chooser in the window (not the system's dialog)" bash -c "for _ in \$(seq 1 20); do [ \$(grep -c 'ui: chooser open title=Open a PDF' '$RUNLOG') -gt $before ] && exit 0; sleep 0.25; done; exit 1"
+before=$(count "chooser listed")
+k ctrl+l; xdotool type --delay 20 "$F"; k Return
+check "a typed folder (Ctrl+L, Enter) is shown" wait_more "ui: chooser folder $F\$" 0
+check "the list shows the folders and the PDFs only (no notes.txt)" bash -c "for _ in \$(seq 1 20); do l=\$(grep 'ui: chooser listed' '$RUNLOG' | tail -1); echo \"\$l\" | grep -q 'sub' && echo \"\$l\" | grep -q 'text.pdf' && ! echo \"\$l\" | grep -q 'notes.txt' && exit 0; sleep 0.25; done; exit 1"
+grep 'ui: chooser listed' "$RUNLOG" | tail -1 | sed 's/^/      /'
+sleep 0.3; shot "23-chooser"
+k Escape
+check "Esc in the chooser chooses nothing and keeps the window" bash -c "sleep 0.5; grep -q 'ui: chooser canceled' '$RUNLOG' && kill -0 $APID"
+before=$(count "pdf opened text.pdf")
+k ctrl+o; sleep 0.5
+k ctrl+l; xdotool type --delay 20 "$F/text.pdf"; k Return
+check "Ctrl+O, a typed file path and Enter open the file" wait_more "ui: pdf opened text.pdf" "$before"
+k Escape
+ended || stop
+cp "$F/text.pdf" "$F/insert.pdf"
+tool "$F/insert.pdf"
+win=$(window '^insert\.pdf'); [ -n "$win" ] && xdotool windowfocus "$win"
+before=$(count "pdf header pages=")
+wait_more "ui: pdf header pages=" 0; sleep 0.3
+xdotool mousemove $(grep 'ui: pdf header pages=' "$RUNLOG" | tail -1 | sed 's/.*pages=//' | tr , ' ') click 1; sleep 0.5
+wait_more "ui: pdf pages geometry" 0; sleep 0.8
+k Home; cell 0 click 1
+before=$(count "chooser open title=Insert Pages From")
+k ctrl+i
+check "Insert… (Ctrl+I) opens the chooser in the PDF's folder" bash -c "for _ in \$(seq 1 20); do [ \$(grep -c 'ui: chooser open title=Insert Pages From folder=$F\$' '$RUNLOG') -gt $before ] && exit 0; sleep 0.25; done; exit 1"
+check "the chooser's keys are its own: Delete does not take a page out" bash -c "k() { xdotool key --clearmodifiers \"\$@\"; sleep 0.4; }; k Delete; ! grep 'ui: pdf pages state' '$RUNLOG' | tail -1 | grep -q 'changed=1'"
+before=$(count "pdf pages inserted")
+k ctrl+l; xdotool type --delay 20 "text.pdf"; k Return
+check "the chosen PDF's 20 pages go after the selected page" bash -c "for _ in \$(seq 1 20); do grep 'ui: pdf pages state' '$RUNLOG' | tail -1 | grep -q -- '--pages . 1 $F/text.pdf 1-20 . 2-20 --.*selected=20 changed=1' && exit 0; sleep 0.25; done; exit 1"
+check "the Pages bar is back after the chooser" bash -c "grep 'ui: chooser restored' '$RUNLOG' | tail -1 | grep -q 'pdfPagesBar'"
+sleep 0.5; shot "24-pages-inserted"
+k ctrl+z
+check "the mode's Undo takes the inserted pages out again" bash -c "grep 'ui: pdf pages state' '$RUNLOG' | tail -1 | grep -q 'changed=0'"
+before=$(count "pdf pages off")
+k Escape
+check "Esc leaves Pages at once (nothing changed)" wait_more "ui: pdf pages off" "$before"
+k Escape
+ended || stop
+# the folder used last, and the start page's Clear the List
+before=$(count 'pdf start open=')
+tool
+win=$(window '^Panero PDF$'); [ -n "$win" ] && xdotool windowfocus "$win"
+wait_more "ui: pdf start open=" "$before"
+before=$(count "chooser open title=Open a PDF folder=$F\$")
+k ctrl+o
+check "the chooser starts in the folder used last" bash -c "for _ in \$(seq 1 20); do [ \$(grep -c 'ui: chooser open title=Open a PDF folder=$F\$' '$RUNLOG') -gt $before ] && exit 0; sleep 0.25; done; exit 1"
+k Escape
+xdotool mousemove $(lastline "pdf start open=" | grep -o 'clear=[^ ]*' | cut -d= -f2 | tr , ' ') click 1; sleep 0.5
+check "Clear the List forgets the recent files and the folders used last" bash -c "grep -q 'ui: pdf recent cleared' '$RUNLOG' && ! grep -q '^Recent Files=' '$DEVHOME/config/panerorc' 2>/dev/null && ! grep -q '^Chooser Folders=' '$DEVHOME/config/panerorc' 2>/dev/null"
+k Escape
+ended || stop
+
 # --- protected and damaged files --------------------------------------------------
 if [ -f "$F/protected.pdf" ]; then
   tool "$F/protected.pdf"
@@ -413,7 +476,7 @@ eval "$("$ROOT/dev/scripts/xwin.sh")"
 xdotool mousemove $((X+300)) $((Y+174)) click 1; sleep 0.5
 # the files: damaged.pdf, long.pdf, protected.pdf, text.pdf
 k Home; k End
-before=$(count "tool pdf open")
+before=$(count "tool pdf open 1 file")
 k F3
 check "F3 on a PDF opens it in Panero PDF" wait_more "ui: tool pdf open 1 file(s): ok" "$before"
 win=$(window '^text\.pdf')

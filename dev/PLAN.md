@@ -378,15 +378,20 @@ For development, qpdf 11.9 is unpacked without sudo into
         puts the new file in place (`PaneroSafeWriter`); Panero's one
         Undo (Ctrl+Z, also in the panel) brings the original back. The
         plugin reaches Undo and Activity through `PaneroToolHost`;
-  - [ ] Extract…, Insert… and Split… (they need the kit's Save popup and
-        Panero's file chooser, §1.5, next), photos inserted as pages
-        (with DOC-4), Combine (FM-1).
+  - [x] Panero's file chooser in the kit (`PaneroFileChooser`, §1.5):
+        a mode in the tool's window (Cancel · title · Open), places,
+        only the wanted files, Ctrl+L for a typed path, the folders
+        used last; used by Open… (start page, header, Ctrl+O) and by
+        Insert… (Ctrl+I, after the selected pages); the start page's
+        Clear the List;
+  - [ ] Extract… and Split… (they need the kit's Save popup, next),
+        photos inserted as pages (with DOC-4), Combine (FM-1).
 - [ ] Create PDF from photos (DOC-4), reusing Print Photos' PDF writer.
 - [~] Quick View on the plugin's engine; [x] "Open in PDF" at the same
       page (file menu section "PDF" and Quick View's footer); [x] F3
       opens PDF (F1); [ ] the default-program switch for PDFs (F2).
 
-Window test `dev/scripts/gui-pdf-test.sh` (73 checks; test PDFs from
+Window test `dev/scripts/gui-pdf-test.sh` (87 checks; test PDFs from
 `dev/scripts/make-test-pdfs.py`, no library; link openers and lp are
 stubs, so no browser starts and nothing is printed; test printers come
 from `PANERO_PRINT_TEST_PRINTERS`).
@@ -395,9 +400,13 @@ Agent decisions (26, owner may change): the page column is the tool's
 own list of page pictures with numbers (the kit's strip is a row of
 square cells; the Pages grid will share the page model); window titles
 "file.pdf — Panero" as in Photos (T1); a very large zoom draws a page
-picture of at most 16 MP enlarged (sharp tiles are later work); the
-start page has no "Open…" yet (it needs Panero's own file chooser,
-§1.5); Rotate View is Ctrl+L/Ctrl+R as Photos' rotate keys. Print:
+picture of at most 16 MP enlarged (sharp tiles are later work); Open…
+is also a header command (first, Ctrl+O; the user can hide it) and the
+start page's accent button; the file chooser remembers only folders
+from which something was chosen (not where it was cancelled), keeps the
+last 5 per tool, and Clear the List also forgets them and the
+remembered pages; Insert… puts the pages after the last selected page
+(at the end when none is selected); Rotate View is Ctrl+L/Ctrl+R as Photos' rotate keys. Print:
 the panel notice and the section titles moved from Photos into the kit
 (`PaneroPanelNotice`, `paneroSectionTitle`, `paneroStyleField`); Print
 mode stays open after sending, with "Sent N pages to X." as in Photos;

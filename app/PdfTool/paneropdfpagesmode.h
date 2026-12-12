@@ -119,6 +119,8 @@ private:
     void moveSelected(int step);
     void moveTo(const QList<int> &rows, int before);
     void insertFiles(const QStringList &paths, int before);
+    /// Insert…: PDFs chosen in Panero's file chooser go after the selected pages.
+    void chooseInsert();
     void written(int exitCode, const QString &errors);
     void verified(bool ok, const QString &detail);
     void trashed(const QUrl &copy);
@@ -139,6 +141,7 @@ private:
     QAction *m_rotateLeft = nullptr;
     QAction *m_rotateRight = nullptr;
     QAction *m_delete = nullptr;
+    QAction *m_insert = nullptr;
     QAction *m_cancel = nullptr;
     QAction *m_save = nullptr;
     QList<QAction *> m_keys; ///< the mode's own keys, on only while it is open

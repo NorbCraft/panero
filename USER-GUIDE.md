@@ -275,6 +275,14 @@ right-click menu and in Quick View (at the page Quick View shows). From
 a terminal, `panero --tool pdf FILE…`; it is also in the applications
 menu. A file opens where you left it.
 
+- **Open…** (**Ctrl+O**, also on the start page when Panero PDF is
+  started without a file) shows Panero's own file chooser in the
+  window: the places on the left (Home, Documents, Downloads, the
+  folders used last, USB drives) and only the folders and PDFs on the
+  right. Double-click a file or press **Enter**; **Ctrl+L** takes a
+  typed path; **Backspace** goes up; **Esc** chooses nothing. The start
+  page lists the recent files; **Clear the List** forgets them.
+
 - The pages run one below the other. The **page column** on the left
   (**F9**) shows the pages or, under **Outline**, the chapters; a click
   goes there. Type a page number in the header (**Ctrl+G**) and press
@@ -304,7 +312,9 @@ menu. A file opens where you left it.
   Select pages (click, **Ctrl**/**Shift**+click, **Ctrl+A**), then
   **Rotate Left**/**Rotate Right** (**Ctrl+L**, **Ctrl+R**) or **Delete**.
   Drag pages to move them (or **Alt+←**/**Alt+→**, **Alt+Home**/**Alt+End**);
-  drop PDF files from Panero's panels on the grid to insert their pages.
+  **Insert…** (**Ctrl+I**) puts the pages of other PDFs, chosen in the
+  file chooser, after the selected pages; dropping PDF files from
+  Panero's panels on the grid does the same where they are dropped.
   **Undo**/**Redo** (**Ctrl+Z**, **Ctrl+Shift+Z**) step through the
   changes. Nothing is written until **Save** (**Ctrl+S**): the original
   goes to the Trash, and **Ctrl+Z** afterwards (Panero's Undo) brings it

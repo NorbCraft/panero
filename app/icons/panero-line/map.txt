@@ -83,3 +83,9 @@ dialog-ok-apply check
 panero-strip gallery-thumbnails
 # Panero PDF (Phase 26): the page column toggle
 panero-sidebar panel-left
+# Panero PDF (Phase 26): opening (the file chooser), and the Pages mode's commands
+document-open folder-open
+document-import file-input
+document-export file-output
+panero-split scissors-line-dashed
+panero-combine combine

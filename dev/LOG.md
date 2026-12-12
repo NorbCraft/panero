@@ -1824,3 +1824,32 @@ Branch `feature/p26-pdf` from `feature/p25b-toolkit`.
   Full regression after the print step: tools 20, type actions 8,
   Quick View 43, Photos print 85, popups 51, viewer suites (panel 19,
   view 10, editor 11, activation 2, open-with 6), ctest all.
+
+## 2026-12-12 — Work in advance: Phase 26, Panero's file chooser, Open… and Insert…
+
+- **`PaneroFileChooser`** (`app/ToolKit/panerofilechooser.{h,cpp}`,
+  TOOLS-SPEC §1.5): a tool asks with `choose(window, request, done)`.
+  It lies over the window's content as a mode (the tool's bars are
+  hidden, a mode bar Cancel · title · Open takes their place, they come
+  back after). Places (the file's folder, Home, Documents, Downloads,
+  Desktop, Pictures, the folders used last, drives under /media,
+  /run/media, /mnt), a list of folders and only the wanted files
+  (QFileSystemModel with name filters), Ctrl+L for a typed path or
+  name, Backspace up, Esc nothing. While it is open the tool's own
+  shortcuts wait (ShortcutOverride accepted for its widgets). It is a
+  child of the window, not of the central widget: a stacked widget
+  raises its current page and would cover it.
+- **Panero PDF:** Open… on the start page (accent button), in the
+  header (first command) and as Ctrl+O; the start page's Clear the
+  List; the window is titled "Panero PDF" until a file is open.
+  Pages: Insert… (Ctrl+I) after the selected pages.
+- **Icons:** document-open, document-import, document-export,
+  panero-split and panero-combine added to Panero Line from
+  lucide-static 0.460.0 (the recorded checksum matched).
+- **Tests:** `gui-pdf-test.sh` 87 checks (the chooser: a typed folder,
+  only PDFs listed, Esc keeps the window, a typed path opens, the
+  folder used last, Insert… and its pages, the chooser's keys are its
+  own, the Pages bar back, Clear the List). ctest 30/30. The test's F3
+  check now counts only "open 1 file" lines (the tool started without
+  a file writes "open 0 file(s)").
+

@@ -11,6 +11,7 @@
 #include "paneropdfview.h"
 
 #include "../Dialogs/paneropopup.h"
+#include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromodebar.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolheader.h"
@@ -248,6 +249,7 @@ PaneroPdfWindow::PaneroPdfWindow(QWidget *parent)
     setObjectName(QStringLiteral("paneroPdfWindow"));
     setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.norbcraft.panero.pdf")));
     resize(1100, 820);
+    setWindowTitle(i18n("Panero PDF")); // until a file is open
 
     m_stack = new QStackedWidget(this);
     buildStartPage();
@@ -326,7 +328,7 @@ void PaneroPdfWindow::buildHeader()
     using Group = PaneroToolHeader::Group;
     m_header = new PaneroToolHeader(i18n("PDF"), QStringLiteral("PDF Header"), this);
     m_header->setObjectName(QStringLiteral("pdfToolbar"));
-    m_header->setDefaultOrder({QStringLiteral("page-column"), QStringLiteral("previous-page"), QStringLiteral("next-page"),
+    m_header->setDefaultOrder({QStringLiteral("open"), QStringLiteral("page-column"), QStringLiteral("previous-page"), QStringLiteral("next-page"),
                                QStringLiteral("page"), QStringLiteral("space"), QStringLiteral("search"), QStringLiteral("zoom"),
                                QStringLiteral("rotate-view-left"), QStringLiteral("rotate-view-right"), QStringLiteral("presentation"),
                                QStringLiteral("pages"), QStringLiteral("print"), QStringLiteral("properties")});
@@ -334,6 +336,17 @@ void PaneroPdfWindow::buildHeader()
     auto icon = [](const char *name) {
         return PaneroToolIcons::icon(QString::fromLatin1(name));
     };
+
+    // Open…: Panero's file chooser in this window (TOOLS-SPEC §1.5); also the start page's button
+    m_open = m_header->addCommand(QStringLiteral("open"), Group::Navigate, icon("document-open"), i18n("Open…"));
+    m_open->setIconText(i18n("Open"));
+    m_open->setShortcut(QKeySequence::Open);
+    m_open->setToolTip(i18n("Open a PDF (Ctrl+O)"));
+    connect(m_open, &QAction::triggered, this, &PaneroPdfWindow::chooseFile);
+    if (auto *openButton = m_startPage->findChild<PaneroHeaderButton *>(QStringLiteral("pdfOpenButton"))) {
+        openButton->setDefaultAction(m_open);
+        openButton->setText(i18n("Open…"));
+    }
 
     m_sideToggle = m_header->addCommand(QStringLiteral("page-column"), Group::Navigate, icon("panero-sidebar"), i18n("Page Column"));
     m_sideToggle->setCheckable(true);
@@ -579,6 +592,7 @@ void PaneroPdfWindow::buildStartPage()
     m_startPage->setObjectName(QStringLiteral("pdfStartPage"));
     auto *outer = new QVBoxLayout(m_startPage);
     outer->setContentsMargins(40, 40, 40, 40);
+    outer->setSpacing(10);
     outer->addStretch(1);
     auto *title = new QLabel(i18n("Panero PDF"), m_startPage);
     QFont big = title->font();
@@ -587,20 +601,67 @@ void PaneroPdfWindow::buildStartPage()
     title->setFont(big);
     title->setAlignment(Qt::AlignCenter);
     outer->addWidget(title);
-    auto *hint = new QLabel(m_startPage);
-    hint->setAlignment(Qt::AlignCenter);
-    hint->setWordWrap(true);
-    hint->setForegroundRole(QPalette::PlaceholderText);
-    outer->addWidget(hint);
+    // Open…: Panero's file chooser in this window (TOOLS-SPEC §1.5)
+    // (its action is the header's command "open", made in buildHeader())
+    auto *openButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, m_startPage);
+    openButton->setObjectName(QStringLiteral("pdfOpenButton"));
+    openButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    outer->addSpacing(6);
+    outer->addWidget(openButton, 0, Qt::AlignHCenter);
+    outer->addSpacing(10);
+    m_recentHint = new QLabel(m_startPage);
+    m_recentHint->setAlignment(Qt::AlignCenter);
+    m_recentHint->setWordWrap(true);
+    m_recentHint->setForegroundRole(QPalette::PlaceholderText);
+    outer->addWidget(m_recentHint);
     m_recent = new QListWidget(m_startPage);
     m_recent->setObjectName(QStringLiteral("pdfRecentFiles"));
     m_recent->setFrameShape(QFrame::NoFrame);
     m_recent->setMaximumWidth(560);
     m_recent->setIconSize(QSize(22, 22));
     outer->addWidget(m_recent, 0, Qt::AlignHCenter);
+    // the tool's own history, which the user can clear (TOOLS-SPEC §1.5)
+    auto *clear = new QPushButton(i18n("Clear the List"), m_startPage);
+    clear->setObjectName(QStringLiteral("pdfClearRecent"));
+    clear->setFlat(true);
+    clear->setCursor(Qt::PointingHandCursor);
+    clear->setToolTip(i18n("Forget the recent files and the pages they were left at; the files stay"));
+    m_clearRecent = clear;
+    outer->addWidget(clear, 0, Qt::AlignHCenter);
     outer->addStretch(2);
     m_stack->addWidget(m_startPage);
 
+    connect(clear, &QPushButton::clicked, this, [this]() {
+        KConfigGroup settings = pdfSettings();
+        settings.deleteEntry("Recent Files");
+        settings.deleteEntry("Chooser Folders");
+        pageSettings().deleteGroup();
+        pdfSettings().sync();
+        if (tracing())
+            qInfo("ui: pdf recent cleared");
+        fillRecent();
+    });
+    connect(m_recent, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
+        openFile(item->data(Qt::UserRole).toString());
+    });
+    connect(m_recent, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
+        openFile(item->data(Qt::UserRole).toString());
+    });
+    fillRecent();
+    if (tracing()) {
+        QTimer::singleShot(1500, openButton, [openButton, clear]() {
+            if (!openButton->isVisible())
+                return;
+            const QPoint open = openButton->mapToGlobal(openButton->rect().center());
+            const QPoint forget = clear->mapToGlobal(clear->rect().center());
+            qInfo("ui: pdf start open=%d,%d clear=%d,%d", open.x(), open.y(), forget.x(), forget.y());
+        });
+    }
+}
+
+void PaneroPdfWindow::fillRecent()
+{
+    m_recent->clear();
     int shown = 0;
     for (const QString &file : recentFiles()) {
         if (shown == 12)
@@ -613,13 +674,29 @@ void PaneroPdfWindow::buildStartPage()
         ++shown;
     }
     m_recent->setVisible(shown > 0);
+    m_clearRecent->setVisible(shown > 0);
     m_recent->setFixedHeight(qMin(shown, 12) * (m_recent->sizeHintForRow(0) + 2) + 8);
-    hint->setText(shown > 0 ? i18n("Recent files:") : i18n("Open a PDF from Panero: select it and press F3."));
-    connect(m_recent, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
-        openFile(item->data(Qt::UserRole).toString());
-    });
-    connect(m_recent, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
-        openFile(item->data(Qt::UserRole).toString());
+    m_recentHint->setText(shown > 0 ? i18n("Recent files:") : i18n("Or select a PDF in Panero and press F3."));
+}
+
+void PaneroPdfWindow::chooseFile()
+{
+    if (PaneroFileChooser::isOpen(this) || (m_pagesMode && m_pagesMode->isActive()))
+        return;
+    PaneroFileChooser::Request request;
+    request.title = i18n("Open a PDF");
+    request.action = i18n("Open");
+    request.nameFilters = QStringList{QStringLiteral("*.pdf"), QStringLiteral("*.PDF")};
+    request.startFolder = m_path.isEmpty() ? QString() : QFileInfo(m_path).absolutePath();
+    request.settingsGroup = QStringLiteral("PDF");
+    QPointer<PaneroPdfWindow> self(this);
+    PaneroFileChooser::choose(this, request, [self](const QStringList &paths) {
+        if (!self)
+            return;
+        if (!paths.isEmpty())
+            self->openFile(paths.first());
+        else if (self->m_document)
+            self->m_view->setFocus();
     });
 }
 

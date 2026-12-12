@@ -7,6 +7,7 @@
 #include "paneropdfpagesmode.h"
 
 #include "../Dialogs/paneropopup.h"
+#include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromodebar.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolicons.h"
@@ -406,7 +407,9 @@ void PaneroPdfPagesMode::buildBar(QMainWindow *window)
     m_rotateRight = make("object-rotate-right", i18n("Rotate Right"), QKeySequence(Qt::CTRL | Qt::Key_R));
     m_delete = make("user-trash", i18n("Delete"), QKeySequence(Qt::Key_Delete));
     m_delete->setToolTip(i18n("Take the selected pages out (Delete); nothing is written before Save"));
-    for (QAction *action : {m_rotateLeft, m_rotateRight, m_delete})
+    m_insert = make("document-import", i18n("Insert…"), QKeySequence(Qt::CTRL | Qt::Key_I));
+    m_insert->setToolTip(i18n("Put the pages of other PDFs after the selected pages (Ctrl+I); you can also drop PDFs on the pages"));
+    for (QAction *action : {m_rotateLeft, m_rotateRight, m_delete, m_insert})
         m_bar->addButton(action, Qt::ToolButtonTextBesideIcon);
     m_bar->addStretch();
     m_cancel = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
@@ -455,6 +458,7 @@ void PaneroPdfPagesMode::buildBar(QMainWindow *window)
         rotate(1);
     });
     connect(m_delete, &QAction::triggered, this, &PaneroPdfPagesMode::removeSelected);
+    connect(m_insert, &QAction::triggered, this, &PaneroPdfPagesMode::chooseInsert);
     connect(m_cancel, &QAction::triggered, this, [this]() {
         if (confirmLeave())
             Q_EMIT leaveRequested();
@@ -559,6 +563,7 @@ void PaneroPdfPagesMode::refresh(const QList<int> &select)
     m_rotateLeft->setEnabled(idle && !rows.isEmpty());
     m_rotateRight->setEnabled(idle && !rows.isEmpty());
     m_delete->setEnabled(idle && !rows.isEmpty() && rows.size() < m_edit.count());
+    m_insert->setEnabled(idle);
     m_cancel->setEnabled(!m_busy);
     m_save->setEnabled(idle && m_edit.isChanged());
     m_grid->setEnabled(!m_busy);
@@ -672,6 +677,29 @@ void PaneroPdfPagesMode::insertFiles(const QStringList &paths, int before)
         }
         return result;
     }));
+}
+
+void PaneroPdfPagesMode::chooseInsert()
+{
+    if (!m_active || m_busy || !m_window || PaneroFileChooser::isOpen(m_window))
+        return;
+    // after the last selected page; with none selected, at the end
+    const QList<int> rows = selectedRows();
+    const int before = rows.isEmpty() ? m_edit.count() : rows.last() + 1;
+    PaneroFileChooser::Request request;
+    request.title = i18n("Insert Pages From");
+    request.action = i18n("Insert");
+    request.nameFilters = QStringList{QStringLiteral("*.pdf"), QStringLiteral("*.PDF")};
+    request.multiple = true;
+    request.startFolder = QFileInfo(m_path).absolutePath();
+    request.settingsGroup = QStringLiteral("PDF");
+    QPointer<PaneroPdfPagesMode> self(this);
+    PaneroFileChooser::choose(m_window, request, [self, before](const QStringList &paths) {
+        if (!self || !self->m_active)
+            return;
+        self->m_grid->setFocus();
+        self->insertFiles(paths, before);
+    });
 }
 
 // ---- saving -------------------------------------------------------------------------
