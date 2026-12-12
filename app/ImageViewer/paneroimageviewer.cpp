@@ -168,6 +168,8 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     m_print->setShortcut(QKeySequence::Print);
     m_photoSheet = new QAction(PaneroToolIcons::icon(QStringLiteral("view-grid")), i18n("Photo Sheet…"), this);
     m_photoSheet->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P));
+    // Create PDF… (DOC-4): Print with "Save as PDF", one photo per page
+    m_createPdf = new QAction(PaneroToolIcons::icon(QStringLiteral("document-export")), i18n("Create PDF…"), this);
     addActions({m_print, m_photoSheet});
     auto *printButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Menu, m_toolbar);
     printButton->setDefaultAction(m_print);
@@ -175,7 +177,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     printButton->setAccessibleName(i18n("Print"));
     KAcceleratorManager::setNoAccel(printButton);
     auto *printMenu = new QMenu(printButton);
-    printMenu->addActions({m_print, m_photoSheet});
+    printMenu->addActions({m_print, m_photoSheet, m_createPdf});
     printButton->setMenu(printMenu);
     printButton->follow(m_toolbar);
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
@@ -326,6 +328,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
             beginPrint(false);
     });
     connect(m_photoSheet, &QAction::triggered, this, [this]() { beginPrint(true); });
+    connect(m_createPdf, &QAction::triggered, this, [this]() { beginPrint(false, false, true); });
     connect(m_strip, &PaneroStrip::itemChosen, this, [this](int row) {
         choosePhoto(row);
     });
@@ -1248,19 +1251,19 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
     menu.exec(globalPosition);
 }
 
-void PaneroImageViewer::beginPrint(bool sheet, bool resume)
+void PaneroImageViewer::beginPrint(bool sheet, bool resume, bool pdf)
 {
     if (m_editing || m_saving || m_session->current() < 0)
         return;
     const auto kind = sheet ? PaneroPrintMode::Kind::Sheet : PaneroPrintMode::Kind::Print;
     if (m_printing) {
-        // From Print to Photo Sheet with the photos of the print.
-        if (m_printMode->kind() != kind && !m_printMode->busy()) {
+        // From Print to Photo Sheet (or to Create PDF) with the photos of the print.
+        if ((m_printMode->kind() != kind || pdf) && !m_printMode->busy()) {
             QStringList paths;
             for (const QString &path : m_session->paths())
                 if (m_printMode->isIncluded(path))
                     paths.append(path);
-            m_printMode->begin(kind, paths, m_session->currentPath());
+            m_printMode->begin(kind, paths, m_session->currentPath(), pdf);
             updatePrintStrip();
         }
         return;
@@ -1287,7 +1290,7 @@ void PaneroImageViewer::beginPrint(bool sheet, bool resume)
     if (paths.isEmpty())
         paths.append(m_session->currentPath());
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-        qInfo("ui: viewer print %d kind=%s", int(paths.size()), sheet ? "sheet" : "print");
+        qInfo("ui: viewer print %d kind=%s", int(paths.size()), sheet ? "sheet" : pdf ? "pdf" : "print");
     setImmersive(false);
     m_printing = true;
     m_infoBeforePrint = m_infoPane->isVisible();
@@ -1301,7 +1304,7 @@ void PaneroImageViewer::beginPrint(bool sheet, bool resume)
     if (resume)
         m_printMode->resume();
     else
-        m_printMode->begin(kind, paths, m_session->currentPath());
+        m_printMode->begin(kind, paths, m_session->currentPath(), pdf);
     updatePrintStrip();
     updateFileActions();
 }

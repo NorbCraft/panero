@@ -170,7 +170,7 @@ the active panel; drag the handles between its parts to give one more room.
   browser.
 - **Actions for the file type:** the right-click menu of photos has a
   **Photos** section (**Open in Photos**, **Rotate Left**, **Rotate Right**,
-  **Print…**, **Photo Sheet…**), for the marked photos or the one under the
+  **Create PDF…**, **Print…**, **Photo Sheet…**), for the marked photos or the one under the
   cursor; Quick View shows the same actions below the photo. Rotating there
   works as in Panero Photos, for all of them at once, and one **Ctrl+Z**
   turns them all back.
@@ -338,7 +338,7 @@ is written.
 
 ## Printing photos
 
-Two commands, in the menu of Photos' **Print** button and
+Three commands, in the menu of Photos' **Print** button and
 when you right-click photos in a panel. The originals are never
 changed.
 
@@ -354,6 +354,11 @@ changed.
   photo alone at its print size, no paper: upload them and order that
   size) or **Sheets as JPEG Files** (each paper as a JPEG, the photo on
   it at its size).
+- **Create PDF…** is Print with **Save as PDF**: each photo on its own
+  page, the paper and the photo size as in Print. **Quality**: **Original**
+  (the photos at 300 ppi, as printed) or **Smaller** (150 ppi, a much
+  smaller file for e-mail). Print… afterwards still starts with your
+  printer.
 - **Photo Sheet…** (**Ctrl+Shift+P**) arranges photos of any sizes on
   sheets. **Save to** **Sheets as JPEG Files** (one JPEG per sheet at 300
   ppi, without an edge: print them at a photo kiosk in the sheet's size,

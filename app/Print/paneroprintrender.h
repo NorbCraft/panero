@@ -54,10 +54,13 @@ using Progress = std::function<bool(int, int)>;
 
 /// Full-resolution cut images of all items (one per item), as printed.
 /// Empty with @p error set when a photo cannot be read.
-Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QString *error, bool wholeFrame = false);
+/// @p ppi: the output resolution (photos with more pixels are reduced to it).
+Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QString *error, bool wholeFrame = false,
+               double ppi = PaneroPrintLayout::outputPpi);
 
-/// Writes all sheets as a PDF to @p file. Returns an error text or empty.
-QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Progress &progress);
+/// Writes all sheets as a PDF to @p file at @p ppi (DOC-4: 300 for the
+/// original quality, less for a smaller file). Returns an error text or empty.
+QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Progress &progress, double ppi = PaneroPrintLayout::outputPpi);
 /// Writes each photo as its own JPEG (copies once each), or each sheet with
 /// @p sheets, to @p files in order: one per photo or sheet (imageCount()).
 /// With @p keepExisting a file that exists stays and the new one gets a free

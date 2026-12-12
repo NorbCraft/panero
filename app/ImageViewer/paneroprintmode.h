@@ -76,7 +76,9 @@ public:
     /// Shows the mode with @p include in the print (more can be added);
     /// @p current is the photo the viewer shows. Print starts again with
     /// @p include; Photo Sheet keeps the photos it had and adds them.
-    void begin(Kind kind, const QStringList &include, const QString &current);
+    /// @p pdf: Create PDF… (DOC-4): Print with "Save as PDF" chosen, one photo
+    /// per page; the printer chosen before stays remembered for Print.
+    void begin(Kind kind, const QStringList &include, const QString &current, bool pdf = false);
     void end();
     /// Shown again with the work left as it was (closing the window asks
     /// about it, D-054 C1).
@@ -213,6 +215,11 @@ private:
     QMainWindow *m_window;
     PaneroPrintLayout m_layout;
     Kind m_kind = Kind::Print;
+    /// Started as Create PDF… (DOC-4): the title says so while the target is a PDF.
+    bool m_pdfStart = false;
+    /// DOC-4: the PDF's photos at 300 ppi (original) or 150 ppi (smaller, for e-mail).
+    PaneroSegmented *m_pdfQuality = nullptr;
+    QWidget *m_pdfQualityBox = nullptr;
     bool m_begun = false;
     bool m_active = false;
     bool m_busy = false;

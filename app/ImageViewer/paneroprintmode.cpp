@@ -25,6 +25,7 @@
 #include <KSharedConfig>
 
 #include <QAction>
+#include <QAbstractButton>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -396,6 +397,25 @@ QWidget *PaneroPrintMode::buildPanel()
     m_targetNote->setWordWrap(true);
     m_targetNote->setForegroundRole(QPalette::PlaceholderText);
     target->addWidget(m_targetNote);
+    // DOC-4: the PDF's quality (only when saving a PDF)
+    m_pdfQualityBox = new QWidget(m_targetBox);
+    auto *quality = new QVBoxLayout(m_pdfQualityBox);
+    quality->setContentsMargins(0, 4, 0, 0);
+    quality->setSpacing(6);
+    quality->addWidget(paneroSectionTitle(i18n("Quality"), m_pdfQualityBox));
+    m_pdfQuality = new PaneroSegmented(m_pdfQualityBox);
+    m_pdfQuality->setObjectName(QStringLiteral("printPdfQuality"));
+    m_pdfQuality->addOption(i18n("Original"), i18n("The photos at 300 ppi, as printed"));
+    m_pdfQuality->addOption(i18n("Smaller"), i18n("The photos at 150 ppi: a much smaller file, for e-mail"));
+    m_pdfQuality->setCurrent(KConfigGroup(KSharedConfig::openConfig(), configGroup).readEntry("PDF Quality", 0));
+    quality->addWidget(m_pdfQuality);
+    target->addWidget(m_pdfQualityBox);
+    m_pdfQualityBox->hide();
+    connect(m_pdfQuality, &PaneroSegmented::currentChanged, this, [this](int index) {
+        KConfigGroup group(KSharedConfig::openConfig(), configGroup);
+        group.writeEntry("PDF Quality", index);
+        trace(QStringLiteral("pdf quality %1").arg(index == 1 ? QStringLiteral("smaller") : QStringLiteral("original")));
+    });
     connect(m_target, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
         if (m_updating)
             return;
@@ -889,7 +909,8 @@ void PaneroPrintMode::saveSettings()
     KConfigGroup group(KSharedConfig::openConfig(), configGroup);
     const QString target = m_target->currentData().toString();
     if (m_kind == Kind::Print) {
-        if (!target.isEmpty())
+        // Create PDF… leaves Print's printer as it was
+        if (!target.isEmpty() && !(m_pdfStart && target == QLatin1String("pdf")))
             group.writeEntry("Target", target);
         group.writeEntry("Paper", m_paperKey);
         group.writeEntry("Size", m_printSize);
@@ -973,7 +994,7 @@ void PaneroPrintMode::fillTargets()
     m_updating = false;
 }
 
-void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString &current)
+void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString &current, bool pdf)
 {
     if (m_cropItem)
         finishCrop();
@@ -1003,6 +1024,16 @@ void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString
     addItems(include);
     if (!m_printersLoaded)
         loadPrinters();
+    // Create PDF… (DOC-4): Print with "Save as PDF", each photo on its own page.
+    // The target stays "pdf" while it lasts (the printers, read later, fill the
+    // list again); Print… afterwards starts with its own target, which
+    // saveSettings() leaves as it was.
+    const bool wasPdf = m_pdfStart;
+    m_pdfStart = pdf && kind == Kind::Print;
+    if (m_pdfStart)
+        m_rememberedTarget = QStringLiteral("pdf");
+    else if (wasPdf && kind == Kind::Print && !switched)
+        m_rememberedTarget = KConfigGroup(KSharedConfig::openConfig(), configGroup).readEntry("Target", QString());
     fillTargets();
     m_title->setText(kind == Kind::Print ? i18n("Print") : i18n("Photo Sheet"));
     m_dock->setWindowTitle(m_title->text());
@@ -1012,7 +1043,9 @@ void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString
     m_bar->show();
     m_dock->show();
     m_sheet->setEmptyText(i18n("Add photos with + in the strip below."));
-    trace(QStringLiteral("mode on kind=%1 photos=%2").arg(kind == Kind::Print ? QStringLiteral("print") : QStringLiteral("sheet")).arg(m_layout.items.size()));
+    trace(QStringLiteral("mode on kind=%1 photos=%2")
+              .arg(m_pdfStart ? QStringLiteral("pdf") : kind == Kind::Print ? QStringLiteral("print") : QStringLiteral("sheet"))
+              .arg(m_layout.items.size()));
     targetChanged();
     m_sheet->selectItem(itemFor(m_currentPath));
     m_sheet->setFocus();
@@ -1472,6 +1505,11 @@ void PaneroPrintMode::targetChanged()
                     "lab in that size (10 × 15 sheet: order 10 × 15).");
     m_targetNote->setText(note);
     m_targetNote->setVisible(!note.isEmpty());
+    m_pdfQualityBox->setVisible(t.pdf);
+    if (m_kind == Kind::Print)
+        m_title->setText(m_pdfStart && t.pdf ? i18n("Create PDF") : i18n("Print"));
+    m_dock->setWindowTitle(m_title->text());
+    trace(QStringLiteral("title %1").arg(m_title->text()));
     trace(QStringLiteral("target %1").arg(m_target->currentData().toString()));
     refresh();
 }
@@ -2122,6 +2160,7 @@ void PaneroPrintMode::showResult(const QString &text, const QStringList &saved, 
     m_notice->clearActions();
     m_notice->setType(PaneroPanelNotice::Positive);
     m_notice->setText(text);
+    trace(QStringLiteral("result %1").arg(text));
     // a PDF opens in its program; what was saved is shown in Panero (never the system's file manager)
     if (openFile && !saved.isEmpty()) {
         const QString file = saved.first();
@@ -2318,13 +2357,18 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
         if (t.pdf) {
             auto written = QSharedPointer<QString>::create();
             const QString file = files.first();
-            runOutput(i18n("Saving the PDF…"), [layout, file, keep, written](const PaneroPrintRender::Progress &progress) {
+            const double ppi = m_pdfQuality->current() == 1 ? 150 : PaneroPrintLayout::outputPpi;
+            trace(QStringLiteral("save pdf ppi=%1").arg(ppi));
+            runOutput(i18n("Saving the PDF…"), [layout, file, keep, written, ppi](const PaneroPrintRender::Progress &progress) {
                 const QFileInfo info(file);
                 *written = keep ? PaneroPrintRender::freeName(info.absolutePath(), info.completeBaseName(), info.suffix()) : file;
-                return PaneroPrintRender::writePdf(layout, *written, progress);
+                return PaneroPrintRender::writePdf(layout, *written, progress, ppi);
             }, [this, written, succeeded]() {
                 trace(QStringLiteral("saved pdf %1").arg(*written));
-                showResult(i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", QFileInfo(*written).fileName()), {*written}, true);
+                const QString name = QFileInfo(*written).fileName();
+                // Create PDF… makes a PDF to keep or send; Print's PDF is for printing elsewhere
+                showResult(m_pdfStart ? i18n("Saved %1.", name) : i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", name),
+                           {*written}, true);
                 succeeded();
             });
             return;
@@ -2419,6 +2463,12 @@ void PaneroPrintMode::traceGeometry() const
                    centreOf(m_arrange), centreOf(m_addButton), centreOf(m_remove))
               .arg(centreOf(m_sheetLink), centreOf(m_sheet->nextButton()), centreOf(m_sheet->previousButton()), view,
                    chips.join(QLatin1Char('|')), papers.join(QLatin1Char('|')), centreOf(m_customWidth), photos.join(QLatin1Char('|'))));
+    if (m_pdfQualityBox->isVisible()) {
+        QStringList options;
+        for (const QAbstractButton *option : m_pdfQuality->findChildren<QAbstractButton *>())
+            options << option->text() + QLatin1Char('=') + centreOf(option);
+        trace(QStringLiteral("pdf quality geometry %1").arg(options.join(QLatin1Char('|'))));
+    }
 }
 
 void PaneroPrintMode::trace(const QString &what) const

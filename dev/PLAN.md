@@ -397,7 +397,14 @@ For development, qpdf 11.9 is unpacked without sudo into
         in a Warning popup, nothing written), then the Save popup in
         Panero's window and `PaneroPdfNewFiles`;
   - [ ] photos inserted as pages (with DOC-4).
-- [ ] Create PDF from photos (DOC-4), reusing Print Photos' PDF writer.
+- [x] Create PDF from photos (DOC-4), reusing Print Photos' PDF writer:
+      "Create PDF…" in the file menu's Photos section (FM-1), in Quick
+      View's footer and in the menu of Photos' Print button; Print mode
+      titled "Create PDF" with "Save as PDF" and a Quality choice
+      (Original 300 ppi, Smaller 150 ppi); papers A4, Letter … and
+      Fill the frame / Whole photo come from Print. [ ] Margins
+      (none, small) and "the photo's own size" as the page: after the
+      owner's look at it.
 - [~] Quick View on the plugin's engine; [x] "Open in PDF" at the same
       page (file menu section "PDF" and Quick View's footer); [x] F3
       opens PDF (F1); [x] the default-program switches (F2): Settings ›
@@ -442,7 +449,11 @@ way, and Panero needs the previous handler to give the types back
 (remembered per type in "Panero Previous Programs <tool>"; a program
 the user chose meanwhile is left alone); the switches sit on the
 Desktop Integration page, under the file manager's, and a tool is
-listed only when its launcher is installed; Rotate View is Ctrl+L/Ctrl+R as Photos' rotate keys. Print:
+listed only when its launcher is installed; Create PDF is Photos' Print
+mode started with "Save as PDF" (not a mode of its own): the target
+stays "pdf" while it lasts, Print… afterwards starts with the printer
+or target it had, the Quality choice is remembered, and the notice says
+only "Saved X." (no "print at 100 %"); Rotate View is Ctrl+L/Ctrl+R as Photos' rotate keys. Print:
 the panel notice and the section titles moved from Photos into the kit
 (`PaneroPanelNotice`, `paneroSectionTitle`, `paneroStyleField`); Print
 mode stays open after sending, with "Sent N pages to X." as in Photos;

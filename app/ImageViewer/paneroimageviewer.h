@@ -78,7 +78,8 @@ public:
     static void undoRotation(const PaneroImageSave::Source &after, int quarterTurns);
     /// Print, or Photo Sheet with @p sheet (D-053), with the marked photos
     /// or the current one; with @p resume the work left as it was.
-    void beginPrint(bool sheet = false, bool resume = false);
+    /// @p pdf: Create PDF… (DOC-4), Print with "Save as PDF".
+    void beginPrint(bool sheet = false, bool resume = false, bool pdf = false);
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
@@ -193,6 +194,7 @@ private:
     QAction *m_copyPath = nullptr;
     QAction *m_print = nullptr;
     QAction *m_photoSheet = nullptr;
+    QAction *m_createPdf = nullptr; ///< DOC-4, in the Print button's menu
     PaneroPrintMode *m_printMode = nullptr;
     QStackedWidget *m_modes = nullptr; ///< the photo pages, or the print page
     bool m_printing = false;

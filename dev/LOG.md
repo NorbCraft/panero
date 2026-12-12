@@ -1928,3 +1928,28 @@ Branch `feature/p26-pdf` from `feature/p25b-toolkit`.
   Evince back, the other defaults kept); the new group checked on a
   screenshot.
 
+## 2026-12-12 — Work in advance: Phase 26, Create PDF from photos (DOC-4)
+
+- **Create PDF…** in the file menu's Photos section and Quick View's
+  footer (`create-pdf`, after Rotate Right), and in the menu of Photos'
+  Print button. The file manager opens Photos with the marked photos in
+  Print mode (`ViewerStart::Pdf`, `beginPrint(sheet, resume, pdf)`).
+- **Print mode** (`paneroprintmode`): `begin(..., pdf)` sets the
+  target "pdf" for as long as Create PDF lasts; the title is "Create
+  PDF" while the target is a PDF; a section "Quality" under the target
+  (`PaneroSegmented` "printPdfQuality": Original / Smaller, remembered
+  as "PDF Quality"); `PaneroPrintRender::writePdf(..., ppi)` cuts the
+  photos at 300 or 150 ppi. `saveSettings` leaves Print's own Target.
+- **Found and fixed while testing:** the printers, read on a worker,
+  fill the target list again; Create PDF then went back to Print's last
+  target (JPEG files). The remembered target is now "pdf" while Create
+  PDF lasts, and Print's own target is read again afterwards.
+- **Tests:** `gui-print-test.sh` 103 checks (Create PDF from the file
+  menu with four photos: the target, the title, Quality shown, Original
+  at 300 ppi, Smaller at 150 ppi and a smaller file (693 KB → 196 KB),
+  the same pages, Print's target kept, Print… afterwards is Print);
+  `gui-type-actions-test.sh` 8 (Create PDF in the menu and the footer);
+  Quick View 43.
+- Not yet (DOC-4): margins (none, small) and the photo's own size as the
+  page; photos inserted as pages in Panero PDF.
+
