@@ -535,7 +535,11 @@ Test build `0.8.0~dev.N`.
 
   **Owner check** with the phone.
 - [ ] Convert & Resize (PH-3).
-- [ ] The date taken in Multi-Rename (PH-4).
+- [x] The date taken in Multi-Rename (PH-4): `[d]` and `[d:YYYY-MM-DD
+      HH.mm.ss]` (the user's letters, not Qt's), the built-in preset "Date
+      taken", read on a worker with Photos' `captureForListing` only when
+      a mask asks for it (local folders; cloud and remote keep the file
+      date), Start waits for it. Unit test and `gui-rename-test.sh` (5).
 - [ ] The slideshow (PH-6).
 - [ ] Star ratings (PH-7, PH2): the strip filter and a Rating column.
 - [ ] Paste edits to the marked photos (PH-9).

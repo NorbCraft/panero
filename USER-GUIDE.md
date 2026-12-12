@@ -416,6 +416,9 @@ Mark the files and press **Ctrl+M**. The patterns are Total Commander's:
 | `[C]` | counter (start, step and digits on the right; `[C10+5:3]` in the pattern) |
 | `[P]` / `[G]` | the folder's name / the folder above |
 | `[YMD]` `[hms]`, `[Y]` `[M]` `[D]` `[h]` `[n]` `[s]` | date and time of the last change |
+| `[d]`, `[d:YYYY-MM-DD HH.mm.ss]` | when the photo was taken (from the camera; otherwise the last change), arranged with YYYY, YY, MM, DD, HH, mm and ss |
+
+**Saved settings › Date taken** names photos like `2025-01-02 10.00.00.jpg`.
 
 Search & replace takes several terms separated by `|`, with options for
 case, first match only, the extension and regular expressions. The list shows

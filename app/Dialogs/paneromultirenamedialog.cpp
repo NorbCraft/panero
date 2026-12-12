@@ -9,10 +9,12 @@
 
 #include "../icon.h"
 #include "../krglobal.h"
+#include "../ImageViewer/paneroimagemetadata.h"
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QFutureWatcher>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -31,6 +33,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QProcess>
+#include <QtConcurrent/QtConcurrentRun>
 
 #include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
@@ -122,6 +125,11 @@ void PaneroMultiRenameDialog::buildUi()
     nameTokens->addWidget(tokenButton(nameBox, i18n("[YMD] Date"), i18n("Date of the last change, e.g. 20260803"), [this]() { insertToken(QStringLiteral("[YMD]")); }), 1, 0);
     nameTokens->addWidget(tokenButton(nameBox, i18n("[hms] Time"), i18n("Time of the last change, e.g. 142210"), [this]() { insertToken(QStringLiteral("[hms]")); }), 1, 1);
     nameTokens->addWidget(tokenButton(nameBox, i18n("[P] Folder"), i18n("Name of the folder the files are in ([G]: the folder above)"), [this]() { insertToken(QStringLiteral("[P]")); }), 1, 2);
+    nameTokens->addWidget(tokenButton(nameBox, i18n("[d] Date Taken"),
+                                      i18n("When the photo was taken (from the camera; otherwise the last change), "
+                                           "e.g. 2026-08-03 14.22.10. YYYY, MM, DD, HH, mm and ss can be arranged as you like."),
+                                      [this]() { insertToken(QStringLiteral("[d:YYYY-MM-DD HH.mm.ss]"), 3, 19); }),
+                          2, 0, 1, 2);
     nameLayout->addLayout(nameTokens);
     nameLayout->addStretch();
     grid->addWidget(nameBox, 0, 0, 2, 1);
@@ -238,9 +246,13 @@ void PaneroMultiRenameDialog::buildUi()
     connect(help, &QPushButton::clicked, this, &PaneroMultiRenameDialog::showHelp);
     connect(m_presets, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
         const QString name = m_presets->itemData(index).toString();
-        if (!name.isEmpty())
+        // the built-in "Date taken" (PH-4) cannot be deleted
+        const bool builtIn = name == QLatin1String(":date-taken");
+        if (builtIn)
+            setOptions(Options::dateTaken());
+        else if (!name.isEmpty())
             setOptions(Options::fromString(KConfigGroup(krConfig, PRESETS_GROUP).readEntry(name, QString())));
-        m_deletePreset->setEnabled(!name.isEmpty());
+        m_deletePreset->setEnabled(!name.isEmpty() && !builtIn);
     });
 
     // preview
@@ -354,6 +366,8 @@ void PaneroMultiRenameDialog::schedulePreview()
 void PaneroMultiRenameDialog::updatePreview()
 {
     const Options o = options();
+    if (usesDateTaken(o) && !m_takenRead)
+        readDatesTaken();
     QString regexError;
     const bool searchOk = searchIsValid(o, &regexError);
     QStringList oldNames;
@@ -366,6 +380,7 @@ void PaneroMultiRenameDialog::updatePreview()
         item.fileName = e.name;
         item.isDir = e.isDir;
         item.modified = e.modified;
+        item.taken = e.taken;
         item.parentName = parent;
         item.grandParentName = grandParent;
         oldNames << e.name;
@@ -402,7 +417,10 @@ void PaneroMultiRenameDialog::updatePreview()
     }
     m_table->setUpdatesEnabled(true);
 
-    if (!searchOk) {
+    const bool waiting = m_readingTaken && usesDateTaken(o);
+    if (waiting) {
+        m_status->setText(i18n("Reading when the photos were taken…"));
+    } else if (!searchOk) {
         m_status->setText(i18n("The search pattern is not a valid regular expression: %1", regexError));
     } else if (bad > 0) {
         m_status->setText(i18np("1 name has a problem (red, see its tooltip).", "%1 names have a problem (red, see their tooltips).", bad));
@@ -411,7 +429,58 @@ void PaneroMultiRenameDialog::updatePreview()
     } else {
         m_status->setText(i18np("1 item will be renamed.", "%1 items will be renamed.", changed));
     }
-    m_start->setEnabled(searchOk && bad == 0 && changed > 0 && m_steps.isEmpty());
+    m_start->setEnabled(!waiting && searchOk && bad == 0 && changed > 0 && m_steps.isEmpty());
+}
+
+void PaneroMultiRenameDialog::readDatesTaken()
+{
+    if (m_readingTaken || m_takenRead)
+        return;
+    // other folders (cloud, remote) keep the file dates: nothing is downloaded to read a date
+    if (!m_folder.isLocalFile()) {
+        m_takenRead = true;
+        return;
+    }
+    struct File {
+        int index;
+        QString path;
+        qint64 size;
+        qint64 modified;
+    };
+    QVector<File> files;
+    const QString folder = m_folder.toLocalFile();
+    for (int i = 0; i < m_entries.size(); ++i) {
+        const Entry &e = m_entries.at(i);
+        if (!e.isDir)
+            files.append(File{i, folder + QLatin1Char('/') + e.name, e.size, e.modified.toSecsSinceEpoch()});
+    }
+    m_readingTaken = true;
+    auto *watcher = new QFutureWatcher<QVector<QPair<int, QDateTime>>>(this);
+    connect(watcher, &QFutureWatcher<QVector<QPair<int, QDateTime>>>::finished, this, [this, watcher]() {
+        const QVector<QPair<int, QDateTime>> taken = watcher->result();
+        watcher->deleteLater();
+        int found = 0;
+        for (const auto &one : taken) {
+            if (one.first < m_entries.size() && one.second.isValid()) {
+                m_entries[one.first].taken = one.second;
+                ++found;
+            }
+        }
+        m_readingTaken = false;
+        m_takenRead = true;
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: multi-rename dates taken %d of %d", found, int(m_entries.size()));
+        schedulePreview();
+    });
+    watcher->setFuture(QtConcurrent::run([files]() {
+        QVector<QPair<int, QDateTime>> taken;
+        for (const File &file : files) {
+            const PaneroImageMetadata::CaptureTime capture = PaneroImageMetadata::captureForListing(file.path, file.size, file.modified);
+            if (capture.isValid())
+                taken.append(qMakePair(file.index, capture.clockTime));
+        }
+        return taken;
+    }));
 }
 
 void PaneroMultiRenameDialog::start()
@@ -573,6 +642,7 @@ void PaneroMultiRenameDialog::loadPresets()
 {
     m_presets->clear();
     m_presets->addItem(i18n("(none)"), QString());
+    m_presets->addItem(i18n("Date taken"), QStringLiteral(":date-taken"));
     QStringList names = KConfigGroup(krConfig, PRESETS_GROUP).keyList();
     names.sort(Qt::CaseInsensitive);
     for (const QString &n : names)

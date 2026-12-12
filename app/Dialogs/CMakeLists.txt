@@ -25,6 +25,8 @@ add_library(Dialogs STATIC ${Dialogs_SRCS})
 
 target_link_libraries(Dialogs
     PaneroSlowPaths
+    ImageViewerData
+    Qt5::Concurrent
     KF5::Completion
     KF5::ConfigWidgets
     KF5::CoreAddons

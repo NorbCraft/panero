@@ -1995,3 +1995,21 @@ Branch `feature/p26-pdf` from `feature/p25b-toolkit`.
   no Poppler; Panero PDF's engine loaded for the PDF; its pages as
   before); `gui-pdf-test.sh` 111; `gui-tools-test.sh` 20.
 
+## 2026-12-12 — Work in advance: Phase 28 on `feature/p28-photos` (from `feature/p26-pdf`)
+
+Phase 27 waits for `libmpv-dev` (not installed; the owner installs it
+with sudo), so Phase 28 is built first.
+
+- **PH-4, the date taken in Multi-Rename:** the token `[d]` (default
+  "YYYY-MM-DD HH.mm.ss") and `[d:FORMAT]` with YYYY, YY, MM, DD, HH, mm
+  and ss (`formatDate`: the user's letters only, so "day" or "ah" stay
+  as typed); the date taken, else the file's date. The built-in preset
+  "Date taken" (first in Saved settings, cannot be deleted) and a
+  button "[d] Date Taken". The dialog reads the dates on a worker with
+  Photos' `PaneroImageMetadata::captureForListing` (cached, never on
+  slow paths), only once a mask uses `[d`, and only in local folders;
+  "Reading when the photos were taken…" holds Start meanwhile.
+  `Dialogs` now links `ImageViewerData`.
+- **Tests:** unit test `paneromultirenametest` (dateTaken);
+  `gui-rename-test.sh` 5 (three photos with Exif dates and a text file
+  renamed by `[d:YYYY-MM-DD HH.mm.ss]`, then Undo).

@@ -53,12 +53,15 @@ struct Options {
 
     QString toString() const;                    ///< for presets
     static Options fromString(const QString &s); ///< tolerant of missing keys
+    /// The built-in preset "Date taken" (PH-4): "2026-08-03 14.22.10.jpg".
+    static Options dateTaken();
 };
 
 struct Item {
     QString fileName; ///< current name with extension
     bool isDir = false;
     QDateTime modified;
+    QDateTime taken; ///< the date taken (Exif, PH-4); invalid: the file's date is used
     QString parentName;
     QString grandParentName;
 };
@@ -67,6 +70,10 @@ struct Item {
 /// like ".bashrc" have no extension.
 void splitName(const QString &fileName, bool isDir, QString *name, QString *ext);
 
+/// The masks use the date taken ([d] or [d:YYYY-MM-DD]), which is read from the files.
+bool usesDateTaken(const Options &options);
+/// @p when in @p format: YYYY, YY, MM, DD, HH, mm and ss are replaced, the rest is kept.
+QString formatDate(const QDateTime &when, const QString &format);
 /// The new name of @p item, the @p index-th file of the batch (counter).
 QString newName(const Item &item, const Options &options, int index);
 
