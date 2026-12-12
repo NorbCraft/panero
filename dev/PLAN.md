@@ -37,6 +37,15 @@ development build) is in `dev/archive/PLAN-history.md`.
   branch's state is in its own copy of this plan (its phase section) and
   in `dev/LOG.md`. Owner pages for advance work are made but not urgent:
   `build/owner-pages/p25b-design.html` (the K-1–K-7 look, D1, T1).
+  State on 2026-12-12: Phase 25B done (`feature/p25b-toolkit`); Phase 26
+  done (`feature/p26-pdf`: reading, printing, Pages with Insert/Extract/
+  Split, Combine, Create PDF from photos, photos as pages, the default
+  programs F2, Quick View on Panero PDF's engine); left for the owner:
+  a real printer, Create PDF's margins and "the photo's own size", the
+  open questions W1 and W2. Phase 27 waits for `sudo apt install
+  libmpv-dev` (not installed), so Phase 28 is built next on
+  `feature/p28-photos` (from `feature/p26-pdf`); Phase 27 will come in
+  between from `feature/p26-pdf` and the two are merged.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
