@@ -142,7 +142,7 @@ void Konfigurator::createLayout(const QString &startPage)
     newPage(new KgPaneroWindows(firstTime, this), i18n("Windows Integration"), i18n("Right-click menu and Windows programs"),
             Icon("preferences-system-windows"), QStringLiteral("windows"));
 #else
-    newPage(new KgPaneroDesktop(firstTime, this), i18n("Desktop Integration"), i18n("Panero as the default file manager"),
+    newPage(new KgPaneroDesktop(firstTime, this), i18n("Desktop Integration"), i18n("Panero as the default file manager and programs"),
             Icon("computer"), QStringLiteral("desktop"));
 #endif
 

@@ -56,7 +56,7 @@ Upstream files at the repository root (`README`, `AUTHORS`, `CREDITS`,
 
 | Where | Units | Purpose |
 |---|---|---|
-| `app/` | `panerotoolbar`, `paneronavigation`, `paneroonepanel`, `paneroviewmodeaction`, `paneroimport`, `paneropackageinstaller`, `panerowording.h`, `paneroimageviewerservice` | toolbar, navigation, one-panel mode, view modes, Krusader settings import, optional package installs, Linux/Windows wording, the viewer's D-Bus service |
+| `app/` | `panerotoolbar`, `paneronavigation`, `paneroonepanel`, `paneroviewmodeaction`, `paneroimport`, `paneropackageinstaller`, `panerowording.h`, `paneroimageviewerservice`, `panerodefaultfilemanager` and `panerodefaultprograms` (Linux: `mimeapps.list` entries for folders, D-048, and for the tools' file types, F2, with the previous handlers remembered) | toolbar, navigation, one-panel mode, view modes, Krusader settings import, optional package installs, Linux/Windows wording, the viewer's D-Bus service, Panero as the default file manager and programs |
 | `app/Panel/` | `paneroappearance`, `panerotheme`, `paneroiconthemes`, `panerodrivebar`, `paneropaths`, `paneroportaldrag`, `panerosortmenu`, `panerowinshell*` | look (palette, fonts, icon themes, light/dark), drive buttons, path rules, drag and drop through the desktop portal, sort menu, Windows shell menu |
 | `app/Panel/PanelView/` | `commandergesture`, `paneroholdindicator` | commander input model: right-button marking, hold-for-menu |
 | `app/FileSystem/` | `paneroslowpaths`, `panerocloudfiles`, `panerospecialfolders` | which paths are slow (cloud or network) and must not be touched in the GUI thread; Windows cloud placeholders; special folders |

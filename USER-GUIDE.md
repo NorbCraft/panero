@@ -438,7 +438,8 @@ hidden files, drive buttons and the Cloud section. A change of look shows
 - **Mouse & Keys**: how the mouse selects, the hold feedback, shortcuts.
 - **Drives & Cloud**: drive buttons, the drive list button, the Cloud
   section.
-- **Desktop Integration**: Panero as the default file manager (below).
+- **Desktop Integration**: Panero as the default file manager, and
+  Panero Photos and Panero PDF as the default programs (below).
 - **Advanced**: Krusader's original pages.
 
 **Restore Defaults** resets the page shown. **Help › Welcome Page** shows the
@@ -452,6 +453,13 @@ from the desktop or another application, open in a Panero tab, and Panero
 comes to the front. **Log out and back in** (or restart) after switching:
 until then, applications that are already open may keep using the previous
 file manager. Turn it off to give folders back to the desktop's file manager.
+
+Below it, **Default programs** has one switch per tool: *Open photos with
+Panero Photos* and *Open PDFs with Panero PDF* (off at first). Switched on,
+photos or PDFs opened from the desktop, a browser or another application
+open in the Panero tool; switched off, they go back to the program that
+opened them before (its name is shown under the switch). In Panero, F3
+opens them in the tool either way.
 
 ## Help, settings files and updates
 

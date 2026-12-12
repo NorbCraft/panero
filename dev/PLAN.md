@@ -400,7 +400,11 @@ For development, qpdf 11.9 is unpacked without sudo into
 - [ ] Create PDF from photos (DOC-4), reusing Print Photos' PDF writer.
 - [~] Quick View on the plugin's engine; [x] "Open in PDF" at the same
       page (file menu section "PDF" and Quick View's footer); [x] F3
-      opens PDF (F1); [ ] the default-program switch for PDFs (F2).
+      opens PDF (F1); [x] the default-program switches (F2): Settings ›
+      Desktop Integration › Default programs, "Open photos with Panero
+      Photos" and "Open PDFs with Panero PDF", off at first
+      (`PaneroDefaultPrograms`, unit test `panerodefaultprogramstest`,
+      window test in `gui-settings-test.sh`).
 
 Window test `dev/scripts/gui-pdf-test.sh` (108 checks; test PDFs from
 `dev/scripts/make-test-pdfs.py`, no library; link openers and lp are
@@ -431,7 +435,14 @@ select a run of pages in reading order (Qt's wrapping list selected a
 rectangle); Combine takes the PDFs in the panel's order (the marked
 ones), names the file after the first ("report combined.pdf") and
 saves in its folder by default; it refuses PDFs that need a password
-rather than asking for each (a later step could ask); Rotate View is Ctrl+L/Ctrl+R as Photos' rotate keys. Print:
+rather than asking for each (a later step could ask); F2 writes
+`~/.config/mimeapps.list` itself, as D-048 does for folders, instead of
+`xdg-mime default` (TOOLS-SPEC §1.4): the file is the standard either
+way, and Panero needs the previous handler to give the types back
+(remembered per type in "Panero Previous Programs <tool>"; a program
+the user chose meanwhile is left alone); the switches sit on the
+Desktop Integration page, under the file manager's, and a tool is
+listed only when its launcher is installed; Rotate View is Ctrl+L/Ctrl+R as Photos' rotate keys. Print:
 the panel notice and the section titles moved from Photos into the kit
 (`PaneroPanelNotice`, `paneroSectionTitle`, `paneroStyleField`); Print
 mode stays open after sending, with "Sent N pages to X." as in Photos;

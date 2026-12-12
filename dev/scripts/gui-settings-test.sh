@@ -135,7 +135,7 @@ if [ -n "$SET" ]; then
   # Desktop Integration (D-048 F1): Panero as the default file manager, on and off again
   MIMEAPPS="$DEVHOME/config/mimeapps.list"
   FM1="$DEVHOME/data/dbus-1/services/org.freedesktop.FileManager1.service"
-  printf '[Default Applications]\ntext/plain=org.gnome.TextEditor.desktop\n' > "$MIMEAPPS"
+  printf '[Default Applications]\ntext/plain=org.gnome.TextEditor.desktop\napplication/pdf=org.gnome.Evince.desktop\n' > "$MIMEAPPS"
   xdotool mousemove $((S_X+60)) $((S_Y+28+4*20)) click 1; sleep 1; shot 23b-settings-desktop
   xdotool mousemove $((S_X+340)) $((S_Y+102)) click 1; sleep 0.8   # "Open folders from other applications in Panero"
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23c-settings-desktop-on
@@ -149,6 +149,18 @@ if [ -n "$SET" ]; then
   check "Desktop Integration off: the folder entries are removed again" bash -c "! grep -q 'inode/directory' '$MIMEAPPS'"
   check "Desktop Integration off: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
   check "Desktop Integration off: the activation file is removed" test ! -e "$FM1"
+  # Default programs (F2): Panero PDF opens PDFs, on and off again; the previous program comes back
+  xdotool mousemove $((S_X+340)) $((S_Y+323)) click 1; sleep 0.8   # "Open PDFs with Panero PDF"
+  xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23d-settings-pdf-on
+  check "Default programs: Panero PDF opens PDFs (mimeapps.list)" \
+    grep -qx 'application/pdf=io.github.norbcraft.panero.pdf.desktop' "$MIMEAPPS"
+  check "Default programs: the switch is stored" test "$(rcvalue 'Panero Integration' 'Default Program pdf')" = true
+  xdotool mousemove $((S_X+340)) $((S_Y+323)) click 1; sleep 0.8
+  xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2
+  check "Default programs off: the previous PDF program is the default again" \
+    grep -qx 'application/pdf=org.gnome.Evince.desktop' "$MIMEAPPS"
+  check "Default programs off: Panero PDF is no longer listed for PDFs" bash -c "! grep -q 'panero.pdf' '$MIMEAPPS'"
+  check "Default programs off: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
   xdotool mousemove $((S_X+60)) $((S_Y+28+5*20)) click 1; sleep 1; shot 24-settings-advanced
   xdotool mousemove $((S_X+70)) $((S_Y+28+8*20)) click 1; sleep 1; shot 25-settings-advanced-colors
   key Escape; sleep 1

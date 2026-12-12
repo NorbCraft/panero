@@ -1,0 +1,49 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#ifndef PANERODEFAULTPROGRAMS_H
+#define PANERODEFAULTPROGRAMS_H
+
+#include <QList>
+#include <QMap>
+#include <QString>
+#include <QStringList>
+
+/**
+ * Panero's tools as the default programs for their files (F2, D-055, TOOLS-SPEC
+ * §1.5): in Settings › Desktop Integration, one switch per tool ("Open PDFs
+ * with Panero PDF"), off by default. On, the tool's launcher becomes the
+ * default for the MIME types its .desktop file lists, in the user's own
+ * ~/.config/mimeapps.list only, and the entries that were there are
+ * remembered; off puts them back (or leaves the desktop's own choice when
+ * there was none). As Panero as the default file manager (D-048), nothing
+ * outside the user's own configuration is changed.
+ */
+namespace PaneroDefaultPrograms
+{
+struct Program {
+    QString id; ///< "photos", "pdf"
+    QString text; ///< the switch: "Open PDFs with Panero PDF"
+    QString desktopId; ///< "io.github.norbcraft.panero.pdf.desktop"
+};
+
+/// The tools that can be default programs in this installation (their launchers are installed).
+QList<Program> programs();
+bool isEnabled(const QString &id);
+/// Turns the switch for @p id on or off. Returns an error to show; empty when done.
+QString setEnabled(const QString &id, bool on);
+/// What opens the tool's files when it does not ("Document Viewer"); empty if unknown.
+QString otherProgramName(const QString &id);
+
+/// The change itself, on @p mimeAppsFile: on, @p desktopId becomes the default for
+/// @p types and is listed first among their applications, and @p previous gets
+/// the entries it replaced ("" for none; an entry already Panero's is not
+/// replaced again); off, Panero's entries go and @p previous comes back. The
+/// other entries stay as they were. Returns false when the file cannot be written.
+bool apply(const QString &mimeAppsFile, const QString &desktopId, const QStringList &types, bool on, QMap<QString, QString> *previous);
+}
+
+#endif // PANERODEFAULTPROGRAMS_H

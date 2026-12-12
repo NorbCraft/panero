@@ -1904,3 +1904,27 @@ Branch `feature/p26-pdf` from `feature/p25b-toolkit`.
   type actions 8, pdf 104, Quick View 43, print 85, popups 51, ctest
   30, all passed.
 
+## 2026-12-12 — Work in advance: Phase 26, the default-program switches (F2)
+
+- **`PaneroDefaultPrograms`** (`app/panerodefaultprograms.{h,cpp}`,
+  Linux): one switch per tool whose launcher is installed (Photos:
+  `io.github.norbcraft.panero.imageviewer.desktop`, PDF:
+  `io.github.norbcraft.panero.pdf.desktop`). On: each of the launcher's
+  MIME types gets it under `[Default Applications]` and first under
+  `[Added Associations]` in `~/.config/mimeapps.list`; the previous
+  default is remembered per type. Off: the remembered one comes back (or
+  the entry goes, so the desktop chooses again); a default the user set
+  meanwhile is left alone.
+- **Settings › Desktop Integration:** a group "Default programs" under
+  the file manager's, a checkbox per tool, "Turn it off to give them
+  back to X." with the program found, and a note on F3. The page's
+  heading is now "Panero as the default file manager and programs".
+- Agent decision: the file is written directly (as D-048) instead of
+  `xdg-mime default` (TOOLS-SPEC §1.4), so the previous handler can be
+  remembered and restored exactly.
+- **Tests:** unit test `panerodefaultprogramstest` (on and off restores,
+  no previous handler, another program chosen meanwhile stays); ctest
+  31/31. `gui-settings-test.sh` 29 checks (PDFs on, stored, off gives
+  Evince back, the other defaults kept); the new group checked on a
+  screenshot.
+
