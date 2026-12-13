@@ -26,7 +26,10 @@ into `main`. The product direction is decided (Phase 24, D-055–D-057): a
 file manager with a family of tools (Photos, PDF, Player, later Text). The
 master plan, phases 25–31 with a "How to work" handoff, is in
 `dev/PLAN.md`; the specification is `dev/TOOLS-SPEC.md`. Now: Phase 25A on
-`feature/p25a-base`, test build 0.6.0~dev.3 with the owner; next 25B. Writing and design rules: `dev/STYLE.md`.
+`feature/p25a-base`, test build 0.6.0~dev.3 with the owner; next 25B.
+Phases 25B, 26, 28 and part of 29 are built in advance on stacked
+branches; their map and how to merge them: `dev/ADVANCE-WORK.md`.
+Writing and design rules: `dev/STYLE.md`.
 Later work: `dev/IMPROVEMENTS.md`.
 Machine baseline and GitHub access:
 `dev/ENVIRONMENT.md`. Historical material (the original brief, completed
