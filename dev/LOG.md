@@ -2314,3 +2314,16 @@ with sudo), so Phase 28 is built first.
   imageviewer-view 10, imageviewer-panel 19, imageviewer (harness) exit 0,
   paste-marked 5, convert 5, similar 5, slideshow 10, rating 9, print 103,
   type-actions 14, all passed; ctest 38/38.
+
+## 2026-12-13 — Work in advance stopped (owner)
+
+- The owner asked to stop at a safe point with nothing half done or
+  uncommitted, and the work described so another agent can continue or
+  take it phase by phase. Done: PH-5 committed (`61bbdfcaa`) after the
+  full regression; `dev/ADVANCE-WORK.md` maps the stacked branches
+  (`feature/p25a-base` → `p25b-toolkit` → `p26-pdf` → `p28-photos`), their
+  contents and test builds, how to merge fixes forward, what waits for
+  the owner, the open items and research notes for DOC-5/6/7 (not
+  started). The same file and the same pointer in `AGENTS.md` are
+  committed on `feature/p25a-base`, so both ends of the stack show them
+  and later merges take them without conflict.

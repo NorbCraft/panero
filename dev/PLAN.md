@@ -46,6 +46,10 @@ development build) is in `dev/archive/PLAN-history.md`.
   libmpv-dev` (not installed), so Phase 28 is built next on
   `feature/p28-photos` (from `feature/p26-pdf`); Phase 27 will come in
   between from `feature/p26-pdf` and the two are merged.
+  **Stopped on 2026-12-13 at the owner's request** at a safe point:
+  everything committed and tested; the map of all advance work, how to
+  merge it and what waits for the owner: `dev/ADVANCE-WORK.md` (also on
+  `feature/p25a-base`).
   State on 2026-12-12 (later): Phase 28 done on `feature/p28-photos`
   (PH-2 Import, PH-3 Convert & Resize, PH-4, PH-6, PH-7, PH-9; the owner
   checks Import with a phone); Phase 29's PH-8 (Similar photos) and PH-5
@@ -629,6 +633,7 @@ libraries themselves come with libmpv).
       `gui-markup-test.sh` (4). Open: DOC-7 uses the same items on PDF
       pages.
 - [ ] PDF Fill & Sign (DOC-5, DOC-6), highlights and notes (DOC-7, P3).
+      Not started (research notes in `dev/ADVANCE-WORK.md`).
 - [ ] Trim (MED-3, M2) with the helper process.
 - [x] Similar photos (PH-8), built ahead: "Find Similar Photos" in the
       photo's menu opens a mode of Photos (`PaneroSimilarMode`): the
