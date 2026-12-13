@@ -96,3 +96,11 @@ media-playlist-shuffle shuffle
 view-presentation presentation
 rating star
 transform-scale scaling
+panero-markup-select mouse-pointer-2
+panero-markup-arrow move-up-right
+panero-markup-rectangle square
+panero-markup-ellipse circle
+panero-markup-text type
+panero-markup-highlight highlighter
+panero-markup-blur droplet
+panero-markup-pixelate grid-2x2

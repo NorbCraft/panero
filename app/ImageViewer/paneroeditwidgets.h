@@ -126,5 +126,34 @@ private:
     QCheckBox *m_grid;
 };
 
+/// A tool of Markup (PH-5): its icon above its name, checkable; the
+/// chosen one in the accent colour like the chips.
+class PaneroToolTile : public QToolButton
+{
+public:
+    PaneroToolTile(const QIcon &icon, const QString &text, QWidget *parent = nullptr);
+    QSize sizeHint() const override;
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+};
+
+/// A colour to choose (Markup): a round, checkable swatch.
+class PaneroSwatch : public QToolButton
+{
+public:
+    PaneroSwatch(const QColor &colour, const QString &name, QWidget *parent = nullptr);
+    QColor colour() const
+    {
+        return m_colour;
+    }
+    QSize sizeHint() const override;
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+
+private:
+    QColor m_colour;
+};
 
 #endif // PANEROEDITWIDGETS_H

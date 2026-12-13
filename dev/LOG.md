@@ -2255,3 +2255,62 @@ with sudo), so Phase 28 is built first.
   Regression: view 10, editor 11, imageviewer-panel 19, convert 5,
   paste-marked 5, slideshow 10, rating 9, type-actions 14, all passed;
   ctest 37/37.
+
+## 2026-12-12 — Phase 29 ahead: Markup in Edit (PH-5)
+
+- On `feature/p28-photos`. Edit has a fourth tool, **Markup** (TOOLS-SPEC
+  §4.3): Select, Arrow, Rectangle, Ellipse, Text, Highlight, Blur,
+  Pixelate (icon tiles, Panero Line icons from lucide: mouse-pointer-2,
+  move-up-right, square, circle, type, highlighter, droplet, grid-2x2),
+  six colors, Small/Medium/Large, a hint and "Remove All Markup".
+  - Data: the tool kit's new static `ToolKitMarkup` (Qt GUI only):
+    `PaneroMarkupItem` (kind, points in units of a frame, colour, width
+    1–3, text) and `PaneroMarkupOps` (line width and text size from the
+    frame's short edge, so the markup looks the same at any size; bounds,
+    hit test, move; `paint` over a target with blurred/pixelated areas
+    taken from a source shown at a given place; `apply`; JSON). The PDF
+    notes (DOC-7) are meant to use the same.
+  - Recipe: `PaneroEditRecipe::markup`, in units of the turned photo
+    (the crop's space), so the items stay on their place when the frame
+    changes and turn/flip with the photo (`turned`, `flipped`). It is in
+    `operator==` but not in `sameGeometry` (the cached geometry stage is
+    reused). `PaneroImageOps::markupFrame` and `applyMarkup` paint it
+    last, after Sharpen: in `apply` (previews, the crop tool leaves it
+    out), in `render`'s bands and after a resize (saves), and so in Print.
+    RAW sidecar: recipe version 6 appends the markup's JSON.
+  - Paste Previous Edit keeps the photo's own markup; Paste Edit to
+    Marked Photos sends none (the markup belongs to its photo).
+  - Drawing: `PaneroMarkupLayer`, a transparent child of the canvas's
+    viewport. While the Markup tool is open the preview is rendered
+    without the markup and the layer draws it live (blurred areas from
+    the shown preview); a drag draws, a click with Text opens an inline
+    field (Enter keeps, Esc drops; a click on a text changes it), Select
+    picks, moves and restyles; Delete/Backspace remove the selection and
+    Esc drops it, taken through ShortcutOverride so they never reach the
+    window's Trash, previous-photo or leave-Edit keys. Each finished
+    change is one undo step of the edit session. Typing ends (kept)
+    before a save or leaving Edit; `\` and Ctrl+Z stay with the text
+    field while typing.
+  - The edit header's tool switch is 340 px wide (at 400 the Save button
+    fell off the header of a 1000 px window).
+  Agent decisions: markup in the crop's units (not the output's) so
+  crops and turns keep it on the photo; text stays upright when the
+  photo turns (its corner turns); the crop tool shows the photo without
+  the markup (it shows the photo level and turns it while drawing); the
+  highlighter is the chosen colour at 40 % (no automatic yellow); the
+  defaults are red, Medium, the Arrow tool, not remembered between
+  sessions; one-line text (Enter finishes).
+  Tests: `paneromarkuptest` 10 (every kind stored and read, bad input
+  skipped, topmost hit, moves, shapes at two sizes, blur and pixelate only
+  inside the area, highlight 40 %, text in its bounds);
+  `paneroimageedittest::markupFollowsThePhoto` (turn/flip and back,
+  sameGeometry, cropped and banded and resized output, turned output,
+  blur) and the sidecar round trip with markup; `gui-markup-test.sh` 4
+  (arrow and rectangle dragged; yellow large text typed; pixelated area;
+  Select + Delete removes the arrow and not the photo, Undo; Adjust shows
+  it rendered; Save a Copy writes it: checked in the file's pixels, the
+  original unchanged).
+  Regression after PH-5: markup 4, imageviewer-editor 11,
+  imageviewer-view 10, imageviewer-panel 19, imageviewer (harness) exit 0,
+  paste-marked 5, convert 5, similar 5, slideshow 10, rating 9, print 103,
+  type-actions 14, all passed; ctest 38/38.

@@ -6,7 +6,7 @@ add_library(ImageViewerData STATIC paneroimagedecoder.cpp paneroimagemetadata.cp
     paneroimagerotate.cpp panerothumbnailcache.cpp paneroeditsession.cpp panerorenderengine.cpp paneroimagerating.cpp
     paneroconvert.cpp paneroimagesimilar.cpp)
 target_link_libraries(ImageViewerData
-    PUBLIC Qt5::Gui ToolKitData
+    PUBLIC Qt5::Gui ToolKitData ToolKitMarkup
     PRIVATE Qt5::Concurrent KF5::I18n PaneroSlowPaths PaneroCloudFiles PaneroRenameRules ZLIB::ZLIB
 )
 
@@ -43,7 +43,7 @@ endif()
 add_library(ImageViewer STATIC paneroimagecanvas.cpp paneroimageviewer.cpp panerophotostrip.cpp paneroimageinfo.cpp
     paneroeditwidgets.cpp paneroeditorpanel.cpp paneroimagevieweredit.cpp
     paneroprintmode.cpp paneroprintsavedialog.cpp paneroslideshow.cpp paneroimageviewerrating.cpp
-    paneroimageviewerpaste.cpp paneroimageviewerconvert.cpp paneroimageviewersimilar.cpp paneroimagesimilarmode.cpp paneroconvertmode.cpp)
+    paneroimageviewerpaste.cpp paneroimageviewerconvert.cpp paneroimageviewersimilar.cpp paneroimagesimilarmode.cpp paneroconvertmode.cpp paneromarkuplayer.cpp)
 target_link_libraries(ImageViewer PUBLIC Qt5::Widgets ImageViewerData ToolKit PRIVATE PaneroToolIdentity Print PaneroSlowPaths Qt5::PrintSupport Qt5::DBus KF5::ConfigCore KF5::I18n KF5::KIOWidgets KF5::WidgetsAddons Qt5::Concurrent)
 
 install(FILES io.github.norbcraft.panero.imageviewer.desktop DESTINATION ${KDE_INSTALL_APPDIR})

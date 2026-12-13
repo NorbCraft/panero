@@ -38,6 +38,7 @@ class PaneroSlideshow;
 class PaneroNotice;
 class PaneroConvertMode;
 class PaneroSimilarMode;
+class PaneroMarkupLayer;
 class PaneroStatusLine;
 class QAction;
 class QDockWidget;
@@ -243,6 +244,8 @@ private:
     void setBefore(bool before);
     void showBeforeBadge(bool shown);
     void updateCropFrame();
+    /// Markup's layer over the photo, shown in the Markup tool (PH-5).
+    void updateMarkupLayer();
     PaneroEditRecipe previewRecipe(bool crop) const;
     void inspectSource();
     void refreshEditor();
@@ -288,6 +291,7 @@ private:
     QAction *m_convertAction = nullptr;
     bool m_infoBeforeConvert = false;
     PaneroSimilarMode *m_similarMode = nullptr;
+    PaneroMarkupLayer *m_markupLayer = nullptr;
     QAction *m_similarAction = nullptr;
     bool m_infoBeforeSimilar = false;
     QAction *m_showInManager = nullptr;

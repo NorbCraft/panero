@@ -299,6 +299,14 @@ also in the applications menu.
   - **Crop**: drag the frame; aspect ratios or custom sizes; **Angle**
     straightens up to 45°; rotate and mirror. **Enter** applies the crop.
   - **Resize**: pixels, percent, centimeters, millimeters or inches.
+  - **Markup**: arrows, rectangles, ellipses, text, a highlighter, and
+    **Blur** or **Pixelate** for an area (faces, names, number plates).
+    Drag on the photo to draw; with **Text**, click and type, then
+    **Enter**. Choose the color and the size (Small, Medium, Large) before
+    drawing, or pick an item with **Select** to move it, change it or
+    remove it (**Delete**). Every change can be undone. The markup is saved
+    into the photo with the other edits; it turns and crops with the photo
+    and is not part of **Paste Previous Edit**.
   - Hold **Compare** or **\\** to see the original. **Ctrl** + wheel zooms.
 - **Ctrl+S** saves: **Replace Original** (a copy of the original goes to the
   Trash first) or **Save a Copy…** (never overwrites a file). Photos keep

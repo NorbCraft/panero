@@ -46,6 +46,12 @@ development build) is in `dev/archive/PLAN-history.md`.
   libmpv-dev` (not installed), so Phase 28 is built next on
   `feature/p28-photos` (from `feature/p26-pdf`); Phase 27 will come in
   between from `feature/p26-pdf` and the two are merged.
+  State on 2026-12-12 (later): Phase 28 done on `feature/p28-photos`
+  (PH-2 Import, PH-3 Convert & Resize, PH-4, PH-6, PH-7, PH-9; the owner
+  checks Import with a phone); Phase 29's PH-8 (Similar photos) and PH-5
+  (Markup) are built ahead on the same branch. Next there: PDF Fill &
+  Sign and notes (DOC-5/6/7, Poppler only), then Phase 30. Trim (MED-3)
+  waits for libmpv-dev and libavformat-dev.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -609,7 +615,19 @@ Test build `0.9.0~dev.N`.
 Before starting: the owner installs `libavformat-dev` (the FFmpeg
 libraries themselves come with libmpv).
 
-- [ ] Markup in Edit (PH-5), with drawing tools shared with PDF.
+- [x] Markup in Edit (PH-5), built ahead: Edit's fourth tool, "Markup"
+      (Select, Arrow, Rectangle, Ellipse, Text, Highlight, Blur,
+      Pixelate; six colors; Small/Medium/Large; Remove All Markup). The
+      items are in the recipe (`PaneroEditRecipe::markup`, units of the
+      turned photo like the crop), so they crop, turn and flip with the
+      photo, are painted last into previews, saves (also in bands) and
+      prints, and are kept in the RAW sidecar (recipe version 6); Paste
+      Edit leaves them out. The data and painting are the tool kit's
+      `ToolKitMarkup` (`PaneroMarkupOps`, ready for DOC-7); the drawing is
+      `PaneroMarkupLayer` over the canvas. Unit tests `paneromarkuptest`
+      (10) and `paneroimageedittest::markupFollowsThePhoto`;
+      `gui-markup-test.sh` (4). Open: DOC-7 uses the same items on PDF
+      pages.
 - [ ] PDF Fill & Sign (DOC-5, DOC-6), highlights and notes (DOC-7, P3).
 - [ ] Trim (MED-3, M2) with the helper process.
 - [x] Similar photos (PH-8), built ahead: "Find Similar Photos" in the

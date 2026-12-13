@@ -9,6 +9,7 @@
 #include "paneroeditwidgets.h"
 #include "panerorenderengine.h"
 #include "paneroimagecanvas.h"
+#include "paneromarkuplayer.h"
 #include "paneromodebar.h"
 #include "panerotoolicons.h"
 #include "panerostrip.h"
@@ -346,7 +347,8 @@ void PaneroImageViewer::setupEditor()
     m_editTools->addOption(i18n("Adjust"), i18n("Light and color"));
     m_editTools->addOption(i18n("Crop"), i18n("Crop, straighten, rotate and flip (C)"));
     m_editTools->addOption(i18n("Resize"), i18n("The size of the saved photo"));
-    m_editTools->setMinimumWidth(300);
+    m_editTools->addOption(i18n("Markup"), i18n("Arrows, shapes, text, highlighter, blur and pixelate"));
+    m_editTools->setMinimumWidth(340);
     m_editBar->addWidget(m_editTools);
     connect(m_editTools, &PaneroSegmented::currentChanged, this, [this](int index) {
         m_editor->selectTool(PaneroEditorPanel::Tool(index));
@@ -355,6 +357,35 @@ void PaneroImageViewer::setupEditor()
         m_editTools->setCurrent(int(tool));
         if (tool != PaneroEditorPanel::Tool::Crop)
             m_cropOnly = false;
+        if (tool == PaneroEditorPanel::Tool::Markup && qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+            // where the Markup page's controls are, for the window tests
+            QTimer::singleShot(400, this, [this]() {
+                QStringList places;
+                const auto buttons = m_editor->findChildren<QAbstractButton *>();
+                for (QAbstractButton *button : buttons) {
+                    if (button->isVisible() && button->objectName().startsWith(QLatin1String("markup"))) {
+                        const QPoint at = button->mapToGlobal(button->rect().center());
+                        places << QStringLiteral("%1=%2,%3").arg(button->objectName()).arg(at.x()).arg(at.y());
+                    }
+                }
+                if (auto *size = m_editor->findChild<QWidget *>(QStringLiteral("markupSize"))) {
+                    const QPoint at = size->mapToGlobal(QPoint(size->width() * 5 / 6, size->height() / 2));
+                    places << QStringLiteral("markupLarge=%1,%2").arg(at.x()).arg(at.y());
+                }
+                places.sort();
+                qInfo("ui: markup panel %s", qPrintable(places.join(QLatin1Char(' '))));
+            });
+        }
+    });
+    // Markup (PH-5): the layer over the photo draws; the panel chooses
+    m_markupLayer = new PaneroMarkupLayer(m_canvas);
+    connect(m_markupLayer, &PaneroMarkupLayer::edited, m_editor, &PaneroEditorPanel::setMarkup);
+    connect(m_markupLayer, &PaneroMarkupLayer::styleShown, m_editor, &PaneroEditorPanel::showMarkupStyle);
+    connect(m_editor, &PaneroEditorPanel::markupStyleChanged, this, [this]() {
+        m_markupLayer->setTool(m_editor->markupTool());
+        m_markupLayer->setStyle(m_editor->markupColour(), m_editor->markupWidth());
+        if (m_markupLayer->isActive())
+            m_markupLayer->setFocus(Qt::OtherFocusReason);
     });
     m_editBar->addStretch();
     m_editBar->addButton(m_cancelEdit, Qt::ToolButtonTextBesideIcon);
@@ -415,7 +446,10 @@ void PaneroImageViewer::setupEditor()
     connect(m_redoEdit, &QAction::triggered, m_editor, &PaneroEditorPanel::redo);
     connect(m_saveEdit, &QAction::triggered, this, [this]() { saveEdit(); });
     connect(m_pasteEdit, &QAction::triggered, this, [this]() {
-        m_editor->paste(PaneroImageOps::adapt(m_previousEdit, m_previousEditSize, m_originalSize));
+        // the markup belongs to its photo: this photo keeps its own (PH-5)
+        auto pasted = PaneroImageOps::adapt(m_previousEdit, m_previousEditSize, m_originalSize);
+        pasted.markup = m_editor->recipe().markup;
+        m_editor->paste(pasted);
         m_notice->showMessage(i18n("Edits pasted from %1", m_previousEditName));
     });
     connect(m_pasteMarked, &QAction::triggered, this, &PaneroImageViewer::pasteToMarked);
@@ -565,6 +599,15 @@ void PaneroImageViewer::beginEdit(bool crop)
                     const QPoint arrow = paste->mapToGlobal(QPoint(paste->width() - 5, paste->height() / 2));
                     qInfo("ui: edit paste button=%d,%d %s", arrow.x(), arrow.y(), paste->isEnabled() ? "on" : "off");
                 }
+                // the tools' segments, left to right
+                QStringList tools;
+                const auto segments = m_editTools->findChildren<QAbstractButton *>();
+                const QStringList names{QStringLiteral("adjust"), QStringLiteral("crop"), QStringLiteral("resize"), QStringLiteral("markup")};
+                for (int i = 0; i < segments.size() && i < names.size(); ++i) {
+                    const QPoint at = segments.at(i)->mapToGlobal(segments.at(i)->rect().center());
+                    tools << QStringLiteral("%1=%2,%3").arg(names.at(i)).arg(at.x()).arg(at.y());
+                }
+                qInfo("ui: edit tools %s", qPrintable(tools.join(QLatin1Char(' '))));
             });
         }
         m_edit->setText(i18n("Done"));
@@ -603,6 +646,7 @@ void PaneroImageViewer::endEdit()
     m_toolbar->show();
     m_previewCache = PaneroEditPreview();
     m_canvas->setCropFrame({});
+    m_markupLayer->setActive(false);
     m_canvas->setFitMargin(0);
     m_canvas->setWheelMode(PaneroImageCanvas::WheelMode::Browse);
     m_canvas->setImage(m_baseImage, m_originalSize);
@@ -617,6 +661,8 @@ bool PaneroImageViewer::confirmLeave(const std::function<void()> &afterSave)
 {
     if (m_saving)
         return false;
+    if (m_editing)
+        m_markupLayer->finishTyping();
     if (!m_editing || !m_editor->dirty())
         return true;
     return saveEdit(afterSave, true);
@@ -636,9 +682,13 @@ bool PaneroImageViewer::editorKeyEvent(QEvent *event)
         event->accept();
         return true;
     }
-    const bool before = key->key() == Qt::Key_Backslash && !(key->modifiers() & (Qt::ControlModifier | Qt::AltModifier));
-    const bool undo = key->matches(QKeySequence::Undo);
-    const bool redo = key->matches(QKeySequence::Redo);
+    // text typed into the photo (Markup) keeps its own keys, Ctrl+S saves
+    const bool typing = qobject_cast<QLineEdit *>(QApplication::focusWidget())
+        && QApplication::focusWidget()->objectName() == QLatin1String("markupText");
+    const bool before = key->key() == Qt::Key_Backslash && !(key->modifiers() & (Qt::ControlModifier | Qt::AltModifier))
+        && !qobject_cast<QLineEdit *>(QApplication::focusWidget());
+    const bool undo = key->matches(QKeySequence::Undo) && !typing;
+    const bool redo = key->matches(QKeySequence::Redo) && !typing;
     const bool save = key->matches(QKeySequence::Save);
     if (!before && !undo && !redo && !save)
         return false;
@@ -671,6 +721,7 @@ void PaneroImageViewer::setBefore(bool before)
         m_haveShown = false;
         m_shownCrop = false;
         m_canvas->setCropFrame({});
+        m_markupLayer->setActive(false);
         m_canvas->setFitMargin(0);
         m_canvas->setImage(m_baseImage, m_originalSize);
     } else {
@@ -744,6 +795,21 @@ void PaneroImageViewer::updateCropFrame()
     // The crop tool leaves room around the photo for the handles (8.2).
     m_canvas->setFitMargin(crop ? 40 : 0);
     m_canvas->setCropFrame(frame);
+    updateMarkupLayer();
+}
+
+void PaneroImageViewer::updateMarkupLayer()
+{
+    // The layer waits for the preview without the markup, as the crop
+    // frame waits for the level photo.
+    const PaneroEditRecipe &shown = m_shownRecipe;
+    const bool active = m_editing && m_editor->showingMarkup() && !m_before && !m_saving && m_haveShown && !m_shownCrop
+        && shown.markup.isEmpty();
+    if (active) {
+        m_markupLayer->setFrame(PaneroImageOps::markupFrame(m_originalSize, shown, PaneroImageOps::outputSize(m_originalSize, shown)));
+        m_markupLayer->setItems(m_editor->recipe().markup);
+    }
+    m_markupLayer->setActive(active);
 }
 
 PaneroEditRecipe PaneroImageViewer::previewRecipe(bool crop) const
@@ -756,6 +822,10 @@ PaneroEditRecipe PaneroImageViewer::previewRecipe(bool crop) const
         recipe.crop = QRectF(0, 0, 1, 1);
         recipe.resizeWidth = 0;
     }
+    // The crop tool shows the photo level, without the markup; in the
+    // Markup tool the layer draws it live over the photo (PH-5).
+    if (crop || (m_editing && m_editor->showingMarkup()))
+        recipe.markup.clear();
     return recipe;
 }
 
@@ -809,6 +879,7 @@ void PaneroImageViewer::startPreview()
         preview.image = preview.geometry;
         PaneroImageOps::applyTone(preview.image, recipe.tone);
         PaneroImageOps::applySharpen(preview.image, recipe.sharpen);
+        PaneroImageOps::applyMarkup(preview.image, image.size(), recipe, crop);
         return preview;
     }));
 }
@@ -828,6 +899,7 @@ bool PaneroImageViewer::saveEdit(const std::function<void()> &afterSave, bool le
 {
     if (!m_editing || m_saving || (!leaving && !m_saveEdit->isEnabled()))
         return false;
+    m_markupLayer->finishTyping();
     setBefore(false);
     PaneroImageSave::Options options;
     const bool tooLarge = !PaneroImageOps::savableSize(PaneroImageOps::outputSize(m_originalSize, m_editor->recipe()));

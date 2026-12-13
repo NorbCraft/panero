@@ -7,6 +7,7 @@
 #include "paneroeditrecipe.h"
 
 #include <QColorSpace>
+#include <QPainter>
 #include <QtConcurrentMap>
 #include <QtMath>
 
@@ -25,7 +26,7 @@ bool PaneroTone::operator==(const PaneroTone &other) const
 
 bool PaneroEditRecipe::operator==(const PaneroEditRecipe &other) const
 {
-    return tone == other.tone && sharpen == other.sharpen && sameGeometry(other);
+    return tone == other.tone && sharpen == other.sharpen && markup == other.markup && sameGeometry(other);
 }
 
 bool PaneroEditRecipe::sameGeometry(const PaneroEditRecipe &other) const
@@ -674,12 +675,39 @@ QImage PaneroImageOps::geometry(const QImage &image, const PaneroEditRecipe &rec
     return output;
 }
 
+QRectF PaneroImageOps::markupFrame(const QSize &source, const PaneroEditRecipe &recipe, const QSize &output, bool showCropCanvas)
+{
+    if (source.isEmpty() || output.isEmpty())
+        return {};
+    const QSize oriented = orientedSize(source, recipe);
+    const QRect area = showCropCanvas ? canvasArea(oriented, recipe.straighten) : cropArea(source, recipe);
+    if (area.isEmpty())
+        return {};
+    const double x = double(output.width()) / area.width();
+    const double y = double(output.height()) / area.height();
+    return QRectF(-area.x() * x, -area.y() * y, oriented.width() * x, oriented.height() * y);
+}
+
+void PaneroImageOps::applyMarkup(QImage &image, const QSize &source, const PaneroEditRecipe &recipe, bool showCropCanvas)
+{
+    if (recipe.markup.isEmpty() || image.isNull())
+        return;
+    const QRectF frame = markupFrame(source, recipe, image.size(), showCropCanvas);
+    if (frame.isEmpty())
+        return;
+    // the blurred areas take the finished photo's pixels, not other items'
+    const QImage pixels = image.copy();
+    QPainter painter(&image);
+    PaneroMarkupOps::paint(painter, frame, recipe.markup, pixels, QRectF(image.rect()));
+}
+
 QImage PaneroImageOps::apply(const QImage &image, const PaneroEditRecipe &recipe, bool showCropCanvas, const QSize &limit)
 {
     QImage output = geometry(image, recipe, showCropCanvas, limit);
     applyNoise(output, recipe.noise, recipe.colourNoise);
     applyTone(output, recipe.tone);
     applySharpen(output, recipe.sharpen);
+    applyMarkup(output, image.size(), recipe, showCropCanvas);
     return output;
 }
 
@@ -1076,6 +1104,7 @@ QImage PaneroImageOps::render(const QImage &image, const PaneroEditRecipe &recip
         applyTone(result, recipe.tone);
         applySharpen(result, recipe.sharpen);
     }
+    applyMarkup(result, image.size(), recipe);
     if (recipe.dpi > 0) {
         result.setDotsPerMeterX(qRound(recipe.dpi / 0.0254));
         result.setDotsPerMeterY(result.dotsPerMeterX());
@@ -1091,6 +1120,11 @@ PaneroEditRecipe PaneroImageOps::turned(const PaneroEditRecipe &recipe, int step
     const QRectF rect = recipe.crop;
     result.crop = step > 0 ? QRectF(1 - rect.bottom(), rect.left(), rect.height(), rect.width())
                            : QRectF(rect.top(), 1 - rect.right(), rect.height(), rect.width());
+    // the markup turns with the photo; text stays upright at its turned corner
+    for (PaneroMarkupItem &item : result.markup) {
+        for (QPointF &point : item.points)
+            point = step > 0 ? QPointF(1 - point.y(), point.x()) : QPointF(point.y(), 1 - point.x());
+    }
     return result;
 }
 
@@ -1104,6 +1138,10 @@ PaneroEditRecipe PaneroImageOps::flipped(const PaneroEditRecipe &recipe, bool ho
     } else {
         result.flipVertical = !recipe.flipVertical;
         result.crop = QRectF(rect.left(), 1 - rect.bottom(), rect.width(), rect.height());
+    }
+    for (PaneroMarkupItem &item : result.markup) {
+        for (QPointF &point : item.points)
+            point = horizontal ? QPointF(1 - point.x(), point.y()) : QPointF(point.x(), 1 - point.y());
     }
     result.straighten = -recipe.straighten;
     return result;

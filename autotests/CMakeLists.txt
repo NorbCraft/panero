@@ -125,6 +125,11 @@ ecm_add_test(panerosafewritertest.cpp
     TEST_NAME panerosafewritertest
     LINK_LIBRARIES ToolKitData Qt5::Test)
 
+# Tool kit: markup (PH-5): units, hit tests, painting, storing.
+ecm_add_test(paneromarkuptest.cpp
+    TEST_NAME paneromarkuptest
+    LINK_LIBRARIES ToolKitMarkup Qt5::Test)
+
 # Tool kit: the file session (marks, deletion, return to the panel); Photos: edit history.
 ecm_add_test(panerofilesessiontest.cpp
     TEST_NAME panerofilesessiontest
