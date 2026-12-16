@@ -111,6 +111,26 @@ public:
         QColor colour = QColor(255, 214, 0);
         int width = 2; ///< 1 thin, 2 medium, 3 thick
         QString text; ///< Note, Text
+
+        /// The line width in points for @p width (Arrow, Rectangle, Ellipse).
+        static double lineWidthOf(int width)
+        {
+            return width <= 1 ? 1.5 : (width == 2 ? 3.0 : 5.0);
+        }
+        /// A Text note's letter size in points for @p width.
+        static double textSizeOf(int width)
+        {
+            return width <= 1 ? 10.0 : (width == 2 ? 14.0 : 20.0);
+        }
+        /// The side of a Note's icon in points.
+        static double iconSide()
+        {
+            return 20.0;
+        }
+        /// The room around a Text note's letters, in points.
+        static constexpr int TextPadding = 3;
+        /// The box a Text note's @p text needs at @p width, in points (Helvetica).
+        static QSizeF textBox(const QString &text, int width);
     };
     /// What Fill & Sign writes into the file (signatures are added afterwards,
     /// paneropdffillsave.h).

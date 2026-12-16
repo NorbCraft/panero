@@ -46,18 +46,6 @@ QRectF normalized(const QRectF &points, const QSizeF &size)
     return QRectF(points.x() / size.width(), points.y() / size.height(), points.width() / size.width(), points.height() / size.height());
 }
 
-/// A note's line width in points (1 thin, 2 medium, 3 thick), as Markup's sizes.
-double noteLineWidth(int width)
-{
-    return width <= 1 ? 1.5 : (width == 2 ? 3.0 : 5.0);
-}
-
-/// A Text note's font size in points.
-double noteTextSize(int width)
-{
-    return width <= 1 ? 10.0 : (width == 2 ? 14.0 : 20.0);
-}
-
 QRectF around(const QVector<QPointF> &points)
 {
     if (points.isEmpty())
@@ -78,7 +66,7 @@ std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Not
     using Kind = PaneroPdfDocument::Note::Kind;
     std::unique_ptr<Poppler::Annotation> annotation;
     QRectF boundary;
-    const double line = noteLineWidth(note.width);
+    const double line = PaneroPdfDocument::Note::lineWidthOf(note.width);
     // a margin for the line, normalized each way
     const QSizeF pad(size.width() > 0 ? line / size.width() : 0, size.height() > 0 ? line / size.height() : 0);
     switch (note.kind) {
@@ -106,7 +94,8 @@ std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Not
         auto *text = new Poppler::TextAnnotation(Poppler::TextAnnotation::Linked);
         text->setTextIcon(QStringLiteral("Note"));
         const QPointF at = note.points.value(0);
-        boundary = QRectF(at, QSizeF(size.width() > 0 ? 20 / size.width() : 0.03, size.height() > 0 ? 20 / size.height() : 0.03));
+        const double side = PaneroPdfDocument::Note::iconSide();
+        boundary = QRectF(at, QSizeF(size.width() > 0 ? side / size.width() : 0.03, size.height() > 0 ? side / size.height() : 0.03));
         annotation.reset(text);
         break;
     }
@@ -136,16 +125,11 @@ std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Not
     case Kind::Text: {
         auto *text = new Poppler::TextAnnotation(Poppler::TextAnnotation::InPlace);
         QFont font(QStringLiteral("Helvetica"));
-        font.setPointSizeF(noteTextSize(note.width));
+        font.setPointSizeF(PaneroPdfDocument::Note::textSizeOf(note.width));
         text->setTextFont(font);
         text->setTextColor(note.colour);
         // the box the text needs, in points, then normalized
-        const QFontMetricsF metrics(font);
-        qreal width = 0;
-        const QStringList lines = note.text.split(QLatin1Char('\n'));
-        for (const QString &textLine : lines)
-            width = qMax(width, metrics.horizontalAdvance(textLine));
-        const QSizeF box(width + 8, metrics.lineSpacing() * lines.size() + 6);
+        const QSizeF box = PaneroPdfDocument::Note::textBox(note.text, note.width);
         const QPointF at = note.points.value(0);
         boundary = QRectF(at, QSizeF(size.width() > 0 ? box.width() / size.width() : 0.2, size.height() > 0 ? box.height() / size.height() : 0.05));
         annotation.reset(text);
@@ -319,6 +303,20 @@ QList<QRectF> PaneroPdfDocument::search(int page, const QString &text, bool matc
     for (const QRectF &hit : hits)
         result << normalized(hit, size);
     return result;
+}
+
+QSizeF PaneroPdfDocument::Note::textBox(const QString &text, int width)
+{
+    // measured at 100 px and scaled: a point is a pixel here, whatever the screen
+    QFont font(QStringLiteral("Helvetica"));
+    font.setPixelSize(100);
+    const QFontMetricsF metrics(font);
+    const qreal scale = textSizeOf(width) / 100.0;
+    qreal widest = 0;
+    const QStringList lines = text.split(QLatin1Char('\n'));
+    for (const QString &line : lines)
+        widest = qMax(widest, metrics.horizontalAdvance(line));
+    return QSizeF(widest * scale + 2 * TextPadding, metrics.lineSpacing() * scale * lines.size() + 2 * TextPadding);
 }
 
 QList<PaneroPdfDocument::FormField> PaneroPdfDocument::formFields(int page) const

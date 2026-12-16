@@ -5,6 +5,7 @@
 */
 
 #include "paneropdfwindow.h"
+#include "paneropdffillmode.h"
 #include "paneropdfpages.h"
 #include "paneropdfpagesmode.h"
 #include "paneropdfprintmode.h"
@@ -520,6 +521,19 @@ void PaneroPdfWindow::buildHeader()
         });
     }
 
+    m_fillAction = m_header->addCommand(QStringLiteral("fill-sign"), Group::Change, icon("panero-fill-sign"), i18n("Fill & Sign"));
+    m_fillAction->setToolTip(i18n("Fill in a form, sign, highlight and add notes"));
+    m_fillAction->setEnabled(false);
+    connect(m_fillAction, &QAction::triggered, this, &PaneroPdfWindow::beginFill);
+    if (tracing()) {
+        QTimer::singleShot(1500, this, [this]() {
+            if (QWidget *button = m_header->widgetForAction(m_fillAction)) {
+                const QPoint centre = button->mapToGlobal(button->rect().center());
+                qInfo("ui: pdf header fill=%d,%d", centre.x(), centre.y());
+            }
+        });
+    }
+
     m_print = m_header->addCommand(QStringLiteral("print"), Group::Output, icon("document-print"), i18n("Print…"));
     m_print->setIconText(i18n("Print"));
     m_print->setToolTip(i18n("Print this PDF (Ctrl+P)"));
@@ -682,7 +696,7 @@ void PaneroPdfWindow::fillRecent()
 
 void PaneroPdfWindow::chooseFile()
 {
-    if (PaneroFileChooser::isOpen(this) || (m_pagesMode && m_pagesMode->isActive()))
+    if (PaneroFileChooser::isOpen(this) || (m_pagesMode && m_pagesMode->isActive()) || (m_fillMode && m_fillMode->isActive()))
         return;
     PaneroFileChooser::Request request;
     request.title = i18n("Open a PDF");
@@ -712,6 +726,7 @@ void PaneroPdfWindow::openFile(const QString &path, int page, bool print)
 {
     endPrint();
     endPages();
+    endFill();
     rememberPage();
     stopSearch();
     m_printWhenOpen = print;
@@ -815,6 +830,9 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
     m_pagesAction->setEnabled(password.isEmpty());
     m_pagesAction->setToolTip(password.isEmpty() ? i18n("Turn, take out, move and insert pages")
                                                  : i18n("The pages of a protected PDF cannot be changed"));
+    m_fillAction->setEnabled(password.isEmpty());
+    m_fillAction->setToolTip(password.isEmpty() ? i18n("Fill in a form, sign, highlight and add notes")
+                                                : i18n("A protected PDF cannot be filled or signed in Panero"));
     m_stack->setCurrentWidget(m_reader);
     m_view->setFocus();
 
@@ -965,6 +983,13 @@ void PaneroPdfWindow::closeEvent(QCloseEvent *event)
         }
         endPages();
     }
+    if (m_fillMode && m_fillMode->isActive()) {
+        if (!m_fillMode->confirmLeave()) {
+            event->ignore();
+            return;
+        }
+        endFill();
+    }
     rememberPage();
     stopSearch();
     endPrint();
@@ -975,7 +1000,8 @@ void PaneroPdfWindow::closeEvent(QCloseEvent *event)
 
 void PaneroPdfWindow::beginPrint()
 {
-    if (!m_document || (m_printMode && m_printMode->isActive()) || (m_pagesMode && m_pagesMode->isActive()))
+    if (!m_document || (m_printMode && m_printMode->isActive()) || (m_pagesMode && m_pagesMode->isActive())
+        || (m_fillMode && m_fillMode->isActive()))
         return;
     if (!m_printMode) {
         m_printMode = new PaneroPdfPrintMode(this);
@@ -1020,7 +1046,7 @@ void PaneroPdfWindow::setOpener(const std::function<void(const QString &)> &open
 
 void PaneroPdfWindow::beginPages()
 {
-    if (!m_document || !m_password.isEmpty() || (m_pagesMode && m_pagesMode->isActive()))
+    if (!m_document || !m_password.isEmpty() || (m_pagesMode && m_pagesMode->isActive()) || (m_fillMode && m_fillMode->isActive()))
         return;
     endPrint();
     stopSearch();
@@ -1053,6 +1079,7 @@ void PaneroPdfWindow::beginPages()
         action->setEnabled(false);
     m_sideToggle->setEnabled(false);
     m_pagesAction->setEnabled(false);
+    m_fillAction->setEnabled(false);
     m_searchField->setEnabled(false);
     m_pageField->setEnabled(false);
     // Ctrl+Z belongs to the mode's own Undo while it is open
@@ -1074,6 +1101,7 @@ void PaneroPdfWindow::endPages()
         action->setEnabled(open);
     m_sideToggle->setEnabled(true);
     m_pagesAction->setEnabled(open && m_password.isEmpty());
+    m_fillAction->setEnabled(open && m_password.isEmpty());
     m_searchField->setEnabled(open);
     m_pageField->setEnabled(open);
     if (m_hostUndo)
@@ -1084,9 +1112,74 @@ void PaneroPdfWindow::endPages()
     m_view->setFocus();
 }
 
+void PaneroPdfWindow::beginFill()
+{
+    if (!m_document || !m_password.isEmpty() || (m_pagesMode && m_pagesMode->isActive()) || (m_fillMode && m_fillMode->isActive()))
+        return;
+    endPrint();
+    stopSearch();
+    if (!m_fillMode) {
+        m_fillMode = new PaneroPdfFillMode(this, m_view, s_host);
+        m_reader->layout()->addWidget(m_fillMode->panel());
+        connect(m_fillMode, &PaneroPdfFillMode::leaveRequested, this, &PaneroPdfWindow::endFill);
+        connect(m_fillMode, &PaneroPdfFillMode::saved, this, [this](const QString &path, int page, const QString &message) {
+            endFill();
+            openFile(path, page);
+            m_notice->showMessage(message, m_hostUndo ? i18n("Undo") : QString(), [this]() {
+                if (m_hostUndo)
+                    m_hostUndo->trigger();
+            });
+        });
+    }
+    m_header->hide();
+    m_side->hide();
+    // the pages stay: moving through them and zooming still work
+    for (QAction *action : qAsConst(m_readingActions))
+        action->setEnabled(false);
+    m_print->setEnabled(false);
+    m_pagesAction->setEnabled(false);
+    m_fillAction->setEnabled(false);
+    m_searchField->setEnabled(false);
+    // Ctrl+Z belongs to the mode's own Undo while it is open
+    if (m_hostUndo)
+        m_hostUndo->setShortcut(QKeySequence());
+    // fields and signatures are placed on the page as it is, unturned
+    m_rotationBeforeFill = m_view->viewRotation();
+    if (m_rotationBeforeFill != 0)
+        m_view->rotateView(-m_rotationBeforeFill);
+    m_view->clearSelection();
+    m_status->nameLabel()->setText(i18nc("@info status line in the Fill & Sign mode", "%1 · Fill & Sign", QFileInfo(m_path).fileName()));
+    m_fillMode->begin(m_path, m_document);
+    m_view->setFocus();
+}
+
+void PaneroPdfWindow::endFill()
+{
+    if (!m_fillMode || !m_fillMode->isActive())
+        return;
+    m_fillMode->end();
+    m_header->show();
+    m_side->setVisible(m_sideToggle->isChecked());
+    const bool open = m_document != nullptr;
+    for (QAction *action : qAsConst(m_readingActions))
+        action->setEnabled(open || action == m_sideToggle);
+    m_print->setEnabled(open);
+    m_pagesAction->setEnabled(open && m_password.isEmpty());
+    m_fillAction->setEnabled(open && m_password.isEmpty());
+    m_searchField->setEnabled(open);
+    if (m_hostUndo)
+        m_hostUndo->setShortcut(QKeySequence::Undo);
+    if (m_rotationBeforeFill != 0)
+        m_view->rotateView(m_rotationBeforeFill);
+    m_rotationBeforeFill = 0;
+    m_status->nameLabel()->setText(QFileInfo(m_path).fileName());
+    updateStatus();
+    m_view->setFocus();
+}
+
 void PaneroPdfWindow::reloadIfShowing(const QString &path)
 {
-    if (path != m_path || (m_pagesMode && m_pagesMode->isActive()))
+    if (path != m_path || (m_pagesMode && m_pagesMode->isActive()) || (m_fillMode && m_fillMode->isActive()))
         return;
     openFile(path, m_view->currentPage());
 }
@@ -1100,6 +1193,11 @@ void PaneroPdfWindow::escape()
     if (m_pagesMode && m_pagesMode->isActive()) {
         if (m_pagesMode->confirmLeave())
             endPages();
+        return;
+    }
+    if (m_fillMode && m_fillMode->isActive()) {
+        if (m_fillMode->escape())
+            endFill();
         return;
     }
     if (m_searchField->hasFocus() || !m_searchField->text().isEmpty()) {
