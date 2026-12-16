@@ -316,6 +316,20 @@ QString PaneroMediaBar::timeText(qint64 ms, qint64 reference)
     return QStringLiteral("%1:%2").arg(minutes).arg(rest, 2, 10, QLatin1Char('0'));
 }
 
+QImage PaneroMediaBar::squareThumbnail(const QImage &frame, qint64 duration, int side, qreal ratio)
+{
+    if (frame.isNull())
+        return QImage();
+    const int crop = qMin(frame.width(), frame.height());
+    QImage square = frame.copy((frame.width() - crop) / 2, (frame.height() - crop) / 2, crop, crop)
+                        .scaled(QSize(side, side) * ratio, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                        .convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    square.setDevicePixelRatio(ratio);
+    if (duration > 0)
+        paintDurationBadge(square, duration);
+    return square;
+}
+
 void PaneroMediaBar::paintDurationBadge(QImage &thumbnail, qint64 ms)
 {
     if (thumbnail.isNull() || ms < 0)

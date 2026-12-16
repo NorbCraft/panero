@@ -247,6 +247,12 @@ also in the applications menu.
   photos load when you press **Enter** or click **Load image**.
 - **Full screen**: **F**, **F11** or a middle-click. The controls hide after
   two seconds; **Ctrl+Shift+F** shows or hides the photo strip.
+- **Videos** in the folder are shown with the photos when Panero Player is
+  installed; their picture in the strip shows the length. A video waits at
+  its first frame: **Space** or a click plays and pauses it, and the bar
+  below it seeks and mutes. **Open in Player** continues in Panero Player at
+  the same time. Mark and Trash work as for photos; Edit, Rotate and Print
+  are for photos only.
 - The **status line** below the photo shows its name and details; the
   button at its right shows or hides the photo strip, where the circle at
   a thumbnail's corner marks it.

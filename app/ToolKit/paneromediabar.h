@@ -119,6 +119,9 @@ public:
     static QString timeText(qint64 ms, qint64 reference = 0);
     /// A video's length on its thumbnail (the strips): a small dark label at the bottom right.
     static void paintDurationBadge(QImage &thumbnail, qint64 ms);
+    /// A strip cell's thumbnail, @p side logical pixels square at @p ratio: the
+    /// middle of @p frame, with the length when @p duration > 0 (Photos, the Player).
+    static QImage squareThumbnail(const QImage &frame, qint64 duration, int side, qreal ratio);
 
 Q_SIGNALS:
     void pauseRequested(bool paused);

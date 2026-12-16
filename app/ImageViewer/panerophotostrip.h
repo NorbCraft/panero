@@ -20,6 +20,10 @@ public:
     void requestThumbnail(const QString &path, QObject *context, const std::function<void(const QImage &)> &done) override;
     QIcon placeholder(const QString &path) const override;
     QString toolTip(const QString &path) const override;
+
+private:
+    /// A video (PH-1): a frame and its length; with @p readable false, none.
+    static void requestVideoThumbnail(const QString &path, QObject *context, const std::function<void(const QImage &)> &done, bool readable);
 };
 
 #endif // PANEROPHOTOSTRIP_H

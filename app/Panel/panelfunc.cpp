@@ -1302,14 +1302,16 @@ bool ListPanelFunc::openImageViewer(const QString &name, ViewerStart mode)
     if (!url.isLocalFile() || !PaneroImageViewer::supportsPath(url.toLocalFile()))
         return false;
 
-    // Snapshot the view's sort and filter order, without opening any files.
+    // Snapshot the view's sort and filter order, without opening any files;
+    // the videos too when Panero Player is installed (PH-1).
+    const bool videos = PaneroImageViewer::showsVideos();
     QStringList images;
     for (KrViewItem *entry = panel->view->getFirst(); entry; entry = panel->view->getNext(entry)) {
         const auto *file = files()->getFileItem(entry->name());
         if (!file || file->isDir())
             continue;
         const QUrl candidate = files()->getUrl(entry->name());
-        if (candidate.isLocalFile() && PaneroImageViewer::supportsPath(candidate.toLocalFile()))
+        if (candidate.isLocalFile() && PaneroImageViewer::showsPath(candidate.toLocalFile(), videos))
             images.append(candidate.toLocalFile());
     }
     const int start = images.indexOf(url.toLocalFile());

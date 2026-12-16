@@ -97,16 +97,7 @@ QStringList mediaFilters()
 /// A square thumbnail of the cell's size with the length on it (videos) or a cover (audio).
 QImage cellImage(const QImage &frame, qint64 duration, bool video, int side, qreal ratio)
 {
-    if (frame.isNull())
-        return QImage();
-    const int crop = qMin(frame.width(), frame.height());
-    QImage square = frame.copy((frame.width() - crop) / 2, (frame.height() - crop) / 2, crop, crop)
-                        .scaled(QSize(side, side) * ratio, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                        .convertToFormat(QImage::Format_ARGB32_Premultiplied);
-    square.setDevicePixelRatio(ratio);
-    if (video && duration > 0)
-        PaneroMediaBar::paintDurationBadge(square, duration);
-    return square;
+    return PaneroMediaBar::squareThumbnail(frame, video ? duration : 0, side, ratio);
 }
 
 /// The strip's thumbnails: a frame of each video with its length, or an audio file's cover.

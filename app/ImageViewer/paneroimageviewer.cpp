@@ -12,6 +12,9 @@
 #include "paneroimageinfo.h"
 #include "paneroeditorpanel.h"
 #include "panerofullscreen.h"
+#include "paneromediabar.h"
+#include "../Tools/paneromediaview.h"
+#include "../Tools/panerotools.h"
 #include "panerotoolicons.h"
 #include "../Tools/panerotoolidentity.h"
 #include "panerophotostrip.h"
@@ -33,6 +36,8 @@
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileInfo>
+#include <QFutureWatcher>
+#include <QMimeDatabase>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QTransform>
@@ -89,6 +94,29 @@ bool PaneroImageViewer::supportsPath(const QString &path)
     return PaneroImageDecoder::supportsPath(path);
 }
 
+bool PaneroImageViewer::showsVideos()
+{
+    return PaneroTools::self()->available().contains(QStringLiteral("player"));
+}
+
+bool PaneroImageViewer::isVideoName(const QString &path)
+{
+    const QString type = QMimeDatabase().mimeTypeForFile(path, QMimeDatabase::MatchExtension).name();
+    // ".ts" is TypeScript as often as an MPEG stream: not shown as a video
+    return type.startsWith(QLatin1String("video/")) && type != QLatin1String("video/mp2t");
+}
+
+const PaneroMediaProvider *PaneroImageViewer::mediaProvider()
+{
+    static const PaneroMediaProvider *provider = nullptr;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        provider = PaneroTools::self()->mediaProvider(QStringLiteral("player"));
+    }
+    return provider;
+}
+
 PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     : m_session(session)
 {
@@ -116,6 +144,37 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     messageLayout->addStretch();
     m_pages->addWidget(m_canvas);
     m_pages->addWidget(m_messagePage);
+    // a video (PH-1): Panero Player's view goes on top when the first one is shown
+    m_videoPage = new QWidget(m_pages);
+    auto *videoLayout = new QVBoxLayout(m_videoPage);
+    videoLayout->setContentsMargins(0, 0, 0, 0);
+    videoLayout->setSpacing(0);
+    m_videoBar = new PaneroMediaBar(m_videoPage);
+    m_videoBar->setContentsMargins(10, 4, 10, 4);
+    m_videoBar->setOpenInPlayerVisible(true);
+    videoLayout->addStretch(1);
+    videoLayout->addWidget(m_videoBar);
+    m_pages->addWidget(m_videoPage);
+    m_videoClick = new QTimer(this);
+    m_videoClick->setSingleShot(true);
+    m_videoClick->setInterval(QApplication::doubleClickInterval());
+    connect(m_videoClick, &QTimer::timeout, this, [this]() {
+        if (m_videoView && m_videoOpen)
+            m_videoView->setPaused(!m_videoView->state().paused);
+    });
+    connect(m_videoBar, &PaneroMediaBar::pauseRequested, this, [this](bool paused) {
+        if (m_videoView && m_videoOpen)
+            m_videoView->setPaused(paused);
+    });
+    connect(m_videoBar, &PaneroMediaBar::seekRequested, this, [this](qint64 ms, bool exact) {
+        if (m_videoView && m_videoOpen)
+            m_videoView->seek(ms, exact);
+    });
+    connect(m_videoBar, &PaneroMediaBar::muteRequested, this, [this](bool muted) {
+        if (m_videoView)
+            m_videoView->setMuted(muted);
+    });
+    connect(m_videoBar, &PaneroMediaBar::openInPlayerRequested, this, &PaneroImageViewer::openVideoInPlayer);
     m_pages->installEventFilter(this);
     // Print mode (D-052) shows its own page here; the photo pages stay as they are.
     m_modes = new QStackedWidget(central);
@@ -362,6 +421,9 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
         // cloud and network photos: the strip never reads them itself (D-046)
         if (frame.status == PaneroImageFrame::Status::Ready && PaneroSlowPaths::isSlowPath(path))
             m_strip->offerThumbnail(path, frame.image);
+        // a photo still being read when a video was chosen
+        if (m_currentVideo)
+            return;
         display(frame);
     });
     connect(&m_decoder, &PaneroImageDecoder::neighbourReady, this, [this](const QString &path, const PaneroImageFrame &frame) {
@@ -369,7 +431,13 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
             m_strip->offerThumbnail(path, frame.image); // the photo fetched ahead (D-047)
     });
     connect(&m_rotateWatcher, &QFutureWatcher<PaneroImageRotate::Result>::finished, this, &PaneroImageViewer::finishRotation);
-    connect(new QShortcut(QKeySequence(Qt::Key_Space), this), &QShortcut::activated, this, [this]() { browse(1, true); });
+    connect(new QShortcut(QKeySequence(Qt::Key_Space), this), &QShortcut::activated, this, [this]() {
+        // a video: Space plays and pauses it (PH-1, as in Quick View and the Player)
+        if (m_currentVideo && m_videoView && m_videoOpen && m_pages->currentWidget() == m_videoPage)
+            m_videoView->setPaused(!m_videoView->state().paused);
+        else
+            browse(1, true);
+    });
     connect(new QShortcut(QKeySequence(Qt::Key_Backspace), this), &QShortcut::activated, this, [this]() { browse(-1, true); });
     connect(new QShortcut(QKeySequence(Qt::Key_Escape), this), &QShortcut::activated, this, [this]() {
         if (m_printing) {
@@ -452,6 +520,7 @@ void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
     // request to read it (the drive keeps or frees the copy as its setting says). The next
     // photo is fetched ahead. Panels, thumbnails and Quick View still never read them.
     allowSlowRead = true;
+    stopVideo();
     ++m_photoRevision;
     ++m_previewRevision;
     m_baseImage = QImage();
@@ -461,6 +530,8 @@ void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
     m_canEdit = false;
     m_editSource = PaneroImageSave::Source();
     m_session->setCurrent(row);
+    m_currentVideo = isVideoName(m_session->currentPath()) && !supportsPath(m_session->currentPath());
+    m_videoFacts.clear();
     if (m_printing)
         m_printMode->showPhoto(m_session->currentPath());
     m_page = page;
@@ -492,7 +563,117 @@ void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
     // reads "photo.jpg — Panero" (Q13).
     setWindowTitle(QFileInfo(m_session->pathAt(row)).fileName());
     updateStatus();
-    m_decoder.show(m_session->pathAt(row), previewBounds(), m_session->pathAt(row + 1), m_session->pathAt(row - 1), allowSlowRead, page);
+    if (m_currentVideo) {
+        m_resumeTool = -1; // Edit does not stay open on a video
+        showVideo(m_session->pathAt(row));
+        return;
+    }
+    m_decoder.show(m_session->pathAt(row), previewBounds(), photoAt(row + 1), photoAt(row - 1), allowSlowRead, page);
+}
+
+QString PaneroImageViewer::photoAt(int row) const
+{
+    const QString path = m_session->pathAt(row);
+    return isVideoName(path) && !supportsPath(path) ? QString() : path;
+}
+
+void PaneroImageViewer::showVideo(const QString &path)
+{
+    const PaneroMediaProvider *provider = mediaProvider();
+    if (!provider) {
+        m_message->setText(i18n("Videos play in Panero Player, which is not part of this installation."));
+        return;
+    }
+    if (!m_videoView) {
+        m_videoView = provider->createView(m_videoPage);
+        QWidget *view = m_videoView->widget();
+        view->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+        view->installEventFilter(this);
+        auto *layout = static_cast<QVBoxLayout *>(m_videoPage->layout());
+        delete layout->takeAt(0); // the stretch kept the bar at the bottom
+        layout->insertWidget(0, view, 1);
+        m_videoView->setListener([this]() {
+            videoChanged();
+        });
+    }
+    m_videoPaused = true;
+    m_videoBar->setState(0, 0, true, m_videoView->state().muted);
+    // shown paused at its first frame; Space, a click or the bar plays it
+    m_videoView->open(path, 0, false);
+    m_videoOpen = true;
+    m_pages->setCurrentWidget(m_videoPage);
+    m_videoPage->setFocus();
+    updateFileActions();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        qInfo("ui: image viewer video %s print=%d edit=%d mark=%d trash=%d", qPrintable(QFileInfo(path).fileName()), int(m_print->isEnabled()),
+              int(m_edit->isEnabled()), int(m_mark->isEnabled()), int(m_delete->isEnabled()));
+        QTimer::singleShot(300, this, [this]() {
+            QToolButton *open = m_videoBar->openInPlayerButton();
+            if (m_videoOpen && open->isVisible()) {
+                const QPoint at = open->mapToGlobal(open->rect().center());
+                qInfo("ui: image viewer video open-in-player=%d,%d", at.x(), at.y());
+            }
+        });
+    }
+    // the length and the size for the status line, read in a worker
+    const quint64 revision = m_photoRevision;
+    auto *watcher = new QFutureWatcher<PaneroMediaProvider::Probe>(this);
+    connect(watcher, &QFutureWatcher<PaneroMediaProvider::Probe>::finished, this, [this, watcher, revision]() {
+        const PaneroMediaProvider::Probe probe = watcher->result();
+        watcher->deleteLater();
+        if (revision != m_photoRevision)
+            return;
+        QStringList facts;
+        if (probe.duration > 0)
+            facts << PaneroMediaBar::timeText(probe.duration, probe.duration);
+        if (probe.size.isValid())
+            facts << QStringLiteral("%1 × %2").arg(probe.size.width()).arg(probe.size.height());
+        m_videoFacts = facts.join(QStringLiteral(" · "));
+        if (probe.duration > 0)
+            m_videoBar->setState(0, probe.duration, true, m_videoView->state().muted);
+        updateStatus();
+    });
+    watcher->setFuture(QtConcurrent::run([provider, path]() {
+        return provider->probe(path, 0);
+    }));
+}
+
+void PaneroImageViewer::stopVideo()
+{
+    m_videoClick->stop();
+    if (m_videoView && m_videoOpen)
+        m_videoView->close();
+    m_videoOpen = false;
+}
+
+void PaneroImageViewer::videoChanged()
+{
+    if (!m_videoView || !m_videoOpen)
+        return;
+    const PaneroMediaView::State state = m_videoView->state();
+    m_videoBar->setState(state.position, state.duration, state.paused, state.muted);
+    if (state.paused != m_videoPaused) {
+        m_videoPaused = state.paused;
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: image viewer video paused %d at %lld", int(state.paused), static_cast<long long>(state.position));
+    }
+    if (!state.error.isEmpty() && m_pages->currentWidget() == m_videoPage) {
+        m_message->setText(i18n("This video cannot be played: %1", state.error));
+        m_load->hide();
+        m_pages->setCurrentWidget(m_messagePage);
+    }
+}
+
+void PaneroImageViewer::openVideoInPlayer()
+{
+    if (!m_currentVideo || !m_videoView || !m_videoOpen)
+        return;
+    // the Player continues at the time shown here (TOOLS-SPEC §1.4, §3.3)
+    const PaneroMediaView::State state = m_videoView->state();
+    const QString position = state.ended || state.position < 500 ? QString() : QString::number(state.position);
+    m_videoView->setPaused(true);
+    if (!PaneroTools::self()->open(QStringLiteral("player"), {QUrl::fromLocalFile(m_session->currentPath()).toString()}, position, QString()))
+        QMessageBox::warning(this, i18n("Panero Player"), PaneroTools::self()->lastError());
 }
 
 QSize PaneroImageViewer::previewBounds() const
@@ -633,6 +814,18 @@ bool PaneroImageViewer::eventFilter(QObject *watched, QEvent *event)
         return true;
     if (watched == m_beforeButton && event->type() == QEvent::UngrabMouse)
         setBefore(false);
+    if (m_videoView && watched == m_videoView->widget()) {
+        // a click plays or pauses; a double-click goes back to Panero, as on a photo
+        if (event->type() == QEvent::MouseButtonRelease && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
+            m_videoClick->start();
+            return true;
+        }
+        if (event->type() == QEvent::MouseButtonDblClick && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
+            m_videoClick->stop();
+            returnToPanero();
+            return true;
+        }
+    }
     if (watched == m_messagePage && m_waiting && event->type() == QEvent::MouseButtonRelease
         && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
         loadRemotePhoto();
@@ -649,6 +842,8 @@ void PaneroImageViewer::updateStatus()
     QString detail = i18n("%1 of %2", m_session->current() + 1, m_session->count());
     if (m_originalSize.isValid())
         detail = i18nc("@info position · pixel size", "%1 · %2 × %3", detail, m_originalSize.width(), m_originalSize.height());
+    else if (m_currentVideo && !m_videoFacts.isEmpty())
+        detail = i18nc("@info position · a video's length and size", "%1 · %2", detail, m_videoFacts);
     if (!m_session->marks().isEmpty())
         detail = i18nc("@info details · marks", "%1 · %2", detail, i18np("1 marked", "%1 marked", m_session->marks().size()));
     // Long names are shortened in the middle; the tooltip has the whole name.
@@ -692,8 +887,17 @@ void PaneroImageViewer::updateFileActions()
     m_copyImage->setEnabled(havePhoto && m_originalSize.isValid());
     m_copyPath->setEnabled(havePhoto);
     m_fullScreen->setEnabled(!m_editing && !m_printing);
-    m_print->setEnabled(m_printing || (havePhoto && !m_editing && !m_saving));
-    m_photoSheet->setEnabled(havePhoto && !m_editing && !m_saving);
+    // a video: no Print, Photo Sheet or Edit (PH-1); marks, Trash and Copy Path work
+    m_print->setEnabled(m_printing || (havePhoto && !m_editing && !m_saving && !m_currentVideo));
+    m_photoSheet->setEnabled(havePhoto && !m_editing && !m_saving && !m_currentVideo);
+    m_createPdf->setEnabled(havePhoto && !m_editing && !m_saving && !m_currentVideo);
+    // zoom is the photo's; a video fits the window
+    for (QAction *zoom : {m_zoomFit, m_zoomActual, m_zoomDouble, m_zoomIn, m_zoomOut})
+        if (zoom)
+            zoom->setEnabled(!m_currentVideo);
+    for (QToolButton *button : qAsConst(m_zoomButtons))
+        if (button)
+            button->setEnabled(!m_currentVideo);
     const bool editable = m_canEdit && !m_saving && !m_printing && !m_session->deletePending() &&
         (m_haveSource || !PaneroImageSave::isRaw(m_session->pathAt(m_session->current())));
     for (auto *action : {m_crop, m_rotateLeft, m_rotateRight})
@@ -1205,8 +1409,10 @@ void PaneroImageViewer::closeEvent(QCloseEvent *event)
     if (m_printing)
         endPrint();
     QMainWindow::closeEvent(event);
-    if (event->isAccepted())
+    if (event->isAccepted()) {
+        stopVideo();
         Q_EMIT finished(m_session->paths(), m_session->current());
+    }
 }
 
 void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
@@ -1255,6 +1461,8 @@ void PaneroImageViewer::beginPrint(bool sheet, bool resume, bool pdf)
 {
     if (m_editing || m_saving || m_session->current() < 0)
         return;
+    if (m_videoView && m_videoOpen)
+        m_videoView->setPaused(true);
     const auto kind = sheet ? PaneroPrintMode::Kind::Sheet : PaneroPrintMode::Kind::Print;
     if (m_printing) {
         // From Print to Photo Sheet (or to Create PDF) with the photos of the print.
