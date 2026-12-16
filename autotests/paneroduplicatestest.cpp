@@ -128,10 +128,15 @@ private Q_SLOTS:
         // a skipped folder (a cloud mount) and everything below it
         options.recursive = true;
         const QString sub = path(QStringLiteral("sub"));
-        options.skip = [sub](const QString &folder) {
-            return folder == sub || folder.startsWith(sub + QLatin1Char('/'));
+        QStringList asked;
+        options.skip = [sub, &asked](const QString &folder) {
+            asked << folder;
+            return folder == sub;
         };
         QCOMPARE(PaneroDuplicates::find(options, nullptr, {}).groups.size(), 0);
+        // the skipped folder is never listed: nothing below it is even looked at
+        QVERIFY(asked.contains(sub));
+        QVERIFY(!asked.contains(path(QStringLiteral("sub/deeper"))));
     }
 
     void nestedRootsCountOnce()

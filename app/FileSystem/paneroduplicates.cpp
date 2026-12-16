@@ -41,13 +41,6 @@ QString identity(const QString &path)
     return QFileInfo(path).canonicalFilePath();
 }
 
-bool hiddenPart(const QString &path, const QString &root)
-{
-    // a dot at the start of a name below the root ("photos/.thumbs/a.jpg")
-    const QString below = path.mid(root.size());
-    return below.contains(QLatin1String("/."));
-}
-
 /// SHA-256 of the first @p limit bytes (all when -1); an empty result when the file cannot be read.
 QByteArray hashOf(const QString &path, qint64 limit, const std::atomic<bool> *stop, const std::function<void(qint64)> &read)
 {
@@ -100,38 +93,46 @@ Result find(const Options &options, const std::atomic<bool> *stop, const std::fu
         const QString root = QDir::cleanPath(rootPath);
         if (options.skip && options.skip(root))
             continue;
-        QDir::Filters filters = QDir::Files | QDir::NoSymLinks | QDir::NoDotAndDotDot | QDir::Readable;
+        // one folder at a time: a skipped folder (a cloud or network mount) is never
+        // listed, and hidden folders are not entered unless asked
+        QDir::Filters filters = QDir::Files | QDir::NoSymLinks | QDir::NoDotAndDotDot;
+        if (options.recursive)
+            filters |= QDir::Dirs;
         if (options.hidden)
             filters |= QDir::Hidden;
-        QDirIterator it(root, filters, options.recursive ? QDirIterator::Subdirectories : QDirIterator::NoIteratorFlags);
-        QString lastFolder;
-        bool skipFolder = false;
-        while (it.hasNext()) {
-            if (stopped(stop)) {
-                result.stopped = true;
-                return result;
+        QStringList pending{root};
+        while (!pending.isEmpty()) {
+            const QString folder = pending.takeLast();
+            QDirIterator it(folder, filters);
+            while (it.hasNext()) {
+                if (stopped(stop)) {
+                    result.stopped = true;
+                    return result;
+                }
+                const QString path = it.next();
+                const QFileInfo info = it.fileInfo();
+                if (info.isSymLink())
+                    continue;
+                if (info.isDir()) {
+                    if (!options.skip || !options.skip(path))
+                        pending.append(path);
+                    continue;
+                }
+                if (!info.isFile() || info.size() <= 0 || !info.isReadable())
+                    continue;
+                const QString id = identity(path);
+                if (seen.contains(id))
+                    continue;
+                seen.insert(id);
+                File file;
+                file.path = path;
+                file.size = info.size();
+                file.modified = info.lastModified();
+                bySize[file.size].append(file);
+                ++result.files;
+                if (++state.files % 256 == 0)
+                    report();
             }
-            const QString path = it.next();
-            const QFileInfo info = it.fileInfo();
-            const QString folder = info.path();
-            if (folder != lastFolder) {
-                lastFolder = folder;
-                skipFolder = (folder != root && options.skip && options.skip(folder)) || (!options.hidden && hiddenPart(folder + QLatin1Char('/'), root));
-            }
-            if (skipFolder || !info.isFile() || info.isSymLink() || info.size() <= 0)
-                continue;
-            const QString id = identity(path);
-            if (seen.contains(id))
-                continue;
-            seen.insert(id);
-            File file;
-            file.path = path;
-            file.size = info.size();
-            file.modified = info.lastModified();
-            bySize[file.size].append(file);
-            ++result.files;
-            if (++state.files % 256 == 0)
-                report();
         }
     }
     report();

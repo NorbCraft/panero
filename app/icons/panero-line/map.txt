@@ -91,6 +91,8 @@ panero-split scissors-line-dashed
 panero-combine combine
 panero-extract-to folder-input
 insert-link link
+# Duplicates (FM-3)
+panero-duplicates files
 media-playback-start play
 media-playback-pause pause
 media-playback-stop square

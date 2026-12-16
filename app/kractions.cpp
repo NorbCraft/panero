@@ -49,6 +49,7 @@
 #include "Panel/PanelView/krviewfactory.h"
 #include "UserAction/useraction.h"
 #include "QuickView/paneroquickviewcontroller.h"
+#include "paneroduplicatesview.h"
 #include "paneroonepanel.h"
 
 QAction *KrActions::actCompare = nullptr;
@@ -202,6 +203,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     krusaderApp->actionCollection()->setDefaultShortcuts(KStandardAction::quit(krusaderApp, SLOT(quit()), krusaderApp->actionCollection()), {});
     PaneroQuickViewController::setupActions(krusaderApp->actionCollection(), krusaderApp);
     PaneroOnePanel::setupActions(krusaderApp->actionCollection(), krusaderApp); // D-024
+    PaneroDuplicatesController::setupActions(krusaderApp->actionCollection(), krusaderApp); // FM-3
     KStandardAction::configureToolbars(krusaderApp, SLOT(configureToolbars()), krusaderApp->actionCollection());
     KStandardAction::keyBindings(krusaderApp->guiFactory(), SLOT(configureShortcuts()), krusaderApp->actionCollection());
 

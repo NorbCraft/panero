@@ -2498,3 +2498,45 @@ On `feature/p30-files` (`8007ed03d`), not merged.
   Hide, shown again, the desktop's file unchanged); settings 29 (its
   bookmark folder is no longer `~/Music`), panel 75, cloud 12, share
   link 13; ctest 40/40.
+
+## 2026-12-16 — Phase 30 in advance: Duplicates (FM-3)
+
+On `feature/p30-files`, not merged.
+
+- **Engine:** `PaneroDuplicates` (`app/FileSystem/paneroduplicates.*`,
+  unit test `paneroduplicatestest` 7): files grouped by size, then a
+  SHA-256 of the first 64 KB, then of the whole file; hard links and
+  nested folders count once; empty files left out; hidden files only when
+  asked. It lists one folder at a time, so a skipped folder (a cloud or
+  network mount) is never listed: `QDirIterator`'s own recursion would
+  have walked into it (found while building the window).
+- **Window:** `PaneroDuplicatesView` and `PaneroDuplicatesController`
+  (`app/paneroduplicatesview.*`) over the other panel, as Quick View. The
+  search runs on a worker with an Activity row (Stop); cloud folders
+  (Panero's mounts, `~/Cloud Offline`, Windows sync folders, gvfs) are
+  skipped and counted. Keep rules Newest, Oldest, Shortest Path and In
+  Folder (the 12 folders with the most files); a group always keeps one
+  copy. Move Marked to Trash asks once (Panero's popup, short paths),
+  checks size and date of every file again first (a changed file stays,
+  and so do the marked files of a group whose kept copy changed), uses the
+  panel's delete job (Undo), then the trashed files leave their groups.
+  Entry points: a folder's menu (also marked folders), the empty space's
+  menu, Tools › Find Duplicates… (`panero find duplicates`, ui.rc 41).
+- `KrusaderView::takeOverlay`/`releaseOverlay`: one tool covers a panel
+  at a time; Quick View and Duplicates close each other first, so the
+  splitter's layout is restored before the next one changes it.
+- Agent decisions: Esc in the list closes Duplicates (as the Search
+  results in TOOLS-SPEC §5.2; Quick View's Esc only goes back to the
+  panel); Enter shows the file in its folder through
+  `PaneroViewerController::reveal` (the focus goes to the panel; Tab
+  returns); the question always asks before the Trash, as the spec says
+  ("asks once"), even with "Confirm Trash" off; "Include subfolders" is
+  remembered (`[Panero Duplicates] Subfolders`). Found while testing: the
+  footer's text widened the view and the splitter jumped when it changed;
+  it wraps now.
+- **Tests:** `gui-duplicates-test.sh` 39 (the menus, the question, the
+  groups, every keep rule, the last copy refused, Tab/Space/Insert/Enter,
+  the Trash and Ctrl+Z, a changed file left out, Esc, Quick View and
+  Duplicates replacing each other, a cloud folder refused, Home searched
+  with the two cloud folders left out). Regression: Quick View 45, panel
+  75, type actions 19, popups 51; ctest 41/41.

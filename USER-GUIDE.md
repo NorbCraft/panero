@@ -563,6 +563,26 @@ also for two folders. If KDiff3 is missing, Panero offers to install it.
 Tools › **Synchronize Folders…** (Ctrl+Y) compares names, sizes and dates
 instead.
 
+## Duplicates
+
+**Find Duplicates…** is in a folder's right-click menu (also for marked
+folders), in the menu of the panel's empty space and under Tools. It asks
+first, with **Include subfolders**, then lists the files with the same
+content over the other panel, as Quick View does.
+
+- The groups come with the largest saving first ("12 groups · 3.4 GB can
+  be freed"). Empty files are left out, and hidden files when the panel
+  hides them. Cloud and network folders are never read: the line says how
+  many were left out.
+- Nothing is marked at first. **Keep: Newest, Oldest, Shortest Path** or
+  **In Folder** marks all the other copies of every group; Space or Insert
+  marks one file. A group always keeps one copy unmarked.
+- **Enter** shows the file in its folder; **Tab** moves between the files
+  and the list; **Esc** closes it.
+- **Move Marked to Trash** asks once and lists the files. A file changed
+  since the search stays where it is. **Ctrl+Z** brings the files back.
+  **Find Again** looks through the same folders again.
+
 ## Quick Settings and Settings
 
 **Quick Settings** (the cogwheel) applies each change at once: Light, Dark or

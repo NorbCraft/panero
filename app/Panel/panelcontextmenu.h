@@ -86,6 +86,7 @@ private:
         EXTRACT_HERE_ID,     // Panero: unpack archives into their folder (D-024)
         EXTRACT_TO_ID,       // Panero: unpack archives to a folder that is asked for (FM-1)
         SHARE_LINK_ID,       // Panero: a cloud drive's share link to the clipboard (FM-9)
+        FIND_DUPLICATES_ID,  // Panero: duplicates in the folders, or in the panel's folder (FM-3)
         SERVICE_LIST_ID // ALWAYS KEEP THIS ONE LAST!!!
     };
 

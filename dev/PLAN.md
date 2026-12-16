@@ -57,7 +57,7 @@ development build) is in `dev/archive/PLAN-history.md`.
   Fill & Sign and notes (DOC-5/6/7). Trim (MED-3) is done on
   `feature/p29-trim` (from `feature/p27-player`). Phase 30 is in
   progress on `feature/p30-files` (from `feature/p28-photos`): FM-10,
-  FM-1's rows, FM-9 and FM-4 done; next FM-3.
+  FM-1's rows, FM-9, FM-4 and FM-3 done; next FM-5.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -687,7 +687,11 @@ LOG 2026-12-16).
   - the scope, the chips and the results panel;
   - "Inside documents" (S1): LocalSearch/Tracker over D-Bus, otherwise
     the direct search; Baloo only after asking.
-- [ ] Duplicates (FM-3).
+- [x] Duplicates (FM-3), over the other panel as Quick View. Owner
+      checks: a real folder of photos with copies (the time a large
+      folder takes, the keep rules, Undo); whether Esc should close the
+      list (it does, as the search results will) or only go back to the
+      files as in Quick View.
 - [x] Recent and the pinned defaults (FM-4), which can be hidden. Owner
       checks: Recent with the owner's own recent files (GNOME's list),
       whether a click on a recent file should open it instead of showing

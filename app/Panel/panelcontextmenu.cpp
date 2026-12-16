@@ -11,6 +11,7 @@
 #include "../FileSystem/paneroslowpaths.h"
 #include "../panerosendmail.h"
 #include "../panerosharelink.h"
+#include "../paneroduplicatesview.h"
 #include "../panerowording.h"
 #include <QClipboard>
 #include <QApplication>
@@ -477,6 +478,14 @@ void PanelContextMenu::buildMenu(bool background)
     // ---------- calculate space
     if (localFiles && (file->isDir() || multipleSelections))
         addAction(panelActions->actCalculate);
+    // ---------- duplicates in the folders (FM-3): local ones, never cloud drives
+    if (localFiles && allFilesAreDirs && !inTrash) {
+        bool searchable = true;
+        for (FileItem *f : files)
+            searchable = searchable && PaneroDuplicatesController::canSearch(f->getUrl().toLocalFile());
+        if (searchable)
+            addAction(Icon("panero-duplicates"), i18n("Find Duplicates…"))->setData(QVariant(FIND_DUPLICATES_ID));
+    }
 
     // ---------- mount/umount/eject
     if (localFiles && file->isDir() && !multipleSelections) {
@@ -606,9 +615,12 @@ void PanelContextMenu::addEmptyMenuEntries()
     addSeparator();
     if (panel->virtualPath().scheme() == QLatin1String("trash"))
         addAction(Icon("trash-empty"), PANERO_TEXT(i18n("Empty Trash"), i18n("Empty Recycle Bin")))->setData(QVariant(EMPTY_TRASH_ID));
-    // a terminal in this folder
-    if (panel->func->files()->isLocal())
+    // duplicates in this folder (FM-3), and a terminal here
+    if (panel->func->files()->isLocal()) {
+        if (PaneroDuplicatesController::canSearch(panel->virtualPath().toLocalFile()))
+            addAction(Icon("panero-duplicates"), i18n("Find Duplicates…"))->setData(QVariant(FIND_DUPLICATES_ID));
         addAction(Icon("utilities-terminal"), i18n("Open Terminal Here"))->setData(QVariant(TERMINAL_HERE_ID));
+    }
 }
 
 void PanelContextMenu::performAction(int id)
@@ -659,6 +671,17 @@ void PanelContextMenu::performAction(int id)
         if (singleURL.isLocalFile())
             PaneroShareLink::copy(krMainWindow, singleURL.toLocalFile());
         break;
+    case FIND_DUPLICATES_ID : {
+        // the folders of the menu, or the panel's own folder (empty space)
+        QStringList folders;
+        for (const QUrl &url : _items.urlList())
+            if (url.isLocalFile())
+                folders << url.toLocalFile();
+        if (_items.isEmpty() && panel->virtualPath().isLocalFile())
+            folders << panel->virtualPath().toLocalFile();
+        PaneroDuplicatesController::ask(panel, folders);
+        break;
+    }
     case EMPTY_TRASH_ID :
         KrTrashHandler::emptyTrash();
         break;
