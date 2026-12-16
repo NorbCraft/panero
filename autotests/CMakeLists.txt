@@ -27,6 +27,11 @@ ecm_add_test(panerothemetest.cpp ../app/Panel/panerotheme.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Widgets KF5::ConfigCore)
 target_include_directories(panerothemetest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel ${CMAKE_SOURCE_DIR}/app)
 
+ecm_add_test(paneroduplicatestest.cpp
+    TEST_NAME paneroduplicatestest
+    LINK_LIBRARIES Qt5::Test Qt5::Core PaneroDuplicates)
+target_include_directories(paneroduplicatestest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
+
 ecm_add_test(panerorecentlisttest.cpp
     TEST_NAME panerorecentlisttest
     LINK_LIBRARIES Qt5::Test Qt5::Core PaneroRecentList)

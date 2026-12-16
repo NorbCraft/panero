@@ -18,6 +18,10 @@ add_library(PaneroSlowPaths STATIC paneroslowpaths.cpp panerospecialfolders.cpp)
 set_target_properties(PaneroSlowPaths PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(PaneroSlowPaths Qt5::Core Qt5::Concurrent)
 
+# Panero: finding duplicate files without the window (FM-3), unit-tested
+add_library(PaneroDuplicates STATIC paneroduplicates.cpp)
+target_link_libraries(PaneroDuplicates Qt5::Core)
+
 # Panero: the sidebar's Recent list without the window (FM-4), unit-tested
 add_library(PaneroRecentList STATIC panerorecentlist.cpp)
 target_link_libraries(PaneroRecentList Qt5::Core)
