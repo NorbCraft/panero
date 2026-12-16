@@ -78,23 +78,29 @@ QString joined(const KFileMetaData::PropertyMultiMap &properties, KFileMetaData:
     return values.join(QStringLiteral(", "));
 }
 
+// the extractors are plugins: loaded once, used by one worker at a time
+QMutex s_extractorMutex;
+
+KFileMetaData::ExtractorCollection *extractors()
+{
+    static KFileMetaData::ExtractorCollection *collection = nullptr;
+    if (!collection)
+        collection = new KFileMetaData::ExtractorCollection; // lives as long as the program
+    return collection;
+}
+
 Facts extract(const QString &path)
 {
-    // the extractors are plugins: loaded once, used by one worker at a time
-    static QMutex mutex;
-    static KFileMetaData::ExtractorCollection *collection = nullptr;
     Facts facts;
     const QString mime = QMimeDatabase().mimeTypeForFile(path).name();
     if (!kindHasFacts(mime))
         return facts;
-    QMutexLocker lock(&mutex);
-    if (!collection)
-        collection = new KFileMetaData::ExtractorCollection; // lives as long as the program
-    const QList<KFileMetaData::Extractor *> extractors = collection->fetchExtractors(mime);
-    if (extractors.isEmpty())
+    QMutexLocker lock(&s_extractorMutex);
+    const QList<KFileMetaData::Extractor *> found = extractors()->fetchExtractors(mime);
+    if (found.isEmpty())
         return facts;
     KFileMetaData::SimpleExtractionResult result(path, mime, KFileMetaData::ExtractionResult::ExtractMetaData);
-    for (KFileMetaData::Extractor *extractor : extractors)
+    for (KFileMetaData::Extractor *extractor : found)
         extractor->extract(&result);
     const KFileMetaData::PropertyMultiMap properties = result.properties(KFileMetaData::PropertiesMapType::MultiMap);
     namespace P = KFileMetaData::Property;
@@ -115,6 +121,24 @@ Facts extract(const QString &path)
 }
 #endif
 } // namespace
+
+QString documentText(const QString &path)
+{
+#ifdef PANERO_HAVE_FILEMETADATA
+    const QString mime = QMimeDatabase().mimeTypeForFile(path, QMimeDatabase::MatchExtension).name();
+    QMutexLocker lock(&s_extractorMutex);
+    const QList<KFileMetaData::Extractor *> found = extractors()->fetchExtractors(mime);
+    if (found.isEmpty())
+        return QString();
+    KFileMetaData::SimpleExtractionResult result(path, mime, KFileMetaData::ExtractionResult::ExtractPlainText);
+    for (KFileMetaData::Extractor *extractor : found)
+        extractor->extract(&result);
+    return result.text();
+#else
+    Q_UNUSED(path)
+    return QString();
+#endif
+}
 
 bool available()
 {

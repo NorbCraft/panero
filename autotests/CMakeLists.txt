@@ -37,6 +37,11 @@ ecm_add_test(panerospacetest.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSpace)
 target_include_directories(panerospacetest PRIVATE ${CMAKE_SOURCE_DIR}/app/DiskUsage)
 
+ecm_add_test(panerosearchtest.cpp
+    TEST_NAME panerosearchtest
+    LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSearch PaneroDesktopIndex)
+target_include_directories(panerosearchtest PRIVATE ${CMAKE_SOURCE_DIR}/app/Search)
+
 ecm_add_test(panerofilefactstest.cpp
     TEST_NAME panerofilefactstest
     LINK_LIBRARIES Qt5::Test Qt5::Gui PaneroFileFacts)

@@ -2629,3 +2629,34 @@ On `feature/p30-files`, not merged.
   a cloud folder asked first and counted whole, Esc, Quick View and What
   Takes Space replacing each other). Regression: Duplicates 39, Quick
   View 45, panel 75; ctest 43/43.
+
+## 2026-12-16 — Phase 30 in advance: the search (FM-2), first part
+
+On `feature/p30-files`, not merged. In progress: the engine and the index;
+the bar, the results in the panel and the window test come next.
+
+- **Engine:** `PaneroSearch` (`app/Search/panerosearch.*`, unit test
+  `panerosearchtest`): names (every word in the name, or a pattern with
+  `*` and `?`), the chips (kind of file by extension, changed since, larger
+  than), hidden files as the panel shows them, cloud folders skipped (the
+  caller's rule), inside documents: a document matches by its name or by
+  every word in its text; text files are read here (up to 32 MB), PDF and
+  office documents through `PaneroFileFacts::documentText` (KFileMetaData's
+  extractors with plain text, sharing FM-5's lock), or not read at all
+  where the desktop's index answered. Folders are hits by name while no
+  chip is on. Hits are handed over in small groups as they are found.
+- **Index:** `PaneroDesktopIndex` (`app/Search/panerodesktopindex.*`):
+  LocalSearch / Tracker 3 over D-Bus (`org.freedesktop.LocalSearch3`, else
+  `org.freedesktop.Tracker3.Miner.Files`; the endpoint's `Query` with a
+  pipe and bound parameters, the cursor parsed as the endpoint writes it).
+  It answers for the user folders it indexes by default (Desktop,
+  Documents, Downloads, Music, Pictures, Videos) when it knows them;
+  elsewhere the search reads the files. Found while testing: Qt keeps the
+  sent message, with a copy of the pipe's write end, while a call is
+  pending, so the call is released as soon as its reply is in.
+- **Tests:** `panerosearchtest` 9 (and an index probe that runs only from
+  `dev/scripts/search-index-test.sh`: a private Tracker 3 indexer in its
+  own D-Bus session and a throwaway HOME, never the real index; PASS:
+  it knows the user folders and finds a note by a word inside it);
+  `panerofilefactstest` 7 (now also a PDF's text).
+

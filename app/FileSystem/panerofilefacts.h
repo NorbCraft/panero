@@ -43,6 +43,11 @@ bool mayHaveFacts(const QString &path);
 /// (seconds); from the cache when the file is unchanged. Thread-safe.
 Facts read(const QString &path, qint64 size, qint64 modified);
 
+/// The text of the document @p path (PDF, ODF, OOXML, e-books; whatever an
+/// extractor reads) for the search inside documents (FM-2); empty when there
+/// is none or Panero was built without KFileMetaData. Thread-safe (one
+/// extraction at a time, shared with read()).
+QString documentText(const QString &path);
 /// "4000 × 3000"; empty without dimensions.
 QString dimensionsText(const Facts &facts);
 /// "3:25", "1:02:03"; empty for 0.

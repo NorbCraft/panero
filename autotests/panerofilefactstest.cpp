@@ -101,6 +101,10 @@ private Q_SLOTS:
             painter.drawText(100, 100, QStringLiteral("two"));
         }
         QCOMPARE(PaneroFileFacts::read(pdf, QFile(pdf).size(), 1).pages, 2);
+        // its text, for the search inside documents (FM-2)
+        const QString text = PaneroFileFacts::documentText(pdf);
+        QVERIFY2(text.contains(QLatin1String("one")) && text.contains(QLatin1String("two")), qPrintable(text));
+        QVERIFY(PaneroFileFacts::documentText(m_dir.filePath(QStringLiteral("nothing.pdf"))).isEmpty());
         // sound of three seconds
         const QString wav = m_dir.filePath(QStringLiteral("quiet.wav"));
         QVERIFY(writeWav(wav, 3));
