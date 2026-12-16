@@ -2327,3 +2327,15 @@ with sudo), so Phase 28 is built first.
   started). The same file and the same pointer in `AGENTS.md` are
   committed on `feature/p25a-base`, so both ends of the stack show them
   and later merges take them without conflict.
+
+## 2026-12-16 — Advance work continues; nothing is merged (owner)
+
+- The owner installed `libmpv-dev`, `libjack-jackd2-dev`,
+  `libavformat-dev`, `libkf5filemetadata-dev` and `qpdf` (checked: mpv
+  2.2.0, libavformat 60.16, KF5FileMetaData 5.115, qpdf 11.9; the JACK2
+  library and QEMU stay). Owner's rule: advance work stays on its own
+  branches, never merged; an agent integrates phase by phase after the
+  owner's tests. `dev/ADVANCE-WORK.md` has the branch plan: Phase 27 on
+  `feature/p27-player` (from `feature/p26-pdf`), DOC-5/6/7 here, Trim on
+  `feature/p29-trim` (from the Player branch), Phase 30 on
+  `feature/p30-files`.
