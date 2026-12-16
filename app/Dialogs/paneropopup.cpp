@@ -332,10 +332,13 @@ void PaneroPopup::done(int result)
 void PaneroPopup::fitSize()
 {
     // the height the wrapped texts need at the width they get (Qt sizes the window for
-    // the unwrapped heading otherwise, dev.4); never taller than the screen allows
+    // the unwrapped heading otherwise, dev.4); never taller than the screen allows.
+    // Not sizeHint's height: Qt wraps the text narrower there, and the spare height
+    // opened a gap under the heading of a popup with few buttons.
     layout()->activate();
     const int width = qBound(minimumWidth(), sizeHint().width(), maximumWidth());
-    int height = qMax(sizeHint().height(), heightForWidth(width));
+    const int wrapped = heightForWidth(width);
+    int height = wrapped > 0 ? wrapped : sizeHint().height();
     if (const QScreen *screen = (parentWidget() ? parentWidget()->screen() : QGuiApplication::primaryScreen()))
         height = qMin(height, screen->availableGeometry().height() * 85 / 100);
     setFixedSize(width, height);

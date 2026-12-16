@@ -9,6 +9,7 @@
 #include "panelcontextmenu.h"
 #include "../Dialogs/paneromessage.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "../panerosendmail.h"
 #include "../panerowording.h"
 #include <QClipboard>
 #include <QApplication>
@@ -133,24 +134,6 @@ bool isProgram(FileItem *file)
             return true;
     }
     return false;
-}
-
-/// Panero (D-024): "Send by Email" only with a mail program Panero can start that
-/// is also the desktop's mail application (mailto: handler)
-bool mailClientRegistered()
-{
-    if (!KrServices::supportedTools().contains(QStringLiteral("MAIL")))
-        return false;
-#if !defined(Q_OS_WIN) && KSERVICE_VERSION >= QT_VERSION_CHECK(5, 68, 0)
-    const KService::Ptr mailer = KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/mailto"));
-    if (!mailer)
-        return false;
-    const QString program = (mailer->exec() + QLatin1Char(' ') + mailer->desktopEntryName()).toLower();
-    return program.contains(QLatin1String("thunderbird")) || program.contains(QLatin1String("kmail"))
-        || program.contains(QLatin1String("evolution"));
-#else
-    return true;
-#endif
 }
 
 /// KDE Plasma session (its Activities exist only there)
@@ -341,6 +324,7 @@ void PanelContextMenu::buildMenu(bool background)
     // Panero (FM-1): a section named after the file type with its actions
     // (PaneroTypeActions), as in Quick View's footer: local photos (Print…
     // and Photo Sheet…, D-053, among them) and PDFs
+    bool mailInSection = false;
     if (!inTrash) {
         // the photos among the files, or else the PDFs
         QStringList photos, pdfs;
@@ -358,6 +342,7 @@ void PanelContextMenu::buildMenu(bool background)
         if (!chosen.isEmpty() && !typeActions.isEmpty()) {
             addSection(PaneroTypeActions::sectionTitle(type));
             for (const auto &typeAction : typeActions) {
+                mailInSection = mailInSection || typeAction.id == QLatin1String("send-mail");
                 QAction *action = addAction(Icon(typeAction.icon), typeAction.text);
                 action->setData(QVariant(-1));
                 const QString id = typeAction.id;
@@ -494,10 +479,13 @@ void PanelContextMenu::buildMenu(bool background)
             addAction(i18n("Eject"))->setData(QVariant(EJECT_ID));
     }
 
-    // --------- send by mail (only with a mail program Panero can start)
-    if (!allFilesAreDirs && mailClientRegistered()) {
-        addAction(Icon("mail-send"),
-                  i18n("Send by Email"))->setData(QVariant(SEND_BY_EMAIL_ID));
+    // --------- send by e-mail (FM-10): local files, when the type's section does not have it
+    if (!allFilesAreDirs && !mailInSection && !inTrash) {
+        bool local = true;
+        for (FileItem *file : files)
+            local = local && file->getUrl().isLocalFile();
+        if (local)
+            addAction(Icon("mail-send"), i18n("Send by E-mail…"))->setData(QVariant(SEND_BY_EMAIL_ID));
     }
 
 #ifdef SYNCHRONIZER_ENABLED
@@ -664,7 +652,11 @@ void PanelContextMenu::performAction(int id)
         krMtMan.unmount(singleURL.adjusted(QUrl::StripTrailingSlash).path());
         break;
     case SEND_BY_EMAIL_ID : {
-        SLOTS->sendFileByEmail(_items.urlList());
+        QStringList paths;
+        for (const QUrl &url : _items.urlList())
+            if (url.isLocalFile())
+                paths << url.toLocalFile();
+        PaneroSendMail::send(krMainWindow, paths);
         break;
     }
 #ifdef SYNCHRONIZER_ENABLED

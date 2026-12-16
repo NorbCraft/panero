@@ -86,6 +86,7 @@
 #include "../abstractpanelmanager.h"
 #include "../ImageViewer/paneroimageviewer.h"
 #include "../panerophotorotation.h"
+#include "../panerosendmail.h"
 #include "../ToolKit/panerotypeactions.h"
 #include "../Tools/panerotools.h"
 #include "../paneroviewercontroller.h"
@@ -1223,6 +1224,28 @@ void ListPanelFunc::typeAction(const QString &id, const QStringList &names, cons
             qInfo("ui: type action %s on %d files", qPrintable(id), int(urls.size()));
         if (urls.size() > 1 && !PaneroTools::self()->open(QStringLiteral("pdf"), urls, QStringLiteral("combine"), QString()))
             PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
+        return;
+    }
+    if (id == QLatin1String("send-mail")) {
+        // Send by E-mail… (FM-10): any local files, from the type's section or Quick View
+        QStringList paths;
+        for (const QString &name : names) {
+            const QUrl url = files()->getUrl(name);
+            if (url.isLocalFile())
+                paths << url.toLocalFile();
+        }
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(paths.size()));
+        if (!paths.isEmpty())
+            PaneroSendMail::send(krMainWindow, paths);
+        return;
+    }
+    if (id == QLatin1String("extract-pdf")) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        // Extract Pages… (FM-1): the PDF in Pages, where the pages are chosen
+        if (names.size() == 1)
+            openPdf(names.first(), QStringLiteral("pages"));
         return;
     }
     if (id == QLatin1String("open-pdf") || id == QLatin1String("print-pdf")) {

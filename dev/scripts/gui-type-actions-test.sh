@@ -114,7 +114,7 @@ k Home; k Down
 before=$(count "quick view actions")
 k ctrl+q
 check "Quick View's footer has the photo's actions" \
-  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-photos,rotate-left,rotate-right,convert,create-pdf,print,photo-sheet,slideshow' && exit 0; sleep 0.25; done; exit 1"
+  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-photos,rotate-left,rotate-right,convert,create-pdf,print,photo-sheet,send-mail,slideshow' && exit 0; sleep 0.25; done; exit 1"
 sleep 1; shot "quickview-photo"
 k End
 check "Quick View's footer is empty for a text file" \
