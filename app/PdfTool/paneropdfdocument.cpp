@@ -6,9 +6,15 @@
 
 #include "paneropdfdocument.h"
 
+#include <KLocalizedString>
+
+#include <QFontMetricsF>
+#include <QLinkedList>
 #include <QMutexLocker>
 #include <QPainter>
 
+#include <poppler-annotation.h>
+#include <poppler-form.h>
 #include <poppler-qt5.h>
 
 namespace
@@ -38,6 +44,127 @@ QRectF normalized(const QRectF &points, const QSizeF &size)
     if (size.isEmpty())
         return QRectF();
     return QRectF(points.x() / size.width(), points.y() / size.height(), points.width() / size.width(), points.height() / size.height());
+}
+
+/// A note's line width in points (1 thin, 2 medium, 3 thick), as Markup's sizes.
+double noteLineWidth(int width)
+{
+    return width <= 1 ? 1.5 : (width == 2 ? 3.0 : 5.0);
+}
+
+/// A Text note's font size in points.
+double noteTextSize(int width)
+{
+    return width <= 1 ? 10.0 : (width == 2 ? 14.0 : 20.0);
+}
+
+QRectF around(const QVector<QPointF> &points)
+{
+    if (points.isEmpty())
+        return QRectF();
+    qreal left = points.first().x(), right = left, top = points.first().y(), bottom = top;
+    for (const QPointF &point : points) {
+        left = qMin(left, point.x());
+        right = qMax(right, point.x());
+        top = qMin(top, point.y());
+        bottom = qMax(bottom, point.y());
+    }
+    return QRectF(QPointF(left, top), QPointF(right, bottom));
+}
+
+/// The Poppler annotation for @p note on a page of @p size points (as displayed).
+std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Note &note, const QSizeF &size)
+{
+    using Kind = PaneroPdfDocument::Note::Kind;
+    std::unique_ptr<Poppler::Annotation> annotation;
+    QRectF boundary;
+    const double line = noteLineWidth(note.width);
+    // a margin for the line, normalized each way
+    const QSizeF pad(size.width() > 0 ? line / size.width() : 0, size.height() > 0 ? line / size.height() : 0);
+    switch (note.kind) {
+    case Kind::Highlight: {
+        auto *highlight = new Poppler::HighlightAnnotation();
+        highlight->setHighlightType(Poppler::HighlightAnnotation::Highlight);
+        QList<Poppler::HighlightAnnotation::Quad> quads;
+        for (const QRectF &box : note.boxes) {
+            Poppler::HighlightAnnotation::Quad quad;
+            quad.points[0] = box.topLeft();
+            quad.points[1] = box.topRight();
+            quad.points[2] = box.bottomRight();
+            quad.points[3] = box.bottomLeft();
+            quad.capStart = false;
+            quad.capEnd = false;
+            quad.feather = 0.1;
+            quads << quad;
+            boundary = boundary.isNull() ? box : boundary.united(box);
+        }
+        highlight->setHighlightQuads(quads);
+        annotation.reset(highlight);
+        break;
+    }
+    case Kind::Note: {
+        auto *text = new Poppler::TextAnnotation(Poppler::TextAnnotation::Linked);
+        text->setTextIcon(QStringLiteral("Note"));
+        const QPointF at = note.points.value(0);
+        boundary = QRectF(at, QSizeF(size.width() > 0 ? 20 / size.width() : 0.03, size.height() > 0 ? 20 / size.height() : 0.03));
+        annotation.reset(text);
+        break;
+    }
+    case Kind::Arrow: {
+        auto *arrow = new Poppler::LineAnnotation(Poppler::LineAnnotation::StraightLine);
+        // Poppler-Qt5 takes a QLinkedList, deprecated in Qt 5.15 (Poppler-Qt6 takes a QVector)
+        QT_WARNING_PUSH
+        QT_WARNING_DISABLE_DEPRECATED
+        QLinkedList<QPointF> points;
+        points << note.points.value(0) << note.points.value(1);
+        arrow->setLinePoints(points);
+        QT_WARNING_POP
+        arrow->setLineEndStyle(Poppler::LineAnnotation::OpenArrow);
+        // room for the arrow's head
+        boundary = around(note.points).adjusted(-pad.width() * 4, -pad.height() * 4, pad.width() * 4, pad.height() * 4);
+        annotation.reset(arrow);
+        break;
+    }
+    case Kind::Rectangle:
+    case Kind::Ellipse: {
+        auto *shape = new Poppler::GeomAnnotation();
+        shape->setGeomType(note.kind == Kind::Rectangle ? Poppler::GeomAnnotation::InscribedSquare : Poppler::GeomAnnotation::InscribedCircle);
+        boundary = around(note.points);
+        annotation.reset(shape);
+        break;
+    }
+    case Kind::Text: {
+        auto *text = new Poppler::TextAnnotation(Poppler::TextAnnotation::InPlace);
+        QFont font(QStringLiteral("Helvetica"));
+        font.setPointSizeF(noteTextSize(note.width));
+        text->setTextFont(font);
+        text->setTextColor(note.colour);
+        // the box the text needs, in points, then normalized
+        const QFontMetricsF metrics(font);
+        qreal width = 0;
+        const QStringList lines = note.text.split(QLatin1Char('\n'));
+        for (const QString &textLine : lines)
+            width = qMax(width, metrics.horizontalAdvance(textLine));
+        const QSizeF box(width + 8, metrics.lineSpacing() * lines.size() + 6);
+        const QPointF at = note.points.value(0);
+        boundary = QRectF(at, QSizeF(size.width() > 0 ? box.width() / size.width() : 0.2, size.height() > 0 ? box.height() / size.height() : 0.05));
+        annotation.reset(text);
+        break;
+    }
+    }
+    annotation->setBoundary(boundary.intersected(QRectF(0, 0, 1, 1)));
+    if (!note.text.isEmpty())
+        annotation->setContents(note.text);
+    Poppler::Annotation::Style style = annotation->style();
+    // a Text note's colour is its letters' (setTextColor); this one would fill its box
+    style.setColor(note.kind == Kind::Text ? QColor(Qt::transparent) : note.colour);
+    style.setOpacity(1.0);
+    // a Text note has no frame; the others draw with the chosen width
+    style.setWidth(note.kind == Kind::Text || note.kind == Kind::Highlight || note.kind == Kind::Note ? 0.0 : line);
+    annotation->setStyle(style);
+    annotation->setCreationDate(QDateTime::currentDateTime());
+    annotation->setModificationDate(QDateTime::currentDateTime());
+    return annotation;
 }
 
 Poppler::Page::Rotation popplerRotation(int quarterTurns)
@@ -192,4 +319,124 @@ QList<QRectF> PaneroPdfDocument::search(int page, const QString &text, bool matc
     for (const QRectF &hit : hits)
         result << normalized(hit, size);
     return result;
+}
+
+QList<PaneroPdfDocument::FormField> PaneroPdfDocument::formFields(int page) const
+{
+    QList<FormField> result;
+    QMutexLocker locker(&m_lock);
+    const std::unique_ptr<Poppler::Page> p(page >= 0 && page < m_sizes.size() ? m_document->page(page) : nullptr);
+    if (!p)
+        return result;
+    const QList<Poppler::FormField *> fields = p->formFields();
+    for (Poppler::FormField *field : fields) {
+        if (!field->isVisible())
+            continue;
+        FormField entry;
+        entry.id = field->id();
+        entry.page = page;
+        entry.area = field->rect().normalized();
+        entry.name = field->fullyQualifiedName();
+        entry.label = field->uiName();
+        entry.readOnly = field->isReadOnly();
+        switch (field->type()) {
+        case Poppler::FormField::FormText: {
+            const auto *text = static_cast<Poppler::FormFieldText *>(field);
+            if (text->textType() == Poppler::FormFieldText::FileSelect)
+                continue;
+            entry.kind = FormField::Kind::Text;
+            entry.text = text->text();
+            entry.multiline = text->textType() == Poppler::FormFieldText::Multiline;
+            entry.password = text->isPassword();
+            entry.maxLength = text->maximumLength();
+            entry.fontSize = text->getFontSize();
+            break;
+        }
+        case Poppler::FormField::FormButton: {
+            const auto *button = static_cast<Poppler::FormFieldButton *>(field);
+            if (button->buttonType() == Poppler::FormFieldButton::Push)
+                continue;
+            entry.kind = button->buttonType() == Poppler::FormFieldButton::Radio ? FormField::Kind::Radio : FormField::Kind::CheckBox;
+            entry.checked = button->state();
+            if (entry.kind == FormField::Kind::Radio)
+                entry.group = button->siblings();
+            break;
+        }
+        case Poppler::FormField::FormChoice: {
+            const auto *choice = static_cast<Poppler::FormFieldChoice *>(field);
+            entry.kind = choice->choiceType() == Poppler::FormFieldChoice::ComboBox ? FormField::Kind::ComboBox : FormField::Kind::ListBox;
+            entry.choices = choice->choices();
+            entry.chosen = choice->currentChoices();
+            entry.editable = choice->isEditable();
+            entry.multiSelect = choice->multiSelect();
+            if (entry.editable)
+                entry.text = choice->editChoice();
+            break;
+        }
+        case Poppler::FormField::FormSignature:
+            continue; // a digital signature: not Panero's (TOOLS-SPEC §2.2)
+        }
+        result << entry;
+    }
+    qDeleteAll(fields);
+    return result;
+}
+
+QString PaneroPdfDocument::writeChanges(const QString &source, const Changes &changes, const QString &target)
+{
+    std::unique_ptr<Poppler::Document> document(Poppler::Document::load(source));
+    if (!document || document->isLocked())
+        return i18n("The PDF cannot be read again.");
+    QHash<int, QList<Note>> notes;
+    for (const Note &note : changes.notes)
+        notes[note.page] << note;
+    int applied = 0;
+    for (int i = 0; i < document->numPages(); ++i) {
+        const bool hasNotes = notes.contains(i);
+        if (changes.fields.isEmpty() && !hasNotes)
+            continue;
+        const std::unique_ptr<Poppler::Page> page(document->page(i));
+        if (!page)
+            return i18n("Page %1 cannot be read.", i + 1);
+        if (!changes.fields.isEmpty()) {
+            const QList<Poppler::FormField *> fields = page->formFields();
+            for (Poppler::FormField *field : fields) {
+                const auto value = changes.fields.constFind(field->id());
+                if (value == changes.fields.constEnd() || field->isReadOnly())
+                    continue;
+                ++applied;
+                switch (field->type()) {
+                case Poppler::FormField::FormText:
+                    static_cast<Poppler::FormFieldText *>(field)->setText(value->text);
+                    break;
+                case Poppler::FormField::FormButton:
+                    static_cast<Poppler::FormFieldButton *>(field)->setState(value->checked);
+                    break;
+                case Poppler::FormField::FormChoice: {
+                    auto *choice = static_cast<Poppler::FormFieldChoice *>(field);
+                    if (choice->isEditable() && value->chosen.isEmpty())
+                        choice->setEditChoice(value->text);
+                    else
+                        choice->setCurrentChoices(value->chosen);
+                    break;
+                }
+                case Poppler::FormField::FormSignature:
+                    break;
+                }
+            }
+            qDeleteAll(fields);
+        }
+        for (const Note &note : notes.value(i)) {
+            const std::unique_ptr<Poppler::Annotation> annotation = makeAnnotation(note, page->pageSizeF());
+            page->addAnnotation(annotation.get());
+        }
+    }
+    if (applied < changes.fields.size())
+        return i18np("A form field was not found in the file.", "%1 form fields were not found in the file.", changes.fields.size() - applied);
+    const std::unique_ptr<Poppler::PDFConverter> converter(document->pdfConverter());
+    converter->setOutputFileName(target);
+    converter->setPDFOptions(converter->pdfOptions() | Poppler::PDFConverter::WithChanges);
+    if (!converter->convert())
+        return i18n("Poppler could not write the PDF (error %1).", int(converter->lastError()));
+    return QString();
 }

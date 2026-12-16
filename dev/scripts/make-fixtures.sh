@@ -9,7 +9,7 @@
 #
 #   dev/scripts/make-fixtures.sh [OUTDIR]     (default build/fixtures)
 #
-# Writes: pdf/one-page.pdf, pdf/twelve-pages.pdf, pdf/mixed-sizes.pdf, pdf/long-300.pdf,
+# Writes: pdf/one-page.pdf, pdf/twelve-pages.pdf, pdf/mixed-sizes.pdf, pdf/long-300.pdf, pdf/form.pdf,
 # video/clip-h264.mp4, video/clip-vp8.webm, video/clip-h264.mkv,
 # audio/tone.wav, audio/tone.ogg, audio/tone.mp3, audio/tone.opus, audio/tone.flac.
 # A format whose encoder is missing is skipped with a note.
@@ -30,6 +30,7 @@ if [ -x "$PDF" ]; then
   "$PDF" "$OUT/pdf/twelve-pages.pdf" --pages 12 --title "Twelve pages" && ok pdf/twelve-pages.pdf
   "$PDF" "$OUT/pdf/mixed-sizes.pdf" --pages 8 --mixed --title "Mixed sizes" && ok pdf/mixed-sizes.pdf
   "$PDF" "$OUT/pdf/long-300.pdf" --pages 300 --title "Three hundred pages" && ok pdf/long-300.pdf
+  "$PDF" "$OUT/pdf/form.pdf" --form && ok pdf/form.pdf
 else
   skip "PDFs" "build the tests first: $PDF"
 fi
