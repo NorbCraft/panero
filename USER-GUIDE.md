@@ -376,6 +376,18 @@ applications menu. **Open…** (**Ctrl+O**) shows Panero's file chooser.
   video; **Ctrl+Z** in Panero moves it to the Trash. **Open In** plays
   the file in another program. **Info** (**I**) shows the length, the
   picture, the sound and the subtitles. **Ctrl+W** closes the window.
+- **Trim** keeps a part of a video as a new file. It is in the Player's
+  header, and **Trim…** is in a video's right-click menu and in Quick
+  View. The frames of the video lie below it: drag the two handles to
+  the part to keep, or click where to look and press **I** (the start
+  here) or **O** (the end here); **Home** and **End** go to the handles.
+  **Play Selection** (**Space**) plays the part. A copy that is not
+  re-encoded can only start at a key frame, so the start moves to the
+  nearest one when you let it go, and the bar says so. **Save Clip…**
+  (**Ctrl+S**) writes the copy next to the video ("film 0.12.4-0.47.0.mp4")
+  in the same format and quality, with the date it was filmed; the video
+  itself stays as it is. **Esc** stops a save under way or leaves Trim;
+  **Ctrl+Z** in Panero moves the new clip to the Trash.
 
 ## Printing photos
 

@@ -1,7 +1,8 @@
 # Work built in advance (2026-12-11 to 2026-12-13, continued from 2026-12-16)
 
-Updated: 2026-12-16. Copies of this file are on several branches; when
-they differ, the one with the latest "Updated" date is current.
+Updated: 2026-12-16, after Trim. Copies of this file are on
+several branches; when they differ, the one with the latest "Updated"
+date is current (on the same day: the one that names the most work).
 
 The owner asked on 2026-12-11: "continue to implement in advance from the
 following phases one after another … stop just if you have a blocker", so
@@ -27,7 +28,8 @@ library QEMU uses), `libavformat-dev`, `libkf5filemetadata-dev` and
 Stacked: each branch was made from the one above and contains all of it
 (checked on 2026-12-13 with `git merge-base --is-ancestor`), except
 `feature/p27-player`, which was made from `feature/p26-pdf` on
-2026-12-16 and sits beside `feature/p28-photos`.
+2026-12-16 and sits beside `feature/p28-photos`, and `feature/p29-trim`,
+made from `feature/p27-player`.
 
 | Branch | Tip | Contents | Owner's test build |
 |---|---|---|---|
@@ -35,7 +37,8 @@ Stacked: each branch was made from the one above and contains all of it
 | `feature/p25b-toolkit` | `56ee185f6` | Phase 25B: the tool kit (`app/ToolKit/`), Photos on it ("Panero Photos"), the K-1–K-7 polish as a design build, the file type's actions (FM-1) | `0.6.0~dev.N`; owner page `build/owner-pages/p25b-design.html` (K-1–K-7, D1, T1) not yet seen |
 | `feature/p26-pdf` | `17d46cc19` | Phase 26: Panero PDF (reading, search, copy text, printing, Pages mode with qpdf, Combine, Extract, Split, Create PDF from photos, photos as pages), the kit's file chooser and Save popup, Panero Photos and PDF as default programs (F2), Quick View's PDF pages on Panero PDF's engine | `0.7.0~dev.N` |
 | `feature/p27-player` | `35ed50c39` + records | Phase 27 complete, **made from `feature/p26-pdf`** (not from the photo branch): Panero Player on libmpv (`app/Player/`), music with covers and gapless, Quick View on the Player's engine (Qt Multimedia gone), F3 and "Open in Player", the Player's default-program switch, videos in Photos (PH-1) | `0.8.0~dev.N` |
-| `feature/p28-photos` | `61bbdfcaa` + records | Phase 28 complete: date taken in Multi-Rename (PH-4), slideshow (PH-6), star ratings (PH-7), Paste Edit to Marked Photos (PH-9), Convert & Resize (PH-3), Import from a phone, camera or card (PH-2). Phase 29 ahead: Similar Photos (PH-8), Markup in Edit (PH-5) | `0.9.0~dev.N` (Phase 28), `0.10.0~dev.N` (Phase 29) |
+| `feature/p29-trim` | `36c785e35` + records | Phase 29's Trim (MED-3), **made from `feature/p27-player`**: Trim as the Player's mode (timeline with frames and handles, snapping to key frames, Play Selection, Save Clip…), the cut in the helper program `panero-trim` (libavformat stream copy), "Trim…" in a video's file menu (the menu's new Video and Audio sections) and Quick View's footer | `0.10.0~dev.N` (Phase 29, with the photo branch's part) |
+| `feature/p28-photos` | `dbfdab1a0` | Phase 28 complete: date taken in Multi-Rename (PH-4), slideshow (PH-6), star ratings (PH-7), Paste Edit to Marked Photos (PH-9), Convert & Resize (PH-3), Import from a phone, camera or card (PH-2). Phase 29 ahead: Similar Photos (PH-8), Markup in Edit (PH-5), PDF Fill & Sign and notes (DOC-5/6/7) | `0.9.0~dev.N` (Phase 28), `0.10.0~dev.N` (Phase 29) |
 
 Planned branches from 2026-12-16 (each from the branch it needs, none
 merged):
@@ -43,17 +46,26 @@ merged):
 | Branch | From | For |
 |---|---|---|
 | `feature/p27-player` | `feature/p26-pdf` | Phase 27: Panero Player, videos in Photos, Quick View on libmpv — **done 2026-12-16** |
-| `feature/p29-trim` | `feature/p27-player` | Phase 29's Trim (MED-3), which needs the Player |
-| `feature/p28-photos` (continued) | — | Phase 29's PDF Fill & Sign and notes (DOC-5/6/7) |
+| `feature/p29-trim` | `feature/p27-player` | Phase 29's Trim (MED-3), which needs the Player — **done 2026-12-16** |
+| `feature/p28-photos` (continued) | — | Phase 29's PDF Fill & Sign and notes (DOC-5/6/7) — **done 2026-12-16** |
 | `feature/p30-files` | `feature/p28-photos` | Phase 30, the file manager (FM-8 last) |
 
 An integrating agent takes Phase 27 into the stack after Phase 26 is
-accepted, and the photo branch after it; Trim then needs both.
+accepted, and the photo branch after it; Trim then needs both: merge
+`feature/p29-trim` after `feature/p27-player` and `feature/p28-photos`
+are in (it contains `feature/p27-player`, so only its own commit and
+records are new).
 
 Commits on `feature/p28-photos` after `feature/p26-pdf`, oldest first:
 `790219dde` PH-4, `13d58e13e` PH-6, `88f800ce6` and `ff6d3b927` PH-7,
 `36f798c91` PH-9, `b10e3f513` PH-3, `94f7f83b2` PH-2, `a8ac477a3` PH-8,
-`61bbdfcaa` PH-5, then the records of this stop.
+`61bbdfcaa` PH-5, the records of the stop, then on 2026-12-16
+`6b4c35e07` Fill & Sign's data layer, `b2786b7c6` the tool tiles and
+swatches moved to the kit, `c1ff0ca84` the Fill & Sign mode, and its
+records.
+
+Commits on `feature/p29-trim` after `feature/p27-player`: `36c785e35`
+Trim, and its records.
 
 ## How to continue
 
@@ -76,10 +88,12 @@ Commits on `feature/p28-photos` after `feature/p26-pdf`, oldest first:
   only as the plan says (after the owner's test; releases stay local,
   D-038).
 - **Continuing in advance:** the order agreed on 2026-12-16: Phase 27 on
-  `feature/p27-player` (done 2026-12-16); PDF Fill & Sign and notes on `feature/p28-photos`;
-  Trim on `feature/p29-trim`; Phase 30 on `feature/p30-files`; at the end
-  the owner pages for the test builds. Stop at a blocker (a sudo install,
-  an owner decision, the owner's devices). Never merge.
+  `feature/p27-player` (done 2026-12-16); PDF Fill & Sign and notes on
+  `feature/p28-photos` (done 2026-12-16); Trim on `feature/p29-trim`
+  (done 2026-12-16); next Phase 30 on `feature/p30-files` (from
+  `feature/p28-photos`, FM-8 last); at the end the owner pages for the
+  test builds. Stop at a blocker (a sudo install, an owner decision, the
+  owner's devices). Never merge.
 
 ## Waiting for the owner
 
@@ -94,8 +108,33 @@ Commits on `feature/p28-photos` after `feature/p26-pdf`, oldest first:
   the licence note on Ubuntu's GPL-3+ libmpv2 (`dev/PROVENANCE.md`).
 - Phase 28: Import with a real phone (the Plasma `mtp:/` path through KIO
   is untested; the window test uses a card folder).
+- Phase 29, Fill & Sign: real forms (a tax or school form); the saved
+  files in other readers (Okular, a browser, Adobe Reader: values,
+  notes, the signature); signing with a real touchpad or pen; whether
+  "Fill & Sign" should be an accent button with its name like Pages (it
+  is an icon in the header's Change group now).
+- Phase 29, Trim: phone videos (an iPhone's HEVC, an Android phone's
+  MP4), the clips in other players and on a phone, a long film (a few
+  GB) for the speed, whether the note "starts at the nearest key frame"
+  is clear; **Cancel's place in modes**: beside Save in Pages and Trim
+  (as the mockups), on the left in Fill & Sign (as TOOLS-SPEC §1.1);
+  one of them should change (recommendation: beside Save everywhere,
+  as the approved mockups, and TOOLS-SPEC §1.1 follows).
 
 ## Open items inside the built phases
+
+- Trim: data streams (GPS and sensor tracks, time codes), chapters and
+  cover pictures are not copied; the last frame or two can be wrong
+  where B-frames needed the part cut off (as ffmpeg's own stream copy);
+  a new clip joins the Player's list only through "Play It"; the helper
+  is built where the Player is (Linux; not in the Windows package).
+- Integrating Trim with the photo branch: both change
+  `app/Panel/panelcontextmenu.cpp` (Trim: the Video and Audio
+  sections), `app/Panel/panelfunc.cpp`, `app/ToolKit/panerotypeactions.cpp`,
+  `app/QuickView/paneroquickview.cpp`, `dev/scripts/make-fixtures.sh`
+  and `dev/scripts/gui-type-actions-test.sh` (the photo branch has 14
+  checks, Trim adds 3 about the video: keep all; the test's folder then
+  has the photos, the text file and `c-clip.mp4`).
 
 - Phase 27: no screensaver inhibit while a video plays (libmpv's own
   needs its window; a later item); Copy Image of a video frame in
@@ -109,27 +148,50 @@ Commits on `feature/p28-photos` after `feature/p26-pdf`, oldest first:
 
 - PH-2 Import: "Import…" in Photos' "⋯" menu (needs a device list) and
   matching renamed copies by content hash are not done.
-- PH-5 Markup: the PDF notes (DOC-7) are meant to use the same items
-  (`ToolKitMarkup`); the drawing layer `PaneroMarkupLayer` is in
-  `app/ImageViewer/` and would move to the kit with a frame provider
-  instead of the canvas (one layer per PDF page).
+- PDF notes (DOC-7) share Markup's tool tiles, colours and sizes (now
+  in the kit), not `PaneroMarkupItem`: a PDF note is saved as a
+  standard annotation with document sizes in points (lines 1.5/3/5 pt,
+  text 10/14/20 pt), not painted into pixels, so the PDF tool draws its
+  own preview with the same sizes Poppler writes.
+- Fill & Sign: existing annotations in a file are shown (Poppler draws
+  them) but not edited; field scripts (formatting, calculations) do not
+  run; signature fields (digital signatures) are skipped; a list box's
+  chosen row gets Poppler's own appearance (a black bar; readers that
+  honour NeedAppearances draw their own).
 
-## Notes for DOC-5/6/7 (research only, not decisions)
+## How Fill & Sign was built (DOC-5/6/7)
 
-- Poppler-Qt5 24.02 (headers in `build/sdk/usr/include/poppler/qt5`):
-  `Page::formFields()` gives `FormFieldText` (`setText`),
-  `FormFieldButton` (`setState`; CheckBox, Radio), `FormFieldChoice`
-  (`setCurrentChoices`, `setEditChoice`); `rect()` is normalized to the
-  displayed page. Saving: `Document::pdfConverter()` with
-  `PDFConverter::WithChanges`. Annotations: `Page::addAnnotation`
-  (Highlight with quads, Text notes, Line with arrow ends, Geom, Ink).
-  Only `app/PdfTool/paneropdfdocument.cpp` includes Poppler: new calls
-  belong there.
-- The signature is to become part of the page (TOOLS-SPEC). qpdf's
-  `--flatten-annotations` would flatten the form fields too; an idea is a
-  one-page overlay PDF per signed page (QPdfWriter) placed with
-  `qpdf --overlay … --to=N --` (check rotated pages).
+- Poppler-Qt5 24.02's `poppler-form.h` needs C++17 (`std::optional`), so
+  `app/PdfTool/paneropdfdocument.cpp`, still the only file with Poppler,
+  is compiled as gnu++17 (agent decision, LOG); the rest stays C++11.
+  `QLinkedList` (Poppler-Qt5's line points) is allowed there with a
+  local warning switch; Poppler-Qt6 takes a QVector.
+- Signatures become part of the page with `qpdf --overlay`: an overlay
+  PDF with one page per signed page at its displayed size (QPdfWriter),
+  `--to=` the signed pages; checked on a page with /Rotate 90 (unit test
+  `paneropdffilltest::signsOnTurnedPages`). `--flatten-annotations` was
+  not used: it would flatten the form fields too.
+- The view (`PaneroPdfView`) has a layer for modes: it paints on a
+  see-through widget above the field editors and gets the mouse first;
+  the field editors take the mouse only in the Fill tool.
 - qpdf: the system's 11.9 since 2026-12-16.
+
+## How Trim was built (MED-3)
+
+- The cut is `PaneroTrimCut` (`app/Player/panerotrimcut.*`, static
+  library `TrimCut`), run by the helper `panero-trim`
+  (`panerotrimhelper.cpp`): `key-frames FILE MS`, `cut FILE START END
+  TARGET`, `inspect FILE`; answers are lines (`key-frames B A D`,
+  `progress N`, `done START DURATION STREAMS`, `error CODE DETAIL`).
+- Panero snaps the start when its handle is let go (`snappedStart`: the
+  nearer key frame; the one before when the one after leaves under
+  100 ms), writes to a hidden `.panero-clip-XXXXXX.<ext>` next to the
+  target, checks it with `inspect` (length within 5 % or 0.6 s, a
+  stream), then moves it in place (a file of the same name to the Trash
+  first) and records Undo.
+- FFmpeg 6.1 here; the turn of a video is kept through the codec
+  parameters (6.1) or the stream's side data (older, `#if`).
+- `PANERO_TRIM_TEST_DELAY` slows the helper for the window test only.
 
 ## Tests used for the advance work
 
@@ -143,8 +205,17 @@ run): `gui-markup-test.sh` 4, `gui-similar-test.sh` 5,
 `gui-imageviewer-panel-test.sh` 19, `gui-print-test.sh` 103,
 `gui-type-actions-test.sh` 14, `gui-panel-test.sh` 75, `gui-pdf-test.sh`
 111; `ctest` 38/38 on `feature/p28-photos`. All passed at the stop.
+After Fill & Sign (2026-12-16) on `feature/p28-photos`:
+`gui-pdf-fill-test.sh` 36, `gui-pdf-test.sh` 111, `gui-markup-test.sh` 4,
+`gui-imageviewer-editor-test.sh` 11; `ctest` 39/39 (new:
+`paneropdffilltest` 8; the form fixture is `panero-fixture-pdf --form`).
 On `feature/p27-player`: `gui-player-test.sh` 40, `gui-quickview-test.sh`
 64, `gui-photos-video-test.sh` 18, `gui-settings-test.sh` 31,
 `gui-tools-test.sh` 20, `gui-type-actions-test.sh` 8,
 `gui-imageviewer-view-test.sh` 10, `gui-imageviewer-panel-test.sh` 19;
 `ctest` 34/34. Media fixtures: `dev/scripts/make-fixtures.sh` (ffmpeg).
+On `feature/p29-trim`: `gui-player-trim-test.sh` 38,
+`gui-type-actions-test.sh` 11, `gui-player-test.sh` 40,
+`gui-quickview-test.sh` 64, `gui-photos-video-test.sh` 18,
+`gui-tools-test.sh` 20, `gui-settings-test.sh` 31; `ctest` 35/35 (new:
+`panerotrimcuttest` 10).
