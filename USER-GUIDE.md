@@ -108,6 +108,14 @@ are in Settings › Advanced › Panel › Selection Mode.
   files, and **Verify Checksum** on a checksum file says which files
   differ; **Calculate Folder Sizes** counts in a pop-up that can go on in
   the background; **Mark by Pattern** (Ctrl++) says how many items match.
+- **Send by E-mail…** (a file's right-click menu, and Quick View for
+  photos, PDFs and videos) gives the marked files to your mail program
+  (Thunderbird, Evolution, KMail …) as attachments. Photos over 10 MB
+  together can go as smaller copies (1600 pixels, without the place they
+  were taken); your photos stay as they are. With a web mail Panero shows
+  the files marked, to attach them yourself.
+- An archive's right-click menu has **Extract Here** and **Extract To…**
+  (also in Quick View's footer).
 - **Properties** (Alt+Enter) of one item: rename it, see its kind, size,
   place and dates, change the program that opens files of its kind, what
   others may do with it, and **Run as a program**. **All Properties…**
@@ -237,6 +245,10 @@ Photos, iCloud) are not on the phone and cannot be imported from it.
   right-click the drive › **Use Own Google Client ID (Faster)…**.
 - Google Docs, Sheets and Slides open in your browser; right-click › **Save a
   Copy as Office File in Other Panel** saves a .docx, .xlsx or .pptx.
+- **Copy Share Link** (right-click a file or folder on OneDrive, Google
+  Drive or Dropbox) asks the service for a link and copies it: anyone with
+  the link can view. OneDrive and Dropbox can make links that expire after
+  1, 7 or 30 days.
 
 **Offline files**
 

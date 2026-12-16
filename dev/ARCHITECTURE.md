@@ -36,7 +36,7 @@ Krusader configuration; Krusader's files are never changed.
 
 | Directory | Contents |
 |---|---|
-| `app/` (top level) | `main.cpp`, the main window `Krusader`, `KrusaderView`, actions (`krslots`, `kractions`), globals (`krglobal.h`: `krConfig`, `krJobMan`, `ACTIVE_PANEL`, …) |
+| `app/` (top level) | `main.cpp`, the main window `Krusader`, `KrusaderView`, actions (`krslots`, `kractions`), globals (`krglobal.h`: `krConfig`, `krJobMan`, `ACTIVE_PANEL`, …); Panero's file actions that need several modules: `panerosendmail` (Send by E-mail, FM-10), `panerosharelink` (Copy Share Link, FM-9) |
 | `app/Panel/` | `ListPanel` (one side), `ListPanelFunc` (operations on a panel), `PanelManager` (tabs), path bar, panel popups |
 | `app/Panel/PanelView/` | `KrView` and its detailed, brief and thumbnail views, item model, sorting, mouse handling and selection modes |
 | `app/FileSystem/` | `FileSystem` (default and virtual), `FileItem`, `DirListerInterface`, Trash handler, size calculator |
