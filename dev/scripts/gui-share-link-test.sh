@@ -136,8 +136,17 @@ k End
 open_menu; entries=$(menu_entries); k Escape
 check "a local file's menu has no Copy Share Link" bash -c "! grep -q 'Share Link' <<<'$entries'"
 
+drive_xy() { # the first cloud drive's row in the sidebar (traced), as x,y
+  local xy=
+  for _ in $(seq 1 40); do
+    xy=$(grep 'ui: cloud rows' "$1" 2>/dev/null | tail -1 | grep -o 'rclone:TestDrive=[0-9]*,[0-9]*' | cut -d= -f2)
+    [ -n "$xy" ] && break; sleep 0.25
+  done
+  echo "${xy:-0,0}"
+}
 # open the drive: the first entry of the sidebar's Cloud section
-xdotool mousemove $((X+66)) $((Y+249)) click 1
+DRIVE=$(drive_xy "$RUNLOG")
+xdotool mousemove "${DRIVE%,*}" "${DRIVE#*,}" click 1
 for _ in $(seq 1 40); do mountpoint -q "$MNT" && break; sleep 0.5; done
 sleep 2
 check "the stand-in drive is mounted" mountpoint -q "$MNT"

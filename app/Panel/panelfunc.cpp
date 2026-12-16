@@ -86,6 +86,7 @@
 #include "../abstractpanelmanager.h"
 #include "../ImageViewer/paneroimageviewer.h"
 #include "../panerophotorotation.h"
+#include "../panerorecent.h"
 #include "../panerosendmail.h"
 #include "../ToolKit/panerotypeactions.h"
 #include "../Tools/panerotools.h"
@@ -1206,6 +1207,11 @@ QUrl ListPanelFunc::browsableArchivePath(const QString &filename)
 // this is done when you double click on a file
 void ListPanelFunc::execute(const QString& name)
 {
+    // Panero (FM-4): a file opened from the panel is one of the sidebar's Recent
+    if (FileItem *item = files()->getFileItem(name)) {
+        if (!item->isDir() && item->getUrl().isLocalFile())
+            PaneroRecent::self()->noteFile(item->getUrl());
+    }
     if (!openImageViewer(name))
         openFileNameInternal(name, true);
 }

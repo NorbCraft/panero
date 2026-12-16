@@ -270,6 +270,11 @@ bool showCloud()
     return look().readEntry("Show Cloud", PANERO_CLOUD_DEFAULT);
 }
 
+bool showRecent()
+{
+    return look().readEntry("Show Recent", true);
+}
+
 bool detailsPreviews()
 {
     return KConfigGroup(krConfig, DETAILED_VIEW_GROUP).readEntry("ShowPreviews", false);
@@ -351,6 +356,11 @@ void setShowDriveButtons(bool on)
 void setShowCloud(bool on)
 {
     look().writeEntry("Show Cloud", on);
+}
+
+void setShowRecent(bool on)
+{
+    look().writeEntry("Show Recent", on);
 }
 
 void setMouseSelection(const QString &mode)

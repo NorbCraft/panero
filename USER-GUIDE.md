@@ -148,7 +148,15 @@ the active panel; drag the handles between its parts to give one more room.
 - **Pinned**: **+** pins the active panel's folder, or drag folders onto the
   list. Right-click to move or unpin. **Ctrl+B** pins the current folder,
   **Ctrl+D** shows the pins as a menu. If a pin's drive is not connected,
-  Panero offers to mount it, retry or unpin.
+  Panero offers to mount it, retry or unpin. A new profile starts with Home,
+  Desktop, Documents, Downloads, Pictures, Music and Videos.
+- **Recent**: the eight folders and files used last, in Panero and in other
+  programs. A click opens a folder, or shows a file in its folder (Enter
+  then opens it). Right-click › **Remove from Recent**; the section's
+  options button: **Clear Recent** (nothing is deleted, and other programs'
+  lists stay as they are) and **Hide Recent**. Right-click any section's
+  title to show or hide Recent and Cloud (also in Settings › Drives &
+  Sidebar).
 - **Cloud**: your cloud drives and servers. **+** adds a cloud drive (Google
   Drive, OneDrive, Dropbox, pCloud, Box, Nextcloud/WebDAV, import from rclone)
   or **Connect to Server…** (WebDAV, SFTP, Windows shares/SMB, FTP; the system
@@ -569,8 +577,8 @@ hidden files, drive buttons and the Cloud section. A change of look shows
 - **Panels**: density, row height, icon size, stripes, hidden files,
   thumbnails in Details, the check badge on marked files.
 - **Mouse & Keys**: how the mouse selects, the hold feedback, shortcuts.
-- **Drives & Cloud**: drive buttons, the drive list button, the Cloud
-  section.
+- **Drives & Sidebar**: drive buttons, the drive list button, the
+  sidebar's Recent and Cloud sections.
 - **Desktop Integration**: Panero as the default file manager, and
   Panero Photos and Panero PDF as the default programs (below).
 - **Advanced**: Krusader's original pages.

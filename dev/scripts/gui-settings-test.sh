@@ -74,13 +74,13 @@ check "the commander card stores the mouse selection (Panero mode 5)" test "$(rc
 stop
 
 # ---- 2. returning user: no assistant; bookmarks imported into Pinned -------------------
-mkdir -p "$DEVHOME/data/panero" "$DEVHOME/Work/Reports" "$DEVHOME/Music"
+mkdir -p "$DEVHOME/data/panero" "$DEVHOME/Work/Reports" "$DEVHOME/Tunes"
 cat > "$DEVHOME/data/panero/krbookmarks.xml" <<XML
 <!DOCTYPE xbel>
 <xbel>
  <bookmark href="$DEVHOME/Work" icon="folder"><title>Work</title></bookmark>
  <folder icon="folder"><title>More</title>
-  <bookmark href="file://$DEVHOME/Music" icon="folder"><title>My Music</title></bookmark>
+  <bookmark href="file://$DEVHOME/Tunes" icon="folder"><title>My Tunes</title></bookmark>
   <bookmark href="$DEVHOME" icon="folder"><title>Home again</title></bookmark>
  </folder>
 </xbel>
@@ -95,7 +95,7 @@ check "a returning user gets no assistant" test -z "$(win '^Welcome to Panero$')
 URLS=$(rcvalue 'Panero Pins' Urls)
 echo "      pins: $URLS"
 check "bookmark Work imported into Pinned" grep -q "$DEVHOME/Work" <<< "$URLS"
-check "bookmark in a folder (My Music) imported into Pinned" grep -q "My Music" <<< "$(rcvalue 'Panero Pins' Labels)"
+check "bookmark in a folder (My Tunes) imported into Pinned" grep -q "My Tunes" <<< "$(rcvalue 'Panero Pins' Labels)"
 check "Home is not pinned twice" test "$(tr ',' '\n' <<< "$URLS" | grep -c "^file://$DEVHOME\$")" -le 1
 check "import flag set (Bookmarks Imported=true)" test "$(rcvalue 'Panero Pins' 'Bookmarks Imported')" = true
 check "bookmarks file kept unchanged" cmp -s "$DEVHOME/data/panero/krbookmarks.xml" "$DEVHOME/bookmarks.orig"

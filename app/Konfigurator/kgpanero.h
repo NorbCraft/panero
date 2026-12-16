@@ -140,6 +140,7 @@ private:
     QComboBox *m_driveIconSize;
     QComboBox *m_driveText;
     QCheckBox *m_showCloud;
+    QCheckBox *m_showRecent;
 };
 
 #ifndef Q_OS_WIN

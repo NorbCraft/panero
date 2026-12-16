@@ -95,6 +95,7 @@ set(krusader_SRCS
     panerophotoconvert.cpp
     panerosendmail.cpp
     panerosharelink.cpp
+    panerorecent.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp
     panerotoolbar.cpp
@@ -134,6 +135,7 @@ target_link_libraries(panero
                       KViewer
                       MountMan
                       FileSystem
+                      PaneroRecentList
                       Search
                       Splitter
                       Locate

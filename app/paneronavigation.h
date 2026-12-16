@@ -88,6 +88,17 @@ private slots:
     void treeUrlActivated(const QUrl &url);
 
 private:
+    /// Recent (FM-4): the 8 newest folders and files (PaneroRecent)
+    void loadRecent();
+    void recentContextMenu(const QPoint &pos);
+    void openRecent(QListWidgetItem *item);
+    /// Home and the pins are not repeated in Recent.
+    void updateRecentExcluded();
+    void tracePins() const;
+    /// The sections that can be hidden, from any section's title (right-click).
+    void sectionsMenu(const QPoint &globalPos);
+    QWidget *m_recentSection = nullptr;
+    QListWidget *m_recent = nullptr;
     void updatePinHighlight();
     /// Highlights the cloud drive or server the active panel is in, else none.
     void updateCloudHighlight();

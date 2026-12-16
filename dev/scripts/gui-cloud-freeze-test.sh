@@ -27,7 +27,7 @@ STAGE="$ROOT/build/stage"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_UI_TRACE=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 MNT="$XDG_RUNTIME_DIR/panero-cloud/TestDrive"
 DISP=":$((80 + RANDOM % 9))"
@@ -45,7 +45,16 @@ PAN=$(pgrep -P "$GDB" -x panero)
 echo "panero pid $PAN"
 eval $("$ROOT/dev/scripts/xwin.sh")
 import -window root "$OUT/01-start.png"
-xdotool mousemove $((X+66)) $((Y+249)) click 1
+drive_xy() { # the first cloud drive's row in the sidebar (traced), as x,y
+  local xy=
+  for _ in $(seq 1 40); do
+    xy=$(grep 'ui: cloud rows' "$1" 2>/dev/null | tail -1 | grep -o 'rclone:TestDrive=[0-9]*,[0-9]*' | cut -d= -f2)
+    [ -n "$xy" ] && break; sleep 0.25
+  done
+  echo "${xy:-0,0}"
+}
+DRIVE=$(drive_xy "$OUT/gdb.log")
+xdotool mousemove "${DRIVE%,*}" "${DRIVE#*,}" click 1
 for i in $(seq 1 40); do mountpoint -q "$MNT" && break; sleep 0.5; done
 sleep 4
 RC=$(pgrep -P "$PAN" -f "rclone.*mount.* $MNT( |$)" | head -1)
@@ -94,7 +103,7 @@ step "ctrl+r" key ctrl+r &&
 step "wait 35s" sleep 35 &&
 step "up to root" key BackSpace &&
 step "cursor at root" key Down &&
-step "sidebar click drive" mousemove $((X+66)) $((Y+249)) click 1 &&
+step "sidebar click drive" mousemove "${DRIVE%,*}" "${DRIVE#*,}" click 1 &&
 step "wait 25s" sleep 25
 import -window root "$OUT/03-end.png"
 echo "frozen: ${FROZE:-no}"

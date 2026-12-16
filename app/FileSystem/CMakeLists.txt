@@ -18,6 +18,10 @@ add_library(PaneroSlowPaths STATIC paneroslowpaths.cpp panerospecialfolders.cpp)
 set_target_properties(PaneroSlowPaths PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(PaneroSlowPaths Qt5::Core Qt5::Concurrent)
 
+# Panero: the sidebar's Recent list without the window (FM-4), unit-tested
+add_library(PaneroRecentList STATIC panerorecentlist.cpp)
+target_link_libraries(PaneroRecentList Qt5::Core)
+
 # Panero: Windows cloud folders (OneDrive, Google Drive, Dropbox) and their
 # Cloud Files placeholders (D-020); pure parts are unit-tested on Linux
 add_library(PaneroCloudFiles STATIC panerocloudfiles.cpp)

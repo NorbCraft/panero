@@ -527,7 +527,11 @@ KgPaneroDrives::KgPaneroDrives(bool first, QWidget *parent)
                                            i18n("Show the drive list button next to the path"), drivesBox, true,
                                            i18n("A button left of the path with all drives (Alt+F1 / Alt+F2)")));
 
-    QGroupBox *cloudBox = addGroup(i18n("Cloud"), &form);
+    QGroupBox *cloudBox = addGroup(i18n("Sidebar"), &form);
+    m_showRecent = new QCheckBox(i18n("Show the Recent section in the sidebar"), cloudBox);
+    m_showRecent->setToolTip(i18n("The folders and files you used lately, in Panero and in other programs. "
+                                  "Its menu clears it; nothing is deleted."));
+    form->addRow(QString(), m_showRecent);
     m_showCloud = new QCheckBox(i18n("Show the Cloud section in the sidebar"), cloudBox);
 #ifdef Q_OS_WIN
     m_showCloud->setToolTip(i18n("The cloud apps' folders found on this PC (OneDrive, Google Drive, Dropbox...)."));
@@ -550,6 +554,7 @@ void KgPaneroDrives::load()
     m_driveIconSize->setEnabled(m_showDrives->isChecked());
     m_driveText->setEnabled(m_showDrives->isChecked());
     m_showCloud->setChecked(PaneroSettings::showCloud());
+    m_showRecent->setChecked(PaneroSettings::showRecent());
 }
 
 bool KgPaneroDrives::save()
@@ -557,6 +562,7 @@ bool KgPaneroDrives::save()
     PaneroSettings::setShowDriveButtons(m_showDrives->isChecked());
     PaneroDriveBar::saveAppearance(m_driveIconSize->currentData().toInt(), m_driveText->currentData().toString());
     PaneroSettings::setShowCloud(m_showCloud->isChecked());
+    PaneroSettings::setShowRecent(m_showRecent->isChecked());
     return false;
 }
 
@@ -566,6 +572,7 @@ void KgPaneroDrives::defaults()
     m_driveIconSize->setCurrentIndex(m_driveIconSize->findData(22));
     m_driveText->setCurrentIndex(m_driveText->findData(QStringLiteral("beside")));
     m_showCloud->setChecked(PANERO_CLOUD_DEFAULT);
+    m_showRecent->setChecked(true);
 }
 
 // ============================================================== Desktop integration (Linux)
