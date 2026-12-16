@@ -1,4 +1,7 @@
-# Work built in advance (2026-12-11 to 2026-12-13)
+# Work built in advance (2026-12-11 to 2026-12-13, continued from 2026-12-16)
+
+Updated: 2026-12-16. Copies of this file are on several branches; when
+they differ, the one with the latest "Updated" date is current.
 
 The owner asked on 2026-12-11: "continue to implement in advance from the
 following phases one after another … stop just if you have a blocker", so
@@ -8,10 +11,16 @@ agent can continue it or take it phase by phase into the branch being
 tested. The details are in each branch's `dev/PLAN.md` (its phase sections)
 and `dev/LOG.md`.
 
-**Stopped on 2026-12-13 at the owner's request, at a safe point:** every
-branch is committed, built and tested; nothing is half done. The next
-item, PDF Fill & Sign and notes (DOC-5/6/7), is **not started** (no code;
-research notes below).
+**Owner's rule (2026-12-16): nothing is merged.** Work built in advance
+stays on its own branches. When the owner has time, they approve or fix
+Phase 25A; then an agent integrates the next phase's branch, makes its
+test build, and so on, phase by phase, with all the later steps. Double
+work in the integration is accepted.
+
+**Stopped on 2026-12-13 at a safe point**, continued on 2026-12-16 after
+the owner installed `libmpv-dev`, `libjack-jackd2-dev` (keeps the JACK2
+library QEMU uses), `libavformat-dev`, `libkf5filemetadata-dev` and
+`qpdf` (11.9, so `build/sdk-qpdf` is no longer needed on this machine).
 
 ## The branches
 
@@ -25,11 +34,18 @@ Stacked: each branch was made from the one above and contains all of it
 | `feature/p26-pdf` | `17d46cc19` | Phase 26: Panero PDF (reading, search, copy text, printing, Pages mode with qpdf, Combine, Extract, Split, Create PDF from photos, photos as pages), the kit's file chooser and Save popup, Panero Photos and PDF as default programs (F2), Quick View's PDF pages on Panero PDF's engine | `0.7.0~dev.N` |
 | `feature/p28-photos` | `61bbdfcaa` + records | Phase 28 complete: date taken in Multi-Rename (PH-4), slideshow (PH-6), star ratings (PH-7), Paste Edit to Marked Photos (PH-9), Convert & Resize (PH-3), Import from a phone, camera or card (PH-2). Phase 29 ahead: Similar Photos (PH-8), Markup in Edit (PH-5) | `0.9.0~dev.N` (Phase 28), `0.10.0~dev.N` (Phase 29) |
 
-Phase 27 (Panero Player and videos in Photos) is **skipped for now**: it
-needs `sudo apt install libmpv-dev` (the owner runs it). It is meant to be
-built from `feature/p26-pdf` on its own branch (`feature/p27-player`), then
-merged with `feature/p28-photos`. Phase 29's Trim (MED-3) also needs
-`libavformat-dev`.
+Planned branches from 2026-12-16 (each from the branch it needs, none
+merged):
+
+| Branch | From | For |
+|---|---|---|
+| `feature/p27-player` | `feature/p26-pdf` | Phase 27: Panero Player, videos in Photos, Quick View on libmpv |
+| `feature/p29-trim` | `feature/p27-player` | Phase 29's Trim (MED-3), which needs the Player |
+| `feature/p28-photos` (continued) | — | Phase 29's PDF Fill & Sign and notes (DOC-5/6/7) |
+| `feature/p30-files` | `feature/p28-photos` | Phase 30, the file manager (FM-8 last) |
+
+An integrating agent takes Phase 27 into the stack after Phase 26 is
+accepted, and the photo branch after it; Trim then needs both.
 
 Commits on `feature/p28-photos` after `feature/p26-pdf`, oldest first:
 `790219dde` PH-4, `13d58e13e` PH-6, `88f800ce6` and `ff6d3b927` PH-7,
@@ -38,8 +54,9 @@ Commits on `feature/p28-photos` after `feature/p26-pdf`, oldest first:
 
 ## How to continue
 
-- **Fixes from an owner test** go on the branch of the phase tested, then
-  are merged forward, one branch into the next:
+- **Fixes from an owner test** (done by the integrating agent, not by the
+  advance work) go on the branch of the phase tested, then are merged
+  forward, one branch into the next:
 
   ```
   git checkout feature/p25b-toolkit && git merge feature/p25a-base
@@ -55,10 +72,11 @@ Commits on `feature/p28-photos` after `feature/p26-pdf`, oldest first:
   phase's "Test build" line) and the owner's checks. Merge into `main`
   only as the plan says (after the owner's test; releases stay local,
   D-038).
-- **Continuing in advance:** on `feature/p28-photos` (or a new branch from
-  it): PDF Fill & Sign and notes (DOC-5/6/7, TOOLS-SPEC §2.2), then
-  Phase 30 (`dev/PLAN.md`). Stop at a blocker (a sudo install, an owner
-  decision, the owner's devices).
+- **Continuing in advance:** the order agreed on 2026-12-16: Phase 27 on
+  `feature/p27-player`; PDF Fill & Sign and notes on `feature/p28-photos`;
+  Trim on `feature/p29-trim`; Phase 30 on `feature/p30-files`; at the end
+  the owner pages for the test builds. Stop at a blocker (a sudo install,
+  an owner decision, the owner's devices). Never merge.
 
 ## Waiting for the owner
 
@@ -68,7 +86,6 @@ Commits on `feature/p28-photos` after `feature/p26-pdf`, oldest first:
   size"; open questions W1 and W2 (`dev/OPEN-QUESTIONS.md`).
 - Phase 28: Import with a real phone (the Plasma `mtp:/` path through KIO
   is untested; the window test uses a card folder).
-- `sudo apt install libmpv-dev` (Phase 27), later `libavformat-dev` (Trim).
 
 ## Open items inside the built phases
 
@@ -94,8 +111,7 @@ Commits on `feature/p28-photos` after `feature/p26-pdf`, oldest first:
   `--flatten-annotations` would flatten the form fields too; an idea is a
   one-page overlay PDF per signed page (QPdfWriter) placed with
   `qpdf --overlay … --to=N --` (check rotated pages).
-- qpdf for development: `build/sdk-qpdf/usr/bin` (`dev/ENVIRONMENT.md`);
-  there is no system `qpdf` on this machine.
+- qpdf: the system's 11.9 since 2026-12-16.
 
 ## Tests used for the advance work
 
