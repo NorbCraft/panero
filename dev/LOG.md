@@ -2406,3 +2406,61 @@ first on `feature/p27-player` (its own LOG entry there).
   copy on `feature/p27-player`, with the Fill & Sign rows).
 - Next in advance: Trim (MED-3) on `feature/p29-trim` from
   `feature/p27-player`; then Phase 30 on `feature/p30-files`.
+
+## 2026-12-16 — Phase 30 in advance on `feature/p30-files`: Send by E-mail, the Archive row, Copy Share Link
+
+Branch `feature/p30-files`, made from `feature/p28-photos` (`dbfdab1a0`);
+not merged (owner rule). Agent decision on the order of Phase 30's
+items: the type's actions first (FM-10, FM-1's missing rows, FM-9),
+then FM-4 Recent, FM-3 Duplicates, FM-5 metadata columns, FM-6 What
+takes space, FM-2 search, the first-start assistant, FM-8 last (as the
+plan says).
+
+- **Send by E-mail (FM-10, `9c9881c09`):** `PaneroSendMail`
+  (`app/panerosendmail.*`) hands the files to the desktop's mail program
+  with `xdg-email --subject … --attach …`. In the Photos, PDF and Video
+  sections and Quick View's footer; other files get one general entry
+  (never two). Photos over 10 MB together: a question (Send Smaller
+  Copies / Send as They Are / Cancel); the copies are 1600 px JPEGs
+  without the location (`PaneroImageSave`, the E-mail size of Convert &
+  Resize) in `~/.cache/panero/e-mail/<time>` (700; folders older than
+  two days removed), made on a worker with an Activity row and Stop.
+  Other files over 20 MB: a warning. Folders: a question to send the
+  files without them. Agent decision: "takes attachments" means the
+  mailto: handler is one of Thunderbird, Betterbird, Evolution, KMail,
+  Claws Mail, Sylpheed, SeaMonkey; otherwise (a browser, a web mail)
+  Panero says so and "Show the Files" marks them in the panel
+  (`PaneroViewerController::reveal`).
+- **Extract Pages… (FM-1):** a PDF's menu and footer open it in Pages
+  (`--position pages`, `PaneroPdfWindow::openInPages`).
+- **PaneroPopup's height** now comes from the wrapped text at the width
+  it gets, not from `sizeHint()` (a popup with two buttons had a gap
+  under its heading). Agent decision; all popup suites pass.
+- **The Archive row (FM-1, `bbf096008`):** "Extract To…" beside "Extract
+  Here" (the pack group, D-024), and both in Quick View's footer. Which
+  archives: `KrArcHandler::arcSupported` (the installed programs), so
+  the callers decide the Archive type. `unpackTo(names)` and
+  `unpackHere(names)` serve the footer. Icon `panero-extract-to`
+  (Lucide folder-input). Quick View traces its footer buttons' places
+  (`ui: quick view footer id=x,y`) for the window tests.
+- **Copy Share Link (FM-9, `1200b592e`):** `PaneroShareLink`
+  (`app/panerosharelink.*`) for one item on a mounted OneDrive, Google
+  Drive or Dropbox: after Copy Path. `rclone link` runs as a process
+  (stopped after 60 s); the first https line goes to the clipboard and a
+  notice over the panels says "Link copied · anyone with the link can
+  view". OneDrive and Dropbox: "Copy Share Link…" asks for an expiry
+  first (Never, 1, 7, 30 days; the field has the focus); a refused
+  expiry offers "Copy a Link Without Expiry". Google Drive: copied at
+  once. The link is never traced. Icon `insert-link` (Lucide link).
+  `PANERO_SHARE_LINK_TEST=<backend>` treats a stand-in drive as a
+  service (window test only).
+- **Tests:** new `gui-send-mail-test.sh` 22 (stub `xdg-email` and a stub
+  Thunderbird as the mailto: handler; no program is started) and
+  `gui-share-link-test.sh` 13 (an alias drive, the real rclone, a
+  wrapper in `stage/usr/bin/panero-rclone` that answers only `link`,
+  removed on exit; no real drive or link). `gui-type-actions-test.sh`
+  19 (the archive). Regression: popups 51, PDF 111, Quick View 45,
+  dialogs 4, file operations 17, convert 5, cloud 12; ctest 39/39.
+- Not done: Copy Share Link in Quick View's footer (cloud files wait for
+  Load there). Video's Trim… and Save Frame… come with the Player
+  branches (not repeated here).

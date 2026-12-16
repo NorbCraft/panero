@@ -1,6 +1,7 @@
 # Work built in advance (2026-12-11 to 2026-12-13, continued from 2026-12-16)
 
-Updated: 2026-12-16, after Fill & Sign. Copies of this file are on
+Updated: 2026-12-16, after Phase 30's first items (Send by E-mail, the
+Archive row, Copy Share Link). Copies of this file are on
 several branches; when they differ, the one with the latest "Updated"
 date is current (on the same day: the one that names the most work).
 
@@ -28,7 +29,8 @@ library QEMU uses), `libavformat-dev`, `libkf5filemetadata-dev` and
 Stacked: each branch was made from the one above and contains all of it
 (checked on 2026-12-13 with `git merge-base --is-ancestor`), except
 `feature/p27-player`, which was made from `feature/p26-pdf` on
-2026-12-16 and sits beside `feature/p28-photos`.
+2026-12-16 and sits beside `feature/p28-photos`, and `feature/p29-trim`,
+made from `feature/p27-player`.
 
 | Branch | Tip | Contents | Owner's test build |
 |---|---|---|---|
@@ -36,7 +38,9 @@ Stacked: each branch was made from the one above and contains all of it
 | `feature/p25b-toolkit` | `56ee185f6` | Phase 25B: the tool kit (`app/ToolKit/`), Photos on it ("Panero Photos"), the K-1–K-7 polish as a design build, the file type's actions (FM-1) | `0.6.0~dev.N`; owner page `build/owner-pages/p25b-design.html` (K-1–K-7, D1, T1) not yet seen |
 | `feature/p26-pdf` | `17d46cc19` | Phase 26: Panero PDF (reading, search, copy text, printing, Pages mode with qpdf, Combine, Extract, Split, Create PDF from photos, photos as pages), the kit's file chooser and Save popup, Panero Photos and PDF as default programs (F2), Quick View's PDF pages on Panero PDF's engine | `0.7.0~dev.N` |
 | `feature/p27-player` | `35ed50c39` + records | Phase 27 complete, **made from `feature/p26-pdf`** (not from the photo branch): Panero Player on libmpv (`app/Player/`), music with covers and gapless, Quick View on the Player's engine (Qt Multimedia gone), F3 and "Open in Player", the Player's default-program switch, videos in Photos (PH-1) | `0.8.0~dev.N` |
-| `feature/p28-photos` | `61bbdfcaa` + records | Phase 28 complete: date taken in Multi-Rename (PH-4), slideshow (PH-6), star ratings (PH-7), Paste Edit to Marked Photos (PH-9), Convert & Resize (PH-3), Import from a phone, camera or card (PH-2). Phase 29 ahead: Similar Photos (PH-8), Markup in Edit (PH-5), PDF Fill & Sign and notes (DOC-5/6/7) | `0.9.0~dev.N` (Phase 28), `0.10.0~dev.N` (Phase 29) |
+| `feature/p29-trim` | `36c785e35` + records | Phase 29's Trim (MED-3), **made from `feature/p27-player`**: Trim as the Player's mode (timeline with frames and handles, snapping to key frames, Play Selection, Save Clip…), the cut in the helper program `panero-trim` (libavformat stream copy), "Trim…" in a video's file menu (the menu's new Video and Audio sections) and Quick View's footer | `0.10.0~dev.N` (Phase 29, with the photo branch's part) |
+| `feature/p30-files` | see `git log` | Phase 30 in progress, **made from `feature/p28-photos`**: Send by E-mail (FM-10), Extract Pages… for a PDF, the Archive row (Extract Here, Extract To…) of the type's actions (FM-1), Copy Share Link (FM-9); next FM-4, FM-3, FM-5, FM-6, FM-2, the first-start assistant, FM-8 last | `0.11.0~dev.N` |
+| `feature/p28-photos` | `dbfdab1a0` | Phase 28 complete: date taken in Multi-Rename (PH-4), slideshow (PH-6), star ratings (PH-7), Paste Edit to Marked Photos (PH-9), Convert & Resize (PH-3), Import from a phone, camera or card (PH-2). Phase 29 ahead: Similar Photos (PH-8), Markup in Edit (PH-5), PDF Fill & Sign and notes (DOC-5/6/7) | `0.9.0~dev.N` (Phase 28), `0.10.0~dev.N` (Phase 29) |
 
 Planned branches from 2026-12-16 (each from the branch it needs, none
 merged):
@@ -44,12 +48,15 @@ merged):
 | Branch | From | For |
 |---|---|---|
 | `feature/p27-player` | `feature/p26-pdf` | Phase 27: Panero Player, videos in Photos, Quick View on libmpv — **done 2026-12-16** |
-| `feature/p29-trim` | `feature/p27-player` | Phase 29's Trim (MED-3), which needs the Player |
+| `feature/p29-trim` | `feature/p27-player` | Phase 29's Trim (MED-3), which needs the Player — **done 2026-12-16** |
 | `feature/p28-photos` (continued) | — | Phase 29's PDF Fill & Sign and notes (DOC-5/6/7) — **done 2026-12-16** |
-| `feature/p30-files` | `feature/p28-photos` | Phase 30, the file manager (FM-8 last) |
+| `feature/p30-files` | `feature/p28-photos` | Phase 30, the file manager (FM-8 last) — **in progress** |
 
 An integrating agent takes Phase 27 into the stack after Phase 26 is
-accepted, and the photo branch after it; Trim then needs both.
+accepted, and the photo branch after it; Trim then needs both: merge
+`feature/p29-trim` after `feature/p27-player` and `feature/p28-photos`
+are in (it contains `feature/p27-player`, so only its own commit and
+records are new).
 
 Commits on `feature/p28-photos` after `feature/p26-pdf`, oldest first:
 `790219dde` PH-4, `13d58e13e` PH-6, `88f800ce6` and `ff6d3b927` PH-7,
@@ -58,6 +65,13 @@ Commits on `feature/p28-photos` after `feature/p26-pdf`, oldest first:
 `6b4c35e07` Fill & Sign's data layer, `b2786b7c6` the tool tiles and
 swatches moved to the kit, `c1ff0ca84` the Fill & Sign mode, and its
 records.
+
+Commits on `feature/p29-trim` after `feature/p27-player`: `36c785e35`
+Trim, and its records.
+
+Commits on `feature/p30-files` after `feature/p28-photos`, oldest first:
+`9c9881c09` Send by E-mail and Extract Pages…, `bbf096008` the Archive
+row, `1200b592e` Copy Share Link, and their records.
 
 ## How to continue
 
@@ -80,10 +94,13 @@ records.
   only as the plan says (after the owner's test; releases stay local,
   D-038).
 - **Continuing in advance:** the order agreed on 2026-12-16: Phase 27 on
-  `feature/p27-player` (done 2026-12-16); PDF Fill & Sign and notes on `feature/p28-photos` (done 2026-12-16);
-  Trim on `feature/p29-trim`; Phase 30 on `feature/p30-files`; at the end
-  the owner pages for the test builds. Stop at a blocker (a sudo install,
-  an owner decision, the owner's devices). Never merge.
+  `feature/p27-player` (done 2026-12-16); PDF Fill & Sign and notes on
+  `feature/p28-photos` (done 2026-12-16); Trim on `feature/p29-trim`
+  (done 2026-12-16); Phase 30 on `feature/p30-files` (from
+  `feature/p28-photos`, FM-8 last; in progress, the order of its items
+  in `dev/PLAN.md`); at the end the owner pages for the
+  test builds. Stop at a blocker (a sudo install, an owner decision, the
+  owner's devices). Never merge.
 
 ## Waiting for the owner
 
@@ -103,8 +120,48 @@ records.
   notes, the signature); signing with a real touchpad or pen; whether
   "Fill & Sign" should be an accent button with its name like Pages (it
   is an icon in the header's Change group now).
+- Phase 29, Trim: phone videos (an iPhone's HEVC, an Android phone's
+  MP4), the clips in other players and on a phone, a long film (a few
+  GB) for the speed, whether the note "starts at the nearest key frame"
+  is clear; **Cancel's place in modes**: beside Save in Pages and Trim
+  (as the mockups), on the left in Fill & Sign (as TOOLS-SPEC §1.1);
+  one of them should change (recommendation: beside Save everywhere,
+  as the approved mockups, and TOOLS-SPEC §1.1 follows).
+
+- Phase 30, Send by E-mail: with a real Thunderbird or Evolution (the
+  attachments, the subject); a web mail as the mail program (Panero then
+  says it cannot attach and shows the files marked); the sizes (smaller
+  copies from 10 MB of photos, a warning from 20 MB of other files).
+- Phase 30, Copy Share Link: a real OneDrive, Google Drive and Dropbox
+  link (only with the owner, on a file in a `test-panero` folder: making
+  a link changes the file's sharing, so no test does it on a real
+  drive); whether the expiry popup is wanted for OneDrive and Dropbox.
 
 ## Open items inside the built phases
+
+- Phase 30: Copy Share Link is in the file menu only (not in Quick
+  View's footer, where cloud files wait for "Load"); Send by E-mail sends
+  a folder's files never (the folder is left out after a question).
+- Integrating Phase 30 with Trim: both change `panerotypeactions.cpp`
+  (Video: Trim… there, Send by E-mail… here: keep both, Trim… first),
+  `panelcontextmenu.cpp` (the Video and Audio sections there; the mail,
+  Extract To… and share link entries here), `panelfunc.cpp`
+  (typeAction) and `gui-type-actions-test.sh`. PaneroPopup's height
+  (`fitSize`) changed here for every popup: rerun `gui-popups-test.sh`
+  and Trim's test after the merge.
+
+- Trim: data streams (GPS and sensor tracks, time codes), chapters and
+  cover pictures are not copied; the last frame or two can be wrong
+  where B-frames needed the part cut off (as ffmpeg's own stream copy);
+  a new clip joins the Player's list only through "Play It"; the helper
+  is built where the Player is (Linux; not in the Windows package).
+- Integrating Trim with the photo branch: both change
+  `app/Panel/panelcontextmenu.cpp` (Trim: the Video and Audio
+  sections), `app/Panel/panelfunc.cpp`, `app/ToolKit/panerotypeactions.cpp`,
+  `app/QuickView/paneroquickview.cpp`, `dev/scripts/make-fixtures.sh`
+  and `dev/scripts/gui-type-actions-test.sh` (the photo branch has 14
+  checks, Trim adds 3 about the video: keep all; the test's folder then
+  has the photos, the text file and `c-clip.mp4`).
 
 - Phase 27: no screensaver inhibit while a video plays (libmpv's own
   needs its window; a later item); Copy Image of a video frame in
@@ -146,6 +203,23 @@ records.
   the field editors take the mouse only in the Fill tool.
 - qpdf: the system's 11.9 since 2026-12-16.
 
+## How Trim was built (MED-3)
+
+- The cut is `PaneroTrimCut` (`app/Player/panerotrimcut.*`, static
+  library `TrimCut`), run by the helper `panero-trim`
+  (`panerotrimhelper.cpp`): `key-frames FILE MS`, `cut FILE START END
+  TARGET`, `inspect FILE`; answers are lines (`key-frames B A D`,
+  `progress N`, `done START DURATION STREAMS`, `error CODE DETAIL`).
+- Panero snaps the start when its handle is let go (`snappedStart`: the
+  nearer key frame; the one before when the one after leaves under
+  100 ms), writes to a hidden `.panero-clip-XXXXXX.<ext>` next to the
+  target, checks it with `inspect` (length within 5 % or 0.6 s, a
+  stream), then moves it in place (a file of the same name to the Trash
+  first) and records Undo.
+- FFmpeg 6.1 here; the turn of a video is kept through the codec
+  parameters (6.1) or the stream's side data (older, `#if`).
+- `PANERO_TRIM_TEST_DELAY` slows the helper for the window test only.
+
 ## Tests used for the advance work
 
 Window tests (Xvfb, throw-away homes; stage first with
@@ -167,3 +241,13 @@ On `feature/p27-player`: `gui-player-test.sh` 40, `gui-quickview-test.sh`
 `gui-tools-test.sh` 20, `gui-type-actions-test.sh` 8,
 `gui-imageviewer-view-test.sh` 10, `gui-imageviewer-panel-test.sh` 19;
 `ctest` 34/34. Media fixtures: `dev/scripts/make-fixtures.sh` (ffmpeg).
+On `feature/p29-trim`: `gui-player-trim-test.sh` 38,
+`gui-type-actions-test.sh` 11, `gui-player-test.sh` 40,
+`gui-quickview-test.sh` 64, `gui-photos-video-test.sh` 18,
+`gui-tools-test.sh` 20, `gui-settings-test.sh` 31; `ctest` 35/35 (new:
+`panerotrimcuttest` 10).
+On `feature/p30-files`: `gui-send-mail-test.sh` 22,
+`gui-share-link-test.sh` 13, `gui-type-actions-test.sh` 19,
+`gui-popups-test.sh` 51, `gui-pdf-test.sh` 111, `gui-quickview-test.sh`
+45, `gui-dialog-test.sh` 4, `gui-fileops-test.sh` 17,
+`gui-convert-test.sh` 5, `gui-cloud-test.sh` 12; `ctest` 39/39.

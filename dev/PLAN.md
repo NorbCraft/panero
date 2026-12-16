@@ -54,9 +54,10 @@ development build) is in `dev/archive/PLAN-history.md`.
   (PH-2 Import, PH-3 Convert & Resize, PH-4, PH-6, PH-7, PH-9; the owner
   checks Import with a phone); Phase 29's PH-8 (Similar photos) and PH-5
   (Markup) are built ahead on the same branch, and on 2026-12-16 PDF
-  Fill & Sign and notes (DOC-5/6/7). Next: Trim (MED-3) on
-  `feature/p29-trim` (from `feature/p27-player`), then Phase 30 on
-  `feature/p30-files`.
+  Fill & Sign and notes (DOC-5/6/7). Trim (MED-3) is done on
+  `feature/p29-trim` (from `feature/p27-player`). Phase 30 is in
+  progress on `feature/p30-files` (from `feature/p28-photos`): FM-10,
+  FM-1's rows and FM-9 done; next FM-4.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -673,7 +674,15 @@ Test build `0.10.0~dev.N`.
 
 ### Phase 30 — File manager (§5, §7)
 
-- [ ] FM-1 complete for every type.
+Built in advance on `feature/p30-files` (from `feature/p28-photos`, not
+merged; order of the items: the type's actions first, then FM-4, FM-3,
+FM-5, FM-6, FM-2, the first-start assistant, FM-8 last; agent decision,
+LOG 2026-12-16).
+
+- [x] FM-1 complete for every type (on this branch: Extract Pages…, Send
+      by E-mail…, the Archive row with Extract To…; Video's Trim… and
+      Save Frame… come with the Player branches). Owner checks: the
+      menus and Quick View's footers.
 - [ ] The search bar (FM-2), grown from `KrSearchBar`:
   - the scope, the chips and the results panel;
   - "Inside documents" (S1): LocalSearch/Tracker over D-Bus, otherwise
@@ -682,8 +691,10 @@ Test build `0.10.0~dev.N`.
 - [ ] Recent and the pinned defaults (FM-4), which can be hidden.
 - [ ] Metadata columns with KFileMetaData (FM-5), hidden by default.
 - [ ] What takes space (FM-6).
-- [ ] Copy Share Link (FM-9).
-- [ ] Send by E-mail (FM-10).
+- [x] Copy Share Link (FM-9). Owner checks: a real OneDrive, Google
+      Drive and Dropbox link (a file in `test-panero`), the expiry popup.
+- [x] Send by E-mail (FM-10). Owner checks: Thunderbird or Evolution
+      with real attachments; a web mail (the "Show the Files" way).
 - [ ] The first-start assistant (§7, FS1).
 - [ ] Other programs' dialogs (FM-8), last: `panero-portal` with the
       fallback, as an opt-in switch, with fault tests (backend killed,
