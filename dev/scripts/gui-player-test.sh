@@ -33,7 +33,7 @@ shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
 M="$DATA/media"; mkdir -p "$M"
 cp "$FIX"/video/* "$M/"
-cp -r "$FIX"/player/* "$M/"
+cp -r "$FIX"/player/subtitled.* "$FIX"/player/long.mp4 "$FIX"/player/album "$M/" # not Trim's keyframes*
 head -c 40000 /dev/urandom > "$M/zz-damaged.mp4"
 CONF="$DEVHOME/config/panerorc"
 

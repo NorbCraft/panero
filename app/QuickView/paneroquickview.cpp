@@ -881,7 +881,7 @@ void PaneroQuickView::updateFooter(const QString &path)
             QString position;
             if (m_loaded && m_loaded->kind == Kind::Pdf)
                 position = QString::number(m_pdfPageNumber->value());
-            else if (m_loaded && m_loaded->kind == Kind::Media && id == QLatin1String("open-player")) {
+            else if (m_loaded && m_loaded->kind == Kind::Media && (id == QLatin1String("open-player") || id == QLatin1String("trim-video"))) {
                 position = mediaPosition();
                 if (m_mediaView && m_mediaOpen)
                     m_mediaView->setPaused(true);

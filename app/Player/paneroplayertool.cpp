@@ -24,11 +24,13 @@ class PaneroPlayerTool : public QObject, public PaneroToolPlugin
 public:
     /// One window (agent decision, Phase 27): another file plays in it. @p position
     /// is where to start in ms ("Open in Player" from Quick View continues there);
-    /// empty: where the file was left, when it is long.
+    /// empty: where the file was left, when it is long; "trim": in Trim (MED-3).
     bool open(const QStringList &paths, const QString &position) override
     {
         bool ok = false;
-        const qint64 start = position.toLongLong(&ok);
+        const bool trim = position == QLatin1String("trim");
+        const qint64 start = trim ? 0 : position.toLongLong(&ok);
+        ok = ok || trim;
         if (!m_window) {
             m_window = new PaneroPlayerWindow;
             // destroyed() comes before the QPointer is cleared: windowCount() must already be 0
@@ -43,7 +45,7 @@ public:
             m_window->activateWindow();
         }
         if (!paths.isEmpty() || m_window->currentPath().isEmpty())
-            m_window->openFiles(paths, ok ? qMax<qint64>(0, start) : -1);
+            m_window->openFiles(paths, ok ? qMax<qint64>(0, start) : -1, trim);
         return true;
     }
 

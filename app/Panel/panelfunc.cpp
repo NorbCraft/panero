@@ -1225,6 +1225,14 @@ void ListPanelFunc::typeAction(const QString &id, const QStringList &names, cons
             openPdf(name, where);
         return;
     }
+    if (id == QLatin1String("trim-video")) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        // Trim… (MED-3): the video opens in the Player's Trim
+        if (names.size() == 1)
+            openPlayer(names.first(), QStringLiteral("trim"));
+        return;
+    }
     if (id == QLatin1String("open-player")) {
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
             qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));

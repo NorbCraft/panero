@@ -25,7 +25,9 @@ class PaneroStatusLine;
 class PaneroStrip;
 class PaneroToolHeader;
 class PaneroToolHost;
+class PaneroTrimMode;
 class QLabel;
+class QVBoxLayout;
 class QListWidget;
 class QMenu;
 class QToolButton;
@@ -48,8 +50,9 @@ public:
     ~PaneroPlayerWindow() override;
 
     /// Plays @p paths (one file: its folder is the list) from @p start ms;
-    /// -1: where it was left, when it is long (resume).
-    void openFiles(const QStringList &paths, qint64 start);
+    /// -1: where it was left, when it is long (resume). @p trim: the first
+    /// file opens in Trim (the file manager's "Trim…").
+    void openFiles(const QStringList &paths, qint64 start, bool trim = false);
     QString currentPath() const
     {
         return m_current;
@@ -98,6 +101,11 @@ private:
     void requestPreview(qint64 bucket);
     void fillAudioPage();
     void readTags(int generation, int row, bool chain);
+    void beginTrim();
+    void endTrim();
+    bool trimming() const;
+    bool canTrim() const;
+    void updateTrimAction();
     void trace(const QString &text) const;
 
     PaneroMpv *m_player = nullptr;
@@ -129,6 +137,10 @@ private:
     QAction *m_hostUndo = nullptr;
     QAction *m_frameBack = nullptr;
     QAction *m_frameForward = nullptr;
+    QAction *m_trimAction = nullptr;
+    PaneroTrimMode *m_trim = nullptr; ///< Trim (MED-3), made when first opened
+    QVBoxLayout *m_column = nullptr; ///< the stage, then the strip (or Trim's timeline)
+    bool m_trimWhenLoaded = false;
     QToolButton *m_subtitles = nullptr;
     QMenu *m_subtitlesMenu = nullptr;
     QMenu *m_moreMenu = nullptr;
