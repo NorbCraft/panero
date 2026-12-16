@@ -57,7 +57,7 @@ development build) is in `dev/archive/PLAN-history.md`.
   Fill & Sign and notes (DOC-5/6/7). Trim (MED-3) is done on
   `feature/p29-trim` (from `feature/p27-player`). Phase 30 is in
   progress on `feature/p30-files` (from `feature/p28-photos`): FM-10,
-  FM-1's rows, FM-9, FM-4 and FM-3 done; next FM-5.
+  FM-1's rows, FM-9, FM-4, FM-3 and FM-5 done; next FM-6.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -696,7 +696,9 @@ LOG 2026-12-16).
       checks: Recent with the owner's own recent files (GNOME's list),
       whether a click on a recent file should open it instead of showing
       it in its folder (it shows it: the sidebar navigates).
-- [ ] Metadata columns with KFileMetaData (FM-5), hidden by default.
+- [x] Metadata columns with KFileMetaData (FM-5), hidden by default.
+      Owner checks: the owner's own music, videos and photos (values,
+      the speed of a large folder); which columns fit a panel.
 - [ ] What takes space (FM-6).
 - [x] Copy Share Link (FM-9). Owner checks: a real OneDrive, Google
       Drive and Dropbox link (a file in `test-panero`), the expiry popup.

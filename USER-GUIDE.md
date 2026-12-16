@@ -171,8 +171,13 @@ the active panel; drag the handles between its parts to give one more room.
 ## Views and Quick View
 
 - **Details**: sortable columns; **Ext** shows extensions separately
-  (`.tar.gz` stays together). Right-click a column header to choose columns,
-  including **Date Taken** for photos. The Name column fills the panel as the
+  (`.tar.gz` stays together). Right-click a column header to choose columns.
+  Under **Details** in that menu: **Date Taken** and **Rating** for photos,
+  **Dimensions** (pictures and videos), **Duration** (music and videos),
+  **Pages** (PDFs and office documents), **Artist**, **Album** and
+  **Camera**. They are hidden until you choose them, are read for the rows
+  you see as you scroll (all of them when you sort by one), and stay empty
+  on cloud and network drives. The Name column fills the panel as the
   window changes; drag a column edge to move width between two columns.
 - **Thumbnails**: previews for images, PDFs, videos and other files with a
   previewer installed. **Ctrl+mouse wheel** changes the tile size and switches

@@ -2540,3 +2540,36 @@ On `feature/p30-files`, not merged.
   Duplicates replacing each other, a cloud folder refused, Home searched
   with the two cloud folders left out). Regression: Quick View 45, panel
   75, type actions 19, popups 51; ctest 41/41.
+
+## 2026-12-16 — Phase 30 in advance: metadata columns (FM-5)
+
+On `feature/p30-files`, not merged.
+
+- **Reader:** `PaneroFileFacts` (`app/FileSystem/panerofilefacts.*`, unit
+  test `panerofilefactstest` 7 with a PNG, a two-page PDF and a WAV made
+  in the test): KFileMetaData's extractors, metadata only (no text), one
+  extraction at a time (the plugins are not promised to be thread-safe),
+  a cache by path, size and time. KFileMetaData is optional in CMake
+  (`PANERO_HAVE_FILEMETADATA`); the Debian package build-depends on
+  `libkf5filemetadata-dev` and recommends `libkf5filemetadata-bin` (the
+  extractors).
+- **Panel:** columns Dimensions, Duration, Pages, Artist, Album and
+  Camera after Rating (`KrViewProperties`, MAX_COLUMNS 0x13). Hidden
+  until chosen (`KrInterDetailedView` keeps "Show …" keys for every
+  optional column, as Date Taken and Rating already did; a state saved
+  before the columns existed shows them hidden). The column menu has a
+  "Details" section. The model reads the rows on screen and 40 rows
+  around them (the detailed view reports them after scrolling, resizing
+  or sorting), every row while sorted by one of the columns; never on
+  slow (cloud, network) paths. Sorting: files without the value follow in
+  both directions, then the name A to Z (as Date Taken). New columns get
+  a fitting width (their values and the title with the sort arrow).
+- Agent decisions: Camera is "maker model" without the maker twice
+  ("Canon EOS R6", "Apple iPhone 12"); Artist falls back to the album
+  artist; a panel of about 500 px shows at most one or two of these
+  columns before scrolling sideways (the user chooses the columns).
+- **Tests:** `gui-metadata-columns-test.sh` 17 (each kind of file, a
+  text file without values, a cloud drive never read, 65 of 300 rows read
+  before scrolling, End reads the end, sorting both ways and reading every
+  row, the column menu). Regression: date taken 4, panel 75, settings
+  29; ctest 42/42.

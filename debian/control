@@ -18,6 +18,7 @@ Build-Depends: debhelper-compat (= 13),
                libkf5coreaddons-dev,
                libkf5crash-dev,
                libkf5doctools-dev,
+               libkf5filemetadata-dev,
                libkf5guiaddons-dev,
                libkf5i18n-dev,
                libkf5iconthemes-dev,
@@ -80,8 +81,11 @@ Depends: breeze-icon-theme,
 # gnome-keyring | kwalletmanager: the key of the encrypted cloud sign-ins is
 #   kept in the desktop keyring (Secret Service); Zorin/GNOME has gnome-keyring.
 # cups-client: Panero PDF prints by sending the PDF itself with CUPS' lp (D-057 P2).
+# libkf5filemetadata-bin: the extractors behind the panel's metadata columns
+#   (dimensions, duration, pages, artist, album, camera; FM-5).
 Recommends: cups-client,
             ffmpegthumbs,
+            libkf5filemetadata-bin,
             fuse3,
             gnome-keyring | kwalletmanager,
             gstreamer1.0-plugins-good,

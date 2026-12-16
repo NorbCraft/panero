@@ -32,6 +32,11 @@ ecm_add_test(paneroduplicatestest.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Core PaneroDuplicates)
 target_include_directories(paneroduplicatestest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
 
+ecm_add_test(panerofilefactstest.cpp
+    TEST_NAME panerofilefactstest
+    LINK_LIBRARIES Qt5::Test Qt5::Gui PaneroFileFacts)
+target_include_directories(panerofilefactstest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
+
 ecm_add_test(panerorecentlisttest.cpp
     TEST_NAME panerorecentlisttest
     LINK_LIBRARIES Qt5::Test Qt5::Core PaneroRecentList)
