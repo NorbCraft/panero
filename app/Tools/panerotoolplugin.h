@@ -11,6 +11,7 @@
 #include <QStringList>
 #include <QtPlugin>
 
+class PaneroMediaProvider;
 class PaneroPageRenderer;
 class PaneroToolHost;
 
@@ -47,9 +48,14 @@ public:
     {
         return nullptr;
     }
+    /// Video and audio for Quick View and Photos (Panero Player), or none.
+    virtual const PaneroMediaProvider *mediaProvider() const
+    {
+        return nullptr;
+    }
 };
 
-#define PaneroToolPlugin_iid "io.github.norbcraft.panero.ToolPlugin/3"
+#define PaneroToolPlugin_iid "io.github.norbcraft.panero.ToolPlugin/4"
 Q_DECLARE_INTERFACE(PaneroToolPlugin, PaneroToolPlugin_iid)
 
 #endif // PANEROTOOLPLUGIN_H

@@ -91,6 +91,20 @@ if(PANERO_QUICKVIEW_PDF)
     endif()
 endif()
 add_feature_info("Panero PDF" PANERO_HAVE_POPPLER "Panero PDF and Quick View's PDF pages (Poppler-Qt5)")
+# Panero Player (Phase 27, D-055): libmpv plays; FFmpeg's libraries, which libmpv
+# brings, read lengths, tags and frames. A plugin: the program links neither.
+option(PANERO_PLAYER "Panero Player and Quick View's audio and video (libmpv)" ${UNIX})
+if(PANERO_PLAYER)
+    find_package(PkgConfig)
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(MPV IMPORTED_TARGET mpv)
+        pkg_check_modules(AVMEDIA IMPORTED_TARGET libavformat libavcodec libavutil libswscale)
+    endif()
+    if(MPV_FOUND AND AVMEDIA_FOUND)
+        set(PANERO_HAVE_PLAYER ON)
+    endif()
+endif()
+add_feature_info("Panero Player" PANERO_HAVE_PLAYER "Panero Player and Quick View's audio and video (libmpv, FFmpeg)")
 
 # ===== Get GIT revision =====
 

@@ -165,6 +165,14 @@ const PaneroPageRenderer *PaneroTools::pageRenderer(const QString &tool)
     return instance ? instance->pageRenderer() : nullptr;
 }
 
+const PaneroMediaProvider *PaneroTools::mediaProvider(const QString &tool)
+{
+    if (m_builtins.contains(tool) || !known().contains(tool))
+        return nullptr;
+    PaneroToolPlugin *instance = plugin(tool);
+    return instance ? instance->mediaProvider() : nullptr;
+}
+
 bool PaneroTools::open(const QString &tool, const QStringList &urls, const QString &position, const QString &activationToken)
 {
     m_lastError.clear();
