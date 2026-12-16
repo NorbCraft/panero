@@ -57,7 +57,7 @@ development build) is in `dev/archive/PLAN-history.md`.
   Fill & Sign and notes (DOC-5/6/7). Trim (MED-3) is done on
   `feature/p29-trim` (from `feature/p27-player`). Phase 30 is in
   progress on `feature/p30-files` (from `feature/p28-photos`): FM-10,
-  FM-1's rows and FM-9 done; next FM-4.
+  FM-1's rows, FM-9 and FM-4 done; next FM-3.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude

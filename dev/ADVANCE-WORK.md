@@ -1,7 +1,7 @@
 # Work built in advance (2026-12-11 to 2026-12-13, continued from 2026-12-16)
 
 Updated: 2026-12-16, after Phase 30's first items (Send by E-mail, the
-Archive row, Copy Share Link). Copies of this file are on
+Archive row, Copy Share Link, Recent and the pinned defaults). Copies of this file are on
 several branches; when they differ, the one with the latest "Updated"
 date is current (on the same day: the one that names the most work).
 
@@ -39,7 +39,7 @@ made from `feature/p27-player`.
 | `feature/p26-pdf` | `17d46cc19` | Phase 26: Panero PDF (reading, search, copy text, printing, Pages mode with qpdf, Combine, Extract, Split, Create PDF from photos, photos as pages), the kit's file chooser and Save popup, Panero Photos and PDF as default programs (F2), Quick View's PDF pages on Panero PDF's engine | `0.7.0~dev.N` |
 | `feature/p27-player` | `35ed50c39` + records | Phase 27 complete, **made from `feature/p26-pdf`** (not from the photo branch): Panero Player on libmpv (`app/Player/`), music with covers and gapless, Quick View on the Player's engine (Qt Multimedia gone), F3 and "Open in Player", the Player's default-program switch, videos in Photos (PH-1) | `0.8.0~dev.N` |
 | `feature/p29-trim` | `36c785e35` + records | Phase 29's Trim (MED-3), **made from `feature/p27-player`**: Trim as the Player's mode (timeline with frames and handles, snapping to key frames, Play Selection, Save Clip…), the cut in the helper program `panero-trim` (libavformat stream copy), "Trim…" in a video's file menu (the menu's new Video and Audio sections) and Quick View's footer | `0.10.0~dev.N` (Phase 29, with the photo branch's part) |
-| `feature/p30-files` | see `git log` | Phase 30 in progress, **made from `feature/p28-photos`**: Send by E-mail (FM-10), Extract Pages… for a PDF, the Archive row (Extract Here, Extract To…) of the type's actions (FM-1), Copy Share Link (FM-9); next FM-4, FM-3, FM-5, FM-6, FM-2, the first-start assistant, FM-8 last | `0.11.0~dev.N` |
+| `feature/p30-files` | see `git log` | Phase 30 in progress, **made from `feature/p28-photos`**: Send by E-mail (FM-10), Extract Pages… for a PDF, the Archive row (Extract Here, Extract To…) of the type's actions (FM-1), Copy Share Link (FM-9), Recent and the pinned defaults (FM-4); next FM-3, FM-5, FM-6, FM-2, the first-start assistant, FM-8 last | `0.11.0~dev.N` |
 | `feature/p28-photos` | `dbfdab1a0` | Phase 28 complete: date taken in Multi-Rename (PH-4), slideshow (PH-6), star ratings (PH-7), Paste Edit to Marked Photos (PH-9), Convert & Resize (PH-3), Import from a phone, camera or card (PH-2). Phase 29 ahead: Similar Photos (PH-8), Markup in Edit (PH-5), PDF Fill & Sign and notes (DOC-5/6/7) | `0.9.0~dev.N` (Phase 28), `0.10.0~dev.N` (Phase 29) |
 
 Planned branches from 2026-12-16 (each from the branch it needs, none
@@ -71,7 +71,8 @@ Trim, and its records.
 
 Commits on `feature/p30-files` after `feature/p28-photos`, oldest first:
 `9c9881c09` Send by E-mail and Extract Pages…, `bbf096008` the Archive
-row, `1200b592e` Copy Share Link, and their records.
+row, `1200b592e` Copy Share Link, `8007ed03d` Recent and the pinned
+defaults, and their records.
 
 ## How to continue
 
@@ -136,6 +137,9 @@ row, `1200b592e` Copy Share Link, and their records.
   link (only with the owner, on a file in a `test-panero` folder: making
   a link changes the file's sharing, so no test does it on a real
   drive); whether the expiry popup is wanted for OneDrive and Dropbox.
+- Phase 30, Recent: with the owner's own recent files; a click on a
+  recent file shows it in its folder (the sidebar navigates; Enter then
+  opens it): or should it open the file?
 
 ## Open items inside the built phases
 
@@ -148,7 +152,10 @@ row, `1200b592e` Copy Share Link, and their records.
   Extract To… and share link entries here), `panelfunc.cpp`
   (typeAction) and `gui-type-actions-test.sh`. PaneroPopup's height
   (`fitSize`) changed here for every popup: rerun `gui-popups-test.sh`
-  and Trim's test after the merge.
+  and Trim's test after the merge. The sidebar has a fifth section
+  (Recent): its splitter state is kept under a new key ("Splitter
+  Sections 5"), so the sidebar's section sizes start from the defaults
+  once.
 
 - Trim: data streams (GPS and sensor tracks, time codes), chapters and
   cover pictures are not copied; the last frame or two can be wrong
@@ -250,4 +257,7 @@ On `feature/p30-files`: `gui-send-mail-test.sh` 22,
 `gui-share-link-test.sh` 13, `gui-type-actions-test.sh` 19,
 `gui-popups-test.sh` 51, `gui-pdf-test.sh` 111, `gui-quickview-test.sh`
 45, `gui-dialog-test.sh` 4, `gui-fileops-test.sh` 17,
-`gui-convert-test.sh` 5, `gui-cloud-test.sh` 12; `ctest` 39/39.
+`gui-convert-test.sh` 5, `gui-cloud-test.sh` 12, `gui-recent-test.sh`
+15, `gui-settings-test.sh` 29, `gui-panel-test.sh` 75; `ctest` 40/40
+(new: `panerorecentlisttest` 5). `gui-cloud-freeze-test.sh` (a gdb
+diagnosis) was changed the same way as the cloud test but not run.
