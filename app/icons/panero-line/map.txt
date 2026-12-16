@@ -90,6 +90,7 @@ document-export file-output
 panero-split scissors-line-dashed
 panero-combine combine
 panero-extract-to folder-input
+insert-link link
 media-playback-start play
 media-playback-pause pause
 media-playback-stop square

@@ -10,6 +10,7 @@
 #include "../Dialogs/paneromessage.h"
 #include "../FileSystem/paneroslowpaths.h"
 #include "../panerosendmail.h"
+#include "../panerosharelink.h"
 #include "../panerowording.h"
 #include <QClipboard>
 #include <QApplication>
@@ -371,6 +372,13 @@ void PanelContextMenu::buildMenu(bool background)
     // Panero: full path(s) as text
     addAction(Icon("edit-copy-path"), multipleSelections ? i18n("Copy Paths") : i18n("Copy Path"))
         ->setData(QVariant(COPY_PATH_ID));
+    // Panero (FM-9): a link the service makes, for one item on OneDrive, Google Drive or Dropbox
+    if (!multipleSelections && !inTrash && files.size() == 1 && files.first()->getUrl().isLocalFile()) {
+        const auto share = PaneroShareLink::kind(files.first()->getUrl().toLocalFile());
+        if (share != PaneroShareLink::Kind::None)
+            addAction(Icon("insert-link"), share == PaneroShareLink::Kind::WithExpiry ? i18n("Copy Share Link…") : i18n("Copy Share Link"))
+                ->setData(QVariant(SHARE_LINK_ID));
+    }
     addSeparator();
 
     // --------- Panero's pack/unpack (D-024): next to the files, as in the file managers
@@ -646,6 +654,10 @@ void PanelContextMenu::performAction(int id)
         break;
     case EXTRACT_TO_ID :
         panel->func->unpack();
+        break;
+    case SHARE_LINK_ID :
+        if (singleURL.isLocalFile())
+            PaneroShareLink::copy(krMainWindow, singleURL.toLocalFile());
         break;
     case EMPTY_TRASH_ID :
         KrTrashHandler::emptyTrash();

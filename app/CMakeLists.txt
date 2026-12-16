@@ -94,6 +94,7 @@ set(krusader_SRCS
     panerophotoeditpaste.cpp
     panerophotoconvert.cpp
     panerosendmail.cpp
+    panerosharelink.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp
     panerotoolbar.cpp
