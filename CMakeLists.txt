@@ -75,11 +75,7 @@ find_package(KF5 ${MIN_KF_VERSION} REQUIRED COMPONENTS
 find_package(KF5SyntaxHighlighting ${MIN_KF_VERSION} CONFIG)
 set_package_properties(KF5SyntaxHighlighting PROPERTIES TYPE RECOMMENDED
                        PURPOSE "Quick View: syntax colours for code")
-find_package(Qt5 ${MIN_QT_VERSION} CONFIG OPTIONAL_COMPONENTS Multimedia MultimediaWidgets)
-if(Qt5Multimedia_FOUND AND Qt5MultimediaWidgets_FOUND)
-    set(PANERO_HAVE_MULTIMEDIA ON)
-endif()
-add_feature_info("Quick View audio/video" PANERO_HAVE_MULTIMEDIA "Qt5 Multimedia player in Quick View")
+# Quick View plays audio and video with Panero Player's engine (PANERO_PLAYER below)
 # Panero PDF (Poppler-Qt5), whose engine also renders Quick View's PDF pages: Linux only
 # for now (Windows shows the file information, D-022). The program itself links no Poppler.
 option(PANERO_QUICKVIEW_PDF "Panero PDF and Quick View's PDF pages (Poppler-Qt5)" ${UNIX})

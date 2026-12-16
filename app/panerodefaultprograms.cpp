@@ -64,6 +64,8 @@ QList<PaneroDefaultPrograms::Program> PaneroDefaultPrograms::programs()
     add(QStringLiteral("photos"), i18n("Open photos with Panero Photos"), QStringLiteral("io.github.norbcraft.panero.imageviewer.desktop"));
     // listed with its MIME type only when Panero PDF is built (app/Tools/CMakeLists.txt)
     add(QStringLiteral("pdf"), i18n("Open PDFs with Panero PDF"), QStringLiteral("io.github.norbcraft.panero.pdf.desktop"));
+    // listed with its MIME types (video, audio) only when Panero Player is built
+    add(QStringLiteral("player"), i18n("Open videos and music with Panero Player"), QStringLiteral("io.github.norbcraft.panero.player.desktop"));
     return list;
 }
 

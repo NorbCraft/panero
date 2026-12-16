@@ -119,6 +119,12 @@ first one.
 | `kinit` | kinit 5.115.0 | klauncher used by KF5 KIO to start workers | LGPL-2+ |
 | `ktexteditor-katepart` | ktexteditor 5.115.0 | internal text editor (KTextEditor part) | LGPL-2+ (parts LGPL-2.1+, GPL-2) |
 | `breeze-icon-theme` | breeze-icons 5.115.0 | icon fallback theme | LGPL-3+ |
+| `libmpv2` | mpv 0.37.0-1ubuntu4 | Panero Player and Quick View's audio and video (only the plugin `panero_player.so` links it) | GPL-3+ for Ubuntu's binary (the sources are GPL-2+ or LGPL-2.1+; the binary links libsmbclient, GPL-3+) |
+| `libavformat60`, `libavcodec60`, `libavutil58`, `libswscale7` | ffmpeg 7:6.1.1-3ubuntu5 | Panero Player: lengths, covers, seek-bar previews (the plugin only) | GPL-2+ for Debian's binaries (the sources are mostly LGPL-2.1+) |
+
+Ubuntu's `libmpv2` binary is GPL-3+. Panero is GPL-2.0-or-later, so the
+Player's plugin and that library are distributed together under GPL-3
+(Phase 27, agent note for the owner's licence review).
 
 ### 4.2 Recommends
 

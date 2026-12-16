@@ -256,6 +256,15 @@ void PaneroMpv::handle(mpv_event *event)
         if (tracing() && m_paused != asFlag())
             qInfo("ui: player paused %d", int(asFlag()));
         m_paused = asFlag();
+        if (m_paused && m_stepping) {
+            // the step's frame: its position may come before this (while playing, not traced)
+            m_stepping = false;
+            double at = 0;
+            if (mpv_get_property(m_handle, "time-pos", MPV_FORMAT_DOUBLE, &at) >= 0)
+                m_position = qMax<qint64>(0, qint64(at * 1000));
+            if (tracing())
+                qInfo("ui: player at %lld ms", static_cast<long long>(m_position));
+        }
         break;
     case Mute:
         m_muted = asFlag();
@@ -481,6 +490,7 @@ void PaneroMpv::seekBy(qint64 ms)
 
 void PaneroMpv::frameStep(bool forward)
 {
+    m_stepping = forward;
     command({forward ? QStringLiteral("frame-step") : QStringLiteral("frame-back-step")});
 }
 

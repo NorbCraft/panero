@@ -171,6 +171,7 @@ private:
     bool m_muted = false;
     bool m_ended = false;
     bool m_startReported = false;
+    bool m_stepping = false; ///< a frame step forward: mpv plays one frame, then pauses
     int m_volume = 100;
     double m_speed = 1.0;
     QSize m_videoSize;

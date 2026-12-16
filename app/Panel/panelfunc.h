@@ -141,6 +141,10 @@ public:
     /// Opens the PDF @p name in Panero PDF (D-057 F1) at @p position (a page,
     /// from 1); false when it is not a local PDF or the tool is missing.
     bool openPdf(const QString &name, const QString &position = QString());
+    /// Opens the video or audio file @p name in Panero Player (TOOLS-SPEC §3.1)
+    /// at @p position (ms; empty: where it was left); false when it is not a
+    /// local video or audio file or the tool is missing.
+    bool openPlayer(const QString &name, const QString &position = QString());
 
 protected slots:
     // Load the current url from history and refresh filesystem and panel to it

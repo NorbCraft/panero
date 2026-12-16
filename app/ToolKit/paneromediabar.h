@@ -110,6 +110,10 @@ public:
     {
         return m_mute;
     }
+    QToolButton *openInPlayerButton() const
+    {
+        return m_open;
+    }
 
     /// "4:05", or "1:02:03" when @p reference (the length) is an hour or more.
     static QString timeText(qint64 ms, qint64 reference = 0);

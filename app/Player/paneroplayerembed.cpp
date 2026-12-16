@@ -50,9 +50,9 @@ void PaneroPlayerEmbed::setPaused(bool paused)
     m_player->setPaused(paused);
 }
 
-void PaneroPlayerEmbed::seek(qint64 position)
+void PaneroPlayerEmbed::seek(qint64 position, bool exact)
 {
-    m_player->seek(position, m_player->state().paused);
+    m_player->seek(position, exact || m_player->state().paused);
 }
 
 void PaneroPlayerEmbed::setMuted(bool muted)

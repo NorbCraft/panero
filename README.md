@@ -66,8 +66,7 @@ It runs on Ubuntu 24.04 and on distributions of the same age or newer (glibc
 2.39 or later: Linux Mint 22, Zorin OS 18, Debian 13, Fedora 40) and needs FUSE 3
 (`fusermount3`), which current desktops have. It uses the same settings as
 the `.deb`. For a menu entry and updates, open it with Gear Lever or
-AppImageLauncher; the AppImage carries update information for both. Quick
-View plays audio and video through the system's GStreamer.
+AppImageLauncher; the AppImage carries update information for both.
 
 Panero installs next to an existing Krusader without touching its files or its
 settings. Its configuration lives in `~/.config/panerorc` and

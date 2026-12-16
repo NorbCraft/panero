@@ -46,8 +46,9 @@ public:
     /// Stops and forgets the file.
     virtual void close() = 0;
     virtual void setPaused(bool paused) = 0;
-    /// To @p position ms (exact while paused, else the nearest key frame).
-    virtual void seek(qint64 position) = 0;
+    /// To @p position ms: @p exact to that frame (a step, a released seek bar),
+    /// else to the nearest key frame (dragging the seek bar while playing).
+    virtual void seek(qint64 position, bool exact) = 0;
     virtual void setMuted(bool muted) = 0;
     virtual State state() const = 0;
     /// Called on the GUI thread when the state changes (the position about

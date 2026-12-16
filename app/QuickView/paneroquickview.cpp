@@ -8,7 +8,9 @@
 #include "paneroquickviewwidgets.h"
 #include "../ImageViewer/paneroimagecanvas.h"
 #include "../ImageViewer/paneroimageviewer.h"
+#include "../ToolKit/paneromediabar.h"
 #include "../ToolKit/panerotoolicons.h"
+#include "../Tools/paneromediaview.h"
 #include "../Tools/paneropagerenderer.h"
 #include "../Tools/panerotools.h"
 
@@ -27,6 +29,7 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
@@ -36,13 +39,13 @@
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSpinBox>
-#include <QSlider>
 #include <QStackedWidget>
 #include <QButtonGroup>
 #include <QElapsedTimer>
 #include <QTextEdit>
 #include <QTextBlock>
 #include <QThreadPool>
+#include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
@@ -57,11 +60,6 @@
 #include <KSyntaxHighlighting/Repository>
 #include <KSyntaxHighlighting/SyntaxHighlighter>
 #include <KSyntaxHighlighting/Theme>
-#endif
-
-#ifdef PANERO_HAVE_MULTIMEDIA
-#include <QMediaPlayer>
-#include <QVideoWidget>
 #endif
 
 using namespace PaneroQuickViewData;
@@ -84,6 +82,8 @@ struct PaneroQuickView::Loaded {
     ArchiveResult archive;
     PdfResult pdf;
     bool needsPdfEngine = false; ///< a PDF found before Panero PDF's engine was loaded
+    PaneroMediaProvider::Probe media; ///< audio and video: length, size, an audio file's cover and tags
+    bool needsMediaEngine = false; ///< audio or video found before Panero Player's engine was loaded
 };
 
 namespace
@@ -103,6 +103,24 @@ const PaneroPageRenderer *pdfRenderer(bool load)
     }
     return s_pdfRenderer;
 }
+
+/// Panero Player's engine for audio and video (the program links neither libmpv
+/// nor FFmpeg, TOOLS-SPEC §3.3): loaded with the plugin the first time an audio
+/// or video file is shown, on the GUI thread; it stays.
+const PaneroMediaProvider *s_mediaProvider = nullptr;
+bool s_mediaProviderTried = false;
+
+const PaneroMediaProvider *mediaProvider(bool load)
+{
+    if (load && !s_mediaProviderTried) {
+        s_mediaProviderTried = true;
+        s_mediaProvider = PaneroTools::self()->mediaProvider(QStringLiteral("player"));
+    }
+    return s_mediaProvider;
+}
+
+/// an audio file's cover, read at most this large (device pixels)
+const int CoverSide = 480;
 
 QThreadPool *workerPool()
 {
@@ -263,6 +281,11 @@ PaneroQuickView::~PaneroQuickView()
 {
     cancelWork();
     stopMedia();
+    if (m_mediaView) {
+        m_mediaView->setListener(nullptr);
+        delete m_mediaView->widget(); // the view, before this widget's parts go
+        m_mediaView = nullptr;
+    }
 }
 
 // ---------------------------------------------------------------- pages
@@ -490,67 +513,57 @@ QWidget *PaneroQuickView::buildPdfPage()
 
 QWidget *PaneroQuickView::buildMediaPage()
 {
+    // Panero Player's view goes on top when the first audio or video file is shown (showMedia)
     auto *page = new QWidget(m_stack);
     auto *l = new QVBoxLayout(page);
     l->setContentsMargins(0, 0, 0, 4);
-    m_mediaIcon = new QLabel(page);
-    m_mediaIcon->setAlignment(Qt::AlignCenter);
-#ifdef PANERO_HAVE_MULTIMEDIA
-    m_video = new QVideoWidget(page);
-    m_video->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
-    l->addWidget(m_video, 1);
-    l->addWidget(m_mediaIcon, 1);
-    auto *controls = new QHBoxLayout;
-    controls->setContentsMargins(6, 0, 6, 0);
-    m_mediaPlay = new QToolButton(page);
-    m_mediaPlay->setAutoRaise(true);
-    m_mediaPlay->setIcon(Icon(QStringLiteral("media-playback-start")));
-    m_mediaPlay->setToolTip(i18n("Play / Pause (Space while Quick View has the focus)"));
-    m_mediaSlider = new QSlider(Qt::Horizontal, page);
-    m_mediaTime = new QLabel(page);
-    controls->addWidget(m_mediaPlay);
-    controls->addWidget(m_mediaSlider, 1);
-    controls->addWidget(m_mediaTime);
-    l->addLayout(controls);
+    m_mediaAudio = new QWidget(page);
+    auto *audio = new QVBoxLayout(m_mediaAudio);
+    audio->addStretch(1);
+    m_mediaCover = new QLabel(m_mediaAudio);
+    m_mediaCover->setObjectName(QStringLiteral("quickViewMediaCover"));
+    m_mediaCover->setAlignment(Qt::AlignCenter);
+    audio->addWidget(m_mediaCover);
+    m_mediaTitle = wrapLabel(m_mediaAudio);
+    m_mediaTitle->setObjectName(QStringLiteral("quickViewMediaTitle"));
+    m_mediaTitle->setTextFormat(Qt::PlainText);
+    QFont titleFont = m_mediaTitle->font();
+    titleFont.setBold(true);
+    m_mediaTitle->setFont(titleFont);
+    audio->addSpacing(8);
+    audio->addWidget(m_mediaTitle);
+    m_mediaArtist = wrapLabel(m_mediaAudio);
+    m_mediaArtist->setObjectName(QStringLiteral("quickViewMediaArtist"));
+    m_mediaArtist->setTextFormat(Qt::PlainText);
+    m_mediaArtist->setForegroundRole(QPalette::PlaceholderText);
+    audio->addWidget(m_mediaArtist);
+    audio->addStretch(1);
+    l->addWidget(m_mediaAudio, 1);
 
-    m_player = new QMediaPlayer(this);
-    m_player->setVideoOutput(m_video);
-    connect(m_mediaPlay, &QToolButton::clicked, this, [this]() {
-        if (m_player->state() == QMediaPlayer::PlayingState)
-            m_player->pause();
-        else
-            m_player->play();
+    m_mediaBar = new PaneroMediaBar(page);
+    m_mediaBar->setContentsMargins(6, 0, 6, 0);
+    m_mediaBar->setOpenInPlayerVisible(true);
+    m_mediaBar->playButton()->installEventFilter(this);
+    l->addWidget(m_mediaBar);
+    connect(m_mediaBar, &PaneroMediaBar::pauseRequested, this, [this](bool paused) {
+        if (m_mediaView)
+            m_mediaView->setPaused(paused);
     });
-    connect(m_player, &QMediaPlayer::stateChanged, this, [this](QMediaPlayer::State s) {
-        m_mediaPlay->setIcon(Icon(s == QMediaPlayer::PlayingState ? QStringLiteral("media-playback-pause")
-                                                                   : QStringLiteral("media-playback-start")));
+    connect(m_mediaBar, &PaneroMediaBar::seekRequested, this, [this](qint64 ms, bool exact) {
+        if (m_mediaView)
+            m_mediaView->seek(ms, exact);
     });
-    auto timeText = [](qint64 ms) {
-        const qint64 s = ms / 1000;
-        return s >= 3600 ? QStringLiteral("%1:%2:%3").arg(s / 3600).arg((s / 60) % 60, 2, 10, QLatin1Char('0')).arg(s % 60, 2, 10, QLatin1Char('0'))
-                         : QStringLiteral("%1:%2").arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
-    };
-    connect(m_player, &QMediaPlayer::durationChanged, this, [this, timeText](qint64 d) {
-        m_mediaSlider->setRange(0, int(d / 100));
-        m_mediaTime->setText(timeText(m_player->position()) + QStringLiteral(" / ") + timeText(d));
+    connect(m_mediaBar, &PaneroMediaBar::muteRequested, this, [this](bool muted) {
+        if (m_mediaView)
+            m_mediaView->setMuted(muted);
     });
-    connect(m_player, &QMediaPlayer::positionChanged, this, [this, timeText](qint64 p) {
-        if (!m_mediaSlider->isSliderDown())
-            m_mediaSlider->setValue(int(p / 100));
-        m_mediaTime->setText(timeText(p) + QStringLiteral(" / ") + timeText(m_player->duration()));
+    // the Player continues at the time shown here (TOOLS-SPEC §1.4, §3.3)
+    connect(m_mediaBar, &PaneroMediaBar::openInPlayerRequested, this, [this]() {
+        const QString position = mediaPosition();
+        if (m_mediaView)
+            m_mediaView->setPaused(true);
+        emit typeActionRequested(QStringLiteral("open-player"), m_item.url, position);
     });
-    connect(m_mediaSlider, &QSlider::sliderMoved, this, [this](int v) { m_player->setPosition(qint64(v) * 100); });
-    connect(m_player, &QMediaPlayer::videoAvailableChanged, this, [this](bool video) {
-        m_video->setVisible(video);
-        m_mediaIcon->setVisible(!video);
-    });
-    connect(m_player, QOverload<QMediaPlayer::Error>::of(&QMediaPlayer::error), this, [this](QMediaPlayer::Error) {
-        if (m_stack->currentWidget() == m_mediaPage && m_player->media().isNull() == false)
-            showInfo(i18n("This file cannot be played here: %1", m_player->errorString()));
-    });
-#else
-    l->addWidget(m_mediaIcon, 1);
-#endif
     return page;
 }
 
@@ -658,12 +671,102 @@ void PaneroQuickView::cancelWork()
 
 void PaneroQuickView::stopMedia()
 {
-#ifdef PANERO_HAVE_MULTIMEDIA
-    if (m_player && !m_player->media().isNull()) {
-        m_player->stop();
-        m_player->setMedia(QMediaContent());
+    if (m_mediaView && m_mediaOpen)
+        m_mediaView->close();
+    m_mediaOpen = false;
+}
+
+void PaneroQuickView::showMedia(const std::shared_ptr<Loaded> &r)
+{
+    const PaneroMediaProvider *provider = mediaProvider(false);
+    if (!provider) {
+        showInfo(i18n("Audio and video play in Panero Player, which is not part of this installation. Use Open to play this file in another application."));
+        return;
     }
-#endif
+    if (!r->media.error.isEmpty()) {
+        showInfo(i18n("This file cannot be played. It may be damaged or in a format Panero does not know."));
+        return;
+    }
+    if (!m_mediaView) {
+        m_mediaView = provider->createView(m_mediaPage);
+        QWidget *view = m_mediaView->widget();
+        view->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+        view->installEventFilter(this);
+        static_cast<QVBoxLayout *>(m_mediaPage->layout())->insertWidget(0, view, 1);
+        m_mediaView->setListener([this]() {
+            mediaChanged();
+        });
+    }
+    const bool video = r->media.video;
+    m_mediaView->widget()->setVisible(video);
+    m_mediaAudio->setVisible(!video);
+    if (!video) {
+        const qreal ratio = devicePixelRatioF();
+        const int side = qMax(96, qMin(qMin(m_stack->width(), m_stack->height()) * 6 / 10, 300));
+        if (!r->media.frame.isNull()) {
+            QPixmap cover = QPixmap::fromImage(r->media.frame.scaled(QSize(side, side) * ratio, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+            cover.setDevicePixelRatio(ratio);
+            m_mediaCover->setPixmap(cover);
+        } else {
+            m_mediaCover->setPixmap(Icon(QStringLiteral("audio-x-generic")).pixmap(96, 96));
+        }
+        m_mediaTitle->setText(r->media.title.isEmpty() ? m_item.name : r->media.title);
+        QStringList more;
+        for (const QString &part : {r->media.artist, r->media.album})
+            if (!part.isEmpty())
+                more << part;
+        m_mediaArtist->setText(more.join(QStringLiteral(" · ")));
+        m_mediaArtist->setVisible(!more.isEmpty());
+    }
+    m_mediaError.clear();
+    m_mediaPaused = true;
+    m_mediaBar->setState(0, qMax<qint64>(0, r->media.duration), true, m_mediaView->state().muted);
+    // shown paused, a video at its first frame: played with Space or the play button
+    m_mediaView->open(localPath(), 0, false);
+    m_mediaOpen = true;
+    setPage(m_mediaPage);
+    updateHeader();
+    trace(QStringLiteral("media item=%1 video=%2 cover=%3 length=%4")
+              .arg(m_item.name)
+              .arg(int(video))
+              .arg(int(!r->media.frame.isNull()))
+              .arg(r->media.duration));
+    // where "Open in Player" is, in the window (the window tests click it)
+    if (qEnvironmentVariableIsSet("PANERO_QUICKVIEW_TRACE"))
+        QTimer::singleShot(300, this, [this]() {
+            QToolButton *open = m_mediaBar->openInPlayerButton();
+            if (m_mediaOpen && open->isVisible()) {
+                const QPoint at = open->mapTo(window(), open->rect().center());
+                trace(QStringLiteral("media open-in-player=%1,%2").arg(at.x()).arg(at.y()));
+            }
+        });
+}
+
+void PaneroQuickView::mediaChanged()
+{
+    if (!m_mediaView || !m_mediaOpen)
+        return;
+    const PaneroMediaView::State state = m_mediaView->state();
+    m_mediaBar->setState(state.position, state.duration, state.paused, state.muted);
+    if (state.paused != m_mediaPaused) {
+        m_mediaPaused = state.paused;
+        trace(QStringLiteral("media paused=%1 at=%2").arg(int(state.paused)).arg(state.position));
+    }
+    if (!state.error.isEmpty() && state.error != m_mediaError && m_stack->currentWidget() == m_mediaPage) {
+        m_mediaError = state.error;
+        showInfo(i18n("This file cannot be played here: %1", state.error));
+    }
+}
+
+QString PaneroQuickView::mediaPosition() const
+{
+    if (!m_mediaView || !m_mediaOpen)
+        return QString();
+    const PaneroMediaView::State state = m_mediaView->state();
+    // not played yet, or played to the end: the Player starts or resumes as it would
+    if (state.ended || state.position < 500)
+        return QString();
+    return QString::number(state.position);
 }
 
 template<typename Work, typename Done>
@@ -774,8 +877,15 @@ void PaneroQuickView::updateFooter(const QString &path)
         }
         const QString id = action.id;
         connect(button, &QToolButton::clicked, this, [this, id]() {
-            // a PDF continues at the page shown here (TOOLS-SPEC §1.4)
-            const QString position = m_loaded && m_loaded->kind == Kind::Pdf ? QString::number(m_pdfPageNumber->value()) : QString();
+            // a PDF continues at the page shown here, audio and video at the time (TOOLS-SPEC §1.4)
+            QString position;
+            if (m_loaded && m_loaded->kind == Kind::Pdf)
+                position = QString::number(m_pdfPageNumber->value());
+            else if (m_loaded && m_loaded->kind == Kind::Media && id == QLatin1String("open-player")) {
+                position = mediaPosition();
+                if (m_mediaView && m_mediaOpen)
+                    m_mediaView->setPaused(true);
+            }
             emit typeActionRequested(id, m_item.url, position);
         });
         static_cast<QHBoxLayout *>(row)->insertWidget(index++, button);
@@ -821,11 +931,17 @@ void PaneroQuickView::startLoad(bool force)
         pdfRenderer(pdfSupported() && !isDir && m_item.name.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive));
     if (!triedBefore && s_pdfRendererTried)
         trace(QStringLiteral("pdf engine %1").arg(renderer ? QStringLiteral("loaded") : QStringLiteral("missing")));
+    // audio and video by their names: Panero Player's engine now, so the worker can read them
+    const bool mediaTriedBefore = s_mediaProviderTried;
+    const PaneroMediaProvider *media =
+        mediaProvider(!isDir && (m_footerType == PaneroTypeActions::Type::Video || m_footerType == PaneroTypeActions::Type::Audio));
+    if (!mediaTriedBefore && s_mediaProviderTried)
+        trace(QStringLiteral("media engine %1").arg(media ? QStringLiteral("loaded") : QStringLiteral("missing")));
     trace(QStringLiteral("load item=%1 forced=%2").arg(m_item.name).arg(force));
     setPage(m_loadingPage);
     auto cancel = m_cancel;
     runAsync(
-        [path, isDir, force, pdfWidth, renderer, cancel]() {
+        [path, isDir, force, pdfWidth, renderer, media, cancel]() {
             auto r = std::make_shared<Loaded>();
 #ifdef Q_OS_WIN
             // online-only placeholders and streaming drives (Google Drive G:): reading downloads
@@ -895,6 +1011,14 @@ void PaneroQuickView::startLoad(bool force)
                 if (r->pdf.page.isNull())
                     r->kind = Kind::Other;
                 break;
+            case Kind::Media:
+                if (!media) {
+                    r->needsMediaEngine = true; // audio or video under another name: loaded, then read again
+                    break;
+                }
+                // an audio file's cover and tags; a video's length and size (its first frame comes from the player)
+                r->media = media->probe(path, r->mime.startsWith(QLatin1String("audio/")) ? CoverSide : 0);
+                break;
             default:
                 break;
             }
@@ -908,6 +1032,11 @@ void PaneroQuickView::startLoad(bool force)
                     return;
                 }
                 r->kind = Kind::Other;
+            }
+            if (r->needsMediaEngine && !s_mediaProviderTried && mediaProvider(true)) {
+                trace(QStringLiteral("media engine loaded"));
+                startLoad(force);
+                return;
             }
             showLoaded(r);
         });
@@ -1022,24 +1151,9 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
         m_pdfScroll->setDocument(r->pdf.pageSizes, r->pdf.page);
         updateHeader();
         return;
-    case Kind::Media: {
-#ifdef PANERO_HAVE_MULTIMEDIA
-        const bool video = r->mime.startsWith(QLatin1String("video/"));
-        m_mediaIcon->setPixmap(Icon(video ? QStringLiteral("video-x-generic") : QStringLiteral("audio-x-generic")).pixmap(96, 96));
-        m_video->setVisible(video);
-        m_mediaIcon->setVisible(!video);
-        m_mediaSlider->setValue(0);
-        m_mediaTime->clear();
-        m_player->setMedia(QUrl::fromLocalFile(localPath()));
-        if (video)
-            m_player->pause(); // first frame
-        setPage(m_mediaPage);
-        updateHeader();
-#else
-        showInfo(i18n("This build of Panero cannot play audio or video. Use Open to play it in another application."));
-#endif
+    case Kind::Media:
+        showMedia(r);
         return;
-    }
     case Kind::None:
     case Kind::Other:
         break;
@@ -1091,6 +1205,13 @@ void PaneroQuickView::updateHeader()
         break;
     case Kind::Pdf:
         parts << i18np("1 page", "%1 pages", r.pdf.pageCount) << shortSize(r.size);
+        break;
+    case Kind::Media:
+        if (r.media.duration > 0)
+            parts << PaneroMediaBar::timeText(r.media.duration, r.media.duration);
+        if (r.media.size.isValid())
+            parts << QStringLiteral("%1 × %2").arg(r.media.size.width()).arg(r.media.size.height());
+        parts << r.mimeComment << shortSize(r.size);
         break;
     default:
         parts << r.mimeComment << shortSize(r.size);
@@ -1330,8 +1451,8 @@ void PaneroQuickView::focusContent()
         target = m_folderList;
     else if (page == m_waitingPage)
         target = m_loadButton;
-    else if (page == m_mediaPage && m_mediaPlay)
-        target = m_mediaPlay;
+    else if (page == m_mediaPage)
+        target = m_mediaBar->playButton();
     else if (page == m_infoPage)
         target = m_hex->isVisible() ? static_cast<QWidget *>(m_hex) : m_openButton;
     trace(QStringLiteral("focus=view"));
@@ -1349,6 +1470,34 @@ bool PaneroQuickView::wantsEscape() const
 
 bool PaneroQuickView::eventFilter(QObject *watched, QEvent *event)
 {
+    if (m_mediaView && m_mediaOpen && (watched == m_mediaBar->playButton() || watched == m_mediaView->widget())) {
+        // the media page: Space plays (the focused play button), ←/→ five seconds, M mutes; a click on a video plays
+        if (event->type() == QEvent::ShortcutOverride) {
+            // these keys are the page's, not the main window's shortcuts
+            auto *ke = static_cast<QKeyEvent *>(event);
+            if ((ke->key() == Qt::Key_Left || ke->key() == Qt::Key_Right || ke->key() == Qt::Key_M) && ke->modifiers() == Qt::NoModifier) {
+                event->accept();
+                return true;
+            }
+        } else if (event->type() == QEvent::KeyPress) {
+            auto *ke = static_cast<QKeyEvent *>(event);
+            const PaneroMediaView::State state = m_mediaView->state();
+            if ((ke->key() == Qt::Key_Left || ke->key() == Qt::Key_Right) && ke->modifiers() == Qt::NoModifier) {
+                const qint64 to = state.position + (ke->key() == Qt::Key_Left ? -5000 : 5000);
+                m_mediaView->seek(qBound<qint64>(0, to, state.duration > 0 ? state.duration : to), true);
+                return true;
+            }
+            if (ke->key() == Qt::Key_M && ke->modifiers() == Qt::NoModifier) {
+                m_mediaView->setMuted(!state.muted);
+                return true;
+            }
+        } else if (event->type() == QEvent::MouseButtonRelease && watched == m_mediaView->widget()
+                   && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
+            m_mediaView->setPaused(!m_mediaView->state().paused);
+            m_mediaBar->playButton()->setFocus(Qt::MouseFocusReason);
+            return true;
+        }
+    }
     if (event->type() == QEvent::KeyPress) {
         auto *ke = static_cast<QKeyEvent *>(event);
         if (watched == m_text || watched == m_markdown) {

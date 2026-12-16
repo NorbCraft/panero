@@ -55,7 +55,7 @@ apt-get update -qq
 # Panero with what the .deb depends on and recommends for its own features,
 # the Wayland platform plugin, and the tools linuxdeploy needs
 apt-get install -y -qq --no-install-recommends /in/panero.deb \
-    kio-extras kdegraphics-thumbnailers qtwayland5 libqt5multimedia5-plugins libqt5sql5-sqlite \
+    kio-extras kdegraphics-thumbnailers qtwayland5 libqt5sql5-sqlite \
     qt5-qmake qtbase5-dev-tools qtdeclarative5-dev-tools file patchelf desktop-file-utils zsync ca-certificates >/dev/null
 L=usr/lib/x86_64-linux-gnu
 A=/AppDir
@@ -106,12 +106,10 @@ for x in "$A/$L/libexec/kf5/"* "$A/usr/bin/panero-cloud-key"; do
 done
 while IFS= read -r so; do args+=(--deploy-deps-only "$so"); done < <(find "$A/usr/plugins/kf5" "$A/usr/plugins" -maxdepth 1 -name '*.so')
 while IFS= read -r dir; do args+=(--deploy-deps-only "$dir"); done < <(find "$A/usr/plugins/kf5" -mindepth 1 -type d)
-[ -d "$A/$L/panero/plugins" ] && args+=(--deploy-deps-only "$A/$L/panero/plugins")
+# Panero's own plugins and the tools in plugins/tools (Panero Player brings libmpv and FFmpeg)
+while IFS= read -r dir; do args+=(--deploy-deps-only "$dir"); done < <(find "$A/$L/panero/plugins" -type d 2>/dev/null)
 icon=$(find "$A/usr/share/icons/hicolor" -name 'io.github.norbcraft.panero.png' | sort -V | tail -1)
 [ -n "$icon" ] && args+=(--icon-file "$icon")
-# GStreamer stays the system's: its plugins (Quick View audio and video) must match
-# the library that loads them; without GStreamer Quick View shows no media
-args+=(--exclude-library 'libgst*')
 ./linuxdeploy-x86_64.AppImage "${args[@]}" --plugin qt >/tmp/linuxdeploy.log 2>&1 || { tail -40 /tmp/linuxdeploy.log; exit 1; }
 tail -3 /tmp/linuxdeploy.log
 

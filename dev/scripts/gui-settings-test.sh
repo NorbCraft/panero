@@ -161,6 +161,16 @@ if [ -n "$SET" ]; then
     grep -qx 'application/pdf=org.gnome.Evince.desktop' "$MIMEAPPS"
   check "Default programs off: Panero PDF is no longer listed for PDFs" bash -c "! grep -q 'panero.pdf' '$MIMEAPPS'"
   check "Default programs off: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
+  # Panero Player (Phase 27), when it is built: videos and music, on and off again
+  if ls "$STAGE"/usr/lib/*/panero/plugins/tools/panero_player.so >/dev/null 2>&1; then
+    xdotool mousemove $((S_X+340)) $((S_Y+377)) click 1; sleep 0.8   # "Open videos and music with Panero Player"
+    xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23e-settings-player-on
+    check "Default programs: Panero Player opens videos and music (mimeapps.list)" bash -c \
+      "grep -qx 'video/mp4=io.github.norbcraft.panero.player.desktop' '$MIMEAPPS' && grep -qx 'audio/mpeg=io.github.norbcraft.panero.player.desktop' '$MIMEAPPS'"
+    xdotool mousemove $((S_X+340)) $((S_Y+377)) click 1; sleep 0.8
+    xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2
+    check "Default programs off: Panero Player is no longer listed" bash -c "! grep -q 'panero.player' '$MIMEAPPS'"
+  fi
   xdotool mousemove $((S_X+60)) $((S_Y+28+5*20)) click 1; sleep 1; shot 24-settings-advanced
   xdotool mousemove $((S_X+70)) $((S_Y+28+8*20)) click 1; sleep 1; shot 25-settings-advanced-colors
   key Escape; sleep 1

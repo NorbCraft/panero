@@ -5,7 +5,8 @@
 # file reading and parsing (worker threads, unit-tested)
 add_library(QuickViewData STATIC paneroquickviewdata.cpp)
 target_link_libraries(QuickViewData PUBLIC Qt5::Core Qt5::Gui KF5::Archive KF5::Codecs)
-# PDF pages come from Panero PDF's engine (PaneroPageRenderer): no Poppler here
+# PDF pages come from Panero PDF's engine (PaneroPageRenderer): no Poppler here;
+# audio and video from Panero Player's (PaneroMediaProvider): no libmpv or FFmpeg here
 
 add_library(QuickView STATIC
     paneroquickview.cpp
@@ -19,6 +20,7 @@ target_link_libraries(QuickView
     PaneroCloudFiles
     Panel
     Tools
+    ToolKit
     Qt5::Widgets
     Qt5::Concurrent
     KF5::CoreAddons
@@ -30,10 +32,6 @@ target_link_libraries(QuickView
 if(KF5SyntaxHighlighting_FOUND)
     target_link_libraries(QuickView KF5::SyntaxHighlighting)
     target_compile_definitions(QuickView PRIVATE PANERO_HAVE_SYNTAX)
-endif()
-if(PANERO_HAVE_MULTIMEDIA)
-    target_link_libraries(QuickView Qt5::Multimedia Qt5::MultimediaWidgets)
-    target_compile_definitions(QuickView PRIVATE PANERO_HAVE_MULTIMEDIA)
 endif()
 
 # port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API

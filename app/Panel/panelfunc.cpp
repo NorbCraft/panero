@@ -590,8 +590,9 @@ void ListPanelFunc::view()
         PaneroMessage::error(nullptr, i18n("No permissions to view this file."));
         return;
     }
-    // Panero: supported images open in the separate viewer, PDFs in Panero PDF (D-057 F1).
-    if (openImageViewer(fileName) || openPdf(fileName))
+    // Panero: supported images open in the separate viewer, PDFs in Panero PDF (D-057 F1),
+    // videos and audio in Panero Player (TOOLS-SPEC §3.1).
+    if (openImageViewer(fileName) || openPdf(fileName) || openPlayer(fileName))
         return;
     KrViewer::view(files()->getUrl(fileName));
     // nothing more to it!
@@ -1224,6 +1225,15 @@ void ListPanelFunc::typeAction(const QString &id, const QStringList &names, cons
             openPdf(name, where);
         return;
     }
+    if (id == QLatin1String("open-player")) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        // one window (Phase 27): the first file plays; Quick View passes where it was
+        for (const QString &name : names)
+            if (openPlayer(name, position))
+                break;
+        return;
+    }
     QStringList photos;
     QString first;
     for (const QString &name : names) {
@@ -1264,6 +1274,21 @@ bool ListPanelFunc::openPdf(const QString &name, const QString &position)
         PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
         return true;
     }
+    return true;
+}
+
+bool ListPanelFunc::openPlayer(const QString &name, const QString &position)
+{
+    const FileItem *item = files()->getFileItem(name);
+    if (!item || item->isDir() || !item->isReadable())
+        return false;
+    const QUrl url = files()->getUrl(name);
+    const auto type = PaneroTypeActions::typeOfName(name, false);
+    if (!url.isLocalFile() || (type != PaneroTypeActions::Type::Video && type != PaneroTypeActions::Type::Audio)
+        || !PaneroTools::self()->available().contains(QStringLiteral("player")))
+        return false;
+    if (!PaneroTools::self()->open(QStringLiteral("player"), {url.toString()}, position, QString()))
+        PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
     return true;
 }
 

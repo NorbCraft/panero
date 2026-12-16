@@ -164,7 +164,7 @@ the active panel; drag the handles between its parts to give one more room.
 - **Hidden Files** (Alt+.) shows dot files faded.
 - **Quick View** (Ctrl+Q, the eye on the toolbar) shows the file under the
   cursor in the other panel's place: images, text, PDFs (scroll or jump to a
-  page), audio and video. Markdown files (`.md`) appear formatted, with
+  page), audio and video (with Panero Player; below). Markdown files (`.md`) appear formatted, with
   their headings, lists, tables and local pictures; **Source** above
   them shows the plain text, **Formatted** goes back. Links open in your
   browser.
@@ -339,6 +339,38 @@ is written.
 - **Properties** (**I**) shows the pages, the page size and the file
   size. **Esc** closes the window.
 
+## Panero Player
+
+**F3** on a video or a music file opens it in Panero Player; so does
+**Open in Player** in Quick View, which continues at the time Quick View
+was at. From a terminal, `panero --tool player FILE…`; it is also in the
+applications menu. **Open…** (**Ctrl+O**) shows Panero's file chooser.
+
+- **Quick View** shows a video's first frame and a music file's cover,
+  title and artist. **Space** (after **Tab** into Quick View) plays and
+  pauses, **←**/**→** go five seconds back or on, **M** mutes; a click on
+  the video plays or pauses.
+- In the Player, **Space** plays and pauses; **←**/**→** go five seconds
+  back or on, with **Shift** a minute; **,** and **.** step one frame
+  while paused; **↑**/**↓** or the wheel change the volume; **M** mutes;
+  **F** or **F11** or a double-click switches full screen, **Esc** leaves
+  it. The controls hide while a video plays and come back when the mouse
+  moves.
+- The strip below shows the folder's videos or music; **Page Up** and
+  **Page Down** play the previous and the next file. Under **⋯**, **When
+  a File Ends** chooses Stop, Play the Next File or Repeat It; music
+  plays on without a gap.
+- A video longer than five minutes starts where you left it; **Start
+  Over** in the note goes back to the beginning.
+- **Subtitles** (the speech bubble): the video's own tracks, or a
+  subtitle file with the video's name next to it (`film.srt`,
+  `film.en.srt`), and the text size. **⋯** also has the audio track, the
+  speed and the chapters.
+- **Save Frame** saves the picture shown as JPEG or PNG next to the
+  video; **Ctrl+Z** in Panero moves it to the Trash. **Open In** plays
+  the file in another program. **Info** (**I**) shows the length, the
+  picture, the sound and the subtitles. **Ctrl+W** closes the window.
+
 ## Printing photos
 
 Three commands, in the menu of Photos' **Print** button and
@@ -447,7 +479,7 @@ hidden files, drive buttons and the Cloud section. A change of look shows
 - **Drives & Cloud**: drive buttons, the drive list button, the Cloud
   section.
 - **Desktop Integration**: Panero as the default file manager, and
-  Panero Photos and Panero PDF as the default programs (below).
+  Panero Photos, Panero PDF and Panero Player as the default programs (below).
 - **Advanced**: Krusader's original pages.
 
 **Restore Defaults** resets the page shown. **Help › Welcome Page** shows the
@@ -463,8 +495,9 @@ until then, applications that are already open may keep using the previous
 file manager. Turn it off to give folders back to the desktop's file manager.
 
 Below it, **Default programs** has one switch per tool: *Open photos with
-Panero Photos* and *Open PDFs with Panero PDF* (off at first). Switched on,
-photos or PDFs opened from the desktop, a browser or another application
+Panero Photos*, *Open PDFs with Panero PDF* and *Open videos and music with
+Panero Player* (off at first). Switched on,
+photos, PDFs, videos or music opened from the desktop, a browser or another application
 open in the Panero tool; switched off, they go back to the program that
 opened them before (its name is shown under the switch). In Panero, F3
 opens them in the tool either way.

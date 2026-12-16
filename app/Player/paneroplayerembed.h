@@ -32,7 +32,7 @@ public:
     void open(const QString &path, qint64 start, bool play) override;
     void close() override;
     void setPaused(bool paused) override;
-    void seek(qint64 position) override;
+    void seek(qint64 position, bool exact) override;
     void setMuted(bool muted) override;
     State state() const override;
     void setListener(const std::function<void()> &changed) override;
