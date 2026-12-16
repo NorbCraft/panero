@@ -372,10 +372,12 @@ void PaneroDuplicatesView::start(const QStringList &roots, bool recursive, const
 
     m_watcher = new QFutureWatcher<PaneroDuplicates::Result>(this);
     QFutureWatcher<PaneroDuplicates::Result> *watcher = m_watcher;
-    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation]() {
+    const QString activityKey = m_activityKey;
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation, activityKey]() {
         watcher->deleteLater();
         if (watcher == m_watcher)
             m_watcher = nullptr;
+        PaneroActivity::self()->removeTransfer(activityKey); // also when a newer search replaced it
         if (generation == m_generation)
             finished(watcher->result());
     });

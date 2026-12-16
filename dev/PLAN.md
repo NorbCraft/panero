@@ -57,7 +57,7 @@ development build) is in `dev/archive/PLAN-history.md`.
   Fill & Sign and notes (DOC-5/6/7). Trim (MED-3) is done on
   `feature/p29-trim` (from `feature/p27-player`). Phase 30 is in
   progress on `feature/p30-files` (from `feature/p28-photos`): FM-10,
-  FM-1's rows, FM-9, FM-4, FM-3 and FM-5 done; next FM-6.
+  FM-1's rows, FM-9, FM-4, FM-3, FM-5 and FM-6 done; next FM-2.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -699,7 +699,10 @@ LOG 2026-12-16).
 - [x] Metadata columns with KFileMetaData (FM-5), hidden by default.
       Owner checks: the owner's own music, videos and photos (values,
       the speed of a large folder); which columns fit a panel.
-- [ ] What takes space (FM-6).
+- [x] What takes space (FM-6), over the other panel as Duplicates, the
+      radial map as the second view; Tools' Disk Usage opens it (no
+      window). Owner checks: the owner's Home and `/` (how long it takes,
+      the folders not counted), the map, Move to Trash and Undo.
 - [x] Copy Share Link (FM-9). Owner checks: a real OneDrive, Google
       Drive and Dropbox link (a file in `test-panero`), the expiry popup.
 - [x] Send by E-mail (FM-10). Owner checks: Thunderbird or Evolution

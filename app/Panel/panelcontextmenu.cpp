@@ -12,6 +12,7 @@
 #include "../panerosendmail.h"
 #include "../panerosharelink.h"
 #include "../paneroduplicatesview.h"
+#include "../panerospaceview.h"
 #include "../panerowording.h"
 #include <QClipboard>
 #include <QApplication>
@@ -486,6 +487,9 @@ void PanelContextMenu::buildMenu(bool background)
         if (searchable)
             addAction(Icon("panero-duplicates"), i18n("Find Duplicates…"))->setData(QVariant(FIND_DUPLICATES_ID));
     }
+    // ---------- what takes space in the folder (FM-6)
+    if (localFiles && file->isDir() && !multipleSelections && !inTrash)
+        addAction(Icon("panero-space"), i18n("What Takes Space"))->setData(QVariant(WHAT_TAKES_SPACE_ID));
 
     // ---------- mount/umount/eject
     if (localFiles && file->isDir() && !multipleSelections) {
@@ -615,10 +619,11 @@ void PanelContextMenu::addEmptyMenuEntries()
     addSeparator();
     if (panel->virtualPath().scheme() == QLatin1String("trash"))
         addAction(Icon("trash-empty"), PANERO_TEXT(i18n("Empty Trash"), i18n("Empty Recycle Bin")))->setData(QVariant(EMPTY_TRASH_ID));
-    // duplicates in this folder (FM-3), and a terminal here
+    // duplicates in this folder (FM-3), what takes space in it (FM-6), and a terminal here
     if (panel->func->files()->isLocal()) {
         if (PaneroDuplicatesController::canSearch(panel->virtualPath().toLocalFile()))
             addAction(Icon("panero-duplicates"), i18n("Find Duplicates…"))->setData(QVariant(FIND_DUPLICATES_ID));
+        addAction(Icon("panero-space"), i18n("What Takes Space"))->setData(QVariant(WHAT_TAKES_SPACE_ID));
         addAction(Icon("utilities-terminal"), i18n("Open Terminal Here"))->setData(QVariant(TERMINAL_HERE_ID));
     }
 }
@@ -680,6 +685,16 @@ void PanelContextMenu::performAction(int id)
         if (_items.isEmpty() && panel->virtualPath().isLocalFile())
             folders << panel->virtualPath().toLocalFile();
         PaneroDuplicatesController::ask(panel, folders);
+        break;
+    }
+    case WHAT_TAKES_SPACE_ID : {
+        // the menu's folder, or the panel's own folder (empty space)
+        QString folder;
+        if (_items.count() == 1 && _items.first().url().isLocalFile())
+            folder = _items.first().url().toLocalFile();
+        else if (_items.isEmpty() && panel->virtualPath().isLocalFile())
+            folder = panel->virtualPath().toLocalFile();
+        PaneroSpaceController::ask(folder);
         break;
     }
     case EMPTY_TRASH_ID :

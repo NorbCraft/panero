@@ -588,6 +588,31 @@ content over the other panel, as Quick View does.
   since the search stays where it is. **Ctrl+Z** brings the files back.
   **Find Again** looks through the same folders again.
 
+## What takes space
+
+**What Takes Space** (Tools, **Alt+Shift+S**; a folder's right-click menu;
+the menu of the panel's empty space) counts the panel's folder, or its one
+marked folder, and shows it over the other panel, as Quick View does.
+
+- The subfolders and files come with the largest first, with their size
+  and a bar of how much of the folder they take. Hidden files count; a
+  file with two names (a hard link) counts once.
+- **Enter** or **Right** goes into a folder, **Backspace** or **Left**
+  back out (also the arrow before the folder's name). **Enter** on a file
+  shows it in its folder; **Tab** moves between the files and the list;
+  **Esc** closes it.
+- **Map** shows the same folder as rings around it, the larger the wider
+  (Krusader's Disk Usage map): a click on a ring goes into its folder, a
+  click in the middle back out. **List** shows the list again.
+- Cloud and network folders are not counted at first ("Not counted"):
+  **Enter** on the row counts it. Counting a cloud folder itself asks
+  first. Other drives mounted inside the folder are not counted either
+  (**Enter** counts them); the system's own folders (`/proc`, `/sys`,
+  `/dev`, `/run`) never.
+- **Move to Trash** (or **Delete**) asks once and says how much the marked
+  rows take; the sizes shrink at once and **Ctrl+Z** brings them back.
+  **Count Again** counts the same folder again.
+
 ## Quick Settings and Settings
 
 **Quick Settings** (the cogwheel) applies each change at once: Light, Dark or

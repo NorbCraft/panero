@@ -50,6 +50,7 @@
 #include "UserAction/useraction.h"
 #include "QuickView/paneroquickviewcontroller.h"
 #include "paneroduplicatesview.h"
+#include "panerospaceview.h"
 #include "paneroonepanel.h"
 
 QAction *KrActions::actCompare = nullptr;
@@ -204,6 +205,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     PaneroQuickViewController::setupActions(krusaderApp->actionCollection(), krusaderApp);
     PaneroOnePanel::setupActions(krusaderApp->actionCollection(), krusaderApp); // D-024
     PaneroDuplicatesController::setupActions(krusaderApp->actionCollection(), krusaderApp); // FM-3
+    PaneroSpaceController::setup(krusaderApp); // FM-6
     KStandardAction::configureToolbars(krusaderApp, SLOT(configureToolbars()), krusaderApp->actionCollection());
     KStandardAction::keyBindings(krusaderApp->guiFactory(), SLOT(configureShortcuts()), krusaderApp->actionCollection());
 
@@ -306,7 +308,8 @@ void KrActions::setupActions(Krusader *krusaderApp)
 #ifdef SYNCHRONIZER_ENABLED
     NEW_KACTION(actSyncDirs, i18n("Synchronize Fol&ders…"), "folder-sync", Qt::CTRL + Qt::Key_Y, SLOTS, SLOT(slotSynchronizeDirs()), "sync dirs");
 #endif
-    NEW_KACTION(actDiskUsage, i18n("D&isk Usage…"), "kr_diskusage", Qt::ALT + Qt::SHIFT + Qt::Key_S, SLOTS, SLOT(slotDiskUsage()), "disk usage");
+    // Panero: What Takes Space over the other panel (FM-6) in place of the Disk Usage window
+    NEW_KACTION(actDiskUsage, i18n("What Takes &Space"), "panero-space", Qt::ALT + Qt::SHIFT + Qt::Key_S, SLOTS, SLOT(slotDiskUsage()), "disk usage");
     NEW_KACTION(actKonfigurator, i18n("&Settings…"), "configure", KStandardShortcut::shortcut(KStandardShortcut::Preferences), SLOTS, SLOT(startKonfigurator()), "konfigurator");
     // Panero: one Settings window (D-022), Ctrl+, as in most applications; KDE's Ctrl+Shift+, stays
     {

@@ -2573,3 +2573,59 @@ On `feature/p30-files`, not merged.
   before scrolling, End reads the end, sorting both ways and reading every
   row, the column menu). Regression: date taken 4, panel 75, settings
   29; ctest 42/42.
+
+## 2026-12-16 — Phase 30 in advance: What takes space (FM-6)
+
+On `feature/p30-files`, not merged.
+
+- **Counting:** `PaneroSpace` (`app/DiskUsage/panerospace.*`, unit test
+  `panerospacetest` 9) counts a folder in the caller's thread into
+  Krusader's `File`/`Directory` tree, so the radial map draws the same
+  tree: file sizes (as the panel shows them), hard links once (device and
+  inode), symbolic links never followed, hidden files counted. Folders not
+  counted stay in the tree, empty, with their reason: the ones the caller
+  names (Panero: cloud and network folders), on Linux other drives and
+  `/proc`, `/sys`, `/dev`, `/run`. `replace` puts a folder counted later
+  in its place, `remove` takes a trashed one out; both fix the sizes above.
+  Krusader's `fileTree.cpp` is now its own small library
+  (`PaneroFileTree`) so the worker and its test need no widgets.
+  Found while testing: Krusader's `Directory::remove` does not delete
+  the entry, and `File::fullPath(root)` still starts at the top.
+- **View:** `PaneroSpaceView` and `PaneroSpaceController`
+  (`app/panerospaceview.*`) over the other panel through `takeOverlay`
+  (Quick View and Duplicates close first): the summary and Count Again or
+  Stop; Up and the folder's place ("Space › Big · 4.0 MiB"); List or Map
+  (remembered, `[Panero Space] View`); the list with Name, Size and a
+  Share bar, the largest first (500 rows, the rest summed in one row);
+  the footer with the selection, Show in Panel and Move to Trash. Keys:
+  Enter and Right into a folder, Backspace, Left and Alt+Up back out,
+  Enter on a file shows it in its folder, Delete moves to the Trash,
+  Menu or Shift+F10 the row's menu (Open or Count It, Show in Panel,
+  Move to Trash), Tab back to the files, Esc closes. The map is
+  Krusader's radial map without its own menu (it deletes without the
+  Trash): a click on a ring goes into it, in the middle back out.
+  Counting runs in a worker with an Activity row (Stop); the Trash is
+  the panel's job (Undo), and the trashed rows leave the tree.
+- **Entry points:** Tools' "disk usage" action (Alt+Shift+S) is now
+  "What Takes Space" and opens the view (no Disk Usage window); a
+  folder's menu and the empty space's menu. A cloud folder as the folder
+  itself asks first ("Count what takes space in …?"), then counts all of
+  it.
+- Agent decisions: the file size is counted, not the blocks on the drive
+  (as the panel, Properties and Duplicates; sparse files count their
+  full size); other drives inside the folder are not counted until
+  asked (as `du -x`); the old Disk Usage window's code stays (its
+  `DiskUsage` widget is the sidebar's viewer), only the window is no
+  longer opened; the dialog inventory no longer opens it.
+- Found in review: a count (or a Duplicates search) replaced by a newer
+  one left its Activity row behind; the row now goes when its worker
+  ends, in both views. Closing What Takes Space frees the counted tree,
+  and the map lets go of a folder before it is trashed or replaced.
+- **Tests:** `gui-space-test.sh` 36 (the menus, the count with a hard
+  link and hidden files, into folders and back by keys, the map and a
+  click in its middle, Enter on a file, Tab both ways, the row's menu,
+  Delete with the question, the sizes after the Trash, Ctrl+Z, Count
+  Again, Home with a cloud folder not counted and then counted by Enter,
+  a cloud folder asked first and counted whole, Esc, Quick View and What
+  Takes Space replacing each other). Regression: Duplicates 39, Quick
+  View 45, panel 75; ctest 43/43.
