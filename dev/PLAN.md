@@ -42,10 +42,13 @@ development build) is in `dev/archive/PLAN-history.md`.
   Split, Combine, Create PDF from photos, photos as pages, the default
   programs F2, Quick View on Panero PDF's engine); left for the owner:
   a real printer, Create PDF's margins and "the photo's own size", the
-  open questions W1 and W2. Phase 27 waits for `sudo apt install
-  libmpv-dev` (not installed), so Phase 28 is built next on
-  `feature/p28-photos` (from `feature/p26-pdf`); Phase 27 will come in
-  between from `feature/p26-pdf` and the two are merged.
+  open questions W1 and W2. Phase 28 was built next on
+  `feature/p28-photos` (from `feature/p26-pdf`). After the owner
+  installed libmpv-dev (2026-12-16), Phase 27 was built on
+  `feature/p27-player` (from `feature/p26-pdf`): done in advance, see
+  its section below and `dev/ADVANCE-WORK.md`. **Owner's rule
+  (2026-12-16): advance branches are never merged by the advance work;
+  an integrating agent takes them in phase by phase.**
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -502,18 +505,29 @@ Test build `0.7.0~dev.N`.
 
 Before starting: the owner installs `libmpv-dev`.
 
-- [ ] The Player plugin on libmpv's render API:
-  - floating controls (M1, mockup player-b);
+Done in advance on `feature/p27-player` (2026-12-16; commits
+`77b5775fe`, `22283a749`, `2fd370ac0`, `35ed50c39`; details in
+`dev/LOG.md`, the owner's checks in `dev/ADVANCE-WORK.md`):
+
+- [x] The Player plugin on libmpv's render API (`app/Player/`,
+  `panero_player.so`):
+  - floating controls (M1, mockup player-b) that hide while a video
+    plays;
   - the folder as playlist;
   - resume, subtitles, audio tracks, speed (menu), frame steps;
   - the keys;
-  - Save Frame.
-- [ ] Audio (M3): cover, tags, the folder as a list, gapless.
-- [ ] Videos in Photos (PH-1): duration badges, an inline bar, "Open in
+  - Save Frame (JPEG or PNG through the Save popup, Undo).
+  - OpenGL when the GPU draws; drawing in memory on a software
+    renderer (llvmpipe) and in the program's windows.
+- [x] Audio (M3): cover, tags, the folder as a list, gapless.
+- [x] Videos in Photos (PH-1): duration badges, an inline bar, "Open in
       Player"; Edit and Print are off for videos.
-- [ ] Quick View on libmpv, with "Open in Player" at the same time. Qt
-      Multimedia leaves the main binary. F3 opens Player, and video and
-      audio get default-program switches.
+- [x] Quick View on libmpv, with "Open in Player" at the same time. Qt
+      Multimedia leaves the main binary. F3 opens Player; the Player has
+      a default-program switch ("Open videos and music with Panero
+      Player": one switch per tool, TOOLS-SPEC §1.5).
+- [ ] The owner's checks: Wayland, a real GPU (OpenGL and hardware
+      decoding), sound, a real music folder; then the test build.
 
 Acceptance:
 - video plays within 500 ms;
@@ -521,6 +535,13 @@ Acceptance:
   plugins; Poppler: done in Phase 26);
 - the start time is unchanged;
 - generated media fixtures play under Wayland and X11.
+
+Measured in advance (X11 under Xvfb, llvmpipe): a video starts in
+~350 ms (OpenGL) and Quick View shows the first frame; `readelf`/`ldd`:
+the program links no libmpv, FFmpeg, Qt Multimedia or Poppler; start to
+window 245 ms and idle RSS 165 MB (`budget.sh`, the installed
+0.6.0-dev.2: 255 ms, 172 MB). Wayland is the owner's check (no weston
+here).
 
 Test build `0.8.0~dev.N`.
 
