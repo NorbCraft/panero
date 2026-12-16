@@ -54,6 +54,8 @@ public:
     /// The strip owns @p provider.
     PaneroStrip(PaneroStripProvider *provider, const QStringList &keys, QWidget *parent = nullptr);
     ~PaneroStrip() override;
+    /// The side of a thumbnail cell in logical pixels (a provider can make its images that size).
+    static int cellSide();
     /// Thumbnails already read are kept (for example after a delete).
     void setKeys(const QStringList &keys);
     /// The item changed: its thumbnail is read again.

@@ -12,6 +12,7 @@
 #include "paneroresumestore.h"
 
 #include <QDataStream>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -93,6 +94,8 @@ private Q_SLOTS:
     void probeReadsTheFixtures_data();
     void probeReadsTheFixtures();
     void probeRefusesWhatIsNotMedia();
+    void probeReadsAnAlbum();
+    void frameAtIsTheKeyFrameBefore();
     void playlistIsTheFolderInNaturalOrder();
     void playlistOfSeveralFilesIsThoseFiles();
     void resumeKeepsOnlyLongFiles();
@@ -179,6 +182,49 @@ void PaneroPlayerDataTest::probeRefusesWhatIsNotMedia()
     const QString list = dir.filePath(QStringLiteral("list.m3u8"));
     QVERIFY(touch(list, "#EXTM3U\n#EXTINF:1,\nhttp://127.0.0.1:9/never.mp3\n"));
     QVERIFY(!PaneroMediaProbe::probe(list, 64).error.isEmpty());
+}
+
+void PaneroPlayerDataTest::probeReadsAnAlbum()
+{
+    const QString first = fixture(QStringLiteral("player/album/01 Morning.mp3"));
+    const QString second = fixture(QStringLiteral("player/album/02 Noon.mp3"));
+    if (first.isEmpty() || second.isEmpty())
+        QSKIP("no album fixtures (dev/scripts/make-fixtures.sh with ffmpeg)");
+    // the embedded cover (SMPTE bars, 320 × 320), not the folder's
+    const PaneroMediaProvider::Probe morning = PaneroMediaProbe::probe(first, 100);
+    QVERIFY2(morning.error.isEmpty(), qPrintable(morning.error));
+    QCOMPARE(morning.title, QStringLiteral("Morning"));
+    QCOMPARE(morning.artist, QStringLiteral("Panero Test"));
+    QCOMPARE(morning.album, QStringLiteral("Fixtures"));
+    QVERIFY(!morning.video); // a cover is not a video
+    QCOMPARE(morning.frame.size(), QSize(100, 100));
+    QVERIFY(morning.duration > 2800 && morning.duration < 3300);
+    // no cover inside: the folder's cover.jpg (300 × 300)
+    const PaneroMediaProvider::Probe noon = PaneroMediaProbe::probe(second, 150);
+    QCOMPARE(noon.title, QStringLiteral("Noon"));
+    QCOMPARE(noon.frame.size(), QSize(150, 150));
+    QCOMPARE(PaneroMediaProbe::folderCover(QFileInfo(second).absolutePath()), QFileInfo(second).absolutePath() + QStringLiteral("/cover.jpg"));
+    // without a frame side neither cover is read
+    QVERIFY(PaneroMediaProbe::probe(second, 0).frame.isNull());
+    QTemporaryDir empty;
+    QCOMPARE(PaneroMediaProbe::folderCover(empty.path()), QString());
+}
+
+void PaneroPlayerDataTest::frameAtIsTheKeyFrameBefore()
+{
+    const QString path = fixture(QStringLiteral("player/long.mp4"));
+    if (path.isEmpty())
+        QSKIP("no long video fixture (dev/scripts/make-fixtures.sh with ffmpeg)");
+    QElapsedTimer timer;
+    timer.start();
+    const QImage start = PaneroMediaProbe::frameAt(path, 0, 160);
+    const QImage middle = PaneroMediaProbe::frameAt(path, 180000, 160);
+    QCOMPARE(start.size(), QSize(160, 90));
+    QCOMPARE(middle.size(), QSize(160, 90));
+    QVERIFY(start != middle); // testsrc2 moves
+    // the seek bar's previews come from a worker, but must not take long
+    QVERIFY2(timer.elapsed() < 2000, qPrintable(QString::number(timer.elapsed())));
+    QVERIFY(PaneroMediaProbe::frameAt(fixture(QStringLiteral("player/album/02 Noon.mp3")), 1000, 160).isNull());
 }
 
 void PaneroPlayerDataTest::playlistIsTheFolderInNaturalOrder()

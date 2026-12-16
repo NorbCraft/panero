@@ -1,0 +1,187 @@
+/*
+    SPDX-FileCopyrightText: 2026 Panero contributors
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#ifndef PANEROMPV_H
+#define PANEROMPV_H
+
+#include "../Tools/paneromediaview.h"
+
+#include <QElapsedTimer>
+#include <QList>
+#include <QObject>
+#include <QSize>
+#include <QStringList>
+#include <QTimer>
+
+#include <atomic>
+
+struct mpv_handle;
+struct mpv_event;
+
+/**
+ * One libmpv player (Panero Player, Phase 27, TOOLS-SPEC §3.1): the files it
+ * plays, its state and its commands. It draws nothing itself: a surface
+ * (paneromediasurface.h) gives it a picture, with OpenGL or in memory.
+ * libmpv's own configuration, scripts, key bindings and on-screen controls
+ * are off, and only local files are played (no network, no youtube-dl).
+ * Events arrive on mpv's threads and are handled on the GUI thread.
+ */
+class PaneroMpv : public QObject
+{
+    Q_OBJECT
+
+public:
+    struct Track {
+        int id = 0;
+        QString type; ///< "video", "audio", "sub"
+        QString title;
+        QString language;
+        QString codec;
+        bool external = false; ///< a file next to the video (subtitles)
+        bool selected = false;
+        bool picture = false; ///< an audio file's cover
+        int width = 0; ///< video
+        int height = 0;
+        double fps = 0;
+        int channels = 0; ///< audio
+        int sampleRate = 0;
+    };
+    struct Chapter {
+        QString title;
+        qint64 start = 0; ///< ms
+    };
+
+    explicit PaneroMpv(QObject *parent = nullptr);
+    ~PaneroMpv() override;
+
+    bool isValid() const
+    {
+        return m_handle;
+    }
+    mpv_handle *handle() const
+    {
+        return m_handle;
+    }
+
+    /// A surface draws the picture: files wait until it is ready (libmpv
+    /// cannot show a video before it has somewhere to draw).
+    void setSurfaceReady(bool ready);
+    /// Plays @p path from @p start ms (the playlist becomes this file).
+    void load(const QString &path, qint64 start, bool play);
+    /// The file after the current one (gapless audio, D-057 M3): libmpv
+    /// reads it ahead and moves on without a gap; fileChanged() follows.
+    void setNext(const QString &path);
+    void stop();
+    void setPaused(bool paused);
+    /// To @p ms; @p exact: the frame at that time, else the key frame before (faster).
+    void seek(qint64 ms, bool exact);
+    void seekBy(qint64 ms);
+    /// One frame on (@p forward) or back; pauses.
+    void frameStep(bool forward);
+    void setMuted(bool muted);
+    /// 0–130 %.
+    void setVolume(int volume);
+    void setSpeed(double speed);
+    /// @p type "audio" or "sub"; @p id 0 = off.
+    void setTrack(const QString &type, int id);
+    /// Subtitles' text size, 1.0 = libmpv's normal.
+    void setSubtitleScale(double scale);
+    /// Where subtitles sit: 100 = libmpv's place at the bottom, less = higher (% of the height).
+    void setSubtitlePosition(int percent);
+    void setRepeat(bool repeat);
+
+    /// The current frame at the video's own size, without subtitles; null without a video.
+    QImage currentFrame() const;
+
+    // the state, on the GUI thread
+    PaneroMediaView::State state() const;
+    QString path() const
+    {
+        return m_path;
+    }
+    QString title() const
+    {
+        return m_title;
+    }
+    int volume() const
+    {
+        return m_volume;
+    }
+    double speed() const
+    {
+        return m_speed;
+    }
+    QSize videoSize() const
+    {
+        return m_videoSize;
+    }
+    QList<Track> tracks() const
+    {
+        return m_tracks;
+    }
+    QList<Chapter> chapters() const
+    {
+        return m_chapters;
+    }
+    /// How often a playing position is reported, in ms (Quick View: 100).
+    void setPositionInterval(int ms)
+    {
+        m_positionInterval = ms;
+    }
+
+Q_SIGNALS:
+    /// Anything in state() changed (the position at most every positionInterval).
+    void changed();
+    void tracksChanged();
+    /// libmpv started @p path: after load(), or moving on to the next file.
+    void fileChanged(const QString &path);
+    /// The first picture (or sound) of the file is out, @p ms after load().
+    void started(qint64 ms);
+    /// Played to the end (the player keeps the last frame, paused).
+    void ended();
+    /// The file cannot be played; @p reason is libmpv's.
+    void failed(const QString &reason);
+
+private:
+    Q_INVOKABLE void drain();
+    void handle(mpv_event *event);
+    void command(const QStringList &arguments);
+    void setFlag(const char *name, bool value);
+    void setDouble(const char *name, double value);
+    void startPending();
+    void emitChanged(bool positionOnly);
+    static void wakeup(void *context);
+
+    mpv_handle *m_handle = nullptr;
+    std::atomic<bool> m_wakePending{false};
+    bool m_surfaceReady = false;
+    QString m_pending; ///< waits for the surface
+    qint64 m_pendingStart = 0;
+    bool m_pendingPlay = true;
+
+    QString m_path;
+    QString m_title;
+    qint64 m_position = 0;
+    qint64 m_duration = 0;
+    bool m_loaded = false;
+    bool m_paused = true;
+    bool m_muted = false;
+    bool m_ended = false;
+    bool m_startReported = false;
+    int m_volume = 100;
+    double m_speed = 1.0;
+    QSize m_videoSize;
+    QString m_error;
+    QList<Track> m_tracks;
+    QList<Chapter> m_chapters;
+    QElapsedTimer m_loadTimer;
+
+    int m_positionInterval = 100;
+    QElapsedTimer m_lastPosition;
+    QTimer m_positionTimer;
+};
+
+#endif // PANEROMPV_H

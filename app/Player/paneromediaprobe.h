@@ -19,7 +19,14 @@
  */
 namespace PaneroMediaProbe
 {
+/// An audio file's cover is its embedded picture, or else an image named
+/// cover, folder, front or album in its folder.
 PaneroMediaProvider::Probe probe(const QString &path, int frameSide);
+/// The key frame at or before @p ms (fast: the seek bar's previews), its
+/// longer side at most @p side; null when there is no video.
+QImage frameAt(const QString &path, qint64 ms, int side);
+/// The folder's cover image for audio files in @p folder, or empty.
+QString folderCover(const QString &folder);
 }
 
 #endif // PANEROMEDIAPROBE_H

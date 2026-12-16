@@ -7,6 +7,32 @@ set_target_properties(PlayerData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(PlayerData PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(PlayerData PUBLIC Qt5::Gui PRIVATE PkgConfig::AVMEDIA)
 
+add_library(panero_player MODULE
+    paneroplayertool.cpp
+    paneroplayerwindow.cpp
+    paneroplayerembed.cpp
+    panerompv.cpp
+    paneromediasurface.cpp
+)
+target_link_libraries(panero_player
+    PlayerData
+    ToolKit
+    PaneroToolIdentity
+    PaneroPopups
+    PkgConfig::MPV
+    Qt5::Widgets
+    Qt5::Concurrent
+    KF5::ConfigCore
+    KF5::CoreAddons
+    KF5::I18n
+    KF5::KIOCore
+    KF5::KIOGui
+    KF5::Service
+    KF5::WidgetsAddons
+)
+set_target_properties(panero_player PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/tools)
+install(TARGETS panero_player DESTINATION ${PANERO_PRIVATE_PLUGIN_DIR}/tools)
+
 if(BUILD_TESTING)
     include(ECMAddTests)
     find_package(Qt5Test REQUIRED)
@@ -15,5 +41,6 @@ if(BUILD_TESTING)
     target_compile_definitions(paneroplayerdatatest PRIVATE PANERO_FIXTURES_DIR="${CMAKE_BINARY_DIR}/fixtures")
 endif()
 
-# port-ready code (D-056); paneromediaprobe.cpp includes FFmpeg's C headers
+# port-ready code (D-056); paneromediaprobe.cpp includes FFmpeg's C headers, panerompv.cpp libmpv's
 panero_port_ready(PlayerData)
+panero_port_ready(panero_player)

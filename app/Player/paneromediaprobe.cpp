@@ -6,7 +6,9 @@
 
 #include "paneromediaprobe.h"
 
+#include <QDir>
 #include <QFileInfo>
+#include <QImageReader>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -62,8 +64,9 @@ QImage toImage(const AVFrame *frame, int side, AVRational aspect)
 }
 
 /// Decodes the first frame of @p stream at or after @p target (stream time
-/// base), or the attached picture when the stream is a cover.
-QImage decodeFrame(AVFormatContext *format, AVStream *stream, int64_t target, int side)
+/// base), or the attached picture when the stream is a cover. @p keyFrame:
+/// the key frame before @p target is enough (no decoding up to it).
+QImage decodeFrame(AVFormatContext *format, AVStream *stream, int64_t target, int side, bool keyFrame = false)
 {
     const AVCodec *codec = avcodec_find_decoder(stream->codecpar->codec_id);
     if (!codec)
@@ -99,7 +102,7 @@ QImage decodeFrame(AVFormatContext *format, AVStream *stream, int64_t target, in
                 while (avcodec_receive_frame(context, frame) >= 0) {
                     const int64_t pts = frame->best_effort_timestamp;
                     // the frame at the target, or the last one before the file ends
-                    if (pts == AV_NOPTS_VALUE || pts >= target || read < 0 || fallback) {
+                    if (keyFrame || pts == AV_NOPTS_VALUE || pts >= target || read < 0 || fallback) {
                         image = toImage(frame, side, frame->sample_aspect_ratio.num ? frame->sample_aspect_ratio : stream->sample_aspect_ratio);
                         break;
                     }
@@ -116,16 +119,15 @@ QImage decodeFrame(AVFormatContext *format, AVStream *stream, int64_t target, in
     avcodec_free_context(&context);
     return image;
 }
-}
 
-PaneroMediaProvider::Probe PaneroMediaProbe::probe(const QString &path, int frameSide)
+/// Opens a local file (the "file" protocol only) and reads its streams; null on failure.
+AVFormatContext *openLocal(const QString &path, QString *error)
 {
-    PaneroMediaProvider::Probe result;
     quietLogs();
     const QFileInfo info(path);
     if (!info.isFile() || !info.isReadable()) {
-        result.error = QStringLiteral("open");
-        return result;
+        *error = QStringLiteral("open");
+        return nullptr;
     }
     AVDictionary *options = nullptr;
     av_dict_set(&options, "protocol_whitelist", "file", 0);
@@ -135,14 +137,70 @@ PaneroMediaProvider::Probe PaneroMediaProbe::probe(const QString &path, int fram
     const int opened = avformat_open_input(&format, url.constData(), nullptr, &options);
     av_dict_free(&options);
     if (opened < 0 || !format) {
-        result.error = QStringLiteral("open");
-        return result;
+        *error = QStringLiteral("open");
+        return nullptr;
     }
     if (avformat_find_stream_info(format, nullptr) < 0) {
         avformat_close_input(&format);
-        result.error = QStringLiteral("streams");
-        return result;
+        *error = QStringLiteral("streams");
+        return nullptr;
     }
+    return format;
+}
+
+QImage readScaled(const QString &path, int side)
+{
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    QSize size = reader.size();
+    if (size.isValid() && (size.width() > side || size.height() > side)) {
+        size.scale(QSize(side, side), Qt::KeepAspectRatio);
+        reader.setScaledSize(size);
+    }
+    return reader.read();
+}
+}
+
+QString PaneroMediaProbe::folderCover(const QString &folder)
+{
+    const QDir dir(folder);
+    const QStringList images = dir.entryList({QStringLiteral("*.jpg"), QStringLiteral("*.jpeg"), QStringLiteral("*.png"), QStringLiteral("*.webp")},
+                                             QDir::Files | QDir::Readable, QDir::Name | QDir::IgnoreCase);
+    for (const char *wanted : {"cover", "folder", "front", "album"}) {
+        for (const QString &image : images) {
+            if (QFileInfo(image).completeBaseName().compare(QLatin1String(wanted), Qt::CaseInsensitive) == 0)
+                return dir.absoluteFilePath(image);
+        }
+    }
+    return QString();
+}
+
+QImage PaneroMediaProbe::frameAt(const QString &path, qint64 ms, int side)
+{
+    QString error;
+    AVFormatContext *format = openLocal(path, &error);
+    if (!format)
+        return QImage();
+    QImage image;
+    for (unsigned i = 0; i < format->nb_streams; ++i) {
+        AVStream *stream = format->streams[i];
+        if (stream->codecpar->codec_type != AVMEDIA_TYPE_VIDEO || (stream->disposition & AV_DISPOSITION_ATTACHED_PIC))
+            continue;
+        const int64_t target = av_rescale_q(qMax<qint64>(0, ms), AVRational{1, 1000}, stream->time_base)
+            + (stream->start_time != AV_NOPTS_VALUE ? stream->start_time : 0);
+        image = decodeFrame(format, stream, target, side, true);
+        break;
+    }
+    avformat_close_input(&format);
+    return image;
+}
+
+PaneroMediaProvider::Probe PaneroMediaProbe::probe(const QString &path, int frameSide)
+{
+    PaneroMediaProvider::Probe result;
+    AVFormatContext *format = openLocal(path, &result.error);
+    if (!format)
+        return result;
     if (format->duration != AV_NOPTS_VALUE && format->duration > 0)
         result.duration = format->duration / 1000;
     AVStream *picture = nullptr;
@@ -180,6 +238,11 @@ PaneroMediaProvider::Probe PaneroMediaProbe::probe(const QString &path, int fram
         }
     }
     avformat_close_input(&format);
+    if (frameSide > 0 && !picture && result.frame.isNull()) {
+        const QString image = folderCover(QFileInfo(path).absolutePath());
+        if (!image.isEmpty())
+            result.frame = readScaled(image, frameSide);
+    }
     if (!picture && result.duration < 0 && !cover && !audioTags)
         result.error = QStringLiteral("streams");
     return result;
