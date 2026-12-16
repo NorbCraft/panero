@@ -53,9 +53,10 @@ development build) is in `dev/archive/PLAN-history.md`.
   State on 2026-12-12 (later): Phase 28 done on `feature/p28-photos`
   (PH-2 Import, PH-3 Convert & Resize, PH-4, PH-6, PH-7, PH-9; the owner
   checks Import with a phone); Phase 29's PH-8 (Similar photos) and PH-5
-  (Markup) are built ahead on the same branch. Next there: PDF Fill &
-  Sign and notes (DOC-5/6/7, Poppler only), then Phase 30. Trim (MED-3)
-  waits for libmpv-dev and libavformat-dev.
+  (Markup) are built ahead on the same branch, and on 2026-12-16 PDF
+  Fill & Sign and notes (DOC-5/6/7). Next: Trim (MED-3) on
+  `feature/p29-trim` (from `feature/p27-player`), then Phase 30 on
+  `feature/p30-files`.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -632,8 +633,30 @@ libraries themselves come with libmpv).
       (10) and `paneroimageedittest::markupFollowsThePhoto`;
       `gui-markup-test.sh` (4). Open: DOC-7 uses the same items on PDF
       pages.
-- [ ] PDF Fill & Sign (DOC-5, DOC-6), highlights and notes (DOC-7, P3).
-      Not started (research notes in `dev/ADVANCE-WORK.md`).
+- [x] PDF Fill & Sign (DOC-5, DOC-6), highlights and notes (DOC-7, P3),
+      built ahead: "Fill & Sign" in Panero PDF's header opens a mode of
+      the reader (`PaneroPdfFillMode`): Cancel, Undo, Redo, the tools
+      Fill · Sign · Notes, Save; a panel on the right. Fill: editors over
+      the form's fields (line, text box, check box, radio, combo, list;
+      Tab in page order). Sign: signatures drawn on a pad or from a photo
+      (slider for the paper), kept in `~/.local/share/panero/signatures`
+      (folder 700, files 600); placed, moved, resized with the
+      proportions kept; the panel and the notice say it is a picture,
+      not a digital signature. Notes: Highlight (the selected text),
+      Note, Arrow, Rectangle, Ellipse, Text with Markup's tiles, colours
+      and sizes (`PaneroToolTile`/`PaneroSwatch` moved to the kit). Save:
+      Poppler writes the values and notes (standard annotations) into a
+      copy, qpdf `--overlay` lays the signatures over the pages (a
+      QPdfWriter page per signed page at its displayed size, right on
+      turned pages), the copy is checked (pages, values), the original
+      goes to the Trash, Panero's Undo brings it back; protected PDFs are
+      refused. `paneropdfdocument.cpp` is built as gnu++17 (Poppler's
+      form header; agent decision, LOG). Unit test `paneropdffilltest`
+      (8, the form fixture `panerofixtureform.h`, also
+      `panero-fixture-pdf --form`); `gui-pdf-fill-test.sh` (36).
+      Owner checks: real forms, the saved files in other readers
+      (Okular, a browser, Adobe Reader), signing with a real touchpad or
+      pen, whether Fill & Sign should be an accent button like Pages.
 - [ ] Trim (MED-3, M2) with the helper process.
 - [x] Similar photos (PH-8), built ahead: "Find Similar Photos" in the
       photo's menu opens a mode of Photos (`PaneroSimilarMode`): the

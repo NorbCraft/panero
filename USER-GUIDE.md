@@ -418,6 +418,34 @@ is written.
   back. **Cancel** or **Esc** leaves without saving (Panero asks when
   something was changed). The pages of a protected PDF cannot be changed.
   Saving needs the program qpdf.
+- **Fill & Sign** (in the header) fills in forms, signs and adds notes.
+  Three tools at the top:
+  - **Fill**: the form's fields are marked on the page; click one and
+    type, tick check boxes, choose in lists. **Tab** goes to the next
+    field.
+  - **Sign**: **Draw…** opens a pad to sign with the mouse, a touchpad or
+    a pen; **From a Photo…** takes your signature from a photo of it on
+    white paper (a slider removes the paper). Panero keeps your
+    signatures in its data folder, readable by you only; **Remove
+    Signature…** deletes one. Click a signature to put it on the page,
+    drag it into place and drag its corner to make it bigger or smaller.
+    It is a **picture** of your signature on the page, not a digital
+    signature: it carries no certificate.
+  - **Notes**: **Highlight** (select text with the mouse), **Note** (click
+    where it goes and write it), **Arrow**, **Rectangle**, **Ellipse**
+    (drag) and **Text** (click, type, **Enter**), in six colors and three
+    sizes, as in Markup for photos. With **Select**, drag a note or a
+    signature to move it; **Delete** removes it; a double-click changes a
+    note's text.
+
+  **Undo**/**Redo** (**Ctrl+Z**, **Ctrl+Shift+Z**) step through the
+  signatures and notes; typing in a field has its own Undo. Nothing is
+  written until **Save** (**Ctrl+S**): the values and notes go into the
+  PDF so other PDF readers show them, the signatures become part of the
+  page, and the original goes to the Trash; **Ctrl+Z** afterwards brings
+  it back. **Cancel** or **Esc** leaves (Panero asks when something is not
+  saved). A protected PDF cannot be filled or signed. Signing needs the
+  program qpdf.
 - **Properties** (**I**) shows the pages, the page size and the file
   size. **Esc** closes the window.
 

@@ -2339,3 +2339,70 @@ with sudo), so Phase 28 is built first.
   `feature/p27-player` (from `feature/p26-pdf`), DOC-5/6/7 here, Trim on
   `feature/p29-trim` (from the Player branch), Phase 30 on
   `feature/p30-files`.
+
+## 2026-12-16 — Phase 29: PDF Fill & Sign and notes, built ahead (DOC-5/6/7)
+
+On `feature/p28-photos` (not merged, owner's rule). Phase 27 was finished
+first on `feature/p27-player` (its own LOG entry there).
+
+- Data (`6b4c35e07`): `PaneroPdfDocument::formFields()` (text, check box,
+  radio with its group, combo, list; areas as displayed; push buttons,
+  file fields and signature fields left out) and `writeChanges()` (a
+  fresh Poppler document, the values set by field id, notes added as
+  Highlight with quads, Text (a note), Line with an open arrow, Square,
+  Circle, FreeText; `PDFConverter::WithChanges`). `PaneroPdfFill`:
+  `write()` (values and notes, then the signatures with
+  `qpdf --overlay --to=… --from=1-N`, then the copy checked: it opens,
+  same pages, every changed field reads back), `writeOverlay()`,
+  `fromPhoto()`/`trimmed()`, and the signature store
+  (`GenericDataLocation/panero/signatures`, folder 700, files 600, only
+  its own files removed). Fixture `dev/fixtures/panerofixtureform.h` (a
+  hand-written two-page form, page 2 turned /Rotate 90), also
+  `panero-fixture-pdf --form` and `make-fixtures.sh`. Unit test
+  `paneropdffilltest` 8, including signatures and notes on the turned
+  page checked in the rendered pixels.
+- Agent decision: `paneropdfdocument.cpp` is compiled as gnu++17,
+  because Poppler 24.02's `poppler-form.h` uses `std::optional`; it stays
+  the only Poppler file and its code stays C++11 style (CONTRIBUTING
+  notes the exception). Poppler-Qt5's `setLinePoints` takes a
+  `QLinkedList` (deprecated in Qt 5.15): a local warning switch there.
+- Agent decision: signatures are flattened with a qpdf overlay (checked
+  on a turned page), not `--flatten-annotations` (it would flatten the
+  form fields too).
+- Kit (`b2786b7c6`): `PaneroToolTile` and `PaneroSwatch` moved unchanged
+  from Photos' editor to `app/ToolKit/panerotooltiles.{h,cpp}`.
+- Mode (`c1ff0ca84`): `PaneroPdfFillMode`. Agent decisions on the form
+  of it, following TOOLS-SPEC §1.1/§2.2: Cancel left, Undo/Redo, the
+  tools Fill · Sign · Notes as the segmented control, Save right; a
+  panel on the right (Fill: the field count and a hint; Sign: the notice
+  "A picture of your signature … not a digital signature", the saved
+  signatures as cards, Draw…, From a Photo…, Remove Signature…; Notes:
+  Markup's tiles (Select, Highlight, Note, Arrow, Rectangle, Ellipse,
+  Text), six colours, three sizes). Fields are real editors over the
+  page (paper colours, the accent as a tint; fonts follow the zoom; Tab
+  in page order; the wheel over a list or combo scrolls the pages until
+  it has the focus). Signatures and notes live in a layer the view
+  paints above the editors (`PaneroPdfViewLayer` with a see-through
+  overlay widget); outside the Fill tool the editors let the mouse
+  through. Highlight uses the view's own text selection. The view is
+  unturned while the mode is open and turned back after. Header command
+  "Fill & Sign" (icon `panero-fill-sign`, Lucide file-pen-line; also
+  `panero-signature`, `panero-note`), off for protected PDFs. Save as in
+  Pages: staged next to the file, `PaneroPdfFill::write` on a worker, the
+  original copied to the Trash, the copy committed with
+  `PaneroSafeWriter`, Panero's Undo (`PaneroPdfPagesMode::restore`);
+  the notice says the signature is a picture.
+- Window test `gui-pdf-fill-test.sh` 36: the five field kinds, a drawn
+  signature (700/600), moved and resized with its proportions kept, one
+  from a photo through the file chooser and the slider, Delete, the five
+  note kinds, Undo/Redo, Esc's question, Save (values by
+  `qpdf --json`, the annotations' subtypes, the signature's ink in the
+  page by `pdftoppm`), the original in the Trash, Panero's Undo, Esc
+  without changes. Regression: `gui-pdf-test.sh` 111,
+  `gui-markup-test.sh` 4, `gui-imageviewer-editor-test.sh` 11; ctest
+  39/39.
+- Records: PLAN (Phase 29 item), ARCHITECTURE, CONTRIBUTING (the C++17
+  file), USER-GUIDE (Fill & Sign), ADVANCE-WORK (taken from the newer
+  copy on `feature/p27-player`, with the Fill & Sign rows).
+- Next in advance: Trim (MED-3) on `feature/p29-trim` from
+  `feature/p27-player`; then Phase 30 on `feature/p30-files`.
