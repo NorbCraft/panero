@@ -688,7 +688,10 @@ LOG 2026-12-16).
   - "Inside documents" (S1): LocalSearch/Tracker over D-Bus, otherwise
     the direct search; Baloo only after asking.
 - [ ] Duplicates (FM-3).
-- [ ] Recent and the pinned defaults (FM-4), which can be hidden.
+- [x] Recent and the pinned defaults (FM-4), which can be hidden. Owner
+      checks: Recent with the owner's own recent files (GNOME's list),
+      whether a click on a recent file should open it instead of showing
+      it in its folder (it shows it: the sidebar navigates).
 - [ ] Metadata columns with KFileMetaData (FM-5), hidden by default.
 - [ ] What takes space (FM-6).
 - [x] Copy Share Link (FM-9). Owner checks: a real OneDrive, Google

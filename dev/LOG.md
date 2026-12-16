@@ -2464,3 +2464,37 @@ plan says).
 - Not done: Copy Share Link in Quick View's footer (cloud files wait for
   Load there). Video's Trim… and Save Frame… come with the Player
   branches (not repeated here).
+
+## 2026-12-16 — Phase 30 in advance: Recent and the pinned defaults (FM-4)
+
+On `feature/p30-files` (`8007ed03d`), not merged.
+
+- **Pinned defaults:** a new profile pins Home, Desktop, Documents,
+  Downloads, Pictures, Music and Videos (missing folders left out);
+  existing pins stay.
+- **Recent:** `PaneroRecent` (`app/panerorecent.*`) and the pure
+  `PaneroRecentList` (`app/FileSystem/panerorecentlist.*`, the xbel
+  reader and the merge, unit test `panerorecentlisttest` 5). Panero's own
+  history: folders the active panel showed and files opened from a panel
+  (`ListPanelFunc::execute`), 40 kept in panerorc `[Panero Recent]`; the
+  desktop's `recently-used.xbel` is read only, parsed again only when its
+  time changed, watched and re-read when Panero becomes active. The
+  merge and the existence check run in a worker; cloud and network paths
+  are not checked. Home and the pins are left out. 8 shown.
+- Agent decisions: a click on a recent folder opens it; on a file it
+  shows it in its folder with the cursor on it (the sidebar navigates;
+  "Open" is in its right-click menu): an owner question. "Clear Recent"
+  forgets Panero's history and hides what the desktop listed until then
+  (a time stamp); Panero never writes the desktop's list. The settings
+  page "Drives & Cloud" is now "Drives & Sidebar" with a Sidebar group
+  (Recent, Cloud). A right-click on any section title shows or hides
+  Recent and Cloud.
+- The sidebar traces its Recent and Cloud rows' places (`ui: recent
+  section …`, `ui: cloud rows …`); `gui-cloud-test.sh`,
+  `gui-share-link-test.sh` and `gui-cloud-freeze-test.sh` click the drive
+  from the trace (the sections moved).
+- **Tests:** `gui-recent-test.sh` 15 (the pins, the desktop's list
+  filtered, a folder and a photo recorded, a file shown, Remove, Clear,
+  Hide, shown again, the desktop's file unchanged); settings 29 (its
+  bookmark folder is no longer `~/Music`), panel 75, cloud 12, share
+  link 13; ctest 40/40.
