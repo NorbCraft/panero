@@ -379,8 +379,10 @@ void PanelContextMenu::buildMenu(bool background)
         bool allArchives = true;
         for (FileItem *f : files)
             allArchives = allArchives && !f->isDir() && KrArcHandler::arcSupported(f->getMime());
-        if (allArchives)
+        if (allArchives) { // the Archive row of FM-1, here beside Compress… (D-024)
             addAction(Icon("archive-extract"), i18n("Extract Here"))->setData(QVariant(EXTRACT_HERE_ID));
+            addAction(Icon("panero-extract-to"), i18n("Extract To…"))->setData(QVariant(EXTRACT_TO_ID));
+        }
         // Split one file; Combine on its first part or its check file (D-060)
         if (files.size() == 1 && !files.first()->isDir()) {
             const QString name = files.first()->getName();
@@ -641,6 +643,9 @@ void PanelContextMenu::performAction(int id)
         break;
     case EXTRACT_HERE_ID :
         panel->func->unpackHere();
+        break;
+    case EXTRACT_TO_ID :
+        panel->func->unpack();
         break;
     case EMPTY_TRASH_ID :
         KrTrashHandler::emptyTrash();

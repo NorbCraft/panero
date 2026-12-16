@@ -84,6 +84,7 @@ private:
         CLOUD_GDOC_SAVE_ID,  // Panero: save an Office copy of a Google document
         COMPRESS_ID,         // Panero: pack next to the files (D-024)
         EXTRACT_HERE_ID,     // Panero: unpack archives into their folder (D-024)
+        EXTRACT_TO_ID,       // Panero: unpack archives to a folder that is asked for (FM-1)
         SERVICE_LIST_ID // ALWAYS KEEP THIS ONE LAST!!!
     };
 

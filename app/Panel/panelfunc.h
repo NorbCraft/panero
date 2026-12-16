@@ -88,6 +88,10 @@ public slots:
     void packHere();
     /// Panero (D-024, right-click menu): Extract Here - unpack into the panel's folder
     void unpackHere();
+    /// Panero (FM-1): Extract To… for these files of the panel (Quick View's footer)
+    void unpackTo(const QStringList &fileNames);
+    /// Panero (FM-1): Extract Here for these files of the panel
+    void unpackHere(const QStringList &fileNames);
     void testArchive();
     /** Calculate the occupied space of the currently selected items and show a dialog. */
     void calcSpace();

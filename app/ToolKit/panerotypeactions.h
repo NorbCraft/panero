@@ -20,7 +20,10 @@
  */
 namespace PaneroTypeActions
 {
-enum class Type { None, Photos, Pdf, Video, Audio };
+/// Archive is never returned by typeOf()/typeOfName(): which archives Panero
+/// can extract depends on the installed programs (KrArcHandler::arcSupported()),
+/// so the caller decides.
+enum class Type { None, Photos, Pdf, Video, Audio, Archive };
 
 struct Action {
     QString id; ///< "open-photos", "rotate-left", "print" …

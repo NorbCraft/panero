@@ -12,6 +12,7 @@
 #include "../Tools/paneropagerenderer.h"
 #include "../Tools/panerotools.h"
 
+#include "../Archive/krarchandler.h"
 #include "../FileSystem/paneroslowpaths.h"
 #ifdef Q_OS_WIN
 #include "../FileSystem/panerocloudfiles.h"
@@ -43,6 +44,7 @@
 #include <QTextEdit>
 #include <QTextBlock>
 #include <QThreadPool>
+#include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
@@ -745,8 +747,12 @@ void PaneroQuickView::showItem(const Item &item)
 void PaneroQuickView::updateFooter(const QString &path)
 {
     // the type comes from the name (no file is read here)
-    const auto type = m_item.isDir || path.isEmpty() ? PaneroTypeActions::Type::None
-                                                     : PaneroTypeActions::typeOfName(path, PaneroImageViewer::supportsPath(path));
+    auto type = m_item.isDir || path.isEmpty() ? PaneroTypeActions::Type::None
+                                               : PaneroTypeActions::typeOfName(path, PaneroImageViewer::supportsPath(path));
+    // an archive Panero can extract (it depends on the installed programs), local only as in the menu
+    if (type == PaneroTypeActions::Type::None && !m_item.isDir && !path.isEmpty() && m_item.url.isLocalFile()
+        && KrArcHandler::arcSupported(QMimeDatabase().mimeTypeForFile(path, QMimeDatabase::MatchExtension).name()))
+        type = PaneroTypeActions::Type::Archive;
     if (type == m_footerType)
         return;
     m_footerType = type;
@@ -785,6 +791,19 @@ void PaneroQuickView::updateFooter(const QString &path)
         for (const auto &action : actions)
             ids << action.id;
         qInfo("ui: quick view actions %s", ids.isEmpty() ? "none" : qPrintable(ids.join(QLatin1Char(','))));
+        // where the buttons are once laid out, for the window tests (screen coordinates)
+        QWidget *footer = m_footer;
+        QTimer::singleShot(300, footer, [footer]() {
+            QStringList places;
+            for (QToolButton *button : footer->findChildren<QToolButton *>(QString(), Qt::FindDirectChildrenOnly)) {
+                if (!button->isVisible() || !button->objectName().startsWith(QLatin1String("quickViewAction-")))
+                    continue;
+                const QPoint centre = button->mapToGlobal(button->rect().center());
+                places << QStringLiteral("%1=%2,%3").arg(button->objectName().mid(16)).arg(centre.x()).arg(centre.y());
+            }
+            if (!places.isEmpty())
+                qInfo("ui: quick view footer %s", qPrintable(places.join(QLatin1Char(' '))));
+        });
     }
 }
 

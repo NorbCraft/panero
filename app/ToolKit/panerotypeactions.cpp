@@ -40,6 +40,8 @@ QString PaneroTypeActions::sectionTitle(Type type)
         return i18nc("@title:menu actions for videos", "Video");
     case Type::Audio:
         return i18nc("@title:menu actions for audio files", "Audio");
+    case Type::Archive:
+        return i18nc("@title:menu actions for archives", "Archive");
     case Type::None:
         break;
     }
@@ -82,6 +84,10 @@ QList<PaneroTypeActions::Action> PaneroTypeActions::actions(Type type, int count
         // Later with the Player branch: Trim… and Save Frame… (Phase 29's Trim is on feature/p29-trim)
         if (type == Type::Video) // with a size warning (PaneroSendMail)
             list << Action{QStringLiteral("send-mail"), i18n("Send by E-mail…"), QStringLiteral("mail-send")};
+        break;
+    case Type::Archive: // Krusader's unpack (KrArcHandler)
+        list << Action{QStringLiteral("extract-here"), i18n("Extract Here"), QStringLiteral("archive-extract")}
+             << Action{QStringLiteral("extract-to"), i18n("Extract To…"), QStringLiteral("panero-extract-to")};
         break;
     case Type::None:
         break;

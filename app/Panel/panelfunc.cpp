@@ -1240,6 +1240,16 @@ void ListPanelFunc::typeAction(const QString &id, const QStringList &names, cons
             PaneroSendMail::send(krMainWindow, paths);
         return;
     }
+    if (id == QLatin1String("extract-here") || id == QLatin1String("extract-to")) {
+        // the Archive row (FM-1): Krusader's unpack, here or to a folder that is asked for
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        if (id == QLatin1String("extract-here"))
+            unpackHere(names);
+        else
+            unpackTo(names);
+        return;
+    }
     if (id == QLatin1String("extract-pdf")) {
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
             qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
@@ -1418,7 +1428,11 @@ void ListPanelFunc::testArchive()
 
 void ListPanelFunc::unpack()
 {
-    const QStringList fileNames = panel->getSelectedNames();
+    unpackTo(panel->getSelectedNames());
+}
+
+void ListPanelFunc::unpackTo(const QStringList &fileNames)
+{
     if (fileNames.isEmpty())
         return ;  // safety
 
@@ -1453,7 +1467,11 @@ void ListPanelFunc::unpack()
 
 void ListPanelFunc::unpackHere()
 {
-    const QStringList fileNames = panel->getSelectedNames();
+    unpackHere(panel->getSelectedNames());
+}
+
+void ListPanelFunc::unpackHere(const QStringList &fileNames)
+{
     if (fileNames.isEmpty())
         return;
     const QUrl dest = panel->virtualPath();

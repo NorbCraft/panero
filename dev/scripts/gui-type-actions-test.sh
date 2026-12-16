@@ -6,7 +6,8 @@
 # with a temporary HOME: the file menu's "Photos" section for marked photos
 # (none for a text file), Rotate Right on two photos from the panel, one
 # Undo (Ctrl+Z) that turns both back, Quick View's footer with the same
-# actions (none for a text file), and Slideshow (PH-6) from the menu.
+# actions (none for a text file), and Slideshow (PH-6) from the menu; an
+# archive's Extract Here and Extract To… in the menu and in Quick View.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$(mktemp -d /tmp/panero-type-actions.XXXXXX)"
@@ -29,6 +30,8 @@ mkdir -p "$L" "$R"
 convert -size 320x240 gradient:'#2563eb'-'#f59e0b' -quality 92 "$L/a.jpg"
 convert -size 160x96 gradient:'#16a34a'-'#facc15' -quality 92 "$L/b.jpg"
 printf 'not a photo\n' > "$L/note.txt"
+mkdir -p "$DATA/zip"; printf 'hi\n' > "$DATA/zip/inside.txt"
+(cd "$DATA/zip" && zip -q "$L/c.zip" inside.txt) # rows: .., a.jpg, b.jpg, c.zip, note.txt
 shown() { convert "$1" -auto-orient -format '%wx%h' info: 2>/dev/null; } # size as displayed
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -159,6 +162,39 @@ viewer=$(xdotool search --onlyvisible --name '^a\.jpg' 2>/dev/null | tail -1)
 k Escape
 check "Esc leaves the Convert mode" bash -c "for _ in \$(seq 1 20); do grep -q 'ui: convert mode off' '$RUNLOG' && exit 0; sleep 0.25; done; exit 1"
 k Escape
+
+# --- an archive: Extract Here and Extract To… (FM-1's Archive row) -------------
+xdotool windowfocus --sync "$win" 2>/dev/null; sleep 0.3
+k Home; k Down; k Insert; k Insert # the two photos unmarked; the cursor on c.zip
+before=$(count "menu file")
+k shift+F10
+wait_more "ui: menu file" "$before"
+entries=$(menu_entries)
+shot "menu-archive"
+check "file menu of an archive has Extract Here and Extract To…" \
+  bash -c "grep -qx 'Extract Here' <<<'$entries' && grep -qx 'Extract To…' <<<'$entries'"
+index=$(grep -nx 'Extract To…' <<<"$entries" | cut -d: -f1)
+before=$(grep -c 'heading="Extract “c.zip”"' "$RUNLOG")
+for _ in $(seq 1 "${index:-1}"); do xdotool key Down; sleep 0.1; done
+k Return
+check "Extract To… asks for the folder" wait_more 'heading="Extract “c.zip”"' "$before"
+sleep 0.4; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3
+k ctrl+a; xdotool type --delay 30 "$R/unz"; sleep 0.5
+k Return
+check "… and extracts into it" bash -c "for _ in \$(seq 1 40); do grep -qx hi '$R/unz/inside.txt' 2>/dev/null && exit 0; sleep 0.25; done; exit 1"
+xdotool windowfocus --sync "$win" 2>/dev/null; sleep 0.3
+k Home; k Down; k Down; k Down
+before=$(count "quick view footer")
+k ctrl+q
+check "Quick View's footer has the archive's actions" \
+  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'actions extract-here,extract-to\$' && exit 0; sleep 0.25; done; exit 1"
+wait_more "ui: quick view footer extract-here=" "$before"
+sleep 0.5; shot "quickview-archive"
+place=$(lastline "quick view footer" | grep -o 'extract-here=[0-9]*,[0-9]*' | cut -d= -f2)
+xdotool mousemove "${place%,*}" "${place#*,}" click 1; sleep 0.3
+check "its Extract Here extracts next to the archive" bash -c "for _ in \$(seq 1 40); do grep -qx hi '$L/inside.txt' 2>/dev/null && exit 0; sleep 0.25; done; exit 1"
+xdotool windowfocus --sync "$win" 2>/dev/null; sleep 0.3
+k ctrl+q
 
 stop
 echo "type actions: $PASS passed, $FAIL failed (screenshots: $SHOTS)"
