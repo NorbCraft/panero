@@ -16,11 +16,9 @@
 #include "../ToolKit/panerosavepopup.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolicons.h"
+#include "../ToolKit/panerotrashcopy.h"
 #include "../Tools/panerotoolhost.h"
 
-#include <KIO/CopyJob>
-#include <KIO/FileCopyJob>
-#include <KIO/ListJob>
 #include <KLocalizedString>
 
 #include <QAction>
@@ -176,28 +174,6 @@ QString numbers(const QList<int> &rows)
     return parts.join(QLatin1Char(','));
 }
 
-/// The Trash's newest item that came from @p path (its original place and
-/// deletion time are the trash worker's extra fields, as the Trash view shows).
-void findInTrash(const QString &path, const std::function<void(const QUrl &)> &done)
-{
-    auto *list = KIO::listDir(QUrl(QStringLiteral("trash:/")), KIO::HideProgressInfo, false);
-    auto best = std::make_shared<QPair<QString, QUrl>>(); // deletion time, item
-    QObject::connect(list, &KIO::ListJob::entries, list, [path, best](KIO::Job *, const KIO::UDSEntryList &entries) {
-        for (const KIO::UDSEntry &entry : entries) {
-            if (entry.stringValue(KIO::UDSEntry::UDS_EXTRA) != path)
-                continue;
-            const QString deleted = entry.stringValue(KIO::UDSEntry::UDS_EXTRA + 1);
-            if (!best->second.isValid() || deleted >= best->first) {
-                QUrl url(QStringLiteral("trash:/"));
-                url.setPath(QLatin1Char('/') + entry.stringValue(KIO::UDSEntry::UDS_NAME));
-                *best = qMakePair(deleted, url);
-            }
-        }
-    });
-    QObject::connect(list, &KJob::result, qApp, [best, done](KJob *) {
-        done(best->second);
-    });
-}
 }
 
 // ---- the model ------------------------------------------------------------------
@@ -1126,18 +1102,19 @@ void PaneroPdfPagesMode::verified(bool ok, const QString &detail)
     }
     trace(QStringLiteral("verified"));
     // A copy of the original goes to the Trash first; the original's path never disappears.
-    auto *job = KIO::copy(QUrl::fromLocalFile(m_original.path), QUrl(QStringLiteral("trash:/")), KIO::HideProgressInfo);
-    connect(job, &KJob::result, this, [this](KJob *job) {
-        if (job->error()) {
-            fail(i18n("The original could not be copied to the Trash"), i18n("So it was not replaced.") + QStringLiteral("\n") + job->errorString());
+    QPointer<PaneroPdfPagesMode> self(this);
+    const QString original = m_original.path;
+    PaneroTrashCopy::keep({original}, [self, original](const QString &error) {
+        if (!self)
+            return;
+        if (!error.isEmpty()) {
+            self->fail(i18n("The original could not be copied to the Trash"), i18n("So it was not replaced.") + QStringLiteral("\n") + error);
             return;
         }
-        // KIO does not say where a copy into the Trash went: the Trash's newest
-        // item from this path is it (Undo takes it from there).
-        QPointer<PaneroPdfPagesMode> self(this);
-        findInTrash(m_original.path, [self](const QUrl &copy) {
+        // Undo takes it from there.
+        PaneroTrashCopy::find({original}, [self, original](const QHash<QString, QUrl> &items) {
             if (self)
-                self->trashed(copy);
+                self->trashed(items.value(original));
         });
     });
 }
@@ -1193,44 +1170,21 @@ void PaneroPdfPagesMode::restore(const QUrl &trashed, const QString &path, QWidg
     // Panero's Undo: the original comes back from the Trash into the file's
     // place. The version it replaces goes to the Trash first, so nothing is lost.
     QPointer<QWidget> window(parent);
-    const auto failed = [window](const QString &detail) {
-        if (tracing())
-            qInfo("ui: pdf pages undo failed %s", qPrintable(detail));
-        PaneroPopup popup(window, PaneroPopup::Error, i18n("The original could not be brought back"), detail);
-        popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
-        popup.run();
-    };
-    auto *keep = KIO::copy(QUrl::fromLocalFile(path), QUrl(QStringLiteral("trash:/")), KIO::HideProgressInfo);
-    QObject::connect(keep, &KJob::result, qApp, [trashed, path, failed](KJob *job) {
-        if (job->error()) {
-            failed(i18n("The present file could not be copied to the Trash first.") + QStringLiteral("\n") + job->errorString());
-            return;
-        }
-        const QString folder = QFileInfo(path).absolutePath();
-        QSharedPointer<QTemporaryFile> staged = PaneroSafeWriter::stage(folder, QStringLiteral(".panero-pdf-"));
-        if (!staged->open()) {
-            failed(i18n("Panero cannot write in %1.", folder));
-            return;
-        }
-        staged->close();
-        auto *get = KIO::file_copy(trashed, QUrl::fromLocalFile(staged->fileName()), -1, KIO::Overwrite | KIO::HideProgressInfo);
-        QObject::connect(get, &KJob::result, qApp, [staged, path, failed](KJob *job) {
-            if (job->error()) {
-                failed(job->errorString());
-                return;
-            }
-            const PaneroSafeWriter::Commit result = PaneroSafeWriter::commit(*staged, PaneroSafeWriter::snapshot(path));
-            if (result.outcome != PaneroSafeWriter::Outcome::Done) {
-                failed(result.detail.isEmpty() ? i18n("The file could not be replaced.") : result.detail);
-                return;
-            }
+    PaneroTrashCopy::restore(trashed, path, [window, path](const QString &error) {
+        if (!error.isEmpty()) {
             if (tracing())
-                qInfo("ui: pdf pages undo restored %s", qPrintable(QFileInfo(path).fileName()));
-            // the windows that show it read it again
-            for (QWidget *widget : QApplication::topLevelWidgets()) {
-                if (widget->metaObject()->indexOfMethod("reloadIfShowing(QString)") >= 0)
-                    QMetaObject::invokeMethod(widget, "reloadIfShowing", Q_ARG(QString, path));
-            }
-        });
+                qInfo("ui: pdf pages undo failed %s", qPrintable(error));
+            PaneroPopup popup(window, PaneroPopup::Error, i18n("The original could not be brought back"), error);
+            popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+            popup.run();
+            return;
+        }
+        if (tracing())
+            qInfo("ui: pdf pages undo restored %s", qPrintable(QFileInfo(path).fileName()));
+        // the windows that show it read it again
+        for (QWidget *widget : QApplication::topLevelWidgets()) {
+            if (widget->metaObject()->indexOfMethod("reloadIfShowing(QString)") >= 0)
+                QMetaObject::invokeMethod(widget, "reloadIfShowing", Q_ARG(QString, path));
+        }
     });
 }

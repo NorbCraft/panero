@@ -131,8 +131,10 @@ public:
                                        const QSet<QString> &folders = {});
     /// The viewer's question for one photo at @p path (always asked on cloud drives, D-048).
     static bool confirmImageDeletion(QWidget *parent, const QString &path, bool moveToTrash);
+    /// The same for the photos @p paths at once (Similar Photos, PH-8).
+    static bool confirmImageDeletion(QWidget *parent, const QStringList &paths, bool moveToTrash);
     /// How the image viewer starts: showing the photo, or in Print or Photo Sheet (D-053).
-    enum class ViewerStart { View, Print, Sheet, Pdf };
+    enum class ViewerStart { View, Print, Sheet, Pdf, Slideshow, Convert };
     /// Opens the image viewer on @p name, in @p mode.
     bool openImageViewer(const QString &name, ViewerStart mode = ViewerStart::View);
     /// FM-1: runs the file-type action @p id (PaneroTypeActions) on the files

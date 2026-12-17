@@ -184,6 +184,30 @@ does. iPhones and iPads show their photos and videos after you unlock them
 and tap **Trust**. Only one program can open a phone at a time: if Panero
 says it did not open, close it in the other program and try again.
 
+### Importing photos and videos
+
+When a panel shows a phone, a camera or a memory card with a camera folder
+(DCIM), a bar on top of the panel says what is new there: "12 new photos
+and 3 videos on Pixel 7". **Import…** shows them in the panel, the newest
+first, with the new ones ticked; those imported before are dimmed and say
+"Imported". A click ticks or unticks one, **Space** the selected ones, and
+**Tick: New / All / None** changes them all. **Not Now** hides the bar for
+that device until Panero starts again.
+
+**Import** copies the ticked ones into **Pictures**, a folder for each month
+of the date the photo was taken (**Pictures/2026-03**; a video by its file
+date). **Change…** chooses another folder. Each copy is checked against the
+original before it counts, keeps the original's date, and never replaces a
+file: a name already there gets a number ("IMG_0003 (2).jpg"). The progress
+is in Activity, where **Stop** ends it. **Undo** (**Ctrl+Z**) moves the
+copies to the Trash.
+
+To make room on the device, tick **Delete from the device after
+importing**. When the copies are verified, Panero asks once, listing the
+files; the device has no Trash, so this cannot be undone. **Show** opens
+the folder with the new copies. Photos kept only in a cloud (Google
+Photos, iCloud) are not on the phone and cannot be imported from it.
+
 ## Cloud drives
 
 **Sign-in and safety**
@@ -236,9 +260,10 @@ double-click on the photo goes back to Panero. From a terminal,
 `panero --tool photos FILE…` opens photos in Panero Photos only; it is
 also in the applications menu.
 
-- The header: Previous, Next, **Mark**, **Trash**, Zoom (**0** fits, **1**
-  is 100%), Full Screen, Rotate Left (**Ctrl+L**) and Right (**Ctrl+R**),
-  **Edit**, **Info** (**I**). Right-click it to configure the buttons.
+- The header: Previous, Next, **Mark**, **Rating**, **Trash**, Zoom (**0** fits, **1**
+  is 100%), Full Screen, **Slideshow** (**F5**), Rotate Left (**Ctrl+L**)
+  and Right (**Ctrl+R**), **Edit**, **Convert & Resize**, **Print**, **Info** (**I**).
+  Right-click it to configure the buttons.
 - **Rotating** saves at once without quality loss (JPEG losslessly, PNG,
   TIFF, BMP and lossless WebP pixel for pixel) and keeps the file date;
   **Ctrl+Z** turns it back. Formats that cannot be turned losslessly, and
@@ -253,6 +278,22 @@ also in the applications menu.
   below it seeks and mutes. **Open in Player** continues in Panero Player at
   the same time. Mark and Trash work as for photos; Edit, Rotate and Print
   are for photos only.
+- **Rating**: one to five stars from the header's **Rating** menu or
+  **Ctrl+Alt+1** … **5** (the keys above the letters, whatever the
+  keyboard layout; **Ctrl+Alt+0** removes the rating). The stars are
+  saved as the standard XMP rating that other photo programs read: inside
+  JPEG, PNG, TIFF and WebP photos (the picture and the file date stay;
+  the date moves on by one second), and in a `photo.ext.xmp` file next to
+  RAW, HEIC and other photos. Ratings are set in folders on this
+  computer. The strip shows the stars; the **star button** in the status
+  line shows only photos with that many stars or more (the arrows and a
+  slideshow pass over the others).
+- **Slideshow** (**F5**, or Slideshow in a photo's menu in the file
+  manager): full screen, one photo after another; with two or more photos
+  marked, only those. The bar at the bottom sets 3, 5 or 10 seconds and a
+  random order (both remembered); **Space** pauses and plays, the arrows
+  move, **Esc** ends the show and full screen. The display does not dim
+  or lock while the show runs.
 - The **status line** below the photo shows its name and details; the
   button at its right shows or hides the photo strip, where the circle at
   a thumbnail's corner marks it.
@@ -264,12 +305,53 @@ also in the applications menu.
   - **Crop**: drag the frame; aspect ratios or custom sizes; **Angle**
     straightens up to 45°; rotate and mirror. **Enter** applies the crop.
   - **Resize**: pixels, percent, centimeters, millimeters or inches.
+  - **Markup**: arrows, rectangles, ellipses, text, a highlighter, and
+    **Blur** or **Pixelate** for an area (faces, names, number plates).
+    Drag on the photo to draw; with **Text**, click and type, then
+    **Enter**. Choose the color and the size (Small, Medium, Large) before
+    drawing, or pick an item with **Select** to move it, change it or
+    remove it (**Delete**). Every change can be undone. The markup is saved
+    into the photo with the other edits; it turns and crops with the photo
+    and is not part of **Paste Previous Edit**.
   - Hold **Compare** or **\\** to see the original. **Ctrl** + wheel zooms.
 - **Ctrl+S** saves: **Replace Original** (a copy of the original goes to the
   Trash first) or **Save a Copy…** (never overwrites a file). Photos keep
   their metadata at full quality; **Advanced** can leave out the location.
   RAW files are never changed: **Save Edit** keeps the adjustments in an XMP
   file next to them, **Export a Copy…** writes a JPEG.
+- **Convert & Resize** (the header's button, a photo's right-click menu,
+  or **Convert & Resize…** on marked photos in the file manager): new
+  files for the marked photos, or the one shown; the originals stay as
+  they are. The panel sets the **format** (the same as the original, JPEG,
+  PNG or WebP; HEIC, RAW and other photos become JPEG), the **size**
+  (Original, E-mail 1600 pixels, Web 2048 pixels, or Custom as a long edge
+  or a percentage; photos are never made larger), the **quality**, whether
+  the **location** is removed (on for E-mail and Web) and the **names**
+  (`[N]` the name, `[C]` a number, `[d]` the date taken, as in
+  Multi-Rename; `[N]-small` gives `IMG_0412-small.jpg`). It shows the photo
+  shown at its new size and about how large its file will be. **Convert…**
+  asks for the folder: a new folder "Converted" next to the photos at
+  first; a file already there is never replaced. It runs in the
+  background (Activity), and **Ctrl+Z** moves the new files to the Trash.
+- **Find Similar Photos** (a photo's right-click menu): the photos of the
+  folder taken within seconds of each other with the same view (a burst,
+  the same shot again) are shown in groups on the right, the sharpest of
+  each with a star. A thumbnail shows its photo. **Keep the Best** marks
+  the other photos of a group, **Keep the Best of Every Group** those of
+  all groups; marks can be changed in the strip as always. **Move N to
+  Trash** puts the marked photos in the Trash at once, and **Ctrl+Z**
+  brings them all back. Photos in network and cloud folders are left out.
+- **The same edit on other photos**: after saving, **Ctrl+Shift+V** in Edit
+  pastes it onto the photo shown. **Paste Edit to Marked Photos…** (in the
+  menu of Edit's paste button, and in the photo's right-click menu) puts it
+  on all marked photos at once, after one question: **Save Copies** writes
+  `name-edited.jpg` (or `.png`, `.tif`) next to each photo, **Replace
+  Originals** changes them in place with each original in the Trash (RAW
+  photos keep the edit in their XMP file; photos that can only be saved as
+  a copy are listed and left alone). The crop follows each photo's shape.
+  It runs in the background (Activity shows it and can stop it), and one
+  **Ctrl+Z** undoes all of it: the copies go to the Trash, the originals
+  come back. Photos in network and cloud folders are left out.
 
 **Panero Photos** also appears in other applications' **Open With** menu;
 **Show in Panero** opens the folder there with its marks.
@@ -342,6 +424,34 @@ is written.
   back. **Cancel** or **Esc** leaves without saving (Panero asks when
   something was changed). The pages of a protected PDF cannot be changed.
   Saving needs the program qpdf.
+- **Fill & Sign** (in the header) fills in forms, signs and adds notes.
+  Three tools at the top:
+  - **Fill**: the form's fields are marked on the page; click one and
+    type, tick check boxes, choose in lists. **Tab** goes to the next
+    field.
+  - **Sign**: **Draw…** opens a pad to sign with the mouse, a touchpad or
+    a pen; **From a Photo…** takes your signature from a photo of it on
+    white paper (a slider removes the paper). Panero keeps your
+    signatures in its data folder, readable by you only; **Remove
+    Signature…** deletes one. Click a signature to put it on the page,
+    drag it into place and drag its corner to make it bigger or smaller.
+    It is a **picture** of your signature on the page, not a digital
+    signature: it carries no certificate.
+  - **Notes**: **Highlight** (select text with the mouse), **Note** (click
+    where it goes and write it), **Arrow**, **Rectangle**, **Ellipse**
+    (drag) and **Text** (click, type, **Enter**), in six colors and three
+    sizes, as in Markup for photos. With **Select**, drag a note or a
+    signature to move it; **Delete** removes it; a double-click changes a
+    note's text.
+
+  **Undo**/**Redo** (**Ctrl+Z**, **Ctrl+Shift+Z**) step through the
+  signatures and notes; typing in a field has its own Undo. Nothing is
+  written until **Save** (**Ctrl+S**): the values and notes go into the
+  PDF so other PDF readers show them, the signatures become part of the
+  page, and the original goes to the Trash; **Ctrl+Z** afterwards brings
+  it back. **Cancel** or **Esc** leaves (Panero asks when something is not
+  saved). A protected PDF cannot be filled or signed. Signing needs the
+  program qpdf.
 - **Properties** (**I**) shows the pages, the page size and the file
   size. **Esc** closes the window.
 
@@ -454,6 +564,9 @@ Mark the files and press **Ctrl+M**. The patterns are Total Commander's:
 | `[C]` | counter (start, step and digits on the right; `[C10+5:3]` in the pattern) |
 | `[P]` / `[G]` | the folder's name / the folder above |
 | `[YMD]` `[hms]`, `[Y]` `[M]` `[D]` `[h]` `[n]` `[s]` | date and time of the last change |
+| `[d]`, `[d:YYYY-MM-DD HH.mm.ss]` | when the photo was taken (from the camera; otherwise the last change), arranged with YYYY, YY, MM, DD, HH, mm and ss |
+
+**Saved settings › Date taken** names photos like `2025-01-02 10.00.00.jpg`.
 
 Search & replace takes several terms separated by `|`, with options for
 case, first match only, the extension and regular expressions. The list shows

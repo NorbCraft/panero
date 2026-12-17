@@ -115,7 +115,7 @@ bool PaneroImageSave::changed(const Source &source)
 }
 
 PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Options &options,
-                                             const PaneroEditRecipe &recipe, bool allowSlowRead)
+                                             const PaneroEditRecipe &recipe, bool allowSlowRead, const QSize &recipeSize)
 {
     Result result;
     result.path = options.replace ? source.path : options.path;
@@ -129,7 +129,17 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
     if (!verifySource())
         return result;
     if (options.sidecar) {
-        result.error = PaneroImageMetadata::writeRecipe(result.path, recipe)
+        auto fitted = recipe;
+        if (recipeSize.isValid()) {
+            // the RAW's size, from a small decode
+            const auto probe = PaneroImageDecoder::decode(source.path, QSize(256, 256), allowSlowRead);
+            if (probe.status != PaneroImageFrame::Status::Ready || probe.originalSize.isEmpty()) {
+                result.error = probe.error.isEmpty() ? i18n("The original image could not be read.") : probe.error;
+                return result;
+            }
+            fitted = PaneroImageOps::adapt(recipe, recipeSize, probe.originalSize);
+        }
+        result.error = PaneroImageMetadata::writeRecipe(result.path, fitted)
             ? QString() : i18n("Could not save the RAW edit sidecar.");
         return result;
     }
@@ -139,7 +149,14 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
         result.error = frame.error.isEmpty() ? i18n("The original image could not be read.") : frame.error;
         return result;
     }
-    const auto &exportRecipe = recipe;
+    auto exportRecipe = recipeSize.isValid() ? PaneroImageOps::adapt(recipe, recipeSize, frame.originalSize) : recipe;
+    if (options.resize) {
+        // the Resize width at the crop's ratio, as Edit's Resize
+        const QSize natural = PaneroImageOps::outputSize(frame.image.size(), exportRecipe);
+        const QSize wanted = options.resize(natural);
+        if (wanted.isValid() && wanted.width() < natural.width())
+            exportRecipe.resizeWidth = wanted.width();
+    }
     const auto profile = frame.image.colorSpace();
     if (profile.isValid())
         frame.image.convertToColorSpace(QColorSpace::SRgb);

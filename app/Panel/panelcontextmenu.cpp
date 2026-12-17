@@ -177,7 +177,10 @@ QStringList menuEntries(const QMenu *menu)
             continue;
         }
         QString text = a->text();
+        // "&&" is a literal "&"; a single one marks the mnemonic
+        text.replace(QLatin1String("&&"), QStringLiteral("\x01"));
         text.remove(QLatin1Char('&'));
+        text.replace(QLatin1Char('\x01'), QLatin1Char('&'));
         if (a->menu())
             text += QStringLiteral(" >[") + menuEntries(a->menu()).join(QLatin1Char(',')) + QLatin1Char(']');
         if (a->isCheckable())

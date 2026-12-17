@@ -20,6 +20,8 @@
 #include "krglobal.h"
 #include "krusaderview.h"
 #include "panelmanager.h"
+#include "panerophotoconvert.h"
+#include "panerophotoeditpaste.h"
 
 #include <KLocalizedString>
 #include <KStartupInfo>
@@ -57,6 +59,7 @@ PaneroViewerController::PaneroViewerController(const QStringList &paths, int sta
     // The window deletes itself when closed and takes the controller with it.
     setParent(m_window);
     connect(m_window, &PaneroImageViewer::deleteRequested, this, &PaneroViewerController::deletePhoto);
+    connect(m_window, &PaneroImageViewer::trashManyRequested, this, &PaneroViewerController::deletePhotos);
     // Panero (D-046): Undo of a trash brings the photo back into the viewer
     connect(PaneroUndo::self(), &PaneroUndo::undone, m_window, &PaneroImageViewer::restoreTrashed);
     // Panero's one Undo (Ctrl+Z), from the panel and from Open With alike;
@@ -73,6 +76,17 @@ PaneroViewerController::PaneroViewerController(const QStringList &paths, int sta
         PaneroUndo::self()->recordCommand(i18nc("@action undo", "Und&o: Rotate %1", QFileInfo(path).fileName()),
                                           [after, turns]() { PaneroImageViewer::undoRotation(after, turns); });
     });
+    // Paste Edit to Marked Photos (PH-9): the program asks and does the work
+    connect(m_window, &PaneroImageViewer::pasteEditRequested, this,
+            [this](const QStringList &paths, const PaneroEditRecipe &recipe, const QSize &recipeSize, const QString &fromName,
+                   const PaneroImageSave::Options &saved) {
+                PaneroPhotoEditPaste::start(m_window, paths, recipe, recipeSize, fromName, saved);
+            });
+    // Convert & Resize (PH-3): the program does the work
+    connect(m_window, &PaneroImageViewer::convertRequested, this,
+            [this](const QStringList &paths, const PaneroConvert::Settings &settings, const QString &folder) {
+                PaneroPhotoConvert::start(m_window, paths, settings, folder);
+            });
     if (source)
         connectPanel(source);
     else
@@ -178,6 +192,27 @@ void PaneroViewerController::deletePhoto(const QString &path)
         KJob *result = finishedJob->kioJob();
         if (window)
             window->finishDelete(path, result && !result->error());
+    });
+    Q_EMIT jobStarted(job);
+    krJobMan->manageJob(job);
+}
+
+void PaneroViewerController::deletePhotos(const QStringList &paths)
+{
+    // local photos only reach here (Similar Photos reads local folders)
+    QList<QUrl> targets;
+    for (const QString &path : paths)
+        targets.append(QUrl::fromLocalFile(path));
+    const QPointer<PaneroViewerController> alive(this);
+    const bool confirmed = ListPanelFunc::confirmImageDeletion(m_window, paths, true);
+    if (!alive || !confirmed)
+        return;
+    ListPanelFunc *owner = m_source ? m_source->func : (MAIN_VIEW ? MAIN_VIEW->activePanel()->gui->func : nullptr);
+    KrJob *job = owner ? owner->files()->createDeleteJob(targets, true) : KrJob::createDeleteJob(targets, true);
+    const QPointer<PaneroImageViewer> window(m_window);
+    connect(job, &KrJob::terminated, this, [window, paths](KrJob *) {
+        if (window)
+            window->finishTrashMany(paths);
     });
     Q_EMIT jobStarted(job);
     krJobMan->manageJob(job);

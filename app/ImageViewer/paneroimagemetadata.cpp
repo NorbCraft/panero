@@ -18,6 +18,7 @@
 #include <QJsonDocument>
 #include <QMutex>
 #include <QSaveFile>
+#include <QStringList>
 #include <QtEndian>
 
 #include <utility>
@@ -38,6 +39,7 @@ struct CachedCapture {
     CaptureTime capture;
     qint64 size;
     qint64 modifiedSeconds;
+    int rating;
 };
 QCache<QString, CachedProperties> cache(64);
 QCache<QString, CachedCapture> captureCache(8192);
@@ -112,6 +114,18 @@ QString profileDescription(const QByteArray &profile)
     return {};
 }
 
+/// Stars 0–5 from XMP Rating, else EXIF Rating; -1 when neither is there.
+int ratingOf(const Exiv2::ExifData &exif, const Exiv2::XmpData &xmp)
+{
+    const auto fromXmp = xmp.findKey(Exiv2::XmpKey("Xmp.xmp.Rating"));
+    if (fromXmp != xmp.end())
+        return qBound(0, int(fromXmp->toLong()), 5); // -1 (rejected) shows as none
+    const auto fromExif = exif.findKey(Exiv2::ExifKey("Exif.Image.Rating"));
+    if (fromExif != exif.end())
+        return qBound(0, int(fromExif->toLong()), 5);
+    return -1;
+}
+
 QString tagValue(const Exiv2::ExifData &metadata, const char *key)
 {
     const auto tag = metadata.findKey(Exiv2::ExifKey(key));
@@ -162,6 +176,7 @@ void readExiv2(const QString &path, Properties &result)
         image->readMetadata();
         const auto &exif = image->exifData();
         result.capture = captureTime(exif);
+        result.rating = qMax(0, ratingOf(exif, image->xmpData()));
         result.exif = tags(exif, &exif);
         result.iptc = tags(image->iptcData());
         result.xmp = tags(image->xmpData());
@@ -215,21 +230,52 @@ Properties read(const QString &path, bool allowSlowRead)
 #ifdef PANERO_HAVE_EXIV2
     readExiv2(path, result);
 #endif
+    if (ratingInSidecar(path)) {
+        const int stars = sidecarRating(path + QStringLiteral(".xmp"));
+        if (stars >= 0)
+            result.rating = stars;
+    }
     QMutexLocker lock(&cacheLock);
     cache.insert(key, new CachedProperties{result});
-    captureCache.insert(key, new CachedCapture{result.capture, fileSize, modified.toSecsSinceEpoch()});
+    captureCache.insert(key, new CachedCapture{result.capture, fileSize, modified.toSecsSinceEpoch(), result.rating});
     return result;
 }
 
 CaptureTime captureForListing(const QString &path, qint64 size, qint64 modifiedSeconds)
 {
+    return factsForListing(path, size, modifiedSeconds).capture;
+}
+
+ListingFacts factsForListing(const QString &path, qint64 size, qint64 modifiedSeconds)
+{
+    ListingFacts facts;
     {
         QMutexLocker lock(&cacheLock);
         const auto *cached = captureCache.object(path);
-        if (cached && cached->size == size && cached->modifiedSeconds == modifiedSeconds)
-            return cached->capture;
+        if (cached && cached->size == size && cached->modifiedSeconds == modifiedSeconds) {
+            facts.capture = cached->capture;
+            facts.rating = cached->rating;
+            return facts;
+        }
     }
-    return read(path).capture;
+    const Properties properties = read(path);
+    facts.capture = properties.capture;
+    facts.rating = properties.rating;
+    return facts;
+}
+
+void forget(const QString &path)
+{
+    QMutexLocker lock(&cacheLock);
+    cache.remove(path);
+    captureCache.remove(path);
+}
+
+bool ratingInSidecar(const QString &path)
+{
+    static const QStringList inside{QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("jpe"), QStringLiteral("jfif"),
+                                    QStringLiteral("png"), QStringLiteral("tif"), QStringLiteral("tiff"), QStringLiteral("webp")};
+    return !inside.contains(QFileInfo(path).suffix().toLower());
 }
 
 int compareCaptureTime(const CaptureTime &left, const CaptureTime &right)
@@ -475,9 +521,10 @@ bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
         // frame of a straightened photo. Such old frames are made to fit when
         // used (PaneroImageOps::cropArea); only test builds wrote them.
         // Version 4 (0.3.0~dev.4) adds Sharpen at the end, version 5
-        // (0.3.0~dev.5) Noise Reduction and Colour Noise.
+        // (0.3.0~dev.5) Noise Reduction and Colour Noise, version 6
+        // (0.9.0~dev) the markup (PH-5) as a JSON text at the end.
         if (!((version == 1 && values.size() == 20) || ((version == 2 || version == 3) && values.size() == 21)
-              || (version == 4 && values.size() == 22) || (version == 5 && values.size() == 24)))
+              || (version == 4 && values.size() == 22) || (version == 5 && values.size() == 24) || (version == 6 && values.size() == 25)))
             return false;
         auto number = [&values](int index, int low, int high) {
             return qBound(low, values.at(index).toInt(), high);
@@ -521,6 +568,8 @@ bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
             decoded.noise = number(next + 11, 0, 100);
             decoded.colourNoise = number(next + 12, 0, 100);
         }
+        if (version >= 6)
+            decoded.markup = PaneroMarkupOps::fromJson(values.at(next + 13).toString());
         recipe = decoded;
         return true;
     } catch (const std::exception &) {
@@ -542,11 +591,12 @@ bool writeRecipe(const QString &path, const PaneroEditRecipe &recipe)
         if (QFileInfo::exists(path) && !readXmp(path, data))
             return false;
         const auto &tone = recipe.tone;
-        const QJsonArray values{5, tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.whites, tone.blacks,
+        const QJsonArray values{6, tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.whites, tone.blacks,
                                tone.temperature, tone.tint, tone.vibrance, tone.saturation,
                                recipe.turns, recipe.flipHorizontal, recipe.flipVertical, recipe.straighten,
                                recipe.crop.x(), recipe.crop.y(), recipe.crop.width(), recipe.crop.height(),
-                               recipe.resizeWidth, recipe.dpi, recipe.sharpen, recipe.noise, recipe.colourNoise};
+                               recipe.resizeWidth, recipe.dpi, recipe.sharpen, recipe.noise, recipe.colourNoise,
+                               PaneroMarkupOps::toJson(recipe.markup)};
         data[recipeKey] = QJsonDocument(values).toJson(QJsonDocument::Compact).toStdString();
         std::string encoded;
         if (Exiv2::XmpParser::encode(encoded, data) != 0)
@@ -564,4 +614,126 @@ bool writeRecipe(const QString &path, const PaneroEditRecipe &recipe)
     return false;
 #endif
 }
+
+namespace
+{
+/// Windows' percent for 1–5 stars.
+int ratingPercent(int stars)
+{
+    static const int percent[] = {0, 1, 25, 50, 75, 99};
+    return percent[qBound(0, stars, 5)];
+}
+}
+
+bool writeRating(const QString &path, int stars)
+{
+#ifdef PANERO_HAVE_EXIV2
+    stars = qBound(0, stars, 5);
+    try {
+        initializeExiv2();
+        auto image = Exiv2::ImageFactory::open(QFile::encodeName(path).toStdString());
+        if (!image.get() || !(image->checkMode(Exiv2::mdXmp) & Exiv2::amWrite))
+            return false;
+        image->readMetadata();
+        auto xmp = image->xmpData();
+        const Exiv2::XmpKey rating("Xmp.xmp.Rating");
+        const Exiv2::XmpKey microsoft("Xmp.MicrosoftPhoto.Rating");
+        auto entry = xmp.findKey(rating);
+        if (stars > 0) {
+            xmp["Xmp.xmp.Rating"] = QByteArray::number(stars).toStdString();
+        } else if (entry != xmp.end()) {
+            xmp.erase(entry);
+        }
+        // the other ratings follow, so no program sees two different ones
+        auto percent = xmp.findKey(microsoft);
+        if (percent != xmp.end()) {
+            if (stars > 0)
+                *percent = QByteArray::number(ratingPercent(stars)).toStdString();
+            else
+                xmp.erase(percent);
+        }
+        image->setXmpData(xmp);
+        if (image->checkMode(Exiv2::mdExif) & Exiv2::amWrite) {
+            auto exif = image->exifData();
+            bool changed = false;
+            for (const char *key : {"Exif.Image.Rating", "Exif.Image.RatingPercent"}) {
+                auto tag = exif.findKey(Exiv2::ExifKey(key));
+                if (tag == exif.end())
+                    continue;
+                changed = true;
+                if (stars == 0)
+                    exif.erase(tag);
+                else
+                    exif[key] = uint16_t(QByteArray(key).endsWith("Percent") ? ratingPercent(stars) : stars);
+            }
+            if (changed)
+                image->setExifData(exif);
+        }
+        image->writeMetadata();
+        return true;
+    } catch (const std::exception &) {
+        return false;
+    }
+#else
+    Q_UNUSED(path);
+    Q_UNUSED(stars);
+    return false;
+#endif
+}
+
+int sidecarRating(const QString &xmpPath)
+{
+#ifdef PANERO_HAVE_EXIV2
+    if (!QFileInfo(xmpPath).isFile())
+        return -1;
+    try {
+        initializeExiv2();
+        Exiv2::XmpData data;
+        if (!readXmp(xmpPath, data))
+            return -1;
+        return ratingOf(Exiv2::ExifData(), data);
+    } catch (const std::exception &) {
+        return -1;
+    }
+#else
+    Q_UNUSED(xmpPath);
+    return -1;
+#endif
+}
+
+bool writeSidecarRating(const QString &xmpPath, int stars)
+{
+#ifdef PANERO_HAVE_EXIV2
+    stars = qBound(0, stars, 5);
+    try {
+        registerRecipeNamespace(); // a sidecar may hold Panero's edits too
+        Exiv2::XmpData data;
+        const bool existed = QFileInfo::exists(xmpPath);
+        // never overwrite a sidecar that cannot be read
+        if (existed && !readXmp(xmpPath, data))
+            return false;
+        auto entry = data.findKey(Exiv2::XmpKey("Xmp.xmp.Rating"));
+        if (stars > 0)
+            data["Xmp.xmp.Rating"] = QByteArray::number(stars).toStdString();
+        else if (entry != data.end())
+            data.erase(entry);
+        if (data.empty())
+            return !existed || QFile::remove(xmpPath);
+        std::string encoded;
+        if (Exiv2::XmpParser::encode(encoded, data) != 0)
+            return false;
+        QSaveFile output(xmpPath);
+        if (!output.open(QIODevice::WriteOnly) || output.write(encoded.data(), qint64(encoded.size())) != qint64(encoded.size()))
+            return false;
+        return output.commit();
+    } catch (const std::exception &) {
+        return false;
+    }
+#else
+    Q_UNUSED(xmpPath);
+    Q_UNUSED(stars);
+    return false;
+#endif
+}
+
 }

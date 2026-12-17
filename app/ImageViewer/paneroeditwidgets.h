@@ -9,6 +9,7 @@
 
 #include "paneromodebar.h"
 #include "panerotoolchrome.h" // paneroSectionTitle, paneroStyleField
+#include "panerotooltiles.h"
 
 #include <QTimer>
 #include <QToolButton>
@@ -125,6 +126,5 @@ private:
     PaneroSlider *m_angle;
     QCheckBox *m_grid;
 };
-
 
 #endif // PANEROEDITWIDGETS_H
