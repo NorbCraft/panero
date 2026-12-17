@@ -1,0 +1,231 @@
+{
+ "id": "p29-advance",
+ "title": "Finishing touches: built in advance",
+ "summaryTitle": "Similar photos, Markup, Fill & Sign and Trim, built in advance (Phase 29)",
+ "eyebrow": "Panero · Phase 29, finishing touches · built in advance on feature/p28-photos and feature/p29-trim · 2026-12-17",
+ "heading": "Similar photos, Markup, Fill &amp; Sign and Trim: accept the pictures",
+ "lead": "Phase 29 was built in advance: Similar Photos and Markup in Panero Photos, Fill &amp; Sign with notes in Panero PDF, and Trim in Panero Player. <b>Each picture is what Panero showed in its window tests</b> (generated test photos, a test form and a test video, drawn in memory as on a computer without a graphics card). Mark each <b>Accept</b> or <b>Reject</b> and answer the questions at the end. <b>Nothing to install</b>: the test build (0.10.0~dev.N) is made when Phase 29 is integrated; then you try real forms, a real pen or touchpad and your phone's videos. When you are done, press <b>Save results</b> and tell me, or paste the <b>Copy summary</b> text into the chat.",
+ "facts": [
+  [
+   "auto",
+   "pictures and questions"
+  ],
+  [
+   "4",
+   "features"
+  ]
+ ],
+ "checks": [
+  {
+   "sub": "Similar Photos (Panero Photos)"
+  },
+  {
+   "id": "S1",
+   "what": "Find Similar Photos",
+   "how": "In the photo's menu: a mode of Photos. The folder's photos are compared on all cores; a group is photos taken within seconds of each other with the same view; the sharpest of each group has a star.",
+   "img": {
+    "src": "build/similar-mode.png",
+    "crop": "1000x738+0+1",
+    "alt": "Similar Photos among 7 Photos: 3 photos and 2 photos in two groups, Keep the Best"
+   }
+  },
+  {
+   "id": "S2",
+   "what": "Keep the Best marks the others",
+   "how": "For one group or every group; the header's \"Move N to Trash\" moves the marked photos in one step; one Undo brings them back.",
+   "img": {
+    "src": "build/similar-marked.png",
+    "crop": "1000x738+0+1",
+    "alt": "The others marked, Move 3 to Trash in the header"
+   }
+  },
+  {
+   "id": "S3",
+   "what": "After the Trash",
+   "img": {
+    "src": "build/similar-trashed.png",
+    "crop": "1000x738+0+1",
+    "alt": "3 photos moved to the Trash; Undo (Ctrl+Z) brings them back. No similar photos left."
+   },
+   "how": "The notice offers Undo; the panel says when nothing similar is left."
+  },
+  {
+   "sub": "Markup (Photos' Edit)"
+  },
+  {
+   "id": "K1",
+   "what": "Markup: Edit's fourth tool",
+   "how": "Select, Arrow, Rectangle, Ellipse, Text, Highlight, Blur, Pixelate; six colours; Small, Medium, Large; Remove All Markup. The marks crop, turn and flip with the photo and are saved into it (a copy or the original, as Edit saves).",
+   "img": {
+    "src": "build/markup-drawn.png",
+    "crop": "1000x738+0+1",
+    "alt": "Markup with an arrow, a rectangle and pixelated text on a test photo"
+   }
+  },
+  {
+   "id": "K2",
+   "what": "A mark can be selected, moved and removed",
+   "img": {
+    "src": "build/markup-selected.png",
+    "crop": "1000x738+0+1",
+    "alt": "The arrow selected with a dashed frame"
+   },
+   "how": "With Select: drag to move, Delete removes it."
+  },
+  {
+   "sub": "Fill & Sign (Panero PDF)"
+  },
+  {
+   "id": "F1",
+   "what": "Fill a form",
+   "how": "Fill & Sign in Panero PDF's header opens a mode: Cancel, Undo, Redo, the tools Fill · Sign · Notes, Save. Fill: the form's own fields become editable (lines, text boxes, check boxes, choices, lists); Tab goes in page order.",
+   "img": {
+    "src": "build/pdf-fill-shots/02-filled.png",
+    "crop": "1099x818+0+1",
+    "alt": "A test form with name, agreement, size, country and colours filled in"
+   }
+  },
+  {
+   "id": "F2",
+   "what": "Draw a signature",
+   "how": "Sign: draw it with the mouse, a touchpad or a pen, or take it from a photo. The panel says it is a picture of the signature, not a digital signature. Signatures are kept in a private folder.",
+   "img": {
+    "src": "build/pdf-fill-shots/04-pad.png",
+    "crop": "1100x820+0+0",
+    "alt": "Draw your signature: a pad with a signature, Clear, Cancel and Use Signature"
+   }
+  },
+  {
+   "id": "F3",
+   "what": "A signature from a photo",
+   "img": {
+    "src": "build/pdf-fill-shots/06-photo.png",
+    "crop": "1100x820+0+0",
+    "alt": "Signature from a photo: the paper becomes transparent; a slider sets it"
+   },
+   "how": "The paper becomes transparent; the slider sets how much."
+  },
+  {
+   "id": "F4",
+   "what": "Placed on the page",
+   "img": {
+    "src": "build/pdf-fill-shots/05-signed.png",
+    "crop": "1099x818+0+1",
+    "alt": "The signature placed on the form, the saved signatures in the panel"
+   },
+   "how": "A click puts it on the page; drag to move, drag a corner to resize (the proportions are kept)."
+  },
+  {
+   "id": "F5",
+   "what": "Notes on the PDF",
+   "how": "Highlight (the selected text), Note, Arrow, Rectangle, Ellipse, Text, with Markup's tools, colours and sizes. They are saved as standard PDF notes, so other readers show them.",
+   "img": {
+    "src": "build/pdf-fill-shots/07-notes.png",
+    "crop": "1099x818+0+1",
+    "alt": "Notes: a highlight on Name, a rectangle, an arrow, a note icon and the text Approved"
+   }
+  },
+  {
+   "id": "F6",
+   "what": "Saved: the original in the Trash",
+   "how": "The values and notes are written into a copy, the signatures laid over the pages, the copy checked; the original goes to the Trash and Undo brings it back. The chosen entry of a list (Colours) is drawn white on black in the saved file: that is how Poppler (also Okular's and Evince's library) draws it; other readers may draw it their way.",
+   "img": {
+    "src": "build/pdf-fill-shots/08-saved.png",
+    "crop": "1099x818+0+1",
+    "alt": "The saved form in the reader with the notice: Saved. The signature is a picture on the page, not a digital signature. Undo"
+   }
+  },
+  {
+   "sub": "Trim (Panero Player)"
+  },
+  {
+   "id": "M1",
+   "what": "Trim: the Player's mode",
+   "how": "The accent Trim in the Player's header, \"Trim…\" in a video's file menu and in Quick View's footer. The timeline shows frames; two handles choose the part to keep; Play Selection plays it.",
+   "img": {
+    "src": "build/trim-mem-shots/handles.png",
+    "crop": "1180x760+0+0",
+    "alt": "Trim: the timeline with two handles, Keep 0:03,0 – 0:06,5 · 3,5 s · starts at the nearest key frame"
+   }
+  },
+  {
+   "id": "M2",
+   "what": "Save Clip…",
+   "how": "The Save popup names the clip after the video and the times, next to it. The cut copies the streams (no re-encoding, so it is fast and loses nothing) in a separate helper program; the clip is checked before it is put in place; Undo moves it to the Trash.",
+   "img": {
+    "src": "build/trim-mem-shots/save-popup.png",
+    "crop": "1180x760+0+0",
+    "alt": "Save Clip: the name keyframes 0.04.0-0.07.5, Save in the video's folder"
+   }
+  },
+  {
+   "id": "M3",
+   "what": "Saved and playing",
+   "img": {
+    "src": "build/trim-mem-shots/saved.png",
+    "crop": "1180x760+0+0",
+    "alt": "Saved keyframes 0.04.0-0.07.5.mp4, 3,5 s, with Play It"
+   },
+   "how": "The notice says the clip's name and length, with Play."
+  }
+ ],
+ "questions": [
+  {
+   "group": "Fill & Sign",
+   "id": "Q1",
+   "title": "Where Fill & Sign sits in Panero PDF's header",
+   "ctx": "It is an icon in the header's Change group now (the last icon); Pages is an accent button with its name.",
+   "options": [
+    {
+     "v": "a",
+     "label": "An accent button with its name, beside Pages",
+     "det": "Easier to find: filling a form is a main reason to open a PDF.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Keep the icon",
+     "det": "A quieter header; the tooltip names it."
+    }
+   ]
+  },
+  {
+   "group": "Modes",
+   "id": "Q2",
+   "title": "Cancel's place in the modes",
+   "ctx": "Pages and Trim have Cancel beside Save on the right (as the approved mockups); Fill & Sign has Cancel on the left (as TOOLS-SPEC §1.1). One of them should change.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Beside Save everywhere",
+     "det": "As the mockups; Fill & Sign moves its Cancel and TOOLS-SPEC §1.1 follows.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "On the left everywhere",
+     "det": "Pages and Trim move theirs."
+    }
+   ]
+  },
+  {
+   "group": "Trim",
+   "id": "Q3",
+   "title": "The note \"starts at the nearest key frame\"",
+   "ctx": "A clip copied without re-encoding can only start at a key frame, so the start snaps to the nearest one when you let go of the handle; the line above the timeline says so.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Clear enough as it is",
+     "det": "",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Explain it differently",
+     "det": "Say how in the note."
+    }
+   ]
+  }
+ ]
+}

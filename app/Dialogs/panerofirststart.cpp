@@ -7,6 +7,7 @@
 #include "panerofirststart.h"
 
 #include "paneromessage.h"
+#include "paneropopup.h"
 #include "panerosettings.h"
 #include "../Help/paneroguide.h"
 #include "../Panel/paneroappearance.h"
@@ -331,6 +332,11 @@ PaneroFirstStart::PaneroFirstStart(QWidget *parent, bool offerKrusaderImport)
     m_next->setAutoDefault(true);
     connect(m_next, &QPushButton::clicked, this, &PaneroFirstStart::next);
     buttons->addWidget(m_next);
+    // the pop-ups' look: the step's verb is the accent button (found on the owner page's pictures)
+    PaneroPopup::styleButton(m_later, PaneroPopup::Secondary);
+    PaneroPopup::styleButton(m_back, PaneroPopup::Secondary);
+    PaneroPopup::styleButton(m_skip, PaneroPopup::Secondary);
+    PaneroPopup::styleButton(m_next, PaneroPopup::Primary);
     layout->addLayout(buttons);
 
     connect(m_cards, QOverload<QAbstractButton *>::of(&QButtonGroup::buttonClicked), this, &PaneroFirstStart::updateState);

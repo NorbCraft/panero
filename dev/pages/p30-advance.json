@@ -1,0 +1,444 @@
+{
+ "id": "p30-advance",
+ "title": "The file manager: built in advance",
+ "summaryTitle": "The file manager's new features, built in advance (Phase 30)",
+ "eyebrow": "Panero · Phase 30, the file manager · built in advance on feature/p30-files · 2026-12-17",
+ "heading": "The file manager's new features: accept the pictures",
+ "lead": "Phase 30 was built in advance: Send by E-mail, the Archive actions, Copy Share Link, Recent, Duplicates, the metadata columns, What Takes Space, Find, the first-start assistant and Panero's Open and Save dialogs for other programs. <b>Each picture is what Panero showed in its window tests</b> (test folders and files; the cloud drive is a test drive). Mark each <b>Accept</b> or <b>Reject</b> and say what should change; the questions at the end are the choices I made that you may want otherwise. <b>Nothing to install</b>: the test build (0.11.0~dev.N) is made when Phase 30 is integrated; then you try your own folders, cloud drives, mail program and Firefox. When you are done, press <b>Save results</b> and tell me, or paste the <b>Copy summary</b> text into the chat.",
+ "facts": [
+  [
+   "auto",
+   "pictures and questions"
+  ],
+  [
+   "10",
+   "features"
+  ]
+ ],
+ "checks": [
+  {
+   "sub": "Send by E-mail"
+  },
+  {
+   "id": "E1",
+   "what": "Send by E-mail… in the file menu",
+   "how": "For the marked files (here in a photo's menu, which also has its own Photos section). Panero hands them to the mail program as attachments.",
+   "img": {
+    "src": "build/send-mail-shots/menu-photo.png",
+    "crop": "1260x833+69+67",
+    "alt": "A photo's file menu with Send by E-mail"
+   }
+  },
+  {
+   "id": "E2",
+   "what": "Large photos: smaller copies are offered",
+   "img": {
+    "src": "build/send-mail-shots/ask-smaller.png",
+    "crop": "560x260+420+285",
+    "alt": "The files are 32.5 MiB together: Send Smaller Copies, Send as They Are, Cancel"
+   },
+   "how": "From 10 MB of photos: copies 1600 pixels on the long side, without the place where they were taken; the photos stay as they are. Other files over 20 MB: a warning."
+  },
+  {
+   "id": "E3",
+   "what": "No mail program that can attach",
+   "img": {
+    "src": "build/send-mail-shots/no-mailer.png",
+    "crop": "560x260+420+285",
+    "alt": "No mail program here can attach files: Show the Files"
+   },
+   "how": "With a web mail, Panero says so and can show the files marked in their folder, ready to drag into the browser."
+  },
+  {
+   "sub": "Archives"
+  },
+  {
+   "id": "A1",
+   "what": "Extract Here and Extract To… for an archive",
+   "how": "The archive's own section in the file menu (and in Quick View's footer).",
+   "img": {
+    "src": "build/type-actions-shots/menu-archive.png",
+    "crop": "1260x765+69+67",
+    "alt": "An archive's file menu with Extract Here and Extract To"
+   }
+  },
+  {
+   "sub": "Copy Share Link (cloud drives)"
+  },
+  {
+   "id": "L1",
+   "what": "Copy Share Link…",
+   "how": "In the file menu of a file on a cloud drive (OneDrive, Google Drive, Dropbox through rclone). Asked first, with how long the link lasts.",
+   "img": {
+    "src": "build/share-link-shots/03-ask.png",
+    "crop": "560x260+420+285",
+    "alt": "Share report.txt: Panero copies a link to the clipboard; Link expires Never; Copy Link"
+   }
+  },
+  {
+   "id": "L2",
+   "what": "A service that cannot make an expiring link",
+   "img": {
+    "src": "build/share-link-shots/06-refused.png",
+    "crop": "560x260+420+285",
+    "alt": "No link with an expiry for report.txt: Copy a Link Without Expiry"
+   },
+   "how": "Some plans (OneDrive and Dropbox without a subscription) make only links without an expiry: Panero asks before making one (see question Q7)."
+  },
+  {
+   "sub": "Recent and the pinned folders"
+  },
+  {
+   "id": "R1",
+   "what": "Recent in the sidebar",
+   "how": "The files and folders opened last (the desktop's own list, so other programs' files are there too), between Pinned and Cloud. Pinned starts with Home, Desktop, Documents, Downloads, Pictures, Music and Videos. Both sections can be hidden.",
+   "img": {
+    "src": "build/recent-shots/02-recent.png",
+    "crop": "1260x765+69+67",
+    "alt": "The sidebar with Pinned folders and Recent: pic.jpg, Projects, report.pdf"
+   }
+  },
+  {
+   "sub": "Duplicates"
+  },
+  {
+   "id": "D1",
+   "what": "Find Duplicates in a folder",
+   "img": {
+    "src": "build/duplicates-shots/01-ask.png",
+    "crop": "560x260+500+330",
+    "alt": "Find duplicates in Dupes: Include subfolders, Find"
+   },
+   "how": "In Tools and a folder's menu. Nothing changes until you choose."
+  },
+  {
+   "id": "D2",
+   "what": "The groups over the other panel",
+   "how": "Like Quick View: groups of files with the same content, what can be freed, the keep rules (Newest, Oldest, Shortest Path, In Folder); Move Marked to Trash at the bottom.",
+   "img": {
+    "src": "build/duplicates-shots/02-results.png",
+    "crop": "1280x800+159+99",
+    "alt": "Duplicates: 2 groups, 600 KiB can be freed, big.bin with 3 copies and note.txt with 2"
+   }
+  },
+  {
+   "id": "D3",
+   "what": "To the Trash: asked once, one Undo",
+   "img": {
+    "src": "build/duplicates-shots/06-trash-question.png",
+    "crop": "560x320+500+300",
+    "alt": "Move these 3 duplicates to the Trash? One copy of each file stays"
+   },
+   "how": "One copy of each file always stays."
+  },
+  {
+   "sub": "Metadata columns"
+  },
+  {
+   "id": "M1",
+   "what": "Columns for music, videos and photos",
+   "how": "Title, Artist, Album, Length, Dimensions, Date Taken, Camera and more, from the files themselves; hidden at first, chosen in the column header's menu.",
+   "img": {
+    "src": "build/metadata-columns-shots/04-column-menu.png",
+    "crop": "1280x800+159+99",
+    "alt": "The column header's menu with the new metadata columns"
+   }
+  },
+  {
+   "id": "M2",
+   "what": "The columns in a panel",
+   "img": {
+    "src": "build/metadata-columns-shots/01-columns.png",
+    "crop": "1280x800+159+99",
+    "alt": "A panel with music and photos and their metadata columns"
+   },
+   "how": "Read in the background; a large folder lists first and fills the columns after."
+  },
+  {
+   "sub": "What Takes Space"
+  },
+  {
+   "id": "W1",
+   "what": "The biggest folders and files",
+   "how": "Tools › What Takes Space (it replaces the old Disk Usage window): over the other panel, the largest first with bars; a click goes into a folder.",
+   "img": {
+    "src": "build/space-shots/01-list.png",
+    "crop": "1280x800+159+99",
+    "alt": "What Takes Space: a list of folders and files with their sizes and bars"
+   }
+  },
+  {
+   "id": "W2",
+   "what": "The map",
+   "img": {
+    "src": "build/space-shots/03-map.png",
+    "crop": "1280x800+159+99",
+    "alt": "A radial map of the folder's space"
+   },
+   "how": "The second view: rings from the folder outwards; a click on a part goes into it."
+  },
+  {
+   "id": "W3",
+   "what": "Cloud and network folders: asked first",
+   "img": {
+    "src": "build/space-shots/09-cloud-question.png",
+    "crop": "560x260+500+330",
+    "alt": "Count what takes space in Cloud Offline? Counting reads all its folders over the network"
+   },
+   "how": "Counting reads every folder over the network; no file is downloaded."
+  },
+  {
+   "sub": "Find"
+  },
+  {
+   "id": "F1",
+   "what": "Find on top of the panel",
+   "how": "Ctrl+F (the toolbar's Search): a bar with the name, Subfolders and Inside Documents, and the Type, Date and Size chips. The results are the panel itself with a Folder column; every panel action works on them; Esc goes back.",
+   "img": {
+    "src": "build/search-shots/01-results.png",
+    "crop": "1280x800+159+99",
+    "alt": "Find: holiday, 4 found, with a Folder column"
+   }
+  },
+  {
+   "id": "F2",
+   "what": "Inside Documents",
+   "img": {
+    "src": "build/search-shots/03-inside.png",
+    "crop": "1280x800+159+99",
+    "alt": "Find apple inside documents: recipe.md found"
+   },
+   "how": "Text inside files: the desktop's index (LocalSearch/Tracker) for the folders it indexes, a direct search elsewhere."
+  },
+  {
+   "sub": "The first-start assistant"
+  },
+  {
+   "id": "S1",
+   "what": "Step 1: how you want to work",
+   "how": "Six steps, each with Skip; Set Up Later starts at once with the defaults. Help › Welcome Assistant… shows it again. Next is the accent button (grey until a way is chosen), as in Panero's pop-ups: found while making this page, the buttons were plain.",
+   "img": {
+    "src": "build/first-start-shots/01-working.png",
+    "crop": "780x389+400+266",
+    "alt": "Welcome to Panero: Two panels, Two panels commander, One panel"
+   }
+  },
+  {
+   "id": "S2",
+   "what": "Steps 2 and 3: the look and your folders",
+   "img": {
+    "src": "build/first-start-shots/02-look.png",
+    "crop": "780x389+400+266",
+    "alt": "How Panero looks: appearance, Panero look, file icons, list rows, drive buttons"
+   },
+   "how": "Step 3 chooses the pinned folders, Recent and hidden files."
+  },
+  {
+   "id": "S3",
+   "what": "Step 6: ready",
+   "img": {
+    "src": "build/first-start-shots/06-ready.png",
+    "crop": "780x389+400+266",
+    "alt": "Panero is ready: three keys to start with, F1 lists every shortcut"
+   },
+   "how": "Steps 4 and 5 (cloud drives, open with Panero) are on Linux only."
+  },
+  {
+   "sub": "Open and Save dialogs for other programs"
+  },
+  {
+   "id": "P1",
+   "what": "Panero's dialog when a program opens a file",
+   "how": "Programs that ask the desktop for their dialog (Firefox, Chromium, Flatpak apps, newer GTK programs) get Panero's chooser, in its own window over the program.",
+   "img": {
+    "src": "build/portal-shots/01-open.png",
+    "crop": "960x619+0+1",
+    "alt": "Open a Test File: Panero's chooser with Docs and Home"
+   }
+  },
+  {
+   "id": "P2",
+   "what": "The program's file types",
+   "img": {
+    "src": "build/portal-shots/02-filters.png",
+    "crop": "960x619+0+1",
+    "alt": "Pick an Image: only folders and pictures, the type menu Images at the bottom right"
+   },
+   "how": "The program's filters become the menu at the bottom right."
+  },
+  {
+   "id": "P3",
+   "what": "Saving: the name field and Replace",
+   "img": {
+    "src": "build/portal-shots/03-save.png",
+    "crop": "960x619+0+1",
+    "alt": "Save the Report: the name report.txt, Save"
+   },
+   "how": "The suggested name is selected without its extension; an existing name asks Replace first."
+  },
+  {
+   "id": "P4",
+   "what": "The switch in Settings",
+   "how": "Settings › Desktop Integration › Open and Save dialogs, off at first. It takes effect at the next sign-in. When Panero's chooser cannot answer (missing, no window within 5 s, a crash), the desktop's own dialog opens instead.",
+   "img": {
+    "src": "build/portal-shots/21-settings-dialogs-on.png",
+    "crop": "1078x738+1+1",
+    "alt": "Settings: Show Panero's dialog when other applications open or save files (on)"
+   }
+  }
+ ],
+ "questions": [
+  {
+   "group": "Sidebar",
+   "id": "Q1",
+   "title": "A click on a recent file",
+   "ctx": "Today a click shows the file in its folder (the sidebar navigates, the cursor is on the file; Enter opens it).",
+   "options": [
+    {
+     "v": "a",
+     "label": "Show it in its folder",
+     "det": "As built; the same as every other sidebar entry.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Open it",
+     "det": "Like the recent files in other programs."
+    }
+   ]
+  },
+  {
+   "group": "Duplicates",
+   "id": "Q2",
+   "title": "Esc in the Duplicates list",
+   "ctx": "Esc closes the list (as the search results do). In Quick View, Esc only goes back to the files and Quick View stays.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Esc closes the list",
+     "det": "As built; the list is a task you finish.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "As Quick View: back to the files",
+     "det": "The list stays open beside them."
+    }
+   ]
+  },
+  {
+   "group": "What Takes Space",
+   "id": "Q3",
+   "title": "What is counted",
+   "ctx": "Today the files' sizes, as the panel shows them. The space on the drive differs for sparse files (virtual machines) and many small files.",
+   "options": [
+    {
+     "v": "a",
+     "label": "The files' sizes",
+     "det": "As built; the same numbers as the panel and Properties.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "The space on the drive",
+     "det": "What deleting would really free."
+    }
+   ]
+  },
+  {
+   "group": "Find",
+   "id": "Q4",
+   "title": "The names Find… and Advanced Search…",
+   "ctx": "Find… is the new bar (Edit menu, Ctrl+F, the toolbar's Search); Advanced Search… is Krusader's search window (Tools, Ctrl+S).",
+   "options": [
+    {
+     "v": "a",
+     "label": "Keep these names",
+     "det": "",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Other names",
+     "det": "Say which in the note."
+    }
+   ]
+  },
+  {
+   "group": "Find",
+   "id": "Q5",
+   "title": "Undo after moving a result to the Trash",
+   "ctx": "Undo brings the file back; its row comes back in the results with the next search.",
+   "options": [
+    {
+     "v": "a",
+     "label": "As built",
+     "det": "",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Bring the row back at once",
+     "det": "A little more work in the results list."
+    }
+   ]
+  },
+  {
+   "group": "First start",
+   "id": "Q6",
+   "title": "Set Up Later on the first step",
+   "ctx": "Set Up Later keeps the defaults of the steps not done. On the first step that means Krusader's commander marking (right-click marks), as before the assistant existed.",
+   "options": [
+    {
+     "v": "a",
+     "label": "\"Two panels\" (a click selects, right-click opens the menu)",
+     "det": "What most people know from other file managers; commander users choose it in step 1.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Keep the commander marking",
+     "det": "As built; as Panero behaved so far."
+    }
+   ]
+  },
+  {
+   "group": "Cloud",
+   "id": "Q7",
+   "title": "The expiry question for share links",
+   "ctx": "Copy Share Link asks how long the link lasts. OneDrive and Dropbox without a subscription make only links without an expiry.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Keep asking",
+     "det": "As built; a link without an expiry is never made without saying so.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Only for Google Drive",
+     "det": "OneDrive and Dropbox copy a link without asking."
+    }
+   ]
+  },
+  {
+   "group": "Open and Save dialogs",
+   "id": "Q8",
+   "title": "The places in the dialog",
+   "ctx": "The dialog's places are Home, Documents, Downloads, Desktop, Pictures, the folders used last and the drives; not the sidebar's pinned folders.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Use the sidebar's pinned folders",
+     "det": "The same places as in Panero's window.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Keep the standard folders",
+     "det": "As built."
+    }
+   ]
+  }
+ ]
+}

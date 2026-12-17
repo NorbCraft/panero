@@ -58,8 +58,13 @@ development build) is in `dev/archive/PLAN-history.md`.
   `feature/p29-trim` (from `feature/p27-player`). Phase 30 is in
   progress on `feature/p30-files` (from `feature/p28-photos`): FM-10,
   FM-1's rows, FM-9, FM-4, FM-3, FM-5, FM-6, FM-2, the first-start
-  assistant (§7) and FM-8 done: Phase 30 is built in advance; next the
-  owner pages for the test builds.
+  assistant (§7) and FM-8 done: Phase 30 is built in advance. On
+  2026-12-17 the owner pages of the advance phases were made
+  (`p26-advance` to `p30-advance`, specs in `dev/pages/`, the table in
+  `dev/ADVANCE-WORK.md`); a crash with turned videos drawn in memory,
+  found while making them, is fixed on `feature/p27-player` and
+  `feature/p29-trim`. Nothing more is planned in advance: next the
+  owner's dev.3 test, then phase by phase.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude

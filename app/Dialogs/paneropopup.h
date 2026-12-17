@@ -90,6 +90,9 @@ public:
     /// The tinted icon disc (also for other Panero windows).
     static QPixmap badge(const QIcon &icon, const QColor &tint, qreal dpr, int size = 48);
     static QColor toneColor(Tone tone);
+    /// Panero's button look, also for other Panero windows: Primary filled with the
+    /// accent (red for Danger), the others plain with the same rounding.
+    static void styleButton(QPushButton *button, Role role, Tone tone = Question);
     /// Panero's accent colour (set by the application: the theme's setting); without
     /// it, the palette's highlight.
     static void setAccentProvider(const std::function<QColor()> &accent);

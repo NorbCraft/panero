@@ -2825,3 +2825,52 @@ advance; agent decisions marked.
   the name field): gui-pdf 111, gui-pdf-fill 36, gui-settings 29,
   gui-import 11, gui-first-start 27, ctest 45/45 (with
   `paneroportaldialogtest`), all passing.
+
+## 2026-12-17 — Owner pages for the work built in advance
+
+The last item of the advance order (2026-12-16): one owner page per
+phase built ahead, for when the owner reaches it. Specs in `dev/pages/`
+(`p26-advance.json` … `p30-advance.json`), pages made with
+`dev/scripts/owner-page.py` into `build/owner-pages/`, each checked with
+`owner-page-test.py`; the table, how the pictures are made and what
+was found: `dev/ADVANCE-WORK.md`, "Owner pages for the advance phases".
+
+- **Pages:** Panero PDF (21 pictures; W1, W2, C1), Panero Player (13;
+  S1 Space in Photos, S2 one window, L1 the GPL-3 libmpv), photo work
+  (12; Q1), Phase 29 (14; Fill & Sign's button, Cancel's place, the
+  key-frame note), the file manager (24; Q1–Q8). Every question has a
+  recommendation. Pictures are the window tests' own, cropped where a
+  popup is the point.
+- **Found while making them** (agent decisions, each small):
+  - The Player's pictures had a black grid: the Player test forces
+    OpenGL, which Xvfb's llvmpipe draws so. `PANERO_TEST_PLAYER_RENDER=
+    memory` takes them drawn in memory, as on a computer without a
+    graphics card (`feature/p27-player`, `feature/p29-trim`).
+  - Drawing in memory, a phone video held upright made libmpv abort
+    (`mp_image_crop` assertion in its software drawing): Panero
+    crashed. Fixed on both Player branches: libmpv is asked not to turn
+    the picture (`video-rotate=no`), Panero reads the turn
+    (`video-dec-params/rotate`) and turns the frame itself; size and
+    Save Frame follow. The OpenGL way is unchanged. Checked against
+    libmpv's own turned frame.
+  - "Cannot be played" showed the previous video's last frame behind
+    it: the message is now opaque on black.
+  - The first-start assistant's buttons were plain, unlike Panero's
+    pop-ups: `PaneroPopup::styleButton` (new, public) gives Next and
+    Start Panero the accent look, Later, Back and Skip the plain one.
+  - The Trim test clicked Trim before the Player had reported its
+    header when the machine was busy: it now waits for the trace.
+  - Phase 25A's `paneroactivitywindow.cpp` line 504 uses a C++17
+    `if (init; condition)` (a test trace; GCC warns). Not changed on
+    `feature/p25a-base` (the dev.3 build): an open item for its fix
+    round.
+- **Seen, not changed:** a turned video's status line gives the file's
+  own size; the file chooser's dates are in a short format unlike the
+  panel's; a PDF list box's chosen row is Poppler's white on black.
+- The Player's 500 ms start budget was missed by 15–90 ms in these
+  runs; the same start with and without the fix (three runs each) gave
+  the same times: the machine's load (about 3.6), not the change.
+- **Tests:** here `gui-first-start-test.sh` 27, `gui-popups-test.sh` 51,
+  `gui-settings-test.sh` 29 (the button change touches every pop-up);
+  the five pages 15/15 each in `owner-page-test.py`. The Player
+  branches' numbers are in their own log and `dev/ADVANCE-WORK.md`.
