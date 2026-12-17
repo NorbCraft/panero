@@ -170,7 +170,7 @@ the active panel; drag the handles between its parts to give one more room.
   browser.
 - **Actions for the file type:** the right-click menu of photos has a
   **Photos** section (**Open in Photos**, **Rotate Left**, **Rotate Right**,
-  **Print…**, **Photo Sheet…**), for the marked photos or the one under the
+  **Create PDF…**, **Print…**, **Photo Sheet…**), for the marked photos or the one under the
   cursor; Quick View shows the same actions below the photo. Rotating there
   works as in Panero Photos, for all of them at once, and one **Ctrl+Z**
   turns them all back.
@@ -268,9 +268,80 @@ also in the applications menu.
 **Panero Photos** also appears in other applications' **Open With** menu;
 **Show in Panero** opens the folder there with its marks.
 
+## Panero PDF
+
+**F3** on a PDF opens it in Panero PDF; so do **Open in PDF** in its
+right-click menu and in Quick View (at the page Quick View shows). From
+a terminal, `panero --tool pdf FILE…`; it is also in the applications
+menu. A file opens where you left it. With two or more PDFs marked,
+**Combine into One PDF…** in the right-click menu puts all their pages,
+in the panel's order, in a new PDF; it asks for the name and the folder
+like Extract… below. PDFs that need a password are named, and nothing
+is written.
+
+- **Open…** (**Ctrl+O**, also on the start page when Panero PDF is
+  started without a file) shows Panero's own file chooser in the
+  window: the places on the left (Home, Documents, Downloads, the
+  folders used last, USB drives) and only the folders and PDFs on the
+  right. Double-click a file or press **Enter**; **Ctrl+L** takes a
+  typed path; **Backspace** goes up; **Esc** chooses nothing. The start
+  page lists the recent files; **Clear the List** forgets them.
+
+- The pages run one below the other. The **page column** on the left
+  (**F9**) shows the pages or, under **Outline**, the chapters; a click
+  goes there. Type a page number in the header (**Ctrl+G**) and press
+  **Enter**.
+- **Zoom**: Fit Width (**W**), Fit Page (**0**), 100% (**1**), **+** and
+  **−**, or **Ctrl** + wheel. **Rotate View** (**Ctrl+L**, **Ctrl+R**)
+  turns the pages on the screen only; the file stays as it is.
+- **Search** (**Ctrl+F**): the hits are marked on the pages, the status
+  line counts them; **Enter** or **F3** goes to the next, **Shift+Enter**
+  or **Shift+F3** to the previous. **Esc** clears the search.
+- **Copy text**: drag over it, or double-click a word, then **Ctrl+C**.
+- **Links** inside the file jump to their page; a web or e-mail link asks
+  before it opens your browser. Other links are not followed.
+- **Presentation** (**F5**): one page per screen; arrows, **Space** or a
+  click move, **Esc** ends it.
+- A protected PDF asks for its password; Panero never saves it.
+- **Print** (**Ctrl+P**, or **Print…** in a PDF's right-click menu and
+  in Quick View): the PDF itself goes to the printer. On the right,
+  choose the printer, the pages (**All**, **This Page** or a **Range**
+  such as `1-3, 5, 8-`), the copies, **Both Sides** when the printer
+  can, the paper and **Fit to Paper** or **Actual Size**. The pages
+  that are not printed are faded. **Print** (or **Ctrl+P** again)
+  sends them; **Esc** or **Close** goes back to reading. Printing needs
+  CUPS' `lp` (package `cups-client`); a protected PDF is sent as an
+  opened copy that Panero deletes at once.
+- **Pages** (the blue button in the header) shows the pages as a grid.
+  Select pages (click, **Ctrl**/**Shift**+click, **Ctrl+A**), then
+  **Rotate Left**/**Rotate Right** (**Ctrl+L**, **Ctrl+R**) or **Delete**.
+  Drag pages to move them (or **Alt+←**/**Alt+→**, **Alt+Home**/**Alt+End**);
+  **Insert…** (**Ctrl+I**) puts the pages of other PDFs, chosen in the
+  file chooser, after the selected pages; dropping PDF files from
+  Panero's panels on the grid does the same where they are dropped.
+  Photos can be inserted the same way: each becomes a page of the size
+  of the page before it, turned like the photo, with the whole photo
+  on it.
+  **Extract…** (**Ctrl+E**) saves the selected pages, as they are shown,
+  as a new PDF; **Split…** saves all pages as several PDFs, a new one
+  beginning at each selected page or every few pages. Both ask for the
+  name and the folder (**Other Folder…** opens the file chooser); several
+  files get numbers after the name. A file of the same name is replaced
+  only after asking, and goes to the Trash. The open PDF stays as it is;
+  **Ctrl+Z** after leaving Pages moves the new files to the Trash.
+  **Shift**+click selects the pages from the one clicked before.
+  **Undo**/**Redo** (**Ctrl+Z**, **Ctrl+Shift+Z**) step through the
+  changes. Nothing is written until **Save** (**Ctrl+S**): the original
+  goes to the Trash, and **Ctrl+Z** afterwards (Panero's Undo) brings it
+  back. **Cancel** or **Esc** leaves without saving (Panero asks when
+  something was changed). The pages of a protected PDF cannot be changed.
+  Saving needs the program qpdf.
+- **Properties** (**I**) shows the pages, the page size and the file
+  size. **Esc** closes the window.
+
 ## Printing photos
 
-Two commands, in the menu of Photos' **Print** button and
+Three commands, in the menu of Photos' **Print** button and
 when you right-click photos in a panel. The originals are never
 changed.
 
@@ -286,6 +357,11 @@ changed.
   photo alone at its print size, no paper: upload them and order that
   size) or **Sheets as JPEG Files** (each paper as a JPEG, the photo on
   it at its size).
+- **Create PDF…** is Print with **Save as PDF**: each photo on its own
+  page, the paper and the photo size as in Print. **Quality**: **Original**
+  (the photos at 300 ppi, as printed) or **Smaller** (150 ppi, a much
+  smaller file for e-mail). Print… afterwards still starts with your
+  printer.
 - **Photo Sheet…** (**Ctrl+Shift+P**) arranges photos of any sizes on
   sheets. **Save to** **Sheets as JPEG Files** (one JPEG per sheet at 300
   ppi, without an edge: print them at a photo kiosk in the sheet's size,
@@ -370,7 +446,8 @@ hidden files, drive buttons and the Cloud section. A change of look shows
 - **Mouse & Keys**: how the mouse selects, the hold feedback, shortcuts.
 - **Drives & Cloud**: drive buttons, the drive list button, the Cloud
   section.
-- **Desktop Integration**: Panero as the default file manager (below).
+- **Desktop Integration**: Panero as the default file manager, and
+  Panero Photos and Panero PDF as the default programs (below).
 - **Advanced**: Krusader's original pages.
 
 **Restore Defaults** resets the page shown. **Help › Welcome Page** shows the
@@ -384,6 +461,13 @@ from the desktop or another application, open in a Panero tab, and Panero
 comes to the front. **Log out and back in** (or restart) after switching:
 until then, applications that are already open may keep using the previous
 file manager. Turn it off to give folders back to the desktop's file manager.
+
+Below it, **Default programs** has one switch per tool: *Open photos with
+Panero Photos* and *Open PDFs with Panero PDF* (off at first). Switched on,
+photos or PDFs opened from the desktop, a browser or another application
+open in the Panero tool; switched off, they go back to the program that
+opened them before (its name is shown under the switch). In Panero, F3
+opens them in the tool either way.
 
 ## Help, settings files and updates
 

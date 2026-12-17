@@ -17,6 +17,8 @@
 #include <QUrl>
 #include <QVector>
 
+#include "../Tools/paneropagerenderer.h"
+
 #include <atomic>
 #include <functional>
 
@@ -50,8 +52,10 @@ constexpr int ArchiveLimit = 20000;
 Kind classify(const QString &mimeName, bool isDir, const QByteArray &head = QByteArray());
 /// The MIME type of a local file (name and content). Reads the file.
 QString mimeTypeOf(const QString &path);
-/// True when this build can show PDF pages (Poppler).
+/// True when PDF pages can be shown: Panero PDF is installed, whose engine
+/// renders them (PaneroPageRenderer). Quick View sets it.
 bool pdfSupported();
+void setPdfSupported(bool supported);
 /// True for archive MIME types listArchive() understands.
 bool isArchiveMime(const QString &mimeName);
 
@@ -136,16 +140,8 @@ ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxE
 QVector<ArchiveEntry> parse7zSlt(const QString &output);
 
 // ----- PDF -----
-struct PdfResult {
-    QImage page;
-    QVector<QSizeF> pageSizes; ///< in points, populated for the initial preview
-    int pageCount = 0;
-    int pageIndex = 0;
-    QString title;
-    QString error;
-};
-/// Renders one PDF page within the requested @p width (Poppler).
-PdfResult renderPdfPage(const QString &path, int index, int width, bool includeLayout = false);
+/// One PDF page and the layout, from Panero PDF's engine (PaneroPageRenderer).
+using PdfResult = PaneroPageRenderer::Result;
 
 // ----- other files -----
 /// "00000000  48 65 6c 6c 6f ...  |Hello...|" lines.

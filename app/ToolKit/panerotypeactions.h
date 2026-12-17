@@ -31,6 +31,9 @@ struct Action {
 /// The type of a file from its MIME type; @p photo: Photos can show it
 /// (PaneroImageViewer::supportsPath), which decides for images.
 Type typeOf(const QString &mimeType, bool photo);
+/// The type of a file from its name only (no file is read: slow paths stay
+/// untouched); @p photo as for typeOf().
+Type typeOfName(const QString &fileName, bool photo);
 /// The context menu section's title ("Photos", "PDF" …).
 QString sectionTitle(Type type);
 /// The actions for @p count files of @p type, in the specification's

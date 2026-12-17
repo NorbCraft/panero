@@ -148,12 +148,21 @@ PaneroToolPlugin *PaneroTools::plugin(const QString &tool)
         return nullptr;
     }
     m_loaders.insert(tool, loader);
+    tool_->setHost(m_host);
     // a plugin announces its last closed window with idle()
     if (root->metaObject()->indexOfSignal("idle()") >= 0)
         connect(root, SIGNAL(idle()), this, SIGNAL(idle()));
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         fprintf(stderr, "ui: tool %s loaded in %lld ms\n", qPrintable(tool), static_cast<long long>(timer.elapsed()));
     return tool_;
+}
+
+const PaneroPageRenderer *PaneroTools::pageRenderer(const QString &tool)
+{
+    if (m_builtins.contains(tool) || !known().contains(tool))
+        return nullptr;
+    PaneroToolPlugin *instance = plugin(tool);
+    return instance ? instance->pageRenderer() : nullptr;
 }
 
 bool PaneroTools::open(const QString &tool, const QStringList &urls, const QString &position, const QString &activationToken)

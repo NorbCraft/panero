@@ -95,8 +95,8 @@ k shift+F10
 wait_more "ui: menu file" "$before"
 shot "menu-photos"
 entries=$(menu_entries)
-check "file menu of marked photos has Open in Photos, Rotate, Print and Photo Sheet" \
-  bash -c "grep -qx 'Open in Photos' <<<'$entries' && grep -qx 'Rotate Left' <<<'$entries' && grep -qx 'Rotate Right' <<<'$entries' && grep -qx 'Print…' <<<'$entries' && grep -qx 'Photo Sheet…' <<<'$entries'"
+check "file menu of marked photos has Open in Photos, Rotate, Create PDF, Print and Photo Sheet" \
+  bash -c "grep -qx 'Open in Photos' <<<'$entries' && grep -qx 'Rotate Left' <<<'$entries' && grep -qx 'Rotate Right' <<<'$entries' && grep -qx 'Create PDF…' <<<'$entries' && grep -qx 'Print…' <<<'$entries' && grep -qx 'Photo Sheet…' <<<'$entries'"
 index=$(grep -nx 'Rotate Right' <<<"$entries" | cut -d: -f1)
 before=$(count "panel rotated")
 for _ in $(seq 1 "${index:-1}"); do xdotool key Down; sleep 0.1; done
@@ -114,7 +114,7 @@ k Home; k Down
 before=$(count "quick view actions")
 k ctrl+q
 check "Quick View's footer has the photo's actions" \
-  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-photos,rotate-left,rotate-right,print,photo-sheet' && exit 0; sleep 0.25; done; exit 1"
+  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-photos,rotate-left,rotate-right,create-pdf,print,photo-sheet' && exit 0; sleep 0.25; done; exit 1"
 sleep 1; shot "quickview-photo"
 k End
 check "Quick View's footer is empty for a text file" \

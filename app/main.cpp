@@ -55,6 +55,7 @@
 #include "ToolKit/panerotoolchrome.h"
 #include "Dialogs/paneropopup.h"
 #include "Tools/panerotools.h"
+#include "paneroprogramtoolhost.h"
 #include "Panel/panerotheme.h"
 #include "JobMan/paneroactivitywindow.h"
 #include "icon.h"
@@ -479,6 +480,9 @@ int main(int argc, char *argv[])
     }
 
     PaneroImageViewerService imageViewer;
+    // the tool plugins reach Panero's one Undo and the Activity list through it
+    static PaneroProgramToolHost toolHost;
+    PaneroTools::self()->setHost(&toolHost);
     // Panero Photos is built in; the other tools are plugins loaded on first use (D-055)
     PaneroTools::self()->setBuiltin(QStringLiteral("photos"), [&imageViewer](const QStringList &paths, const QString &, const QString &token) {
         return imageViewer.openImagesActivated(paths, token);

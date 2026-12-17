@@ -157,6 +157,8 @@ protected:
 
 private:
     QCheckBox *m_defaultFileManager;
+    /// F2: one switch per tool ("Open PDFs with Panero PDF"), by the tool's id
+    QMap<QString, QCheckBox *> m_defaultPrograms;
 };
 #endif
 

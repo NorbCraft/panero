@@ -18,6 +18,8 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+class PaneroToolHost;
+
 class PaneroTestTool : public QObject, public PaneroToolPlugin
 {
     Q_OBJECT
@@ -54,11 +56,18 @@ public:
         return m_windows;
     }
 
+    void setHost(PaneroToolHost *host) override
+    {
+        m_host = host;
+        setProperty("hasHost", host != nullptr);
+    }
+
 Q_SIGNALS:
     void idle();
 
 private:
     int m_windows = 0;
+    PaneroToolHost *m_host = nullptr;
 };
 
 #include "panerotesttool.moc"

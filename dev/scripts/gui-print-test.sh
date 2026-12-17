@@ -11,7 +11,8 @@
 # the wheel through the sheets) and the remembered settings; the grab band at
 # the window's edge. D-054: the Print button's menu, Panero's Save popup
 # (name, numbers, replacing), Custom's grayed fields and Enter, the sizes in
-# the crop step, and closing with an unsaved sheet. No printer is used
+# the crop step, and closing with an unsaved sheet. DOC-4: Create PDF… from
+# the file menu (Save as PDF, Original or Smaller). No printer is used
 # (PANERO_PRINT_NO_PRINTERS).
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -389,6 +390,55 @@ check "Save… opens the Save popup" bash -c "sleep 1; grep 'ui: print leave sav
 k Return
 check "the sheets are saved" wait_more "ui: print saved images" "$before"
 check "then the viewer closes" bash -c "for _ in \$(seq 1 20); do xdotool search --onlyvisible --name '^(red|small|square|tall)' >/dev/null || exit 0; sleep 0.25; done; exit 1"
+
+# --- Create PDF… (DOC-4) from the file menu: Print with "Save as PDF" and a quality --
+main=$(xdotool search --onlyvisible --class panero 2>/dev/null | head -1)
+[ -n "$main" ] && xdotool windowfocus "$main"; sleep 0.5
+before=$(count "menu file")
+k shift+F10
+wait_more "ui: menu file" "$before"
+entries=$(lastline "menu file" | sed 's/^.*ui: menu file: //' | tr '|' '\n' | grep -v -e '^---$' -e '^Marked:')
+index=$(grep -nx 'Create PDF…' <<<"$entries" | cut -d: -f1)
+check "file menu of marked photos has Create PDF…" test -n "$index"
+before=$(count "viewer print 4 kind=pdf")
+for _ in $(seq 1 "${index:-1}"); do xdotool key Down; sleep 0.1; done
+k Return
+check "Create PDF… opens Photos with the four photos" wait_more "ui: viewer print 4 kind=pdf" "$before"
+check "Print starts as Create PDF" wait_for "ui: print mode on kind=pdf photos=4"
+check "the target is Save as PDF, whatever Print used last" bash -c "sleep 0.5; grep 'ui: print target' '$RUNLOG' | tail -1 | grep -q 'target pdf$'"
+check "the title is Create PDF" bash -c "grep 'ui: print title' '$RUNLOG' | tail -1 | grep -q 'title Create PDF\$'"
+viewer=$(xdotool search --onlyvisible --name '^(red|small|square|tall)' 2>/dev/null | tail -1)
+[ -n "$viewer" ] && xdotool windowmove "$viewer" 0 0 windowsize "$viewer" 1500 980; sleep 1
+k Right; k Left
+wait_for "ui: print pdf quality geometry" 20
+quality() { lastline "print pdf quality geometry" | sed 's/^.*geometry //; s/&//g' | tr '|' '\n' | grep "^$1=" | cut -d= -f2; }
+check "the Quality choice is shown: Original and Smaller" bash -c "[ -n '$(quality Original)' ] && [ -n '$(quality Smaller)' ]"
+shot create-pdf
+save_with "photos original"
+check "Original: the photos at 300 ppi" wait_for "ui: print save pdf ppi=300"
+check "the PDF is saved" wait_for "ui: print saved pdf $DATA/out/photos original.pdf"
+check "the notice says only that it is saved" bash -c "sleep 0.5; grep 'ui: print result' '$RUNLOG' | tail -1 | grep -q 'result Saved photos original.pdf.\$'"
+click_at "$(quality Smaller)"
+check "Smaller chosen" wait_for "ui: print pdf quality smaller"
+save_with "photos smaller"
+check "Smaller: the photos at 150 ppi" wait_for "ui: print save pdf ppi=150"
+check "the smaller PDF is saved" wait_for "ui: print saved pdf $DATA/out/photos smaller.pdf"
+big=$(stat -c %s "$DATA/out/photos original.pdf" 2>/dev/null || echo 0)
+small=$(stat -c %s "$DATA/out/photos smaller.pdf" 2>/dev/null || echo 0)
+echo "      Create PDF: original $big bytes, smaller $small bytes" | tee -a "$LOG"
+check "Smaller makes a smaller file" test "$small" -gt 0 -a "$small" -lt "$big"
+check "the same pages either way" bash -c "[ \"\$(pdfinfo '$DATA/out/photos original.pdf' | grep Pages)\" = \"\$(pdfinfo '$DATA/out/photos smaller.pdf' | grep Pages)\" ]"
+# Xvfb has no window manager to give the focus back after the Save popup.
+xdotool windowfocus "$viewer"; sleep 0.5
+k Escape
+check "Create PDF leaves Print's own target as it was" bash -c "sleep 0.5; grep -A20 '^\[Panero Print\]' '$DEVHOME/config/panerorc' | grep -qx 'Target=images'"
+check "the quality is remembered" bash -c "grep -A20 '^\[Panero Print\]' '$DEVHOME/config/panerorc' | grep -qx 'PDF Quality=1'"
+before=$(count "print mode on kind=print")
+k ctrl+p
+check "Print… afterwards starts with its own target again" \
+  bash -c "for _ in \$(seq 1 40); do [ \$(grep -c 'ui: print mode on kind=print' '$RUNLOG') -gt $before ] && grep 'ui: print target' '$RUNLOG' | tail -1 | grep -q 'target images\$' && exit 0; sleep 0.25; done; exit 1"
+check "and its title is Print" bash -c "grep 'ui: print title' '$RUNLOG' | tail -1 | grep -q 'title Print\$'"
+k Escape
 
 stop
 echo "print: $PASS passed, $FAIL failed" | tee -a "$LOG"

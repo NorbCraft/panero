@@ -13,7 +13,9 @@
 
 #include <functional>
 
+class PaneroPageRenderer;
 class PaneroToolPlugin;
+class PaneroToolHost;
 class QPluginLoader;
 
 /**
@@ -47,12 +49,16 @@ public:
 
     /// The handler of a tool that is built into the program (photos).
     void setBuiltin(const QString &tool, const Handler &handler);
+    /// Panero's Undo and Activity for the plugins (main.cpp sets the program's).
+    void setHost(PaneroToolHost *host) { m_host = host; }
 
     /// True when no tool has a window open (built-in tools count themselves).
     bool isIdle() const;
 
     /// Why the last open() failed, for the command line; empty after a success.
     QString lastError() const { return m_lastError; }
+    /// The page renderer of @p tool for Quick View (loads the plugin; GUI thread), or none.
+    const PaneroPageRenderer *pageRenderer(const QString &tool);
 
 public Q_SLOTS:
     /// Opens @p urls (local paths or file: URLs; none for the tool's start page) in
@@ -74,6 +80,7 @@ private:
     PaneroToolPlugin *plugin(const QString &tool);
 
     QHash<QString, Handler> m_builtins;
+    PaneroToolHost *m_host = nullptr;
     QHash<QString, QPluginLoader *> m_loaders;
     QString m_lastError;
 };

@@ -81,3 +81,11 @@ view-grid layout-grid
 dialog-ok-apply check
 # The strip toggle in a tool's status line (K-3); a Panero name for a Lucide icon
 panero-strip gallery-thumbnails
+# Panero PDF (Phase 26): the page column toggle
+panero-sidebar panel-left
+# Panero PDF (Phase 26): opening (the file chooser), and the Pages mode's commands
+document-open folder-open
+document-import file-input
+document-export file-output
+panero-split scissors-line-dashed
+panero-combine combine

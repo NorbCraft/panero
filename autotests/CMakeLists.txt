@@ -10,6 +10,13 @@ ecm_add_test(paneroimporttest.cpp ../app/paneroimport.cpp
     LINK_LIBRARIES Qt5::Test KF5::ConfigCore KF5::I18n KF5::WidgetsAddons PaneroPopups)
 target_include_directories(paneroimporttest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 
+if(NOT WIN32)
+    ecm_add_test(panerodefaultprogramstest.cpp ../app/panerodefaultprograms.cpp
+        TEST_NAME panerodefaultprogramstest
+        LINK_LIBRARIES Qt5::Test KF5::ConfigCore KF5::I18n KF5::Service)
+    target_include_directories(panerodefaultprogramstest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+endif()
+
 ecm_add_test(commandergesturetest.cpp ../app/Panel/PanelView/commandergesture.cpp
     TEST_NAME commandergesturetest
     LINK_LIBRARIES Qt5::Test Qt5::Core)
@@ -81,9 +88,6 @@ ecm_add_test(paneroquickviewtest.cpp
     TEST_NAME paneroquickviewtest
     LINK_LIBRARIES Qt5::Test Qt5::Gui KF5::Archive QuickViewData)
 target_include_directories(paneroquickviewtest PRIVATE ${CMAKE_SOURCE_DIR}/app/QuickView)
-if(PANERO_HAVE_POPPLER)
-    target_compile_definitions(paneroquickviewtest PRIVATE PANERO_HAVE_POPPLER)
-endif()
 set_tests_properties(paneroquickviewtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 ecm_add_test(percentalsplittertest.cpp ../app/Dialogs/percentalsplitter.cpp

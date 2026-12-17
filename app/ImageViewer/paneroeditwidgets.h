@@ -8,6 +8,7 @@
 #define PANEROEDITWIDGETS_H
 
 #include "paneromodebar.h"
+#include "panerotoolchrome.h" // paneroSectionTitle, paneroStyleField
 
 #include <QTimer>
 #include <QToolButton>
@@ -125,9 +126,5 @@ private:
     QCheckBox *m_grid;
 };
 
-/// A small heading in the editor's panel ("LIGHT", "COLOUR").
-QLabel *paneroSectionTitle(const QString &text, QWidget *parent);
-/// Styles a number field the Panero way (no arrows, rounded, accent focus).
-void paneroStyleField(QAbstractSpinBox *field);
 
 #endif // PANEROEDITWIDGETS_H

@@ -7,6 +7,7 @@
 #include "panerotypeactions.h"
 
 #include <KLocalizedString>
+#include <QMimeDatabase>
 
 PaneroTypeActions::Type PaneroTypeActions::typeOf(const QString &mimeType, bool photo)
 {
@@ -19,6 +20,13 @@ PaneroTypeActions::Type PaneroTypeActions::typeOf(const QString &mimeType, bool 
     if (mimeType.startsWith(QLatin1String("audio/")))
         return Type::Audio;
     return Type::None;
+}
+
+PaneroTypeActions::Type PaneroTypeActions::typeOfName(const QString &fileName, bool photo)
+{
+    if (photo)
+        return Type::Photos;
+    return typeOf(QMimeDatabase().mimeTypeForFile(fileName, QMimeDatabase::MatchExtension).name(), false);
 }
 
 QString PaneroTypeActions::sectionTitle(Type type)
@@ -45,16 +53,22 @@ QList<PaneroTypeActions::Action> PaneroTypeActions::actions(Type type, int count
         return list;
     switch (type) {
     case Type::Photos:
-        // Later (phases 26–30): Convert & Resize…, Create PDF…, Send by E-mail…, Slideshow.
+        // Later (phases 28–30): Convert & Resize…, Send by E-mail…, Slideshow.
         list << Action{QStringLiteral("open-photos"), i18n("Open in Photos"), QStringLiteral("io.github.norbcraft.panero.imageviewer")}
              << Action{QStringLiteral("rotate-left"), i18n("Rotate Left"), QStringLiteral("object-rotate-left")}
              << Action{QStringLiteral("rotate-right"), i18n("Rotate Right"), QStringLiteral("object-rotate-right")}
+             << Action{QStringLiteral("create-pdf"), i18n("Create PDF…"), QStringLiteral("document-export")}
              << Action{QStringLiteral("print"), i18n("Print…"), QStringLiteral("document-print")}
              << Action{QStringLiteral("photo-sheet"), i18n("Photo Sheet…"), QStringLiteral("view-grid")};
         break;
     case Type::Pdf:
-        if (tools.contains(QLatin1String("pdf")))
-            list << Action{QStringLiteral("open-pdf"), i18n("Open in PDF"), QStringLiteral("io.github.norbcraft.panero.pdf")};
+        // Later: Extract Pages… (in Pages for now); Send by E-mail… (phase 30).
+        if (tools.contains(QLatin1String("pdf"))) {
+            list << Action{QStringLiteral("open-pdf"), i18n("Open in PDF"), QStringLiteral("io.github.norbcraft.panero.pdf")}
+                 << Action{QStringLiteral("print-pdf"), i18n("Print…"), QStringLiteral("document-print")};
+            if (count >= 2)
+                list << Action{QStringLiteral("combine-pdf"), i18n("Combine into One PDF…"), QStringLiteral("kr_combine")};
+        }
         break;
     case Type::Video:
     case Type::Audio:

@@ -25,7 +25,8 @@ class KrJob;
 
 /// One finished operation in the Activity history (D-046 C1/D1, D-048).
 struct PaneroActivityEntry {
-    enum Action { Trashed, Deleted, Copied, Moved, Linked, Renamed, Compressed, Extracted, Downloaded, Uploaded };
+    /// Changed and Created: a tool changed a file in place or wrote a new one (Panero PDF's pages).
+    enum Action { Trashed, Deleted, Copied, Moved, Linked, Renamed, Compressed, Extracted, Downloaded, Uploaded, Changed, Created };
     Action action = Copied;
     QString name;     ///< the item ("IMG_2041.jpg") or "3 items"
     QString where;    ///< "to Documents", "in Projects", "to OneDrive › Photos"

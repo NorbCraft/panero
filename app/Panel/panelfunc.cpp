@@ -86,6 +86,8 @@
 #include "../abstractpanelmanager.h"
 #include "../ImageViewer/paneroimageviewer.h"
 #include "../panerophotorotation.h"
+#include "../ToolKit/panerotypeactions.h"
+#include "../Tools/panerotools.h"
 #include "../paneroviewercontroller.h"
 #include "../panelmanager.h"
 #include "../krservices.h"
@@ -588,8 +590,8 @@ void ListPanelFunc::view()
         PaneroMessage::error(nullptr, i18n("No permissions to view this file."));
         return;
     }
-    // Panero: supported images open in the separate viewer.
-    if (openImageViewer(fileName))
+    // Panero: supported images open in the separate viewer, PDFs in Panero PDF (D-057 F1).
+    if (openImageViewer(fileName) || openPdf(fileName))
         return;
     KrViewer::view(files()->getUrl(fileName));
     // nothing more to it!
@@ -1197,8 +1199,31 @@ void ListPanelFunc::execute(const QString& name)
         openFileNameInternal(name, true);
 }
 
-void ListPanelFunc::typeAction(const QString &id, const QStringList &names)
+void ListPanelFunc::typeAction(const QString &id, const QStringList &names, const QString &position)
 {
+    if (id == QLatin1String("combine-pdf")) {
+        // Combine into One PDF… (FM-1, DOC-3): the PDFs in the panel's order; the tool asks where
+        QStringList urls;
+        for (const QString &name : names) {
+            const QUrl url = files()->getUrl(name);
+            if (url.isLocalFile() && PaneroTypeActions::typeOfName(name, false) == PaneroTypeActions::Type::Pdf)
+                urls << url.toString();
+        }
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(urls.size()));
+        if (urls.size() > 1 && !PaneroTools::self()->open(QStringLiteral("pdf"), urls, QStringLiteral("combine"), QString()))
+            PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
+        return;
+    }
+    if (id == QLatin1String("open-pdf") || id == QLatin1String("print-pdf")) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        // Print…: each PDF in its window, in Print mode (the PDF itself goes to the printer)
+        const QString where = id == QLatin1String("print-pdf") ? QStringLiteral("print") : position;
+        for (const QString &name : names)
+            openPdf(name, where);
+        return;
+    }
     QStringList photos;
     QString first;
     for (const QString &name : names) {
@@ -1220,8 +1245,26 @@ void ListPanelFunc::typeAction(const QString &id, const QStringList &names)
         openImageViewer(first, ViewerStart::Print);
     else if (id == QLatin1String("photo-sheet"))
         openImageViewer(first, ViewerStart::Sheet);
+    else if (id == QLatin1String("create-pdf"))
+        openImageViewer(first, ViewerStart::Pdf);
     else if (id == QLatin1String("rotate-left") || id == QLatin1String("rotate-right"))
         PaneroPhotoRotation::rotate(photos, id == QLatin1String("rotate-right") ? 1 : -1, krMainWindow);
+}
+
+bool ListPanelFunc::openPdf(const QString &name, const QString &position)
+{
+    const FileItem *item = files()->getFileItem(name);
+    if (!item || item->isDir() || !item->isReadable())
+        return false;
+    const QUrl url = files()->getUrl(name);
+    if (!url.isLocalFile() || PaneroTypeActions::typeOfName(name, false) != PaneroTypeActions::Type::Pdf
+        || !PaneroTools::self()->available().contains(QStringLiteral("pdf")))
+        return false;
+    if (!PaneroTools::self()->open(QStringLiteral("pdf"), {url.toString()}, position, QString())) {
+        PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
+        return true;
+    }
+    return true;
 }
 
 bool ListPanelFunc::openImageViewer(const QString &name, ViewerStart mode)
@@ -1251,7 +1294,7 @@ bool ListPanelFunc::openImageViewer(const QString &name, ViewerStart mode)
     // Panero: marks, deletion and returning to this panel (D-023, H9).
     PaneroViewerController *viewer = PaneroViewerController::open(images, start, panel);
     if (mode != ViewerStart::View)
-        viewer->window()->beginPrint(mode == ViewerStart::Sheet);
+        viewer->window()->beginPrint(mode == ViewerStart::Sheet, false, mode == ViewerStart::Pdf);
     return true;
 }
 

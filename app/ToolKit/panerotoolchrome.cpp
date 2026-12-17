@@ -7,6 +7,7 @@
 #include "panerotoolchrome.h"
 
 #include <QAbstractScrollArea>
+#include <QAbstractSpinBox>
 #include <QAction>
 #include <QEvent>
 #include <QHBoxLayout>
@@ -19,6 +20,8 @@
 #include <QStyleOptionToolButton>
 #include <QToolBar>
 #include <QToolButton>
+#include <QVBoxLayout>
+#include <QStyle>
 
 namespace
 {
@@ -468,4 +471,104 @@ void paneroFlatTextButton(QPushButton *button)
                                          " QPushButton:hover { background: rgba(128, 128, 128, 40); border-radius: 6px; }"
                                          " QPushButton:pressed { background: rgba(128, 128, 128, 70); border-radius: 6px; }"
                                          " QPushButton:disabled { color: palette(mid); }"));
+}
+
+QLabel *paneroSectionTitle(const QString &text, QWidget *parent)
+{
+    auto *title = new QLabel(text, parent);
+    QFont font = title->font();
+    font.setBold(true);
+    font.setCapitalization(QFont::AllUppercase);
+    font.setLetterSpacing(QFont::PercentageSpacing, 108);
+    font.setPointSizeF(font.pointSizeF() * 0.85);
+    title->setFont(font);
+    QPalette quiet = title->palette();
+    quiet.setColor(QPalette::WindowText, title->palette().color(QPalette::PlaceholderText));
+    title->setPalette(quiet);
+    title->setContentsMargins(0, 10, 0, 2);
+    return title;
+}
+
+void paneroStyleField(QAbstractSpinBox *field)
+{
+    // Panero's value fields: no arrows, a rounded field, the accent when
+    // typing; the arrow keys still step (owner, 0.3.0~dev.4).
+    field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    field->setFocusPolicy(Qt::StrongFocus);
+    field->setStyleSheet(QStringLiteral("QAbstractSpinBox { border: 1px solid palette(mid); border-radius: 6px; padding: 4px 8px;"
+                                        " background: palette(base); min-height: 18px; }"
+                                        " QAbstractSpinBox:hover { border-color: palette(dark); }"
+                                        " QAbstractSpinBox:focus { border: 2px solid palette(highlight); padding: 3px 7px; }"));
+}
+
+PaneroPanelNotice::PaneroPanelNotice(QWidget *parent)
+    : QFrame(parent)
+{
+    setObjectName(QStringLiteral("paneroPanelNotice"));
+    auto *column = new QVBoxLayout(this);
+    column->setContentsMargins(10, 8, 10, 8);
+    auto *row = new QHBoxLayout;
+    m_icon = new QLabel(this);
+    m_icon->setAlignment(Qt::AlignTop);
+    m_text = new QLabel(this);
+    m_text->setWordWrap(true);
+    m_text->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    row->addWidget(m_icon);
+    row->addWidget(m_text, 1);
+    column->addLayout(row);
+    m_buttons = new QHBoxLayout;
+    m_buttons->addStretch();
+    column->addLayout(m_buttons);
+    setType(Information);
+    hide();
+}
+
+void PaneroPanelNotice::setType(Type type)
+{
+    m_type = type;
+    static const char *icons[] = {"dialog-information", "dialog-positive", "dialog-warning", "dialog-error"};
+    // The window's palette: this widget's own follows its style sheet,
+    // so the previous tint would mix into the next.
+    const QPalette base = parentWidget() ? parentWidget()->palette() : QPalette();
+    const QColor colours[] = {base.color(QPalette::Highlight), QColor(39, 174, 96), QColor(246, 116, 0), QColor(218, 68, 83)};
+    const QColor edge = colours[type];
+    const QColor window = base.color(QPalette::Window);
+    const auto mix = [&](double amount) {
+        return QColor::fromRgbF(window.redF() * (1 - amount) + edge.redF() * amount, window.greenF() * (1 - amount) + edge.greenF() * amount,
+                                window.blueF() * (1 - amount) + edge.blueF() * amount);
+    };
+    setStyleSheet(QStringLiteral("#paneroPanelNotice { background: %1; border: 1px solid %2; border-radius: 8px; }").arg(mix(0.15).name(), mix(0.6).name()));
+    const int size = style()->pixelMetric(QStyle::PM_SmallIconSize);
+    m_icon->setPixmap(QIcon::fromTheme(QString::fromLatin1(icons[type])).pixmap(size, size));
+}
+
+void PaneroPanelNotice::setText(const QString &text)
+{
+    m_text->setText(text);
+}
+
+QString PaneroPanelNotice::text() const
+{
+    return m_text->text();
+}
+
+void PaneroPanelNotice::clearActions()
+{
+    // Later: a button's own click may have led here.
+    while (m_buttons->count() > 1) {
+        QLayoutItem *item = m_buttons->takeAt(1);
+        if (QWidget *button = item->widget()) {
+            button->hide();
+            button->deleteLater();
+        }
+        delete item;
+    }
+}
+
+QPushButton *PaneroPanelNotice::addButton(const QString &text, const std::function<void()> &action)
+{
+    auto *button = new QPushButton(text, this);
+    connect(button, &QPushButton::clicked, this, action);
+    m_buttons->addWidget(button);
+    return button;
 }

@@ -9,6 +9,7 @@
 #include <KWidgetsAddons/KMessageBox>
 #ifndef Q_OS_WIN
 #include "../panerodefaultfilemanager.h"
+#include "../panerodefaultprograms.h"
 #endif
 
 #include "../Dialogs/panerosettings.h"
@@ -589,16 +590,47 @@ KgPaneroDesktop::KgPaneroDesktop(bool first, QWidget *parent)
                              + i18n("Log out and back in (or restart the computer) after switching: until then, "
                                     "applications that are already open may keep using the previous file manager."),
                          box));
+
+    // F2 (D-055): the tools as the default programs for their files, each off by default
+    const auto programs = PaneroDefaultPrograms::programs();
+    if (!programs.isEmpty()) {
+        QFormLayout *programForm;
+        QGroupBox *programBox = addGroup(i18n("Default programs"), &programForm);
+        for (const auto &program : programs) {
+            auto *check = new QCheckBox(program.text, programBox);
+            check->setObjectName(QStringLiteral("paneroDefaultProgram-") + program.id);
+            programForm->addRow(check);
+            m_defaultPrograms.insert(program.id, check);
+            const QString other = PaneroDefaultPrograms::otherProgramName(program.id);
+            if (!other.isEmpty())
+                programForm->addRow(addNote(i18n("Turn it off to give them back to %1.", other.toHtmlEscaped()), programBox));
+        }
+        programForm->addRow(addNote(i18n("Files opened from the desktop, a browser or another application then open in the "
+                                         "Panero tool. In Panero, F3 opens them there either way."),
+                                    programBox));
+    }
     finishSetup();
 }
 
 void KgPaneroDesktop::load()
 {
     m_defaultFileManager->setChecked(PaneroDefaultFileManager::isEnabled());
+    for (auto it = m_defaultPrograms.constBegin(); it != m_defaultPrograms.constEnd(); ++it)
+        it.value()->setChecked(PaneroDefaultPrograms::isEnabled(it.key()));
 }
 
 bool KgPaneroDesktop::save()
 {
+    for (auto it = m_defaultPrograms.constBegin(); it != m_defaultPrograms.constEnd(); ++it) {
+        const bool wanted = it.value()->isChecked();
+        if (wanted == PaneroDefaultPrograms::isEnabled(it.key()))
+            continue;
+        const QString error = PaneroDefaultPrograms::setEnabled(it.key(), wanted);
+        if (!error.isEmpty()) {
+            PaneroMessage::error(this, error, i18n("Default Programs"));
+            it.value()->setChecked(PaneroDefaultPrograms::isEnabled(it.key()));
+        }
+    }
     const bool on = m_defaultFileManager->isChecked();
     if (on == PaneroDefaultFileManager::isEnabled())
         return false;
@@ -613,6 +645,8 @@ bool KgPaneroDesktop::save()
 void KgPaneroDesktop::defaults()
 {
     m_defaultFileManager->setChecked(false);
+    for (QCheckBox *check : qAsConst(m_defaultPrograms))
+        check->setChecked(false);
 }
 #endif
 

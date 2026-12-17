@@ -9,6 +9,7 @@
 #include "../ImageViewer/paneroimagecanvas.h"
 #include "../ImageViewer/paneroimageviewer.h"
 #include "../ToolKit/panerotoolicons.h"
+#include "../Tools/paneropagerenderer.h"
 #include "../Tools/panerotools.h"
 
 #include "../FileSystem/paneroslowpaths.h"
@@ -82,10 +83,27 @@ struct PaneroQuickView::Loaded {
     ImageResult image;
     ArchiveResult archive;
     PdfResult pdf;
+    bool needsPdfEngine = false; ///< a PDF found before Panero PDF's engine was loaded
 };
 
 namespace
 {
+/// Panero PDF's engine for the PDF pages (the program links no Poppler): loaded
+/// with the plugin the first time a PDF is shown, on the GUI thread; it stays.
+const PaneroPageRenderer *s_pdfRenderer = nullptr;
+bool s_pdfRendererTried = false;
+
+const PaneroPageRenderer *pdfRenderer(bool load)
+{
+    if (load && !s_pdfRendererTried) {
+        s_pdfRendererTried = true;
+        s_pdfRenderer = PaneroTools::self()->pageRenderer(QStringLiteral("pdf"));
+        if (!s_pdfRenderer)
+            setPdfSupported(false);
+    }
+    return s_pdfRenderer;
+}
+
 QThreadPool *workerPool()
 {
     // own pool: a read stuck on a network drive does not block Qt's global pool
@@ -159,6 +177,8 @@ PaneroQuickView::PaneroQuickView(QWidget *parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("paneroQuickView"));
+    // PDF pages when Panero PDF is installed (its plugin is loaded with the first PDF)
+    setPdfSupported(PaneroTools::self()->available().contains(QStringLiteral("pdf")));
     setAutoFillBackground(true);
     setBackgroundRole(QPalette::Base);
     setFocusPolicy(Qt::NoFocus);
@@ -724,9 +744,9 @@ void PaneroQuickView::showItem(const Item &item)
 
 void PaneroQuickView::updateFooter(const QString &path)
 {
-    // Photos so far: the type comes from the name (no file is read here)
-    const auto type = !m_item.isDir && !path.isEmpty() && PaneroImageViewer::supportsPath(path) ? PaneroTypeActions::Type::Photos
-                                                                                               : PaneroTypeActions::Type::None;
+    // the type comes from the name (no file is read here)
+    const auto type = m_item.isDir || path.isEmpty() ? PaneroTypeActions::Type::None
+                                                     : PaneroTypeActions::typeOfName(path, PaneroImageViewer::supportsPath(path));
     if (type == m_footerType)
         return;
     m_footerType = type;
@@ -753,7 +773,11 @@ void PaneroQuickView::updateFooter(const QString &path)
             button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         }
         const QString id = action.id;
-        connect(button, &QToolButton::clicked, this, [this, id]() { emit typeActionRequested(id, m_item.url); });
+        connect(button, &QToolButton::clicked, this, [this, id]() {
+            // a PDF continues at the page shown here (TOOLS-SPEC §1.4)
+            const QString position = m_loaded && m_loaded->kind == Kind::Pdf ? QString::number(m_pdfPageNumber->value()) : QString();
+            emit typeActionRequested(id, m_item.url, position);
+        });
         static_cast<QHBoxLayout *>(row)->insertWidget(index++, button);
     }
     m_footer->setVisible(!actions.isEmpty());
@@ -791,11 +815,17 @@ void PaneroQuickView::startLoad(bool force)
     const QString path = localPath();
     const bool isDir = m_item.isDir;
     const int pdfWidth = qMax(200, int((m_stack->width() - 24) * devicePixelRatioF()));
+    // a file named .pdf: Panero PDF's engine now, so the worker can render the first page
+    const bool triedBefore = s_pdfRendererTried;
+    const PaneroPageRenderer *renderer =
+        pdfRenderer(pdfSupported() && !isDir && m_item.name.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive));
+    if (!triedBefore && s_pdfRendererTried)
+        trace(QStringLiteral("pdf engine %1").arg(renderer ? QStringLiteral("loaded") : QStringLiteral("missing")));
     trace(QStringLiteral("load item=%1 forced=%2").arg(m_item.name).arg(force));
     setPage(m_loadingPage);
     auto cancel = m_cancel;
     runAsync(
-        [path, isDir, force, pdfWidth, cancel]() {
+        [path, isDir, force, pdfWidth, renderer, cancel]() {
             auto r = std::make_shared<Loaded>();
 #ifdef Q_OS_WIN
             // online-only placeholders and streaming drives (Google Drive G:): reading downloads
@@ -857,7 +887,11 @@ void PaneroQuickView::startLoad(bool force)
                     r->kind = Kind::Other;
                 break;
             case Kind::Pdf:
-                r->pdf = renderPdfPage(path, 0, pdfWidth, true);
+                if (!renderer) {
+                    r->needsPdfEngine = true; // a PDF without the .pdf name: loaded, then read again
+                    break;
+                }
+                r->pdf = renderer->renderPage(path, 0, pdfWidth, true);
                 if (r->pdf.page.isNull())
                     r->kind = Kind::Other;
                 break;
@@ -866,7 +900,17 @@ void PaneroQuickView::startLoad(bool force)
             }
             return r;
         },
-        [this](const std::shared_ptr<Loaded> &r) { showLoaded(r); });
+        [this, force](const std::shared_ptr<Loaded> &r) {
+            if (r->needsPdfEngine) {
+                if (!s_pdfRendererTried && pdfRenderer(true)) {
+                    trace(QStringLiteral("pdf engine loaded"));
+                    startLoad(force);
+                    return;
+                }
+                r->kind = Kind::Other;
+            }
+            showLoaded(r);
+        });
 }
 
 void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
@@ -1195,7 +1239,10 @@ void PaneroQuickView::loadPdfPage(int index, int width)
 {
     const QString path = localPath();
     const auto cancel = m_cancel;
-    runAsync([path, index, width, cancel]() { return *cancel ? PdfResult{} : renderPdfPage(path, index, width); },
+    const PaneroPageRenderer *renderer = pdfRenderer(false);
+    if (!renderer)
+        return;
+    runAsync([path, index, width, renderer, cancel]() { return *cancel ? PdfResult{} : renderer->renderPage(path, index, width, false); },
              [this, index](const PdfResult &result) {
                  m_pdfScroll->setPageImage(index, result.pageIndex == index ? result.page : QImage());
                  if (result.pageIndex == index && !result.page.isNull())
