@@ -39,7 +39,7 @@ xdotool mousemove "$((MX + 300))" "$((MY + 300))" click 1; sleep 0.5
 shown() {
   local i
   for i in $(seq 1 30); do
-    grep 'ui: panel left shows' "$TW_LOG" | tail -1 | grep -q "shows $1 ok=1\$" && return 0
+    grep 'ui: panel left shows' "$TW_LOG" | tail -1 | grep -q "shows $1 ok=1 ms=[0-9]*\$" && return 0
     sleep 0.2
   done
   echo "      last: $(grep 'ui: panel left shows' "$TW_LOG" | tail -1)"; return 1

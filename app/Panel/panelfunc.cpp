@@ -23,6 +23,7 @@
 #include <QList>
 #include <QMimeData>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QTemporaryFile>
 #include <QUrl>
 // QtGui
@@ -407,10 +408,12 @@ void ListPanelFunc::doRefresh()
     QPointer<ListPanel> panelSave = panel;
     // NOTE: this is blocking. Returns false on error or interruption (cancel requested or panel
     // was deleted)
+    QElapsedTimer scanTime;
+    scanTime.start();
     const bool scanned = fileSystemP->refresh(url);
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && panelSave)
-        fprintf(stderr, "ui: panel %s shows %s ok=%d\n", panel->isLeft() ? "left" : "right",
-                qPrintable((scanned ? fileSystemP->currentDirectory() : url).toString()), int(scanned));
+        fprintf(stderr, "ui: panel %s shows %s ok=%d ms=%lld\n", panel->isLeft() ? "left" : "right",
+                qPrintable((scanned ? fileSystemP->currentDirectory() : url).toString()), int(scanned), scanTime.elapsed());
     if (scanned) {
         // update the history and address bar, as the actual url might differ from the one requested
         history->setCurrentUrl(fileSystemP->currentDirectory());

@@ -7,24 +7,101 @@
 
 #include "krsearchbar.h"
 
+#include "panerocloudscope.h"
+#include "panerofindsession.h"
 #include "PanelView/krview.h"
 #include "PanelView/krviewitem.h"
 #include "../FileSystem/dirlisterinterface.h"
 #include "../defaults.h"
 #include "../krglobal.h"
 #include "../icon.h"
+#include "../ToolKit/paneromodebar.h"
 
+#include <QActionGroup>
+#include <QDate>
 #include <QDebug>
+#include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
+#include <QMenu>
+#include <QPainter>
+#include <QStyle>
 #include <QToolButton>
 #include <QToolTip>
+#include <QVBoxLayout>
+
+#include <cstdio>
 
 #include <KConfigCore/KSharedConfig>
 #include <KI18n/KLocalizedString>
 
+
+namespace
+{
+// the chips' menus (Title Case: menu items); the first item is "any"
+QStringList typeItems()
+{
+    return {i18n("Any Type"), i18n("Photos"), i18n("Documents"), i18n("Music"), i18n("Videos"), i18n("Archives")};
+}
+QStringList dateItems()
+{
+    return {i18n("Any Time"), i18n("Today"), i18n("This Week"), i18n("This Month"), i18n("This Year")};
+}
+QStringList sizeItems()
+{
+    return {i18n("Any Size"), i18n("Over 10 MB"), i18n("Over 100 MB"), i18n("Over 1 GB")};
+}
+int kindsFor(int type)
+{
+    static const int kinds[] = {PaneroSearch::AnyKind, PaneroSearch::Photos, PaneroSearch::Documents,
+                                PaneroSearch::Music, PaneroSearch::Videos, PaneroSearch::Archives};
+    return type > 0 && type < 6 ? kinds[type] : PaneroSearch::AnyKind;
+}
+QDateTime sinceFor(int date)
+{
+    const QDate today = QDate::currentDate();
+    switch (date) {
+    case 1:
+        return QDateTime(today, QTime(0, 0));
+    case 2: {
+        const int firstDay = int(QLocale().firstDayOfWeek());
+        return QDateTime(today.addDays(-((today.dayOfWeek() - firstDay + 7) % 7)), QTime(0, 0));
+    }
+    case 3:
+        return QDateTime(QDate(today.year(), today.month(), 1), QTime(0, 0));
+    case 4:
+        return QDateTime(QDate(today.year(), 1, 1), QTime(0, 0));
+    default:
+        return QDateTime();
+    }
+}
+/// A label that shortens its text with "…" instead of growing (the status of Find)
+class ElidedLabel : public QLabel
+{
+public:
+    using QLabel::QLabel;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        const QRect box = contentsRect();
+        const QString shown = fontMetrics().elidedText(text(), Qt::ElideRight, box.width());
+        style()->drawItemText(&painter, box, int(alignment()), palette(), isEnabled(), shown, foregroundRole());
+    }
+};
+
+qint64 sizeFor(int size)
+{
+    static const qint64 sizes[] = {0, 10LL * 1024 * 1024, 100LL * 1024 * 1024, 1024LL * 1024 * 1024};
+    return size > 0 && size < 4 ? sizes[size] : 0;
+}
+}
 
 KrSearchBar::KrSearchBar(KrView *view, QWidget *parent)
     : QWidget(parent), _view(nullptr), _rightArrowEntersDirFlag(true)
@@ -34,7 +111,12 @@ KrSearchBar::KrSearchBar(KrView *view, QWidget *parent)
     closeButton->setAutoRaise(true);
     closeButton->setIcon(Icon(QStringLiteral("dialog-close")));
     closeButton->setToolTip(i18n("Close the search bar"));
-    connect(closeButton, &QToolButton::clicked, this, &KrSearchBar::hideBar);
+    connect(closeButton, &QToolButton::clicked, this, [this]() {
+        if (_find)
+            closeFind();
+        else
+            hideBar();
+    });
 
     // combo box for changing search mode
     _modeBox = new QComboBox(this);
@@ -57,6 +139,7 @@ KrSearchBar::KrSearchBar(KrView *view, QWidget *parent)
     connect(_textBox, &KComboBox::currentTextChanged, this, &KrSearchBar::onSearchChange);
 
     auto *saveSearchBtn = new QToolButton(this);
+    _saveSearchBtn = saveSearchBtn;
     saveSearchBtn->setIcon(Icon("document-save"));
     saveSearchBtn->setFixedSize(20, 20);
     saveSearchBtn->setToolTip(i18n("Save the current search string"));
@@ -67,15 +150,28 @@ KrSearchBar::KrSearchBar(KrView *view, QWidget *parent)
     _openSelectDialogBtn->setFixedSize(20, 20);
     _openSelectDialogBtn->setToolTip(i18n("Open selection dialog"));
 
-    auto *layout = new QHBoxLayout(this);
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(2);
+    auto *layout = new QHBoxLayout;
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(closeButton);
     layout->addWidget(_modeBox);
     layout->addWidget(_textBox);
     layout->addWidget(saveSearchBtn);
     layout->addWidget(_openSelectDialogBtn);
+    outer->addLayout(layout);
+
+    // Panero (FM-2): the Find state's toggles (beside the field), its second row and its search
+    _session = new PaneroFindSession(this);
+    _findRow = createFindRow(layout);
+    _findRow->hide();
+    outer->addWidget(_findRow);
+    connect(_session, &PaneroFindSession::resultsChanged, this, [this]() { emit refreshRequested(_session->resultsUrl()); });
+    connect(_session, &PaneroFindSession::statusChanged, this, &KrSearchBar::updateFindStatus);
 
     _textBox->installEventFilter(this);
+    _textBox->lineEdit()->installEventFilter(this); // Find: its Tab (ShortcutOverride)
 
     setView(view);
 }
@@ -95,7 +191,7 @@ void KrSearchBar::setView(KrView *view)
 
 void KrSearchBar::hideBarIfSearching()
 {
-    if (_currentMode == MODE_SEARCH)
+    if (_currentMode == MODE_SEARCH && !_find) // Find stays while its results are used
         hideBar();
 }
 
@@ -103,6 +199,10 @@ void KrSearchBar::hideBarIfSearching()
 
 void KrSearchBar::showBar(SearchMode mode)
 {
+    if (_find) { // Mark or Filter in the results: the search ends, its list stays
+        _session->stop();
+        setFindState(false);
+    }
     int index = mode == MODE_DEFAULT ?
                     KConfigGroup(krConfig, "Look&Feel")
                         .readEntry("Default Search Mode", QString::number(KrSearchBar::MODE_SEARCH))
@@ -117,6 +217,10 @@ void KrSearchBar::showBar(SearchMode mode)
 
 void KrSearchBar::hideBar()
 {
+    if (_find) {
+        _session->stop();
+        setFindState(false);
+    }
     resetSearch();
     if (_textBox->hasFocus())
         _view->widget()->setFocus();
@@ -148,7 +252,12 @@ void KrSearchBar::onSearchChange()
     switch(_currentMode) {
         case MODE_SEARCH: {
             const bool anyMatch = _view->op()->searchItem(text, caseSensitive());
-            indicateMatch(anyMatch);
+            if (_find) { // no red field: the search has not run yet
+                _hint.clear();
+                updateFindStatus();
+            } else {
+                indicateMatch(anyMatch);
+            }
             break;
         }
         case MODE_SELECT: {
@@ -202,6 +311,18 @@ void KrSearchBar::keyPressEvent(QKeyEvent *event)
 
 bool KrSearchBar::eventFilter(QObject *watched, QEvent *event)
 {
+    // Panero (FM-2): in Find, Tab and Shift+Tab move between the field and the chips
+    // (elsewhere Tab is the window's shortcut that switches panels)
+    if (event->type() == QEvent::ShortcutOverride && _find) {
+        auto *ke = static_cast<QKeyEvent *>(event);
+        auto *widget = qobject_cast<QWidget *>(watched);
+        const bool tab = ke->key() == Qt::Key_Tab || ke->key() == Qt::Key_Backtab;
+        if (tab && widget && widget != _view->widget() && (widget == _textBox || isAncestorOf(widget))) {
+            ke->accept();
+            return true;
+        }
+        return false;
+    }
     // only handle KeyPress events in this method
     if (event->type() != QEvent::KeyPress) {
         return false;
@@ -263,6 +384,11 @@ bool KrSearchBar::eventFilter(QObject *watched, QEvent *event)
         }
         return true;
     } else if (watched == _textBox) {
+        if (_find && (ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter)
+            && (modifiers == Qt::NoModifier || modifiers == Qt::KeypadModifier)) {
+            runFind();
+            return true;
+        }
         const bool handled = handleKeyPressEvent(ke);
         if (handled) {
              _view->widget()->setFocus();
@@ -273,7 +399,9 @@ bool KrSearchBar::eventFilter(QObject *watched, QEvent *event)
             ke->key() != Qt::Key_Space &&
             ke->key() != Qt::Key_Backspace &&
             ke->key() != Qt::Key_Left &&
-            ke->key() != Qt::Key_Right) {
+            ke->key() != Qt::Key_Right &&
+            // Find: Home and End stay in the field, Tab goes on to the chips
+            !(_find && (ke->key() == Qt::Key_Home || ke->key() == Qt::Key_End || ke->key() == Qt::Key_Tab))) {
             const bool handled = _view->handleKeyEvent(ke);
             if (handled) {
                 _view->widget()->setFocus();
@@ -290,6 +418,15 @@ bool KrSearchBar::handleKeyPressEvent(QKeyEvent *ke)
 {
     auto modifiers = ke->modifiers();
     if (!(modifiers == Qt::NoModifier || modifiers == Qt::KeypadModifier)) {
+        return false;
+    }
+
+    if (_find) {
+        // Find: Esc closes; the other keys belong to the list (Enter opens, arrows move)
+        if (ke->key() == Qt::Key_Escape) {
+            closeFind();
+            return true;
+        }
         return false;
     }
 
@@ -421,4 +558,282 @@ bool KrSearchBar::caseSensitive()
 {
     KConfigGroup grpSvr(krConfig, "Look&Feel");
     return grpSvr.readEntry("Case Sensitive Quicksearch", _CaseSensitiveQuicksearch);
+}
+
+// #### Panero (FM-2): the Find state
+
+QWidget *KrSearchBar::createFindRow(QHBoxLayout *top)
+{
+    auto *row = new QWidget(this);
+    auto *layout = new QHBoxLayout(row);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(4);
+    const KConfigGroup group(krConfig, "Panero Search");
+
+    _subfoldersChip = new PaneroChip(i18n("Subfolders"), this);
+    _subfoldersChip->setToolTip(i18n("Search the subfolders too"));
+    _subfoldersChip->setChecked(group.readEntry("Subfolders", true));
+    connect(_subfoldersChip, &QToolButton::toggled, this, [this](bool on) {
+        KConfigGroup(krConfig, "Panero Search").writeEntry("Subfolders", on);
+        traceFind(QStringLiteral("subfolders=%1").arg(on ? 1 : 0));
+        findOptionsChanged();
+    });
+    _insideChip = new PaneroChip(i18n("Inside Documents"), this);
+    _insideChip->setToolTip(i18n("Find the words in the text of documents too: text, PDF and office files"));
+    _insideChip->setChecked(group.readEntry("Inside Documents", false));
+    connect(_insideChip, &QToolButton::toggled, this, [this](bool on) {
+        KConfigGroup(krConfig, "Panero Search").writeEntry("Inside Documents", on);
+        traceFind(QStringLiteral("inside=%1").arg(on ? 1 : 0));
+        findOptionsChanged();
+    });
+
+    _typeChip = new PaneroChip(QString(), row);
+    _typeChip->setToolTip(i18n("Only files of one type"));
+    connect(_typeChip, &QToolButton::clicked, this, [this]() { chooseFromChip(_typeChip, typeItems(), &_type, QStringLiteral("type")); });
+    _dateChip = new PaneroChip(QString(), row);
+    _dateChip->setToolTip(i18n("Only files changed since then"));
+    connect(_dateChip, &QToolButton::clicked, this, [this]() { chooseFromChip(_dateChip, dateItems(), &_date, QStringLiteral("date")); });
+    _sizeChip = new PaneroChip(QString(), row);
+    _sizeChip->setToolTip(i18n("Only files of at least this size"));
+    connect(_sizeChip, &QToolButton::clicked, this, [this]() { chooseFromChip(_sizeChip, sizeItems(), &_size, QStringLiteral("size")); });
+    updateChips();
+
+    _findStatus = new ElidedLabel(row);
+    _findStatus->setTextFormat(Qt::PlainText);
+    _findStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred); // never widens the panel
+    _findStatus->setMinimumWidth(40);
+    _stopButton = new QToolButton(row);
+    _stopButton->setAutoRaise(true);
+    _stopButton->setIcon(Icon(QStringLiteral("process-stop")));
+    _stopButton->setText(i18n("Stop"));
+    _stopButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    _stopButton->setToolTip(i18n("Stop the search; what was found stays"));
+    _stopButton->hide();
+    connect(_stopButton, &QToolButton::clicked, this, [this]() {
+        traceFind(QStringLiteral("stop"));
+        _session->stop();
+    });
+
+    top->addWidget(_subfoldersChip);
+    top->addWidget(_insideChip);
+    _subfoldersChip->hide();
+    _insideChip->hide();
+    layout->addWidget(_typeChip);
+    layout->addWidget(_dateChip);
+    layout->addWidget(_sizeChip);
+    layout->addSpacing(8);
+    layout->addWidget(_findStatus, 1);
+    layout->addWidget(_stopButton);
+    for (QWidget *w : {static_cast<QWidget *>(_subfoldersChip), static_cast<QWidget *>(_insideChip), static_cast<QWidget *>(_typeChip),
+                       static_cast<QWidget *>(_dateChip), static_cast<QWidget *>(_sizeChip), static_cast<QWidget *>(_stopButton)})
+        w->installEventFilter(this); // Tab stays in the bar
+    return row;
+}
+
+void KrSearchBar::showFind()
+{
+    if (!_find) {
+        setFindState(true);
+        _modeBox->setCurrentIndex(MODE_SEARCH);
+    }
+    updateChips();
+    updateFindStatus();
+    show();
+    _textBox->setFocus();
+    _textBox->lineEdit()->selectAll();
+    traceFind(QStringLiteral("opened folder=%1").arg(folderName(_session->isResults(_folder) ? _origin : _folder)));
+}
+
+void KrSearchBar::folderChanged(const QUrl &url)
+{
+    _folder = url;
+    if (_session->isResults(url)) { // the results stay with the bar
+        if (_find)
+            updateFindStatus();
+        return;
+    }
+    if (_find)
+        traceFind(QStringLiteral("left"));
+    hideBar();
+}
+
+void KrSearchBar::setFindState(bool find)
+{
+    if (_find == find)
+        return;
+    _find = find;
+    if (!find) {
+        _ran = false;
+        _hint.clear();
+    }
+    _modeBox->setVisible(!find);
+    _saveSearchBtn->setVisible(!find);
+    _openSelectDialogBtn->setVisible(!find);
+    _findRow->setVisible(find);
+    _subfoldersChip->setVisible(find);
+    _insideChip->setVisible(find);
+    _textBox->lineEdit()->setPlaceholderText(find ? i18n("Find files by name; Enter searches") : QString());
+    if (find)
+        _textBox->lineEdit()->setPalette(_textBox->palette()); // no match colors in Find
+    emit findStateChanged(find);
+}
+
+void KrSearchBar::closeFind()
+{
+    _session->stop();
+    const bool back = _session->isResults(_folder) && _origin.isValid();
+    traceFind(QStringLiteral("closed back=%1").arg(back ? 1 : 0));
+    const QUrl origin = _origin;
+    hideBar(); // ends the Find state
+    if (back)
+        emit openRequested(origin);
+}
+
+void KrSearchBar::runFind()
+{
+    PaneroSearch::Query query;
+    query.words = _textBox->currentText().trimmed();
+    query.kinds = kindsFor(_type);
+    query.since = sinceFor(_date);
+    query.minSize = sizeFor(_size);
+    if (query.isEmpty()) {
+        _hint = i18n("Type a name or choose a type, a date or a size.");
+        updateFindStatus();
+        traceFind(QStringLiteral("refused empty"));
+        return;
+    }
+    // a search from the results searches the folder of the first one again
+    if (!_session->isResults(_folder))
+        _origin = _folder;
+    if (!_origin.isLocalFile()) {
+        _hint = i18n("Searching works in the folders of this computer.");
+        updateFindStatus();
+        traceFind(QStringLiteral("refused remote"));
+        return;
+    }
+    const QString root = QDir::cleanPath(_origin.toLocalFile());
+    const QStringList cloud = PaneroCloudScope::folders();
+    const bool inCloud = PaneroCloudScope::contains(root, cloud);
+    query.roots = QStringList{root};
+    // a cloud folder: only its own names, as the panel lists them (D-018)
+    query.subfolders = _subfoldersChip->isChecked() && !inCloud;
+    query.insideDocuments = _insideChip->isChecked() && !inCloud;
+    query.hidden = KConfigGroup(krConfig, "Look&Feel").readEntry("Show Hidden", _ShowHidden);
+    query.skip = [cloud](const QString &folder) { return PaneroCloudScope::contains(folder, cloud); };
+    _hint = inCloud ? i18n("In a cloud folder only the names in this folder are searched.") : QString();
+    _ran = true;
+    traceFind(QStringLiteral("started words=\"%1\" subfolders=%2 inside=%3 type=%4 date=%5 size=%6 cloud=%7")
+                  .arg(query.words)
+                  .arg(query.subfolders ? 1 : 0)
+                  .arg(query.insideDocuments ? 1 : 0)
+                  .arg(_type)
+                  .arg(_date)
+                  .arg(_size)
+                  .arg(inCloud ? 1 : 0));
+    _session->start(query, folderName(_origin));
+    if (_session->isResults(_folder))
+        emit refreshRequested(_session->resultsUrl());
+    else
+        emit openRequested(_session->resultsUrl());
+    updateFindStatus();
+}
+
+void KrSearchBar::findOptionsChanged()
+{
+    updateFindStatus();
+    if (_find && _ran)
+        runFind();
+}
+
+void KrSearchBar::chooseFromChip(PaneroChip *chip, const QStringList &items, int *current, const QString &name)
+{
+    QMenu menu(this);
+    auto *group = new QActionGroup(&menu);
+    QAction *active = nullptr;
+    for (int i = 0; i < items.size(); ++i) {
+        QAction *action = menu.addAction(items.at(i));
+        action->setCheckable(true);
+        action->setChecked(i == *current);
+        action->setData(i);
+        group->addAction(action);
+        if (i == *current)
+            active = action;
+        if (i == 0)
+            menu.addSeparator();
+    }
+    if (active)
+        menu.setActiveAction(active);
+    traceFind(QStringLiteral("menu %1").arg(name));
+    QAction *chosen = menu.exec(chip->mapToGlobal(QPoint(0, chip->height())));
+    if (chosen && chosen->data().toInt() != *current) {
+        *current = chosen->data().toInt();
+        updateChips();
+        traceFind(QStringLiteral("chip %1=%2").arg(name).arg(*current));
+        findOptionsChanged();
+        return;
+    }
+    updateChips(); // the click toggled the chip
+}
+
+void KrSearchBar::updateChips()
+{
+    const auto set = [](PaneroChip *chip, int current, const QString &name, const QStringList &items) {
+        chip->setText((current > 0 && current < items.size() ? items.at(current) : name) + QStringLiteral(" ▾"));
+        chip->setChecked(current > 0);
+    };
+    set(_typeChip, _type, i18n("Type"), typeItems());
+    set(_dateChip, _date, i18n("Date"), dateItems());
+    set(_sizeChip, _size, i18n("Size"), sizeItems());
+}
+
+void KrSearchBar::updateFindStatus()
+{
+    if (!_find)
+        return;
+    const PaneroFindSession::Status status = _session->status();
+    const QString where = folderName(_ran || _session->isResults(_folder) ? _origin : _folder);
+    QString text;
+    if (!_ran) {
+        text = _subfoldersChip->isChecked() ? i18n("Enter searches %1 and its subfolders", where) : i18n("Enter searches %1", where);
+    } else if (status.running) {
+        text = i18np("Searching %2… 1 found", "Searching %2… %1 found", status.found, where);
+    } else if (status.capped) {
+        text = i18n("The first %1 found in %2 · refine the search", QLocale().toString(PaneroFindSession::Limit), where);
+    } else if (status.stopped) {
+        text = i18np("Stopped · 1 found in %2", "Stopped · %1 found in %2", status.found, where);
+    } else if (status.found == 0) {
+        text = i18n("Nothing found in %1", where);
+    } else {
+        text = i18np("Search results in %2 · 1 found", "Search results in %2 · %1 found", status.found, where);
+    }
+    if (_ran && !status.running && status.skipped > 0)
+        text += QStringLiteral(" · ") + i18np("1 cloud folder not searched", "%1 cloud folders not searched", status.skipped);
+    if (!_hint.isEmpty())
+        text = _ran && status.running ? text : (_ran ? text + QStringLiteral(" · ") + _hint : _hint);
+    _stopButton->setVisible(status.running);
+    if (_findStatus->text() != text) {
+        _findStatus->setText(text);
+        _findStatus->setToolTip(text);
+        if (!status.running)
+            traceFind(QStringLiteral("status %1").arg(text));
+    }
+}
+
+QString KrSearchBar::folderName(const QUrl &url) const
+{
+    if (!url.isLocalFile())
+        return url.toDisplayString(QUrl::PreferLocalFile);
+    const QString path = QDir::cleanPath(url.toLocalFile());
+    if (path == QDir::cleanPath(QDir::homePath()))
+        return i18n("Home");
+    const QString name = QFileInfo(path).fileName();
+    return name.isEmpty() ? QDir::toNativeSeparators(path) : name;
+}
+
+void KrSearchBar::traceFind(const QString &message) const
+{
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        fprintf(stderr, "ui: search %s\n", qPrintable(message));
+        fflush(stderr);
+    }
 }

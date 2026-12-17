@@ -2,7 +2,7 @@
 
 Updated: 2026-12-16, after Phase 30's first items (Send by E-mail, the
 Archive row, Copy Share Link, Recent and the pinned defaults, Duplicates,
-the metadata columns, What takes space). Copies of this file are on
+the metadata columns, What takes space, Find). Copies of this file are on
 several branches; when they differ, the one with the latest "Updated"
 date is current (on the same day: the one that names the most work).
 
@@ -40,7 +40,7 @@ made from `feature/p27-player`.
 | `feature/p26-pdf` | `17d46cc19` | Phase 26: Panero PDF (reading, search, copy text, printing, Pages mode with qpdf, Combine, Extract, Split, Create PDF from photos, photos as pages), the kit's file chooser and Save popup, Panero Photos and PDF as default programs (F2), Quick View's PDF pages on Panero PDF's engine | `0.7.0~dev.N` |
 | `feature/p27-player` | `35ed50c39` + records | Phase 27 complete, **made from `feature/p26-pdf`** (not from the photo branch): Panero Player on libmpv (`app/Player/`), music with covers and gapless, Quick View on the Player's engine (Qt Multimedia gone), F3 and "Open in Player", the Player's default-program switch, videos in Photos (PH-1) | `0.8.0~dev.N` |
 | `feature/p29-trim` | `36c785e35` + records | Phase 29's Trim (MED-3), **made from `feature/p27-player`**: Trim as the Player's mode (timeline with frames and handles, snapping to key frames, Play Selection, Save Clip…), the cut in the helper program `panero-trim` (libavformat stream copy), "Trim…" in a video's file menu (the menu's new Video and Audio sections) and Quick View's footer | `0.10.0~dev.N` (Phase 29, with the photo branch's part) |
-| `feature/p30-files` | see `git log` | Phase 30 in progress, **made from `feature/p28-photos`**: Send by E-mail (FM-10), Extract Pages… for a PDF, the Archive row (Extract Here, Extract To…) of the type's actions (FM-1), Copy Share Link (FM-9), Recent and the pinned defaults (FM-4), Duplicates (FM-3), the metadata columns (FM-5), What takes space (FM-6); next FM-2, the first-start assistant, FM-8 last | `0.11.0~dev.N` |
+| `feature/p30-files` | see `git log` | Phase 30 in progress, **made from `feature/p28-photos`**: Send by E-mail (FM-10), Extract Pages… for a PDF, the Archive row (Extract Here, Extract To…) of the type's actions (FM-1), Copy Share Link (FM-9), Recent and the pinned defaults (FM-4), Duplicates (FM-3), the metadata columns (FM-5), What takes space (FM-6), Find (FM-2); next the first-start assistant, FM-8 last | `0.11.0~dev.N` |
 | `feature/p28-photos` | `dbfdab1a0` | Phase 28 complete: date taken in Multi-Rename (PH-4), slideshow (PH-6), star ratings (PH-7), Paste Edit to Marked Photos (PH-9), Convert & Resize (PH-3), Import from a phone, camera or card (PH-2). Phase 29 ahead: Similar Photos (PH-8), Markup in Edit (PH-5), PDF Fill & Sign and notes (DOC-5/6/7) | `0.9.0~dev.N` (Phase 28), `0.10.0~dev.N` (Phase 29) |
 
 Planned branches from 2026-12-16 (each from the branch it needs, none
@@ -74,7 +74,8 @@ Commits on `feature/p30-files` after `feature/p28-photos`, oldest first:
 `9c9881c09` Send by E-mail and Extract Pages…, `bbf096008` the Archive
 row, `1200b592e` Copy Share Link, `8007ed03d` Recent and the pinned
 defaults, `866e36bb8` and `b47ad24b5` Duplicates, `4cbdc1ef6` the
-metadata columns, then What takes space, and their records.
+metadata columns, `e3fb6bc78` What takes space, `158dbf896` and the
+next one Find (FM-2), and their records.
 
 ## How to continue
 
@@ -154,6 +155,13 @@ metadata columns, then What takes space, and their records.
   take, which folders are not counted), the map, Move to Trash and Undo;
   whether the file size (as the panel shows) or the space on the drive
   should be counted (sparse files, many small files).
+- Phase 30, Find: the owner's own Documents with Inside Documents (the
+  desktop index's speed and answers), Home by name (the time), the bar
+  and the Folder column in a narrow panel, the "virt:" path bar; the
+  names "Find…" (Edit, Ctrl+F; the toolbar's Search) and "Advanced
+  Search…" (Tools, Ctrl+S, Krusader's window); whether Undo after a
+  Trash in the results should bring the row back (it brings the file
+  back only).
 
 ## Open items inside the built phases
 
@@ -180,6 +188,16 @@ metadata columns, then What takes space, and their records.
   (`app/DiskUsage/CMakeLists.txt`). Krusader's Disk Usage window
   (`diskusagegui`) is no longer opened: remove it once the owner accepts
   FM-6 (the `DiskUsage` widget stays for the sidebar's viewer).
+  Find (FM-2) adds the column id Folder after the metadata columns
+  (`KrViewProperties::Folder` 0x13, MAX_COLUMNS 0x14), raises
+  `paneroui.rc` to version 42 (Tools: "advanced search" in place of
+  "find"; the toolbar keeps "find", which now opens Find), changes
+  `krsearchbar.*`, `listpanel.cpp` (the bar's place and its folder),
+  `VirtualFileSystem` (`setFiles`, static helpers), KrView's quick
+  search and filter (they match the shown name) and moves the cloud
+  folder rule of Duplicates and What takes space into
+  `app/Panel/panerocloudscope.*`. Not built: the estimate before a scan
+  over 30 s (TOOLS-SPEC §5.2; the status counts, Stop stops).
 
 - Trim: data streams (GPS and sensor tracks, time codes), chapters and
   cover pictures are not copied; the last frame or two can be wrong

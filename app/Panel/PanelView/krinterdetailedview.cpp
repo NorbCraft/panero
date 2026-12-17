@@ -62,6 +62,8 @@ const OptionalColumn s_optionalColumns[] = {
 /// The metadata columns need KFileMetaData; without it they are not offered.
 bool offered(int column)
 {
+    if (column == KrViewProperties::Folder)
+        return false; // shown by itself in search results (FM-2)
     return !ListModel::isFactColumn(column) || PaneroFileFacts::available();
 }
 
@@ -82,6 +84,9 @@ int fittingWidth(int column, const QFontMetrics &metrics, const QHeaderView *hea
         break;
     case KrViewProperties::Camera:
         sample = QStringLiteral("Canon EOS R6 II");
+        break;
+    case KrViewProperties::Folder:
+        sample = QStringLiteral("~/Documents/Projects");
         break;
     default:
         sample = QStringLiteral("Sample Artist");
@@ -138,6 +143,37 @@ KrInterDetailedView::KrInterDetailedView(QWidget *parent, KrViewInstance &instan
     connect(verticalScrollBar(), &QScrollBar::valueChanged, _visibleRowsTimer, QOverload<>::of(&QTimer::start));
     connect(verticalScrollBar(), &QScrollBar::rangeChanged, _visibleRowsTimer, QOverload<>::of(&QTimer::start));
     connect(_model, &QAbstractItemModel::layoutChanged, _visibleRowsTimer, QOverload<>::of(&QTimer::start));
+    connect(_model, &QAbstractItemModel::layoutChanged, this, &KrInterDetailedView::updatePlacesColumn);
+}
+
+void KrInterDetailedView::updatePlacesColumn()
+{
+    // Panero (FM-2): search results show the Folder column, right after the name
+    const bool show = _model->hasPlaces();
+    if (show == !header()->isSectionHidden(KrViewProperties::Folder))
+        return;
+    if (show) {
+        header()->showSection(KrViewProperties::Folder);
+        const int after = header()->visualIndex(KrViewProperties::Name) + 1;
+        if (header()->visualIndex(KrViewProperties::Folder) != after)
+            header()->moveSection(header()->visualIndex(KrViewProperties::Folder), after);
+        // its width: what is left beside the other columns, the Name column keeping the larger part
+        const QFontMetrics metrics(_viewFont);
+        const int fitting = fittingWidth(KrViewProperties::Folder, metrics, header(),
+                                         _model->headerData(KrViewProperties::Folder, Qt::Horizontal).toString());
+        int others = 0;
+        for (int i = 0; i != _model->columnCount(); i++) {
+            if (i != KrViewProperties::Name && i != KrViewProperties::Folder && !isColumnHidden(i))
+                others += header()->sectionSize(i);
+        }
+        const int room = header()->width() - others;
+        const int least = metrics.horizontalAdvance(QLatin1Char('x')) * 8;
+        header()->resizeSection(KrViewProperties::Folder, qBound(least, room * 2 / 5, qMax(least, fitting)));
+    } else {
+        header()->hideSection(KrViewProperties::Folder);
+    }
+    if (_autoResizeColumns)
+        recalculateColumnSizes();
 }
 
 void KrInterDetailedView::reportVisibleRows()
@@ -227,6 +263,9 @@ void KrInterDetailedView::doRestoreSettings(KConfigGroup grp)
             headerView->resizeSection(optional.column, fittingWidth(optional.column, QFontMetrics(_viewFont), headerView,
                                                                     _model->headerData(optional.column, Qt::Horizontal).toString()));
     }
+
+    // the Folder column only in search results (a state saved while they were shown has it)
+    setColumnHidden(KrViewProperties::Folder, !_model->hasPlaces());
 
     // In case a column is assigned zero size for some reason, it's impossible to fix this from interface.
     // We correct this problem by enforcing the minimum width of the column.

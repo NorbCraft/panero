@@ -23,7 +23,7 @@ void SortProps::init(FileItem *fileitem, int col, const KrViewProperties * props
     _ascending = asc;
     _fileItem = fileitem;
     _index = origNdx;
-    _name = fileitem->getName();
+    _name = KrView::shownName(fileitem); // Panero (FM-2): a search result by its name, not its path
     _customData = std::move(customData);
 
     if(_prop->sortOptions & KrViewProperties::IgnoreCase)
@@ -53,6 +53,9 @@ void SortProps::init(FileItem *fileitem, int col, const KrViewProperties * props
     }
     case KrViewProperties::Type:
         _data = isDummy ? "" : KrView::mimeTypeText(fileitem);
+        break;
+    case KrViewProperties::Folder:
+        _data = isDummy ? "" : KrView::placeText(fileitem).toLower();
         break;
     case KrViewProperties::Permissions:
         _data = isDummy ? "" : KrView::permissionsText(properties(), fileitem);
@@ -323,6 +326,7 @@ bool itemLessThan(SortProps *sp, SortProps *sp2)
         return compareTexts(earlier->name(), later->name(), sp->properties(), true, true);
     }
     case KrViewProperties::Type:
+    case KrViewProperties::Folder:
     case KrViewProperties::Permissions:
     case KrViewProperties::KrPermissions:
     case KrViewProperties::Owner:

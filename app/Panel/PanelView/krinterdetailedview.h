@@ -87,6 +87,8 @@ private:
     void tellModelColumn(int column);
     /// Panero (FM-5): the rows on screen go to the model, which reads their metadata.
     void reportVisibleRows();
+    /// Panero (FM-2): the Folder column shows while the rows are search results.
+    void updatePlacesColumn();
 
     QFont _viewFont;
     bool _autoResizeColumns;

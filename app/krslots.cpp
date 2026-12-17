@@ -452,6 +452,11 @@ void KrSlots::toggleSwapSides()
     MAIN_VIEW->swapSides();
 }
 
+void KrSlots::findInPanel()
+{
+    ACTIVE_PANEL->gui->showSearchBar();
+}
+
 void KrSlots::search()
 {
     if (KrSearchDialog::SearchDialog != nullptr) {

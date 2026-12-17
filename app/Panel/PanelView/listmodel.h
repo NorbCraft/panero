@@ -98,6 +98,11 @@ public:
     void setFactColumnVisible(int column, bool visible);
     /// The rows on screen (the detailed view): their metadata is read first.
     void setVisibleRows(int first, int last);
+    /// Panero (FM-2): the rows are search results from several folders (the Folder column).
+    bool hasPlaces() const
+    {
+        return _hasPlaces;
+    }
     static bool isFactColumn(int column)
     {
         return column >= KrViewProperties::Dimensions && column <= KrViewProperties::Camera;
@@ -153,6 +158,7 @@ private:
     QTimer _fileFactsTimer;
     std::shared_ptr<std::atomic_bool> _cancelFileFacts;
     int _factColumns = 0; ///< a bit per visible metadata column
+    bool _hasPlaces = false;
     int _visibleFirst = 0;
     int _visibleLast = -1; ///< -1: not told yet (the first screen is read)
     bool _fileFactsRunning = false;

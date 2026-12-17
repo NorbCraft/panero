@@ -182,6 +182,20 @@ void VirtualFileSystem::setMetaInformation(const QString &info)
     _metaInfoDict[currentDir()] = info;
 }
 
+void VirtualFileSystem::setFiles(const QString &dir, const QList<QUrl> &urls, const QString &metaInfo)
+{
+    if (_virtFilesystemDict.isEmpty())
+        restore();
+    QString name = dir;
+    name.remove('/');
+    if (name.isEmpty())
+        return;
+    if (!_virtFilesystemDict.contains(name))
+        mkDirInternal(name);
+    *_virtFilesystemDict[name] = urls; // a search's hits are unique: no O(n²) check as in copyFiles()
+    _metaInfoDict[name] = metaInfo;
+}
+
 // ==== protected ====
 
 bool VirtualFileSystem::refreshInternal(const QUrl &directory, bool onlyScan)

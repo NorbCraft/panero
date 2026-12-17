@@ -8,7 +8,7 @@ archives, remote locations, user actions) are in the menus as before.
 
 - **Toolbar** (icons only; right-click it for the icon size or text): the
   **sidebar** button at the far left; Back, Forward, Up, Home, Refresh;
-  **Compress**, **Extract**, **Search**; **Trash** (Open Trash, Empty Trash);
+  **Compress**, **Extract**, **Search** (Find); **Trash** (Open Trash, Empty Trash);
   **Hidden Files** (Alt+.), **Details | Thumbnails**, **One Panel**
   (Ctrl+Alt+O); **Quick View** (Ctrl+Q). At the right edge: **Activity**,
   **Quick Settings** (cogwheel) and the **menu** (☰). Settings › Appearance
@@ -567,6 +567,37 @@ each panel, two marked files, or a file of the same name in the other panel;
 also for two folders. If KDiff3 is missing, Panero offers to install it.
 Tools › **Synchronize Folders…** (Ctrl+Y) compares names, sizes and dates
 instead.
+
+## Finding files
+
+**Find** (**Ctrl+F**, Edit › Find…, the toolbar's **Search**) opens a bar on
+top of the panel. Typing still jumps to a matching name in the list;
+**Enter** searches the panel's folder and its subfolders.
+
+- **Words** must all be in the name ("holiday 2025"), in any order and
+  case; `*` and `?` make a pattern (`*.pdf`).
+- **Subfolders** (on by default) and **Inside Documents** are switches
+  beside the field. Inside Documents also finds the words in the text of
+  documents: text and Markdown files, PDF and office documents. Where the
+  desktop indexes documents (GNOME's search: Documents, Downloads, Desktop,
+  Music, Pictures, Videos) its index answers at once; other folders are
+  read, with **Stop** and the count in the status line.
+- **Type**, **Date** and **Size** narrow the search (Photos, Documents,
+  Music, Videos, Archives; Today, This Week, This Month, This Year; over
+  10 MB, 100 MB or 1 GB). A chip alone, without words, finds every such
+  file ("Size › Over 1 GB"). Changing a switch or a chip searches again.
+- The **results** replace the panel's list, with a **Folder** column
+  ("~/Documents/Notes"); the status line says "Search results in
+  Documents · 48 found". Marks, Copy, Trash, Quick View and the menus work
+  as in any folder; **Enter** on a folder opens it, and **Back** returns
+  to the results. The first 5,000 are shown; refine the search for more.
+- **Esc** or the bar's **×** goes back to the folder. Each panel has its
+  own results.
+- Cloud and network folders are not searched (the status line says how
+  many were left out); in a cloud folder itself, only the names in that
+  folder are searched.
+- Krusader's search window, with every option, is Tools › **Advanced
+  Search…** (**Ctrl+S**).
 
 ## Duplicates
 

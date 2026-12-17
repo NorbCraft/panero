@@ -149,6 +149,17 @@ QString readText(const QString &path)
         return QString();
     return QString::fromUtf8(file.read(TextLimit));
 }
+
+/// True when @p folder is one of @p folders or inside one of them.
+bool isBelowAny(const QString &folder, const QStringList &folders)
+{
+    for (const QString &top : folders) {
+        const QString clean = QDir::cleanPath(top);
+        if (folder == clean || folder.startsWith(clean.endsWith(QLatin1Char('/')) ? clean : clean + QLatin1Char('/')))
+            return true;
+    }
+    return false;
+}
 } // namespace
 
 bool Query::isEmpty() const
@@ -250,6 +261,7 @@ Result run(const Query &query, const std::atomic<bool> *stop, const std::functio
             continue;
         }
         ++state.folders;
+        const bool indexedHere = query.insideDocuments && isBelowAny(folder, query.indexedFolders);
         QStringList subfolders;
         QDirIterator it(folder, filters);
         while (it.hasNext()) {
@@ -293,7 +305,7 @@ Result run(const Query &query, const std::atomic<bool> *stop, const std::functio
             // inside documents: the index's answer, or the text read now
             bool inside = false;
             const QString path = info.absoluteFilePath();
-            if (query.useIndexed) {
+            if (indexedHere) {
                 inside = query.indexed.contains(path);
             } else if (textSuffixes().contains(suffixOf(name))) {
                 ++result.read;

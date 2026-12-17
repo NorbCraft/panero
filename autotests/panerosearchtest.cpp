@@ -151,12 +151,18 @@ private Q_SLOTS:
         QCOMPARE(hits(query), QStringList{QStringLiteral("Notes/report.pdf")});
         query.words = QStringLiteral("holiday"); // the name still counts
         QCOMPARE(hits(query).size(), 3);
-        // the desktop's index answered: nothing is read
+        // the desktop's index answered for Notes: nothing there is read
         query.words = QStringLiteral("quarterly");
-        query.useIndexed = true;
+        query.indexedFolders = QStringList{path(QStringLiteral("Notes"))};
         query.indexed = {path(QStringLiteral("Notes/report.pdf"))};
         QCOMPARE(hits(query, &result), QStringList{QStringLiteral("Notes/report.pdf")});
         QCOMPARE(result.read, qint64(0));
+        // ... but the files outside the indexed folders still are
+        write(QStringLiteral("Elsewhere/quarterly-notes.txt.bak"), "x");
+        write(QStringLiteral("Elsewhere/summary.txt"), "The quarterly plan");
+        QCOMPARE(hits(query, &result), (QStringList{QStringLiteral("Elsewhere/quarterly-notes.txt.bak"), QStringLiteral("Elsewhere/summary.txt"), QStringLiteral("Notes/report.pdf")}));
+        QCOMPARE(result.read, qint64(1));
+        QVERIFY(QDir(path(QStringLiteral("Elsewhere"))).removeRecursively());
     }
 
     void indexCursor()

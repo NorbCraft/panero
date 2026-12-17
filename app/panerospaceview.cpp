@@ -12,14 +12,13 @@
 #include "Dialogs/paneropopup.h"
 #include "FileSystem/fileitem.h"
 #include "FileSystem/filesystem.h"
-#include "FileSystem/panerocloudfiles.h"
-#include "FileSystem/paneroslowpaths.h"
 #include "JobMan/jobman.h"
 #include "JobMan/krjob.h"
 #include "JobMan/paneroactivity.h"
 #include "Panel/PanelView/krview.h"
 #include "Panel/krpanel.h"
 #include "Panel/listpanel.h"
+#include "Panel/panerocloudscope.h"
 #include "Panel/panelfunc.h"
 #include "icon.h"
 #include "krglobal.h"
@@ -27,10 +26,8 @@
 #include "panelmanager.h"
 #include "panerowording.h"
 #include "paneroviewercontroller.h"
-#ifndef Q_OS_WIN
-#include "Cloud/panerocloud.h"
-#endif
 
+#include <KConfigCore/KConfig>
 #include <KConfigCore/KConfigGroup>
 #include <KCoreAddons/KFormat>
 #include <KI18n/KLocalizedString>
@@ -75,35 +72,6 @@ constexpr int MaxRows = 500;                ///< rows shown; the rest are summed
 QString formatSize(quint64 size)
 {
     return KFormat().formatByteSize(double(size), 1);
-}
-
-/// The folders not counted unless asked: cloud drives (mounts, local copies,
-/// Windows sync folders) and network mounts. Collected in the GUI thread, used in the worker.
-QStringList cloudFolders()
-{
-    QStringList folders;
-#ifndef Q_OS_WIN
-    if (PaneroCloud *cloud = PaneroCloud::instance()) {
-        const QHash<QString, QString> mounts = cloud->mountDirs();
-        for (auto it = mounts.constBegin(); it != mounts.constEnd(); ++it)
-            folders << it.value();
-    }
-    folders << QDir::homePath() + QLatin1String("/Cloud Offline");
-#endif
-    for (const PaneroCloudFiles::SyncRoot &root : PaneroCloudFiles::syncRoots())
-        folders << root.path;
-    return folders;
-}
-
-bool inCloud(const QString &folder, const QStringList &cloud)
-{
-    if (PaneroSlowPaths::isSlowPath(folder + QLatin1Char('/')))
-        return true;
-    for (const QString &root : cloud) {
-        if (PaneroCloudFiles::isInside(folder, root))
-            return true;
-    }
-    return false;
 }
 
 QString buttonPlace(const QWidget *w)
@@ -535,9 +503,9 @@ void PaneroSpaceView::run(const QString &folder, Directory *target)
 
     PaneroSpace::Options options;
     // a folder that was not counted is counted on request with everything below it
-    const QStringList cloud = target ? QStringList() : cloudFolders();
-    if (!target && !inCloud(folder, cloud)) { // a cloud folder itself was asked for: all of it counts
-        options.skip = [cloud](const QString &path) { return inCloud(path, cloud) ? PaneroSpace::Skip::Cloud : PaneroSpace::Skip::None; };
+    const QStringList cloud = target ? QStringList() : PaneroCloudScope::folders();
+    if (!target && !PaneroCloudScope::contains(folder, cloud)) { // a cloud folder itself was asked for: all of it counts
+        options.skip = [cloud](const QString &path) { return PaneroCloudScope::contains(path, cloud) ? PaneroSpace::Skip::Cloud : PaneroSpace::Skip::None; };
     }
     trace(QStringLiteral("started %1 %2").arg(target ? QStringLiteral("folder=") + relative(target) : QStringLiteral("root=") + name).arg(generation));
 
@@ -1298,7 +1266,7 @@ void PaneroSpaceController::ask(const QString &folder)
         return;
     }
     // the cloud test first: it reads nothing
-    if (inCloud(clean, cloudFolders())) {
+    if (PaneroCloudScope::contains(clean, PaneroCloudScope::folders())) {
         const QString name = QFileInfo(clean).fileName().isEmpty() ? clean : QFileInfo(clean).fileName();
         PaneroPopup popup(parent, PaneroPopup::Question, i18n("Count what takes space in “%1”?", name),
                           i18n("It is a cloud or network folder: counting reads all its folders over the network and can take a while. "

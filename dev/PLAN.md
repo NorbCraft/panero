@@ -57,7 +57,8 @@ development build) is in `dev/archive/PLAN-history.md`.
   Fill & Sign and notes (DOC-5/6/7). Trim (MED-3) is done on
   `feature/p29-trim` (from `feature/p27-player`). Phase 30 is in
   progress on `feature/p30-files` (from `feature/p28-photos`): FM-10,
-  FM-1's rows, FM-9, FM-4, FM-3, FM-5 and FM-6 done; next FM-2.
+  FM-1's rows, FM-9, FM-4, FM-3, FM-5, FM-6 and FM-2 done; next the
+  first-start assistant (§7), then FM-8.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -683,10 +684,20 @@ LOG 2026-12-16).
       by E-mail…, the Archive row with Extract To…; Video's Trim… and
       Save Frame… come with the Player branches). Owner checks: the
       menus and Quick View's footers.
-- [ ] The search bar (FM-2), grown from `KrSearchBar`:
-  - the scope, the chips and the results panel;
-  - "Inside documents" (S1): LocalSearch/Tracker over D-Bus, otherwise
-    the direct search; Baloo only after asking.
+- [x] The search bar (FM-2), grown from `KrSearchBar`: Find (Ctrl+F, the
+      toolbar's Search) on top of the panel, Subfolders and Inside
+      Documents, the Type, Date and Size chips; the results are the
+      panel's own virtual folder with a Folder column; Esc returns;
+      LocalSearch/Tracker over D-Bus for the folders it indexes, the
+      direct search elsewhere; Baloo not asked. Krusader's window is
+      Tools › Advanced Search… (Ctrl+S). Owner checks: the owner's own
+      Documents with "Inside Documents" (the index's speed and answers),
+      the Home folder by name (time), the layout in a narrow panel (the
+      Folder column's width), the "virt:" path bar, whether Undo after a
+      Trash in the results should bring the row back (it brings the file
+      back; the row comes back with the next search). Not built: the
+      30-second estimate before a long scan (the status counts and Stop
+      instead).
 - [x] Duplicates (FM-3), over the other panel as Quick View. Owner
       checks: a real folder of photos with copies (the time a large
       folder takes, the keep rules, Undo); whether Esc should close the

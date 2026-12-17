@@ -60,7 +60,9 @@ public:
         Artist = 0x10,
         Album = 0x11,
         Camera = 0x12,
-        MAX_COLUMNS = 0x13
+        // Panero (FM-2): where a search result is; shown only in search results
+        Folder = 0x13,
+        MAX_COLUMNS = 0x14
     };
     enum SortOptions {
         Descending = 0x200,

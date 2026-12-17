@@ -67,6 +67,7 @@ QAction *KrActions::actToolsSetup = nullptr;
 QAction *KrActions::actSwapPanels = nullptr;
 QAction *KrActions::actSwapSides = nullptr;
 QAction *KrActions::actFind = nullptr;
+QAction *KrActions::actAdvancedSearch = nullptr;
 QAction *KrActions::actLocate = nullptr;
 QAction *KrActions::actSwitchFullScreenTE = nullptr;
 QAction *KrActions::actAddBookmark = nullptr;
@@ -303,7 +304,10 @@ void KrActions::setupActions(Krusader *krusaderApp)
     krusaderApp->actionCollection()->addAction("mountman", actMountMan);
     krusaderApp->actionCollection()->setDefaultShortcut(actMountMan, Qt::ALT + Qt::Key_Slash);
 
-    NEW_KACTION(actFind, i18n("&Search…"), "system-search", Qt::CTRL + Qt::Key_S, SLOTS, SLOT(search()), "find");
+    // Panero (FM-2): the toolbar's search opens Find in the panel (Ctrl+F is its shortcut there);
+    // Krusader's search window stays as Advanced Search
+    NEW_KACTION(actFind, i18n("&Find…"), "system-search", 0, SLOTS, SLOT(findInPanel()), "find");
+    NEW_KACTION(actAdvancedSearch, i18n("&Advanced Search…"), "edit-find", Qt::CTRL + Qt::Key_S, SLOTS, SLOT(search()), "advanced search");
     NEW_KACTION(actLocate, i18n("&Locate (File Index)…"), "edit-find", Qt::SHIFT + Qt::CTRL + Qt::Key_L, SLOTS, SLOT(locate()), "locate");
 #ifdef SYNCHRONIZER_ENABLED
     NEW_KACTION(actSyncDirs, i18n("Synchronize Fol&ders…"), "folder-sync", Qt::CTRL + Qt::Key_Y, SLOTS, SLOT(slotSynchronizeDirs()), "sync dirs");
@@ -421,7 +425,8 @@ void KrActions::setupActions(Krusader *krusaderApp)
 
     // and at last we can set the tool-tips
     actKonfigurator->setToolTip(i18n("Setup Panero the way you like it"));
-    actFind->setToolTip(i18n("Search for files"));
+    actFind->setToolTip(i18n("Find files by name, type, date, size or content"));
+    actAdvancedSearch->setToolTip(i18n("Search for files with every option, in a window"));
 
     // setup all UserActions
     krUserAction = new UserAction();

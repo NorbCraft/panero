@@ -2660,3 +2660,56 @@ the bar, the results in the panel and the window test come next.
   it knows the user folders and finds a note by a word inside it);
   `panerofilefactstest` 7 (now also a PDF's text).
 
+
+## 2026-12-16 — Phase 30 in advance: Find (FM-2), the bar and the results
+
+On `feature/p30-files`, not merged. FM-2 is done; agent decisions marked.
+
+- **The bar:** Krusader's search bar grows a Find state (`KrSearchBar`,
+  Ctrl+F, Edit › Find…, the toolbar's Search): the field, the Subfolders
+  (on, remembered) and Inside Documents switches beside it, a second row
+  with the Type, Date and Size chips, the status ("Search results in
+  Documents · 48 found") and Stop. Find sits on top of the list (agent
+  decision: the quick search stays where it was configured). Typing still
+  jumps to a name in the list; Enter searches; a switch or chip searches
+  again once a search ran; with no words and no chip a hint says why
+  nothing ran. Tab moves between the field and the chips (Tab is the
+  window's panel switch otherwise: the bar takes its ShortcutOverride).
+- **The results:** `PaneroFindSession` runs `PaneroSearch` in a worker and
+  puts the hits into the panel's own virtual folder (`virt:/Search
+  Results`, "… 2" for the next panel or tab) through a new
+  `VirtualFileSystem::setFiles` (no O(n²) check); the panel opens it and
+  reads it again as hits come (the first at once, then at most every
+  0.4–1.5 s as the list grows); at most 5,000 (agent decision: then the
+  search stops, "refine the search"). The bar stays while the results
+  are shown; Esc or × goes back to the folder; a folder in the results
+  opens it (the bar closes) and Back shows the results again. A name in a
+  virtual folder is the full path: the list shows the name and a new
+  Folder column ("~/Find/Photos", shortened in the middle), only while a
+  list has such names; quick search and filter match the name. The
+  Activity has a row with Stop while it runs.
+- **Inside documents:** the desktop's index (LocalSearch) answers for the
+  folders it covers; the rest is read (`Query::indexedFolders`, so Home
+  mixes both). Cloud and network folders are never read (D-018; the
+  status counts them); in a cloud folder itself only its own names are
+  searched. Agent decision, not built: the estimate before a scan over
+  30 s (TOOLS-SPEC §5.2): the status counts and Stop instead.
+- **Actions:** the toolbar's "find" opens Find; Krusader's search window
+  is Tools › Advanced Search… (Ctrl+S, action "advanced search";
+  `paneroui.rc` version 42). The cloud folder rule of Duplicates and What
+  Takes Space moved into `PaneroCloudScope` (one copy instead of three).
+  The panel's trace says how long a folder took to read (`ms=`).
+- **Tests:** `gui-search-test.sh` 43 (Ctrl+F, Enter with subfolders, the
+  Folder column, Subfolders off, Type, Date and Size, no criteria, Inside
+  Documents, Esc back, Quick View on a result, Delete and Ctrl+Z, a folder
+  and Back, the other panel's own results with a cloud folder skipped,
+  the toolbar's action; it stops itself if a panel leaves its HOME).
+  `panerosearchtest` 9 (the index for some folders, reading the others).
+  Regression: panel 75, Quick View 45, metadata columns 17, What takes
+  space 36, Duplicates 39, type actions 19, pop-ups 51, PDF 111, tools 20,
+  Recent 15; ctest 44/44.
+- **Found and fixed while testing:** Tab in the field switched panels and
+  the following keys walked the other panel out of the test's HOME (it
+  only listed folders and ran one search over `build/`; nothing was
+  changed); the test now stops when a panel leaves its HOME and presses
+  Delete only on the results.

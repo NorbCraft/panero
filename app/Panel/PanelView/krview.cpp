@@ -116,8 +116,9 @@ bool KrViewOperator::searchItem(const QString &text, bool caseSensitive, int dir
     }
     const QRegExp regeEx(text, caseSensitive ? Qt::CaseSensitive : Qt::CaseInsensitive,
                          QRegExp::Wildcard);
+    // Panero (FM-2): a search result matches by its name, not by its folder
     if (!direction) {
-        if (regeEx.indexIn(item->name()) == 0) {
+        if (regeEx.indexIn(KrView::shownName(item->getFileItem())) == 0) {
             return true;
         }
         direction = 1;
@@ -127,7 +128,7 @@ bool KrViewOperator::searchItem(const QString &text, bool caseSensitive, int dir
         item = (direction > 0) ? _view->getNext(item) : _view->getPrev(item);
         if (!item)
             item = (direction > 0) ? _view->getFirst() : _view->getLast();
-        if (regeEx.indexIn(item->name()) == 0) {
+        if (regeEx.indexIn(KrView::shownName(item->getFileItem())) == 0) {
             _view->setCurrentKrViewItem(item);
             _view->makeItemVisible(item);
             return true;
@@ -1102,6 +1103,28 @@ QString KrView::sizeText(const KrViewProperties *properties, KIO::filesize_t siz
     return properties->humanReadableSize ? KIO::convertSize(size) : KrPermHandler::parseSize(size);
 }
 
+QString KrView::shownName(const FileItem *fileItem)
+{
+    const QString &name = fileItem->getName();
+    const int slash = name.lastIndexOf(QLatin1Char('/'));
+    return slash < 0 || slash == name.length() - 1 ? name : name.mid(slash + 1);
+}
+
+QString KrView::placeText(const FileItem *fileItem)
+{
+    const QString &name = fileItem->getName();
+    const int slash = name.lastIndexOf(QLatin1Char('/'));
+    if (slash < 0 || slash == name.length() - 1)
+        return QString();
+    QString folder = slash == 0 ? QStringLiteral("/") : name.left(slash);
+    const QString home = QDir::homePath();
+    if (folder == home)
+        return QStringLiteral("~");
+    if (folder.startsWith(home + QLatin1Char('/')))
+        folder = QLatin1Char('~') + folder.mid(home.size());
+    return QDir::toNativeSeparators(folder);
+}
+
 QString KrView::mimeTypeText(FileItem *fileItem)
 {
     QMimeType mt = QMimeDatabase().mimeTypeForName(fileItem->getMime());
@@ -1110,7 +1133,7 @@ QString KrView::mimeTypeText(FileItem *fileItem)
 
 bool KrView::isFiltered(FileItem *fileitem)
 {
-    if (_quickFilterMask.isValid() && _quickFilterMask.indexIn(fileitem->getName()) == -1)
+    if (_quickFilterMask.isValid() && _quickFilterMask.indexIn(KrView::shownName(fileitem)) == -1)
         return true;
 
     bool filteredOut = false;

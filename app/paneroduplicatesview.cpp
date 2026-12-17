@@ -9,14 +9,13 @@
 #include "Dialogs/paneropopup.h"
 #include "FileSystem/fileitem.h"
 #include "FileSystem/filesystem.h"
-#include "FileSystem/panerocloudfiles.h"
-#include "FileSystem/paneroslowpaths.h"
 #include "JobMan/jobman.h"
 #include "JobMan/krjob.h"
 #include "JobMan/paneroactivity.h"
 #include "Panel/PanelView/krview.h"
 #include "Panel/krpanel.h"
 #include "Panel/listpanel.h"
+#include "Panel/panerocloudscope.h"
 #include "Panel/panelfunc.h"
 #include "icon.h"
 #include "kractions.h"
@@ -25,10 +24,8 @@
 #include "panelmanager.h"
 #include "panerowording.h"
 #include "paneroviewercontroller.h"
-#ifndef Q_OS_WIN
-#include "Cloud/panerocloud.h"
-#endif
 
+#include <KConfigCore/KConfig>
 #include <KConfigCore/KConfigGroup>
 #include <KCoreAddons/KFormat>
 #include <KI18n/KLocalizedString>
@@ -71,35 +68,6 @@ QString formatSize(qint64 size)
 QString folderOf(const QString &path)
 {
     return QFileInfo(path).path();
-}
-
-/// The folders whose files are never read: cloud drives (mounts, local copies,
-/// Windows sync folders). Collected in the GUI thread, used in the worker.
-QStringList cloudFolders()
-{
-    QStringList folders;
-#ifndef Q_OS_WIN
-    if (PaneroCloud *cloud = PaneroCloud::instance()) {
-        const QHash<QString, QString> mounts = cloud->mountDirs();
-        for (auto it = mounts.constBegin(); it != mounts.constEnd(); ++it)
-            folders << it.value();
-    }
-    folders << QDir::homePath() + QLatin1String("/Cloud Offline");
-#endif
-    for (const PaneroCloudFiles::SyncRoot &root : PaneroCloudFiles::syncRoots())
-        folders << root.path;
-    return folders;
-}
-
-bool inCloud(const QString &folder, const QStringList &cloud)
-{
-    if (PaneroSlowPaths::isSlowPath(folder + QLatin1Char('/')))
-        return true;
-    for (const QString &root : cloud) {
-        if (PaneroCloudFiles::isInside(folder, root))
-            return true;
-    }
-    return false;
 }
 
 QString buttonPlace(const QWidget *w)
@@ -346,10 +314,10 @@ void PaneroDuplicatesView::start(const QStringList &roots, bool recursive, const
     options.roots = roots;
     options.recursive = recursive;
     options.hidden = KrActions::actToggleHidden && KrActions::actToggleHidden->isChecked(); // as the panel shows them
-    const QStringList cloud = cloudFolders();
+    const QStringList cloud = PaneroCloudScope::folders();
     const std::shared_ptr<std::atomic<int>> skipped = m_skippedCount;
     options.skip = [cloud, skipped](const QString &folder) {
-        if (!inCloud(folder, cloud))
+        if (!PaneroCloudScope::contains(folder, cloud))
             return false;
         ++*skipped;
         return true;
@@ -936,7 +904,7 @@ PaneroDuplicatesController::~PaneroDuplicatesController()
 bool PaneroDuplicatesController::canSearch(const QString &folder)
 {
     // the cloud test first: it reads nothing, while isDir() would wait for a network drive
-    return !folder.isEmpty() && !inCloud(QDir::cleanPath(folder), cloudFolders()) && QFileInfo(folder).isDir();
+    return !folder.isEmpty() && !PaneroCloudScope::contains(QDir::cleanPath(folder), PaneroCloudScope::folders()) && QFileInfo(folder).isDir();
 }
 
 void PaneroDuplicatesController::ask(KrPanel *panel, const QStringList &folders)

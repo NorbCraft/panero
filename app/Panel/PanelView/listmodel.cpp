@@ -101,6 +101,13 @@ void ListModel::populate(const QList<FileItem *> &files, FileItem *dummy)
     _fileItems = files;
     _dummyFileItem = dummy;
     _ready = true;
+    _hasPlaces = false;
+    for (const FileItem *file : files) {
+        if (file != dummy && file->getName().contains(QLatin1Char('/'))) {
+            _hasPlaces = true;
+            break;
+        }
+    }
 
     if(lastSortOrder() != KrViewProperties::NoColumn)
         sort();
@@ -125,6 +132,7 @@ ListModel::~ListModel()
 
 void ListModel::clear(bool emitLayoutChanged)
 {
+    _hasPlaces = false;
     _dateTaken.clear();
     _ratings.clear();
     _photoFactsTimer.stop();
@@ -214,8 +222,11 @@ QVariant ListModel::data(const QModelIndex& index, int role) const
         }
         case KrViewProperties::Ext: {
             QString nameOnly = nameWithoutExtension(fileitem);
-            const QString& fileitemName = fileitem->getName();
+            const QString fileitemName = KrView::shownName(fileitem);
             return fileitemName.mid(nameOnly.length() + 1);
+        }
+        case KrViewProperties::Folder: {
+            return fileitem == _dummyFileItem ? QVariant() : KrView::placeText(fileitem);
         }
         case KrViewProperties::Size: {
             if (fileitem->getUISize() == (KIO::filesize_t)-1) {
@@ -455,6 +466,8 @@ void ListModel::sort(int column, Qt::SortOrder order)
 
 QModelIndex ListModel::addItem(FileItem *fileitem)
 {
+    if (fileitem->getName().contains(QLatin1Char('/')))
+        _hasPlaces = true;
     queuePhotoFacts();
     emit layoutAboutToBeChanged();
 
@@ -545,6 +558,7 @@ QVariant ListModel::headerData(int section, Qt::Orientation orientation, int rol
     case KrViewProperties::Artist: return i18nc("File property", "Artist");
     case KrViewProperties::Album: return i18nc("File property", "Album");
     case KrViewProperties::Camera: return i18nc("File property", "Camera");
+    case KrViewProperties::Folder: return i18nc("File property: where a search result is", "Folder");
     case KrViewProperties::Permissions: return i18nc("File property", "Perms");
     case KrViewProperties::KrPermissions: return i18nc("File property", "rwx");
     case KrViewProperties::Owner: return i18nc("File property", "Owner");
@@ -605,10 +619,11 @@ int ListModel::lastSortOrder() const
 
 QString ListModel::nameWithoutExtension(const FileItem *fileItem, bool checkEnabled) const
 {
+    // Panero (FM-2): a search result shows its name; its folder is in the Folder column
+    const QString fileItemName = KrView::shownName(fileItem);
     if ((checkEnabled && !_extensionEnabled) || fileItem->isDir())
-        return fileItem->getName();
+        return fileItemName;
     // check if the file has an extension
-    const QString& fileItemName = fileItem->getName();
     int loc = fileItemName.lastIndexOf('.');
     // avoid mishandling of .bashrc and friend
     // and virtfs / search result names like "/dir/.file" which would become "/dir/"
