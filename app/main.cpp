@@ -56,6 +56,9 @@
 #include "Dialogs/paneropopup.h"
 #include "Tools/panerotools.h"
 #include "paneroprogramtoolhost.h"
+#ifndef Q_OS_WIN
+#include "Portal/paneroportalchooser.h"
+#endif
 #include "Panel/panerotheme.h"
 #include "JobMan/paneroactivitywindow.h"
 #include "icon.h"
@@ -433,10 +436,26 @@ int main(int argc, char *argv[])
     parser.addOption(QCommandLineOption(QStringLiteral("position"), i18n("With --tool: start at this page or time in seconds"),
                                         QStringLiteral("page|seconds")));
     parser.addPositionalArgument(QLatin1String("url"), i18n("URL to open, or files with --tool or --image-viewer"), QStringLiteral("[URL|FILE...]"));
+#ifndef Q_OS_WIN
+    // FM-8: Panero's chooser for another program's Open or Save dialog, started by panero-portal
+    QCommandLineOption portalChooser(QStringLiteral("portal-chooser"), i18n("Show the Open or Save dialog that panero-portal asks for"));
+    portalChooser.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(portalChooser);
+#endif
 
     // check for command line arguments
     parser.process(app);
     aboutData.processCommandLine(&parser);
+
+#ifndef Q_OS_WIN
+    // before the crash handler and the single instance: a chooser that fails ends at once,
+    // and panero-portal opens the desktop's dialog instead
+    if (parser.isSet(portalChooser)) {
+        krConfig = KSharedConfig::openConfig().data();
+        PaneroAppearance::instance()->apply();
+        return PaneroPortalChooser::run();
+    }
+#endif
 
     // handle crashes
     KCrash::initialize();

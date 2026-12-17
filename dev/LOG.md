@@ -2755,3 +2755,73 @@ assistant of TOOLS-SPEC §7 (D-057 FS1); agent decisions marked.
   click through the new steps. Regression with Find and the assistant:
   settings 29, panel 75, archive 17, search 43, Recent 15, cloud 12;
   ctest 44/44.
+
+## 2026-12-17 — Phase 30 in advance: other programs' Open and Save dialogs (FM-8)
+
+On `feature/p30-files`, not merged. FM-8 is done, so Phase 30 is built in
+advance; agent decisions marked.
+
+- **The minimum part** (Panero never opens another file manager) was
+  already true: Print's "Open" opens the saved PDF in its program and
+  "Show in Panero" shows the files in a panel; every "Show in folder"
+  goes to a panel; the radial map's "Open File Manager Here" cannot be
+  reached (Panero's map has its own clicks).
+- **`panero-portal`** (`app/Portal/`, libexec): the desktop portal's
+  FileChooser backend (OpenFile, SaveFile, SaveFiles, Request.Close),
+  Qt Core and D-Bus only, started by D-Bus activation. Each request
+  starts `panero --portal-chooser` (agent decision: Panero's own program
+  in a mode before KCrash and the single instance, so the chooser has
+  Panero's look; a crash ends at once instead of waiting for a crash
+  dialog) with the request as JSON on its input; the chooser answers on
+  its output. Fault rules: no program, no window within 5 s (a precise
+  timer: a coarse one fired at 4.8 s), or the chooser ending without an
+  answer: the same request goes to the backends the dialogs had before
+  (the line Panero replaced, else `default=`, else the desktop's UseIn
+  backends, then GTK's) and their answer is passed on; none there: the
+  request ends with 2. The chooser ends when panero-portal is gone (its
+  process id comes in the request: found when a stopped panero-portal
+  left a chooser open).
+- **The chooser:** the ToolKit's `PaneroFileChooser` in a window of its
+  own, with a Save kind (a name field, the base name selected, Replace
+  asked with Panero's pop-up, Cancel the default), a list of the
+  program's filters (MIME types become their patterns; a filter without
+  patterns shows every file, never none), Ctrl+Enter accepts, Enter in a
+  list without a current item takes the folder shown. SaveFiles chooses a
+  folder and asks once when files of those names are there. Agent
+  decisions: the program's extra choices are not shown (their initial
+  values are answered); the places are the chooser's own (not the
+  sidebar's pins); X11 keeps the dialog above the program's window,
+  Wayland does not yet.
+- **The switch** (Settings › Desktop Integration, "Open and Save
+  dialogs", off): writes the user's `<desktop>-portals.conf` (a copy of
+  the configuration in use, so every other portal stays as it was) with
+  `org.freedesktop.impl.portal.FileChooser=panero;`, and puts it back
+  when off (a file the user had: the replaced line is kept in a comment
+  and restored byte for byte; a file Panero made: removed). **Found
+  while testing:** xdg-desktop-portal 1.18.4 ignores a line's order (it
+  takes the first installed backend in its own order: UseIn for the
+  desktop first, then by name), so `panero;gnome;gtk;` gave GNOME's
+  dialog; Panero is now alone on the line. Disabled, with a note, when
+  `panero.portal` is not installed (AppImage, a local build). The
+  desktop reads it at the next sign-in (agent decision: no restart of
+  the user's portal from Panero).
+- **Tests:** `paneroportaldialogtest` 9 (requests, answers, the
+  portals.conf text, the switch in temporary folders). `gui-portal-test.sh`
+  47 in a private D-Bus session with its own panero-portal, GTK backend
+  and portal: the three methods, filters, Replace, Esc, the program's
+  Close, panero-portal stopped while open; faults: no chooser program,
+  a chooser without a window (GTK's dialog after 5.1 s), a chooser
+  killed while open, no fallback at all; the switch through Settings;
+  the real portal reading the user's file, and a program (a small GLib
+  client: `gdbus call` leaves the bus and the portal then closes its
+  request) getting a file through the portal from Panero's chooser.
+  `test-deb.sh` allows and checks the two new files under /usr/share
+  (not run: it needs a package build).
+- **Process hygiene:** the first test run stopped early (an unset
+  variable) and left its own panero-portal, GTK backend, chooser, Xvfb
+  and bus; they were found by their HOME and stopped by PID. The test
+  now has an exit trap and lists what its private bus started.
+- **Regression** after the file chooser's changes (Save kind, filters,
+  the name field): gui-pdf 111, gui-pdf-fill 36, gui-settings 29,
+  gui-import 11, gui-first-start 27, ctest 45/45 (with
+  `paneroportaldialogtest`), all passing.

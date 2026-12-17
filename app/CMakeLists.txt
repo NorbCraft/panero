@@ -16,6 +16,8 @@ add_subdirectory(BookMan)
 if(NOT WIN32)
     # cloud drives: rclone mounts (FUSE), Secret Service keyring, rc unix sockets
     add_subdirectory(Cloud)
+    # other programs' Open and Save dialogs through the desktop portal (FM-8)
+    add_subdirectory(Portal)
 endif()
 add_subdirectory(Dialogs)
 add_subdirectory(DiskUsage)
@@ -162,7 +164,7 @@ target_link_libraries(panero
 )
 
 if(NOT WIN32)
-    target_link_libraries(panero Cloud)
+    target_link_libraries(panero Cloud PaneroPortalChooser PaneroPortalCore)
 endif()
 
 if(SYNCHRONIZER_ENABLED)

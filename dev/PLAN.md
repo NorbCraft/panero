@@ -57,8 +57,9 @@ development build) is in `dev/archive/PLAN-history.md`.
   Fill & Sign and notes (DOC-5/6/7). Trim (MED-3) is done on
   `feature/p29-trim` (from `feature/p27-player`). Phase 30 is in
   progress on `feature/p30-files` (from `feature/p28-photos`): FM-10,
-  FM-1's rows, FM-9, FM-4, FM-3, FM-5, FM-6, FM-2 and the first-start
-  assistant (§7) done; next FM-8, the last item.
+  FM-1's rows, FM-9, FM-4, FM-3, FM-5, FM-6, FM-2, the first-start
+  assistant (§7) and FM-8 done: Phase 30 is built in advance; next the
+  owner pages for the test builds.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -728,9 +729,22 @@ LOG 2026-12-16).
       default mouse selection, as before the assistant); Connect a cloud
       drive (Add Cloud opens after the window); the text size as "List
       rows" (Compact, Comfortable, Spacious).
-- [ ] Other programs' dialogs (FM-8), last: `panero-portal` with the
-      fallback, as an opt-in switch, with fault tests (backend killed,
-      timeouts) before the switch is offered.
+- [x] Other programs' dialogs (FM-8), last: `panero-portal` (the desktop
+      portal's FileChooser backend) starts Panero's chooser in its own
+      window; on any fault (no program, no window within 5 s, a crash)
+      the request goes to the dialog the desktop had, so a program never
+      loses its dialog. The switch (Settings › Desktop Integration, off)
+      writes the user's portals.conf and gives it back. Fault tests:
+      `gui-portal-test.sh` 47. The minimum part was already true (Print's
+      Open opens the PDF itself; every "Show in folder" goes to a panel).
+      Owner checks: Firefox, Chromium and a Flatpak app on the owner's
+      Zorin after the switch and a new sign-in (a real `.deb` is needed:
+      the portal reads backends only from /usr/share); GNOME's dialog
+      when Panero's is turned off again; Wayland (the dialog is not tied
+      to the program's window there); the places (Home, Documents,
+      Downloads, Desktop, Pictures, folders used last, drives — not the
+      sidebar's pins); the extra choices some programs offer (not shown:
+      their first value is answered).
 
 One or two test builds (`0.11.0~dev.N`).
 

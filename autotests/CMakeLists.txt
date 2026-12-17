@@ -195,3 +195,11 @@ target_include_directories(panerotoolstest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 target_compile_definitions(panerotoolstest PRIVATE PANERO_TEST_TOOL_DIR="${CMAKE_BINARY_DIR}/bin")
 add_dependencies(panerotoolstest panero_test)
 set_tests_properties(panerotoolstest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+if(NOT WIN32)
+# Other programs' Open and Save dialogs (FM-8): the portal's requests and answers, and
+# portals.conf (temporary XDG folders only)
+ecm_add_test(paneroportaldialogtest.cpp
+    TEST_NAME paneroportaldialogtest
+    LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus PaneroPortalCore)
+endif()

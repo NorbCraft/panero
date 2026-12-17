@@ -1,9 +1,9 @@
 # Work built in advance (2026-12-11 to 2026-12-13, continued from 2026-12-16)
 
-Updated: 2026-12-17, after Phase 30's items up to FM-8 (Send by E-mail,
-the Archive row, Copy Share Link, Recent and the pinned defaults,
-Duplicates, the metadata columns, What takes space, Find, the first-start
-assistant). Copies of this file are on
+Updated: 2026-12-17, Phase 30 built in advance (Send by E-mail, the
+Archive row, Copy Share Link, Recent and the pinned defaults, Duplicates,
+the metadata columns, What takes space, Find, the first-start assistant,
+other programs' Open and Save dialogs). Copies of this file are on
 several branches; when they differ, the one with the latest "Updated"
 date is current (on the same day: the one that names the most work).
 
@@ -41,7 +41,7 @@ made from `feature/p27-player`.
 | `feature/p26-pdf` | `17d46cc19` | Phase 26: Panero PDF (reading, search, copy text, printing, Pages mode with qpdf, Combine, Extract, Split, Create PDF from photos, photos as pages), the kit's file chooser and Save popup, Panero Photos and PDF as default programs (F2), Quick View's PDF pages on Panero PDF's engine | `0.7.0~dev.N` |
 | `feature/p27-player` | `35ed50c39` + records | Phase 27 complete, **made from `feature/p26-pdf`** (not from the photo branch): Panero Player on libmpv (`app/Player/`), music with covers and gapless, Quick View on the Player's engine (Qt Multimedia gone), F3 and "Open in Player", the Player's default-program switch, videos in Photos (PH-1) | `0.8.0~dev.N` |
 | `feature/p29-trim` | `36c785e35` + records | Phase 29's Trim (MED-3), **made from `feature/p27-player`**: Trim as the Player's mode (timeline with frames and handles, snapping to key frames, Play Selection, Save Clip…), the cut in the helper program `panero-trim` (libavformat stream copy), "Trim…" in a video's file menu (the menu's new Video and Audio sections) and Quick View's footer | `0.10.0~dev.N` (Phase 29, with the photo branch's part) |
-| `feature/p30-files` | see `git log` | Phase 30 in progress, **made from `feature/p28-photos`**: Send by E-mail (FM-10), Extract Pages… for a PDF, the Archive row (Extract Here, Extract To…) of the type's actions (FM-1), Copy Share Link (FM-9), Recent and the pinned defaults (FM-4), Duplicates (FM-3), the metadata columns (FM-5), What takes space (FM-6), Find (FM-2), the first-start assistant (§7); next FM-8, the last item | `0.11.0~dev.N` |
+| `feature/p30-files` | see `git log` | Phase 30 in progress, **made from `feature/p28-photos`**: Send by E-mail (FM-10), Extract Pages… for a PDF, the Archive row (Extract Here, Extract To…) of the type's actions (FM-1), Copy Share Link (FM-9), Recent and the pinned defaults (FM-4), Duplicates (FM-3), the metadata columns (FM-5), What takes space (FM-6), Find (FM-2), the first-start assistant (§7), other programs' Open and Save dialogs (FM-8): **built** | `0.11.0~dev.N` |
 | `feature/p28-photos` | `dbfdab1a0` | Phase 28 complete: date taken in Multi-Rename (PH-4), slideshow (PH-6), star ratings (PH-7), Paste Edit to Marked Photos (PH-9), Convert & Resize (PH-3), Import from a phone, camera or card (PH-2). Phase 29 ahead: Similar Photos (PH-8), Markup in Edit (PH-5), PDF Fill & Sign and notes (DOC-5/6/7) | `0.9.0~dev.N` (Phase 28), `0.10.0~dev.N` (Phase 29) |
 
 Planned branches from 2026-12-16 (each from the branch it needs, none
@@ -52,7 +52,7 @@ merged):
 | `feature/p27-player` | `feature/p26-pdf` | Phase 27: Panero Player, videos in Photos, Quick View on libmpv — **done 2026-12-16** |
 | `feature/p29-trim` | `feature/p27-player` | Phase 29's Trim (MED-3), which needs the Player — **done 2026-12-16** |
 | `feature/p28-photos` (continued) | — | Phase 29's PDF Fill & Sign and notes (DOC-5/6/7) — **done 2026-12-16** |
-| `feature/p30-files` | `feature/p28-photos` | Phase 30, the file manager (FM-8 last) — **in progress** |
+| `feature/p30-files` | `feature/p28-photos` | Phase 30, the file manager — **built in advance** |
 
 An integrating agent takes Phase 27 into the stack after Phase 26 is
 accepted, and the photo branch after it; Trim then needs both: merge
@@ -76,8 +76,8 @@ Commits on `feature/p30-files` after `feature/p28-photos`, oldest first:
 row, `1200b592e` Copy Share Link, `8007ed03d` Recent and the pinned
 defaults, `866e36bb8` and `b47ad24b5` Duplicates, `4cbdc1ef6` the
 metadata columns, `e3fb6bc78` What takes space, `158dbf896` and
-`0b04ba0eb` Find (FM-2), the next one the first-start assistant, and
-their records.
+`0b04ba0eb` Find (FM-2), `168e071b5` the first-start assistant, the
+next one the Open and Save dialogs (FM-8), and their records.
 
 ## How to continue
 
@@ -103,9 +103,9 @@ their records.
   `feature/p27-player` (done 2026-12-16); PDF Fill & Sign and notes on
   `feature/p28-photos` (done 2026-12-16); Trim on `feature/p29-trim`
   (done 2026-12-16); Phase 30 on `feature/p30-files` (from
-  `feature/p28-photos`, FM-8 last; in progress, the order of its items
-  in `dev/PLAN.md`); at the end the owner pages for the
-  test builds. Stop at a blocker (a sudo install, an owner decision, the
+  `feature/p28-photos`, done 2026-12-17, the order of its items in
+  `dev/PLAN.md`); at the end the owner pages for the test builds
+  (next). Stop at a blocker (a sudo install, an owner decision, the
   owner's devices). Never merge.
 
 ## Waiting for the owner
@@ -169,6 +169,13 @@ their records.
   (mouse selection 5) as before: or should it be "Two panels"?;
   Connect a cloud drive (Add Cloud opens 0.6 s after the window); the
   text size as "List rows".
+- Phase 30, Open and Save dialogs (FM-8): only with a real `.deb` on the
+  owner's Zorin (xdg-desktop-portal reads backends only from
+  /usr/share): the switch, a new sign-in, then Firefox, Chromium and a
+  Flatpak app opening and saving; the switch off and GNOME's dialog
+  back; Wayland; whether the places should be the sidebar's pins; the
+  extra choices some programs offer (not shown, their first value is
+  answered).
 
 ## Open items inside the built phases
 
@@ -215,6 +222,14 @@ their records.
   name), and changes the first-start clicks of `gui-settings-test.sh`
   and `gui-panel-test.sh` (Next five times, then Start Panero): a branch
   whose tests click the old one-page first start must do the same.
+  The Open and Save dialogs add `app/Portal/` (Linux; `panero-portal` in
+  libexec, `panero.portal` and a D-Bus service file under /usr/share,
+  allowed in `test-deb.sh`), a hidden `--portal-chooser` option in
+  `main.cpp` (before KCrash and the single instance), a group in
+  Settings › Desktop Integration (`kgpanero.*`, Konfigurator links
+  `PaneroPortalCore`), and to the ToolKit's `PaneroFileChooser` a Save
+  kind, a choice of filters, a `Result` with the filter and the keys
+  Ctrl+Enter / Enter in an empty list (the old `choose()` is kept).
 
 - Trim: data streams (GPS and sensor tracks, time codes), chapters and
   cover pictures are not copied; the last frame or two can be wrong
@@ -321,7 +336,7 @@ On `feature/p30-files`: `gui-send-mail-test.sh` 22,
 `gui-duplicates-test.sh` 39, `gui-metadata-columns-test.sh` 17,
 `gui-date-taken-test.sh` 4, `gui-space-test.sh` 36,
 `gui-search-test.sh` 43, `gui-archive-test.sh` 17,
-`gui-first-start-test.sh` 27; `ctest` 44/44 (new:
+`gui-first-start-test.sh` 27, `gui-portal-test.sh` 47; `ctest` 45/45 (new:
 `panerorecentlisttest` 5, `paneroduplicatestest` 7, `panerofilefactstest`
-7, `panerospacetest` 9, `panerosearchtest` 9). `gui-cloud-freeze-test.sh` (a gdb
+7, `panerospacetest` 9, `panerosearchtest` 9, `paneroportaldialogtest` 9). `gui-cloud-freeze-test.sh` (a gdb
 diagnosis) was changed the same way as the cloud test but not run.

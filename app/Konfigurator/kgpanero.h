@@ -160,6 +160,8 @@ private:
     QCheckBox *m_defaultFileManager;
     /// F2: one switch per tool ("Open PDFs with Panero PDF"), by the tool's id
     QMap<QString, QCheckBox *> m_defaultPrograms;
+    /// FM-8: Panero's Open and Save dialog for other applications (the desktop portal)
+    QCheckBox *m_portalDialogs;
 };
 #endif
 

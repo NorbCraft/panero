@@ -689,6 +689,18 @@ open in the Panero tool; switched off, they go back to the program that
 opened them before (its name is shown under the switch). In Panero, F3
 opens them in the tool either way.
 
+**Open and Save dialogs** (*Show Panero's dialog when other applications open
+or save files*, off at first): Firefox, Chromium, Flatpak applications and
+newer GTK applications then show Panero's chooser when they open or save a
+file: the places on the left, the folder's files, **Ctrl+L** for a typed
+path, the kinds of file the application offers in a list, a name to save
+under, and **Replace** asked for a file that is already there. **Ctrl+Enter**
+takes the folder shown. Other applications keep the desktop's dialog. When
+Panero's dialog cannot open (or shows nothing within 5 seconds), the
+desktop's own dialog opens instead, so an application never loses its
+dialog. The desktop reads this setting when it starts: **log out and back
+in** after switching. It needs Panero installed from its package.
+
 ## Help, settings files and updates
 
 - **Keyboard Shortcuts (F1)** lists every shortcut with a filter;
