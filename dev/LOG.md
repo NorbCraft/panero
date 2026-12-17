@@ -2062,3 +2062,37 @@ FFmpeg's development files. Not merged (owner's rule, 2026-12-16).
 - **For the owner:** Wayland (no weston here), a real GPU (OpenGL,
   hardware decoding), sound, a real music folder; whether Space should
   play a video in Photos (it does) and one Player window.
+
+## 2026-12-17 — The Player: a turned video drawn in memory (found for the owner page)
+
+Found while making the owner page `p27-advance` (spec
+`dev/pages/p27-advance.json`; the table of all advance pages is in
+`dev/ADVANCE-WORK.md`).
+
+- **Crash:** a phone video held upright (a turn of 90 or 270 in the
+  file) made libmpv 0.37 abort when the Player drew in memory (its
+  software drawing: `mp_image_crop: Assertion 'x1 <= img->w && y1 <=
+  img->h' failed`), so Panero closed: Quick View and Photos always draw
+  in memory, the Player does on a computer without a graphics card.
+  **Fix** (agent decision): when drawing in memory, `PaneroMpv` sets
+  `video-rotate=no`, reads the turn from `video-dec-params/rotate`
+  (quarter turns) and turns the frame itself; `videoSize()` and Save
+  Frame follow the turn. The OpenGL way is unchanged (libmpv turns it).
+  Checked against libmpv's own turned frame (the same orientation).
+  Known: subtitles of such a video turn with the picture when drawn in
+  memory; the status line gives the file's own size.
+- "Cannot be played" now sits on an opaque black stage: the last frame
+  of the video before showed behind it.
+- **Test:** `gui-player-test.sh` plays the turned key-frame video drawn
+  in memory (it plays, the turn is 270, the Player keeps running, Save
+  Frame's photo is upright 180x320) and copies only its own files into
+  the media folder. `PANERO_TEST_PLAYER_RENDER=memory` draws everything
+  in memory and writes `build/player-mem-shots` (the pictures of the
+  owner page: the normal run forces OpenGL, which Xvfb's llvmpipe draws
+  with a black grid).
+- **Tests** on this branch: `gui-player-test.sh` 44 + the start budget
+  (533 ms under load; the same with and without the fix), 43 drawn in
+  memory; `gui-photos-video-test.sh` 18, `gui-quickview-test.sh` 64,
+  `ctest` 34/34. The fix is the same commit on `feature/p29-trim`
+  (`01f8a3863`; here its cherry-pick `587134696`), with the key-frame
+  fixtures from there (`0248fa3b9`).
