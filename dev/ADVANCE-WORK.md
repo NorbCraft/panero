@@ -1,10 +1,11 @@
 # Work built in advance (2026-12-11 to 2026-12-13, continued from 2026-12-16)
 
-Updated: 2026-12-17, after the owner pages for the advance phases
-(Phase 30 built in advance before them: Send by E-mail, the Archive row,
-Copy Share Link, Recent and the pinned defaults, Duplicates, the
-metadata columns, What takes space, Find, the first-start assistant,
-other programs' Open and Save dialogs). Copies of this file are on
+Updated: 2026-12-17, after the integration rehearsal, the Panero Text
+options page and the upstream re-check (before them on the same day:
+the owner pages for the advance phases, and Phase 30 built in advance:
+Send by E-mail, the Archive row, Copy Share Link, Recent and the pinned
+defaults, Duplicates, the metadata columns, What takes space, Find, the
+first-start assistant, other programs' Open and Save dialogs). Copies of this file are on
 several branches; when they differ, the one with the latest "Updated"
 date is current (on the same day: the one that names the most work).
 
@@ -55,6 +56,14 @@ merged):
 | `feature/p28-photos` (continued) | — | Phase 29's PDF Fill & Sign and notes (DOC-5/6/7) — **done 2026-12-16** |
 | `feature/p30-files` | `feature/p28-photos` | Phase 30, the file manager — **built in advance** |
 
+Local branches that are not phases (never merged, never a base for
+work; below, "Done in advance after the owner pages"):
+
+| Branch | From | For |
+|---|---|---|
+| `rehearsal/integration` | `feature/p25b-toolkit` | The integration rehearsed: every branch merged, the resolutions to read and replay |
+| `mockup/txt` | `feature/p30-files` | Panero Text's mockup: the pictures of the page `p31-text-options` |
+
 An integrating agent takes Phase 27 into the stack after Phase 26 is
 accepted, and the photo branch after it; Trim then needs both: merge
 `feature/p29-trim` after `feature/p27-player` and `feature/p28-photos`
@@ -88,7 +97,10 @@ defaults, `866e36bb8` and `b47ad24b5` Duplicates, `4cbdc1ef6` the
 metadata columns, `e3fb6bc78` What takes space, `158dbf896` and
 `0b04ba0eb` Find (FM-2), `168e071b5` the first-start assistant,
 `5f6a7545d` the Open and Save dialogs (FM-8), then the owner pages'
-commit (the specs, the assistant's accent buttons, the records).
+commit (the specs, the assistant's accent buttons, the records), then
+on the same day `0bbc6bf7a` (two window tests find the dialogs switch
+and the folder tree by trace) and the records of the rehearsal and of
+Panero Text's options.
 
 ## How to continue
 
@@ -104,6 +116,9 @@ commit (the specs, the assistant's accent buttons, the records).
 
   Conflicts are expected only in `dev/PLAN.md` and `dev/LOG.md` (each
   branch records its own phase): keep both sides' text.
+- **Integrating:** the whole integration was rehearsed on 2026-12-17
+  (below): which merges conflict, how each was resolved (git replays
+  the resolutions), the integration fix to cherry-pick, the tests.
 - **Going phase by phase:** when the owner accepts a phase, its branch is
   the base of the next test build; the next branch already contains it,
   so the next phase needs only its own test build (`dev/PLAN.md`, the
@@ -116,8 +131,11 @@ commit (the specs, the assistant's accent buttons, the records).
   (done 2026-12-16); Phase 30 on `feature/p30-files` (from
   `feature/p28-photos`, done 2026-12-17, the order of its items in
   `dev/PLAN.md`); at the end the owner pages for the test builds
-  (done 2026-12-17, below). Nothing more is planned in advance: the
-  next steps need the owner (the tests, the questions on the pages).
+  (done 2026-12-17, below); then, asked by the owner the same day, the
+  integration rehearsal, the Panero Text options page and the upstream
+  re-check (done 2026-12-17, below). Nothing more is planned in
+  advance: the next steps need the owner (the tests, the questions on
+  the pages). Qt 6 is not started: its trigger (D-056) has not come.
   Stop at a blocker (a sudo install, an owner decision, the
   owner's devices). Never merge.
 
@@ -135,6 +153,7 @@ Reject on every picture and the open questions with a recommendation.
 | `p28-advance` Photo work | `p28-advance.json` (`feature/p28-photos`, `feature/p30-files`) | 12: Import, Convert & Resize, date taken, slideshow, ratings, Paste Edit to Marked | Q1 Import… in Photos later |
 | `p29-advance` Finishing touches | `p29-advance.json` (`feature/p28-photos`, `feature/p29-trim`, `feature/p30-files`) | 14: Similar Photos, Markup, Fill & Sign, Trim | Q1 Fill & Sign as an accent button, Q2 Cancel beside Save everywhere, Q3 the key-frame note |
 | `p30-advance` The file manager | `p30-advance.json` (`feature/p30-files`) | 24: mail, archives, share link, Recent, Duplicates, columns, What takes space, Find, the assistant, Open and Save dialogs | Q1–Q8 (Recent's click, Esc in Duplicates, size or space, Find's names, Undo in results, Set Up Later's layout, the share link's expiry, the dialogs' places) |
+| `p31-text-options` Panero Text (made later, below) | `p31-text-options.json` (`feature/p30-files`) | 3: the mockup's look | X1–X7 (tabs, the Markdown preview, F3 and F4, saving, recovery, the administrator's files, the menus) |
 
 - **Make a page:** `dev/scripts/owner-page.py dev/pages/<id>.json`
   (writes `build/owner-pages/<id>.html`, pictures embedded); test it
@@ -154,7 +173,8 @@ Reject on every picture and the open questions with a recommendation.
   `build/player-mem-shots` and `build/trim-mem-shots` (the normal run
   forces OpenGL, which Xvfb's llvmpipe draws with a black grid). They
   were made in `feature/p29-trim`'s worktree and copied into the main
-  checkout's `build/`.
+  checkout's `build/`. Panero Text's are `build/text-mockup-shots`
+  (`dev/mockups/text/shoot.sh` on `mockup/txt`).
 - **Found and fixed while making them:**
   - A phone video held upright (a turn of 90 or 270 in the file) made
     libmpv abort when the Player drew in memory (Quick View, Photos,
@@ -183,6 +203,132 @@ Reject on every picture and the open questions with a recommendation.
   585/558/553 ms) showed the machine's load (about 3.6), not the
   change.
 
+## Done in advance after the owner pages (2026-12-17)
+
+The owner asked on 2026-12-17 which other steps could be done in
+advance (Qt 6 named as an example) and then: "Do all the 3 steps that
+you mentioned": a rehearsal of the integration, the Panero Text options
+page and a re-check of upstream fixes. Qt 6 was not started: its
+trigger (D-056: a Zorin OS 19 beta, or a dated release with KF6) has
+not come; Zorin OS 18.1 has Qt 6.4 and no KF6.
+
+### Integration rehearsal
+
+All advance branches were merged in the planned order on a scratch
+branch, built, and every test was run, so the real integration (phase
+by phase, after the owner's tests) meets no surprises. **The advance
+branches were not merged into each other; the only change to one of
+them is the test fix on `feature/p30-files` below.**
+
+- **Branch `rehearsal/integration`** (local, never merged, never a base
+  for work): from `feature/p25b-toolkit`, merges of `feature/p25a-base`,
+  `feature/p26-pdf`, `feature/p27-player`, `feature/p28-photos`,
+  `feature/p29-trim`, `feature/p30-files`, the integration fix below,
+  then the later commits of `feature/p25a-base` and `feature/p30-files`
+  again. It is a reference: `git show <merge>` shows each resolution.
+- **Recorded resolutions:** `git rerere` is on in this repository
+  (`rerere.enabled true`, kept 365 days: `gc.rerereResolved 365`; 18
+  recorded in `.git/rr-cache`). When the integrating agent merges the
+  same branches, git applies the recorded resolution to every conflict
+  it has seen (the message "Resolved … using previous resolution");
+  check each with `git diff` before committing. Where a branch changed
+  since (fixes from the owner's tests), git asks again. If the cache is
+  lost, git's contrib script `rerere-train.sh` relearns it from the
+  merge commits of `rehearsal/integration`.
+- **Conflicts per step** (the code ones; PLAN, LOG and ARCHITECTURE
+  conflicted as expected and keep both sides):
+  - 25A's records into 25B, then 26: none.
+  - 27 onto 26: none.
+  - 28 after 27: `paneroimageviewer.cpp` (7 places: the includes; Space
+    pauses a slideshow, else plays or pauses a video; the row's video
+    flag and its rating; the photos fetched ahead follow the slideshow
+    and are never a video; the status details; the actions a video
+    turns off, now also Convert & Resize; Print pauses a video and ends
+    Convert and Similar), the CMake lists of ImageViewer (both lists,
+    links `Tools` and `Qt5::DBus`) and ToolKit, the icon map (both
+    lists), USER-GUIDE.
+  - Trim after 28: `gui-type-actions-test.sh` (both parts) only;
+    `panelcontextmenu.cpp`, `panerotypeactions.cpp`, `panelfunc.cpp`,
+    `paneroquickview.cpp` and `make-fixtures.sh` merged by themselves.
+  - 30 after Trim: the top `CMakeLists.txt` (the libmpv and KFileMetaData
+    checks, both), `panerotypeactions.cpp` (a video: Open in Player,
+    Trim…, then Send by E-mail…; the Archive row after), a comment and
+    Send by E-mail's flag in `panelcontextmenu.cpp`, the icon map,
+    `gui-type-actions-test.sh` (the video and the archive in the
+    fixtures).
+  - `paneroui.rc`: the merged file's version is 42 (higher than both
+    sides').
+- **Integration fix** (not a conflict hunk, so git does not replay it:
+  cherry-pick it after the merge named): `6880a4a45`, after merging
+  `feature/p30-files` onto Trim: `gui-type-actions-test.sh` moves the
+  cursor to the archive and to the video by the new rows (c-clip.mp4
+  before c.zip; the video part has already unmarked the photos).
+- **Fixed on `feature/p30-files` itself** (`0bbc6bf7a`, found by the
+  rehearsal; the second also failed on the branch alone): Phase 30's
+  new rows moved two places that tests clicked at fixed positions. The
+  Player's default-program switch pushed Settings' dialogs switch down
+  (`gui-portal-test.sh`), and Recent pushed the sidebar's folder tree
+  down (`gui-cloud-restart-test.sh`). With `PANERO_UI_TRACE`, Settings
+  and the sidebar now say where those are, and the tests read it.
+- **Not yet done at the integration** (features that need both sides,
+  listed before): PH-6's slideshow with videos (10 s or to the end),
+  Copy Image of a video frame in Photos.
+- **Tests on the integrated build:** `ctest` 47/47. Window suites, every
+  one passing: type-actions 22, player 44 (its 500 ms start budget is
+  sometimes missed under load), player-trim 38, photos-video 18,
+  quickview 64, slideshow, rating, convert, similar, markup,
+  paste-marked, imageviewer-editor, -view, -panel, -activation and
+  date-taken, settings 31, panel 75, first-start 27, tools 20, pdf 111,
+  pdf-fill 36, print 103, send-mail 22, share-link 13, recent 15,
+  metadata-columns 17, import 11, dialog 4, fileops 17, jobs 27, crash
+  22, help 34, look 30, filemanager 21, raise 6, sort 8, popups 51,
+  archive 17, duplicates 39, space 36, search 43, rename 5, portal 48,
+  cloud 12, cloud-restart 8.
+- **Found while testing, not a product problem:** in a deep folder
+  (`.claude/worktrees/…`) the tests' runtime folder is so long that
+  KIO's worker socket passes the 108-character limit of a Unix socket
+  path ("Can not create a socket for launching a KIO worker"), and every
+  copy, Trash and new folder fails. Run window tests from a short path:
+  the main checkout, or a short symbolic link to the worktree. The
+  cloud tests fail even through a link (the drive's control socket is
+  made in the resolved folder); run them with the main checkout's
+  scripts and the worktree's build: `PANERO_TEST_STAGE=<worktree>/build/stage
+  dev/scripts/gui-cloud-test.sh`. A user's `XDG_RUNTIME_DIR`
+  (`/run/user/1000`) is short; only one over about 80 characters would
+  leave cloud drives unmounted (Panero shortens a long socket name, not
+  a long folder): seen, not changed.
+
+### Panero Text options page (Phase 31)
+
+- **The proposal:** `dev/TOOLS-SPEC.md` section 8.1 (on
+  `feature/p30-files`): Kate's editor component (KTextEditor, which
+  Krusader's F4 editor already uses) in the kit's window, tabs, the
+  status line, Markdown beside its preview, F3 and F4, saving with
+  `PaneroSafeWriter` and a Trash copy, a recovery folder, the
+  administrator's files through polkit, the limits and the budgets.
+- **The mockup:** branch `mockup/txt` (from `feature/p30-files`, local,
+  never merged): `app/Mockups/panerotextmockup.cpp`, Kate's real editor
+  component in Panero's tool window (header, tabs, status line, notice),
+  started with the hidden option `panero --mockup-text VARIANT`;
+  `dev/mockups/text/shoot.sh` takes the eight pictures
+  (`build/text-mockup-shots`). Building Phase 31 needs
+  `sudo apt install libkf5texteditor-dev` (the mockup loads the part
+  without its headers).
+- **The page:** `p31-text-options` (above): 3 pictures of the look to
+  accept, questions X1–X7 with a recommendation each. Phase 31 in
+  `dev/PLAN.md` waits for the answers.
+
+### Upstream re-check
+
+`dev/BACKPORTS.md` on `feature/p25a-base`, section "Re-check
+2026-12-17": upstream's master, kf5 and stable branches since the last
+check: no code fix; two one-line handbook fixes that apply (the
+embedded terminal's key and its link) and two open upstream proposals
+that apply once merged there (`.xpi` files browsable as archives, zip
+entries without permission bits); a list only, nothing applied. The
+recommendation there: take them in the next round that touches the
+handbook or archives; nothing is urgent.
+
 ## Waiting for the owner
 
 - The dev.3 test (`p25a-dev3.html`, results as `p25a-dev3-results.json`).
@@ -190,6 +336,9 @@ Reject on every picture and the open questions with a recommendation.
   `p30-advance.html`, above): each when its phase comes, or earlier to
   answer its questions.
 - The 25B design page (`p25b-design.html`).
+- The Panero Text options page (`p31-text-options.html`, X1–X7): only
+  needed when Phase 31 starts; answering it earlier lets the
+  specification be final.
 - Phase 26: a real printer; Create PDF's margins and "the photo's own
   size"; open questions W1 and W2 (`dev/OPEN-QUESTIONS.md`).
 - Phase 27: Wayland (no weston on this machine), a real GPU (OpenGL
