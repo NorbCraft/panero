@@ -237,7 +237,11 @@ void PaneroPlayerWindow::buildStage()
     m_message->setMargin(40);
     QPalette light = m_message->palette();
     light.setColor(QPalette::WindowText, QColor(230, 230, 230));
+    // opaque as the stage: the last frame of the file before must not show behind
+    // "cannot be played" (found on the owner page's pictures, 2026-12-17)
+    light.setColor(QPalette::Window, Qt::black);
     m_message->setPalette(light);
+    m_message->setAutoFillBackground(true);
     m_message->hide();
 
     m_strip = new PaneroStrip(new StripProvider, {}, central);

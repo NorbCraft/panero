@@ -7,6 +7,7 @@
 #include "panerompv.h"
 
 #include <QFileInfo>
+#include <QTransform>
 #include <QVector>
 
 #include <mpv/client.h>
@@ -29,6 +30,7 @@ enum Property : uint64_t {
     MediaTitle,
     DisplayWidth,
     DisplayHeight,
+    PictureTurn,
 };
 
 bool tracing()
@@ -134,6 +136,8 @@ PaneroMpv::PaneroMpv(QObject *parent)
     mpv_observe_property(m_handle, MediaTitle, "media-title", MPV_FORMAT_STRING);
     mpv_observe_property(m_handle, DisplayWidth, "dwidth", MPV_FORMAT_INT64);
     mpv_observe_property(m_handle, DisplayHeight, "dheight", MPV_FORMAT_INT64);
+    // the file's turn as decoded: also when libmpv does not turn the picture itself
+    mpv_observe_property(m_handle, PictureTurn, "video-dec-params/rotate", MPV_FORMAT_INT64);
 
     m_positionTimer.setSingleShot(true);
     connect(&m_positionTimer, &QTimer::timeout, this, [this]() {
@@ -297,6 +301,14 @@ void PaneroMpv::handle(mpv_event *event)
     case DisplayHeight:
         m_videoSize.setHeight(int(asInt()));
         break;
+    case PictureTurn: {
+        // libmpv gives 0–359; a picture is turned in quarter turns
+        const int turn = int(((asInt() % 360 + 360) % 360 + 45) / 90 % 4 * 90);
+        if (turn != m_pictureTurn && tracing())
+            qInfo("ui: player picture turn %d", turn);
+        m_pictureTurn = turn;
+        break;
+    }
     case TrackList: {
         m_tracks.clear();
         if (!none && property->format == MPV_FORMAT_NODE) {
@@ -568,7 +580,19 @@ QImage PaneroMpv::currentFrame() const
         image = QImage(static_cast<const uchar *>(data->data), int(width), int(height), int(stride), QImage::Format_RGB32).copy();
     }
     mpv_free_node_contents(&result);
+    // libmpv's frame is not turned when the surface turns the picture
+    if (m_surfaceTurns && m_pictureTurn && !image.isNull())
+        image = image.transformed(QTransform().rotate(m_pictureTurn));
     return image;
+}
+
+void PaneroMpv::setSurfaceTurnsPicture(bool turns)
+{
+    if (!m_handle || turns == m_surfaceTurns)
+        return;
+    m_surfaceTurns = turns;
+    // "no": libmpv ignores the file's turn (its default "0" follows it)
+    mpv_set_property_string(m_handle, "video-rotate", turns ? "no" : "0");
 }
 
 void PaneroMpv::command(const QStringList &arguments)

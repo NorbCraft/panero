@@ -15,6 +15,7 @@
 #include <QOpenGLWidget>
 #include <QPainter>
 #include <QThread>
+#include <QTransform>
 #include <QWaitCondition>
 
 #include <mpv/client.h>
@@ -182,6 +183,19 @@ public:
             m_context = nullptr;
             return;
         }
+        // libmpv cannot turn a picture in memory (a turned phone video aborted the
+        // program, found on 2026-12-17): the surface turns it
+        m_player->setSurfaceTurnsPicture(true);
+        m_turn = m_player->pictureTurn();
+        connect(m_player, &PaneroMpv::changed, this, [this]() {
+            const int turn = m_player->pictureTurn();
+            QMutexLocker lock(&m_lock);
+            if (turn == m_turn)
+                return;
+            m_turn = turn;
+            m_redraw = true;
+            m_wake.wakeAll();
+        });
         mpv_render_context_set_update_callback(m_context, &MemorySurface::frameWaiting, this);
         m_thread.start();
         if (tracing())
@@ -201,6 +215,7 @@ public:
         }
         m_thread.wait();
         mpv_render_context_free(m_context);
+        m_player->setSurfaceTurnsPicture(false);
     }
 
 protected:
@@ -262,6 +277,7 @@ private:
         QImage target;
         for (;;) {
             QSize size;
+            int turn = 0;
             bool redraw = false;
             {
                 QMutexLocker lock(&m_lock);
@@ -273,15 +289,18 @@ private:
                 redraw = m_redraw;
                 m_redraw = false;
                 size = m_size;
+                turn = m_turn;
             }
             const bool frame = mpv_render_context_update(m_context) & MPV_RENDER_UPDATE_FRAME;
             if ((!frame && !redraw) || size.isEmpty())
                 continue;
+            // a picture turned sideways is drawn into the turned size, then turned
+            const QSize drawn = (turn == 90 || turn == 270) ? size.transposed() : size;
             // a stride of a multiple of 64 bytes: libmpv's fast path
-            const int width = (size.width() + 15) / 16 * 16;
-            if (target.size() != QSize(width, size.height()))
-                target = QImage(width, size.height(), QImage::Format_RGBX8888);
-            int dimensions[2] = {size.width(), size.height()};
+            const int width = (drawn.width() + 15) / 16 * 16;
+            if (target.size() != QSize(width, drawn.height()))
+                target = QImage(width, drawn.height(), QImage::Format_RGBX8888);
+            int dimensions[2] = {drawn.width(), drawn.height()};
             size_t stride = size_t(target.bytesPerLine());
             mpv_render_param params[] = {
                 {MPV_RENDER_PARAM_SW_SIZE, dimensions},
@@ -292,7 +311,9 @@ private:
             };
             if (mpv_render_context_render(m_context, params) < 0)
                 continue;
-            const QImage shown = target.copy(0, 0, size.width(), size.height());
+            QImage shown = target.copy(0, 0, drawn.width(), drawn.height());
+            if (turn)
+                shown = shown.transformed(QTransform().rotate(turn));
             {
                 QMutexLocker lock(&m_lock);
                 m_shown = shown;
@@ -312,6 +333,7 @@ private:
     bool m_frameWaiting = false;
     bool m_redraw = false;
     QSize m_size;
+    int m_turn = 0; ///< the file's turn, applied here (libmpv does not turn in memory)
     QImage m_shown;
 };
 }

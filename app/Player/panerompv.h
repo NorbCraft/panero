@@ -114,10 +114,20 @@ public:
     {
         return m_speed;
     }
+    /// The picture's size as shown (turned as the file says).
     QSize videoSize() const
     {
-        return m_videoSize;
+        return turnedSideways() ? m_videoSize.transposed() : m_videoSize;
     }
+    /// The turn the file asks for (a phone held upright): 0, 90, 180 or 270 degrees clockwise.
+    int pictureTurn() const
+    {
+        return m_pictureTurn;
+    }
+    /// libmpv 0.37 cannot turn a picture it draws in memory (it aborts on a turned
+    /// phone video): a surface that draws in memory turns the picture itself and
+    /// switches libmpv's turning off here; videoSize() and currentFrame() stay turned.
+    void setSurfaceTurnsPicture(bool turns);
     QList<Track> tracks() const
     {
         return m_tracks;
@@ -174,7 +184,13 @@ private:
     bool m_stepping = false; ///< a frame step forward: mpv plays one frame, then pauses
     int m_volume = 100;
     double m_speed = 1.0;
-    QSize m_videoSize;
+    QSize m_videoSize; ///< as libmpv reports it: not turned when the surface turns the picture
+    int m_pictureTurn = 0;
+    bool m_surfaceTurns = false;
+    bool turnedSideways() const
+    {
+        return m_surfaceTurns && (m_pictureTurn == 90 || m_pictureTurn == 270);
+    }
     QString m_error;
     QList<Track> m_tracks;
     QList<Chapter> m_chapters;
