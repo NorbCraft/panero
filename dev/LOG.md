@@ -2406,3 +2406,16 @@ first on `feature/p27-player` (its own LOG entry there).
   copy on `feature/p27-player`, with the Fill & Sign rows).
 - Next in advance: Trim (MED-3) on `feature/p29-trim` from
   `feature/p27-player`; then Phase 30 on `feature/p30-files`.
+
+## 2026-12-17 — Owner pages for Phases 28 and 29 (advance work)
+
+The specs `dev/pages/p28-advance.json` (photo work: Import, Convert &
+Resize, date taken, slideshow, ratings, Paste Edit to Marked; Q1
+Import… in Photos later) and `dev/pages/p29-advance.json` (Similar
+Photos, Markup, Fill & Sign and notes from this branch, Trim from
+`feature/p29-trim`; Q1 Fill & Sign as an accent button, Q2 Cancel
+beside Save everywhere, Q3 the key-frame note). The pages were made in
+the main checkout (`feature/p30-files`, which contains this branch)
+from the window tests' pictures; the table of all advance pages, how
+the pictures are made and what was found: `dev/ADVANCE-WORK.md`. No
+code changed on this branch.
