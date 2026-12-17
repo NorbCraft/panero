@@ -32,6 +32,7 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTabWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <KConfigCore/KConfigGroup>
@@ -634,6 +635,20 @@ KgPaneroDesktop::KgPaneroDesktop(bool first, QWidget *parent)
     }
     dialogForm->addRow(addNote(dialogNote, dialogBox));
     finishSetup();
+}
+
+void KgPaneroDesktop::showEvent(QShowEvent *event)
+{
+    KgPaneroPage::showEvent(event);
+    if (!qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        return;
+    // after the layout settles: the switch moves when other groups add rows (the Player's switch)
+    QTimer::singleShot(600, this, [this]() {
+        if (!m_portalDialogs->isVisible())
+            return;
+        const QPoint centre = m_portalDialogs->mapToGlobal(QPoint(m_portalDialogs->height() / 2 + 40, m_portalDialogs->height() / 2));
+        qInfo("ui: settings portal switch at %d,%d", centre.x(), centre.y());
+    });
 }
 
 void KgPaneroDesktop::load()

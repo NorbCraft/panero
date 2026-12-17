@@ -155,6 +155,8 @@ protected:
     void load() override;
     bool save() override;
     void defaults() override;
+    /// With PANERO_UI_TRACE: the dialogs switch's place once the page shows (for window tests)
+    void showEvent(QShowEvent *event) override;
 
 private:
     QCheckBox *m_defaultFileManager;

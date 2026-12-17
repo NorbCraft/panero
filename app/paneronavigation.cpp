@@ -86,6 +86,15 @@ const int UdiRole = Qt::UserRole + 2;
 const int DriveLabelRole = Qt::UserRole + 3;
 const QSize CloudIconSize(22, 22);
 
+// for the window tests (PANERO_UI_TRACE): the folder tree's top-left corner
+// on the screen and the height of its first row (0 while it has none)
+QString treeTrace(const QTreeView *tree)
+{
+    const QPoint top = tree->viewport()->mapToGlobal(QPoint(0, 0));
+    const QModelIndex first = tree->indexAt(QPoint(1, 1));
+    return QStringLiteral(" tree=%1,%2,%3").arg(top.x()).arg(top.y()).arg(first.isValid() ? tree->visualRect(first).height() : 0);
+}
+
 QString iconForUrl(const QUrl &url)
 {
     if (!url.isLocalFile())
@@ -446,9 +455,9 @@ void PaneroNavigationDock::loadRecent()
                     pinned = label;
             }
             auto *options = m_recentSection->findChild<QToolButton *>(QStringLiteral("recentOptions"));
-            fprintf(stderr, "ui: recent section shown=%d options=%s pinned=%s rows:%s\n", m_recentSection->isVisible() ? 1 : 0,
+            fprintf(stderr, "ui: recent section shown=%d options=%s pinned=%s rows:%s%s\n", m_recentSection->isVisible() ? 1 : 0,
                     qPrintable(options && options->isVisible() ? centre(options) : QStringLiteral("-")),
-                    qPrintable(pinned ? centre(pinned) : QStringLiteral("-")), qPrintable(rows));
+                    qPrintable(pinned ? centre(pinned) : QStringLiteral("-")), qPrintable(rows), qPrintable(treeTrace(m_tree)));
         });
     }
     if (!show)
@@ -673,7 +682,7 @@ void PaneroNavigationDock::loadCloud()
                 const QPoint c = m_cloud->viewport()->mapToGlobal(m_cloud->visualItemRect(m_cloud->item(i)).center());
                 rows += QStringLiteral(" %1=%2,%3").arg(id).arg(c.x()).arg(c.y());
             }
-            fprintf(stderr, "ui: cloud rows%s\n", qPrintable(rows));
+            fprintf(stderr, "ui: cloud rows%s%s\n", qPrintable(rows), qPrintable(treeTrace(m_tree)));
         });
     }
 }
