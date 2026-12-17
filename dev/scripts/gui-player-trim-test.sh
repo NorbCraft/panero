@@ -21,7 +21,10 @@ FIX="$ROOT/build/fixtures"
 DATA="$(mktemp -d /tmp/panero-trim-test.XXXXXX)"
 export PANERO_DEV_HOME="$DATA/home"
 DEVHOME="$PANERO_DEV_HOME"
-SHOTS="$ROOT/build/trim-shots"
+# PANERO_TEST_PLAYER_RENDER=memory: drawn in memory, the pictures in
+# build/trim-mem-shots (for the owner pages: see gui-player-test.sh)
+RENDER="${PANERO_TEST_PLAYER_RENDER:-opengl}"
+SHOTS="$ROOT/build/trim-shots"; [ "$RENDER" = memory ] && SHOTS="$ROOT/build/trim-mem-shots"
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
 PASS=0; FAIL=0
 check() { # name, command...
@@ -53,7 +56,7 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        XDG_RUNTIME_DIR="$RUNTIME" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
        PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 \
-       PANERO_PLAYER_AUDIO_OUTPUT=null MESA_SHADER_CACHE_DISABLE=true PANERO_PLAYER_RENDER=opengl
+       PANERO_PLAYER_AUDIO_OUTPUT=null MESA_SHADER_CACHE_DISABLE=true PANERO_PLAYER_RENDER="$RENDER"
 unset WAYLAND_DISPLAY SESSION_MANAGER
 Xvfb -displayfd 3 -screen 0 1400x960x24 -nolisten tcp 3>"$RUNTIME/display" >/dev/null 2>&1 & XPID=$!
 for _ in $(seq 1 20); do [ -s "$RUNTIME/display" ] && break; sleep 0.2; done
@@ -119,6 +122,8 @@ check "a video starts" wait_more "ui: player started in" 0 60
 check "Trim can be used for a video" wait_more "ui: player trim available 1" 0
 focus
 k space
+# the header says where Trim is 1.5 s after the window opens: wait for it (a fast start clicked before)
+wait_more "ui: player header trim=" 0 >/dev/null
 centre=$(lastline "player header trim" | grep -o '=[0-9]*,[0-9]*' | tr -d '=')
 before=$(count "player trim on")
 xdotool mousemove "${centre%,*}" "${centre#*,}" click 1; sleep 0.8
