@@ -6,7 +6,9 @@
 # with a temporary HOME: the file menu's "Photos" section for marked photos
 # (none for a text file), Rotate Right on two photos from the panel, one
 # Undo (Ctrl+Z) that turns both back, Quick View's footer with the same
-# actions (none for a text file), and Slideshow (PH-6) from the menu.
+# actions (none for a text file), Slideshow (PH-6) from the menu; a video's
+# "Open in Player" and "Trim…" (in the menu and Quick View's footer), Trim…
+# opening the Player in Trim.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$(mktemp -d /tmp/panero-type-actions.XXXXXX)"
@@ -29,6 +31,9 @@ mkdir -p "$L" "$R"
 convert -size 320x240 gradient:'#2563eb'-'#f59e0b' -quality 92 "$L/a.jpg"
 convert -size 160x96 gradient:'#16a34a'-'#facc15' -quality 92 "$L/b.jpg"
 printf 'not a photo\n' > "$L/note.txt"
+FIX="$ROOT/build/fixtures"
+[ -f "$FIX/player/keyframes.mp4" ] || "$ROOT/dev/scripts/make-fixtures.sh" >/dev/null
+cp "$FIX/player/keyframes.mp4" "$L/c-clip.mp4"
 shown() { convert "$1" -auto-orient -format '%wx%h' info: 2>/dev/null; } # size as displayed
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -37,7 +42,7 @@ RUNTIME="$DATA/run"; mkdir -p "$RUNTIME"; chmod 700 "$RUNTIME"
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$RUNTIME" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
-       PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1
+       PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_PLAYER_AUDIO_OUTPUT=null
 unset WAYLAND_DISPLAY SESSION_MANAGER
 Xvfb -displayfd 3 -screen 0 1400x900x24 -nolisten tcp 3>"$RUNTIME/display" >/dev/null 2>&1 & XPID=$!
 for _ in $(seq 1 20); do [ -s "$RUNTIME/display" ] && break; sleep 0.2; done
@@ -119,6 +124,9 @@ sleep 1; shot "quickview-photo"
 k End
 check "Quick View's footer is empty for a text file" \
   bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'actions none' && exit 0; sleep 0.25; done; exit 1"
+k Up
+check "Quick View's footer has the video's actions" \
+  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-player,trim-video' && exit 0; sleep 0.25; done; exit 1"
 k ctrl+q
 
 # --- Slideshow: Photos in full screen with the two marked photos (PH-6) --------
@@ -159,6 +167,19 @@ viewer=$(xdotool search --onlyvisible --name '^a\.jpg' 2>/dev/null | tail -1)
 k Escape
 check "Esc leaves the Convert mode" bash -c "for _ in \$(seq 1 20); do grep -q 'ui: convert mode off' '$RUNLOG' && exit 0; sleep 0.25; done; exit 1"
 k Escape
+# --- a video: Open in Player and Trim… (MED-3) ------------------------------------
+k Home; k Down; k Insert; k Insert # the two photos unmarked; the cursor on the video
+before=$(count "menu file")
+k shift+F10
+wait_more "ui: menu file" "$before"
+shot "menu-video"
+entries=$(menu_entries)
+check "file menu of a video has Open in Player and Trim…" bash -c "grep -qx 'Open in Player' <<<'$entries' && grep -qx 'Trim…' <<<'$entries'"
+index=$(grep -nx 'Trim…' <<<"$entries" | cut -d: -f1)
+for _ in $(seq 1 "${index:-1}"); do xdotool key Down; sleep 0.1; done
+k Return
+check "Trim… opens the video in the Player's Trim" wait_for "ui: player trim on duration=" 80
+sleep 1; shot "trim-from-menu"
 
 stop
 echo "type actions: $PASS passed, $FAIL failed (screenshots: $SHOTS)"

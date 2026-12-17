@@ -46,9 +46,12 @@ development build) is in `dev/archive/PLAN-history.md`.
   `feature/p28-photos` (from `feature/p26-pdf`). After the owner
   installed libmpv-dev (2026-12-16), Phase 27 was built on
   `feature/p27-player` (from `feature/p26-pdf`): done in advance, see
-  its section below and `dev/ADVANCE-WORK.md`. **Owner's rule
-  (2026-12-16): advance branches are never merged by the advance work;
-  an integrating agent takes them in phase by phase.**
+  its section below and `dev/ADVANCE-WORK.md`. Phase 29's Trim was
+  built after it on `feature/p29-trim` (from `feature/p27-player`); next
+  in advance: Phase 30 on `feature/p30-files` (from
+  `feature/p28-photos`). **Owner's rule (2026-12-16): advance branches
+  are never merged by the advance work; an integrating agent takes them
+  in phase by phase.**
   **Stopped on 2026-12-13 at the owner's request** at a safe point:
   everything committed and tested; the map of all advance work, how to
   merge it and what waits for the owner: `dev/ADVANCE-WORK.md` (also on
@@ -57,9 +60,7 @@ development build) is in `dev/archive/PLAN-history.md`.
   (PH-2 Import, PH-3 Convert & Resize, PH-4, PH-6, PH-7, PH-9; the owner
   checks Import with a phone); Phase 29's PH-8 (Similar photos) and PH-5
   (Markup) are built ahead on the same branch, and on 2026-12-16 PDF
-  Fill & Sign and notes (DOC-5/6/7). Next: Trim (MED-3) on
-  `feature/p29-trim` (from `feature/p27-player`), then Phase 30 on
-  `feature/p30-files`.
+  Fill & Sign and notes (DOC-5/6/7).
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -678,7 +679,29 @@ libraries themselves come with libmpv).
       Owner checks: real forms, the saved files in other readers
       (Okular, a browser, Adobe Reader), signing with a real touchpad or
       pen, whether Fill & Sign should be an accent button like Pages.
-- [ ] Trim (MED-3, M2) with the helper process.
+- [x] Trim (MED-3, M2), built ahead on `feature/p29-trim` (from
+      `feature/p27-player`): Trim is the Player's mode (`PaneroTrimMode`;
+      the accent Trim in the header, "Trim…" in a video's file menu and
+      Quick View's footer, `--position trim`): Play Selection; "Keep
+      0:02.0 – 0:06.5 · 4.5 s · starts at the nearest key frame"; Cancel
+      and Save Clip…; the timeline (`PaneroTrimTimeline`: key frames read
+      on workers, two accent handles, the rest dimmed, the play head;
+      I/O at the play head, Home/End). The start snaps to the nearer key
+      frame when let go (the one before when the one after leaves under
+      100 ms). Save Clip… asks with the Save popup ("NAME 0.02.0-0.06.5.ext"
+      next to the video) and cuts in the helper program `panero-trim`
+      (libavformat stream copy into the source's container: video, sound
+      and subtitles, the tags and the turn; fsync), so a damaged video
+      cannot take Panero down; the clip is read back (length, streams)
+      before it is put in place; Activity with Stop; Panero's Undo puts it
+      in the Trash; a file of the same name (the original too, if chosen)
+      goes to the Trash first. The file menu got the Video and Audio
+      sections (Open in Player, Trim…). Unit test `panerotrimcuttest`
+      (10; fixtures `player/keyframes.mp4`, `-turned.mp4`, `.mkv`);
+      `gui-player-trim-test.sh` (38), `gui-type-actions-test.sh` (11).
+      Owner checks: phone videos (iPhone HEVC, Android), the clips in
+      other players and on a phone, a long film, whether the snapping
+      note is clear, Cancel beside Save (as Pages and the mockup).
 - [x] Similar photos (PH-8), built ahead: "Find Similar Photos" in the
       photo's menu opens a mode of Photos (`PaneroSimilarMode`): the
       folder's local photos read on all cores at 640 px (a 64-bit

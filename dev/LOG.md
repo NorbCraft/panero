@@ -2487,10 +2487,66 @@ FFmpeg's development files. Not merged (owner's rule, 2026-12-16).
   hardware decoding), sound, a real music folder; whether Space should
   play a video in Photos (it does) and one Player window.
 
-## 2026-12-17 — The Player: a turned video drawn in memory (found for the owner page)
+## 2026-12-16 — Work in advance: Phase 29, Trim (MED-3, `feature/p29-trim`)
 
-Found while making the owner page `p27-advance` (spec
-`dev/pages/p27-advance.json`; the table of all advance pages is in
+Built from `feature/p27-player` (Trim needs the Player). Not merged
+(owner's rule, 2026-12-16).
+
+- **The cut** (`TrimCut`, `app/Player/panerotrimcut.*`): the key frames
+  around a time (a seek, then the video's packets until the next key
+  frame; from the start when the seek lands late; at most 60000
+  packets), the start snapped to the nearer one, the cut (the source's
+  video, sound and subtitle streams whose codec the container takes;
+  data streams, time codes and cover pictures stay out; the codec tag
+  kept as FFmpeg's own stream copy decides, so an iPhone's `hvc1`
+  stays; the tags, so the date filmed and the place stay; the turn: on
+  FFmpeg 6.1 it is in the codec parameters, before it the stream's side
+  data is copied), and reading a clip back. Times are the player's (from
+  the file's start time); the clip starts at the key frame, sound from
+  that time, and ends at the chosen time in decoding order
+  (`avoid_negative_ts=make_zero`, so a video with B-frames starts at
+  0.066 s with the sound in step, as ffmpeg's own `-c copy`).
+- **The helper** `panero-trim` (agent decision: the key-frame lookup and
+  the check after the cut run there too, so no Trim code reads the
+  video inside Panero; the timeline's frames use the Player's existing
+  `PaneroMediaProbe::frameAt` on workers): one request per run, lines
+  on standard output, PR_SET_PDEATHSIG, fsync before "done". Installed
+  to `libexec/panero/`; Panero looks next to itself, at
+  `../<libexec>/panero/` from its program (so the staged tests find it),
+  then the configured folder. `PANERO_TRIM_TEST_DELAY` (ms per step,
+  at most 200) slows the cut for the window test of Stop.
+- **The mode** (`PaneroTrimMode`, `PaneroTrimTimeline`): the round 2
+  mockup's bar (Play Selection; the kept part; Cancel and Save Clip…;
+  agent decision: Cancel beside Save as in the mockup and in Pages,
+  although Fill & Sign has it on the left as TOOLS-SPEC §1.1 says: a
+  question for the owner, listed in ADVANCE-WORK). The header's Trim is
+  an accent button as in the mockup. While Trim is open: no full screen
+  (also not by a double-click), no next file by itself (the gapless
+  next is cleared), Page Up/Down, Open, Info and Save Frame off; Space
+  plays the selection or on from the play head, Esc stops a save or
+  leaves. Save Clip… is off until the handles moved. Saving keeps the
+  mode open (the bar shows the percentage, the timeline is off) and
+  closes it when the clip is in place; a stop or an error keeps it.
+  Closing the window during a save asks first. Times show tenths with
+  the locale's decimal sign; file names use dots.
+- **File menu:** the type section now also covers videos and audio
+  (Open in Player, Trim…), as Quick View's footer did; Trim… is for one
+  video (`ListPanelFunc::typeAction("trim-video")` →
+  `openPlayer(name, "trim")`).
+- **Tests:** `panerotrimcuttest` 10 (key frames in MP4 and Matroska,
+  snapping, the cut checked with ffprobe: codecs, length, a key frame
+  first, the date; the turn; stop; sound only, missing, damaged, an
+  unknown container; the helper's lines); `gui-player-trim-test.sh` 38;
+  `gui-type-actions-test.sh` 11 (new: a video's menu and footer, Trim…
+  opens the Player in Trim); `gui-player-test.sh` 40 (it now copies only
+  the fixtures it uses), `gui-quickview-test.sh` 64,
+  `gui-photos-video-test.sh` 18, `gui-tools-test.sh` 20,
+  `gui-settings-test.sh` 31; ctest 35/35.
+
+## 2026-12-17 — The Player: a turned video drawn in memory; the Trim test (owner pages)
+
+Found while making the owner pages `p27-advance` and `p29-advance` (specs
+`dev/pages/p27-advance.json`, `p29-advance.json` here; the table of all advance pages is in
 `dev/ADVANCE-WORK.md`).
 
 - **Crash:** a phone video held upright (a turn of 90 or 270 in the
@@ -2514,9 +2570,19 @@ Found while making the owner page `p27-advance` (spec
   in memory and writes `build/player-mem-shots` (the pictures of the
   owner page: the normal run forces OpenGL, which Xvfb's llvmpipe draws
   with a black grid).
-- **Tests** on this branch: `gui-player-test.sh` 44 + the start budget
+- **Trim test:** it read the Trim button's place before the Player had
+  reported its header (1.5 s after the start under load) and clicked
+  nothing (15 checks failed in one run): it now waits for the trace.
+  `PANERO_TEST_PLAYER_RENDER=memory` writes `build/trim-mem-shots` (the
+  Trim pictures of `p29-advance`).
+- **Tests** on `feature/p27-player`: `gui-player-test.sh` 44 + the start budget
   (533 ms under load; the same with and without the fix), 43 drawn in
   memory; `gui-photos-video-test.sh` 18, `gui-quickview-test.sh` 64,
   `ctest` 34/34. The fix is the same commit on `feature/p29-trim`
   (`01f8a3863`; here its cherry-pick `587134696`), with the key-frame
   fixtures from there (`0248fa3b9`).
+- **Tests** on `feature/p29-trim`: `gui-player-test.sh` 44 + the start budget
+  (missed by 15–90 ms under load; the same with and without the fix),
+  43 drawn in memory; `gui-player-trim-test.sh` 38, 38 drawn in memory;
+  `gui-photos-video-test.sh` 18, `gui-quickview-test.sh` 64, `ctest`
+  35/35. The same fix is on `feature/p27-player` (cherry-picked).

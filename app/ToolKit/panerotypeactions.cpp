@@ -74,8 +74,12 @@ QList<PaneroTypeActions::Action> PaneroTypeActions::actions(Type type, int count
         break;
     case Type::Video:
     case Type::Audio:
-        if (tools.contains(QLatin1String("player")))
+        if (tools.contains(QLatin1String("player"))) {
             list << Action{QStringLiteral("open-player"), i18n("Open in Player"), QStringLiteral("io.github.norbcraft.panero.player")};
+            // Trim… (MED-3): one video at a time, in the Player's Trim. Later: Save Frame…, Send by E-mail… (phase 30).
+            if (type == Type::Video && count == 1)
+                list << Action{QStringLiteral("trim-video"), i18n("Trim…"), QStringLiteral("edit-cut")};
+        }
         break;
     case Type::None:
         break;
