@@ -12,7 +12,8 @@
 # Writes: pdf/one-page.pdf, pdf/twelve-pages.pdf, pdf/mixed-sizes.pdf, pdf/long-300.pdf,
 # video/clip-h264.mp4, video/clip-vp8.webm, video/clip-h264.mkv,
 # audio/tone.wav, audio/tone.ogg, audio/tone.mp3, audio/tone.opus, audio/tone.flac;
-# with ffmpeg (Panero Player, Phase 27): player/subtitled.mkv (an embedded subtitle
+# with ffmpeg (Panero Player, Phase 27): player/keyframes.mp4 (-turned.mp4, .mkv; Trim),
+# player/subtitled.mkv (an embedded subtitle
 # track) with player/subtitled.en.srt next to it, player/long.mp4 (6 minutes, for
 # resuming), and player/album/ (three tagged tracks, an embedded cover, cover.jpg).
 # A format whose encoder is missing is skipped with a note.
@@ -73,6 +74,12 @@ if command -v ffmpeg >/dev/null; then
      "$OUT/player/subtitled.mkv" && ok player/subtitled.mkv || skip player/subtitled.mkv "ffmpeg failed"
   ff -f lavfi -i testsrc2=size=160x90:rate=5:duration=360 -f lavfi -i sine=frequency=220:duration=360 \
      -c:v libx264 -preset ultrafast -crf 40 -c:a aac -b:a 32k "$OUT/player/long.mp4" && ok player/long.mp4 || skip player/long.mp4 "ffmpeg failed"
+  # Trim (MED-3): a key frame every second exactly, B-frames, sound, a date; the same turned and in Matroska
+  ff -f lavfi -i testsrc2=size=320x180:rate=30:duration=10 -f lavfi -i sine=frequency=440:duration=10 \
+     -c:v libx264 -preset veryfast -bf 2 -x264-params keyint=30:min-keyint=30:scenecut=0 -pix_fmt yuv420p -c:a aac -b:a 64k \
+     -metadata creation_time=2026-07-12T10:30:00Z "$OUT/player/keyframes.mp4" && ok player/keyframes.mp4 || skip player/keyframes.mp4 "ffmpeg failed"
+  ff -display_rotation 90 -i "$OUT/player/keyframes.mp4" -c copy "$OUT/player/keyframes-turned.mp4" && ok player/keyframes-turned.mp4
+  ff -i "$OUT/player/keyframes.mp4" -c copy "$OUT/player/keyframes.mkv" && ok player/keyframes.mkv
   ff -f lavfi -i "testsrc=size=300x300:rate=1:duration=1" -frames:v 1 "$OUT/player/album/cover.jpg" && ok player/album/cover.jpg
   ff -f lavfi -i "smptebars=size=320x320:rate=1:duration=1" -frames:v 1 "$OUT/player/embedded-cover.png"
   n=0
