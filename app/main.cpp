@@ -59,6 +59,7 @@
 #ifndef Q_OS_WIN
 #include "Portal/paneroportalchooser.h"
 #endif
+#include "Mockups/panerotextmockup.h"
 #include "Panel/panerotheme.h"
 #include "JobMan/paneroactivitywindow.h"
 #include "icon.h"
@@ -443,9 +444,20 @@ int main(int argc, char *argv[])
     parser.addOption(portalChooser);
 #endif
 
+    // design mockup of Panero Text (branch mockup/txt only): panero --mockup-text VARIANT FILE...
+    QCommandLineOption mockupText(QStringLiteral("mockup-text"), QStringLiteral("Panero Text mockup"), QStringLiteral("variant"));
+    mockupText.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(mockupText);
+
     // check for command line arguments
     parser.process(app);
     aboutData.processCommandLine(&parser);
+
+    if (parser.isSet(mockupText)) {
+        krConfig = KSharedConfig::openConfig().data();
+        PaneroAppearance::instance()->apply();
+        return PaneroTextMockup::run(parser.value(mockupText), parser.positionalArguments());
+    }
 
 #ifndef Q_OS_WIN
     // before the crash handler and the single instance: a chooser that fails ends at once,
