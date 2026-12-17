@@ -235,8 +235,10 @@ at() { xdotool mousemove --window "$SET" "$1" "$2" click 1; sleep "${3:-0.8}"; }
 at 60 $((28 + 4 * 20)) 1.5   # Desktop Integration
 tw_shot 20-settings-desktop-screen
 tw_shot 20-settings-desktop "$SET"
-SWITCH_Y=${PORTAL_SWITCH_Y:-463}
-at 340 "$SWITCH_Y"                       # "Show Panero's dialog when other applications …"
+# the switch's place from Settings' trace (it moves when other groups add rows)
+SWITCH_AT=$(for _ in $(seq 1 20); do grep -o 'ui: settings portal switch at [0-9]*,[0-9]*' "$TW_LOG" | tail -1 && break; sleep 0.25; done | grep -o '[0-9]*,[0-9]*')
+tw_check "Settings says where the dialogs switch is" test -n "$SWITCH_AT"
+xdotool mousemove "${SWITCH_AT%,*}" "${SWITCH_AT#*,}" click 1; sleep 0.8   # "Show Panero's dialog when other applications …"
 at $((S_WIDTH - 150)) $((S_HEIGHT - 37)) 2   # Apply
 tw_shot 21-settings-dialogs-on "$SET"
 tw_check "the switch on: Panero is first for the dialogs" wait_file "$TW_LOG" "ui: portal switch on=1 error=$" 5
@@ -266,7 +268,7 @@ focus "$W"; type_path "c d.txt"
 tw_check "… and the program gets the file chosen" wait_file "$TW_HOME/frontend-call.txt" "(uint32 0, {'uris': <\['file://$DOCS/c%20d.txt'\]>" 10
 
 focus "$SET"
-at 340 "$SWITCH_Y"
+xdotool mousemove "${SWITCH_AT%,*}" "${SWITCH_AT#*,}" click 1; sleep 0.8   # the switch off again
 at $((S_WIDTH - 150)) $((S_HEIGHT - 37)) 2
 tw_check "the switch off: the user's portals.conf is as it was" cmp -s "$CONF" "$TW_HOME/portals-conf.orig"
 
