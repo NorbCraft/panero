@@ -12,6 +12,7 @@
 #include "../ToolKit/panerotoolicons.h"
 
 #include <KActionCollection>
+#include <KXMLGUIClient>
 #include <KLocalizedString>
 #include <KParts/ReadWritePart>
 #include <KPluginFactory>
@@ -140,6 +141,7 @@ public:
             m_notice->setType(PaneroPanelNotice::Warning);
             m_notice->setText(i18n("You can read this file but not change it: it belongs to the administrator."));
             m_notice->addButton(i18n("Edit as Administrator…"), []() {});
+            m_notice->show();
         }
         m_part->openUrl(QUrl::fromLocalFile(files.value(0)));
         configureEditor();
@@ -223,15 +225,15 @@ private:
 
     void configureEditor()
     {
-        KActionCollection *actions = m_part->actionCollection();
         if (tracing()) {
             QStringList names;
-            for (QAction *action : actions->actions())
-                names << action->objectName();
+            for (KXMLGUIClient *client : clients())
+                for (QAction *action : client->actionCollection()->actions())
+                    names << action->objectName();
             std::fprintf(stderr, "ui: text mockup kate actions %s\n", qPrintable(names.join(QLatin1Char(','))));
         }
-        const auto turnOn = [actions](const char *name) {
-            if (QAction *action = actions->action(QString::fromLatin1(name)))
+        const auto turnOn = [this](const char *name) {
+            if (QAction *action = kateAction(name))
                 if (action->isCheckable() && !action->isChecked())
                     action->trigger();
         };
@@ -245,9 +247,25 @@ private:
                 child->hide();
     }
 
+    // Kate's actions are the document's and its view's (a child client of the part)
+    QList<KXMLGUIClient *> clients() const
+    {
+        QList<KXMLGUIClient *> list{m_part};
+        list << m_part->childClients();
+        return list;
+    }
+
+    QAction *kateAction(const char *name) const
+    {
+        for (KXMLGUIClient *client : clients())
+            if (QAction *action = client->actionCollection()->action(QString::fromLatin1(name)))
+                return action;
+        return nullptr;
+    }
+
     void openReplace()
     {
-        if (QAction *replace = m_part->actionCollection()->action(QStringLiteral("edit_replace")))
+        if (QAction *replace = kateAction("edit_replace"))
             replace->trigger();
         QTimer::singleShot(300, this, [this]() {
             const QList<QLineEdit *> fields = m_part->widget()->findChildren<QLineEdit *>();
@@ -266,7 +284,7 @@ private:
     {
         const QString file = m_files.value(0);
         QStringList facts;
-        facts << i18n("Line %1, Column %2", 12, 5) << QStringLiteral("UTF-8") << QStringLiteral("LF") << typeName(file);
+        facts << i18n("Line %1, Column %2", 1, 1) << QStringLiteral("UTF-8") << QStringLiteral("LF") << typeName(file);
         if (m_variant == QLatin1String("tabs"))
             facts << i18n("notes.txt is changed, not saved");
         if (m_variant == QLatin1String("readonly"))
