@@ -1,0 +1,4 @@
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.panero
+Interfaces=org.freedesktop.impl.portal.FileChooser;
+# No UseIn: Panero shows the dialogs only when the user turns it on (Settings › Desktop Integration writes portals.conf)

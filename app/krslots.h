@@ -77,6 +77,7 @@ public slots:
         runKonfigurator(false);
     }
     void search();           // call the search module
+    void findInPanel();      // Panero (FM-2): Find in the active panel
     void locate();
     void runTerminal(const QString & dir);
     void homeTerminal();

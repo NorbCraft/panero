@@ -23,6 +23,7 @@
 #include <QList>
 #include <QMimeData>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QTemporaryFile>
 #include <QUrl>
 // QtGui
@@ -86,6 +87,8 @@
 #include "../abstractpanelmanager.h"
 #include "../ImageViewer/paneroimageviewer.h"
 #include "../panerophotorotation.h"
+#include "../panerorecent.h"
+#include "../panerosendmail.h"
 #include "../ToolKit/panerotypeactions.h"
 #include "../Tools/panerotools.h"
 #include "../paneroviewercontroller.h"
@@ -405,10 +408,12 @@ void ListPanelFunc::doRefresh()
     QPointer<ListPanel> panelSave = panel;
     // NOTE: this is blocking. Returns false on error or interruption (cancel requested or panel
     // was deleted)
+    QElapsedTimer scanTime;
+    scanTime.start();
     const bool scanned = fileSystemP->refresh(url);
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && panelSave)
-        fprintf(stderr, "ui: panel %s shows %s ok=%d\n", panel->isLeft() ? "left" : "right",
-                qPrintable((scanned ? fileSystemP->currentDirectory() : url).toString()), int(scanned));
+        fprintf(stderr, "ui: panel %s shows %s ok=%d ms=%lld\n", panel->isLeft() ? "left" : "right",
+                qPrintable((scanned ? fileSystemP->currentDirectory() : url).toString()), int(scanned), scanTime.elapsed());
     if (scanned) {
         // update the history and address bar, as the actual url might differ from the one requested
         history->setCurrentUrl(fileSystemP->currentDirectory());
@@ -1206,6 +1211,11 @@ QUrl ListPanelFunc::browsableArchivePath(const QString &filename)
 // this is done when you double click on a file
 void ListPanelFunc::execute(const QString& name)
 {
+    // Panero (FM-4): a file opened from the panel is one of the sidebar's Recent
+    if (FileItem *item = files()->getFileItem(name)) {
+        if (!item->isDir() && item->getUrl().isLocalFile())
+            PaneroRecent::self()->noteFile(item->getUrl());
+    }
     if (!openImageViewer(name))
         openFileNameInternal(name, true);
 }
@@ -1224,6 +1234,38 @@ void ListPanelFunc::typeAction(const QString &id, const QStringList &names, cons
             qInfo("ui: type action %s on %d files", qPrintable(id), int(urls.size()));
         if (urls.size() > 1 && !PaneroTools::self()->open(QStringLiteral("pdf"), urls, QStringLiteral("combine"), QString()))
             PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
+        return;
+    }
+    if (id == QLatin1String("send-mail")) {
+        // Send by E-mail… (FM-10): any local files, from the type's section or Quick View
+        QStringList paths;
+        for (const QString &name : names) {
+            const QUrl url = files()->getUrl(name);
+            if (url.isLocalFile())
+                paths << url.toLocalFile();
+        }
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(paths.size()));
+        if (!paths.isEmpty())
+            PaneroSendMail::send(krMainWindow, paths);
+        return;
+    }
+    if (id == QLatin1String("extract-here") || id == QLatin1String("extract-to")) {
+        // the Archive row (FM-1): Krusader's unpack, here or to a folder that is asked for
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        if (id == QLatin1String("extract-here"))
+            unpackHere(names);
+        else
+            unpackTo(names);
+        return;
+    }
+    if (id == QLatin1String("extract-pdf")) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        // Extract Pages… (FM-1): the PDF in Pages, where the pages are chosen
+        if (names.size() == 1)
+            openPdf(names.first(), QStringLiteral("pages"));
         return;
     }
     if (id == QLatin1String("open-pdf") || id == QLatin1String("print-pdf")) {
@@ -1430,7 +1472,11 @@ void ListPanelFunc::testArchive()
 
 void ListPanelFunc::unpack()
 {
-    const QStringList fileNames = panel->getSelectedNames();
+    unpackTo(panel->getSelectedNames());
+}
+
+void ListPanelFunc::unpackTo(const QStringList &fileNames)
+{
     if (fileNames.isEmpty())
         return ;  // safety
 
@@ -1465,7 +1511,11 @@ void ListPanelFunc::unpack()
 
 void ListPanelFunc::unpackHere()
 {
-    const QStringList fileNames = panel->getSelectedNames();
+    unpackHere(panel->getSelectedNames());
+}
+
+void ListPanelFunc::unpackHere(const QStringList &fileNames)
+{
     if (fileNames.isEmpty())
         return;
     const QUrl dest = panel->virtualPath();

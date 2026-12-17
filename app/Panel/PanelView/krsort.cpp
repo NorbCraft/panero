@@ -23,7 +23,7 @@ void SortProps::init(FileItem *fileitem, int col, const KrViewProperties * props
     _ascending = asc;
     _fileItem = fileitem;
     _index = origNdx;
-    _name = fileitem->getName();
+    _name = KrView::shownName(fileitem); // Panero (FM-2): a search result by its name, not its path
     _customData = std::move(customData);
 
     if(_prop->sortOptions & KrViewProperties::IgnoreCase)
@@ -53,6 +53,9 @@ void SortProps::init(FileItem *fileitem, int col, const KrViewProperties * props
     }
     case KrViewProperties::Type:
         _data = isDummy ? "" : KrView::mimeTypeText(fileitem);
+        break;
+    case KrViewProperties::Folder:
+        _data = isDummy ? "" : KrView::placeText(fileitem).toLower();
         break;
     case KrViewProperties::Permissions:
         _data = isDummy ? "" : KrView::permissionsText(properties(), fileitem);
@@ -211,11 +214,18 @@ bool compareTexts(QString aS1, QString aS2, const KrViewProperties * _viewProper
     }
 }
 
+/// Panero (FM-5): Dimensions … Camera
+static bool isMetadataColumn(int column)
+{
+    return column >= KrViewProperties::Dimensions && column <= KrViewProperties::Camera;
+}
+
 bool itemLessThan(SortProps *sp, SortProps *sp2)
 {
     FileItem * file1 = sp->fileitem();
     FileItem * file2 = sp2->fileitem();
-    if ((sp->column() == KrViewProperties::DateTaken || sp->column() == KrViewProperties::Rating) && file1 == file2)
+    if ((sp->column() == KrViewProperties::DateTaken || sp->column() == KrViewProperties::Rating || isMetadataColumn(sp->column()))
+        && file1 == file2)
         return false;
     bool isdir1 = file1->isDir();
     bool isdir2 = file2->isDir();
@@ -287,7 +297,36 @@ bool itemLessThan(SortProps *sp, SortProps *sp2)
         const auto *later = sp->isAscending() ? sp2 : sp;
         return compareTexts(earlier->name(), later->name(), sp->properties(), true, true);
     }
+    case KrViewProperties::Dimensions:
+    case KrViewProperties::Duration:
+    case KrViewProperties::Pages:
+    case KrViewProperties::Artist:
+    case KrViewProperties::Album:
+    case KrViewProperties::Camera: {
+        // Panero (FM-5): items without the value follow, then the name A to Z in both
+        // directions (as Date Taken)
+        const QVariant first = sp->customData();
+        const QVariant second = sp2->customData();
+        if (first.isValid() != second.isValid())
+            return first.isValid() == sp->isAscending();
+        if (first.isValid()) {
+            int order = 0;
+            if (first.type() == QVariant::String) {
+                order = QString::localeAwareCompare(first.toString(), second.toString());
+            } else {
+                const double a = first.toDouble();
+                const double b = second.toDouble();
+                order = a < b ? -1 : (b < a ? 1 : 0);
+            }
+            if (order != 0)
+                return order < 0;
+        }
+        const auto *earlier = sp->isAscending() ? sp : sp2;
+        const auto *later = sp->isAscending() ? sp2 : sp;
+        return compareTexts(earlier->name(), later->name(), sp->properties(), true, true);
+    }
     case KrViewProperties::Type:
+    case KrViewProperties::Folder:
     case KrViewProperties::Permissions:
     case KrViewProperties::KrPermissions:
     case KrViewProperties::Owner:
@@ -307,7 +346,7 @@ bool compareTime(time_t time1, time_t time2, SortProps *sp, SortProps *sp2)
 
 bool itemGreaterThan(SortProps *sp, SortProps *sp2)
 {
-    if (sp->column() == KrViewProperties::DateTaken || sp->column() == KrViewProperties::Rating)
+    if (sp->column() == KrViewProperties::DateTaken || sp->column() == KrViewProperties::Rating || isMetadataColumn(sp->column()))
         return itemLessThan(sp2, sp);
     return !itemLessThan(sp, sp2) && itemLessThan(sp2, sp);
 }

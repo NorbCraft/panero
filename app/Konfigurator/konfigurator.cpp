@@ -136,7 +136,7 @@ void Konfigurator::createLayout(const QString &startPage)
             Icon("view-choose"), QStringLiteral("panels"));
     newPage(new KgPaneroMouse(firstTime, this), i18n("Mouse & Keys"), i18n("How the mouse selects files, keyboard shortcuts"),
             Icon("input-mouse"), QStringLiteral("mouse"));
-    newPage(new KgPaneroDrives(firstTime, this), i18n("Drives & Cloud"), i18n("Drive buttons and the Cloud section"),
+    newPage(new KgPaneroDrives(firstTime, this), i18n("Drives & Sidebar"), i18n("Drive buttons and the sidebar's sections"),
             Icon("drive-harddisk"), QStringLiteral("drives"));
 #ifdef Q_OS_WIN
     newPage(new KgPaneroWindows(firstTime, this), i18n("Windows Integration"), i18n("Right-click menu and Windows programs"),

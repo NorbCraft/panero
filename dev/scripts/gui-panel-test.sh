@@ -366,7 +366,7 @@ XDG_CURRENT_DESKTOP=GNOME dbus-run-session -- "$STAGE/usr/bin/panero" --left="$D
 sleep 6; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.5
 # D-045: the welcome page; the first card (two panels) has the focus, Space chooses it
 shot "light-11-first-start-panels"
-k space; k Return; sleep 5   # Start Panero with two panels
+k space; for _ in 1 2 3 4 5; do k Return; done; k Return; sleep 5   # Next through the steps, Start Panero with two panels
 check "first start: the Two panels card gives two panels" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=1'"
 stop
 

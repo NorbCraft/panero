@@ -60,7 +60,17 @@ development build) is in `dev/archive/PLAN-history.md`.
   (PH-2 Import, PH-3 Convert & Resize, PH-4, PH-6, PH-7, PH-9; the owner
   checks Import with a phone); Phase 29's PH-8 (Similar photos) and PH-5
   (Markup) are built ahead on the same branch, and on 2026-12-16 PDF
-  Fill & Sign and notes (DOC-5/6/7).
+  Fill & Sign and notes (DOC-5/6/7). Trim (MED-3) is done on
+  `feature/p29-trim` (from `feature/p27-player`). Phase 30 is in
+  progress on `feature/p30-files` (from `feature/p28-photos`): FM-10,
+  FM-1's rows, FM-9, FM-4, FM-3, FM-5, FM-6, FM-2, the first-start
+  assistant (§7) and FM-8 done: Phase 30 is built in advance. On
+  2026-12-17 the owner pages of the advance phases were made
+  (`p26-advance` to `p30-advance`, specs in `dev/pages/`, the table in
+  `dev/ADVANCE-WORK.md`); a crash with turned videos drawn in memory,
+  found while making them, is fixed on `feature/p27-player` and
+  `feature/p29-trim`. Nothing more is planned in advance: next the
+  owner's dev.3 test, then phase by phase.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -717,21 +727,75 @@ Test build `0.10.0~dev.N`.
 
 ### Phase 30 — File manager (§5, §7)
 
-- [ ] FM-1 complete for every type.
-- [ ] The search bar (FM-2), grown from `KrSearchBar`:
-  - the scope, the chips and the results panel;
-  - "Inside documents" (S1): LocalSearch/Tracker over D-Bus, otherwise
-    the direct search; Baloo only after asking.
-- [ ] Duplicates (FM-3).
-- [ ] Recent and the pinned defaults (FM-4), which can be hidden.
-- [ ] Metadata columns with KFileMetaData (FM-5), hidden by default.
-- [ ] What takes space (FM-6).
-- [ ] Copy Share Link (FM-9).
-- [ ] Send by E-mail (FM-10).
-- [ ] The first-start assistant (§7, FS1).
-- [ ] Other programs' dialogs (FM-8), last: `panero-portal` with the
-      fallback, as an opt-in switch, with fault tests (backend killed,
-      timeouts) before the switch is offered.
+Built in advance on `feature/p30-files` (from `feature/p28-photos`, not
+merged; order of the items: the type's actions first, then FM-4, FM-3,
+FM-5, FM-6, FM-2, the first-start assistant, FM-8 last; agent decision,
+LOG 2026-12-16).
+
+- [x] FM-1 complete for every type (on this branch: Extract Pages…, Send
+      by E-mail…, the Archive row with Extract To…; Video's Trim… and
+      Save Frame… come with the Player branches). Owner checks: the
+      menus and Quick View's footers.
+- [x] The search bar (FM-2), grown from `KrSearchBar`: Find (Ctrl+F, the
+      toolbar's Search) on top of the panel, Subfolders and Inside
+      Documents, the Type, Date and Size chips; the results are the
+      panel's own virtual folder with a Folder column; Esc returns;
+      LocalSearch/Tracker over D-Bus for the folders it indexes, the
+      direct search elsewhere; Baloo not asked. Krusader's window is
+      Tools › Advanced Search… (Ctrl+S). Owner checks: the owner's own
+      Documents with "Inside Documents" (the index's speed and answers),
+      the Home folder by name (time), the layout in a narrow panel (the
+      Folder column's width), the "virt:" path bar, whether Undo after a
+      Trash in the results should bring the row back (it brings the file
+      back; the row comes back with the next search). Not built: the
+      30-second estimate before a long scan (the status counts and Stop
+      instead).
+- [x] Duplicates (FM-3), over the other panel as Quick View. Owner
+      checks: a real folder of photos with copies (the time a large
+      folder takes, the keep rules, Undo); whether Esc should close the
+      list (it does, as the search results will) or only go back to the
+      files as in Quick View.
+- [x] Recent and the pinned defaults (FM-4), which can be hidden. Owner
+      checks: Recent with the owner's own recent files (GNOME's list),
+      whether a click on a recent file should open it instead of showing
+      it in its folder (it shows it: the sidebar navigates).
+- [x] Metadata columns with KFileMetaData (FM-5), hidden by default.
+      Owner checks: the owner's own music, videos and photos (values,
+      the speed of a large folder); which columns fit a panel.
+- [x] What takes space (FM-6), over the other panel as Duplicates, the
+      radial map as the second view; Tools' Disk Usage opens it (no
+      window). Owner checks: the owner's Home and `/` (how long it takes,
+      the folders not counted), the map, Move to Trash and Undo.
+- [x] Copy Share Link (FM-9). Owner checks: a real OneDrive, Google
+      Drive and Dropbox link (a file in `test-panero`), the expiry popup.
+- [x] Send by E-mail (FM-10). Owner checks: Thunderbird or Evolution
+      with real attachments; a web mail (the "Show the Files" way).
+- [x] The first-start assistant (§7, FS1): six steps (way of working,
+      look, your folders, cloud drives, open with Panero, ready), each
+      with Skip; Set Up Later starts at once with the defaults of the
+      steps not done; Help › Welcome Assistant… shows it again (Cancel
+      and Apply there). Cloud drives and Open with Panero are Linux
+      only. Owner checks: the texts; whether Set Up Later on the first
+      step should give the commander marking (it does: Krusader's
+      default mouse selection, as before the assistant); Connect a cloud
+      drive (Add Cloud opens after the window); the text size as "List
+      rows" (Compact, Comfortable, Spacious).
+- [x] Other programs' dialogs (FM-8), last: `panero-portal` (the desktop
+      portal's FileChooser backend) starts Panero's chooser in its own
+      window; on any fault (no program, no window within 5 s, a crash)
+      the request goes to the dialog the desktop had, so a program never
+      loses its dialog. The switch (Settings › Desktop Integration, off)
+      writes the user's portals.conf and gives it back. Fault tests:
+      `gui-portal-test.sh` 47. The minimum part was already true (Print's
+      Open opens the PDF itself; every "Show in folder" goes to a panel).
+      Owner checks: Firefox, Chromium and a Flatpak app on the owner's
+      Zorin after the switch and a new sign-in (a real `.deb` is needed:
+      the portal reads backends only from /usr/share); GNOME's dialog
+      when Panero's is turned off again; Wayland (the dialog is not tied
+      to the program's window there); the places (Home, Documents,
+      Downloads, Desktop, Pictures, folders used last, drives — not the
+      sidebar's pins); the extra choices some programs offer (not shown:
+      their first value is answered).
 
 One or two test builds (`0.11.0~dev.N`).
 

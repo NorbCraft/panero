@@ -16,6 +16,8 @@ add_subdirectory(BookMan)
 if(NOT WIN32)
     # cloud drives: rclone mounts (FUSE), Secret Service keyring, rc unix sockets
     add_subdirectory(Cloud)
+    # other programs' Open and Save dialogs through the desktop portal (FM-8)
+    add_subdirectory(Portal)
 endif()
 add_subdirectory(Dialogs)
 add_subdirectory(DiskUsage)
@@ -96,6 +98,11 @@ set(krusader_SRCS
     panerophotorotation.cpp
     panerophotoeditpaste.cpp
     panerophotoconvert.cpp
+    panerosendmail.cpp
+    panerosharelink.cpp
+    panerorecent.cpp
+    paneroduplicatesview.cpp
+    panerospaceview.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp
     panerotoolbar.cpp
@@ -135,6 +142,9 @@ target_link_libraries(panero
                       KViewer
                       MountMan
                       FileSystem
+                      PaneroRecentList
+                      PaneroDuplicates
+                      PaneroSpace
                       Search
                       Splitter
                       Locate
@@ -157,7 +167,7 @@ target_link_libraries(panero
 )
 
 if(NOT WIN32)
-    target_link_libraries(panero Cloud)
+    target_link_libraries(panero Cloud PaneroPortalChooser PaneroPortalCore)
 endif()
 
 if(SYNCHRONIZER_ENABLED)

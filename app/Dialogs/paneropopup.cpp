@@ -273,21 +273,29 @@ QPushButton *PaneroPopup::addButton(const QString &text, const QIcon &icon, int 
     Q_ASSERT(result != 0);
     auto *button = new QPushButton(icon, text, this);
     button->setAutoDefault(false);
-    if (role == Primary) {
+    if (role == Primary)
         button->setObjectName(QStringLiteral("paneroPopupPrimary"));
-        const QString fill = toneColor(m_tone == Danger ? Danger : Question).name();
-        button->setStyleSheet(QStringLiteral("QPushButton#paneroPopupPrimary { background: %1; color: white; border: 1px solid %1;"
-                                             " border-radius: 7px; padding: 6px 14px; }"
-                                             "QPushButton#paneroPopupPrimary:hover { background: %2; }"
-                                             "QPushButton#paneroPopupPrimary:focus { border: 2px solid palette(window-text); }")
-                                  .arg(fill, QColor(fill).lighter(112).name()));
-    } else {
-        button->setStyleSheet(QStringLiteral("QPushButton { border-radius: 7px; padding: 6px 14px; }"));
-    }
+    styleButton(button, role, m_tone);
     m_buttonRow->addWidget(button);
     m_buttons.append({button, result, role});
     connect(button, &QPushButton::clicked, this, [this, result]() { done(result); });
     return button;
+}
+
+void PaneroPopup::styleButton(QPushButton *button, Role role, Tone tone)
+{
+    if (role == Primary) {
+        const QString fill = toneColor(tone == Danger ? Danger : Question).name();
+        // disabled as the tool header's accent button: the mid colour, the window's text
+        button->setStyleSheet(QStringLiteral("QPushButton { background: %1; color: white; border: 1px solid %1;"
+                                             " border-radius: 7px; padding: 6px 14px; }"
+                                             "QPushButton:hover { background: %2; }"
+                                             "QPushButton:focus { border: 2px solid palette(window-text); }"
+                                             "QPushButton:disabled { background: palette(mid); border-color: palette(mid); color: palette(window); }")
+                                  .arg(fill, QColor(fill).lighter(112).name()));
+    } else {
+        button->setStyleSheet(QStringLiteral("QPushButton { border-radius: 7px; padding: 6px 14px; }"));
+    }
 }
 
 void PaneroPopup::setDefaultResult(int result)
@@ -332,10 +340,13 @@ void PaneroPopup::done(int result)
 void PaneroPopup::fitSize()
 {
     // the height the wrapped texts need at the width they get (Qt sizes the window for
-    // the unwrapped heading otherwise, dev.4); never taller than the screen allows
+    // the unwrapped heading otherwise, dev.4); never taller than the screen allows.
+    // Not sizeHint's height: Qt wraps the text narrower there, and the spare height
+    // opened a gap under the heading of a popup with few buttons.
     layout()->activate();
     const int width = qBound(minimumWidth(), sizeHint().width(), maximumWidth());
-    int height = qMax(sizeHint().height(), heightForWidth(width));
+    const int wrapped = heightForWidth(width);
+    int height = wrapped > 0 ? wrapped : sizeHint().height();
     if (const QScreen *screen = (parentWidget() ? parentWidget()->screen() : QGuiApplication::primaryScreen()))
         height = qMin(height, screen->availableGeometry().height() * 85 / 100);
     setFixedSize(width, height);

@@ -32,7 +32,7 @@ public:
     static QAction *actDiskUsage, *actSavePosition, *actImportKrusader, *actViewColors, *actOpenTrash;
     static QAction *actHomeTerminal, *actProfiles;
     static QAction *actMountMan, *actNewTool, *actSwapPanels, *actSwapSides;
-    static QAction *actKonfigurator, *actToolsSetup, *actFind;
+    static QAction *actKonfigurator, *actToolsSetup, *actFind, *actAdvancedSearch;
     static QAction *actRemoteEncoding;
     static RecentlyClosedTabsMenu *actClosedTabsMenu;
     static QAction *actSelectColorMask, *actMultiRename, *actOpenLeftBm, *actOpenRightBm, *actAddBookmark;

@@ -26,12 +26,14 @@ class PaneroPdfTool : public QObject, public PaneroToolPlugin
     Q_INTERFACES(PaneroToolPlugin)
 public:
     /// One window per file; a file already open is brought forward at @p position:
-    /// a page (from 1), or "print" for Print mode (the file manager's Print…).
+    /// a page (from 1), "print" for Print mode (the file manager's Print…) or
+    /// "pages" for the Pages mode (its Extract Pages…).
     bool open(const QStringList &paths, const QString &position) override
     {
         bool ok = false;
         const int page = position.toInt(&ok) - 1;
         const bool print = position == QLatin1String("print");
+        const bool pages = position == QLatin1String("pages");
         if (position == QLatin1String("combine")) {
             // Combine into One PDF… (FM-1): no window of its own; the Save popup in Panero's
             QStringList files;
@@ -59,10 +61,15 @@ public:
                 window->activateWindow();
                 if (print)
                     window->beginPrint();
+                if (pages)
+                    window->beginPages();
                 continue;
             }
             window = new PaneroPdfWindow;
-            window->openFile(absolute, ok ? page : -1, print);
+            if (pages)
+                window->openInPages(absolute);
+            else
+                window->openFile(absolute, ok ? page : -1, print);
             show(window);
         }
         return true;

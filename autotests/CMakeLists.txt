@@ -27,6 +27,31 @@ ecm_add_test(panerothemetest.cpp ../app/Panel/panerotheme.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Widgets KF5::ConfigCore)
 target_include_directories(panerothemetest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel ${CMAKE_SOURCE_DIR}/app)
 
+ecm_add_test(paneroduplicatestest.cpp
+    TEST_NAME paneroduplicatestest
+    LINK_LIBRARIES Qt5::Test Qt5::Core PaneroDuplicates)
+target_include_directories(paneroduplicatestest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
+
+ecm_add_test(panerospacetest.cpp
+    TEST_NAME panerospacetest
+    LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSpace)
+target_include_directories(panerospacetest PRIVATE ${CMAKE_SOURCE_DIR}/app/DiskUsage)
+
+ecm_add_test(panerosearchtest.cpp
+    TEST_NAME panerosearchtest
+    LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSearch PaneroDesktopIndex)
+target_include_directories(panerosearchtest PRIVATE ${CMAKE_SOURCE_DIR}/app/Search)
+
+ecm_add_test(panerofilefactstest.cpp
+    TEST_NAME panerofilefactstest
+    LINK_LIBRARIES Qt5::Test Qt5::Gui PaneroFileFacts)
+target_include_directories(panerofilefactstest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
+
+ecm_add_test(panerorecentlisttest.cpp
+    TEST_NAME panerorecentlisttest
+    LINK_LIBRARIES Qt5::Test Qt5::Core PaneroRecentList)
+target_include_directories(panerorecentlisttest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
+
 ecm_add_test(paneropathstest.cpp ../app/Panel/paneropaths.cpp
     TEST_NAME paneropathstest
     LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSlowPaths)
@@ -170,3 +195,11 @@ target_include_directories(panerotoolstest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 target_compile_definitions(panerotoolstest PRIVATE PANERO_TEST_TOOL_DIR="${CMAKE_BINARY_DIR}/bin")
 add_dependencies(panerotoolstest panero_test)
 set_tests_properties(panerotoolstest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+if(NOT WIN32)
+# Other programs' Open and Save dialogs (FM-8): the portal's requests and answers, and
+# portals.conf (temporary XDG folders only)
+ecm_add_test(paneroportaldialogtest.cpp
+    TEST_NAME paneroportaldialogtest
+    LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus PaneroPortalCore)
+endif()

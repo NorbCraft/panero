@@ -32,3 +32,8 @@ target_link_libraries(Konfigurator
     KF5::XmlGui
     Qt5::Xml
 )
+
+if(NOT WIN32)
+    # Settings › Desktop Integration: Panero's Open and Save dialog for other programs (FM-8)
+    target_link_libraries(Konfigurator PaneroPortalCore)
+endif()

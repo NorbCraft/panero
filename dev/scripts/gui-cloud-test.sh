@@ -54,8 +54,17 @@ sleep 8
 eval $("$ROOT/dev/scripts/xwin.sh")
 shot 01-start
 
+drive_xy() { # the first cloud drive's row in the sidebar (traced), as x,y
+  local xy=
+  for _ in $(seq 1 40); do
+    xy=$(grep 'ui: cloud rows' "$1" 2>/dev/null | tail -1 | grep -o 'rclone:TestDrive=[0-9]*,[0-9]*' | cut -d= -f2)
+    [ -n "$xy" ] && break; sleep 0.25
+  done
+  echo "${xy:-0,0}"
+}
 # open the drive: the first entry of the sidebar's Cloud section
-xdotool mousemove $((X+66)) $((Y+249)) click 1
+DRIVE=$(drive_xy "$DEVHOME/cloud-run.log")
+xdotool mousemove "${DRIVE%,*}" "${DRIVE#*,}" click 1
 for i in $(seq 1 40); do mountpoint -q "$MNT" && break; sleep 0.5; done
 sleep 3
 shot 02-opened
@@ -126,8 +135,9 @@ xdotool key BackSpace; sleep 1.5; xdotool key BackSpace; sleep 1.5; xdotool key 
 shot 05-up-three-times
 
 # Rename: right-click the sidebar entry, "Rename...", type a new name
-xdotool mousemove $((X+66)) $((Y+249)) click 3; sleep 1; shot 06-menu
-xdotool mousemove $((X+126)) $((Y+339)) click 1; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh" "Rename"; sleep 0.5
+DRIVE=$(drive_xy "$DEVHOME/cloud-run.log")
+xdotool mousemove "${DRIVE%,*}" "${DRIVE#*,}" click 3; sleep 1; shot 06-menu
+xdotool mousemove $((${DRIVE%,*}+60)) $((${DRIVE#*,}+90)) click 1; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh" "Rename"; sleep 0.5
 xdotool key ctrl+a; xdotool type --delay 30 "Work Drive"; xdotool key Return; sleep 2
 "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.5
 shot 07-renamed

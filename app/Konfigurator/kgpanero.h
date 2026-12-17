@@ -140,6 +140,7 @@ private:
     QComboBox *m_driveIconSize;
     QComboBox *m_driveText;
     QCheckBox *m_showCloud;
+    QCheckBox *m_showRecent;
 };
 
 #ifndef Q_OS_WIN
@@ -159,6 +160,8 @@ private:
     QCheckBox *m_defaultFileManager;
     /// F2: one switch per tool ("Open PDFs with Panero PDF"), by the tool's id
     QMap<QString, QCheckBox *> m_defaultPrograms;
+    /// FM-8: Panero's Open and Save dialog for other applications (the desktop portal)
+    QCheckBox *m_portalDialogs;
 };
 #endif
 

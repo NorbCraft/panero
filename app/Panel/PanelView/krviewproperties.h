@@ -53,7 +53,16 @@ public:
         Accessed = 0xa,
         DateTaken = 0xb,
         Rating = 0xc, ///< Panero: stars 0–5 (PH-7)
-        MAX_COLUMNS = 0x0d
+        // Panero (FM-5): the metadata columns, read with KFileMetaData for the rows on screen
+        Dimensions = 0xd,
+        Duration = 0xe,
+        Pages = 0xf,
+        Artist = 0x10,
+        Album = 0x11,
+        Camera = 0x12,
+        // Panero (FM-2): where a search result is; shown only in search results
+        Folder = 0x13,
+        MAX_COLUMNS = 0x14
     };
     enum SortOptions {
         Descending = 0x200,

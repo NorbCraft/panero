@@ -424,6 +424,18 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     searchBar->hide();
     bool top = group.readEntry("Quicksearch Position", "bottom") == "top";
     clientLayout->insertWidget(top ? 0 : -1, searchBar);
+    // Panero (FM-2): Find sits on top of the list (the quick search where it was); its results
+    // are a virtual folder the panel opens and reads again as hits arrive
+    connect(searchBar, &KrSearchBar::findStateChanged, this, [this, clientLayout, top](bool find) {
+        clientLayout->removeWidget(searchBar);
+        clientLayout->insertWidget(find || top ? 0 : -1, searchBar);
+    });
+    connect(searchBar, &KrSearchBar::openRequested, this, [this](const QUrl &url) { func->openUrl(url); });
+    connect(searchBar, &KrSearchBar::refreshRequested, this, [this](const QUrl &url) {
+        const QUrl shown = virtualPath();
+        if (shown.scheme() == url.scheme() && shown.path().remove('/') == url.path().remove('/'))
+            func->refresh();
+    });
 
     // Panero: Import from a phone, a camera or a card (PH-2): the notice on top, the view in place of the panel's
     auto *photoImport = new PaneroImportPanel(clientArea, clientLayout, sidebarSplitter);
@@ -961,7 +973,7 @@ void ListPanel::slotStartUpdate(bool directoryChange)
 
         krApp->popularUrls()->addUrl(currentUrl);
 
-        searchBar->hideBar();
+        searchBar->folderChanged(currentUrl); // hides the bar unless it shows its search's results
     }
 
     if (compareMode)
@@ -1403,7 +1415,8 @@ void ListPanel::editLocation()
 
 void ListPanel::showSearchBar()
 {
-    searchBar->showBar(KrSearchBar::MODE_SEARCH);
+    // Panero (FM-2): Find in this folder and its subfolders
+    searchBar->showFind();
 }
 
 void ListPanel::showSearchBarSelection()
