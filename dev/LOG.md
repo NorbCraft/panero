@@ -2874,3 +2874,43 @@ was found: `dev/ADVANCE-WORK.md`, "Owner pages for the advance phases".
   `gui-settings-test.sh` 29 (the button change touches every pop-up);
   the five pages 15/15 each in `owner-page-test.py`. The Player
   branches' numbers are in their own log and `dev/ADVANCE-WORK.md`.
+
+## 2026-12-17 — In advance: the integration rehearsed, Panero Text's options, upstream re-checked
+
+The owner asked which other steps could be done in advance (Qt 6 named
+as an example), then: "Do all the 3 steps that you mentioned". Qt 6 is
+not started: D-056's trigger has not come (no Zorin OS 19 beta or date;
+Zorin OS 18.1 has Qt 6.4 and no KF6). The details of all three are in
+`dev/ADVANCE-WORK.md`, "Done in advance after the owner pages".
+
+- **Integration rehearsal** (agent decision: a scratch branch, so no
+  advance branch is merged): `rehearsal/integration` from
+  `feature/p25b-toolkit` with every advance branch merged in the
+  planned order, `git rerere` on so the resolutions replay at the real
+  integration. Code conflicts only at 28 after 27 (the image viewer:
+  slideshow and video together), Trim after 28 (a test) and 30 after
+  Trim (CMake checks, the file menu's Video and Archive rows); one
+  integration fix (`6880a4a45`, the type-actions test's rows).
+- **Found by it:** Phase 30's new rows moved two places that window
+  tests clicked at fixed positions (the dialogs switch in Settings,
+  pushed down by the Player's switch; the sidebar's folder tree,
+  pushed down by Recent, already failing on `feature/p30-files`).
+  Fixed on `feature/p30-files` (`0bbc6bf7a`): with `PANERO_UI_TRACE`
+  Settings and the sidebar say where they are, the tests read it.
+- **Found, not a product problem:** window tests in a deep worktree
+  fail because KIO's worker socket path passes 108 characters; run them
+  from a short path (the cloud tests from the main checkout with
+  `PANERO_TEST_STAGE`).
+- **Panero Text (Phase 31):** the proposal `dev/TOOLS-SPEC.md` 8.1,
+  the page `p31-text-options` (3 pictures to accept, X1–X7), pictures
+  from a mockup on `mockup/txt` (Kate's real editor component in the
+  kit's window; agent decision: a mockup branch, never merged, so the
+  phase's own code starts from the answers). The build needs
+  `libkf5texteditor-dev` later.
+- **Upstream re-check:** `dev/BACKPORTS.md` on `feature/p25a-base`
+  (list only).
+- **Tests:** the rehearsal build: `ctest` 47/47 and every window suite
+  passing (the list in `dev/ADVANCE-WORK.md`); here after the fix
+  `gui-portal-test.sh` 48, `gui-cloud-restart-test.sh` 8,
+  `gui-cloud-test.sh` 12, `gui-recent-test.sh` 15,
+  `gui-settings-test.sh` 29; the page 16/16 in `owner-page-test.py`.

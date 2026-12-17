@@ -63,8 +63,15 @@ development build) is in `dev/archive/PLAN-history.md`.
   (`p26-advance` to `p30-advance`, specs in `dev/pages/`, the table in
   `dev/ADVANCE-WORK.md`); a crash with turned videos drawn in memory,
   found while making them, is fixed on `feature/p27-player` and
-  `feature/p29-trim`. Nothing more is planned in advance: next the
-  owner's dev.3 test, then phase by phase.
+  `feature/p29-trim`. Then, the same day at the owner's request: the
+  integration rehearsed on the scratch branch `rehearsal/integration`
+  (every branch merged, the resolutions recorded with `git rerere`, all
+  tests passing; one test fix on `feature/p30-files`), Panero Text's
+  options page `p31-text-options` (Phase 31 below) and an upstream
+  re-check (`dev/BACKPORTS.md` on `feature/p25a-base`); details in
+  `dev/ADVANCE-WORK.md`. Qt 6 waits for its trigger (D-056). Nothing
+  more is planned in advance: next the owner's dev.3 test, then phase
+  by phase.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -755,8 +762,14 @@ One or two test builds (`0.11.0~dev.N`).
 
 ### Phase 31 — Panero Text (§8)
 
-- [ ] The specification is written at the start of the phase (TXT
-      options) and goes to the owner on a page.
+- [~] The specification is written at the start of the phase (TXT
+      options) and goes to the owner on a page. Written in advance on
+      2026-12-17: `dev/TOOLS-SPEC.md` section 8.1 (the recommended
+      answers), the page `p31-text-options` (X1–X7, pictures from a
+      mockup: Kate's real editor component in the kit's window, branch
+      `mockup/txt`, never merged; `dev/mockups/text/shoot.sh` there
+      retakes them). Waiting for the owner's answers. Before building:
+      `sudo apt install libkf5texteditor-dev`.
 - [ ] Then the tool, based on KTextEditor.
 
 ### Qt 6 phase (when triggered, D-056)
