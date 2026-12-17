@@ -231,11 +231,7 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     cloudAdd->setToolTip(i18n("Add a cloud drive or a server"));
     cloudAdd->setAccessibleName(i18n("Add cloud or server"));
     auto *cloudMenu = new QMenu(cloudAdd);
-    cloudMenu->addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud…"), this, [this]() {
-        PaneroAddCloudDialog dialog(this);
-        if (dialog.exec() == QDialog::Accepted)
-            openCloudEntry(dialog.createdEntry());
-    });
+    cloudMenu->addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud…"), this, &PaneroNavigationDock::addCloud);
     cloudMenu->addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server…"), this, [this]() {
         PaneroConnectServerDialog dialog(this);
         if (dialog.exec() == QDialog::Accepted)
@@ -682,6 +678,13 @@ void PaneroNavigationDock::loadCloud()
     }
 }
 
+void PaneroNavigationDock::addCloud()
+{
+    PaneroAddCloudDialog dialog(this);
+    if (dialog.exec() == QDialog::Accepted)
+        openCloudEntry(dialog.createdEntry());
+}
+
 void PaneroNavigationDock::openCloudEntry(const PaneroCloud::Entry &entry)
 {
     auto *cloud = PaneroCloud::instance();
@@ -791,9 +794,7 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
     } else if (chosen == remove) {
         cloud->confirmAndRemove(this, entry);
     } else if (chosen == addCloud) {
-        PaneroAddCloudDialog dialog(this);
-        if (dialog.exec() == QDialog::Accepted)
-            openCloudEntry(dialog.createdEntry());
+        PaneroNavigationDock::addCloud();
     } else if (chosen == addServer) {
         PaneroConnectServerDialog dialog(this);
         if (dialog.exec() == QDialog::Accepted)
@@ -1233,54 +1234,57 @@ void PaneroNavigationDock::savePins() const
     const_cast<PaneroNavigationDock *>(this)->updateRecentExcluded();
 }
 
+QList<QPair<QUrl, QString>> PaneroNavigationDock::defaultPins()
+{
+    QList<QPair<QUrl, QString>> pins;
+    pins << qMakePair(QUrl::fromLocalFile(QDir::homePath()), i18n("Home"));
+#ifdef Q_OS_WIN
+    // Windows: what Explorer's Quick access and "This PC" offer first
+    const QList<QPair<QStandardPaths::StandardLocation, QString>> places = {
+        {QStandardPaths::DesktopLocation, i18n("Desktop")},
+        {QStandardPaths::DocumentsLocation, i18n("Documents")},
+        {QStandardPaths::DownloadLocation, i18n("Downloads")}};
+    for (const auto &place : places) {
+        const QString path = QStandardPaths::writableLocation(place.first);
+        if (path.isEmpty() || !QFileInfo::exists(path))
+            continue;
+        pins << qMakePair(QUrl::fromLocalFile(path), place.second);
+    }
+    for (const PaneroWinShell::Drive &drive : PaneroWinShell::drives()) {
+        if (!QStorageInfo(drive.rootPath).isReady())
+            continue; // empty card reader or DVD drive
+        pins << qMakePair(QUrl::fromLocalFile(drive.rootPath), drive.name);
+    }
+#else
+    // Linux (D-045 B10, FM-4): the desktop's own Desktop, Documents, Downloads, Pictures,
+    // Music and Videos folders (their names come from user-dirs.dirs, so they are in
+    // the user's language); missing ones are left out
+    for (const auto place : {QStandardPaths::DesktopLocation, QStandardPaths::DocumentsLocation, QStandardPaths::DownloadLocation,
+                             QStandardPaths::PicturesLocation, QStandardPaths::MusicLocation, QStandardPaths::MoviesLocation}) {
+        const QString path = QStandardPaths::writableLocation(place);
+        if (path.isEmpty() || QDir(path) == QDir::home() || !QFileInfo(path).isDir())
+            continue;
+        pins << qMakePair(QUrl::fromLocalFile(path), QFileInfo(path).fileName());
+    }
+#endif
+    return pins;
+}
+
 void PaneroNavigationDock::loadPins()
 {
     m_pins->clear();
     const KConfigGroup g(krConfig, PIN_GROUP);
     if (!g.hasKey("Urls")) {
-        // first start: a sensible default
-        Pin home;
-        home.url = QUrl::fromLocalFile(QDir::homePath());
-        home.label = i18n("Home");
-        addPin(home);
-#ifdef Q_OS_WIN
-        // Windows: what Explorer's Quick access and "This PC" offer first
-        const QList<QPair<QStandardPaths::StandardLocation, QString>> places = {
-            {QStandardPaths::DesktopLocation, i18n("Desktop")},
-            {QStandardPaths::DocumentsLocation, i18n("Documents")},
-            {QStandardPaths::DownloadLocation, i18n("Downloads")}};
-        for (const auto &place : places) {
-            const QString path = QStandardPaths::writableLocation(place.first);
-            if (path.isEmpty() || !QFileInfo::exists(path))
+        // first start: a sensible default; the first-start assistant may have left some out
+        const QStringList leftOut = g.readEntry("Left Out Defaults", QStringList());
+        for (const auto &place : defaultPins()) {
+            if (leftOut.contains(place.first.toString()))
                 continue;
             Pin pin;
-            pin.url = QUrl::fromLocalFile(path);
+            pin.url = place.first;
             pin.label = place.second;
             addPin(pin);
         }
-        for (const PaneroWinShell::Drive &drive : PaneroWinShell::drives()) {
-            if (!QStorageInfo(drive.rootPath).isReady())
-                continue; // empty card reader or DVD drive
-            Pin pin;
-            pin.url = QUrl::fromLocalFile(drive.rootPath);
-            pin.label = drive.name;
-            addPin(pin);
-        }
-#else
-        // Linux (D-045 B10, FM-4): the desktop's own Desktop, Documents, Downloads, Pictures,
-        // Music and Videos folders (their names come from user-dirs.dirs, so they are in
-        // the user's language); missing ones are left out
-        for (const auto place : {QStandardPaths::DesktopLocation, QStandardPaths::DocumentsLocation, QStandardPaths::DownloadLocation,
-                                 QStandardPaths::PicturesLocation, QStandardPaths::MusicLocation, QStandardPaths::MoviesLocation}) {
-            const QString path = QStandardPaths::writableLocation(place);
-            if (path.isEmpty() || QDir(path) == QDir::home() || !QFileInfo(path).isDir())
-                continue;
-            Pin pin;
-            pin.url = QUrl::fromLocalFile(path);
-            pin.label = QFileInfo(path).fileName();
-            addPin(pin);
-        }
-#endif
         importBookmarksOnce();
         updateRecentExcluded();
         tracePins();

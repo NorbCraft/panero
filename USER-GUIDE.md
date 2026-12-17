@@ -664,8 +664,14 @@ hidden files, drive buttons and the Cloud section. A change of look shows
   Panero Photos and Panero PDF as the default programs (below).
 - **Advanced**: Krusader's original pages.
 
-**Restore Defaults** resets the page shown. **Help › Welcome Page** shows the
-first-start choices again.
+**Restore Defaults** resets the page shown. **Help › Welcome Assistant**
+shows the first-start steps again.
+
+The **first start** is a short assistant: the way of working, the look,
+the pinned folders (Recent, hidden files), cloud drives, what opens with
+Panero (folders and the tools' files, each off until turned on), and three
+keys to start with. Each step has **Skip** (keep its defaults); **Set Up
+Later** starts Panero at once with the defaults for the steps not done.
 
 ## Panero as the default file manager
 

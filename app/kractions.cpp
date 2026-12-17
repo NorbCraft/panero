@@ -323,8 +323,8 @@ void KrActions::setupActions(Krusader *krusaderApp)
                 settingsKeys << key;
         krusaderApp->actionCollection()->setDefaultShortcuts(actKonfigurator, settingsKeys);
     }
-    auto *firstStart = new QAction(Icon("tools-wizard"), i18n("&Welcome Page…"), krusaderApp);
-    firstStart->setToolTip(i18n("Choose the way of working and the appearance again"));
+    auto *firstStart = new QAction(Icon("tools-wizard"), i18n("&Welcome Assistant…"), krusaderApp);
+    firstStart->setToolTip(i18n("Choose the way of working, the look, the folders and what opens with Panero again"));
     krusaderApp->actionCollection()->addAction("panero first start", firstStart);
     QObject::connect(firstStart, &QAction::triggered, krusaderApp, [krusaderApp]() {
         PaneroFirstStart::showFromHelp(krusaderApp);

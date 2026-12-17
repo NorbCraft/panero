@@ -59,12 +59,13 @@ start --left="$DEVHOME" --right="$DEVHOME"
 waitwin '^Welcome to Panero$' 40
 check "first start (empty profile) opens the first-start assistant" test -n "$(win '^Welcome to Panero$')"
 shot 01-welcome
-# D-045 B08/B09: one page, nothing preselected; Start stays disabled until a card is chosen
+# D-045 B08/B09, D-057 FS1: nothing preselected; Next stays disabled until a card is chosen
 key Return
-check "Start Panero waits for a way of working" test -n "$(win '^Welcome to Panero$')"
+check "Next waits for a way of working" test -n "$(win '^Welcome to Panero$')"
 eval "$(xdotool getwindowgeometry --shell "$(win '^Welcome to Panero$')")"
-xdotool mousemove $((X + 390)) $((Y + 150)) click 1; sleep 0.6   # the middle card: two panels, commander
+xdotool mousemove $((X + 390)) $((Y + 170)) click 1; sleep 0.6   # the middle card: two panels, commander
 shot 02-welcome-commander
+for _ in 1 2 3 4 5; do key Return; sleep 0.4; done   # Next through the assistant's steps
 key Return                                   # Start Panero
 sleep 8; shot 06-first-main-window
 main_ready() { [ -n "$(mainwin)" ] && [ -z "$(win '^Welcome to Panero$')" ]; }

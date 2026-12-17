@@ -2713,3 +2713,45 @@ On `feature/p30-files`, not merged. FM-2 is done; agent decisions marked.
   only listed folders and ran one search over `build/`; nothing was
   changed); the test now stops when a panel leaves its HOME and presses
   Delete only on the results.
+
+## 2026-12-17 — Phase 30 in advance: the first-start assistant (§7, FS1)
+
+On `feature/p30-files`, not merged. The one-page first start became the
+assistant of TOOLS-SPEC §7 (D-057 FS1); agent decisions marked.
+
+- **Steps:** 1 the way of working (the three cards as before, and the
+  Krusader import when a Krusader profile exists; Next waits for a card,
+  Skip does not), 2 the look (System, Light, Dark; Panero look; file
+  icons; list rows Compact, Comfortable, Spacious — agent decision: the
+  "text size" of the spec is the row and icon size Panero already has,
+  not a font size; drive buttons), 3 your folders (the default pins as
+  check boxes for a new user, Recent, hidden files), 4 cloud drives (the
+  sidebar section; "Connect a cloud drive when Panero opens"), 5 open
+  with Panero (the default file manager switch and one switch per tool,
+  each off), 6 ready (three keys that suit the chosen way of working, F1,
+  a link to the user guide). Steps 4 and 5 are Linux only (agent
+  decision: Windows has neither switch yet).
+- **Buttons:** Set Up Later, Back, Skip, Next (Start Panero on the last
+  step). Agent decision: Set Up Later saves the steps confirmed with
+  Next and keeps the defaults of the rest (Skip takes a step back out);
+  on the first step that means Krusader's commander marking, as before
+  (owner check). Help › Welcome Assistant… (renamed from Welcome Page…,
+  same action name) shows the same steps with Cancel and Apply; there
+  "Connect a cloud drive now".
+- **Add Cloud:** agent decision: not inside the assistant (it is its own
+  popup flow); the choice is stored (`[Panero] Connect Cloud After
+  Start`) and `PaneroFirstStart::afterStart` opens the sidebar's Add
+  Cloud 0.6 s after the main window shows, once.
+- **Pins:** `PaneroNavigationDock::defaultPins()` is the one list of
+  default folders (the sidebar's first start and the assistant); the
+  ones a new user unticks are kept in `[Panero Pins] Left Out Defaults`.
+- **Keyboard:** each step starts on its first control; the cards are an
+  exclusive group (arrow keys move between them, Tab leaves the group).
+- **Tests:** `gui-first-start-test.sh` 27 (the steps in order, Next
+  waiting for a card, Skip, the settings the confirmed steps write and
+  nothing from a skipped one, Connect a cloud drive opening Add Cloud
+  once, Help's assistant with the current way of working and Cancel, Set
+  Up Later on the first step: nothing saved, the default pins). `gui-settings-test.sh` and `gui-panel-test.sh`
+  click through the new steps. Regression with Find and the assistant:
+  settings 29, panel 75, archive 17, search 43, Recent 15, cloud 12;
+  ctest 44/44.

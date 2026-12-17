@@ -50,7 +50,13 @@ public:
     /// Opens a cloud drive or server in the active panel, connecting it
     /// first when needed (progress window, offline fallback).
     void openCloudEntry(const PaneroCloud::Entry &entry);
+    /// Add Cloud… (the sidebar's + menu; the first-start assistant after the window opens).
+    void addCloud();
 #endif
+
+    /// The folders a new profile pins (Home and the desktop's own folders), with their
+    /// labels; the first-start assistant offers them ("Panero Pins/Left Out Defaults").
+    static QList<QPair<QUrl, QString>> defaultPins();
 
     /// Pin the active panel's current folder.
     void pinCurrentFolder();

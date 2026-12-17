@@ -6,24 +6,37 @@
 
 #include "panerofirststart.h"
 
+#include "paneromessage.h"
 #include "panerosettings.h"
+#include "../Help/paneroguide.h"
 #include "../Panel/paneroappearance.h"
 #include "../krglobal.h"
 #include "../paneroimport.h"
+#include "../paneronavigation.h"
 #include "../paneroonepanel.h"
+#ifndef Q_OS_WIN
+#include "../panerodefaultfilemanager.h"
+#include "../panerodefaultprograms.h"
+#endif
 
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QFormLayout>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QStackedWidget>
+#include <QTimer>
 #include <QVBoxLayout>
+
+#include <cstdio>
 
 #include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
@@ -192,15 +205,11 @@ void PaneroFirstStart::runOnFirstStart()
     PaneroFirstStart welcome(nullptr, PaneroImport::canOfferOnWelcomePage());
     if (welcome.exec() == QDialog::Accepted) {
         if (welcome.importKrusader()) {
-            // Krusader's settings decide the way of working; the chosen appearance stays
-            const int theme = welcome.m_theme->checkedId();
-            if (PaneroImport::importFromWelcomePage(nullptr)) {
+            // Krusader's settings decide the way of working; the other steps' choices stay
+            if (PaneroImport::importFromWelcomePage(nullptr))
                 krConfig = KSharedConfig::openConfig().data();
-                PaneroSettings::setTheme(theme);
-            }
-        } else {
-            welcome.save();
         }
+        welcome.save();
         krConfig->sync();
         PaneroAppearance::instance()->apply(); // the main window is created with the new look
     }
@@ -208,6 +217,24 @@ void PaneroFirstStart::runOnFirstStart()
     panero.writeEntry("First Start Assistant Shown", true);
     panero.writeEntry("Krusader Import Offered", true);
     krConfig->sync();
+}
+
+void PaneroFirstStart::afterStart(QWidget *window)
+{
+#ifndef Q_OS_WIN
+    KConfigGroup panero(krConfig, "Panero");
+    if (!panero.readEntry("Connect Cloud After Start", false))
+        return;
+    panero.deleteEntry("Connect Cloud After Start");
+    krConfig->sync();
+    // once the window is on screen: Add Cloud… as from the sidebar's + menu
+    QTimer::singleShot(600, window, []() {
+        if (PaneroNavigationDock *sidebar = PaneroNavigationDock::instance())
+            sidebar->addCloud();
+    });
+#else
+    Q_UNUSED(window)
+#endif
 }
 
 void PaneroFirstStart::showFromHelp(QWidget *parent)
@@ -223,10 +250,42 @@ void PaneroFirstStart::showFromHelp(QWidget *parent)
         PaneroSettings::recreatePanels();
     if (PaneroSettings::restartSignature() != restartBefore)
         PaneroSettings::askRestart(parent);
+    afterStart(parent); // Add Cloud… when asked for
 }
+
+namespace
+{
+QLabel *stepHeading(const QString &text, QWidget *parent)
+{
+    auto *heading = new QLabel(text, parent);
+    QFont font = heading->font();
+    font.setBold(true);
+    font.setPointSizeF(font.pointSizeF() * 1.6);
+    heading->setFont(font);
+    return heading;
+}
+
+QLabel *rowLabel(const QString &text, QWidget *parent)
+{
+    auto *label = new QLabel(text, parent);
+    QFont bold = label->font();
+    bold.setBold(true);
+    label->setFont(bold);
+    return label;
+}
+
+QVBoxLayout *stepLayout(QWidget *page)
+{
+    auto *layout = new QVBoxLayout(page);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(12);
+    return layout;
+}
+} // namespace
 
 PaneroFirstStart::PaneroFirstStart(QWidget *parent, bool offerKrusaderImport)
     : QDialog(parent)
+    , m_fromHelp(parent != nullptr)
 {
     setWindowTitle(i18n("Welcome to Panero"));
     setObjectName(QStringLiteral("PaneroFirstStart"));
@@ -234,14 +293,63 @@ PaneroFirstStart::PaneroFirstStart(QWidget *parent, bool offerKrusaderImport)
     layout->setContentsMargins(24, 20, 24, 18);
     layout->setSpacing(12);
 
-    auto *heading = new QLabel(i18n("Welcome to Panero"), this);
-    QFont headingFont = heading->font();
-    headingFont.setBold(true);
-    headingFont.setPointSizeF(headingFont.pointSizeF() * 1.6);
-    heading->setFont(headingFont);
-    layout->addWidget(heading);
-    layout->addWidget(hint(i18n("How do you want to work? You can change this at any time in Quick Settings (the gear button)."),
-                           this));
+    m_stepLabel = hint(QString(), this);
+    layout->addWidget(m_stepLabel);
+    m_pages = new QStackedWidget(this);
+    layout->addWidget(m_pages, 1);
+
+    addStep(WorkingStep, createWorkingStep(offerKrusaderImport));
+    addStep(LookStep, createLookStep());
+    addStep(FoldersStep, createFoldersStep());
+#ifndef Q_OS_WIN
+    addStep(CloudStep, createCloudStep());
+    addStep(OpenWithStep, createOpenWithStep());
+#endif
+    addStep(ReadyStep, createReadyStep());
+
+    auto *buttons = new QHBoxLayout;
+    m_later = new QPushButton(m_fromHelp ? i18n("Cancel") : i18n("Set Up &Later"), this);
+    m_later->setToolTip(m_fromHelp ? QString() : i18n("Start Panero with the default settings for the steps not done yet"));
+    connect(m_later, &QPushButton::clicked, this, [this]() {
+        trace(QStringLiteral("later step=%1").arg(m_pages->currentIndex() + 1));
+        if (m_fromHelp)
+            reject();
+        else
+            accept(); // the steps confirmed so far are saved, the rest keeps the defaults
+    });
+    buttons->addWidget(m_later);
+    buttons->addStretch(1);
+    m_back = new QPushButton(i18n("&Back"), this);
+    connect(m_back, &QPushButton::clicked, this, [this]() { goTo(m_pages->currentIndex() - 1); });
+    buttons->addWidget(m_back);
+    m_skip = new QPushButton(i18n("&Skip"), this);
+    m_skip->setToolTip(i18n("Keep the defaults of this step"));
+    connect(m_skip, &QPushButton::clicked, this, &PaneroFirstStart::skip);
+    buttons->addWidget(m_skip);
+    m_next = new QPushButton(i18n("Next"), this);
+    m_next->setDefault(true);
+    m_next->setAutoDefault(true);
+    connect(m_next, &QPushButton::clicked, this, &PaneroFirstStart::next);
+    buttons->addWidget(m_next);
+    layout->addLayout(buttons);
+
+    connect(m_cards, QOverload<QAbstractButton *>::of(&QButtonGroup::buttonClicked), this, &PaneroFirstStart::updateState);
+    goTo(0);
+    setMinimumWidth(780);
+}
+
+void PaneroFirstStart::addStep(Step step, QWidget *page)
+{
+    m_steps << step;
+    m_pages->addWidget(page);
+}
+
+QWidget *PaneroFirstStart::createWorkingStep(bool offerKrusaderImport)
+{
+    auto *page = new QWidget(this);
+    auto *layout = stepLayout(page);
+    layout->addWidget(stepHeading(i18n("Welcome to Panero"), page));
+    layout->addWidget(hint(i18n("How do you want to work? You can change this at any time in Quick Settings (the gear button)."), page));
 
     // ---- the three ways of working (D-045 B08); nothing preselected for a new user (B09)
     auto *cards = new QHBoxLayout;
@@ -261,12 +369,12 @@ PaneroFirstStart::PaneroFirstStart(QWidget *parent, bool offerKrusaderImport)
          i18n("Like Files or Explorer. Copy, Cut and Paste on the bottom bar.")},
     };
     for (const auto &c : choices) {
-        auto *card = new PaneroChoiceCard(c.kind, c.title, c.text, this);
+        auto *card = new PaneroChoiceCard(c.kind, c.title, c.text, page);
         m_cards->addButton(card, int(c.kind));
         cards->addWidget(card);
     }
     layout->addLayout(cards);
-    if (parent) {
+    if (m_fromHelp) {
         // from Help: show the current way of working
         const bool onePanel = PaneroOnePanel::saved();
         const bool classic = PaneroSettings::mouseSelection() == ClassicMouse;
@@ -278,84 +386,254 @@ PaneroFirstStart::PaneroFirstStart(QWidget *parent, bool offerKrusaderImport)
             b->setChecked(true);
     }
 
-    // ---- appearance
+    // ---- Krusader settings (D-045 B08: a checkbox here instead of a message box before)
+    if (offerKrusaderImport) {
+        m_import = new QCheckBox(i18n("Copy my Krusader settings, bookmarks and user actions "
+                                      "(Krusader's own files are not changed)"),
+                                 page);
+        layout->addWidget(m_import);
+        connect(m_import, &QCheckBox::toggled, this, &PaneroFirstStart::updateState);
+    }
+    layout->addStretch(1);
+    return page;
+}
+
+QWidget *PaneroFirstStart::createLookStep()
+{
+    auto *page = new QWidget(this);
+    auto *layout = stepLayout(page);
+    layout->addWidget(stepHeading(i18n("How Panero looks"), page));
+    layout->addWidget(hint(i18n("Settings › Appearance has more: fonts, colors, folder colors."), page));
+    auto *form = new QFormLayout;
+    form->setHorizontalSpacing(16);
+    form->setVerticalSpacing(10);
+
     auto *themeRow = new QHBoxLayout;
     themeRow->setSpacing(16);
-    auto *themeLabel = new QLabel(i18n("Appearance:"), this);
-    QFont bold = themeLabel->font();
-    bold.setBold(true);
-    themeLabel->setFont(bold);
-    themeRow->addWidget(themeLabel);
     m_theme = new QButtonGroup(this);
     const QPair<int, QString> themes[] = {{0, i18n("System")}, {1, i18n("Light")}, {2, i18n("Dark")}};
     for (const auto &t : themes) {
-        auto *radio = new QRadioButton(t.second, this);
+        auto *radio = new QRadioButton(t.second, page);
         radio->setChecked(PaneroSettings::theme() == t.first);
         m_theme->addButton(radio, t.first);
         themeRow->addWidget(radio);
     }
     themeRow->addStretch(1);
-    layout->addLayout(themeRow);
+    form->addRow(rowLabel(i18n("Appearance:"), page), themeRow);
 
-    // ---- Krusader settings (D-045 B08: a checkbox here instead of a message box before)
-    if (offerKrusaderImport) {
-        m_import = new QCheckBox(i18n("Copy my Krusader settings, bookmarks and user actions "
-                                      "(Krusader's own files are not changed)"),
-                                 this);
-        layout->addWidget(m_import);
-        connect(m_import, &QCheckBox::toggled, this, &PaneroFirstStart::updateState);
-    }
-
-    // ---- more options (the former pages: look, icons, drives, cloud)
-    m_more = new QWidget(this);
-    auto *more = new QFormLayout(m_more);
-    more->setContentsMargins(0, 0, 0, 0);
-    m_paneroStyle = new QCheckBox(i18n("Panero look"), m_more);
+    m_paneroStyle = new QCheckBox(i18n("Panero look"), page);
     m_paneroStyle->setChecked(PaneroSettings::paneroStyle());
     m_paneroStyle->setToolTip(i18n("Panero's colors and controls. Off: your desktop's style."));
-    more->addRow(QString(), m_paneroStyle);
-    auto *iconTheme = new QComboBox(m_more);
+    form->addRow(QString(), m_paneroStyle);
+
+    auto *iconTheme = new QComboBox(page);
     if (PaneroSettings::fillIconThemeCombo(iconTheme)) {
         m_iconTheme = iconTheme;
         m_iconTheme->setCurrentIndex(qMax(0, m_iconTheme->findData(PaneroSettings::iconTheme())));
-        more->addRow(i18n("File icons:"), m_iconTheme);
+        form->addRow(rowLabel(i18n("File icons:"), page), m_iconTheme);
     } else {
         delete iconTheme;
     }
-    m_driveButtons = new QCheckBox(i18n("Drive buttons above each panel (as in Total Commander)"), m_more);
-    m_driveButtons->setChecked(PaneroSettings::showDriveButtons());
-    more->addRow(QString(), m_driveButtons);
-    m_cloud = new QCheckBox(i18n("Cloud section in the sidebar (Google Drive, OneDrive, Dropbox, servers)"), m_more);
-    m_cloud->setChecked(PaneroSettings::showCloud());
-    more->addRow(QString(), m_cloud);
-    m_more->hide();
-    layout->addWidget(m_more);
 
-    layout->addStretch(1);
-    auto *buttons = new QHBoxLayout;
-    m_moreButton = new QPushButton(i18n("More Options…"), this);
-    m_moreButton->setCheckable(true);
-    connect(m_moreButton, &QPushButton::toggled, this, [this](bool on) {
-        m_more->setVisible(on);
-        m_moreButton->setText(on ? i18n("Fewer Options") : i18n("More Options…"));
-        adjustSize();
-    });
-    buttons->addWidget(m_moreButton);
-    buttons->addStretch(1);
-    if (parent) {
-        auto *cancel = new QPushButton(i18n("Cancel"), this);
-        connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
-        buttons->addWidget(cancel);
+    auto *densityRow = new QHBoxLayout;
+    densityRow->setSpacing(16);
+    m_density = new QButtonGroup(this);
+    const int density = PaneroSettings::densityIndex(PaneroSettings::rowHeight(), PaneroSettings::iconSize());
+    const QString sizes[] = {i18n("Compact"), i18n("Comfortable"), i18n("Spacious")};
+    for (int i = 0; i < 3; ++i) {
+        auto *radio = new QRadioButton(sizes[i], page);
+        radio->setChecked(density == i);
+        m_density->addButton(radio, i);
+        densityRow->addWidget(radio);
     }
-    m_start = new QPushButton(parent ? i18n("Apply") : i18n("Start Panero"), this);
-    m_start->setDefault(true);
-    connect(m_start, &QPushButton::clicked, this, &QDialog::accept);
-    buttons->addWidget(m_start);
-    layout->addLayout(buttons);
+    densityRow->addStretch(1);
+    form->addRow(rowLabel(i18n("List rows:"), page), densityRow);
 
-    connect(m_cards, QOverload<QAbstractButton *>::of(&QButtonGroup::buttonClicked), this, &PaneroFirstStart::updateState);
+    m_driveButtons = new QCheckBox(i18n("Drive buttons above each panel (as in Total Commander)"), page);
+    m_driveButtons->setChecked(PaneroSettings::showDriveButtons());
+    form->addRow(QString(), m_driveButtons);
+    layout->addLayout(form);
+    layout->addStretch(1);
+    return page;
+}
+
+QWidget *PaneroFirstStart::createFoldersStep()
+{
+    auto *page = new QWidget(this);
+    auto *layout = stepLayout(page);
+    layout->addWidget(stepHeading(i18n("Your folders"), page));
+    if (m_fromHelp) {
+        layout->addWidget(hint(i18n("The sidebar's Pinned section keeps the folders you use most: pin one from a folder's "
+                                    "right-click menu, unpin it from the sidebar's."),
+                               page));
+    } else {
+        layout->addWidget(hint(i18n("The sidebar's Pinned section starts with these folders. Pin more from a folder's "
+                                    "right-click menu."),
+                               page));
+        auto *pins = new QGridLayout;
+        pins->setHorizontalSpacing(24);
+        const QList<QPair<QUrl, QString>> defaults = PaneroNavigationDock::defaultPins();
+        for (int i = 0; i < defaults.size(); ++i) {
+            auto *box = new QCheckBox(defaults.at(i).second, page);
+            box->setChecked(true);
+            box->setToolTip(QDir::toNativeSeparators(defaults.at(i).first.toLocalFile()));
+            pins->addWidget(box, i / 3, i % 3);
+            m_pins << qMakePair(defaults.at(i).first, box);
+        }
+        layout->addLayout(pins);
+    }
+    m_recent = new QCheckBox(i18n("Recent folders and files in the sidebar"), page);
+    m_recent->setChecked(PaneroSettings::showRecent());
+    layout->addWidget(m_recent);
+    m_hidden = new QCheckBox(i18n("Show hidden files (their names start with a dot)"), page);
+#ifdef Q_OS_WIN
+    m_hidden->setText(i18n("Show hidden files"));
+#endif
+    m_hidden->setChecked(PaneroSettings::showHidden());
+    m_hidden->setToolTip(i18n("Alt+. shows or hides them at any time"));
+    layout->addWidget(m_hidden);
+    layout->addStretch(1);
+    return page;
+}
+
+QWidget *PaneroFirstStart::createCloudStep()
+{
+    auto *page = new QWidget(this);
+    auto *layout = stepLayout(page);
+    layout->addWidget(stepHeading(i18n("Cloud drives"), page));
+    layout->addWidget(hint(i18n("Panero opens OneDrive, Google Drive, Dropbox and other cloud drives as folders in the sidebar. "
+                                "A cloud file is read only when you open it, and nothing is kept on this computer unless "
+                                "you make it available offline."),
+                           page));
+    m_cloud = new QCheckBox(i18n("Cloud section in the sidebar (Google Drive, OneDrive, Dropbox, servers)"), page);
+    m_cloud->setChecked(PaneroSettings::showCloud());
+    layout->addWidget(m_cloud);
+    m_connectCloud = new QCheckBox(m_fromHelp ? i18n("Connect a cloud drive now") : i18n("Connect a cloud drive when Panero opens"), page);
+    m_connectCloud->setToolTip(i18n("Later: the + in the sidebar's Cloud section"));
+    layout->addWidget(m_connectCloud);
+    connect(m_cloud, &QCheckBox::toggled, m_connectCloud, [this](bool on) {
+        m_connectCloud->setEnabled(on);
+        if (!on)
+            m_connectCloud->setChecked(false);
+    });
+    m_connectCloud->setEnabled(m_cloud->isChecked());
+    layout->addStretch(1);
+    return page;
+}
+
+QWidget *PaneroFirstStart::createOpenWithStep()
+{
+    auto *page = new QWidget(this);
+    auto *layout = stepLayout(page);
+    layout->addWidget(stepHeading(i18n("Open with Panero"), page));
+    layout->addWidget(hint(i18n("Other applications can open folders and files in Panero. Each is off until you turn it on here "
+                                "or in Settings › Desktop Integration, which also turns it off again."),
+                           page));
+#ifndef Q_OS_WIN
+    m_fileManager = new QCheckBox(i18n("Open folders from other applications in Panero"), page);
+    m_fileManager->setChecked(PaneroDefaultFileManager::isEnabled());
+    const QString other = PaneroDefaultFileManager::otherFileManagerName();
+    if (!other.isEmpty())
+        m_fileManager->setToolTip(i18n("Instead of %1", other));
+    layout->addWidget(m_fileManager);
+    for (const PaneroDefaultPrograms::Program &program : PaneroDefaultPrograms::programs()) {
+        auto *box = new QCheckBox(program.text, page);
+        box->setChecked(PaneroDefaultPrograms::isEnabled(program.id));
+        const QString instead = PaneroDefaultPrograms::otherProgramName(program.id);
+        if (!instead.isEmpty())
+            box->setToolTip(i18n("Instead of %1", instead));
+        layout->addWidget(box);
+        m_programs << qMakePair(program.id, box);
+    }
+#endif
+    layout->addStretch(1);
+    return page;
+}
+
+QWidget *PaneroFirstStart::createReadyStep()
+{
+    auto *page = new QWidget(this);
+    auto *layout = stepLayout(page);
+    layout->addWidget(stepHeading(m_fromHelp ? i18n("Ready") : i18n("Panero is ready"), page));
+    layout->addWidget(hint(i18n("Three keys to start with:"), page));
+    m_keys = new QLabel(page);
+    m_keys->setTextFormat(Qt::RichText);
+    layout->addWidget(m_keys);
+    auto *more = new QLabel(QStringLiteral("%1<br><a href=\"guide\">%2</a>")
+                                .arg(i18n("F1 lists every shortcut; Quick Settings (the gear button) changes the way of working.").toHtmlEscaped(),
+                                     i18n("Open the user guide").toHtmlEscaped()),
+                            page);
+    more->setTextFormat(Qt::RichText);
+    more->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    connect(more, &QLabel::linkActivated, this, []() { PaneroGuide::open(); });
+    layout->addWidget(more);
+    layout->addStretch(1);
+    return page;
+}
+
+void PaneroFirstStart::updateReadyKeys()
+{
+    if (!m_keys)
+        return;
+    const int kind = importKrusader() ? -1 : m_cards->checkedId();
+    QStringList keys;
+    if (kind == PaneroChoiceCard::Commander)
+        keys << i18n("<b>Right-click</b> or <b>Insert</b> marks a file");
+    else if (kind == PaneroChoiceCard::OnePanel)
+        keys << i18n("<b>Ctrl+C</b> and <b>Ctrl+V</b> copy and paste");
+    if (kind != PaneroChoiceCard::OnePanel)
+        keys << i18n("<b>F5</b> copies to the other panel");
+    keys << i18n("<b>Ctrl+Q</b> shows the file under the cursor (Quick View)");
+    keys << i18n("<b>Ctrl+F</b> finds files in this folder and its subfolders");
+    while (keys.size() > 3)
+        keys.removeAt(keys.size() - 2); // three: the way of working's, Quick View, Find
+    m_keys->setText(QStringLiteral("<ul style=\"margin-left: -20px\"><li>%1</li></ul>").arg(keys.join(QStringLiteral("</li><li>"))));
+}
+
+void PaneroFirstStart::goTo(int index)
+{
+    if (index < 0 || index >= m_pages->count())
+        return;
+    m_pages->setCurrentIndex(index);
+    const bool last = index == m_pages->count() - 1;
+    m_stepLabel->setText(i18n("Step %1 of %2", index + 1, m_pages->count()));
+    m_back->setVisible(index > 0);
+    m_skip->setVisible(!last);
+    m_later->setVisible(m_fromHelp || !last);
+    m_next->setText(last ? (m_fromHelp ? i18n("Apply") : i18n("Start Panero")) : i18n("Next"));
+    if (last)
+        updateReadyKeys();
     updateState();
-    setMinimumWidth(780);
+    // the first control of the step has the focus (not its heading); Enter is Next
+    QWidget *page = m_pages->currentWidget();
+    for (QWidget *w = page->nextInFocusChain(); w && w != page && page->isAncestorOf(w); w = w->nextInFocusChain()) {
+        if ((w->focusPolicy() & Qt::TabFocus) && w->isVisibleTo(page) && w->isEnabled()) {
+            w->setFocus(Qt::TabFocusReason);
+            break;
+        }
+    }
+    if (index == 0 && m_cards->buttons().size() > 0 && !m_cards->checkedButton())
+        m_cards->buttons().first()->setFocus();
+    trace(QStringLiteral("step %1 of %2").arg(index + 1).arg(m_pages->count()));
+}
+
+void PaneroFirstStart::next()
+{
+    const int index = m_pages->currentIndex();
+    if (index == m_pages->count() - 1) {
+        accept();
+        return;
+    }
+    m_confirmed.insert(m_steps.at(index));
+    goTo(index + 1);
+}
+
+void PaneroFirstStart::skip()
+{
+    const int index = m_pages->currentIndex();
+    m_confirmed.remove(m_steps.at(index));
+    trace(QStringLiteral("skipped step=%1").arg(index + 1));
+    goTo(index + 1);
 }
 
 bool PaneroFirstStart::importKrusader() const
@@ -368,25 +646,86 @@ void PaneroFirstStart::updateState()
     const bool importing = importKrusader();
     for (QAbstractButton *card : m_cards->buttons())
         card->setEnabled(!importing);
-    m_moreButton->setEnabled(!importing);
-    // Start needs a way of working, unless the Krusader settings bring theirs
-    m_start->setEnabled(importing || m_cards->checkedButton());
-    m_start->setToolTip(m_start->isEnabled() ? QString() : i18n("Choose how you want to work first"));
+    // the first step's Next needs a way of working, unless the Krusader settings bring theirs (Skip keeps the default)
+    const bool working = m_pages->currentIndex() == 0;
+    m_next->setEnabled(!working || importing || m_cards->checkedButton());
+    m_next->setToolTip(m_next->isEnabled() ? QString() : i18n("Choose how you want to work first, or Skip"));
 }
 
 void PaneroFirstStart::save()
 {
-    PaneroSettings::setTheme(m_theme->checkedId());
-    PaneroSettings::setPaneroStyle(m_paneroStyle->isChecked());
-    if (m_iconTheme)
-        PaneroSettings::setIconTheme(m_iconTheme->currentData().toString());
-    PaneroSettings::setShowDriveButtons(m_driveButtons->isChecked());
-    PaneroSettings::setShowCloud(m_cloud->isChecked());
-    const int kind = m_cards->checkedId();
-    if (kind >= 0) {
-        const bool commander = kind == PaneroChoiceCard::Commander || (kind == PaneroChoiceCard::OnePanel && m_keepCommanderMarking);
-        PaneroSettings::setMouseSelection(commander ? CommanderMouse : ClassicMouse);
-        PaneroOnePanel::apply(kind == PaneroChoiceCard::OnePanel); // the running window too (Help menu)
+    trace(QStringLiteral("saved steps=%1").arg([this]() {
+        QStringList done;
+        for (int i = 0; i < m_steps.size(); ++i) {
+            if (m_confirmed.contains(m_steps.at(i)))
+                done << QString::number(i + 1);
+        }
+        return done.isEmpty() ? QStringLiteral("none") : done.join(QLatin1Char(','));
+    }()));
+    if (m_confirmed.contains(WorkingStep) && !importKrusader()) {
+        const int kind = m_cards->checkedId();
+        if (kind >= 0) {
+            const bool commander = kind == PaneroChoiceCard::Commander || (kind == PaneroChoiceCard::OnePanel && m_keepCommanderMarking);
+            PaneroSettings::setMouseSelection(commander ? CommanderMouse : ClassicMouse);
+            PaneroOnePanel::apply(kind == PaneroChoiceCard::OnePanel); // the running window too (Help menu)
+        }
     }
+    if (m_confirmed.contains(LookStep)) {
+        PaneroSettings::setTheme(m_theme->checkedId());
+        PaneroSettings::setPaneroStyle(m_paneroStyle->isChecked());
+        if (m_iconTheme)
+            PaneroSettings::setIconTheme(m_iconTheme->currentData().toString());
+        int rowHeight = 0;
+        int iconSize = 0;
+        if (PaneroSettings::densityValues(m_density->checkedId(), &rowHeight, &iconSize))
+            PaneroSettings::setRowHeightAndIconSize(rowHeight, iconSize);
+        PaneroSettings::setShowDriveButtons(m_driveButtons->isChecked());
+    }
+    if (m_confirmed.contains(FoldersStep)) {
+        QStringList leftOut;
+        for (const auto &pin : qAsConst(m_pins)) {
+            if (!pin.second->isChecked())
+                leftOut << pin.first.toString();
+        }
+        if (!leftOut.isEmpty())
+            KConfigGroup(krConfig, "Panero Pins").writeEntry("Left Out Defaults", leftOut);
+        PaneroSettings::setShowRecent(m_recent->isChecked());
+        if (m_fromHelp)
+            PaneroSettings::applyShowHidden(m_hidden->isChecked());
+        else
+            KConfigGroup(krConfig, "Look&Feel").writeEntry("Show Hidden", m_hidden->isChecked()); // read when the window is made
+    }
+#ifndef Q_OS_WIN
+    if (m_confirmed.contains(CloudStep) && m_cloud) {
+        PaneroSettings::setShowCloud(m_cloud->isChecked());
+        if (m_connectCloud->isChecked())
+            KConfigGroup(krConfig, "Panero").writeEntry("Connect Cloud After Start", true);
+    }
+    if (m_confirmed.contains(OpenWithStep)) {
+        QStringList errors;
+        if (m_fileManager && m_fileManager->isChecked() != PaneroDefaultFileManager::isEnabled()) {
+            const QString error = PaneroDefaultFileManager::setEnabled(m_fileManager->isChecked());
+            if (!error.isEmpty())
+                errors << error;
+        }
+        for (const auto &program : qAsConst(m_programs)) {
+            if (program.second->isChecked() == PaneroDefaultPrograms::isEnabled(program.first))
+                continue;
+            const QString error = PaneroDefaultPrograms::setEnabled(program.first, program.second->isChecked());
+            if (!error.isEmpty())
+                errors << error;
+        }
+        if (!errors.isEmpty())
+            PaneroMessage::error(m_fromHelp ? parentWidget() : nullptr, errors.join(QLatin1Char('\n')));
+    }
+#endif
     krConfig->sync();
+}
+
+void PaneroFirstStart::trace(const QString &message) const
+{
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        fprintf(stderr, "ui: first start %s\n", qPrintable(message));
+        fflush(stderr);
+    }
 }

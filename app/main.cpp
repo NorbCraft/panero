@@ -689,6 +689,8 @@ int main(int argc, char *argv[])
 
     // Panero: result of a settings import; What's New once after an update (D-024)
     PaneroHelp::afterStart(krusader, newProfile);
+    // the first-start assistant's "connect a cloud drive when Panero opens" (D-057 FS1)
+    PaneroFirstStart::afterStart(krusader);
 
     // Panero's pop-ups take the accent colour of the theme setting (FM-11)
     PaneroPopup::setAccentProvider([]() { return PaneroTheme::accentColor(PaneroTheme::isDark()); });

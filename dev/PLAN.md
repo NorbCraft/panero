@@ -57,8 +57,8 @@ development build) is in `dev/archive/PLAN-history.md`.
   Fill & Sign and notes (DOC-5/6/7). Trim (MED-3) is done on
   `feature/p29-trim` (from `feature/p27-player`). Phase 30 is in
   progress on `feature/p30-files` (from `feature/p28-photos`): FM-10,
-  FM-1's rows, FM-9, FM-4, FM-3, FM-5, FM-6 and FM-2 done; next the
-  first-start assistant (§7), then FM-8.
+  FM-1's rows, FM-9, FM-4, FM-3, FM-5, FM-6, FM-2 and the first-start
+  assistant (§7) done; next FM-8, the last item.
 - **Owner pages are local files from now on** (2026-12-11, owner): one
   self-contained HTML file per page, made from a JSON spec in
   `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
@@ -718,7 +718,16 @@ LOG 2026-12-16).
       Drive and Dropbox link (a file in `test-panero`), the expiry popup.
 - [x] Send by E-mail (FM-10). Owner checks: Thunderbird or Evolution
       with real attachments; a web mail (the "Show the Files" way).
-- [ ] The first-start assistant (§7, FS1).
+- [x] The first-start assistant (§7, FS1): six steps (way of working,
+      look, your folders, cloud drives, open with Panero, ready), each
+      with Skip; Set Up Later starts at once with the defaults of the
+      steps not done; Help › Welcome Assistant… shows it again (Cancel
+      and Apply there). Cloud drives and Open with Panero are Linux
+      only. Owner checks: the texts; whether Set Up Later on the first
+      step should give the commander marking (it does: Krusader's
+      default mouse selection, as before the assistant); Connect a cloud
+      drive (Add Cloud opens after the window); the text size as "List
+      rows" (Compact, Comfortable, Spacious).
 - [ ] Other programs' dialogs (FM-8), last: `panero-portal` with the
       fallback, as an opt-in switch, with fault tests (backend killed,
       timeouts) before the switch is offered.
