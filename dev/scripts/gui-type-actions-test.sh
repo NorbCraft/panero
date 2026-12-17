@@ -127,7 +127,7 @@ sleep 1; shot "quickview-photo"
 k End
 check "Quick View's footer is empty for a text file" \
   bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'actions none' && exit 0; sleep 0.25; done; exit 1"
-k Up
+k Up; k Up # past c.zip to c-clip.mp4
 check "Quick View's footer has the video's actions" \
   bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-player,trim-video' && exit 0; sleep 0.25; done; exit 1"
 k ctrl+q
@@ -186,7 +186,8 @@ sleep 1; shot "trim-from-menu"
 
 # --- an archive: Extract Here and Extract To… (FM-1's Archive row) -------------
 xdotool windowfocus --sync "$win" 2>/dev/null; sleep 0.3
-k Home; k Down; k Insert; k Insert # the two photos unmarked; the cursor on c.zip
+# the photos are unmarked by the video part above; the rows: .., a.jpg, b.jpg, c-clip.mp4, c.zip
+k Home; k Down; k Down; k Down; k Down # the cursor on c.zip
 before=$(count "menu file")
 k shift+F10
 wait_more "ui: menu file" "$before"
@@ -204,7 +205,7 @@ k ctrl+a; xdotool type --delay 30 "$R/unz"; sleep 0.5
 k Return
 check "… and extracts into it" bash -c "for _ in \$(seq 1 40); do grep -qx hi '$R/unz/inside.txt' 2>/dev/null && exit 0; sleep 0.25; done; exit 1"
 xdotool windowfocus --sync "$win" 2>/dev/null; sleep 0.3
-k Home; k Down; k Down; k Down
+k Home; k Down; k Down; k Down; k Down # c.zip
 before=$(count "quick view footer")
 k ctrl+q
 check "Quick View's footer has the archive's actions" \
