@@ -16,11 +16,16 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 FIX="$ROOT/build/fixtures"
-[ -f "$FIX/player/long.mp4" ] && [ -f "$FIX/video/clip-h264.mp4" ] || "$ROOT/dev/scripts/make-fixtures.sh" >/dev/null
+[ -f "$FIX/player/long.mp4" ] && [ -f "$FIX/player/keyframes-turned.mp4" ] && [ -f "$FIX/video/clip-h264.mp4" ] || "$ROOT/dev/scripts/make-fixtures.sh" >/dev/null
 DATA="$(mktemp -d /tmp/panero-player-test.XXXXXX)"
 export PANERO_DEV_HOME="$DATA/home"
 DEVHOME="$PANERO_DEV_HOME"
-SHOTS="$ROOT/build/player-shots"
+# PANERO_TEST_PLAYER_RENDER=memory: everything is drawn in memory (as on a
+# computer without a graphics card) and the pictures go to build/player-mem-shots,
+# for the owner pages (Xvfb's OpenGL is drawn by the processor and leaves a grid
+# on screenshots); the OpenGL checks are left out then.
+RENDER="${PANERO_TEST_PLAYER_RENDER:-opengl}"
+SHOTS="$ROOT/build/player-shots"; [ "$RENDER" = memory ] && SHOTS="$ROOT/build/player-mem-shots"
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
 PASS=0; FAIL=0
 check() { # name, command...
@@ -56,7 +61,7 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        PANERO_PLAYER_AUDIO_OUTPUT=null MESA_SHADER_CACHE_DISABLE=true
 unset WAYLAND_DISPLAY SESSION_MANAGER
 # OpenGL is tested as asked for; where it is drawn by the processor the Player draws in memory
-export PANERO_PLAYER_RENDER=opengl
+export PANERO_PLAYER_RENDER="$RENDER"
 Xvfb -displayfd 3 -screen 0 1400x960x24 -nolisten tcp 3>"$RUNTIME/display" >/dev/null 2>&1 & XPID=$!
 for _ in $(seq 1 20); do [ -s "$RUNTIME/display" ] && break; sleep 0.2; done
 [ -s "$RUNTIME/display" ] || { echo "FAIL  Xvfb could not start" >&2; kill "$XPID"; rm -rf "$DATA"; exit 1; }
@@ -103,8 +108,10 @@ tool "$M/clip-h264.mp4"
 check "a video starts" wait_more "ui: player started in" "$before" 60
 started=$(lastline "player started in" | grep -o 'in [0-9]*' | grep -o '[0-9]*')
 echo "      started in ${started:-?} ms"
-check "it starts within 500 ms" test "${started:-9999}" -lt 500
-check "drawn with OpenGL (as asked: Xvfb's OpenGL is drawn by the processor)" grep -q "ui: player surface opengl" "$RUNLOG"
+if [ "$RENDER" = opengl ]; then
+  check "it starts within 500 ms" test "${started:-9999}" -lt 500
+  check "drawn with OpenGL (as asked: Xvfb's OpenGL is drawn by the processor)" grep -q "ui: player surface opengl" "$RUNLOG"
+fi
 check "the window is named after the file" window "clip-h264.mp4 — Panero Player"
 sleep 1
 shot video
@@ -252,6 +259,29 @@ check "it plays there too" wait_more "ui: player started in" "$started" 40
 sleep 1
 shot memory
 check "Xvfb's llvmpipe is recognised" grep -q "ui: player opengl renderer llvmpipe.*drawing in memory" "$RUNLOG"
+
+# --- a turned phone video drawn in memory: libmpv 0.37 aborted on it (found 2026-12-17);
+# Panero turns the picture itself, and Save Frame's photo is upright too
+mkdir -p "$DATA/turned" && cp "$FIX/player/keyframes-turned.mp4" "$DATA/turned/"
+before=$(count "player picture turn 270")
+started=$(count "player started in")
+tool "$DATA/turned/keyframes-turned.mp4"
+check "a turned phone video plays drawn in memory" wait_more "ui: player started in" "$started" 40
+check "Panero turns its picture (270°)" wait_more "ui: player picture turn 270" "$before" 40
+sleep 2
+check "the Player keeps running" kill -0 "$APID"
+shot turned-memory
+focus
+centre=$(lastline "player header save-frame" | grep -o '=[0-9]*,[0-9]*' | tr -d '=')
+before=$(count "player frame saved")
+xdotool mousemove "${centre%,*}" "${centre#*,}" click 1; sleep 0.6
+k Down
+k Return
+sleep 0.8
+k Return
+check "Save Frame of the turned video" wait_more "ui: player frame saved" "$before"
+saved=$(lastline "player frame saved" | sed 's/.*frame saved //')
+check "its photo is upright (180x320)" bash -c "identify -format '%wx%h' '$saved' 2>/dev/null | grep -q '^180x320$'"
 check "no program was opened" test ! -s "$OPENED"
 
 echo "player: $PASS passed, $FAIL failed (screenshots in $SHOTS)"
