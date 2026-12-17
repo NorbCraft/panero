@@ -590,8 +590,9 @@ void ListPanelFunc::view()
         PaneroMessage::error(nullptr, i18n("No permissions to view this file."));
         return;
     }
-    // Panero: supported images open in the separate viewer, PDFs in Panero PDF (D-057 F1).
-    if (openImageViewer(fileName) || openPdf(fileName))
+    // Panero: supported images open in the separate viewer, PDFs in Panero PDF (D-057 F1),
+    // videos and audio in Panero Player (TOOLS-SPEC §3.1).
+    if (openImageViewer(fileName) || openPdf(fileName) || openPlayer(fileName))
         return;
     KrViewer::view(files()->getUrl(fileName));
     // nothing more to it!
@@ -1224,6 +1225,15 @@ void ListPanelFunc::typeAction(const QString &id, const QStringList &names, cons
             openPdf(name, where);
         return;
     }
+    if (id == QLatin1String("open-player")) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        // one window (Phase 27): the first file plays; Quick View passes where it was
+        for (const QString &name : names)
+            if (openPlayer(name, position))
+                break;
+        return;
+    }
     QStringList photos;
     QString first;
     for (const QString &name : names) {
@@ -1267,6 +1277,21 @@ bool ListPanelFunc::openPdf(const QString &name, const QString &position)
     return true;
 }
 
+bool ListPanelFunc::openPlayer(const QString &name, const QString &position)
+{
+    const FileItem *item = files()->getFileItem(name);
+    if (!item || item->isDir() || !item->isReadable())
+        return false;
+    const QUrl url = files()->getUrl(name);
+    const auto type = PaneroTypeActions::typeOfName(name, false);
+    if (!url.isLocalFile() || (type != PaneroTypeActions::Type::Video && type != PaneroTypeActions::Type::Audio)
+        || !PaneroTools::self()->available().contains(QStringLiteral("player")))
+        return false;
+    if (!PaneroTools::self()->open(QStringLiteral("player"), {url.toString()}, position, QString()))
+        PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
+    return true;
+}
+
 bool ListPanelFunc::openImageViewer(const QString &name, ViewerStart mode)
 {
     const FileItem *item = files()->getFileItem(name);
@@ -1277,14 +1302,16 @@ bool ListPanelFunc::openImageViewer(const QString &name, ViewerStart mode)
     if (!url.isLocalFile() || !PaneroImageViewer::supportsPath(url.toLocalFile()))
         return false;
 
-    // Snapshot the view's sort and filter order, without opening any files.
+    // Snapshot the view's sort and filter order, without opening any files;
+    // the videos too when Panero Player is installed (PH-1).
+    const bool videos = PaneroImageViewer::showsVideos();
     QStringList images;
     for (KrViewItem *entry = panel->view->getFirst(); entry; entry = panel->view->getNext(entry)) {
         const auto *file = files()->getFileItem(entry->name());
         if (!file || file->isDir())
             continue;
         const QUrl candidate = files()->getUrl(entry->name());
-        if (candidate.isLocalFile() && PaneroImageViewer::supportsPath(candidate.toLocalFile()))
+        if (candidate.isLocalFile() && PaneroImageViewer::showsPath(candidate.toLocalFile(), videos))
             images.append(candidate.toLocalFile());
     }
     const int start = images.indexOf(url.toLocalFile());

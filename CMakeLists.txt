@@ -75,11 +75,7 @@ find_package(KF5 ${MIN_KF_VERSION} REQUIRED COMPONENTS
 find_package(KF5SyntaxHighlighting ${MIN_KF_VERSION} CONFIG)
 set_package_properties(KF5SyntaxHighlighting PROPERTIES TYPE RECOMMENDED
                        PURPOSE "Quick View: syntax colours for code")
-find_package(Qt5 ${MIN_QT_VERSION} CONFIG OPTIONAL_COMPONENTS Multimedia MultimediaWidgets)
-if(Qt5Multimedia_FOUND AND Qt5MultimediaWidgets_FOUND)
-    set(PANERO_HAVE_MULTIMEDIA ON)
-endif()
-add_feature_info("Quick View audio/video" PANERO_HAVE_MULTIMEDIA "Qt5 Multimedia player in Quick View")
+# Quick View plays audio and video with Panero Player's engine (PANERO_PLAYER below)
 # Panero PDF (Poppler-Qt5), whose engine also renders Quick View's PDF pages: Linux only
 # for now (Windows shows the file information, D-022). The program itself links no Poppler.
 option(PANERO_QUICKVIEW_PDF "Panero PDF and Quick View's PDF pages (Poppler-Qt5)" ${UNIX})
@@ -91,6 +87,20 @@ if(PANERO_QUICKVIEW_PDF)
     endif()
 endif()
 add_feature_info("Panero PDF" PANERO_HAVE_POPPLER "Panero PDF and Quick View's PDF pages (Poppler-Qt5)")
+# Panero Player (Phase 27, D-055): libmpv plays; FFmpeg's libraries, which libmpv
+# brings, read lengths, tags and frames. A plugin: the program links neither.
+option(PANERO_PLAYER "Panero Player and Quick View's audio and video (libmpv)" ${UNIX})
+if(PANERO_PLAYER)
+    find_package(PkgConfig)
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(MPV IMPORTED_TARGET mpv)
+        pkg_check_modules(AVMEDIA IMPORTED_TARGET libavformat libavcodec libavutil libswscale)
+    endif()
+    if(MPV_FOUND AND AVMEDIA_FOUND)
+        set(PANERO_HAVE_PLAYER ON)
+    endif()
+endif()
+add_feature_info("Panero Player" PANERO_HAVE_PLAYER "Panero Player and Quick View's audio and video (libmpv, FFmpeg)")
 
 # ===== Get GIT revision =====
 

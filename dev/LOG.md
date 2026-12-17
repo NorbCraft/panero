@@ -1995,3 +1995,104 @@ Branch `feature/p26-pdf` from `feature/p25b-toolkit`.
   no Poppler; Panero PDF's engine loaded for the PDF; its pages as
   before); `gui-pdf-test.sh` 111; `gui-tools-test.sh` 20.
 
+
+## 2026-12-16 — Work in advance: Phase 27, Panero Player (`feature/p27-player`)
+
+Built from `feature/p26-pdf` after the owner installed libmpv-dev and
+FFmpeg's development files. Not merged (owner's rule, 2026-12-16).
+
+- **Data parts** (`77b5775fe`): `PaneroMediaView` and
+  `PaneroMediaProvider` (`app/Tools/paneromediaview.h`; the plugin
+  interface is now `ToolPlugin/4`); `PlayerData`: `PaneroMediaProbe`
+  (FFmpeg, files only), `PaneroMediaPlaylist`, `PaneroResumeStore`
+  (files of 5 min or more; 200 kept; mode 0600). CMake option
+  `PANERO_PLAYER` (pkg-config mpv and libav*). Unit test
+  `paneroplayerdatatest` (18).
+- **The Player** (`22283a749`): `PaneroMpv` (no config files, scripts,
+  ytdl or unsafe playlists; `sub-auto=exact`; gapless audio; the null
+  audio output with `PANERO_PLAYER_AUDIO_OUTPUT=null` in tests),
+  `PaneroMediaSurface` (OpenGL, or memory when the renderer is llvmpipe
+  or in the program's windows; `PANERO_PLAYER_RENDER` overrides),
+  `PaneroPlayerWindow` (header with Open, Previous, Next, Save Frame,
+  Open In, Info; floating controls with the kit's `PaneroMediaBar` that
+  hide while a video plays; seek-bar previews on a worker; strip;
+  audio page with cover, title, artist · album and the track list;
+  subtitles menu and text size; "⋯": audio track, speed, chapters, frame
+  steps, When a File Ends; the keys of TOOLS-SPEC §3.1; Save Frame
+  through the Save popup with Undo). One Player window (agent decision):
+  another file plays in it. Icons: lucide-static 0.460.0 under `panero-`
+  names (plain names would replace file-type icons).
+- **Quick View, F3, default program** (`2fd370ac0`): Quick View plays
+  through `PaneroMediaProvider` (loaded with the plugin the first time
+  an audio or video file is shown) with the kit's bar; a video waits at
+  its first frame, music shows its cover and tags; Space, ←/→ (exact
+  5 s seeks; ShortcutOverride so the main window's keys do not take
+  them), M, a click. "Open in Player" (bar and footer) pauses Quick View
+  and passes the time (empty under 0.5 s, so the Player may resume).
+  Qt Multimedia is gone from CMake, debian/control (now libmpv-dev and
+  libav*-dev; GStreamer recommends dropped), the AppImage script (the
+  plugins' folders are deployed) and the Windows package.
+  `ListPanelFunc::openPlayer()` for F3 and the "open-player" type
+  action. Settings › Desktop Integration: "Open videos and music with
+  Panero Player". `PaneroMediaView::seek()` has an exact flag. The
+  Player traces the position after a forward frame step (mpv unpauses
+  for it; the old check was flaky).
+- **Videos in Photos** (`35ed50c39`, PH-1): with the Player installed,
+  the panel's list and the folder list (Photos alone) include videos
+  (not `.ts`: TypeScript as often). The strip shows a frame with the
+  length (`PaneroMediaBar::squareThumbnail`, shared with the Player).
+  A video waits at its first frame with the bar; Space or a click plays
+  and pauses (agent decision: Space browses on photos only), a
+  double-click goes back to Panero, "Open in Player" continues there.
+  Print, Photo Sheet, Create PDF, Edit, Rotate, Info and zoom are off;
+  Mark, Trash and Copy Path work. Videos are never read ahead.
+- **Licences:** Ubuntu's libmpv2 binary is GPL-3+ (it links
+  libsmbclient); with Panero's GPL-2.0-or-later the plugin and it go
+  together under GPL-3 (`dev/PROVENANCE.md` §4.1, for the owner's
+  review). FFmpeg's Debian binaries are GPL-2+.
+- **Measured:** a video starts in ~350 ms (OpenGL on llvmpipe, Xvfb);
+  start to window 245 ms, idle RSS 165 MB (installed 0.6.0-dev.2:
+  255 ms, 172 MB); no plugin loaded at start.
+- **Tests:** ctest 34/34; `gui-player-test.sh` 40 (twice);
+  `gui-quickview-test.sh` 64 (new phase: audio and video, Open in
+  Player at 8.3 s, F3, no libmpv/FFmpeg/Qt Multimedia in the program);
+  `gui-photos-video-test.sh` 18 (new); `gui-settings-test.sh` 31;
+  `gui-tools-test.sh` 20; `gui-type-actions-test.sh` 8;
+  `gui-imageviewer-test.sh`, `-view-test.sh` 10, `-panel-test.sh` 19.
+- **For the owner:** Wayland (no weston here), a real GPU (OpenGL,
+  hardware decoding), sound, a real music folder; whether Space should
+  play a video in Photos (it does) and one Player window.
+
+## 2026-12-17 — The Player: a turned video drawn in memory (found for the owner page)
+
+Found while making the owner page `p27-advance` (spec
+`dev/pages/p27-advance.json`; the table of all advance pages is in
+`dev/ADVANCE-WORK.md`).
+
+- **Crash:** a phone video held upright (a turn of 90 or 270 in the
+  file) made libmpv 0.37 abort when the Player drew in memory (its
+  software drawing: `mp_image_crop: Assertion 'x1 <= img->w && y1 <=
+  img->h' failed`), so Panero closed: Quick View and Photos always draw
+  in memory, the Player does on a computer without a graphics card.
+  **Fix** (agent decision): when drawing in memory, `PaneroMpv` sets
+  `video-rotate=no`, reads the turn from `video-dec-params/rotate`
+  (quarter turns) and turns the frame itself; `videoSize()` and Save
+  Frame follow the turn. The OpenGL way is unchanged (libmpv turns it).
+  Checked against libmpv's own turned frame (the same orientation).
+  Known: subtitles of such a video turn with the picture when drawn in
+  memory; the status line gives the file's own size.
+- "Cannot be played" now sits on an opaque black stage: the last frame
+  of the video before showed behind it.
+- **Test:** `gui-player-test.sh` plays the turned key-frame video drawn
+  in memory (it plays, the turn is 270, the Player keeps running, Save
+  Frame's photo is upright 180x320) and copies only its own files into
+  the media folder. `PANERO_TEST_PLAYER_RENDER=memory` draws everything
+  in memory and writes `build/player-mem-shots` (the pictures of the
+  owner page: the normal run forces OpenGL, which Xvfb's llvmpipe draws
+  with a black grid).
+- **Tests** on this branch: `gui-player-test.sh` 44 + the start budget
+  (533 ms under load; the same with and without the fix), 43 drawn in
+  memory; `gui-photos-video-test.sh` 18, `gui-quickview-test.sh` 64,
+  `ctest` 34/34. The fix is the same commit on `feature/p29-trim`
+  (`01f8a3863`; here its cherry-pick `587134696`), with the key-frame
+  fixtures from there (`0248fa3b9`).

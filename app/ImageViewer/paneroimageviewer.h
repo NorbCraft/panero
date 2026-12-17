@@ -28,6 +28,9 @@ class PaneroPrintMode;
 class PaneroFloatingPanel;
 class PaneroFullScreen;
 class PaneroHeaderButton;
+class PaneroMediaBar;
+class PaneroMediaProvider;
+class PaneroMediaView;
 class PaneroModeBar;
 class PaneroSegmented;
 class PaneroNotice;
@@ -59,6 +62,19 @@ class PaneroImageViewer : public QMainWindow
 
 public:
     static bool supportsPath(const QString &path);
+    /// Videos are shown with the photos when Panero Player is installed (PH-1,
+    /// TOOLS-SPEC §3.3): they play in the window with a small bar.
+    static bool showsVideos();
+    /// A video, by its name only (no file is read).
+    static bool isVideoName(const QString &path);
+    /// What Photos shows: a photo, or with @p videos (showsVideos()) a video.
+    static bool showsPath(const QString &path, bool videos)
+    {
+        return supportsPath(path) || (videos && isVideoName(path));
+    }
+    /// Panero Player's engine (GUI thread): loaded with its plugin the first
+    /// time a video is shown; nullptr without the Player.
+    static const PaneroMediaProvider *mediaProvider();
     /// Shows the photos of @p session, which must outlive the window.
     explicit PaneroImageViewer(PaneroFileSession *session);
     void showViewer();
@@ -100,6 +116,13 @@ protected:
 
 private:
     void openPhoto(int row, bool allowSlowRead = false, int page = 0);
+    /// The photo at @p row for reading ahead; empty for a video (never read ahead).
+    QString photoAt(int row) const;
+    /// A video in place of the photo, paused at its first frame (PH-1).
+    void showVideo(const QString &path);
+    void stopVideo();
+    void videoChanged();
+    void openVideoInPlayer();
     void browse(int step, bool wrap = false);
     void display(const PaneroImageFrame &frame);
     /// Decode bounds for the photo area in device pixels (HiDPI aware).
@@ -305,6 +328,15 @@ private:
     bool m_showInfo = false;
     /// photos trashed from this window: path and the photo that was before it (D-046)
     QList<QPair<QString, QString>> m_trashed;
+    // a video (PH-1): Panero Player's view, made when the first video is shown
+    QWidget *m_videoPage = nullptr;
+    PaneroMediaBar *m_videoBar = nullptr;
+    PaneroMediaView *m_videoView = nullptr;
+    QTimer *m_videoClick = nullptr; ///< a click plays or pauses unless it becomes a double-click
+    bool m_currentVideo = false; ///< the item shown is a video
+    bool m_videoOpen = false; ///< the view has it
+    bool m_videoPaused = true; ///< as last traced
+    QString m_videoFacts; ///< "0:20 · 640 × 360"
 };
 
 #endif // PANEROIMAGEVIEWER_H

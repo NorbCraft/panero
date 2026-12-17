@@ -79,7 +79,7 @@ Tools and their tests (Phase 25A):
   staged only when the build is configured with
   `-DPANERO_INSTALL_TEST_TOOL=ON` (never in packages).
 - `dev/scripts/make-fixtures.sh` writes PDFs (`panero-fixture-pdf`),
-  videos and sounds (GStreamer) to `build/fixtures`; no media files are
+  videos and sounds (GStreamer and ffmpeg) to `build/fixtures`; no media files are
   committed.
 - `dev/scripts/budget.sh [--binary /usr/bin/panero]` measures start to
   window and idle memory (median of 5 runs) and checks that no tool

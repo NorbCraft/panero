@@ -13,6 +13,7 @@
 
 #include <functional>
 
+class PaneroMediaProvider;
 class PaneroPageRenderer;
 class PaneroToolPlugin;
 class PaneroToolHost;
@@ -59,6 +60,8 @@ public:
     QString lastError() const { return m_lastError; }
     /// The page renderer of @p tool for Quick View (loads the plugin; GUI thread), or none.
     const PaneroPageRenderer *pageRenderer(const QString &tool);
+    /// The media of @p tool (Panero Player) for Quick View and Photos (loads the plugin; GUI thread), or none.
+    const PaneroMediaProvider *mediaProvider(const QString &tool);
 
 public Q_SLOTS:
     /// Opens @p urls (local paths or file: URLs; none for the tool's start page) in

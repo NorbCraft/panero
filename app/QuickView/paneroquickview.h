@@ -29,9 +29,8 @@ class PaneroImageCanvas;
 class QuickTextView;
 class QuickMarkdownView;
 class QuickPdfView;
-class QMediaPlayer;
-class QSlider;
-class QVideoWidget;
+class PaneroMediaBar;
+class PaneroMediaView;
 class QFormLayout;
 class QTimer;
 namespace KSyntaxHighlighting
@@ -108,6 +107,10 @@ private:
     void setPage(QWidget *page);
     void cancelWork();
     void stopMedia();
+    void showMedia(const std::shared_ptr<Loaded> &loaded);
+    void mediaChanged();
+    /// The position to continue at in the Player ("" from the start or resumed there)
+    QString mediaPosition() const;
     void openFind();
     void findNext(bool backwards);
     /// Markdown: the formatted view or the source (TOOLS-SPEC §8)
@@ -178,12 +181,17 @@ private:
     QToolButton *m_pdfPrev = nullptr;
     QToolButton *m_pdfNext = nullptr;
     QWidget *m_mediaPage = nullptr;
-    QLabel *m_mediaIcon = nullptr;
-    QToolButton *m_mediaPlay = nullptr;
-    QSlider *m_mediaSlider = nullptr;
-    QLabel *m_mediaTime = nullptr;
-    QMediaPlayer *m_player = nullptr;
-    QVideoWidget *m_video = nullptr;
+    QWidget *m_mediaAudio = nullptr; ///< an audio file: its cover (or icon) and tags
+    QLabel *m_mediaCover = nullptr;
+    QLabel *m_mediaTitle = nullptr;
+    QLabel *m_mediaArtist = nullptr; ///< "artist · album"
+    PaneroMediaBar *m_mediaBar = nullptr;
+    /// Panero Player's view (libmpv, PaneroMediaProvider): made when the first
+    /// audio or video file is shown; nullptr without the Player
+    PaneroMediaView *m_mediaView = nullptr;
+    QString m_mediaError; ///< the error already shown for the file
+    bool m_mediaOpen = false; ///< the view has a file
+    bool m_mediaPaused = true; ///< as last traced
     QWidget *m_infoPage = nullptr;
     QFormLayout *m_infoForm = nullptr;
     QLabel *m_infoNote = nullptr;

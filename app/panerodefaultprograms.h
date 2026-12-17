@@ -25,7 +25,7 @@
 namespace PaneroDefaultPrograms
 {
 struct Program {
-    QString id; ///< "photos", "pdf"
+    QString id; ///< "photos", "pdf", "player"
     QString text; ///< the switch: "Open PDFs with Panero PDF"
     QString desktopId; ///< "io.github.norbcraft.panero.pdf.desktop"
 };

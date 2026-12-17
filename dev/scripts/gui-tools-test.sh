@@ -54,10 +54,10 @@ tw_check "Panero keeps running after the tool's window closed" tw_alive "$TW_PID
 r=$(tw_tools open test "['$D/report.pdf']" 12 '')
 tw_check "/Tools open(test) answers true" test "$r" = "(true,)"
 tool=$(tw_wait_window '^Panero Test Tool' 10); [ -n "$tool" ] && tw_close "$tool"
-tw_run --tool player "$D/report.pdf"
-echo "--tool player: rc=$TW_RC: $TW_OUT"
+tw_run --tool text "$D/report.pdf"
+echo "--tool text: rc=$TW_RC: $TW_OUT"
 tw_check "a tool that is not installed: exit code 2" test "$TW_RC" = 2
-tw_check "… with a message" has "$TW_OUT" "Panero Player"
+tw_check "… with a message" has "$TW_OUT" "Panero Text"
 
 # ---- 4. --tool photos is the image viewer
 tw_run --tool photos "$D/photo.png"

@@ -368,6 +368,11 @@ void PaneroStrip::resizeEvent(QResizeEvent *event)
 }
 
 // The model, which uses the provider, goes first (it is a child).
+int PaneroStrip::cellSide()
+{
+    return Cell;
+}
+
 PaneroStrip::~PaneroStrip()
 {
     delete model();
