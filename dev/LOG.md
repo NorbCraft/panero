@@ -1734,3 +1734,18 @@ fixes go on `feature/p25a-base` and are merged forward.
   view 10, editor 11, activation 2, open-with 6, print 85 (the menu's new
   section), Quick View 43; ctest 28/28; type actions 8/8 (screenshots in
   `build/type-actions-shots`).
+## 2026-12-18 — The owner's test of 0.6.0~dev.3
+
+- The page went to the owner as a claude.ai page again (the owner's
+  wish: a link to click; the local file stays as the fallback):
+  https://claude.ai/artifact/JL6eSRAKgjTeysTbGeuXKG, answers in its
+  database document `tests/p25a-dev3`.
+- All 14 pictures accepted; T1 (a real interrupted copy) and T2 (the
+  viewer's toolbar and window place) work; N1 (a): **Phase 25A is
+  done, start 25B.**
+- New requests (listed under Phase 25A in `dev/PLAN.md`, "From the
+  dev.3 test"): the packing window in the new look, a bigger Activity
+  state (options with mockups), the F-key bar showing Shift's commands,
+  the photo viewer remembering its size and maximized state, Open in
+  VS Code for folders (done as a service menu on the owner's machine,
+  not in Panero).

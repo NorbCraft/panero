@@ -25,9 +25,12 @@ development build) is in `dev/archive/PLAN-history.md`.
   `dist/panero_0.6.0~dev.3-1_amd64.deb`) with the owner page
   `build/owner-pages/p25a-dev3.html` (from `dev/pages/p25a-dev3.json`; a
   copy in `~/Downloads` for the owner's Flatpak browser): 14 pictures to
-  accept or reject, two things to try, N1 (25A done → 25B). The owner
-  saves `p25a-dev3-results.json` or pastes the summary. Then: rejected
-  pictures fixed at the start of 25B.
+  accept or reject, two things to try, N1 (25A done → 25B). **Tested by
+  the owner on 2026-12-18:** all 14 pictures accepted, T1 and T2 work,
+  N1 (a): 25A is done, start 25B. The answers are on the claude.ai page
+  https://claude.ai/artifact/JL6eSRAKgjTeysTbGeuXKG (database document
+  `tests/p25a-dev3`). The owner's new requests are in Phase 25A's
+  section ("From the dev.3 test").
 - **Work in advance (2026-12-11, owner: "continue to implement in
   advance … stop just if you have a blocker"):** while the owner has not
   yet tested 0.6.0~dev.3, the next phases are built ahead on stacked
@@ -295,7 +298,29 @@ Fix round `0.6.0~dev.3` (D-060), then 25A is done:
       gui-sort-test; crash test with Remove Partial Files / Keep.
 - [x] Test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`) and
       the owner page with pictures to accept (`dev/pages/p25a-dev3.json`).
-- [ ] The owner's answers (N1: 25A done, start 25B).
+- [x] The owner's answers (2026-12-18): everything accepted; N1 (a):
+      25A is done, start 25B.
+- From the dev.3 test (owner's notes, 2026-12-18), for the 25B round
+  or the phase they belong to (not 25A fixes):
+  - [ ] The packing window (Pack…) is not in the new look yet: bring it
+        to the Panero pop-up look (D-059, FM-11).
+  - [ ] The Activity button: show the copy's state a bit bigger. The
+        owner asks for options with image mockups (their ideas: a bit
+        bigger but still one square button, a percentage inside it
+        while copying, or a wider button with more details).
+  - [ ] Shift changes the F-key bar to show the Shift+F commands while
+        Shift is held, only if it stays fast and simple (otherwise
+        not).
+  - [ ] Photo viewer: open at the size of the last time; if it was
+        maximized when closed (X, double-click…), the next picture
+        opens maximized too.
+  - [x] Open in VS Code for folders: on Linux VS Code has no setting
+        for it. Done on the owner's machine only, as the Claude app
+        does for "Open in Claude Code": a KDE service menu
+        `~/.local/share/kio/servicemenus/panero-open-in-vscode.desktop`
+        (folders, `/usr/share/code/code %f`). Not part of Panero;
+        whether Panero should offer "Open in …" for installed editors
+        itself is a later question.
 
 ### Phase 25B — Tool kit and the polished Photos (Phase 23 is merged; after 25A)
 
