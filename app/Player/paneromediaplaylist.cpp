@@ -6,7 +6,6 @@
 
 #include "paneromediaplaylist.h"
 
-#include <QCollator>
 #include <QDir>
 #include <QFileInfo>
 #include <QMimeDatabase>
@@ -19,6 +18,49 @@ QString mimeName(const QString &path)
 {
     static const QMimeDatabase database;
     return database.mimeTypeForFile(path, QMimeDatabase::MatchExtension).name();
+}
+
+int runEnd(const QString &text, int from, bool digits)
+{
+    while (from < text.size() && text.at(from).isDigit() == digits)
+        ++from;
+    return from;
+}
+
+/// Natural order: runs of digits by their value (2 before 10), the text
+/// between them without case. Not QCollator's numeric mode: that needs ICU
+/// and a real locale, and a program started in the "C" locale (the package
+/// build, some launchers) would sort "Clip 10" before "Clip 2".
+int naturalCompare(const QString &a, const QString &b)
+{
+    int i = 0;
+    int j = 0;
+    while (i < a.size() && j < b.size()) {
+        const bool digits = a.at(i).isDigit();
+        if (digits != b.at(j).isDigit())
+            return QString::compare(a.mid(i), b.mid(j), Qt::CaseInsensitive);
+        const int endA = runEnd(a, i, digits);
+        const int endB = runEnd(b, j, digits);
+        int order = 0;
+        if (digits) {
+            int startA = i;
+            int startB = j;
+            while (startA + 1 < endA && a.at(startA) == QLatin1Char('0'))
+                ++startA;
+            while (startB + 1 < endB && b.at(startB) == QLatin1Char('0'))
+                ++startB;
+            order = (endA - startA) - (endB - startB);
+            if (order == 0)
+                order = a.midRef(startA, endA - startA).compare(b.midRef(startB, endB - startB));
+        } else {
+            order = a.midRef(i, endA - i).compare(b.midRef(j, endB - j), Qt::CaseInsensitive);
+        }
+        if (order != 0)
+            return order;
+        i = endA;
+        j = endB;
+    }
+    return (a.size() - i) - (b.size() - j);
 }
 }
 
@@ -78,11 +120,8 @@ QStringList PaneroMediaPlaylist::folderFiles(const QString &folder)
         if (isMedia(entry.fileName()))
             files.append(entry.absoluteFilePath());
     }
-    QCollator collator;
-    collator.setNumericMode(true);
-    collator.setCaseSensitivity(Qt::CaseInsensitive);
-    std::sort(files.begin(), files.end(), [&collator](const QString &a, const QString &b) {
-        const int order = collator.compare(QFileInfo(a).fileName(), QFileInfo(b).fileName());
+    std::sort(files.begin(), files.end(), [](const QString &a, const QString &b) {
+        const int order = naturalCompare(QFileInfo(a).fileName(), QFileInfo(b).fileName());
         return order != 0 ? order < 0 : a < b;
     });
     return files;
