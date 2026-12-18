@@ -41,7 +41,7 @@ made from `feature/p27-player`.
 | Branch | Tip | Contents | Owner's test build |
 |---|---|---|---|
 | `feature/p25a-base` | see `git log` | Phase 25A and the dev.3 fix round (D-060) | `0.6.0~dev.3`, local tag `v0.6.0-dev.3`: **accepted by the owner 2026-12-18** (25A done) |
-| `feature/p25b-toolkit` | see `git log` | Phase 25B: the tool kit (`app/ToolKit/`), Photos on it ("Panero Photos"), the K-1–K-7 polish as a design build, the file type's actions (FM-1); **integrated 2026-12-18**: 25A's records merged, the dev.3 requests (progress window in the pop-up look, the F-key bar's Shift layer, Photos' window size, Activity button looks `PANERO_ACTIVITY_LOOK=b\|c\|d`) | `0.6.0~dev.4`, local tag `v0.6.0-dev.4`; owner page `p25b-dev4` (the design pictures included) and the Activity options page `p25b-activity` (claude.ai links in `dev/LOG.md`): **waiting for the owner's test** |
+| `feature/p25b-toolkit` | see `git log` | Phase 25B: the tool kit (`app/ToolKit/`), Photos on it ("Panero Photos"), the K-1–K-7 polish as a design build, the file type's actions (FM-1); **integrated 2026-12-18**: 25A's records merged, the dev.3 requests (progress window in the pop-up look, the F-key bar's Shift layer, Photos' window size, Activity looks `PANERO_ACTIVITY_LOOK=b\|c\|d` and the proposals `e\|f\|g\|h`, the latter after the dev.4 package) | `0.6.0~dev.4`, local tag `v0.6.0-dev.4`; owner page `p25b-dev4` (the design pictures included) and the Activity options page `p25b-activity` (claude.ai links in `dev/LOG.md`): **waiting for the owner's test** |
 | `feature/p26-pdf` | `17d46cc19` + the page spec `0239bd141` | Phase 26: Panero PDF (reading, search, copy text, printing, Pages mode with qpdf, Combine, Extract, Split, Create PDF from photos, photos as pages), the kit's file chooser and Save popup, Panero Photos and PDF as default programs (F2), Quick View's PDF pages on Panero PDF's engine | `0.7.0~dev.N` |
 | `feature/p27-player` | `0248fa3b9` + records | Phase 27 complete, **made from `feature/p26-pdf`** (not from the photo branch): Panero Player on libmpv (`app/Player/`), music with covers and gapless, Quick View on the Player's engine (Qt Multimedia gone), F3 and "Open in Player", the Player's default-program switch, videos in Photos (PH-1) | `0.8.0~dev.N` |
 | `feature/p29-trim` | `6dd79742a` + records | Phase 29's Trim (MED-3), **made from `feature/p27-player`**: Trim as the Player's mode (timeline with frames and handles, snapping to key frames, Play Selection, Save Clip…), the cut in the helper program `panero-trim` (libavformat stream copy), "Trim…" in a video's file menu (the menu's new Video and Audio sections) and Quick View's footer | `0.10.0~dev.N` (Phase 29, with the photo branch's part) |
@@ -334,13 +334,16 @@ handbook or archives; nothing is urgent.
 ## Waiting for the owner
 
 - The 25B test (`p25b-dev4`, with the design pictures K-1–K-7, D1, T1,
-  S1, N1) and the Activity look (`p25b-activity`, A1). The dev.3 test is
+  S1, N1) and the Activity look (`p25b-activity`, A1 and A2). The dev.3 test is
   answered (2026-12-18: all accepted, 25A done).
 - **When the later branches are merged forward** (`feature/p26-pdf` after
   25B is accepted): 25B's new files are `dev/scripts/gui-fnkeys-shift-test.sh`,
-  `gui-imageviewer-window-test.sh`, `make-activity-mockups.sh`; changed:
+  `gui-imageviewer-window-test.sh`, `make-activity-mockups.sh`,
+  `make-activity-outside-mockup.sh`, `app/JobMan/paneroactivitylooks.*`
+  (JobMan links Qt5::DBus; `ListPanel` calls `attachPanelRow`); changed:
   `app/GUI/kfnkeys.*` (the button has two faces), `app/JobMan/panerojobwindow.*`
-  (the window's look, `PaneroJobsButton`), `paneroimageviewer.*`
+  (the window's look, `PaneroJobsButton`), `paneroactivity.*` (a transfer's
+  `from` and `target`), `paneroimageviewer.*`
   (`restoreWindowSize`, `saveWindowSize`). The later branches change
   `paneroimageviewer.cpp` a lot (28: slideshow, ratings; 27: videos): expect
   conflicts near the constructor's `resize` and `closeEvent`. `jobs-test`'s

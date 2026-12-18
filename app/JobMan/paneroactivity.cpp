@@ -200,6 +200,12 @@ void PaneroActivity::trackJob(KrJob *job, const std::function<void(KrJob *)> &sh
     t.key = QStringLiteral("job:%1").arg(quintptr(job), 0, 16);
     t.name = PaneroJobWindow::activityTitle(job, &t.paths);
     t.source = QStringLiteral("files");
+    if (!job->sources().isEmpty())
+        t.from = job->sources().first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+    if (job->type() == KrJob::Pack)
+        t.target = job->destination().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+    else if (job->type() != KrJob::Delete && job->type() != KrJob::Trash && job->type() != KrJob::Test)
+        t.target = job->destination().adjusted(QUrl::StripTrailingSlash);
     t.queued = !job->kioJob();
     t.state = t.queued ? i18n("Queued") : QString();
     const QPointer<KrJob> guarded(job);

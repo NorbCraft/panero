@@ -1824,3 +1824,36 @@ fixes go on `feature/p25a-base` and are merged forward.
   of p25b-design, FM-1's menu and Quick View), T1 and T2 to try, D1, T1,
   S1, N1; owner-page-test 15/15 (the Activity page 16/16). Nothing is
   merged into `main`.
+
+### More Activity proposals (the owner: "find some other practical proposals beside mine")
+
+- Four looks that show the state somewhere else, next to today's button
+  (new `app/JobMan/paneroactivitylooks.{h,cpp}`, `PANERO_ACTIVITY_LOOK`
+  e–h): **E** a 3 px progress line along the toolbar's lower edge; **F**
+  the status row of the panel the files go to (moving or deleting: the
+  one they come from) fills up with what runs, the percentage and the
+  time left, a click opens the progress window; **G** a card at the
+  bottom right above the panels' status rows (after 0.8 s; Pause,
+  Cancel, × hides it until the next operation; a click opens the
+  progress window); **H** the window title starts with "23 % · " and the
+  taskbar gets `com.canonical.Unity.LauncherEntry` (progress and count;
+  JobMan links Qt5::DBus outside Windows).
+- `PaneroActivityTransfer` knows the folders: `from` and `target` (F
+  picks its panel by them). The shared parts (summary of what runs, the
+  time left from the bytes of the last seconds) moved from the button
+  into `PaneroActivityLooks`; the button looks b–d use them.
+- Found: Zorin's taskbar (zorin-taskbar) shows the LauncherEntry
+  `count` as a badge, and only while another window is active (it clears
+  the count of the focused app, as for notifications); it has a
+  `progress-show-bar` setting but this version draws no bar. Ubuntu's
+  dock and KDE draw the progress.
+- Pictures: `make-activity-mockups.sh` now shoots a–h (crops per look;
+  checks for E, F's panel, G, H's title and D-Bus signal: 28 checks);
+  new `make-activity-outside-mockup.sh` for H under GNOME Shell with
+  Zorin's taskbar in a throw-away profile. Page updated (8 looks; A2
+  "besides the button", recommended H). E–H are not in the dev.4
+  package: they come with the next test build.
+- Checks after the change (default look A): jobs 27, fileops 17, panel
+  75; ctest all passed; activity looks 28/28; the page's test 16/16. The
+  page https://claude.ai/artifact/Fj6yhTXPr65dQM1bYRtsTM was updated
+  (version 1797610390-8843; the db declaration kept).

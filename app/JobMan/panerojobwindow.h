@@ -14,6 +14,8 @@
 #include <QVector>
 #include <QWidgetAction>
 
+#include "paneroactivitylooks.h"
+
 
 class KJob;
 class KrJob;
@@ -122,8 +124,7 @@ private:
     int m_cloud = 0;          ///< cloud uploads and downloads running (PaneroActivity)
     bool m_attention = false; ///< a cloud drive reports a problem
     QString m_attentionText;
-    QElapsedTimer m_clock;                     ///< the wider looks' time left (PANERO_ACTIVITY_LOOK)
-    QVector<QPair<qint64, qint64>> m_samples;  ///< (ms, bytes done)
+    PaneroActivityLooks::RateMeter m_meter;    ///< the wider looks' time left (PANERO_ACTIVITY_LOOK)
 };
 
 #endif // PANEROJOBWINDOW_H

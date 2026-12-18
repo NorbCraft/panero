@@ -553,21 +553,6 @@ void PaneroJobWindow::notify(const QString &title, const QString &text, bool fai
 
 namespace
 {
-/// The Activity button's look, prototypes for the owner's dev.3 wish ("a bit bigger
-/// status"; options with pictures on a page), chosen with PANERO_ACTIVITY_LOOK:
-/// a (default): today's ring icon;
-/// b: the ring as large as the button, the percentage inside while files are copied;
-/// c: the button widens while files are copied: the ring, "42 %" and the time left;
-/// d: the button widens to a small card: what runs, a slim bar, "42 % · 0:08".
-char activityLook()
-{
-    static const char look = []() {
-        const QByteArray value = qgetenv("PANERO_ACTIVITY_LOOK").trimmed().toLower();
-        return (value == "b" || value == "c" || value == "d") ? value.at(0) : 'a';
-    }();
-    return look;
-}
-
 QColor faded(QColor color, qreal alpha)
 {
     color.setAlphaF(alpha);
@@ -575,7 +560,7 @@ QColor faded(QColor color, qreal alpha)
 }
 } // namespace
 
-/// The Activity button on the toolbar; looks b–d draw themselves (activityLook()).
+/// The Activity button on the toolbar; looks b–d draw themselves (paneroactivitylooks.h).
 class PaneroJobsButton : public QToolButton
 {
 public:
@@ -598,7 +583,7 @@ public:
         update();
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && (wide() != wasWide || jobs != m_tracedJobs)) {
             m_tracedJobs = jobs;
-            fprintf(stderr, "ui: activity button look=%c jobs=%d wide=%d\n", activityLook(), jobs, wide() ? 1 : 0);
+            fprintf(stderr, "ui: activity button look=%c jobs=%d wide=%d\n", PaneroActivityLooks::buttonLook(), jobs, wide() ? 1 : 0);
         }
     }
 
@@ -608,7 +593,7 @@ public:
         if (!wide())
             return square;
         const QFontMetrics fm(font());
-        if (activityLook() == 'c')
+        if (PaneroActivityLooks::buttonLook() == 'c')
             return QSize(square.height() + fm.horizontalAdvance(QStringLiteral("100 %  ·  00:00 left")) + 10, square.height());
         return QSize(qMax(220, fm.averageCharWidth() * 30), square.height());
     }
@@ -616,7 +601,7 @@ public:
 protected:
     void paintEvent(QPaintEvent *event) override
     {
-        if (activityLook() == 'a') {
+        if (PaneroActivityLooks::buttonLook() == 'a') {
             QToolButton::paintEvent(event);
             return;
         }
@@ -634,7 +619,7 @@ protected:
         const QColor ink = pal.color(QPalette::ButtonText);
         const int side = height();
 
-        if (activityLook() == 'd' && wide()) {
+        if (PaneroActivityLooks::buttonLook() == 'd' && wide()) {
             // a small card: what runs on top, a slim bar and the numbers below
             const QRectF card = QRectF(rect()).adjusted(2.5, 2.5, -2.5, -2.5);
             p.setPen(QPen(faded(ink, 0.16), 1));
@@ -685,7 +670,7 @@ protected:
             const int span = m_jobs > 0 ? -qMax(8, m_percent * 360 / 100) * 16 : -90 * 16;
             p.drawArc(ring, 90 * 16, span);
         }
-        if (activityLook() == 'b' && m_jobs > 0) {
+        if (PaneroActivityLooks::buttonLook() == 'b' && m_jobs > 0) {
             QFont number = font();
             number.setBold(true);
             number.setPixelSize(qMax(8, int(ring.height() * (m_percent >= 100 ? 0.32 : 0.40))));
@@ -698,7 +683,7 @@ protected:
             Icon(QStringLiteral("edit-copy")).paint(&p, iconRect);
         }
         drawAttention(p, QRectF(square.right() - side * 0.3, square.top(), side * 0.3, side * 0.3));
-        if (activityLook() == 'c' && wide()) {
+        if (PaneroActivityLooks::buttonLook() == 'c' && wide()) {
             QFont bold = font();
             bold.setBold(true);
             const QString percent = i18nc("activity button: percent done", "%1 %", m_percent);
@@ -718,7 +703,7 @@ protected:
     }
 
 private:
-    bool wide() const { return (activityLook() == 'c' || activityLook() == 'd') && m_jobs > 0; }
+    bool wide() const { return (PaneroActivityLooks::buttonLook() == 'c' || PaneroActivityLooks::buttonLook() == 'd') && m_jobs > 0; }
     void drawAttention(QPainter &p, const QRectF &dot) const
     {
         if (!m_attention)
@@ -753,7 +738,7 @@ PaneroJobsAction::PaneroJobsAction(QObject *parent)
         const PaneroActivitySource all = PaneroActivity::self()->overall();
         const bool attention = all.state == PaneroActivitySource::Error;
         const QString text = attention ? all.detail : QString();
-        if (cloud == m_cloud && attention == m_attention && text == m_attentionText && activityLook() == 'a')
+        if (cloud == m_cloud && attention == m_attention && text == m_attentionText && PaneroActivityLooks::buttonLook() == 'a')
             return;
         m_cloud = cloud;
         m_attention = attention;
@@ -865,47 +850,18 @@ void PaneroJobsAction::updateLook()
     // the wider looks name what runs and the time left (PANERO_ACTIVITY_LOOK c, d)
     QString what;
     qint64 left = -1;
-    if (activityLook() != 'a' && jobs > 0) {
-        int running = 0;
-        qint64 done = 0, total = 0;
-        bool paused = false;
-        for (const PaneroActivityTransfer &t : PaneroActivity::self()->transfers()) {
-            if (t.source != QLatin1String("files") || t.queued)
-                continue;
-            if (++running == 1)
-                what = t.name;
-            paused = paused || t.paused;
-            if (t.total > 0 && t.done >= 0) {
-                done += t.done;
-                total += t.total;
-            }
-        }
-        if (running > 1)
-            what = i18np("1 file operation", "%1 file operations", running);
-        // the speed over the last few seconds (KIO reports none for many small files)
-        if (!m_clock.isValid())
-            m_clock.start();
-        const qint64 now = m_clock.elapsed();
-        if (paused || total <= 0 || (!m_samples.isEmpty() && done < m_samples.last().second))
-            m_samples.clear();
-        else if (m_samples.isEmpty() || now - m_samples.last().first >= 200)
-            m_samples.append(qMakePair(now, done));
-        while (m_samples.size() > 2 && now - m_samples.first().first > 5000)
-            m_samples.removeFirst();
-        if (m_samples.size() >= 2 && m_samples.last().first - m_samples.first().first >= 1000) {
-            const double seconds = (m_samples.last().first - m_samples.first().first) / 1000.0;
-            const double speed = double(m_samples.last().second - m_samples.first().second) / seconds;
-            if (speed > 0)
-                left = qint64(double(total - done) / speed);
-        }
+    if (PaneroActivityLooks::buttonLook() != 'a' && jobs > 0) {
+        const PaneroActivityLooks::Summary s = PaneroActivityLooks::summarize();
+        what = s.what;
+        left = m_meter.secondsLeft(s.done, s.total, s.paused);
     } else {
-        m_samples.clear();
+        m_meter.reset();
     }
     for (QWidget *w : createdWidgets()) {
         if (auto *button = qobject_cast<QToolButton *>(w)) {
             button->setIcon(icon);
             button->setToolTip(tip);
-            if (activityLook() != 'a')
+            if (PaneroActivityLooks::buttonLook() != 'a')
                 static_cast<PaneroJobsButton *>(button)->setState(percent, jobs, m_cloud, m_attention, what, left);
         }
     }
@@ -916,6 +872,8 @@ QWidget *PaneroJobsAction::createWidget(QWidget *parent)
     auto *bar = qobject_cast<QToolBar *>(parent);
     if (!bar)
         return nullptr; // menus: a normal entry
+    // the Activity's other looks (PANERO_ACTIVITY_LOOK e, g, h)
+    PaneroActivityLooks::attach(bar);
     auto *button = new PaneroJobsButton(parent);
     button->setObjectName(QStringLiteral("panero_jobs_button"));
     button->setAutoRaise(true);

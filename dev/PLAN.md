@@ -315,9 +315,14 @@ Fix round `0.6.0~dev.3` (D-060), then 25A is done:
         pictures by `dev/scripts/make-activity-mockups.sh`), on the page
         https://claude.ai/artifact/Fj6yhTXPr65dQM1bYRtsTM (spec
         `dev/pages/p25b-activity.json`, answers in db doc
-        `tests/p25b-activity`, A1; recommended D, the card). **Waiting
-        for the owner;** then keep the chosen look, remove the others
-        and the variable.
+        `tests/p25b-activity`, A1; recommended D, the card). On the
+        owner's request four more proposals were added the same day
+        (`PANERO_ACTIVITY_LOOK=e|f|g|h`: a line under the toolbar, the
+        target panel's status row, a corner card, the window title and
+        the taskbar; `app/JobMan/paneroactivitylooks.*`; question A2,
+        recommended H; not in the dev.4 package). **Waiting for the
+        owner;** then keep the chosen look(s), remove the others and
+        the variable.
   - [x] Shift changes the F-key bar to show the Shift+F commands while
         Shift is held, only if it stays fast and simple (otherwise
         not). Done 2026-12-18: a quarter second of Shift alone, the keys
