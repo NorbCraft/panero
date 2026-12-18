@@ -107,6 +107,8 @@ private:
     void refinePreview();
     void updateStatus();
     void toggleFullScreen();
+    void restoreWindowSize();
+    void saveWindowSize();
     /// Closes the viewer and shows the photo in Panero (double-click).
     void returnToPanero();
     /// Shows or hides the strip; full screen has its own state (owner, V3.1).

@@ -43,6 +43,7 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QScreen>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QStatusBar>
@@ -93,7 +94,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     : m_session(session)
 {
     setAttribute(Qt::WA_DeleteOnClose);
-    resize(1000, 740);
+    restoreWindowSize();
     setWindowIcon(QIcon::fromTheme(QLatin1String(viewerDesktopId)));
     auto *central = new QWidget(this);
     auto *layout = new QVBoxLayout(central);
@@ -1202,8 +1203,43 @@ void PaneroImageViewer::closeEvent(QCloseEvent *event)
     if (m_printing)
         endPrint();
     QMainWindow::closeEvent(event);
-    if (event->isAccepted())
+    if (event->isAccepted()) {
+        saveWindowSize();
         Q_EMIT finished(m_session->paths(), m_session->current());
+    }
+}
+
+// The owner's dev.3 note: Photos opens at the size it had when it was last
+// closed, and maximized when it was closed maximized (also from full screen
+// that was entered from a maximized window). Only the size: a Wayland window
+// cannot choose its place.
+void PaneroImageViewer::restoreWindowSize()
+{
+    const KConfigGroup settings(KSharedConfig::openConfig(), "Image Viewer");
+    QSize size = settings.readEntry("Window Size", QSize(1000, 740));
+    if (const QScreen *screen = QGuiApplication::primaryScreen())
+        size = size.boundedTo(screen->availableGeometry().size());
+    resize(size.expandedTo(QSize(480, 360)));
+    if (settings.readEntry("Window Maximized", false))
+        setWindowState(windowState() | Qt::WindowMaximized);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: photos window opens %dx%d maximized=%d", width(), height(), isMaximized() ? 1 : 0);
+}
+
+void PaneroImageViewer::saveWindowSize()
+{
+    const bool maximized = isFullScreen() ? m_wasMaximized : isMaximized();
+    // a maximized or full-screen window keeps the size it has when it is restored
+    QSize size = (isMaximized() || isFullScreen()) ? normalGeometry().size() : this->size();
+    KConfigGroup settings(KSharedConfig::openConfig(), "Image Viewer");
+    if (size.width() >= 200 && size.height() >= 150)
+        settings.writeEntry("Window Size", size);
+    else
+        size = settings.readEntry("Window Size", QSize(1000, 740));
+    settings.writeEntry("Window Maximized", maximized);
+    settings.sync();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: photos window closes %dx%d maximized=%d", size.width(), size.height(), maximized ? 1 : 0);
 }
 
 void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
