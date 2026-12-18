@@ -1749,3 +1749,34 @@ fixes go on `feature/p25a-base` and are merged forward.
   the photo viewer remembering its size and maximized state, Open in
   VS Code for folders (done as a service menu on the owner's machine,
   not in Panero).
+
+## 2026-12-18 — Phase 25B integrated, the dev.3 requests
+
+- `feature/p25a-base` (records of the dev.3 test) merged into
+  `feature/p25b-toolkit` (c090fa72d): only PLAN, LOG, AGENTS,
+  ADVANCE-WORK and BACKPORTS changed; no conflict, nothing for rerere.
+  The branch builds.
+- **Packing window** (3f1dad1b6): the owner's "window when we pack" is
+  the progress window of every file operation (`PaneroJobWindow`), not
+  the Compress pop-up (already new). It now has the pop-up look: the
+  operation's icon on a tinted disc (red for a permanent delete), the
+  heading in bold with the percentage, quiet From/To captions, a slim
+  accent bar, amount and speed in one line, Cancel and an accent "Keep
+  in Background". `gui-popups-test.sh` 51/51. Also the C++17
+  `if (init; cond)` in the Activity flyout's trace (ADVANCE-WORK's open
+  item) is gone.
+- **Photos' window** (8be670e72): the size and the maximized state are
+  saved when the window closes ("Image Viewer": Window Size, Window
+  Maximized) and used for the next photo; full screen entered from a
+  maximized window counts as maximized; a maximized window keeps the
+  size it restores to. New `gui-imageviewer-window-test.sh` runs under
+  GNOME Shell (real Super+Up, Super+Down, Alt+F4): 9/9.
+- **F-key bar's Shift layer** (424e6d50e): after a quarter second of
+  Shift alone each key shows its Shift face in its own place (Multi-Rename
+  F2, View… F3, New File F4, Copy Later F5, Move Later F6; F7–F9 have no
+  Shift command and are empty). No relayout, one repaint; a capital or
+  Shift+arrows never change the bar (any other key cancels the wait).
+  Agent decision: the Shift face shows "F2", not "Shift+F2" (it never
+  fit beside "Multi-Rename" at 1280–1560 px; Shift is the key being
+  held); screen readers hear "Shift+F2". New `gui-fnkeys-shift-test.sh`
+  7/7 light and dark.

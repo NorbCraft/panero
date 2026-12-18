@@ -302,18 +302,22 @@ Fix round `0.6.0~dev.3` (D-060), then 25A is done:
       25A is done, start 25B.
 - From the dev.3 test (owner's notes, 2026-12-18), for the 25B round
   or the phase they belong to (not 25A fixes):
-  - [ ] The packing window (Pack…) is not in the new look yet: bring it
-        to the Panero pop-up look (D-059, FM-11).
+  - [x] The packing window (Pack…) is not in the new look yet: bring it
+        to the Panero pop-up look (D-059, FM-11). Done 2026-12-18 on
+        `feature/p25b-toolkit`: the progress window of every file
+        operation (`PaneroJobWindow`) has the pop-up look.
   - [ ] The Activity button: show the copy's state a bit bigger. The
         owner asks for options with image mockups (their ideas: a bit
         bigger but still one square button, a percentage inside it
         while copying, or a wider button with more details).
-  - [ ] Shift changes the F-key bar to show the Shift+F commands while
+  - [x] Shift changes the F-key bar to show the Shift+F commands while
         Shift is held, only if it stays fast and simple (otherwise
-        not).
-  - [ ] Photo viewer: open at the size of the last time; if it was
+        not). Done 2026-12-18: a quarter second of Shift alone, the keys
+        keep their places (no relayout), `gui-fnkeys-shift-test.sh`.
+  - [x] Photo viewer: open at the size of the last time; if it was
         maximized when closed (X, double-click…), the next picture
-        opens maximized too.
+        opens maximized too. Done 2026-12-18,
+        `gui-imageviewer-window-test.sh` (under GNOME Shell).
   - [x] Open in VS Code for folders: on Linux VS Code has no setting
         for it. Done on the owner's machine only, as the Claude app
         does for "Open in Claude Code": a KDE service menu
@@ -325,6 +329,10 @@ Fix round `0.6.0~dev.3` (D-060), then 25A is done:
 ### Phase 25B — Tool kit and the polished Photos (Phase 23 is merged; after 25A)
 
 Branch `feature/p25b-toolkit` (from `feature/p25a-base`, work in advance).
+**Integrated 2026-12-18** (25A accepted): `feature/p25a-base` merged in
+(c090fa72d, records only, no conflict), then the dev.3 requests above
+(packing window, Shift layer, Photos' window size; the Activity options
+page), then the test build `0.6.0~dev.4` with its owner page.
 
 - [x] Extract the kit (§1.2) and move Photos onto it without changing
       its behaviour (all viewer window tests green before and after).
