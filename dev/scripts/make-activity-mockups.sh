@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Panero contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Pictures of the Activity button's looks (PANERO_ACTIVITY_LOOK a|b|c|d, the
+# owner's dev.3 wish for a bigger copy state) during a real long copy, in
+# light and dark: build/activity-looks-shots/<theme>-<look>-{bar,window}.png
+# and an idle picture per look. Runs the staged build under Xvfb with a
+# throw-away home (lib/tool-window-test.sh).
+#
+#   dev/scripts/make-activity-mockups.sh
+set -uo pipefail
+source "$(dirname "$0")/lib/tool-window-test.sh"
+tw_setup activity-looks
+export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1
+L="$TW_HOME/Data/L"; R="$TW_HOME/Data/R"
+rm -rf "$TW_HOME/Data"; mkdir -p "$L/Holiday photos" "$R"
+# a copy that runs long enough: many small files
+python3 -I -c "
+import os, sys
+d = sys.argv[1]
+for i in range(int(sys.argv[2])):
+    with open(os.path.join(d, 'IMG_%05d.jpg' % i), 'wb') as f:
+        f.write(os.urandom(4096))
+" "$L/Holiday photos" "${PANERO_MOCKUP_FILES:-30000}"
+BASE="$XDG_CONFIG_HOME/panerorc.base"
+cp "$XDG_CONFIG_HOME/panerorc" "$BASE"
+
+for THEME in light dark; do
+  for LOOK in a b c d; do
+    cp "$BASE" "$XDG_CONFIG_HOME/panerorc"
+    [ "$THEME" = dark ] && printf '\n[Panero Appearance]\nTheme=2\n' >> "$XDG_CONFIG_HOME/panerorc"
+    rm -rf "$R/Holiday photos"
+    PANERO_ACTIVITY_LOOK=$LOOK tw_start --left="$L" --right="$R"
+    W=$(tw_main_window 20)
+    [ -n "$W" ] || { echo "FAIL  no main window ($THEME $LOOK)"; continue; }
+    sleep 2
+    eval "$(xdotool getwindowgeometry --shell "$W")"
+    xdotool mousemove $((X + 500)) $((Y + 300)) click 1; sleep 0.5
+    timeout 5 import -window root "$TW_SHOTS/full.png"
+    convert "$TW_SHOTS/full.png" -crop 560x52+$((X + WIDTH - 560))+$((Y)) +repage "$TW_SHOTS/$THEME-$LOOK-idle.png"
+    xdotool key Home; sleep 0.3; xdotool key Down; sleep 0.3
+    xdotool key F5; sleep 1.5; xdotool key Return; sleep 2.5
+    xdotool key Escape; sleep 2   # the flyout that opened for the copy
+    timeout 5 import -window root "$TW_SHOTS/full.png"
+    convert "$TW_SHOTS/full.png" -crop 560x52+$((X + WIDTH - 560))+$((Y)) +repage "$TW_SHOTS/$THEME-$LOOK-bar.png"
+    convert "$TW_SHOTS/full.png" -crop "${WIDTH}x${HEIGHT}+$X+$Y" +repage "$TW_SHOTS/$THEME-$LOOK-window.png"
+    tw_check "$THEME $LOOK: the copy ran while the picture was taken" \
+      bash -c "n=\$(ls '$R/Holiday photos' 2>/dev/null | wc -l); [ \$n -gt 0 ] && [ \$n -lt ${PANERO_MOCKUP_FILES:-30000} ]"
+    kill "$TW_PID" 2>/dev/null; tw_wait_exit "$TW_PID" 10 || kill -9 "$TW_PID" 2>/dev/null
+    sleep 1
+  done
+done
+rm -f "$TW_SHOTS/full.png"
+tw_finish

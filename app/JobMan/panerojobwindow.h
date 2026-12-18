@@ -122,6 +122,8 @@ private:
     int m_cloud = 0;          ///< cloud uploads and downloads running (PaneroActivity)
     bool m_attention = false; ///< a cloud drive reports a problem
     QString m_attentionText;
+    QElapsedTimer m_clock;                     ///< the wider looks' time left (PANERO_ACTIVITY_LOOK)
+    QVector<QPair<qint64, qint64>> m_samples;  ///< (ms, bytes done)
 };
 
 #endif // PANEROJOBWINDOW_H
