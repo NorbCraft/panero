@@ -428,6 +428,22 @@ small=$(stat -c %s "$DATA/out/photos smaller.pdf" 2>/dev/null || echo 0)
 echo "      Create PDF: original $big bytes, smaller $small bytes" | tee -a "$LOG"
 check "Smaller makes a smaller file" test "$small" -gt 0 -a "$small" -lt "$big"
 check "the same pages either way" bash -c "[ \"\$(pdfinfo '$DATA/out/photos original.pdf' | grep Pages)\" = \"\$(pdfinfo '$DATA/out/photos smaller.pdf' | grep Pages)\" ]"
+check "Create PDF offers Margins: None and Small" bash -c "[ -n '$(quality 'Margins None')' ] && [ -n '$(quality 'Margins Small')' ]"
+click_at "$(quality 'Margins Small')"
+check "Small margins chosen" wait_for "ui: print pdf margins small"
+save_with "photos margins"
+check "the PDF with margins is saved" wait_for "ui: print saved pdf $DATA/out/photos margins.pdf"
+check "its pages have a white edge on all four sides" bash -c "python3 - '$DATA/out/photos margins.pdf' <<'PY'
+import subprocess, sys
+out = subprocess.run(['pdftoppm', '-r', '30', '-f', '1', '-l', '1', '-gray', sys.argv[1]], capture_output=True).stdout
+# PGM: header then pixels; the first row must be white with margins.
+parts = out.split(b'\\n', 3)
+w, h = map(int, parts[1].split()); data = parts[3]
+edges = data[:w] + data[-w:] + bytes(data[r * w] for r in range(h)) + bytes(data[r * w + w - 1] for r in range(h))
+sys.exit(0 if min(edges) > 240 else 1)
+PY"
+click_at "$(quality 'Margins None')"
+check "None chosen again" wait_for "ui: print pdf margins none"
 # Xvfb has no window manager to give the focus back after the Save popup.
 xdotool windowfocus "$viewer"; sleep 0.5
 k Escape

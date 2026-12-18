@@ -10,7 +10,8 @@
 #include "paneromodebar.h"
 #include "panerotoolicons.h"
 #include "paneroimagecanvas.h"
-#include "paneroprintsavedialog.h"
+#include "panerotrashfirst.h"
+#include "panerosavepopup.h"
 #include "panerotoolchrome.h"
 
 #include "paneroimagedecoder.h"
@@ -409,12 +410,29 @@ QWidget *PaneroPrintMode::buildPanel()
     m_pdfQuality->addOption(i18n("Smaller"), i18n("The photos at 150 ppi: a much smaller file, for e-mail"));
     m_pdfQuality->setCurrent(KConfigGroup(KSharedConfig::openConfig(), configGroup).readEntry("PDF Quality", 0));
     quality->addWidget(m_pdfQuality);
+    // DOC-4 (C1 of the Phase 26 page): a PDF's pages may have an edge; printers keep none (D-052)
+    // (Create PDF only: Print's "Save as PDF" is for printing elsewhere at the actual size)
+    m_pdfMarginsTitle = paneroSectionTitle(i18n("Margins"), m_pdfQualityBox);
+    quality->addWidget(m_pdfMarginsTitle);
+    m_pdfMargins = new PaneroSegmented(m_pdfQualityBox);
+    m_pdfMargins->setObjectName(QStringLiteral("printPdfMargins"));
+    m_pdfMargins->addOption(i18nc("@item PDF page margins", "None"), i18n("The photos up to the page's edges"));
+    m_pdfMargins->addOption(i18nc("@item PDF page margins", "Small"), i18n("A white edge of 1 cm around the photos"));
+    m_pdfMargins->setCurrent(KConfigGroup(KSharedConfig::openConfig(), configGroup).readEntry("PDF Margins", 0));
+    quality->addWidget(m_pdfMargins);
     target->addWidget(m_pdfQualityBox);
     m_pdfQualityBox->hide();
     connect(m_pdfQuality, &PaneroSegmented::currentChanged, this, [this](int index) {
         KConfigGroup group(KSharedConfig::openConfig(), configGroup);
         group.writeEntry("PDF Quality", index);
         trace(QStringLiteral("pdf quality %1").arg(index == 1 ? QStringLiteral("smaller") : QStringLiteral("original")));
+    });
+    connect(m_pdfMargins, &PaneroSegmented::currentChanged, this, [this](int index) {
+        KConfigGroup group(KSharedConfig::openConfig(), configGroup);
+        group.writeEntry("PDF Margins", index);
+        trace(QStringLiteral("pdf margins %1").arg(index == 1 ? QStringLiteral("small") : QStringLiteral("none")));
+        if (applyPdfMargins())
+            relayout();
     });
     connect(m_target, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
         if (m_updating)
@@ -1506,6 +1524,10 @@ void PaneroPrintMode::targetChanged()
     m_targetNote->setText(note);
     m_targetNote->setVisible(!note.isEmpty());
     m_pdfQualityBox->setVisible(t.pdf);
+    m_pdfMarginsTitle->setVisible(m_pdfStart);
+    m_pdfMargins->setVisible(m_pdfStart);
+    if (applyPdfMargins())
+        relayout();
     if (m_kind == Kind::Print)
         m_title->setText(m_pdfStart && t.pdf ? i18n("Create PDF") : i18n("Print"));
     m_dock->setWindowTitle(m_title->text());
@@ -1619,6 +1641,15 @@ void PaneroPrintMode::applyPaper()
     if (!note.isEmpty())
         trace(QStringLiteral("paper note %1").arg(note));
     trace(QStringLiteral("paper %1 borderless=%2 landscape=%3").arg(m_layout.paper.key).arg(m_layout.paper.borderless).arg(m_layout.landscapePaper));
+}
+
+bool PaneroPrintMode::applyPdfMargins()
+{
+    const double margin = m_pdfStart && target().pdf && m_pdfMargins->current() == 1 ? pdfSmallMarginMm : 0;
+    if (qFuzzyCompare(m_layout.marginMm + 1, margin + 1))
+        return false;
+    m_layout.marginMm = margin;
+    return true;
 }
 
 void PaneroPrintMode::relayout()
@@ -2308,6 +2339,40 @@ QString PaneroPrintMode::suggestedName() const
     return name;
 }
 
+void PaneroPrintMode::saveFiles(const PaneroPrintLayout &layout, const PaneroSavePopup::Result &chosen, bool pdf, bool sheets, double ppi,
+                                const std::function<void()> &succeeded)
+{
+    const QStringList files = chosen.files;
+    const bool keep = chosen.keepExisting;
+    if (pdf) {
+        auto written = QSharedPointer<QString>::create();
+        const QString file = files.first();
+        trace(QStringLiteral("save pdf ppi=%1").arg(ppi));
+        runOutput(i18n("Saving the PDF…"), [layout, file, keep, written, ppi](const PaneroPrintRender::Progress &progress) {
+            const QFileInfo info(file);
+            *written = keep ? PaneroPrintRender::freeName(info.absolutePath(), info.completeBaseName(), info.suffix()) : file;
+            return PaneroPrintRender::writePdf(layout, *written, progress, ppi);
+        }, [this, written, succeeded]() {
+            trace(QStringLiteral("saved pdf %1").arg(*written));
+            const QString name = QFileInfo(*written).fileName();
+            // Create PDF… makes a PDF to keep or send; Print's PDF is for printing elsewhere
+            showResult(m_pdfStart ? i18n("Saved %1.", name) : i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", name),
+                       {*written}, true);
+            succeeded();
+        });
+        return;
+    }
+    const QString folder = chosen.folder;
+    auto written = QSharedPointer<QStringList>::create();
+    runOutput(i18n("Saving the JPEG files…"), [layout, files, sheets, keep, written](const PaneroPrintRender::Progress &progress) {
+        return PaneroPrintRender::writeImages(layout, files, sheets, keep, progress, written.data());
+    }, [this, folder, written, succeeded]() {
+        trace(QStringLiteral("saved images %1").arg(written->join(QLatin1Char('|'))));
+        showResult(i18np("Saved one JPEG file in %2.", "Saved %1 JPEG files in %2.", written->size(), folder), *written);
+        succeeded();
+    });
+}
+
 void PaneroPrintMode::output(const std::function<void()> &afterSave)
 {
     if (!m_active || m_busy || m_cropItem || !m_goAction->isEnabled())
@@ -2329,9 +2394,10 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
     };
 
     if (t.pdf || t.images || t.sheets) {
-        // Panero's Save popup: the name and the folder (D-054 S2).
+        // The kit's Save popup: the name and the folder (D-054 S2), Other Folder…
+        // through Panero's file chooser in the window (W1 of the Phase 26 page)
         const bool sheet = m_kind == Kind::Sheet;
-        PaneroPrintSaveDialog::Request request;
+        PaneroSavePopup::Request request;
         request.suffix = t.pdf ? QStringLiteral("pdf") : QStringLiteral("jpg");
         request.count = t.pdf ? 1 : PaneroPrintRender::imageCount(layout, t.sheets);
         if (t.pdf) {
@@ -2342,46 +2408,34 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
             request.what = t.sheets ? i18np("One sheet", "%1 sheets", request.count) : i18np("One photo", "%1 photos", request.count);
         }
         request.name = suggestedName();
-        request.photoFolder = writable ? folder : QString();
+        request.fileFolder = writable ? folder : QString();
         const QString testFolder = qEnvironmentVariable("PANERO_PRINT_TEST_FOLDER");
         request.startFolder = !testFolder.isEmpty() ? testFolder : writable ? folder : pictures;
-        PaneroPrintSaveDialog dialog(m_window, request);
+        request.settingsGroup = QStringLiteral("Panero Print");
+        request.pictures = true;
         trace(QStringLiteral("save dialog name=%1 files=%2").arg(request.name).arg(request.count));
-        if (dialog.exec() != QDialog::Accepted) {
-            trace(QStringLiteral("save cancelled"));
-            return;
-        }
-        const QStringList files = dialog.files();
-        const bool keep = dialog.keepExisting();
-        trace(QStringLiteral("save chosen %1").arg(files.join(QLatin1Char('|'))));
-        if (t.pdf) {
-            auto written = QSharedPointer<QString>::create();
-            const QString file = files.first();
-            const double ppi = m_pdfQuality->current() == 1 ? 150 : PaneroPrintLayout::outputPpi;
-            trace(QStringLiteral("save pdf ppi=%1").arg(ppi));
-            runOutput(i18n("Saving the PDF…"), [layout, file, keep, written, ppi](const PaneroPrintRender::Progress &progress) {
-                const QFileInfo info(file);
-                *written = keep ? PaneroPrintRender::freeName(info.absolutePath(), info.completeBaseName(), info.suffix()) : file;
-                return PaneroPrintRender::writePdf(layout, *written, progress, ppi);
-            }, [this, written, succeeded]() {
-                trace(QStringLiteral("saved pdf %1").arg(*written));
-                const QString name = QFileInfo(*written).fileName();
-                // Create PDF… makes a PDF to keep or send; Print's PDF is for printing elsewhere
-                showResult(m_pdfStart ? i18n("Saved %1.", name) : i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", name),
-                           {*written}, true);
-                succeeded();
-            });
-            return;
-        }
+        const bool pdf = t.pdf;
         const bool sheets = t.sheets;
-        const QString chosen = dialog.folder();
-        auto written = QSharedPointer<QStringList>::create();
-        runOutput(i18n("Saving the JPEG files…"), [layout, files, sheets, keep, written](const PaneroPrintRender::Progress &progress) {
-            return PaneroPrintRender::writeImages(layout, files, sheets, keep, progress, written.data());
-        }, [this, chosen, written, succeeded]() {
-            trace(QStringLiteral("saved images %1").arg(written->join(QLatin1Char('|'))));
-            showResult(i18np("Saved one JPEG file in %2.", "Saved %1 JPEG files in %2.", written->size(), chosen), *written);
-            succeeded();
+        const double ppi = m_pdfQuality->current() == 1 ? 150 : PaneroPrintLayout::outputPpi;
+        QPointer<PaneroPrintMode> self(this);
+        PaneroSavePopup::ask(m_window, request, [self, layout, pdf, sheets, ppi, succeeded](const PaneroSavePopup::Result &result) {
+            if (!self)
+                return;
+            if (result.files.isEmpty()) {
+                self->trace(QStringLiteral("save cancelled"));
+                return;
+            }
+            self->trace(QStringLiteral("save chosen %1").arg(result.files.join(QLatin1Char('|'))));
+            // the files it replaces go to the Trash first (W2)
+            paneroTrashFirst(self, result.replaced, [self, layout, pdf, sheets, ppi, succeeded, result](const QString &error) {
+                if (!self)
+                    return;
+                if (!error.isEmpty()) {
+                    self->showResult(error, {}, false);
+                    return;
+                }
+                self->saveFiles(layout, result, pdf, sheets, ppi, succeeded);
+            });
         });
         return;
     }
@@ -2467,6 +2521,9 @@ void PaneroPrintMode::traceGeometry() const
         QStringList options;
         for (const QAbstractButton *option : m_pdfQuality->findChildren<QAbstractButton *>())
             options << option->text() + QLatin1Char('=') + centreOf(option);
+        if (m_pdfMargins->isVisible())
+            for (const QAbstractButton *option : m_pdfMargins->findChildren<QAbstractButton *>())
+                options << QStringLiteral("Margins ") + option->text() + QLatin1Char('=') + centreOf(option);
         trace(QStringLiteral("pdf quality geometry %1").arg(options.join(QLatin1Char('|'))));
     }
 }

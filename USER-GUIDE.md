@@ -372,8 +372,13 @@ changed.
 - **Create PDF…** is Print with **Save as PDF**: each photo on its own
   page, the paper and the photo size as in Print. **Quality**: **Original**
   (the photos at 300 ppi, as printed) or **Smaller** (150 ppi, a much
-  smaller file for e-mail). Print… afterwards still starts with your
-  printer.
+  smaller file for e-mail). **Margins**: **None** (the photos up to the
+  page's edges) or **Small** (a white edge of 1 cm). Print… afterwards
+  still starts with your printer.
+- Saving from Print, Create PDF or Photo Sheet, and **Save a Copy…** in
+  the editor, use Panero's own Save popup: name, folder (Pictures at
+  first, then the last one used) and, for a copy, the format. A file you
+  agree to replace goes to the Trash first.
 - **Photo Sheet…** (**Ctrl+Shift+P**) arranges photos of any sizes on
   sheets. **Save to** **Sheets as JPEG Files** (one JPEG per sheet at 300
   ppi, without an edge: print them at a photo kiosk in the sheet's size,

@@ -416,10 +416,10 @@ day on `feature/p25b-toolkit` (the 25B fix round, merged forward):
       puts its icon only in `/usr/share/pixmaps` (`Icon=vscode`); Panero
       now searches there after the icon theme (the freedesktop icon
       spec's last place), for every program like it.
-- [ ] "Saving in the photo viewer should have the Panero look like the
-      rest": the kit's Save popup and Panero's chooser are on
-      `feature/p26-pdf` (W1 of the Phase 26 page, answered (a) by this
-      note); done in Phase 26.
+- [x] "Saving in the photo viewer should have the Panero look like the
+      rest": done in Phase 26 (W1 (a), below): Photos' Print, Create PDF,
+      Photo Sheet and the editor's Save a Copy use the kit's Save popup
+      and Panero's file chooser.
 - [x] The Activity look (above).
 
 ### Phase 26 — Panero PDF, step 1 (§2.1, §2.3, §2.4)
@@ -494,9 +494,12 @@ For development, qpdf 11.9 is unpacked without sudo into
       View's footer and in the menu of Photos' Print button; Print mode
       titled "Create PDF" with "Save as PDF" and a Quality choice
       (Original 300 ppi, Smaller 150 ppi); papers A4, Letter … and
-      Fill the frame / Whole photo come from Print. [ ] Margins
-      (none, small) and "the photo's own size" as the page: after the
-      owner's look at it.
+      Fill the frame / Whole photo come from Print. [x] Margins (C1 (a)):
+      None or Small (1 cm), only in Create PDF, remembered ("PDF
+      Margins"). [ ] "The photo's own size" as the page: deferred: Print's
+      layout engine has one paper for all pages, a page size per photo
+      needs per-page papers there (and in the preview); later, with the
+      Photos phase (28) or when the owner asks.
 - [x] Quick View on the plugin's engine: Quick View asks the tool service
       for Panero PDF's `PaneroPageRenderer` (loaded with the first PDF it
       shows) and the program links no Poppler any more (start to window
@@ -507,6 +510,17 @@ For development, qpdf 11.9 is unpacked without sudo into
       Photos" and "Open PDFs with Panero PDF", off at first
       (`PaneroDefaultPrograms`, unit test `panerodefaultprogramstest`,
       window test in `gui-settings-test.sh`).
+
+**The owner's answers to the Phase 26 page (2026-12-18, "go ahead and do
+all steps" on the recommended answers):** W1 (a) Photos saves through
+Panero's chooser and the kit's Save popup (`PaneroSavePopup` gained
+formats and a Pictures start; the editor's save question is a
+`PaneroPopup`; `paneroprintsavedialog.*` removed); W2 (a) a file the user
+agrees to replace goes to the Trash first, also in Photos
+(`panerotrashfirst.*`, KIO::trash, then write); C1 (a) Create PDF's
+Margins (above). Checks: `gui-print-test.sh` 108 (Margins: the saved
+page has a white edge on all four sides), `gui-imageviewer-editor-test.sh`
+(Save a Copy in the popup, Replace, the remembered answer).
 
 Window test `dev/scripts/gui-pdf-test.sh` (111 checks; test PDFs from
 `dev/scripts/make-test-pdfs.py`, no library; link openers and lp are
@@ -536,7 +550,8 @@ works after leaving Pages; Shift+click and Shift+arrows in the grid
 select a run of pages in reading order (Qt's wrapping list selected a
 rectangle); Combine takes the PDFs in the panel's order (the marked
 ones), names the file after the first ("report combined.pdf") and
-saves in its folder by default; it refuses PDFs that need a password
+saves in its folder by default (Photos' Print, Create PDF, Photo
+Sheet and the editor's copies now use the same popup: W1 (a)); it refuses PDFs that need a password
 rather than asking for each (a later step could ask); F2 writes
 `~/.config/mimeapps.list` itself, as D-048 does for folders, instead of
 `xdg-mime default` (TOOLS-SPEC §1.4): the file is the standard either

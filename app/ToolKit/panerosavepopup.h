@@ -7,6 +7,7 @@
 #ifndef PANEROSAVEPOPUP_H
 #define PANEROSAVEPOPUP_H
 
+#include <QList>
 #include <QStringList>
 
 #include <functional>
@@ -36,12 +37,22 @@ struct Request {
     QString fileFolder; ///< the file's own folder (listed first); empty when it cannot be written
     QString startFolder; ///< chosen at first; empty: the folder used last, or the file's folder
     QString settingsGroup; ///< the tool's settings group, for the folder used last
+    bool pictures = false; ///< Pictures in the list instead of Documents (photos)
+    /// File formats to choose from ("JPEG image", "jpg" …); empty: only @c suffix.
+    /// The one whose suffix is @c suffix is chosen at first.
+    struct Format {
+        QString label;
+        QString suffix;
+    };
+    QList<Format> formats;
 };
 
 struct Result {
     QStringList files; ///< the files to write, in order; empty when cancelled
     QString folder;
     bool keepExisting = false; ///< a slow drive: do not replace, take a free name
+    QString suffix; ///< the chosen format's suffix (Request::formats), else Request::suffix
+    QStringList replaced; ///< existing files the user agreed to replace (to the Trash first)
 };
 
 /// Asks in @p window; @p done gets the answer (no files when cancelled).

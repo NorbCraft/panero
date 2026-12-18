@@ -172,6 +172,8 @@ private:
     /// only when the edits were discarded (the caller may leave at once).
     bool saveEdit(const std::function<void()> &afterSave = {}, bool leaving = false);
     void runSave(const PaneroImageSave::Options &options);
+    /// Save a Copy: the kit's Save popup, then the save (the files it replaces to the Trash first).
+    void saveCopy(const PaneroImageSave::Options &chosen, const std::function<void()> &afterSave);
     void finishSave(const PaneroImageSave::Result &result);
 
     PaneroFileSession *m_session;

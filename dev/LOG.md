@@ -2160,3 +2160,29 @@ Branch `feature/p26-pdf` from `feature/p25b-toolkit`.
   `QIcon::setFallbackSearchPaths` gets that folder (not on Windows).
 - Settings test 25/25 (new: an applied setting reaches the Activity
   button); jobs 27/27 with look C.
+
+## 2026-12-18 — Phase 26 integrated: 25B merged in; W1, W2, C1
+
+- `feature/p25b-toolkit` (with the fix round) merged into
+  `feature/p26-pdf` (4a3cc6eb1): the conflicts were the fix round's Edit
+  beside p26's Create PDF (viewer start modes `View, Print, Sheet, Pdf,
+  Edit`, the Photos type actions `open-photos, edit-photo, rotate-left,
+  rotate-right, create-pdf, print, photo-sheet`), USER-GUIDE and this
+  log; rerere recorded them.
+- **W1 (a):** Photos saves in Panero's look. `PaneroSavePopup` gained a
+  Pictures start (`pictures`), a Format choice (`formats`, the names and
+  the hint follow it) and returns the format and the files the user
+  agreed to replace. Print, Create PDF and Photo Sheet ask through it
+  (`paneroprintsavedialog.*` removed); the editor's save question is a
+  `PaneroPopup` (Discard Edits / Cancel / Save a Copy… / Replace
+  Original, Advanced inside, the last answer remembered) and Save a Copy
+  / Export a Copy use the popup with JPEG, PNG, TIFF, HEIC.
+- **W2 (a):** `paneroTrashFirst()` (KIO::trash) moves a file the user
+  agreed to replace to the Trash before Print or the editor writes.
+- **C1 (a):** Create PDF's Margins (None, Small = 1 cm) in the Quality
+  box, only in Create PDF (in Print the row pushed Custom's fields out of
+  the panel: two Print checks failed, fixed), remembered as `PDF
+  Margins`. "The photo's own size" is deferred (one paper per layout;
+  D-061).
+- D-061 records the answers. Print test 108/108 (new: Margins, the saved
+  page white on all four edges).
