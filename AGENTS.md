@@ -25,11 +25,12 @@ released from `main` (tag `v0.4.0`); Print Photos (Phase 23) is merged
 into `main`. The product direction is decided (Phase 24, D-055–D-057): a
 file manager with a family of tools (Photos, PDF, Player, later Text). The
 master plan, phases 25–31 with a "How to work" handoff, is in
-`dev/PLAN.md`; the specification is `dev/TOOLS-SPEC.md`. Now: Phase 25A is
-accepted; Phase 25B on `feature/p25b-toolkit`, test build 0.6.0~dev.4 with
-the owner; next Phase 26 (merge `feature/p26-pdf`).
-Phases 25B, 26, 28 and part of 29 are built in advance on stacked
-branches; their map and how to merge them: `dev/ADVANCE-WORK.md`.
+`dev/PLAN.md`; the specification is `dev/TOOLS-SPEC.md`. Now: Phases 25A
+and 25B are accepted; Phases 26 (PDF) and 27 (Player) are integrated on
+`feature/p27-player`, test build 0.8.0~dev.1 with the owner; next Phase 28
+(merge `feature/p28-photos`).
+Phases 28, 29 (part) and 30 are built in advance on stacked branches;
+their map and how to merge them: `dev/ADVANCE-WORK.md`.
 Writing and design rules: `dev/STYLE.md`.
 Later work: `dev/IMPROVEMENTS.md`.
 Machine baseline and GitHub access:

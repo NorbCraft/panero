@@ -16,11 +16,14 @@ development build) is in `dev/archive/PLAN-history.md`.
   only; its changes are in 0.3.0.
 - **`main`:** 0.4.0 plus Print Photos (Phase 23, D-051–D-054, D-058),
   merged 2026-12-08 after the owner's test of 0.5.0~dev.5 (no release).
-- **Active branch:** `feature/p25b-toolkit` (Phase 25B, integrated
-  2026-12-18 after the owner accepted 25A; it contains
-  `feature/p25a-base`, which took `main` on 2026-12-08). Test build
-  `0.6.0~dev.4` waits for the owner (Phase 25B section). Nothing is
-  merged into `main` until the owner says so.
+- **Active branch:** `feature/p27-player` (2026-12-18): Phase 25B
+  accepted by the owner (D-061), its fix round merged forward;
+  `feature/p26-pdf` integrated (W1, W2, C1) and merged into
+  `feature/p27-player` with Phase 27 (S1, S2, L1; D-062). **Test build
+  `0.8.0~dev.1` (Phases 26 and 27) waits for the owner** (Phase 27
+  section). Nothing is merged into `main` until the owner says so (the
+  page asks, M1). `feature/p28-photos`, `feature/p29-trim` and
+  `feature/p30-files` are untouched.
 - **Phase 25A:** the owner tested 0.6.0~dev.2 (D-060); the fix round is
   done: test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`,
   `dist/panero_0.6.0~dev.3-1_amd64.deb`) with the owner page
@@ -427,6 +430,9 @@ day on `feature/p25b-toolkit` (the 25B fix round, merged forward):
 
 ### Phase 26 — Panero PDF, step 1 (§2.1, §2.3, §2.4)
 
+**Integrated 2026-12-18** (25B merged in, W1/W2/C1 done; then merged into
+`feature/p27-player`); with the owner in test build `0.8.0~dev.1`.
+
 Branch `feature/p26-pdf` (from `feature/p25b-toolkit`, work in advance).
 For development, qpdf 11.9 is unpacked without sudo into
 `build/sdk-qpdf/usr/bin` (`dev/ENVIRONMENT.md`); the package depends on
@@ -619,8 +625,18 @@ Done in advance on `feature/p27-player` (2026-12-16; commits
       Multimedia leaves the main binary. F3 opens Player; the Player has
       a default-program switch ("Open videos and music with Panero
       Player": one switch per tool, TOOLS-SPEC §1.5).
+- [x] Integrated 2026-12-18: `feature/p26-pdf` merged in (conflicts:
+      Photos' CMake list, `closeEvent`; records). The owner's answers
+      (D-062): S1 (a) Space plays and pauses a video in Photos, S2 (a) one
+      Player window, L1 (a) Ubuntu's GPL-3 libmpv accepted (LICENSING.md,
+      debian/copyright, PROVENANCE). Found and fixed while integrating:
+      the Player read the file's folder on the GUI thread (a file on a
+      stopped cloud drive held the window: `PaneroMediaPlaylist::named`,
+      the folder on a worker); Photos' video page raised the window's
+      minimum width and GNOME Shell then did not keep a window opened
+      maximized (the page's size policy is Ignored).
 - [ ] The owner's checks: Wayland, a real GPU (OpenGL and hardware
-      decoding), sound, a real music folder; then the test build.
+      decoding), sound, a real music folder — in test build `0.8.0~dev.1`.
 
 Acceptance:
 - video plays within 500 ms;
@@ -636,7 +652,19 @@ window 245 ms and idle RSS 165 MB (`budget.sh`, the installed
 0.6.0-dev.2: 255 ms, 172 MB). Wayland is the owner's check (no weston
 here).
 
-Test build `0.8.0~dev.N`.
+Test build `0.8.0~dev.1` (2026-12-18, Phases 26 and 27 together, local
+tag `v0.8.0-dev.1`, `dist/panero_0.8.0~dev.1-1_amd64.deb`): owner page
+`dev/pages/p26p27-dev1.json` (https://claude.ai/artifact/Js2um4sLioYVB7fTzgfUT8; answers in
+db doc `tests/p26p27-dev1`): the nine dev.4 notes, the PDF and Player
+pictures of the advance pages, five things to try (sound and GPU, a real
+printer, Create PDF's margins, VS Code's icon, the Activity button), N1
+(26 and 27 done → Phase 28) and M1 (25A–27 into `main`, no release).
+Measured: PDF first page 28 ms (300 pages: 34 ms; budget 300), a video
+starts in 319 ms with OpenGL (budget 500; drawn in memory 1.7 s, no
+budget), start to window 269 ms and idle RSS 165 MB (`budget.sh`, 5 runs;
+the installed 0.6.0~dev.4: 282 ms, 172 MB); the cloud-freeze test also
+opens Panero PDF, Quick View of a video and Panero Player on the stopped
+drive.
 
 ### Phase 28 — Photo work (§4.1–4.3)
 

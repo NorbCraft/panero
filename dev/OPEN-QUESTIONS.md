@@ -8,6 +8,13 @@ bottom section.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
+- **0.8.0~dev.1 test (asked 2026-12-18):** the page `p26p27-dev1`
+  (claude.ai link in `dev/LOG.md`, db doc `tests/p26p27-dev1`): the
+  pictures, five things to try, N1 (26 and 27 done → Phase 28) and M1
+  (25A–27 into `main`, no release).
+
+## Resolved (Phases 26 and 27, answered 2026-12-18, D-061, D-062)
+
 - **Phase 26, work in advance (asked 2026-12-12), for the review of
   `feature/p26-pdf`:**
   - **W1 Photos' "Other folder…":** Print and Photo Sheet's Save popup
@@ -20,7 +27,9 @@ bottom section.
     file in the Trash; Photos' Save replaces it for good (after asking).
     a) both put it in the Trash (recommended: Reliable, same everywhere);
     b) leave Photos as it is.
-
+  - **Answered 2026-12-18:** W1 (a), W2 (a), with C1 (a) Create PDF's
+    margins; Phase 27's S1 (a), S2 (a), L1 (a) — the owner's "go ahead
+    and do all steps" on the recommended answers.
 
 ## Resolved (product direction, answered 2026-12-07)
 

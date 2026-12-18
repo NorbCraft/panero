@@ -1,8 +1,10 @@
 # Work built in advance (2026-12-11 to 2026-12-13, continued from 2026-12-16)
 
-Updated: 2026-12-18, Phase 25B integrated (25A accepted by the owner;
-`feature/p25a-base` merged into `feature/p25b-toolkit`, the dev.3 requests,
-test build `0.6.0~dev.4`). Before that, 2026-12-17, after the integration rehearsal, the Panero Text
+Updated: 2026-12-18 (evening), Phases 26 and 27 integrated: 25B accepted
+(D-061), `feature/p25b-toolkit` merged into `feature/p26-pdf` (W1, W2, C1),
+`feature/p26-pdf` merged into `feature/p27-player` (S1, S2, L1; D-062), test
+build `0.8.0~dev.1` from `feature/p27-player`. Earlier that day, Phase 25B
+integrated (25A accepted; test build `0.6.0~dev.4`). Before that, 2026-12-17, after the integration rehearsal, the Panero Text
 options page and the upstream re-check (before them on the same day:
 the owner pages for the advance phases, and Phase 30 built in advance:
 Send by E-mail, the Archive row, Copy Share Link, Recent and the pinned
@@ -41,9 +43,9 @@ made from `feature/p27-player`.
 | Branch | Tip | Contents | Owner's test build |
 |---|---|---|---|
 | `feature/p25a-base` | see `git log` | Phase 25A and the dev.3 fix round (D-060) | `0.6.0~dev.3`, local tag `v0.6.0-dev.3`: **accepted by the owner 2026-12-18** (25A done) |
-| `feature/p25b-toolkit` | see `git log` | Phase 25B: the tool kit (`app/ToolKit/`), Photos on it ("Panero Photos"), the K-1–K-7 polish as a design build, the file type's actions (FM-1); **integrated 2026-12-18**: 25A's records merged, the dev.3 requests (progress window in the pop-up look, the F-key bar's Shift layer, Photos' window size, Activity looks `PANERO_ACTIVITY_LOOK=b\|c\|d` and the proposals `e\|f\|g\|h`, the latter after the dev.4 package) | `0.6.0~dev.4`, local tag `v0.6.0-dev.4`; owner page `p25b-dev4` (the design pictures included) and the Activity options page `p25b-activity` (claude.ai links in `dev/LOG.md`): **waiting for the owner's test** |
-| `feature/p26-pdf` | `17d46cc19` + the page spec `0239bd141` | Phase 26: Panero PDF (reading, search, copy text, printing, Pages mode with qpdf, Combine, Extract, Split, Create PDF from photos, photos as pages), the kit's file chooser and Save popup, Panero Photos and PDF as default programs (F2), Quick View's PDF pages on Panero PDF's engine | `0.7.0~dev.N` |
-| `feature/p27-player` | `0248fa3b9` + records | Phase 27 complete, **made from `feature/p26-pdf`** (not from the photo branch): Panero Player on libmpv (`app/Player/`), music with covers and gapless, Quick View on the Player's engine (Qt Multimedia gone), F3 and "Open in Player", the Player's default-program switch, videos in Photos (PH-1) | `0.8.0~dev.N` |
+| `feature/p25b-toolkit` | see `git log` | Phase 25B: the tool kit, Panero Photos, the file type's actions; the dev.3 requests; the owner's fix round of dev.4 (the Activity button setting, Shift+F8, K4, Edit, VS Code's icon) | `0.6.0~dev.4`, local tag `v0.6.0-dev.4`: **accepted by the owner 2026-12-18** (D-061), merged forward |
+| `feature/p26-pdf` | see `git log` | Phase 26: Panero PDF (reading, search, copy text, printing, Pages mode with qpdf, Combine, Extract, Split, Create PDF from photos with Margins, photos as pages), the kit's file chooser and Save popup (also Photos' saving, W1), replaced files to the Trash (W2), default programs (F2), Quick View's PDF pages on Panero PDF's engine; **integrated 2026-12-18** (25B merged in) | tested together with 27 in `0.8.0~dev.1` |
+| `feature/p27-player` | see `git log` | Phase 27: Panero Player on libmpv (`app/Player/`), music, Quick View on the Player's engine, F3 and "Open in Player", the Player's default-program switch, videos in Photos (PH-1); **integrated 2026-12-18**: `feature/p26-pdf` merged in, two fixes (the Player's folder read on a worker; Photos stays maximized) | `0.8.0~dev.1`, local tag `v0.8.0-dev.1`, owner page `p26p27-dev1` (claude.ai link in `dev/LOG.md`): **waiting for the owner's test** |
 | `feature/p29-trim` | `6dd79742a` + records | Phase 29's Trim (MED-3), **made from `feature/p27-player`**: Trim as the Player's mode (timeline with frames and handles, snapping to key frames, Play Selection, Save Clip…), the cut in the helper program `panero-trim` (libavformat stream copy), "Trim…" in a video's file menu (the menu's new Video and Audio sections) and Quick View's footer | `0.10.0~dev.N` (Phase 29, with the photo branch's part) |
 | `feature/p30-files` | see `git log` | Phase 30 in progress, **made from `feature/p28-photos`**: Send by E-mail (FM-10), Extract Pages… for a PDF, the Archive row (Extract Here, Extract To…) of the type's actions (FM-1), Copy Share Link (FM-9), Recent and the pinned defaults (FM-4), Duplicates (FM-3), the metadata columns (FM-5), What takes space (FM-6), Find (FM-2), the first-start assistant (§7), other programs' Open and Save dialogs (FM-8): **built** | `0.11.0~dev.N` |
 | `feature/p28-photos` | `dbfdab1a0` + the page specs | Phase 28 complete: date taken in Multi-Rename (PH-4), slideshow (PH-6), star ratings (PH-7), Paste Edit to Marked Photos (PH-9), Convert & Resize (PH-3), Import from a phone, camera or card (PH-2). Phase 29 ahead: Similar Photos (PH-8), Markup in Edit (PH-5), PDF Fill & Sign and notes (DOC-5/6/7) | `0.9.0~dev.N` (Phase 28), `0.10.0~dev.N` (Phase 29) |
@@ -333,21 +335,18 @@ handbook or archives; nothing is urgent.
 
 ## Waiting for the owner
 
-- The 25B test (`p25b-dev4`, with the design pictures K-1–K-7, D1, T1,
-  S1, N1) and the Activity look (`p25b-activity`, A1 and A2). The dev.3 test is
-  answered (2026-12-18: all accepted, 25A done).
-- **When the later branches are merged forward** (`feature/p26-pdf` after
-  25B is accepted): 25B's new files are `dev/scripts/gui-fnkeys-shift-test.sh`,
-  `gui-imageviewer-window-test.sh`, `gui-activity-button-test.sh`,
-  `app/JobMan/paneroactivitylooks.*` (the Activity button's setting);
-  changed:
-  `app/GUI/kfnkeys.*` (the button has two faces), `app/JobMan/panerojobwindow.*`
-  (the window's look, `PaneroJobsButton`), `kgpanero.*` (Activity
-  button), `panerotypeactions.cpp` (Edit), `paneroimageviewer.*`
-  (`restoreWindowSize`, `saveWindowSize`). The later branches change
-  `paneroimageviewer.cpp` a lot (28: slideshow, ratings; 27: videos): expect
-  conflicts near the constructor's `resize` and `closeEvent`. `jobs-test`'s
-  button position (`PANERO_JOBS_BUTTON_X`) holds for look A only.
+- The test of `0.8.0~dev.1` (`p26p27-dev1`: the dev.4 notes, the PDF and
+  Player pictures, five things to try, N1 and M1). 25B is accepted.
+- **Next: Phase 28.** `feature/p28-photos` was made from `feature/p26-pdf`
+  before 26's integration and before Phase 27; merge `feature/p27-player`
+  into it (rerere has the rehearsal's resolutions for 28 with 27). Expect
+  conflicts in `paneroimageviewer.cpp` (28: slideshow, ratings; 27 and
+  25B: videos, `restoreWindowSize` now at the end of the constructor,
+  `closeEvent` stops the video and saves the size), `panelfunc.*`
+  (`ViewerStart` has `Edit`), `panerotypeactions.cpp` (Edit,
+  Create PDF), `paneroprintmode.*` (Save popup, Margins), and the records.
+  The C++17 `if (init; …)` in `paneroactivitywindow.cpp` is fixed on the
+  integrated line; the later branches lose it when merged.
 - The five pages of the work built in advance (`p26-advance.html` to
   `p30-advance.html`, above): each when its phase comes, or earlier to
   answer its questions.
@@ -355,13 +354,10 @@ handbook or archives; nothing is urgent.
 - The Panero Text options page (`p31-text-options.html`, X1–X7): only
   needed when Phase 31 starts; answering it earlier lets the
   specification be final.
-- Phase 26: a real printer; Create PDF's margins and "the photo's own
-  size"; open questions W1 and W2 (`dev/OPEN-QUESTIONS.md`).
-- Phase 27: Wayland (no weston on this machine), a real GPU (OpenGL
-  drawing and hardware decoding; on llvmpipe the Player draws in memory),
-  real sound, a real music folder; whether Space should play a video in
-  Photos (it does) and whether one Player window is right (it is one);
-  the licence note on Ubuntu's GPL-3+ libmpv2 (`dev/PROVENANCE.md`).
+- Phases 26 and 27: the things to try in `0.8.0~dev.1` (a real printer,
+  Wayland, a real GPU, sound, a real music folder). W1, W2, C1, S1, S2
+  and L1 are answered (D-061, D-062); "the photo's own size" for Create
+  PDF is deferred.
 - Phase 28: Import with a real phone (the Plasma `mtp:/` path through KIO
   is untested; the window test uses a card folder).
 - Phase 29, Fill & Sign: real forms (a tax or school form); the saved

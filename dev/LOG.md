@@ -2287,3 +2287,59 @@ Found while making the owner page `p27-advance` (spec
   D-061).
 - D-061 records the answers. Print test 108/108 (new: Margins, the saved
   page white on all four edges).
+
+## 2026-12-18 — Phase 27 integrated; test build 0.8.0~dev.1 (Phases 26 and 27)
+
+- `feature/p26-pdf` merged into `feature/p27-player` (a39d5c2ab): Photos'
+  CMake list (panerotrashfirst, the Tools link), `closeEvent` (stop the
+  video, then save the window size), the advance map and this log.
+- The owner's answers S1, S2, L1 (a) are as built; D-062 records them and
+  the licence: LICENSING.md, `debian/copyright` (Comment) and PROVENANCE
+  say that the package as a whole follows GPL-3 because Ubuntu's libmpv2
+  is GPL-3+, while Panero's own code stays GPL-2.0-or-later.
+- **Found and fixed while integrating:**
+  - The cloud-freeze test now also opens a real PDF in Panero PDF, a
+    video in Quick View and the same video in Panero Player on the stopped
+    drive (pictures `build/cloud-freeze/04–06`). Panero Player froze the
+    window: `PaneroMediaPlaylist`'s constructor called `QFileInfo::isFile`
+    and listed the folder on the GUI thread. `openFiles()` now starts with
+    `PaneroMediaPlaylist::named()` (the paths as given, no disk access;
+    libmpv opens the file on its own thread) and reads the folder on the
+    Player's worker pool; `listRead()` swaps the list in (or says "cannot
+    be found"). Unit test `namedPlaylistReadsNothing`.
+  - `gui-imageviewer-window-test.sh` failed on this branch only (p26 passed,
+    checked with a p26 build in a temporary worktree): a window Photos
+    opened maximized was un-maximized by GNOME Shell at once. Bisected to
+    the video page in Photos' page stack: its media bar raised the
+    window's minimum width (235 → 272 px), and with it Mutter did not keep
+    the maximized state. The page's size policy is now Ignored (as the
+    video view in it); `restoreWindowSize()` moved to the end of the
+    constructor.
+  - The package build failed in `paneroplayerdatatest`: in the container's
+    C locale QCollator's numeric mode does nothing ("Clip 10" before
+    "Clip 2"). The folder list sorts naturally itself now.
+- **Window tests (all on `feature/p27-player`, the last build):** activity
+  button 12, archive 17, cloud-freeze 1 (now with the tools), cloud-restart
+  7, cloud 12, crash 22, date-taken 3, dialog 4, filemanager 21, fileops
+  17, fnkeys-shift 7, help 34, imageviewer (activation, editor 11,
+  open-with 6, panel 19, harness, view 10, window 9), jobs 27, look 30,
+  panel 75, pdf 111, photos-video 18, player 45 (OpenGL) + 43 (memory),
+  popups 51, print 108, qt5ct 3, quickview 64, raise 6, rename 2, settings
+  32, sort 8, tools 20, type-actions 10; ctest 34/34. `gui-followup-test.sh`
+  still stops at its stale click (known, PLAN).
+- **Budgets:** PDF first page 28 ms (300 pages: 34 ms; budget 300), a
+  video starts in 319 ms with OpenGL (budget 500; in memory 1.7 s, no
+  budget), start to window 269 ms and idle RSS 165 MB / PSS 93 MB
+  (`budget.sh`, 5 runs; the installed 0.6.0~dev.4: 282 ms, 172 MB); no tool
+  plugin loaded at start.
+- **Package:** `dist/panero_0.8.0~dev.1-1_amd64.deb` (`build-deb.sh`:
+  33/33 autotests in the container, lintian: only the known I/X notes);
+  `test-deb.sh` 119 passed, 0 failed (1 skipped), upgrade from
+  0.6.0~dev.4. Local tag `v0.8.0-dev.1` (not pushed).
+- **Owner page:** https://claude.ai/artifact/Js2um4sLioYVB7fTzgfUT8 (spec
+  `dev/pages/p26p27-dev1.json`, answers in db doc `tests/p26p27-dev1`;
+  local file `build/owner-pages/p26p27-dev1.html`, owner-page-test 15/15):
+  the nine dev.4 notes, the PDF and Player pictures, five things to try,
+  N1 (26 and 27 done → Phase 28) and M1 (25A–27 into `main`).
+- Untouched: `main`, `feature/p28-photos`, `feature/p29-trim`,
+  `feature/p30-files`.

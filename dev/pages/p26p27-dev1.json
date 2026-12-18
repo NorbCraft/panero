@@ -1,0 +1,552 @@
+{
+ "id": "p26p27-dev1",
+ "title": "Panero 0.8.0~dev.1: PDF and Player",
+ "summaryTitle": "Panero test 0.8.0~dev.1 (Phases 26 and 27: Panero PDF, Panero Player, your dev.4 notes)",
+ "eyebrow": "Panero · Phases 26 and 27, Panero PDF and Panero Player · test build 0.8.0~dev.1 · 2026-12-18",
+ "heading": "PDF and Player: accept the pictures",
+ "lead": "This build adds <b>Panero PDF</b> (Phase 26) and <b>Panero Player</b> with videos in Photos (Phase 27) to the accepted 25B, with your notes on dev.4 and your answers W1, W2, C1, S1, S2 and L1 (the package as a whole follows GPL-3 because of Ubuntu's libmpv; Panero's own code stays GPL-2.0-or-later). <b>Every picture is from the real application in a window test</b> (videos drawn in memory, as on a computer without a graphics card): mark each <b>Accept</b> or <b>Reject</b> with a note. Integrating found and fixed two problems: Panero Player held the window when a video was on a stopped cloud drive (the freeze test now also opens a PDF, a video in Quick View and the Player there), and Photos opened maximized did not stay maximized after the video page came in. A few things need you: try them after installing. When you are done, press <b>Submit</b>.",
+ "facts": [
+  [
+   "auto",
+   "pictures and things to try"
+  ],
+  [
+   "903",
+   "automatic checks passed"
+  ],
+  [
+   "2",
+   "problems found and fixed"
+  ]
+ ],
+ "setup": {
+  "title": "Install (for the things to try)",
+  "items": [
+   {
+    "heading": "The installed Panero (.deb)",
+    "cmd": "sudo apt install ~/Projects/panero/dist/panero_0.8.0~dev.1-1_amd64.deb",
+    "hint": "Close Panero first; your settings stay. apt also installs qpdf and libmpv2. To go back: <code>sudo apt install ~/Projects/panero/dist/panero_0.6.0~dev.4-1_amd64.deb</code>."
+   }
+  ]
+ },
+ "checks": [
+  {
+   "sub": "Your notes on 0.6.0~dev.4"
+  },
+  {
+   "id": "N1",
+   "what": "The Activity button's look is a setting",
+   "how": "Settings › Appearance › Look › <b>Activity button</b>: a ring with the percentage, <b>the percentage and the time left</b> (the default, your choice C) or a small card. Applied at once. The other looks (A, E–H) are gone.",
+   "img": {
+    "src": "build/settings-shots/20-settings-appearance.png",
+    "crop": "830x330+586+190",
+    "alt": "Settings, Look: Activity button: Percentage and time left"
+   }
+  },
+  {
+   "id": "N2",
+   "what": "The default look during a copy",
+   "how": "The percentage and the time left beside the button while a copy runs (from the window test with 80,000 files).",
+   "img": {
+    "src": "build/activity-looks-shots/look-default.png",
+    "alt": "Activity button with percentage and time left during a copy"
+   }
+  },
+  {
+   "id": "N3",
+   "what": "Shift+F8 deletes permanently",
+   "how": "As Shift+Del and Ctrl+Del, after the same question. While Shift is held, the F8 key reads <b>Delete</b>.",
+   "img": {
+    "src": "build/fnkeys-shift-shots/light-01-shift-bar.png",
+    "alt": "Function keys while Shift is held: … Delete F8"
+   }
+  },
+  {
+   "id": "N4",
+   "what": "− and + use the whole height",
+   "how": "With text under the icons the zoom control's − and + fill its height (here − is under the pointer).",
+   "img": {
+    "src": "build/k4-check-shots/header.png",
+    "crop": "150x74+628+5",
+    "resize": "360x",
+    "alt": "The zoom control: − hovered fills the full height"
+   }
+  },
+  {
+   "id": "N5",
+   "what": "Edit for a photo in the menu and Quick View",
+   "how": "One photo: the menu's Photos section and Quick View's footer have <b>Edit</b>; Photos opens in Edit (also when the photo is still loading). Not shown for several marked photos.",
+   "img": {
+    "src": "build/type-actions-shots/menu-photos.png",
+    "alt": "A photo's right-click menu with Open in Photos, Edit, Rotate, Create PDF, Print, Photo Sheet"
+   }
+  },
+  {
+   "id": "N6",
+   "what": "Saving in Photos has Panero's look: the editor's question",
+   "how": "Leaving or Ctrl+S with changes: a Panero pop-up (Discard Edits, Cancel, Save a Copy…, Replace Original; Advanced inside). The last answer is the default next time.",
+   "img": {
+    "src": "build/imageviewer-save-window.png",
+    "alt": "Save the changes to first.png? Discard Edits, Cancel, Save a Copy…, Replace Original"
+   }
+  },
+  {
+   "id": "N7",
+   "what": "Save a Copy: the kit's Save popup",
+   "how": "Name, Save in (the photo's folder, Pictures, the last folders, Other Folder… with Panero's chooser) and the format (JPEG, PNG, TIFF, HEIC). A file you agree to replace goes to the Trash first (W2).",
+   "img": {
+    "src": "build/imageviewer-save-copy.png",
+    "alt": "Save a Copy: name first-edited, Save in photos, Format PNG"
+   }
+  },
+  {
+   "id": "N8",
+   "what": "Print and Photo Sheet save through the same popup",
+   "how": "Save PDF, Save JPEG and the lab files: the same popup instead of the old one (W1).",
+   "img": {
+    "src": "build/print-shots/save-popup-photos margins.png",
+    "alt": "Save popup of Create PDF: name photos margins"
+   }
+  },
+  {
+   "id": "N9",
+   "what": "Create PDF: Margins",
+   "how": "None (the photos up to the page's edges) or Small (a white edge of 1 cm), only in Create PDF; remembered. The window test checks that the saved page is white on all four edges. \"The photo's own size\" as the page is not done: Print's layout has one paper for all pages (later, with Phase 28 or when you ask).",
+   "img": {
+    "src": "build/print-shots/create-pdf.png",
+    "crop": "380x165+1110+140",
+    "resize": "570x",
+    "alt": "Create PDF panel: Quality Original/Smaller, Margins None/Small"
+   }
+  },
+  {
+   "sub": "PDF · Reading"
+  },
+  {
+   "id": "R1",
+   "what": "A PDF opens in Panero PDF",
+   "how": "F3 on a PDF, or Open in PDF. Continuous pages and the page column (Pages, Outline). The header: Open, the page column, previous and next page, the page number, search, zoom (− Fit Width ⌄ +), rotate the view, full screen, Pages (the accent button), Print and Info (the last icon is Fill & Sign, Phase 29). The first page shows within 300 ms (measured 51 ms; with 300 pages 50 ms); the window remembers the page per file.",
+   "img": {
+    "src": "build/pdf-shots/01-open.png",
+    "crop": "1100x820+0+0",
+    "alt": "Panero PDF with page 1 of a test PDF, the page column on the left"
+   }
+  },
+  {
+   "id": "R2",
+   "what": "Search in the document",
+   "how": "The search field in the header: the hit is marked on the page, the status line counts them (Match 1 of 4); Enter goes to the next, Shift+Enter back. Text can be copied: drag, double-click a word, Ctrl+C.",
+   "img": {
+    "src": "build/pdf-shots/05-search.png",
+    "crop": "1100x820+0+0",
+    "alt": "Search for lighthouse: the hit is marked on page 3"
+   }
+  },
+  {
+   "id": "R3",
+   "what": "A web link asks first",
+   "how": "Links inside the file jump; web and e-mail links ask with Panero's pop-up; other kinds are not followed.",
+   "img": {
+    "src": "build/pdf-shots/03-link-question.png",
+    "crop": "520x250+290+250",
+    "alt": "Open this link in your browser? https://example.org/ with Cancel and Open Link"
+   }
+  },
+  {
+   "id": "R4",
+   "what": "A protected PDF asks for its password",
+   "how": "A wrong password asks again; the password is never saved, never on a command line and never in a trace.",
+   "img": {
+    "src": "build/pdf-shots/08-password.png",
+    "crop": "450x175+320+290",
+    "alt": "protected.pdf is protected: Enter its password to open it"
+   }
+  },
+  {
+   "id": "R5",
+   "what": "A damaged file says so in the window",
+   "img": {
+    "src": "build/pdf-shots/09-damaged.png",
+    "crop": "1100x820+0+0",
+    "alt": "damaged.pdf could not be opened: it is not a PDF file, or it is damaged"
+   },
+   "how": "Instead of an empty window or an error box."
+  },
+  {
+   "id": "R6",
+   "what": "Quick View shows PDFs with Panero PDF's engine",
+   "how": "The file manager no longer links Poppler itself (start to window 285 → 258 ms). The footer has Open in PDF, which opens at the same page.",
+   "img": {
+    "src": "build/pdf-shots/12-quickview.png",
+    "crop": "1260x800+69+79",
+    "alt": "Quick View in the right panel showing a PDF page, Open in PDF in the footer"
+   }
+  },
+  {
+   "sub": "PDF · Printing (the PDF itself goes to the printer)"
+  },
+  {
+   "id": "P1",
+   "what": "Print mode",
+   "how": "Ctrl+P, or Print… in the file menu. Photos' mode bar and panel: printer, pages (All, This Page, a range such as 1-3, 5, 8-), copies, both sides when the printer has them, paper, Fit to Paper or Actual Size; the pages not printed are faded. lp gets the PDF itself.",
+   "img": {
+    "src": "build/pdf-shots/13-print.png",
+    "crop": "1100x820+0+0",
+    "alt": "Print All 20 Pages: the page preview and the panel with printer, pages, copies, sides, paper and size"
+   }
+  },
+  {
+   "id": "P2",
+   "what": "A wrong range says why Print is off",
+   "img": {
+    "src": "build/pdf-shots/15-print-range-error.png",
+    "crop": "1100x820+0+0",
+    "alt": "Range 25: This PDF has 20 pages, Print is off"
+   },
+   "how": "Page 25 of 20: the panel says so under the field."
+  },
+  {
+   "id": "P3",
+   "what": "The printer's refusal is shown in the panel",
+   "how": "When lp refuses, its message stays in the panel; Print mode stays open. After a successful send: \"Sent N pages to X.\"",
+   "img": {
+    "src": "build/pdf-shots/17-print-error.png",
+    "crop": "1100x820+0+0",
+    "alt": "The printer did not take the PDF, with lp's error text"
+   }
+  },
+  {
+   "sub": "PDF · Pages: change the pages and save"
+  },
+  {
+   "id": "G1",
+   "what": "The Pages mode",
+   "how": "The accent button Pages: a grid of the pages. Rotate Left/Right, Delete, Insert…, Extract…, Split…; drag pages (or Alt+arrows) to move them; the mode has its own Undo and Redo.",
+   "img": {
+    "src": "build/pdf-shots/18-pages.png",
+    "crop": "1100x820+0+0",
+    "alt": "The Pages grid with Rotate, Delete, Insert, Extract, Split, Cancel and Save"
+   }
+  },
+  {
+   "id": "G2",
+   "what": "Saved: the original goes to the Trash, Undo brings it back",
+   "how": "qpdf writes next to the original, Panero checks the result, the original goes to the Trash and the new file takes its place. Panero's Undo (Ctrl+Z) brings the original back.",
+   "img": {
+    "src": "build/pdf-shots/21-pages-saved.png",
+    "crop": "1100x820+0+0",
+    "alt": "The pages are saved. The original is in the Trash; Undo (Ctrl+Z) brings it back."
+   }
+  },
+  {
+   "id": "G3",
+   "what": "Leaving with changes asks first",
+   "img": {
+    "src": "build/pdf-shots/22-pages-leave.png",
+    "crop": "520x250+290+250",
+    "alt": "Leave Pages without saving? with Keep Changing and Leave Without Saving"
+   },
+   "how": "Esc or Cancel; without changes it leaves at once."
+  },
+  {
+   "id": "G4",
+   "what": "Panero's file chooser, in the window",
+   "how": "Open… and Insert… use Panero's own chooser as a mode of the window (no system dialog): places on the left, only folders and PDFs (and photos for Insert), a typed path with Ctrl+L, the folders used last.",
+   "img": {
+    "src": "build/pdf-shots/23-chooser.png",
+    "crop": "1100x820+0+0",
+    "alt": "Open a PDF: Panero's chooser with Home, the files folder and its PDFs"
+   }
+  },
+  {
+   "id": "G5",
+   "what": "A photo inserted as a page",
+   "how": "Insert… or dropping a photo: it becomes a page of the size of the page before it, turned like the photo, the whole photo inside a 10 mm margin.",
+   "img": {
+    "src": "build/pdf-shots/24b-photo-inserted.png",
+    "crop": "1100x820+0+0",
+    "alt": "A red photo inserted as page 2, landscape"
+   }
+  },
+  {
+   "id": "G6",
+   "what": "Extract the selected pages",
+   "how": "Ctrl+E: the kit's Save popup with the name, Save in (the PDF's folder) and Other Folder…. The new PDF is written with qpdf and checked; Undo moves it to the Trash.",
+   "img": {
+    "src": "build/pdf-shots/25-extract-save.png",
+    "crop": "520x250+290+250",
+    "alt": "Extract 3 Pages: name insert pages 3-5, Save in files"
+   }
+  },
+  {
+   "id": "G7",
+   "what": "A file of the same name: Replace asks",
+   "img": {
+    "src": "build/pdf-shots/27-extract-replace.png",
+    "crop": "520x250+290+250",
+    "alt": "Replace insert pages 3-5.pdf? Replacing it puts the old one in the Trash"
+   },
+   "how": "The replaced file goes to the Trash (W2: your answer)."
+  },
+  {
+   "id": "G8",
+   "what": "Split into several PDFs",
+   "img": {
+    "src": "build/pdf-shots/28-split.png",
+    "crop": "520x250+290+250",
+    "alt": "Split insert.pdf: At the Selected Pages or Every Few Pages; 3 PDFs"
+   },
+   "how": "At the selected pages, or every few pages; then the Save popup names them report 1.pdf, report 2.pdf …"
+  },
+  {
+   "sub": "PDF · In the file manager"
+  },
+  {
+   "id": "F1",
+   "what": "Combine into One PDF…",
+   "how": "Two or more marked PDFs: the file menu's PDF section has Combine into One PDF…; the Save popup asks for the name (after the first file) and the folder.",
+   "img": {
+    "src": "build/pdf-shots/31-combine-save.png",
+    "crop": "640x300+340+270",
+    "alt": "Combine 2 PDFs: the Save popup in the file manager"
+   }
+  },
+  {
+   "id": "F2",
+   "what": "A protected PDF is not combined",
+   "img": {
+    "src": "build/pdf-shots/32-combine-refused.png",
+    "crop": "640x300+340+270",
+    "alt": "These PDFs cannot be combined: protected.pdf is protected with a password"
+   },
+   "how": "It is named and nothing is written."
+  },
+  {
+   "id": "F3",
+   "what": "Create PDF from photos",
+   "how": "Create PDF… in a photo's file menu, Quick View's footer and Photos' Print menu: Photos' Print mode with Save as PDF and a Quality choice (Original 300 ppi, Smaller 150 ppi). With Margins, None or Small (C1: your answer).",
+   "img": {
+    "src": "build/print-shots/create-pdf.png",
+    "crop": "1500x980+0+0",
+    "alt": "Create PDF with four photos: Save as PDF, Quality, Paper and Photo size"
+   }
+  },
+  {
+   "id": "F4",
+   "what": "Panero PDF as the default program",
+   "how": "Settings › Desktop Integration › Default programs: \"Open PDFs with Panero PDF\" (and Photos for photos), off at first. Off gives the types back to the previous program.",
+   "img": {
+    "src": "build/settings-shots/23d-settings-pdf-on.png",
+    "crop": "1080x400+360+140",
+    "alt": "Default programs: Open photos with Panero Photos, Open PDFs with Panero PDF (on)"
+   }
+  },
+  {
+   "sub": "Player · Videos"
+  },
+  {
+   "id": "V1",
+   "what": "A video in Panero Player",
+   "how": "F3 on a video, or Open in Player. The header: Open, previous and next file, Save Frame ⌄, Open In ⌄, Info. Floating controls over the picture (they hide while a video plays): previous, play, next, the time line, volume, subtitles, full screen and ⋯ (audio track, speed, chapters, frame steps, what happens when a file ends). The folder's videos are the strip below. (The test video is a white ball moving on black.)",
+   "img": {
+    "src": "build/player-mem-shots/video.png",
+    "crop": "1180x760+0+0",
+    "alt": "Panero Player with a video, the floating controls and the strip of the folder's videos"
+   }
+  },
+  {
+   "id": "V2",
+   "what": "A preview over the time line",
+   "how": "Pointing at the time line shows that moment's frame (made on a worker, so playing does not stutter).",
+   "img": {
+    "src": "build/player-mem-shots/preview.png",
+    "crop": "1180x760+0+0",
+    "alt": "A small frame preview above the time line at 0:03"
+   }
+  },
+  {
+   "id": "V3",
+   "what": "Resume where you stopped",
+   "how": "A video opened again continues where it was left, with Start Over beside the note.",
+   "img": {
+    "src": "build/player-mem-shots/resumed.png",
+    "crop": "1180x760+0+0",
+    "alt": "Resumed at 2:00 · Start Over"
+   }
+  },
+  {
+   "id": "V4",
+   "what": "Subtitles from a file beside the video",
+   "how": "A .srt of the same name is used; the subtitles menu chooses and sets the text size.",
+   "img": {
+    "src": "build/player-mem-shots/subtitles.png",
+    "crop": "1180x760+0+0",
+    "alt": "Hello from the side file as a subtitle over the video"
+   }
+  },
+  {
+   "id": "V5",
+   "what": "Info",
+   "img": {
+    "src": "build/player-mem-shots/info.png",
+    "crop": "1180x760+0+0",
+    "alt": "Info: file, length, video h264 640 × 360, sound aac, size"
+   },
+   "how": "The file, its length, the video and sound formats and the size."
+  },
+  {
+   "id": "V6",
+   "what": "Save Frame",
+   "how": "The frame on screen as JPEG or PNG through the kit's Save popup; Undo moves it to the Trash.",
+   "img": {
+    "src": "build/player-mem-shots/save-popup.png",
+    "crop": "1180x760+0+0",
+    "alt": "Save Frame popup with the name and Save in"
+   }
+  },
+  {
+   "id": "V7",
+   "what": "A damaged video",
+   "img": {
+    "src": "build/player-mem-shots/damaged.png",
+    "crop": "1180x760+0+0",
+    "alt": "zz-damaged.mp4 cannot be played: unrecognized file format"
+   },
+   "how": "libmpv says why; the window says so on a black stage. Found while making this page: the last frame of the video before showed behind the message; fixed."
+  },
+  {
+   "id": "V8",
+   "what": "A phone video held upright",
+   "how": "Found while making this page: drawn in memory (Quick View and Photos always, the Player on a computer without a graphics card), a turned phone video made libmpv abort and closed Panero. Fixed: Panero turns the picture itself; Save Frame's photo is upright too. Known: subtitles of such a video turn with the picture when drawn in memory.",
+   "img": {
+    "src": "build/player-mem-shots/turned-memory.png",
+    "crop": "1180x760+0+0",
+    "alt": "A video filmed upright shown upright in Panero Player"
+   }
+  },
+  {
+   "sub": "Player · Music"
+  },
+  {
+   "id": "M1",
+   "what": "Music: the cover, the tags, the folder as a list",
+   "how": "Title, artist · album and the cover from the file; the folder's tracks as a list; one track goes into the next without a gap.",
+   "img": {
+    "src": "build/player-mem-shots/audio.png",
+    "crop": "1180x760+0+0",
+    "alt": "Morning by Panero Test, with the cover and the track list Morning, Noon, Evening"
+   }
+  },
+  {
+   "sub": "Player · Videos in Photos"
+  },
+  {
+   "id": "H1",
+   "what": "Videos in Photos' strip",
+   "how": "With the Player installed, Photos shows the folder's videos too: the strip has a frame with the length.",
+   "img": {
+    "src": "build/photos-video-shots/01-strip.png",
+    "crop": "1000x738+0+1",
+    "alt": "Photos' strip with a photo, a video with its length and other photos"
+   }
+  },
+  {
+   "id": "H2",
+   "what": "A video waits at its first frame",
+   "how": "With a small bar; Space or a click plays and pauses (S1: your answer). Edit, Print, Rotate, Info and zoom are off for videos; Mark, Trash and Copy Path work.",
+   "img": {
+    "src": "build/photos-video-shots/02-video.png",
+    "crop": "1000x738+0+1",
+    "alt": "A video in Photos at its first frame, the bar below it"
+   }
+  },
+  {
+   "id": "H3",
+   "what": "Open in Player continues there",
+   "img": {
+    "src": "build/photos-video-shots/04-player.png",
+    "crop": "1180x758+0+1",
+    "alt": "The same video in Panero Player at 0:04"
+   },
+   "how": "At the same time in the video; one Player window (S2: your answer)."
+  },
+  {
+   "id": "H4",
+   "what": "A video that cannot be played",
+   "img": {
+    "src": "build/photos-video-shots/05-damaged.png",
+    "crop": "1000x738+0+1",
+    "alt": "This video cannot be played: unrecognized file format"
+   },
+   "how": "Said in the window, the strip goes on."
+  },
+  {
+   "sub": "Try after installing"
+  },
+  {
+   "id": "T1",
+   "what": "Your videos and music in Panero Player",
+   "how": "F3 on a video and on a song in your music folder: sound, the picture with your graphics card (OpenGL, hardware decoding), full screen, Wayland. Space in Photos plays and pauses a video."
+  },
+  {
+   "id": "T2",
+   "what": "Print a PDF on your printer",
+   "how": "Open a PDF (F3), Ctrl+P, choose the printer and pages, Print. Also try both sides if your printer has it."
+  },
+  {
+   "id": "T3",
+   "what": "Create PDF with Small margins",
+   "how": "Mark a few photos, Create PDF…, Margins Small, Save PDF…; open the PDF: each photo with a white edge."
+  },
+  {
+   "id": "T4",
+   "what": "VS Code's icon",
+   "how": "Right-click a text file › Open With: Visual Studio Code has its icon."
+  },
+  {
+   "id": "T5",
+   "what": "The Activity button during a real copy",
+   "how": "Copy a large folder: the percentage and the time left beside the button; try the other two looks in Settings."
+  }
+ ],
+ "questions": [
+  {
+   "group": "Next step",
+   "id": "N1",
+   "title": "Phases 26 and 27 done?",
+   "ctx": "With these pictures accepted, Panero PDF and Panero Player are complete. Phase 28, photo work (slideshow, ratings, imports), is built in advance on its branch: the next session merges it and makes 0.9.0~dev.1.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Yes: 26 and 27 are done, start Phase 28",
+     "det": "Rejected pictures and problems from the things to try are fixed first, in the same round.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Another round first (0.8.0~dev.2)",
+     "det": "For changes that should not wait."
+    }
+   ]
+  },
+  {
+   "group": "Next step",
+   "id": "M1",
+   "title": "Bring 25A to 27 into main?",
+   "ctx": "main still has 0.4.0 plus Print Photos. 25A, 25B, 26 and 27 are tested on their branches. Merging them into main (no release, nothing published) keeps main the tested state; later phases go on from there.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Yes, merge into main after this test (no release)",
+     "det": "As with Print Photos. A release stays your separate decision.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Not yet: keep main as it is until the next release",
+     "det": "The branches stay stacked."
+    }
+   ]
+  }
+ ]
+}
