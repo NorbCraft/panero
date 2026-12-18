@@ -1,0 +1,278 @@
+{
+  "id": "p25b-dev4",
+  "title": "Panero 0.6.0~dev.4: Phase 25B",
+  "summaryTitle": "Panero test 0.6.0~dev.4 (Phase 25B: tool kit, Panero Photos, your dev.3 notes)",
+  "eyebrow": "Panero · Phase 25B, tool kit and polished Photos · test build 0.6.0~dev.4 · 2026-12-18",
+  "heading": "Phase 25B: accept the pictures",
+  "lead": "This build adds Phase 25B to the accepted 25A: Photos on the new tool kit, named <b>Panero Photos</b>, with its polished look (the design pictures you have not seen yet), photo actions in the file manager, and what you asked for on the dev.3 page: the packing window in the new look, the function keys' Shift commands, and Photos remembering its window. The Activity button's bigger looks are on their own page (link below). <b>Every picture is from the real application in a window test</b>: mark each <b>Accept</b> or <b>Reject</b> with a note. Two things need you: try them after installing.",
+  "facts": [
+    [
+      "auto",
+      "pictures and things to try"
+    ],
+    [
+      "649",
+      "automatic checks passed"
+    ]
+  ],
+  "setup": {
+    "title": "Install (for the things to try)",
+    "items": [
+      {
+        "heading": "The installed Panero (.deb)",
+        "cmd": "sudo apt install ~/Projects/panero/dist/panero_0.6.0~dev.4-1_amd64.deb",
+        "hint": "Close Panero first; your settings stay. To go back: <code>sudo apt install ~/Projects/panero/dist/panero_0.6.0~dev.3-1_amd64.deb</code>."
+      },
+      {
+        "heading": "The Activity button's options (a separate page, one question)",
+        "hint": "<a href=\"https://claude.ai/artifact/Fj6yhTXPr65dQM1bYRtsTM\">Panero: a bigger Activity state</a> — four looks photographed during a copy; each can be tried in this build."
+      }
+    ]
+  },
+  "checks": [
+    {
+      "sub": "From your dev.3 notes"
+    },
+    {
+      "id": "P1",
+      "what": "The packing window in the new look",
+      "how": "The progress window of a pack (and of every copy, move and delete) now has the pop-ups' look: the operation's icon on a tinted disc, the heading with the percentage, quiet From/To captions, a slim bar, the amount, speed and time left in one line, Cancel and an accent Keep in Background. It appears when you click a running operation in the Activity.",
+      "img": {
+        "src": "build/p25b-dev4/light-packing.png",
+        "alt": "The packing window in the new look, light"
+      }
+    },
+    {
+      "id": "P2",
+      "what": "The same in the dark look",
+      "how": "",
+      "img": {
+        "src": "build/popups-shots/dark-17-packing.png",
+        "crop": "760x330+420+300",
+        "alt": "The packing window in the new look, dark"
+      }
+    },
+    {
+      "id": "F1",
+      "what": "Hold Shift: the function keys show the Shift+F commands",
+      "how": "After a quarter second of Shift alone (so typing a capital or Shift+arrows never makes the bar flicker) each key shows its Shift command <b>in its own place</b>: Multi-Rename (Shift+F2), View… (a file by its name, Shift+F3), New File (Shift+F4), Copy Later (Shift+F5), Move Later (Shift+F6); F7–F9 have no Shift command and are empty. Letting Shift go brings the normal keys back. A click on a Shift key runs it. Top: normal, bottom: Shift held (a 1280-pixel window, so the key names drop the F numbers).",
+      "img": {
+        "src": "build/p25b-dev4/shift-bars.png",
+        "alt": "The function-key bar, normal and with Shift held"
+      }
+    },
+    {
+      "id": "F2",
+      "what": "… in a wide window, with the keys",
+      "how": "With room enough the Shift keys also show their key: “Multi-Rename F2” (Shift is the key you hold; a screen reader says “Shift+F2”).",
+      "img": {
+        "src": "build/fnkeys-shift-shots/light-03-shift-wide-bar.png",
+        "alt": "The Shift layer in a wide window"
+      }
+    },
+    {
+      "id": "T1",
+      "what": "Photos remembers its window (try it)",
+      "how": "Open a photo (F3), make the window smaller, close it with X: the next photo opens at that size. Maximize it (double-click the title bar), close it: the next photo opens maximized; un-maximizing gives the size from before. Tested under GNOME Shell on X11 (9 checks); your Zorin runs Panero as a Wayland window, which only you can check."
+    },
+    {
+      "id": "T2",
+      "what": "The Shift layer's feel (try it)",
+      "how": "Hold Shift in Panero: is the quarter-second wait right, and does it never get in the way while you type a name or select with Shift+arrows or Shift+click?"
+    },
+    {
+      "sub": "The polished Photos (design build K-1–K-7): before above, after below"
+    },
+    {
+      "id": "K1a",
+      "what": "Header icons: Panero Line everywhere",
+      "how": "Thin line icons (1.75 stroke) whatever icon set the file manager uses: Show in Panero is a folder instead of the two-colour app icon, Trash and Info are outlines, rotation and full screen match. Mark is a circle with a tick, filled with the accent colour when the photo is marked.",
+      "img": {
+        "src": "build/p25b-design/compare/header-light.png",
+        "alt": "Header bar before and after, light theme"
+      }
+    },
+    {
+      "id": "K1b",
+      "what": "The same in the dark theme",
+      "how": "The icons switch to their light drawing automatically.",
+      "img": {
+        "src": "build/p25b-design/compare/header-dark.png",
+        "alt": "Header bar before and after, dark theme"
+      }
+    },
+    {
+      "id": "K1c",
+      "what": "Edit's header",
+      "how": "Compare, Undo, Redo, Paste Previous Edit and Cancel in the same line style; Save stays the accent button.",
+      "img": {
+        "src": "build/p25b-design/compare/editbar-light.png",
+        "alt": "Edit header before and after"
+      }
+    },
+    {
+      "id": "K2a",
+      "what": "Centred strip, round mark badges",
+      "how": "A short row sits in the middle; a long one scrolls so that the current photo is in the middle. Marked photos have a round accent badge with a tick at the top right instead of square checkboxes; pointing at a photo shows an empty circle to click. The current photo keeps its accent ring.",
+      "img": {
+        "src": "build/p25b-design/compare/strip-light.png",
+        "alt": "Photo strip before and after, light theme"
+      }
+    },
+    {
+      "id": "K2b",
+      "what": "The strip in the dark theme",
+      "how": "",
+      "img": {
+        "src": "build/p25b-design/compare/strip-dark.png",
+        "alt": "Photo strip before and after, dark theme"
+      }
+    },
+    {
+      "id": "K3",
+      "what": "The strip's toggle moves into the status line",
+      "how": "The small arrow above the strip is gone; the button at the right end of the status line shows or hides the strip (highlighted while shown). Ctrl+Shift+F still works. In full screen the arrow above a shown strip stays, because there is no status line there.",
+      "img": {
+        "src": "build/p25b-design/compare/status-light.png",
+        "alt": "Status line before and after"
+      }
+    },
+    {
+      "id": "K6",
+      "what": "Status line: the name in the normal weight",
+      "how": "The photo's name is no longer bold; position, size and marks stay quieter. Every tool will use this status line.",
+      "img": {
+        "src": "build/p25b-design/compare/status-dark.png",
+        "alt": "Status line before and after, dark theme"
+      }
+    },
+    {
+      "id": "K4",
+      "what": "− · Fit ⌄ · + in one control",
+      "how": "Zoom out, the level (a click switches Fit and 100%, the arrow opens Fit, 100%, 200%) and zoom in, in one rounded outline; the same in Edit and in full screen. Fill is not in the menu yet.",
+      "img": {
+        "src": "build/p25b-design/compare/zoom-light.png",
+        "alt": "Zoom control before and after"
+      }
+    },
+    {
+      "id": "K5",
+      "what": "Thin scroll bars and flat text buttons",
+      "how": "Panels (Edit, Print, Info) get thin scroll bars without arrows; Reset and Original Size are flat accent-coloured text buttons instead of old push buttons. The scroll bar does not widen on hover (Qt's style sheets cannot do that; possible later with a custom style).",
+      "img": {
+        "src": "build/p25b-design/compare/editpanel-dark.png",
+        "alt": "Edit panel before and after, dark theme"
+      }
+    },
+    {
+      "id": "K7",
+      "what": "Print ⌄ with a gap before the arrow",
+      "how": "Menu buttons leave a small gap between the label and the arrow, as in the file manager. Visible in the header pictures above (Print ⌄, and Fit ⌄ in the zoom control).",
+      "img": {
+        "src": "build/p25b-design/compare/zoom-dark.png",
+        "alt": "Header right side before and after, dark theme"
+      }
+    },
+    {
+      "sub": "Actions for the file type (FM-1)"
+    },
+    {
+      "id": "A1",
+      "what": "A photo's right-click menu has a Photos section",
+      "how": "Open in Photos, Rotate Left, Rotate Right, Print…, Photo Sheet…, for the marked photos or the one under the cursor (replacing the separate Print and Photo Sheet entries). Rotating from the panel turns all marked photos without quality loss, lists any it cannot turn in one pop-up, and one Ctrl+Z turns them all back.",
+      "img": {
+        "src": "build/type-actions-shots/menu-photos.png",
+        "alt": "A photo's right-click menu with the Photos section",
+        "crop": "400x620+320+215"
+      }
+    },
+    {
+      "id": "A2",
+      "what": "Quick View's footer shows the same actions",
+      "how": "The first action is named, the others are icons with tooltips (narrow panels).",
+      "img": {
+        "src": "build/type-actions-shots/quickview-photo.png",
+        "alt": "Quick View of a photo with the actions in the footer",
+        "crop": "1000x560+330+270"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "group": "Panero Photos",
+      "id": "D1",
+      "title": "Is this the look the tools copy?",
+      "ctx": "PDF (Phase 26) and Player (Phase 27) are built from the same kit: header, mode bar, strip, status line, full screen and these icons. Rejected pictures above are changed first.",
+      "options": [
+        {
+          "v": "a",
+          "label": "Yes, as shown (with my notes on rejected pictures)",
+          "det": "PDF (Phase 26) and Player (Phase 27) are already built with it; rejected pictures above are changed first.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "Not yet: another design round",
+          "det": "A second design build with your changes before Phase 26."
+        }
+      ]
+    },
+    {
+      "group": "Panero Photos",
+      "id": "T1",
+      "title": "Window title of Photos",
+      "ctx": "The menu entry is now Panero Photos (with search keywords such as photo, picture, image). The window title stays “photo.jpg — Panero”: Qt adds the application's name itself, so “— Panero Photos” needs a workaround per platform.",
+      "options": [
+        {
+          "v": "a",
+          "label": "Keep “photo.jpg — Panero”",
+          "det": "The dock and the task switcher already show Panero Photos' name and icon.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "“photo.jpg — Panero Photos”",
+          "det": "A small platform workaround; the same later for PDF and Player."
+        }
+      ]
+    },
+    {
+      "group": "Function keys",
+      "id": "S1",
+      "title": "Shift+F7, Shift+F8 and Shift+F9 are empty: fill Shift+F8?",
+      "ctx": "Panero has no command on Shift+F7–F9, so those keys are empty while Shift is held. In Total Commander Shift+F8 deletes permanently; in Panero that is Shift+Del (after its question).",
+      "options": [
+        {
+          "v": "a",
+          "label": "Shift+F8 = Delete Permanently (also Shift+Del)",
+          "det": "The same question as Shift+Del; the key shows “Delete” while Shift is held. F7 and F9 stay empty.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "Leave them empty",
+          "det": "Nothing changes."
+        }
+      ]
+    },
+    {
+      "group": "Next step",
+      "id": "N1",
+      "title": "Phase 25B done?",
+      "ctx": "With these pictures accepted (and D1 answered), Phase 25B is complete. Phase 26, Panero PDF, is already built on its branch: the next agent merges it, makes the test build 0.7.0~dev.1 and its page (the PDF pictures and questions W1, W2, C1 are on the page made in advance).",
+      "options": [
+        {
+          "v": "a",
+          "label": "Yes: 25B is done, start Phase 26",
+          "det": "Rejected pictures and your Activity choice are done at the start of Phase 26's round.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "Another 25B round first (0.6.0~dev.5)",
+          "det": "For changes that should not wait, such as the Activity look before PDF."
+        }
+      ]
+    }
+  ]
+}

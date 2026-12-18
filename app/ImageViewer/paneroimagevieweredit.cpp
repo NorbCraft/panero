@@ -516,6 +516,16 @@ void PaneroImageViewer::inspectSource()
     m_sourceWatcher.setFuture(QtConcurrent::run([path, allowSlowRead]() { return PaneroImageSave::inspect(path, allowSlowRead); }));
 }
 
+void PaneroImageViewer::beginEditWhenReady()
+{
+    if (m_editing)
+        return;
+    if (m_canEdit)
+        beginEdit(false);
+    else
+        m_resumeTool = int(PaneroEditorPanel::Tool::Adjust); // when the photo is shown
+}
+
 void PaneroImageViewer::beginEdit(bool crop)
 {
     if (!m_canEdit || m_saving)

@@ -84,6 +84,7 @@
 #include "GUI/krusaderstatus.h"
 #include "GUI/terminaldock.h"
 #include "JobMan/jobman.h"
+#include "JobMan/panerojobwindow.h"
 #include "KViewer/krviewer.h"
 #include "Konfigurator/kgprotocols.h"
 #include "MountMan/kmountman.h"
@@ -155,6 +156,10 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
 
     // create job manager
     krJobMan = new JobMan(this);
+    // the Activity button's look (Settings › Look) applies at once
+    connect(PaneroAppearance::instance(), &PaneroAppearance::settingsChanged, this, []() {
+        static_cast<PaneroJobsAction *>(krJobMan->jobsAction())->reloadLook();
+    });
 
     // create the main view
     MAIN_VIEW = new KrusaderView(this);

@@ -501,7 +501,8 @@ void PaneroActivityView::showFlyout(QWidget *anchor, bool forNewJob)
             fprintf(stderr, "ui: activity flyout open-window at %d,%d\n", at.x(), at.y());
         }
         fprintf(stderr, "ui: activity flyout at %d,%d size %dx%d\n", view->x(), view->y(), view->width(), view->height());
-        if (auto *show = view->findChild<QPushButton *>(QStringLiteral("paneroActivityInterruptedShow")); show && show->isVisibleTo(view)) {
+        auto *show = view->findChild<QPushButton *>(QStringLiteral("paneroActivityInterruptedShow"));
+        if (show && show->isVisibleTo(view)) {
             const QPoint at = show->mapToGlobal(show->rect().center());
             fprintf(stderr, "ui: activity flyout interrupted-show at %d,%d\n", at.x(), at.y());
         }

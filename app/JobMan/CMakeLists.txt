@@ -3,6 +3,7 @@ set(JobMan_SRCS
     krjob.cpp
     panerojobwindow.cpp
     paneroactivity.cpp
+    paneroactivitylooks.cpp
     paneroactivitywindow.cpp
     paneroopjournal.cpp
     paneroaskuser.cpp

@@ -32,7 +32,10 @@ archives, remote locations, user actions) are in the menus as before.
   **Ctrl+Left** / **Ctrl+Right** open the folder under the cursor in the
   left or right panel.
 - **Function-key bar** at the bottom: Rename F2, View F3, Edit F4, Copy F5,
-  Move F6, New Folder F7, Trash F8, Terminal F9. F10 still quits.
+  Move F6, New Folder F7, Trash F8, Terminal F9. F10 still quits. Hold
+  **Shift** for a moment and the keys show what Shift+F does: Multi-Rename,
+  View… (a file by its name), New File, Copy Later, Move Later, Delete
+  (permanently).
 - **Sort**: click a column header (**^** ascending, **v** descending), or use
   the sort button in the path row, which also works in Thumbnails and has
   **Folders First**.
@@ -87,8 +90,8 @@ are in Settings › Advanced › Panel › Selection Mode.
   toolbar button and closes by itself shortly after a short one.
 - **F8** moves to the Trash without asking: **Ctrl+Z** undoes it, as it undoes
   the last copy, move, rename or new folder.
-- **Shift+Del** deletes permanently after one question that names the items
-  and says "This cannot be undone". If folders among them are not empty, a
+- **Shift+Del** (or **Shift+F8**) deletes permanently after one question that
+  names the items and says "This cannot be undone". If folders among them are not empty, a
   second question offers **Skip These Folders**, **Delete All** and Cancel.
   On a cloud drive, deleting always asks and names the drive.
 - When a file of the same name is already there, Panero shows both (size,
@@ -115,12 +118,18 @@ are in Settings › Advanced › Panel › Selection Mode.
 
 ## Activity
 
-The **Activity** button on the toolbar (its ring shows the progress) opens a
-flyout like OneDrive's on Windows:
+The **Activity** button on the toolbar opens a flyout like OneDrive's on
+Windows. While files are copied, moved, packed or deleted it shows the
+progress; how is set in Settings › Appearance › **Activity button**:
+**Percentage and time left** (the button widens a little, the default),
+**Ring with the percentage** (one round button with the number inside) or
+**Small card** (what runs, a bar, the percentage and the time left). When
+nothing runs it is a round button. The flyout has:
 
 - tabs for **All**, **Files** and each cloud drive, with their status;
 - what runs now, with progress, pause and cancel; a click on a file operation
-  shows its progress window;
+  shows its progress window (what and where, the amount and the time left;
+  **Keep in Background** or Esc hides it again, the operation goes on);
 - the latest history: copied, moved, renamed, moved to the Trash, deleted,
   uploaded and downloaded, with **Show** to go to the item, and **Undo**.
 
@@ -169,9 +178,11 @@ the active panel; drag the handles between its parts to give one more room.
   them shows the plain text, **Formatted** goes back. Links open in your
   browser.
 - **Actions for the file type:** the right-click menu of photos has a
-  **Photos** section (**Open in Photos**, **Rotate Left**, **Rotate Right**,
-  **Create PDF…**, **Print…**, **Photo Sheet…**), for the marked photos or the one under the
-  cursor; Quick View shows the same actions below the photo. Rotating there
+  **Photos** section (**Open in Photos**, **Edit** for one photo, **Rotate
+  Left**, **Rotate Right**, **Create PDF…**, **Print…**, **Photo
+  Sheet…**), for the marked photos or the one under the cursor; Quick View
+  shows the same actions below the photo. **Edit** opens the photo in
+  Panero Photos' Edit. Rotating there
   works as in Panero Photos, for all of them at once, and one **Ctrl+Z**
   turns them all back.
 
@@ -234,7 +245,8 @@ the order and filter of the panel. Arrows or the wheel browse; **Space** and
 **Backspace** wrap around; **Esc** returns to the photo in its panel; a
 double-click on the photo goes back to Panero. From a terminal,
 `panero --tool photos FILE…` opens photos in Panero Photos only; it is
-also in the applications menu.
+also in the applications menu. The window opens at the size it had when
+you last closed it, and maximized if it was maximized then.
 
 - The header: Previous, Next, **Mark**, **Trash**, Zoom (**0** fits, **1**
   is 100%), Full Screen, Rotate Left (**Ctrl+L**) and Right (**Ctrl+R**),

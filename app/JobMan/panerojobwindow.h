@@ -14,6 +14,8 @@
 #include <QVector>
 #include <QWidgetAction>
 
+#include "paneroactivitylooks.h"
+
 
 class KJob;
 class KrJob;
@@ -75,7 +77,9 @@ private:
     bool m_cancelled = false;
     QPair<QString, QString> m_field1, m_field2;
 
+    QLabel *m_badge;
     QLabel *m_title;
+    QLabel *m_percent;
     QLabel *m_fromCaption, *m_from, *m_toCaption, *m_to;
     QProgressBar *m_bar;
     QLabel *m_amount;
@@ -104,6 +108,8 @@ public:
     void popupForNewJob();
     /// overall progress 0..100 and number of jobs
     void setProgress(int percent, int jobs);
+    /// The button's look was changed in Settings › Look.
+    void reloadLook();
     /// the icon: a theme icon in the middle, a progress ring around it (file jobs), a
     /// turning quarter for cloud transfers only, a red dot when something needs attention
     static QIcon ringIcon(int percent, int jobs, int cloud = 0, bool attention = false);
@@ -120,6 +126,7 @@ private:
     int m_cloud = 0;          ///< cloud uploads and downloads running (PaneroActivity)
     bool m_attention = false; ///< a cloud drive reports a problem
     QString m_attentionText;
+    PaneroActivityLooks::RateMeter m_meter;    ///< the wider looks' time left
 };
 
 #endif // PANEROJOBWINDOW_H

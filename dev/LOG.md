@@ -1995,3 +1995,168 @@ Branch `feature/p26-pdf` from `feature/p25b-toolkit`.
   no Poppler; Panero PDF's engine loaded for the PDF; its pages as
   before); `gui-pdf-test.sh` 111; `gui-tools-test.sh` 20.
 
+
+## 2026-12-18 — The owner's test of 0.6.0~dev.3
+
+- The page went to the owner as a claude.ai page again (the owner's
+  wish: a link to click; the local file stays as the fallback):
+  https://claude.ai/artifact/JL6eSRAKgjTeysTbGeuXKG, answers in its
+  database document `tests/p25a-dev3`.
+- All 14 pictures accepted; T1 (a real interrupted copy) and T2 (the
+  viewer's toolbar and window place) work; N1 (a): **Phase 25A is
+  done, start 25B.**
+- New requests (listed under Phase 25A in `dev/PLAN.md`, "From the
+  dev.3 test"): the packing window in the new look, a bigger Activity
+  state (options with mockups), the F-key bar showing Shift's commands,
+  the photo viewer remembering its size and maximized state, Open in
+  VS Code for folders (done as a service menu on the owner's machine,
+  not in Panero).
+
+## 2026-12-18 — Phase 25B integrated, the dev.3 requests
+
+- `feature/p25a-base` (records of the dev.3 test) merged into
+  `feature/p25b-toolkit` (c090fa72d): only PLAN, LOG, AGENTS,
+  ADVANCE-WORK and BACKPORTS changed; no conflict, nothing for rerere.
+  The branch builds.
+- **Packing window** (3f1dad1b6): the owner's "window when we pack" is
+  the progress window of every file operation (`PaneroJobWindow`), not
+  the Compress pop-up (already new). It now has the pop-up look: the
+  operation's icon on a tinted disc (red for a permanent delete), the
+  heading in bold with the percentage, quiet From/To captions, a slim
+  accent bar, amount and speed in one line, Cancel and an accent "Keep
+  in Background". `gui-popups-test.sh` 51/51. Also the C++17
+  `if (init; cond)` in the Activity flyout's trace (ADVANCE-WORK's open
+  item) is gone.
+- **Photos' window** (8be670e72): the size and the maximized state are
+  saved when the window closes ("Image Viewer": Window Size, Window
+  Maximized) and used for the next photo; full screen entered from a
+  maximized window counts as maximized; a maximized window keeps the
+  size it restores to. New `gui-imageviewer-window-test.sh` runs under
+  GNOME Shell (real Super+Up, Super+Down, Alt+F4): 9/9.
+- **F-key bar's Shift layer** (424e6d50e): after a quarter second of
+  Shift alone each key shows its Shift face in its own place (Multi-Rename
+  F2, View… F3, New File F4, Copy Later F5, Move Later F6; F7–F9 have no
+  Shift command and are empty). No relayout, one repaint; a capital or
+  Shift+arrows never change the bar (any other key cancels the wait).
+  Agent decision: the Shift face shows "F2", not "Shift+F2" (it never
+  fit beside "Multi-Rename" at 1280–1560 px; Shift is the key being
+  held); screen readers hear "Shift+F2". New `gui-fnkeys-shift-test.sh`
+  7/7 light and dark.
+- **Activity button options** (7cd7adc17): the button draws itself
+  for `PANERO_ACTIVITY_LOOK` b (the ring as large as the button, the
+  percentage inside), c (wider while files are copied: ring, percentage,
+  time left), d (wider: a small card with what runs, a slim bar,
+  percentage and time left); without the variable it is today's (a).
+  KIO reports no speed for a copy of many small files, so the button
+  measures the bytes done over the last seconds. Pictures from a real
+  copy of 30,000 files, light and dark:
+  `dev/scripts/make-activity-mockups.sh` (8 checks). Page (claude.ai,
+  the owner's wish): https://claude.ai/artifact/Fj6yhTXPr65dQM1bYRtsTM,
+  answers in db doc `tests/p25b-activity` (A1; recommended D).
+- **Start budget:** the first measurement (410 ms against dev.3's
+  280 ms of 2026-12-11) was the machine's load (about 3.9). dev.3 was
+  built from its tag in a worktree and measured alternately with dev.4:
+  dev.3 350/345 ms, dev.4 374/356 ms. The F-key bar looked up its Shift
+  commands at start (8 keys × every action): now at the first Shift, in
+  one pass. Then dev.3 353/346 ms, dev.4 363/356 ms (+2.8 %); idle RSS
+  170 → 172 MB (+1.2 %). Within the budget.
+- **Found:** `build/bin/tools/panero_pdf.so` and `build/stage` were left
+  from building `feature/p26-pdf`/`p30-files` in the same `build/` on
+  2026-12-17: `panerotoolstest` failed ("pdf" available). Removed, the
+  stage made again. An integrating agent should clear `build/stage` and
+  `build/bin/tools` when switching branches.
+
+### Test build 0.6.0~dev.4
+
+- `dist/panero_0.6.0~dev.4-1_amd64.deb` from 0a2df3d15 (local tag
+  `v0.6.0-dev.4`, not pushed): 27/27 autotests in the container; lintian
+  without E/W, two infos (the known unused override, a spelling hint
+  inside a linked library; the missing `Keywords=` of dev.3 is gone);
+  test-deb 119 passed, 0 failed (1 skipped), upgrade from 0.6.0~dev.3.
+- Window tests (all passing): pop-ups 51 light + 51 dark, fnkeys-shift
+  7, jobs 27, panel 75, fileops 17, crash 22, imageviewer panel 19, view
+  10, editor 11, activation 2, open-with 6, window 9, print 85, quickview
+  43, type-actions 8, tools 19, dialog 4, archive 17, sort 8, raise 6,
+  filemanager 21, rename 2, settings 24, help 34, look 30, cloud 12,
+  cloud-freeze 1 (no main-thread wait); ctest 28/28.
+- Owner page https://claude.ai/artifact/3Bx9YHZp7tkgpa5UtNtonU (local
+  `build/owner-pages/p25b-dev4.html`, spec `dev/pages/p25b-dev4.json`,
+  answers in db doc `tests/p25b-dev4`): 16 pictures (packing window light
+  and dark, the Shift layer, the design build's 10 before/after pictures
+  of p25b-design, FM-1's menu and Quick View), T1 and T2 to try, D1, T1,
+  S1, N1; owner-page-test 15/15 (the Activity page 16/16). Nothing is
+  merged into `main`.
+
+### More Activity proposals (the owner: "find some other practical proposals beside mine")
+
+- Four looks that show the state somewhere else, next to today's button
+  (new `app/JobMan/paneroactivitylooks.{h,cpp}`, `PANERO_ACTIVITY_LOOK`
+  e–h): **E** a 3 px progress line along the toolbar's lower edge; **F**
+  the status row of the panel the files go to (moving or deleting: the
+  one they come from) fills up with what runs, the percentage and the
+  time left, a click opens the progress window; **G** a card at the
+  bottom right above the panels' status rows (after 0.8 s; Pause,
+  Cancel, × hides it until the next operation; a click opens the
+  progress window); **H** the window title starts with "23 % · " and the
+  taskbar gets `com.canonical.Unity.LauncherEntry` (progress and count;
+  JobMan links Qt5::DBus outside Windows).
+- `PaneroActivityTransfer` knows the folders: `from` and `target` (F
+  picks its panel by them). The shared parts (summary of what runs, the
+  time left from the bytes of the last seconds) moved from the button
+  into `PaneroActivityLooks`; the button looks b–d use them.
+- Found: Zorin's taskbar (zorin-taskbar) shows the LauncherEntry
+  `count` as a badge, and only while another window is active (it clears
+  the count of the focused app, as for notifications); it has a
+  `progress-show-bar` setting but this version draws no bar. Ubuntu's
+  dock and KDE draw the progress.
+- Pictures: `make-activity-mockups.sh` now shoots a–h (crops per look;
+  checks for E, F's panel, G, H's title and D-Bus signal: 28 checks);
+  new `make-activity-outside-mockup.sh` for H under GNOME Shell with
+  Zorin's taskbar in a throw-away profile. Page updated (8 looks; A2
+  "besides the button", recommended H). E–H are not in the dev.4
+  package: they come with the next test build.
+- Checks after the change (default look A): jobs 27, fileops 17, panel
+  75; ctest all passed; activity looks 28/28; the page's test 16/16. The
+  page https://claude.ai/artifact/Fj6yhTXPr65dQM1bYRtsTM was updated
+  (version 1797610390-8843; the db declaration kept).
+
+## 2026-12-18 — The owner's answers on 0.6.0~dev.4; the 25B fix round
+
+- **Answers** (db docs `tests/p25b-dev4` and `tests/p25b-activity`): all
+  18 checks of the 25B page accepted; D1 (a) the look the tools copy, T1
+  (a) "photo.jpg — Panero", S1 (a) Shift+F8 = Delete Permanently, N1 (a)
+  25B done, start Phase 26. Activity: B, C, D accepted, A1 (c), A2 none,
+  "make B, C and D selectable in the options … Make C as default". Notes:
+  saving in Photos in the Panero look; the VS Code logo on "Open in VS
+  Code"; K4's − and + the whole height with text under the icons; Edit in
+  Quick View's footer.
+- Then the owner: "go ahead and do all steps" (the proposal of this
+  session: the 25B notes, Phase 26 and Phase 27 integrated, the
+  recommended answers of the p26/p27 advance pages — W1, W2, C1, S1, S2
+  and L1 (Ubuntu's GPL-3 libmpv) — and one test build 0.8.0~dev.1 for
+  both phases).
+- **Activity button setting:** Settings › Appearance › Activity button:
+  Ring with the percentage (B), Percentage and time left (C, default),
+  Small card (D); `[Panero Appearance] Activity Button=ring|progress|card`;
+  applied at once (`PaneroAppearance::settingsChanged` →
+  `PaneroJobsAction::reloadLook`). Look A (the small ring icon), the E–H
+  prototypes, `PANERO_ACTIVITY_LOOK` and `make-activity-outside-mockup.sh`
+  are gone; `make-activity-mockups.sh` became
+  `gui-activity-button-test.sh` (default, ring, card in light and dark:
+  the look each gives during a real copy; 80,000 files now, 30,000 ended
+  before the picture on a quiet machine): 12/12. The menus' Activity
+  entry keeps the ring icon.
+- **Shift+F8** is a default shortcut of "Delete Permanently"; the Shift
+  layer shows "Delete F8" (`gui-fnkeys-shift-test.sh` 7/7).
+- **K4:** `PaneroZoomGroup`'s − and + expand to the group's height (with
+  text under the icons the level button is taller); checked with a
+  picture of the hovered − (full height).
+- **Edit** (`edit-photo`) in the Photos type actions for one photo: the
+  menu and Quick View's footer; `PaneroImageViewer::beginEditWhenReady()`
+  (Edit at once, or when the photo is shown). `gui-type-actions-test.sh`
+  10/10 (two new checks: Edit in one photo's menu, Edit opens Photos'
+  Edit).
+- **VS Code's icon:** `Icon=vscode` is only in `/usr/share/pixmaps`;
+  `QIcon::setFallbackSearchPaths` gets that folder (not on Windows).
+- Settings test 25/25 (new: an applied setting reaches the Activity
+  button); jobs 27/27 with look C.

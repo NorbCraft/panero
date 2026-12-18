@@ -80,6 +80,9 @@ public:
     /// or the current one; with @p resume the work left as it was.
     /// @p pdf: Create PDF… (DOC-4), Print with "Save as PDF".
     void beginPrint(bool sheet = false, bool resume = false, bool pdf = false);
+    /// Edit on the current photo, now or as soon as it is shown (the file
+    /// type's "Edit" in the file manager and Quick View).
+    void beginEditWhenReady();
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
@@ -108,6 +111,8 @@ private:
     void refinePreview();
     void updateStatus();
     void toggleFullScreen();
+    void restoreWindowSize();
+    void saveWindowSize();
     /// Closes the viewer and shows the photo in Panero (double-click).
     void returnToPanero();
     /// Shows or hides the strip; full screen has its own state (owner, V3.1).
