@@ -75,7 +75,9 @@ private:
     bool m_cancelled = false;
     QPair<QString, QString> m_field1, m_field2;
 
+    QLabel *m_badge;
     QLabel *m_title;
+    QLabel *m_percent;
     QLabel *m_fromCaption, *m_from, *m_toCaption, *m_to;
     QProgressBar *m_bar;
     QLabel *m_amount;
