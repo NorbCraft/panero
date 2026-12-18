@@ -8,6 +8,7 @@
 #include "paneroactivity.h"
 #include "paneroactivitywindow.h"
 #include "krjob.h"
+#include "../Dialogs/paneropopup.h"
 #include "../icon.h"
 #include "../krglobal.h"
 #include "../panerowording.h"
@@ -21,6 +22,8 @@
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
+#include <QStyleOptionToolButton>
+#include <QStylePainter>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QTimer>
@@ -72,6 +75,29 @@ private:
     QString m_full;
 };
 
+/// the icon on the window's disc: what the operation does
+QString badgeIcon(KrJob *job)
+{
+    switch (job ? job->type() : KrJob::Copy) {
+    case KrJob::Move:
+        return QStringLiteral("edit-move");
+    case KrJob::Link:
+        return QStringLiteral("insert-link");
+    case KrJob::Trash:
+        return QStringLiteral("user-trash");
+    case KrJob::Delete:
+        return QStringLiteral("edit-delete");
+    case KrJob::Pack:
+        return QStringLiteral("archive-insert");
+    case KrJob::Unpack:
+    case KrJob::Test:
+        return QStringLiteral("archive-extract");
+    case KrJob::Copy:
+        break;
+    }
+    return QStringLiteral("edit-copy");
+}
+
 QString shownUrl(const QUrl &url)
 {
     return url.toDisplayString(QUrl::PreferLocalFile | QUrl::StripTrailingSlash);
@@ -95,50 +121,117 @@ PaneroJobWindow::PaneroJobWindow(KrJob *job, QWidget *parent, bool background)
     setWindowIcon(Icon(QStringLiteral("edit-copy")));
     m_summary = summary(job);
 
+    // Panero's pop-up look (D-059, the owner's dev.3 note): the operation's icon on a
+    // tinted disc, the heading in bold, the folders with quiet captions, a slim bar in
+    // the accent colour, and the buttons as the pop-ups have them
+    const QColor accent = job && job->type() == KrJob::Delete ? PaneroPopup::toneColor(PaneroPopup::Danger)
+                                                              : PaneroPopup::toneColor(PaneroPopup::Question);
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(22, 20, 22, 16);
+    layout->setSpacing(14);
+    auto *head = new QHBoxLayout;
+    head->setSpacing(16);
+    m_badge = new QLabel(this);
+    m_badge->setObjectName(QStringLiteral("panero_job_badge"));
+    m_badge->setFixedSize(48, 48);
+    m_badge->setPixmap(PaneroPopup::badge(Icon(badgeIcon(job)), accent, devicePixelRatioF()));
+    head->addWidget(m_badge, 0, Qt::AlignTop);
+    auto *texts = new QVBoxLayout;
+    texts->setSpacing(6);
+    auto *titleRow = new QHBoxLayout;
     m_title = new QLabel(this);
+    m_title->setObjectName(QStringLiteral("panero_job_title"));
     QFont bold = m_title->font();
     bold.setBold(true);
+    bold.setPointSizeF(bold.pointSizeF() * 1.2);
     m_title->setFont(bold);
     m_title->setWordWrap(true);
-    layout->addWidget(m_title);
+    titleRow->addWidget(m_title, 1);
+    m_percent = new QLabel(this);
+    m_percent->setObjectName(QStringLiteral("panero_job_percent"));
+    m_percent->setFont(bold);
+    titleRow->addWidget(m_percent, 0, Qt::AlignTop);
+    texts->addLayout(titleRow);
 
     auto *grid = new QGridLayout();
-    m_fromCaption = new QLabel(i18nc("progress window: source of a file operation", "From:"), this);
+    grid->setHorizontalSpacing(12);
+    grid->setVerticalSpacing(4);
+    m_fromCaption = new QLabel(i18nc("progress window: source of a file operation", "From"), this);
     m_from = new ElidedLabel(this);
-    m_toCaption = new QLabel(i18nc("progress window: destination of a file operation", "To:"), this);
+    m_toCaption = new QLabel(i18nc("progress window: destination of a file operation", "To"), this);
     m_to = new ElidedLabel(this);
+    QPalette quiet = m_fromCaption->palette();
+    QColor dim = quiet.color(QPalette::WindowText);
+    dim.setAlphaF(0.62);
+    quiet.setColor(QPalette::WindowText, dim);
+    for (QLabel *caption : {m_fromCaption, m_toCaption}) {
+        caption->setPalette(quiet);
+        caption->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    }
     grid->addWidget(m_fromCaption, 0, 0);
     grid->addWidget(m_from, 0, 1);
     grid->addWidget(m_toCaption, 1, 0);
     grid->addWidget(m_to, 1, 1);
     grid->setColumnStretch(1, 1);
-    layout->addLayout(grid);
+    texts->addLayout(grid);
+    texts->addSpacing(4);
 
     m_bar = new QProgressBar(this);
+    m_bar->setObjectName(QStringLiteral("panero_job_bar"));
     m_bar->setRange(0, 100);
     m_bar->setValue(0);
-    layout->addWidget(m_bar);
+    m_bar->setTextVisible(false);
+    m_bar->setFixedHeight(8);
+    QColor track = palette().color(QPalette::WindowText);
+    track.setAlphaF(0.12);
+    m_bar->setStyleSheet(QStringLiteral("QProgressBar#panero_job_bar { border: none; border-radius: 4px; background: %1; }"
+                                        "QProgressBar#panero_job_bar::chunk { border-radius: 4px; background: %2; }")
+                             .arg(track.name(QColor::HexArgb), accent.name()));
+    texts->addWidget(m_bar);
 
+    // "23.4 MiB of 300.0 MiB · 32.9 MiB/s · 0:08 left" in one quiet line
     m_amount = new QLabel(this);
+    m_amount->setObjectName(QStringLiteral("panero_job_amount"));
+    m_amount->setPalette(quiet);
     m_speed = new QLabel(this);
-    layout->addWidget(m_amount);
-    layout->addWidget(m_speed);
+    m_speed->setPalette(quiet);
+    auto *numbers = new QHBoxLayout;
+    numbers->setSpacing(0);
+    numbers->addWidget(m_amount);
+    numbers->addStretch(1);
+    numbers->addWidget(m_speed);
+    texts->addLayout(numbers);
+    head->addLayout(texts, 1);
+    layout->addLayout(head);
 
     auto *buttons = new QHBoxLayout();
+    buttons->setSpacing(8);
     m_pause = new QPushButton(Icon(QStringLiteral("media-playback-pause")), i18n("&Pause"), this);
+    m_pause->setFlat(true);
     m_hide = new QPushButton(i18n("&Keep in Background"), this);
+    m_hide->setObjectName(QStringLiteral("paneroPopupPrimary"));
     m_hide->setToolTip(i18n("Hide this window; the job continues. The jobs button on the toolbar shows it again."));
-    m_cancel = new QPushButton(Icon(QStringLiteral("dialog-cancel")), i18n("&Cancel"), this);
+    m_cancel = new QPushButton(i18n("&Cancel"), this);
     m_pause->setAutoDefault(false);
     m_cancel->setAutoDefault(false);
     m_hide->setDefault(true);
+    // the pop-ups' buttons: rounded, the default one filled with the accent
+    const QString fill = PaneroPopup::toneColor(PaneroPopup::Question).name();
+    const QString plain = QStringLiteral("QPushButton { border-radius: 7px; padding: 6px 14px; }");
+    m_pause->setStyleSheet(plain);
+    m_cancel->setStyleSheet(plain);
+    m_hide->setStyleSheet(QStringLiteral("QPushButton#paneroPopupPrimary { background: %1; color: white; border: 1px solid %1;"
+                                         " border-radius: 7px; padding: 6px 14px; }"
+                                         "QPushButton#paneroPopupPrimary:hover { background: %2; }"
+                                         "QPushButton#paneroPopupPrimary:focus { border: 2px solid palette(window-text); }")
+                              .arg(fill, QColor(fill).lighter(112).name()));
     buttons->addWidget(m_pause);
     buttons->addStretch(1);
-    buttons->addWidget(m_hide);
     buttons->addWidget(m_cancel);
+    buttons->addWidget(m_hide);
     layout->addLayout(buttons);
-    setMinimumWidth(480);
+    setMinimumWidth(520);
+    setMaximumWidth(680);
 
     connect(m_pause, &QPushButton::clicked, this, &PaneroJobWindow::togglePause);
     connect(m_hide, &QPushButton::clicked, this, &PaneroJobWindow::keepInBackground);
@@ -317,11 +410,13 @@ void PaneroJobWindow::tick()
         m_bar->setRange(0, 0);
         m_amount->setText(i18n("Waiting for other jobs to finish"));
         m_speed->clear();
+        m_percent->clear();
         m_pause->setEnabled(false);
         return;
     }
     m_bar->setRange(0, 100);
     m_bar->setValue(percent);
+    m_percent->setText(i18nc("progress window: percent done", "%1 %", percent));
 
     const qulonglong bytesTotal = m_kjob->totalAmount(KJob::Bytes);
     const qulonglong bytesDone = m_kjob->processedAmount(KJob::Bytes);
@@ -456,6 +551,175 @@ void PaneroJobWindow::notify(const QString &title, const QString &text, bool fai
 
 // ---------------------------------------------------------------------------
 
+namespace
+{
+QColor faded(QColor color, qreal alpha)
+{
+    color.setAlphaF(alpha);
+    return color;
+}
+} // namespace
+
+/// The Activity button on the toolbar, drawn in the look chosen in Settings › Look
+/// (paneroactivitylooks.h).
+class PaneroJobsButton : public QToolButton
+{
+public:
+    explicit PaneroJobsButton(QWidget *parent)
+        : QToolButton(parent)
+    {
+    }
+
+    void setState(int percent, int jobs, int cloud, bool attention, const QString &what, qint64 secondsLeft)
+    {
+        const bool wasWide = wide();
+        m_percent = qBound(0, percent, 100);
+        m_jobs = jobs;
+        m_cloud = cloud;
+        m_attention = attention;
+        m_what = what;
+        m_left = secondsLeft;
+        if (wide() != wasWide)
+            updateGeometry();
+        update();
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && (wide() != wasWide || jobs != m_tracedJobs)) {
+            m_tracedJobs = jobs;
+            fprintf(stderr, "ui: activity button look=%c jobs=%d wide=%d\n", PaneroActivityLooks::buttonLook(), jobs, wide() ? 1 : 0);
+        }
+    }
+
+    QSize sizeHint() const override
+    {
+        const QSize square = QToolButton::sizeHint();
+        if (!wide())
+            return square;
+        const QFontMetrics fm(font());
+        if (PaneroActivityLooks::buttonLook() == 'c')
+            return QSize(square.height() + fm.horizontalAdvance(QStringLiteral("100 %  ·  00:00 left")) + 10, square.height());
+        return QSize(qMax(220, fm.averageCharWidth() * 30), square.height());
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        Q_UNUSED(event)
+        QStylePainter painter(this);
+        QStyleOptionToolButton option;
+        initStyleOption(&option);
+        option.icon = QIcon();
+        option.text.clear();
+        option.toolButtonStyle = Qt::ToolButtonIconOnly;
+        painter.drawComplexControl(QStyle::CC_ToolButton, option); // the hover and pressed look
+        QPainter &p = painter;
+        p.setRenderHint(QPainter::Antialiasing);
+        const QPalette pal = palette();
+        const QColor accent = pal.color(QPalette::Highlight);
+        const QColor ink = pal.color(QPalette::ButtonText);
+        const int side = height();
+
+        if (PaneroActivityLooks::buttonLook() == 'd' && wide()) {
+            // a small card: what runs on top, a slim bar and the numbers below
+            const QRectF card = QRectF(rect()).adjusted(2.5, 2.5, -2.5, -2.5);
+            p.setPen(QPen(faded(ink, 0.16), 1));
+            p.setBrush(faded(pal.color(QPalette::Base), 0.9));
+            p.drawRoundedRect(card, 7, 7);
+            QFont small = font();
+            small.setPointSizeF(small.pointSizeF() * 0.86);
+            const QFontMetrics fm(small);
+            p.setFont(small);
+            const int left = int(card.left()) + 9, right = int(card.right()) - 9;
+            // the two lines centred in the card
+            const int top = int(card.center().y() - (2 * fm.height() + 1) / 2.0);
+            QFont bold = small;
+            bold.setBold(true);
+            p.setFont(bold);
+            p.setPen(ink);
+            p.drawText(QRect(left, top, right - left, fm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                       QFontMetrics(bold).elidedText(m_what, Qt::ElideMiddle, right - left));
+            QString numbers = i18nc("activity button: percent done", "%1 %", m_percent);
+            if (m_left >= 0)
+                numbers = i18nc("activity button: percent, time left", "%1  ·  %2", numbers, PaneroJobWindow::formatDuration(m_left));
+            p.setFont(small);
+            const int numbersWidth = fm.horizontalAdvance(numbers);
+            const int lineY = top + fm.height() + 1;
+            p.setPen(faded(ink, 0.7));
+            p.drawText(QRect(right - numbersWidth, lineY, numbersWidth, fm.height()), Qt::AlignRight | Qt::AlignVCenter, numbers);
+            const QRectF bar(left, lineY + fm.height() / 2.0 - 2.5, right - left - numbersWidth - 10, 5);
+            p.setPen(Qt::NoPen);
+            p.setBrush(faded(ink, 0.14));
+            p.drawRoundedRect(bar, 2.5, 2.5);
+            p.setBrush(accent);
+            p.drawRoundedRect(QRectF(bar.left(), bar.top(), qMax(5.0, bar.width() * m_percent / 100.0), bar.height()), 2.5, 2.5);
+            drawAttention(p, QRectF(card.right() - 10, card.top() - 1, 10, 10));
+            return;
+        }
+
+        // the ring: as large as the button (b, c)
+        const qreal pen = qMax<qreal>(3.0, side / 11.0);
+        const QRectF square(2, 2, side - 4, side - 4);
+        const QRectF ring = square.adjusted(pen / 2 + 1, pen / 2 + 1, -pen / 2 - 1, -pen / 2 - 1);
+        p.setPen(QPen(faded(ink, 0.2), pen));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(ring);
+        if (m_jobs > 0 || m_cloud > 0) {
+            QPen arc(accent, pen);
+            arc.setCapStyle(Qt::RoundCap);
+            p.setPen(arc);
+            const int span = m_jobs > 0 ? -qMax(8, m_percent * 360 / 100) * 16 : -90 * 16;
+            p.drawArc(ring, 90 * 16, span);
+        }
+        if (PaneroActivityLooks::buttonLook() == 'b' && m_jobs > 0) {
+            QFont number = font();
+            number.setBold(true);
+            number.setPixelSize(qMax(8, int(ring.height() * (m_percent >= 100 ? 0.32 : 0.40))));
+            p.setFont(number);
+            p.setPen(ink);
+            p.drawText(ring, Qt::AlignCenter, QString::number(qMin(m_percent, 99)));
+        } else {
+            const int inner = int(ring.width() - 2 * pen - 2);
+            const QRect iconRect(int(ring.center().x() - inner / 2.0), int(ring.center().y() - inner / 2.0), inner, inner);
+            Icon(QStringLiteral("edit-copy")).paint(&p, iconRect);
+        }
+        drawAttention(p, QRectF(square.right() - side * 0.3, square.top(), side * 0.3, side * 0.3));
+        if (PaneroActivityLooks::buttonLook() == 'c' && wide()) {
+            QFont bold = font();
+            bold.setBold(true);
+            const QString percent = i18nc("activity button: percent done", "%1 %", m_percent);
+            const QString left = m_left >= 0 ? i18nc("activity button: time left", "%1 left", PaneroJobWindow::formatDuration(m_left)) : QString();
+            int x = side + 2;
+            p.setFont(bold);
+            p.setPen(ink);
+            p.drawText(QRect(x, 0, width() - x, height()), Qt::AlignLeft | Qt::AlignVCenter, percent);
+            x += QFontMetrics(bold).horizontalAdvance(percent);
+            if (!left.isEmpty()) {
+                p.setFont(font());
+                p.setPen(faded(ink, 0.65));
+                p.drawText(QRect(x, 0, width() - x, height()), Qt::AlignLeft | Qt::AlignVCenter,
+                           QStringLiteral("  ·  ") + left);
+            }
+        }
+    }
+
+private:
+    bool wide() const { return (PaneroActivityLooks::buttonLook() == 'c' || PaneroActivityLooks::buttonLook() == 'd') && m_jobs > 0; }
+    void drawAttention(QPainter &p, const QRectF &dot) const
+    {
+        if (!m_attention)
+            return;
+        p.setPen(QPen(palette().color(QPalette::Window), 1.5));
+        p.setBrush(QColor(0xc4, 0x2b, 0x1c));
+        p.drawEllipse(dot.adjusted(0.5, 0.5, -0.5, -0.5));
+    }
+
+    int m_percent = 0;
+    int m_jobs = 0;
+    int m_cloud = 0;
+    int m_tracedJobs = -1;
+    bool m_attention = false;
+    QString m_what;
+    qint64 m_left = -1;
+};
+
 PaneroJobsAction::PaneroJobsAction(QObject *parent)
     : QWidgetAction(parent)
 {
@@ -472,7 +736,8 @@ PaneroJobsAction::PaneroJobsAction(QObject *parent)
         const PaneroActivitySource all = PaneroActivity::self()->overall();
         const bool attention = all.state == PaneroActivitySource::Error;
         const QString text = attention ? all.detail : QString();
-        if (cloud == m_cloud && attention == m_attention && text == m_attentionText)
+        // while files are copied the button shows what runs and the time left
+        if (cloud == m_cloud && attention == m_attention && text == m_attentionText && m_jobs <= 0)
             return;
         m_cloud = cloud;
         m_attention = attention;
@@ -484,6 +749,18 @@ PaneroJobsAction::PaneroJobsAction(QObject *parent)
         if (!PaneroActivityView::isFlyoutVisible())
             popup();
     });
+}
+
+void PaneroJobsAction::reloadLook()
+{
+    PaneroActivityLooks::reload();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: activity button setting look=%c\n", PaneroActivityLooks::buttonLook());
+    for (QWidget *w : createdWidgets()) {
+        w->updateGeometry();
+        w->update();
+    }
+    updateLook();
 }
 
 void PaneroJobsAction::popup()
@@ -581,10 +858,21 @@ void PaneroJobsAction::updateLook()
         lines << i18nc("cloud drives that report a problem", "Needs attention: %1", m_attentionText);
     const QString tip = lines.isEmpty() ? i18n("Activity: file operations and cloud transfers") : lines.join(QLatin1Char('\n'));
     setToolTip(tip);
+    // the wider looks name what runs and the time left (Settings › Look)
+    QString what;
+    qint64 left = -1;
+    if (jobs > 0) {
+        const PaneroActivityLooks::Summary s = PaneroActivityLooks::summarize();
+        what = s.what;
+        left = m_meter.secondsLeft(s.done, s.total, s.paused);
+    } else {
+        m_meter.reset();
+    }
     for (QWidget *w : createdWidgets()) {
         if (auto *button = qobject_cast<QToolButton *>(w)) {
             button->setIcon(icon);
             button->setToolTip(tip);
+            static_cast<PaneroJobsButton *>(button)->setState(percent, jobs, m_cloud, m_attention, what, left);
         }
     }
 }
@@ -594,7 +882,7 @@ QWidget *PaneroJobsAction::createWidget(QWidget *parent)
     auto *bar = qobject_cast<QToolBar *>(parent);
     if (!bar)
         return nullptr; // menus: a normal entry
-    auto *button = new QToolButton(parent);
+    auto *button = new PaneroJobsButton(parent);
     button->setObjectName(QStringLiteral("panero_jobs_button"));
     button->setAutoRaise(true);
     button->setFocusPolicy(Qt::NoFocus);

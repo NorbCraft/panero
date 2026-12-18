@@ -96,6 +96,9 @@ public:
     /// or the current one; with @p resume the work left as it was.
     /// @p pdf: Create PDF… (DOC-4), Print with "Save as PDF".
     void beginPrint(bool sheet = false, bool resume = false, bool pdf = false);
+    /// Edit on the current photo, now or as soon as it is shown (the file
+    /// type's "Edit" in the file manager and Quick View).
+    void beginEditWhenReady();
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
@@ -131,6 +134,8 @@ private:
     void refinePreview();
     void updateStatus();
     void toggleFullScreen();
+    void restoreWindowSize();
+    void saveWindowSize();
     /// Closes the viewer and shows the photo in Panero (double-click).
     void returnToPanero();
     /// Shows or hides the strip; full screen has its own state (owner, V3.1).
@@ -190,6 +195,8 @@ private:
     /// only when the edits were discarded (the caller may leave at once).
     bool saveEdit(const std::function<void()> &afterSave = {}, bool leaving = false);
     void runSave(const PaneroImageSave::Options &options);
+    /// Save a Copy: the kit's Save popup, then the save (the files it replaces to the Trash first).
+    void saveCopy(const PaneroImageSave::Options &chosen, const std::function<void()> &afterSave);
     void finishSave(const PaneroImageSave::Result &result);
 
     PaneroFileSession *m_session;

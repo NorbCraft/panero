@@ -70,6 +70,7 @@ when a new decision supersedes an older one.
 | D-058 | Calibration fixes: printers always get an upright page (Panero turns landscape sheets), at least 6 mm free at the right and bottom on printers, Print offers Sheets as JPEG and says lab files have no paper; test build 0.5.0~dev.5, then merge | active |
 | D-059 | FM-11 pop-ups: one-field questions, F5/F6 (both modes), File exists (Enter = Keep Both), KIO's read/write questions, the forms and Properties become Panero pop-ups; big tool windows wait for their phases, only their titles and texts are fixed | active |
 | D-060 | 0.6.0~dev.2 tested: backports B1 in Phase 30, B2 archive-only fix, B3 delete errors as pop-ups, B4/B5 only if Claude's own check shows the problem; fix round 0.6.0~dev.3 (queue name, Split off Ctrl+P, port arrows, continued copy incomplete, packing progress), then 25A is done; Claude tests itself and owner pages show screenshots to accept | active |
+| D-061 | 0.6.0~dev.4 tested, 25B done: the Activity button's look is a setting (ring, percentage and time left = default, small card), Shift+F8 deletes permanently, Edit in Quick View and the menu; Phase 26: Photos saves through the kit's Save popup and Panero's chooser (W1 a), a replaced file goes to the Trash first everywhere (W2 a), Create PDF gets Margins (C1 a; the photo's own paper size deferred) | active (the Save popup's "system folder chooser" in D-054 superseded) |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1858,3 +1859,35 @@ The owner's results (pasted summary; the questions are in
   until a decision of the owner or a blocker is needed. It must make no
   difference which Claude account a session uses (owner pages are local
   files, D-060 and `dev/pages/README.md`).
+
+## D-061 — 0.6.0~dev.4 tested; 25B done; how Photos saves (2026-12-18, owner)
+
+The owner's answers on `dev/pages/p25b-dev4.json` and
+`dev/pages/p25b-activity.json` (db docs `tests/p25b-dev4`,
+`tests/p25b-activity`), and the approval "go ahead and do all steps" of
+the agent's proposal for Phases 26 and 27 (the recommended answers of the
+Phase 26 and 27 pages).
+
+- **25B accepted** (all 18 checks); D1, T1 = a; N1 = a (start Phase 26).
+- **Activity button (A1 = c, note):** the look is a setting, Settings ›
+  Appearance › Look › "Activity button": a ring with the percentage,
+  **the percentage and the time left (default)**, or a small card (what
+  runs, a bar, percentage and time). The other prototypes (A, E–H) are
+  removed. The taskbar cannot show progress on Zorin (only a count while
+  Panero is not in front), so nothing is drawn outside the window.
+- **S1 = a:** Shift+F8 = Delete Permanently (with Shift+Del and Ctrl+Del).
+- **Notes:** the zoom control's − and + use the whole height when text is
+  under the icons; **Edit** for one photo in Quick View's footer and the
+  menu's Photos section; programs whose icon is only in
+  `/usr/share/pixmaps` (VS Code) show it.
+- **W1 = a (and the note "saving in the photo viewer should have the
+  Panero look"):** Print, Create PDF, Photo Sheet and the editor's Save a
+  Copy / Export a Copy use the kit's Save popup (name, folder, format for
+  a copy) and Panero's file chooser for Other Folder…; the editor's save
+  question is a Panero pop-up. Supersedes D-054's "system's folder
+  chooser".
+- **W2 = a:** a file the user agrees to replace goes to the Trash before
+  the new one is written, in Photos as in PDF.
+- **C1 = a:** Create PDF has Margins: None or Small (1 cm). "The photo's
+  own size" as the page is deferred: Print's layout has one paper for
+  all pages; per-page papers come with Phase 28 or on request.

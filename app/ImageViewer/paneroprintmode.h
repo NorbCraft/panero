@@ -8,6 +8,7 @@
 #define PANEROPRINTMODE_H
 
 #include "../Print/paneroprintlayout.h"
+#include "panerosavepopup.h"
 
 #include <QAtomicInt>
 #include <QHash>
@@ -154,6 +155,11 @@ private:
 
     /// Saves or prints; @p afterSave runs once that succeeded.
     void output(const std::function<void()> &afterSave);
+    /// The PDF's margins into the layout (none for a printer); true when they changed.
+    bool applyPdfMargins();
+    /// Writes the PDF or the JPEG files to the places the Save popup gave.
+    void saveFiles(const PaneroPrintLayout &layout, const PaneroSavePopup::Result &chosen, bool pdf, bool sheets, double ppi,
+                   const std::function<void()> &succeeded);
     QString suggestedName() const;
     void markChanged();
     void moveSizeBox(bool toCrop);
@@ -219,6 +225,9 @@ private:
     bool m_pdfStart = false;
     /// DOC-4: the PDF's photos at 300 ppi (original) or 150 ppi (smaller, for e-mail).
     PaneroSegmented *m_pdfQuality = nullptr;
+    PaneroSegmented *m_pdfMargins = nullptr; ///< Create PDF's margins: None, Small (C1)
+    QWidget *m_pdfMarginsTitle = nullptr;
+    static constexpr double pdfSmallMarginMm = 10;
     QWidget *m_pdfQualityBox = nullptr;
     bool m_begun = false;
     bool m_active = false;

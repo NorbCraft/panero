@@ -136,7 +136,10 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
         add(request.startFolder, folderName(request.startFolder));
     if (!request.fileFolder.isEmpty())
         add(request.fileFolder, i18nc("@item folder, %1 its name", "%1 (the file's folder)", folderName(request.fileFolder)));
-    add(documents, i18nc("@item folder", "Documents"));
+    if (request.pictures)
+        add(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation), i18nc("@item folder", "Pictures"));
+    else
+        add(documents, i18nc("@item folder", "Documents"));
     add(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation), i18nc("@item folder", "Desktop"));
     if (!last.isEmpty())
         add(last, i18nc("@item folder, %1 its name", "%1 (used last)", folderName(last)));
@@ -151,20 +154,43 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
         first = last;
     const int start = folders->findData(QDir::cleanPath(first));
     folders->setCurrentIndex(start >= 0 ? start : 0);
-    popup.addContent(PaneroPopupParts::form(&popup, {qMakePair(i18n("Save in:"), static_cast<QWidget *>(folders))}));
+    // the format, when there is a choice (Photos' Save a Copy)
+    QComboBox *formats = nullptr;
+    QList<QPair<QString, QWidget *>> rows{qMakePair(i18n("Save in:"), static_cast<QWidget *>(folders))};
+    if (request.formats.size() > 1) {
+        formats = new QComboBox(&popup);
+        formats->setObjectName(QStringLiteral("paneroSaveFormat"));
+        formats->setAccessibleName(i18n("Format"));
+        PaneroPopupParts::styleField(formats);
+        for (const Request::Format &format : request.formats)
+            formats->addItem(format.label, format.suffix);
+        formats->setCurrentIndex(qMax(0, formats->findData(request.suffix)));
+        rows.append(qMakePair(i18n("Format:"), static_cast<QWidget *>(formats)));
+    }
+    popup.addContent(PaneroPopupParts::form(&popup, rows));
 
     const auto folder = [folders]() {
         return folders->currentData().toString();
     };
+    const auto suffix = [formats, request]() {
+        return formats ? formats->currentData().toString() : request.suffix;
+    };
+    if (formats) {
+        QPointer<PaneroFieldPopup> watched(&popup);
+        QObject::connect(formats, QOverload<int>::of(&QComboBox::currentIndexChanged), &popup, [watched]() {
+            if (watched)
+                watched->update();
+        });
+    }
     popup.setCheck([](const QString &text) {
         return PaneroPopupParts::nameProblem(text, false, false);
     });
-    popup.setHint([request, folder](const QString &text) {
-        const QString name = cleanName(text, request.suffix);
+    popup.setHint([request, folder, suffix](const QString &text) {
+        const QString name = cleanName(text, suffix());
         if (name.isEmpty())
             return QString();
         QStringList names;
-        for (const QString &file : plannedNames(folder(), name, request.suffix, request.count))
+        for (const QString &file : plannedNames(folder(), name, suffix(), request.count))
             names << QFileInfo(file).fileName();
         const QString list = names.size() > 3 ? i18nc("@info first … last file name", "%1 … %2", names.first(), names.last()) : names.join(QStringLiteral(", "));
         return request.what.isEmpty() ? list : i18nc("@info what is saved → file names", "%1 → %2", request.what, list);
@@ -191,9 +217,11 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
     const int answer = popup.run();
     const QString typed = popup.field()->text();
     const QString chosen = folder();
+    const QString chosenSuffix = suffix();
     Request again = request;
-    again.name = cleanName(typed, request.suffix).isEmpty() ? request.name : cleanName(typed, request.suffix);
+    again.name = cleanName(typed, chosenSuffix).isEmpty() ? request.name : cleanName(typed, chosenSuffix);
     again.startFolder = chosen;
+    again.suffix = chosenSuffix;
 
     if (answer == OtherResult) {
         chooseOther(window, again, done);
@@ -206,7 +234,8 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
 
     Result result;
     result.folder = chosen;
-    result.files = plannedNames(chosen, cleanName(typed, request.suffix), request.suffix, request.count);
+    result.suffix = chosenSuffix;
+    result.files = plannedNames(chosen, cleanName(typed, chosenSuffix), chosenSuffix, request.count);
     result.keepExisting = PaneroSlowPaths::isSlowPath(chosen);
     if (!result.keepExisting) {
         const QFileInfo info(chosen);
@@ -232,11 +261,15 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
             if (existing.size() > 1)
                 replace.setItems(existing);
             replace.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel);
-            replace.addButton(i18n("Replace"), QIcon(), 1, PaneroPopup::Primary);
+            replace.addButton(i18n("&Replace"), QIcon(), 1, PaneroPopup::Primary);
             replace.setDefaultResult(2);
             if (replace.run() != 1) {
                 ask(window, again, done);
                 return;
+            }
+            for (const QString &file : qAsConst(result.files)) {
+                if (QFileInfo::exists(file))
+                    result.replaced << file;
             }
         }
     }

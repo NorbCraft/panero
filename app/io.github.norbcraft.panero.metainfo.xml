@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.0~dev.4" date="2026-12-18" type="development">
+      <description>
+        <p>Test build: Panero Photos with its new look, photo actions in the right-click menu and Quick View, the function keys' Shift commands while Shift is held, the progress window in the pop-up look; Photos opens at its last size.</p>
+      </description>
+    </release>
     <release version="0.6.0~dev.3" date="2026-12-11" type="development">
       <description>
         <p>Test build: a continued copy makes cut-off files whole, packing shows its progress, a failed delete or move to the Trash says why, .deb/.rpm/.war and .gz archives open like folders, Split and Combine in the right-click menu, Add to Queue.</p>

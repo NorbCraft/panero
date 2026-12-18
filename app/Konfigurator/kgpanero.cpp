@@ -204,6 +204,14 @@ KgPaneroAppearance::KgPaneroAppearance(bool first, QWidget *parent)
     m_menuMode->addItem(i18n("Menu button (at the end of the toolbar)"), false);
     m_menuMode->addItem(i18n("Menu bar (Alt+letter works)"), true);
     form->addRow(i18n("Menus:"), m_menuMode);
+    // the owner's choice on 0.6.0~dev.4: B, C and D, C by default (paneroactivitylooks.h)
+    m_activityButton = new QComboBox(lookBox);
+    m_activityButton->addItem(i18nc("Activity button look", "Ring with the percentage"), QStringLiteral("ring"));
+    m_activityButton->addItem(i18nc("Activity button look", "Percentage and time left"), QStringLiteral("progress"));
+    m_activityButton->addItem(i18nc("Activity button look", "Small card: what runs, a bar, percentage and time"), QStringLiteral("card"));
+    m_activityButton->setToolTip(i18n("How the Activity button at the end of the toolbar shows a copy, move, pack or delete "
+                                      "while it runs. When nothing runs it is the round button."));
+    form->addRow(i18n("Activity button:"), m_activityButton);
     // Panero (D-045 B06): English unless the user wants the incomplete translations
     form->addRow(i18n("Language:"),
                  createCheckBox(QStringLiteral("Panero Appearance"), QStringLiteral("Use System Language"), false,
@@ -275,6 +283,7 @@ void KgPaneroAppearance::load()
     if (QAction *action = menubarAction())
         menubar = action->isChecked();
     m_menuMode->setCurrentIndex(menubar ? 1 : 0);
+    m_activityButton->setCurrentIndex(qMax(0, m_activityButton->findData(g.readEntry("Activity Button", QStringLiteral("progress")))));
     m_classicColors->setChecked(!g.readEntry("Use Panero Colors", true));
     for (const PaneroTheme::ColorKey &k : PaneroTheme::colorKeys()) {
         for (bool dark : {false, true}) {
@@ -307,6 +316,7 @@ bool KgPaneroAppearance::save()
             action->trigger();
     }
     g.writeEntry("Use Panero Colors", !m_classicColors->isChecked());
+    g.writeEntry("Activity Button", m_activityButton->currentData().toString());
     for (const PaneroTheme::ColorKey &k : PaneroTheme::colorKeys()) {
         for (bool dark : {false, true}) {
             const QString configKey = PaneroTheme::keyPrefix(dark) + QLatin1String(k.key);
@@ -338,6 +348,7 @@ void KgPaneroAppearance::defaults()
     m_font->setCurrentIndex(0);
     m_folderColor->setCurrentIndex(0);
     m_menuMode->setCurrentIndex(0);
+    m_activityButton->setCurrentIndex(1); // Percentage and time left
     m_classicColors->setChecked(false);
     for (auto it = m_colorButtons.constBegin(); it != m_colorButtons.constEnd(); ++it)
         it.value()->setColor(it.value()->defaultColor());

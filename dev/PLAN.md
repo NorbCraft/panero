@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-08)
+## Where things stand (2026-12-18)
 
 - **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
   https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
@@ -16,18 +16,22 @@ development build) is in `dev/archive/PLAN-history.md`.
   only; its changes are in 0.3.0.
 - **`main`:** 0.4.0 plus Print Photos (Phase 23, D-051–D-054, D-058),
   merged 2026-12-08 after the owner's test of 0.5.0~dev.5 (no release).
-- **Active branch:** `feature/p25a-base` (Phase 25A). It took `main` on
-  2026-12-08, so it is the one app with everything: Print Photos and the
-  Phase 25A work. Work continues only here; `feature/print-photos` is
-  done.
+- **Active branch:** `feature/p25b-toolkit` (Phase 25B, integrated
+  2026-12-18 after the owner accepted 25A; it contains
+  `feature/p25a-base`, which took `main` on 2026-12-08). Test build
+  `0.6.0~dev.4` waits for the owner (Phase 25B section). Nothing is
+  merged into `main` until the owner says so.
 - **Phase 25A:** the owner tested 0.6.0~dev.2 (D-060); the fix round is
   done: test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`,
   `dist/panero_0.6.0~dev.3-1_amd64.deb`) with the owner page
   `build/owner-pages/p25a-dev3.html` (from `dev/pages/p25a-dev3.json`; a
   copy in `~/Downloads` for the owner's Flatpak browser): 14 pictures to
-  accept or reject, two things to try, N1 (25A done → 25B). The owner
-  saves `p25a-dev3-results.json` or pastes the summary. Then: rejected
-  pictures fixed at the start of 25B.
+  accept or reject, two things to try, N1 (25A done → 25B). **Tested by
+  the owner on 2026-12-18:** all 14 pictures accepted, T1 and T2 work,
+  N1 (a): 25A is done, start 25B. The answers are on the claude.ai page
+  https://claude.ai/artifact/JL6eSRAKgjTeysTbGeuXKG (database document
+  `tests/p25a-dev3`). The owner's new requests are in Phase 25A's
+  section ("From the dev.3 test").
 - **Work in advance (2026-12-11, owner: "continue to implement in
   advance … stop just if you have a blocker"):** while the owner has not
   yet tested 0.6.0~dev.3, the next phases are built ahead on stacked
@@ -307,11 +311,58 @@ Fix round `0.6.0~dev.3` (D-060), then 25A is done:
       gui-sort-test; crash test with Remove Partial Files / Keep.
 - [x] Test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`) and
       the owner page with pictures to accept (`dev/pages/p25a-dev3.json`).
-- [ ] The owner's answers (N1: 25A done, start 25B).
+- [x] The owner's answers (2026-12-18): everything accepted; N1 (a):
+      25A is done, start 25B.
+- From the dev.3 test (owner's notes, 2026-12-18), for the 25B round
+  or the phase they belong to (not 25A fixes):
+  - [x] The packing window (Pack…) is not in the new look yet: bring it
+        to the Panero pop-up look (D-059, FM-11). Done 2026-12-18 on
+        `feature/p25b-toolkit`: the progress window of every file
+        operation (`PaneroJobWindow`) has the pop-up look.
+  - [~] The Activity button: show the copy's state a bit bigger. The
+        owner asks for options with image mockups (their ideas: a bit
+        bigger but still one square button, a percentage inside it
+        while copying, or a wider button with more details). Options
+        built 2026-12-18 as real looks (`PANERO_ACTIVITY_LOOK=b|c|d`,
+        pictures by `dev/scripts/make-activity-mockups.sh`), on the page
+        https://claude.ai/artifact/Fj6yhTXPr65dQM1bYRtsTM (spec
+        `dev/pages/p25b-activity.json`, answers in db doc
+        `tests/p25b-activity`, A1; recommended D, the card). On the
+        owner's request four more proposals were added the same day
+        (`PANERO_ACTIVITY_LOOK=e|f|g|h`: a line under the toolbar, the
+        target panel's status row, a corner card, the window title and
+        the taskbar; `app/JobMan/paneroactivitylooks.*`; question A2,
+        recommended H; not in the dev.4 package). **Answered
+        2026-12-18:** B, C and D accepted, A1 (c), A2 none; the owner:
+        "make B, C and D selectable in the options … Make C as default".
+        Done the same day: Settings › Appearance › Activity button
+        (Ring with the percentage, Percentage and time left — the
+        default —, Small card), applied at once; look A, the E–H
+        prototypes and the variable removed;
+        `gui-activity-button-test.sh` (12 checks).
+  - [x] Shift changes the F-key bar to show the Shift+F commands while
+        Shift is held, only if it stays fast and simple (otherwise
+        not). Done 2026-12-18: a quarter second of Shift alone, the keys
+        keep their places (no relayout), `gui-fnkeys-shift-test.sh`.
+  - [x] Photo viewer: open at the size of the last time; if it was
+        maximized when closed (X, double-click…), the next picture
+        opens maximized too. Done 2026-12-18,
+        `gui-imageviewer-window-test.sh` (under GNOME Shell).
+  - [x] Open in VS Code for folders: on Linux VS Code has no setting
+        for it. Done on the owner's machine only, as the Claude app
+        does for "Open in Claude Code": a KDE service menu
+        `~/.local/share/kio/servicemenus/panero-open-in-vscode.desktop`
+        (folders, `/usr/share/code/code %f`). Not part of Panero;
+        whether Panero should offer "Open in …" for installed editors
+        itself is a later question.
 
 ### Phase 25B — Tool kit and the polished Photos (Phase 23 is merged; after 25A)
 
 Branch `feature/p25b-toolkit` (from `feature/p25a-base`, work in advance).
+**Integrated 2026-12-18** (25A accepted): `feature/p25a-base` merged in
+(c090fa72d, records only, no conflict), then the dev.3 requests above
+(packing window, Shift layer, Photos' window size; the Activity options
+page), then the test build `0.6.0~dev.4` with its owner page.
 
 - [x] Extract the kit (§1.2) and move Photos onto it without changing
       its behaviour (all viewer window tests green before and after).
@@ -345,7 +396,34 @@ Acceptance:
 - the viewer tests and the harness benchmarks show no regression;
 - the screens match the approved design build.
 
-Test build `0.6.0~dev.N`.
+Test build `0.6.0~dev.4` (2026-12-18, local tag `v0.6.0-dev.4` on
+0a2df3d15, `dist/panero_0.6.0~dev.4-1_amd64.deb`): owner page
+https://claude.ai/artifact/3Bx9YHZp7tkgpa5UtNtonU (spec
+`dev/pages/p25b-dev4.json`, answers in db doc `tests/p25b-dev4`): 16
+pictures (the dev.3 requests, the design build K-1–K-7, FM-1), T1
+Photos' window on Wayland, T2 the Shift layer's feel, questions D1, T1,
+S1 (Shift+F8 = Delete Permanently?), N1 (25B done → Phase 26).
+**Answered 2026-12-18: all 18 checks accepted, D1 (a), T1 (a), S1 (a),
+N1 (a): 25B is done, start Phase 26.** The owner's notes, done the same
+day on `feature/p25b-toolkit` (the 25B fix round, merged forward):
+
+- [x] S1: Shift+F8 = Delete Permanently (beside Shift+Del and Ctrl+Del;
+      "Delete F8" in the Shift layer, "Trash" when F8 deletes
+      permanently).
+- [x] K4: "when text is under, the + and − should have the whole
+      height": the zoom control's − and + fill its height.
+- [x] A2: "add Edit too": the Photos section of the menu and Quick
+      View's footer have **Edit** for one photo (opens Photos in Edit,
+      also when the photo is still loading).
+- [x] "Add the logo of VS Code where we have Open in VS Code": VS Code
+      puts its icon only in `/usr/share/pixmaps` (`Icon=vscode`); Panero
+      now searches there after the icon theme (the freedesktop icon
+      spec's last place), for every program like it.
+- [x] "Saving in the photo viewer should have the Panero look like the
+      rest": done in Phase 26 (W1 (a), below): Photos' Print, Create PDF,
+      Photo Sheet and the editor's Save a Copy use the kit's Save popup
+      and Panero's file chooser.
+- [x] The Activity look (above).
 
 ### Phase 26 — Panero PDF, step 1 (§2.1, §2.3, §2.4)
 
@@ -419,9 +497,12 @@ For development, qpdf 11.9 is unpacked without sudo into
       View's footer and in the menu of Photos' Print button; Print mode
       titled "Create PDF" with "Save as PDF" and a Quality choice
       (Original 300 ppi, Smaller 150 ppi); papers A4, Letter … and
-      Fill the frame / Whole photo come from Print. [ ] Margins
-      (none, small) and "the photo's own size" as the page: after the
-      owner's look at it.
+      Fill the frame / Whole photo come from Print. [x] Margins (C1 (a)):
+      None or Small (1 cm), only in Create PDF, remembered ("PDF
+      Margins"). [ ] "The photo's own size" as the page: deferred: Print's
+      layout engine has one paper for all pages, a page size per photo
+      needs per-page papers there (and in the preview); later, with the
+      Photos phase (28) or when the owner asks.
 - [x] Quick View on the plugin's engine: Quick View asks the tool service
       for Panero PDF's `PaneroPageRenderer` (loaded with the first PDF it
       shows) and the program links no Poppler any more (start to window
@@ -432,6 +513,17 @@ For development, qpdf 11.9 is unpacked without sudo into
       Photos" and "Open PDFs with Panero PDF", off at first
       (`PaneroDefaultPrograms`, unit test `panerodefaultprogramstest`,
       window test in `gui-settings-test.sh`).
+
+**The owner's answers to the Phase 26 page (2026-12-18, "go ahead and do
+all steps" on the recommended answers):** W1 (a) Photos saves through
+Panero's chooser and the kit's Save popup (`PaneroSavePopup` gained
+formats and a Pictures start; the editor's save question is a
+`PaneroPopup`; `paneroprintsavedialog.*` removed); W2 (a) a file the user
+agrees to replace goes to the Trash first, also in Photos
+(`panerotrashfirst.*`, KIO::trash, then write); C1 (a) Create PDF's
+Margins (above). Checks: `gui-print-test.sh` 108 (Margins: the saved
+page has a white edge on all four sides), `gui-imageviewer-editor-test.sh`
+(Save a Copy in the popup, Replace, the remembered answer).
 
 Window test `dev/scripts/gui-pdf-test.sh` (111 checks; test PDFs from
 `dev/scripts/make-test-pdfs.py`, no library; link openers and lp are
@@ -461,7 +553,8 @@ works after leaving Pages; Shift+click and Shift+arrows in the grid
 select a run of pages in reading order (Qt's wrapping list selected a
 rectangle); Combine takes the PDFs in the panel's order (the marked
 ones), names the file after the first ("report combined.pdf") and
-saves in its folder by default; it refuses PDFs that need a password
+saves in its folder by default (Photos' Print, Create PDF, Photo
+Sheet and the editor's copies now use the same popup: W1 (a)); it refuses PDFs that need a password
 rather than asking for each (a later step could ask); F2 writes
 `~/.config/mimeapps.list` itself, as D-048 does for folders, instead of
 `xdg-mime default` (TOOLS-SPEC §1.4): the file is the standard either

@@ -34,7 +34,8 @@ LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 rm -rf "$DEVHOME" "$SHOTS"; mkdir -p "$DEVHOME"/{config,data,cache,runtime} "$SHOTS"; chmod 700 "$DEVHOME/runtime"
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_NO_WHATS_NEW=1
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_NO_WHATS_NEW=1 \
+       PANERO_UI_TRACE=1
 unset WAYLAND_DISPLAY PANERO_NO_FIRST_START_ASSISTANT
 # a free display chosen by Xvfb itself (other tests may run at the same time)
 Xvfb -displayfd 3 -screen 0 1600x1000x24 -nolisten tcp 3>"$DEVHOME/display" >/dev/null 2>&1 & XPID=$!
@@ -132,6 +133,10 @@ if [ -n "$SET" ]; then
   # drive buttons are on by default (D-046): the click switches them off
   check "Settings > Drives & Cloud: drive buttons switched off and applied" \
     test "$(rcvalue 'Panero Appearance' 'Show Drive Buttons')" = false
+  # the Activity button's look (Look, the owner's choice on 0.6.0~dev.4; the looks
+  # themselves: gui-activity-button-test.sh): applied settings reach it at once
+  check "applied settings reach the Activity button at once (default look C)" \
+    grep -q 'ui: activity button setting look=c' "$DEVHOME/run.log"
   # Desktop Integration (D-048 F1): Panero as the default file manager, on and off again
   MIMEAPPS="$DEVHOME/config/mimeapps.list"
   FM1="$DEVHOME/data/dbus-1/services/org.freedesktop.FileManager1.service"

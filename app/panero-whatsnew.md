@@ -4,6 +4,21 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.6.0-dev.4
+
+- **Panero Photos:** the image viewer has its name, a cleaner look (one
+  family of line icons, a centred photo strip with round marks, one zoom
+  control, a status line with the strip's button, thin scroll bars) and
+  opens at the size it had last time, maximized if it was maximized.
+- **Actions for photos in the file manager:** the right-click menu and
+  Quick View have a Photos section: Open in Photos, Rotate Left and Right
+  (without quality loss, for all marked photos, one Ctrl+Z), Print… and
+  Photo Sheet….
+- **Hold Shift** and the function keys show the Shift+F commands:
+  Multi-Rename, View…, New File, Copy Later, Move Later.
+- **The progress window** of a copy, move, delete or pack has the look of
+  Panero's pop-ups.
+
 ## 0.6.0-dev.3
 
 - **A continued copy makes cut-off files whole:** after an interruption,

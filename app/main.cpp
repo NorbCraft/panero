@@ -300,6 +300,11 @@ int main(int argc, char *argv[])
     // [WORKAROUND] setThemeName sets user theme in QIconLoader and allows to avoid Qt issues with invalid icon caching later
     // IMPORTANT: this must be done before the first QIcon::fromTheme / QIcon::hasThemeIcon call
     QIcon::setThemeName(QIcon::themeName());
+#ifndef Q_OS_WIN
+    // Panero: programs that install their icon only in /usr/share/pixmaps (VS Code's
+    // "vscode", the owner's note on 0.6.0~dev.4) - the freedesktop icon spec's last place
+    QIcon::setFallbackSearchPaths(QIcon::fallbackSearchPaths() << QStringLiteral("/usr/share/pixmaps"));
+#endif
 
     // ABOUT data information
     QString versionName = QStringLiteral(VERSION);

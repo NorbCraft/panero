@@ -1,3 +1,17 @@
+panero (0.6.0~dev.4-1) noble; urgency=medium
+
+  * Test build (Phase 25B): the tool kit, the image viewer renamed Panero
+    Photos with its polished look (line icons, centred strip with round
+    marks, one zoom control, status line, thin scroll bars); photo actions
+    for the file type in the right-click menu and Quick View (Open in
+    Photos, lossless Rotate Left/Right for all marked photos with one
+    Undo, Print, Photo Sheet); the function-key bar shows the Shift+F
+    commands while Shift is held; the progress window in the pop-up look;
+    Photos opens at its last size and maximized state; Activity button
+    looks to try (PANERO_ACTIVITY_LOOK=b|c|d).
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 18 Dec 2026 17:00:00 +0100
+
 panero (0.6.0~dev.3-1) noble; urgency=medium
 
   * Test build (Phase 25A, D-060): Continue after an interrupted copy

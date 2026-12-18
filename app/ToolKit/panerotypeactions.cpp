@@ -54,8 +54,11 @@ QList<PaneroTypeActions::Action> PaneroTypeActions::actions(Type type, int count
     switch (type) {
     case Type::Photos:
         // Later (phases 28–30): Convert & Resize…, Send by E-mail…, Slideshow.
-        list << Action{QStringLiteral("open-photos"), i18n("Open in Photos"), QStringLiteral("io.github.norbcraft.panero.imageviewer")}
-             << Action{QStringLiteral("rotate-left"), i18n("Rotate Left"), QStringLiteral("object-rotate-left")}
+        list << Action{QStringLiteral("open-photos"), i18n("Open in Photos"), QStringLiteral("io.github.norbcraft.panero.imageviewer")};
+        // Edit works on one photo (the owner, 0.6.0~dev.4: Quick View's footer too)
+        if (count == 1)
+            list << Action{QStringLiteral("edit-photo"), i18n("Edit"), QStringLiteral("document-edit")};
+        list << Action{QStringLiteral("rotate-left"), i18n("Rotate Left"), QStringLiteral("object-rotate-left")}
              << Action{QStringLiteral("rotate-right"), i18n("Rotate Right"), QStringLiteral("object-rotate-right")}
              << Action{QStringLiteral("create-pdf"), i18n("Create PDF…"), QStringLiteral("document-export")}
              << Action{QStringLiteral("print"), i18n("Print…"), QStringLiteral("document-print")}

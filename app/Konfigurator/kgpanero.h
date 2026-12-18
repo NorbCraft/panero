@@ -80,6 +80,7 @@ private:
     QComboBox *m_font;
     QComboBox *m_folderColor;
     QComboBox *m_menuMode;
+    QComboBox *m_activityButton;
     QCheckBox *m_classicColors;
     QMap<QString, KColorButton *> m_colorButtons; ///< key: "Light <name>" / "Dark <name>"
     QHash<QString, QCheckBox *> m_transparent;
