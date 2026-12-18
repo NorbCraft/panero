@@ -39,6 +39,20 @@ PaneroMediaPlaylist::PaneroMediaPlaylist(const QStringList &paths)
         m_index = qMax(0, m_files.indexOf(QFileInfo(paths.first()).absoluteFilePath()));
 }
 
+PaneroMediaPlaylist PaneroMediaPlaylist::named(const QStringList &paths)
+{
+    PaneroMediaPlaylist list;
+    for (const QString &path : paths) {
+        // QDir::cleanPath and QFileInfo::absoluteFilePath of an absolute path work on the text only
+        const QString absolute = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+        if (!absolute.isEmpty() && !list.m_files.contains(absolute))
+            list.m_files.append(absolute);
+    }
+    if (!list.m_files.isEmpty())
+        list.m_index = 0;
+    return list;
+}
+
 bool PaneroMediaPlaylist::isMedia(const QString &path)
 {
     const QString name = mimeName(path);

@@ -25,6 +25,11 @@ bundled assets and runtime dependencies is in
   library. The `.deb` package depends on the libraries that Ubuntu 24.04
   (and Zorin OS 18.1) already ship; those packages carry their own
   copyright files and their source is available from the Ubuntu archive.
+- **Panero Player** (the plugin `panero_player.so`) links Ubuntu's
+  `libmpv2`, whose binary is GPL-3.0-or-later (it links libsmbclient).
+  Panero's own code stays GPL-2.0-or-later; the package as a whole, with
+  that library, is distributed under the **GPL version 3** (owner's
+  decision D-062). The file manager itself does not link libmpv.
 - There is no warranty, as stated in the GPL.
 
 ## Components and their licenses

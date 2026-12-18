@@ -545,17 +545,49 @@ void PaneroPlayerWindow::buildKeys()
 
 void PaneroPlayerWindow::openFiles(const QStringList &paths, qint64 start)
 {
-    m_list = PaneroMediaPlaylist(paths);
+    // Nothing here reads the disk: a file on a slow or stopped (cloud) drive
+    // must not hold the window (gui-cloud-freeze-test.sh). libmpv opens the
+    // file on its own thread; the folder's list comes from a worker.
+    const int generation = ++m_listGeneration;
+    m_list = PaneroMediaPlaylist::named(paths);
     m_strip->setKeys(m_list.files());
     fillAudioPage();
     if (m_list.count() == 0) {
-        m_message->setText(paths.isEmpty() ? i18n("Open a video or an audio file with Ctrl+O.")
-                                           : i18n("“%1” cannot be found.", fileName(paths.first())));
+        m_message->setText(i18n("Open a video or an audio file with Ctrl+O."));
         m_message->show();
         placeOverlays();
         return;
     }
     play(m_list.index(), start);
+    auto *watcher = new QFutureWatcher<PaneroMediaPlaylist>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation]() {
+        watcher->deleteLater();
+        if (generation == m_listGeneration)
+            listRead(watcher->result());
+    });
+    watcher->setFuture(QtConcurrent::run(mediaPool(), [paths]() {
+        return PaneroMediaPlaylist(paths);
+    }));
+}
+
+void PaneroPlayerWindow::listRead(PaneroMediaPlaylist list)
+{
+    if (!list.select(m_current)) {
+        // the file is not there (or is no file): say so instead of libmpv's reason
+        trace(QStringLiteral("not found %1").arg(fileName(m_current)));
+        m_message->setText(i18n("“%1” cannot be found.", fileName(m_current)));
+        m_message->show();
+        placeOverlays();
+        return;
+    }
+    trace(QStringLiteral("list read %1 of %2").arg(list.index() + 1).arg(list.count()));
+    if (list.files() == m_list.files())
+        return;
+    m_list = list;
+    m_strip->setKeys(m_list.files());
+    fillAudioPage();
+    arrangeNext();
+    fileChanged(m_current);
 }
 
 void PaneroPlayerWindow::play(int row, qint64 start)

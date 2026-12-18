@@ -73,6 +73,8 @@ private:
     void buildKeys();
 
     void play(int row, qint64 start);
+    /// The folder's list, read on a worker after openFiles() started to play.
+    void listRead(PaneroMediaPlaylist list);
     void fileChanged(const QString &path);
     void updateState();
     void updateTracks();
@@ -146,6 +148,7 @@ private:
     QTimer m_remember; ///< keeps the place every 30 s (a crash loses little)
     QTimer m_clickTimer; ///< a click pauses unless a second click makes it full screen
     int m_tagGeneration = 0;
+    int m_listGeneration = 0;
     bool m_tagsStarted = false;
     QString m_pageFor; ///< the file the audio page shows
     QHash<QString, QImage> m_covers;

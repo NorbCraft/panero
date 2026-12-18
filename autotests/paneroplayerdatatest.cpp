@@ -98,6 +98,7 @@ private Q_SLOTS:
     void frameAtIsTheKeyFrameBefore();
     void playlistIsTheFolderInNaturalOrder();
     void playlistOfSeveralFilesIsThoseFiles();
+    void namedPlaylistReadsNothing();
     void resumeKeepsOnlyLongFiles();
     void resumeRemembersAndForgets();
     void resumeKeepsTheNewestFiles();
@@ -253,6 +254,18 @@ void PaneroPlayerDataTest::playlistIsTheFolderInNaturalOrder()
     QVERIFY(list.select(dir.filePath(QStringLiteral("b.webm"))));
     QVERIFY(!list.previous());
     QVERIFY(!list.select(dir.filePath(QStringLiteral("notes.txt"))));
+}
+
+void PaneroPlayerDataTest::namedPlaylistReadsNothing()
+{
+    // the window's first list: the paths as given, even ones that do not exist
+    // (a stopped cloud drive would hold any check); the worker's list follows
+    const QString missing = QStringLiteral("/nonexistent-panero/drive/../drive/clip.mp4");
+    PaneroMediaPlaylist list = PaneroMediaPlaylist::named({missing, QStringLiteral("/nonexistent-panero/drive/song.mp3"), missing});
+    QCOMPARE(list.files(), QStringList({QStringLiteral("/nonexistent-panero/drive/clip.mp4"), QStringLiteral("/nonexistent-panero/drive/song.mp3")}));
+    QCOMPARE(list.index(), 0);
+    QCOMPARE(PaneroMediaPlaylist::named({}).count(), 0);
+    QCOMPARE(PaneroMediaPlaylist(QStringList({missing})).count(), 0);
 }
 
 void PaneroPlayerDataTest::playlistOfSeveralFilesIsThoseFiles()

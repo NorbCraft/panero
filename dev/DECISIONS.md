@@ -71,6 +71,7 @@ when a new decision supersedes an older one.
 | D-059 | FM-11 pop-ups: one-field questions, F5/F6 (both modes), File exists (Enter = Keep Both), KIO's read/write questions, the forms and Properties become Panero pop-ups; big tool windows wait for their phases, only their titles and texts are fixed | active |
 | D-060 | 0.6.0~dev.2 tested: backports B1 in Phase 30, B2 archive-only fix, B3 delete errors as pop-ups, B4/B5 only if Claude's own check shows the problem; fix round 0.6.0~dev.3 (queue name, Split off Ctrl+P, port arrows, continued copy incomplete, packing progress), then 25A is done; Claude tests itself and owner pages show screenshots to accept | active |
 | D-061 | 0.6.0~dev.4 tested, 25B done: the Activity button's look is a setting (ring, percentage and time left = default, small card), Shift+F8 deletes permanently, Edit in Quick View and the menu; Phase 26: Photos saves through the kit's Save popup and Panero's chooser (W1 a), a replaced file goes to the Trash first everywhere (W2 a), Create PDF gets Margins (C1 a; the photo's own paper size deferred) | active (the Save popup's "system folder chooser" in D-054 superseded) |
+| D-062 | Phase 27 integrated: Space plays and pauses a video in Photos (S1 a), one Player window (S2 a), Ubuntu's GPL-3 libmpv accepted: the package as a whole follows GPL-3, Panero's own code stays GPL-2.0-or-later (L1 a); one test build 0.8.0~dev.1 for Phases 26 and 27 | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1891,3 +1892,21 @@ Phase 26 and 27 pages).
 - **C1 = a:** Create PDF has Margins: None or Small (1 cm). "The photo's
   own size" as the page is deferred: Print's layout has one paper for
   all pages; per-page papers come with Phase 28 or on request.
+
+## D-062 — Phase 27 integrated; libmpv's licence (2026-12-18, owner)
+
+The recommended answers of the Phase 27 page (`dev/pages/p27-advance.json`),
+approved with "go ahead and do all steps":
+
+- **S1 = a:** in Photos, Space plays and pauses a video (as every player);
+  → and the strip still go to the next file.
+- **S2 = a:** one Player window: another video or song opened from Panero
+  plays in the window already open.
+- **L1 = a:** Ubuntu's `libmpv2` binary is GPL-3+ (it links libsmbclient).
+  Only the Player's plugin links it. The Panero package as a whole is then
+  distributed under the GPL version 3; Panero's own code stays
+  GPL-2.0-or-later (GPL-2.0-or-later allows GPL-3). Recorded in
+  `LICENSING.md`, `debian/copyright` (Comment) and `dev/PROVENANCE.md` §4.1.
+- **Test build:** Phases 26 and 27 go to the owner together as
+  `0.8.0~dev.1` (from `feature/p27-player`); nothing goes into `main`
+  until the owner accepts them.

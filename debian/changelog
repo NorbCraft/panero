@@ -1,3 +1,19 @@
+panero (0.8.0~dev.1-1) noble; urgency=medium
+
+  * Test build (Phases 26 and 27): Panero PDF (continuous pages, page
+    column, outline, search, copying text, printing the PDF itself, the
+    Pages mode with qpdf: rotate, delete, move, insert, extract, split;
+    Combine into One PDF; Create PDF from photos with margins); Panero
+    Player on libmpv (videos and music, covers, gapless, Quick View plays
+    through it, videos in Photos); Panero's file chooser and Save popup,
+    also for saving in Photos (a replaced file goes to the Trash first);
+    the tools as default programs (off at first); Edit in the photo
+    actions; Shift+F8 deletes permanently; the Activity button's look is
+    a setting. The package as a whole follows GPL-3 because Ubuntu's
+    libmpv2 is GPL-3+ (D-062).
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 18 Dec 2026 22:00:00 +0100
+
 panero (0.6.0~dev.4-1) noble; urgency=medium
 
   * Test build (Phase 25B): the tool kit, the image viewer renamed Panero

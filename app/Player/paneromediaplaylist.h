@@ -22,6 +22,12 @@ public:
     /// The list for @p paths, starting at the first of them.
     explicit PaneroMediaPlaylist(const QStringList &paths);
 
+    /// The list of @p paths as given (made absolute), starting at the first,
+    /// without touching the disk: the window starts playing at once and the
+    /// folder is read on a worker (a file on a slow or stopped drive must not
+    /// hold the window).
+    static PaneroMediaPlaylist named(const QStringList &paths);
+
     static bool isMedia(const QString &path);
     static bool isAudio(const QString &path);
     /// The audio and video files in @p folder, in natural order.

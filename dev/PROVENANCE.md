@@ -123,8 +123,10 @@ first one.
 | `libavformat60`, `libavcodec60`, `libavutil58`, `libswscale7` | ffmpeg 7:6.1.1-3ubuntu5 | Panero Player: lengths, covers, seek-bar previews (the plugin only) | GPL-2+ for Debian's binaries (the sources are mostly LGPL-2.1+) |
 
 Ubuntu's `libmpv2` binary is GPL-3+. Panero is GPL-2.0-or-later, so the
-Player's plugin and that library are distributed together under GPL-3
-(Phase 27, agent note for the owner's licence review).
+Player's plugin and that library are distributed together under GPL-3.
+**Accepted by the owner 2026-12-18 (L1 = a, D-062):** the Panero package
+as a whole follows GPL-3; Panero's own code stays GPL-2.0-or-later
+(`debian/copyright` says so in its Comment).
 
 ### 4.2 Recommends
 

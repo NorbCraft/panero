@@ -122,7 +122,6 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     : m_session(session)
 {
     setAttribute(Qt::WA_DeleteOnClose);
-    restoreWindowSize();
     setWindowIcon(QIcon::fromTheme(QLatin1String(viewerDesktopId)));
     auto *central = new QWidget(this);
     auto *layout = new QVBoxLayout(central);
@@ -155,6 +154,11 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     m_videoBar->setOpenInPlayerVisible(true);
     videoLayout->addStretch(1);
     videoLayout->addWidget(m_videoBar);
+    // The video page takes the size it is given, as the video view in it: the
+    // media bar's width must not raise the window's minimum. With it raised,
+    // GNOME Shell did not keep a window maximized that Photos opened
+    // maximized (gui-imageviewer-window-test.sh; found integrating Phase 27).
+    m_videoPage->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     m_pages->addWidget(m_videoPage);
     m_videoClick = new QTimer(this);
     m_videoClick->setSingleShot(true);
@@ -481,6 +485,8 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     m_canvas->viewport()->setBackgroundRole(QPalette::Window);
     setupFullScreen();
     updateStrip();
+    // after the widgets: the size and the maximized state are the last thing set before showing
+    restoreWindowSize();
     openPhoto(m_session->current());
 }
 

@@ -4,6 +4,29 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.8.0-dev.1
+
+- **Panero PDF:** PDFs open in their own window: continuous pages with a
+  page column and the outline, search, copying text, zoom, full screen,
+  links that ask before opening a web page, protected PDFs.
+- **Pages:** rotate, delete, move, insert (also photos as pages), extract
+  and split pages; the original goes to the Trash and Undo brings it
+  back. **Combine into One PDF…** for marked PDFs, **Create PDF…** from
+  photos (with margins if you like).
+- **Print a PDF** with the printer, pages, copies, both sides and paper.
+- **Panero Player:** videos and music in one window, with covers,
+  the folder as the playlist, gapless music and pictures on the seek bar;
+  Quick View plays through it. **Photos plays videos** too (Space plays
+  and pauses).
+- **Saving in Photos** uses Panero's own Save popup and file chooser; a
+  replaced file goes to the Trash first.
+- **Edit** for a photo in the right-click menu and Quick View;
+  **Shift+F8** deletes permanently; the **Activity button** can show a
+  ring, the percentage and time left, or a small card (Settings ›
+  Appearance).
+- Panero Photos, PDF and Player can be the **default programs** for their
+  files (Settings › Desktop Integration, off at first).
+
 ## 0.6.0-dev.4
 
 - **Panero Photos:** the image viewer has its name, a cleaner look (one

@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.8.0~dev.1" date="2026-12-18" type="development">
+      <description>
+        <p>Test build: Panero PDF (reading, search, printing, Pages with insert, extract and split, Combine, Create PDF from photos) and Panero Player (videos and music, Quick View plays through it, videos in Photos); Photos saves with Panero's Save popup; Edit in the photo actions; Shift+F8 deletes permanently; a setting for the Activity button.</p>
+      </description>
+    </release>
     <release version="0.6.0~dev.4" date="2026-12-18" type="development">
       <description>
         <p>Test build: Panero Photos with its new look, photo actions in the right-click menu and Quick View, the function keys' Shift commands while Shift is held, the progress window in the pop-up look; Photos opens at its last size.</p>

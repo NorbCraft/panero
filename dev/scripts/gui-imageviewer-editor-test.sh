@@ -68,6 +68,7 @@ copy_as() {
     dialog=$(wait_window '^Save a Copy$')
     xdotool windowfocus "$dialog"
     sleep .3
+    [[ -f "$shots/imageviewer-save-copy.png" ]] || import -window "$dialog" "$shots/imageviewer-save-copy.png"
     if [[ -n ${1:-} ]]; then
         key ctrl+a
         xdotool type --clearmodifiers "$1"
