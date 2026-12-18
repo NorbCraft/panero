@@ -18,6 +18,7 @@
 
 class KrMainWindow;
 class QHBoxLayout;
+class QTimer;
 
 /**
  * Panero (D-024): one key of the function-key bar: an icon (Panero Line), the
@@ -33,10 +34,19 @@ public:
     /// what a key shows; the bar picks the same for all keys so they look alike
     enum Detail { Full, IconAndWord, WordOnly };
     void setDetail(Detail detail);
+    /// the width the key's normal face needs (the bar's layout follows the normal faces)
     int widthFor(Detail detail) const;
 
-    QAction *action() const { return m_action; }
-    QString word() const { return m_word; }
+    /// The key's face while Shift is held (the owner's dev.3 wish): its command on
+    /// Shift and the same F key, in the same place; @p action null: an empty key
+    void setShiftFace(QAction *action, const QString &word, const QString &iconName, const QString &hint);
+    /// the width the Shift face needs
+    int shiftWidthFor(Detail detail) const;
+    /// shows the Shift face (@p detail: what fits in the key's place) or the normal one
+    void setShifted(bool shifted, Detail detail = Full);
+
+    QAction *action() const { return m_face.action; }
+    QString word() const { return m_face.word; }
     QString keyHint() const;
     /// reloads the icon (light/dark)
     void updateIcon();
@@ -49,12 +59,25 @@ protected:
     bool event(QEvent *e) override;
 
 private:
-    QPointer<QAction> m_action;
-    QString m_word;
-    QString m_iconName;
-    QIcon m_icon;
+    struct Face {
+        QPointer<QAction> action;
+        QString word;
+        QString iconName;
+        QString hint; ///< empty: the action's own key
+        QIcon icon;
+    };
+    static QString hintOf(const Face &face);
+    int faceWidth(const Face &face, Detail detail) const;
+    void watch(QAction *action);
+    void syncState();
+
+    Face m_normal;
+    Face m_shift;
+    Face m_face; ///< the face shown: the normal one, or the Shift one while Shift is held
+    bool m_shifted = false;
     bool m_hover = false;
     Detail m_detail = Full;
+    Detail m_shownDetail = Full;
 };
 
 // Function Keys widget
@@ -76,18 +99,27 @@ public:
     bool isOnePanel() const { return m_onePanel; }
     /// "Rename F2|View F3|..." - the keys shown (for tests and traces)
     QString describe() const;
+    /// The owner's dev.3 wish: while Shift is held (a quarter second, alone), the bar
+    /// shows the Shift+F commands; it goes back when Shift is let go
+    bool showsShiftLayer() const { return m_shiftShown; }
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void rebuild();
     void fitDetail();
+    void setShiftLayer(bool shown);
+    /// gives @p button its Shift face: the command on Shift and the same F key
+    void setShiftFace(PaneroFnButton *button);
     PaneroFnButton *setup(QAction *action, const QString &text, const QString &iconName);
 
     KrMainWindow *mainWindow;
     QHBoxLayout *m_layout;
     QList<PaneroFnButton *> m_buttons;
+    QTimer *m_shiftTimer = nullptr;
+    bool m_shiftShown = false;
     bool m_onePanel = false;
     bool m_trashAvailable = true;
 };
