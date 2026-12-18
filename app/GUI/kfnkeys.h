@@ -13,6 +13,7 @@
 // QtWidgets
 #include <QAbstractButton>
 #include <QAction>
+#include <QHash>
 #include <QPointer>
 #include <QWidget>
 
@@ -120,6 +121,9 @@ private:
     QList<PaneroFnButton *> m_buttons;
     QTimer *m_shiftTimer = nullptr;
     bool m_shiftShown = false;
+    bool m_shiftFacesReady = false;
+    QHash<int, QPointer<QAction>> m_shiftCommands; ///< Shift+F1…F12 → command
+
     bool m_onePanel = false;
     bool m_trashAvailable = true;
 };

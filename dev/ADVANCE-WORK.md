@@ -1,6 +1,8 @@
 # Work built in advance (2026-12-11 to 2026-12-13, continued from 2026-12-16)
 
-Updated: 2026-12-17, after the integration rehearsal, the Panero Text
+Updated: 2026-12-18, Phase 25B integrated (25A accepted by the owner;
+`feature/p25a-base` merged into `feature/p25b-toolkit`, the dev.3 requests,
+test build `0.6.0~dev.4`). Before that, 2026-12-17, after the integration rehearsal, the Panero Text
 options page and the upstream re-check (before them on the same day:
 the owner pages for the advance phases, and Phase 30 built in advance:
 Send by E-mail, the Archive row, Copy Share Link, Recent and the pinned
@@ -38,8 +40,8 @@ made from `feature/p27-player`.
 
 | Branch | Tip | Contents | Owner's test build |
 |---|---|---|---|
-| `feature/p25a-base` | see `git log` | Phase 25A and the dev.3 fix round (D-060) | `0.6.0~dev.3`, local tag `v0.6.0-dev.3`, owner page `build/owner-pages/p25a-dev3.html`: **waiting for the owner's test** |
-| `feature/p25b-toolkit` | `56ee185f6` | Phase 25B: the tool kit (`app/ToolKit/`), Photos on it ("Panero Photos"), the K-1–K-7 polish as a design build, the file type's actions (FM-1) | `0.6.0~dev.N`; owner page `build/owner-pages/p25b-design.html` (K-1–K-7, D1, T1) not yet seen |
+| `feature/p25a-base` | see `git log` | Phase 25A and the dev.3 fix round (D-060) | `0.6.0~dev.3`, local tag `v0.6.0-dev.3`: **accepted by the owner 2026-12-18** (25A done) |
+| `feature/p25b-toolkit` | see `git log` | Phase 25B: the tool kit (`app/ToolKit/`), Photos on it ("Panero Photos"), the K-1–K-7 polish as a design build, the file type's actions (FM-1); **integrated 2026-12-18**: 25A's records merged, the dev.3 requests (progress window in the pop-up look, the F-key bar's Shift layer, Photos' window size, Activity button looks `PANERO_ACTIVITY_LOOK=b\|c\|d`) | `0.6.0~dev.4`, local tag `v0.6.0-dev.4`; owner page `p25b-dev4` (the design pictures included) and the Activity options page `p25b-activity` (claude.ai links in `dev/LOG.md`): **waiting for the owner's test** |
 | `feature/p26-pdf` | `17d46cc19` + the page spec `0239bd141` | Phase 26: Panero PDF (reading, search, copy text, printing, Pages mode with qpdf, Combine, Extract, Split, Create PDF from photos, photos as pages), the kit's file chooser and Save popup, Panero Photos and PDF as default programs (F2), Quick View's PDF pages on Panero PDF's engine | `0.7.0~dev.N` |
 | `feature/p27-player` | `0248fa3b9` + records | Phase 27 complete, **made from `feature/p26-pdf`** (not from the photo branch): Panero Player on libmpv (`app/Player/`), music with covers and gapless, Quick View on the Player's engine (Qt Multimedia gone), F3 and "Open in Player", the Player's default-program switch, videos in Photos (PH-1) | `0.8.0~dev.N` |
 | `feature/p29-trim` | `6dd79742a` + records | Phase 29's Trim (MED-3), **made from `feature/p27-player`**: Trim as the Player's mode (timeline with frames and handles, snapping to key frames, Play Selection, Save Clip…), the cut in the helper program `panero-trim` (libavformat stream copy), "Trim…" in a video's file menu (the menu's new Video and Audio sections) and Quick View's footer | `0.10.0~dev.N` (Phase 29, with the photo branch's part) |
@@ -331,11 +333,22 @@ handbook or archives; nothing is urgent.
 
 ## Waiting for the owner
 
-- The dev.3 test (`p25a-dev3.html`, results as `p25a-dev3-results.json`).
+- The 25B test (`p25b-dev4`, with the design pictures K-1–K-7, D1, T1,
+  S1, N1) and the Activity look (`p25b-activity`, A1). The dev.3 test is
+  answered (2026-12-18: all accepted, 25A done).
+- **When the later branches are merged forward** (`feature/p26-pdf` after
+  25B is accepted): 25B's new files are `dev/scripts/gui-fnkeys-shift-test.sh`,
+  `gui-imageviewer-window-test.sh`, `make-activity-mockups.sh`; changed:
+  `app/GUI/kfnkeys.*` (the button has two faces), `app/JobMan/panerojobwindow.*`
+  (the window's look, `PaneroJobsButton`), `paneroimageviewer.*`
+  (`restoreWindowSize`, `saveWindowSize`). The later branches change
+  `paneroimageviewer.cpp` a lot (28: slideshow, ratings; 27: videos): expect
+  conflicts near the constructor's `resize` and `closeEvent`. `jobs-test`'s
+  button position (`PANERO_JOBS_BUTTON_X`) holds for look A only.
 - The five pages of the work built in advance (`p26-advance.html` to
   `p30-advance.html`, above): each when its phase comes, or earlier to
   answer its questions.
-- The 25B design page (`p25b-design.html`).
+- The 25B design page: now part of `p25b-dev4`.
 - The Panero Text options page (`p31-text-options.html`, X1–X7): only
   needed when Phase 31 starts; answering it earlier lets the
   specification be final.
@@ -406,11 +419,10 @@ handbook or archives; nothing is urgent.
 
 ## Open items inside the built phases
 
-- Phase 25A (found on 2026-12-17, not changed so that the branch stays
-  the dev.3 build): `app/JobMan/paneroactivitywindow.cpp` line 504 has
-  a C++17 `if (init; condition)` in a test trace (GCC warns
-  `-Wc++17-extensions`; Panero is C++11). Fix it in 25A's fix round:
-  declare `show` on its own line before the `if`.
+- Phase 25A (found on 2026-12-17): the C++17 `if (init; condition)` in
+  the Activity flyout's test trace — fixed on `feature/p25b-toolkit`
+  (2026-12-18). The later branches still have it until they are merged
+  forward.
 - The Player: the status line of a turned video gives the file's own
   size (unturned); subtitles of a turned video drawn in memory turn with
   the picture.

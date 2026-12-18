@@ -1,0 +1,126 @@
+{
+  "id": "p25b-activity",
+  "title": "Panero: a bigger Activity state",
+  "summaryTitle": "Panero Activity button options (Phase 25B, from the dev.3 test)",
+  "eyebrow": "Panero · Phase 25B · options for the Activity button · 2026-12-18",
+  "heading": "The copy's state, a bit bigger: choose a look",
+  "lead": "On the dev.3 page you asked to see the state of a copy a bit bigger, with picture options. Here are three looks besides today's, <b>built in the real application</b> and photographed during a real copy of 30,000 photos (light above, dark below). When nothing runs, every look is today's small round button. They are in the test build <b>0.6.0~dev.4</b> (the other 25B page): you can try each one with the commands below.",
+  "facts": [
+    [
+      "4",
+      "looks"
+    ],
+    [
+      "1",
+      "question"
+    ]
+  ],
+  "images": {
+    "title": "Look D in the window, and every look when nothing runs",
+    "items": [
+      {
+        "src": "build/activity-looks-shots/light-d-window.png",
+        "resize": "1100x",
+        "alt": "Look D in the whole window",
+        "caption": "Look D in the whole window, top right, during the copy."
+      },
+      {
+        "src": "build/activity-looks-shots/look-idle.png",
+        "alt": "The button when nothing runs",
+        "caption": "When nothing runs, all four looks are this button (light, dark)."
+      }
+    ]
+  },
+  "setup": {
+    "items": [
+      {
+        "heading": "Try a look yourself (after installing 0.6.0~dev.4 from the other page)",
+        "hint": "Close Panero first (a running Panero would take over the new start). Then start it with one look, copy a large folder with F5 and watch the top right. Without the setting the button is today's (A)."
+      },
+      {
+        "heading": "Look B",
+        "cmd": "PANERO_ACTIVITY_LOOK=b panero"
+      },
+      {
+        "heading": "Look C",
+        "cmd": "PANERO_ACTIVITY_LOOK=c panero"
+      },
+      {
+        "heading": "Look D",
+        "cmd": "PANERO_ACTIVITY_LOOK=d panero"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "sub": "The looks while a copy runs (light above, dark below): Accept the ones you could live with, Reject the others (a note helps)"
+    },
+    {
+      "id": "LA",
+      "what": "A — today: the thin ring",
+      "how": "A thin ring around the copy icon, the size of the other toolbar icons.",
+      "img": {
+        "src": "build/activity-looks-shots/look-a.png",
+        "alt": "Look A: today's small ring"
+      }
+    },
+    {
+      "id": "LB",
+      "what": "B — bigger ring with the percentage",
+      "how": "Still one square button; the ring fills it, the percentage inside.",
+      "img": {
+        "src": "build/activity-looks-shots/look-b.png",
+        "alt": "Look B: a ring as large as the button with the percentage"
+      }
+    },
+    {
+      "id": "LC",
+      "what": "C — wider: percentage and time left",
+      "how": "While files are copied the button widens: the ring, “54 %” and “0:03 left”.",
+      "img": {
+        "src": "build/activity-looks-shots/look-c.png",
+        "alt": "Look C: ring, percentage and time left"
+      }
+    },
+    {
+      "id": "LD",
+      "what": "D — wider: a small card",
+      "how": "What runs (“Copying Holiday photos from L to R”, or “2 file operations”), a slim bar, the percentage and the time left.",
+      "img": {
+        "src": "build/activity-looks-shots/look-d.png",
+        "alt": "Look D: a small card with what runs, a bar, percentage and time"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "group": "The Activity button",
+      "id": "A1",
+      "title": "Which look should the Activity button have?",
+      "ctx": "A click on any of them opens the Activity as today. The chosen look becomes the only one; the others are removed. The wide looks (C, D) grow only while files are copied, moved, packed or deleted, and shrink back to the round button afterwards.",
+      "options": [
+        {
+          "v": "a",
+          "label": "A — keep today's ring",
+          "det": "Nothing changes."
+        },
+        {
+          "v": "b",
+          "label": "B — bigger ring with the percentage",
+          "det": "Stays one square button; the number is readable at a glance. No time left, no name."
+        },
+        {
+          "v": "c",
+          "label": "C — wider: percentage and time left",
+          "det": "About 150 pixels while a copy runs."
+        },
+        {
+          "v": "d",
+          "label": "D — wider: a small card (what, bar, percentage, time left)",
+          "det": "About 220 pixels while a copy runs; says what runs, so the Activity has to be opened less often. Most like the copy status of modern file managers.",
+          "rec": true
+        }
+      ]
+    }
+  ]
+}

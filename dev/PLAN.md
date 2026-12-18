@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-08)
+## Where things stand (2026-12-18)
 
 - **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
   https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
@@ -16,10 +16,11 @@ development build) is in `dev/archive/PLAN-history.md`.
   only; its changes are in 0.3.0.
 - **`main`:** 0.4.0 plus Print Photos (Phase 23, D-051–D-054, D-058),
   merged 2026-12-08 after the owner's test of 0.5.0~dev.5 (no release).
-- **Active branch:** `feature/p25a-base` (Phase 25A). It took `main` on
-  2026-12-08, so it is the one app with everything: Print Photos and the
-  Phase 25A work. Work continues only here; `feature/print-photos` is
-  done.
+- **Active branch:** `feature/p25b-toolkit` (Phase 25B, integrated
+  2026-12-18 after the owner accepted 25A; it contains
+  `feature/p25a-base`, which took `main` on 2026-12-08). Test build
+  `0.6.0~dev.4` waits for the owner (Phase 25B section). Nothing is
+  merged into `main` until the owner says so.
 - **Phase 25A:** the owner tested 0.6.0~dev.2 (D-060); the fix round is
   done: test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`,
   `dist/panero_0.6.0~dev.3-1_amd64.deb`) with the owner page

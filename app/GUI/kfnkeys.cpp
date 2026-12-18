@@ -353,6 +353,22 @@ void KFnKeys::setShiftLayer(bool shown)
     if (m_shiftShown == shown)
         return;
     m_shiftShown = shown;
+    if (shown && !m_shiftFacesReady) {
+        // one pass over the actions: the commands on Shift+F1…F12
+        m_shiftCommands.clear();
+        const QList<QAction *> actions = mainWindow->actions()->actions();
+        for (QAction *action : actions) {
+            for (const QKeySequence &seq : action->shortcuts()) {
+                const int key = seq.count() == 1 ? seq[0] : 0;
+                if ((key & Qt::KeyboardModifierMask) == Qt::ShiftModifier && (key & ~Qt::KeyboardModifierMask) >= Qt::Key_F1
+                    && (key & ~Qt::KeyboardModifierMask) <= Qt::Key_F12 && !m_shiftCommands.contains(key))
+                    m_shiftCommands.insert(key, action);
+            }
+        }
+        for (PaneroFnButton *button : qAsConst(m_buttons))
+            setShiftFace(button);
+        m_shiftFacesReady = true;
+    }
     // every key keeps its place; the Shift faces show the most detail that fits all
     PaneroFnButton::Detail detail = PaneroFnButton::WordOnly;
     if (shown) {
@@ -393,17 +409,7 @@ void KFnKeys::setShiftFace(PaneroFnButton *button)
         if (seq.count() == 1 && seq[0] >= Qt::Key_F1 && seq[0] <= Qt::Key_F12)
             fkey = seq[0];
     }
-    QAction *found = nullptr;
-    if (fkey) {
-        const QKeySequence wanted(Qt::SHIFT | fkey);
-        const QList<QAction *> actions = mainWindow->actions()->actions();
-        for (QAction *action : actions) {
-            if (action->shortcuts().contains(wanted)) {
-                found = action;
-                break;
-            }
-        }
-    }
+    QAction *found = fkey ? m_shiftCommands.value(int(Qt::SHIFT) | fkey) : nullptr;
     if (!found) {
         button->setShiftFace(nullptr, QString(), QString(), QString());
         return;
@@ -495,8 +501,7 @@ void KFnKeys::rebuild()
     // widths follow the texts (a long "New Folder" gets more room than "Edit")
     for (PaneroFnButton *button : qAsConst(m_buttons))
         m_layout->addWidget(button);
-    for (PaneroFnButton *button : qAsConst(m_buttons))
-        setShiftFace(button);
+    m_shiftFacesReady = false; // looked up at the first Shift (nothing at start)
     fitDetail();
     trace(QStringLiteral("fnkeys %1: %2").arg(m_onePanel ? QStringLiteral("one-panel") : QStringLiteral("two-panel"), describe()));
 }

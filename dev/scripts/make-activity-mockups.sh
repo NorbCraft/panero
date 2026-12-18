@@ -52,4 +52,9 @@ for THEME in light dark; do
   done
 done
 rm -f "$TW_SHOTS/full.png"
+# for the page: each look in light above dark, while copying and idle
+for LOOK in a b c d; do
+  convert "$TW_SHOTS/light-$LOOK-bar.png" "$TW_SHOTS/dark-$LOOK-bar.png" -append "$TW_SHOTS/look-$LOOK.png" 2>/dev/null
+done
+convert "$TW_SHOTS/light-a-idle.png" "$TW_SHOTS/dark-a-idle.png" -append "$TW_SHOTS/look-idle.png" 2>/dev/null
 tw_finish

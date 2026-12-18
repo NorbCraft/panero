@@ -32,7 +32,9 @@ archives, remote locations, user actions) are in the menus as before.
   **Ctrl+Left** / **Ctrl+Right** open the folder under the cursor in the
   left or right panel.
 - **Function-key bar** at the bottom: Rename F2, View F3, Edit F4, Copy F5,
-  Move F6, New Folder F7, Trash F8, Terminal F9. F10 still quits.
+  Move F6, New Folder F7, Trash F8, Terminal F9. F10 still quits. Hold
+  **Shift** for a moment and the keys show what Shift+F does: Multi-Rename,
+  View… (a file by its name), New File, Copy Later, Move Later.
 - **Sort**: click a column header (**^** ascending, **v** descending), or use
   the sort button in the path row, which also works in Thumbnails and has
   **Folders First**.
@@ -120,7 +122,8 @@ flyout like OneDrive's on Windows:
 
 - tabs for **All**, **Files** and each cloud drive, with their status;
 - what runs now, with progress, pause and cancel; a click on a file operation
-  shows its progress window;
+  shows its progress window (what and where, the amount and the time left;
+  **Keep in Background** or Esc hides it again, the operation goes on);
 - the latest history: copied, moved, renamed, moved to the Trash, deleted,
   uploaded and downloaded, with **Show** to go to the item, and **Undo**.
 
@@ -234,7 +237,8 @@ the order and filter of the panel. Arrows or the wheel browse; **Space** and
 **Backspace** wrap around; **Esc** returns to the photo in its panel; a
 double-click on the photo goes back to Panero. From a terminal,
 `panero --tool photos FILE…` opens photos in Panero Photos only; it is
-also in the applications menu.
+also in the applications menu. The window opens at the size it had when
+you last closed it, and maximized if it was maximized then.
 
 - The header: Previous, Next, **Mark**, **Trash**, Zoom (**0** fits, **1**
   is 100%), Full Screen, Rotate Left (**Ctrl+L**) and Right (**Ctrl+R**),
