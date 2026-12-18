@@ -307,10 +307,17 @@ Fix round `0.6.0~dev.3` (D-060), then 25A is done:
         to the Panero pop-up look (D-059, FM-11). Done 2026-12-18 on
         `feature/p25b-toolkit`: the progress window of every file
         operation (`PaneroJobWindow`) has the pop-up look.
-  - [ ] The Activity button: show the copy's state a bit bigger. The
+  - [~] The Activity button: show the copy's state a bit bigger. The
         owner asks for options with image mockups (their ideas: a bit
         bigger but still one square button, a percentage inside it
-        while copying, or a wider button with more details).
+        while copying, or a wider button with more details). Options
+        built 2026-12-18 as real looks (`PANERO_ACTIVITY_LOOK=b|c|d`,
+        pictures by `dev/scripts/make-activity-mockups.sh`), on the page
+        https://claude.ai/artifact/Fj6yhTXPr65dQM1bYRtsTM (spec
+        `dev/pages/p25b-activity.json`, answers in db doc
+        `tests/p25b-activity`, A1; recommended D, the card). **Waiting
+        for the owner;** then keep the chosen look, remove the others
+        and the variable.
   - [x] Shift changes the F-key bar to show the Shift+F commands while
         Shift is held, only if it stays fast and simple (otherwise
         not). Done 2026-12-18: a quarter second of Shift alone, the keys
@@ -367,7 +374,16 @@ Acceptance:
 - the viewer tests and the harness benchmarks show no regression;
 - the screens match the approved design build.
 
-Test build `0.6.0~dev.N`.
+Test build `0.6.0~dev.4` (2026-12-18, local tag `v0.6.0-dev.4` on
+0a2df3d15, `dist/panero_0.6.0~dev.4-1_amd64.deb`): owner page
+https://claude.ai/artifact/3Bx9YHZp7tkgpa5UtNtonU (spec
+`dev/pages/p25b-dev4.json`, answers in db doc `tests/p25b-dev4`): 16
+pictures (the dev.3 requests, the design build K-1–K-7, FM-1), T1
+Photos' window on Wayland, T2 the Shift layer's feel, questions D1, T1,
+S1 (Shift+F8 = Delete Permanently?), N1 (25B done → Phase 26). **Waiting
+for the owner.** After the answers: the rejected pictures, D1/T1/S1 and
+the Activity look (A1), then Phase 26 (merge `feature/p26-pdf`,
+`dev/ADVANCE-WORK.md`).
 
 ### Phase 26 — Panero PDF, step 1 (§2.1, §2.3, §2.4)
 

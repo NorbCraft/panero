@@ -4,7 +4,7 @@
   "summaryTitle": "Panero Activity button options (Phase 25B, from the dev.3 test)",
   "eyebrow": "Panero · Phase 25B · options for the Activity button · 2026-12-18",
   "heading": "The copy's state, a bit bigger: choose a look",
-  "lead": "On the dev.3 page you asked to see the state of a copy a bit bigger, with picture options. Here are three looks besides today's, <b>built in the real application</b> and photographed during a real copy of 30,000 photos (light above, dark below). When nothing runs, every look is today's small round button. They are in the test build <b>0.6.0~dev.4</b> (the other 25B page): you can try each one with the commands below.",
+  "lead": "On the dev.3 page you asked to see the state of a copy a bit bigger, with picture options. Here are three looks besides today's, <b>built in the real application</b> and photographed during a real copy of 30,000 photos (light above, dark below). When nothing runs, every look is today's small round button. They are in the test build <b>0.6.0~dev.4</b> (the <a href=\"https://claude.ai/artifact/3Bx9YHZp7tkgpa5UtNtonU\">25B test page</a>): you can try each one with the commands below.",
   "facts": [
     [
       "4",
@@ -34,7 +34,7 @@
   "setup": {
     "items": [
       {
-        "heading": "Try a look yourself (after installing 0.6.0~dev.4 from the other page)",
+        "heading": "Try a look yourself (after installing 0.6.0~dev.4 from the 25B test page)",
         "hint": "Close Panero first (a running Panero would take over the new start). Then start it with one look, copy a large folder with F5 and watch the top right. Without the setting the button is today's (A)."
       },
       {

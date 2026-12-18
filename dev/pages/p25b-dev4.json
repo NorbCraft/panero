@@ -11,7 +11,7 @@
       "pictures and things to try"
     ],
     [
-      "AUTO_COUNT",
+      "649",
       "automatic checks passed"
     ]
   ],
@@ -193,7 +193,7 @@
       "img": {
         "src": "build/type-actions-shots/quickview-photo.png",
         "alt": "Quick View of a photo with the actions in the footer",
-        "crop": "1000x480+330+300"
+        "crop": "1000x560+330+270"
       }
     }
   ],

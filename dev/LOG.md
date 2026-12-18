@@ -1780,3 +1780,47 @@ fixes go on `feature/p25a-base` and are merged forward.
   fit beside "Multi-Rename" at 1280–1560 px; Shift is the key being
   held); screen readers hear "Shift+F2". New `gui-fnkeys-shift-test.sh`
   7/7 light and dark.
+- **Activity button options** (7cd7adc17): the button draws itself
+  for `PANERO_ACTIVITY_LOOK` b (the ring as large as the button, the
+  percentage inside), c (wider while files are copied: ring, percentage,
+  time left), d (wider: a small card with what runs, a slim bar,
+  percentage and time left); without the variable it is today's (a).
+  KIO reports no speed for a copy of many small files, so the button
+  measures the bytes done over the last seconds. Pictures from a real
+  copy of 30,000 files, light and dark:
+  `dev/scripts/make-activity-mockups.sh` (8 checks). Page (claude.ai,
+  the owner's wish): https://claude.ai/artifact/Fj6yhTXPr65dQM1bYRtsTM,
+  answers in db doc `tests/p25b-activity` (A1; recommended D).
+- **Start budget:** the first measurement (410 ms against dev.3's
+  280 ms of 2026-12-11) was the machine's load (about 3.9). dev.3 was
+  built from its tag in a worktree and measured alternately with dev.4:
+  dev.3 350/345 ms, dev.4 374/356 ms. The F-key bar looked up its Shift
+  commands at start (8 keys × every action): now at the first Shift, in
+  one pass. Then dev.3 353/346 ms, dev.4 363/356 ms (+2.8 %); idle RSS
+  170 → 172 MB (+1.2 %). Within the budget.
+- **Found:** `build/bin/tools/panero_pdf.so` and `build/stage` were left
+  from building `feature/p26-pdf`/`p30-files` in the same `build/` on
+  2026-12-17: `panerotoolstest` failed ("pdf" available). Removed, the
+  stage made again. An integrating agent should clear `build/stage` and
+  `build/bin/tools` when switching branches.
+
+### Test build 0.6.0~dev.4
+
+- `dist/panero_0.6.0~dev.4-1_amd64.deb` from 0a2df3d15 (local tag
+  `v0.6.0-dev.4`, not pushed): 27/27 autotests in the container; lintian
+  without E/W, two infos (the known unused override, a spelling hint
+  inside a linked library; the missing `Keywords=` of dev.3 is gone);
+  test-deb 119 passed, 0 failed (1 skipped), upgrade from 0.6.0~dev.3.
+- Window tests (all passing): pop-ups 51 light + 51 dark, fnkeys-shift
+  7, jobs 27, panel 75, fileops 17, crash 22, imageviewer panel 19, view
+  10, editor 11, activation 2, open-with 6, window 9, print 85, quickview
+  43, type-actions 8, tools 19, dialog 4, archive 17, sort 8, raise 6,
+  filemanager 21, rename 2, settings 24, help 34, look 30, cloud 12,
+  cloud-freeze 1 (no main-thread wait); ctest 28/28.
+- Owner page https://claude.ai/artifact/3Bx9YHZp7tkgpa5UtNtonU (local
+  `build/owner-pages/p25b-dev4.html`, spec `dev/pages/p25b-dev4.json`,
+  answers in db doc `tests/p25b-dev4`): 16 pictures (packing window light
+  and dark, the Shift layer, the design build's 10 before/after pictures
+  of p25b-design, FM-1's menu and Quick View), T1 and T2 to try, D1, T1,
+  S1, N1; owner-page-test 15/15 (the Activity page 16/16). Nothing is
+  merged into `main`.
