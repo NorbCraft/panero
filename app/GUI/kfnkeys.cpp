@@ -427,6 +427,7 @@ void KFnKeys::setShiftFace(PaneroFnButton *button)
         {"edit_new_file", ki18nc("function key with Shift", "New File"), "document-new"},
         {"F5_Copy_Queue", ki18nc("function key with Shift", "Copy Later"), "edit-copy"},
         {"F6_Move_Queue", ki18nc("function key with Shift", "Move Later"), "edit-move"},
+        {"alternative delete", ki18nc("function key with Shift: delete without the Trash", "Delete"), "edit-delete"},
     };
     QString word, icon;
     for (const Known &k : known) {
@@ -434,6 +435,12 @@ void KFnKeys::setShiftFace(PaneroFnButton *button)
             word = k.word.toString();
             icon = QLatin1String(k.icon);
         }
+    }
+    // Shift+F8 does the other of F8's two: without the Trash, or into it
+    if (found->objectName() == QLatin1String("alternative delete")
+        && !(m_trashAvailable && KConfigGroup(krConfig, "General").readEntry("Move To Trash", _MoveToTrash))) {
+        word = PANERO_TEXT(i18nc("function key", "Trash"), i18nc("function key", "Recycle Bin"));
+        icon = QStringLiteral("user-trash");
     }
     if (word.isEmpty()) {
         word = found->text().remove(QLatin1Char('&'));

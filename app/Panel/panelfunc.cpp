@@ -1220,6 +1220,8 @@ void ListPanelFunc::typeAction(const QString &id, const QStringList &names)
         openImageViewer(first, ViewerStart::Print);
     else if (id == QLatin1String("photo-sheet"))
         openImageViewer(first, ViewerStart::Sheet);
+    else if (id == QLatin1String("edit-photo"))
+        openImageViewer(first, ViewerStart::Edit);
     else if (id == QLatin1String("rotate-left") || id == QLatin1String("rotate-right"))
         PaneroPhotoRotation::rotate(photos, id == QLatin1String("rotate-right") ? 1 : -1, krMainWindow);
 }
@@ -1250,7 +1252,9 @@ bool ListPanelFunc::openImageViewer(const QString &name, ViewerStart mode)
 
     // Panero: marks, deletion and returning to this panel (D-023, H9).
     PaneroViewerController *viewer = PaneroViewerController::open(images, start, panel);
-    if (mode != ViewerStart::View)
+    if (mode == ViewerStart::Edit)
+        viewer->window()->beginEditWhenReady();
+    else if (mode != ViewerStart::View)
         viewer->window()->beginPrint(mode == ViewerStart::Sheet);
     return true;
 }

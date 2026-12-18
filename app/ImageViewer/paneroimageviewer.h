@@ -79,6 +79,9 @@ public:
     /// Print, or Photo Sheet with @p sheet (D-053), with the marked photos
     /// or the current one; with @p resume the work left as it was.
     void beginPrint(bool sheet = false, bool resume = false);
+    /// Edit on the current photo, now or as soon as it is shown (the file
+    /// type's "Edit" in the file manager and Quick View).
+    void beginEditWhenReady();
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);

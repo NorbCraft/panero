@@ -338,12 +338,12 @@ handbook or archives; nothing is urgent.
   answered (2026-12-18: all accepted, 25A done).
 - **When the later branches are merged forward** (`feature/p26-pdf` after
   25B is accepted): 25B's new files are `dev/scripts/gui-fnkeys-shift-test.sh`,
-  `gui-imageviewer-window-test.sh`, `make-activity-mockups.sh`,
-  `make-activity-outside-mockup.sh`, `app/JobMan/paneroactivitylooks.*`
-  (JobMan links Qt5::DBus; `ListPanel` calls `attachPanelRow`); changed:
+  `gui-imageviewer-window-test.sh`, `gui-activity-button-test.sh`,
+  `app/JobMan/paneroactivitylooks.*` (the Activity button's setting);
+  changed:
   `app/GUI/kfnkeys.*` (the button has two faces), `app/JobMan/panerojobwindow.*`
-  (the window's look, `PaneroJobsButton`), `paneroactivity.*` (a transfer's
-  `from` and `target`), `paneroimageviewer.*`
+  (the window's look, `PaneroJobsButton`), `kgpanero.*` (Activity
+  button), `panerotypeactions.cpp` (Edit), `paneroimageviewer.*`
   (`restoreWindowSize`, `saveWindowSize`). The later branches change
   `paneroimageviewer.cpp` a lot (28: slideshow, ratings; 27: videos): expect
   conflicts near the constructor's `resize` and `closeEvent`. `jobs-test`'s

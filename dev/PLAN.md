@@ -320,9 +320,14 @@ Fix round `0.6.0~dev.3` (D-060), then 25A is done:
         (`PANERO_ACTIVITY_LOOK=e|f|g|h`: a line under the toolbar, the
         target panel's status row, a corner card, the window title and
         the taskbar; `app/JobMan/paneroactivitylooks.*`; question A2,
-        recommended H; not in the dev.4 package). **Waiting for the
-        owner;** then keep the chosen look(s), remove the others and
-        the variable.
+        recommended H; not in the dev.4 package). **Answered
+        2026-12-18:** B, C and D accepted, A1 (c), A2 none; the owner:
+        "make B, C and D selectable in the options … Make C as default".
+        Done the same day: Settings › Appearance › Activity button
+        (Ring with the percentage, Percentage and time left — the
+        default —, Small card), applied at once; look A, the E–H
+        prototypes and the variable removed;
+        `gui-activity-button-test.sh` (12 checks).
   - [x] Shift changes the F-key bar to show the Shift+F commands while
         Shift is held, only if it stays fast and simple (otherwise
         not). Done 2026-12-18: a quarter second of Shift alone, the keys
@@ -385,10 +390,28 @@ https://claude.ai/artifact/3Bx9YHZp7tkgpa5UtNtonU (spec
 `dev/pages/p25b-dev4.json`, answers in db doc `tests/p25b-dev4`): 16
 pictures (the dev.3 requests, the design build K-1–K-7, FM-1), T1
 Photos' window on Wayland, T2 the Shift layer's feel, questions D1, T1,
-S1 (Shift+F8 = Delete Permanently?), N1 (25B done → Phase 26). **Waiting
-for the owner.** After the answers: the rejected pictures, D1/T1/S1 and
-the Activity look (A1), then Phase 26 (merge `feature/p26-pdf`,
-`dev/ADVANCE-WORK.md`).
+S1 (Shift+F8 = Delete Permanently?), N1 (25B done → Phase 26).
+**Answered 2026-12-18: all 18 checks accepted, D1 (a), T1 (a), S1 (a),
+N1 (a): 25B is done, start Phase 26.** The owner's notes, done the same
+day on `feature/p25b-toolkit` (the 25B fix round, merged forward):
+
+- [x] S1: Shift+F8 = Delete Permanently (beside Shift+Del and Ctrl+Del;
+      "Delete F8" in the Shift layer, "Trash" when F8 deletes
+      permanently).
+- [x] K4: "when text is under, the + and − should have the whole
+      height": the zoom control's − and + fill its height.
+- [x] A2: "add Edit too": the Photos section of the menu and Quick
+      View's footer have **Edit** for one photo (opens Photos in Edit,
+      also when the photo is still loading).
+- [x] "Add the logo of VS Code where we have Open in VS Code": VS Code
+      puts its icon only in `/usr/share/pixmaps` (`Icon=vscode`); Panero
+      now searches there after the icon theme (the freedesktop icon
+      spec's last place), for every program like it.
+- [ ] "Saving in the photo viewer should have the Panero look like the
+      rest": the kit's Save popup and Panero's chooser are on
+      `feature/p26-pdf` (W1 of the Phase 26 page, answered (a) by this
+      note); done in Phase 26.
+- [x] The Activity look (above).
 
 ### Phase 26 — Panero PDF, step 1 (§2.1, §2.3, §2.4)
 

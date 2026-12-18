@@ -65,7 +65,6 @@
 
 #include "../defaults.h"
 #include "../icon.h"
-#include "../JobMan/paneroactivitylooks.h"
 #include "../krservices.h"
 #include "../krslots.h"
 #include "../krusader.h"
@@ -470,9 +469,6 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
 
         layout = v;
     }
-
-    // Panero: the Activity's status-row look (PANERO_ACTIVITY_LOOK=f, a prototype)
-    PaneroActivityLooks::attachPanelRow(this, totals, freeSpace, [this]() { return virtualPath(); });
 
     // Panero: drive buttons above the panel (D-019; off unless enabled)
     auto *driveBar = new PaneroDriveBar(this);

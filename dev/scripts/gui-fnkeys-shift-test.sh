@@ -27,7 +27,7 @@ eval "$(xdotool getwindowgeometry --shell "$W")"
 xdotool mousemove $((X + 700)) $((Y + 300)) click 1; sleep 0.5
 has() { grep -q "$1" "$TW_LOG"; }
 count() { grep -c "$1" "$TW_LOG"; }
-WANT='ui: fnkeys shift: Multi-Rename F2|View… F3|New File F4|Copy Later F5|Move Later F6|||$'
+WANT='ui: fnkeys shift: Multi-Rename F2|View… F3|New File F4|Copy Later F5|Move Later F6||Delete F8|$'
 
 # 1. Shift held: the Shift layer
 xdotool keydown shift; sleep 0.8

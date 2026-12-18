@@ -34,7 +34,8 @@ archives, remote locations, user actions) are in the menus as before.
 - **Function-key bar** at the bottom: Rename F2, View F3, Edit F4, Copy F5,
   Move F6, New Folder F7, Trash F8, Terminal F9. F10 still quits. Hold
   **Shift** for a moment and the keys show what Shift+F does: Multi-Rename,
-  View… (a file by its name), New File, Copy Later, Move Later.
+  View… (a file by its name), New File, Copy Later, Move Later, Delete
+  (permanently).
 - **Sort**: click a column header (**^** ascending, **v** descending), or use
   the sort button in the path row, which also works in Thumbnails and has
   **Folders First**.
@@ -89,8 +90,8 @@ are in Settings › Advanced › Panel › Selection Mode.
   toolbar button and closes by itself shortly after a short one.
 - **F8** moves to the Trash without asking: **Ctrl+Z** undoes it, as it undoes
   the last copy, move, rename or new folder.
-- **Shift+Del** deletes permanently after one question that names the items
-  and says "This cannot be undone". If folders among them are not empty, a
+- **Shift+Del** (or **Shift+F8**) deletes permanently after one question that
+  names the items and says "This cannot be undone". If folders among them are not empty, a
   second question offers **Skip These Folders**, **Delete All** and Cancel.
   On a cloud drive, deleting always asks and names the drive.
 - When a file of the same name is already there, Panero shows both (size,
@@ -117,8 +118,13 @@ are in Settings › Advanced › Panel › Selection Mode.
 
 ## Activity
 
-The **Activity** button on the toolbar (its ring shows the progress) opens a
-flyout like OneDrive's on Windows:
+The **Activity** button on the toolbar opens a flyout like OneDrive's on
+Windows. While files are copied, moved, packed or deleted it shows the
+progress; how is set in Settings › Appearance › **Activity button**:
+**Percentage and time left** (the button widens a little, the default),
+**Ring with the percentage** (one round button with the number inside) or
+**Small card** (what runs, a bar, the percentage and the time left). When
+nothing runs it is a round button. The flyout has:
 
 - tabs for **All**, **Files** and each cloud drive, with their status;
 - what runs now, with progress, pause and cancel; a click on a file operation
@@ -172,9 +178,10 @@ the active panel; drag the handles between its parts to give one more room.
   them shows the plain text, **Formatted** goes back. Links open in your
   browser.
 - **Actions for the file type:** the right-click menu of photos has a
-  **Photos** section (**Open in Photos**, **Rotate Left**, **Rotate Right**,
-  **Print…**, **Photo Sheet…**), for the marked photos or the one under the
-  cursor; Quick View shows the same actions below the photo. Rotating there
+  **Photos** section (**Open in Photos**, **Edit** for one photo, **Rotate
+  Left**, **Rotate Right**, **Print…**, **Photo Sheet…**), for the marked
+  photos or the one under the cursor; Quick View shows the same actions
+  below the photo. **Edit** opens the photo in Panero Photos' Edit. Rotating there
   works as in Panero Photos, for all of them at once, and one **Ctrl+Z**
   turns them all back.
 

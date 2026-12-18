@@ -428,10 +428,16 @@ PaneroZoomGroup::PaneroZoomGroup(QAction *zoomOut, QToolButton *level, QAction *
     auto *layout = new QHBoxLayout(this);
     layout->setContentsMargins(2, 2, 2, 2);
     layout->setSpacing(0);
-    layout->addWidget(new PaneroFlatButton(zoomOut, this, 16, 5));
+    // − and + take the whole height of the level button, also when the header
+    // shows the text under the icons (the owner's note on K-4, 0.6.0~dev.4)
+    auto *out = new PaneroFlatButton(zoomOut, this, 16, 5);
+    auto *in = new PaneroFlatButton(zoomIn, this, 16, 5);
+    for (PaneroFlatButton *button : {out, in})
+        button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    layout->addWidget(out);
     level->setParent(this);
     layout->addWidget(level);
-    layout->addWidget(new PaneroFlatButton(zoomIn, this, 16, 5));
+    layout->addWidget(in);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 }
 

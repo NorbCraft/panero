@@ -134,9 +134,10 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     actTest = action(i18n("T&est Archive"), "archive-extract", Qt::ALT + Qt::SHIFT + Qt::Key_E, _func, SLOT(testArchive()), "test archives");
     QAction *actAlternativeDelete = action(i18n("Delete Permanently"), "edit-delete", Qt::Key_Delete + Qt::CTRL, _func, SLOT(alternativeDeleteFiles()), "alternative delete");
     // Panero (D-024): Shift+Del deletes permanently (after asking), as in the other file
-    // managers - the right-click menu has no Delete entry any more; Ctrl+Del stays
+    // managers - the right-click menu has no Delete entry any more; Ctrl+Del stays;
+    // Shift+F8 beside F8 (the owner, 0.6.0~dev.4: the function keys' Shift layer)
     _mainWindow->actions()->setDefaultShortcuts(actAlternativeDelete,
-        {QKeySequence(Qt::CTRL + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_Delete)});
+        {QKeySequence(Qt::CTRL + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_F8)});
 
     // navigation
     actRoot = action(i18n("File System Root (/)"), "folder-red", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");

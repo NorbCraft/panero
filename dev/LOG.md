@@ -1857,3 +1857,44 @@ fixes go on `feature/p25a-base` and are merged forward.
   75; ctest all passed; activity looks 28/28; the page's test 16/16. The
   page https://claude.ai/artifact/Fj6yhTXPr65dQM1bYRtsTM was updated
   (version 1797610390-8843; the db declaration kept).
+
+## 2026-12-18 — The owner's answers on 0.6.0~dev.4; the 25B fix round
+
+- **Answers** (db docs `tests/p25b-dev4` and `tests/p25b-activity`): all
+  18 checks of the 25B page accepted; D1 (a) the look the tools copy, T1
+  (a) "photo.jpg — Panero", S1 (a) Shift+F8 = Delete Permanently, N1 (a)
+  25B done, start Phase 26. Activity: B, C, D accepted, A1 (c), A2 none,
+  "make B, C and D selectable in the options … Make C as default". Notes:
+  saving in Photos in the Panero look; the VS Code logo on "Open in VS
+  Code"; K4's − and + the whole height with text under the icons; Edit in
+  Quick View's footer.
+- Then the owner: "go ahead and do all steps" (the proposal of this
+  session: the 25B notes, Phase 26 and Phase 27 integrated, the
+  recommended answers of the p26/p27 advance pages — W1, W2, C1, S1, S2
+  and L1 (Ubuntu's GPL-3 libmpv) — and one test build 0.8.0~dev.1 for
+  both phases).
+- **Activity button setting:** Settings › Appearance › Activity button:
+  Ring with the percentage (B), Percentage and time left (C, default),
+  Small card (D); `[Panero Appearance] Activity Button=ring|progress|card`;
+  applied at once (`PaneroAppearance::settingsChanged` →
+  `PaneroJobsAction::reloadLook`). Look A (the small ring icon), the E–H
+  prototypes, `PANERO_ACTIVITY_LOOK` and `make-activity-outside-mockup.sh`
+  are gone; `make-activity-mockups.sh` became
+  `gui-activity-button-test.sh` (default, ring, card in light and dark:
+  the look each gives during a real copy; 80,000 files now, 30,000 ended
+  before the picture on a quiet machine): 12/12. The menus' Activity
+  entry keeps the ring icon.
+- **Shift+F8** is a default shortcut of "Delete Permanently"; the Shift
+  layer shows "Delete F8" (`gui-fnkeys-shift-test.sh` 7/7).
+- **K4:** `PaneroZoomGroup`'s − and + expand to the group's height (with
+  text under the icons the level button is taller); checked with a
+  picture of the hovered − (full height).
+- **Edit** (`edit-photo`) in the Photos type actions for one photo: the
+  menu and Quick View's footer; `PaneroImageViewer::beginEditWhenReady()`
+  (Edit at once, or when the photo is shown). `gui-type-actions-test.sh`
+  10/10 (two new checks: Edit in one photo's menu, Edit opens Photos'
+  Edit).
+- **VS Code's icon:** `Icon=vscode` is only in `/usr/share/pixmaps`;
+  `QIcon::setFallbackSearchPaths` gets that folder (not on Windows).
+- Settings test 25/25 (new: an applied setting reaches the Activity
+  button); jobs 27/27 with look C.

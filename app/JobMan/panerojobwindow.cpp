@@ -560,7 +560,8 @@ QColor faded(QColor color, qreal alpha)
 }
 } // namespace
 
-/// The Activity button on the toolbar; looks b–d draw themselves (paneroactivitylooks.h).
+/// The Activity button on the toolbar, drawn in the look chosen in Settings › Look
+/// (paneroactivitylooks.h).
 class PaneroJobsButton : public QToolButton
 {
 public:
@@ -601,10 +602,7 @@ public:
 protected:
     void paintEvent(QPaintEvent *event) override
     {
-        if (PaneroActivityLooks::buttonLook() == 'a') {
-            QToolButton::paintEvent(event);
-            return;
-        }
+        Q_UNUSED(event)
         QStylePainter painter(this);
         QStyleOptionToolButton option;
         initStyleOption(&option);
@@ -738,7 +736,8 @@ PaneroJobsAction::PaneroJobsAction(QObject *parent)
         const PaneroActivitySource all = PaneroActivity::self()->overall();
         const bool attention = all.state == PaneroActivitySource::Error;
         const QString text = attention ? all.detail : QString();
-        if (cloud == m_cloud && attention == m_attention && text == m_attentionText && PaneroActivityLooks::buttonLook() == 'a')
+        // while files are copied the button shows what runs and the time left
+        if (cloud == m_cloud && attention == m_attention && text == m_attentionText && m_jobs <= 0)
             return;
         m_cloud = cloud;
         m_attention = attention;
@@ -750,6 +749,18 @@ PaneroJobsAction::PaneroJobsAction(QObject *parent)
         if (!PaneroActivityView::isFlyoutVisible())
             popup();
     });
+}
+
+void PaneroJobsAction::reloadLook()
+{
+    PaneroActivityLooks::reload();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: activity button setting look=%c\n", PaneroActivityLooks::buttonLook());
+    for (QWidget *w : createdWidgets()) {
+        w->updateGeometry();
+        w->update();
+    }
+    updateLook();
 }
 
 void PaneroJobsAction::popup()
@@ -847,10 +858,10 @@ void PaneroJobsAction::updateLook()
         lines << i18nc("cloud drives that report a problem", "Needs attention: %1", m_attentionText);
     const QString tip = lines.isEmpty() ? i18n("Activity: file operations and cloud transfers") : lines.join(QLatin1Char('\n'));
     setToolTip(tip);
-    // the wider looks name what runs and the time left (PANERO_ACTIVITY_LOOK c, d)
+    // the wider looks name what runs and the time left (Settings › Look)
     QString what;
     qint64 left = -1;
-    if (PaneroActivityLooks::buttonLook() != 'a' && jobs > 0) {
+    if (jobs > 0) {
         const PaneroActivityLooks::Summary s = PaneroActivityLooks::summarize();
         what = s.what;
         left = m_meter.secondsLeft(s.done, s.total, s.paused);
@@ -861,8 +872,7 @@ void PaneroJobsAction::updateLook()
         if (auto *button = qobject_cast<QToolButton *>(w)) {
             button->setIcon(icon);
             button->setToolTip(tip);
-            if (PaneroActivityLooks::buttonLook() != 'a')
-                static_cast<PaneroJobsButton *>(button)->setState(percent, jobs, m_cloud, m_attention, what, left);
+            static_cast<PaneroJobsButton *>(button)->setState(percent, jobs, m_cloud, m_attention, what, left);
         }
     }
 }
@@ -872,8 +882,6 @@ QWidget *PaneroJobsAction::createWidget(QWidget *parent)
     auto *bar = qobject_cast<QToolBar *>(parent);
     if (!bar)
         return nullptr; // menus: a normal entry
-    // the Activity's other looks (PANERO_ACTIVITY_LOOK e, g, h)
-    PaneroActivityLooks::attach(bar);
     auto *button = new PaneroJobsButton(parent);
     button->setObjectName(QStringLiteral("panero_jobs_button"));
     button->setAutoRaise(true);
