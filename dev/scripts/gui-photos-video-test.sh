@@ -7,7 +7,8 @@
 # - a video is shown paused at its first frame; Space plays it; Print and Edit are
 #   off for it, Mark and Trash are on;
 # - "Open in Player" pauses it and continues in Panero Player at the same time;
-# - a photo after it is shown as before; a damaged video shows a message.
+# - a photo after it is shown as before; a damaged video shows a message;
+# - the wheel over the video goes on to the next item, as over a photo.
 # Needs Panero Player in the stage (libmpv) and ffmpeg for the test video. No sound
 # is made (PANERO_PLAYER_AUDIO_OUTPUT=null).
 #
@@ -78,6 +79,14 @@ tw_check "a damaged video: a message" wait_log 'ui: player failed' 10
 sleep 0.5; tw_shot 05-damaged "$w"
 key Left; key Left
 tw_check "back on the video" bash -c "[ \"\$(grep -c 'ui: image viewer video b-clip.mp4 print' '$TW_LOG')\" -ge 2 ]"
+# ---- 5. the wheel over the video goes on, as over a photo (owner, 0.8.0~dev.2: it stopped there)
+before=$(grep -c 'ui: image viewer decoded png 600x600' "$TW_LOG")
+eval "$(xdotool getwindowgeometry --shell "$w")"
+xdotool mousemove $((X + WIDTH / 2)) $((Y + HEIGHT / 2)); sleep 0.4; xdotool click 5
+tw_check "the wheel over the video goes on to the next photo" \
+  bash -c "for _ in \$(seq 1 40); do [ \"\$(grep -c 'ui: image viewer decoded png 600x600' '$TW_LOG')\" -gt $before ] && exit 0; sleep 0.25; done; exit 1"
+sleep 0.5; xdotool click 4
+tw_check "… and back to the video" bash -c "for _ in \$(seq 1 20); do [ \"\$(grep -c 'ui: image viewer video b-clip.mp4 print' '$TW_LOG')\" -ge 3 ] && exit 0; sleep 0.25; done; exit 1"
 tw_close "$w"
 tw_check "Esc closes Photos" tw_gone 'b-clip.mp4' 5
 tw_check "Photos alone ends with its window" tw_wait_exit "$TW_PID" 10

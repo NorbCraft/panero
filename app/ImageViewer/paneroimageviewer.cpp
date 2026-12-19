@@ -364,6 +364,14 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     m_animationTimer = new QTimer(this);
     m_animationTimer->setSingleShot(true);
     connect(m_animationTimer, &QTimer::timeout, this, &PaneroImageViewer::advanceAnimation);
+    m_stalePhoto = new QTimer(this);
+    m_stalePhoto->setSingleShot(true);
+    m_stalePhoto->setInterval(400);
+    connect(m_stalePhoto, &QTimer::timeout, this, [this]() {
+        // the next photo takes longer: the one before goes
+        m_canvas->clear();
+        m_pages->setCurrentWidget(m_messagePage);
+    });
     m_refineTimer = new QTimer(this);
     m_refineTimer->setSingleShot(true);
     m_refineTimer->setInterval(200);
@@ -595,10 +603,21 @@ void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
     m_originalSize = QSize();
     m_loadedSize = QSize();
     m_pageControls->hide();
-    m_canvas->clear();
     m_load->hide();
-    m_message->setText(i18n("Opening image…"));
-    m_pages->setCurrentWidget(m_messagePage);
+    // No "Opening image…" while browsing (owner, 0.8.0~dev.2: it flashed in the
+    // middle when scrolling fast): the photo before stays until the next one is
+    // read, for a moment at most; after a video, a message or at the start the
+    // page is empty.
+    m_message->clear();
+    if (m_pages->currentWidget() == m_canvas && !m_currentVideo && !m_canvas->isEmpty()) {
+        m_stalePhoto->start();
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: image viewer keeps the photo before while reading the next");
+    } else {
+        m_stalePhoto->stop();
+        m_canvas->clear();
+        m_pages->setCurrentWidget(m_messagePage);
+    }
     m_strip->setCurrentRow(row);
     updateFileActions();
     updateInfo();
@@ -805,6 +824,7 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
         m_refining = false;
         return;
     }
+    m_stalePhoto->stop();
     if (frame.status == PaneroImageFrame::Status::Ready) {
         m_originalSize = frame.originalSize;
         m_loadedSize = frame.image.size();
@@ -848,6 +868,8 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
         shortcut->setEnabled(m_waiting);
     m_load->setVisible(m_waiting);
     m_message->setText(m_waiting ? i18n("Press Enter or click Load image to read this remote photo.") : frame.error);
+    m_canvas->clear(); // the photo before, if it was still shown
+    m_pages->setCurrentWidget(m_messagePage);
 }
 
 void PaneroImageViewer::advanceAnimation()

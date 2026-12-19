@@ -200,6 +200,18 @@ k Next
 check "a damaged file says it cannot be played" wait_more "ui: player cannot play zz-damaged.mp4" 0
 shot damaged
 
+# --- the strip: a list to play, no mark circles (owner, 0.8.0~dev.2) ---------------
+item=$(lastline "player strip item 3 at" | grep -o 'at [0-9]*,[0-9]* size [0-9]*x[0-9]*')
+check "the strip says where its items are" test -n "$item"
+if [ -n "$item" ]; then
+  read -r ix iy iw ih < <(echo "$item" | sed 's/at \([0-9]*\),\([0-9]*\) size \([0-9]*\)x\([0-9]*\)/\1 \2 \3 \4/')
+  xdotool mousemove $((ix + iw - 14)) $((iy + 14)); sleep 0.6
+  shot strip-hover
+  before=$(count "player play ")
+  xdotool click 1
+  check "a click where Photos has its mark circle plays that item" wait_more "ui: player play " "$before"
+fi
+
 # --- resume -----------------------------------------------------------------------
 tool "$M/long.mp4"
 check "a long video starts" wait_more "ui: player loaded long.mp4" 0 60

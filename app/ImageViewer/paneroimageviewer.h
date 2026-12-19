@@ -360,6 +360,7 @@ private:
     QLabel *m_pageLabel = nullptr;
     QTimer *m_animationTimer = nullptr;
     QTimer *m_refineTimer = nullptr;
+    QTimer *m_stalePhoto = nullptr; ///< ends showing the photo before while the next one is read
     QVector<QPair<QImage, int>> m_animation;
     int m_animationFrame = 0;
     int m_loopsLeft = 0;

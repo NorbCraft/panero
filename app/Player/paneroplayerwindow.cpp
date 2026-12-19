@@ -253,6 +253,8 @@ void PaneroPlayerWindow::buildStage()
         if (row != m_list.index())
             play(row, -1);
     });
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        m_strip->installEventFilter(this); // where its items are, for the window tests
     column->addWidget(m_strip);
     setCentralWidget(central);
 }
@@ -970,6 +972,15 @@ void PaneroPlayerWindow::updateSubtitlePlace()
 
 bool PaneroPlayerWindow::eventFilter(QObject *watched, QEvent *event)
 {
+    if (watched == m_strip && (event->type() == QEvent::Show || event->type() == QEvent::Resize)) {
+        QTimer::singleShot(0, this, [this]() {
+            const QRect item = m_strip->visualRect(m_strip->model()->index(2, 0));
+            if (m_strip->isVisible() && item.isValid()) {
+                const QPoint at = m_strip->viewport()->mapToGlobal(item.topLeft());
+                trace(QStringLiteral("strip item 3 at %1,%2 size %3x%4").arg(at.x()).arg(at.y()).arg(item.width()).arg(item.height()));
+            }
+        });
+    }
     if (watched == m_stage && event->type() == QEvent::Resize) {
         placeOverlays();
     } else if (watched == m_surface) {

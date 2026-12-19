@@ -48,6 +48,8 @@ public:
     /// plays @p data with QMovie (from memory: the file is not read again)
     void setAnimation(const QByteArray &data, const QByteArray &format, const QImage &firstFrame);
     void clear();
+    /// No photo shown.
+    bool isEmpty() const { return m_image.isNull(); }
     void replaceFrame(const QImage &image);
     /// True when the photo (or the crop tool's whole photo) fits the view.
     bool isFitted() const;
