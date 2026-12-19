@@ -2397,3 +2397,39 @@ M1 = b (`main` unchanged). Recorded in D-063.
   thread saves and quits (the handler's save corrupted the heap while a
   video played in Quick View: "corrupted double-linked list", a crash on
   quit; found by the Wayland test).
+- **Window tests (all, the last build):** activity button 12, archive 17,
+  cloud-freeze 1, cloud-restart 7, cloud 14 (now: the copy shows in the
+  button, a click opens the tabs; the trace gives the button's place),
+  crash 22, date-taken 3, dialog 4, dnd-flatpak 3, filemanager 21,
+  fileops 17, fnkeys-shift 7, help 34, imageviewer (activation 2, editor
+  11, open-with 6, panel 19, harness, view 10, window 9), jobs 26, look
+  30, panel 75, pdf 118, photos-video 18, player 45 (OpenGL) + 43
+  (memory), popups 51, print 108, qt5ct 3, quickview 64, raise 6, rename 2,
+  settings 37, sort 8, tools 20, type-actions 10, **wayland 23**; ctest
+  34/34. `gui-followup-test.sh` still stops at its stale click (known).
+- **Watch:** `gui-imageviewer-window-test.sh` failed 3 of 9 runs at "the
+  window manager maximized it" (Mutter on X11 left the window at its
+  saved size), then passed 21 of 21; 0.8.0~dev.1's package passed 12 of
+  12 in the same rounds. Before the passing runs, two at-spi buses left
+  by earlier `gui-fileops-test.sh` runs (test HOME, displays :82 and
+  :87) were stopped by PID. If it fails again, compare with dev.1 first.
+- **Budgets:** PDF first page 42 ms (300 pages: 40 ms; budget 300); a
+  video starts in 368 ms with OpenGL (budget 500); start to window 281 ms,
+  idle RSS 165 MB / PSS 73 MB (`budget.sh`, 5 runs); no tool plugin loaded
+  at start.
+- **Package:** `dist/panero_0.8.0~dev.2-1_amd64.deb` (`build-deb.sh`:
+  33/33 autotests in the container, lintian: only the known I/X notes;
+  the tool PNG icons are in it); `test-deb.sh` 119 passed, 0 failed
+  (1 skipped), upgrade from 0.8.0~dev.1. Local tag `v0.8.0-dev.2` (not
+  pushed).
+- **Owner page:** https://claude.ai/artifact/SwRActV8LZXNdRoFb3QLSo (spec
+  `dev/pages/p27-dev2.json`, answers in db doc `tests/p27-dev2`; local
+  file `build/owner-pages/p27-dev2.html`, owner-page-test 15/15): ten
+  pictures (video on Wayland in Photos, Player and Quick View, the
+  taskbar icons, the defaults, the Activity button, Select Text and
+  Hand), six things to try, P1 (Photos the default too?) and N1 (26 and
+  27 done → Phase 28).
+- The copies of the owner's videos and every picture of them were deleted
+  from the session's scratch folder; the page shows only the test video.
+- Untouched: `main`, `feature/p28-photos`, `feature/p29-trim`,
+  `feature/p30-files`.

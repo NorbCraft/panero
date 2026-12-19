@@ -645,10 +645,17 @@ Done in advance on `feature/p27-player` (2026-12-16; commits
       Text and Hand in PDF. All fixed (LOG 2026-12-19); the Wayland window
       test `gui-wayland-test.sh` (private headless GNOME Shell) covers
       the video and icon findings.
-- [~] Test build `0.8.0~dev.2` with the owner: T1 again with the owner's
-      own videos (Photos, Quick View, Player), T2 and T3 (not tried on
-      dev.1), the Activity button, the taskbar icons, the defaults after
-      installing, Select Text and Hand.
+- [~] Test build `0.8.0~dev.2` with the owner (2026-12-19, local tag
+      `v0.8.0-dev.2`, `dist/panero_0.8.0~dev.2-1_amd64.deb`): owner page
+      `dev/pages/p27-dev2.json` (https://claude.ai/artifact/SwRActV8LZXNdRoFb3QLSo;
+      answers in db doc `tests/p27-dev2`): ten pictures, T1 again with the
+      owner's own videos (Photos, Quick View, Player), the defaults and
+      icons, the Activity button, Select Text and Hand, T5/T6 = dev.1's
+      T2 and T3 (printer, Create PDF margins); P1 (Photos the default
+      too?) and N1 (26 and 27 done → Phase 28). Measured: PDF first page
+      42 ms, video start 368 ms (OpenGL), start to window 281 ms, idle RSS
+      165 MB; all window tests and ctest pass (LOG 2026-12-19; the Photos
+      window test is on watch).
 
 Acceptance:
 - video plays within 500 ms;
