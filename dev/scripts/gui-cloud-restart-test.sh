@@ -85,5 +85,7 @@ for p in $(pgrep -P "$APID" -x panero); do kill "$p"; done; sleep 3
 for p in $(pgrep -f "^[^ ]*rclone[^ ]* .*$MNT"); do kill $p; done
 fusermount3 -u "$MNT" 2>/dev/null; kill $XPID 2>/dev/null
 for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done
+# the session bus and the test keyring outlive the session (this test's home only)
+source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"
 [[ $FAIL == 0 ]]

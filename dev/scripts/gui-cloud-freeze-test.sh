@@ -126,6 +126,8 @@ fusermount3 -u "$MNT" 2>/dev/null || fusermount3 -uz "$MNT" 2>/dev/null
 kill $DPID 2>/dev/null; kill $XPID 2>/dev/null
 for p in $(pgrep -f "^[^ ]*(rclone|evince|papers)[^ ]* .*$MNT"); do kill $p 2>/dev/null; done
 for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done
+# the session bus and the test keyring outlive the session (this test's home only)
+source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 if [[ -n "$FROZE" ]]; then
   echo "FAIL  window froze after: $FROZE"; sed -n '/===MAIN THREAD===/,$p' "$OUT/gdb.log" | head -40
   exit 1

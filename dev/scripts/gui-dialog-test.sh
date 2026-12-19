@@ -79,5 +79,7 @@ else
   check "found the System drive button" false
 fi
 kill $APID 2>/dev/null; sleep 2; kill -9 $APID 2>/dev/null; kill $XPID 2>/dev/null
+# the session bus the wrapper started (this test's home only)
+source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"
 [[ $FAIL == 0 ]]

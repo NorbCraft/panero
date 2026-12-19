@@ -91,5 +91,7 @@ xdotool key alt+u; sleep 3
 check "undo restores those names too" test "$(ls "$DEVHOME/Holiday" | tr '\n' ' ')" = "DSC_0007.jpg IMG_4021.jpg IMG_4022.jpg notes.txt "
 kill $APID 2>/dev/null; sleep 3; kill -9 $APID 2>/dev/null; kill $XPID 2>/dev/null
 for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done
+# the session bus and the test keyring outlive the session (this test's home only)
+source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"
 [[ $FAIL == 0 ]]

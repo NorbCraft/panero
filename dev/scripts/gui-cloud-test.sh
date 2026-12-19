@@ -173,10 +173,8 @@ xdotool mousemove $((X+797)) $((Y+107)) click 1; sleep 1
 kill $APID 2>/dev/null; sleep 3; kill -9 $APID 2>/dev/null
 fusermount3 -u "$MNT" 2>/dev/null
 kill $XPID 2>/dev/null
-# the test keyring outlives the session too (only the one with this test's home)
-for p in $(pgrep -f '^gnome-keyring-daemon --unlock'); do
-  tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "HOME=$DEVHOME" && kill "$p"
-done
+# the session bus and the test keyring outlive the session (this test's home only)
+source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 # the accessibility bus Qt starts for the session outlives it
 for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"

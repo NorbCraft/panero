@@ -115,10 +115,8 @@ for THEME in light dark; do
   stop_panero
 done
 rm -f "$TW_SHOTS/full.png"
-# the test keyring outlives the session bus: stop it (only the one with this test's home)
-for p in $(pgrep -f '^gnome-keyring-daemon --unlock'); do
-  tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "HOME=$TW_HOME" && kill "$p"
-done
+# the test keyring outlives the session bus (this test's home only)
+source "$TW_ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$TW_HOME"
 for P in offline uptodate; do
   convert "$TW_SHOTS/light-$P.png" "$TW_SHOTS/dark-$P.png" -append "$TW_SHOTS/both-$P.png" 2>/dev/null
 done

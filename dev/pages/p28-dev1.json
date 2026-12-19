@@ -11,8 +11,8 @@
       "pictures and things to try"
     ],
     [
-      "AUTOCHECKS",
-      "automatic checks passed"
+      "955",
+      "window-test checks passed"
     ],
     [
       "6",
@@ -76,17 +76,17 @@
     {
       "id": "F1",
       "what": "Video in full screen on Wayland",
-      "how": "Your T1: full screen was black. In a private GNOME Shell on Wayland, like your desktop: F in Panero Player (drawn with OpenGL) and back, then the same in Photos (here). The test also checks that the window comes back to its size.",
+      "how": "Your T1: full screen was black. In a private GNOME Shell on Wayland, like your desktop: F in Panero Player (drawn with OpenGL, here) and back, then the same with the Player drawing in memory and with a video in Photos. The test also checks that the window comes back to its size.",
       "img": {
-        "src": "build/wayland-shots/04-photos-full.png",
+        "src": "build/wayland-shots/02-player-opengl-full.png",
         "resize": "960x",
-        "alt": "Photos in full screen on Wayland: the test video upright with its four coloured quarters and the bar at the bottom"
+        "alt": "Panero Player in full screen on Wayland: the turned test video upright with its four coloured quarters"
       }
     },
     {
       "id": "F2",
       "what": "The Player's list without marks",
-      "how": "The circles for marking were left over from Photos; the Player's list is only for playing. Here the pointer is on the third video.",
+      "how": "The circles for marking were left over from Photos; the Player's list is only for playing. Here the pointer is on the third video. (The small white ball in the black test clips is part of the test video: a ball that moves around.)",
       "img": {
         "src": "build/player-shots/strip-hover.png",
         "crop": "560x120+310+625",
