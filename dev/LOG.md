@@ -2659,3 +2659,49 @@ M1 = b (`main` unchanged). Recorded in D-063.
   from the session's scratch folder; the page shows only the test video.
 - Untouched: `main`, `feature/p28-photos`, `feature/p29-trim`,
   `feature/p30-files`.
+
+## 2026-12-19 — 0.8.0~dev.2 tested (D-064); Phase 28 integrated; the dev.2 fixes (in progress)
+
+The owner submitted the 0.8.0~dev.2 page (db doc `tests/p27-dev2`): all
+ten pictures accepted, T2–T6 work, T1 a problem ("full screen is also
+breaking the app, it is all black. The rest works good."); P1 (a) Photos
+the default too, once at the first start; N1 (a) 26 and 27 done, start
+Phase 28. In the chat: split the Activity button (option a: one Cloud
+button beside it); in the Player's strip the thumbnails still had a mark;
+the wheel stopped at a video in Photos; no "Opening image…" text when
+scrolling fast. All of it for the next build with Phase 28.
+
+- **Branch `feature/p28-photo-work`** from `feature/p27-player` (agent
+  decision: a new branch named after the phase being tested). Merged
+  `feature/p28-photos` up to its last Phase 28 commit `94f7f83b2`
+  (PH-4, PH-6, PH-7, PH-9, PH-3, PH-2); Phase 29's parts on that branch
+  (Similar Photos, Markup, Fill & Sign) stay for Phase 29's build
+  (agent decision: one test build per phase). Conflicts resolved as in
+  the rehearsal (rerere replayed only USER-GUIDE; the rest by hand, the
+  same resolutions): Photos' Space, the photos fetched ahead, a video
+  turning off Convert; `ViewerStart` with Edit, Slideshow, Convert; the
+  Save popup's formats with its folder variant; the type actions; the
+  icon map; `gui-type-actions-test.sh` (Slideshow and Convert with the
+  marked photos, then Edit with one); ARCHITECTURE; LOG. ctest 37/37;
+  slideshow 10, rating 9, convert 5, paste-marked 5, import 11, rename
+  5, date-taken 4, type-actions 16, photos-video 18.
+- **Full screen black in the Player (T1):** reproduced in the private
+  GNOME Shell and with a 40-line Qt program: Qt 5.15 on Wayland shows
+  no window with a QOpenGLWidget in full screen (black on a GPU, garbage
+  with llvmpipe); a raster window or a native child OpenGL window is
+  fine; deleting the QOpenGLWidget does not help, neither does a
+  frameless window, the alpha format or showing the window again. On
+  Wayland the Player now draws with OpenGL into a framebuffer of its own
+  context on the surface's thread and reads the frame back
+  (`ImageSurface`, Engine::OpenGL); the window stays a plain one. X11
+  keeps the QOpenGLWidget. `gui-wayland-test.sh` goes into full screen
+  and back in the Player (OpenGL and memory) and Photos (32 checks; the
+  QOpenGLWidget fails it). The harness' first key was lost: the virtual
+  devices are made when the session starts.
+- **Photos:** the wheel over a video goes on (`PaneroWheelSteps`, shared
+  with the canvas); the photo before stays while the next is read (400
+  ms at most), no "Opening image…".
+- **Player:** the strip has no mark circles (`PaneroStrip::setMarkable`).
+- Next: the Cloud button (D-064), slideshow with videos (TOOLS-SPEC
+  §3.3), Photos the default too (P1), the whole suite, 0.9.0~dev.1 and
+  its page.
