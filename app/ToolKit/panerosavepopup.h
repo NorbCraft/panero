@@ -45,10 +45,13 @@ struct Request {
         QString suffix;
     };
     QList<Format> formats;
+    /// The name is a folder's (Convert & Resize): the files go into it, a new
+    /// folder or one already there (its files stay; new ones get free names).
+    bool folder = false;
 };
 
 struct Result {
-    QStringList files; ///< the files to write, in order; empty when cancelled
+    QStringList files; ///< the files to write, in order (a folder request: the folder); empty when cancelled
     QString folder;
     bool keepExisting = false; ///< a slow drive: do not replace, take a free name
     QString suffix; ///< the chosen format's suffix (Request::formats), else Request::suffix

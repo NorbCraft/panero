@@ -53,16 +53,18 @@ QList<PaneroTypeActions::Action> PaneroTypeActions::actions(Type type, int count
         return list;
     switch (type) {
     case Type::Photos:
-        // Later (phases 28–30): Convert & Resize…, Send by E-mail…, Slideshow.
+        // Later (phase 30): Send by E-mail….
         list << Action{QStringLiteral("open-photos"), i18n("Open in Photos"), QStringLiteral("io.github.norbcraft.panero.imageviewer")};
         // Edit works on one photo (the owner, 0.6.0~dev.4: Quick View's footer too)
         if (count == 1)
             list << Action{QStringLiteral("edit-photo"), i18n("Edit"), QStringLiteral("document-edit")};
         list << Action{QStringLiteral("rotate-left"), i18n("Rotate Left"), QStringLiteral("object-rotate-left")}
              << Action{QStringLiteral("rotate-right"), i18n("Rotate Right"), QStringLiteral("object-rotate-right")}
+             << Action{QStringLiteral("convert"), i18nc("@action menu and button text; && is one &", "Convert && Resize…"), QStringLiteral("transform-scale")}
              << Action{QStringLiteral("create-pdf"), i18n("Create PDF…"), QStringLiteral("document-export")}
              << Action{QStringLiteral("print"), i18n("Print…"), QStringLiteral("document-print")}
-             << Action{QStringLiteral("photo-sheet"), i18n("Photo Sheet…"), QStringLiteral("view-grid")};
+             << Action{QStringLiteral("photo-sheet"), i18n("Photo Sheet…"), QStringLiteral("view-grid")}
+             << Action{QStringLiteral("slideshow"), i18n("Slideshow"), QStringLiteral("view-presentation")};
         break;
     case Type::Pdf:
         // Later: Extract Pages… (in Pages for now); Send by E-mail… (phase 30).

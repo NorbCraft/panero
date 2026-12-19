@@ -84,6 +84,7 @@
 #include "../GUI/dirhistorybutton.h"
 #include "../GUI/kcmdline.h"
 #include "../GUI/mediabutton.h"
+#include "../PhotoImport/paneroimportpanel.h"
 #include "../GUI/terminaldock.h"
 #include "../MountMan/kmountman.h"
 #include "../UserAction/useractionpopupmenu.h"
@@ -423,6 +424,16 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     searchBar->hide();
     bool top = group.readEntry("Quicksearch Position", "bottom") == "top";
     clientLayout->insertWidget(top ? 0 : -1, searchBar);
+
+    // Panero: Import from a phone, a camera or a card (PH-2): the notice on top, the view in place of the panel's
+    auto *photoImport = new PaneroImportPanel(clientArea, clientLayout, sidebarSplitter);
+    connect(this, &ListPanel::pathChanged, photoImport, &PaneroImportPanel::setUrl);
+    connect(photoImport, &PaneroImportPanel::showFolder, this, [this](const QUrl &url) {
+        func->openUrl(url);
+    });
+    connect(photoImport, &PaneroImportPanel::closed, this, [this]() {
+        view->widget()->setFocus();
+    });
 
     // create the layout
     KrLayoutFactory fact(this, widgets);

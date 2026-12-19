@@ -215,7 +215,7 @@ bool itemLessThan(SortProps *sp, SortProps *sp2)
 {
     FileItem * file1 = sp->fileitem();
     FileItem * file2 = sp2->fileitem();
-    if (sp->column() == KrViewProperties::DateTaken && file1 == file2)
+    if ((sp->column() == KrViewProperties::DateTaken || sp->column() == KrViewProperties::Rating) && file1 == file2)
         return false;
     bool isdir1 = file1->isDir();
     bool isdir2 = file2->isDir();
@@ -277,6 +277,16 @@ bool itemLessThan(SortProps *sp, SortProps *sp2)
         const auto *later = sp->isAscending() ? sp2 : sp;
         return compareTexts(earlier->name(), later->name(), sp->properties(), true, true);
     }
+    case KrViewProperties::Rating: {
+        // Panero (PH-7): stars, then the name A to Z in both directions (as Date Taken)
+        const int first = sp->customData().toInt();
+        const int second = sp2->customData().toInt();
+        if (first != second)
+            return first < second;
+        const auto *earlier = sp->isAscending() ? sp : sp2;
+        const auto *later = sp->isAscending() ? sp2 : sp;
+        return compareTexts(earlier->name(), later->name(), sp->properties(), true, true);
+    }
     case KrViewProperties::Type:
     case KrViewProperties::Permissions:
     case KrViewProperties::KrPermissions:
@@ -297,7 +307,7 @@ bool compareTime(time_t time1, time_t time2, SortProps *sp, SortProps *sp2)
 
 bool itemGreaterThan(SortProps *sp, SortProps *sp2)
 {
-    if (sp->column() == KrViewProperties::DateTaken)
+    if (sp->column() == KrViewProperties::DateTaken || sp->column() == KrViewProperties::Rating)
         return itemLessThan(sp2, sp);
     return !itemLessThan(sp, sp2) && itemLessThan(sp2, sp);
 }

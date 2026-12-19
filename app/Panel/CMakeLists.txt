@@ -51,7 +51,7 @@ target_link_libraries(Panel
     Qt5::DBus
 )
 
-target_link_libraries(Panel PaneroCloudFiles ToolKitData Tools)
+target_link_libraries(Panel PaneroCloudFiles ToolKitData Tools PhotoImport)
 if(WIN32)
     # Explorer's context menu (D-019): IContextMenu, IShellFolder, window subclassing
     target_sources(Panel PRIVATE panerowinshellmenu.cpp)

@@ -41,6 +41,7 @@ public:
         bool isDir = false;
         QDateTime modified;
         qint64 size = 0;
+        QDateTime taken; ///< the date taken (PH-4), read when a mask asks for it
     };
     /// @p otherNames: names in @p folder that are not renamed (conflicts).
     PaneroMultiRenameDialog(QWidget *parent, const QUrl &folder, const QList<Entry> &entries, const QSet<QString> &otherNames);
@@ -59,6 +60,8 @@ protected:
 private:
     void buildUi();
     void schedulePreview();
+    /// PH-4: reads the photos' dates taken on a worker (local folders only), once.
+    void readDatesTaken();
     void updatePreview();
     void insertToken(const QString &token, int selectFrom = -1, int selectLength = 0);
     void start();
@@ -79,6 +82,8 @@ private:
     QSet<QString> m_otherNames;
     QStringList m_newNames;
     bool m_caseInsensitive = false;
+    bool m_readingTaken = false;
+    bool m_takenRead = false;
 
     QLineEdit *m_nameMask = nullptr;
     QLineEdit *m_extMask = nullptr;

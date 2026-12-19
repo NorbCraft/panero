@@ -241,7 +241,7 @@ xdotool mousemove --window "$config" 142 "$((HEIGHT - 61))" click 1
 key Return
 # Open With window: Show in Panero is the first button (D-037 order).
 grep -qE '^Hidden=show-in-panero$' "$profile/config/panerorc"
-grep -qE '^Order=previous,show-in-panero,next,mark,delete,space,' "$profile/config/panerorc"
+grep -qE '^Order=previous,show-in-panero,next,mark,rating,delete,space,' "$profile/config/panerorc"
 echo 'PASS  Viewer toolbar button visibility and order are saved'
 
 xdotool windowfocus "$viewer"

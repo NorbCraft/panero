@@ -23,6 +23,7 @@ constexpr int Gap = 6;
 constexpr int ChooseRole = Qt::UserRole + 1; ///< the strip chooses items (Print's photos)
 constexpr int CopiesRole = Qt::UserRole + 2;
 constexpr int AdjustedRole = Qt::UserRole + 3; ///< adjusted by the user, for example cropped for the print (D-053 S4)
+constexpr int RatingRole = Qt::UserRole + 4; ///< stars 0–5 (PH-7)
 
 /// @p image as a cell's picture: its centre square, or all of it on a cell-sized canvas.
 QPixmap cellPixmap(const QImage &image, bool fill)
@@ -74,6 +75,8 @@ public:
             return m_copies.value(key, 0);
         if (role == AdjustedRole)
             return m_adjusted.contains(key);
+        if (role == RatingRole)
+            return m_ratings.value(key, 0);
         if (role == Qt::ToolTipRole)
             return m_provider->toolTip(key);
         if (role == Qt::DecorationRole) {
@@ -91,6 +94,11 @@ public:
             return m_provider->placeholder(key);
         }
         return {};
+    }
+
+    const QStringList &keys() const
+    {
+        return m_keys;
     }
 
     void setKeys(const QStringList &keys)
@@ -123,6 +131,15 @@ public:
         m_marks = marks;
         if (!m_keys.isEmpty())
             Q_EMIT dataChanged(index(0), index(m_keys.size() - 1), {Qt::CheckStateRole});
+    }
+
+    void setRatings(const QHash<QString, int> &ratings)
+    {
+        if (m_ratings == ratings)
+            return;
+        m_ratings = ratings;
+        if (!m_keys.isEmpty())
+            Q_EMIT dataChanged(index(0), index(m_keys.size() - 1), {RatingRole});
     }
 
     void setChoosing(bool on, const QSet<QString> &chosen, const QHash<QString, int> &copies, const QSet<QString> &adjusted)
@@ -187,6 +204,7 @@ private:
     bool m_choosing = false;
     QHash<QString, int> m_copies;
     QSet<QString> m_adjusted;
+    QHash<QString, int> m_ratings;
     QSet<QString> m_unavailable;
     mutable QSet<QString> m_requested;
     mutable QCache<QString, QPixmap> m_pixmaps;
@@ -232,6 +250,9 @@ public:
             painter->setBrush(Qt::NoBrush);
             painter->drawRoundedRect(QRectF(picture).adjusted(-1.5, -1.5, 1.5, 1.5), 7, 7);
         }
+        const int stars = index.data(RatingRole).toInt();
+        if (stars > 0 && !choosing)
+            paintRating(painter, picture, stars);
         if (choosing)
             paintChooseBadge(painter, option, badgeRect(option.rect, true), chosen, index.data(AdjustedRole).toBool(), index.data(CopiesRole).toInt());
         else if (chosen || (option.state & QStyle::State_MouseOver))
@@ -248,6 +269,23 @@ public:
         if (choosing)
             return QRect(item.left() + Gap / 2 + Cell - 26, item.top() + Gap / 2 + 4, 22, 22);
         return QRect(item.left() + Gap / 2 + Cell - 24, item.top() + Gap / 2 + 4, 20, 20);
+    }
+
+    /// PH-7: "★ 4" in a dark pill at the bottom left of the picture.
+    static void paintRating(QPainter *painter, const QRect &picture, int stars)
+    {
+        QFont font = painter->font();
+        font.setPixelSize(11);
+        font.setBold(true);
+        painter->setFont(font);
+        const QString text = QString(QChar(0x2605)) + QChar(0x2009) + QString::number(stars);
+        const QFontMetrics metrics(font);
+        const QRectF pill(picture.left() + 4, picture.bottom() - 4 - 16, metrics.horizontalAdvance(text) + 10, 16);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(QColor(0, 0, 0, 150));
+        painter->drawRoundedRect(pill, 8, 8);
+        painter->setPen(QColor(255, 214, 10)); // star yellow, readable on the dark pill in both themes
+        painter->drawText(pill, Qt::AlignCenter, text);
     }
 
     /// K-2: a marked item has a filled accent circle with a tick; on hover an
@@ -381,6 +419,18 @@ PaneroStrip::~PaneroStrip()
 void PaneroStrip::setKeys(const QStringList &keys)
 {
     static_cast<Thumbnails *>(model())->setKeys(keys);
+}
+
+void PaneroStrip::setRatings(const QHash<QString, int> &ratings)
+{
+    static_cast<Thumbnails *>(model())->setRatings(ratings);
+}
+
+void PaneroStrip::setHiddenKeys(const QSet<QString> &hidden)
+{
+    const QStringList &keys = static_cast<Thumbnails *>(model())->keys();
+    for (int row = 0; row < keys.size(); ++row)
+        setRowHidden(row, hidden.contains(keys.at(row)));
 }
 
 void PaneroStrip::refreshKey(const QString &key)

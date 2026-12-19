@@ -1995,6 +1995,232 @@ Branch `feature/p26-pdf` from `feature/p25b-toolkit`.
   no Poppler; Panero PDF's engine loaded for the PDF; its pages as
   before); `gui-pdf-test.sh` 111; `gui-tools-test.sh` 20.
 
+## 2026-12-12 — Work in advance: Phase 28 on `feature/p28-photos` (from `feature/p26-pdf`)
+
+Phase 27 waits for `libmpv-dev` (not installed; the owner installs it
+with sudo), so Phase 28 is built first.
+
+- **PH-4, the date taken in Multi-Rename:** the token `[d]` (default
+  "YYYY-MM-DD HH.mm.ss") and `[d:FORMAT]` with YYYY, YY, MM, DD, HH, mm
+  and ss (`formatDate`: the user's letters only, so "day" or "ah" stay
+  as typed); the date taken, else the file's date. The built-in preset
+  "Date taken" (first in Saved settings, cannot be deleted) and a
+  button "[d] Date Taken". The dialog reads the dates on a worker with
+  Photos' `PaneroImageMetadata::captureForListing` (cached, never on
+  slow paths), only once a mask uses `[d`, and only in local folders;
+  "Reading when the photos were taken…" holds Start meanwhile.
+  `Dialogs` now links `ImageViewerData`.
+- **Tests:** unit test `paneromultirenametest` (dateTaken);
+  `gui-rename-test.sh` 5 (three photos with Exif dates and a text file
+  renamed by `[d:YYYY-MM-DD HH.mm.ss]`, then Undo).
+- **PH-6, the slideshow:** `PaneroSlideshow` (ImageViewer) keeps the
+  timer, the order (paths: as shown from the photo shown, or random with
+  it first; photos trashed meanwhile are passed over) and the display
+  awake (the portal's `Inhibit` with the idle flag, else
+  `org.freedesktop.ScreenSaver.Inhibit`, asynchronous; an answer after
+  the show ended is released at once). Photos: the header command
+  "Slideshow" (F5, after Full Screen; checkable while it runs), the
+  marked photos when two or more are marked, a floating bar above the
+  strip's chevron (Play/Pause, 3/5/10 s, random order, end), the
+  interval and order remembered ("Slideshow Interval", "Slideshow
+  Shuffle"); Space pauses, ←/→/Backspace move in the show's order and
+  start the time again, the photo read ahead is the show's next; Esc
+  ends the show and full screen; the end button leaves full screen only
+  when the show turned it on; leaving full screen, Edit and Print end
+  the show. FM-1: "Slideshow" in the Photos section of the file menu
+  and Quick View's footer (`ViewerStart::Slideshow`). Agent decisions:
+  F5 (as in presentation programs), the show needs two photos, and
+  marked photos make the show (as Print does). Videos in the show come
+  with Phase 27. Icons: play, pause, square, shuffle, presentation
+  (lucide) as `media-playback-*`, `media-playlist-shuffle`,
+  `view-presentation`.
+- **Tests:** `gui-slideshow-test.sh` 10 (F5 with four photos, the
+  portal answered in the private bus; 3 s set and remembered, the next
+  photo in time; paused: no next photo; → and on; random order on and
+  off; Esc; two marked photos only; the end button; leaving full
+  screen); `gui-type-actions-test.sh` 11 (Slideshow from the menu with
+  two marked photos, then Esc); `gui-imageviewer-view-test.sh` 10;
+  ctest 33/33.
+- **PH-7, star ratings (Photos part):**
+  - Data (`app/ImageViewer/paneroimagerating.*`, metadata): XMP Rating
+    inside JPEG, PNG, TIFF and WebP; for RAW, HEIC, AVIF, GIF … in
+    `NAME.EXT.xmp` next to the photo (darktable's and digiKam's naming;
+    the sidecar Panero's RAW edits already use), kept with what else it
+    holds, removed when nothing is left, never replaced when it cannot be
+    read. EXIF Rating/RatingPercent and MicrosoftPhoto:Rating follow when
+    the photo has them. A photo is written like a rotation: a staged
+    copy, rating and pixels read back, file date + 1 s, one rename
+    (`PaneroImageSave::commit`). `factsForListing` reads the rating with
+    the date taken (one cache). Unit test `paneroimageratingtest` (8).
+  - Photos (`paneroimageviewerrating.cpp`): the header's "Rating" menu
+    (after Mark), Ctrl+Alt + the keys 1–5 above the letters by scan code
+    (X11/xkb 10–14, Windows 2–6; 0 removes), stars in the status line and
+    full screen's title, "Rated ★★★★☆"; writes queue behind rotations
+    and the photo's inspection (and rotations wait for a rating), the
+    last choice wins, closing waits. The strip shows "★ 4" on rated
+    photos; the star button in the status line filters (★ … ★★★★★ or
+    more), the arrows, Space and the slideshow pass over the others, the
+    status says "2 of 5 with ★★★ or more". Agent decisions: ratings only
+    in local folders (as in-place rotation); Ctrl+Alt+0 removes; the
+    filter is not remembered (a forgotten filter would hide photos next
+    time); the stars are shown, the label stays "Rating".
+  - Fixed on the way: the canvas took 0 and 1 (Fit, 100 %) with any
+    modifiers, so Ctrl+Alt+0/1 never arrived.
+  - **Build fix:** the top `CMakeLists.txt` (from Krusader) wrote its
+    warning flags into the cache with FORCE, so every reconfigure added
+    them (and KDE's) again; after many sessions one compile command was
+    128 KB and ninja stopped with "posix_spawn: Argument list too long".
+    Now a normal variable; the build's `CMAKE_CXX_FLAGS` cache entry was
+    reset (same flags, one full rebuild). Owner: an older build folder
+    with this problem needs `CMAKE_CXX_FLAGS` emptied in its
+    `CMakeCache.txt` once (or a fresh build folder). Also wanted on
+    `feature/p25a-base` when the branches are merged.
+  - **Tests:** `gui-rating-test.sh` 9 (Ctrl+Alt+4 into a JPEG with
+    pixels and date checked; the menu rates a PNG; a GIF's sidecar
+    written and removed; read back; quick presses; a rating during a
+    rotation; AZERTY é and ( ; the filter ★★★ or more and All Photos).
+- **PH-7, the panel:** column `KrViewProperties::Rating` (0xc; "Show
+  Rating" in the view's settings, hidden by default and in the brief
+  view), ★★★☆☆ with "Rated 3 stars" as its tooltip, Sort By "Rating"
+  (stars, then the name). `ListModel`'s date-taken loader became the
+  "photo facts" loader: one worker reads the date taken and the rating
+  (`factsForListing`) while either column shows or sorts. The info pane
+  has a "Rating" row (read again after a rating). Tests:
+  `gui-date-taken-test.sh` (+1: two photos with XMP ratings, Sort By
+  Rating opens the ★★★★★ one first), `gui-panel-test.sh` (Sort By list),
+  `gui-imageviewer-editor-test.sh` (the saved header order has
+  "rating").
+- **PH-9, Paste Edit to Marked Photos:** the last edit saved in Photos
+  onto the marked photos, from the menu of Edit's paste button (Paste
+  Previous Edit stays its click) and from the photo's right-click menu.
+  Photos leaves Edit first (asking when there are changes; after a save
+  the edit just saved is the one pasted) and hands the photos to the
+  program (`pasteEditRequested`); `app/panerophotoeditpaste.*` asks once
+  with Panero's pop-up and does the work there, so it goes on when the
+  window closes. Save Copies writes `NAME-edited.*` next to each photo
+  (its own format where Panero writes it, else JPEG; "-2" … when taken)
+  and adds them to the strips after their originals; Replace Originals
+  stages and checks each photo, copies the original to the Trash, then
+  renames over it (as Edit's Replace Original); RAW photos get the edit
+  in their sidecar. The crop is fitted to each photo
+  (`PaneroImageSave::save(…, recipeSize)` with `PaneroImageOps::adapt`).
+  One photo after another on a worker; Activity shows "Pasting the edit
+  to N photos" with Stop and keeps the result in its history. One Undo
+  ("Undo: Paste Edit to N Photos"): copies to the Trash (and out of the
+  strips), originals back from the Trash (the edited version to the
+  Trash first), sidecars as they were. A notice says what happened; the
+  photos left alone are listed ("GIF photos can only be saved as a
+  copy."). `PaneroTrashCopy` (ToolKitData, KIO: keep, find, restore) is
+  the Trash part of PDF's Pages mode, moved out and shared.
+  Agent decisions: the photo the edit came from (and the file it was
+  saved to) is left out; the quality and metadata choices of the edit's
+  own save are used and the file date follows "Keep the original file
+  date"; Replace Originals never turns into a copy by itself (the photos
+  that cannot be replaced are listed and stay marked, so Save Copies can
+  follow); the choice is remembered as "Paste Choice" (first time: Save
+  Copies); local folders only (as rotating from the panel).
+  Tests: `gui-paste-marked-test.sh` 5 (Save Copies: three copies turned,
+  originals and the edit's own photo untouched; Undo: copies in the
+  Trash and out of the strip; Replace Originals: JPEG and PNG in place,
+  originals in the Trash byte for byte, the GIF listed; Undo: originals
+  back byte for byte; the edit bar's menu).
+- **PH-3, Convert & Resize:** a mode of Photos like Edit and Print: the
+  header's new button (Change group, after Edit; icon `transform-scale`
+  from lucide "scaling"), the photo's right-click menu, and FM-1's
+  "Convert & Resize…" in the file manager (`ViewerStart::Convert`). The
+  photos are the marked ones, or the one shown; marking in the strip
+  changes them while the mode is open. The panel (`PaneroConvertMode`):
+  Format (Same as the Original, JPEG, PNG, WebP when Qt writes it),
+  Size (Original, E-mail 1600 px, Web 2048 px, Custom as a long edge or
+  a percentage; never enlarged), Quality (JPEG and WebP), Remove the
+  location (ticked when E-mail or Web is chosen), Names (Multi-Rename's
+  pattern; its rules are now the `PaneroRenameRules` library, shared
+  with Photos), Result (the photo shown at its new size and its encoded
+  size, worked out on a worker). The settings are remembered ("Convert
+  Settings"). Convert… asks with the kit's Save popup in its new folder
+  variant (`Request::folder`: the name is a folder's; one already there
+  takes the files; a file of that name is refused), "Converted" next to
+  the photos first. The program (`app/panerophotoconvert.*`) plans the
+  names (the date taken read when the pattern has [d]; a name twice gets
+  "-2"), makes the folder, then two workers write the photos through
+  `PaneroImageSave::save` (new: `Options::resize`, the Resize width for
+  the photo's size, so Edit's resize path is used; metadata kept, the
+  location removed when asked; read back; a file already there is never
+  replaced). Activity "Converting N photos into Converted" with Stop and
+  its history entry; one Undo moves the new files to the Trash and
+  removes the folder when Panero made it and it is empty.
+  Agent decisions: the names are one pattern field ([N] alone keeps the
+  names; [N]-small adds a suffix) instead of two controls; the estimate is
+  for the photo shown; local folders only; PNG and TIFF use their own
+  compression (the quality field is hidden for PNG); the new files never
+  join the strip (they are in another folder).
+  Tests: unit `paneroconverttest` (sizes, formats, names, settings);
+  `gui-convert-test.sh` 5 (the menu opens the mode with two marked
+  photos and the 1600 × 1067 estimate; the names typed; Convert… → Save
+  popup → Converted/a-small.jpg 1600 × 1067 and b-small.jpg not enlarged
+  as JPEG, GPS gone, camera kept, originals byte for byte, settings
+  remembered; Undo: the files in the Trash, the folder removed; Esc);
+  `gui-type-actions-test.sh` 14 (+3: FM-1's Convert & Resize… opens the
+  mode with the two marked photos; Esc; Quick View's footer list).
+  The first run failed there: "Convert & Resize…" has a single "&", which
+  Qt takes as a mnemonic. Fixed: labels write "&&"; the panel menu's
+  trace, Quick View's footer tooltips and the header's button list show
+  the plain text (`KLocalizedString::removeAcceleratorMarker`).
+  Regression: view 10, editor 11, paste-marked 5, pdf 111, panel 75,
+  rename 5, ctest 35/35.
+- **PH-2, Import from a phone, a camera or a card** (`app/PhotoImport/`,
+  built ahead of the dev.3 tests). A file panel on a device with a DCIM
+  folder shows a notice on top ("3 new photos and 1 video on CARD", Not
+  Now · Import…); Import… replaces the panel's view and sidebar splitter
+  with the Import view: the newest first, new ones ticked, imported ones
+  dimmed with "Imported", thumbnails (KIO previews) only for what is in
+  view, a click ticks, Space ticks the selected, Tick: New / All / None,
+  "N of M ticked · size", the accent Import N. Below: "Into
+  ~/Pictures/YYYY-MM …" with Change… (the kit's file chooser on the main
+  window, remembered in "Photo Import") and "Delete from the device after
+  importing". The copy (`PaneroImportRun`, one file at a time): staged as
+  a hidden file in the destination, hashed while read (SHA-1) and read
+  back, size checked; the month folder from the date taken
+  (`PaneroImageMetadata::read` of the staged copy; videos and photos
+  without one: the file date); the device's file date set; a free name
+  "name (2).ext" and `QFile::rename`, which never replaces. KIO-only
+  devices (Plasma's mtp:/) go through `KIO::file_copy` and a second
+  hashed read with `KIO::get`. Activity "Importing 3 photos and 1 video
+  from CARD" with bytes, Stop; the history entry (Copied "to Pictures");
+  one Undo moves the copies to the Trash, removes the month folders
+  Panero made (when empty) and takes the entries out of the record. The
+  delete question (Danger, default Keep, the files listed) comes only when
+  the box is ticked and only for verified copies; `KIO::del`, then the
+  view looks at the device again.
+  Agent decisions: "new" uses Panero's record (name, size, file date of
+  each imported file, `imported-photos.txt` in Panero's data folder) plus
+  the same name and size in the month folder of the file date; the
+  content-hash match for renamed copies is not done yet (every device
+  file would have to be read). The list is sorted by the file date (fast
+  over MTP); the date taken decides the folder when copying. One file at
+  a time (a phone answers one request at a time). Cards are the
+  removable mounts under /media, /run/media and /mnt (not /home on its
+  own partition). The delete choice is not remembered. "Not Now" lasts
+  for the session. The Photos "⋯" menu entry "Import…" waits for a device
+  list. A test variable `PANERO_IMPORT_TEST_DEVICES` names folders that
+  stand for cards (as `PANERO_PRINT_TEST_PRINTERS`).
+  Found by the test and fixed: the items took their size from the first
+  placeholder icon, so the names under thumbnails were cut (icons are
+  now square canvases of the thumbnail size); the Import button disables
+  itself while copying and Qt moved the focus to the panel's drive
+  button, so keys went to the hidden panel (the list takes the focus; a
+  guard sends focus that lands in the hidden panel back to the view); the
+  accent header button always draws Edit's pencil unless text-only.
+  Tests: unit `paneroimportrulestest` (kinds, devices and names, months,
+  free names, the record); `gui-import-test.sh` 11 (a folder stands for a
+  card: the notice counts 3 photos and 1 video with one imported before;
+  the view; Import with Delete ticked, Keep: the four copies in
+  2026-03, 2025-12 (date taken, not the file date), 2026-02 (the video),
+  "IMG_0003 (2).jpg" beside another IMG_0003, byte for byte, file dates
+  kept, nothing staged left, the record has 4, the card unchanged; Undo:
+  4 in the Trash, two month folders removed, the record empty; again
+  with Delete: exactly the four gone from the card, the view shows the
+  one left; Show opens the month folder).
 
 ## 2026-12-16 — Work in advance: Phase 27, Panero Player (`feature/p27-player`)
 

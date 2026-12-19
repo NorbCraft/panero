@@ -687,19 +687,81 @@ drive.
 
 ### Phase 28 — Photo work (§4.1–4.3)
 
-- [ ] Import (PH-2):
-  - the device notice and the Import view;
-  - only new items;
-  - `Pictures/YYYY-MM` (D-057 PH1);
-  - verified copies;
-  - deleting from the device only when asked.
+- [x] Import (PH-2), built ahead of the dev.3 tests (`app/PhotoImport/`):
+  - the device notice on top of the panel (gvfs phones and cameras, KIO's
+    mtp:/, cards under /media, /run/media, /mnt with a DCIM folder at the
+    top or one level down) and the Import view in place of the panel
+    (`PaneroImportPanel`, `PaneroImportView`): the newest first, the new
+    ones ticked, those imported before dimmed "Imported", thumbnails for
+    what is in view;
+  - "new": not in Panero's record of imports (`imported-photos.txt` in
+    Panero's data folder) and no file of the same name and size in the
+    destination's month folder of the file date;
+  - `Pictures/YYYY-MM` by the date taken (videos: the file date), Change…
+    with the kit's file chooser (remembered);
+  - verified copies (`PaneroImportRun`): one file at a time, staged in the
+    destination, hashed while read and read back (≤ 2 GB; larger: the
+    size), the device's file date kept, a free name, nothing replaced;
+    KIO devices: file_copy, then the device read again for the hash;
+    Activity with Stop; one Undo (the copies to the Trash, the month
+    folders Panero made removed, the record entries taken out);
+  - deleting from the device only when "Delete from the device after
+    importing" is ticked, after Panero's Danger question (default Keep).
+  Unit test `paneroimportrulestest`, `gui-import-test.sh` (11).
+  Not yet: "Import…" in Photos' "⋯" menu (it needs a device list; the
+  notice is the way in for now); the content hash for a renamed copy
+  (TOOLS-SPEC §4.1 "or the same content hash"; the record covers
+  Panero's own imports).
 
-  **Owner check** with the phone.
-- [ ] Convert & Resize (PH-3).
-- [ ] The date taken in Multi-Rename (PH-4).
-- [ ] The slideshow (PH-6).
-- [ ] Star ratings (PH-7, PH2): the strip filter and a Rating column.
-- [ ] Paste edits to the marked photos (PH-9).
+  **Owner check** with the phone (Zorin: gvfs; the KIO path for Plasma's
+  mtp:/ is untested).
+- [x] Convert & Resize (PH-3): a mode of Photos (header button, the
+      photo's menu, FM-1 "Convert & Resize…") for the marked photos or the
+      one shown; the panel: format (same / JPEG / PNG / WebP), size
+      (Original, E-mail 1600, Web 2048, Custom px or %; never larger),
+      quality, Remove location (on for E-mail and Web), names as
+      Multi-Rename's pattern, this photo's result and estimated file size;
+      Convert… asks with the kit's Save popup (its new folder variant:
+      "Converted" next to the photos); the program writes the files with
+      two workers through Photos' safe save (`PaneroPhotoConvert`),
+      Activity with Stop, one Undo (the files to the Trash, the folder
+      removed when Panero made it). Unit test `paneroconverttest`,
+      `gui-convert-test.sh` (5), type actions (14).
+- [x] The date taken in Multi-Rename (PH-4): `[d]` and `[d:YYYY-MM-DD
+      HH.mm.ss]` (the user's letters, not Qt's), the built-in preset "Date
+      taken", read on a worker with Photos' `captureForListing` only when
+      a mask asks for it (local folders; cloud and remote keep the file
+      date), Start waits for it. Unit test and `gui-rename-test.sh` (5).
+- [x] The slideshow (PH-6): F5 or the header's Slideshow (and FM-1's
+      "Slideshow"), full screen, the marked photos when two or more,
+      3/5/10 s and random order (remembered), Space pauses, ←/→ in the
+      show's order, Esc ends with full screen; the display kept awake by
+      the portal's Inhibit, else org.freedesktop.ScreenSaver
+      (`PaneroSlideshow`). Videos in the show come with Phase 27 (MED-1).
+      `gui-slideshow-test.sh` (10), type actions (11).
+- [x] Star ratings (PH-7, PH2): the strip filter and a Rating column.
+  - [x] Reading and writing (`PaneroImageRating`, metadata): XMP Rating
+        in JPEG, PNG, TIFF and WebP, `NAME.EXT.xmp` for the others; EXIF
+        and Microsoft ratings kept in step; a staged copy checked and
+        renamed (as rotation, D-041: file date + 1 s).
+  - [x] Photos: the header's Rating menu, Ctrl+Alt + the physical keys
+        0–5 (scan code; AZERTY tested), stars in the status line and the
+        full screen title, a write queue that never overlaps a rotation,
+        stars on the strip and the status line's filter (★ … ★★★★★ or
+        more; arrows and slideshows follow it).
+  - [x] The panel's Rating column (hidden by default; the header's
+        column menu shows it), Sort By "Rating", the info pane's row. The
+        panel reads the rating with the date taken (one worker, one
+        cache).
+- [x] Paste edits to the marked photos (PH-9): "Paste Edit to Marked
+      Photos…" in Edit's paste button menu and the photo's menu; asked
+      once (Save Copies `NAME-edited.*` / Replace Originals, the original
+      to the Trash first, RAW: the sidecar); the crop fitted to each
+      photo; one photo after another on a worker in the program
+      (`PaneroPhotoEditPaste`), Activity with Stop, one Undo (copies to
+      the Trash, originals back with `PaneroTrashCopy`, shared with PDF's
+      Pages). `gui-paste-marked-test.sh` (5); PDF 111, editor 11, view 10,
+      rating 9, slideshow 10, ctest 34/34 after the change.
 
 Test build `0.9.0~dev.N`.
 

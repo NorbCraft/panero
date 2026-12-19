@@ -107,3 +107,10 @@ panero-frame-back step-back
 panero-frame-forward step-forward
 panero-select mouse-pointer-2
 panero-hand hand
+media-playback-start play
+media-playback-pause pause
+media-playback-stop square
+media-playlist-shuffle shuffle
+view-presentation presentation
+rating star
+transform-scale scaling
