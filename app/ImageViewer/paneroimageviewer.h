@@ -13,6 +13,7 @@
 #include "paneroimagerotate.h"
 #include "paneroimagesaver.h"
 #include "panerofilesession.h"
+#include "panerowheelsteps.h"
 
 #include <QElapsedTimer>
 #include <QMainWindow>
@@ -449,6 +450,7 @@ private:
     bool m_currentVideo = false; ///< the item shown is a video
     bool m_videoOpen = false; ///< the view has it
     bool m_videoPaused = true; ///< as last traced
+    PaneroWheelSteps m_videoWheel; ///< the wheel over a video browses, as over a photo
     QString m_videoFacts; ///< "0:20 · 640 × 360"
 };
 

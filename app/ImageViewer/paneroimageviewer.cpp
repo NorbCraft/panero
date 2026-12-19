@@ -889,6 +889,16 @@ bool PaneroImageViewer::eventFilter(QObject *watched, QEvent *event)
             return true;
         }
     }
+    // the wheel goes on past a video as past a photo (owner, 0.8.0~dev.2: it stopped at a video)
+    if (event->type() == QEvent::Wheel && (watched == m_videoPage || (m_videoView && watched == m_videoView->widget()))) {
+        auto *wheel = static_cast<QWheelEvent *>(event);
+        if (!(wheel->modifiers() & Qt::ControlModifier)) {
+            if (const int step = m_videoWheel.take(wheel))
+                browse(step);
+        }
+        wheel->accept();
+        return true;
+    }
     if (watched == m_messagePage && m_waiting && event->type() == QEvent::MouseButtonRelease
         && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
         loadRemotePhoto();

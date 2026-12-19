@@ -73,6 +73,10 @@ gs_client() {
   DBUS_SESSION_BUS_ADDRESS=$(cat "$GS_DIR/bus")
   export WAYLAND_DISPLAY=wl-panero-test XDG_RUNTIME_DIR="$GS_DIR/run" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP="${GS_DESKTOP:-zorin:GNOME}"
   unset DISPLAY SESSION_MANAGER QT_QPA_PLATFORM
+  # the virtual keyboard and pointer made now: a device's first event, sent while the
+  # shell still adds the device, was lost (the first F of a test did nothing)
+  gs_eval "$(_gs_device KEYBOARD); $(_gs_device POINTER); true" >/dev/null
+  sleep 1
 }
 
 gs_eval() {

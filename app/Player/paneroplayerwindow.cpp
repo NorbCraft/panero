@@ -246,6 +246,7 @@ void PaneroPlayerWindow::buildStage()
 
     m_strip = new PaneroStrip(new StripProvider, {}, central);
     m_strip->setObjectName(QStringLiteral("playerStrip"));
+    m_strip->setMarkable(false); // a list to play, nothing to mark (owner, 0.8.0~dev.2)
     m_strip->setFocusPolicy(Qt::NoFocus);
     m_strip->hide();
     connect(m_strip, &PaneroStrip::itemChosen, this, [this](int row) {

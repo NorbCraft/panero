@@ -62,6 +62,9 @@ public:
     void refreshKey(const QString &key);
     void setCurrentRow(int row);
     void setMarks(const QSet<QString> &marks);
+    /// Whether items can be marked (the round badge on hover); on by default.
+    /// The Player's strip has nothing to mark (owner, 0.8.0~dev.2).
+    void setMarkable(bool markable);
     /// Choosing mode (D-052, D-053 S4): the badges show which items are
     /// chosen (+ to add, ✓ chosen, a green ✓ adjusted by the user;
     /// markRequested toggles) and their copies; the marks come back with

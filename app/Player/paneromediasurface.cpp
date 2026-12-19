@@ -7,7 +7,9 @@
 #include "paneromediasurface.h"
 #include "panerompv.h"
 
+#include <QGuiApplication>
 #include <QImage>
+#include <QOpenGLFramebufferObject>
 #include <QMutex>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
@@ -23,6 +25,7 @@
 #include <mpv/render_gl.h>
 
 #include <atomic>
+#include <memory>
 
 namespace
 {
@@ -163,20 +166,47 @@ private:
     bool m_newFrame = false; ///< the next paint shows a new frame (statistics)
 };
 
-/// Quick View's and Photos' surface: libmpv draws into memory on a thread of
-/// this surface, at the widget's size; the GUI thread only paints the image.
-class MemorySurface : public QWidget
+/// A surface that paints an image libmpv drew on a thread of this surface, at
+/// the widget's size; the GUI thread only paints the image. libmpv draws:
+/// - in memory (Quick View's and Photos' videos, and OpenGL drawn by the
+///   processor), or
+/// - with OpenGL into a framebuffer of a context of its own, read back into the
+///   image: the Player's window on Wayland. Qt 5 does not show a window with
+///   OpenGL content (QOpenGLWidget) in full screen there: it stayed black
+///   (owner, 0.8.0~dev.2; reproduced with a few lines of Qt in GNOME Shell).
+///   This window stays a plain one, the graphics card still scales the video.
+class ImageSurface : public QWidget
 {
 public:
-    MemorySurface(PaneroMpv *player, QWidget *parent)
+    enum class Engine { Software, OpenGL };
+
+    ImageSurface(PaneroMpv *player, Engine engine, QWidget *parent)
         : QWidget(parent)
         , m_player(player)
+        , m_engine(engine)
         , m_thread(this)
     {
         setObjectName(QStringLiteral("playerSurface"));
         setAttribute(Qt::WA_OpaquePaintEvent);
         if (!m_player->isValid())
             return;
+        connect(m_player, &PaneroMpv::changed, this, [this]() {
+            const int turn = m_player->pictureTurn();
+            QMutexLocker lock(&m_lock);
+            if (turn == m_turn)
+                return;
+            m_turn = turn;
+            m_redraw = true;
+            m_wake.wakeAll();
+        });
+        if (m_engine == Engine::OpenGL) {
+            // the context is made on the thread that draws; the surface must be made here
+            m_offscreen = new QOffscreenSurface;
+            m_offscreen->setFormat(QSurfaceFormat::defaultFormat());
+            m_offscreen->create();
+            m_thread.start();
+            return;
+        }
         // libmpv's own advice for drawing in memory: faster scaling
         mpv_set_property_string(m_player->handle(), "sw-fast", "yes");
         mpv_render_param params[] = {
@@ -192,35 +222,31 @@ public:
         // program, found on 2026-12-17): the surface turns it
         m_player->setSurfaceTurnsPicture(true);
         m_turn = m_player->pictureTurn();
-        connect(m_player, &PaneroMpv::changed, this, [this]() {
-            const int turn = m_player->pictureTurn();
-            QMutexLocker lock(&m_lock);
-            if (turn == m_turn)
-                return;
-            m_turn = turn;
-            m_redraw = true;
-            m_wake.wakeAll();
-        });
-        mpv_render_context_set_update_callback(m_context, &MemorySurface::frameWaiting, this);
+        mpv_render_context_set_update_callback(m_context, &ImageSurface::frameWaiting, this);
         m_thread.start();
         if (tracing())
             qInfo("ui: player surface memory");
         m_player->setSurfaceReady(true);
     }
 
-    ~MemorySurface() override
+    ~ImageSurface() override
     {
-        if (!m_context)
+        if (!m_thread.isRunning() && !m_context) {
+            delete m_offscreen;
             return;
+        }
         m_player->setSurfaceReady(false);
         {
             QMutexLocker lock(&m_lock);
             m_quit = true;
             m_wake.wakeAll();
         }
-        m_thread.wait();
-        mpv_render_context_free(m_context);
-        m_player->setSurfaceTurnsPicture(false);
+        m_thread.wait(); // the OpenGL thread frees its own context
+        if (m_engine == Engine::Software && m_context) {
+            mpv_render_context_free(m_context);
+            m_player->setSurfaceTurnsPicture(false);
+        }
+        delete m_offscreen;
     }
 
 protected:
@@ -258,7 +284,7 @@ private:
     class Thread : public QThread
     {
     public:
-        explicit Thread(MemorySurface *surface)
+        explicit Thread(ImageSurface *surface)
             : m_surface(surface)
         {
         }
@@ -266,20 +292,51 @@ private:
     protected:
         void run() override
         {
-            m_surface->renderLoop();
+            if (m_surface->m_engine == Engine::OpenGL)
+                m_surface->glLoop();
+            else
+                m_surface->renderLoop();
         }
 
     private:
-        MemorySurface *m_surface;
+        ImageSurface *m_surface;
     };
 
     static void frameWaiting(void *context)
     {
         // on one of mpv's threads: the render thread does the work
-        auto *self = static_cast<MemorySurface *>(context);
+        auto *self = static_cast<ImageSurface *>(context);
         QMutexLocker lock(&self->m_lock);
         self->m_frameWaiting = true;
         self->m_wake.wakeAll();
+    }
+
+    /// Waits for a new frame or a new size; false when the surface ends.
+    bool waitForWork(QSize *size, int *turn, bool *redraw)
+    {
+        QMutexLocker lock(&m_lock);
+        while (!m_quit && !m_frameWaiting && !m_redraw)
+            m_wake.wait(&m_lock);
+        if (m_quit)
+            return false;
+        m_frameWaiting = false;
+        *redraw = m_redraw;
+        m_redraw = false;
+        *size = m_size;
+        *turn = m_turn;
+        return true;
+    }
+
+    void show(const QImage &shown, bool frame)
+    {
+        {
+            QMutexLocker lock(&m_lock);
+            m_shown = shown;
+            m_fresh = m_fresh || frame;
+        }
+        QMetaObject::invokeMethod(this, [this]() {
+            update();
+        }, Qt::QueuedConnection);
     }
 
     void renderLoop()
@@ -289,18 +346,8 @@ private:
             QSize size;
             int turn = 0;
             bool redraw = false;
-            {
-                QMutexLocker lock(&m_lock);
-                while (!m_quit && !m_frameWaiting && !m_redraw)
-                    m_wake.wait(&m_lock);
-                if (m_quit)
-                    return;
-                m_frameWaiting = false;
-                redraw = m_redraw;
-                m_redraw = false;
-                size = m_size;
-                turn = m_turn;
-            }
+            if (!waitForWork(&size, &turn, &redraw))
+                return;
             const bool frame = mpv_render_context_update(m_context) & MPV_RENDER_UPDATE_FRAME;
             if ((!frame && !redraw) || size.isEmpty())
                 continue;
@@ -325,19 +372,79 @@ private:
             QImage shown = PaneroMpv::opaqueFrame(target.constBits(), drawn, target.bytesPerLine());
             if (turn)
                 shown = shown.transformed(QTransform().rotate(turn));
-            {
-                QMutexLocker lock(&m_lock);
-                m_shown = shown;
-                m_fresh = m_fresh || frame;
-            }
-            QMetaObject::invokeMethod(this, [this]() {
-                update();
-            }, Qt::QueuedConnection);
+            show(shown, frame);
         }
     }
 
+    void glLoop()
+    {
+        QOpenGLContext context;
+        context.setFormat(m_offscreen->format());
+        if (!context.create() || !context.makeCurrent(m_offscreen)) {
+            qWarning("Panero Player: no OpenGL context for drawing the video");
+            return;
+        }
+        mpv_opengl_init_params gl{&glProcAddress, nullptr};
+        mpv_render_param params[] = {
+            {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_OPENGL)},
+            {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &gl},
+            {MPV_RENDER_PARAM_INVALID, nullptr},
+        };
+        if (mpv_render_context_create(&m_context, m_player->handle(), params) < 0) {
+            qWarning("Panero Player: libmpv cannot draw with OpenGL here");
+            m_context = nullptr;
+            context.doneCurrent();
+            return;
+        }
+        mpv_render_context_set_update_callback(m_context, &ImageSurface::frameWaiting, this);
+        QMetaObject::invokeMethod(this, [this]() {
+            if (tracing())
+                qInfo("ui: player surface opengl (read back into the window)");
+            m_player->setSurfaceReady(true);
+        }, Qt::QueuedConnection);
+        QOpenGLFunctions *f = context.functions();
+        std::unique_ptr<QOpenGLFramebufferObject> fbo;
+        for (;;) {
+            QSize size;
+            int turn = 0;
+            bool redraw = false;
+            if (!waitForWork(&size, &turn, &redraw))
+                break;
+            const bool frame = mpv_render_context_update(m_context) & MPV_RENDER_UPDATE_FRAME;
+            if ((!frame && !redraw) || size.isEmpty())
+                continue;
+            if (!fbo || fbo->size() != size)
+                fbo.reset(new QOpenGLFramebufferObject(size));
+            mpv_opengl_fbo target{int(fbo->handle()), size.width(), size.height(), 0};
+            int flip = 0; // read back from the bottom row: the image comes out upright
+            int wait = 0;
+            mpv_render_param render[] = {
+                {MPV_RENDER_PARAM_OPENGL_FBO, &target},
+                {MPV_RENDER_PARAM_FLIP_Y, &flip},
+                {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &wait},
+                {MPV_RENDER_PARAM_INVALID, nullptr},
+            };
+            if (mpv_render_context_render(m_context, render) < 0)
+                continue;
+            QImage image(size, QImage::Format_RGB32);
+            fbo->bind();
+            f->glPixelStorei(GL_PACK_ALIGNMENT, 4);
+            f->glReadPixels(0, 0, size.width(), size.height(), GL_BGRA, GL_UNSIGNED_BYTE, image.bits());
+            fbo->release();
+            mpv_render_context_report_swap(m_context);
+            // libmpv leaves the alpha of an opaque video undefined (PaneroMpv::opaqueFrame)
+            show(PaneroMpv::opaqueFrame(image.constBits(), size, image.bytesPerLine()), frame);
+        }
+        fbo.reset();
+        mpv_render_context_free(m_context);
+        m_context = nullptr;
+        context.doneCurrent();
+    }
+
     PaneroMpv *m_player;
+    const Engine m_engine;
     mpv_render_context *m_context = nullptr;
+    QOffscreenSurface *m_offscreen = nullptr; ///< OpenGL: the context's surface, made on the GUI thread
     Thread m_thread;
     QMutex m_lock;
     QWaitCondition m_wake;
@@ -354,7 +461,12 @@ private:
 QWidget *PaneroMediaSurface::create(PaneroMpv *player, Kind kind, QWidget *parent)
 {
     const QString wanted = qEnvironmentVariable("PANERO_PLAYER_RENDER");
-    if (kind == Kind::OpenGL && wanted != QLatin1String("memory") && (wanted == QLatin1String("opengl") || !softwareOpenGL()))
+    if (kind == Kind::OpenGL && wanted != QLatin1String("memory") && (wanted == QLatin1String("opengl") || wanted == QLatin1String("widget") || !softwareOpenGL())) {
+        // Wayland: the window stays a plain one (ImageSurface); PANERO_PLAYER_RENDER=widget
+        // keeps the QOpenGLWidget there (to see Qt's problem)
+        if (QGuiApplication::platformName().startsWith(QLatin1String("wayland")) && wanted != QLatin1String("widget"))
+            return new ImageSurface(player, ImageSurface::Engine::OpenGL, parent);
         return new GlSurface(player, parent);
-    return new MemorySurface(player, parent);
+    }
+    return new ImageSurface(player, ImageSurface::Engine::Software, parent);
 }

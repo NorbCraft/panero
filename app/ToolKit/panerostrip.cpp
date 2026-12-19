@@ -68,7 +68,7 @@ public:
 
         const QString &key = m_keys.at(index.row());
         if (role == Qt::CheckStateRole)
-            return m_marks.contains(key) ? Qt::Checked : Qt::Unchecked;
+            return !m_markable && !m_choosing ? QVariant() : m_marks.contains(key) ? Qt::Checked : Qt::Unchecked;
         if (role == ChooseRole)
             return m_choosing;
         if (role == CopiesRole)
@@ -129,6 +129,15 @@ public:
         if (m_marks == marks)
             return;
         m_marks = marks;
+        if (!m_keys.isEmpty())
+            Q_EMIT dataChanged(index(0), index(m_keys.size() - 1), {Qt::CheckStateRole});
+    }
+
+    void setMarkable(bool markable)
+    {
+        if (m_markable == markable)
+            return;
+        m_markable = markable;
         if (!m_keys.isEmpty())
             Q_EMIT dataChanged(index(0), index(m_keys.size() - 1), {Qt::CheckStateRole});
     }
@@ -201,6 +210,7 @@ private:
     QStringList m_keys;
     std::function<bool(int)> m_visible;
     QSet<QString> m_marks;
+    bool m_markable = true; ///< false: no mark circles (the Player has nothing to mark)
     bool m_choosing = false;
     QHash<QString, int> m_copies;
     QSet<QString> m_adjusted;
@@ -255,7 +265,7 @@ public:
             paintRating(painter, picture, stars);
         if (choosing)
             paintChooseBadge(painter, option, badgeRect(option.rect, true), chosen, index.data(AdjustedRole).toBool(), index.data(CopiesRole).toInt());
-        else if (chosen || (option.state & QStyle::State_MouseOver))
+        else if (index.data(Qt::CheckStateRole).isValid() && (chosen || (option.state & QStyle::State_MouseOver)))
             paintMarkBadge(painter, option, badgeRect(option.rect), chosen);
         painter->restore();
     }
@@ -449,6 +459,11 @@ void PaneroStrip::setMarks(const QSet<QString> &marks)
     m_marks = marks;
     if (!m_choosing)
         static_cast<Thumbnails *>(model())->setMarks(marks);
+}
+
+void PaneroStrip::setMarkable(bool markable)
+{
+    static_cast<Thumbnails *>(model())->setMarkable(markable);
 }
 
 void PaneroStrip::setChooseMode(bool on, const QSet<QString> &chosen, const QHash<QString, int> &copies, const QSet<QString> &adjusted)

@@ -11,6 +11,7 @@
 #include <QImage>
 #include <QPoint>
 #include <QRectF>
+#include "panerowheelsteps.h"
 
 class QBuffer;
 class QPainter;
@@ -121,8 +122,7 @@ private:
     bool m_dragging = false;
     QPoint m_touchStart;
     QPoint m_touchScroll;
-    QPoint m_scrollGesture;
-    bool m_gestureBrowsed = false;
+    PaneroWheelSteps m_wheelSteps;
     WheelMode m_wheelMode;
     PaneroCropFrame m_frame;
     QRectF m_cropStart;

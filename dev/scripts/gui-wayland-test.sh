@@ -131,6 +131,18 @@ picture() { # shot name, title part -> LAYOUT of the window's picture
   echo "      $1 (window $rect): $LAYOUT"
 }
 same_layout() { [ "$LAYOUT" = "$REFERENCE" ]; }
+# F into full screen and back (owner, 0.8.0~dev.2: full screen was all black): the
+# picture must be there in full screen and again in the window
+full_screen() { # shot prefix, title part, what
+  gs_key f
+  local i; for ((i = 0; i < 20; i++)); do [ "$(gs_window_rect "$2" | cut -d' ' -f3,4)" = "1920 1080" ] && break; sleep 0.25; done
+  check "$3: F makes it full screen" test "$(gs_window_rect "$2" | cut -d' ' -f3,4)" = "1920 1080"
+  sleep 1.5; picture "$1-full" "$2"
+  check "$3 in full screen: the picture is drawn, colours in the right places" same_layout
+  gs_key f
+  sleep 2; picture "$1-back" "$2"
+  check "$3 after full screen: the picture is drawn again, colours in the right places" same_layout
+}
 
 # ---- 1. Panero PDF: its own launcher and icon in the taskbar
 start pdf --tool pdf "$APP/pdf/text.pdf"
@@ -155,6 +167,7 @@ check "the video starts" wait_log 'ui: player started' 10
 sleep 1.5; picture 02-player-opengl 'z-turned.mp4'
 check "Player (OpenGL): the turned video's colours are in the right places" same_layout
 check "its size is given as shown: taller than wide" grep -q 'ui: player facts 1,080 × 1,920' "$LOG"
+full_screen 02-player-opengl 'z-turned.mp4' "Player (OpenGL)"
 grep -o 'hwdec [^ ]*$' "$LOG" | tail -1 | sed 's/^/      decoder: /'
 stop
 
@@ -166,6 +179,7 @@ check "the Player draws in memory" wait_log 'ui: player surface memory' 10
 wait_log 'ui: player started' 10; sleep 1.5
 picture 03-player-memory 'z-turned.mp4'
 check "Player (in memory): the picture is drawn, colours in the right places" same_layout
+full_screen 03-player-memory 'z-turned.mp4' "Player (in memory)"
 stop
 unset PANERO_PLAYER_RENDER
 
@@ -182,6 +196,7 @@ gs_key space
 check "Space plays it" wait_log 'ui: image viewer video paused 0' 5
 sleep 1.5; picture 04-photos-playing 'z-turned.mp4'
 check "Photos: the playing video is drawn, colours in the right places" same_layout
+full_screen 04-photos 'z-turned.mp4' "Photos' video"
 stop
 
 # ---- 5. Quick View in the file manager
