@@ -2743,3 +2743,34 @@ scrolling fast. All of it for the next build with Phase 28.
   superseded), PLAN, OPEN-QUESTIONS, AGENTS, ADVANCE-WORK (the toolbar
   layout note for `feature/p30-files`), ARCHITECTURE, USER-GUIDE,
   What's New, metainfo, `debian/changelog`, version `0.9.0-dev.1`.
+- **Window tests: leftovers and a stale click.** The cloud, rename,
+  dialog, fileops and cloud-freeze/-restart tests left the helpers of
+  their `dbus-run-session` running (session and accessibility buses, the
+  test keyring, GVfs; 8 keyrings and 13 buses since 2026-12-18, each with
+  its test HOME, stopped by PID). They had used up the inotify limit (128),
+  so `gui-followup-test` failed with "Cannot initialize inotify". New
+  `dev/scripts/lib/stop-home.sh` (`stop_home_helpers HOME`) stops, by PID,
+  only the helpers whose environment has the test's HOME; the seven tests
+  call it at the end and the reruns leave nothing. `gui-followup-test`
+  also clicked a spot that is the drive bar now (the right panel's current
+  folder is at X+1106, Y+104); 6 passed.
+- **Measured:** the whole window suite, 43 scripts: all pass, about 955
+  checks (pdf 118, print 108, panel 75, quickview 64, popups 51, player 45
+  (47 with OpenGL), settings 38, help 34, wayland 32, jobs 26,
+  photos-video 24, crash 22, filemanager 21, tools 20, cloud 18,
+  cloud-button 17, archive 17, fileops 17, type-actions 16, activity-looks
+  12, import 11, …). `ctest` 37/37. Start to window (budget, 9 runs): 260
+  and 273 ms against 262 and 260 ms for the installed 0.8.0~dev.2; RSS 164
+  MB (163), PSS 90 MB (88); no plugin loads at start. Player on Wayland:
+  started in 120 ms the first time, then 24–28 ms; on X11 with OpenGL 303
+  ms in the test session.
+- **Package:** `build-deb.sh` from `8d7db4086`: 36/36 autotests in the
+  container, lintian without E or W (only the known I/O notes).
+  `test-deb.sh` 119 passed, 0 failed (1 skipped: codec fixtures), upgrade
+  from 0.8.0~dev.2. `dist/panero_0.9.0~dev.1-1_amd64.deb` (sha256
+  `6a01f7e4…bb115`), local tag `v0.9.0-dev.1` (not pushed).
+- **Owner page `p28-dev1`:** https://claude.ai/artifact/UnuMSYBQrwH8qXGbZna4sW
+  (db doc `tests/p28-dev1`; 24 pictures and things to try: the Phase 28
+  pictures, the Cloud button (K1–K4), full screen video (F1), the Player's
+  strip (F2), slideshow videos (W2), X1–X5 to try with own files; Q1
+  Import… in Photos' menu, N1 Phase 28 done). `owner-page-test.py` 15/0.

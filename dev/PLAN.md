@@ -783,8 +783,12 @@ drive.
       button** beside Activity (`PaneroCloudAction`, the Activity button
       for file operations only, toolbar layout 41;
       `gui-cloud-button-test.sh` 17, cloud 18, jobs 26).
-- [~] Test build `0.9.0~dev.1` with the owner (2026-12-19): see
-      `dev/LOG.md` for the page, the measurements and the suite.
+- [~] Test build `0.9.0~dev.1` with the owner (2026-12-19): page
+      https://claude.ai/artifact/UnuMSYBQrwH8qXGbZna4sW (db doc
+      `tests/p28-dev1`), `dist/panero_0.9.0~dev.1-1_amd64.deb`, local tag
+      `v0.9.0-dev.1`. Window suite 43 scripts, about 955 checks, all pass;
+      `test-deb.sh` 119/0; start 260–273 ms (dev.2: 260), RSS 164 MB
+      (163). Measurements and details: `dev/LOG.md`.
 
 ### Phase 29 — Finishing touches (§2.2, §3.2, §4.3)
 

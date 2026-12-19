@@ -8,8 +8,9 @@ bottom section.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
-- **0.9.0~dev.1 test (asked 2026-12-19):** the page `p28-dev1`
-  (claude.ai link in `dev/LOG.md`, db doc `tests/p28-dev1`): the Phase 28
+- **0.9.0~dev.1 test (asked 2026-12-19):** the page `p28-dev1`,
+  https://claude.ai/artifact/UnuMSYBQrwH8qXGbZna4sW (db doc
+  `tests/p28-dev1`): the Phase 28
   pictures, the Cloud button, full screen video again, Import with the
   phone, Q1 (Import… in Photos' menu) and N1 (Phase 28 done?).
 
