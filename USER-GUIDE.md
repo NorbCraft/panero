@@ -133,8 +133,8 @@ nothing runs it is a round button. The flyout has:
 - the latest history: copied, moved, renamed, moved to the Trash, deleted,
   uploaded and downloaded, with **Show** to go to the item, and **Undo**.
 
-When a copy or move starts, the flyout opens; it closes by itself shortly after
-the operation ends, unless you point at it or click into it.
+A copy or move that starts shows in the button only; click the button to
+see the details. Questions and errors still come as their own pop-ups.
 
 **Open in a Window** shows all places on the left, the whole history with a
 search field, and for each running operation from where to where it goes and
@@ -315,7 +315,13 @@ is written.
 - **Search** (**Ctrl+F**): the hits are marked on the pages, the status
   line counts them; **Enter** or **F3** goes to the next, **Shift+Enter**
   or **Shift+F3** to the previous. **Esc** clears the search.
-- **Copy text**: drag over it, or double-click a word, then **Ctrl+C**.
+- **Select Text** (**V**, the arrow in the header) and **Hand** (**H**, the
+  hand next to it) work as in Adobe Reader. With Select Text, drag over the
+  text or double-click a word, then **Ctrl+C**; **Ctrl+A** selects the text
+  of the page shown. With the Hand, drag to move the pages; a click on a
+  link still follows it. The middle mouse button drags the pages with
+  either. A right-click offers Copy, Select All on This Page, Select Text
+  and Hand. Panero PDF remembers the choice.
 - **Links** inside the file jump to their page; a web or e-mail link asks
   before it opens your browser. Other links are not followed.
 - **Presentation** (**F5**): one page per screen; arrows, **Space** or a
@@ -519,10 +525,12 @@ file manager. Turn it off to give folders back to the desktop's file manager.
 
 Below it, **Default programs** has one switch per tool: *Open photos with
 Panero Photos*, *Open PDFs with Panero PDF* and *Open videos and music with
-Panero Player* (off at first). Switched on,
-photos, PDFs, videos or music opened from the desktop, a browser or another application
-open in the Panero tool; switched off, they go back to the program that
-opened them before (its name is shown under the switch). In Panero, F3
+Panero Player*. At its first start after installing, Panero switches on
+the PDF and the Player switches, once (Photos stays off until you switch
+it on). Switched on, photos, PDFs, videos or music opened from the desktop,
+a browser or another application open in the Panero tool; switched off,
+they go back to the program that opened them before (its name is shown
+under the switch). Panero does not switch them on again. In Panero, F3
 opens them in the tool either way.
 
 ## Help, settings files and updates

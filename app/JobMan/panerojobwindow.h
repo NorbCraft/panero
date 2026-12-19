@@ -104,7 +104,8 @@ public:
     explicit PaneroJobsAction(QObject *parent);
     /// Opens the Activity flyout under the button (nothing when it is open).
     void popup();
-    /// The same for a copy or move that started: the flyout closes by itself when done.
+    /// A copy or move started: the button shows it; only without a visible button
+    /// the flyout opens, and closes by itself when done.
     void popupForNewJob();
     /// overall progress 0..100 and number of jobs
     void setProgress(int percent, int jobs);

@@ -89,7 +89,13 @@ PaneroMpv::PaneroMpv(QObject *parent)
         {"config", "no"}, // no ~/.config/mpv: Panero behaves the same for everyone
         {"terminal", "no"},
         {"vo", "libmpv"}, // the picture goes to Panero's surface, never a window of mpv's own
-        {"hwdec", "auto-copy-safe"}, // hardware decoding where it is known to work
+        // hardware decoding where it is known to work; the main graphics chip's (VA-API) first:
+        // on a laptop with a second graphics card, that card stays asleep
+        {"hwdec", "vaapi-copy,auto-copy-safe"},
+        // libmpv 0.37's better chroma scalers turn the colour of a hardware-decoded video that
+        // is turned (a phone held upright) differently from its picture: colours ghosted across
+        // the frame in Panero Player (owner's test of 0.8.0~dev.1, found on 2026-12-19)
+        {"cscale", "bilinear"},
         {"keep-open", "yes"}, // the end stays on screen, paused; Panero decides what follows
         {"idle", "yes"},
         {"input-default-bindings", "no"},
@@ -144,6 +150,39 @@ PaneroMpv::PaneroMpv(QObject *parent)
         emitChanged(false);
     });
     mpv_set_wakeup_callback(m_handle, &PaneroMpv::wakeup, this);
+    if (tracing()) {
+        // libmpv's warnings in the trace; PANERO_PLAYER_LOG=v (or debug) for more
+        const QByteArray level = qEnvironmentVariableIsEmpty("PANERO_PLAYER_LOG") ? QByteArray("warn") : qgetenv("PANERO_PLAYER_LOG");
+        mpv_request_log_messages(m_handle, level.constData());
+    }
+    if (tracing() && qEnvironmentVariableIntValue("PANERO_PLAYER_STATS") == 1) {
+        // measuring playback (the window tests, a problem report): what was shown and lost
+        m_statsTimer.setInterval(2000);
+        connect(&m_statsTimer, &QTimer::timeout, this, [this]() {
+            if (m_loaded && !m_paused)
+                traceStats("playing");
+        });
+        m_statsTimer.start();
+    }
+}
+
+void PaneroMpv::traceStats(const char *when)
+{
+    if (!m_handle || !tracing())
+        return;
+    const auto number = [this](const char *name) -> long long {
+        int64_t value = 0;
+        return mpv_get_property(m_handle, name, MPV_FORMAT_INT64, &value) >= 0 ? static_cast<long long>(value) : -1;
+    };
+    double position = 0;
+    double fps = 0;
+    mpv_get_property(m_handle, "time-pos", MPV_FORMAT_DOUBLE, &position);
+    mpv_get_property(m_handle, "estimated-vf-fps", MPV_FORMAT_DOUBLE, &fps);
+    char *hwdec = mpv_get_property_string(m_handle, "hwdec-current");
+    qInfo("ui: player stats %s at %.1f s: shown %d, dropped %lld, decoder dropped %lld, delayed %lld, mistimed %lld, fps %.1f, hwdec %s", when, position,
+          m_framesShown.load(), number("frame-drop-count"), number("decoder-frame-drop-count"), number("vo-delayed-frame-count"),
+          number("mistimed-frame-count"), fps, hwdec ? hwdec : "-");
+    mpv_free(hwdec);
 }
 
 PaneroMpv::~PaneroMpv()
@@ -177,6 +216,11 @@ void PaneroMpv::drain()
 void PaneroMpv::handle(mpv_event *event)
 {
     switch (event->event_id) {
+    case MPV_EVENT_LOG_MESSAGE: {
+        const auto *message = static_cast<mpv_event_log_message *>(event->data);
+        qInfo("ui: player log %s %s: %s", message->level, message->prefix, qPrintable(QString::fromUtf8(message->text).trimmed()));
+        return;
+    }
     case MPV_EVENT_START_FILE:
         m_loaded = false;
         m_ended = false;
@@ -208,8 +252,11 @@ void PaneroMpv::handle(mpv_event *event)
             m_startReported = true;
             const qint64 ms = m_loadTimer.isValid() ? m_loadTimer.elapsed() : 0;
             m_loadTimer.invalidate();
-            if (tracing())
+            if (tracing()) {
                 qInfo("ui: player started in %lld ms", static_cast<long long>(ms));
+                if (m_statsTimer.isActive())
+                    traceStats("started");
+            }
             Q_EMIT started(ms);
         }
         return;
@@ -283,8 +330,11 @@ void PaneroMpv::handle(mpv_event *event)
         const bool atEnd = asFlag();
         if (atEnd && !m_ended) {
             m_ended = true;
-            if (tracing())
+            if (tracing()) {
                 qInfo("ui: player ended %s", qPrintable(QFileInfo(m_path).fileName()));
+                if (m_statsTimer.isActive())
+                    traceStats("ended");
+            }
             emitChanged(false);
             Q_EMIT ended();
             return;
@@ -304,9 +354,12 @@ void PaneroMpv::handle(mpv_event *event)
     case PictureTurn: {
         // libmpv gives 0–359; a picture is turned in quarter turns
         const int turn = int(((asInt() % 360 + 360) % 360 + 45) / 90 % 4 * 90);
-        if (turn != m_pictureTurn && tracing())
-            qInfo("ui: player picture turn %d", turn);
-        m_pictureTurn = turn;
+        if (turn != m_pictureTurn) {
+            if (tracing())
+                qInfo("ui: player picture turn %d", turn);
+            m_pictureTurn = turn;
+            Q_EMIT tracksChanged(); // the video's size as shown changes with it
+        }
         break;
     }
     case TrackList: {
@@ -574,16 +627,37 @@ QImage PaneroMpv::currentFrame() const
             data = value.u.ba;
     });
     QImage image;
-    // bgr0: B, G, R, 0 in memory, which is QImage's RGB32 on little-endian machines
-    if (data && width > 0 && height > 0 && stride >= width * 4 && qint64(data->size) >= stride * height && format == QLatin1String("bgr0")
-        && Q_BYTE_ORDER == Q_LITTLE_ENDIAN) {
-        image = QImage(static_cast<const uchar *>(data->data), int(width), int(height), int(stride), QImage::Format_RGB32).copy();
+    // bgr0: B, G, R, padding in memory, which is QImage's RGB32 on little-endian machines
+    if (data && width > 0 && height > 0 && stride >= width * 4 && qint64(data->size) >= stride * height
+        && format == QLatin1String(frameFormat())) {
+        image = opaqueFrame(static_cast<const uchar *>(data->data), QSize(int(width), int(height)), stride);
     }
     mpv_free_node_contents(&result);
     // libmpv's frame is not turned when the surface turns the picture
     if (m_surfaceTurns && m_pictureTurn && !image.isNull())
         image = image.transformed(QTransform().rotate(m_pictureTurn));
     return image;
+}
+
+QImage PaneroMpv::opaqueFrame(const uchar *data, const QSize &size, qsizetype stride)
+{
+    QImage image(size, QImage::Format_RGB32);
+    for (int y = 0; y < size.height(); ++y) {
+        const auto *from = reinterpret_cast<const quint32 *>(data + y * stride);
+        auto *to = reinterpret_cast<quint32 *>(image.scanLine(y));
+        for (int x = 0; x < size.width(); ++x)
+            to[x] = from[x] | 0xff000000u;
+    }
+    return image;
+}
+
+const char *PaneroMpv::frameFormat()
+{
+#if Q_BYTE_ORDER == Q_LITTLE_ENDIAN
+    return "bgr0";
+#else
+    return "0rgb";
+#endif
 }
 
 void PaneroMpv::setSurfaceTurnsPicture(bool turns)

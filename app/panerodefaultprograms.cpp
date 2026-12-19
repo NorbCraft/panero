@@ -8,6 +8,7 @@
 
 #include <KConfig>
 #include <KConfigGroup>
+#include <KDesktopFile>
 #include <KLocalizedString>
 #include <KService/KApplicationTrader>
 #include <KService/KService>
@@ -39,8 +40,13 @@ QString mimeAppsFile()
 
 QStringList typesOf(const QString &desktopId)
 {
-    const KService::Ptr service = KService::serviceByStorageId(desktopId);
-    return service ? service->mimeTypes() : QStringList();
+    // read from the launcher itself: KService's database may be rebuilt first
+    // after an installation, which the first start must not wait for
+    const QString path = QStandardPaths::locate(QStandardPaths::ApplicationsLocation, desktopId);
+    if (path.isEmpty())
+        return QStringList();
+    // a tool that is not built has a hidden launcher without types
+    return KDesktopFile(path).desktopGroup().readXdgListEntry("MimeType");
 }
 
 QStringList entries(const KConfigGroup &group, const QString &type)
@@ -131,6 +137,31 @@ bool PaneroDefaultPrograms::apply(const QString &file, const QString &desktopId,
         }
     }
     return mimeApps.sync();
+}
+
+void PaneroDefaultPrograms::makeToolsDefaultOnce()
+{
+    KConfigGroup group(KSharedConfig::openConfig(), Group);
+    if (group.readEntry("Tools Made Default", false))
+        return;
+    bool found = false;
+    for (const Program &program : programs()) {
+        // Photos stays as the user had it; a switch the user has set is left alone
+        if (program.id == QLatin1String("photos"))
+            continue;
+        found = true;
+        if (group.hasKey(enabledKey(program.id)))
+            continue;
+        const QString error = setEnabled(program.id, true);
+        if (!error.isEmpty())
+            qWarning("Panero: %s", qPrintable(error));
+    }
+    // no launcher of a tool is installed yet (an AppImage before it is added to
+    // the menu): the next start tries again
+    if (!found)
+        return;
+    group.writeEntry("Tools Made Default", true);
+    group.sync();
 }
 
 QString PaneroDefaultPrograms::setEnabled(const QString &id, bool on)

@@ -63,8 +63,8 @@ public:
     struct Probe {
         qint64 duration = -1; ///< ms; -1 unknown
         bool video = false; ///< has a picture stream (not only a cover)
-        QSize size; ///< the video's size
-        QImage frame; ///< a frame of a video, or an audio file's cover (with frameSide)
+        QSize size; ///< the video's size as shown (turned as the file says: a phone held upright)
+        QImage frame; ///< a frame of a video (turned), or an audio file's cover (with frameSide)
         QString title;
         QString artist;
         QString album;

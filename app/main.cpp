@@ -8,6 +8,7 @@
 
 #include <csignal>
 #ifndef Q_OS_WIN
+#include <sys/socket.h>
 #include <unistd.h>
 #endif
 
@@ -22,6 +23,7 @@
 #include <QFileInfo>
 #include <QLibrary>
 #include <QPointer>
+#include <QSocketNotifier>
 #include <QStandardPaths>
 // QtGui
 #include <QPixmap>
@@ -67,6 +69,7 @@
 #include "paneroimageviewerservice.h"
 #ifndef Q_OS_WIN
 #include "panerodefaultfilemanager.h"
+#include "panerodefaultprograms.h"
 #include "paneroappimage.h"
 #endif
 #include "panerotoolbar.h"
@@ -109,17 +112,54 @@ static void handleCrash(const int signal)
     Krusader::emergencySaveSettings();
 }
 
-static void handleExitSignal(const int signal)
+/// Saves the settings and quits, on the main thread (SIGTERM, SIGHUP, SIGINT).
+static void quitOnExitSignal(const int signal)
 {
     fprintf(stderr, "Panero received signal: %d\n", signal);
-
     Krusader::emergencySaveSettings();
-
-    QAbstractEventDispatcher *instance = QAbstractEventDispatcher::instance();
-    if (instance)
-        instance->wakeUp();
     QApplication::exit(- 15);
 }
+
+#ifndef Q_OS_WIN
+// Panero: a signal handler may only do what is safe at any moment: it writes the
+// signal's number into a socket, and the main thread saves and quits when it reads
+// it. Saving inside the handler itself broke the memory of a program that was busy
+// (a video playing in Quick View, 0.8.0~dev.2) and turned a quit into a crash.
+static int exitSignalSocket[2] = {-1, -1};
+
+static void handleExitSignal(const int signal)
+{
+    const char number = char(signal);
+    const ssize_t written = ::write(exitSignalSocket[0], &number, 1);
+    Q_UNUSED(written)
+}
+
+static void catchExitSignals(QObject *context)
+{
+    if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, exitSignalSocket) != 0) {
+        qWarning() << "Panero: no socket for quit signals; they end Panero without saving";
+        return;
+    }
+    auto *notifier = new QSocketNotifier(exitSignalSocket[1], QSocketNotifier::Read, context);
+    QObject::connect(notifier, &QSocketNotifier::activated, context, [notifier]() {
+        char number = 0;
+        if (::read(exitSignalSocket[1], &number, 1) != 1)
+            return;
+        notifier->setEnabled(false); // once: a second signal finds Panero already quitting
+        quitOnExitSignal(number);
+    });
+    std::signal(SIGTERM, handleExitSignal);
+    std::signal(SIGHUP, handleExitSignal);
+    std::signal(SIGINT, handleExitSignal);
+}
+#else
+static void handleExitSignal(const int signal)
+{
+    if (QAbstractEventDispatcher *instance = QAbstractEventDispatcher::instance())
+        instance->wakeUp();
+    quitOnExitSignal(signal);
+}
+#endif
 
 void openTabsRemote(QStringList tabs, bool left, const QString& appName)
 {
@@ -187,6 +227,19 @@ static void gnomePointer(QByteArray *theme, int *size)
     unref(settings);
 }
 #endif
+
+/// Panero PDF and Panero Player become the default programs once, after the
+/// window is up (PaneroDefaultPrograms::makeToolsDefaultOnce, owner 0.8.0~dev.1).
+static void makeToolsDefaultLater(QObject *context)
+{
+#ifndef Q_OS_WIN
+    QTimer::singleShot(2000, context, []() {
+        PaneroDefaultPrograms::makeToolsDefaultOnce();
+    });
+#else
+    Q_UNUSED(context)
+#endif
+}
 
 int main(int argc, char *argv[])
 {
@@ -532,6 +585,7 @@ int main(int argc, char *argv[])
             fprintf(stderr, "%s\n", qPrintable(PaneroTools::self()->lastError()));
             return 2;
         }
+        makeToolsDefaultLater(&app);
         return app.exec();
     }
 
@@ -602,6 +656,7 @@ int main(int argc, char *argv[])
             qWarning().noquote() << i18n("Pass at least one supported image file to --image-viewer.");
             return 2;
         }
+        makeToolsDefaultLater(&app);
         const int result = app.exec();
 #ifndef Q_OS_WIN
         if (manager) {
@@ -688,6 +743,7 @@ int main(int argc, char *argv[])
 
     Krusader::AppName = appName;
     auto *krusader = new Krusader(parser);
+    makeToolsDefaultLater(&app);
 
     if(!url.isEmpty())
         krusader->openUrl(url);
@@ -732,11 +788,12 @@ int main(int argc, char *argv[])
     QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app, &PaneroViewerController::reveal);
 
     // catching SIGTERM, SIGHUP, SIGINT
+#ifndef Q_OS_WIN
+    catchExitSignals(&app);
+#else
     std::signal(SIGTERM, handleExitSignal);
-#ifdef SIGHUP
-    std::signal(SIGHUP, handleExitSignal);
-#endif
     std::signal(SIGINT, handleExitSignal);
+#endif
 
     QObject::connect(&app, &QGuiApplication::applicationStateChanged, SLOTS, &KrSlots::applicationStateChanged);
 

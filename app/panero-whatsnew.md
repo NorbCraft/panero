@@ -4,6 +4,22 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.8.0-dev.2
+
+- **Videos play properly on Wayland** (Zorin OS, Ubuntu) in Photos, Quick
+  View and Panero Player: phone videos held upright show the right way up
+  and in their true colours, and a laptop's second graphics card stays
+  asleep.
+- **Panero PDF:** **Select Text** (V) and **Hand** (H), as in Adobe
+  Reader; the middle mouse button drags the pages; **Ctrl+A** selects the
+  text of the page; a right-click menu.
+- **Panero PDF and Panero Player open your PDFs, videos and music** from
+  the first start after installing (Settings › Desktop Integration turns
+  that off again).
+- The tools' windows have their own icons in the taskbar.
+- A copy or move shows in the **Activity button** only; click it for the
+  details.
+
 ## 0.8.0-dev.1
 
 - **Panero PDF:** PDFs open in their own window: continuous pages with a

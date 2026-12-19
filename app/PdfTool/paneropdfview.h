@@ -21,7 +21,10 @@
  * D-057 P1): zoom (Fit Width, Fit Page, percent, Ctrl+wheel), the view
  * turned in quarter turns, links (internal ones jump, external ones are
  * offered through linkActivated), text selection by dragging (Ctrl+C
- * copies, a double-click selects a word) and search hits.
+ * copies, a double-click selects a word, Ctrl+A the page's text) and search
+ * hits. As in Adobe Reader (the owner's wish on 0.8.0~dev.1) the left button
+ * either selects text (Select) or moves the pages (Hand); the middle button
+ * always moves them, and the right button offers Copy, Select All and both.
  *
  * Pages are rendered on worker threads at the screen's resolution, the
  * visible ones first and two more on each side; the others are dropped from
@@ -33,6 +36,8 @@ class PaneroPdfView : public QAbstractScrollArea
     Q_OBJECT
 public:
     enum class Fit { None, Width, Page };
+    /// What dragging with the left button does.
+    enum class Pointer { Select, Hand };
 
     explicit PaneroPdfView(QWidget *parent = nullptr);
     ~PaneroPdfView() override;
@@ -63,6 +68,10 @@ public:
     /// Print mode: pages marked false are faded (they are not printed); empty: none.
     void setPrintedPages(const QVector<bool> &printed);
 
+    void setPointer(Pointer pointer);
+    Pointer pointer() const { return m_pointer; }
+    /// Selects the whole text of the current page (Ctrl+A).
+    void selectPageText();
     bool hasSelection() const { return !m_selection.isEmpty(); }
     QString selectedText() const;
     void copySelection() const;
@@ -76,6 +85,8 @@ Q_SIGNALS:
     void zoomChanged();
     void linkActivated(const QString &url);
     void selectionChanged();
+    /// Select or Hand was chosen in the view (its menu, H or V).
+    void pointerChanged();
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -86,6 +97,7 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
+    void contextMenuEvent(QContextMenuEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void changeEvent(QEvent *event) override;
 
@@ -149,6 +161,10 @@ private:
     QPoint m_pressPoint;
     bool m_selecting = false;
     bool m_dragged = false;
+    Pointer m_pointer = Pointer::Select;
+    bool m_panning = false; ///< the Hand, or the middle button
+    QPoint m_panScroll; ///< the scroll bars when the pages were taken
+    int m_selectAllPage = -1; ///< Ctrl+A waits for this page's words
 };
 
 #endif // PANEROPDFVIEW_H

@@ -25,6 +25,7 @@
 #include <KSharedConfig>
 
 #include <QAction>
+#include <QActionGroup>
 #include <QCloseEvent>
 #include <QCryptographicHash>
 #include <QDesktopServices>
@@ -330,7 +331,8 @@ void PaneroPdfWindow::buildHeader()
     m_header = new PaneroToolHeader(i18n("PDF"), QStringLiteral("PDF Header"), this);
     m_header->setObjectName(QStringLiteral("pdfToolbar"));
     m_header->setDefaultOrder({QStringLiteral("open"), QStringLiteral("page-column"), QStringLiteral("previous-page"), QStringLiteral("next-page"),
-                               QStringLiteral("page"), QStringLiteral("space"), QStringLiteral("search"), QStringLiteral("zoom"),
+                               QStringLiteral("page"), QStringLiteral("space"), QStringLiteral("search"), QStringLiteral("select-text"),
+                               QStringLiteral("hand"), QStringLiteral("zoom"),
                                QStringLiteral("rotate-view-left"), QStringLiteral("rotate-view-right"), QStringLiteral("presentation"),
                                QStringLiteral("pages"), QStringLiteral("print"), QStringLiteral("properties")});
     addToolBar(Qt::TopToolBarArea, m_header);
@@ -439,6 +441,36 @@ void PaneroPdfWindow::buildHeader()
     addAction(previousHit);
     connect(previousHit, &QAction::triggered, this, [this]() {
         moveHit(-1);
+    });
+
+    // Select Text and Hand, as in Adobe Reader (the owner's wish on 0.8.0~dev.1): what the
+    // left button does on the pages. V and H switch; the middle button always moves them.
+    auto *pointers = new QActionGroup(this);
+    QAction *selectText = m_header->addCommand(QStringLiteral("select-text"), Group::View, icon("panero-select"), i18n("Select Text"));
+    selectText->setToolTip(i18n("Select Text (V): drag over the text to select it"));
+    selectText->setShortcut(QKeySequence(Qt::Key_V));
+    QAction *hand = m_header->addCommand(QStringLiteral("hand"), Group::View, icon("panero-hand"), i18n("Hand"));
+    hand->setToolTip(i18n("Hand (H): drag to move the pages"));
+    hand->setShortcut(QKeySequence(Qt::Key_H));
+    for (QAction *pointer : {selectText, hand}) {
+        pointer->setCheckable(true);
+        pointers->addAction(pointer);
+    }
+    const bool handChosen = pdfSettings().readEntry("Pointer", QString()) == QLatin1String("hand");
+    m_view->setPointer(handChosen ? PaneroPdfView::Pointer::Hand : PaneroPdfView::Pointer::Select);
+    (handChosen ? hand : selectText)->setChecked(true);
+    connect(selectText, &QAction::triggered, this, [this]() {
+        m_view->setPointer(PaneroPdfView::Pointer::Select);
+    });
+    connect(hand, &QAction::triggered, this, [this]() {
+        m_view->setPointer(PaneroPdfView::Pointer::Hand);
+    });
+    connect(m_view, &PaneroPdfView::pointerChanged, this, [this, selectText, hand]() {
+        const bool onHand = m_view->pointer() == PaneroPdfView::Pointer::Hand;
+        (onHand ? hand : selectText)->setChecked(true);
+        KConfigGroup settings = pdfSettings();
+        settings.writeEntry("Pointer", onHand ? "hand" : "select");
+        settings.sync();
     });
 
     // zoom: − · the level ⌄ · + (K-4); the menu has Fit Width, Fit Page and sizes

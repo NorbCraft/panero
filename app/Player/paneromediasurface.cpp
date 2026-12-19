@@ -127,7 +127,9 @@ protected:
             {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &wait},
             {MPV_RENDER_PARAM_INVALID, nullptr},
         };
-        mpv_render_context_render(m_context, params);
+        if (mpv_render_context_render(m_context, params) >= 0 && m_newFrame)
+            m_player->frameShown();
+        m_newFrame = false;
     }
 
 private:
@@ -138,8 +140,10 @@ private:
         if (!self->m_waiting.exchange(true)) {
             QMetaObject::invokeMethod(self, [self]() {
                 self->m_waiting = false;
-                if (self->m_context && (mpv_render_context_update(self->m_context) & MPV_RENDER_UPDATE_FRAME))
+                if (self->m_context && (mpv_render_context_update(self->m_context) & MPV_RENDER_UPDATE_FRAME)) {
+                    self->m_newFrame = true;
                     self->update();
+                }
             }, Qt::QueuedConnection);
         }
     }
@@ -156,6 +160,7 @@ private:
     PaneroMpv *m_player;
     mpv_render_context *m_context = nullptr;
     std::atomic<bool> m_waiting{false};
+    bool m_newFrame = false; ///< the next paint shows a new frame (statistics)
 };
 
 /// Quick View's and Photos' surface: libmpv draws into memory on a thread of
@@ -223,10 +228,15 @@ protected:
     {
         QPainter painter(this);
         QImage image;
+        bool fresh = false;
         {
             QMutexLocker lock(&m_lock);
             image = m_shown;
+            fresh = m_fresh;
+            m_fresh = false;
         }
+        if (fresh)
+            m_player->frameShown();
         if (image.isNull()) {
             painter.fillRect(rect(), Qt::black);
             return;
@@ -299,24 +309,26 @@ private:
             // a stride of a multiple of 64 bytes: libmpv's fast path
             const int width = (drawn.width() + 15) / 16 * 16;
             if (target.size() != QSize(width, drawn.height()))
-                target = QImage(width, drawn.height(), QImage::Format_RGBX8888);
+                target = QImage(width, drawn.height(), QImage::Format_RGB32);
             int dimensions[2] = {drawn.width(), drawn.height()};
             size_t stride = size_t(target.bytesPerLine());
             mpv_render_param params[] = {
                 {MPV_RENDER_PARAM_SW_SIZE, dimensions},
-                {MPV_RENDER_PARAM_SW_FORMAT, const_cast<char *>("rgb0")},
+                {MPV_RENDER_PARAM_SW_FORMAT, const_cast<char *>(PaneroMpv::frameFormat())},
                 {MPV_RENDER_PARAM_SW_STRIDE, &stride},
                 {MPV_RENDER_PARAM_SW_POINTER, target.bits()},
                 {MPV_RENDER_PARAM_INVALID, nullptr},
             };
             if (mpv_render_context_render(m_context, params) < 0)
                 continue;
-            QImage shown = target.copy(0, 0, drawn.width(), drawn.height());
+            // the padding byte made opaque: Qt reads it as alpha (PaneroMpv::opaqueFrame)
+            QImage shown = PaneroMpv::opaqueFrame(target.constBits(), drawn, target.bytesPerLine());
             if (turn)
                 shown = shown.transformed(QTransform().rotate(turn));
             {
                 QMutexLocker lock(&m_lock);
                 m_shown = shown;
+                m_fresh = m_fresh || frame;
             }
             QMetaObject::invokeMethod(this, [this]() {
                 update();
@@ -335,6 +347,7 @@ private:
     QSize m_size;
     int m_turn = 0; ///< the file's turn, applied here (libmpv does not turn in memory)
     QImage m_shown;
+    bool m_fresh = false; ///< m_shown is a new frame, not painted yet (statistics)
 };
 }
 

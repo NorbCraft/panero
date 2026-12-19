@@ -78,26 +78,15 @@ k Home
 # 1. mark one.txt and two.txt, F5: copied, then the marks are gone (F8 trashes only the cursor row)
 k Home; for i in 1 2 3 4 5; do k Down; done; k Insert; k End; k Insert
 dlg F5; k Return
-# a short copy: the flyout that opened for it closes by itself when it is done (dev.4)
-for i in $(seq 1 16); do grep -q 'ui: activity flyout closed (done)' "$DEVHOME/jobs-run.log" && break; sleep 0.5; done
-check "a short copy: the Activity flyout closes by itself" grep -q 'ui: activity flyout closed (done)' "$DEVHOME/jobs-run.log"
+# a copy stays in the Activity button (owner, test of 0.8.0~dev.1): no list opens by itself
+for i in $(seq 1 16); do grep -q 'ui: activity new job shown in the button' "$DEVHOME/jobs-run.log" && break; sleep 0.5; done
+check "a new copy stays in the Activity button" grep -q 'ui: activity new job shown in the button' "$DEVHOME/jobs-run.log"
+check "no Activity list opens by itself for it" bash -c "! grep -q 'ui: activity flyout at ' '$DEVHOME/jobs-run.log'"
 main
 check "F5 copied both marked files" test -f "$OPS/R/one.txt" -a -f "$OPS/R/two.txt"
 shot after-f5
-# 1b. the owner's bug (25A): the pointer over the flyout kept it open for good. Now it
-# only waits while the pointer is there and closes once the pointer has left.
-CLOSED0=$(grep -c 'ui: activity flyout closed (done)' "$DEVHOME/jobs-run.log")
-AT0=$(grep -c 'ui: activity flyout at ' "$DEVHOME/jobs-run.log")
 k Home; for i in 1 2 3; do k Down; done   # del.txt
-dlg F5; k Return
-for i in $(seq 1 16); do [ "$(grep -c 'ui: activity flyout at ' "$DEVHOME/jobs-run.log")" -gt "$AT0" ] && break; sleep 0.25; done
-FG=$(grep -o 'ui: activity flyout at [0-9]*,[0-9]* size [0-9]*x[0-9]*' "$DEVHOME/jobs-run.log" | tail -1 | sed 's/.* at //')
-FX=${FG%%,*}; FR=${FG#*,}; FY=${FR%% *}; FS=${FG##* }; FW=${FS%x*}; FH=${FS#*x}
-xdotool mousemove $((FX + FW / 2)) $((FY + FH / 2)); sleep 3.5
-check "flyout waits while the pointer is over it" bash -c "grep -q 'ui: activity flyout waits (pointer over it)' '$DEVHOME/jobs-run.log' && [ \$(grep -c 'ui: activity flyout closed (done)' '$DEVHOME/jobs-run.log') -eq $CLOSED0 ]"
-xdotool mousemove $((X+300)) $((Y+500))
-for i in $(seq 1 16); do [ "$(grep -c 'ui: activity flyout closed (done)' "$DEVHOME/jobs-run.log")" -gt "$CLOSED0" ] && break; sleep 0.5; done
-check "flyout closes after the pointer has left" test "$(grep -c 'ui: activity flyout closed (done)' "$DEVHOME/jobs-run.log")" -gt "$CLOSED0"
+dlg F5; k Return; sleep 2
 check "F5 copied del.txt" test -f "$OPS/R/del.txt"
 main
 k Home; for i in 1 2 3 4 5 6 7; do k Down; done   # three.txt
@@ -142,12 +131,11 @@ k space; sleep 0.5   # unmark again
 N="${PANERO_JOBS_TEST_FILES:-40000}"
 k Home; k Down   # many
 dlg F5; xdotool key Return; sleep 0.4
-check "Activity flyout opened for the new copy" grep -Eq 'ui: activity design=flyout source=all running=1 ' "$DEVHOME/jobs-run.log"
+check "the long copy stays in the Activity button too" test "$(grep -c 'ui: activity new job shown in the button' "$DEVHOME/jobs-run.log")" -ge 3
 check "copy starts without a separate progress window" bash -c "$(declare -f viewable); ! viewable 'Copying many'"
 shot auto-jobs-menu
-# Close the automatic flyout, then open it from the toolbar and request details
+# Open the list from the toolbar and request details
 # (a click on the running copy's row shows the progress window).
-xdotool key Escape
 BX=$((X + ${PANERO_JOBS_BUTTON_X:-1159}))
 DX=$((BX-250)); DY=$((Y+242))
 xdotool mousemove "$BX" $((Y+27)) click 1; sleep .5

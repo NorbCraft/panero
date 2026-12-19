@@ -27,8 +27,10 @@ file manager with a family of tools (Photos, PDF, Player, later Text). The
 master plan, phases 25–31 with a "How to work" handoff, is in
 `dev/PLAN.md`; the specification is `dev/TOOLS-SPEC.md`. Now: Phases 25A
 and 25B are accepted; Phases 26 (PDF) and 27 (Player) are integrated on
-`feature/p27-player`, test build 0.8.0~dev.1 with the owner; next Phase 28
-(merge `feature/p28-photos`).
+`feature/p27-player`; the owner tested 0.8.0~dev.1 (D-063), the fix round
+0.8.0~dev.2 is with the owner; next Phase 28 (merge `feature/p28-photos`).
+Window tests run on Xvfb (X11); `dev/scripts/gui-wayland-test.sh` checks
+video and the taskbar on Wayland in a private GNOME Shell.
 Phases 28, 29 (part) and 30 are built in advance on stacked branches;
 their map and how to merge them: `dev/ADVANCE-WORK.md`.
 Writing and design rules: `dev/STYLE.md`.

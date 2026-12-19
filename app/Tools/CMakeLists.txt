@@ -52,6 +52,12 @@ foreach(tool pdf player text)
     install(FILES ${_entry} DESTINATION ${KDE_INSTALL_APPDIR})
     install(FILES ../icons/panero/panero-${tool}.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps
         RENAME io.github.norbcraft.panero.${tool}.svg)
+    # raster sizes too, as for Panero's icon (dev/scripts/render-icons.sh): taskbars pick a fixed size
+    foreach(size 16 22 24 32 48 64 128 256)
+        install(FILES ../icons/panero/${size}-apps-io.github.norbcraft.panero.${tool}.png
+            DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/${size}x${size}/apps
+            RENAME io.github.norbcraft.panero.${tool}.png)
+    endforeach()
 endforeach()
 
 # port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API

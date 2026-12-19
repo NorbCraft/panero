@@ -5,14 +5,19 @@
 */
 
 #include "paneropdfview.h"
+#include "../ToolKit/panerotoolicons.h"
 
 #include <QApplication>
 #include <QClipboard>
+#include <QContextMenuEvent>
 #include <QFutureWatcher>
 #include <QKeyEvent>
+#include <QMenu>
 #include <QPainter>
 #include <QScrollBar>
 #include <QtConcurrent/QtConcurrentRun>
+
+#include <KLocalizedString>
 
 #include <algorithm>
 #include <cmath>
@@ -437,6 +442,10 @@ void PaneroPdfView::requestPageInfo(int page)
         const PageInfo info = watcher->result();
         m_words.insert(page, info.words);
         m_links.insert(page, info.links);
+        if (m_selectAllPage == page) {
+            m_selectAllPage = -1;
+            selectPageText();
+        }
         updateCursor(viewport()->mapFromGlobal(QCursor::pos()));
     });
     watcher->setFuture(QtConcurrent::run([document, page]() {
@@ -669,16 +678,59 @@ void PaneroPdfView::updateCursor(const QPoint &point)
     if (!viewport()->rect().contains(point)) {
         return;
     }
-    if (linkAt(point))
+    if (m_panning)
+        viewport()->setCursor(Qt::ClosedHandCursor);
+    else if (linkAt(point))
         viewport()->setCursor(Qt::PointingHandCursor);
+    else if (m_pointer == Pointer::Hand)
+        viewport()->setCursor(Qt::OpenHandCursor);
     else if (wordAt(placeAt(point, false), false) >= 0)
         viewport()->setCursor(Qt::IBeamCursor);
     else
         viewport()->unsetCursor();
 }
 
+void PaneroPdfView::setPointer(Pointer pointer)
+{
+    if (pointer == m_pointer)
+        return;
+    m_pointer = pointer;
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: pdf pointer %s", pointer == Pointer::Hand ? "hand" : "select");
+    updateCursor(viewport()->mapFromGlobal(QCursor::pos()));
+    Q_EMIT pointerChanged();
+}
+
+void PaneroPdfView::selectPageText()
+{
+    if (!m_document || m_currentPage < 0)
+        return;
+    const auto words = m_words.constFind(m_currentPage);
+    if (words == m_words.constEnd()) {
+        m_selectAllPage = m_currentPage; // when its words are read
+        requestPageInfo(m_currentPage);
+        return;
+    }
+    if (words->isEmpty())
+        return;
+    selectRange(WordRef{m_currentPage, 0}, WordRef{m_currentPage, int(words->size()) - 1});
+    if (QApplication::clipboard()->supportsSelection())
+        QApplication::clipboard()->setText(selectedText(), QClipboard::Selection);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: pdf selected the text of page %d: %d words", m_currentPage + 1, int(m_selection.size()));
+}
+
 void PaneroPdfView::mousePressEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::MiddleButton || (event->button() == Qt::LeftButton && m_pointer == Pointer::Hand)) {
+        // the pages follow the pointer
+        m_pressPoint = event->pos();
+        m_panScroll = QPoint(horizontalScrollBar()->value(), verticalScrollBar()->value());
+        m_panning = true;
+        m_dragged = false;
+        updateCursor(event->pos());
+        return;
+    }
     if (event->button() != Qt::LeftButton) {
         QAbstractScrollArea::mousePressEvent(event);
         return;
@@ -693,6 +745,15 @@ void PaneroPdfView::mousePressEvent(QMouseEvent *event)
 
 void PaneroPdfView::mouseMoveEvent(QMouseEvent *event)
 {
+    if (m_panning) {
+        if (!m_dragged && (event->pos() - m_pressPoint).manhattanLength() < QApplication::startDragDistance())
+            return;
+        m_dragged = true;
+        const QPoint moved = event->pos() - m_pressPoint;
+        horizontalScrollBar()->setValue(m_panScroll.x() - moved.x());
+        verticalScrollBar()->setValue(m_panScroll.y() - moved.y());
+        return;
+    }
     if (!m_selecting || !(event->buttons() & Qt::LeftButton)) {
         updateCursor(event->pos());
         return;
@@ -709,7 +770,18 @@ void PaneroPdfView::mouseMoveEvent(QMouseEvent *event)
 
 void PaneroPdfView::mouseReleaseEvent(QMouseEvent *event)
 {
-    if (event->button() != Qt::LeftButton || !m_selecting) {
+    if (m_panning && (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton)) {
+        m_panning = false;
+        updateCursor(event->pos());
+        if (m_dragged) {
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                qInfo("ui: pdf moved the pages to %d,%d", horizontalScrollBar()->value(), verticalScrollBar()->value());
+            return;
+        }
+        if (event->button() == Qt::MiddleButton)
+            return;
+        // the Hand follows a link that is clicked, as Select does
+    } else if (event->button() != Qt::LeftButton || !m_selecting) {
         QAbstractScrollArea::mouseReleaseEvent(event);
         return;
     }
@@ -739,6 +811,8 @@ void PaneroPdfView::mouseReleaseEvent(QMouseEvent *event)
 
 void PaneroPdfView::mouseDoubleClickEvent(QMouseEvent *event)
 {
+    if (m_pointer == Pointer::Hand || event->button() != Qt::LeftButton)
+        return;
     const Place place = placeAt(event->pos(), false);
     const int word = wordAt(place, false);
     if (word >= 0) {
@@ -746,6 +820,34 @@ void PaneroPdfView::mouseDoubleClickEvent(QMouseEvent *event)
         if (QApplication::clipboard()->supportsSelection())
             QApplication::clipboard()->setText(selectedText(), QClipboard::Selection);
     }
+}
+
+void PaneroPdfView::contextMenuEvent(QContextMenuEvent *event)
+{
+    if (!m_document)
+        return;
+    QMenu menu(this);
+    QAction *copy = menu.addAction(PaneroToolIcons::icon(QStringLiteral("edit-copy")), i18n("Copy"), this, &PaneroPdfView::copySelection);
+    copy->setShortcut(QKeySequence::Copy);
+    copy->setEnabled(hasSelection());
+    QAction *all = menu.addAction(i18n("Select All on This Page"), this, &PaneroPdfView::selectPageText);
+    all->setShortcut(QKeySequence::SelectAll);
+    menu.addSeparator();
+    QAction *select = menu.addAction(PaneroToolIcons::icon(QStringLiteral("panero-select")), i18n("Select Text"), this, [this]() {
+        setPointer(Pointer::Select);
+    });
+    select->setShortcut(QKeySequence(Qt::Key_V));
+    select->setCheckable(true);
+    select->setChecked(m_pointer == Pointer::Select);
+    QAction *hand = menu.addAction(PaneroToolIcons::icon(QStringLiteral("panero-hand")), i18n("Hand"), this, [this]() {
+        setPointer(Pointer::Hand);
+    });
+    hand->setShortcut(QKeySequence(Qt::Key_H));
+    hand->setCheckable(true);
+    hand->setChecked(m_pointer == Pointer::Hand);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: pdf context menu copy=%d", int(copy->isEnabled()));
+    menu.exec(event->globalPos());
 }
 
 // ---- keys and wheel ---------------------------------------------------------
@@ -768,6 +870,14 @@ void PaneroPdfView::keyPressEvent(QKeyEvent *event)
     QScrollBar *bar = verticalScrollBar();
     if (event->matches(QKeySequence::Copy)) {
         copySelection();
+        return;
+    }
+    if (event->matches(QKeySequence::SelectAll)) {
+        selectPageText();
+        return;
+    }
+    if (!(event->modifiers() & ~Qt::KeypadModifier) && (event->key() == Qt::Key_H || event->key() == Qt::Key_V)) {
+        setPointer(event->key() == Qt::Key_H ? Pointer::Hand : Pointer::Select);
         return;
     }
     switch (event->key()) {

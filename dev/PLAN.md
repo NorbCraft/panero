@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-18)
+## Where things stand (2026-12-19)
 
 - **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
   https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
@@ -19,11 +19,13 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **Active branch:** `feature/p27-player` (2026-12-18): Phase 25B
   accepted by the owner (D-061), its fix round merged forward;
   `feature/p26-pdf` integrated (W1, W2, C1) and merged into
-  `feature/p27-player` with Phase 27 (S1, S2, L1; D-062). **Test build
-  `0.8.0~dev.1` (Phases 26 and 27) waits for the owner** (Phase 27
-  section). Nothing is merged into `main` until the owner says so (the
-  page asks, M1). `feature/p28-photos`, `feature/p29-trim` and
-  `feature/p30-files` are untouched.
+  `feature/p27-player` with Phase 27 (S1, S2, L1; D-062). The owner
+  tested `0.8.0~dev.1` (D-063): all checks accepted; video on Wayland,
+  the tools' taskbar icons, the Activity list opening by itself and the
+  PDF pointer tools needed work; **fix round `0.8.0~dev.2`** (Phase 27
+  section). `main` stays unchanged until the next release (M1 = b).
+  `feature/p28-photos`, `feature/p29-trim` and `feature/p30-files` are
+  untouched.
 - **Phase 25A:** the owner tested 0.6.0~dev.2 (D-060); the fix round is
   done: test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`,
   `dist/panero_0.6.0~dev.3-1_amd64.deb`) with the owner page
@@ -635,8 +637,18 @@ Done in advance on `feature/p27-player` (2026-12-16; commits
       the folder on a worker); Photos' video page raised the window's
       minimum width and GNOME Shell then did not keep a window opened
       maximized (the page's size policy is Ignored).
-- [ ] The owner's checks: Wayland, a real GPU (OpenGL and hardware
-      decoding), sound, a real music folder — in test build `0.8.0~dev.1`.
+- [x] The owner's checks in test build `0.8.0~dev.1` (2026-12-19,
+      D-063): accepted except video on Wayland (transparent frames in
+      memory, ghosted colours of turned phone videos in the OpenGL
+      Player), no taskbar icons for the tools, the Activity list opening
+      by itself; notes: PDF and Player default after installing, Select
+      Text and Hand in PDF. All fixed (LOG 2026-12-19); the Wayland window
+      test `gui-wayland-test.sh` (private headless GNOME Shell) covers
+      the video and icon findings.
+- [~] Test build `0.8.0~dev.2` with the owner: T1 again with the owner's
+      own videos (Photos, Quick View, Player), T2 and T3 (not tried on
+      dev.1), the Activity button, the taskbar icons, the defaults after
+      installing, Select Text and Hand.
 
 Acceptance:
 - video plays within 500 ms;

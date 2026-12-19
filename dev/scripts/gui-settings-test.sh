@@ -37,6 +37,9 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_NO_WHATS_NEW=1 \
        PANERO_UI_TRACE=1
 unset WAYLAND_DISPLAY PANERO_NO_FIRST_START_ASSISTANT
+# the desktop's defaults before Panero: a text editor and another PDF program
+MIMEAPPS="$DEVHOME/config/mimeapps.list"
+printf '[Default Applications]\ntext/plain=org.gnome.TextEditor.desktop\napplication/pdf=org.gnome.Evince.desktop\n' > "$MIMEAPPS"
 # a free display chosen by Xvfb itself (other tests may run at the same time)
 Xvfb -displayfd 3 -screen 0 1600x1000x24 -nolisten tcp 3>"$DEVHOME/display" >/dev/null 2>&1 & XPID=$!
 for i in $(seq 1 20); do [ -s "$DEVHOME/display" ] && break; sleep 0.3; done
@@ -72,6 +75,16 @@ main_ready() { [ -n "$(mainwin)" ] && [ -z "$(win '^Welcome to Panero$')" ]; }
 check "the main window opens after the welcome page" main_ready
 check "the welcome page is remembered (First Start Assistant Shown)" test "$(rcvalue Panero 'First Start Assistant Shown')" = true
 check "the commander card stores the mouse selection (Panero mode 5)" test "$(rcvalue 'Look&Feel' 'Mouse Selection')" = 5
+# the tools open their files from the first start on (owner, 0.8.0~dev.1), once; Photos
+# is left as it was; the previous program comes back when a tool is switched off (below)
+check "first start: Panero PDF opens PDFs" grep -qx 'application/pdf=io.github.norbcraft.panero.pdf.desktop' "$MIMEAPPS"
+check "first start: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
+check "first start: Photos is not made the default" bash -c "! grep -q 'panero.imageviewer' '$MIMEAPPS'"
+check "first start: done once (Tools Made Default)" test "$(rcvalue 'Panero Integration' 'Tools Made Default')" = true
+if ls "$STAGE"/usr/lib/*/panero/plugins/tools/panero_player.so >/dev/null 2>&1; then
+  check "first start: Panero Player opens videos and music" bash -c \
+    "grep -qx 'video/mp4=io.github.norbcraft.panero.player.desktop' '$MIMEAPPS' && grep -qx 'audio/mpeg=io.github.norbcraft.panero.player.desktop' '$MIMEAPPS'"
+fi
 stop
 
 # ---- 2. returning user: no assistant; bookmarks imported into Pinned -------------------
@@ -138,9 +151,7 @@ if [ -n "$SET" ]; then
   check "applied settings reach the Activity button at once (default look C)" \
     grep -q 'ui: activity button setting look=c' "$DEVHOME/run.log"
   # Desktop Integration (D-048 F1): Panero as the default file manager, on and off again
-  MIMEAPPS="$DEVHOME/config/mimeapps.list"
   FM1="$DEVHOME/data/dbus-1/services/org.freedesktop.FileManager1.service"
-  printf '[Default Applications]\ntext/plain=org.gnome.TextEditor.desktop\napplication/pdf=org.gnome.Evince.desktop\n' > "$MIMEAPPS"
   xdotool mousemove $((S_X+60)) $((S_Y+28+4*20)) click 1; sleep 1; shot 23b-settings-desktop
   xdotool mousemove $((S_X+340)) $((S_Y+102)) click 1; sleep 0.8   # "Open folders from other applications in Panero"
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23c-settings-desktop-on
@@ -154,26 +165,24 @@ if [ -n "$SET" ]; then
   check "Desktop Integration off: the folder entries are removed again" bash -c "! grep -q 'inode/directory' '$MIMEAPPS'"
   check "Desktop Integration off: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
   check "Desktop Integration off: the activation file is removed" test ! -e "$FM1"
-  # Default programs (F2): Panero PDF opens PDFs, on and off again; the previous program comes back
+  # Default programs (F2): Panero PDF opens PDFs since the first start; off and on again,
+  # the previous program comes back
+  check "Default programs: the switch is stored as on" test "$(rcvalue 'Panero Integration' 'Default Program pdf')" = true
   xdotool mousemove $((S_X+340)) $((S_Y+323)) click 1; sleep 0.8   # "Open PDFs with Panero PDF"
-  xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23d-settings-pdf-on
-  check "Default programs: Panero PDF opens PDFs (mimeapps.list)" \
-    grep -qx 'application/pdf=io.github.norbcraft.panero.pdf.desktop' "$MIMEAPPS"
-  check "Default programs: the switch is stored" test "$(rcvalue 'Panero Integration' 'Default Program pdf')" = true
-  xdotool mousemove $((S_X+340)) $((S_Y+323)) click 1; sleep 0.8
-  xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2
+  xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23d-settings-pdf-off
   check "Default programs off: the previous PDF program is the default again" \
     grep -qx 'application/pdf=org.gnome.Evince.desktop' "$MIMEAPPS"
   check "Default programs off: Panero PDF is no longer listed for PDFs" bash -c "! grep -q 'panero.pdf' '$MIMEAPPS'"
   check "Default programs off: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
-  # Panero Player (Phase 27), when it is built: videos and music, on and off again
+  check "Default programs off: the switch is stored as off" test "$(rcvalue 'Panero Integration' 'Default Program pdf')" = false
+  xdotool mousemove $((S_X+340)) $((S_Y+323)) click 1; sleep 0.8
+  xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2
+  check "Default programs on again: Panero PDF opens PDFs (mimeapps.list)" \
+    grep -qx 'application/pdf=io.github.norbcraft.panero.pdf.desktop' "$MIMEAPPS"
+  # Panero Player (Phase 27), when it is built: videos and music, off
   if ls "$STAGE"/usr/lib/*/panero/plugins/tools/panero_player.so >/dev/null 2>&1; then
     xdotool mousemove $((S_X+340)) $((S_Y+377)) click 1; sleep 0.8   # "Open videos and music with Panero Player"
-    xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23e-settings-player-on
-    check "Default programs: Panero Player opens videos and music (mimeapps.list)" bash -c \
-      "grep -qx 'video/mp4=io.github.norbcraft.panero.player.desktop' '$MIMEAPPS' && grep -qx 'audio/mpeg=io.github.norbcraft.panero.player.desktop' '$MIMEAPPS'"
-    xdotool mousemove $((S_X+340)) $((S_Y+377)) click 1; sleep 0.8
-    xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2
+    xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23e-settings-player-off
     check "Default programs off: Panero Player is no longer listed" bash -c "! grep -q 'panero.player' '$MIMEAPPS'"
   fi
   xdotool mousemove $((S_X+60)) $((S_Y+28+5*20)) click 1; sleep 1; shot 24-settings-advanced

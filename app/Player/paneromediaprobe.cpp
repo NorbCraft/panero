@@ -9,11 +9,15 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QTransform>
+
+#include <cmath>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/dict.h>
+#include <libavutil/display.h>
 #include <libswscale/swscale.h>
 }
 
@@ -37,6 +41,32 @@ QString tag(AVDictionary *first, AVDictionary *second, const char *key)
             return QString::fromUtf8(entry->value).simplified();
     }
     return QString();
+}
+
+/// The turn the file asks for, clockwise in quarter turns (0, 90, 180, 270), as libmpv
+/// applies it: a phone held upright records its video turned.
+int pictureTurn(const AVStream *stream)
+{
+    const int32_t *matrix = nullptr;
+#if LIBAVFORMAT_VERSION_INT >= AV_VERSION_INT(60, 15, 100)
+    if (const AVPacketSideData *data = av_packet_side_data_get(stream->codecpar->coded_side_data, stream->codecpar->nb_coded_side_data,
+                                                              AV_PKT_DATA_DISPLAYMATRIX)) {
+        if (data->size >= 9 * sizeof(int32_t))
+            matrix = reinterpret_cast<const int32_t *>(data->data);
+    }
+#else
+    size_t size = 0;
+    const uint8_t *data = av_stream_get_side_data(stream, AV_PKT_DATA_DISPLAYMATRIX, &size);
+    if (data && size >= 9 * sizeof(int32_t))
+        matrix = reinterpret_cast<const int32_t *>(data);
+#endif
+    if (!matrix)
+        return 0;
+    const double counterClockwise = av_display_rotation_get(matrix);
+    if (std::isnan(counterClockwise))
+        return 0;
+    const int clockwise = int(std::lround(-counterClockwise));
+    return ((clockwise % 360 + 360) % 360 + 45) / 90 % 4 * 90;
 }
 
 /// @p frame as an image whose longer side is at most @p side.
@@ -222,9 +252,12 @@ PaneroMediaProvider::Probe PaneroMediaProbe::probe(const QString &path, int fram
     result.title = tag(format->metadata, audioTags, "title");
     result.artist = tag(format->metadata, audioTags, "artist");
     result.album = tag(format->metadata, audioTags, "album");
+    const int turn = picture ? pictureTurn(picture) : 0;
     if (picture) {
         result.video = true;
         result.size = QSize(picture->codecpar->width, picture->codecpar->height);
+        if (turn == 90 || turn == 270)
+            result.size.transpose();
     }
     if (frameSide > 0) {
         if (picture) {
@@ -233,6 +266,8 @@ PaneroMediaProvider::Probe PaneroMediaProbe::probe(const QString &path, int fram
             const int64_t target = av_rescale_q(at, AVRational{1, 1000}, picture->time_base)
                 + (picture->start_time != AV_NOPTS_VALUE ? picture->start_time : 0);
             result.frame = decodeFrame(format, picture, at > 0 ? target : 0, frameSide);
+            if (turn && !result.frame.isNull())
+                result.frame = result.frame.transformed(QTransform().rotate(turn));
         } else if (cover) {
             result.frame = decodeFrame(format, cover, 0, frameSide);
         }

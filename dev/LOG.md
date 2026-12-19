@@ -2343,3 +2343,57 @@ Found while making the owner page `p27-advance` (spec
   N1 (26 and 27 done → Phase 28) and M1 (25A–27 into `main`).
 - Untouched: `main`, `feature/p28-photos`, `feature/p29-trim`,
   `feature/p30-files`.
+
+## 2026-12-19 — 0.8.0~dev.1 tested; fix round 0.8.0~dev.2 (D-063)
+
+Branch `feature/p27-player`. The owner's answers on the dev.1 page (db
+doc `tests/p26p27-dev1`): all checks accepted, T4 works, T2/T3 not tried;
+T1 (video) and T5 (Activity opens by itself) problems; notes: no taskbar
+icons for PDF and Player, make PDF and Player the defaults after
+installing, PDF "more like Adobe Reader" (pan or arrow, select text),
+video bad in Photos, Quick View and Player. N1 = b (another round),
+M1 = b (`main` unchanged). Recorded in D-063.
+
+- **How the video problem was found:** the window tests run on Xvfb
+  (X11); the owner runs GNOME 46 on Wayland. A private headless GNOME
+  Shell (`gnome-shell --headless --wayland --virtual-monitor`, temporary
+  HOME and runtime folder, Zorin's extensions, a test extension that
+  turns on unsafe mode for Eval and Screenshot) showed it with copies of
+  the owner's videos (HEVC 1080p, turned by metadata; the copies and the
+  pictures of them stayed in the session's scratch folder and were
+  deleted). Now `dev/scripts/lib/gnome-session.sh` and
+  `dev/scripts/gui-wayland-test.sh`.
+- **Fixes:** (1) frames drawn in memory are made opaque
+  (`PaneroMpv::opaqueFrame`): libmpv's `bgr0` leaves the fourth byte
+  undefined and a Wayland window took it as alpha (Photos, Quick View,
+  Player in memory: transparent, black, torn). (2) `cscale=bilinear`:
+  libmpv 0.37's default chroma scaler with hardware decoding (nv12) and a
+  turned picture put the colour in other places than the brightness
+  (ghosted, sepia) in the OpenGL Player; checked against ffmpeg's frame;
+  `hwdec=no` and `gpu-dumb-mode` also fixed it, other options did not.
+  (3) `hwdec=vaapi-copy,auto-copy-safe`: `auto-copy-safe` took NVDEC and
+  woke the laptop's NVIDIA card. (4) the probe turns the strip frame and
+  gives the size as shown; the Player's facts follow the turn when libmpv
+  reports it. Player statistics in the trace (`PANERO_PLAYER_STATS=1`,
+  libmpv's log with `PANERO_PLAYER_LOG`).
+- **Taskbar icons:** GdkPixbuf sniffs only the first bytes; Panero's SVGs
+  began with a long comment, so GNOME Shell could not load the tools'
+  icons. `<svg>` first in all app SVGs; PNGs 16–256 px for PDF, Player
+  and Text (`render-icons.sh`, installed by `app/Tools/CMakeLists.txt`).
+- **Defaults once:** `PaneroDefaultPrograms::makeToolsDefaultOnce()` 2 s
+  after the first window (file manager, tool or Photos): PDF and Player
+  on unless the user set the switch; "Tools Made Default" in
+  `[Panero Integration]`. The launcher's MIME types are read with
+  `KDesktopFile` from the installed launcher.
+- **Activity:** `popupForNewJob()` opens the flyout only when no Activity
+  button is visible (trace `ui: activity new job shown in the button`);
+  `gui-jobs-test.sh` and `gui-crash-test.sh` follow.
+- **Panero PDF:** Select Text (V) and Hand (H) in the header (checkable,
+  remembered as `Pointer`), Hand drag and middle-button drag pan, a Hand
+  click follows links, Ctrl+A selects the page's words, a context menu.
+  Line icons `panero-select` (lucide mouse-pointer-2) and `panero-hand`
+  (lucide hand) from lucide-static 0.460.0.
+- **Quit signals:** SIGTERM/SIGHUP/SIGINT now write to a socket; the main
+  thread saves and quits (the handler's save corrupted the heap while a
+  video played in Quick View: "corrupted double-linked list", a crash on
+  quit; found by the Wayland test).

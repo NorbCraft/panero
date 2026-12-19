@@ -58,7 +58,7 @@ when a new decision supersedes an older one.
 | D-046 | 0.4.0~dev.1 test: classic selection in blue, drive buttons on, Compress/Extract on the toolbar, phones through gvfs or KIO by real name, Activity redesign for the beta, look prototypes next | active |
 | D-047 | 0.4.0~dev.2 test: gray selection in the inactive panel, a fourth way of working (one panel, commander), phone name from the phone, cloud strip thumbnails from what is already downloaded, no check badge by default, B5 prototypes next | active; the phone order (KIO first when KDE's service holds the phone) superseded by D-048 |
 | D-048 | B5 answers and 0.4.0~dev.3 test: current top kept (icons only, text as an option, never mixed), the Panero delete question kept and used for non-empty folders too, deleting on cloud drives always asks, phones through the system first with mtp:/ as fallback, Activity flyout with "Open in a window", Panero as the default file manager in the beta, drag & drop into Flatpak apps fixed | active |
-| D-049 | 0.4.0~dev.4 and AppImage test: fixes (phone through gvfs, window to the front, delete question title, Activity rows), the flyout closes after short operations, from where to where in the Activity window, native Wayland to be tried for drag & drop, then the shorter guide; other distributions later | active |
+| D-049 | 0.4.0~dev.4 and AppImage test: fixes (phone through gvfs, window to the front, delete question title, Activity rows), the flyout closes after short operations, from where to where in the Activity window, native Wayland to be tried for drag & drop, then the shorter guide; other distributions later | active (the flyout opening by itself: superseded by D-063) |
 | D-050 | 0.4.0~dev.5 test: Panero is a Wayland window on GNOME desktops (drops into Flatpak apps), the usual wording for the Activity titles, columns follow the window in both panels, then release 0.4.0 as the public beta | active |
 | D-051 | Print Photos (Phase 23): one window with photos, sheet and output; exact sizes, never resized silently; printer, PDF and images for photo services; test build 0.5.0~dev.1 with the choices C1–C5 open | window parts superseded by D-052 |
 | D-052 | Print Photos redesign: a Print mode in the image viewer (Crop and Sheet tabs, photos chosen in the strip), real lab sizes, no own margin, automatic Borderless, no gap by default; the system title bar back by default with a setting for the Wayland window | crop, tabs and title bar superseded by D-053 |
@@ -72,6 +72,7 @@ when a new decision supersedes an older one.
 | D-060 | 0.6.0~dev.2 tested: backports B1 in Phase 30, B2 archive-only fix, B3 delete errors as pop-ups, B4/B5 only if Claude's own check shows the problem; fix round 0.6.0~dev.3 (queue name, Split off Ctrl+P, port arrows, continued copy incomplete, packing progress), then 25A is done; Claude tests itself and owner pages show screenshots to accept | active |
 | D-061 | 0.6.0~dev.4 tested, 25B done: the Activity button's look is a setting (ring, percentage and time left = default, small card), Shift+F8 deletes permanently, Edit in Quick View and the menu; Phase 26: Photos saves through the kit's Save popup and Panero's chooser (W1 a), a replaced file goes to the Trash first everywhere (W2 a), Create PDF gets Margins (C1 a; the photo's own paper size deferred) | active (the Save popup's "system folder chooser" in D-054 superseded) |
 | D-062 | Phase 27 integrated: Space plays and pauses a video in Photos (S1 a), one Player window (S2 a), Ubuntu's GPL-3 libmpv accepted: the package as a whole follows GPL-3, Panero's own code stays GPL-2.0-or-later (L1 a); one test build 0.8.0~dev.1 for Phases 26 and 27 | active |
+| D-063 | 0.8.0~dev.1 tested: video fixed on Wayland (opaque frames, bilinear chroma, main graphics chip first, turned videos shown upright), tool icons in the taskbar, Panero PDF and Player made the defaults once at the first start, a new copy stays in the Activity button, Select Text and Hand in Panero PDF, quit signals handled on the main thread; another round 0.8.0~dev.2 (N1 b), main unchanged (M1 b) | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1910,3 +1911,62 @@ approved with "go ahead and do all steps":
 - **Test build:** Phases 26 and 27 go to the owner together as
   `0.8.0~dev.1` (from `feature/p27-player`); nothing goes into `main`
   until the owner accepts them.
+
+## D-063 — 0.8.0~dev.1 tested: video, icons, defaults, Activity, PDF's Hand (2026-12-19, owner)
+
+The owner's answers on `dev/pages/p26p27-dev1.json` (db doc
+`tests/p26p27-dev1`) and the notes, with the request "recheck the video
+issue and fix it, together with the other fixes".
+
+- **Accepted:** every N, R, P, G, F, V, M and H check; T4 works. T2 and
+  T3 were not tried yet (they come back on the next page).
+- **N1 = b:** another round first, `0.8.0~dev.2`. **M1 = b:** `main`
+  stays as it is until the next release.
+- **T1, video "not playing properly" in Photos, Quick View and the
+  Player.** Rechecked on the owner's kind of session, GNOME 46 on Wayland
+  with the owner's phone videos (HEVC, turned by their metadata), in a
+  private GNOME Shell; the Xvfb window tests (X11) could not show it:
+  1. For pictures drawn in memory (Photos, Quick View, the Player without
+     OpenGL) libmpv leaves the fourth byte of each pixel undefined; a
+     Wayland window takes it as transparency, so the picture was
+     transparent, black or torn. Panero makes every frame opaque.
+  2. libmpv 0.37's default chroma scaler, with hardware decoding and a
+     picture turned by its metadata, turns the colour differently from the
+     brightness: ghosted colours in the Player. Panero asks for the
+     bilinear chroma scaler (no visible difference otherwise; the start
+     stays under 400 ms).
+  3. Hardware decoding asks the main graphics chip first (VA-API, then
+     what else is safe): on a laptop with two graphics chips the second
+     one stays asleep.
+  4. A turned video's frame in the strip, its size in Photos and in the
+     Player are given as shown (a phone video held upright: 1080 × 1920).
+  New window test `dev/scripts/gui-wayland-test.sh` (a private, headless
+  GNOME Shell): the taskbar icons and the colours of a turned test video
+  in the Player (OpenGL and memory), Photos and Quick View.
+- **Taskbar icons (note):** GdkPixbuf did not recognise Panero's SVG icons
+  (a long comment before `<svg>`), so the tools' windows had no icon in
+  Zorin's taskbar. The `<svg>` element now comes first, and each tool also
+  installs PNG icons in the usual sizes.
+- **Defaults after installing (note):** at its first start after being
+  installed, once per user ("Tools Made Default"), Panero makes Panero PDF
+  and Panero Player the default programs of their file types. The program
+  that was the default before is remembered and comes back when the switch
+  is turned off in Settings › Desktop Integration; a switch the user has
+  set is left alone; Photos stays as it was (asked on the next page). Done
+  by Panero, not by the package: a package does not change a user's own
+  choices.
+- **T5, Activity ("do not pop up the activity, it can remain just in the
+  bar"):** a new copy or move no longer opens the Activity list; it shows
+  in the Activity button (ring, percentage, time left). The list opens on
+  a click, as before; questions and errors still come as pop-ups.
+  Supersedes the flyout that opened by itself (D-049).
+- **PDF (note "more similar to Adobe Reader: a pan or arrow, or select
+  text"):** Select Text (V) and Hand (H) in the header, as in Adobe
+  Reader. The Hand drags the pages and still follows a clicked link; the
+  middle button drags with either; Ctrl+A selects the text of the page
+  shown; a right-click offers Copy, Select All on This Page, Select Text
+  and Hand. The choice is remembered.
+- **Found while testing:** a quit signal (SIGTERM, as at logout) saved the
+  settings inside the signal handler; with a video playing that broke the
+  program's memory and the quit became a crash. The handler now only
+  wakes the main thread, which saves and quits.

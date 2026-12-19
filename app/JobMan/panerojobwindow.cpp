@@ -770,6 +770,22 @@ void PaneroJobsAction::popup()
 
 void PaneroJobsAction::popupForNewJob()
 {
+    // A new copy stays in the Activity button, which shows its progress (owner, test of
+    // 0.8.0~dev.1): the list opens only from the button. Without a button in sight (the
+    // toolbar hidden), the list opens as before and closes when the copy is done.
+    for (QWidget *widget : createdWidgets()) {
+        auto *button = qobject_cast<QToolButton *>(widget);
+        if (button && button->isVisible()) {
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+                // the round end of the button (window tests click it): inside the button
+                // whether it is wide while the copy runs or round again afterwards
+                const QRect area = button->rect();
+                const QPoint end = button->mapToGlobal(QPoint(area.right() - area.height() / 2, area.center().y()));
+                fprintf(stderr, "ui: activity new job shown in the button at %d,%d\n", end.x(), end.y());
+            }
+            return;
+        }
+    }
     showFlyout(true);
 }
 

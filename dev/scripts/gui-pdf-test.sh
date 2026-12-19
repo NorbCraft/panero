@@ -175,6 +175,39 @@ k ctrl+c
 check "dragging over the first line copies it" bash -c "grep 'ui: pdf copied' '$RUNLOG' | tail -1 | grep -q 'The quick brown fox jumps over the lazy dog'"
 k Escape
 
+# --- Select Text and Hand (owner, 0.8.0~dev.1: "a pan or arrow, or select text") -------
+moved_y() { lastline "pdf moved the pages" | grep -o ',[0-9]*$' | tr -d ,; }
+before=$(count "pdf pointer hand")
+k h
+check "H takes the Hand" wait_more "ui: pdf pointer hand" "$before"
+before=$(count "pdf link to page 5")
+click_page 0.218 0.19 click 1
+check "a click with the Hand still follows a link" wait_more "ui: pdf link to page 5" "$before"
+k Home; sleep 0.6
+before=$(count "pdf moved the pages")
+click_page 0.5 0.6; xdotool mousedown 1; sleep 0.2
+click_page 0.5 0.4; sleep 0.2; click_page 0.5 0.2; sleep 0.2
+xdotool mouseup 1; sleep 0.4
+check "dragging with the Hand moves the pages" bash -c "[ \$(grep -c 'ui: pdf moved the pages' '$RUNLOG') -gt $before ] && [ '$(moved_y)' -gt 100 ]"
+shot "04b-hand"
+before=$(count "pdf pointer select")
+k v
+check "V takes Select Text again" wait_more "ui: pdf pointer select" "$before"
+before=$(count "pdf moved the pages")
+click_page 0.5 0.3; xdotool mousedown 2; sleep 0.2
+click_page 0.5 0.5; sleep 0.2; click_page 0.5 0.7; sleep 0.2
+xdotool mouseup 2; sleep 0.4
+check "the middle button moves the pages with Select Text too" wait_more "ui: pdf moved the pages" "$before"
+k Home; sleep 0.6
+before=$(count "pdf selected the text of page")
+k ctrl+a
+check "Ctrl+A selects the text of the page shown" wait_more "ui: pdf selected the text of page 1" "$before"
+before=$(count "pdf context menu")
+click_page 0.5 0.5 click 3
+check "a right-click offers Copy for the selection" bash -c "for _ in \$(seq 1 20); do grep 'ui: pdf context menu' '$RUNLOG' | tail -1 | grep -q 'copy=1' && exit 0; sleep 0.2; done; exit 1"
+shot "04c-context-menu"
+k Escape; k Escape
+
 # --- search -----------------------------------------------------------------------
 before=$(count "pdf search")
 k ctrl+f; xdotool type --delay 30 lighthouse

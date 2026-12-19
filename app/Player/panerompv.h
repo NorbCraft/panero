@@ -95,6 +95,14 @@ public:
 
     /// The current frame at the video's own size, without subtitles; null without a video.
     QImage currentFrame() const;
+    /// @p size pixels of libmpv's "bgr0" (or "0rgb" on big-endian machines) at @p data
+    /// as an opaque Format_RGB32 image: libmpv leaves the padding byte undefined,
+    /// and Qt reads it as alpha. A window with an alpha channel (every Wayland
+    /// window with GNOME's title bar) showed such frames transparent, black or
+    /// torn (found on 2026-12-19).
+    static QImage opaqueFrame(const uchar *data, const QSize &size, qsizetype stride);
+    /// libmpv's name for the bytes of QImage::Format_RGB32 on this machine.
+    static const char *frameFormat();
 
     // the state, on the GUI thread
     PaneroMediaView::State state() const;
@@ -136,6 +144,13 @@ public:
     {
         return m_chapters;
     }
+    /// A surface showed a new frame (any thread): counted for the playback
+    /// statistics that PANERO_PLAYER_STATS=1 traces every two seconds.
+    void frameShown()
+    {
+        ++m_framesShown;
+    }
+
     /// How often a playing position is reported, in ms (Quick View: 100).
     void setPositionInterval(int ms)
     {
@@ -163,6 +178,7 @@ private:
     void setDouble(const char *name, double value);
     void startPending();
     void emitChanged(bool positionOnly);
+    void traceStats(const char *when);
     static void wakeup(void *context);
 
     mpv_handle *m_handle = nullptr;
@@ -199,6 +215,8 @@ private:
     int m_positionInterval = 100;
     QElapsedTimer m_lastPosition;
     QTimer m_positionTimer;
+    std::atomic<int> m_framesShown{0};
+    QTimer m_statsTimer; ///< PANERO_PLAYER_STATS=1
 };
 
 #endif // PANEROMPV_H

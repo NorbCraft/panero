@@ -771,7 +771,9 @@ void PaneroPlayerWindow::updateFacts()
     if (!m_audio) {
         for (const PaneroMpv::Track &track : m_player->tracks()) {
             if (track.type == QLatin1String("video") && track.selected && !track.picture && track.width > 0) {
-                facts << i18nc("@info video size", "%1 × %2", track.width, track.height);
+                // as shown: a video turned by the file (a phone held upright) is taller than wide
+                const bool sideways = m_player->pictureTurn() == 90 || m_player->pictureTurn() == 270;
+                facts << i18nc("@info video size", "%1 × %2", sideways ? track.height : track.width, sideways ? track.width : track.height);
                 break;
             }
         }
@@ -1237,7 +1239,8 @@ void PaneroPlayerWindow::showInfo()
     int subtitles = 0;
     for (const PaneroMpv::Track &track : m_player->tracks()) {
         if (track.type == QLatin1String("video") && !track.picture && track.selected) {
-            QString line = i18n("Video: %1, %2 × %3", track.codec, track.width, track.height);
+            const bool sideways = m_player->pictureTurn() == 90 || m_player->pictureTurn() == 270;
+            QString line = i18n("Video: %1, %2 × %3", track.codec, sideways ? track.height : track.width, sideways ? track.width : track.height);
             if (track.fps > 0)
                 line += i18nc("@info frames per second", ", %1 fps", QLocale().toString(track.fps, 'f', qFuzzyCompare(track.fps, double(qRound(track.fps))) ? 0 : 2));
             lines << line;

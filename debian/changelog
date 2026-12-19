@@ -1,3 +1,15 @@
+panero (0.8.0~dev.2-1) noble; urgency=medium
+
+  * Test build (fix round on 0.8.0~dev.1, D-063): videos on Wayland in
+    Photos, Quick View and Panero Player (opaque frames, bilinear chroma
+    for turned hardware-decoded video, VA-API first, turned videos shown
+    upright); Select Text and Hand in Panero PDF; Panero PDF and Player
+    made the default programs once at the first start; PNG icons and
+    readable SVGs for the taskbar; a new copy stays in the Activity
+    button; quit signals handled on the main thread.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Sat, 19 Dec 2026 12:00:00 +0100
+
 panero (0.8.0~dev.1-1) noble; urgency=medium
 
   * Test build (Phases 26 and 27): Panero PDF (continuous pages, page

@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.8.0~dev.2" date="2026-12-19" type="development">
+      <description>
+        <p>Test build: videos play properly on Wayland in Photos, Quick View and Panero Player (upright phone videos in their true colours); Select Text and Hand in Panero PDF; Panero PDF and Player become the default programs at the first start; the tools' icons in the taskbar; a new copy stays in the Activity button.</p>
+      </description>
+    </release>
     <release version="0.8.0~dev.1" date="2026-12-18" type="development">
       <description>
         <p>Test build: Panero PDF (reading, search, printing, Pages with insert, extract and split, Combine, Create PDF from photos) and Panero Player (videos and music, Quick View plays through it, videos in Photos); Photos saves with Panero's Save popup; Edit in the photo actions; Shift+F8 deletes permanently; a setting for the Activity button.</p>

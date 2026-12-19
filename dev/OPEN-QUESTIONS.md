@@ -8,10 +8,18 @@ bottom section.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
-- **0.8.0~dev.1 test (asked 2026-12-18):** the page `p26p27-dev1`
-  (claude.ai link in `dev/LOG.md`, db doc `tests/p26p27-dev1`): the
-  pictures, five things to try, N1 (26 and 27 done → Phase 28) and M1
-  (25A–27 into `main`, no release).
+- **0.8.0~dev.2 test (asked 2026-12-19):** the page `p27-dev2`
+  (claude.ai link in `dev/LOG.md`, db doc `tests/p27-dev2`): the fixes
+  of D-063 to try, T2 and T3 again, P1 (Photos as the default too?), N1
+  (Phase 28 next?) and M1 (`main`).
+
+## Resolved (0.8.0~dev.1, answered 2026-12-19, D-063)
+
+- **0.8.0~dev.1 test (asked 2026-12-18), page `p26p27-dev1`:** all
+  pictures accepted; T4 works; T1 (video) and T5 (the Activity list
+  opening by itself) problems; T2, T3 not tried; N1 (b) another round
+  first; M1 (b) `main` unchanged until the next release; notes: taskbar
+  icons, PDF and Player default after installing, PDF like Adobe Reader.
 
 ## Resolved (Phases 26 and 27, answered 2026-12-18, D-061, D-062)
 

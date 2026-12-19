@@ -70,10 +70,8 @@ for i in $(seq 1 20); do [ -f "$OPS/R/small.txt" ] && break; sleep 0.5; done
 check "short copy done" test -f "$OPS/R/small.txt"
 sleep 1
 
-# 2. a long copy, then Panero is killed while it runs. First the flyout of the short
-# copy closes (the pointer away from it), then the panel gets the keys again.
-xdotool mousemove $((X+300)) $((Y+600))
-for i in $(seq 1 20); do grep -q 'ui: activity flyout closed (done)' "$DEVHOME/run1.log" && break; sleep 0.5; done
+# 2. a long copy, then Panero is killed while it runs (a copy stays in the Activity
+# button: no list to close first); the panel gets the keys again.
 xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
 k Home; k Down              # many
 shot before-long-f5

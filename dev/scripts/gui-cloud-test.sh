@@ -82,15 +82,21 @@ check "visible cloud image is rendered as a thumbnail" bash -c 'convert "$1" -fo
 xdotool key alt+shift+d
 sleep 1
 
-# An explicit file copy opens the Activity flyout on a cloud drive too (D-048 A1).
+# A copy from a cloud drive shows in the Activity button (D-063: no list opens by
+# itself); a click on the button shows file and cloud results (D-048 A1).
 xdotool key End F5
 sleep .8
 "$ROOT/dev/scripts/xfocus-top.sh"
 xdotool key Return
 sleep 1.5
-shot 02-cloud-copy-activity
-check "copy from cloud opens the Activity" grep -Eq 'ui: activity design=flyout source=all ' "$DEVHOME/cloud-run.log"
+check "copy from cloud shows in the Activity button" grep -q 'ui: activity new job shown in the button at ' "$DEVHOME/cloud-run.log"
+check "no Activity list opens by itself for it" bash -c "! grep -q 'ui: activity design=flyout' '$DEVHOME/cloud-run.log'"
 check "copy from cloud reached the other panel" cmp "$DATA/zz-jobs-fixture.txt" "$DEVHOME/zz-jobs-fixture.txt"
+AB=$(grep -o 'ui: activity new job shown in the button at [0-9]*,[0-9]*' "$DEVHOME/cloud-run.log" | tail -1 | sed 's/.* at //')
+[ -n "$AB" ] && xdotool mousemove "${AB%,*}" "${AB#*,}" click 1
+sleep 1.2
+shot 02-cloud-copy-activity
+check "a click on the button opens the Activity" grep -Eq 'ui: activity design=flyout source=all ' "$DEVHOME/cloud-run.log"
 check "All shows both file and cloud results" \
   grep -Eq 'ui: activity design=flyout source=all running=[0-9]+ files=[1-9][0-9]* cloud=[1-9]' "$DEVHOME/cloud-run.log"
 # Ctrl+Tab: the next tab (All, Files, TestDrive)

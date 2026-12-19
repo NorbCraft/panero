@@ -105,3 +105,5 @@ panero-audio music
 panero-video film
 panero-frame-back step-back
 panero-frame-forward step-forward
+panero-select mouse-pointer-2
+panero-hand hand
