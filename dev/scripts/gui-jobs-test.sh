@@ -177,7 +177,7 @@ shot after-background-job
 xdotool mousemove "$BX" $((Y+27)) click 1
 sleep .5
 check "Activity is reachable after completion and shows the history" \
-  grep -Eq 'ui: activity design=flyout source=all running=0 files=[1-9]' "$DEVHOME/jobs-run.log"
+  grep -Eq 'ui: activity design=flyout scope=files source=files running=0 files=[1-9]' "$DEVHOME/jobs-run.log"
 shot activity-history
 xdotool key Escape; sleep .3
 # the history is kept between sessions (and the copy is in it)

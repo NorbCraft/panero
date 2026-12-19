@@ -83,7 +83,10 @@ xdotool key alt+shift+d
 sleep 1
 
 # A copy from a cloud drive shows in the Activity button (D-063: no list opens by
-# itself); a click on the button shows file and cloud results (D-048 A1).
+# itself); a click on the button shows the file operations only, the Cloud button
+# beside it the cloud drives (D-064).
+check "the Cloud button shows once a drive is set up" grep -q 'ui: cloud button visible=1' "$DEVHOME/cloud-run.log"
+check "the Cloud button: one drive, up to date" grep -Eq 'ui: cloud button drives=1 state=uptodate running=0 at ' "$DEVHOME/cloud-run.log"
 xdotool key End F5
 sleep .8
 "$ROOT/dev/scripts/xfocus-top.sh"
@@ -96,17 +99,34 @@ AB=$(grep -o 'ui: activity new job shown in the button at [0-9]*,[0-9]*' "$DEVHO
 [ -n "$AB" ] && xdotool mousemove "${AB%,*}" "${AB#*,}" click 1
 sleep 1.2
 shot 02-cloud-copy-activity
-check "a click on the button opens the Activity" grep -Eq 'ui: activity design=flyout source=all ' "$DEVHOME/cloud-run.log"
-check "All shows both file and cloud results" \
-  grep -Eq 'ui: activity design=flyout source=all running=[0-9]+ files=[1-9][0-9]* cloud=[1-9]' "$DEVHOME/cloud-run.log"
-# Ctrl+Tab: the next tab (All, Files, TestDrive)
+check "the Activity button shows the file operations only" \
+  grep -Eq 'ui: activity design=flyout scope=files source=files running=[0-9]+ files=[1-9][0-9]* cloud=0' "$DEVHOME/cloud-run.log"
+xdotool key Escape; sleep .4
+CB=$(grep -o 'ui: cloud button drives=[0-9]* state=[a-z]* running=[0-9]* at [0-9]*,[0-9]*' "$DEVHOME/cloud-run.log" | tail -1 | sed 's/.* at //')
+check "the Cloud button is on the toolbar" test -n "$CB"
+[ -n "$CB" ] && xdotool mousemove "${CB%,*}" "${CB#*,}" click 1
+sleep 1.2
+shot 02-cloud-button-flyout
+check "the Cloud button shows the cloud results only" \
+  grep -Eq 'ui: activity design=flyout scope=cloud source=cloud running=[0-9]+ files=0 cloud=[1-9]' "$DEVHOME/cloud-run.log"
+# one drive: no tabs, Ctrl+Tab stays
 xdotool key ctrl+Tab; sleep .6
-check "Files tab hides cloud results" grep -Eq 'ui: activity design=flyout source=files running=[0-9]+ files=[1-9][0-9]* cloud=0' "$DEVHOME/cloud-run.log"
-xdotool key ctrl+Tab; sleep .6
-check "drive tab shows only that drive's results" \
-  grep -Eq 'ui: activity design=flyout source=rclone:TestDrive running=[0-9]+ files=0 cloud=[1-9]' "$DEVHOME/cloud-run.log"
+check "one drive: the flyout has no tabs" bash -c "! grep -q 'ui: activity design=flyout scope=cloud source=rclone:' '$DEVHOME/cloud-run.log'"
+# a second click on the button closes it
+[ -n "$CB" ] && xdotool mousemove "${CB%,*}" "${CB#*,}" click 1
+sleep .6
+[ -n "$CB" ] && xdotool mousemove "${CB%,*}" "${CB#*,}" click 1
+sleep 1
+check "a second click closes it, a third opens it again" \
+  bash -c "test \$(grep -c 'ui: activity flyout at ' '$DEVHOME/cloud-run.log') -ge 3"
+# one drive: "Open in a Window" shows that drive in the Activity window
+OW=$(grep -o 'ui: activity flyout open-window at [0-9]*,[0-9]*' "$DEVHOME/cloud-run.log" | tail -1 | sed 's/.* at //')
+[ -n "$OW" ] && xdotool mousemove "${OW%,*}" "${OW#*,}" click 1
+sleep 1.5
 shot 02-activity-drive-tab
-xdotool key Escape; sleep .3
+check "Open in a Window: the drive in the Activity window" \
+  grep -Eq 'ui: activity design=window scope=all source=rclone:TestDrive running=[0-9]+ files=0 cloud=[1-9]' "$DEVHOME/cloud-run.log"
+"$ROOT/dev/scripts/xfocus-top.sh" "Activity"; xdotool key Escape; sleep .5
 
 # D-048 D2: on a cloud drive moving to the Trash always asks ("Confirm Trash" is off
 # here), without "Do not ask again"; Esc keeps the file
@@ -153,6 +173,10 @@ xdotool mousemove $((X+797)) $((Y+107)) click 1; sleep 1
 kill $APID 2>/dev/null; sleep 3; kill -9 $APID 2>/dev/null
 fusermount3 -u "$MNT" 2>/dev/null
 kill $XPID 2>/dev/null
+# the test keyring outlives the session too (only the one with this test's home)
+for p in $(pgrep -f '^gnome-keyring-daemon --unlock'); do
+  tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "HOME=$DEVHOME" && kill "$p"
+done
 # the accessibility bus Qt starts for the session outlives it
 for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"

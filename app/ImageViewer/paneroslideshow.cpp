@@ -54,7 +54,7 @@ void PaneroSlideshow::start(const QStringList &photos, const QString &current)
     makeOrder(current);
     m_running = true;
     m_paused = false;
-    m_timer.start(m_interval * 1000);
+    startTimer();
     keepAwake(true);
     trace(QStringLiteral("on interval=%1 order=%2 photos=%3").arg(m_interval).arg(m_shuffled ? QStringLiteral("shuffled") : QStringLiteral("shown")).arg(m_order.size()));
     Q_EMIT changed();
@@ -66,6 +66,7 @@ void PaneroSlideshow::stop()
         return;
     m_running = false;
     m_paused = false;
+    m_onVideo = false;
     m_timer.stop();
     m_photos.clear();
     m_order.clear();
@@ -79,10 +80,7 @@ void PaneroSlideshow::setPaused(bool paused)
     if (!m_running || paused == m_paused)
         return;
     m_paused = paused;
-    if (paused)
-        m_timer.stop();
-    else
-        m_timer.start(m_interval * 1000);
+    startTimer();
     trace(paused ? QStringLiteral("paused") : QStringLiteral("playing"));
     Q_EMIT changed();
 }
@@ -92,8 +90,8 @@ void PaneroSlideshow::setInterval(int seconds)
     if (!intervals().contains(seconds) || seconds == m_interval)
         return;
     m_interval = seconds;
-    if (m_running && !m_paused)
-        m_timer.start(m_interval * 1000);
+    if (!m_onVideo)
+        startTimer();
     trace(QStringLiteral("interval %1").arg(seconds));
     Q_EMIT changed();
 }
@@ -127,8 +125,46 @@ QString PaneroSlideshow::step(const QString &current, int direction, const QStri
 
 void PaneroSlideshow::restartTimer()
 {
-    if (m_running && !m_paused)
+    startTimer();
+}
+
+void PaneroSlideshow::startTimer()
+{
+    if (!m_running || m_paused)
+        m_timer.stop();
+    else if (!m_onVideo)
         m_timer.start(m_interval * 1000);
+    else if (m_videoLength == VideoLength::First10)
+        m_timer.start(10 * 1000);
+    else
+        m_timer.stop(); // to its end: videoEnded()
+}
+
+void PaneroSlideshow::setVideoLength(VideoLength length)
+{
+    if (length == m_videoLength)
+        return;
+    m_videoLength = length;
+    if (m_onVideo)
+        startTimer();
+    trace(length == VideoLength::Whole ? QStringLiteral("videos whole") : QStringLiteral("videos first 10 s"));
+    Q_EMIT changed();
+}
+
+void PaneroSlideshow::setOnVideo(bool video)
+{
+    if (!m_running || video == m_onVideo)
+        return;
+    m_onVideo = video;
+    startTimer();
+}
+
+void PaneroSlideshow::videoEnded()
+{
+    if (m_running && !m_paused && m_onVideo) {
+        trace(QStringLiteral("video ended"));
+        Q_EMIT advance();
+    }
 }
 
 void PaneroSlideshow::makeOrder(const QString &current)

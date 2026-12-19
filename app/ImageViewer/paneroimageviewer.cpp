@@ -49,6 +49,7 @@
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QActionGroup>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
@@ -467,7 +468,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     // Space: a slideshow pauses and plays (PH-6); a video plays and pauses (PH-1, as in Quick View and the Player)
     connect(new QShortcut(QKeySequence(Qt::Key_Space), this), &QShortcut::activated, this, [this]() {
         if (m_slideshow->isRunning())
-            m_slideshow->setPaused(!m_slideshow->isPaused());
+            setSlideshowPaused(!m_slideshow->isPaused());
         else if (m_currentVideo && m_videoView && m_videoOpen && m_pages->currentWidget() == m_videoPage)
             m_videoView->setPaused(!m_videoView->state().paused);
         else
@@ -580,6 +581,7 @@ void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
     m_session->setCurrent(row);
     m_currentVideo = isVideoName(m_session->currentPath()) && !supportsPath(m_session->currentPath());
     m_videoFacts.clear();
+    m_slideshow->setOnVideo(false); // showVideo() holds the show while the video plays
     readRating();
     if (m_ratingFilter > 0)
         applyRatingFilter(); // a photo rated down leaves the strip once another shows
@@ -660,11 +662,15 @@ void PaneroImageViewer::showVideo(const QString &path)
             videoChanged();
         });
     }
-    m_videoPaused = true;
-    m_videoBar->setState(0, 0, true, m_videoView->state().muted);
-    // shown paused at its first frame; Space, a click or the bar plays it
-    m_videoView->open(path, 0, false);
+    // shown paused at its first frame; Space, a click or the bar plays it. In a
+    // slideshow it plays, to its end or its first 10 s (TOOLS-SPEC §3.3).
+    const bool play = m_slideshow->isRunning() && !m_slideshow->isPaused();
+    m_videoPaused = !play;
+    m_videoEnded = false;
+    m_videoBar->setState(0, 0, !play, m_videoView->state().muted);
+    m_videoView->open(path, 0, play);
     m_videoOpen = true;
+    m_slideshow->setOnVideo(true);
     m_pages->setCurrentWidget(m_videoPage);
     m_videoPage->setFocus();
     updateFileActions();
@@ -721,10 +727,17 @@ void PaneroImageViewer::videoChanged()
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
             qInfo("ui: image viewer video paused %d at %lld", int(state.paused), static_cast<long long>(state.position));
     }
+    if (state.ended && !m_videoEnded) {
+        m_videoEnded = true;
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: image viewer video ended");
+        m_slideshow->videoEnded();
+    }
     if (!state.error.isEmpty() && m_pages->currentWidget() == m_videoPage) {
         m_message->setText(i18n("This video cannot be played: %1", state.error));
         m_load->hide();
         m_pages->setCurrentWidget(m_messagePage);
+        m_slideshow->setOnVideo(false); // a slideshow moves on after its interval
     }
 }
 
@@ -1279,6 +1292,16 @@ void PaneroImageViewer::startSlideshow()
     const auto config = viewerSettings();
     m_slideshow->setInterval(config.readEntry("Slideshow Interval", 5));
     m_slideshow->setShuffled(config.readEntry("Slideshow Shuffle", false), first);
+    m_slideshow->setVideoLength(config.readEntry("Slideshow Videos", QString()) == QLatin1String("first10")
+                                    ? PaneroSlideshow::VideoLength::First10
+                                    : PaneroSlideshow::VideoLength::Whole);
+    bool videos = false;
+    for (const QString &path : qAsConst(photos))
+        videos = videos || (isVideoName(path) && !supportsPath(path));
+    for (QToolButton *button : m_slideshowBar->findChildren<QToolButton *>(QString(), Qt::FindDirectChildrenOnly)) {
+        if (button->defaultAction() == m_slideshowVideos)
+            button->setVisible(videos);
+    }
     m_slideshow->start(photos, first);
     if (m_slideshowFullScreen)
         toggleFullScreen();
@@ -1300,6 +1323,17 @@ void PaneroImageViewer::startSlideshow()
             qInfo("ui: slideshow bar %s", qPrintable(parts.join(QLatin1Char(' '))));
         });
     }
+}
+
+void PaneroImageViewer::setSlideshowPaused(bool paused)
+{
+    m_slideshow->setPaused(paused);
+    if (!m_slideshow->isOnVideo() || !m_videoView || !m_videoOpen)
+        return;
+    if (!paused && m_videoEnded)
+        m_slideshow->videoEnded(); // it ended while the show was paused
+    else
+        m_videoView->setPaused(paused);
 }
 
 void PaneroImageViewer::stopSlideshow()
@@ -1333,11 +1367,35 @@ void PaneroImageViewer::setupSlideshow()
                                        i18np("The next photo after %1 second", "The next photo after %1 seconds", seconds));
     layout->addWidget(m_slideshowInterval);
     layout->addSpacing(6);
+    // how long videos play (TOOLS-SPEC §3.3): a menu, shown when the show has videos
+    m_slideshowVideos = new QAction(PaneroToolIcons::icon(QStringLiteral("panero-video")), i18n("Videos"), this);
+    m_slideshowVideos->setObjectName(QStringLiteral("videos"));
+    m_slideshowVideos->setToolTip(i18n("How long videos play in the slideshow"));
+    auto *videosMenu = new QMenu(this);
+    auto *videoLengths = new QActionGroup(videosMenu);
+    m_slideshowVideosWhole = videosMenu->addAction(i18n("Play Videos to the End"));
+    m_slideshowVideosFirst = videosMenu->addAction(i18n("Play the First 10 Seconds"));
+    for (QAction *length : {m_slideshowVideosWhole, m_slideshowVideosFirst}) {
+        length->setCheckable(true);
+        videoLengths->addAction(length);
+    }
+    m_slideshowVideos->setMenu(videosMenu);
+    auto *videosButton = new PaneroFlatButton(m_slideshowVideos, m_slideshowBar);
+    videosButton->setPopupMode(QToolButton::InstantPopup);
+    videosButton->setObjectName(QStringLiteral("paneroSlideshowVideos"));
+    layout->addWidget(videosButton);
     layout->addWidget(new PaneroFlatButton(m_slideshowShuffle, m_slideshowBar));
     layout->addWidget(new PaneroFlatButton(m_slideshowStop, m_slideshowBar));
     KAcceleratorManager::setNoAccel(m_slideshowBar);
+    connect(videoLengths, &QActionGroup::triggered, this, [this](QAction *length) {
+        const bool first = length == m_slideshowVideosFirst;
+        m_slideshow->setVideoLength(first ? PaneroSlideshow::VideoLength::First10 : PaneroSlideshow::VideoLength::Whole);
+        auto config = viewerSettings();
+        config.writeEntry("Slideshow Videos", first ? QStringLiteral("first10") : QStringLiteral("whole"));
+        config.sync();
+    });
 
-    connect(m_slideshowPause, &QAction::triggered, this, [this]() { m_slideshow->setPaused(!m_slideshow->isPaused()); });
+    connect(m_slideshowPause, &QAction::triggered, this, [this]() { setSlideshowPaused(!m_slideshow->isPaused()); });
     connect(m_slideshowInterval, &PaneroSegmented::currentChanged, this, [this](int index) {
         const int seconds = PaneroSlideshow::intervals().value(index, 5);
         m_slideshow->setInterval(seconds);
@@ -1389,6 +1447,7 @@ void PaneroImageViewer::updateSlideshowBar()
         const QSignalBlocker quiet(m_slideshowShuffle);
         m_slideshowShuffle->setChecked(m_slideshow->isShuffled());
     }
+    (m_slideshow->videoLength() == PaneroSlideshow::VideoLength::First10 ? m_slideshowVideosFirst : m_slideshowVideosWhole)->setChecked(true);
     if (!running)
         m_slideshowBar->hide();
     else if (m_immersive && m_fullScreenControls && m_fullScreenControls->controlsShown())

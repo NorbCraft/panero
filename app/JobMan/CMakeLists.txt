@@ -7,6 +7,7 @@ set(JobMan_SRCS
     paneroactivitywindow.cpp
     paneroopjournal.cpp
     paneroaskuser.cpp
+    panerocloudbutton.cpp
     panerointerrupted.cpp
     panerorecyclebin.cpp
     paneroundo.cpp)

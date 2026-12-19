@@ -570,13 +570,11 @@ public:
     {
     }
 
-    void setState(int percent, int jobs, int cloud, bool attention, const QString &what, qint64 secondsLeft)
+    void setState(int percent, int jobs, const QString &what, qint64 secondsLeft)
     {
         const bool wasWide = wide();
         m_percent = qBound(0, percent, 100);
         m_jobs = jobs;
-        m_cloud = cloud;
-        m_attention = attention;
         m_what = what;
         m_left = secondsLeft;
         if (wide() != wasWide)
@@ -650,7 +648,6 @@ protected:
             p.drawRoundedRect(bar, 2.5, 2.5);
             p.setBrush(accent);
             p.drawRoundedRect(QRectF(bar.left(), bar.top(), qMax(5.0, bar.width() * m_percent / 100.0), bar.height()), 2.5, 2.5);
-            drawAttention(p, QRectF(card.right() - 10, card.top() - 1, 10, 10));
             return;
         }
 
@@ -661,12 +658,11 @@ protected:
         p.setPen(QPen(faded(ink, 0.2), pen));
         p.setBrush(Qt::NoBrush);
         p.drawEllipse(ring);
-        if (m_jobs > 0 || m_cloud > 0) {
+        if (m_jobs > 0) {
             QPen arc(accent, pen);
             arc.setCapStyle(Qt::RoundCap);
             p.setPen(arc);
-            const int span = m_jobs > 0 ? -qMax(8, m_percent * 360 / 100) * 16 : -90 * 16;
-            p.drawArc(ring, 90 * 16, span);
+            p.drawArc(ring, 90 * 16, -qMax(8, m_percent * 360 / 100) * 16);
         }
         if (PaneroActivityLooks::buttonLook() == 'b' && m_jobs > 0) {
             QFont number = font();
@@ -680,7 +676,6 @@ protected:
             const QRect iconRect(int(ring.center().x() - inner / 2.0), int(ring.center().y() - inner / 2.0), inner, inner);
             Icon(QStringLiteral("edit-copy")).paint(&p, iconRect);
         }
-        drawAttention(p, QRectF(square.right() - side * 0.3, square.top(), side * 0.3, side * 0.3));
         if (PaneroActivityLooks::buttonLook() == 'c' && wide()) {
             QFont bold = font();
             bold.setBold(true);
@@ -702,20 +697,10 @@ protected:
 
 private:
     bool wide() const { return (PaneroActivityLooks::buttonLook() == 'c' || PaneroActivityLooks::buttonLook() == 'd') && m_jobs > 0; }
-    void drawAttention(QPainter &p, const QRectF &dot) const
-    {
-        if (!m_attention)
-            return;
-        p.setPen(QPen(palette().color(QPalette::Window), 1.5));
-        p.setBrush(QColor(0xc4, 0x2b, 0x1c));
-        p.drawEllipse(dot.adjusted(0.5, 0.5, -0.5, -0.5));
-    }
 
     int m_percent = 0;
     int m_jobs = 0;
-    int m_cloud = 0;
     int m_tracedJobs = -1;
-    bool m_attention = false;
     QString m_what;
     qint64 m_left = -1;
 };
@@ -726,27 +711,14 @@ PaneroJobsAction::PaneroJobsAction(QObject *parent)
     setText(i18n("Activity"));
     setToolTip(i18n("Activity"));
     setProgress(0, 0);
-    // cloud transfers and problems show on the button too (D-048 A1)
+    // while files are copied the button shows what runs and the time left (the wider looks)
     connect(PaneroActivity::self(), &PaneroActivity::changed, this, [this]() {
-        int cloud = 0;
-        for (const PaneroActivityTransfer &t : PaneroActivity::self()->transfers()) {
-            if (t.source != QLatin1String("files"))
-                ++cloud;
-        }
-        const PaneroActivitySource all = PaneroActivity::self()->overall();
-        const bool attention = all.state == PaneroActivitySource::Error;
-        const QString text = attention ? all.detail : QString();
-        // while files are copied the button shows what runs and the time left
-        if (cloud == m_cloud && attention == m_attention && text == m_attentionText && m_jobs <= 0)
-            return;
-        m_cloud = cloud;
-        m_attention = attention;
-        m_attentionText = text;
-        updateLook();
+        if (m_jobs > 0)
+            updateLook();
     });
     // from a menu or a shortcut: the flyout under the toolbar button
     connect(this, &QAction::triggered, this, [this]() {
-        if (!PaneroActivityView::isFlyoutVisible())
+        if (!PaneroActivityView::isFlyoutVisible(PaneroActivityView::Scope::Files))
             popup();
     });
 }
@@ -801,7 +773,7 @@ void PaneroJobsAction::showFlyout(bool forNewJob)
     PaneroActivityView::showFlyout(nullptr, forNewJob);
 }
 
-QIcon PaneroJobsAction::ringIcon(int percent, int jobs, int cloud, bool attention)
+QIcon PaneroJobsAction::ringIcon(int percent, int jobs)
 {
     const QIcon base = Icon(QStringLiteral("edit-copy"));
     const QPalette palette = QApplication::palette();
@@ -826,23 +798,11 @@ QIcon PaneroJobsAction::ringIcon(int percent, int jobs, int cloud, bool attentio
                 // at least a sliver, so a starting job is visible
                 const int span = -qMax(8, qBound(0, percent, 100) * 360 / 100) * 16;
                 p.drawArc(ring, 90 * 16, span);
-            } else if (cloud > 0) {
-                // cloud transfers only: a quarter in the accent colour (no overall percentage)
-                QPen arc(palette.color(QPalette::Highlight), pen);
-                arc.setCapStyle(Qt::RoundCap);
-                p.setPen(arc);
-                p.drawArc(ring, 90 * 16, -90 * 16);
             }
             const int inner = int(size - 4 * pen);
             if (inner >= 8) {
                 const QRect r((size - inner) / 2, (size - inner) / 2, inner, inner);
                 base.paint(&p, r);
-            }
-            if (attention) {
-                const qreal dot = qMax<qreal>(5.0, size * 0.34);
-                p.setPen(QPen(palette.color(QPalette::Window), qMax<qreal>(1.0, size / 16.0)));
-                p.setBrush(QColor(0xc4, 0x2b, 0x1c));
-                p.drawEllipse(QRectF(size - dot, 0, dot, dot).adjusted(0.5, 0.5, -0.5, -0.5));
             }
             p.end();
             icon.addPixmap(pixmap);
@@ -863,16 +823,10 @@ void PaneroJobsAction::setProgress(int percent, int jobs)
 void PaneroJobsAction::updateLook()
 {
     const int percent = m_percent, jobs = m_jobs;
-    const QIcon icon = ringIcon(percent, jobs, m_cloud, m_attention);
+    const QIcon icon = ringIcon(percent, jobs);
     setIcon(icon);
-    QStringList lines;
-    if (jobs > 0)
-        lines << i18np("1 file operation running - %2 %", "%1 file operations running - %2 %", jobs, percent);
-    if (m_cloud > 0)
-        lines << i18np("1 cloud transfer running", "%1 cloud transfers running", m_cloud);
-    if (m_attention)
-        lines << i18nc("cloud drives that report a problem", "Needs attention: %1", m_attentionText);
-    const QString tip = lines.isEmpty() ? i18n("Activity: file operations and cloud transfers") : lines.join(QLatin1Char('\n'));
+    const QString tip = jobs > 0 ? i18np("1 file operation running - %2 %", "%1 file operations running - %2 %", jobs, percent)
+                                 : i18n("Activity: copies, moves and deletions");
     setToolTip(tip);
     // the wider looks name what runs and the time left (Settings › Look)
     QString what;
@@ -888,7 +842,7 @@ void PaneroJobsAction::updateLook()
         if (auto *button = qobject_cast<QToolButton *>(w)) {
             button->setIcon(icon);
             button->setToolTip(tip);
-            static_cast<PaneroJobsButton *>(button)->setState(percent, jobs, m_cloud, m_attention, what, left);
+            static_cast<PaneroJobsButton *>(button)->setState(percent, jobs, what, left);
         }
     }
 }
@@ -902,7 +856,7 @@ QWidget *PaneroJobsAction::createWidget(QWidget *parent)
     button->setObjectName(QStringLiteral("panero_jobs_button"));
     button->setAutoRaise(true);
     button->setFocusPolicy(Qt::NoFocus);
-    connect(button, &QToolButton::clicked, button, [button]() { PaneroActivityView::toggleFlyout(button); });
+    connect(button, &QToolButton::clicked, button, [button]() { PaneroActivityView::toggleFlyout(button, PaneroActivityView::Scope::Files); });
     button->setIcon(icon());
     button->setToolTip(toolTip());
     button->setText(text());

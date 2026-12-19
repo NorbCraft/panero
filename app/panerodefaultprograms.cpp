@@ -141,15 +141,20 @@ bool PaneroDefaultPrograms::apply(const QString &file, const QString &desktopId,
 
 void PaneroDefaultPrograms::makeToolsDefaultOnce()
 {
+    // once for the tools (0.8.0~dev.1) and once for Photos (the owner's test of dev.2):
+    // the second key lets those who already had the first get Photos too
     KConfigGroup group(KSharedConfig::openConfig(), Group);
-    if (group.readEntry("Tools Made Default", false))
+    const bool toolsDone = group.readEntry("Tools Made Default", false);
+    const bool photosDone = group.readEntry("Photos Made Default", false);
+    if (toolsDone && photosDone)
         return;
-    bool found = false;
+    bool foundTools = false, foundPhotos = false;
     for (const Program &program : programs()) {
-        // Photos stays as the user had it; a switch the user has set is left alone
-        if (program.id == QLatin1String("photos"))
+        const bool photos = program.id == QLatin1String("photos");
+        if (photos ? photosDone : toolsDone)
             continue;
-        found = true;
+        (photos ? foundPhotos : foundTools) = true;
+        // a switch the user has set is left alone
         if (group.hasKey(enabledKey(program.id)))
             continue;
         const QString error = setEnabled(program.id, true);
@@ -158,10 +163,12 @@ void PaneroDefaultPrograms::makeToolsDefaultOnce()
     }
     // no launcher of a tool is installed yet (an AppImage before it is added to
     // the menu): the next start tries again
-    if (!found)
-        return;
-    group.writeEntry("Tools Made Default", true);
-    group.sync();
+    if (foundTools)
+        group.writeEntry("Tools Made Default", true);
+    if (foundPhotos)
+        group.writeEntry("Photos Made Default", true);
+    if (foundTools || foundPhotos)
+        group.sync();
 }
 
 QString PaneroDefaultPrograms::setEnabled(const QString &id, bool on)

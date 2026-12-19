@@ -228,8 +228,8 @@ static void gnomePointer(QByteArray *theme, int *size)
 }
 #endif
 
-/// Panero PDF and Panero Player become the default programs once, after the
-/// window is up (PaneroDefaultPrograms::makeToolsDefaultOnce, owner 0.8.0~dev.1).
+/// Photos, Panero PDF and Panero Player become the default programs once, after the
+/// window is up (PaneroDefaultPrograms::makeToolsDefaultOnce, owner 0.8.0~dev.1, D-064).
 static void makeToolsDefaultLater(QObject *context)
 {
 #ifndef Q_OS_WIN
@@ -813,16 +813,19 @@ int main(int argc, char *argv[])
 
     // developer aid (screenshots, window tests): PANERO_DEV_ACTIVITY=9000 opens the
     // Activity flyout after the given delay; with PANERO_DEV_ACTIVITY_VIEW=window the
-    // Activity window instead
+    // Activity window instead, with =cloud the Cloud button's flyout
     const int devActivity = qEnvironmentVariableIntValue("PANERO_DEV_ACTIVITY");
     if (devActivity > 0) {
         QTimer::singleShot(devActivity, krusader, [krusader]() {
-            if (qEnvironmentVariable("PANERO_DEV_ACTIVITY_VIEW") == QLatin1String("window")) {
+            const QString view = qEnvironmentVariable("PANERO_DEV_ACTIVITY_VIEW");
+            if (view == QLatin1String("window")) {
                 PaneroActivityView::showWindow(krusader);
                 return;
             }
-            auto *button = krusader->findChild<QWidget *>(QStringLiteral("panero_jobs_button"));
-            PaneroActivityView::showFlyout(button && button->isVisible() ? button : nullptr);
+            const bool cloud = view == QLatin1String("cloud");
+            auto *button = krusader->findChild<QWidget *>(cloud ? QStringLiteral("panero_cloud_button") : QStringLiteral("panero_jobs_button"));
+            PaneroActivityView::showFlyout(button && button->isVisible() ? button : nullptr, false,
+                                           cloud ? PaneroActivityView::Scope::Cloud : PaneroActivityView::Scope::Files);
         });
     }
 

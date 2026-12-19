@@ -75,12 +75,13 @@ main_ready() { [ -n "$(mainwin)" ] && [ -z "$(win '^Welcome to Panero$')" ]; }
 check "the main window opens after the welcome page" main_ready
 check "the welcome page is remembered (First Start Assistant Shown)" test "$(rcvalue Panero 'First Start Assistant Shown')" = true
 check "the commander card stores the mouse selection (Panero mode 5)" test "$(rcvalue 'Look&Feel' 'Mouse Selection')" = 5
-# the tools open their files from the first start on (owner, 0.8.0~dev.1), once; Photos
-# is left as it was; the previous program comes back when a tool is switched off (below)
+# the tools open their files from the first start on (owner, 0.8.0~dev.1), once, Photos
+# too (D-064 P1); the previous program comes back when a tool is switched off (below)
 check "first start: Panero PDF opens PDFs" grep -qx 'application/pdf=io.github.norbcraft.panero.pdf.desktop' "$MIMEAPPS"
 check "first start: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
-check "first start: Photos is not made the default" bash -c "! grep -q 'panero.imageviewer' '$MIMEAPPS'"
+check "first start: Photos opens photos" grep -qx 'image/jpeg=io.github.norbcraft.panero.imageviewer.desktop' "$MIMEAPPS"
 check "first start: done once (Tools Made Default)" test "$(rcvalue 'Panero Integration' 'Tools Made Default')" = true
+check "first start: done once for Photos (Photos Made Default)" test "$(rcvalue 'Panero Integration' 'Photos Made Default')" = true
 if ls "$STAGE"/usr/lib/*/panero/plugins/tools/panero_player.so >/dev/null 2>&1; then
   check "first start: Panero Player opens videos and music" bash -c \
     "grep -qx 'video/mp4=io.github.norbcraft.panero.player.desktop' '$MIMEAPPS' && grep -qx 'audio/mpeg=io.github.norbcraft.panero.player.desktop' '$MIMEAPPS'"

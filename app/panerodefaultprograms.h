@@ -36,10 +36,11 @@ bool isEnabled(const QString &id);
 /// Turns the switch for @p id on or off. Returns an error to show; empty when done.
 QString setEnabled(const QString &id, bool on);
 /// Once, at the first start that finds the tools (the owner's wish on 0.8.0~dev.1:
-/// right after installing, PDFs, videos and music open in Panero's tools): the
-/// switches of Panero PDF and Panero Player that were never set are turned on, so
-/// the programs they replace are remembered and come back when a switch is turned
-/// off. Photos keeps its switch as it was, and nothing is done again later.
+/// right after installing, photos, PDFs, videos and music open in Panero's tools):
+/// the switches of Photos, Panero PDF and Panero Player that were never set are
+/// turned on, so the programs they replace are remembered and come back when a
+/// switch is turned off. Nothing is done again later. Photos has its own "done"
+/// key (D-064 P1): it joined after dev.2, whose users had the others already.
 void makeToolsDefaultOnce();
 /// What opens the tool's files when it does not ("Document Viewer"); empty if unknown.
 QString otherProgramName(const QString &id);

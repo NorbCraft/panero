@@ -15,7 +15,8 @@
 
 /**
  * Photos' slideshow (PH-6, TOOLS-SPEC §4.3): the timer, the order (as
- * shown, or shuffled with the photo shown first) and keeping the display
+ * shown, or shuffled with the photo shown first), how long a video plays
+ * (to its end, or its first 10 s; §3.3) and keeping the display
  * awake while it runs (the desktop portal's Inhibit, else
  * org.freedesktop.ScreenSaver; nothing on other systems). The viewer moves
  * to the photo on advance() and draws the controls.
@@ -47,6 +48,18 @@ public:
     /// The time to the next photo starts again (after ← or →).
     void restartTimer();
 
+    /// How long a video stays in the show (TOOLS-SPEC §3.3): it plays to its end,
+    /// or its first 10 seconds.
+    enum class VideoLength { Whole, First10 };
+    VideoLength videoLength() const { return m_videoLength; }
+    void setVideoLength(VideoLength length);
+    /// The show is on a video (true) or a photo: a video holds the show until it
+    /// ends (videoEnded()), or for its first 10 seconds.
+    void setOnVideo(bool video);
+    bool isOnVideo() const { return m_onVideo; }
+    /// The video shown played to its end: the next photo now.
+    void videoEnded();
+
     static const QVector<int> &intervals();
 
 Q_SIGNALS:
@@ -57,6 +70,8 @@ Q_SIGNALS:
 
 private:
     void makeOrder(const QString &current);
+    /// the timer for what is shown: the interval, a video's 10 s, or none (to its end)
+    void startTimer();
     void keepAwake(bool awake);
     void release(const QString &portalRequest, uint cookie);
 
@@ -67,6 +82,8 @@ private:
     bool m_paused = false;
     bool m_shuffled = false;
     int m_interval = 5;
+    VideoLength m_videoLength = VideoLength::Whole;
+    bool m_onVideo = false;
     QString m_portalRequest; ///< the portal's inhibition, closed to end it
     uint m_cookie = 0; ///< org.freedesktop.ScreenSaver's inhibition
     int m_awakeGeneration = 0; ///< an answer arriving after stop() is released at once

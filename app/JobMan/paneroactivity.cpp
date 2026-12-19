@@ -102,8 +102,82 @@ QList<PaneroActivitySource> PaneroActivity::sources() const
     return list;
 }
 
+bool PaneroActivity::inScope(const QString &source, const QString &selected)
+{
+    if (selected.isEmpty())
+        return true;
+    if (selected == QLatin1String("cloud"))
+        return source != QLatin1String("files");
+    return source == selected;
+}
+
+PaneroActivitySource PaneroActivity::cloudOverall() const
+{
+    PaneroActivitySource all;
+    all.id = QStringLiteral("cloud");
+    all.label = i18n("All cloud drives");
+    all.icon = m_cloudOrder.size() == 1 ? m_cloud.value(m_cloudOrder.first()).icon : Icon(QStringLiteral("folder-cloud"));
+    if (m_cloudOrder.size() == 1)
+        all.folder = m_cloud.value(m_cloudOrder.first()).folder;
+    QStringList problems, busy, paused, upToDate, offline;
+    for (const QString &id : m_cloudOrder) {
+        const PaneroActivitySource &s = m_cloud[id];
+        switch (s.state) {
+        case PaneroActivitySource::Error:
+            problems << s.label;
+            break;
+        case PaneroActivitySource::Syncing:
+            busy << s.label;
+            break;
+        case PaneroActivitySource::Paused:
+            paused << s.label;
+            break;
+        case PaneroActivitySource::Offline:
+            offline << s.label;
+            break;
+        default:
+            upToDate << s.label;
+        }
+    }
+    int running = 0;
+    for (const PaneroActivityTransfer &t : transfers())
+        running += t.source != QLatin1String("files");
+    if (m_cloudOrder.size() == 1) {
+        // one drive: its own words
+        const PaneroActivitySource &only = m_cloud[m_cloudOrder.first()];
+        all.state = only.state;
+        all.status = only.status;
+        all.detail = only.detail;
+    } else if (!problems.isEmpty()) {
+        all.state = PaneroActivitySource::Error;
+        all.status = i18n("Needs attention");
+        all.detail = problems.join(QStringLiteral(", "));
+    } else if (!busy.isEmpty()) {
+        all.state = PaneroActivitySource::Syncing;
+        all.status = running ? i18np("1 transfer running", "%1 transfers running", running) : i18n("Working");
+        all.detail = busy.join(QStringLiteral(", "));
+    } else if (!paused.isEmpty()) {
+        all.state = PaneroActivitySource::Paused;
+        all.status = i18n("Paused");
+        all.detail = paused.join(QStringLiteral(", "));
+    } else if (!upToDate.isEmpty()) {
+        all.state = PaneroActivitySource::UpToDate;
+        all.status = i18n("Up to date");
+        all.detail = offline.isEmpty() ? upToDate.join(QStringLiteral(", "))
+                                       : i18nc("drives up to date; drives not connected", "%1 · not connected: %2",
+                                               upToDate.join(QStringLiteral(", ")), offline.join(QStringLiteral(", ")));
+    } else {
+        all.state = PaneroActivitySource::Offline;
+        all.status = i18n("Not connected");
+        all.detail = i18n("Open a drive to connect it.");
+    }
+    return all;
+}
+
 PaneroActivitySource PaneroActivity::source(const QString &id) const
 {
+    if (id == QLatin1String("cloud"))
+        return cloudOverall();
     if (id != QLatin1String("files"))
         return m_cloud.value(id);
     PaneroActivitySource files;
@@ -468,11 +542,14 @@ void PaneroActivity::removeTransfer(const QString &key)
 
 // ---- the user ---------------------------------------------------------------------
 
-void PaneroActivity::clearHistory()
+void PaneroActivity::clearHistory(const QString &scope)
 {
-    if (m_history.isEmpty())
+    const auto before = m_history.size();
+    m_history.erase(std::remove_if(m_history.begin(), m_history.end(),
+                                   [&scope](const PaneroActivityEntry &e) { return inScope(e.source, scope); }),
+                    m_history.end());
+    if (m_history.size() == before)
         return;
-    m_history.clear();
     ++m_revision;
     scheduleSave();
     scheduleChanged();

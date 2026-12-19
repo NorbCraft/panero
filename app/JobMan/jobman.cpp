@@ -28,6 +28,7 @@
 #include "krjob.h"
 #include "paneroactivity.h"
 #include "paneroactivitywindow.h"
+#include "panerocloudbutton.h"
 #include "panerojobwindow.h"
 #include "paneroundo.h"
 #include "../krglobal.h"
@@ -61,6 +62,7 @@ JobMan::JobMan(QObject *parent) : QObject(parent), m_messageBox(nullptr)
     menu->addAction(Icon("view-list-details"), i18n("Show Activity"), this, []() { PaneroActivityView::showWindow(krMainWindow); });
     m_controlAction->setMenu(menu);
     m_jobsAction = new PaneroJobsAction(this);
+    m_cloudAction = new PaneroCloudAction(this);
     m_pauseAllAction = new QAction(Icon("media-playback-pause"), i18n("Pause All Jobs"), this);
     m_pauseAllAction->setVisible(false);
     connect(m_pauseAllAction, &QAction::triggered, this, &JobMan::slotControlActionTriggered);
@@ -108,6 +110,11 @@ JobMan::JobMan(QObject *parent) : QObject(parent), m_messageBox(nullptr)
 QAction *JobMan::jobsAction() const
 {
     return m_jobsAction;
+}
+
+QAction *JobMan::cloudAction() const
+{
+    return m_cloudAction;
 }
 
 bool JobMan::waitForJobs(bool waitForUserInput)

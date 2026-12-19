@@ -93,8 +93,15 @@ public:
 
     QList<PaneroActivitySource> sources() const; ///< Files first, then the cloud drives
     PaneroActivitySource source(const QString &id) const;
-    /// The summary of everything (the "All" tab).
+    /// The summary of everything (the window's "All activity").
     PaneroActivitySource overall() const;
+    /// The summary of the cloud drives (the Cloud button, D-064): id "cloud"; with
+    /// one drive that drive's state and icon.
+    PaneroActivitySource cloudOverall() const;
+    bool hasCloud() const { return !m_cloudOrder.isEmpty(); }
+    /// Whether an item of @p source shows where @p selected is chosen: "" everything,
+    /// "cloud" every cloud drive, else that source only.
+    static bool inScope(const QString &source, const QString &selected);
     QList<PaneroActivityTransfer> transfers() const; ///< newest first
     const QList<PaneroActivityEntry> &history() const { return m_history; } ///< newest first
     int historyRevision() const { return m_revision; }
@@ -116,7 +123,8 @@ public:
     void removeTransfer(const QString &key);
 
     // ---- what the user does
-    void clearHistory();
+    /// Clears the history of @p scope (inScope(); "" everything).
+    void clearHistory(const QString &scope = QString());
     /// Show: the item in a panel (set by the main window).
     void setShowHandler(const std::function<void(const QUrl &)> &handler) { m_show = handler; }
     void show(const QUrl &url) const;

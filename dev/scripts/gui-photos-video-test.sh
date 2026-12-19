@@ -8,7 +8,8 @@
 #   off for it, Mark and Trash are on;
 # - "Open in Player" pauses it and continues in Panero Player at the same time;
 # - a photo after it is shown as before; a damaged video shows a message;
-# - the wheel over the video goes on to the next item, as over a photo.
+# - the wheel over the video goes on to the next item, as over a photo;
+# - a slideshow plays a video to its end, or its first 10 s (a setting).
 # Needs Panero Player in the stage (libmpv) and ffmpeg for the test video. No sound
 # is made (PANERO_PLAYER_AUDIO_OUTPUT=null).
 #
@@ -91,4 +92,59 @@ tw_close "$w"
 tw_check "Esc closes Photos" tw_gone 'b-clip.mp4' 5
 tw_check "Photos alone ends with its window" tw_wait_exit "$TW_PID" 10
 grep -E 'ui: (image viewer|photos strip|player play|player failed|tool)' "$TW_LOG" > "$TW_SHOTS/trace.txt"
+
+# ---- 6. a slideshow plays a video to its end, or its first 10 s (TOOLS-SPEC §3.3)
+# the time from "slideshow next <a>" to "slideshow next <b>" by the log's clock, in
+# seconds (empty: not seen)
+show_time() { # first next-name, second next-name, seconds to wait
+  local i
+  for ((i = 0; i < $3 * 4; i++)); do
+    grep -q "ui: slideshow next $2" "$TW_LOG" && break
+    sleep 0.25
+  done
+  python3 -I - "$TW_LOG" "$1" "$2" <<'PY'
+import re, sys
+log, first, second = sys.argv[1:4]
+seen = {}
+for line in open(log, errors="replace"):
+    m = re.match(r"(\d+):(\d+):(\d+\.\d+)-info .*ui: slideshow next (\S+)", line)
+    if m and m.group(4) in (first, second) and m.group(4) not in seen:
+        seen[m.group(4)] = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+if first in seen and second in seen:
+    print("%.2f" % (seen[second] - seen[first]))
+PY
+}
+kwriteconfig5 --file "$XDG_CONFIG_HOME/panerorc" --group 'Image Viewer' --key 'Slideshow Interval' 3
+S="$TW_HOME/Show"; mkdir -p "$S"
+convert -size 800x500 gradient:'#1d4ed8'-'#a5f3fc' "$S/1-photo.jpg"
+ffmpeg -nostdin -loglevel error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=6 -c:v libx264 -preset ultrafast \
+  -pix_fmt yuv420p "$S/2-short.mp4"
+convert -size 600x600 gradient:'#b45309'-'#fde68a' "$S/3-photo.png"
+tw_start --tool photos "$S/1-photo.jpg"
+w=$(tw_wait_window '1-photo.jpg' 15)
+focus "$w"; key F5
+# the bar has "Videos" (how long they play) when the show has videos: its menu
+wait_log 'ui: slideshow bar ' 5
+vb=$(grep -o 'ui: slideshow bar .*' "$TW_LOG" | tail -1 | grep -o 'videos=[0-9]*,[0-9]*' | sed 's/videos=//')
+tw_check "slideshow: the bar has Videos" test -n "$vb"
+[ -n "$vb" ] && { xdotool mousemove "${vb%,*}" "${vb#*,}" click 1; sleep 0.7; tw_shot 06-slideshow-videos-menu; xdotool key Escape; sleep 0.3; }
+tw_check "slideshow: the video plays when the show reaches it" \
+  bash -c "for _ in \$(seq 1 40); do grep -q 'ui: slideshow next 2-short.mp4' '$TW_LOG' && grep -q 'ui: image viewer video paused 0' '$TW_LOG' && exit 0; sleep 0.25; done; exit 1"
+sleep 1; tw_shot 06-slideshow-video "$w"
+took=$(show_time 2-short.mp4 3-photo.png 20)
+echo "      the 6 s video stayed ${took:-?} s (the interval is 3 s)"
+tw_check "slideshow: the video plays to its end, then the next photo" \
+  bash -c "[ -n '$took' ] && (( \$(echo '$took >= 5.5 && $took < 10' | bc) )) && grep -q 'ui: image viewer video ended' '$TW_LOG'"
+kill "$TW_PID" 2>/dev/null; tw_wait_exit "$TW_PID" 10
+
+kwriteconfig5 --file "$XDG_CONFIG_HOME/panerorc" --group 'Image Viewer' --key 'Slideshow Videos' first10
+cp "$P/b-clip.mp4" "$S/2-short.mp4"   # now 20 s long
+tw_start --tool photos "$S/1-photo.jpg"
+w=$(tw_wait_window '1-photo.jpg' 15)
+focus "$w"; key F5
+took=$(show_time 2-short.mp4 3-photo.png 30)
+echo "      the 20 s video stayed ${took:-?} s (its first 10 s)"
+tw_check "slideshow, \"Play the First 10 Seconds\": the next photo after 10 s" \
+  bash -c "[ -n '$took' ] && (( \$(echo '$took >= 9 && $took < 13' | bc) ))"
+kill "$TW_PID" 2>/dev/null; tw_wait_exit "$TW_PID" 10
 tw_finish

@@ -6,12 +6,15 @@
 
 // The F2 switch's change of mimeapps.list (PaneroDefaultPrograms::apply): on and
 // off again, with and without a previous handler; the user's other entries stay.
+// The tools made the default once (makeToolsDefaultOnce), Photos too (D-064 P1).
 
 #include "panerodefaultprograms.h"
 
 #include <KConfig>
 #include <KConfigGroup>
+#include <KSharedConfig>
 
+#include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
@@ -89,6 +92,43 @@ private Q_SLOTS:
         }
         QVERIFY(PaneroDefaultPrograms::apply(file, panero, {QStringLiteral("application/pdf")}, false, &previous));
         QCOMPARE(value(file, "Default Applications", QStringLiteral("application/pdf")), QStringLiteral("okular.desktop"));
+    }
+
+    void photosOnceAlsoForThoseWhoHadTheTools()
+    {
+        // D-064 P1: a user of 0.8.0~dev.2 had the tools made default ("Tools Made
+        // Default") and Photos left alone; the next start makes Photos the default
+        // once, and leaves the switch the user set for PDF
+        QTemporaryDir dir;
+        qputenv("XDG_CONFIG_HOME", dir.filePath(QStringLiteral("config")).toUtf8());
+        qputenv("XDG_DATA_HOME", dir.filePath(QStringLiteral("data")).toUtf8());
+        qputenv("XDG_DATA_DIRS", dir.filePath(QStringLiteral("share")).toUtf8());
+        QVERIFY(QDir().mkpath(dir.filePath(QStringLiteral("config"))));
+        QVERIFY(QDir().mkpath(dir.filePath(QStringLiteral("share/applications"))));
+        write(dir.filePath(QStringLiteral("share/applications/io.github.norbcraft.panero.imageviewer.desktop")),
+              "[Desktop Entry]\nType=Application\nName=Photos\nExec=true\nMimeType=image/jpeg;image/png;\n");
+        write(dir.filePath(QStringLiteral("share/applications/io.github.norbcraft.panero.pdf.desktop")),
+              "[Desktop Entry]\nType=Application\nName=PDF\nExec=true\nMimeType=application/pdf;\n");
+        const QString file = dir.filePath(QStringLiteral("config/mimeapps.list"));
+        write(file, "[Default Applications]\nimage/jpeg=org.gnome.Loupe.desktop\n");
+        KSharedConfig::Ptr config = KSharedConfig::openConfig();
+        config->reparseConfiguration();
+        KConfigGroup group(config, "Panero Integration");
+        group.writeEntry("Tools Made Default", true);
+        group.writeEntry("Default Program pdf", false);
+        group.sync();
+
+        PaneroDefaultPrograms::makeToolsDefaultOnce();
+        const QString photos = QStringLiteral("io.github.norbcraft.panero.imageviewer.desktop");
+        QCOMPARE(value(file, "Default Applications", QStringLiteral("image/jpeg")), photos);
+        QCOMPARE(value(file, "Default Applications", QStringLiteral("application/pdf")), QStringLiteral("<none>"));
+        QCOMPARE(group.readEntry("Photos Made Default", false), true);
+
+        // once: Photos switched off by the user stays off at the next start
+        QVERIFY(PaneroDefaultPrograms::setEnabled(QStringLiteral("photos"), false).isEmpty());
+        QCOMPARE(value(file, "Default Applications", QStringLiteral("image/jpeg")), QStringLiteral("org.gnome.Loupe.desktop"));
+        PaneroDefaultPrograms::makeToolsDefaultOnce();
+        QCOMPARE(value(file, "Default Applications", QStringLiteral("image/jpeg")), QStringLiteral("org.gnome.Loupe.desktop"));
     }
 };
 

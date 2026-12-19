@@ -94,8 +94,9 @@ private:
 };
 
 /**
- * The Activity button on the main toolbar (D-022, D-048): its icon has a ring with the
- * overall progress of the file operations; a click opens the Activity flyout.
+ * The Activity button on the main toolbar (D-022, D-048, D-064): its icon has a ring
+ * with the overall progress of the file operations; a click opens the Activity flyout.
+ * The cloud drives have their own button beside it (PaneroCloudAction).
  */
 class PaneroJobsAction : public QWidgetAction
 {
@@ -111,9 +112,9 @@ public:
     void setProgress(int percent, int jobs);
     /// The button's look was changed in Settings › Look.
     void reloadLook();
-    /// the icon: a theme icon in the middle, a progress ring around it (file jobs), a
-    /// turning quarter for cloud transfers only, a red dot when something needs attention
-    static QIcon ringIcon(int percent, int jobs, int cloud = 0, bool attention = false);
+    /// the icon (menus, a toolbar shown as text): a theme icon in the middle, the
+    /// progress ring of the file operations around it
+    static QIcon ringIcon(int percent, int jobs);
 
 protected:
     QWidget *createWidget(QWidget *parent) override;
@@ -124,9 +125,6 @@ private:
 
     int m_percent = -1;
     int m_jobs = -1;
-    int m_cloud = 0;          ///< cloud uploads and downloads running (PaneroActivity)
-    bool m_attention = false; ///< a cloud drive reports a problem
-    QString m_attentionText;
     PaneroActivityLooks::RateMeter m_meter;    ///< the wider looks' time left
 };
 

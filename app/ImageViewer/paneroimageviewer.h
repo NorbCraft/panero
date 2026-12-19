@@ -170,6 +170,8 @@ private:
     void restoreWindowSize();
     void saveWindowSize();
     void stopSlideshow();
+    /// pauses or plays the slideshow, and the video it is on with it
+    void setSlideshowPaused(bool paused);
     void setupSlideshow();
     /// Star ratings (PH-7): the header's menu and Ctrl+Alt + 0–5.
     void setupRating();
@@ -332,6 +334,9 @@ private:
     QAction *m_slideshowPause = nullptr;
     QAction *m_slideshowShuffle = nullptr;
     QAction *m_slideshowStop = nullptr;
+    QAction *m_slideshowVideos = nullptr; ///< how long videos play (a menu; only when the show has videos)
+    QAction *m_slideshowVideosWhole = nullptr;
+    QAction *m_slideshowVideosFirst = nullptr;
     PaneroSegmented *m_slideshowInterval = nullptr;
     PaneroFloatingPanel *m_slideshowBar = nullptr;
     bool m_slideshowFullScreen = false; ///< the slideshow turned full screen on
@@ -451,6 +456,7 @@ private:
     bool m_currentVideo = false; ///< the item shown is a video
     bool m_videoOpen = false; ///< the view has it
     bool m_videoPaused = true; ///< as last traced
+    bool m_videoEnded = false; ///< the video shown played to its end (a slideshow moves on)
     PaneroWheelSteps m_videoWheel; ///< the wheel over a video browses, as over a photo
     QString m_videoFacts; ///< "0:20 · 640 × 360"
 };

@@ -378,6 +378,8 @@ void KrActions::setupActions(Krusader *krusaderApp)
     krusaderApp->actionCollection()->setDefaultShortcut(actJobUndo, Qt::CTRL + Qt::Key_Z);
     // Panero (D-022, D-048): the Activity button with its progress ring (main toolbar)
     krusaderApp->actionCollection()->addAction("panero jobs", krJobMan->jobsAction());
+    // Panero (D-064): the Cloud button beside it, once a cloud drive is set up
+    krusaderApp->actionCollection()->addAction("panero cloud", krJobMan->cloudAction());
     // Show in the Activity: the item in the active panel (its folder opened, the item current)
     PaneroActivity::self()->setShowHandler([](const QUrl &url) {
         if (!MAIN_VIEW || !ACTIVE_PANEL || !url.isValid())
