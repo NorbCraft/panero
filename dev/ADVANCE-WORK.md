@@ -1,6 +1,11 @@
 # Work built in advance (2026-12-11 to 2026-12-13, continued from 2026-12-16)
 
-Updated: 2026-12-18 (evening), Phases 26 and 27 integrated: 25B accepted
+Updated: 2026-12-19 (evening), Phase 28 integrated: the owner tested
+`0.8.0~dev.2` (D-064: Phases 26 and 27 done); `feature/p28-photos` up to
+`94f7f83b2` (the end of Phase 28; the Phase 29 commits after it stay for
+Phase 29) merged into `feature/p28-photo-work` (made from
+`feature/p27-player`), with the dev.2 fixes and the Cloud button; test
+build `0.9.0~dev.1`. Before that, 2026-12-18 (evening), Phases 26 and 27 integrated: 25B accepted
 (D-061), `feature/p25b-toolkit` merged into `feature/p26-pdf` (W1, W2, C1),
 `feature/p26-pdf` merged into `feature/p27-player` (S1, S2, L1; D-062), test
 build `0.8.0~dev.1` from `feature/p27-player`. Earlier that day, Phase 25B
@@ -45,10 +50,11 @@ made from `feature/p27-player`.
 | `feature/p25a-base` | see `git log` | Phase 25A and the dev.3 fix round (D-060) | `0.6.0~dev.3`, local tag `v0.6.0-dev.3`: **accepted by the owner 2026-12-18** (25A done) |
 | `feature/p25b-toolkit` | see `git log` | Phase 25B: the tool kit, Panero Photos, the file type's actions; the dev.3 requests; the owner's fix round of dev.4 (the Activity button setting, Shift+F8, K4, Edit, VS Code's icon) | `0.6.0~dev.4`, local tag `v0.6.0-dev.4`: **accepted by the owner 2026-12-18** (D-061), merged forward |
 | `feature/p26-pdf` | see `git log` | Phase 26: Panero PDF (reading, search, copy text, printing, Pages mode with qpdf, Combine, Extract, Split, Create PDF from photos with Margins, photos as pages), the kit's file chooser and Save popup (also Photos' saving, W1), replaced files to the Trash (W2), default programs (F2), Quick View's PDF pages on Panero PDF's engine; **integrated 2026-12-18** (25B merged in) | tested together with 27 in `0.8.0~dev.1` |
-| `feature/p27-player` | see `git log` | Phase 27: Panero Player on libmpv (`app/Player/`), music, Quick View on the Player's engine, F3 and "Open in Player", the Player's default-program switch, videos in Photos (PH-1); **integrated 2026-12-18**: `feature/p26-pdf` merged in, two fixes (the Player's folder read on a worker; Photos stays maximized) | `0.8.0~dev.1`, local tag `v0.8.0-dev.1`, owner page `p26p27-dev1` (claude.ai link in `dev/LOG.md`): **waiting for the owner's test** |
+| `feature/p27-player` | see `git log` | Phase 27: Panero Player on libmpv (`app/Player/`), music, Quick View on the Player's engine, F3 and "Open in Player", the Player's default-program switch, videos in Photos (PH-1); **integrated 2026-12-18**: `feature/p26-pdf` merged in, two fixes (the Player's folder read on a worker; Photos stays maximized); the dev.1 fix round (D-063) | `0.8.0~dev.1` and `0.8.0~dev.2`: **accepted 2026-12-19** (D-064, Phases 26 and 27 done) |
+| `feature/p28-photo-work` | see `git log` | **Phase 28 integrated 2026-12-19:** `feature/p27-player` + `feature/p28-photos` up to `94f7f83b2`; the dev.2 fixes (full screen on Wayland, the wheel past a video, no "Opening image…", the Player's strip without marks), the Cloud button (toolbar layout 41), videos in the slideshow, Photos the default once | `0.9.0~dev.1`, local tag `v0.9.0-dev.1`: **with the owner** |
 | `feature/p29-trim` | `6dd79742a` + records | Phase 29's Trim (MED-3), **made from `feature/p27-player`**: Trim as the Player's mode (timeline with frames and handles, snapping to key frames, Play Selection, Save Clip…), the cut in the helper program `panero-trim` (libavformat stream copy), "Trim…" in a video's file menu (the menu's new Video and Audio sections) and Quick View's footer | `0.10.0~dev.N` (Phase 29, with the photo branch's part) |
 | `feature/p30-files` | see `git log` | Phase 30 in progress, **made from `feature/p28-photos`**: Send by E-mail (FM-10), Extract Pages… for a PDF, the Archive row (Extract Here, Extract To…) of the type's actions (FM-1), Copy Share Link (FM-9), Recent and the pinned defaults (FM-4), Duplicates (FM-3), the metadata columns (FM-5), What takes space (FM-6), Find (FM-2), the first-start assistant (§7), other programs' Open and Save dialogs (FM-8): **built** | `0.11.0~dev.N` |
-| `feature/p28-photos` | `dbfdab1a0` + the page specs | Phase 28 complete: date taken in Multi-Rename (PH-4), slideshow (PH-6), star ratings (PH-7), Paste Edit to Marked Photos (PH-9), Convert & Resize (PH-3), Import from a phone, camera or card (PH-2). Phase 29 ahead: Similar Photos (PH-8), Markup in Edit (PH-5), PDF Fill & Sign and notes (DOC-5/6/7) | `0.9.0~dev.N` (Phase 28), `0.10.0~dev.N` (Phase 29) |
+| `feature/p28-photos` | `dbfdab1a0` + the page specs | Phase 28 complete (integrated up to `94f7f83b2` into `feature/p28-photo-work`): date taken in Multi-Rename (PH-4), slideshow (PH-6), star ratings (PH-7), Paste Edit to Marked Photos (PH-9), Convert & Resize (PH-3), Import from a phone, camera or card (PH-2). Phase 29 ahead: Similar Photos (PH-8), Markup in Edit (PH-5), PDF Fill & Sign and notes (DOC-5/6/7) | `0.9.0~dev.N` (Phase 28), `0.10.0~dev.N` (Phase 29) |
 
 Planned branches from 2026-12-16 (each from the branch it needs, none
 merged):
@@ -335,9 +341,17 @@ handbook or archives; nothing is urgent.
 
 ## Waiting for the owner
 
-- The test of `0.8.0~dev.1` (`p26p27-dev1`: the dev.4 notes, the PDF and
-  Player pictures, five things to try, N1 and M1). 25B is accepted.
-- **Next: Phase 28.** `feature/p28-photos` was made from `feature/p26-pdf`
+- The test of `0.9.0~dev.1` (`p28-dev1`: the Phase 28 pictures, the
+  Cloud button, full screen, Import with the phone). Phases 25A–27 are
+  accepted.
+- **Next after it: Phase 29.** Its parts are on `feature/p28-photos`
+  after `94f7f83b2` (Similar Photos, Markup, Fill & Sign) and on
+  `feature/p29-trim` (Trim). The toolbar layout is 41 on the integrated
+  line (the Cloud button); `feature/p30-files` has `<gui version="42">`
+  for its menus and `LayoutVersion` 40: keep 42 for the gui version and
+  41 for `LayoutVersion` when it is merged (raise both if its toolbar
+  changes).
+- *(Done 2026-12-19, kept for the record:)* Phase 28. `feature/p28-photos` was made from `feature/p26-pdf`
   before 26's integration and before Phase 27; merge `feature/p27-player`
   into it (rerere has the rehearsal's resolutions for 28 with 27). Expect
   conflicts in `paneroimageviewer.cpp` (28: slideshow, ratings; 27 and

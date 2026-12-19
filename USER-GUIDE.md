@@ -126,19 +126,31 @@ progress; how is set in Settings › Appearance › **Activity button**:
 **Small card** (what runs, a bar, the percentage and the time left). When
 nothing runs it is a round button. The flyout has:
 
-- tabs for **All**, **Files** and each cloud drive, with their status;
+- the status of the file operations;
 - what runs now, with progress, pause and cancel; a click on a file operation
   shows its progress window (what and where, the amount and the time left;
   **Keep in Background** or Esc hides it again, the operation goes on);
-- the latest history: copied, moved, renamed, moved to the Trash, deleted,
-  uploaded and downloaded, with **Show** to go to the item, and **Undo**.
+- the latest history: copied, moved, renamed, moved to the Trash and
+  deleted, with **Show** to go to the item, and **Undo**.
 
 A copy or move that starts shows in the button only; click the button to
 see the details. Questions and errors still come as their own pop-ups.
 
-**Open in a Window** shows all places on the left, the whole history with a
-search field, and for each running operation from where to where it goes and
-how many items are done. *Run Copy and Move One at a Time* (in the flyout's
+The **Cloud** button beside it appears once a cloud drive is set up: with
+one drive it shows that drive's icon, with several a cloud. A tick means
+everything is uploaded, the ring fills while files upload or download, a
+red **!** means a drive needs attention, and a grey icon means no drive is
+connected yet (a drive connects when you open it). Its flyout shows each
+drive's state, the uploads and downloads and their history, with a tab for
+each drive when there are several, and **Open** for the drive. A file
+copied into a cloud drive is in the cloud only when the Cloud button shows
+the tick again.
+
+**Open in a Window** (in both flyouts) shows all places on the left: all
+activity, the file operations, the cloud drives together and each drive;
+the whole history with a search field, and for each running operation from
+where to where it goes and how many items are done. **Clear History**
+clears what is shown. *Run Copy and Move One at a Time* (in the flyout's
 **More** menu) queues new copies and moves until the current one is done.
 
 ## Sidebar
@@ -254,7 +266,7 @@ Photos, iCloud) are not on the phone and cannot be imported from it.
 - Files you open stay on this computer for up to 30 days (green check
   outline); others are online-only (cloud badge) and download when opened.
 - Right-click files or folders: **Make Available Offline** (downloads in the
-  background, see Activity), **Free Up Space** (removes the local copies;
+  background, see the Cloud button), **Free Up Space** (removes the local copies;
   changes not uploaded yet are never removed), and for folders **Always Keep
   on This Device (Synced Copy)**: a copy in `~/Cloud Offline/<drive>/` kept
   in sync both ways, also without internet. Conflicting changes are kept side
@@ -288,8 +300,8 @@ you last closed it, and maximized if it was maximized then.
   installed; their picture in the strip shows the length. A video waits at
   its first frame: **Space** or a click plays and pauses it, and the bar
   below it seeks and mutes. **Open in Player** continues in Panero Player at
-  the same time. Mark and Trash work as for photos; Edit, Rotate and Print
-  are for photos only.
+  the same time. The wheel goes on to the next photo, as over a photo. Mark
+  and Trash work as for photos; Edit, Rotate and Print are for photos only.
 - **Rating**: one to five stars from the header's **Rating** menu or
   **Ctrl+Alt+1** … **5** (the keys above the letters, whatever the
   keyboard layout; **Ctrl+Alt+0** removes the rating). The stars are
@@ -304,7 +316,9 @@ you last closed it, and maximized if it was maximized then.
   manager): full screen, one photo after another; with two or more photos
   marked, only those. The bar at the bottom sets 3, 5 or 10 seconds and a
   random order (both remembered); **Space** pauses and plays, the arrows
-  move, **Esc** ends the show and full screen. The display does not dim
+  move, **Esc** ends the show and full screen. Videos play in the show: to
+  their end, or their first 10 seconds (the bar's **Videos** menu, shown
+  when the show has videos). The display does not dim
   or lock while the show runs.
 - The **status line** below the photo shows its name and details; the
   button at its right shows or hides the photo strip, where the circle at
@@ -594,9 +608,9 @@ file manager. Turn it off to give folders back to the desktop's file manager.
 
 Below it, **Default programs** has one switch per tool: *Open photos with
 Panero Photos*, *Open PDFs with Panero PDF* and *Open videos and music with
-Panero Player*. At its first start after installing, Panero switches on
-the PDF and the Player switches, once (Photos stays off until you switch
-it on). Switched on, photos, PDFs, videos or music opened from the desktop,
+Panero Player*. At its first start after installing, Panero switches all
+three on, once (a switch you have already set stays as you set it).
+Switched on, photos, PDFs, videos or music opened from the desktop,
 a browser or another application open in the Panero tool; switched off,
 they go back to the program that opened them before (its name is shown
 under the switch). Panero does not switch them on again. In Panero, F3

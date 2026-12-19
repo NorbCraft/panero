@@ -16,16 +16,17 @@ development build) is in `dev/archive/PLAN-history.md`.
   only; its changes are in 0.3.0.
 - **`main`:** 0.4.0 plus Print Photos (Phase 23, D-051–D-054, D-058),
   merged 2026-12-08 after the owner's test of 0.5.0~dev.5 (no release).
-- **Active branch:** `feature/p27-player` (2026-12-18): Phase 25B
-  accepted by the owner (D-061), its fix round merged forward;
-  `feature/p26-pdf` integrated (W1, W2, C1) and merged into
-  `feature/p27-player` with Phase 27 (S1, S2, L1; D-062). The owner
-  tested `0.8.0~dev.1` (D-063): all checks accepted; video on Wayland,
-  the tools' taskbar icons, the Activity list opening by itself and the
-  PDF pointer tools needed work; **fix round `0.8.0~dev.2`** (Phase 27
-  section). `main` stays unchanged until the next release (M1 = b).
+- **Active branch:** `feature/p28-photo-work` (2026-12-19), made from
+  `feature/p27-player`. The owner tested `0.8.0~dev.2` (D-064): all
+  pictures accepted, T2–T6 work, Phases 26 and 27 are done (N1 = a);
+  full screen video on Wayland was black (fixed), Photos is now the
+  default once too (P1 = a), and the owner chose a **Cloud button**
+  beside Activity (option a). Phase 28 (`feature/p28-photos` up to
+  `94f7f83b2`) is merged in with those fixes and videos in the slideshow:
+  **test build `0.9.0~dev.1`** (Phase 28 section). `main` stays
+  unchanged until the next release (M1 = b of D-063).
   `feature/p28-photos`, `feature/p29-trim` and `feature/p30-files` are
-  untouched.
+  untouched (`dev/ADVANCE-WORK.md`).
 - **Phase 25A:** the owner tested 0.6.0~dev.2 (D-060); the fix round is
   done: test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`,
   `dist/panero_0.6.0~dev.3-1_amd64.deb`) with the owner page
@@ -76,10 +77,11 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **Phase 25A:** the owner's test of `0.6.0~dev.2` and decisions, then
-   the fixes (page above).
-2. **The master plan below:** Phase 25B (Print Photos is merged), then
-   phases 26–31. The Qt 6 phase comes when it is triggered.
+1. **Phase 28:** the owner's test of `0.9.0~dev.1` (page `p28-dev1`),
+   then its fixes; Phases 25A–27 are accepted.
+2. **The master plan below:** then phases 29–31 (Phase 29 and 30 are
+   built in advance on their branches). The Qt 6 phase comes when it is
+   triggered.
 3. Alongside: the beta feedback, Stage E (other distributions), and
    0.4.x fixes when needed.
 4. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
@@ -645,7 +647,7 @@ Done in advance on `feature/p27-player` (2026-12-16; commits
       Text and Hand in PDF. All fixed (LOG 2026-12-19); the Wayland window
       test `gui-wayland-test.sh` (private headless GNOME Shell) covers
       the video and icon findings.
-- [~] Test build `0.8.0~dev.2` with the owner (2026-12-19, local tag
+- [x] Test build `0.8.0~dev.2` with the owner (2026-12-19, local tag
       `v0.8.0-dev.2`, `dist/panero_0.8.0~dev.2-1_amd64.deb`): owner page
       `dev/pages/p27-dev2.json` (https://claude.ai/artifact/SwRActV8LZXNdRoFb3QLSo;
       answers in db doc `tests/p27-dev2`): ten pictures, T1 again with the
@@ -655,7 +657,10 @@ Done in advance on `feature/p27-player` (2026-12-16; commits
       too?) and N1 (26 and 27 done → Phase 28). Measured: PDF first page
       42 ms, video start 368 ms (OpenGL), start to window 281 ms, idle RSS
       165 MB; all window tests and ctest pass (LOG 2026-12-19; the Photos
-      window test is on watch).
+      window test is on watch). **Tested by the owner (D-064):** all
+      accepted, T2–T6 work; T1: video in full screen on Wayland was black
+      (fixed in `0.9.0~dev.1`, Phase 28 section). **Phases 26 and 27 are
+      done.**
 
 Acceptance:
 - video plays within 500 ms;
@@ -763,7 +768,23 @@ drive.
       Pages). `gui-paste-marked-test.sh` (5); PDF 111, editor 11, view 10,
       rating 9, slideshow 10, ctest 34/34 after the change.
 
-Test build `0.9.0~dev.N`.
+- [x] **Integrated 2026-12-19** on `feature/p28-photo-work` (from
+      `feature/p27-player`): `feature/p28-photos` up to `94f7f83b2` (13
+      files with conflicts, resolved as in the rehearsal; the later
+      Phase 29 commits stay for Phase 29). Videos in the slideshow
+      (TOOLS-SPEC §3.3, the gap of the integration): a video plays to its
+      end or its first 10 s (the bar's Videos menu, remembered).
+- [x] The owner's dev.2 findings and requests (D-064): video in full
+      screen on Wayland (the Player renders with OpenGL off-screen and
+      reads back into a plain window; `gui-wayland-test.sh` 32 checks
+      with full screen); the wheel over a video goes on; no "Opening
+      image…" while browsing; the Player's strip without marks; Photos
+      the default once ("Photos Made Default", unit test); the **Cloud
+      button** beside Activity (`PaneroCloudAction`, the Activity button
+      for file operations only, toolbar layout 41;
+      `gui-cloud-button-test.sh` 17, cloud 18, jobs 26).
+- [~] Test build `0.9.0~dev.1` with the owner (2026-12-19): see
+      `dev/LOG.md` for the page, the measurements and the suite.
 
 ### Phase 29 — Finishing touches (§2.2, §3.2, §4.3)
 

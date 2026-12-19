@@ -42,7 +42,7 @@ when a new decision supersedes an older one.
 | D-030 | Linux follow-up after test.3 | active |
 | D-031 | System frame on Zorin | superseded by D-050 (Panero is a Wayland window on GNOME desktops) |
 | D-032 | Test.4 follow-up on previews and transfers | active |
-| D-033 | Combined activity; Linux 0.1.2 release | active |
+| D-033 | Combined activity; Linux 0.1.2 release | active (the one button and flyout for files and cloud: superseded by D-064; the window stays combined) |
 | D-034 | Image viewer review and editor | partly superseded by D-036 (redesign: toolbar options, strip toggle) |
 | D-035 | Development principles; December 2026 review | active |
 | D-036 | Owner answers to the December 2026 review | active |
@@ -73,6 +73,7 @@ when a new decision supersedes an older one.
 | D-061 | 0.6.0~dev.4 tested, 25B done: the Activity button's look is a setting (ring, percentage and time left = default, small card), Shift+F8 deletes permanently, Edit in Quick View and the menu; Phase 26: Photos saves through the kit's Save popup and Panero's chooser (W1 a), a replaced file goes to the Trash first everywhere (W2 a), Create PDF gets Margins (C1 a; the photo's own paper size deferred) | active (the Save popup's "system folder chooser" in D-054 superseded) |
 | D-062 | Phase 27 integrated: Space plays and pauses a video in Photos (S1 a), one Player window (S2 a), Ubuntu's GPL-3 libmpv accepted: the package as a whole follows GPL-3, Panero's own code stays GPL-2.0-or-later (L1 a); one test build 0.8.0~dev.1 for Phases 26 and 27 | active |
 | D-063 | 0.8.0~dev.1 tested: video fixed on Wayland (opaque frames, bilinear chroma, main graphics chip first, turned videos shown upright), tool icons in the taskbar, Panero PDF and Player made the defaults once at the first start, a new copy stays in the Activity button, Select Text and Hand in Panero PDF, quit signals handled on the main thread; another round 0.8.0~dev.2 (N1 b), main unchanged (M1 b) | active |
+| D-064 | 0.8.0~dev.2 tested, Phases 26 and 27 done: a Cloud button beside Activity (the Activity button for file operations only), video in full screen on Wayland read back into a raster window, the wheel past a video, no "Opening image…", no marks in the Player's strip, Photos the default once (P1 a), Phase 28 integrated with videos in the slideshow; test build 0.9.0~dev.1 | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -1970,3 +1971,61 @@ issue and fix it, together with the other fixes".
   settings inside the signal handler; with a video playing that broke the
   program's memory and the quit became a crash. The handler now only
   wakes the main thread, which saves and quits.
+
+## D-064 — 0.8.0~dev.2 tested; a Cloud button; Phase 28 integrated (2026-12-19, owner)
+
+The owner's answers on `dev/pages/p27-dev2.json` (db doc `tests/p27-dev2`)
+and the requests after it.
+
+- **Accepted:** all ten pictures (W1–W3, I1, I2, D1, A1, H1, H2); T2–T6
+  work. **T1 (video with the owner's own files):** works, except "full
+  screen is also breaking the app, it is all black".
+- **P1 = a:** Photos becomes the default program for photos too, once.
+  It has its own "done" key ("Photos Made Default"), so those who already
+  had "Tools Made Default" from dev.1 or dev.2 get it at their next start;
+  a switch the user has set is left alone.
+- **N1 = a:** Phases 26 and 27 are done; Phase 28 next. `main` stays
+  unchanged (M1 = b of D-063).
+- **The Activity button split (owner's question, option a of three):**
+  a **Cloud button** beside Activity, shown only once a cloud drive is
+  set up. One drive: its own icon; several: a cloud. The same ring as the
+  Activity button: the accent arc shows the uploads' and downloads'
+  progress (a turning quarter when their size is unknown); a badge in the
+  shapes and colours of the Activity's places: a tick when up to date,
+  pause, a red "!" when a drive needs attention. A drive that is not
+  connected yet only greys the icon (drives connect when opened; a cross
+  there looked like an error at every start). A click opens the **Cloud
+  Drives** flyout: the drives' state, their transfers and history, tabs
+  All and one per drive when there are several, Open (the drive) and Open
+  in a Window. The **Activity button and its flyout show the file
+  operations only** (copies, moves, deletions, packing). The Activity
+  window stays the one place for everything (All activity, Files, All
+  cloud drives, each drive). Clear History clears what is shown.
+  Supersedes the one combined button and flyout of D-033 and the cloud
+  quarter and red dot on the Activity button (D-048 A1). The proposal
+  named Pause/Resume for the cloud list: rclone's uploads cannot be
+  paused, so there is none. Toolbar layout 41 (the local toolbar file is
+  rebuilt once, shortcuts kept).
+- **Full screen black on Wayland (T1):** Qt 5.15 draws a window with an
+  OpenGL widget through one shared GL surface; in full screen with Qt's
+  own window decorations (GNOME) that surface stays black. Reproduced
+  with a few lines of Qt in a private GNOME Shell; a plain window, or a
+  native OpenGL child window, is fine. On Wayland the Player now renders
+  with OpenGL off-screen and reads each frame back into a normal window
+  (`ImageSurface`, `Engine::OpenGL`); X11 keeps the OpenGL widget.
+  `PANERO_PLAYER_RENDER=widget` brings the widget back for comparison.
+  `gui-wayland-test.sh` goes into full screen and back with the Player
+  (OpenGL and memory) and Photos' video.
+- **Notes:** the Player's strip has no mark circles (a list to play);
+  the mouse wheel over a video in Photos goes on to the next item, as
+  over a photo (touchpads: one step per gesture); "Opening image…" no
+  longer flashes while browsing: the photo before stays until the next
+  one is read (at most 400 ms, then an empty page).
+- **Phase 28 integrated** (`feature/p28-photos` up to `94f7f83b2`):
+  Import, Convert & Resize, the date taken in Multi-Rename, the
+  slideshow, star ratings, Paste Edit to Marked Photos. The parts of
+  Phase 29 built on that branch later (PH-8, PH-5, Fill & Sign) are left
+  for Phase 29. **Videos in the slideshow** (TOOLS-SPEC §3.3): a video
+  plays to its end, or its first 10 seconds; the slideshow bar's Videos
+  menu chooses, shown when the show has videos (remembered).
+- Test build `0.9.0~dev.1`.

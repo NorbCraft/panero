@@ -8,10 +8,18 @@ bottom section.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
-- **0.8.0~dev.2 test (asked 2026-12-19):** the page `p27-dev2`
-  (claude.ai link in `dev/LOG.md`, db doc `tests/p27-dev2`): the fixes
-  of D-063 to try, T2 and T3 again, P1 (Photos as the default too?), N1
-  (Phase 28 next?) and M1 (`main`).
+- **0.9.0~dev.1 test (asked 2026-12-19):** the page `p28-dev1`
+  (claude.ai link in `dev/LOG.md`, db doc `tests/p28-dev1`): the Phase 28
+  pictures, the Cloud button, full screen video again, Import with the
+  phone, Q1 (Import… in Photos' menu) and N1 (Phase 28 done?).
+
+## Resolved (0.8.0~dev.2, answered 2026-12-19, D-064)
+
+- **0.8.0~dev.2 test, page `p27-dev2`:** all ten pictures accepted;
+  T2–T6 work; T1: full screen video black on Wayland; P1 (a) Photos the
+  default too, once; N1 (a) Phases 26 and 27 done, Phase 28 next. Asked
+  after it: split the Activity button? Option (a), one Cloud button
+  beside Activity.
 
 ## Resolved (0.8.0~dev.1, answered 2026-12-19, D-063)
 

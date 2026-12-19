@@ -122,4 +122,7 @@ done
 for P in offline uptodate; do
   convert "$TW_SHOTS/light-$P.png" "$TW_SHOTS/dark-$P.png" -append "$TW_SHOTS/both-$P.png" 2>/dev/null
 done
+# for a page: not connected beside up to date, light above dark
+convert "$TW_SHOTS/both-offline.png" -bordercolor '#888888' -border 0x0 "$TW_SHOTS/both-uptodate.png" +append "$TW_SHOTS/states.png" 2>/dev/null
+convert "$TW_SHOTS/light-flyout.png" "$TW_SHOTS/dark-flyout.png" +append "$TW_SHOTS/flyouts.png" 2>/dev/null
 tw_finish

@@ -25,13 +25,13 @@ released from `main` (tag `v0.4.0`); Print Photos (Phase 23) is merged
 into `main`. The product direction is decided (Phase 24, D-055–D-057): a
 file manager with a family of tools (Photos, PDF, Player, later Text). The
 master plan, phases 25–31 with a "How to work" handoff, is in
-`dev/PLAN.md`; the specification is `dev/TOOLS-SPEC.md`. Now: Phases 25A
-and 25B are accepted; Phases 26 (PDF) and 27 (Player) are integrated on
-`feature/p27-player`; the owner tested 0.8.0~dev.1 (D-063), the fix round
-0.8.0~dev.2 is with the owner; next Phase 28 (merge `feature/p28-photos`).
+`dev/PLAN.md`; the specification is `dev/TOOLS-SPEC.md`. Now: Phases
+25A–27 are accepted (D-064); Phase 28 (photo work) is integrated on
+`feature/p28-photo-work` with the Cloud button and the dev.2 fixes, and
+its test build 0.9.0~dev.1 is with the owner; next Phase 29.
 Window tests run on Xvfb (X11); `dev/scripts/gui-wayland-test.sh` checks
-video and the taskbar on Wayland in a private GNOME Shell.
-Phases 28, 29 (part) and 30 are built in advance on stacked branches;
+video, full screen and the taskbar on Wayland in a private GNOME Shell.
+Phases 29 (parts) and 30 are built in advance on stacked branches;
 their map and how to merge them: `dev/ADVANCE-WORK.md`.
 Writing and design rules: `dev/STYLE.md`.
 Later work: `dev/IMPROVEMENTS.md`.

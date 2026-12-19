@@ -1,3 +1,17 @@
+panero (0.9.0~dev.1-1) noble; urgency=medium
+
+  * Test build (Phase 28 and the fixes of the 0.8.0~dev.2 test, D-064):
+    Import from phones, cameras and cards (verified copies into
+    Pictures/YYYY-MM, one Undo); Convert & Resize, the slideshow (videos
+    to the end or their first 10 s), star ratings and Paste Edit to
+    Marked Photos in Panero Photos; the date taken in Multi-Rename; a
+    Cloud button beside Activity (the Activity button for file operations
+    only); Photos made the default program once; video in full screen on
+    Wayland (read back into a raster window); the wheel goes on past a
+    video; no marks in the Player's strip.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Sat, 19 Dec 2026 21:00:00 +0100
+
 panero (0.8.0~dev.2-1) noble; urgency=medium
 
   * Test build (fix round on 0.8.0~dev.1, D-063): videos on Wayland in

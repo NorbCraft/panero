@@ -2660,7 +2660,7 @@ M1 = b (`main` unchanged). Recorded in D-063.
 - Untouched: `main`, `feature/p28-photos`, `feature/p29-trim`,
   `feature/p30-files`.
 
-## 2026-12-19 — 0.8.0~dev.2 tested (D-064); Phase 28 integrated; the dev.2 fixes (in progress)
+## 2026-12-19 — 0.8.0~dev.2 tested (D-064); Phase 28 integrated; the dev.2 fixes; test build 0.9.0~dev.1
 
 The owner submitted the 0.8.0~dev.2 page (db doc `tests/p27-dev2`): all
 ten pictures accepted, T2–T6 work, T1 a problem ("full screen is also
@@ -2702,6 +2702,44 @@ scrolling fast. All of it for the next build with Phase 28.
   with the canvas); the photo before stays while the next is read (400
   ms at most), no "Opening image…".
 - **Player:** the strip has no mark circles (`PaneroStrip::setMarkable`).
-- Next: the Cloud button (D-064), slideshow with videos (TOOLS-SPEC
-  §3.3), Photos the default too (P1), the whole suite, 0.9.0~dev.1 and
-  its page.
+- **The Cloud button (D-064, option a):** `PaneroCloudAction`
+  (`app/JobMan/panerocloudbutton.*`), "panero cloud" before "panero jobs"
+  on the toolbar (gui version and `LayoutVersion` 41). Hidden until a
+  drive is set up; one drive: its icon, several: `folder-cloud`; the
+  Activity button's ring with the cloud transfers' progress (a turning
+  quarter, 40 ms steps only while the size is unknown and the button is
+  visible), the places' badges (`PaneroActivityView::stateBadge`, now
+  shared): tick, pause, "!"; not connected: the icon greyed, no badge
+  (agent decision: drives connect when opened, a cross at every start
+  looked like an error). The flyout is `PaneroActivityView` with
+  `Scope::Cloud` ("Cloud Drives", Open for the drive, tabs only with two
+  or more drives, Pause All and Undo hidden, Clear History of the cloud
+  only); `PaneroActivity::cloudOverall()` sums the drives (one drive: its
+  own words). The Activity button and flyout: files only (no cloud
+  quarter or red dot). The window: All activity, Files, All cloud drives
+  (two or more), each drive; Clear History clears the place shown; Open
+  in a Window from a one-drive Cloud flyout selects that drive. Trace
+  `ui: cloud button drives=N state=… running=N at X,Y`, the Activity
+  trace has `scope=`. Pause/Resume for the cloud (named in the proposal)
+  does not exist: rclone's uploads cannot be paused. Tests: new
+  `gui-cloud-button-test.sh` (17: no drive, two drives, grey, tick, tabs,
+  window, the Activity flyout without cloud; light and dark), cloud 18,
+  jobs 26, activity looks 12. Found: the cloud tests left their test
+  keyring daemons running (eight since 2026-12-18, each with its test
+  HOME; stopped by PID); both tests now stop the one with their HOME.
+- **Videos in the slideshow (TOOLS-SPEC §3.3):** `PaneroSlideshow` holds
+  the show on a video (`setOnVideo`, `videoEnded`), to its end or for its
+  first 10 s (`VideoLength`, "Slideshow Videos" in "Image Viewer"); the
+  video plays when the show reaches it, Space pauses both, a video that
+  cannot be played moves on after the interval. The bar's Videos menu
+  (line icon `panero-video`) shows only when the show has videos.
+  photos-video 24 (a 6 s video stays 6.0 s at 3 s per photo; first 10 s:
+  10.0 s, measured on the log's clock).
+- **Photos the default once (P1 = a):** `makeToolsDefaultOnce` with its
+  own key "Photos Made Default", so dev.1/dev.2 users get Photos at their
+  next start; a switch the user set stays. Unit test
+  `photosOnceAlsoForThoseWhoHadTheTools`; settings 38.
+- **Records:** D-064 (index; D-033's combined button and flyout
+  superseded), PLAN, OPEN-QUESTIONS, AGENTS, ADVANCE-WORK (the toolbar
+  layout note for `feature/p30-files`), ARCHITECTURE, USER-GUIDE,
+  What's New, metainfo, `debian/changelog`, version `0.9.0-dev.1`.

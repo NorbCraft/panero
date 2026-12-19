@@ -4,6 +4,24 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.9.0-dev.1
+
+- **Import from a phone, camera or card:** Panero notices it on top of
+  the panel, ticks the new photos and videos and copies them into
+  Pictures by month, each copy checked; one Undo.
+- **Panero Photos:** **Convert & Resize** (JPEG, PNG, WebP; sizes for
+  e-mail and the web), a **slideshow** (F5; videos play to the end or
+  their first 10 seconds), **star ratings** (Ctrl+Alt+0–5, a filter, a
+  Rating column in the file manager) and **Paste Edit to Marked
+  Photos**. Multi-Rename can name files by the date taken.
+- **The Cloud button** beside Activity shows your cloud drives: up to
+  date, uploading, or needing attention. Activity shows copies, moves and
+  deletions.
+- Photos opens your photos from now on, as PDF and Player open theirs
+  (Settings › Desktop Integration turns that off again).
+- Videos: full screen works on Wayland; the mouse wheel goes on past a
+  video in Photos; the Player's list has no marks.
+
 ## 0.8.0-dev.2
 
 - **Videos play properly on Wayland** (Zorin OS, Ubuntu) in Photos, Quick
