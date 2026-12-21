@@ -16,6 +16,7 @@
 #include "panerostrip.h"
 #include "panerotoolchrome.h"
 #include "panerotoolheader.h"
+#include "../Tools/paneromediaview.h"
 
 #include <KLocalizedString>
 #include <QAction>
@@ -40,6 +41,8 @@ void PaneroImageViewer::beginSimilar()
     if (m_editing || m_printing || m_saving || m_session->count() < 2 || similarActive())
         return;
     stopSlideshow();
+    if (m_videoView && m_videoOpen)
+        m_videoView->setPaused(true);
     if (!m_similarMode) {
         m_similarMode = new PaneroSimilarMode(this);
         connect(m_similarMode, &PaneroSimilarMode::leaveRequested, this, &PaneroImageViewer::endSimilar);
@@ -59,7 +62,13 @@ void PaneroImageViewer::beginSimilar()
     m_infoPane->hide();
     m_toolbar->hide();
     m_strip->show();
-    m_similarMode->begin(m_session->paths());
+    // the folder's videos (PH-1) are not compared
+    QStringList photos;
+    for (const QString &path : m_session->paths()) {
+        if (!isVideoName(path))
+            photos.append(path);
+    }
+    m_similarMode->begin(photos);
     m_similarMode->setMarks(m_session->marks());
     updateFileActions();
 }

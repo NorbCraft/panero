@@ -9,7 +9,8 @@
 # - "Open in Player" pauses it and continues in Panero Player at the same time;
 # - a photo after it is shown as before; a damaged video shows a message;
 # - the wheel over the video goes on to the next item, as over a photo;
-# - a slideshow plays a video to its end, or its first 10 s (a setting).
+# - a slideshow plays a video to its end, or its first 10 s (a setting);
+# - Similar Photos leaves the folder's videos out.
 # Needs Panero Player in the stage (libmpv) and ffmpeg for the test video. No sound
 # is made (PANERO_PLAYER_AUDIO_OUTPUT=null).
 #
@@ -43,6 +44,17 @@ w=$(tw_wait_window 'a-photo.jpg' 15)
 tw_check "Photos opened on the photo" test -n "$w"
 tw_check "the strip shows the video's frame and length" wait_log 'ui: photos strip video b-clip.mp4 length=20000' 10
 sleep 1; tw_shot 01-strip "$w"
+
+# ---- 1b. Similar Photos compares the photos, not the folder's videos
+focus "$w"
+eval "$(xdotool getwindowgeometry --shell "$w" | sed 's/^/G_/')"
+xdotool mousemove $((G_X + G_WIDTH / 2)) $((G_Y + G_HEIGHT / 2)) click 3
+tw_check "the photo's menu has Find Similar Photos" wait_log 'ui: photo menu similar=' 5
+at=$(grep -o 'photo menu similar=[0-9]*,[0-9]*' "$TW_LOG" | tail -1 | grep -o '[0-9]*,[0-9]*')
+[ -n "$at" ] && xdotool mousemove "${at%,*}" "${at#*,}" click 1
+tw_check "Similar Photos compares the 2 photos, not the 2 videos" wait_log 'ui: similar mode on photos=2 ' 5
+focus "$w"; key Escape
+tw_check "Esc leaves Similar Photos" wait_log 'ui: similar mode off' 5
 
 # ---- 2. the video: paused at its first frame, Print and Edit off, Mark and Trash on
 focus "$w"; key Right
