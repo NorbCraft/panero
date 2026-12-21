@@ -33,6 +33,7 @@
 // QtWidgets
 #include <QApplication>
 #include <QSplashScreen>
+#include <QElapsedTimer>
 #include <QTimer>
 #include <memory>
 
@@ -809,6 +810,21 @@ int main(int argc, char *argv[])
             fprintf(stderr, "PANERO_DEV_GRAB saved %s (platform %s)\n", qPrintable(path),
                     qPrintable(QGuiApplication::platformName()));
         });
+    }
+
+    // test aid: with PANERO_UI_TRACE, a GUI thread held up for a moment is named
+    // ("ui: stall N ms"), so window tests can measure freezes (slow drives, phones)
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        auto *beat = new QTimer(&app);
+        auto *since = new QElapsedTimer;
+        since->start();
+        beat->setInterval(50);
+        QObject::connect(beat, &QTimer::timeout, &app, [since]() {
+            const qint64 gap = since->restart();
+            if (gap > 250)
+                fprintf(stderr, "ui: stall %lld ms\n", static_cast<long long>(gap));
+        });
+        beat->start();
     }
 
     // developer aid (screenshots, window tests): PANERO_DEV_ACTIVITY=9000 opens the

@@ -32,6 +32,13 @@ ecm_add_test(paneropathstest.cpp ../app/Panel/paneropaths.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSlowPaths)
 target_include_directories(paneropathstest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel)
 
+if(NOT WIN32)
+    ecm_add_test(panerogiolistingtest.cpp
+        TEST_NAME panerogiolistingtest
+        LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSlowPaths)
+    target_include_directories(panerogiolistingtest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
+endif()
+
 ecm_add_test(paneroportaldragtest.cpp ../app/Panel/paneroportaldrag.cpp
     TEST_NAME paneroportaldragtest
     LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus Qt5::Concurrent)

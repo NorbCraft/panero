@@ -87,7 +87,7 @@ private:
     /// stays usable and a new navigation cancels the listing.
     bool refreshSlow(const QUrl &directory, const QString &path, bool onlyScan);
     /// fill the panel from a listing read by refreshSlow() or taken from the cache
-    bool showSlowListing(const std::shared_ptr<SlowListing> &listing, const QString &path, bool onlyScan);
+    bool showSlowListing(const std::shared_ptr<SlowListing> &listing, const QString &path, bool onlyScan, bool justRead = false);
     /// Panero: asks the cloud drive to read the shown folder again from the
     /// provider (at most every 20 s), then checks it for changes.
     void revalidateSlowFolder();
