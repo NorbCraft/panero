@@ -77,9 +77,12 @@ public:
         tick.lineTo(16, 9.5);
         if (on) {
             painter->setPen(Qt::NoPen);
-            painter->setBrush(palette.color(group, QPalette::Highlight));
+            QColor fill = PaneroToolIcons::markColor();
+            if (mode == QIcon::Disabled)
+                fill.setAlpha(110);
+            painter->setBrush(fill);
             painter->drawEllipse(QPointF(12, 12), 10, 10);
-            painter->setPen(QPen(palette.color(group, QPalette::HighlightedText), 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter->setPen(QPen(Qt::white, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         } else {
             painter->setPen(QPen(palette.color(group, QPalette::WindowText), 1.75, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             painter->setBrush(Qt::NoBrush);
@@ -123,6 +126,23 @@ QIcon PaneroToolIcons::icon(const QString &name)
     const QIcon result = light.isEmpty() || dark.isEmpty() ? QIcon::fromTheme(name) : QIcon(new LineIconEngine(QIcon(light), QIcon(dark)));
     cache.insert(name, result);
     return result;
+}
+
+static std::function<QColor()> &markColorProvider()
+{
+    static std::function<QColor()> provider;
+    return provider;
+}
+
+void PaneroToolIcons::setMarkColorProvider(const std::function<QColor()> &provider)
+{
+    markColorProvider() = provider;
+}
+
+QColor PaneroToolIcons::markColor()
+{
+    const QColor colour = markColorProvider() ? markColorProvider()() : QColor();
+    return colour.isValid() ? colour : QColor(0xc6, 0x28, 0x28);
 }
 
 QIcon PaneroToolIcons::markIcon()

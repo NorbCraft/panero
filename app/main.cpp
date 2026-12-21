@@ -56,6 +56,7 @@
 #include "JobMan/panerointerrupted.h"
 #include "JobMan/paneroaskuser.h"
 #include "ToolKit/panerotoolchrome.h"
+#include "ToolKit/panerotoolicons.h"
 #include "Dialogs/paneropopup.h"
 #include "Tools/panerotools.h"
 #include "paneroprogramtoolhost.h"
@@ -754,6 +755,8 @@ int main(int argc, char *argv[])
 
     // Panero's pop-ups take the accent colour of the theme setting (FM-11)
     PaneroPopup::setAccentProvider([]() { return PaneroTheme::accentColor(PaneroTheme::isDark()); });
+    // marks look the same in the tools as in the panels: the panels' mark colour (D-065)
+    PaneroToolIcons::setMarkColorProvider([]() { return PaneroTheme::scheme().markForeground; });
     // KIO's questions during copies (file already there, cannot read or write) are
     // Panero's pop-ups (D-059 P3, P4, P7), for every KIO job of the process
     PaneroAskUser::install();

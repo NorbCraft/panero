@@ -498,7 +498,8 @@ void PaneroPdfWindow::buildHeader()
     });
     m_zoomButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Menu, m_header);
     m_zoomButton->setObjectName(QStringLiteral("pdfZoomButton"));
-    m_zoomButton->setIcon(paneroUniformIcon(icon("zoom-in")));
+    // a magnifier above the zoom level when labels show (as in Photos)
+    m_zoomButton->setIcon(paneroUniformIcon(icon("system-search")));
     m_zoomButton->setMinimumWidth(m_zoomButton->fontMetrics().horizontalAdvance(i18n("Fit Width")) + 34);
     m_zoomButton->setAccessibleName(i18n("Zoom"));
     m_zoomButton->setPopupMode(QToolButton::InstantPopup);

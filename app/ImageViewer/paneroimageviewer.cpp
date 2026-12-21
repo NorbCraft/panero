@@ -1685,7 +1685,7 @@ PaneroHeaderButton *PaneroImageViewer::createZoomButton(QWidget *parent)
     // The zoom level is the button's text; with labels under icons a
     // magnifier sits above it (theme "fit" icons look like full screen).
     auto *button = new PaneroHeaderButton(PaneroHeaderButton::Kind::Menu, parent);
-    button->setIcon(paneroUniformIcon(QIcon::fromTheme(QStringLiteral("zoom-original"), QIcon::fromTheme(QStringLiteral("zoom-in")))));
+    button->setIcon(paneroUniformIcon(PaneroToolIcons::icon(QStringLiteral("system-search"))));
     button->setMinimumWidth(button->fontMetrics().horizontalAdvance(QStringLiteral("1600%")) + 34);
     button->setAccessibleName(i18n("Zoom"));
     KAcceleratorManager::setNoAccel(button);

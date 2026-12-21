@@ -5,6 +5,7 @@
 */
 
 #include "panerostrip.h"
+#include "panerotoolicons.h"
 
 #include <QAbstractListModel>
 #include <QApplication>
@@ -278,7 +279,7 @@ public:
         // A round badge at the top right; choosing's is larger to hit.
         if (choosing)
             return QRect(item.left() + Gap / 2 + Cell - 26, item.top() + Gap / 2 + 4, 22, 22);
-        return QRect(item.left() + Gap / 2 + Cell - 24, item.top() + Gap / 2 + 4, 20, 20);
+        return QRect(item.left() + Gap / 2 + Cell - 27, item.top() + Gap / 2 + 3, 24, 24);
     }
 
     /// PH-7: "★ 4" in a dark pill at the bottom left of the picture.
@@ -298,17 +299,24 @@ public:
         painter->drawText(pill, Qt::AlignCenter, text);
     }
 
-    /// K-2: a marked item has a filled accent circle with a tick; on hover an
-    /// unmarked one shows the empty circle to click.
+    /// K-2: a marked item has a filled circle with a tick; on hover an unmarked
+    /// one shows the empty circle to click. D-065: the mark colour (red, as the
+    /// file manager's marked rows), larger, with a white ring and a soft shadow,
+    /// so it stands out on any photo.
     static void paintMarkBadge(QPainter *painter, const QStyleOptionViewItem &option, const QRect &badge, bool marked)
     {
-        const QRectF circle = QRectF(badge).adjusted(0.5, 0.5, -0.5, -0.5);
+        Q_UNUSED(option)
+        const QRectF circle = QRectF(badge).adjusted(1, 1, -1, -1);
         const QPointF c = circle.center();
+        const qreal r = circle.width() / 2;
         if (marked) {
-            painter->setPen(QPen(QColor(255, 255, 255, 230), 1.5));
-            painter->setBrush(option.palette.color(QPalette::Highlight));
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(QColor(0, 0, 0, 60));
+            painter->drawEllipse(circle.adjusted(-1, 0, 1, 2));
+            painter->setPen(QPen(Qt::white, 2));
+            painter->setBrush(PaneroToolIcons::markColor());
             painter->drawEllipse(circle);
-            painter->setPen(QPen(option.palette.color(QPalette::HighlightedText), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter->setPen(QPen(Qt::white, 2.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         } else {
             painter->setPen(QPen(QColor(255, 255, 255, 235), 1.75));
             painter->setBrush(QColor(0, 0, 0, 70));
@@ -316,7 +324,7 @@ public:
             painter->setPen(QPen(QColor(255, 255, 255, 200), 1.75, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         }
         painter->setBrush(Qt::NoBrush);
-        painter->drawPolyline(QVector<QPointF>{c + QPointF(-4.5, 0.5), c + QPointF(-1.3, 3.6), c + QPointF(4.5, -3)});
+        painter->drawPolyline(QVector<QPointF>{c + QPointF(-0.45 * r, 0.05 * r), c + QPointF(-0.13 * r, 0.37 * r), c + QPointF(0.45 * r, -0.3 * r)});
     }
 
     /// D-053 S4: + on white when the item is not chosen, a hollow ✓ (white

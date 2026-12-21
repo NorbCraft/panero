@@ -11,6 +11,7 @@
 #include <QAction>
 #include <QEvent>
 #include <QHBoxLayout>
+#include <QImage>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QIconEngine>
@@ -85,6 +86,33 @@ void drawSymbol(QPainter *painter, PaneroHeaderButton::Kind kind, const QRect &b
     painter->drawPath(path);
     painter->restore();
 }
+}
+
+/// The button's own icon above or beside its label. On the accent pill it takes
+/// the label's colour (Panero Line icons are one colour); a button without an
+/// icon keeps the drawn symbol of its kind.
+static void drawButtonIcon(QPainter *painter, const QToolButton *button, PaneroHeaderButton::Kind kind, const QRect &box, const QColor &ink)
+{
+    const QIcon icon = button->icon();
+    if (icon.isNull()) {
+        drawSymbol(painter, kind, box, ink);
+        return;
+    }
+    const QIcon::Mode mode = button->isEnabled() ? QIcon::Normal : QIcon::Disabled;
+    if (kind != PaneroHeaderButton::Kind::Accent) {
+        icon.paint(painter, box, Qt::AlignCenter, mode);
+        return;
+    }
+    const qreal ratio = button->devicePixelRatioF();
+    QImage image(box.size() * ratio, QImage::Format_ARGB32_Premultiplied);
+    image.setDevicePixelRatio(ratio);
+    image.fill(Qt::transparent);
+    QPainter tint(&image);
+    icon.paint(&tint, QRect(QPoint(0, 0), box.size()), Qt::AlignCenter, mode);
+    tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    tint.fillRect(QRect(QPoint(0, 0), box.size()), ink);
+    tint.end();
+    painter->drawImage(box.topLeft(), image);
 }
 
 QIcon paneroUniformIcon(const QIcon &icon)
@@ -246,7 +274,7 @@ void PaneroHeaderButton::paintEvent(QPaintEvent *)
     if (withIcon && buttonStyle == Qt::ToolButtonTextUnderIcon) {
         const int total = iconBox.height() + 4 + metrics.height();
         const int top = content.top() + (content.height() - total) / 2;
-        drawSymbol(&painter, m_kind, QRect(QPoint(content.left() + (content.width() - iconBox.width()) / 2, top), iconBox), ink);
+        drawButtonIcon(&painter, this, m_kind, QRect(QPoint(content.left() + (content.width() - iconBox.width()) / 2, top), iconBox), ink);
         painter.setPen(ink);
         const QRect line(content.left(), top + iconBox.height() + 4, content.width(), metrics.height());
         painter.drawText(line, Qt::AlignHCenter | Qt::AlignVCenter | Qt::TextHideMnemonic, label);
@@ -254,7 +282,7 @@ void PaneroHeaderButton::paintEvent(QPaintEvent *)
     } else if (withIcon) {
         const int total = iconBox.width() + 6 + textWidth;
         const int left = content.left() + (content.width() - total) / 2;
-        drawSymbol(&painter, m_kind, QRect(QPoint(left, content.top() + (content.height() - iconBox.height()) / 2), iconBox), ink);
+        drawButtonIcon(&painter, this, m_kind, QRect(QPoint(left, content.top() + (content.height() - iconBox.height()) / 2), iconBox), ink);
         painter.setPen(ink);
         painter.drawText(QRect(left + iconBox.width() + 6, content.top(), textWidth + 2, content.height()),
                          Qt::AlignLeft | Qt::AlignVCenter | Qt::TextHideMnemonic, label);

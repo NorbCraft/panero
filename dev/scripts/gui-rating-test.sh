@@ -173,4 +173,26 @@ wait_log 'viewer rating filter 0 shows 4'
 key Left
 [[ "$(title)" == c.gif* ]]
 echo 'PASS  All Photos shows every photo again'
+
+# Labels under the icons (the header's right-click menu; the owner's choice): each
+# menu button shows its own icon. Until 0.9.0~dev.1 Rating and Print drew the
+# zoom's magnifier there (D-065).
+kill "$owner"; wait "$owner" 2>/dev/null || true
+printf '\n[Image Viewer Header]\nButton Style=3\n' >>"$profile/config/panerorc"
+log=$profile/app-labels.log
+"$bin" --image-viewer "$photos/a.jpg" "$photos/b.png" >"$log" 2>&1 &
+owner=$!
+viewer=$(wait_window '^a\.jpg( .*Panero)?$')
+wait_log 'viewer header rating='
+wait_log 'viewer header print='
+sleep .5
+import -window "$viewer" "$shots/rating-labels.png"
+icon_at() { # trace name: the 22 px above the label of that button
+    local xy; xy=$(grep -oE "viewer header $1=[0-9]+,[0-9]+" "$log" | tail -1 | cut -d= -f2)
+    convert "$shots/rating-labels.png" -crop "22x22+$(( ${xy%,*} - 18 ))+$(( ${xy#*,} - 22 ))" +repage "$profile/icon-$1.png"
+}
+icon_at rating; icon_at print
+differ=$(compare -metric AE "$profile/icon-rating.png" "$profile/icon-print.png" null: 2>&1 || true)
+(( ${differ%% *} > 40 ))
+echo "PASS  With labels under the icons Rating shows its star and Print its printer ($differ pixels differ)"
 X11
