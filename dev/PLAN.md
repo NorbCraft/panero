@@ -902,8 +902,15 @@ folder read on a worker, the type-actions test's Edit before the video).
       header's "Move N to Trash" moves the marked photos in one job (one
       question when "Confirm Trash" is on), one Undo brings them back.
       `gui-similar-test.sh` (5).
-
-Test build `0.10.0~dev.N`.
+- [x] Integration fix: Similar Photos leaves the folder's videos out and
+      pauses a playing one (`gui-photos-video-test.sh` 27).
+- [~] Test build `0.10.0~dev.1` with the owner (2026-12-21): page
+      https://claude.ai/artifact/LJMo11fTPoaymzJZzyLnjL (db doc
+      `tests/p29-dev1`; spec `dev/pages/p29-dev1.json`),
+      `dist/panero_0.10.0~dev.1-1_amd64.deb`, local tag `v0.10.0-dev.1`.
+      Window suite 46 scripts, about 1,030 checks, all pass; ctest 41/41;
+      `test-deb.sh` 119/0; start 258 ms (dev.1: 260), RSS 165 MB (165).
+      Details: `dev/LOG.md`.
 
 ### Phase 30 — File manager (§5, §7)
 

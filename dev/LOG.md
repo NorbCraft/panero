@@ -3127,3 +3127,15 @@ fixed on `feature/p28-photo-work`, then Phase 29 merged on
   (`PANERO_TEST_PLAYER_RENDER=memory`, 38). Start to window (budget, 9
   runs): 258 ms against 260 ms for the installed 0.9.0~dev.1; RSS 165 MB
   (165), PSS 91 MB (89); no plugin loads at start.
+- **Package:** `build-deb.sh` from `548186d3a`: 40/40 autotests in the
+  container, lintian without E or W. `test-deb.sh` 119 passed, 0 failed
+  (1 skipped: codec fixtures), upgrade from 0.9.0~dev.1.
+  `dist/panero_0.10.0~dev.1-1_amd64.deb` (sha256 `a63975e6…f1e2c`), local
+  tag `v0.10.0-dev.1` (not pushed).
+- **Owner page `p29-dev1`:** https://claude.ai/artifact/LJMo11fTPoaymzJZzyLnjL
+  (db doc `tests/p29-dev1`; 26 pictures and things to try: the dev.1
+  fixes D1–D6 (D1 with the strip's badge in red, blue and green), the
+  Phase 29 pictures S1–S3, K1–K2, F1–F6, M1–M3, X1–X6 to try (the phone
+  again, the new features on copies of own files); Q1 the colour of marks,
+  Q2–Q4 the advance page's questions, N1 Phase 29 done). No picture of
+  the owner's files. `owner-page-test.py` 15/0.

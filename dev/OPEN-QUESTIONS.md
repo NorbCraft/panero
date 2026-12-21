@@ -8,6 +8,12 @@ bottom section.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
+- **0.10.0~dev.1 test (asked 2026-12-21):** the page `p29-dev1`,
+  https://claude.ai/artifact/LJMo11fTPoaymzJZzyLnjL (db doc
+  `tests/p29-dev1`): the dev.1 fixes (D1–D6), the Phase 29 pictures,
+  X1–X6 to try (the phone again), Q1 the colour of marks, Q2 Fill &
+  Sign as an accent button, Q3 Cancel's place in the modes, Q4 Trim's
+  key-frame note, N1 (Phase 29 done?).
 
 ## Resolved (0.9.0~dev.1, answered 2026-12-21, D-065)
 
