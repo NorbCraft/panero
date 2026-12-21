@@ -9,6 +9,7 @@
 #include "paneromediaprobe.h"
 #include "paneromediasurface.h"
 #include "panerompv.h"
+#include "paneroplayertrim.h"
 
 #include "../Dialogs/paneropopup.h"
 #include "../ToolKit/panerofilechooser.h"
@@ -216,6 +217,7 @@ void PaneroPlayerWindow::buildStage()
     auto *column = new QVBoxLayout(central);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(0);
+    m_column = column;
 
     m_stage = new QWidget(central);
     m_stage->setObjectName(QStringLiteral("playerStage"));
@@ -416,7 +418,7 @@ void PaneroPlayerWindow::buildHeader()
     m_header = new PaneroToolHeader(i18n("Player"), QStringLiteral("Player Header"), this);
     m_header->setObjectName(QStringLiteral("playerToolbar"));
     m_header->setDefaultOrder({QStringLiteral("open"), QStringLiteral("previous"), QStringLiteral("next"), QStringLiteral("space"),
-                               QStringLiteral("save-frame"), QStringLiteral("open-in"), QStringLiteral("info")});
+                               QStringLiteral("trim"), QStringLiteral("save-frame"), QStringLiteral("open-in"), QStringLiteral("info")});
     addToolBar(Qt::TopToolBarArea, m_header);
     auto icon = [](const char *name) {
         return PaneroToolIcons::icon(QString::fromLatin1(name));
@@ -442,6 +444,23 @@ void PaneroPlayerWindow::buildHeader()
     });
 
     m_header->addSpaceCommand();
+
+    // Trim is the Player's mode, an accent button as Pages in PDF (the round 2 mockup "player")
+    m_trimAction = new QAction(icon("edit-cut"), i18n("Trim"), this);
+    m_trimAction->setToolTip(i18n("Keep a part of this video as a new file, without re-encoding"));
+    m_trimAction->setEnabled(false);
+    connect(m_trimAction, &QAction::triggered, this, &PaneroPlayerWindow::beginTrim);
+    auto *trimButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, m_header);
+    trimButton->setObjectName(QStringLiteral("playerTrimButton"));
+    trimButton->setDefaultAction(m_trimAction);
+    trimButton->follow(m_header);
+    m_header->addWidgetCommand(QStringLiteral("trim"), Group::Change, m_trimAction->icon(), i18n("Trim"), trimButton);
+    if (tracing()) {
+        QTimer::singleShot(1500, trimButton, [trimButton]() {
+            const QPoint centre = trimButton->mapToGlobal(trimButton->rect().center());
+            qInfo("ui: player header trim=%d,%d", centre.x(), centre.y());
+        });
+    }
 
     // Save Frame (TOOLS-SPEC §3.1): the frame shown, at the video's own size, as a photo
     m_saveFrameAction = new QAction(icon("panero-save-frame"), i18n("Save Frame"), this);
@@ -539,15 +558,26 @@ void PaneroPlayerWindow::buildKeys()
         close();
     });
     key(QKeySequence(Qt::Key_Escape), [this]() {
-        if (m_fullScreen->isChecked())
+        if (trimming())
+            m_trim->escape();
+        else if (m_fullScreen->isChecked())
             m_fullScreen->setChecked(false);
     });
 }
 
 // ---- playing ----------------------------------------------------------------------------
 
-void PaneroPlayerWindow::openFiles(const QStringList &paths, qint64 start)
+void PaneroPlayerWindow::openFiles(const QStringList &paths, qint64 start, bool trim)
 {
+    if (trimming()) {
+        // a clip being written keeps the window on its video
+        if (m_trim->isSaving()) {
+            m_notice->showMessage(i18n("A clip is being saved; open the next file when it is done."));
+            return;
+        }
+        endTrim();
+    }
+    m_trimWhenLoaded = trim;
     // Nothing here reads the disk: a file on a slow or stopped (cloud) drive
     // must not hold the window (gui-cloud-freeze-test.sh). libmpv opens the
     // file on its own thread; the folder's list comes from a worker.
@@ -650,6 +680,7 @@ void PaneroPlayerWindow::fileChanged(const QString &path)
     }
     m_subtitles->setVisible(!m_audio);
     m_saveFrameAction->setEnabled(!m_audio);
+    updateTrimAction();
     m_previous->setEnabled(m_list.hasPrevious());
     m_next->setEnabled(m_list.hasNext());
     m_status->nameLabel()->setText(fileName(m_current));
@@ -707,6 +738,10 @@ void PaneroPlayerWindow::togglePause()
 {
     if (m_current.isEmpty())
         return;
+    if (trimming()) {
+        m_trim->togglePlay();
+        return;
+    }
     // after the end, Play starts the file again (PaneroMpv::setPaused)
     m_player->setPaused(!m_player->state().paused);
 }
@@ -747,6 +782,15 @@ void PaneroPlayerWindow::updateState()
     const PaneroMediaView::State state = m_player->state();
     m_bar->setState(state.position, state.duration, state.paused, state.muted);
     m_bar->setVolume(m_player->volume());
+    updateTrimAction();
+    if (m_trimWhenLoaded && (m_audio || !state.error.isEmpty())) {
+        m_trimWhenLoaded = false;
+    } else if (m_trimWhenLoaded && canTrim()) {
+        m_trimWhenLoaded = false;
+        beginTrim();
+    }
+    if (trimming())
+        return; // the timeline shows the place; the controls stay hidden
     updateAutoHide();
 }
 
@@ -993,7 +1037,8 @@ bool PaneroPlayerWindow::eventFilter(QObject *watched, QEvent *event)
         case QEvent::MouseButtonDblClick:
             if (static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
                 m_clickTimer.stop();
-                m_fullScreen->toggle();
+                if (!trimming()) // Trim has no full screen
+                    m_fullScreen->toggle();
                 return true;
             }
             break;
@@ -1037,6 +1082,15 @@ void PaneroPlayerWindow::changeEvent(QEvent *event)
 
 void PaneroPlayerWindow::closeEvent(QCloseEvent *event)
 {
+    if (trimming() && m_trim->isSaving()) {
+        PaneroPopup popup(this, PaneroPopup::Warning, i18n("A clip is being saved"), i18n("Closing the window stops it; nothing is kept."));
+        popup.addButton(i18n("Keep Saving"), QIcon(), 2, PaneroPopup::Cancel);
+        popup.addButton(i18n("Stop and Close"), QIcon(), 1, PaneroPopup::Primary);
+        if (popup.run() != 1) {
+            event->ignore();
+            return;
+        }
+    }
     rememberPosition();
     m_player->stop();
     QMainWindow::closeEvent(event);
@@ -1187,6 +1241,90 @@ void PaneroPlayerWindow::readTags(int generation, int row, bool chain)
     watcher->setFuture(QtConcurrent::run(mediaPool(), [path, side]() {
         return PaneroMediaProbe::probe(path, side);
     }));
+}
+
+// ---- Trim (MED-3) ------------------------------------------------------------------------
+
+bool PaneroPlayerWindow::trimming() const
+{
+    return m_trim && m_trim->isActive();
+}
+
+bool PaneroPlayerWindow::canTrim() const
+{
+    const PaneroMediaView::State state = m_player->state();
+    return !m_current.isEmpty() && !m_audio && state.loaded && state.video && state.duration > PaneroTrimTimeline::shortest() * 2
+        && state.error.isEmpty();
+}
+
+void PaneroPlayerWindow::updateTrimAction()
+{
+    const bool available = canTrim() && !trimming();
+    if (m_trimAction->isEnabled() == available)
+        return;
+    m_trimAction->setEnabled(available);
+    trace(QStringLiteral("trim available %1").arg(available ? 1 : 0));
+}
+
+void PaneroPlayerWindow::beginTrim()
+{
+    if (trimming() || !canTrim())
+        return;
+    if (m_fullScreen->isChecked())
+        m_fullScreen->setChecked(false);
+    if (!m_trim) {
+        m_trim = new PaneroTrimMode(this, m_player, s_host);
+        m_column->insertWidget(1, m_trim->timeline());
+        connect(m_trim, &PaneroTrimMode::leaveRequested, this, &PaneroPlayerWindow::endTrim);
+        connect(m_trim, &PaneroTrimMode::saved, this, [this](const QString &path, const QString &message) {
+            endTrim();
+            // the clip in the list of this folder; the original replaced: the clip plays
+            const bool replaced = QFileInfo(path).absoluteFilePath() == QFileInfo(m_current).absoluteFilePath();
+            if (replaced) {
+                openFiles({path}, 0);
+                m_notice->showMessage(message);
+                return;
+            }
+            m_notice->showMessage(message, i18n("Play It"), [this, path]() {
+                openFiles({path}, 0);
+            });
+        });
+    }
+    // the next file must not start by itself while the selection plays to the end
+    m_player->setNext(QString());
+    m_player->setRepeat(false);
+    m_header->hide();
+    m_strip->hide();
+    m_preview->hide();
+    m_autoHide->setActive(false);
+    m_controls->hide();
+    for (QAction *action : {m_open, m_previous, m_next, m_fullScreen, m_info, m_saveFrameAction, m_trimAction})
+        action->setEnabled(false);
+    m_status->nameLabel()->setText(i18nc("@info status line in Trim", "%1 · Trim", fileName(m_current)));
+    m_trim->begin(m_current, m_player->state().duration);
+    m_surface->setFocus();
+}
+
+void PaneroPlayerWindow::endTrim()
+{
+    if (!trimming())
+        return;
+    m_trim->end();
+    m_header->show();
+    m_strip->setVisible(!m_audio && m_list.count() > 1);
+    m_open->setEnabled(true);
+    m_previous->setEnabled(m_list.hasPrevious());
+    m_next->setEnabled(m_list.hasNext());
+    m_fullScreen->setEnabled(true);
+    m_info->setEnabled(true);
+    m_saveFrameAction->setEnabled(!m_audio);
+    updateTrimAction();
+    m_status->nameLabel()->setText(fileName(m_current));
+    arrangeNext();
+    m_controls->show();
+    placeOverlays();
+    updateAutoHide();
+    m_surface->setFocus();
 }
 
 // ---- commands ---------------------------------------------------------------------------

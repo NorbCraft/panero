@@ -62,6 +62,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QMap>
 #include <QPointer>
 #include <QTimer>
 #endif
@@ -340,20 +341,27 @@ void PanelContextMenu::buildMenu(bool background)
 
     // Panero (FM-1): a section named after the file type with its actions
     // (PaneroTypeActions), as in Quick View's footer: local photos (Print…
-    // and Photo Sheet…, D-053, among them) and PDFs
+    // and Photo Sheet…, D-053, among them), PDFs, videos (Trim…) and audio
     if (!inTrash) {
-        // the photos among the files, or else the PDFs
-        QStringList photos, pdfs;
+        // the photos among the files, or else the PDFs, the videos, the audio files
+        using Type = PaneroTypeActions::Type;
+        QMap<Type, QStringList> byType;
         for (FileItem *file : files) {
             if (file->isDir() || !file->getUrl().isLocalFile())
                 continue;
             if (PaneroImageViewer::supportsPath(file->getUrl().toLocalFile()))
-                photos << file->getName();
-            else if (PaneroTypeActions::typeOfName(file->getName(), false) == PaneroTypeActions::Type::Pdf)
-                pdfs << file->getName();
+                byType[Type::Photos] << file->getName();
+            else
+                byType[PaneroTypeActions::typeOfName(file->getName(), false)] << file->getName();
         }
-        const auto type = !photos.isEmpty() ? PaneroTypeActions::Type::Photos : PaneroTypeActions::Type::Pdf;
-        const QStringList chosen = !photos.isEmpty() ? photos : pdfs;
+        Type type = Type::None;
+        for (const Type candidate : {Type::Photos, Type::Pdf, Type::Video, Type::Audio}) {
+            if (byType.contains(candidate)) {
+                type = candidate;
+                break;
+            }
+        }
+        const QStringList chosen = byType.value(type);
         const auto typeActions = PaneroTypeActions::actions(type, chosen.size(), PaneroTools::self()->available());
         if (!chosen.isEmpty() && !typeActions.isEmpty()) {
             addSection(PaneroTypeActions::sectionTitle(type));
