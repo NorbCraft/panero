@@ -59,6 +59,8 @@ private:
     void syncMarksFromPanel();
     void markInPanel(const QString &path, bool marked);
     void deletePhoto(const QString &path);
+    /// The marked photos to the Trash in one job, so one Undo brings them back (PH-8).
+    void deletePhotos(const QStringList &paths);
     void returnToPanel();
 
     PaneroFileSession *m_session = nullptr;

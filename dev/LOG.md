@@ -2221,6 +2221,205 @@ with sudo), so Phase 28 is built first.
   4 in the Trash, two month folders removed, the record empty; again
   with Delete: exactly the four gone from the card, the view shows the
   one left; Show opens the month folder).
+- **PH-8, Similar photos** (Phase 29, built ahead; needs no new
+  package). "Find Similar Photos" in the photo's right-click menu opens a
+  mode of Photos like Convert: Close · "Similar Photos among N Photos" ·
+  the accent "Move N to Trash"; the panel lists the groups ("3 photos ·
+  the time", Keep the Best, the thumbnails in rows of three, the sharpest
+  with a star on an accent disc, marked ones faded), with "Keep the Best
+  of Every Group" at the bottom. `PaneroImageSimilar` (ImageViewerData):
+  `differenceHash` (9 × 8 greys, 64 bits), `distance`, `sharpness`
+  (variance of the Laplacian), `groups` (time order; a photo joins the
+  group of the one before when ≤ 10 s later and ≤ 12 bits apart),
+  `best`, `analyse` (decoded at 640 px through `PaneroImageDecoder`, the
+  date taken else the file date). The photos are read with
+  `QtConcurrent::mapped` (all cores; leaving the mode cancels). Keep the
+  Best marks through the viewer's own marks (so the panel's marks
+  follow). Move to Trash: the viewer emits `trashManyRequested`; the
+  controller asks once (`ListPanelFunc::confirmImageDeletion` now takes a
+  list; the question only when "Confirm Trash" is on, as for one photo)
+  and runs one KrJob, so one Undo brings all back (`restoreTrashed`
+  already puts them back in the strip); the groups are worked out again
+  without them.
+  Agent decisions: the entry is in the photo's menu only (the header is
+  full; Photos has no "⋯" menu yet); the thresholds (10 s, 12 bits)
+  suit bursts and retakes; photos in network and cloud folders are left
+  out (TOOLS-SPEC: local folders only); a group shows its first photo's
+  time.
+  Tests: unit `paneroimagesimilartest` (the hash is the same at another
+  size and close when brighter, moved or softer, far for another view;
+  a soft photo is less sharp; groups out of order, the best of each);
+  `gui-similar-test.sh` 5 (seven photos: two groups found, s2 and u2
+  starred; Keep the Best marks 2, of every group 3; Move 3 to Trash; the
+  groups go; one Undo brings the three back; Esc).
+  Regression: view 10, editor 11, imageviewer-panel 19, convert 5,
+  paste-marked 5, slideshow 10, rating 9, type-actions 14, all passed;
+  ctest 37/37.
+
+## 2026-12-12 — Phase 29 ahead: Markup in Edit (PH-5)
+
+- On `feature/p28-photos`. Edit has a fourth tool, **Markup** (TOOLS-SPEC
+  §4.3): Select, Arrow, Rectangle, Ellipse, Text, Highlight, Blur,
+  Pixelate (icon tiles, Panero Line icons from lucide: mouse-pointer-2,
+  move-up-right, square, circle, type, highlighter, droplet, grid-2x2),
+  six colors, Small/Medium/Large, a hint and "Remove All Markup".
+  - Data: the tool kit's new static `ToolKitMarkup` (Qt GUI only):
+    `PaneroMarkupItem` (kind, points in units of a frame, colour, width
+    1–3, text) and `PaneroMarkupOps` (line width and text size from the
+    frame's short edge, so the markup looks the same at any size; bounds,
+    hit test, move; `paint` over a target with blurred/pixelated areas
+    taken from a source shown at a given place; `apply`; JSON). The PDF
+    notes (DOC-7) are meant to use the same.
+  - Recipe: `PaneroEditRecipe::markup`, in units of the turned photo
+    (the crop's space), so the items stay on their place when the frame
+    changes and turn/flip with the photo (`turned`, `flipped`). It is in
+    `operator==` but not in `sameGeometry` (the cached geometry stage is
+    reused). `PaneroImageOps::markupFrame` and `applyMarkup` paint it
+    last, after Sharpen: in `apply` (previews, the crop tool leaves it
+    out), in `render`'s bands and after a resize (saves), and so in Print.
+    RAW sidecar: recipe version 6 appends the markup's JSON.
+  - Paste Previous Edit keeps the photo's own markup; Paste Edit to
+    Marked Photos sends none (the markup belongs to its photo).
+  - Drawing: `PaneroMarkupLayer`, a transparent child of the canvas's
+    viewport. While the Markup tool is open the preview is rendered
+    without the markup and the layer draws it live (blurred areas from
+    the shown preview); a drag draws, a click with Text opens an inline
+    field (Enter keeps, Esc drops; a click on a text changes it), Select
+    picks, moves and restyles; Delete/Backspace remove the selection and
+    Esc drops it, taken through ShortcutOverride so they never reach the
+    window's Trash, previous-photo or leave-Edit keys. Each finished
+    change is one undo step of the edit session. Typing ends (kept)
+    before a save or leaving Edit; `\` and Ctrl+Z stay with the text
+    field while typing.
+  - The edit header's tool switch is 340 px wide (at 400 the Save button
+    fell off the header of a 1000 px window).
+  Agent decisions: markup in the crop's units (not the output's) so
+  crops and turns keep it on the photo; text stays upright when the
+  photo turns (its corner turns); the crop tool shows the photo without
+  the markup (it shows the photo level and turns it while drawing); the
+  highlighter is the chosen colour at 40 % (no automatic yellow); the
+  defaults are red, Medium, the Arrow tool, not remembered between
+  sessions; one-line text (Enter finishes).
+  Tests: `paneromarkuptest` 10 (every kind stored and read, bad input
+  skipped, topmost hit, moves, shapes at two sizes, blur and pixelate only
+  inside the area, highlight 40 %, text in its bounds);
+  `paneroimageedittest::markupFollowsThePhoto` (turn/flip and back,
+  sameGeometry, cropped and banded and resized output, turned output,
+  blur) and the sidecar round trip with markup; `gui-markup-test.sh` 4
+  (arrow and rectangle dragged; yellow large text typed; pixelated area;
+  Select + Delete removes the arrow and not the photo, Undo; Adjust shows
+  it rendered; Save a Copy writes it: checked in the file's pixels, the
+  original unchanged).
+  Regression after PH-5: markup 4, imageviewer-editor 11,
+  imageviewer-view 10, imageviewer-panel 19, imageviewer (harness) exit 0,
+  paste-marked 5, convert 5, similar 5, slideshow 10, rating 9, print 103,
+  type-actions 14, all passed; ctest 38/38.
+
+## 2026-12-13 — Work in advance stopped (owner)
+
+- The owner asked to stop at a safe point with nothing half done or
+  uncommitted, and the work described so another agent can continue or
+  take it phase by phase. Done: PH-5 committed (`61bbdfcaa`) after the
+  full regression; `dev/ADVANCE-WORK.md` maps the stacked branches
+  (`feature/p25a-base` → `p25b-toolkit` → `p26-pdf` → `p28-photos`), their
+  contents and test builds, how to merge fixes forward, what waits for
+  the owner, the open items and research notes for DOC-5/6/7 (not
+  started). The same file and the same pointer in `AGENTS.md` are
+  committed on `feature/p25a-base`, so both ends of the stack show them
+  and later merges take them without conflict.
+
+## 2026-12-16 — Advance work continues; nothing is merged (owner)
+
+- The owner installed `libmpv-dev`, `libjack-jackd2-dev`,
+  `libavformat-dev`, `libkf5filemetadata-dev` and `qpdf` (checked: mpv
+  2.2.0, libavformat 60.16, KF5FileMetaData 5.115, qpdf 11.9; the JACK2
+  library and QEMU stay). Owner's rule: advance work stays on its own
+  branches, never merged; an agent integrates phase by phase after the
+  owner's tests. `dev/ADVANCE-WORK.md` has the branch plan: Phase 27 on
+  `feature/p27-player` (from `feature/p26-pdf`), DOC-5/6/7 here, Trim on
+  `feature/p29-trim` (from the Player branch), Phase 30 on
+  `feature/p30-files`.
+
+## 2026-12-16 — Phase 29: PDF Fill & Sign and notes, built ahead (DOC-5/6/7)
+
+On `feature/p28-photos` (not merged, owner's rule). Phase 27 was finished
+first on `feature/p27-player` (its own LOG entry there).
+
+- Data (`6b4c35e07`): `PaneroPdfDocument::formFields()` (text, check box,
+  radio with its group, combo, list; areas as displayed; push buttons,
+  file fields and signature fields left out) and `writeChanges()` (a
+  fresh Poppler document, the values set by field id, notes added as
+  Highlight with quads, Text (a note), Line with an open arrow, Square,
+  Circle, FreeText; `PDFConverter::WithChanges`). `PaneroPdfFill`:
+  `write()` (values and notes, then the signatures with
+  `qpdf --overlay --to=… --from=1-N`, then the copy checked: it opens,
+  same pages, every changed field reads back), `writeOverlay()`,
+  `fromPhoto()`/`trimmed()`, and the signature store
+  (`GenericDataLocation/panero/signatures`, folder 700, files 600, only
+  its own files removed). Fixture `dev/fixtures/panerofixtureform.h` (a
+  hand-written two-page form, page 2 turned /Rotate 90), also
+  `panero-fixture-pdf --form` and `make-fixtures.sh`. Unit test
+  `paneropdffilltest` 8, including signatures and notes on the turned
+  page checked in the rendered pixels.
+- Agent decision: `paneropdfdocument.cpp` is compiled as gnu++17,
+  because Poppler 24.02's `poppler-form.h` uses `std::optional`; it stays
+  the only Poppler file and its code stays C++11 style (CONTRIBUTING
+  notes the exception). Poppler-Qt5's `setLinePoints` takes a
+  `QLinkedList` (deprecated in Qt 5.15): a local warning switch there.
+- Agent decision: signatures are flattened with a qpdf overlay (checked
+  on a turned page), not `--flatten-annotations` (it would flatten the
+  form fields too).
+- Kit (`b2786b7c6`): `PaneroToolTile` and `PaneroSwatch` moved unchanged
+  from Photos' editor to `app/ToolKit/panerotooltiles.{h,cpp}`.
+- Mode (`c1ff0ca84`): `PaneroPdfFillMode`. Agent decisions on the form
+  of it, following TOOLS-SPEC §1.1/§2.2: Cancel left, Undo/Redo, the
+  tools Fill · Sign · Notes as the segmented control, Save right; a
+  panel on the right (Fill: the field count and a hint; Sign: the notice
+  "A picture of your signature … not a digital signature", the saved
+  signatures as cards, Draw…, From a Photo…, Remove Signature…; Notes:
+  Markup's tiles (Select, Highlight, Note, Arrow, Rectangle, Ellipse,
+  Text), six colours, three sizes). Fields are real editors over the
+  page (paper colours, the accent as a tint; fonts follow the zoom; Tab
+  in page order; the wheel over a list or combo scrolls the pages until
+  it has the focus). Signatures and notes live in a layer the view
+  paints above the editors (`PaneroPdfViewLayer` with a see-through
+  overlay widget); outside the Fill tool the editors let the mouse
+  through. Highlight uses the view's own text selection. The view is
+  unturned while the mode is open and turned back after. Header command
+  "Fill & Sign" (icon `panero-fill-sign`, Lucide file-pen-line; also
+  `panero-signature`, `panero-note`), off for protected PDFs. Save as in
+  Pages: staged next to the file, `PaneroPdfFill::write` on a worker, the
+  original copied to the Trash, the copy committed with
+  `PaneroSafeWriter`, Panero's Undo (`PaneroPdfPagesMode::restore`);
+  the notice says the signature is a picture.
+- Window test `gui-pdf-fill-test.sh` 36: the five field kinds, a drawn
+  signature (700/600), moved and resized with its proportions kept, one
+  from a photo through the file chooser and the slider, Delete, the five
+  note kinds, Undo/Redo, Esc's question, Save (values by
+  `qpdf --json`, the annotations' subtypes, the signature's ink in the
+  page by `pdftoppm`), the original in the Trash, Panero's Undo, Esc
+  without changes. Regression: `gui-pdf-test.sh` 111,
+  `gui-markup-test.sh` 4, `gui-imageviewer-editor-test.sh` 11; ctest
+  39/39.
+- Records: PLAN (Phase 29 item), ARCHITECTURE, CONTRIBUTING (the C++17
+  file), USER-GUIDE (Fill & Sign), ADVANCE-WORK (taken from the newer
+  copy on `feature/p27-player`, with the Fill & Sign rows).
+- Next in advance: Trim (MED-3) on `feature/p29-trim` from
+  `feature/p27-player`; then Phase 30 on `feature/p30-files`.
+
+## 2026-12-17 — Owner pages for Phases 28 and 29 (advance work)
+
+The specs `dev/pages/p28-advance.json` (photo work: Import, Convert &
+Resize, date taken, slideshow, ratings, Paste Edit to Marked; Q1
+Import… in Photos later) and `dev/pages/p29-advance.json` (Similar
+Photos, Markup, Fill & Sign and notes from this branch, Trim from
+`feature/p29-trim`; Q1 Fill & Sign as an accent button, Q2 Cancel
+beside Save everywhere, Q3 the key-frame note). The pages were made in
+the main checkout (`feature/p30-files`, which contains this branch)
+from the window tests' pictures; the table of all advance pages, how
+the pictures are made and what was found: `dev/ADVANCE-WORK.md`. No
+code changed on this branch.
+
 
 ## 2026-12-16 — Work in advance: Phase 27, Panero Player (`feature/p27-player`)
 

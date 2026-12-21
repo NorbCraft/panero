@@ -391,4 +391,3 @@ PaneroCropTools::PaneroCropTools(QWidget *parent)
     layout->addWidget(m_grid);
     connect(m_grid, &QCheckBox::toggled, this, &PaneroCropTools::gridToggled);
 }
-

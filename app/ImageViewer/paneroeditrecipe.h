@@ -7,6 +7,8 @@
 #ifndef PANEROEDITRECIPE_H
 #define PANEROEDITRECIPE_H
 
+#include "paneromarkup.h"
+
 #include <QImage>
 #include <QRectF>
 
@@ -51,8 +53,13 @@ struct PaneroEditRecipe {
     /// Noise reduction (D-042): 0…100 each, before the tone stage.
     int noise = 0; ///< brightness noise, edge-preserving
     int colourNoise = 0; ///< colour blotches
+    /// Markup (PH-5): drawn over the finished photo, in the units of the
+    /// crop (the turned photo), so it stays on its place when the frame
+    /// changes and turns and flips with the photo. Not part of Paste Edit.
+    PaneroMarkup markup;
     bool operator==(const PaneroEditRecipe &other) const;
-    /// True when only the tone differs (the geometry stage can be reused).
+    /// True when only the tone, Sharpen or the markup differs (the geometry
+    /// stage can be reused).
     bool sameGeometry(const PaneroEditRecipe &other) const;
 };
 
@@ -111,6 +118,12 @@ PaneroTone autoLight(const QImage &image, const PaneroTone &tone);
 /// Auto Colour (V5): @p tone with Temperature and Tint that make the
 /// photo's mid-tones neutral on average, and some Vibrance for muted photos.
 PaneroTone autoColour(const QImage &image, const PaneroTone &tone);
+/// Where the turned photo's units (0…1 each way, the crop's and the
+/// markup's) lie on @p output, an image of the recipe made from a photo of
+/// @p source pixels (@p showCropCanvas: the crop tool's whole photo).
+QRectF markupFrame(const QSize &source, const PaneroEditRecipe &recipe, const QSize &output, bool showCropCanvas = false);
+/// Paints the recipe's markup on @p image, made from a photo of @p source pixels.
+void applyMarkup(QImage &image, const QSize &source, const PaneroEditRecipe &recipe, bool showCropCanvas = false);
 QImage apply(const QImage &image, const PaneroEditRecipe &recipe, bool showCropCanvas = false,
              const QSize &limit = QSize());
 /// The saved photo: apply() for photos up to 64 megapixels; larger ones in

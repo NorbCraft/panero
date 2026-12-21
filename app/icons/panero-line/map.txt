@@ -114,3 +114,15 @@ media-playlist-shuffle shuffle
 view-presentation presentation
 rating star
 transform-scale scaling
+panero-markup-select mouse-pointer-2
+panero-markup-arrow move-up-right
+panero-markup-rectangle square
+panero-markup-ellipse circle
+panero-markup-text type
+panero-markup-highlight highlighter
+panero-markup-blur droplet
+panero-markup-pixelate grid-2x2
+# Panero PDF, Fill & Sign (DOC-5/6/7): the mode, the signature, a note
+panero-fill-sign file-pen-line
+panero-signature signature
+panero-note sticky-note

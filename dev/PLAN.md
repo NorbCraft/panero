@@ -795,10 +795,54 @@ drive.
 Before starting: the owner installs `libavformat-dev` (the FFmpeg
 libraries themselves come with libmpv).
 
-- [ ] Markup in Edit (PH-5), with drawing tools shared with PDF.
-- [ ] PDF Fill & Sign (DOC-5, DOC-6), highlights and notes (DOC-7, P3).
+- [x] Markup in Edit (PH-5), built ahead: Edit's fourth tool, "Markup"
+      (Select, Arrow, Rectangle, Ellipse, Text, Highlight, Blur,
+      Pixelate; six colors; Small/Medium/Large; Remove All Markup). The
+      items are in the recipe (`PaneroEditRecipe::markup`, units of the
+      turned photo like the crop), so they crop, turn and flip with the
+      photo, are painted last into previews, saves (also in bands) and
+      prints, and are kept in the RAW sidecar (recipe version 6); Paste
+      Edit leaves them out. The data and painting are the tool kit's
+      `ToolKitMarkup` (`PaneroMarkupOps`, ready for DOC-7); the drawing is
+      `PaneroMarkupLayer` over the canvas. Unit tests `paneromarkuptest`
+      (10) and `paneroimageedittest::markupFollowsThePhoto`;
+      `gui-markup-test.sh` (4). Open: DOC-7 uses the same items on PDF
+      pages.
+- [x] PDF Fill & Sign (DOC-5, DOC-6), highlights and notes (DOC-7, P3),
+      built ahead: "Fill & Sign" in Panero PDF's header opens a mode of
+      the reader (`PaneroPdfFillMode`): Cancel, Undo, Redo, the tools
+      Fill · Sign · Notes, Save; a panel on the right. Fill: editors over
+      the form's fields (line, text box, check box, radio, combo, list;
+      Tab in page order). Sign: signatures drawn on a pad or from a photo
+      (slider for the paper), kept in `~/.local/share/panero/signatures`
+      (folder 700, files 600); placed, moved, resized with the
+      proportions kept; the panel and the notice say it is a picture,
+      not a digital signature. Notes: Highlight (the selected text),
+      Note, Arrow, Rectangle, Ellipse, Text with Markup's tiles, colours
+      and sizes (`PaneroToolTile`/`PaneroSwatch` moved to the kit). Save:
+      Poppler writes the values and notes (standard annotations) into a
+      copy, qpdf `--overlay` lays the signatures over the pages (a
+      QPdfWriter page per signed page at its displayed size, right on
+      turned pages), the copy is checked (pages, values), the original
+      goes to the Trash, Panero's Undo brings it back; protected PDFs are
+      refused. `paneropdfdocument.cpp` is built as gnu++17 (Poppler's
+      form header; agent decision, LOG). Unit test `paneropdffilltest`
+      (8, the form fixture `panerofixtureform.h`, also
+      `panero-fixture-pdf --form`); `gui-pdf-fill-test.sh` (36).
+      Owner checks: real forms, the saved files in other readers
+      (Okular, a browser, Adobe Reader), signing with a real touchpad or
+      pen, whether Fill & Sign should be an accent button like Pages.
 - [ ] Trim (MED-3, M2) with the helper process.
-- [ ] Similar photos (PH-8).
+- [x] Similar photos (PH-8), built ahead: "Find Similar Photos" in the
+      photo's menu opens a mode of Photos (`PaneroSimilarMode`): the
+      folder's local photos read on all cores at 640 px (a 64-bit
+      difference hash, the Laplacian variance, the date taken; module
+      `PaneroImageSimilar`, unit-tested); a group is photos within 10 s of
+      the one before with a hash at most 12 bits apart; the sharpest is
+      starred; Keep the Best (a group, every group) marks the others; the
+      header's "Move N to Trash" moves the marked photos in one job (one
+      question when "Confirm Trash" is on), one Undo brings them back.
+      `gui-similar-test.sh` (5).
 
 Test build `0.10.0~dev.N`.
 

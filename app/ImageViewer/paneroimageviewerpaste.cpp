@@ -56,7 +56,10 @@ void PaneroImageViewer::pasteToMarked()
     const QStringList paths = pasteTargets();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: paste edit of %s to %d marked photos", qPrintable(m_previousEditName), int(paths.size()));
-    Q_EMIT pasteEditRequested(paths, m_previousEdit, m_previousEditSize, m_previousEditName, m_saveOptions);
+    // the markup belongs to the photo it was drawn on (PH-5)
+    PaneroEditRecipe edit = m_previousEdit;
+    edit.markup.clear();
+    Q_EMIT pasteEditRequested(paths, edit, m_previousEditSize, m_previousEditName, m_saveOptions);
 }
 
 void PaneroImageViewer::refreshPhotoList()

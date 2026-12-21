@@ -19,6 +19,7 @@
 #include <memory>
 
 class PaneroNotice;
+class PaneroPdfFillMode;
 class PaneroPdfPageColumn;
 class PaneroPdfPagesMode;
 class PaneroPdfPrintMode;
@@ -61,6 +62,9 @@ public:
     /// Pages mode: the pages as a grid to turn, take out, move and insert.
     void beginPages();
     void endPages();
+    /// Fill & Sign mode: the form's fields, signatures and notes on the pages.
+    void beginFill();
+    void endFill();
     /// Reads the file again when this window shows @p path (Panero's Undo put it back).
     Q_INVOKABLE void reloadIfShowing(const QString &path);
 
@@ -147,6 +151,9 @@ private:
     PaneroPdfPrintMode *m_printMode = nullptr;
     PaneroPdfPagesMode *m_pagesMode = nullptr;
     QAction *m_pagesAction = nullptr;
+    PaneroPdfFillMode *m_fillMode = nullptr;
+    QAction *m_fillAction = nullptr;
+    int m_rotationBeforeFill = 0; ///< the view is unturned in Fill & Sign
     QAction *m_hostUndo = nullptr; ///< Panero's one Undo (Ctrl+Z)
     PaneroNotice *m_notice = nullptr;
     QByteArray m_password; ///< the open file's, in memory only, for printing it

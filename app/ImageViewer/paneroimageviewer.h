@@ -39,6 +39,8 @@ class PaneroModeBar;
 class PaneroSegmented;
 class PaneroSlideshow;
 class PaneroNotice;
+class PaneroSimilarMode;
+class PaneroMarkupLayer;
 class PaneroStatusLine;
 class QAction;
 class QDockWidget;
@@ -118,11 +120,17 @@ public:
     /// The slideshow (PH-6) in full screen: the marked photos when two or
     /// more are marked, otherwise all, from the one shown.
     void startSlideshow();
+    /// Similar Photos (PH-8): the folder's photos grouped, the sharpest suggested.
+    void beginSimilar();
+    /// The program moved @p paths to the Trash in one step (those still there failed).
+    void finishTrashMany(const QStringList &paths);
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
     void markChanged(const QString &path, bool marked);
     void deleteRequested(const QString &path);
+    /// Move the marked photos @p paths to the Trash in one step (PH-8).
+    void trashManyRequested(const QStringList &paths);
     void showInManager(const QString &path, const QSet<QString> &marks);
     /// The photo at @p path was turned by @p quarterTurns and saved; @p after
     /// is its new state on disk.
@@ -232,6 +240,12 @@ private:
     void copyImage();
     void copyPath();
     void endPrint();
+    /// Similar Photos (paneroimageviewersimilar.cpp)
+    void setupSimilar();
+    void endSimilar();
+    bool similarActive() const;
+    void setMarked(const QStringList &paths, bool marked);
+    void trashMarked();
     void updatePrintStrip();
     /// Photos dropped in Print mode join the strip and the print.
     void addPrintPhotos(const QStringList &paths);
@@ -248,6 +262,8 @@ private:
     void setBefore(bool before);
     void showBeforeBadge(bool shown);
     void updateCropFrame();
+    /// Markup's layer over the photo, shown in the Markup tool (PH-5).
+    void updateMarkupLayer();
     PaneroEditRecipe previewRecipe(bool crop) const;
     void inspectSource();
     void refreshEditor();
@@ -291,6 +307,10 @@ private:
     QStackedWidget *m_modes = nullptr; ///< the photo pages, or the print page
     bool m_printing = false;
     bool m_infoBeforePrint = false;
+    PaneroSimilarMode *m_similarMode = nullptr;
+    PaneroMarkupLayer *m_markupLayer = nullptr;
+    QAction *m_similarAction = nullptr;
+    bool m_infoBeforeSimilar = false;
     QAction *m_showInManager = nullptr;
     QAction *m_undo = nullptr;
     QList<QPointer<QToolButton>> m_zoomButtons;

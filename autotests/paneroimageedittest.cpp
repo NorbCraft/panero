@@ -40,6 +40,7 @@ private Q_SLOTS:
     void failedSaveAndReplacementRecovery();
     void replaceKeepsThePathAndAttributes();
     void rawRecipeRoundTrip();
+    void markupFollowsThePhoto();
 };
 
 void PaneroImageEditTest::quarterTurnsAndFlips()
@@ -579,6 +580,15 @@ void PaneroImageEditTest::rawRecipeRoundTrip()
     edit.sharpen = 35;
     edit.noise = 20;
     edit.colourNoise = 45;
+    PaneroMarkupItem arrow;
+    arrow.points = {QPointF(0.125, 0.3), QPointF(0.7, 0.45)};
+    PaneroMarkupItem label;
+    label.kind = PaneroMarkupItem::Kind::Text;
+    label.points = {QPointF(0.2, 0.25)};
+    label.text = QStringLiteral("Grüße \"here\"");
+    label.colour = QColor(255, 204, 0);
+    label.width = 3;
+    edit.markup = {arrow, label};
     QVERIFY(PaneroImageMetadata::writeRecipe(path, edit));
     PaneroEditRecipe loaded;
     QVERIFY(PaneroImageMetadata::readRecipe(path, loaded));
@@ -611,6 +621,78 @@ void PaneroImageEditTest::rawRecipeRoundTrip()
     QCOMPARE(loaded.straighten, 25);
     QCOMPARE(loaded.resizeWidth, 800);
     QCOMPARE(loaded.dpi, 300);
+}
+
+void PaneroImageEditTest::markupFollowsThePhoto()
+{
+    // the markup turns and flips with the photo, and back
+    PaneroEditRecipe edit;
+    PaneroMarkupItem arrow;
+    arrow.points = {QPointF(0.1, 0.2), QPointF(0.3, 0.4)};
+    edit.markup = {arrow};
+    const auto right = PaneroImageOps::turned(edit, 1);
+    QCOMPARE(right.markup.first().points.at(0), QPointF(0.8, 0.1));
+    QCOMPARE(right.markup.first().points.at(1), QPointF(0.6, 0.3));
+    QVERIFY(PaneroImageOps::turned(right, -1) == edit);
+    QCOMPARE(PaneroImageOps::flipped(edit, true).markup.first().points.at(0), QPointF(0.9, 0.2));
+    QCOMPARE(PaneroImageOps::flipped(edit, false).markup.first().points.at(1), QPointF(0.3, 0.6));
+    QVERIFY(PaneroImageOps::flipped(PaneroImageOps::flipped(edit, true), true) == edit);
+    // only the markup differs: the same geometry, another edit
+    PaneroEditRecipe plain;
+    QVERIFY(plain.sameGeometry(edit));
+    QVERIFY(!(plain == edit));
+
+    // drawn in the photo's units: cropped to the right half, a rectangle
+    // from 0.6 to 0.9 across lies from 20 % to 80 % of the result
+    QImage photo(2000, 1000, QImage::Format_RGB32);
+    photo.fill(Qt::white);
+    PaneroEditRecipe cropped;
+    cropped.crop = QRectF(0.5, 0, 0.5, 1);
+    PaneroMarkupItem box;
+    box.kind = PaneroMarkupItem::Kind::Rectangle;
+    box.points = {QPointF(0.6, 0.25), QPointF(0.9, 0.75)};
+    box.width = 3;
+    cropped.markup = {box};
+    auto red = [](const QImage &image, int x, int y) {
+        const QColor c = image.pixelColor(x, y);
+        return c.red() > 180 && c.green() < 120 && c.blue() < 120;
+    };
+    const QImage whole = PaneroImageOps::apply(photo, cropped);
+    QCOMPARE(whole.size(), QSize(1000, 1000));
+    QVERIFY(red(whole, 200, 500));
+    QVERIFY(red(whole, 800, 500));
+    QVERIFY(red(whole, 500, 250));
+    QVERIFY(!red(whole, 500, 500));
+    QVERIFY(!red(whole, 100, 500));
+    // the same in bands (large photos), and made smaller with Resize
+    const QImage banded = PaneroImageOps::render(photo, cropped, 64);
+    QVERIFY(red(banded, 200, 500) && red(banded, 500, 750) && !red(banded, 500, 500));
+    PaneroEditRecipe smaller = cropped;
+    smaller.resizeWidth = 500;
+    const QImage resized = PaneroImageOps::render(photo, smaller, 64);
+    QCOMPARE(resized.size(), QSize(500, 500));
+    QVERIFY(red(resized, 100, 250) && !red(resized, 250, 250));
+    // turned right with the photo, it is on the same part of the photo
+    const QImage turned = PaneroImageOps::apply(photo, PaneroImageOps::turned(cropped, 1));
+    QCOMPARE(turned.size(), QSize(1000, 1000));
+    QVERIFY(red(turned, 500, 200));
+    QVERIFY(red(turned, 250, 500));
+    QVERIFY(!red(turned, 500, 500));
+    // a blurred area keeps the photo's pixels outside it
+    QImage stripes(400, 400, QImage::Format_RGB32);
+    for (int y = 0; y < 400; ++y)
+        for (int x = 0; x < 400; ++x)
+            stripes.setPixel(x, y, (x / 2) % 2 ? qRgb(255, 255, 255) : qRgb(0, 0, 0));
+    PaneroEditRecipe blurred;
+    PaneroMarkupItem area;
+    area.kind = PaneroMarkupItem::Kind::Blur;
+    area.points = {QPointF(0.5, 0.5), QPointF(1, 1)};
+    blurred.markup = {area};
+    const QImage soft = PaneroImageOps::apply(stripes, blurred).convertToFormat(QImage::Format_RGB32);
+    QCOMPARE(soft.pixel(10, 10), stripes.pixel(10, 10));
+    QCOMPARE(soft.pixel(12, 10), stripes.pixel(12, 10));
+    const int grey = qGray(soft.pixel(300, 300));
+    QVERIFY2(grey > 60 && grey < 200, qPrintable(QString::number(grey)));
 }
 
 QTEST_GUILESS_MAIN(PaneroImageEditTest)

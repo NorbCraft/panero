@@ -6,6 +6,7 @@
 
 #include "paneroimageviewer.h"
 
+#include "paneroimagesimilarmode.h"
 #include "paneroprintmode.h"
 #include "paneroslideshow.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -262,6 +263,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
             qInfo("ui: viewer header print=%d,%d", centre.x(), centre.y());
         });
     }
+    setupSimilar();
     m_toolbar->addWidgetCommand(QStringLiteral("print"), Group::Change, m_print->icon(), i18n("Print"), printButton);
     m_info = addCommand("info", Group::Details, "dialog-information", i18n("Info"));
     m_info->setShortcut(QKeySequence(Qt::Key_I));
@@ -474,6 +476,10 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     });
     connect(new QShortcut(QKeySequence(Qt::Key_Backspace), this), &QShortcut::activated, this, [this]() { browse(-1, true); });
     connect(new QShortcut(QKeySequence(Qt::Key_Escape), this), &QShortcut::activated, this, [this]() {
+        if (similarActive()) {
+            endSimilar();
+            return;
+        }
         if (m_printing) {
             // Esc leaves the crop step first, as it was.
             if (m_printMode->cropping())
@@ -1017,6 +1023,9 @@ void PaneroImageViewer::updateFileActions()
     m_print->setEnabled(m_printing || (havePhoto && !m_editing && !m_saving && !m_currentVideo));
     m_photoSheet->setEnabled(havePhoto && !m_editing && !m_saving && !m_currentVideo);
     m_createPdf->setEnabled(havePhoto && !m_editing && !m_saving && !m_currentVideo);
+    m_similarAction->setEnabled(m_session->count() >= 2 && !m_editing && !m_printing && !m_saving);
+    if (similarActive())
+        m_similarMode->setMarks(m_session->marks());
     // zoom is the photo's; a video fits the window
     for (QAction *zoom : {m_zoomFit, m_zoomActual, m_zoomDouble, m_zoomIn, m_zoomOut})
         if (zoom)
@@ -1808,6 +1817,10 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
                 const QPoint at = shown->mapToGlobal(shown->actionGeometry(m_pasteMarked).center());
                 qInfo("ui: photo menu paste marked=%d,%d %s", at.x(), at.y(), m_pasteMarked->isEnabled() ? "on" : "off");
             }
+            if (shown && shown->isVisible() && shown->actions().contains(m_similarAction)) {
+                const QPoint at = shown->mapToGlobal(shown->actionGeometry(m_similarAction).center());
+                qInfo("ui: photo menu similar=%d,%d %s", at.x(), at.y(), m_similarAction->isEnabled() ? "on" : "off");
+            }
         });
     }
     if (!m_canvas->fitsAtActualSize())
@@ -1832,7 +1845,7 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
         updatePasteMarked();
         menu.addAction(m_pasteMarked);
     }
-    menu.addAction(m_fullScreen);
+    menu.addActions({m_similarAction, m_fullScreen});
     menu.addSeparator();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: photo menu shown");
@@ -1862,6 +1875,7 @@ void PaneroImageViewer::beginPrint(bool sheet, bool resume, bool pdf)
         return;
     if (m_videoView && m_videoOpen)
         m_videoView->setPaused(true);
+    endSimilar();
     const auto kind = sheet ? PaneroPrintMode::Kind::Sheet : PaneroPrintMode::Kind::Print;
     if (m_printing) {
         // From Print to Photo Sheet (or to Create PDF) with the photos of the print.

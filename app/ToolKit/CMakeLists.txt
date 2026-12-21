@@ -11,13 +11,20 @@ set_target_properties(ToolKitData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKitData PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ToolKitData PUBLIC Qt5::Core PRIVATE KF5::I18n KF5::KIOCore)
 
+# Markup (PH-5, DOC-7): the drawn items over a photo or a page, painting them and storing them; no widgets
+add_library(ToolKitMarkup STATIC paneromarkup.cpp)
+set_target_properties(ToolKitMarkup PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(ToolKitMarkup PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(ToolKitMarkup PUBLIC Qt5::Gui)
+
 # The widgets: header bar, its buttons, the full screen chrome, the strip, the mode bar, full screen, the icons
-# Panero's file chooser and Save popup, and the media bar (Quick View, Photos, Player)
+# Panero's file chooser and Save popup, the media bar (Quick View, Photos, Player), and the tool tiles and colour swatches of a drawing panel
 add_library(ToolKit STATIC panerotoolheader.cpp panerotoolchrome.cpp panerostrip.cpp paneromodebar.cpp panerofullscreen.cpp panerotoolicons.cpp
-    panerofilechooser.cpp panerosavepopup.cpp paneromediabar.cpp)
+    panerofilechooser.cpp panerosavepopup.cpp paneromediabar.cpp panerotooltiles.cpp)
 set_target_properties(ToolKit PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ToolKit PUBLIC Qt5::Widgets ToolKitData PRIVATE KF5::ConfigCore KF5::I18n KF5::WidgetsAddons PaneroSlowPaths)
 
 panero_port_ready(ToolKitData)
+panero_port_ready(ToolKitMarkup)
 panero_port_ready(ToolKit)

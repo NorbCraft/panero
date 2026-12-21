@@ -173,6 +173,7 @@ void PaneroPdfView::relayout(bool keepPosition)
     updateCurrentPage();
     scheduleWork();
     viewport()->update();
+    Q_EMIT layoutChanged();
 }
 
 QRect PaneroPdfView::pageRect(int page) const
@@ -187,6 +188,63 @@ QRectF PaneroPdfView::mapToView(int page, const QRectF &normalized) const
     const QRectF turned = turnRect(normalized, m_rotation);
     const QRect r = pageRect(page);
     return QRectF(r.x() + turned.x() * r.width(), r.y() + turned.y() * r.height(), turned.width() * r.width(), turned.height() * r.height());
+}
+
+QPointF PaneroPdfView::mapToView(int page, const QPointF &normalized) const
+{
+    return mapToView(page, QRectF(normalized, QSizeF(0, 0))).topLeft();
+}
+
+bool PaneroPdfView::mapFromView(const QPoint &point, int *page, QPointF *normalized, bool nearest) const
+{
+    const Place place = placeAt(point, nearest);
+    if (place.page < 0)
+        return false;
+    if (page)
+        *page = place.page;
+    if (normalized)
+        *normalized = place.point;
+    return true;
+}
+
+void PaneroPdfView::setLayer(PaneroPdfViewLayer *layer)
+{
+    m_layer = layer;
+    if (layer && !m_overlay) {
+        m_overlay = new LayerOverlay(this);
+        m_overlay->setGeometry(viewport()->rect());
+    }
+    if (m_overlay) {
+        m_overlay->setVisible(layer != nullptr);
+        m_overlay->raise();
+    }
+    viewport()->update();
+}
+
+void PaneroPdfView::paintLayer(QPainter &painter, const QRect &area)
+{
+    if (!m_layer || !m_document)
+        return;
+    const QPair<int, int> visible = visiblePages();
+    for (int page = visible.first; page <= visible.second; ++page) {
+        const QRect r = pageRect(page);
+        if (!r.adjusted(-40, -40, 40, 40).intersects(area))
+            continue;
+        painter.save();
+        m_layer->paintPage(painter, page, r);
+        painter.restore();
+    }
+}
+
+QList<QPair<int, QRectF>> PaneroPdfView::selectionBoxes() const
+{
+    QList<QPair<int, QRectF>> boxes;
+    for (const WordRef &ref : m_selection) {
+        const auto words = m_words.constFind(ref.page);
+        if (words != m_words.constEnd() && ref.index < words->size())
+            boxes.append(qMakePair(ref.page, words->at(ref.index).box));
+    }
+    return boxes;
 }
 
 PaneroPdfView::Place PaneroPdfView::placeAt(const QPoint &point, bool nearest) const
@@ -458,6 +516,24 @@ void PaneroPdfView::requestPageInfo(int page)
 
 // ---- painting ---------------------------------------------------------------
 
+PaneroPdfView::LayerOverlay::LayerOverlay(PaneroPdfView *view)
+    : QWidget(view->viewport())
+    , m_view(view)
+{
+    // the layer's drawing lies over the mode's field editors; the mouse goes through
+    setAttribute(Qt::WA_TransparentForMouseEvents);
+    setAttribute(Qt::WA_NoSystemBackground);
+    setFocusPolicy(Qt::NoFocus);
+}
+
+void PaneroPdfView::LayerOverlay::paintEvent(QPaintEvent *event)
+{
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    m_view->paintLayer(painter, event->rect());
+}
+
 QColor PaneroPdfView::backgroundColour() const
 {
     const QColor window = palette().color(QPalette::Window);
@@ -522,6 +598,8 @@ void PaneroPdfView::setPrintedPages(const QVector<bool> &printed)
 void PaneroPdfView::resizeEvent(QResizeEvent *event)
 {
     QAbstractScrollArea::resizeEvent(event);
+    if (m_overlay)
+        m_overlay->setGeometry(viewport()->rect());
     relayout();
     if (m_fit != Fit::None)
         Q_EMIT zoomChanged();
@@ -534,6 +612,7 @@ void PaneroPdfView::scrollContentsBy(int dx, int dy)
     updateCurrentPage();
     scheduleWork();
     viewport()->update();
+    Q_EMIT layoutChanged();
 }
 
 void PaneroPdfView::changeEvent(QEvent *event)
@@ -722,6 +801,8 @@ void PaneroPdfView::selectPageText()
 
 void PaneroPdfView::mousePressEvent(QMouseEvent *event)
 {
+    if (m_layer && m_layer->mousePress(event))
+        return;
     if (event->button() == Qt::MiddleButton || (event->button() == Qt::LeftButton && m_pointer == Pointer::Hand)) {
         // the pages follow the pointer
         m_pressPoint = event->pos();
@@ -745,6 +826,8 @@ void PaneroPdfView::mousePressEvent(QMouseEvent *event)
 
 void PaneroPdfView::mouseMoveEvent(QMouseEvent *event)
 {
+    if (m_layer && m_layer->mouseMove(event))
+        return;
     if (m_panning) {
         if (!m_dragged && (event->pos() - m_pressPoint).manhattanLength() < QApplication::startDragDistance())
             return;
@@ -770,6 +853,8 @@ void PaneroPdfView::mouseMoveEvent(QMouseEvent *event)
 
 void PaneroPdfView::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (m_layer && m_layer->mouseRelease(event))
+        return;
     if (m_panning && (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton)) {
         m_panning = false;
         updateCursor(event->pos());
@@ -790,6 +875,8 @@ void PaneroPdfView::mouseReleaseEvent(QMouseEvent *event)
         // X11: the selection is also the middle-click clipboard
         if (QApplication::clipboard()->supportsSelection() && hasSelection())
             QApplication::clipboard()->setText(selectedText(), QClipboard::Selection);
+        if (hasSelection())
+            Q_EMIT selectionFinished();
         return;
     }
     if (const PaneroPdfDocument::Link *link = linkAt(event->pos())) {
@@ -811,6 +898,8 @@ void PaneroPdfView::mouseReleaseEvent(QMouseEvent *event)
 
 void PaneroPdfView::mouseDoubleClickEvent(QMouseEvent *event)
 {
+    if (m_layer && m_layer->mousePress(event))
+        return;
     if (m_pointer == Pointer::Hand || event->button() != Qt::LeftButton)
         return;
     const Place place = placeAt(event->pos(), false);
@@ -819,6 +908,7 @@ void PaneroPdfView::mouseDoubleClickEvent(QMouseEvent *event)
         selectRange(WordRef{place.page, word}, WordRef{place.page, word});
         if (QApplication::clipboard()->supportsSelection())
             QApplication::clipboard()->setText(selectedText(), QClipboard::Selection);
+        Q_EMIT selectionFinished();
     }
 }
 
@@ -867,6 +957,8 @@ void PaneroPdfView::wheelEvent(QWheelEvent *event)
 
 void PaneroPdfView::keyPressEvent(QKeyEvent *event)
 {
+    if (m_layer && m_layer->keyPress(event))
+        return;
     QScrollBar *bar = verticalScrollBar();
     if (event->matches(QKeySequence::Copy)) {
         copySelection();

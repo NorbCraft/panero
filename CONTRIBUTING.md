@@ -125,7 +125,10 @@ are spelled `X.Y.Z~dev.N` so AppStream sorts `X.Y.Z` after them.
 - **Language:** C++11 only (`gnu++11`, set by ECM's
   `KDE_COMPILERSETTINGS_LEVEL 5.68`). No `std::optional`, structured
   bindings, `if (init; cond)` or generic lambdas. Use Qt containers and
-  idioms like the surrounding code.
+  idioms like the surrounding code. One file is compiled as `gnu++17`:
+  `app/PdfTool/paneropdfdocument.cpp`, the only file that includes
+  Poppler, because Poppler's form header (23.06 on) needs it; its own
+  code stays C++11 style.
 - **Krusader code stays close to upstream.** Keep changes to it minimal and
   mark each with a `// Panero: …` comment that says why
   (`grep -rn "// Panero:" app | head` shows examples). Do not reformat
