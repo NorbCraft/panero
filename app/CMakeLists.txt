@@ -3,7 +3,7 @@ add_library(PaneroPopups STATIC Dialogs/paneropopup.cpp Dialogs/paneromessage.cp
 set_target_properties(PaneroPopups PROPERTIES POSITION_INDEPENDENT_CODE ON) # also linked into the tool plugins
 target_link_libraries(PaneroPopups Qt5::Widgets KF5::WidgetsAddons KF5::I18n KF5::ConfigCore)
 link_libraries(PaneroPopups)
-# Multi-Rename's rules (pure Qt Core): also Photos' Convert & Resize names
+# Multi-Rename's rules (pure Qt Core): also the names of resized photos (PaneroConvert)
 add_library(PaneroRenameRules STATIC Dialogs/paneromultirenamerules.cpp)
 set_target_properties(PaneroRenameRules PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(PaneroRenameRules Qt5::Core)
@@ -24,7 +24,6 @@ add_subdirectory(Filter)
 add_subdirectory(GUI)
 add_subdirectory(ToolKit)
 add_subdirectory(ImageViewer)
-add_subdirectory(PhotoImport)
 add_subdirectory(Print)
 add_subdirectory(Help)
 add_subdirectory(Konfigurator)
@@ -95,7 +94,6 @@ set(krusader_SRCS
     paneroprogramtoolhost.cpp
     panerophotorotation.cpp
     panerophotoeditpaste.cpp
-    panerophotoconvert.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp
     panerotoolbar.cpp

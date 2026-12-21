@@ -45,7 +45,7 @@ struct Request {
         QString suffix;
     };
     QList<Format> formats;
-    /// The name is a folder's (Convert & Resize): the files go into it, a new
+    /// The name is a folder's (several new files): the files go into it, a new
     /// folder or one already there (its files stay; new ones get free names).
     bool folder = false;
 };

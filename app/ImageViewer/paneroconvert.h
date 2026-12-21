@@ -13,9 +13,10 @@
 #include <QString>
 
 /**
- * The rules of Convert & Resize (PH-3, TOOLS-SPEC §4.2): the format, the
- * size and the name each photo gets. Pure functions (unit-tested), shared by
- * the Photos panel (its preview) and the program's work (PaneroPhotoConvert).
+ * The rules for a photo written in another format or size (TOOLS-SPEC §4.2):
+ * the format, the size and the name each photo gets. Pure functions
+ * (unit-tested). Written for Convert & Resize, which the owner took out again
+ * (D-065); Send by E-mail (Phase 30) makes photos smaller with them.
  */
 namespace PaneroConvert
 {
