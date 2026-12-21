@@ -1,3 +1,15 @@
+panero (0.10.0~dev.1-1) noble; urgency=medium
+
+  * Test build (Phase 29 and the fixes of the 0.9.0~dev.1 test, D-065):
+    Find Similar Photos and Markup in Edit (Panero Photos); Fill & Sign,
+    highlights and notes (Panero PDF); Trim with the helper panero-trim
+    (Panero Player); gvfs folders (phones) listed by GIO in one request,
+    nothing listed ahead there; every dialog window in Panero's window
+    style; marks in the tools in the mark colour; the header buttons
+    draw their own icons; Import and Convert & Resize removed.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Mon, 21 Dec 2026 21:00:00 +0100
+
 panero (0.9.0~dev.1-1) noble; urgency=medium
 
   * Test build (Phase 28 and the fixes of the 0.8.0~dev.2 test, D-064):

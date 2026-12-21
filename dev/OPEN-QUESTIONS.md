@@ -8,11 +8,15 @@ bottom section.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
-- **0.9.0~dev.1 test (asked 2026-12-19):** the page `p28-dev1`,
-  https://claude.ai/artifact/UnuMSYBQrwH8qXGbZna4sW (db doc
-  `tests/p28-dev1`): the Phase 28
-  pictures, the Cloud button, full screen video again, Import with the
-  phone, Q1 (Import… in Photos' menu) and N1 (Phase 28 done?).
+
+## Resolved (0.9.0~dev.1, answered 2026-12-21, D-065)
+
+- **0.9.0~dev.1 test, page `p28-dev1`:** K1–K4, F1, F2, N1, W1, W2, T1,
+  T2, E1–E3 accepted; X1–X3 and X5 work. Import (I1–I3, X4) and Convert
+  & Resize (C1, C2) rejected: both taken out; Q1 (a) "completely remove
+  the import". N1 (a): Phase 28 done, Phase 29 next. Notes: marks easier
+  to see, the Rating button's icon, phone browsing slow or freezing,
+  old-style windows (all fixed in 0.10.0~dev.1).
 
 ## Resolved (0.8.0~dev.2, answered 2026-12-19, D-064)
 

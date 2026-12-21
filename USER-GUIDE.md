@@ -206,30 +206,9 @@ USB notification, then click it; Panero opens it the way the desktop's Files
 does. iPhones and iPads show their photos and videos after you unlock them
 and tap **Trust**. Only one program can open a phone at a time: if Panero
 says it did not open, close it in the other program and try again.
-
-### Importing photos and videos
-
-When a panel shows a phone, a camera or a memory card with a camera folder
-(DCIM), a bar on top of the panel says what is new there: "12 new photos
-and 3 videos on Pixel 7". **Import…** shows them in the panel, the newest
-first, with the new ones ticked; those imported before are dimmed and say
-"Imported". A click ticks or unticks one, **Space** the selected ones, and
-**Tick: New / All / None** changes them all. **Not Now** hides the bar for
-that device until Panero starts again.
-
-**Import** copies the ticked ones into **Pictures**, a folder for each month
-of the date the photo was taken (**Pictures/2026-03**; a video by its file
-date). **Change…** chooses another folder. Each copy is checked against the
-original before it counts, keeps the original's date, and never replaces a
-file: a name already there gets a number ("IMG_0003 (2).jpg"). The progress
-is in Activity, where **Stop** ends it. **Undo** (**Ctrl+Z**) moves the
-copies to the Trash.
-
-To make room on the device, tick **Delete from the device after
-importing**. When the copies are verified, Panero asks once, listing the
-files; the device has no Trash, so this cannot be undone. **Show** opens
-the folder with the new copies. Photos kept only in a cloud (Google
-Photos, iCloud) are not on the phone and cannot be imported from it.
+A folder with thousands of photos (**DCIM › Camera**) opens about as fast
+as in Files; Panero reads a phone's folders only when you open them and
+never changes or deletes anything there on its own.
 
 ## Cloud drives
 
@@ -286,7 +265,7 @@ you last closed it, and maximized if it was maximized then.
 
 - The header: Previous, Next, **Mark**, **Rating**, **Trash**, Zoom (**0** fits, **1**
   is 100%), Full Screen, **Slideshow** (**F5**), Rotate Left (**Ctrl+L**)
-  and Right (**Ctrl+R**), **Edit**, **Convert & Resize**, **Print**, **Info** (**I**).
+  and Right (**Ctrl+R**), **Edit**, **Print**, **Info** (**I**).
   Right-click it to configure the buttons.
 - **Rotating** saves at once without quality loss (JPEG losslessly, PNG,
   TIFF, BMP and lossless WebP pixel for pixel) and keeps the file date;
@@ -322,7 +301,8 @@ you last closed it, and maximized if it was maximized then.
   or lock while the show runs.
 - The **status line** below the photo shows its name and details; the
   button at its right shows or hides the photo strip, where the circle at
-  a thumbnail's corner marks it.
+  a thumbnail's corner marks it; a marked photo's circle is red with a
+  white tick, the red of marked rows in the panels.
 - **Edit** (**E**, crop: **C**):
   - **Adjust**: the histogram with black point, midtones and white point;
     Exposure, Contrast, Highlights, Shadows, Whites, Blacks (**Auto Light**);
@@ -345,20 +325,6 @@ you last closed it, and maximized if it was maximized then.
   their metadata at full quality; **Advanced** can leave out the location.
   RAW files are never changed: **Save Edit** keeps the adjustments in an XMP
   file next to them, **Export a Copy…** writes a JPEG.
-- **Convert & Resize** (the header's button, a photo's right-click menu,
-  or **Convert & Resize…** on marked photos in the file manager): new
-  files for the marked photos, or the one shown; the originals stay as
-  they are. The panel sets the **format** (the same as the original, JPEG,
-  PNG or WebP; HEIC, RAW and other photos become JPEG), the **size**
-  (Original, E-mail 1600 pixels, Web 2048 pixels, or Custom as a long edge
-  or a percentage; photos are never made larger), the **quality**, whether
-  the **location** is removed (on for E-mail and Web) and the **names**
-  (`[N]` the name, `[C]` a number, `[d]` the date taken, as in
-  Multi-Rename; `[N]-small` gives `IMG_0412-small.jpg`). It shows the photo
-  shown at its new size and about how large its file will be. **Convert…**
-  asks for the folder: a new folder "Converted" next to the photos at
-  first; a file already there is never replaced. It runs in the
-  background (Activity), and **Ctrl+Z** moves the new files to the Trash.
 - **Find Similar Photos** (a photo's right-click menu): the photos of the
   folder taken within seconds of each other with the same view (a burst,
   the same shot again) are shown in groups on the right, the sharpest of

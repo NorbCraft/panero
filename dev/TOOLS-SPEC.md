@@ -266,48 +266,17 @@ These are not planned in Panero Player:
 
 ## 4. Photo work
 
-### 4.1 Import from phone, camera or card (PH-2)
+### 4.1 Import from phone, camera or card (PH-2) — dropped (D-065)
 
-- **Where it starts:**
-  - When a phone (MTP), a camera (gPhoto) or a card with a `DCIM`
-    folder appears in the sidebar, the panel that shows it gets a notice
-    bar: "12 new photos and 3 videos · Import…".
-  - Photos also has "Import…" in its "⋯" menu.
-- **Import view:** a mode of the panel area that shows the device's
-  photos and videos by date taken, with the new ones selected.
-  - "New" means not already in the destination: the same name, size and
-    date taken, or the same content hash when the name differs.
-  - Items already imported are shown dimmed with "Imported".
-- **Destination** (D-057 PH1): `Pictures/YYYY-MM`, a folder per month of
-  the date taken, shown as a path with "Change…". Name
-  clashes get a number, and nothing is overwritten.
-- **Copying** runs through KIO jobs (Activity, cancellable). Each file is
-  verified (size, and the hash for files ≤ 2 GB), and the file dates are
-  kept.
-- **Delete from the device** only on request, after the copies are
-  verified, asked once per import with Panero's question. Undo moves the
-  imported copies to the Trash; it cannot restore the device.
-- **Cloud photos on the phone** are not visible over MTP; the guide says
-  so.
+Built in Phase 28 and taken out after the owner's test: the owner copies
+photos from a phone themselves. A phone's folders are browsed as any
+folder (gvfs, listed by GIO in one request; D-065).
 
-### 4.2 Convert & Resize (PH-3)
+### 4.2 Convert & Resize (PH-3) — dropped (D-065)
 
-- **Where:** a mode in Photos for the marked photos (or the current one),
-  and "Convert & Resize…" in the file manager's context menu (FM-1). Both
-  open the same panel, in Photos.
-- **Panel:**
-  - Format: JPEG, PNG, WebP, or the same as the original. HEIC and RAW are
-    accepted as input wherever the system can decode them.
-  - Size: Original, E-mail (long edge 1600 px), Web (2048 px), Custom
-    (long edge or percent).
-  - Quality (JPEG and WebP).
-  - Remove location (on by default for E-mail and Web).
-  - Names: the original name plus a suffix, or a pattern.
-  - A preview of the first photo's result size ("about 420 KB each").
-- **Output:** a new folder next to the photos (default "Converted") or a
-  folder chosen in the Save popup. Originals are never changed. The work
-  runs in a worker pool and is shown in Activity, with one Undo (the new
-  files to the Trash).
+Built in Phase 28 and taken out after the owner's test ("If we edit, we
+can resize it anyway"). The size and format rules (`PaneroConvert`) stay
+for Send by E-mail (smaller photos for e-mail, Phase 30).
 
 ### 4.3 Other photo work
 
@@ -346,7 +315,7 @@ footer and the tools show the same actions.
 
 | Type | Actions |
 |---|---|
-| Photos | Open in Photos, Rotate Left/Right (lossless), Convert & Resize…, Create PDF…, Print…, Photo Sheet…, Send by E-mail…, Slideshow |
+| Photos | Open in Photos, Rotate Left/Right (lossless), Create PDF…, Print…, Photo Sheet…, Send by E-mail…, Slideshow |
 | PDF | Open in PDF, Print…, Combine into One PDF… (2 or more marked), Extract Pages…, Send by E-mail… |
 | Video | Open in Player, Trim…, Save Frame…, Send by E-mail… (with a size warning) |
 | Audio | Open in Player |

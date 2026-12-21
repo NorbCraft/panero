@@ -4,6 +4,23 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.10.0-dev.1
+
+- **Panero Photos:** **Find Similar Photos** groups photos taken one
+  after another and suggests the sharpest to keep; **Markup** in Edit
+  draws arrows, shapes, text and highlights, and blurs or pixelates
+  parts of a photo.
+- **Panero PDF:** **Fill & Sign** fills in forms, signs with a drawn
+  signature or a photo of one, and adds highlights and notes.
+- **Panero Player:** **Trim** keeps a part of a video without
+  re-encoding it (also "Trim…" in a video's right-click menu).
+- **Phones** open much faster: Panero lists a phone's folders the way
+  Files does.
+- Every window has Panero's look now (Multi-Rename, Settings,
+  Synchronize Folders and the others). Marks in the tools are red, as in
+  the file manager; the Rating button shows a star.
+- Import from a phone and Convert & Resize were taken out.
+
 ## 0.9.0-dev.1
 
 - **Import from a phone, camera or card:** Panero notices it on top of

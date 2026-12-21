@@ -3034,3 +3034,96 @@ scrolling fast. All of it for the next build with Phase 28.
   pictures, the Cloud button (K1–K4), full screen video (F1), the Player's
   strip (F2), slideshow videos (W2), X1–X5 to try with own files; Q1
   Import… in Photos' menu, N1 Phase 28 done). `owner-page-test.py` 15/0.
+
+## 2026-12-21 — 0.9.0~dev.1 tested (D-065); the dev.1 fixes; Phase 29 integrated; test build 0.10.0~dev.1
+
+The owner's answers on `p28-dev1` (db doc `tests/p28-dev1`): Phase 28
+done (N1 = a), K1–K4, F1, F2, N1, W1, W2, T1, T2, E1–E3 accepted, X1–X3
+and X5 work. Import (I1–I3, X4, Q1 = a "completely remove the import")
+and Convert & Resize (C1, C2) rejected: both taken out. Four notes, all
+fixed on `feature/p28-photo-work`, then Phase 29 merged on
+`feature/p29-work`.
+
+- **Removed** (`f7d2a5ba0`): `app/PhotoImport/` (the notice, the view,
+  the scan, the run, the rules and their test), Photos' Convert mode,
+  the program's `PaneroPhotoConvert`, the file menu's Convert & Resize,
+  `ViewerStart::Convert`, the import and convert window tests. Kept:
+  `PaneroConvert` (rules and test) and the saver's resize for Phase 30's
+  Send by E-mail, the Save popup's folder variant.
+- **Phone browsing** (`2ef91ad22`; "really slow or it is freezing
+  Panero … Files is faster"): measured read-only on the owner's phone
+  with the new `dev/scripts/phone-browse-bench.sh` (SKIPs without a
+  phone; the staged Panero in a test HOME reaches the real gvfs through
+  a link and a `gio` wrapper; no pictures, the photos are private). The
+  Camera folder (2,158 entries): `gio list` 1.0–1.2 s, `ls -l` through
+  the FUSE mount 2.6–3.6 s, Panero 3.3 s. Cause: Panero read the folder
+  through FUSE (a readdir, then a stat per file), listed the next level
+  ahead and read a folder just read again at once; a phone answers one
+  request at a time, so each of these queued behind the others (and the
+  Import notice's scan read all of DCIM on each visit). Now a gvfs
+  folder is listed by `gio list` in one request on the worker
+  (`PaneroGioListing`, unit test `panerogiolistingtest`; readdir + stat
+  stays the fallback), nothing is listed ahead under gvfs and the
+  immediate re-read is skipped there (the 30 s check stays). Measured:
+  storage 68 ms, DCIM 68 ms, Camera 1265–1399 ms; no stall of the
+  window (`PANERO_UI_TRACE` prints `ui: stall N ms` over 250 ms) in any
+  step, in the 15 s after, or in Photos on the phone.
+- **Marks** (`a86defcdf`; "the blue dot with the check … is not so clear
+  to see (what is better, red, green or what?)"): agent decision, asked
+  as Q1 on the next page: the tools' marks in the file manager's mark
+  colour (red, D-047; `PaneroToolIcons::markColor()`, set from
+  `PaneroTheme` in `main.cpp`), the strip's badge 24 px with a white
+  ring and a shadow, the Mark button's circle in the same red.
+- **The Rating button** ("the zoom icon on it … is wrong"): with the
+  owner's labels under the icons (`Button Style=3`) every menu button of
+  a tool header painted the zoom's magnifier and every accent button a
+  pencil (`PaneroHeaderButton`). Each draws its own icon now (accent
+  buttons tinted to their ink); zoom uses the line magnifier.
+  `gui-rating-test.sh` takes the header with labels and checks that the
+  Rating and Print icons differ.
+- **Old-style windows** ("for example the batch rename"): the inventory
+  (`gui-dialog-inventory.sh`, now also 32–41: Multi-Rename, Settings,
+  What's New, Report a Problem, Export, Import, the first-start
+  assistant, Keyboard Shortcuts, Configure Toolbars, Quick Settings)
+  showed Krusader's and KDE's look in Multi-Rename, Settings,
+  Synchronize Folders, Search, Locate, Manage User Actions, Mount
+  Manager, Frequent Folders, What's New, Report a Problem and KDE's two
+  dialogs. New `PaneroWindowStyle` (in `PaneroPopups`): one window
+  style sheet from the pop-ups' design, given to every dialog window
+  when it is first shown by an application event filter (`main.cpp`);
+  pop-ups and the Activity window keep their own (`keepOwnStyle`).
+  Sections are bold headings without frames, tabs are pills (the chosen
+  one in the accent), fields, lists and buttons are rounded, buttons
+  lose their icons, the default or accepting button is the accent verb,
+  checked toggles get an accent outline. Combo and spin boxes draw grey
+  chevrons from `resources.qrc` (Fusion's arrows were cut off by a
+  rounded border, also in the pop-ups); greyed text is halfway between
+  text and window colour (`PaneroPopupParts::dimmedText()`), readable in
+  dark. Multi-Rename: Start is **Rename**, last (Undo Last Rename, Close,
+  Rename), its pattern parts are chips. Mount Manager's "MountMan.Info"
+  heading is "Selected device". Measured: the style takes 4–9 ms for a
+  window, 70 ms for Settings (all its pages are polished again).
+  `gui-settings-test.sh` clicks moved 10–14 px down; 38/0.
+- `dev/scripts/lib/stop-home.sh` no longer prints "No such file" for a
+  helper that ended while it was looked at.
+- **Phase 29 integrated** on `feature/p29-work` (from
+  `feature/p28-photo-work`): `feature/p28-photos` merged (Similar
+  photos, Markup, Fill & Sign; 13 conflicts: the viewer without Convert,
+  Fill & Sign's layer first and then the Hand in `PaneroPdfView`, the
+  records), then `feature/p29-trim` (the Player's surface and libmpv
+  files kept from this side, which has the Wayland drawing and the same
+  turned-video fix; `openFiles` with Trim and the folder read on a
+  worker; the type-actions test's Edit before the video). Integration
+  fixes: Similar Photos leaves the folder's videos out and pauses a
+  playing one.
+- **Tests on the integrated build:** `ctest` 41/41. The whole window
+  suite, 46 scripts, about 1,030 checks, all pass (pdf 118, print 108,
+  panel 75, quickview 64, popups 51, player 47, settings 38, player-trim
+  38, pdf-fill 36, help 34, wayland 32, look 31, photos-video 27, jobs 26,
+  crash 22, filemanager 21, tools 20, cloud 18, archive 17, cloud-button
+  17, fileops 17, type-actions 16, similar 5, markup 4, …; help's one
+  failure in the first run was its version check reading CMakeLists.txt
+  before the rebuild). Trim's pictures drawn in memory
+  (`PANERO_TEST_PLAYER_RENDER=memory`, 38). Start to window (budget, 9
+  runs): 258 ms against 260 ms for the installed 0.9.0~dev.1; RSS 165 MB
+  (165), PSS 91 MB (89); no plugin loads at start.

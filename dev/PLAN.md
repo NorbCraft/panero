@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-19)
+## Where things stand (2026-12-21)
 
 - **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
   https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
@@ -16,17 +16,17 @@ development build) is in `dev/archive/PLAN-history.md`.
   only; its changes are in 0.3.0.
 - **`main`:** 0.4.0 plus Print Photos (Phase 23, D-051–D-054, D-058),
   merged 2026-12-08 after the owner's test of 0.5.0~dev.5 (no release).
-- **Active branch:** `feature/p28-photo-work` (2026-12-19), made from
-  `feature/p27-player`. The owner tested `0.8.0~dev.2` (D-064): all
-  pictures accepted, T2–T6 work, Phases 26 and 27 are done (N1 = a);
-  full screen video on Wayland was black (fixed), Photos is now the
-  default once too (P1 = a), and the owner chose a **Cloud button**
-  beside Activity (option a). Phase 28 (`feature/p28-photos` up to
-  `94f7f83b2`) is merged in with those fixes and videos in the slideshow:
-  **test build `0.9.0~dev.1`** (Phase 28 section). `main` stays
-  unchanged until the next release (M1 = b of D-063).
-  `feature/p28-photos`, `feature/p29-trim` and `feature/p30-files` are
-  untouched (`dev/ADVANCE-WORK.md`).
+- **Active branch:** `feature/p29-work` (2026-12-21), made from
+  `feature/p28-photo-work`. The owner tested `0.9.0~dev.1` (D-065):
+  Phase 28 is done, but **Import (PH-2) and Convert & Resize (PH-3) are
+  taken out** at the owner's request. The dev.1 fixes are on
+  `feature/p28-photo-work` (phone folders listed by GIO, red marks in
+  the tools, the header buttons' own icons, every dialog window in
+  Panero's style), then Phase 29 was merged in: `feature/p28-photos`
+  (Similar photos, Markup, Fill & Sign) and `feature/p29-trim` (Trim).
+  **Test build `0.10.0~dev.1`** (Phase 29 section). `main` stays
+  unchanged until the next release (M1 = b of D-063). `feature/p30-files`
+  is untouched (`dev/ADVANCE-WORK.md`).
 - **Phase 25A:** the owner tested 0.6.0~dev.2 (D-060); the fix round is
   done: test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`,
   `dist/panero_0.6.0~dev.3-1_amd64.deb`) with the owner page
@@ -80,10 +80,10 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **Phase 28:** the owner's test of `0.9.0~dev.1` (page `p28-dev1`),
-   then its fixes; Phases 25A–27 are accepted.
-2. **The master plan below:** then phases 29–31 (Phase 29 and 30 are
-   built in advance on their branches). The Qt 6 phase comes when it is
+1. **Phase 29:** the owner's test of `0.10.0~dev.1` (page `p29-dev1`),
+   then its fixes; Phases 25A–28 are accepted (D-064, D-065).
+2. **The master plan below:** then phases 30–31 (Phase 30 is built in
+   advance on `feature/p30-files`). The Qt 6 phase comes when it is
    triggered.
 3. Alongside: the beta feedback, Stage E (other distributions), and
    0.4.x fixes when needed.
@@ -786,17 +786,51 @@ drive.
       button** beside Activity (`PaneroCloudAction`, the Activity button
       for file operations only, toolbar layout 41;
       `gui-cloud-button-test.sh` 17, cloud 18, jobs 26).
-- [~] Test build `0.9.0~dev.1` with the owner (2026-12-19): page
+- [x] Test build `0.9.0~dev.1` (2026-12-19): page
       https://claude.ai/artifact/UnuMSYBQrwH8qXGbZna4sW (db doc
       `tests/p28-dev1`), `dist/panero_0.9.0~dev.1-1_amd64.deb`, local tag
       `v0.9.0-dev.1`. Window suite 43 scripts, about 955 checks, all pass;
       `test-deb.sh` 119/0; start 260–273 ms (dev.2: 260), RSS 164 MB
       (163). Measurements and details: `dev/LOG.md`.
+- [x] **Tested by the owner 2026-12-21 (D-065): Phase 28 done.** Accepted:
+      K1–K4, F1, F2, N1, W1, W2, T1, T2, E1–E3; X1–X3 and X5 work.
+      Rejected and **taken out**: Import (I1–I3, X4, Q1 = a "completely
+      remove the import") and Convert & Resize (C1, C2). The fixes, on
+      `feature/p28-photo-work`:
+  - [x] Phone browsing (slow or freezing in DCIM › Camera): measured
+        read-only on the owner's phone (`dev/scripts/phone-browse-bench.sh`,
+        no pictures): Camera (2,158 files) 3.3 s against GIO's 1.1 s.
+        gvfs folders are now listed by `gio list` in one request on a
+        worker (`PaneroGioListing`, unit test), nothing is listed ahead
+        on a phone and a folder just read is not read again at once:
+        1.3 s, no stall of the window (a stall trace with
+        `PANERO_UI_TRACE`).
+  - [x] Marks easier to see: the tools' marks in the file manager's mark
+        colour (red, D-047), the strip's badge 24 px with a white ring and
+        a shadow, the Mark button's circle in the same red (to confirm
+        on the next page).
+  - [x] The Rating button showed the zoom's magnifier (with labels under
+        the icons every menu button drew it): each header button draws
+        its own icon; zoom uses the line magnifier. `gui-rating-test.sh`
+        compares the icons with labels.
+  - [x] Old-style windows (Multi-Rename and the others):
+        `PaneroWindowStyle` gives every dialog window the pop-ups' design
+        when it is first shown; Multi-Rename's Start is Rename, its
+        pattern parts chips; combo and spin boxes draw their own chevrons;
+        greyed text readable in dark. `gui-dialog-inventory.sh` takes the
+        bigger windows too (32–41).
 
 ### Phase 29 — Finishing touches (§2.2, §3.2, §4.3)
 
 Before starting: the owner installs `libavformat-dev` (the FFmpeg
-libraries themselves come with libmpv).
+libraries themselves come with libmpv). Done.
+
+Integrated 2026-12-21 on `feature/p29-work` (from
+`feature/p28-photo-work`, with the 0.9.0~dev.1 fixes): `feature/p28-photos`
+(after `94f7f83b2`) and `feature/p29-trim` merged; conflicts resolved with
+Import and Convert gone (Similar and Markup in Photos' mode list, Fill &
+Sign's layer before the Hand in the PDF view, Trim with the Player's
+folder read on a worker, the type-actions test's Edit before the video).
 
 - [x] Markup in Edit (PH-5), built ahead: Edit's fourth tool, "Markup"
       (Select, Arrow, Rectangle, Ellipse, Text, Highlight, Blur,

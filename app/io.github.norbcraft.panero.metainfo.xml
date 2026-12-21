@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.10.0~dev.1" date="2026-12-21" type="development">
+      <description>
+        <p>Test build: Find Similar Photos and Markup in Panero Photos; Fill and Sign in Panero PDF (forms, signatures, highlights and notes); Trim in Panero Player; a phone's folders open quickly; every window in Panero's look; red marks in the tools; Import and Convert and Resize taken out.</p>
+      </description>
+    </release>
     <release version="0.9.0~dev.1" date="2026-12-19" type="development">
       <description>
         <p>Test build: Import from a phone, camera or card; Convert and Resize, a slideshow with videos, star ratings and Paste Edit to Marked Photos in Panero Photos; Multi-Rename by the date taken; a Cloud button beside Activity; Photos opens photos from the first start; videos in full screen on Wayland.</p>
