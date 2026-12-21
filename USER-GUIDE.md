@@ -563,7 +563,7 @@ Mark the files and press **Ctrl+M**. The patterns are Total Commander's:
 
 Search & replace takes several terms separated by `|`, with options for
 case, first match only, the extension and regular expressions. The list shows
-every new name first; problems are red and **Start** waits until there are
+every new name first; problems are red and **Rename** waits until there are
 none. **Undo Last Rename** works also after closing the dialog.
 
 ## Comparing files

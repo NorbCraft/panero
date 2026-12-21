@@ -7,6 +7,7 @@
 #ifndef PANEROPOPUPPARTS_H
 #define PANEROPOPUPPARTS_H
 
+#include <QColor>
 #include <QIcon>
 #include <QList>
 #include <QPair>
@@ -33,6 +34,10 @@ namespace PaneroPopupParts
 {
 /// The rounded field look for line edits, combo boxes and spin boxes.
 void styleField(QWidget *field);
+/// The style sheet behind styleField(), also used by PaneroWindowStyle.
+QString fieldSheet();
+/// The colour of greyed text that still reads on light and dark windows.
+QColor dimmedText();
 /// A dimmed, wrapping line of text (a hint, a result, the label of chips).
 QLabel *note(const QString &text, QWidget *parent);
 /// A red line for a problem with a field, hidden while it has no text.

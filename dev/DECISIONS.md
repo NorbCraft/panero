@@ -74,6 +74,7 @@ when a new decision supersedes an older one.
 | D-062 | Phase 27 integrated: Space plays and pauses a video in Photos (S1 a), one Player window (S2 a), Ubuntu's GPL-3 libmpv accepted: the package as a whole follows GPL-3, Panero's own code stays GPL-2.0-or-later (L1 a); one test build 0.8.0~dev.1 for Phases 26 and 27 | active |
 | D-063 | 0.8.0~dev.1 tested: video fixed on Wayland (opaque frames, bilinear chroma, main graphics chip first, turned videos shown upright), tool icons in the taskbar, Panero PDF and Player made the defaults once at the first start, a new copy stays in the Activity button, Select Text and Hand in Panero PDF, quit signals handled on the main thread; another round 0.8.0~dev.2 (N1 b), main unchanged (M1 b) | active |
 | D-064 | 0.8.0~dev.2 tested, Phases 26 and 27 done: a Cloud button beside Activity (the Activity button for file operations only), video in full screen on Wayland read back into a raster window, the wheel past a video, no "Opening image…", no marks in the Player's strip, Photos the default once (P1 a), Phase 28 integrated with videos in the slideshow; test build 0.9.0~dev.1 | active |
+| D-065 | 0.9.0~dev.1 tested, Phase 28 done (N1 a): Import (PH-2) and Convert & Resize (PH-3) taken out; marks in the mark colour (red, as the file manager's), larger; header buttons show their own icon (Rating had the zoom's); phone folders listed by GIO, nothing listed ahead in gvfs; old-style windows in Panero's style; Phase 29 next, one test build 0.10.0~dev.1 | active (PH-2 and PH-3 of D-057 and TOOLS-SPEC §4.1, §4.2: dropped) |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2029,3 +2030,62 @@ and the requests after it.
   plays to its end, or its first 10 seconds; the slideshow bar's Videos
   menu chooses, shown when the show has videos (remembered).
 - Test build `0.9.0~dev.1`.
+
+## D-065 — 0.9.0~dev.1 tested; Import and Convert & Resize out; Phase 28 done (2026-12-21, owner)
+
+The owner's answers on `dev/pages/p28-dev1.json` (db doc `tests/p28-dev1`).
+
+- **Accepted:** the Cloud button and its flyout (K1–K4), video in full
+  screen on Wayland (F1), the Player's list without marks (F2), the date
+  taken in Multi-Rename (N1), the slideshow and its videos (W1, W2),
+  ratings and their filter (T1, T2), Paste Edit to Marked Photos (E1–E3);
+  X1–X3 and X5 work with the owner's own files, OneDrive and photos.
+- **Import (PH-2) out:** I1–I3 and X4 rejected: "I do not want the import
+  from camera or phone … I never used import in my life, I always copy by
+  myself." Q1 (Import… in Photos' menu) = a with the note "completely
+  remove the import". The module, its notice and its tests are removed;
+  TOOLS-SPEC §4.1 and D-057's PH-2 are dropped.
+- **Convert & Resize (PH-3) out:** C1, C2 rejected: "remove the convert
+  and resize. We do not really need it. If we edit, we can resize it
+  anyway." The mode, its menu entries and the program's work are
+  removed; the rules (`PaneroConvert`) stay for Send by E-mail (Phase 30,
+  smaller photos for e-mail).
+- **Marks easier to see** ("the blue dot with the check looks good, but
+  it is not so clear to see (what is better, red, green or what?)"):
+  agent decision, to be confirmed on the next page: the mark colour of the
+  file manager (red: "Marks are red rows", D-047, STYLE), so a mark looks
+  the same in the panels and the tools; the strip's badge 24 px instead of
+  20, a white ring and a soft shadow; the Mark button's filled circle in
+  the same red. Green stays the colour of "adjusted" in Print (D-053),
+  blue the accent of buttons and the current photo.
+- **The Rating button** ("the zoom icon on it … is wrong"): with labels
+  under the icons (the owner's header) every menu button of a tool header
+  drew the zoom's magnifier, every accent button a pencil. Each button
+  draws its own icon now (Rating a star, Print a printer, Pages its own).
+- **Browsing the phone** ("really slow or it is freezing Panero … Files is
+  faster … DCIM and then Camera … do not delete anything from the
+  phone"): measured read-only with the owner's phone
+  (`dev/scripts/phone-browse-bench.sh`): the Camera folder (2,158 files)
+  took 3.3 s in Panero, 1.1 s with GIO, the way Files lists. Panero lists
+  gvfs folders with GIO now (1.3 s), does not list folders ahead there (a
+  phone answers one request at a time) and does not read a folder just
+  read again at once. No stall of the window in any step, in Photos on
+  the phone neither. The Import notice's scan (removed) read the whole
+  DCIM each time a phone was opened.
+- **Old-style windows** ("for example the batch rename"): every dialog
+  window gets Panero's window style when it is first shown
+  (`PaneroWindowStyle`, installed once in `main.cpp`): the pop-ups' design
+  (D-059) for bigger windows. Sections are bold headings without frames,
+  tabs are pills, fields, lists and buttons are rounded, buttons have no
+  icons, the verb is in the accent colour. That reaches Multi-Rename,
+  Settings, Synchronize Folders, Search, Locate, Manage User Actions,
+  Mount Manager, Frequent Folders, What's New, Report a Problem, KDE's
+  Keyboard Shortcuts and Configure Toolbars, and every new window without
+  code of its own. Pop-ups and the Activity window keep their own.
+  Multi-Rename's Start is "Rename" now, last in the row; its pattern parts
+  are chips. Search and Disk Usage are replaced in Phase 30 (Find, What
+  takes space). Measured: the style takes 4–9 ms for a window, 70 ms for
+  Settings (all its pages).
+- **N1 = a:** Phase 28 is done; Phase 29 next. The fixes above and Phase 29
+  go into one test build, `0.10.0~dev.1`.
+

@@ -5,6 +5,7 @@
 */
 
 #include "panerojobwindow.h"
+#include "../Dialogs/panerowindowstyle.h"
 #include "paneroactivity.h"
 #include "paneroactivitywindow.h"
 #include "krjob.h"
@@ -117,6 +118,7 @@ PaneroJobWindow::PaneroJobWindow(KrJob *job, QWidget *parent, bool background)
     : QDialog(parent, Qt::Window), m_job(job), m_background(background)
 {
     setObjectName(QStringLiteral("panero_job_window"));
+    PaneroWindowStyle::keepOwnStyle(this); // built from the pop-ups' parts already
     setAttribute(Qt::WA_ShowWithoutActivating); // keep typing in the panels
     setWindowIcon(Icon(QStringLiteral("edit-copy")));
     m_summary = summary(job);

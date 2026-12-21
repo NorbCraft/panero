@@ -5,6 +5,7 @@
 */
 
 #include "paneromultirenamedialog.h"
+#include "panerowindowstyle.h"
 #include "paneromessage.h"
 
 #include "../icon.h"
@@ -107,6 +108,7 @@ void PaneroMultiRenameDialog::buildUi()
         b->setText(text);
         b->setToolTip(tip);
         b->setAutoRaise(false);
+        PaneroWindowStyle::makeChip(b);
         connect(b, &QToolButton::clicked, this, insert);
         return b;
     };
@@ -229,15 +231,15 @@ void PaneroMultiRenameDialog::buildUi()
     m_presets = new QComboBox(this);
     m_presets->setMinimumContentsLength(18);
     presetRow->addWidget(m_presets);
-    auto *savePreset = new QPushButton(Icon(QStringLiteral("document-save")), i18n("Save…"), this);
-    m_deletePreset = new QPushButton(Icon(QStringLiteral("edit-delete")), i18n("Delete"), this);
-    auto *reset = new QPushButton(Icon(QStringLiteral("edit-undo")), i18n("Reset"), this);
+    auto *savePreset = new QPushButton(i18n("Save…"), this);
+    m_deletePreset = new QPushButton(i18n("Delete"), this);
+    auto *reset = new QPushButton(i18n("Reset"), this);
     reset->setToolTip(i18n("Back to [N] and [E], no search, no case change"));
     presetRow->addWidget(savePreset);
     presetRow->addWidget(m_deletePreset);
     presetRow->addWidget(reset);
     presetRow->addStretch();
-    auto *help = new QPushButton(Icon(QStringLiteral("help-contents")), i18n("Pattern Help"), this);
+    auto *help = new QPushButton(i18n("Pattern Help"), this);
     presetRow->addWidget(help);
     top->addLayout(presetRow);
     connect(savePreset, &QPushButton::clicked, this, &PaneroMultiRenameDialog::savePreset);
@@ -274,7 +276,7 @@ void PaneroMultiRenameDialog::buildUi()
     m_status->setWordWrap(true);
     bottom->addWidget(m_status, 1);
     if (!QStandardPaths::findExecutable(QStringLiteral("krename")).isEmpty()) {
-        m_krename = new QPushButton(Icon(QStringLiteral("krename")), i18n("Open in KRename"), this);
+        m_krename = new QPushButton(i18n("Open in KRename"), this);
         m_krename->setToolTip(i18n("KRename's extras: photo, music and PDF data, copy or move while renaming"));
         bottom->addWidget(m_krename);
         connect(m_krename, &QPushButton::clicked, this, [this]() {
@@ -287,14 +289,16 @@ void PaneroMultiRenameDialog::buildUi()
                 QDialog::reject();
         });
     }
-    m_undo = new QPushButton(Icon(QStringLiteral("edit-undo")), i18n("Undo Last Rename"), this);
-    m_start = new QPushButton(Icon(QStringLiteral("dialog-ok-apply")), i18n("Start"), this);
+    m_undo = new QPushButton(i18n("Undo Last Rename"), this);
+    m_close = new QPushButton(i18n("Close"), this);
+    // the verb last, in the accent colour, as in the pop-ups (D-059, D-065)
+    m_start = new QPushButton(i18n("Rename"), this);
     m_start->setDefault(true);
-    m_close = new QPushButton(Icon(QStringLiteral("dialog-close")), i18n("Close"), this);
     bottom->addWidget(m_undo);
-    bottom->addWidget(m_start);
     bottom->addWidget(m_close);
+    bottom->addWidget(m_start);
     top->addLayout(bottom);
+    PaneroWindowStyle::apply(this, m_start);
     connect(m_start, &QPushButton::clicked, this, &PaneroMultiRenameDialog::start);
     connect(m_undo, &QPushButton::clicked, this, &PaneroMultiRenameDialog::undo);
     connect(m_close, &QPushButton::clicked, this, &PaneroMultiRenameDialog::reject);
@@ -509,7 +513,7 @@ void PaneroMultiRenameDialog::start()
         g.writeEntry("Undo Old Names", oldNames);
         g.writeEntry("Undo New Names", newNames);
         g.sync();
-        // the files have their new names now: a second Start works from these
+        // the files have their new names now: a second Rename works from these
         for (int i = 0; i < m_entries.size(); ++i)
             m_entries[i].name = newNames.at(i);
         setOptions(Options());

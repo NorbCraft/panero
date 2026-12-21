@@ -58,6 +58,7 @@
 #include "ToolKit/panerotoolchrome.h"
 #include "ToolKit/panerotoolicons.h"
 #include "Dialogs/paneropopup.h"
+#include "Dialogs/panerowindowstyle.h"
 #include "Tools/panerotools.h"
 #include "paneroprogramtoolhost.h"
 #include "Panel/panerotheme.h"
@@ -757,6 +758,8 @@ int main(int argc, char *argv[])
     PaneroPopup::setAccentProvider([]() { return PaneroTheme::accentColor(PaneroTheme::isDark()); });
     // marks look the same in the tools as in the panels: the panels' mark colour (D-065)
     PaneroToolIcons::setMarkColorProvider([]() { return PaneroTheme::scheme().markForeground; });
+    // Krusader's and KDE's windows in Panero's look, like the pop-ups (D-065)
+    PaneroWindowStyle::installForDialogs();
     // KIO's questions during copies (file already there, cannot read or write) are
     // Panero's pop-ups (D-059 P3, P4, P7), for every KIO job of the process
     PaneroAskUser::install();

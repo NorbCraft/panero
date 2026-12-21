@@ -177,7 +177,7 @@ QLayout *KMountManGUI::createMainPage()
     // now the list is created, time to fill it with data.
     //=>mountMan->forceUpdate();
 
-    QGroupBox *box = new QGroupBox(i18n("MountMan.Info"), this);
+    QGroupBox *box = new QGroupBox(i18n("Selected device"), this);
     box->setAlignment(Qt::AlignHCenter);
     auto *vboxl = new QVBoxLayout(box);
     info = new KrFSDisplay(box);

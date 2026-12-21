@@ -10,6 +10,7 @@
 
 #include <QAbstractItemView>
 #include <QButtonGroup>
+#include <QApplication>
 #include <QCompleter>
 #include <QCoreApplication>
 #include <QDir>
@@ -41,13 +42,40 @@ bool dark(const QWidget *widget)
 }
 } // namespace
 
+QString PaneroPopupParts::fieldSheet()
+{
+    // a rounded border needs the arrows drawn by the sheet too (Fusion's own are cut off),
+    // grey chevrons from resources.qrc that read on light and dark fields
+    return QString(QStringLiteral(
+        "QLineEdit, QComboBox, QAbstractSpinBox { border: 1px solid palette(mid);"
+        " border-radius: 7px; padding: 5px 8px; background: palette(base); }"
+        "QComboBox, QAbstractSpinBox { padding-right: 24px; }"
+        "QLineEdit:focus, QComboBox:focus, QAbstractSpinBox:focus { border: 2px solid palette(highlight); padding: 4px 7px; }"
+        "QComboBox:focus, QAbstractSpinBox:focus { padding-right: 23px; }"
+        "QLineEdit:disabled, QComboBox:disabled, QAbstractSpinBox:disabled { color: %1; }"
+        "QComboBox::drop-down { subcontrol-origin: border; subcontrol-position: center right; width: 24px; border: none; }"
+        "QComboBox::down-arrow { image: url(:/icons/panero-chevron-down.svg); width: 12px; height: 12px; }"
+        "QAbstractSpinBox::up-button { subcontrol-origin: border; subcontrol-position: top right; width: 22px; border: none; margin-top: 2px; }"
+        "QAbstractSpinBox::down-button { subcontrol-origin: border; subcontrol-position: bottom right; width: 22px; border: none; margin-bottom: 2px; }"
+        "QAbstractSpinBox::up-arrow { image: url(:/icons/panero-chevron-up.svg); width: 10px; height: 10px; }"
+        "QAbstractSpinBox::down-arrow { image: url(:/icons/panero-chevron-down.svg); width: 10px; height: 10px; }"
+        "QAbstractSpinBox::up-arrow:disabled, QAbstractSpinBox::up-arrow:off,"
+        " QAbstractSpinBox::down-arrow:disabled, QAbstractSpinBox::down-arrow:off { image: none; }"
+        "QComboBox QLineEdit, QAbstractSpinBox QLineEdit { border: none; padding: 0px; background: transparent; }"))
+        .arg(dimmedText().name());
+}
+
+QColor PaneroPopupParts::dimmedText()
+{
+    // halfway between the text and the window: readable on light and dark (palette(mid) is not)
+    const QPalette p = QApplication::palette();
+    const QColor a = p.color(QPalette::WindowText), b = p.color(QPalette::Window);
+    return QColor((a.red() + b.red()) / 2, (a.green() + b.green()) / 2, (a.blue() + b.blue()) / 2);
+}
+
 void PaneroPopupParts::styleField(QWidget *field)
 {
-    field->setStyleSheet(QStringLiteral("QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { border: 1px solid palette(mid);"
-                                        " border-radius: 7px; padding: 5px 8px; background: palette(base); }"
-                                        "QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {"
-                                        " border: 2px solid palette(highlight); padding: 4px 7px; }"
-                                        "QLineEdit:disabled, QComboBox:disabled { color: palette(mid); }"));
+    field->setStyleSheet(fieldSheet());
 }
 
 QLabel *PaneroPopupParts::note(const QString &text, QWidget *parent)

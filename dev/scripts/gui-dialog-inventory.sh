@@ -112,6 +112,17 @@ if [ "${1:-}" = --driver ]; then
   one 29-password     "Archive password (Extract an encrypted ZIP)" $ROW_SECRET unpack 2 Return
   one 30-delete       "Move to Trash (F8, Panero's, reference)" $ROW_NOTES F8_Delete
   one 31-delete-perm  "Delete Permanently (Panero's, reference)" $ROW_NOTES "alternative delete"
+  # the bigger windows (D-065: Panero's window style)
+  one 32-multirename  "Multi-Rename (Shift+F2)"              $ROW_NOTES  multirename 3
+  one 33-settings     "Settings"                             -           konfigurator 3
+  one 34-whatsnew     "What's New"                           -           "panero whats new"
+  one 35-report       "Report a Problem"                     -           "panero report problem"
+  one 36-export       "Export Settings"                      -           "panero export settings"
+  one 37-import       "Import Krusader's Settings"           -           "panero import krusader settings"
+  one 38-first-start  "First-Start Assistant"                -           "panero first start"
+  one 39-shortcuts    "Keyboard Shortcuts"                   -           options_configure_keybinding 3
+  one 40-toolbars     "Configure Toolbars"                   -           options_configure_toolbars 3
+  one 41-colors       "Colours of the view"                  -           "panero view colors"
 
   kill "$APID" 2>/dev/null; wait "$APID" 2>/dev/null
   exit 0

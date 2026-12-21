@@ -141,7 +141,7 @@ if [ -n "$SET" ]; then
   xdotool mousemove $((S_X+60)) $((S_Y+28+3*20)) click 1; sleep 1
   shot 21-settings-drives
   echo "      settings window at ${S_X},${S_Y} ${S_WIDTH}x${S_HEIGHT}"
-  xdotool mousemove $((S_X+340)) $((S_Y+102)) click 1; sleep 0.8   # "Show drive buttons above each panel"
+  xdotool mousemove $((S_X+340)) $((S_Y+112)) click 1; sleep 0.8   # "Show drive buttons above each panel"
   shot 22-settings-drives-changed
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23-settings-applied   # Apply
   # drive buttons are on by default (D-046): the click switches them off
@@ -154,14 +154,14 @@ if [ -n "$SET" ]; then
   # Desktop Integration (D-048 F1): Panero as the default file manager, on and off again
   FM1="$DEVHOME/data/dbus-1/services/org.freedesktop.FileManager1.service"
   xdotool mousemove $((S_X+60)) $((S_Y+28+4*20)) click 1; sleep 1; shot 23b-settings-desktop
-  xdotool mousemove $((S_X+340)) $((S_Y+102)) click 1; sleep 0.8   # "Open folders from other applications in Panero"
+  xdotool mousemove $((S_X+340)) $((S_Y+112)) click 1; sleep 0.8   # "Open folders from other applications in Panero"
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23c-settings-desktop-on
   check "Desktop Integration: Panero opens folders (mimeapps.list)" \
     grep -qx 'inode/directory=io.github.norbcraft.panero.desktop' "$MIMEAPPS"
   check "Desktop Integration: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
   check "Desktop Integration: the activation file is written" bash -c "head -1 '$FM1' | grep -q '^# Written by Panero'"
   check "Desktop Integration: the switch is stored" test "$(rcvalue 'Panero Integration' 'Default File Manager')" = true
-  xdotool mousemove $((S_X+340)) $((S_Y+102)) click 1; sleep 0.8
+  xdotool mousemove $((S_X+340)) $((S_Y+112)) click 1; sleep 0.8
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2
   check "Desktop Integration off: the folder entries are removed again" bash -c "! grep -q 'inode/directory' '$MIMEAPPS'"
   check "Desktop Integration off: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
@@ -169,20 +169,20 @@ if [ -n "$SET" ]; then
   # Default programs (F2): Panero PDF opens PDFs since the first start; off and on again,
   # the previous program comes back
   check "Default programs: the switch is stored as on" test "$(rcvalue 'Panero Integration' 'Default Program pdf')" = true
-  xdotool mousemove $((S_X+340)) $((S_Y+323)) click 1; sleep 0.8   # "Open PDFs with Panero PDF"
+  xdotool mousemove $((S_X+340)) $((S_Y+337)) click 1; sleep 0.8   # "Open PDFs with Panero PDF"
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23d-settings-pdf-off
   check "Default programs off: the previous PDF program is the default again" \
     grep -qx 'application/pdf=org.gnome.Evince.desktop' "$MIMEAPPS"
   check "Default programs off: Panero PDF is no longer listed for PDFs" bash -c "! grep -q 'panero.pdf' '$MIMEAPPS'"
   check "Default programs off: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
   check "Default programs off: the switch is stored as off" test "$(rcvalue 'Panero Integration' 'Default Program pdf')" = false
-  xdotool mousemove $((S_X+340)) $((S_Y+323)) click 1; sleep 0.8
+  xdotool mousemove $((S_X+340)) $((S_Y+337)) click 1; sleep 0.8
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2
   check "Default programs on again: Panero PDF opens PDFs (mimeapps.list)" \
     grep -qx 'application/pdf=io.github.norbcraft.panero.pdf.desktop' "$MIMEAPPS"
   # Panero Player (Phase 27), when it is built: videos and music, off
   if ls "$STAGE"/usr/lib/*/panero/plugins/tools/panero_player.so >/dev/null 2>&1; then
-    xdotool mousemove $((S_X+340)) $((S_Y+377)) click 1; sleep 0.8   # "Open videos and music with Panero Player"
+    xdotool mousemove $((S_X+340)) $((S_Y+391)) click 1; sleep 0.8   # "Open videos and music with Panero Player"
     xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23e-settings-player-off
     check "Default programs off: Panero Player is no longer listed" bash -c "! grep -q 'panero.player' '$MIMEAPPS'"
   fi

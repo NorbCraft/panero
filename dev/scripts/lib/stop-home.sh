@@ -10,7 +10,7 @@
 stop_home_helpers() { # home
   local p
   for p in $(pgrep -u "$(id -u)" -f '^(/usr/bin/)?(dbus-daemon|gnome-keyring-daemon)|at-spi|/gvfs'); do
-    tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "HOME=$1" && kill "$p" 2>/dev/null
+    tr '\0' '\n' 2>/dev/null < "/proc/$p/environ" | grep -qx "HOME=$1" && kill "$p" 2>/dev/null
   done
   return 0
 }
