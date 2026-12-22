@@ -79,6 +79,8 @@ public:
     /// Cached entries: servers (config order), then rclone remotes (sorted).
     QList<Entry> entries() const;
     Entry entry(const QString &id) const;
+    /// The drives were read (an empty list then means that there is none).
+    bool isListed() const { return m_listed; }
     /// Re-reads remotes asynchronously (`rclone listremotes --long`); emits entriesChanged().
     void refresh();
     /// Same, but blocks (up to @p timeoutMs). Returns false when rclone failed.
@@ -148,6 +150,8 @@ public:
     bool isMounted(const QString &id) const;
     bool isMounting(const QString &id) const;
     QString mountPath(const QString &id) const;
+    /// The name of the drive's folder below PaneroCloudUtils::mountBaseDir().
+    static QString mountFolder(const Entry &entry);
     void unmount(const QString &id);
     void cancelMount(const QString &id);
     /// Unmounts everything Panero mounted (blocking, a few seconds at most). Call on shutdown.
@@ -207,6 +211,7 @@ private:
     QHash<QString, QString> m_remoteTypes;
     QProcess *m_listProcess = nullptr;
     bool m_refreshPending = false;
+    bool m_listed = false;
     QFileSystemWatcher *m_watcher = nullptr;
     QTimer *m_refreshTimer = nullptr;
     QHash<QString, Mount *> m_mounts;

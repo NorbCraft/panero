@@ -5,7 +5,7 @@
 */
 
 #include "paneropaths.h"
-#include "../FileSystem/paneroslowpaths.h"
+#include "paneroslowpaths.h"
 
 #include <QDir>
 #include <QFileInfo>

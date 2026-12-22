@@ -57,10 +57,10 @@ ecm_add_test(panerorecentlisttest.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Core PaneroRecentList)
 target_include_directories(panerorecentlisttest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
 
-ecm_add_test(paneropathstest.cpp ../app/Panel/paneropaths.cpp
+ecm_add_test(paneropathstest.cpp
     TEST_NAME paneropathstest
     LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSlowPaths)
-target_include_directories(paneropathstest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel)
+target_include_directories(paneropathstest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
 
 if(NOT WIN32)
     ecm_add_test(panerogiolistingtest.cpp

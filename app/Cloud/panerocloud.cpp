@@ -130,6 +130,11 @@ QString mountFolderName(const QString &remote)
 }
 } // namespace
 
+QString PaneroCloud::mountFolder(const Entry &entry)
+{
+    return mountFolderName(entry.rcloneRemote);
+}
+
 PaneroCloud *PaneroCloud::instance()
 {
     static PaneroCloud *s_instance = nullptr;
@@ -390,6 +395,7 @@ void PaneroCloud::parseRemotes(const QString &output)
 {
     m_remoteNames.clear();
     m_remoteTypes.clear();
+    m_listed = true;
     const auto remotes = PaneroCloudUtils::parseListRemotes(output);
     for (const auto &r : remotes) {
         m_remoteNames << r.name;
@@ -408,6 +414,7 @@ void PaneroCloud::refresh()
             m_remoteNames.clear();
             m_remoteTypes.clear();
         }
+        m_listed = !rclone.isEmpty(); // no configuration: there is no drive
         rebuildEntries();
         return;
     }

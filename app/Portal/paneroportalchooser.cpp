@@ -23,6 +23,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMainWindow>
+#include <QMap>
+#include <QScreen>
 #include <QTimer>
 #include <QWindow>
 
@@ -88,6 +90,16 @@ public:
             m_request.filters << filter;
         }
         m_request.filter = json.value(QStringLiteral("filter")).toInt();
+        for (const QJsonValue &value : json.value(QStringLiteral("choices")).toArray()) {
+            const QJsonObject offered = value.toObject();
+            PaneroFileChooser::Choice choice;
+            choice.id = offered.value(QStringLiteral("id")).toString();
+            choice.label = offered.value(QStringLiteral("label")).toString();
+            choice.value = offered.value(QStringLiteral("value")).toString();
+            for (const QJsonValue &option : offered.value(QStringLiteral("options")).toArray())
+                choice.options << qMakePair(option.toObject().value(QStringLiteral("id")).toString(), option.toObject().value(QStringLiteral("label")).toString());
+            m_request.choices << choice;
+        }
         for (const QJsonValue &name : json.value(QStringLiteral("files")).toArray())
             m_files << name.toString();
 
@@ -96,7 +108,10 @@ public:
         m_window->setWindowTitle(m_request.title);
         m_window->setCentralWidget(new QWidget(m_window));
         const KConfigGroup settings(KSharedConfig::openConfig(), Group);
-        m_window->resize(settings.readEntry("Window Size", QSize(960, 620)));
+        // (960×620 was the size before the sidebar's sections, 0.12.0~dev.1)
+        const QSize kept = settings.readEntry("Window Size", QSize());
+        const QSize screen = m_window->screen() ? m_window->screen()->availableSize() : QSize(1280, 800);
+        m_window->resize((kept.isEmpty() || kept == QSize(960, 620) ? QSize(1100, 760) : kept).boundedTo(screen));
         m_window->onClose = [this]() {
             answer(QStringList(), -1);
         };
@@ -134,6 +149,7 @@ private:
     void ask()
     {
         PaneroFileChooser::choose(m_window, m_request, [this](const PaneroFileChooser::Result &result) {
+            m_choices = result.choices;
             if (result.paths.isEmpty()) {
                 answer(QStringList(), -1);
                 return;
@@ -176,6 +192,11 @@ private:
         json.insert(QStringLiteral("paths"), QJsonArray::fromStringList(paths));
         if (filter >= 0)
             json.insert(QStringLiteral("filter"), filter);
+        QJsonObject choices;
+        for (auto it = m_choices.constBegin(); it != m_choices.constEnd(); ++it)
+            choices.insert(it.key(), it.value());
+        if (!choices.isEmpty())
+            json.insert(QStringLiteral("choices"), choices);
         say("result " + QJsonDocument(json).toJson(QJsonDocument::Compact));
         if (tracing())
             qInfo("ui: portal chooser answered response=%d paths=%s", paths.isEmpty() ? 1 : 0, qPrintable(paths.join(QLatin1Char('|'))));
@@ -190,6 +211,7 @@ private:
     QJsonObject m_json;
     PaneroFileChooser::Request m_request;
     QStringList m_files;
+    QMap<QString, QString> m_choices;
     bool m_saveFiles = false;
     bool m_answered = false;
     ChooserWindow *m_window = nullptr;

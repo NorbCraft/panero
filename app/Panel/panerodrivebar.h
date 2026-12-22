@@ -57,6 +57,9 @@ class PaneroDrives : public QObject
     Q_OBJECT
 public:
     static PaneroDrives *instance();
+    /// Before instance(): without cloud drives, which are the main window's (their list
+    /// needs rclone and the keyring). For the file chooser in another process.
+    static void leaveOutClouds();
     QList<PaneroDrive> drives() const
     {
         return m_drives;

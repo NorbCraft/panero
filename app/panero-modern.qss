@@ -62,6 +62,18 @@ KFnKeys QPushButton:hover { background: palette(base); }
 }
 #panero_navigation_dock QListWidget::item:hover:!selected, #panero_navigation_dock KrFileTreeView::item:hover:!selected { background: palette(midlight); }
 
+/* the file chooser (Panero's and other programs' Open and Save): the panels' card, the sidebar */
+QTreeView#fileChooserList { border: 1px solid palette(midlight); border-radius: 10px; padding: 3px; background: palette(base); }
+QTreeView#fileChooserList:focus { border: 1px solid palette(highlight); }
+QTreeView#fileChooserList::item:selected { background: palette(highlight); color: palette(highlighted-text); }
+#fileChooserPlaces QListWidget { border: none; background: palette(window); }
+#fileChooserPlaces PaneroFolderTree { border: none; background: palette(base); }
+#fileChooserPlaces QListWidget::item, #fileChooserPlaces PaneroFolderTree::item { border-radius: 7px; }
+#fileChooserPlaces QListWidget::item:selected, #fileChooserPlaces PaneroFolderTree::item:selected {
+    background: palette(highlight); color: palette(highlighted-text);
+}
+#fileChooserPlaces QListWidget::item:hover:!selected, #fileChooserPlaces PaneroFolderTree::item:hover:!selected { background: palette(midlight); }
+
 QStatusBar { border: none; }
 QStatusBar QLabel { padding: 2px 8px; color: #8a9199; }
 

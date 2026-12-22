@@ -21,11 +21,12 @@ target_link_libraries(ToolKitMarkup PUBLIC Qt5::Gui)
 # Panero's file chooser and Save popup, the media bar (Quick View, Photos, Player), the tool tiles and colour swatches of a drawing panel, the window with documents as tabs
 # and formatted Markdown (Quick View, Text)
 add_library(ToolKit STATIC panerotoolheader.cpp panerotoolchrome.cpp panerostrip.cpp paneromodebar.cpp panerofullscreen.cpp panerotoolicons.cpp
-    panerofilechooser.cpp panerosavepopup.cpp paneromediabar.cpp panerotooltiles.cpp panerotabbedwindow.cpp paneropinnedfolders.cpp
+    panerofilechooser.cpp panerochooserplaces.cpp panerofolderlist.cpp panerofoldertree.cpp paneroplacessource.cpp panerosavepopup.cpp paneromediabar.cpp panerotooltiles.cpp panerotabbedwindow.cpp paneropinnedfolders.cpp
     paneromarkdownview.cpp)
 set_target_properties(ToolKit PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ToolKit PUBLIC Qt5::Widgets ToolKitData PRIVATE KF5::ConfigCore KF5::I18n KF5::WidgetsAddons PaneroSlowPaths PaneroToolIdentity)
+target_link_libraries(ToolKit PUBLIC Qt5::Widgets ToolKitData KF5::KIOWidgets
+    PRIVATE KF5::ConfigCore KF5::CoreAddons KF5::I18n KF5::KIOFileWidgets KF5::WidgetsAddons Qt5::Concurrent PaneroSlowPaths PaneroToolIdentity)
 
 panero_port_ready(ToolKitData)
 panero_port_ready(ToolKitMarkup)

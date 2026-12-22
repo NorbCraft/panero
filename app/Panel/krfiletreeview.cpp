@@ -6,8 +6,9 @@
 */
 #include "krfiletreeview.h"
 #include "../panerowording.h"
-#include "paneropaths.h"
+#include "../FileSystem/paneropaths.h"
 #include "paneroportaldrag.h"
+#include "../ToolKit/panerofoldertree.h"
 
 #include "panelfunc.h"
 
@@ -28,7 +29,6 @@
 #include <QMenu>
 #include <QMimeData>
 #include <QProxyStyle>
-#include "../FileSystem/panerospecialfolders.h"
 #include "../icon.h"
 
 #include <KFileItemListProperties>
@@ -50,10 +50,12 @@
 #endif
 
 
-class KrDirModel : public KDirModel
+/// The sidebar's folders: dropped on, dragged to sandboxed programs, and with the icons
+/// Explorer shows on Windows. (The rest, without waiting for slow drives: PaneroFolderModel.)
+class KrDirModel : public PaneroFolderModel
 {
 public:
-    KrDirModel(QWidget *parent) : KDirModel(parent) {}
+    KrDirModel(QWidget *parent) : PaneroFolderModel(parent) {}
 
     /// Panero: dragged folders reach sandboxed apps too (the document portal, D-048)
     QMimeData *mimeData(const QModelIndexList &indexes) const override
@@ -62,48 +64,14 @@ public:
         return data ? PaneroPortalDrag::wrap(data) : nullptr;
     }
 
-    /// Panero: KDirModel answers some questions by reading the disk in the GUI
-    /// thread (KFileItem::iconName() stats the folder and looks for .directory,
-    /// hasChildren() lists unopened folders, the type column sniffs the mime
-    /// type). On a cloud/network mount each of them waits for the drive and
-    /// freezes the window while rclone is busy; answer from memory there.
-    bool hasChildren(const QModelIndex &parent = QModelIndex()) const override
-    {
-        if (parent.isValid() && isSlow(parent))
-            return rowCount(parent) > 0 || canFetchMore(parent);
-        return KDirModel::hasChildren(parent);
-    }
-
+#ifdef Q_OS_WIN
     QVariant data(const QModelIndex &index, int role) const override
     {
-#ifndef Q_OS_WIN
-        if (role == Qt::DecorationRole && index.isValid() && index.column() == Name) {
-            const KFileItem item = itemForIndex(index);
-            if (item.isDir()) {
-                const QString special = PaneroSpecialFolders::iconName(item.localPath());
-                return QVariant::fromValue(QIcon(Icon(special.isEmpty() ? QStringLiteral("inode-directory") : special)));
-            }
-        }
-#endif
-        if (index.isValid() && (role == Qt::DecorationRole || role == Qt::ToolTipRole || role == ChildCountRole
-                                || (role == Qt::DisplayRole && index.column() == Type))
-            && isSlow(index)) {
-            switch (role) {
-            case Qt::DecorationRole:
-                return index.column() == Name ? QVariant(QIcon::fromTheme(QStringLiteral("folder"))) : QVariant();
-            case Qt::ToolTipRole:
-                return itemForIndex(index).text();
-            case ChildCountRole:
-                return int(ChildCountUnknown);
-            default:
-                return i18n("Folder"); // the tree lists folders only
-            }
-        }
-#ifdef Q_OS_WIN
         // Windows: the folder icons Explorer shows, as in the file list
         if (role == Qt::DecorationRole && index.column() == KDirModel::Name) {
             const KFileItem item = itemForIndex(index);
-            if (!item.isNull() && item.isLocalFile() && PaneroWinShell::useShellIcons(item.isDir())) {
+            if (!item.isNull() && item.isLocalFile() && !PaneroSlowPaths::isSlowPath(item.localPath())
+                && PaneroWinShell::useShellIcons(item.isDir())) {
                 QPixmap pm = PaneroWinShell::fileIcon(item.localPath(), item.isDir())
                                  .pixmap(KrFileTreeView::IconSize); // shell icons come in 16/32/48 px
                 if (pm.isNull()) // every folder has an icon (D-020)
@@ -121,24 +89,22 @@ public:
                 return QVariant::fromValue(KFileItem(entry, item.url()));
             }
         }
-#endif
-        return KDirModel::data(index, role);
+        return PaneroFolderModel::data(index, role);
     }
+#endif
 
 protected:
+    QIcon themeIcon(const QString &name) const override
+    {
+        return Icon(name);
+    }
+
     Qt::ItemFlags flags(const QModelIndex &index) const override
     {
         Qt::ItemFlags itflags = KDirModel::flags(index);
         if (index.column() != KDirModel::Name)
             itflags &= ~Qt::ItemIsDropEnabled;
         return itflags;
-    }
-
-private:
-    bool isSlow(const QModelIndex &index) const
-    {
-        const KFileItem item = itemForIndex(index);
-        return !item.isNull() && item.isLocalFile() && PaneroSlowPaths::isSlowPath(item.localPath());
     }
 };
 

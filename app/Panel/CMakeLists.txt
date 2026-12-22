@@ -7,7 +7,6 @@ set(Panel_SRCS
     krcolorcache.cpp
     krerrordisplay.cpp
     krfiletreeview.cpp
-    paneropaths.cpp
     panerocloudscope.cpp
     panerofindsession.cpp
     paneroportaldrag.cpp

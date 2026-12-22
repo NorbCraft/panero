@@ -106,7 +106,7 @@ call OpenFile "Open a Test File" "{'current_folder': $(bytes "$DOCS")}"
 W=$(window "Open a Test File")
 tw_check "OpenFile: Panero's chooser opens with the program's title" test -n "$W"
 tw_check "… in the folder the program gives" wait_log "ui: chooser open title=Open a Test File folder=$DOCS" 5
-tw_check "… its places: that folder, then the sidebar's pinned folders" wait_log "ui: chooser places Docs|Outbox" 5
+tw_check "… its places: the sidebar's pinned folders" wait_log "ui: chooser places Outbox|My Docs" 5
 tw_check "… and says it is shown (the 5-second guard stops)" wait_log "ui: portal shown 1" 5
 tw_shot 01-open "$W"
 focus "$W"; type_path "a.txt"

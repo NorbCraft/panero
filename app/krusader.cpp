@@ -413,7 +413,10 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
     }
 
     // view initialized; show window or only tray
-    if (!startToTray) {
+    if (parser.isSet(QStringLiteral("background"))) {
+        // started by a dialog of another program that wants a cloud drive
+        showMinimized();
+    } else if (!startToTray) {
         show();
     }
 

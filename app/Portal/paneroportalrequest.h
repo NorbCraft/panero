@@ -30,8 +30,10 @@
  *   folder    the folder to start in
  *   name      save: the name proposed
  *   files     savefiles: the names of the files to be saved
+ *   choices   [{id, label, value, options: [{id, label}]}]: what the program adds to its
+ *             dialog; without options a check box ("true" or "false")
  *   parent    the program's window ("x11:3a00005"), for the dialog to stay above it
- * and answers with {response: 0|1, paths: […], filter: N}.
+ * and answers with {response: 0|1, paths: […], filter: N, choices: {id: value}}.
  */
 namespace PaneroPortal
 {
@@ -51,7 +53,7 @@ struct Filter {
     QString name;
     QList<FilterRule> rules;
 };
-/// An extra choice the program offers, (ssa(ss)s): Panero shows none and answers the initial value.
+/// An extra choice the program offers, (ssa(ss)s).
 struct ChoiceOption {
     QString id;
     QString label;

@@ -195,6 +195,13 @@ QString formatSize(qint64 bytes)
 
 // ---- PaneroDrives -----------------------------------------------------------
 
+static bool s_withoutClouds = false;
+
+void PaneroDrives::leaveOutClouds()
+{
+    s_withoutClouds = true;
+}
+
 PaneroDrives *PaneroDrives::instance()
 {
     static PaneroDrives *self = new PaneroDrives;
@@ -223,10 +230,12 @@ PaneroDrives::PaneroDrives()
             scheduleRefresh();
         });
     }
-    auto *cloud = PaneroCloud::instance();
-    connect(cloud, &PaneroCloud::entriesChanged, this, &PaneroDrives::scheduleRefresh);
-    connect(cloud, &PaneroCloud::mounted, this, &PaneroDrives::scheduleRefresh);
-    connect(cloud, &PaneroCloud::unmounted, this, &PaneroDrives::scheduleRefresh);
+    if (!s_withoutClouds) {
+        auto *cloud = PaneroCloud::instance();
+        connect(cloud, &PaneroCloud::entriesChanged, this, &PaneroDrives::scheduleRefresh);
+        connect(cloud, &PaneroCloud::mounted, this, &PaneroDrives::scheduleRefresh);
+        connect(cloud, &PaneroCloud::unmounted, this, &PaneroDrives::scheduleRefresh);
+    }
 #else
     // drive letters come and go (USB sticks, network drives): look again now and then
     auto *poll = new QTimer(this);
@@ -476,8 +485,9 @@ void PaneroDrives::refresh()
     drives << network;
 
     // Panero's cloud drives and servers, in the sidebar's order
-    auto *cloud = PaneroCloud::instance();
-    for (const PaneroCloud::Entry &e : cloud->entries()) {
+    PaneroCloud *cloud = s_withoutClouds ? nullptr : PaneroCloud::instance();
+    const QList<PaneroCloud::Entry> clouds = cloud ? cloud->entries() : QList<PaneroCloud::Entry>();
+    for (const PaneroCloud::Entry &e : clouds) {
         PaneroDrive d;
         d.kind = PaneroDrive::Cloud;
         d.id = QStringLiteral("cloud:") + e.id;

@@ -77,12 +77,14 @@
 #include "paneroimageviewerservice.h"
 #ifndef Q_OS_WIN
 #include "panerodefaultfilemanager.h"
+#include "paneroprogramplaces.h"
 #include "panerodefaultprograms.h"
 #include "paneroappimage.h"
 #endif
 #include "panerotoolbar.h"
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE)
 #include "Cloud/panerocloud.h"
+#include "Cloud/panerocloudservice.h"
 #endif
 #include "Panel/paneroappearance.h"
 #include "Panel/listpanel.h"
@@ -606,6 +608,10 @@ int main(int argc, char *argv[])
     QCommandLineOption portalChooser(QStringLiteral("portal-chooser"), i18n("Show the Open or Save dialog that panero-portal asks for"));
     portalChooser.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOption(portalChooser);
+    // the bus starts Panero like this when a dialog wants a cloud drive (PaneroCloudService)
+    QCommandLineOption background(QStringLiteral("background"), i18n("Start with the window minimized"));
+    background.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(background);
 #endif
 
     // check for command line arguments
@@ -618,6 +624,7 @@ int main(int argc, char *argv[])
     if (parser.isSet(portalChooser)) {
         krConfig = KSharedConfig::openConfig().data();
         PaneroAppearance::instance()->apply();
+        PaneroProgramPlaces::install(false);
         return PaneroPortalChooser::run();
     }
 #endif
@@ -701,6 +708,9 @@ int main(int argc, char *argv[])
         }
         krConfig = KSharedConfig::openConfig().data();
         PaneroAppearance::instance()->apply();
+#ifndef Q_OS_WIN
+        PaneroProgramPlaces::install(false);
+#endif
         PaneroResizeBand::install();
         app.setQuitOnLastWindowClosed(false);
         const auto quitWhenIdle = [&app, &imageViewer]() {
@@ -744,6 +754,9 @@ int main(int argc, char *argv[])
 
         krConfig = KSharedConfig::openConfig().data();
         PaneroAppearance::instance()->apply();
+#ifndef Q_OS_WIN
+        PaneroProgramPlaces::install(true); // Show in Panero opens the main window here
+#endif
         PaneroResizeBand::install();
         // Jobs owns widget actions. Destroy them before QApplication tears down styles.
         std::unique_ptr<JobMan> viewerJobs(new JobMan(nullptr));
@@ -769,6 +782,7 @@ int main(int argc, char *argv[])
                     if (haveDBus) {
                         registerFileManagerObjects(dbus, appName, manager);
 #ifndef Q_OS_WIN
+                        PaneroCloudService::start(manager);
                         PaneroDefaultFileManager::startService();
 #endif
                     }
@@ -859,7 +873,7 @@ int main(int argc, char *argv[])
     QSplashScreen *splash = nullptr;
     { // don't remove bracket
         KConfigGroup cfg(KSharedConfig::openConfig(), QStringLiteral("Look&Feel"));
-        if (cfg.readEntry("Show splashscreen", _ShowSplashScreen)) {
+        if (cfg.readEntry("Show splashscreen", _ShowSplashScreen) && !parser.isSet(background)) {
             QString splashFilename = QStandardPaths::locate(QStandardPaths::DataLocation, QStringLiteral("splash.png"));
             QPixmap pixmap(splashFilename);
             if (!pixmap.isNull()) {
@@ -870,6 +884,9 @@ int main(int argc, char *argv[])
     } // don't remove bracket
 
     Krusader::AppName = appName;
+#ifndef Q_OS_WIN
+    PaneroProgramPlaces::install(true);
+#endif
     auto *krusader = new Krusader(parser);
     makeToolsDefaultLater(&app);
 
@@ -877,7 +894,9 @@ int main(int argc, char *argv[])
         krusader->openUrl(url);
 
     // Panero: result of a settings import; What's New once after an update (D-024)
-    PaneroHelp::afterStart(krusader, newProfile);
+    // (not over other programs when a dialog's cloud drive started Panero: next time then)
+    if (!parser.isSet(background))
+        PaneroHelp::afterStart(krusader, newProfile);
     // the first-start assistant's "connect a cloud drive when Panero opens" (D-057 FS1)
     PaneroFirstStart::afterStart(krusader);
 
@@ -916,6 +935,7 @@ int main(int argc, char *argv[])
         if (!dbus.registerObject(QLatin1String(toolsObject), PaneroTools::self(), QDBusConnection::ExportScriptableSlots))
             qWarning() << "Could not register Panero's tools" << dbus.lastError();
 #ifndef Q_OS_WIN
+        PaneroCloudService::start(krusader);
         PaneroDefaultFileManager::startService();
 #endif
     }
