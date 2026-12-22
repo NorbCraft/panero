@@ -35,6 +35,8 @@ libkf5guiaddons-dev
 # Quick View (D-022): code colours; Panero PDF (and Quick View's PDF pages)
 libkf5syntaxhighlighting-dev
 libpoppler-qt5-dev
+# Panero Text (Phase 31): Kate's editor component
+libkf5texteditor-dev
 # Panero Player (and Quick View's audio and video): libmpv, FFmpeg's libraries
 libmpv-dev
 libavformat-dev

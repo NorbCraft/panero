@@ -151,6 +151,10 @@ public:
     /// at @p position (ms; empty: where it was left); false when it is not a
     /// local video or audio file or the tool is missing.
     bool openPlayer(const QString &name, const QString &position = QString());
+    /// Panero Text (Phase 31) for a local text file, at line @p position;
+    /// false when the file is not text or the tool is not installed (the
+    /// caller then uses Krusader's viewer or editor).
+    bool openText(const QUrl &url, const QString &position = QString());
 
 protected slots:
     // Load the current url from history and refresh filesystem and panel to it

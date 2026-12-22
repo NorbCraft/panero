@@ -601,8 +601,8 @@ void ListPanelFunc::view()
         return;
     }
     // Panero: supported images open in the separate viewer, PDFs in Panero PDF (D-057 F1),
-    // videos and audio in Panero Player (TOOLS-SPEC §3.1).
-    if (openImageViewer(fileName) || openPdf(fileName) || openPlayer(fileName))
+    // videos and audio in Panero Player (TOOLS-SPEC §3.1), text in Panero Text (§8.1 X3).
+    if (openImageViewer(fileName) || openPdf(fileName) || openPlayer(fileName) || openText(files()->getUrl(fileName)))
         return;
     KrViewer::view(files()->getUrl(fileName));
     // nothing more to it!
@@ -664,6 +664,9 @@ void ListPanelFunc::editFile(const QUrl &filePath)
             return;
         }
 
+        // Panero (TOOLS-SPEC §8.1 X3): a text file opens in Panero Text, ready to edit
+        if (openText(editPath))
+            return;
         KrViewer::edit(editPath);
     } else {
         KIO::StatJob* statJob = KIO::stat(editPath, KIO::HideProgressInfo);
@@ -771,7 +774,8 @@ void ListPanelFunc::slotStatEdit(KJob* job)
 void ListPanelFunc::slotFileCreated(KJob *job, const QUrl filePath)
 {
     if (!job || (!job->error() || job->error() == KIO::ERR_FILE_ALREADY_EXIST)) {
-        KrViewer::edit(filePath);
+        if (!openText(filePath))
+            KrViewer::edit(filePath);
 
         if (KIO::upUrl(filePath).matches(panel->virtualPath(), QUrl::StripTrailingSlash)) {
             // Panero (D-060 D1): the cursor on the new file, as on a new folder (F7)
@@ -1290,6 +1294,14 @@ void ListPanelFunc::typeAction(const QString &id, const QStringList &names, cons
             openPlayer(names.first(), QStringLiteral("trim"));
         return;
     }
+    if (id == QLatin1String("open-text")) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        // one window, each file a tab; Quick View passes the line it showed
+        for (const QString &name : names)
+            openText(files()->getUrl(name), names.size() == 1 ? position : QString());
+        return;
+    }
     if (id == QLatin1String("open-player")) {
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
             qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
@@ -1357,6 +1369,28 @@ bool ListPanelFunc::openPlayer(const QString &name, const QString &position)
         || !PaneroTools::self()->available().contains(QStringLiteral("player")))
         return false;
     if (!PaneroTools::self()->open(QStringLiteral("player"), {url.toString()}, position, QString()))
+        PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
+    return true;
+}
+
+bool ListPanelFunc::openText(const QUrl &url, const QString &position)
+{
+    if (!url.isLocalFile() || !PaneroTools::self()->available().contains(QStringLiteral("text")))
+        return false;
+    const QString path = url.toLocalFile();
+    using Type = PaneroTypeActions::Type;
+    bool text = PaneroTypeActions::typeOfName(path, false) == Type::Text;
+    if (!text && !PaneroSlowPaths::isSlowPath(path)) {
+        // no telling extension (README, .bashrc, a new empty file): the content
+        // decides, on local disks only (a few bytes are read)
+        const QFileInfo info(path);
+        text = info.isFile() && (info.size() == 0 || PaneroTypeActions::typeOf(QMimeDatabase().mimeTypeForFile(info).name(), false) == Type::Text);
+    }
+    if (!text)
+        return false;
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: open text %s at=%s", qPrintable(url.fileName()), qPrintable(position.isEmpty() ? QStringLiteral("-") : position));
+    if (!PaneroTools::self()->open(QStringLiteral("text"), {url.toString()}, position, QString()))
         PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
     return true;
 }

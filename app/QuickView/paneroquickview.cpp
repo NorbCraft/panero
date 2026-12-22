@@ -39,6 +39,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStackedWidget>
@@ -886,6 +887,8 @@ void PaneroQuickView::updateFooter(const QString &path)
             QString position;
             if (m_loaded && m_loaded->kind == Kind::Pdf)
                 position = QString::number(m_pdfPageNumber->value());
+            else if (m_loaded && m_loaded->kind == Kind::Text && id == QLatin1String("open-text"))
+                position = QString::number(textLine()); // Panero Text continues at this line
             else if (m_loaded && m_loaded->kind == Kind::Media && (id == QLatin1String("open-player") || id == QLatin1String("trim-video"))) {
                 position = mediaPosition();
                 if (m_mediaView && m_mediaOpen)
@@ -915,6 +918,20 @@ void PaneroQuickView::updateFooter(const QString &path)
                 qInfo("ui: quick view footer %s", qPrintable(places.join(QLatin1Char(' '))));
         });
     }
+}
+
+int PaneroQuickView::textLine() const
+{
+    // the source's first line in view; formatted Markdown has no lines, so
+    // the place is the same share of the source as of the formatted text
+    if (m_markdown->isVisible()) {
+        const QScrollBar *bar = m_markdown->verticalScrollBar();
+        if (bar->maximum() <= 0)
+            return 1;
+        const double share = double(bar->value()) / bar->maximum();
+        return 1 + int(share * (m_text->document()->blockCount() - 1));
+    }
+    return m_text->cursorForPosition(QPoint(0, 0)).blockNumber() + 1;
 }
 
 void PaneroQuickView::showWaiting()

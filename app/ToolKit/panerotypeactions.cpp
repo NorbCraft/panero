@@ -19,6 +19,10 @@ PaneroTypeActions::Type PaneroTypeActions::typeOf(const QString &mimeType, bool 
         return Type::Video;
     if (mimeType.startsWith(QLatin1String("audio/")))
         return Type::Audio;
+    // text, code, configuration, Markdown: the types that are text/plain underneath
+    const QMimeType mime = QMimeDatabase().mimeTypeForName(mimeType);
+    if (mime.isValid() && (mime.name() == QLatin1String("text/plain") || mime.inherits(QStringLiteral("text/plain"))))
+        return Type::Text;
     return Type::None;
 }
 
@@ -42,6 +46,8 @@ QString PaneroTypeActions::sectionTitle(Type type)
         return i18nc("@title:menu actions for audio files", "Audio");
     case Type::Archive:
         return i18nc("@title:menu actions for archives", "Archive");
+    case Type::Text:
+        return i18nc("@title:menu actions for text files", "Text");
     case Type::None:
         break;
     }
@@ -89,6 +95,10 @@ QList<PaneroTypeActions::Action> PaneroTypeActions::actions(Type type, int count
         }
         if (type == Type::Video) // with a size warning (PaneroSendMail)
             list << Action{QStringLiteral("send-mail"), i18n("Send by E-mail…"), QStringLiteral("mail-send")};
+        break;
+    case Type::Text: // Panero Text (Phase 31): one window, each file a tab
+        if (tools.contains(QLatin1String("text")))
+            list << Action{QStringLiteral("open-text"), i18n("Open in Text"), QStringLiteral("io.github.norbcraft.panero.text")};
         break;
     case Type::Archive: // Krusader's unpack (KrArcHandler)
         list << Action{QStringLiteral("extract-here"), i18n("Extract Here"), QStringLiteral("archive-extract")}

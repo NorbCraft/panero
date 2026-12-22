@@ -27,7 +27,7 @@ class QToolButton;
 class QTreeWidget;
 class PaneroImageCanvas;
 class QuickTextView;
-class QuickMarkdownView;
+class PaneroMarkdownView;
 class QuickPdfView;
 class PaneroMediaBar;
 class PaneroMediaView;
@@ -96,6 +96,8 @@ private:
     struct Loaded;
     void startLoad(bool force);
     void showLoaded(const std::shared_ptr<Loaded> &loaded);
+    /// The line of the text shown at the top, for Panero Text's "Open in Text".
+    int textLine() const;
     void showWaiting();
     void updateFooter(const QString &path);
     void showInfo(const QString &note = QString());
@@ -157,7 +159,7 @@ private:
     PaneroImageCanvas *m_image = nullptr;
     QWidget *m_textPage = nullptr;
     QuickTextView *m_text = nullptr;
-    QuickMarkdownView *m_markdown = nullptr;
+    PaneroMarkdownView *m_markdown = nullptr;
     QWidget *m_markdownBar = nullptr;
     QToolButton *m_markdownFormatted = nullptr;
     QToolButton *m_markdownSource = nullptr;

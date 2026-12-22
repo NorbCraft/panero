@@ -31,6 +31,7 @@ Build-Depends: debhelper-compat (= 13),
                libkf5parts-dev,
                libkf5solid-dev,
                libkf5syntaxhighlighting-dev,
+               libkf5texteditor-dev,
                libkf5textwidgets-dev,
                libkf5wallet-dev,
                libkf5widgetsaddons-dev,
@@ -57,8 +58,8 @@ Package: panero
 Architecture: any
 # kio/kinit: KIO workers (kioslave5, file, trash, ...) and klauncher, needed
 #   for every file operation; mirrors the Ubuntu krusader package.
-# ktexteditor-katepart: the internal editor (F4) is the Kate text editor part;
-#   without it Panero warns on first start and cannot edit files.
+# ktexteditor-katepart: Kate's editor component: Panero Text (F3 and F4 on a
+#   text file, Phase 31) and Krusader's editor window for other files.
 # breeze-icon-theme: Panero uses KDE icon names and falls back to Breeze; on
 #   non-KDE desktops (Zorin/GNOME) toolbars and menus lose most icons without it.
 # kimageformat-plugins and qt5-image-formats-plugins: HEIC, AVIF, JPEG XL,

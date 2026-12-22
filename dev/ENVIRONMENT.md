@@ -20,8 +20,13 @@ Libraries and programs without sudo (the build tree, never committed):
 Poppler-Qt5's headers come from `build/verify-0.1.2-release/sdk/usr`
 (the runtime library is installed); qpdf 11.9 for Panero PDF's page work
 was unpacked from the Ubuntu packages into `build/sdk-qpdf/usr/bin/qpdf`
-(2026-12-11). A new machine installs `libpoppler-qt5-dev` and `qpdf`
-instead (`bootstrap-host.sh` lists both).
+(2026-12-11). KTextEditor's headers and CMake files for Panero Text
+(2026-12-22) were unpacked from `libkf5texteditor-dev` (and its
+`libkf5syntaxhighlighting-dev`, `apt-get download`, no install) into the
+same SDK folder; its `.so` link points to the installed
+`libKF5TextEditor.so.5`. A new machine installs `libpoppler-qt5-dev`,
+`libkf5texteditor-dev` and `qpdf` instead (`bootstrap-host.sh` lists
+them, from `dev/build-deps.txt`).
 
 Window tests run under Xvfb with `QT_QPA_PLATFORM=xcb`. The owner's desktop
 is Wayland, so Wayland-specific behaviour (app ID, activation) is checked

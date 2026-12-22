@@ -101,6 +101,17 @@ if(PANERO_PLAYER)
     endif()
 endif()
 add_feature_info("Panero Player" PANERO_HAVE_PLAYER "Panero Player and Quick View's audio and video (libmpv, FFmpeg)")
+# Panero Text (Phase 31, TOOLS-SPEC §8.1): Kate's editor component. A plugin: the program
+# links no KTextEditor.
+option(PANERO_TEXT "Panero Text (KTextEditor)" ${UNIX})
+if(PANERO_TEXT)
+    find_package(KF5TextEditor ${MIN_KF_VERSION} CONFIG)
+    set_package_properties(KF5TextEditor PROPERTIES TYPE RECOMMENDED PURPOSE "Panero Text")
+    if(KF5TextEditor_FOUND)
+        set(PANERO_HAVE_TEXT ON)
+    endif()
+endif()
+add_feature_info("Panero Text" PANERO_HAVE_TEXT "Panero Text, the editor for text and Markdown (KTextEditor)")
 # The panel's metadata columns (FM-5): dimensions, duration, pages, artist, album, camera.
 # Without KFileMetaData the columns are not offered.
 find_package(KF5FileMetaData ${MIN_KF_VERSION} CONFIG)

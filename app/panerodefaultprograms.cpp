@@ -14,6 +14,7 @@
 #include <KService/KService>
 #include <KSharedConfig>
 
+#include <QSet>
 #include <QStandardPaths>
 
 namespace
@@ -72,6 +73,8 @@ QList<PaneroDefaultPrograms::Program> PaneroDefaultPrograms::programs()
     add(QStringLiteral("pdf"), i18n("Open PDFs with Panero PDF"), QStringLiteral("io.github.norbcraft.panero.pdf.desktop"));
     // listed with its MIME types (video, audio) only when Panero Player is built
     add(QStringLiteral("player"), i18n("Open videos and music with Panero Player"), QStringLiteral("io.github.norbcraft.panero.player.desktop"));
+    // listed with its MIME types (text, Markdown, code) only when Panero Text is built
+    add(QStringLiteral("text"), i18n("Open text files with Panero Text"), QStringLiteral("io.github.norbcraft.panero.text.desktop"));
     return list;
 }
 
@@ -139,21 +142,33 @@ bool PaneroDefaultPrograms::apply(const QString &file, const QString &desktopId,
     return mimeApps.sync();
 }
 
+namespace
+{
+/// The "done" key of makeToolsDefaultOnce() for @p id: one for PDF and Player
+/// (0.8.0~dev.1), one for Photos (the owner's test of dev.2, D-064) and one for Text
+/// (Phase 31): a key of its own lets those who had the others get it at their next start.
+const char *madeDefaultKey(const QString &id)
+{
+    if (id == QLatin1String("photos"))
+        return "Photos Made Default";
+    if (id == QLatin1String("text"))
+        return "Text Made Default";
+    return "Tools Made Default";
+}
+}
+
 void PaneroDefaultPrograms::makeToolsDefaultOnce()
 {
-    // once for the tools (0.8.0~dev.1) and once for Photos (the owner's test of dev.2):
-    // the second key lets those who already had the first get Photos too
     KConfigGroup group(KSharedConfig::openConfig(), Group);
-    const bool toolsDone = group.readEntry("Tools Made Default", false);
-    const bool photosDone = group.readEntry("Photos Made Default", false);
-    if (toolsDone && photosDone)
-        return;
-    bool foundTools = false, foundPhotos = false;
+    if (group.readEntry("Tools Made Default", false) && group.readEntry("Photos Made Default", false)
+        && group.readEntry("Text Made Default", false))
+        return; // all done: no launcher is read
+    QSet<QString> found;
     for (const Program &program : programs()) {
-        const bool photos = program.id == QLatin1String("photos");
-        if (photos ? photosDone : toolsDone)
+        const char *key = madeDefaultKey(program.id);
+        if (group.readEntry(key, false))
             continue;
-        (photos ? foundPhotos : foundTools) = true;
+        found << QString::fromLatin1(key);
         // a switch the user has set is left alone
         if (group.hasKey(enabledKey(program.id)))
             continue;
@@ -161,13 +176,11 @@ void PaneroDefaultPrograms::makeToolsDefaultOnce()
         if (!error.isEmpty())
             qWarning("Panero: %s", qPrintable(error));
     }
-    // no launcher of a tool is installed yet (an AppImage before it is added to
-    // the menu): the next start tries again
-    if (foundTools)
-        group.writeEntry("Tools Made Default", true);
-    if (foundPhotos)
-        group.writeEntry("Photos Made Default", true);
-    if (foundTools || foundPhotos)
+    // a tool whose launcher is not installed yet (an AppImage before it is added to
+    // the menu) is not listed: the next start tries again
+    for (const QString &key : qAsConst(found))
+        group.writeEntry(key.toLatin1().constData(), true);
+    if (!found.isEmpty())
         group.sync();
 }
 
@@ -176,7 +189,7 @@ bool PaneroDefaultPrograms::madeDefaultAtFirstStart(const QString &id)
     const KConfigGroup group(KSharedConfig::openConfig(), Group);
     if (group.hasKey(enabledKey(id)))
         return false;
-    return !group.readEntry(id == QLatin1String("photos") ? "Photos Made Default" : "Tools Made Default", false);
+    return !group.readEntry(madeDefaultKey(id), false);
 }
 
 void PaneroDefaultPrograms::keep(const QString &id)

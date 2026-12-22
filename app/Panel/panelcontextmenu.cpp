@@ -327,7 +327,7 @@ void PanelContextMenu::buildMenu(bool background)
 
     // Panero (FM-1): a section named after the file type with its actions
     // (PaneroTypeActions), as in Quick View's footer: local photos (Print…
-    // and Photo Sheet…, D-053, among them), PDFs, videos (Trim…) and audio
+    // and Photo Sheet…, D-053, among them), PDFs, videos (Trim…), audio and text
     bool mailInSection = false;
     if (!inTrash) {
         // the photos among the files, or else the PDFs, the videos, the audio files
@@ -342,7 +342,7 @@ void PanelContextMenu::buildMenu(bool background)
                 byType[PaneroTypeActions::typeOfName(file->getName(), false)] << file->getName();
         }
         Type type = Type::None;
-        for (const Type candidate : {Type::Photos, Type::Pdf, Type::Video, Type::Audio}) {
+        for (const Type candidate : {Type::Photos, Type::Pdf, Type::Video, Type::Audio, Type::Text}) {
             if (byType.contains(candidate)) {
                 type = candidate;
                 break;
