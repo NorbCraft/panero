@@ -22,6 +22,7 @@ target_link_libraries(JobMan
     KF5::KIOWidgets
     KF5::Notifications
     KF5::WidgetsAddons
+    PaneroToolIdentity
 )
 if(WIN32)
     # Recycle Bin: current user's SID (advapi32), SHChangeNotify (shell32)

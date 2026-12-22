@@ -16,6 +16,7 @@
 #include "Panel/panelfunc.h"
 #include "Panel/PanelView/krview.h"
 #include "Panel/PanelView/krviewitem.h"
+#include "Tools/panerowindowfront.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -262,12 +263,8 @@ void raiseMainWindow(const QString &startupId)
         return;
     const bool x11 = QGuiApplication::platformName() == QLatin1String("xcb");
     // the token lets the window through focus-stealing prevention: the answer to a click
-    if (!startupId.isEmpty() && window->windowHandle()) {
-        if (QGuiApplication::platformName() == QLatin1String("wayland"))
-            KWindowSystem::setCurrentXdgActivationToken(startupId);
-        else if (x11)
-            KStartupInfo::setNewStartupId(window->windowHandle(), startupId.toUtf8()); // ends the launch feedback
-    }
+    if (x11 && !startupId.isEmpty() && window->windowHandle())
+        KStartupInfo::setNewStartupId(window->windowHandle(), startupId.toUtf8()); // ends the launch feedback
     if (x11) {
         // dev.4 (owner): GNOME refuses to raise or activate a window whose last input is
         // older than the active window's and shows "Panero is ready" instead; callers
@@ -277,13 +274,14 @@ void raiseMainWindow(const QString &startupId)
         KUserTimestamp::updateUserTimestamp();
         KWindowSystem::setUserTime(window->winId(), long(KUserTimestamp::userTimestamp()));
     }
-    window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
-    window->show();
-    window->raise();
-    if (x11)
+    if (x11) {
+        window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
+        window->show();
+        window->raise();
         KX11Extras::forceActiveWindow(window->winId(), long(KUserTimestamp::userTimestamp()));
-    else
-        window->activateWindow();
+    } else {
+        PaneroWindowFront::bring(window, startupId);
+    }
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         fprintf(stderr, "ui: filemanager1 raise %s\n", x11 ? "x11-force" : "activate");
 }

@@ -12,6 +12,7 @@
 
 #include "../icon.h"
 #include "../panerowording.h"
+#include "../Tools/panerowindowfront.h"
 
 #include <QAction>
 #include <QApplication>
@@ -529,9 +530,7 @@ void PaneroActivityView::showWindow(QWidget *parent, const QString &source)
             view->move(main->mapToGlobal(QPoint((main->width() - view->width()) / 2, (main->height() - view->height()) / 2)));
     }
     s_window->selectSource(source);
-    s_window->show();
-    s_window->raise();
-    s_window->activateWindow();
+    PaneroWindowFront::bring(s_window);
     const QString grab = qEnvironmentVariable("PANERO_DEV_ACTIVITY_GRAB");
     if (!grab.isEmpty()) {
         QPointer<PaneroActivityView> view = s_window;

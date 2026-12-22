@@ -25,7 +25,7 @@ add_library(ToolKit STATIC panerotoolheader.cpp panerotoolchrome.cpp panerostrip
     paneromarkdownview.cpp)
 set_target_properties(ToolKit PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ToolKit PUBLIC Qt5::Widgets ToolKitData PRIVATE KF5::ConfigCore KF5::I18n KF5::WidgetsAddons PaneroSlowPaths)
+target_link_libraries(ToolKit PUBLIC Qt5::Widgets ToolKitData PRIVATE KF5::ConfigCore KF5::I18n KF5::WidgetsAddons PaneroSlowPaths PaneroToolIdentity)
 
 panero_port_ready(ToolKitData)
 panero_port_ready(ToolKitMarkup)

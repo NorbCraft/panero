@@ -18,6 +18,7 @@
 #include "../ToolKit/panerotoolheader.h"
 #include "../ToolKit/panerotoolicons.h"
 #include "../Tools/panerotoolhost.h"
+#include "../Tools/panerowindowfront.h"
 
 #include <KAcceleratorManager>
 #include <KConfigGroup>
@@ -1443,7 +1444,7 @@ void PaneroPdfWindow::presentation()
     auto *show = new Presentation(m_document, m_view->currentPage(), [self](int page) {
         if (self) {
             self->goToPage(page);
-            self->activateWindow();
+            PaneroWindowFront::bring(self);
         }
     });
     if (QScreen *screen = this->screen())

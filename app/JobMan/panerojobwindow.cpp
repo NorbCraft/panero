@@ -13,6 +13,7 @@
 #include "../icon.h"
 #include "../krglobal.h"
 #include "../panerowording.h"
+#include "../Tools/panerowindowfront.h"
 
 #include <QApplication>
 #include <QCloseEvent>
@@ -490,9 +491,7 @@ void PaneroJobWindow::showNow()
 {
     m_background = false;
     setAttribute(Qt::WA_ShowWithoutActivating, false);
-    show();
-    raise();
-    activateWindow();
+    PaneroWindowFront::bring(this);
 }
 
 void PaneroJobWindow::terminated()
@@ -529,10 +528,7 @@ void PaneroJobWindow::notify(const QString &title, const QString &text, bool fai
         tray->setToolTip(QStringLiteral("Panero"));
         QObject::connect(tray, &QSystemTrayIcon::messageClicked, qApp, []() {
             if (QWidget *w = krMainWindow) {
-                if (w->isMinimized())
-                    w->showNormal();
-                w->raise();
-                w->activateWindow();
+                PaneroWindowFront::bring(w);
             }
         });
     }

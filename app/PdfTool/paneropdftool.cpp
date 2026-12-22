@@ -14,6 +14,7 @@
 #include "../ToolKit/panerotabbedwindow.h"
 #include "../Tools/panerotoolidentity.h"
 #include "../Tools/panerotoolplugin.h"
+#include "../Tools/panerowindowfront.h"
 
 #include <KLocalizedString>
 
@@ -176,9 +177,7 @@ private:
     {
         if (!window)
             return;
-        window->show();
-        window->raise();
-        window->activateWindow();
+        PaneroWindowFront::bring(window);
     }
 
     QList<QPointer<PaneroTabbedWindow>> m_windows;

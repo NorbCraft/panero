@@ -52,6 +52,7 @@
 #include "paneroduplicatesview.h"
 #include "panerospaceview.h"
 #include "paneroonepanel.h"
+#include "Tools/panerowindowfront.h"
 
 QAction *KrActions::actCompare = nullptr;
 QAction *KrActions::actDiskUsage = nullptr;
@@ -394,9 +395,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
         if (!MAIN_VIEW || !ACTIVE_PANEL || !url.isValid())
             return;
         if (QWidget *window = MAIN_VIEW->window()) {
-            window->show();
-            window->raise();
-            window->activateWindow();
+            PaneroWindowFront::bring(window);
         }
         const QString path = url.path();
         if (path.isEmpty() || path == QLatin1String("/")) {

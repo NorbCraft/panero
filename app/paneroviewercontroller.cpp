@@ -10,6 +10,7 @@
 #include "FileSystem/paneroslowpaths.h"
 #include "ImageViewer/paneroimageviewer.h"
 #include "ToolKit/panerofilesession.h"
+#include "Tools/panerowindowfront.h"
 #include "JobMan/jobman.h"
 #include "JobMan/krjob.h"
 #include "JobMan/paneroundo.h"
@@ -23,11 +24,8 @@
 #include "panerophotoeditpaste.h"
 
 #include <KLocalizedString>
-#include <KStartupInfo>
-#include <KWindowSystem>
 #include <QAction>
 #include <QGuiApplication>
-#include <QWindow>
 #include <QCoreApplication>
 #include <QFileInfo>
 
@@ -40,14 +38,7 @@ PaneroViewerController *PaneroViewerController::open(const QStringList &paths, i
     // The window comes to the front and takes the focus (H8). A launch from
     // another process passes its token, so focus-stealing prevention lets
     // the window through as the answer to the user's click.
-    if (!activationToken.isEmpty()) {
-        if (QGuiApplication::platformName() == QLatin1String("wayland"))
-            KWindowSystem::setCurrentXdgActivationToken(activationToken);
-        else if (QGuiApplication::platformName() == QLatin1String("xcb"))
-            KStartupInfo::setNewStartupId(window->windowHandle(), activationToken.toUtf8());
-    }
-    window->raise();
-    window->activateWindow();
+    PaneroWindowFront::bring(window, activationToken);
     return controller;
 }
 
@@ -152,9 +143,7 @@ void PaneroViewerController::reveal(const QString &path, const QSet<QString> &ma
         });
         panel->func->openUrl(folder, photo.fileName());
     }
-    krMainWindow->show();
-    krMainWindow->raise();
-    krMainWindow->activateWindow();
+    PaneroWindowFront::bring(krMainWindow);
 }
 
 void PaneroViewerController::connectStandalone()
@@ -259,8 +248,5 @@ void PaneroViewerController::returnToPanel()
     target->slotFocusOnMe();
     target->view->widget()->setFocus();
     // Closing the viewer (Esc or a double-click) goes back to Panero.
-    if (krMainWindow) {
-        krMainWindow->raise();
-        krMainWindow->activateWindow();
-    }
+    PaneroWindowFront::bring(krMainWindow);
 }

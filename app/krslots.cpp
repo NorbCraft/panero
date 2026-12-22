@@ -69,6 +69,7 @@
 #include "GUI/mediabutton.h"
 #include "GUI/terminaldock.h"
 #include "KViewer/krviewer.h"
+#include "Tools/panerowindowfront.h"
 #include "Konfigurator/konfigurator.h"
 #include "Locate/locate.h"
 #include "MountMan/kmountman.h"
@@ -466,8 +467,7 @@ void KrSlots::search()
         else
             KrSearchDialog::SearchDialog->showNormal();
 
-        KrSearchDialog::SearchDialog->raise();
-        KrSearchDialog::SearchDialog->activateWindow();
+        PaneroWindowFront::bring(KrSearchDialog::SearchDialog);
     } else
         KrSearchDialog::SearchDialog = new KrSearchDialog();
 }
@@ -484,8 +484,7 @@ void KrSlots::locate()
 
     if (LocateDlg::LocateDialog != nullptr) {
         LocateDlg::LocateDialog->showNormal();
-        LocateDlg::LocateDialog->raise();
-        LocateDlg::LocateDialog->activateWindow();
+        PaneroWindowFront::bring(LocateDlg::LocateDialog);
         LocateDlg::LocateDialog->reset();
     } else
         LocateDlg::LocateDialog = new LocateDlg(krApp);

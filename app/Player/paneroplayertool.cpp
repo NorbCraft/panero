@@ -12,6 +12,7 @@
 
 #include "../Tools/panerotoolidentity.h"
 #include "../Tools/panerotoolplugin.h"
+#include "../Tools/panerowindowfront.h"
 
 #include <QObject>
 #include <QPointer>
@@ -40,9 +41,7 @@ public:
             });
             PaneroToolIdentity::show(m_window, QStringLiteral("player"));
         } else {
-            m_window->show();
-            m_window->raise();
-            m_window->activateWindow();
+            PaneroWindowFront::bring(m_window);
         }
         if (!paths.isEmpty() || m_window->currentPath().isEmpty())
             m_window->openFiles(paths, ok ? qMax<qint64>(0, start) : -1, trim);
