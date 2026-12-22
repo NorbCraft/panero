@@ -334,7 +334,7 @@ void PaneroPrintMode::buildBars(QMainWindow *window)
 {
     // As the edit header (layout B, D-040): Close on the left, the title in
     // the middle, the main button on the right. The crop step has its own:
-    // Cancel, the title and zoom, Done.
+    // the title and zoom, then Cancel beside Done.
     m_bar = new PaneroModeBar(i18n("Print"), QStringLiteral("imagePrintBar"), window);
     auto *close = new QAction(PaneroToolIcons::icon(QStringLiteral("window-close")), i18n("Close"), this);
     close->setToolTip(i18n("Leave (Esc); the photos and crops stay until the viewer closes"));
@@ -350,7 +350,6 @@ void PaneroPrintMode::buildBars(QMainWindow *window)
     m_cropBar = new PaneroModeBar(i18n("Crop for Printing"), QStringLiteral("imagePrintCropBar"), window);
     auto *cancel = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
     cancel->setToolTip(i18n("Leave the crop as it was (Esc)"));
-    m_cropBar->addButton(cancel, Qt::ToolButtonTextBesideIcon);
     m_cropBar->addStretch();
     m_cropTitle = m_cropBar->addTitle();
     m_cropBar->addStretch();
@@ -369,6 +368,8 @@ void PaneroPrintMode::buildBars(QMainWindow *window)
     m_zoomLabel->setMinimumWidth(m_zoomLabel->fontMetrics().horizontalAdvance(QStringLiteral("1600%")) + 16);
     m_zoomIn = zoomButton(QStringLiteral("+"), i18n("Zoom in (Ctrl+wheel)"));
     m_cropBar->addGap();
+    // Cancel beside the main button, as in every mode (D-066)
+    m_cropBar->addButton(cancel, Qt::ToolButtonTextBesideIcon);
     auto *done = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-ok-apply")), i18n("Done"), this);
     done->setToolTip(i18n("Keep this crop for printing (Enter)"));
     m_doneButton = m_cropBar->addPrimary(done);

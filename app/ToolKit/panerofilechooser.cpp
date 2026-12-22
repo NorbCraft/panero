@@ -95,10 +95,11 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
     m_bar = new PaneroModeBar(request.title, QStringLiteral("fileChooserBar"), window);
     auto *cancel = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
     cancel->setToolTip(i18n("Choose nothing (Esc)"));
-    m_bar->addButton(cancel, Qt::ToolButtonTextBesideIcon);
     m_bar->addStretch();
     m_bar->addTitle()->setText(request.title);
     m_bar->addStretch();
+    // Cancel beside the main button, as in every mode (D-066)
+    m_bar->addButton(cancel, Qt::ToolButtonTextBesideIcon);
     m_accept = new QAction(request.action.isEmpty() ? i18n("Open") : request.action, this);
     m_bar->addPrimary(m_accept);
     m_bar->show();

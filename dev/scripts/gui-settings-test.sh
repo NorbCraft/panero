@@ -135,6 +135,15 @@ shot 20-settings-appearance
 if [ -n "$SET" ]; then
   xdotool windowfocus --sync "$SET" 2>/dev/null
   eval "$(xdotool getwindowgeometry --shell "$SET" | sed 's/^/S_/')"
+  # a drop-down list (Appearance: Follow the desktop, Light, Dark) opens under its field
+  # with readable rows (the owner's note on 0.10.0~dev.1: a tiny list of cut-off rows)
+  before=$(grep -c 'ui: combo list' "$DEVHOME/run.log")
+  xdotool mousemove $((S_X+510)) $((S_Y+117)) click 1; sleep 1.2; shot 20a-settings-combo-list
+  check "a drop-down list opens under its field with whole rows" bash -c \
+    "[ \$(grep -c 'ui: combo list' '$DEVHOME/run.log') -gt $before ] && grep 'ui: combo list' '$DEVHOME/run.log' | tail -1 \
+     | awk '{ for (i = 1; i <= NF; i++) { split(\$i, kv, \"=\"); v[kv[1]] = kv[2] } }
+            END { exit !(v[\"rows\"] == 3 && v[\"row\"] >= 24 && v[\"height\"] >= v[\"rows\"] * v[\"row\"] && v[\"below\"] == 1) }'"
+  key Escape
   # the page tree: Appearance, Panels, Mouse & Keys, Drives & Cloud, Desktop Integration, Advanced (~20 px rows)
   xdotool mousemove $((S_X+60)) $((S_Y+28+1*20)) click 1; sleep 1; shot 20b-settings-panels
   xdotool mousemove $((S_X+60)) $((S_Y+28+2*20)) click 1; sleep 1; shot 20c-settings-mouse

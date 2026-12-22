@@ -11,10 +11,14 @@
 #include "paneropdfpreview.h"
 #include "paneropdfwindow.h"
 
+#include "../ToolKit/panerotabbedwindow.h"
 #include "../Tools/panerotoolidentity.h"
 #include "../Tools/panerotoolplugin.h"
 
+#include <KLocalizedString>
+
 #include <QFileInfo>
+#include <QIcon>
 #include <QObject>
 #include <QPointer>
 #include <QUrl>
@@ -25,8 +29,30 @@ class PaneroPdfTool : public QObject, public PaneroToolPlugin
     Q_PLUGIN_METADATA(IID PaneroToolPlugin_iid)
     Q_INTERFACES(PaneroToolPlugin)
 public:
-    /// One window per file; a file already open is brought forward at @p position:
-    /// a page (from 1), or "print" for Print mode (the file manager's Print…).
+    PaneroPdfTool()
+    {
+        // Several PDFs are tabs of a window (the owner's wish on 0.10.0~dev.1, D-066)
+        PaneroTabbedWindow::Kind kind;
+        kind.id = QStringLiteral("pdf");
+        kind.closeHeading = [](int count) {
+            return i18np("Close %1 PDF?", "Close %1 PDFs?", count);
+        };
+        kind.closeText = [](int) {
+            return i18n("Each one opens again at the page where you left it.");
+        };
+        kind.make = [this]() {
+            return newWindow();
+        };
+        kind.show = [](PaneroTabbedWindow *window) {
+            PaneroToolIdentity::show(window, QStringLiteral("pdf"));
+        };
+        PaneroTabbedWindow::registerKind(kind);
+    }
+
+    /// A file already open is shown in its tab at @p position: a page (from 1), or
+    /// "print" for Print mode (the file manager's Print…). Another file comes into the
+    /// PDF window used last, as a tab (into its tab without a file, if it shows one);
+    /// without a PDF window, into a new one.
     bool open(const QStringList &paths, const QString &position) override
     {
         bool ok = false;
@@ -41,29 +67,38 @@ public:
             return files.size() > 1;
         }
         if (paths.isEmpty()) {
-            show(new PaneroPdfWindow);
+            PaneroTabbedWindow *window = newWindow();
+            window->addDocument(new PaneroPdfWindow);
+            PaneroToolIdentity::show(window, QStringLiteral("pdf"));
             return true;
         }
         for (const QString &path : paths) {
             const QString absolute = QFileInfo(path).absoluteFilePath();
-            PaneroPdfWindow *window = nullptr;
-            for (const QPointer<PaneroPdfWindow> &open : qAsConst(m_windows)) {
-                if (open && open->path() == absolute)
-                    window = open;
-            }
-            if (window) {
+            if (PaneroPdfWindow *document = documentShowing(absolute)) {
+                PaneroTabbedWindow *window = PaneroTabbedWindow::windowOf(document);
+                if (window)
+                    window->setCurrentDocument(document);
                 if (ok)
-                    window->goToPage(page);
-                window->show();
-                window->raise();
-                window->activateWindow();
+                    document->goToPage(page);
+                bringForward(window);
                 if (print)
-                    window->beginPrint();
+                    document->beginPrint();
                 continue;
             }
-            window = new PaneroPdfWindow;
-            window->openFile(absolute, ok ? page : -1, print);
-            show(window);
+            const QList<PaneroTabbedWindow *> windows = PaneroTabbedWindow::windows(QStringLiteral("pdf"));
+            PaneroTabbedWindow *window = windows.value(0);
+            PaneroPdfWindow *document = window ? qobject_cast<PaneroPdfWindow *>(window->currentDocument()) : nullptr;
+            if (!document || !document->isBlank()) {
+                document = new PaneroPdfWindow;
+                if (!window)
+                    window = newWindow();
+                window->addDocument(document);
+            }
+            document->openFile(absolute, ok ? page : -1, print);
+            if (window->isVisible())
+                bringForward(window);
+            else
+                PaneroToolIdentity::show(window, QStringLiteral("pdf"));
         }
         return true;
     }
@@ -77,7 +112,7 @@ public:
     {
         m_host = host;
         PaneroPdfWindow::setHost(host);
-        // a window's "Open" after Extract: the new file in a window of its own
+        // a document's Open… and "Open" after Extract: the file in a tab (or the tab that has it)
         PaneroPdfWindow::setOpener([this](const QString &path) {
             open({path}, QString());
         });
@@ -86,7 +121,7 @@ public:
     int windowCount() const override
     {
         int count = 0;
-        for (const QPointer<PaneroPdfWindow> &window : m_windows)
+        for (const QPointer<PaneroTabbedWindow> &window : m_windows)
             count += window ? 1 : 0;
         // a combine (no window of its own) keeps a Panero started for the tool alive
         count += PaneroPdfCombine::running();
@@ -97,8 +132,12 @@ Q_SIGNALS:
     void idle();
 
 private:
-    void show(PaneroPdfWindow *window)
+    PaneroTabbedWindow *newWindow()
     {
+        auto *window = new PaneroTabbedWindow(QStringLiteral("pdf"));
+        window->setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.norbcraft.panero.pdf")));
+        window->setWindowTitle(i18n("Panero PDF"));
+        window->resize(1160, 820); // the header's commands fit (Pages and Fill & Sign are named buttons)
         m_windows.append(window);
         // a widget's destroyed() comes before its QPointers are cleared: drop it by address
         connect(window, &QObject::destroyed, this, [this, window]() {
@@ -109,10 +148,33 @@ private:
             if (m_windows.isEmpty())
                 Q_EMIT idle();
         });
-        PaneroToolIdentity::show(window, QStringLiteral("pdf"));
+        return window;
     }
 
-    QList<QPointer<PaneroPdfWindow>> m_windows;
+    PaneroPdfWindow *documentShowing(const QString &path) const
+    {
+        for (const QPointer<PaneroTabbedWindow> &window : m_windows) {
+            if (!window)
+                continue;
+            for (QWidget *widget : window->documents()) {
+                auto *document = qobject_cast<PaneroPdfWindow *>(widget);
+                if (document && document->path() == path)
+                    return document;
+            }
+        }
+        return nullptr;
+    }
+
+    static void bringForward(QWidget *window)
+    {
+        if (!window)
+            return;
+        window->show();
+        window->raise();
+        window->activateWindow();
+    }
+
+    QList<QPointer<PaneroTabbedWindow>> m_windows;
     PaneroToolHost *m_host = nullptr;
     PaneroPdfPreview::Renderer m_renderer; ///< Quick View's PDF pages
 };

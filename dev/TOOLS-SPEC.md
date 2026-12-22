@@ -47,9 +47,11 @@ Each tool window has these parts, top to bottom:
 
 There are two more layers:
 - **Modes** (Edit, Print, Pages, Trim, Fill & Sign, Markup) replace the
-  header with their own: Cancel on the left, the mode's tools in the
-  middle as a segmented control, and Save or Done on the right. A mode
-  can add a panel on the right. Esc steps back one level.
+  header with their own: Undo and Redo (or Close, for a mode with
+  nothing to discard) on the left, the mode's tools in the middle as a
+  segmented control, and Cancel beside Save, Done or Open on the right
+  (the owner's choice, D-066, as the round 2 mockups). A mode can add a
+  panel on the right. Esc steps back one level.
 - **Full screen** shows the content only. Floating controls appear on
   mouse movement and hide after 2 s, and the strip can be shown.
 
@@ -58,7 +60,8 @@ There are two more layers:
 | Part | Today | In the kit |
 |---|---|---|
 | Header bar with groups and customizing | `PaneroViewerToolbar`, `PaneroHeaderButton` | `PaneroToolHeader`, groups as above, per-tool command sets |
-| Mode bar (Cancel · segments · Save) | Edit, Print | `PaneroModeBar` |
+| Mode bar (Undo · segments · Cancel, Save) | Edit, Print | `PaneroModeBar` |
+| Documents as tabs, dragged out into windows and back | — | `PaneroTabbedWindow` (PDF; Text later) |
 | Strip with badges | `PaneroThumbStrip` | `PaneroStrip` with a provider interface (photos, pages, videos) |
 | Notices | `PaneroViewerNotice` | unchanged API, one style |
 | Full screen with floating controls | in `PaneroImageViewer` | `PaneroFullScreen` |
@@ -118,6 +121,12 @@ Print, Combine and Trim.
 
 ### 2.1 Step 1: reading, printing, pages, creating
 
+- **Tabs** (the owner's wish on 0.10.0~dev.1, D-066): several PDFs are
+  tabs of one window (the kit's `PaneroTabbedWindow`), above the header,
+  shown from two PDFs on. A second PDF comes into the window used last;
+  a file already open shows its tab. A tab dragged off the row becomes a
+  window, dragged onto another window's tabs a tab there. Closing a
+  window with several PDFs asks first.
 - **Reading** (DOC-1):
   - continuous pages with a page column (pages or outline, can be hidden)
     (D-057 P1);

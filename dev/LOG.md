@@ -3139,3 +3139,65 @@ fixed on `feature/p28-photo-work`, then Phase 29 merged on
   again, the new features on copies of own files); Q1 the colour of marks,
   Q2–Q4 the advance page's questions, N1 Phase 29 done). No picture of
   the owner's files. `owner-page-test.py` 15/0.
+
+## 2026-12-22 — 0.10.0~dev.1 tested (D-066); the fixes; PDF tabs; drop-down lists
+
+The owner's answers on `p29-dev1` (db doc `tests/p29-dev1`): Phase 29
+done (N1 = a); every picture marked was accepted (D3, D5 not marked),
+X1–X6 work; Q1–Q4 = a. Two notes (the PDF icon, tabs in Panero PDF),
+and one during the round (drop-down lists in Settings). All on
+`feature/p29-work`.
+
+- **Q2, Q3:** Fill & Sign is an accent button with its name beside
+  Pages (its label "Fill && Sign" as icon text: QToolButton reads `&` as
+  a mnemonic). With two named buttons the header no longer fitted
+  1100 px (Print and Properties went into the toolbar's » menu): the PDF
+  window is 1160 px wide by default and the search field 180 px; the
+  trace says `overflow=0`. Cancel beside the main button in Fill & Sign,
+  Print's crop step (Cancel, Done) and the file chooser (Cancel, Open);
+  TOOLS-SPEC §1.1.
+- **The PDF icon:** Papirus (Panero's file icons, D-024) draws PDF files
+  with Adobe Acrobat's mark. `fetch-papirus-icons.sh` writes Panero's own
+  `application-pdf.svg` at every size: Papirus's `text-x-generic` page in
+  PDF red (#c03630, the corner #f36961) with white lines; the gzip, xz
+  and lzip PDF links follow it; the theme's SOURCE says so.
+  `build/papirus-blue` made again.
+- **Tabs** (`app/ToolKit/panerotabbedwindow.*`, D-066): a top-level
+  window with a tab row and a stack of documents; Panero PDF's
+  `PaneroPdfWindow` (a QMainWindow) is embedded as a document
+  (`Qt::Widget`), so its header, modes, status line and shortcuts stay
+  as they were (a hidden tab's shortcuts are inactive). The plugin
+  registers the kind (how a window is made and shown with the tool's
+  taskbar identity) and opens files into the window used last, into its
+  blank tab if it shows one; `isBlank()` and `path()` (the file being
+  opened too) keep two quick opens apart. A tab dragged more than the
+  row's height off the row starts a QDrag (a picture of the document);
+  let go over another window of the kind it moves there (where it was
+  let go), over its own window's pages or outside every window it
+  becomes a window (at the pointer on X11). The emptied window closes
+  after the drag, not inside the drop. Esc closes the window; closing
+  asks with Panero's pop-up from two tabs on, then each document closes
+  in turn (its own questions first). Undo's "the file is back" reaches
+  embedded documents through the window. KDE's accelerator manager had
+  put `&` into the tab texts: `setNoAccel`. New
+  `gui-pdf-tabs-test.sh` (27, light and dark): tabs from outside, the
+  same file again, Ctrl+Tab, dragging out and back, the tab menu,
+  Ctrl+W, middle click, the question with Cancel and Close All.
+- **Drop-down lists:** since D-065's window style, a combo box's list
+  was drawn by Qt's menu delegate under the style sheet: a list over the
+  field, about 70 px high, the current row an empty box and the rows cut
+  off, in Settings, every styled window and the pop-ups' combo boxes
+  (Compress, the Save popup). Now `combobox-popup: 0` (the list under the
+  field), a `QStyledItemDelegate` on each combo box
+  (`PaneroPopupParts::styleComboLists`, from `styleField`, from
+  `PaneroWindowStyle::apply` and for combo boxes polished later in a
+  styled window; font combo boxes keep theirs) and the rows' look in the
+  sheet (26 px, rounded selection). `PANERO_UI_TRACE` prints `ui: combo
+  list rows= row= height= below=`; `gui-settings-test.sh` (Appearance)
+  and `gui-popups-test.sh` (Compress' kind) check whole rows under the
+  field. The window style's event filter now looks only at dialogs'
+  Show events.
+- Removed the stray `--help/` folder in the checkout (three fixture
+  PDFs from a mistyped command on 2026-12-18, untracked).
+- **Tests:** pdf 118, pdf-fill 36, print 108, settings 39, popups 52,
+  pdf-tabs 27 (and 27 in dark).

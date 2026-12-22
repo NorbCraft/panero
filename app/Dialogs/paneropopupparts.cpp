@@ -11,11 +11,13 @@
 #include <QAbstractItemView>
 #include <QButtonGroup>
 #include <QApplication>
+#include <QComboBox>
 #include <QCompleter>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileSystemModel>
+#include <QFontComboBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QItemSelectionModel>
@@ -23,6 +25,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QStyledItemDelegate>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -61,7 +64,14 @@ QString PaneroPopupParts::fieldSheet()
         "QAbstractSpinBox::down-arrow { image: url(:/icons/panero-chevron-down.svg); width: 10px; height: 10px; }"
         "QAbstractSpinBox::up-arrow:disabled, QAbstractSpinBox::up-arrow:off,"
         " QAbstractSpinBox::down-arrow:disabled, QAbstractSpinBox::down-arrow:off { image: none; }"
-        "QComboBox QLineEdit, QAbstractSpinBox QLineEdit { border: none; padding: 0px; background: transparent; }"))
+        "QComboBox QLineEdit, QAbstractSpinBox QLineEdit { border: none; padding: 0px; background: transparent; }"
+        // the list opens under the field, its rows as in the panels' menus (styleComboLists())
+        "QComboBox { combobox-popup: 0; }"
+        "QComboBox QAbstractItemView { border: 1px solid palette(mid); border-radius: 0px; padding: 4px;"
+        " background: palette(base); color: palette(text); outline: 0px; }"
+        "QComboBox QAbstractItemView::item { min-height: 26px; padding: 0px 8px; border: none; border-radius: 5px; }"
+        "QComboBox QAbstractItemView::item:selected { background: palette(highlight); color: palette(highlighted-text); }"
+        "QComboBox QAbstractItemView::item:disabled { color: %1; }"))
         .arg(dimmedText().name());
 }
 
@@ -76,6 +86,22 @@ QColor PaneroPopupParts::dimmedText()
 void PaneroPopupParts::styleField(QWidget *field)
 {
     field->setStyleSheet(fieldSheet());
+    styleComboLists(field);
+}
+
+void PaneroPopupParts::styleComboLists(QWidget *root)
+{
+    if (!root)
+        return;
+    QList<QComboBox *> combos = root->findChildren<QComboBox *>();
+    if (auto *combo = qobject_cast<QComboBox *>(root))
+        combos.prepend(combo);
+    for (QComboBox *combo : qAsConst(combos)) {
+        // the sheet's ::item rules need a styled delegate; a font list draws each font itself
+        if (qobject_cast<QFontComboBox *>(combo) || qobject_cast<QStyledItemDelegate *>(combo->itemDelegate()))
+            continue;
+        combo->setItemDelegate(new QStyledItemDelegate(combo));
+    }
 }
 
 QLabel *PaneroPopupParts::note(const QString &text, QWidget *parent)

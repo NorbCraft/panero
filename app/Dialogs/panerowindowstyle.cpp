@@ -10,7 +10,9 @@
 #include "paneropopupparts.h"
 
 #include <QAbstractButton>
+#include <QAbstractItemView>
 #include <QApplication>
+#include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QElapsedTimer>
@@ -24,6 +26,12 @@
 
 namespace
 {
+bool tracing()
+{
+    static const bool on = qEnvironmentVariableIsSet("PANERO_UI_TRACE");
+    return on;
+}
+
 const char styledProperty[] = "paneroWindowStyled";
 const char primaryProperty[] = "paneroPrimary";
 const char chipProperty[] = "paneroChip";
@@ -37,11 +45,26 @@ public:
     using QObject::QObject;
     bool eventFilter(QObject *object, QEvent *event) override
     {
-        if (event->type() == QEvent::Show && object->isWidgetType()) {
+        if (event->type() == QEvent::Show && qobject_cast<QDialog *>(object)) {
             auto *widget = static_cast<QWidget *>(object);
-            if (widget->isWindow() && qobject_cast<QDialog *>(widget) && !qobject_cast<PaneroPopup *>(widget)
-                && !widget->property(ownStyleProperty).toBool())
+            if (widget->isWindow() && !qobject_cast<PaneroPopup *>(widget) && !widget->property(ownStyleProperty).toBool())
                 PaneroWindowStyle::apply(widget);
+        } else if (event->type() == QEvent::Show && tracing() && object->inherits("QComboBoxPrivateContainer")) {
+            // window tests: a combo box's list is under the field with readable rows
+            auto *list = static_cast<QWidget *>(object);
+            auto *combo = qobject_cast<QComboBox *>(list->parentWidget());
+            if (combo && combo->view()) {
+                const int fieldBottom = combo->mapToGlobal(QPoint(0, combo->height())).y();
+                const int listTop = list->mapToGlobal(QPoint(0, 0)).y();
+                fprintf(stderr, "ui: combo list rows=%d row=%d height=%d below=%d\n", combo->count(),
+                        combo->count() > 0 ? combo->view()->visualRect(combo->model()->index(0, combo->modelColumn())).height() : 0,
+                        list->height(), listTop >= fieldBottom - 2 ? 1 : 0);
+            }
+        } else if (event->type() == QEvent::Polish && qobject_cast<QComboBox *>(object)) {
+            // a combo box made after its window got the style (a page built later)
+            auto *combo = static_cast<QComboBox *>(object);
+            if (combo->window() && combo->window()->property(styledProperty).toBool())
+                PaneroPopupParts::styleComboLists(combo);
         }
         return false;
     }
@@ -60,7 +83,6 @@ QString sheet()
                "QTabBar::tab:selected { background: %1; color: white; }"
                "QTabBar::tab:hover:!selected { border-color: palette(mid); }"
                "QTreeView, QListView, QTableView, QTextEdit, QPlainTextEdit { border: 1px solid palette(midlight); border-radius: 8px; }"
-               "QComboBox QAbstractItemView { border: 1px solid palette(mid); border-radius: 0px; }"
                "QPushButton { border: 1px solid palette(mid); border-radius: 7px; padding: 5px 14px; background: palette(button); }"
                "QPushButton:hover { border-color: %1; }"
                "QPushButton:focus { border: 2px solid palette(highlight); padding: 4px 13px; }"
@@ -133,6 +155,7 @@ void apply(QWidget *window, QAbstractButton *primary)
     if (QLayout *layout = window->layout())
         layout->setContentsMargins(16, 14, 16, 14);
     window->setStyleSheet(window->styleSheet() + sheet());
+    PaneroPopupParts::styleComboLists(window);
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         fprintf(stderr, "ui: window style %s in %lld ms\n", window->metaObject()->className(), static_cast<long long>(timer.elapsed()));
 }

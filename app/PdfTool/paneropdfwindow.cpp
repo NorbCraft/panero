@@ -335,7 +335,7 @@ void PaneroPdfWindow::buildHeader()
                                QStringLiteral("page"), QStringLiteral("space"), QStringLiteral("search"), QStringLiteral("select-text"),
                                QStringLiteral("hand"), QStringLiteral("zoom"),
                                QStringLiteral("rotate-view-left"), QStringLiteral("rotate-view-right"), QStringLiteral("presentation"),
-                               QStringLiteral("pages"), QStringLiteral("print"), QStringLiteral("properties")});
+                               QStringLiteral("pages"), QStringLiteral("fill-sign"), QStringLiteral("print"), QStringLiteral("properties")});
     addToolBar(Qt::TopToolBarArea, m_header);
     auto icon = [](const char *name) {
         return PaneroToolIcons::icon(QString::fromLatin1(name));
@@ -410,7 +410,7 @@ void PaneroPdfWindow::buildHeader()
     m_searchField->setPlaceholderText(i18n("Search"));
     m_searchField->setClearButtonEnabled(true);
     m_searchField->addAction(icon("edit-find"), QLineEdit::LeadingPosition);
-    m_searchField->setFixedWidth(220);
+    m_searchField->setFixedWidth(180);
     connect(m_searchField, &QLineEdit::textChanged, this, [this]() {
         m_searchDelay.start();
     });
@@ -554,16 +554,24 @@ void PaneroPdfWindow::buildHeader()
         });
     }
 
-    m_fillAction = m_header->addCommand(QStringLiteral("fill-sign"), Group::Change, icon("panero-fill-sign"), i18n("Fill & Sign"));
+    // Fill & Sign is a mode too: an accent button with its name beside Pages (the owner's
+    // Q2 on 0.10.0~dev.1, D-066; filling a form is a main reason to open a PDF).
+    m_fillAction = new QAction(paneroUniformIcon(icon("panero-fill-sign")), i18n("Fill & Sign"), this);
+    m_fillAction->setIconText(i18nc("@action the header button; && shows one &", "Fill && Sign"));
     m_fillAction->setToolTip(i18n("Fill in a form, sign, highlight and add notes"));
     m_fillAction->setEnabled(false);
     connect(m_fillAction, &QAction::triggered, this, &PaneroPdfWindow::beginFill);
+    auto *fillButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, m_header);
+    fillButton->setObjectName(QStringLiteral("pdfFillButton"));
+    fillButton->setDefaultAction(m_fillAction);
+    fillButton->follow(m_header);
+    m_header->addWidgetCommand(QStringLiteral("fill-sign"), Group::Change, m_fillAction->icon(), i18n("Fill & Sign"), fillButton);
     if (tracing()) {
-        QTimer::singleShot(1500, this, [this]() {
-            if (QWidget *button = m_header->widgetForAction(m_fillAction)) {
-                const QPoint centre = button->mapToGlobal(button->rect().center());
-                qInfo("ui: pdf header fill=%d,%d", centre.x(), centre.y());
-            }
+        QTimer::singleShot(1500, fillButton, [this, fillButton]() {
+            const QPoint centre = fillButton->mapToGlobal(fillButton->rect().center());
+            // the toolbar's » button shows when commands do not fit
+            const auto *more = m_header->findChild<QWidget *>(QStringLiteral("qt_toolbarext_button"));
+            qInfo("ui: pdf header fill=%d,%d overflow=%d", centre.x(), centre.y(), more && more->isVisible() ? 1 : 0);
         });
     }
 
@@ -689,12 +697,16 @@ void PaneroPdfWindow::buildStartPage()
             qInfo("ui: pdf recent cleared");
         fillRecent();
     });
-    connect(m_recent, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
-        openFile(item->data(Qt::UserRole).toString());
-    });
-    connect(m_recent, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
-        openFile(item->data(Qt::UserRole).toString());
-    });
+    // through the plugin: a file another tab shows is shown there, else it opens here
+    const auto openRecent = [this](QListWidgetItem *item) {
+        const QString file = item->data(Qt::UserRole).toString();
+        if (s_opener)
+            s_opener(file);
+        else
+            openFile(file);
+    };
+    connect(m_recent, &QListWidget::itemActivated, this, openRecent);
+    connect(m_recent, &QListWidget::itemClicked, this, openRecent);
     fillRecent();
     if (tracing()) {
         QTimer::singleShot(1500, openButton, [openButton, clear]() {
@@ -741,9 +753,13 @@ void PaneroPdfWindow::chooseFile()
     PaneroFileChooser::choose(this, request, [self](const QStringList &paths) {
         if (!self)
             return;
-        if (!paths.isEmpty())
-            self->openFile(paths.first());
-        else if (self->m_document)
+        if (!paths.isEmpty()) {
+            // another file comes into a tab of its own (or the tab that already shows it)
+            if (self->m_document && s_opener)
+                s_opener(paths.first());
+            else
+                self->openFile(paths.first());
+        } else if (self->m_document)
             self->m_view->setFocus();
     });
 }
@@ -771,6 +787,8 @@ void PaneroPdfWindow::load(const QString &path, const QByteArray &password, int 
     const quint64 generation = ++m_loadGeneration;
     m_openTimer.start();
     m_firstPageShown = false;
+    m_opening = path;
+    setWindowFilePath(path); // the tab's tooltip
     setWindowTitle(QFileInfo(path).fileName());
     m_status->nameLabel()->setText(QFileInfo(path).fileName());
     m_status->factsLabel()->setText(i18n("Opening…"));
@@ -800,6 +818,7 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
                              const QByteArray &password, int page)
 {
     const QString name = QFileInfo(path).fileName();
+    m_opening.clear();
     if (status == PaneroPdfDocument::Status::NeedsPassword || status == PaneroPdfDocument::Status::WrongPassword) {
         // Panero's pop-up asks; the password is kept only for opening (never saved)
         const bool wrong = status == PaneroPdfDocument::Status::WrongPassword;
@@ -824,8 +843,10 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
         }
         m_message->setText(i18n("“%1” is protected with a password.", name));
         m_stack->setCurrentWidget(m_document ? m_reader : m_message);
-        if (m_document)
+        if (m_document) {
+            setWindowFilePath(m_path);
             setWindowTitle(QFileInfo(m_path).fileName());
+        }
         updateStatus();
         return;
     }
@@ -836,6 +857,7 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
             m_stack->setCurrentWidget(m_message);
             m_status->factsLabel()->clear();
         } else {
+            setWindowFilePath(m_path);
             setWindowTitle(QFileInfo(m_path).fileName());
             PaneroPopup popup(this, PaneroPopup::Error, i18n("“%1” could not be opened", name),
                               i18n("It is not a PDF file, or it is damaged."));
@@ -1242,7 +1264,8 @@ void PaneroPdfWindow::escape()
         m_view->clearSelection();
         return;
     }
-    close();
+    // the window, with all its tabs (it asks first when there are several)
+    window()->close();
 }
 
 void PaneroPdfWindow::showProperties()

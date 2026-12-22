@@ -198,6 +198,15 @@ tw_check "Compress: b.zip in the other panel's folder" bash -c "unzip -l '$R/b.z
 cursorTo b.txt
 key alt+shift+p; popup 'Compress “b.txt”' 2
 tw_shot "$THEME-13-compress-there" "$(xdotool getactivewindow 2>/dev/null || echo root)"
+# the kind's drop-down list opens under its field with whole rows (the owner's note on 0.10.0~dev.1)
+before=$(grep -c 'ui: combo list' "$TW_LOG")
+key Tab; key alt+Down; sleep 0.6
+tw_shot "$THEME-13b-compress-kinds" root
+tw_check "Compress: the kind's list opens under its field with whole rows" bash -c \
+  "[ \$(grep -c 'ui: combo list' '$TW_LOG') -gt $before ] && grep 'ui: combo list' '$TW_LOG' | tail -1 \
+   | awk '{ for (i = 1; i <= NF; i++) { split(\$i, kv, \"=\"); v[kv[1]] = kv[2] } }
+          END { exit !(v[\"rows\"] >= 2 && v[\"row\"] >= 24 && v[\"height\"] >= v[\"rows\"] * v[\"row\"] && v[\"below\"] == 1) }'"
+key Escape
 key Escape; sleep 0.8
 tw_check "… again: the pop-up says it is there (Add to It)" has 'ui: compress popup answer=2 archive=.*/R/b.zip verb=Add to It'
 

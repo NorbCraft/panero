@@ -322,7 +322,8 @@ void PaneroPdfFillMode::trace(const QString &text) const
 
 void PaneroPdfFillMode::buildBar(QMainWindow *window)
 {
-    // TOOLS-SPEC §1.1: Cancel on the left, the tools in the middle, Save on the right.
+    // TOOLS-SPEC §1.1: Undo and Redo on the left, the tools in the middle, Cancel beside Save
+    // on the right (as Pages and Trim; the owner's Q3 on 0.10.0~dev.1, D-066).
     m_bar = new PaneroModeBar(i18n("Fill & Sign"), QStringLiteral("pdfFillBar"), window);
     const auto make = [this, window](const char *icon, const QString &text, const QKeySequence &key) {
         auto *action = new QAction(PaneroToolIcons::icon(QString::fromLatin1(icon)), text, this);
@@ -334,10 +335,6 @@ void PaneroPdfFillMode::buildBar(QMainWindow *window)
         }
         return action;
     };
-    m_cancel = make("dialog-cancel", i18n("Cancel"), QKeySequence());
-    m_cancel->setToolTip(i18n("Leave Fill & Sign without saving (Esc)"));
-    m_bar->addButton(m_cancel, Qt::ToolButtonTextBesideIcon);
-    m_bar->addGap();
     m_undo = make("edit-undo", i18n("Undo"), QKeySequence::Undo);
     m_undo->setToolTip(i18n("Undo the last change to signatures and notes (Ctrl+Z); what you type has its own Undo"));
     m_redo = make("edit-redo", i18n("Redo"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z));
@@ -352,6 +349,9 @@ void PaneroPdfFillMode::buildBar(QMainWindow *window)
     m_tools->addOption(i18nc("@option Fill & Sign tool", "Notes"), i18n("Highlight text, add notes, arrows, shapes and text"));
     m_bar->addWidget(m_tools);
     m_bar->addStretch();
+    m_cancel = make("dialog-cancel", i18n("Cancel"), QKeySequence());
+    m_cancel->setToolTip(i18n("Leave Fill & Sign without saving (Esc)"));
+    m_bar->addButton(m_cancel, Qt::ToolButtonTextBesideIcon);
     m_save = make("document-save", i18n("Save"), QKeySequence::Save);
     m_save->setToolTip(i18n("Write into the file; the original goes to the Trash (Ctrl+S)"));
     m_bar->addPrimary(m_save);

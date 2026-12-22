@@ -75,6 +75,7 @@ when a new decision supersedes an older one.
 | D-063 | 0.8.0~dev.1 tested: video fixed on Wayland (opaque frames, bilinear chroma, main graphics chip first, turned videos shown upright), tool icons in the taskbar, Panero PDF and Player made the defaults once at the first start, a new copy stays in the Activity button, Select Text and Hand in Panero PDF, quit signals handled on the main thread; another round 0.8.0~dev.2 (N1 b), main unchanged (M1 b) | active |
 | D-064 | 0.8.0~dev.2 tested, Phases 26 and 27 done: a Cloud button beside Activity (the Activity button for file operations only), video in full screen on Wayland read back into a raster window, the wheel past a video, no "Opening image…", no marks in the Player's strip, Photos the default once (P1 a), Phase 28 integrated with videos in the slideshow; test build 0.9.0~dev.1 | active |
 | D-065 | 0.9.0~dev.1 tested, Phase 28 done (N1 a): Import (PH-2) and Convert & Resize (PH-3) taken out; marks in the mark colour (red, as the file manager's), larger; header buttons show their own icon (Rating had the zoom's); phone folders listed by GIO, nothing listed ahead in gvfs; old-style windows in Panero's style; Phase 29 next, one test build 0.10.0~dev.1 | active (PH-2 and PH-3 of D-057 and TOOLS-SPEC §4.1, §4.2: dropped) |
+| D-066 | 0.10.0~dev.1 tested, Phase 29 done (N1 a): marks red (Q1 a), Fill & Sign an accent button beside Pages (Q2 a), Cancel beside Save in every mode (Q3 a), the key-frame note as it is (Q4 a); PDFs get Panero's own file icon (Papirus drew Adobe Acrobat's mark); Panero PDF opens several PDFs as tabs that can be dragged out into windows and back; drop-down lists drawn under their fields again; Phase 30 integrated, test build 0.11.0~dev.1 | active (TOOLS-SPEC §1.1 "Cancel on the left": superseded) |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2088,4 +2089,59 @@ The owner's answers on `dev/pages/p28-dev1.json` (db doc `tests/p28-dev1`).
   Settings (all its pages).
 - **N1 = a:** Phase 28 is done; Phase 29 next. The fixes above and Phase 29
   go into one test build, `0.10.0~dev.1`.
+
+## D-066 — 0.10.0~dev.1 tested; Phase 29 done; PDF tabs (2026-12-22, owner)
+
+The owner's answers on `dev/pages/p29-dev1.json` (db doc `tests/p29-dev1`).
+
+- **Accepted:** D1, D2, D4, D6 (marks in red, the Rating star, every other
+  window and Manage User Actions in Panero's style), Similar Photos
+  (S1–S3), Markup (K1, K2), Fill & Sign (F1–F6), Trim (M1–M3); X1–X6
+  work with the owner's phone, photos, a real form and videos. D3
+  (Multi-Rename) and D5 (Synchronize Folders) were not marked: shown
+  again on the next page.
+- **Q1 = a:** marks stay red, the file manager's mark colour.
+- **Q2 = a:** Fill & Sign is an accent button with its name, beside Pages.
+- **Q3 = a:** Cancel sits beside the main button (Save, Done, Open) in
+  every mode, as the round 2 mockups: Fill & Sign moves its Cancel, and
+  so do Print's crop step and the file chooser; TOOLS-SPEC §1.1 follows.
+  Modes with nothing to discard (Print, Similar Photos) keep Close on the
+  left.
+- **Q4 = a:** "starts at the nearest key frame" stays as it is.
+- **N1 = a:** Phase 29 is done; Phase 30 next (integrated on
+  `feature/p30-work`, test build `0.11.0~dev.1`).
+- **The PDF icon** ("why do I see the pdfs … having as icon the adobe
+  reader icon? is it something that you did … The look does not match
+  with the other icons"): Panero's file icons are Papirus (D-024), and
+  Papirus draws PDF files with Adobe Acrobat's mark. Panero now ships
+  its own PDF icon in their place: Papirus's text page in PDF red with
+  white lines, at every size (made by `fetch-papirus-icons.sh`, noted in
+  the theme's SOURCE).
+- **Tabs in Panero PDF** ("please add tabs if I want to open a second
+  pdf. I should be able to drag the tab out to have than that one in a
+  windows, or drag it back to have a tab. If multiple are open, ask
+  before closing"): the kit's `PaneroTabbedWindow` (for Panero Text
+  later). A second PDF opened from Panero, the command line or Open…
+  comes into the PDF window used last as a tab; a file already open
+  shows its tab. The tabs sit above the header (each header belongs to
+  its PDF, as in a browser or Acrobat) and show from two PDFs on, in any
+  window, so a one-tab window can be dragged onto another. A tab dragged
+  off the row becomes a window; dropped on another window's tabs it
+  becomes a tab there, where it is let go; the tab's menu has Move to
+  New Window, Close Tab, Close Other Tabs. Ctrl+Tab, Ctrl+Shift+Tab,
+  Ctrl+W, a middle click. Closing a window with several PDFs asks
+  ("Close 3 PDFs?", Close All or Cancel); a PDF with unsaved changes in
+  a mode still asks for itself. Agent decisions: the tabs above the
+  header (Panero Text's mockup had them under it; one design for both is
+  asked on the next page), Esc still closes the window (with the
+  question), the window 60 px wider by default (1160) so that the header
+  with two named buttons keeps Print and Properties.
+- **Drop-down lists** (the owner's note during the round: "the drop
+  downs from the settings (check others too) is having a display issue"):
+  since `PaneroWindowStyle` (D-065) gave combo boxes a style sheet, Qt
+  drew their lists through its menu delegate: a tiny list over the field
+  with cut-off rows, in Settings and every styled window, and in the
+  pop-ups' combo boxes (Compress, Save). The lists open under the field
+  again with whole rows (a styled delegate, the rows' look in the sheet);
+  window tests open one in Settings and one in Compress.
 

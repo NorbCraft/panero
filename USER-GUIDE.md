@@ -359,6 +359,15 @@ in the panel's order, in a new PDF; it asks for the name and the folder
 like Extract… below. PDFs that need a password are named, and nothing
 is written.
 
+- **Tabs:** a second PDF, opened from Panero or with **Open…**, comes into
+  the same window as a tab; a file already open shows its tab. The tabs
+  appear above the header as soon as two PDFs are open. **Ctrl+Tab** and
+  **Ctrl+Shift+Tab** move between them; **Ctrl+W**, the tab's **×** or a
+  middle click closes one. Drag a tab down off the tab row to put it in
+  a window of its own, and drag a tab onto another Panero PDF window's
+  tabs to make it a tab there (a right-click on a tab offers **Move to
+  New Window**, **Close Tab** and **Close Other Tabs**). Closing a
+  window with several PDFs asks first.
 - **Open…** (**Ctrl+O**, also on the start page when Panero PDF is
   started without a file) shows Panero's own file chooser in the
   window: the places on the left (Home, Documents, Downloads, the
@@ -422,7 +431,8 @@ is written.
   back. **Cancel** or **Esc** leaves without saving (Panero asks when
   something was changed). The pages of a protected PDF cannot be changed.
   Saving needs the program qpdf.
-- **Fill & Sign** (in the header) fills in forms, signs and adds notes.
+- **Fill & Sign** (the blue button beside Pages) fills in forms, signs
+  and adds notes.
   Three tools at the top:
   - **Fill**: the form's fields are marked on the page; click one and
     type, tick check boxes, choose in lists. **Tab** goes to the next
@@ -451,7 +461,8 @@ is written.
   saved). A protected PDF cannot be filled or signed. Signing needs the
   program qpdf.
 - **Properties** (**I**) shows the pages, the page size and the file
-  size. **Esc** closes the window.
+  size. **Esc** closes the window (it asks first when it has several
+  PDFs).
 
 ## Panero Player
 

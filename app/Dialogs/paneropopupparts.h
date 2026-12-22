@@ -36,6 +36,11 @@ namespace PaneroPopupParts
 void styleField(QWidget *field);
 /// The style sheet behind styleField(), also used by PaneroWindowStyle.
 QString fieldSheet();
+/// The drop-down lists of the combo boxes in @p root (and @p root itself) drawn as
+/// lists under the field: with a style sheet Qt draws a combo box's list through its
+/// menu delegate, which made a tiny list of cut-off rows (the owner's note on
+/// 0.10.0~dev.1, D-066). Font combo boxes keep their own rows.
+void styleComboLists(QWidget *root);
 /// The colour of greyed text that still reads on light and dark windows.
 QColor dimmedText();
 /// A dimmed, wrapping line of text (a hint, a result, the label of chips).

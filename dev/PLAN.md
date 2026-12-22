@@ -904,13 +904,29 @@ folder read on a worker, the type-actions test's Edit before the video).
       `gui-similar-test.sh` (5).
 - [x] Integration fix: Similar Photos leaves the folder's videos out and
       pauses a playing one (`gui-photos-video-test.sh` 27).
-- [~] Test build `0.10.0~dev.1` with the owner (2026-12-21): page
+- [x] Test build `0.10.0~dev.1` with the owner (2026-12-21): page
       https://claude.ai/artifact/LJMo11fTPoaymzJZzyLnjL (db doc
       `tests/p29-dev1`; spec `dev/pages/p29-dev1.json`),
       `dist/panero_0.10.0~dev.1-1_amd64.deb`, local tag `v0.10.0-dev.1`.
       Window suite 46 scripts, about 1,030 checks, all pass; ctest 41/41;
       `test-deb.sh` 119/0; start 258 ms (dev.1: 260), RSS 165 MB (165).
       Details: `dev/LOG.md`.
+- [x] **Tested by the owner 2026-12-21 (D-066): Phase 29 done.** All
+      pictures accepted (D3, D5 not marked: shown again), X1–X6 work;
+      Q1–Q4 = a. The fixes, on `feature/p29-work` (2026-12-22):
+  - [x] Q2: Fill & Sign an accent button with its name beside Pages (the
+        PDF window 1160 px wide by default, so Print and Properties stay
+        in the header; the search field 180 px).
+  - [x] Q3: Cancel beside the main button in Fill & Sign, Print's crop
+        step and the file chooser; TOOLS-SPEC §1.1.
+  - [x] The PDF file icon: Papirus's Adobe Acrobat mark replaced by
+        Panero's (the text page in red, `fetch-papirus-icons.sh`).
+  - [x] Tabs in Panero PDF (`PaneroTabbedWindow` in the kit): a second PDF
+        as a tab, tabs dragged out into windows and back, the close
+        question; `gui-pdf-tabs-test.sh` (27, light and dark).
+  - [x] Drop-down lists (the owner's note during the round): lists under
+        their fields with whole rows again, in styled windows and pop-ups
+        (settings 39, popups 52).
 
 ### Phase 30 — File manager (§5, §7)
 

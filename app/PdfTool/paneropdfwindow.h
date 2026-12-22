@@ -36,7 +36,8 @@ class QStackedWidget;
 class QTreeWidget;
 
 /**
- * A Panero PDF window (Phase 26, TOOLS-SPEC §2.1): the tool header, the page
+ * A Panero PDF document (Phase 26, TOOLS-SPEC §2.1), a tab of a PaneroTabbedWindow
+ * (D-066): the tool header, the page
  * column (pages or outline, can be hidden), the pages one below the other,
  * and the status line. Search is a field in the header (Ctrl+F); the hits
  * are found on a worker, page by page from the page being read. Full screen
@@ -54,7 +55,11 @@ public:
     /// Opens @p path at @p page (0-based); -1: where the reader left it.
     /// @p print: Print mode once it is open.
     void openFile(const QString &path, int page = -1, bool print = false);
-    QString path() const { return m_path; }
+    /// The file shown, or the one being opened.
+    QString path() const { return m_opening.isEmpty() ? m_path : m_opening; }
+    /// No file shown and none being opened (the start page, or a file that could not
+    /// be opened): a file opened from Panero comes into this tab.
+    bool isBlank() const { return !m_document && m_opening.isEmpty(); }
     void goToPage(int page);
     /// Print mode (Ctrl+P): the mode bar and the print panel.
     void beginPrint();
@@ -70,8 +75,8 @@ public:
 
     /// Panero's Undo and Activity, from the plugin's host (paneropdftool.cpp).
     static void setHost(PaneroToolHost *host);
-    /// How a window opens another PDF in a window of its own (set by the plugin,
-    /// which keeps the windows).
+    /// How a document opens another PDF: in a tab of its window, or the tab that
+    /// already shows it (set by the plugin, which keeps the windows).
     static void setOpener(const std::function<void(const QString &)> &opener);
 
     /// The recent files of Panero PDF, most recent first.
@@ -110,6 +115,7 @@ private:
     void presentation();
 
     QString m_path;
+    QString m_opening; ///< the file being opened, until it is shown or refused
     std::shared_ptr<PaneroPdfDocument> m_document;
     quint64 m_loadGeneration = 0;
     QElapsedTimer m_openTimer; ///< from asking to open to the first page shown
