@@ -104,6 +104,7 @@ private:
     bool belongsToMe(QObject *object) const;
     void bringForward();
     void fitSize();
+    void placeCheckBoxes();
 
     Tone m_tone;
     QVBoxLayout *m_layout = nullptr;
@@ -119,6 +120,7 @@ private:
         Role role;
     };
     QList<Button> m_buttons;
+    QList<QCheckBox *> m_checkBoxes;
     int m_defaultResult = 0;
     QWidget *m_initialFocus = nullptr;
     int m_answer = 0;

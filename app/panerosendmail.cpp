@@ -5,6 +5,10 @@
 */
 
 #include "panerosendmail.h"
+#ifndef Q_OS_WIN
+#include "panerodefaultprograms.h"
+#endif
+#include "panerosendmailcommand.h"
 
 #include "Dialogs/paneropopup.h"
 #include "ImageViewer/paneroconvert.h"
@@ -18,7 +22,14 @@
 #include <KLocalizedString>
 #include <KService>
 
+#include <QApplication>
+#include <QCheckBox>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusMetaType>
+#include <QDBusUnixFileDescriptor>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFileInfo>
 #include <QFutureWatcher>
@@ -26,7 +37,14 @@
 #include <QProcess>
 #include <QSet>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QtConcurrentRun>
+
+#include <algorithm>
+#ifndef Q_OS_WIN
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 #include <atomic>
 #include <memory>
@@ -75,44 +93,239 @@ bool isPhoto(const QString &path)
     return PaneroImageViewer::supportsPath(path);
 }
 
-/// The attachments go to the mail program; it reads them when the e-mail is written.
-void launch(QWidget *window, const QStringList &files)
+using PaneroSendMailCommand::Kind;
+using PaneroSendMailCommand::Mailer;
+
+const QString MailtoType = QStringLiteral("x-scheme-handler/mailto");
+
+Mailer mailerOf(const KService::Ptr &service)
 {
-    const QString program = QStandardPaths::findExecutable(QStringLiteral("xdg-email"));
-    if (program.isEmpty()) {
-        PaneroPopup popup(window, PaneroPopup::Error, i18n("The files cannot be handed to the mail program"),
-                          i18n("The program xdg-email (the package xdg-utils) is missing."));
-        popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
-        popup.run();
+    if (!service)
+        return Mailer();
+    return PaneroSendMailCommand::mailer(service->name(), service->storageId(), service->exec(),
+                                         service->property(QStringLiteral("X-Flatpak"), QMetaType::QString).toString());
+}
+
+/// The desktop's mail program (the mailto: handler; kind None when it takes no
+/// attachments) and the other installed ones that take them.
+Mailer desktopMailer(QList<Mailer> *others = nullptr)
+{
+    const KService::List services = KApplicationTrader::queryByMimeType(MailtoType);
+    const KService::Ptr preferred = KApplicationTrader::preferredService(MailtoType);
+    const Mailer first = mailerOf(preferred);
+    if (others) {
+        for (const KService::Ptr &service : services) {
+            const Mailer m = mailerOf(service);
+            if (m.kind != Kind::None && m.desktopId != first.desktopId)
+                *others << m;
+        }
+    }
+    return first;
+}
+
+/// The files as the Flatpak @p appId sees them (it sees only some folders; the Flatpak
+/// Thunderbird only Downloads): through the desktop's document portal, read-only. A
+/// file the Flatpak can read anyway keeps its path. Empty when the portal refused.
+/// Blocks (the portal looks at the files): call it in a worker.
+QStringList forFlatpak(const QString &appId, const QStringList &files)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(appId)
+    return files;
+#else
+    const QString service = QStringLiteral("org.freedesktop.portal.Documents");
+    const QString path = QStringLiteral("/org/freedesktop/portal/documents");
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    qDBusRegisterMetaType<QList<QDBusUnixFileDescriptor>>();
+    QList<QDBusUnixFileDescriptor> fds;
+    for (const QString &file : files) {
+        // O_PATH: a handle to the file without reading it
+        const int fd = ::open(QFile::encodeName(file).constData(), O_PATH | O_CLOEXEC);
+        if (fd < 0)
+            return {};
+        fds << QDBusUnixFileDescriptor(fd); // dup()s it
+        ::close(fd);
+    }
+    QDBusMessage add = QDBusMessage::createMethodCall(service, path, service, QStringLiteral("AddFull"));
+    // 1: the same entry for a file added before; 4: only for files the Flatpak cannot read
+    add << QVariant::fromValue(fds) << uint(1 | 4) << appId << QStringList{QStringLiteral("read")};
+    const QDBusMessage reply = bus.call(add, QDBus::Block, 30000);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().size() < 2) {
+        trace(QStringLiteral("portal refused: %1").arg(reply.errorMessage()));
+        return {};
+    }
+    const QStringList ids = qdbus_cast<QStringList>(reply.arguments().at(0));
+    const QVariantMap extra = qdbus_cast<QVariantMap>(reply.arguments().at(1));
+    QByteArray mount = extra.value(QStringLiteral("mountpoint")).toByteArray();
+    if (mount.isEmpty()) {
+        const QDBusMessage point = bus.call(QDBusMessage::createMethodCall(service, path, service, QStringLiteral("GetMountPoint")), QDBus::Block, 5000);
+        if (point.type() == QDBusMessage::ReplyMessage && !point.arguments().isEmpty())
+            mount = point.arguments().constFirst().toByteArray();
+    }
+    while (mount.endsWith('\0'))
+        mount.chop(1);
+    if (ids.size() != files.size() || mount.isEmpty())
+        return {};
+    QStringList seen;
+    for (int i = 0; i < files.size(); ++i)
+        seen << (ids.at(i).isEmpty() ? files.at(i) : QFile::decodeName(mount) + QLatin1Char('/') + ids.at(i) + QLatin1Char('/') + QFileInfo(files.at(i)).fileName());
+    return seen;
+#endif
+}
+
+void launch(QWidget *window, const QStringList &files, const Mailer &mailer);
+
+/// The mail program ended at once with an error: say so, and offer the other mail
+/// programs installed (Evolution breaks off at its start with some graphics drivers).
+void startFailed(QWidget *window, const QStringList &files, const Mailer &failed, const QString &why)
+{
+    trace(QStringLiteral("failed %1 (%2)").arg(failed.desktopId, why));
+    QList<Mailer> others;
+    const Mailer desktop = desktopMailer(&others);
+    others.erase(std::remove_if(others.begin(), others.end(), [&failed](const Mailer &m) { return m.desktopId == failed.desktopId; }), others.end());
+    const QString text = others.isEmpty()
+        ? i18n("It ended at once with an error, so no e-mail opened. Another mail program (Thunderbird, Evolution) can be "
+               "installed, or the files attached by hand.")
+        : i18n("It ended at once with an error, so no e-mail opened. %1 is installed too.", others.constFirst().name);
+    PaneroPopup popup(window, PaneroPopup::Warning, i18n("%1 did not start", failed.name), text);
+    // only when the one that failed is the desktop's own (not one chosen from a popup)
+    QCheckBox *always = nullptr;
+    if (!others.isEmpty() && desktop.desktopId == failed.desktopId) {
+        always = popup.addCheckBox(i18n("Use %1 for e-mail from now on, in every program", others.constFirst().name));
+        always->setChecked(true);
+    }
+    popup.addButton(i18n("Close"), QIcon(), 3, PaneroPopup::Cancel);
+    popup.addButton(i18n("&Show the Files"), QIcon(), 2, others.isEmpty() ? PaneroPopup::Primary : PaneroPopup::Secondary);
+    if (!others.isEmpty())
+        popup.addButton(i18n("Send with %1", others.constFirst().name), QIcon(), 1, PaneroPopup::Primary);
+    const int answer = popup.run();
+    if (answer == 2) {
+        QSet<QString> marks;
+        const QString folder = QFileInfo(files.first()).absolutePath();
+        for (const QString &file : files) {
+            if (QFileInfo(file).absolutePath() == folder)
+                marks << file;
+        }
+        PaneroViewerController::reveal(files.first(), marks);
         return;
     }
-    QStringList arguments;
+    if (answer != 1)
+        return;
+    const Mailer next = others.constFirst();
+#ifndef Q_OS_WIN
+    if (always && always->isChecked()) {
+        // the desktop's default mail program, as its settings set it (mimeapps.list)
+        QMap<QString, QString> previous;
+        const QString file = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/mimeapps.list");
+        const bool saved = PaneroDefaultPrograms::apply(file, next.desktopId, {MailtoType}, true, &previous);
+        trace(QStringLiteral("default mailer %1 saved=%2").arg(next.desktopId).arg(saved));
+    }
+#endif
+    launch(window, files, next);
+}
+
+/// Starts the mail program and watches its first seconds: a program that ends at once
+/// with an error or a crash opened no e-mail, and the user hears of it.
+void start(QWidget *window, const QStringList &files, const Mailer &mailer, const QStringList &command)
+{
+    trace(QStringLiteral("start %1").arg(command.join(QLatin1Char('|'))));
+    // no parent: when Panero ends, the mail program goes on (deleting a running
+    // QProcess would stop it); deleted when the program ends while Panero runs
+    auto *process = new QProcess;
+    process->setProgram(command.first());
+    process->setArguments(command.mid(1));
+    process->setProcessChannelMode(QProcess::ForwardedChannels);
+    process->setStandardInputFile(QProcess::nullDevice());
+    QElapsedTimer started;
+    started.start();
+    QPointer<QWidget> owner(window);
+    auto reported = std::make_shared<bool>(false);
+    const auto failedNow = [owner, files, mailer, reported](const QString &why) {
+        if (*reported)
+            return;
+        *reported = true;
+        // after the slot: a popup's event loop must not run inside QProcess's signal
+        QTimer::singleShot(0, qApp, [owner, files, mailer, why]() {
+            startFailed(owner, files, mailer, why);
+        });
+    };
+    QObject::connect(process, &QProcess::errorOccurred, qApp, [process, failedNow](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return;
+        failedNow(process->errorString());
+        process->deleteLater();
+    });
+    QObject::connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), qApp,
+                     [process, started, failedNow](int code, QProcess::ExitStatus status) {
+                         process->deleteLater();
+                         const bool soon = started.elapsed() < 8000;
+                         trace(QStringLiteral("mailer ended code=%1 crash=%2 after=%3ms").arg(code).arg(status == QProcess::CrashExit).arg(started.elapsed()));
+                         // a program already running takes the e-mail and the new one ends with 0
+                         if (soon && (status == QProcess::CrashExit || code != 0))
+                             failedNow(status == QProcess::CrashExit ? QStringLiteral("crash") : QStringLiteral("exit %1").arg(code));
+                     });
+    process->start();
+}
+
+/// The attachments go to the mail program; it reads them when the e-mail is written.
+void launch(QWidget *window, const QStringList &files, const Mailer &mailer)
+{
     QStringList names;
-    for (const QString &file : files) {
-        arguments << QStringLiteral("--attach") << file;
+    for (const QString &file : files)
         names << QFileInfo(file).fileName();
-    }
     const QString subject = names.size() <= 3 ? names.join(QStringLiteral(", ")) : i18np("1 file", "%1 files", names.size());
-    arguments = QStringList{QStringLiteral("--subject"), subject} + arguments;
-    trace(QStringLiteral("send %1").arg(names.join(QLatin1Char('|'))));
-    if (!QProcess::startDetached(program, arguments)) {
-        PaneroPopup popup(window, PaneroPopup::Error, i18n("The mail program could not be started"));
-        popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
-        popup.run();
+    trace(QStringLiteral("send %1 with %2").arg(names.join(QLatin1Char('|')), mailer.desktopId));
+    if (mailer.flatpak.isEmpty()) {
+        start(window, files, mailer, PaneroSendMailCommand::compose(mailer, subject, files));
+        return;
     }
+    // a Flatpak sees the files through the document portal (the portal looks at them: a worker)
+    QPointer<QWidget> owner(window);
+    auto *watcher = new QFutureWatcher<QStringList>;
+    QObject::connect(watcher, &QFutureWatcher<QStringList>::finished, qApp, [watcher, owner, files, mailer, subject]() {
+        const QStringList seen = watcher->result();
+        watcher->deleteLater();
+        if (seen.isEmpty()) {
+            // the files as they are: the Flatpak finds those in the folders it may read
+            trace(QStringLiteral("no portal: the paths as they are"));
+            start(owner, files, mailer, PaneroSendMailCommand::compose(mailer, subject, files));
+            return;
+        }
+        start(owner, files, mailer, PaneroSendMailCommand::compose(mailer, subject, seen));
+    });
+    const QString appId = mailer.flatpak;
+    watcher->setFuture(QtConcurrent::run([appId, files]() {
+        return forFlatpak(appId, files);
+    }));
 }
 
 /// No mail program here takes attachments: show the files marked, to attach them by hand.
-void noMailer(QWidget *window, const QStringList &files)
+void noMailer(QWidget *window, const QStringList &files, const QList<Mailer> &installed)
 {
-    trace(QStringLiteral("no mailer"));
-    PaneroPopup popup(window, PaneroPopup::Information, i18n("No mail program here can attach files"),
-                      i18n("Panero gives files to a mail program such as Thunderbird or Evolution. With a web mail, attach them yourself: "
-                           "Panero can show them in their folder, marked."));
-    popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
-    popup.addButton(i18n("&Show the Files"), QIcon(), 1, PaneroPopup::Primary);
-    if (popup.run() != 1)
-        return;
+    trace(QStringLiteral("no mailer installed=%1").arg(installed.size()));
+    if (!installed.isEmpty()) {
+        // the desktop's mail program is a web mail or a browser; a mail program that
+        // can attach is installed too
+        PaneroPopup popup(window, PaneroPopup::Question, i18n("The desktop's mail program cannot attach files"),
+                          i18n("%1 can. With a web mail, attach them yourself: Panero can show them in their folder, marked.",
+                               installed.constFirst().name));
+        popup.addButton(i18n("Close"), QIcon(), 3, PaneroPopup::Cancel);
+        popup.addButton(i18n("&Show the Files"), QIcon(), 2, PaneroPopup::Secondary);
+        popup.addButton(i18n("Send with %1", installed.constFirst().name), QIcon(), 1, PaneroPopup::Primary);
+        const int answer = popup.run();
+        if (answer == 1)
+            launch(window, files, installed.constFirst());
+        if (answer != 2)
+            return;
+    } else {
+        PaneroPopup popup(window, PaneroPopup::Information, i18n("No mail program here can attach files"),
+                          i18n("Panero gives files to a mail program such as Thunderbird or Evolution. With a web mail, attach them yourself: "
+                               "Panero can show them in their folder, marked."));
+        popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+        popup.addButton(i18n("&Show the Files"), QIcon(), 1, PaneroPopup::Primary);
+        if (popup.run() != 1)
+            return;
+    }
     QSet<QString> marks;
     const QString folder = QFileInfo(files.first()).absolutePath();
     for (const QString &file : files) {
@@ -211,24 +424,6 @@ void sendSmaller(QWidget *window, const QStringList &files, const std::function<
 
 namespace PaneroSendMail
 {
-bool takesAttachments(const QString &program)
-{
-    const QString name = program.toLower();
-    for (const char *known : {"thunderbird", "betterbird", "evolution", "kmail", "claws-mail", "sylpheed", "seamonkey"}) {
-        if (name.contains(QLatin1String(known)))
-            return true;
-    }
-    return false;
-}
-
-QString attachingMailer()
-{
-    const KService::Ptr mailer = KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/mailto"));
-    if (!mailer)
-        return QString();
-    return takesAttachments(mailer->desktopEntryName() + QLatin1Char(' ') + mailer->exec()) ? mailer->name() : QString();
-}
-
 void send(QWidget *window, const QStringList &paths)
 {
     QStringList files;
@@ -249,8 +444,14 @@ void send(QWidget *window, const QStringList &paths)
             }
         }
     }
-    const QString mailer = attachingMailer();
-    trace(QStringLiteral("files=%1 folders=%2 total=%3 photos=%4 mailer=%5").arg(files.size()).arg(folders).arg(total).arg(photos).arg(mailer));
+    QList<Mailer> installed;
+    const Mailer mailer = desktopMailer(&installed);
+    trace(QStringLiteral("files=%1 folders=%2 total=%3 photos=%4 mailer=%5")
+              .arg(files.size())
+              .arg(folders)
+              .arg(total)
+              .arg(photos)
+              .arg(mailer.kind == Kind::None ? QString() : mailer.name));
     if (files.isEmpty()) {
         PaneroPopup popup(window, PaneroPopup::Information, i18n("Folders cannot be attached to an e-mail"),
                           i18n("Pack them into one file first (Compress…), then send that."));
@@ -258,8 +459,8 @@ void send(QWidget *window, const QStringList &paths)
         popup.run();
         return;
     }
-    if (mailer.isEmpty()) {
-        noMailer(window, files);
+    if (mailer.kind == Kind::None) {
+        noMailer(window, files, installed);
         return;
     }
     if (folders > 0) {
@@ -287,8 +488,8 @@ void send(QWidget *window, const QStringList &paths)
             return;
         if (answer == 1) {
             QPointer<QWidget> owner(window);
-            sendSmaller(window, files, [owner](const QStringList &smaller) {
-                launch(owner, smaller);
+            sendSmaller(window, files, [owner, mailer](const QStringList &smaller) {
+                launch(owner, smaller, mailer);
             });
             return;
         }
@@ -303,6 +504,6 @@ void send(QWidget *window, const QStringList &paths)
         if (popup.run() != 1)
             return;
     }
-    launch(window, files);
+    launch(window, files, mailer);
 }
 }

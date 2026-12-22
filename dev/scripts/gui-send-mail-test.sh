@@ -5,11 +5,16 @@
 # Send by E-mail… (FM-10) and the file type's new actions (FM-1) in a
 # private Xvfb session with a temporary HOME: one "Send by E-mail…" in a
 # file's menu (the type's section or the general entry), the files handed to
-# xdg-email (a stub that only writes down what it got), photos over 10 MB
-# offered as smaller copies (1600 px JPEGs in Panero's cache), folders
-# refused, no mail program that takes attachments: the files shown marked
-# in the panel; a PDF's "Extract Pages…" opens it in Pages; Quick View's
-# footer has the same actions. No mail program is ever started.
+# the desktop's mail program (Thunderbird: a stub that only writes down what
+# it got, "-compose subject=…,attachment=…"), photos over 10 MB offered as
+# smaller copies (1600 px JPEGs in Panero's cache), folders refused; a mail
+# program that ends at once with an error (Evolution on the owner's computer,
+# p30-dev1 X6): Panero says so and offers Thunderbird, and makes it the
+# desktop's mail program; a web mail as the desktop's mail program: Panero
+# offers Thunderbird or shows the files marked in the panel; a PDF's
+# "Extract Pages…" opens it in Pages; Quick View's footer has the same
+# actions. No real mail program is ever started (the desktop's Evolution is
+# hidden behind a stub of the same name).
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$(mktemp -d /tmp/panero-send-mail.XXXXXX)"
@@ -38,19 +43,28 @@ cp "$FIX/pdf/twelve-pages.pdf" "$L/doc.pdf"
 printf 'some notes\n' > "$L/notes.txt"
 printf 'x\n' > "$L/sub/inside.txt"
 
-# no program is ever started: xdg-email and the mail program are stubs
-STUBS="$DATA/stubs"; SENT="$DATA/sent.txt"; mkdir -p "$STUBS"; : > "$SENT"
-printf '#!/bin/sh\nfor a in "$@"; do printf "%%s\\n" "$a"; done >> "%s"\necho ---- >> "%s"\n' "$SENT" "$SENT" > "$STUBS/xdg-email"
-printf '#!/bin/sh\nexit 0\n' > "$STUBS/thunderbird"; cp "$STUBS/thunderbird" "$STUBS/browser"
-chmod +x "$STUBS/xdg-email" "$STUBS/thunderbird" "$STUBS/browser"
-export PATH="$STUBS:$PATH"
-# the desktop's mail program: Thunderbird (a stub), the mailto: handler
+# no program is ever started: the mail programs are stubs (Thunderbird writes down what it
+# got; Evolution breaks off at its start, as on the owner's computer)
+STUBS="$DATA/stubs"; SENT="$DATA/sent.txt"; EVO="$DATA/evolution.txt"; mkdir -p "$STUBS"; : > "$SENT"; : > "$EVO"
+printf '#!/bin/sh\nfor a in "$@"; do printf "%%s\\n" "$a"; done >> "%s"\necho ---- >> "%s"\n' "$SENT" "$SENT" > "$STUBS/thunderbird"
+printf '#!/bin/sh\necho "$@" >> "%s"\nkill -ABRT $$\n' "$EVO" > "$STUBS/evolution"
+printf '#!/bin/sh\nexit 0\n' > "$STUBS/browser"
+chmod +x "$STUBS/thunderbird" "$STUBS/evolution" "$STUBS/browser"
+# the desktop's mail programs: Thunderbird and Evolution (stubs; the same name as the
+# desktop's Evolution hides it), a web mail; the mailto: handler chosen by mailto()
 mkdir -p "$DEVHOME/data/applications" "$DEVHOME/config"
 cat > "$DEVHOME/data/applications/thunderbird.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Thunderbird
 Exec=$STUBS/thunderbird %u
+MimeType=x-scheme-handler/mailto;
+EOF
+cat > "$DEVHOME/data/applications/org.gnome.Evolution.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Evolution
+Exec=$STUBS/evolution %U
 MimeType=x-scheme-handler/mailto;
 EOF
 cat > "$DEVHOME/data/applications/webmail.desktop" <<EOF
@@ -60,7 +74,10 @@ Name=Web Browser
 Exec=$STUBS/browser %u
 MimeType=x-scheme-handler/mailto;
 EOF
-mailto() { printf '[Default Applications]\nx-scheme-handler/mailto=%s\n' "$1" > "$DEVHOME/config/mimeapps.list"; }
+mailto() {
+  printf '[Default Applications]\nx-scheme-handler/mailto=%s\n\n[Added Associations]\nx-scheme-handler/mailto=%s;thunderbird.desktop;org.gnome.Evolution.desktop;webmail.desktop;\n' \
+    "$1" "$1" > "$DEVHOME/config/mimeapps.list"
+}
 mailto thunderbird.desktop
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -68,7 +85,7 @@ LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 RUNTIME="$DATA/run"; mkdir -p "$RUNTIME"; chmod 700 "$RUNTIME"
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$RUNTIME" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
        PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_PLAYER_AUDIO_OUTPUT=null
 unset WAYLAND_DISPLAY SESSION_MANAGER XDG_CURRENT_DESKTOP DESKTOP_SESSION KDE_FULL_SESSION
 Xvfb -displayfd 3 -screen 0 1400x900x24 -nolisten tcp 3>"$RUNTIME/display" >/dev/null 2>&1 & XPID=$!
@@ -87,6 +104,8 @@ wait_more() { # pattern before-count [tries]
 sends() { grep -c '^----$' "$SENT"; }
 wait_sent() { for _ in $(seq 1 60); do [ "$(sends)" -gt "$1" ] && return 0; sleep 0.25; done; return 1; }
 last_sent() { awk 'BEGIN{RS="----\n"} {last=$0} END{printf "%s", last}' "$SENT"; }
+# the files of the last e-mail: Thunderbird's "attachment='file:///a,file:///b'"
+attachments() { last_sent | sed -n "s/.*attachment='\([^']*\)'.*/\1/p" | tr ',' '\n' | sed 's|^file://||; s|%2C|,|g; s|%20| |g'; }
 menu_entries() { lastline "menu file" | sed 's/^.*ui: menu file: //' | tr '|' '\n' | grep -v -e '^---$' -e '^Marked:'; }
 menu_choose() { # entry text: opens the file menu and picks it
   local before index
@@ -140,7 +159,9 @@ check "a text file's menu has Send by E-mail… once" test "$(grep -cx 'Send by 
 sent=$(sends)
 menu_choose 'Send by E-mail…'
 check "it hands the file to the mail program" wait_sent "$sent"
-check "as an attachment, with its name as the subject" bash -c "last=\$(awk 'BEGIN{RS=\"----\\n\"} {l=\$0} END{printf \"%s\", l}' '$SENT'); grep -qx -- '--attach' <<<\"\$last\" && grep -qx '$L/notes.txt' <<<\"\$last\" && grep -qx 'notes.txt' <<<\"\$last\""
+last_sent | sed 's/^/      /'
+check "as an attachment, with its name as the subject" \
+  test "$(last_sent | head -2 | paste -sd' ')" = "-compose subject='notes.txt',attachment='file://$L/notes.txt'"
 
 # --- a photo: in the Photos section, only there ------------------------------------
 row 7
@@ -158,7 +179,7 @@ EOT
 sent=$(sends)
 menu_choose 'Send by E-mail…'
 check "a small photo is sent as it is (no question)" wait_sent "$sent"
-check "the photo itself" bash -c "awk 'BEGIN{RS=\"----\\n\"} {l=\$0} END{printf \"%s\", l}' '$SENT' | grep -qx '$L/small.jpg'"
+check "the photo itself" grep -qx "$L/small.jpg" <<<"$(attachments)"
 
 # --- three large photos: smaller copies --------------------------------------------
 row 2; k Insert; k Insert; k Insert
@@ -171,7 +192,7 @@ sleep 0.5
 shot ask-smaller
 k Return
 check "the smaller copies go to the mail program" wait_sent "$sent"
-attached=$(last_sent | grep -A1 -x -- '--attach' | grep -v -e '^--attach$' -e '^--$')
+attached=$(attachments)
 echo "$attached" | sed 's/^/      /'
 check "three copies in Panero's cache" bash -c "[ \$(grep -c '$DEVHOME/cache/panero/e-mail/' <<<'$attached') -eq 3 ]"
 first=$(echo "$attached" | head -1)
@@ -186,7 +207,8 @@ menu_choose 'Send by E-mail…'
 wait_more "ui: mail ask smaller" "$before" >/dev/null
 sleep 0.4
 k alt+a
-check "Send as They Are sends the originals" bash -c "for _ in \$(seq 1 40); do [ \$(grep -c '^----\$' '$SENT') -gt $sent ] && awk 'BEGIN{RS=\"----\\n\"} {l=\$0} END{printf \"%s\", l}' '$SENT' | grep -qx '$L/big1.jpg' && exit 0; sleep 0.25; done; exit 1"
+wait_sent "$sent"
+check "Send as They Are sends the originals" grep -qx "$L/big1.jpg" <<<"$(attachments)"
 k Home; k Down; k Down; k Insert; k Insert; k Insert # unmarked again
 
 # --- a folder ---------------------------------------------------------------------------
@@ -199,21 +221,51 @@ sent=$(sends)
 menu_choose 'Send by E-mail…'
 check "with a folder, Panero asks to send the files without it" wait_more "ui: popup tone=question heading=\"1 folder cannot be attached\"" "$before"
 k Return
-check "then the text file goes alone" bash -c "for _ in \$(seq 1 40); do [ \$(grep -c '^----\$' '$SENT') -gt $sent ] && ! awk 'BEGIN{RS=\"----\\n\"} {l=\$0} END{printf \"%s\", l}' '$SENT' | grep -q '/sub' && exit 0; sleep 0.25; done; exit 1"
+wait_sent "$sent"
+check "then the text file goes alone" test "$(attachments)" = "$L/notes.txt"
 row 1; k Insert; row 6; k Insert # unmarked
 
-# --- no mail program that takes attachments ---------------------------------------------
-mailto webmail.desktop
-row 5
-before=$(count "reveal folder=")
+# --- the desktop's mail program ends at once (Evolution on the owner's computer) ---------------
+mailto org.gnome.Evolution.desktop
+row 6
+before=$(count "popup tone=warning heading=\"Evolution did not start\"")
 sent=$(sends)
 menu_choose 'Send by E-mail…'
-check "without a mail program that takes attachments, Panero says so" wait_more "ui: mail no mailer" 0
+check "a mail program that breaks off at its start: Panero says so" \
+  wait_more "ui: popup tone=warning heading=\"Evolution did not start\"" "$before"
+check "… it was asked for the e-mail with the file" grep -qF "mailto:?subject=notes.txt&attach=file%3A%2F%2F${L//\//%2F}%2Fnotes.txt" "$EVO"
+check "… the reason is written down" grep -q "ui: mail failed org.gnome.Evolution.desktop (crash)" "$RUNLOG"
+sleep 0.4
+shot mailer-failed
+k Return
+check "Send with Thunderbird sends it there" wait_sent "$sent"
+check "… the file" test "$(attachments)" = "$L/notes.txt"
+check "… and Thunderbird is the desktop's mail program from now on (ticked by default)" \
+  grep -q '^x-scheme-handler/mailto=thunderbird.desktop' "$DEVHOME/config/mimeapps.list"
+
+# --- a web mail as the desktop's mail program --------------------------------------------
+mailto webmail.desktop
+row 5
+before=$(count "popup tone=question heading=\"The desktop's mail program cannot attach files\"")
+sent=$(sends)
+menu_choose 'Send by E-mail…'
+check "a web mail cannot attach files: Panero says so" wait_more "ui: mail no mailer installed=2" 0
+check "… and offers a mail program that is installed" \
+  wait_more "ui: popup tone=question heading=\"The desktop's mail program cannot attach files\"" "$before"
 sleep 0.4
 shot no-mailer
 k Return
+check "Send with Thunderbird sends the PDF there" wait_sent "$sent"
+check "… the PDF" test "$(attachments)" = "$L/doc.pdf"
+before=$(count "reveal folder=")
+sent=$(sends)
+row 5
+menu_choose 'Send by E-mail…'
+wait_more "ui: mail no mailer installed=2" 1 >/dev/null
+sleep 0.6
+k alt+s
 check "Show the Files marks them in the panel" wait_more "ui: reveal folder=$L current=doc.pdf selected=1" "$before"
-check "nothing went to xdg-email" test "$(sends)" -eq "$sent"
+check "… and no mail program was asked" test "$(sends)" -eq "$sent"
 mailto thunderbird.desktop
 
 # --- a PDF: Extract Pages… and Quick View's footer ---------------------------------------

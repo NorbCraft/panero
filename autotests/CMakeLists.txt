@@ -17,6 +17,11 @@ if(NOT WIN32)
     target_include_directories(panerodefaultprogramstest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 endif()
 
+ecm_add_test(panerosendmailcommandtest.cpp ../app/panerosendmailcommand.cpp
+    TEST_NAME panerosendmailcommandtest
+    LINK_LIBRARIES Qt5::Test Qt5::Core KF5::CoreAddons)
+target_include_directories(panerosendmailcommandtest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+
 ecm_add_test(commandergesturetest.cpp ../app/Panel/PanelView/commandergesture.cpp
     TEST_NAME commandergesturetest
     LINK_LIBRARIES Qt5::Test Qt5::Core)

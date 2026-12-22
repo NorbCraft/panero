@@ -259,7 +259,26 @@ QCheckBox *PaneroPopup::addCheckBox(const QString &text)
     auto *box = new QCheckBox(text, this);
     box->setObjectName(QStringLiteral("paneroPopupCheck"));
     m_buttonRow->insertWidget(0, box);
+    m_checkBoxes.append(box);
     return box;
+}
+
+void PaneroPopup::placeCheckBoxes()
+{
+    // beside the buttons while the row fits the widest popup; else on a row of their own
+    // above them (a long box text with three buttons was cut, p30-dev1 X6)
+    if (m_checkBoxes.isEmpty())
+        return;
+    const QMargins margins = m_layout->contentsMargins();
+    if (m_buttonRow->sizeHint().width() + margins.left() + margins.right() <= maximumWidth())
+        return;
+    auto *row = new QVBoxLayout;
+    row->setSpacing(4);
+    for (QCheckBox *box : qAsConst(m_checkBoxes)) {
+        m_buttonRow->removeWidget(box);
+        row->addWidget(box);
+    }
+    m_layout->insertLayout(m_layout->indexOf(m_buttonRow), row);
 }
 
 void PaneroPopup::addContent(QWidget *widget)
@@ -399,6 +418,7 @@ int PaneroPopup::run()
     m_running = true;
     s_running.append(this);
     ensurePolished();
+    placeCheckBoxes();
     fitSize();
     show();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
