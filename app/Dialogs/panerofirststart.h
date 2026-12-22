@@ -9,13 +9,19 @@
 
 #include <QAbstractButton>
 #include <QDialog>
+#include <QList>
+#include <QPair>
+#include <QSet>
+#include <QUrl>
 
 #include "../compat/paneroqtcompat.h"
 
 class QButtonGroup;
 class QCheckBox;
 class QComboBox;
+class QLabel;
 class QPushButton;
+class QStackedWidget;
 class QWidget;
 
 /**
@@ -44,42 +50,83 @@ private:
 };
 
 /**
- * The welcome page for new users (D-045 B08, B09): how to work (two panels with the
- * classic click, two panels commander style, one panel), the appearance, and the
- * Krusader import when a Krusader configuration exists. Nothing is preselected for a
- * new user. "More options…" shows the look, icon theme, drive buttons and cloud.
+ * The first-start assistant (D-057 FS1, TOOLS-SPEC §7; before: one welcome page,
+ * D-045 B08, B09): six short steps, each with Back, Skip and Next, and "Set Up
+ * Later" that ends it at once:
+ *  1. the way of working (three cards, nothing preselected for a new user) and the
+ *     Krusader import when a Krusader configuration exists;
+ *  2. the look (System, Light or Dark, Panero's look, the file icons, the list's size,
+ *     the drive buttons);
+ *  3. the folders (the pinned defaults, Recent, hidden files);
+ *  4. cloud drives (the sidebar's Cloud section; Add Cloud… once the window is open);
+ *  5. what opens with Panero (folders from other programs, the tools' files), each off
+ *     by default;
+ *  6. ready: three useful keys and the user guide.
+ * Only the steps confirmed with Next are saved; a skipped step, and every step
+ * after "Set Up Later", keeps the defaults. Linux only: steps 4 and 5.
  */
 class PaneroFirstStart : public QDialog
 {
     Q_OBJECT
 public:
-    /// New user (no "First Time=false" in panerorc): run the welcome page before the
+    /// New user (no "First Time=false" in panerorc): run the assistant before the
     /// main window is created. Returns at once for existing users.
     static void runOnFirstStart();
-    /// Help menu: shows the page for the running Panero, with the current choices
+    /// The main window is shown: what the assistant left for then (Add Cloud…).
+    static void afterStart(QWidget *window);
+    /// Help menu: shows the assistant for the running Panero, with the current choices
     /// (changes apply at once, look changes offer a restart).
     static void showFromHelp(QWidget *parent);
 
     explicit PaneroFirstStart(QWidget *parent = nullptr, bool offerKrusaderImport = false);
-    /// Writes the choices (on Start).
+    /// Writes the choices of the confirmed steps (at the end).
     void save();
     /// The user asked to copy the Krusader settings (the cards are then not used).
     bool importKrusader() const;
 
+    enum Step { WorkingStep, LookStep, FoldersStep, CloudStep, OpenWithStep, ReadyStep };
+
 private:
+    QWidget *createWorkingStep(bool offerKrusaderImport);
+    QWidget *createLookStep();
+    QWidget *createFoldersStep();
+    QWidget *createCloudStep();
+    QWidget *createOpenWithStep();
+    QWidget *createReadyStep();
+    void addStep(Step step, QWidget *page);
+    void goTo(int index);
+    void next();
+    void skip();
     void updateState();
+    void updateReadyKeys();
+    void trace(const QString &message) const;
+
+    const bool m_fromHelp;
+    QStackedWidget *m_pages;
+    QLabel *m_stepLabel;
+    QList<Step> m_steps;   ///< the steps in this installation, in order
+    QSet<int> m_confirmed; ///< the steps left with Next
+    QPushButton *m_later;
+    QPushButton *m_back;
+    QPushButton *m_skip;
+    QPushButton *m_next;
 
     QButtonGroup *m_cards;
-    QButtonGroup *m_theme;
     QCheckBox *m_import = nullptr;
     bool m_keepCommanderMarking = false;
-    QWidget *m_more;
-    QPushButton *m_moreButton;
-    QPushButton *m_start;
+    QButtonGroup *m_theme;
     QCheckBox *m_paneroStyle;
     QComboBox *m_iconTheme = nullptr;
+    QButtonGroup *m_density;
     QCheckBox *m_driveButtons;
-    QCheckBox *m_cloud;
+    QList<QPair<QUrl, QCheckBox *>> m_pins; ///< the default pins (new users)
+    QCheckBox *m_recent;
+    QCheckBox *m_hidden;
+    QCheckBox *m_cloud = nullptr;
+    QCheckBox *m_connectCloud = nullptr;
+    QCheckBox *m_fileManager = nullptr;
+    QList<QPair<QString, QCheckBox *>> m_programs; ///< tool id, switch
+    QLabel *m_keys = nullptr;
 };
 
 #endif // PANEROFIRSTSTART_H

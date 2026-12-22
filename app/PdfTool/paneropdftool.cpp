@@ -49,8 +49,9 @@ public:
         PaneroTabbedWindow::registerKind(kind);
     }
 
-    /// A file already open is shown in its tab at @p position: a page (from 1), or
-    /// "print" for Print mode (the file manager's Print…). Another file comes into the
+    /// A file already open is shown in its tab at @p position: a page (from 1),
+    /// "print" for Print mode (the file manager's Print…) or "pages" for the Pages
+    /// mode (its Extract Pages…). Another file comes into the
     /// PDF window used last, as a tab (into its tab without a file, if it shows one);
     /// without a PDF window, into a new one.
     bool open(const QStringList &paths, const QString &position) override
@@ -58,6 +59,7 @@ public:
         bool ok = false;
         const int page = position.toInt(&ok) - 1;
         const bool print = position == QLatin1String("print");
+        const bool pages = position == QLatin1String("pages");
         if (position == QLatin1String("combine")) {
             // Combine into One PDF… (FM-1): no window of its own; the Save popup in Panero's
             QStringList files;
@@ -83,6 +85,8 @@ public:
                 bringForward(window);
                 if (print)
                     document->beginPrint();
+                if (pages)
+                    document->beginPages();
                 continue;
             }
             const QList<PaneroTabbedWindow *> windows = PaneroTabbedWindow::windows(QStringLiteral("pdf"));
@@ -94,7 +98,10 @@ public:
                     window = newWindow();
                 window->addDocument(document);
             }
-            document->openFile(absolute, ok ? page : -1, print);
+            if (pages)
+                document->openInPages(absolute);
+            else
+                document->openFile(absolute, ok ? page : -1, print);
             if (window->isVisible())
                 bringForward(window);
             else

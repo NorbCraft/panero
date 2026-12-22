@@ -4,7 +4,7 @@
      NOTE: Always update the version in the gui tag below if you make changes to the menu bar and its actions!
            This will trigger an update of the ~/.local/share/kxmlgui5/krusader/krusaderui.rc file next time
            user opens the application: the menu bar will be replaced with the new version, toolbars updated.  -->
-<gui version="41" name="panero" >
+<gui version="43" name="panero" >
  <MenuBar>
   <Menu name="file" >
    <text>&amp;File</text>
@@ -107,12 +107,13 @@
   </Action>
   <Menu name="_tools" ><!-- FIXME tools menu won't show up before the options menu, but does when the name attribute is renamed?! -->
    <text>&amp;Tools</text>
-   <Action name="find" />
+   <Action name="advanced search" />
    <Action name="locate" />
    <Separator/>
    <Action name="compare" />
    <Action name="sync dirs" />
    <Action name="disk usage" />
+   <Action name="panero find duplicates" />
    <Separator/>
    <Action name="create checksum" />
    <Action name="match checksum" />

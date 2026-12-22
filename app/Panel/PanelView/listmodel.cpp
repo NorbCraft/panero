@@ -17,6 +17,8 @@
 #include "../krglobal.h"
 #include "../krpanel.h"
 
+#include "../../FileSystem/paneroslowpaths.h"
+
 #include <KConfigCore/KSharedConfig>
 #include <KI18n/KLocalizedString>
 #include <QtConcurrentRun>
@@ -47,6 +49,51 @@ ListModel::ListModel(KrInterView *view)
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
             qInfo("ui: date taken ready rows=%d dated=%d rated=%d", rowCount(), _dateTaken.size(), _ratings.size());
     });
+
+    // Panero (FM-5): the metadata columns
+    _fileFactsTimer.setSingleShot(true);
+    _fileFactsTimer.setInterval(80);
+    connect(&_fileFactsTimer, &QTimer::timeout, this, &ListModel::loadFileFacts);
+    connect(&_fileFactsTask, &QFutureWatcher<FactsList>::finished, this, [this]() {
+        _fileFactsRunning = false;
+        if (_cancelFileFacts->load()) {
+            queueFileFacts();
+            return;
+        }
+        const FactsList read = _fileFactsTask.result();
+        QStringList traced;
+        for (const auto &entry : read) {
+            _factsAsked.insert(entry.first);
+            if (entry.second.isEmpty())
+                continue;
+            _fileFacts.insert(entry.first, entry.second);
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+                const PaneroFileFacts::Facts &f = entry.second;
+                QStringList parts;
+                if (f.width > 0)
+                    parts << QStringLiteral("%1x%2").arg(f.width).arg(f.height);
+                if (f.duration > 0)
+                    parts << QStringLiteral("duration=%1").arg(qRound(f.duration));
+                if (f.pages > 0)
+                    parts << QStringLiteral("pages=%1").arg(f.pages);
+                if (!f.artist.isEmpty())
+                    parts << QStringLiteral("artist=%1").arg(f.artist);
+                if (!f.album.isEmpty())
+                    parts << QStringLiteral("album=%1").arg(f.album);
+                if (!f.camera.isEmpty())
+                    parts << QStringLiteral("camera=%1").arg(f.camera);
+                traced << QUrl::fromLocalFile(entry.first).fileName() + QLatin1Char('{') + parts.join(QLatin1Char(',')) + QLatin1Char('}');
+            }
+        }
+        if (isFactColumn(lastSortOrder()))
+            sort();
+        else if (rowCount() > 0 && !read.isEmpty())
+            Q_EMIT dataChanged(index(0, KrViewProperties::Dimensions), index(rowCount() - 1, KrViewProperties::Camera));
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: file facts read=%d rows=%d visible=%d-%d %s", int(read.size()), rowCount(), _visibleFirst, _visibleLast,
+                  qPrintable(traced.join(QLatin1Char(' '))));
+        queueFileFacts(); // the rows on screen may have changed meanwhile
+    });
 }
 
 void ListModel::populate(const QList<FileItem *> &files, FileItem *dummy)
@@ -54,6 +101,13 @@ void ListModel::populate(const QList<FileItem *> &files, FileItem *dummy)
     _fileItems = files;
     _dummyFileItem = dummy;
     _ready = true;
+    _hasPlaces = false;
+    for (const FileItem *file : files) {
+        if (file != dummy && file->getName().contains(QLatin1Char('/'))) {
+            _hasPlaces = true;
+            break;
+        }
+    }
 
     if(lastSortOrder() != KrViewProperties::NoColumn)
         sort();
@@ -65,21 +119,30 @@ void ListModel::populate(const QList<FileItem *> &files, FileItem *dummy)
         emit layoutChanged();
     }
     queuePhotoFacts();
+    queueFileFacts();
 }
 
 ListModel::~ListModel()
 {
     if (_cancelPhotoFacts)
         _cancelPhotoFacts->store(true);
+    if (_cancelFileFacts)
+        _cancelFileFacts->store(true);
 }
 
 void ListModel::clear(bool emitLayoutChanged)
 {
+    _hasPlaces = false;
     _dateTaken.clear();
     _ratings.clear();
     _photoFactsTimer.stop();
     if (_cancelPhotoFacts)
         _cancelPhotoFacts->store(true);
+    _fileFacts.clear();
+    _factsAsked.clear();
+    _fileFactsTimer.stop();
+    if (_cancelFileFacts)
+        _cancelFileFacts->store(true);
     if(!_fileItems.count())
         return;
 
@@ -159,8 +222,11 @@ QVariant ListModel::data(const QModelIndex& index, int role) const
         }
         case KrViewProperties::Ext: {
             QString nameOnly = nameWithoutExtension(fileitem);
-            const QString& fileitemName = fileitem->getName();
+            const QString fileitemName = KrView::shownName(fileitem);
             return fileitemName.mid(nameOnly.length() + 1);
+        }
+        case KrViewProperties::Folder: {
+            return fileitem == _dummyFileItem ? QVariant() : KrView::placeText(fileitem);
         }
         case KrViewProperties::Size: {
             if (fileitem->getUISize() == (KIO::filesize_t)-1) {
@@ -203,6 +269,31 @@ QVariant ListModel::data(const QModelIndex& index, int role) const
             if (role == Qt::ToolTipRole)
                 return i18np("Rated 1 star", "Rated %1 stars", stars);
             return QString(stars, QChar(0x2605)) + QString(5 - stars, QChar(0x2606));
+        }
+        case KrViewProperties::Dimensions:
+        case KrViewProperties::Duration:
+        case KrViewProperties::Pages:
+        case KrViewProperties::Artist:
+        case KrViewProperties::Album:
+        case KrViewProperties::Camera: {
+            // Panero (FM-5)
+            const auto facts = _fileFacts.constFind(fileitem->getUrl().toLocalFile());
+            if (facts == _fileFacts.cend())
+                return {};
+            switch (index.column()) {
+            case KrViewProperties::Dimensions:
+                return PaneroFileFacts::dimensionsText(*facts);
+            case KrViewProperties::Duration:
+                return PaneroFileFacts::durationText(facts->duration);
+            case KrViewProperties::Pages:
+                return facts->pages > 0 ? QLocale().toString(facts->pages) : QString();
+            case KrViewProperties::Artist:
+                return facts->artist;
+            case KrViewProperties::Album:
+                return facts->album;
+            default:
+                return facts->camera;
+            }
         }
         case KrViewProperties::Permissions: {
             if (fileitem == _dummyFileItem)
@@ -248,6 +339,8 @@ QVariant ListModel::data(const QModelIndex& index, int role) const
             return QVariant(Qt::AlignHCenter | Qt::AlignTop);
         switch (index.column()) {
         case KrViewProperties::Size:
+        case KrViewProperties::Duration:
+        case KrViewProperties::Pages:
             return QVariant(Qt::AlignRight | Qt::AlignVCenter);
         default:
             return QVariant(Qt::AlignLeft | Qt::AlignVCenter);
@@ -320,8 +413,10 @@ void ListModel::sort(int column, Qt::SortOrder order)
 {
     const int previousColumn = lastSortOrder();
     _view->sortModeUpdated(column, order);
-    if (previousColumn != lastSortOrder())
+    if (previousColumn != lastSortOrder()) {
         queuePhotoFacts();
+        queueFileFacts(); // sorted by a metadata column: every row is read
+    }
 
     if(lastSortOrder() == KrViewProperties::NoColumn)
         return;
@@ -358,10 +453,21 @@ void ListModel::sort(int column, Qt::SortOrder order)
     emit layoutChanged();
     if (sortOrderChanged)
         _view->makeItemVisible(_view->getCurrentKrViewItem());
+    if (isFactColumn(lastSortOrder()) && qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        QStringList names;
+        for (int i = 0; i < _fileItems.size() && names.size() < 8; ++i) {
+            if (_fileItems.at(i) != _dummyFileItem && !_fileItems.at(i)->isDir())
+                names << _fileItems.at(i)->getName();
+        }
+        qInfo("ui: file facts sorted column=%s %s: %s", qPrintable(headerData(lastSortOrder(), Qt::Horizontal).toString()),
+              lastSortDir() == Qt::AscendingOrder ? "up" : "down", qPrintable(names.join(QLatin1Char('|'))));
+    }
 }
 
 QModelIndex ListModel::addItem(FileItem *fileitem)
 {
+    if (fileitem->getName().contains(QLatin1Char('/')))
+        _hasPlaces = true;
     queuePhotoFacts();
     emit layoutAboutToBeChanged();
 
@@ -414,6 +520,9 @@ void ListModel::removeItem(FileItem *fileItem)
     _dateTaken.remove(fileItem->getUrl().toLocalFile());
     _ratings.remove(fileItem->getUrl().toLocalFile());
     queuePhotoFacts();
+    // a changed file comes back as a new item: read again (the reader's cache knows the size and time)
+    _fileFacts.remove(fileItem->getUrl().toLocalFile());
+    _factsAsked.remove(fileItem->getUrl().toLocalFile());
 
     _fileItemNdx.remove(fileItem);
     _nameNdx.remove(fileItem->getName());
@@ -443,6 +552,13 @@ QVariant ListModel::headerData(int section, Qt::Orientation orientation, int rol
     case KrViewProperties::Accessed: return i18nc("File property", "Accessed");
     case KrViewProperties::DateTaken: return i18nc("File property", "Date Taken");
     case KrViewProperties::Rating: return i18nc("File property", "Rating");
+    case KrViewProperties::Dimensions: return i18nc("File property", "Dimensions");
+    case KrViewProperties::Duration: return i18nc("File property", "Duration");
+    case KrViewProperties::Pages: return i18nc("File property", "Pages");
+    case KrViewProperties::Artist: return i18nc("File property", "Artist");
+    case KrViewProperties::Album: return i18nc("File property", "Album");
+    case KrViewProperties::Camera: return i18nc("File property", "Camera");
+    case KrViewProperties::Folder: return i18nc("File property: where a search result is", "Folder");
     case KrViewProperties::Permissions: return i18nc("File property", "Perms");
     case KrViewProperties::KrPermissions: return i18nc("File property", "rwx");
     case KrViewProperties::Owner: return i18nc("File property", "Owner");
@@ -503,10 +619,11 @@ int ListModel::lastSortOrder() const
 
 QString ListModel::nameWithoutExtension(const FileItem *fileItem, bool checkEnabled) const
 {
+    // Panero (FM-2): a search result shows its name; its folder is in the Folder column
+    const QString fileItemName = KrView::shownName(fileItem);
     if ((checkEnabled && !_extensionEnabled) || fileItem->isDir())
-        return fileItem->getName();
+        return fileItemName;
     // check if the file has an extension
-    const QString& fileItemName = fileItem->getName();
     int loc = fileItemName.lastIndexOf('.');
     // avoid mishandling of .bashrc and friend
     // and virtfs / search result names like "/dir/.file" which would become "/dir/"
@@ -590,8 +707,117 @@ void ListModel::loadPhotoFacts()
     }));
 }
 
+void ListModel::setFactColumnVisible(int column, bool visible)
+{
+    if (!isFactColumn(column))
+        return;
+    const int bit = 1 << (column - KrViewProperties::Dimensions);
+    const int columns = visible ? (_factColumns | bit) : (_factColumns & ~bit);
+    if (columns == _factColumns)
+        return;
+    _factColumns = columns;
+    queueFileFacts();
+}
+
+void ListModel::setVisibleRows(int first, int last)
+{
+    if (first == _visibleFirst && last == _visibleLast)
+        return;
+    _visibleFirst = first;
+    _visibleLast = last;
+    queueFileFacts();
+}
+
+void ListModel::queueFileFacts()
+{
+    if ((_factColumns != 0 || isFactColumn(lastSortOrder())) && PaneroFileFacts::available() && rowCount() > 0)
+        _fileFactsTimer.start();
+    else
+        _fileFactsTimer.stop();
+}
+
+void ListModel::loadFileFacts()
+{
+    if (_fileFactsRunning)
+        return; // queued again when it ends
+    // the rows on screen and a page around them; every row while sorted by a metadata column
+    constexpr int Margin = 40;
+    int first = 0;
+    int last = rowCount() - 1;
+    if (!isFactColumn(lastSortOrder())) {
+        if (_visibleLast < 0) {
+            last = qMin(last, Margin * 2); // not told yet: the first screen
+        } else {
+            first = qMax(0, _visibleFirst - Margin);
+            last = qMin(last, _visibleLast + Margin);
+        }
+    }
+    struct Job {
+        QString path;
+        qint64 size;
+        qint64 modified;
+    };
+    QVector<Job> jobs;
+    for (int row = first; row <= last; ++row) {
+        const FileItem *file = _fileItems.at(row);
+        if (file == _dummyFileItem || file->isDir() || !file->getUrl().isLocalFile())
+            continue;
+        const QString path = file->getUrl().toLocalFile();
+        if (_factsAsked.contains(path))
+            continue;
+        // never on cloud or network paths (D-018); other kinds have nothing to show
+        if (PaneroSlowPaths::isSlowPath(path) || !PaneroFileFacts::mayHaveFacts(path)) {
+            _factsAsked.insert(path);
+            continue;
+        }
+        Job job;
+        job.path = path;
+        job.size = qint64(file->getSize());
+        job.modified = qint64(file->getModificationTime());
+        jobs.append(job);
+    }
+    if (jobs.isEmpty())
+        return;
+    _fileFactsRunning = true;
+    _cancelFileFacts = std::make_shared<std::atomic_bool>(false);
+    const auto cancelled = _cancelFileFacts;
+    _fileFactsTask.setFuture(QtConcurrent::run([jobs, cancelled]() {
+        FactsList read;
+        for (const Job &job : jobs) {
+            if (cancelled->load())
+                break;
+            read.append(qMakePair(job.path, PaneroFileFacts::read(job.path, job.size, job.modified)));
+        }
+        return read;
+    }));
+}
+
+QVariant ListModel::factValue(const FileItem *file, int column) const
+{
+    const auto facts = _fileFacts.constFind(file->getUrl().toLocalFile());
+    if (facts == _fileFacts.cend())
+        return {};
+    switch (column) {
+    case KrViewProperties::Dimensions:
+        return facts->width > 0 ? QVariant(qint64(facts->width) * facts->height) : QVariant();
+    case KrViewProperties::Duration:
+        return facts->duration > 0 ? QVariant(facts->duration) : QVariant();
+    case KrViewProperties::Pages:
+        return facts->pages > 0 ? QVariant(facts->pages) : QVariant();
+    case KrViewProperties::Artist:
+        return facts->artist.isEmpty() ? QVariant() : QVariant(facts->artist);
+    case KrViewProperties::Album:
+        return facts->album.isEmpty() ? QVariant() : QVariant(facts->album);
+    case KrViewProperties::Camera:
+        return facts->camera.isEmpty() ? QVariant() : QVariant(facts->camera);
+    }
+    return {};
+}
+
 QVariant ListModel::customSortData(FileItem *file) const
 {
+    if (isFactColumn(lastSortOrder()))
+        return factValue(file, lastSortOrder());
     if (lastSortOrder() == KrViewProperties::DateTaken)
         return QVariant::fromValue(_dateTaken.value(file->getUrl().toLocalFile()));
     if (lastSortOrder() == KrViewProperties::Rating)

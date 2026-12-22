@@ -57,7 +57,7 @@
 #include "Dialogs/krdialogs.h"
 #include "Dialogs/krspecialwidgets.h"
 #include "Dialogs/krspwidgets.h"
-#include "DiskUsage/diskusagegui.h"
+#include "panerospaceview.h"
 #include "FileSystem/fileitem.h"
 #include "FileSystem/filesystem.h"
 #include "FileSystem/filesystemprovider.h"
@@ -450,6 +450,11 @@ void KrSlots::swapPanels()
 void KrSlots::toggleSwapSides()
 {
     MAIN_VIEW->swapSides();
+}
+
+void KrSlots::findInPanel()
+{
+    ACTIVE_PANEL->gui->showSearchBar();
 }
 
 void KrSlots::search()
@@ -884,8 +889,8 @@ void KrSlots::execTypeSetup()
 
 void KrSlots::slotDiskUsage()
 {
-    DiskUsageGUI *diskUsageDialog = new DiskUsageGUI(ACTIVE_PANEL->virtualPath());
-    diskUsageDialog->askDirAndShow();
+    // Panero: What Takes Space over the other panel (FM-6), not the Disk Usage window
+    PaneroSpaceController::openFor(ACTIVE_PANEL);
 }
 
 void KrSlots::applicationStateChanged()

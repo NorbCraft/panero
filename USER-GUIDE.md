@@ -8,7 +8,7 @@ archives, remote locations, user actions) are in the menus as before.
 
 - **Toolbar** (icons only; right-click it for the icon size or text): the
   **sidebar** button at the far left; Back, Forward, Up, Home, Refresh;
-  **Compress**, **Extract**, **Search**; **Trash** (Open Trash, Empty Trash);
+  **Compress**, **Extract**, **Search** (Find); **Trash** (Open Trash, Empty Trash);
   **Hidden Files** (Alt+.), **Details | Thumbnails**, **One Panel**
   (Ctrl+Alt+O); **Quick View** (Ctrl+Q). At the right edge: **Activity**,
   **Quick Settings** (cogwheel) and the **menu** (☰). Settings › Appearance
@@ -111,6 +111,14 @@ are in Settings › Advanced › Panel › Selection Mode.
   files, and **Verify Checksum** on a checksum file says which files
   differ; **Calculate Folder Sizes** counts in a pop-up that can go on in
   the background; **Mark by Pattern** (Ctrl++) says how many items match.
+- **Send by E-mail…** (a file's right-click menu, and Quick View for
+  photos, PDFs and videos) gives the marked files to your mail program
+  (Thunderbird, Evolution, KMail …) as attachments. Photos over 10 MB
+  together can go as smaller copies (1600 pixels, without the place they
+  were taken); your photos stay as they are. With a web mail Panero shows
+  the files marked, to attach them yourself.
+- An archive's right-click menu has **Extract Here** and **Extract To…**
+  (also in Quick View's footer).
 - **Properties** (Alt+Enter) of one item: rename it, see its kind, size,
   place and dates, change the program that opens files of its kind, what
   others may do with it, and **Run as a program**. **All Properties…**
@@ -161,7 +169,15 @@ the active panel; drag the handles between its parts to give one more room.
 - **Pinned**: **+** pins the active panel's folder, or drag folders onto the
   list. Right-click to move or unpin. **Ctrl+B** pins the current folder,
   **Ctrl+D** shows the pins as a menu. If a pin's drive is not connected,
-  Panero offers to mount it, retry or unpin.
+  Panero offers to mount it, retry or unpin. A new profile starts with Home,
+  Desktop, Documents, Downloads, Pictures, Music and Videos.
+- **Recent**: the eight folders and files used last, in Panero and in other
+  programs. A click opens a folder, or shows a file in its folder (Enter
+  then opens it). Right-click › **Remove from Recent**; the section's
+  options button: **Clear Recent** (nothing is deleted, and other programs'
+  lists stay as they are) and **Hide Recent**. Right-click any section's
+  title to show or hide Recent and Cloud (also in Settings › Drives &
+  Sidebar).
 - **Cloud**: your cloud drives and servers. **+** adds a cloud drive (Google
   Drive, OneDrive, Dropbox, pCloud, Box, Nextcloud/WebDAV, import from rclone)
   or **Connect to Server…** (WebDAV, SFTP, Windows shares/SMB, FTP; the system
@@ -176,8 +192,13 @@ the active panel; drag the handles between its parts to give one more room.
 ## Views and Quick View
 
 - **Details**: sortable columns; **Ext** shows extensions separately
-  (`.tar.gz` stays together). Right-click a column header to choose columns,
-  including **Date Taken** for photos. The Name column fills the panel as the
+  (`.tar.gz` stays together). Right-click a column header to choose columns.
+  Under **Details** in that menu: **Date Taken** and **Rating** for photos,
+  **Dimensions** (pictures and videos), **Duration** (music and videos),
+  **Pages** (PDFs and office documents), **Artist**, **Album** and
+  **Camera**. They are hidden until you choose them, are read for the rows
+  you see as you scroll (all of them when you sort by one), and stay empty
+  on cloud and network drives. The Name column fills the panel as the
   window changes; drag a column edge to move width between two columns.
 - **Thumbnails**: previews for images, PDFs, videos and other files with a
   previewer installed. **Ctrl+mouse wheel** changes the tile size and switches
@@ -239,6 +260,10 @@ never changes or deletes anything there on its own.
   right-click the drive › **Use Own Google Client ID (Faster)…**.
 - Google Docs, Sheets and Slides open in your browser; right-click › **Save a
   Copy as Office File in Other Panel** saves a .docx, .xlsx or .pptx.
+- **Copy Share Link** (right-click a file or folder on OneDrive, Google
+  Drive or Dropbox) asks the service for a link and copies it: anyone with
+  the link can view. OneDrive and Dropbox can make links that expire after
+  1, 7 or 30 days.
 
 **Offline files**
 
@@ -607,6 +632,82 @@ also for two folders. If KDiff3 is missing, Panero offers to install it.
 Tools › **Synchronize Folders…** (Ctrl+Y) compares names, sizes and dates
 instead.
 
+## Finding files
+
+**Find** (**Ctrl+F**, Edit › Find…, the toolbar's **Search**) opens a bar on
+top of the panel. Typing still jumps to a matching name in the list;
+**Enter** searches the panel's folder and its subfolders.
+
+- **Words** must all be in the name ("holiday 2025"), in any order and
+  case; `*` and `?` make a pattern (`*.pdf`).
+- **Subfolders** (on by default) and **Inside Documents** are switches
+  beside the field. Inside Documents also finds the words in the text of
+  documents: text and Markdown files, PDF and office documents. Where the
+  desktop indexes documents (GNOME's search: Documents, Downloads, Desktop,
+  Music, Pictures, Videos) its index answers at once; other folders are
+  read, with **Stop** and the count in the status line.
+- **Type**, **Date** and **Size** narrow the search (Photos, Documents,
+  Music, Videos, Archives; Today, This Week, This Month, This Year; over
+  10 MB, 100 MB or 1 GB). A chip alone, without words, finds every such
+  file ("Size › Over 1 GB"). Changing a switch or a chip searches again.
+- The **results** replace the panel's list, with a **Folder** column
+  ("~/Documents/Notes"); the status line says "Search results in
+  Documents · 48 found". Marks, Copy, Trash, Quick View and the menus work
+  as in any folder; **Enter** on a folder opens it, and **Back** returns
+  to the results. The first 5,000 are shown; refine the search for more.
+- **Esc** or the bar's **×** goes back to the folder. Each panel has its
+  own results.
+- Cloud and network folders are not searched (the status line says how
+  many were left out); in a cloud folder itself, only the names in that
+  folder are searched.
+- Krusader's search window, with every option, is Tools › **Advanced
+  Search…** (**Ctrl+S**).
+
+## Duplicates
+
+**Find Duplicates…** is in a folder's right-click menu (also for marked
+folders), in the menu of the panel's empty space and under Tools. It asks
+first, with **Include subfolders**, then lists the files with the same
+content over the other panel, as Quick View does.
+
+- The groups come with the largest saving first ("12 groups · 3.4 GB can
+  be freed"). Empty files are left out, and hidden files when the panel
+  hides them. Cloud and network folders are never read: the line says how
+  many were left out.
+- Nothing is marked at first. **Keep: Newest, Oldest, Shortest Path** or
+  **In Folder** marks all the other copies of every group; Space or Insert
+  marks one file. A group always keeps one copy unmarked.
+- **Enter** shows the file in its folder; **Tab** moves between the files
+  and the list; **Esc** closes it.
+- **Move Marked to Trash** asks once and lists the files. A file changed
+  since the search stays where it is. **Ctrl+Z** brings the files back.
+  **Find Again** looks through the same folders again.
+
+## What takes space
+
+**What Takes Space** (Tools, **Alt+Shift+S**; a folder's right-click menu;
+the menu of the panel's empty space) counts the panel's folder, or its one
+marked folder, and shows it over the other panel, as Quick View does.
+
+- The subfolders and files come with the largest first, with their size
+  and a bar of how much of the folder they take. Hidden files count; a
+  file with two names (a hard link) counts once.
+- **Enter** or **Right** goes into a folder, **Backspace** or **Left**
+  back out (also the arrow before the folder's name). **Enter** on a file
+  shows it in its folder; **Tab** moves between the files and the list;
+  **Esc** closes it.
+- **Map** shows the same folder as rings around it, the larger the wider
+  (Krusader's Disk Usage map): a click on a ring goes into its folder, a
+  click in the middle back out. **List** shows the list again.
+- Cloud and network folders are not counted at first ("Not counted"):
+  **Enter** on the row counts it. Counting a cloud folder itself asks
+  first. Other drives mounted inside the folder are not counted either
+  (**Enter** counts them); the system's own folders (`/proc`, `/sys`,
+  `/dev`, `/run`) never.
+- **Move to Trash** (or **Delete**) asks once and says how much the marked
+  rows take; the sizes shrink at once and **Ctrl+Z** brings them back.
+  **Count Again** counts the same folder again.
+
 ## Quick Settings and Settings
 
 **Quick Settings** (the cogwheel) applies each change at once: Light, Dark or
@@ -621,14 +722,20 @@ hidden files, drive buttons and the Cloud section. A change of look shows
 - **Panels**: density, row height, icon size, stripes, hidden files,
   thumbnails in Details, the check badge on marked files.
 - **Mouse & Keys**: how the mouse selects, the hold feedback, shortcuts.
-- **Drives & Cloud**: drive buttons, the drive list button, the Cloud
-  section.
+- **Drives & Sidebar**: drive buttons, the drive list button, the
+  sidebar's Recent and Cloud sections.
 - **Desktop Integration**: Panero as the default file manager, and
   Panero Photos, Panero PDF and Panero Player as the default programs (below).
 - **Advanced**: Krusader's original pages.
 
-**Restore Defaults** resets the page shown. **Help › Welcome Page** shows the
-first-start choices again.
+**Restore Defaults** resets the page shown. **Help › Welcome Assistant**
+shows the first-start steps again.
+
+The **first start** is a short assistant: the way of working, the look,
+the pinned folders (Recent, hidden files), cloud drives, what opens with
+Panero (folders and the tools' files, each off until turned on), and three
+keys to start with. Each step has **Skip** (keep its defaults); **Set Up
+Later** starts Panero at once with the defaults for the steps not done.
 
 ## Panero as the default file manager
 
@@ -648,6 +755,18 @@ a browser or another application open in the Panero tool; switched off,
 they go back to the program that opened them before (its name is shown
 under the switch). Panero does not switch them on again. In Panero, F3
 opens them in the tool either way.
+
+**Open and Save dialogs** (*Show Panero's dialog when other applications open
+or save files*, off at first): Firefox, Chromium, Flatpak applications and
+newer GTK applications then show Panero's chooser when they open or save a
+file: the places on the left, the folder's files, **Ctrl+L** for a typed
+path, the kinds of file the application offers in a list, a name to save
+under, and **Replace** asked for a file that is already there. **Ctrl+Enter**
+takes the folder shown. Other applications keep the desktop's dialog. When
+Panero's dialog cannot open (or shows nothing within 5 seconds), the
+desktop's own dialog opens instead, so an application never loses its
+dialog. The desktop reads this setting when it starts: **log out and back
+in** after switching. It needs Panero installed from its package.
 
 ## Help, settings files and updates
 

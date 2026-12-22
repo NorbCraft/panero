@@ -8,6 +8,8 @@ set(Panel_SRCS
     krerrordisplay.cpp
     krfiletreeview.cpp
     paneropaths.cpp
+    panerocloudscope.cpp
+    panerofindsession.cpp
     paneroportaldrag.cpp
     panerowinshell.cpp
     panerodrivebar.cpp
@@ -51,7 +53,7 @@ target_link_libraries(Panel
     Qt5::DBus
 )
 
-target_link_libraries(Panel PaneroCloudFiles ToolKitData Tools)
+target_link_libraries(Panel PaneroCloudFiles ToolKitData ToolKit Tools PaneroSearch PaneroDesktopIndex PaneroFileFacts)
 if(WIN32)
     # Explorer's context menu (D-019): IContextMenu, IShellFolder, window subclassing
     target_sources(Panel PRIVATE panerowinshellmenu.cpp)

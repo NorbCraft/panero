@@ -49,6 +49,8 @@
 #include "Panel/PanelView/krviewfactory.h"
 #include "UserAction/useraction.h"
 #include "QuickView/paneroquickviewcontroller.h"
+#include "paneroduplicatesview.h"
+#include "panerospaceview.h"
 #include "paneroonepanel.h"
 
 QAction *KrActions::actCompare = nullptr;
@@ -65,6 +67,7 @@ QAction *KrActions::actToolsSetup = nullptr;
 QAction *KrActions::actSwapPanels = nullptr;
 QAction *KrActions::actSwapSides = nullptr;
 QAction *KrActions::actFind = nullptr;
+QAction *KrActions::actAdvancedSearch = nullptr;
 QAction *KrActions::actLocate = nullptr;
 QAction *KrActions::actSwitchFullScreenTE = nullptr;
 QAction *KrActions::actAddBookmark = nullptr;
@@ -202,6 +205,8 @@ void KrActions::setupActions(Krusader *krusaderApp)
     krusaderApp->actionCollection()->setDefaultShortcuts(KStandardAction::quit(krusaderApp, SLOT(quit()), krusaderApp->actionCollection()), {});
     PaneroQuickViewController::setupActions(krusaderApp->actionCollection(), krusaderApp);
     PaneroOnePanel::setupActions(krusaderApp->actionCollection(), krusaderApp); // D-024
+    PaneroDuplicatesController::setupActions(krusaderApp->actionCollection(), krusaderApp); // FM-3
+    PaneroSpaceController::setup(krusaderApp); // FM-6
     KStandardAction::configureToolbars(krusaderApp, SLOT(configureToolbars()), krusaderApp->actionCollection());
     KStandardAction::keyBindings(krusaderApp->guiFactory(), SLOT(configureShortcuts()), krusaderApp->actionCollection());
 
@@ -299,12 +304,16 @@ void KrActions::setupActions(Krusader *krusaderApp)
     krusaderApp->actionCollection()->addAction("mountman", actMountMan);
     krusaderApp->actionCollection()->setDefaultShortcut(actMountMan, Qt::ALT + Qt::Key_Slash);
 
-    NEW_KACTION(actFind, i18n("&Search…"), "system-search", Qt::CTRL + Qt::Key_S, SLOTS, SLOT(search()), "find");
+    // Panero (FM-2): the toolbar's search opens Find in the panel (Ctrl+F is its shortcut there);
+    // Krusader's search window stays as Advanced Search
+    NEW_KACTION(actFind, i18n("&Find…"), "system-search", 0, SLOTS, SLOT(findInPanel()), "find");
+    NEW_KACTION(actAdvancedSearch, i18n("&Advanced Search…"), "edit-find", Qt::CTRL + Qt::Key_S, SLOTS, SLOT(search()), "advanced search");
     NEW_KACTION(actLocate, i18n("&Locate (File Index)…"), "edit-find", Qt::SHIFT + Qt::CTRL + Qt::Key_L, SLOTS, SLOT(locate()), "locate");
 #ifdef SYNCHRONIZER_ENABLED
     NEW_KACTION(actSyncDirs, i18n("Synchronize Fol&ders…"), "folder-sync", Qt::CTRL + Qt::Key_Y, SLOTS, SLOT(slotSynchronizeDirs()), "sync dirs");
 #endif
-    NEW_KACTION(actDiskUsage, i18n("D&isk Usage…"), "kr_diskusage", Qt::ALT + Qt::SHIFT + Qt::Key_S, SLOTS, SLOT(slotDiskUsage()), "disk usage");
+    // Panero: What Takes Space over the other panel (FM-6) in place of the Disk Usage window
+    NEW_KACTION(actDiskUsage, i18n("What Takes &Space"), "panero-space", Qt::ALT + Qt::SHIFT + Qt::Key_S, SLOTS, SLOT(slotDiskUsage()), "disk usage");
     NEW_KACTION(actKonfigurator, i18n("&Settings…"), "configure", KStandardShortcut::shortcut(KStandardShortcut::Preferences), SLOTS, SLOT(startKonfigurator()), "konfigurator");
     // Panero: one Settings window (D-022), Ctrl+, as in most applications; KDE's Ctrl+Shift+, stays
     {
@@ -314,8 +323,8 @@ void KrActions::setupActions(Krusader *krusaderApp)
                 settingsKeys << key;
         krusaderApp->actionCollection()->setDefaultShortcuts(actKonfigurator, settingsKeys);
     }
-    auto *firstStart = new QAction(Icon("tools-wizard"), i18n("&Welcome Page…"), krusaderApp);
-    firstStart->setToolTip(i18n("Choose the way of working and the appearance again"));
+    auto *firstStart = new QAction(Icon("tools-wizard"), i18n("&Welcome Assistant…"), krusaderApp);
+    firstStart->setToolTip(i18n("Choose the way of working, the look, the folders and what opens with Panero again"));
     krusaderApp->actionCollection()->addAction("panero first start", firstStart);
     QObject::connect(firstStart, &QAction::triggered, krusaderApp, [krusaderApp]() {
         PaneroFirstStart::showFromHelp(krusaderApp);
@@ -418,7 +427,8 @@ void KrActions::setupActions(Krusader *krusaderApp)
 
     // and at last we can set the tool-tips
     actKonfigurator->setToolTip(i18n("Setup Panero the way you like it"));
-    actFind->setToolTip(i18n("Search for files"));
+    actFind->setToolTip(i18n("Find files by name, type, date, size or content"));
+    actAdvancedSearch->setToolTip(i18n("Search for files with every option, in a window"));
 
     // setup all UserActions
     krUserAction = new UserAction();

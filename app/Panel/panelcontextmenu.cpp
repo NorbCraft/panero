@@ -9,6 +9,10 @@
 #include "panelcontextmenu.h"
 #include "../Dialogs/paneromessage.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "../panerosendmail.h"
+#include "../panerosharelink.h"
+#include "../paneroduplicatesview.h"
+#include "../panerospaceview.h"
 #include "../panerowording.h"
 #include <QClipboard>
 #include <QApplication>
@@ -134,24 +138,6 @@ bool isProgram(FileItem *file)
             return true;
     }
     return false;
-}
-
-/// Panero (D-024): "Send by Email" only with a mail program Panero can start that
-/// is also the desktop's mail application (mailto: handler)
-bool mailClientRegistered()
-{
-    if (!KrServices::supportedTools().contains(QStringLiteral("MAIL")))
-        return false;
-#if !defined(Q_OS_WIN) && KSERVICE_VERSION >= QT_VERSION_CHECK(5, 68, 0)
-    const KService::Ptr mailer = KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/mailto"));
-    if (!mailer)
-        return false;
-    const QString program = (mailer->exec() + QLatin1Char(' ') + mailer->desktopEntryName()).toLower();
-    return program.contains(QLatin1String("thunderbird")) || program.contains(QLatin1String("kmail"))
-        || program.contains(QLatin1String("evolution"));
-#else
-    return true;
-#endif
 }
 
 /// KDE Plasma session (its Activities exist only there)
@@ -342,6 +328,7 @@ void PanelContextMenu::buildMenu(bool background)
     // Panero (FM-1): a section named after the file type with its actions
     // (PaneroTypeActions), as in Quick View's footer: local photos (Print…
     // and Photo Sheet…, D-053, among them), PDFs, videos (Trim…) and audio
+    bool mailInSection = false;
     if (!inTrash) {
         // the photos among the files, or else the PDFs, the videos, the audio files
         using Type = PaneroTypeActions::Type;
@@ -366,6 +353,7 @@ void PanelContextMenu::buildMenu(bool background)
         if (!chosen.isEmpty() && !typeActions.isEmpty()) {
             addSection(PaneroTypeActions::sectionTitle(type));
             for (const auto &typeAction : typeActions) {
+                mailInSection = mailInSection || typeAction.id == QLatin1String("send-mail");
                 QAction *action = addAction(Icon(typeAction.icon), typeAction.text);
                 action->setData(QVariant(-1));
                 const QString id = typeAction.id;
@@ -394,6 +382,13 @@ void PanelContextMenu::buildMenu(bool background)
     // Panero: full path(s) as text
     addAction(Icon("edit-copy-path"), multipleSelections ? i18n("Copy Paths") : i18n("Copy Path"))
         ->setData(QVariant(COPY_PATH_ID));
+    // Panero (FM-9): a link the service makes, for one item on OneDrive, Google Drive or Dropbox
+    if (!multipleSelections && !inTrash && files.size() == 1 && files.first()->getUrl().isLocalFile()) {
+        const auto share = PaneroShareLink::kind(files.first()->getUrl().toLocalFile());
+        if (share != PaneroShareLink::Kind::None)
+            addAction(Icon("insert-link"), share == PaneroShareLink::Kind::WithExpiry ? i18n("Copy Share Link…") : i18n("Copy Share Link"))
+                ->setData(QVariant(SHARE_LINK_ID));
+    }
     addSeparator();
 
     // --------- Panero's pack/unpack (D-024): next to the files, as in the file managers
@@ -402,8 +397,10 @@ void PanelContextMenu::buildMenu(bool background)
         bool allArchives = true;
         for (FileItem *f : files)
             allArchives = allArchives && !f->isDir() && KrArcHandler::arcSupported(f->getMime());
-        if (allArchives)
+        if (allArchives) { // the Archive row of FM-1, here beside Compress… (D-024)
             addAction(Icon("archive-extract"), i18n("Extract Here"))->setData(QVariant(EXTRACT_HERE_ID));
+            addAction(Icon("panero-extract-to"), i18n("Extract To…"))->setData(QVariant(EXTRACT_TO_ID));
+        }
         // Split one file; Combine on its first part or its check file (D-060)
         if (files.size() == 1 && !files.first()->isDir()) {
             const QString name = files.first()->getName();
@@ -490,6 +487,17 @@ void PanelContextMenu::buildMenu(bool background)
     // ---------- calculate space
     if (localFiles && (file->isDir() || multipleSelections))
         addAction(panelActions->actCalculate);
+    // ---------- duplicates in the folders (FM-3): local ones, never cloud drives
+    if (localFiles && allFilesAreDirs && !inTrash) {
+        bool searchable = true;
+        for (FileItem *f : files)
+            searchable = searchable && PaneroDuplicatesController::canSearch(f->getUrl().toLocalFile());
+        if (searchable)
+            addAction(Icon("panero-duplicates"), i18n("Find Duplicates…"))->setData(QVariant(FIND_DUPLICATES_ID));
+    }
+    // ---------- what takes space in the folder (FM-6)
+    if (localFiles && file->isDir() && !multipleSelections && !inTrash)
+        addAction(Icon("panero-space"), i18n("What Takes Space"))->setData(QVariant(WHAT_TAKES_SPACE_ID));
 
     // ---------- mount/umount/eject
     if (localFiles && file->isDir() && !multipleSelections) {
@@ -502,10 +510,13 @@ void PanelContextMenu::buildMenu(bool background)
             addAction(i18n("Eject"))->setData(QVariant(EJECT_ID));
     }
 
-    // --------- send by mail (only with a mail program Panero can start)
-    if (!allFilesAreDirs && mailClientRegistered()) {
-        addAction(Icon("mail-send"),
-                  i18n("Send by Email"))->setData(QVariant(SEND_BY_EMAIL_ID));
+    // --------- send by e-mail (FM-10): local files, when the type's section does not have it
+    if (!allFilesAreDirs && !mailInSection && !inTrash) {
+        bool local = true;
+        for (FileItem *file : files)
+            local = local && file->getUrl().isLocalFile();
+        if (local)
+            addAction(Icon("mail-send"), i18n("Send by E-mail…"))->setData(QVariant(SEND_BY_EMAIL_ID));
     }
 
 #ifdef SYNCHRONIZER_ENABLED
@@ -616,9 +627,13 @@ void PanelContextMenu::addEmptyMenuEntries()
     addSeparator();
     if (panel->virtualPath().scheme() == QLatin1String("trash"))
         addAction(Icon("trash-empty"), PANERO_TEXT(i18n("Empty Trash"), i18n("Empty Recycle Bin")))->setData(QVariant(EMPTY_TRASH_ID));
-    // a terminal in this folder
-    if (panel->func->files()->isLocal())
+    // duplicates in this folder (FM-3), what takes space in it (FM-6), and a terminal here
+    if (panel->func->files()->isLocal()) {
+        if (PaneroDuplicatesController::canSearch(panel->virtualPath().toLocalFile()))
+            addAction(Icon("panero-duplicates"), i18n("Find Duplicates…"))->setData(QVariant(FIND_DUPLICATES_ID));
+        addAction(Icon("panero-space"), i18n("What Takes Space"))->setData(QVariant(WHAT_TAKES_SPACE_ID));
         addAction(Icon("utilities-terminal"), i18n("Open Terminal Here"))->setData(QVariant(TERMINAL_HERE_ID));
+    }
 }
 
 void PanelContextMenu::performAction(int id)
@@ -662,6 +677,34 @@ void PanelContextMenu::performAction(int id)
     case EXTRACT_HERE_ID :
         panel->func->unpackHere();
         break;
+    case EXTRACT_TO_ID :
+        panel->func->unpack();
+        break;
+    case SHARE_LINK_ID :
+        if (singleURL.isLocalFile())
+            PaneroShareLink::copy(krMainWindow, singleURL.toLocalFile());
+        break;
+    case FIND_DUPLICATES_ID : {
+        // the folders of the menu, or the panel's own folder (empty space)
+        QStringList folders;
+        for (const QUrl &url : _items.urlList())
+            if (url.isLocalFile())
+                folders << url.toLocalFile();
+        if (_items.isEmpty() && panel->virtualPath().isLocalFile())
+            folders << panel->virtualPath().toLocalFile();
+        PaneroDuplicatesController::ask(panel, folders);
+        break;
+    }
+    case WHAT_TAKES_SPACE_ID : {
+        // the menu's folder, or the panel's own folder (empty space)
+        QString folder;
+        if (_items.count() == 1 && _items.first().url().isLocalFile())
+            folder = _items.first().url().toLocalFile();
+        else if (_items.isEmpty() && panel->virtualPath().isLocalFile())
+            folder = panel->virtualPath().toLocalFile();
+        PaneroSpaceController::ask(folder);
+        break;
+    }
     case EMPTY_TRASH_ID :
         KrTrashHandler::emptyTrash();
         break;
@@ -672,7 +715,11 @@ void PanelContextMenu::performAction(int id)
         krMtMan.unmount(singleURL.adjusted(QUrl::StripTrailingSlash).path());
         break;
     case SEND_BY_EMAIL_ID : {
-        SLOTS->sendFileByEmail(_items.urlList());
+        QStringList paths;
+        for (const QUrl &url : _items.urlList())
+            if (url.isLocalFile())
+                paths << url.toLocalFile();
+        PaneroSendMail::send(krMainWindow, paths);
         break;
     }
 #ifdef SYNCHRONIZER_ENABLED

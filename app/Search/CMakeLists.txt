@@ -10,3 +10,9 @@ target_link_libraries(Search
     KF5::KIOCore
     KF5::WidgetsAddons
 )
+
+# Panero: the search bar's search without a window (FM-2), unit-tested
+add_library(PaneroSearch STATIC panerosearch.cpp)
+target_link_libraries(PaneroSearch Qt5::Core)
+add_library(PaneroDesktopIndex STATIC panerodesktopindex.cpp)
+target_link_libraries(PaneroDesktopIndex Qt5::Core Qt5::DBus)

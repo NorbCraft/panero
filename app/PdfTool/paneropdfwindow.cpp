@@ -852,6 +852,7 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
     }
     if (status != PaneroPdfDocument::Status::Ok || !document) {
         m_printWhenOpen = false;
+        m_pagesWhenOpen = false;
         m_message->setText(i18n("“%1” could not be opened. It is not a PDF file, or it is damaged.", name));
         if (!m_document) {
             m_stack->setCurrentWidget(m_message);
@@ -917,6 +918,16 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
         m_printWhenOpen = false;
         QTimer::singleShot(0, this, &PaneroPdfWindow::beginPrint);
     }
+    if (m_pagesWhenOpen) {
+        m_pagesWhenOpen = false;
+        QTimer::singleShot(0, this, &PaneroPdfWindow::beginPages);
+    }
+}
+
+void PaneroPdfWindow::openInPages(const QString &path)
+{
+    openFile(path, -1, false);
+    m_pagesWhenOpen = true;
 }
 
 void PaneroPdfWindow::showOutline()

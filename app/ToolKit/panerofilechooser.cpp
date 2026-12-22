@@ -10,12 +10,15 @@
 #include "panerotoolchrome.h"
 #include "panerotoolicons.h"
 
+#include "../Dialogs/paneropopup.h"
+
 #include <KConfigGroup>
 #include <KLocalizedString>
 #include <KSharedConfig>
 
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QDir>
 #include <QEvent>
 #include <QFileInfo>
@@ -63,8 +66,15 @@ QString expandHome(const QString &text)
 
 void PaneroFileChooser::choose(QMainWindow *window, const Request &request, const std::function<void(const QStringList &)> &done)
 {
+    choose(window, request, [done](const Result &result) {
+        done(result.paths);
+    });
+}
+
+void PaneroFileChooser::choose(QMainWindow *window, const Request &request, const std::function<void(const Result &)> &done)
+{
     if (!window || !window->centralWidget() || isOpen(window)) {
-        done({});
+        done(Result());
         return;
     }
     new PaneroFileChooser(window, request, done);
@@ -75,7 +85,7 @@ bool PaneroFileChooser::isOpen(const QWidget *window)
     return window && window->property(OpenProperty).toBool();
 }
 
-PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request, const std::function<void(const QStringList &)> &done)
+PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request, const std::function<void(const Result &)> &done)
     : QWidget(window) // over the central widget, not in it: a stack's page switch would cover it
     , m_window(window)
     , m_request(request)
@@ -154,7 +164,6 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
         m_model->setFilter(QDir::AllDirs | QDir::NoDotAndDotDot);
     } else {
         m_model->setFilter(QDir::AllDirs | QDir::Files | QDir::NoDotAndDotDot);
-        m_model->setNameFilters(request.nameFilters);
         m_model->setNameFilterDisables(false); // other files are not shown at all
     }
     m_list = new QTreeView(this);
@@ -177,6 +186,42 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
     paneroThinScrollBars(m_list);
     right->addWidget(m_list, 1);
     row->addLayout(right, 1);
+
+    // Save: the name; a choice of filters beside it (or alone, right, when opening)
+    if (request.kind == Kind::Save || request.filters.size() > 1) {
+        auto *bottom = new QHBoxLayout;
+        bottom->setSpacing(8);
+        if (request.kind == Kind::Save) {
+            auto *label = new QLabel(i18n("Name:"), this);
+            m_name = new QLineEdit(this);
+            m_name->setObjectName(QStringLiteral("fileChooserName"));
+            m_name->setAccessibleName(i18n("Name"));
+            m_name->setText(request.name);
+            label->setBuddy(m_name);
+            bottom->addWidget(label);
+            bottom->addWidget(m_name, 1);
+            connect(m_name, &QLineEdit::textChanged, this, &PaneroFileChooser::updateState);
+            connect(m_name, &QLineEdit::returnPressed, this, &PaneroFileChooser::accept);
+        } else {
+            bottom->addStretch(1);
+        }
+        if (request.filters.size() > 1) {
+            m_filterBox = new QComboBox(this);
+            m_filterBox->setObjectName(QStringLiteral("fileChooserFilter"));
+            m_filterBox->setAccessibleName(i18n("Kind of file"));
+            for (const Filter &filter : request.filters)
+                m_filterBox->addItem(filter.name);
+            m_filterBox->setCurrentIndex(qBound(0, request.filter, request.filters.size() - 1));
+            bottom->addWidget(m_filterBox);
+            connect(m_filterBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
+                trace(QStringLiteral("filter %1").arg(m_filterBox->currentText()));
+                applyFilter();
+            });
+        }
+        right->addLayout(bottom);
+    }
+    if (request.kind != Kind::Folder)
+        applyFilter();
 
     if (tracing()) {
         // what the list shows, for the window tests (the model fills in batches after loading)
@@ -210,7 +255,13 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
             m_location->clear();
             go(info.absoluteFilePath());
             m_list->setFocus();
-        } else if (info.isFile() && m_request.kind == Kind::Files && QDir::match(m_request.nameFilters, info.fileName())) {
+        } else if (m_request.kind == Kind::Save && !typed.isEmpty() && QFileInfo(info.absolutePath()).isDir()) {
+            // a name, or a path to a new file: saved there
+            m_location->clear();
+            go(info.absolutePath());
+            m_name->setText(info.fileName());
+            accept();
+        } else if (info.isFile() && m_request.kind == Kind::Files && (currentPatterns().isEmpty() || QDir::match(currentPatterns(), info.fileName()))) {
             trace(QStringLiteral("typed %1").arg(info.fileName()));
             finish({info.absoluteFilePath()});
         } else {
@@ -235,7 +286,14 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
     raise();
     show();
     go(start);
-    m_list->setFocus();
+    if (m_name) {
+        // the name is typed first; the extension stays (as other Save dialogs do)
+        m_name->setFocus();
+        const int dot = request.name.lastIndexOf(QLatin1Char('.'));
+        m_name->setSelection(0, dot > 0 ? dot : request.name.size());
+    } else {
+        m_list->setFocus();
+    }
     trace(QStringLiteral("open title=%1 folder=%2").arg(request.title, start));
     if (tracing()) {
         QTimer::singleShot(400, this, [this]() {
@@ -322,10 +380,46 @@ QStringList PaneroFileChooser::selectedPaths() const
     return paths;
 }
 
+QStringList PaneroFileChooser::currentPatterns() const
+{
+    if (m_request.filters.isEmpty())
+        return m_request.nameFilters;
+    const int index = m_filterBox ? m_filterBox->currentIndex() : qBound(0, m_request.filter, m_request.filters.size() - 1);
+    return m_request.filters.value(index).patterns;
+}
+
+void PaneroFileChooser::applyFilter()
+{
+    const QStringList patterns = currentPatterns();
+    m_model->setNameFilters(patterns.isEmpty() ? QStringList{QStringLiteral("*")} : patterns);
+}
+
+bool PaneroFileChooser::confirmReplace(const QString &path)
+{
+    const QFileInfo info(path);
+    trace(QStringLiteral("replace asked %1").arg(info.fileName()));
+    PaneroPopup replace(m_window, PaneroPopup::Warning, i18n("Replace “%1”?", info.fileName()),
+                        i18n("A file of this name is already in “%1”. Saving replaces it.", info.dir().dirName()));
+    replace.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel);
+    replace.addButton(i18n("Replace"), QIcon(), 1, PaneroPopup::Primary);
+    replace.setDefaultResult(2);
+    const bool yes = replace.run() == 1;
+    trace(QStringLiteral("replace %1").arg(yes ? QStringLiteral("yes") : QStringLiteral("no")));
+    return yes;
+}
+
 void PaneroFileChooser::updateState()
 {
     if (m_request.kind == Kind::Folder) {
         m_accept->setEnabled(true);
+        return;
+    }
+    if (m_request.kind == Kind::Save) {
+        m_accept->setEnabled(!m_name->text().trimmed().isEmpty());
+        // a file chosen in the list gives its name
+        const QStringList selected = selectedPaths();
+        if (selected.size() == 1 && QFileInfo(selected.first()).isFile() && m_list->hasFocus())
+            m_name->setText(QFileInfo(selected.first()).fileName());
         return;
     }
     bool file = false;
@@ -340,10 +434,14 @@ void PaneroFileChooser::activated()
     if (!index.isValid())
         return;
     const QString path = m_model->filePath(index);
-    if (QFileInfo(path).isDir())
+    if (QFileInfo(path).isDir()) {
         go(path);
-    else
+    } else if (m_request.kind == Kind::Save) {
+        m_name->setText(QFileInfo(path).fileName());
         accept();
+    } else {
+        accept();
+    }
 }
 
 void PaneroFileChooser::accept()
@@ -352,6 +450,29 @@ void PaneroFileChooser::accept()
         // a selected folder, else the folder shown
         const QStringList selected = selectedPaths();
         finish({selected.size() == 1 && QFileInfo(selected.first()).isDir() ? selected.first() : m_folder});
+        return;
+    }
+    if (m_request.kind == Kind::Save) {
+        const QString name = expandHome(m_name->text().trimmed());
+        if (name.isEmpty())
+            return;
+        const QFileInfo target(QDir(m_folder).absoluteFilePath(name));
+        if (target.isDir()) {
+            // a folder's name: go into it, the name stays to be typed
+            go(target.absoluteFilePath());
+            m_name->clear();
+            return;
+        }
+        if (!QFileInfo(target.absolutePath()).isDir()) {
+            trace(QStringLiteral("no folder %1").arg(target.absolutePath()));
+            m_name->selectAll();
+            return;
+        }
+        if (target.exists() && !confirmReplace(target.absoluteFilePath())) {
+            m_name->setFocus();
+            return;
+        }
+        finish({target.absoluteFilePath()});
         return;
     }
     QStringList files;
@@ -373,6 +494,7 @@ void PaneroFileChooser::finish(const QStringList &paths)
         m_window->centralWidget()->removeEventFilter(this);
     if (!paths.isEmpty() && !m_request.settingsGroup.isEmpty()) {
         const QString folder = m_request.kind == Kind::Folder ? paths.first() : QFileInfo(paths.first()).absolutePath();
+        // (the folder used last, also for a file that is still to be saved)
         KConfigGroup settings(KSharedConfig::openConfig(), m_request.settingsGroup);
         QStringList recent = settings.readEntry("Chooser Folders", QStringList());
         recent.removeAll(folder);
@@ -382,6 +504,10 @@ void PaneroFileChooser::finish(const QStringList &paths)
         settings.writeEntry("Chooser Folders", recent);
         settings.sync();
     }
+    Result result;
+    result.paths = paths;
+    if (!m_request.filters.isEmpty())
+        result.filter = m_filterBox ? m_filterBox->currentIndex() : qBound(0, m_request.filter, m_request.filters.size() - 1);
     trace(paths.isEmpty() ? QStringLiteral("canceled") : QStringLiteral("chosen %1: %2").arg(paths.size()).arg(paths.join(QLatin1Char('|'))));
     hide();
     if (m_window) {
@@ -398,8 +524,8 @@ void PaneroFileChooser::finish(const QStringList &paths)
     deleteLater();
     // after the bars are back, so what follows (a pop-up, a mode) finds the window as it was
     const auto done = m_done;
-    QTimer::singleShot(0, qApp, [done, paths]() {
-        done(paths);
+    QTimer::singleShot(0, qApp, [done, result]() {
+        done(result);
     });
 }
 
@@ -426,6 +552,13 @@ bool PaneroFileChooser::eventFilter(QObject *watched, QEvent *event)
         } else {
             finish({});
         }
+        return true;
+    }
+    const bool enter = press->key() == Qt::Key_Return || press->key() == Qt::Key_Enter;
+    // Ctrl+Enter accepts from anywhere; Enter in a list without a current item takes the folder shown
+    if (enter && ((press->modifiers() & Qt::ControlModifier) || (widget == m_list && !m_list->currentIndex().isValid()))) {
+        if (m_accept->isEnabled())
+            accept();
         return true;
     }
     if (press->key() == Qt::Key_L && press->modifiers() == Qt::ControlModifier) {

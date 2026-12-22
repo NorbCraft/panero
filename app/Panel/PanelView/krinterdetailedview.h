@@ -15,6 +15,7 @@
 #include <QFont>
 // QtWidgets
 #include <QTreeView>
+#include <QTimer>
 
 #include "krinterview.h"
 
@@ -81,9 +82,18 @@ private:
     /// visible one, so the panel stays filled (Panero, dev.5 owner note).
     void tradeWithNeighbour(int column, int delta);
     void traceColumns() const; ///< PANERO_UI_TRACE: "ui: columns x=… y=… name=… sum=… width=…"
+    /// The model learns that an optional column (Date Taken, Rating, the metadata
+    /// columns of FM-5) is shown or hidden: it reads their values only then.
+    void tellModelColumn(int column);
+    /// Panero (FM-5): the rows on screen go to the model, which reads their metadata.
+    void reportVisibleRows();
+    /// Panero (FM-2): the Folder column shows while the rows are search results.
+    void updatePlacesColumn();
 
     QFont _viewFont;
     bool _autoResizeColumns;
     bool _adjusting = false; ///< Panero: a resize made by this view, not by the user
+    QTimer *_visibleRowsTimer = nullptr;
+    mutable QString _tracedPlaces; ///< the last "ui: column places" line (traced when it changes)
 };
 #endif // __krinterview__

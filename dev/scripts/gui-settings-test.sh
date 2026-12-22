@@ -63,12 +63,13 @@ start --left="$DEVHOME" --right="$DEVHOME"
 waitwin '^Welcome to Panero$' 40
 check "first start (empty profile) opens the first-start assistant" test -n "$(win '^Welcome to Panero$')"
 shot 01-welcome
-# D-045 B08/B09: one page, nothing preselected; Start stays disabled until a card is chosen
+# D-045 B08/B09, D-057 FS1: nothing preselected; Next stays disabled until a card is chosen
 key Return
-check "Start Panero waits for a way of working" test -n "$(win '^Welcome to Panero$')"
+check "Next waits for a way of working" test -n "$(win '^Welcome to Panero$')"
 eval "$(xdotool getwindowgeometry --shell "$(win '^Welcome to Panero$')")"
-xdotool mousemove $((X + 390)) $((Y + 150)) click 1; sleep 0.6   # the middle card: two panels, commander
+xdotool mousemove $((X + 390)) $((Y + 170)) click 1; sleep 0.6   # the middle card: two panels, commander
 shot 02-welcome-commander
+for _ in 1 2 3 4 5; do key Return; sleep 0.4; done   # Next through the assistant's steps
 key Return                                   # Start Panero
 sleep 8; shot 06-first-main-window
 main_ready() { [ -n "$(mainwin)" ] && [ -z "$(win '^Welcome to Panero$')" ]; }
@@ -89,13 +90,13 @@ fi
 stop
 
 # ---- 2. returning user: no assistant; bookmarks imported into Pinned -------------------
-mkdir -p "$DEVHOME/data/panero" "$DEVHOME/Work/Reports" "$DEVHOME/Music"
+mkdir -p "$DEVHOME/data/panero" "$DEVHOME/Work/Reports" "$DEVHOME/Tunes"
 cat > "$DEVHOME/data/panero/krbookmarks.xml" <<XML
 <!DOCTYPE xbel>
 <xbel>
  <bookmark href="$DEVHOME/Work" icon="folder"><title>Work</title></bookmark>
  <folder icon="folder"><title>More</title>
-  <bookmark href="file://$DEVHOME/Music" icon="folder"><title>My Music</title></bookmark>
+  <bookmark href="file://$DEVHOME/Tunes" icon="folder"><title>My Tunes</title></bookmark>
   <bookmark href="$DEVHOME" icon="folder"><title>Home again</title></bookmark>
  </folder>
 </xbel>
@@ -110,7 +111,7 @@ check "a returning user gets no assistant" test -z "$(win '^Welcome to Panero$')
 URLS=$(rcvalue 'Panero Pins' Urls)
 echo "      pins: $URLS"
 check "bookmark Work imported into Pinned" grep -q "$DEVHOME/Work" <<< "$URLS"
-check "bookmark in a folder (My Music) imported into Pinned" grep -q "My Music" <<< "$(rcvalue 'Panero Pins' Labels)"
+check "bookmark in a folder (My Tunes) imported into Pinned" grep -q "My Tunes" <<< "$(rcvalue 'Panero Pins' Labels)"
 check "Home is not pinned twice" test "$(tr ',' '\n' <<< "$URLS" | grep -c "^file://$DEVHOME\$")" -le 1
 check "import flag set (Bookmarks Imported=true)" test "$(rcvalue 'Panero Pins' 'Bookmarks Imported')" = true
 check "bookmarks file kept unchanged" cmp -s "$DEVHOME/data/panero/krbookmarks.xml" "$DEVHOME/bookmarks.orig"

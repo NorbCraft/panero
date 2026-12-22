@@ -493,7 +493,97 @@ step has Skip, and "Set up later" always ends it with the defaults.
   is a "Source" toggle; the formatted view is the default.
 - **Panero Text** (last tool phase): a KTextEditor-based window with the
   kit's header (Save, Find, word wrap, Markdown preview side by side).
-  Its specification is written at the start of its phase.
+  Its specification is section 8.1, proposed before the phase.
+
+### 8.1 Panero Text (proposal, 2026-12-17; the owner answers on the page `p31-text-options`)
+
+Written ahead of Phase 31 (owner, 2026-12-17: the steps that can be done
+in advance). The questions X1–X7 are on the owner page
+`dev/pages/p31-text-options.json`, with pictures from a mockup made from
+Kate's real editor component in the kit's window (branch `mockup/txt`,
+never merged). The recommended answers are written in below; the page's
+answers replace them.
+
+**What it is.** Panero's tool for plain text, code, configuration files
+and Markdown: open, read, change and save them safely. Not an IDE:
+projects, version control, language servers and rich text stay with
+Kate, VS Code and LibreOffice (TXT-4, rejected).
+
+**The engine.** KTextEditor, Kate's editor component (KF5 5.115 here,
+KF6 later; Krusader's F4 already uses it as a KPart, so nothing new is
+installed for the user). The tool links the library itself
+(`KTextEditor::Document`, `View`, `ConfigInterface`): the build needs
+`libkf5texteditor-dev` (a sudo install before the phase). Highlighting
+for about 300 languages, find and replace with regular expressions,
+encodings, line endings, indentation, spelling (Sonnet), code folding,
+the "changed on disk" bar and its own Undo come with it.
+
+**The window** (TOOLS-SPEC §1.1):
+- Header: Open… · Undo · Redo · (space) · Find and Replace · Preview
+  (Markdown only) · View ⌄ (word wrap, line numbers, spaces and tabs,
+  text size) · **Save** (accent) · Print… · Info. The user arranges the
+  commands as in the other tools.
+- X1 (rec. a): several files are **tabs** in one window, under the
+  header; a changed file's tab has a dot. Ctrl+Tab moves between them,
+  Ctrl+W closes one (asking about unsaved changes with Panero's pop-up:
+  Save, Don't Save, Cancel). There is no strip: text files have no useful
+  thumbnail.
+- Status line (Panero's, not Kate's): the name, then line and column,
+  encoding, line endings, the file type, "read only" or "changed, not
+  saved". Encoding, line endings and type are menus there.
+- Start page (no file): recent text files and Open… (the kit's file
+  chooser), as PDF and Player.
+- Markdown (X2, rec. a): the formatted text **beside** the source, both
+  scrolling together, with the Preview toggle in the header; the preview
+  uses Quick View's Markdown rendering (Qt's own; links open after a
+  click, only local pictures).
+- The place in each file (line, column) is remembered, as the Player
+  remembers the time.
+
+**Opening** (X3, rec. a): F3 and F4 on a text file open Panero Text,
+ready to edit (Save turns on when something changes); a file the user
+cannot change opens read only with a notice. Krusader's viewer stays
+for "View as text" and the hex view (TXT-3). Quick View keeps showing
+text and Markdown; its "Open in Text" continues at the same line. A
+"Panero Text" menu entry and the default-program switch for text files
+follow the F2 pattern (off by default).
+
+**Saving** (X4, rec. a): always safe: written next to the file, flushed,
+checked, then renamed over it in one step (`PaneroSafeWriter`; the
+file's permissions, owner where possible, and links kept). The first
+save in a session puts the version from before into the Trash, so
+Panero's Undo (Ctrl+Z in the file manager, and the notice's Undo)
+brings it back; later saves in the same session do not add copies.
+Encoding and line endings stay as they were unless the user changes
+them.
+
+**After a crash** (X5, rec. a): Kate's recovery file is kept in Panero's
+own data folder (`~/.local/share/panero/text-recovery`, readable by the
+user only), never next to the file (no hidden files in the user's
+folders, nothing written to network or cloud folders while typing).
+After a crash Panero Text offers Recover or Discard when the file is
+opened again.
+
+**The administrator's files** (X6, rec. a): `/etc` and other files the
+user cannot change open read only with a notice and "Edit as
+Administrator…"; Save then asks for the password through the system's
+prompt (polkit, KTextEditor's own helper
+`org.kde.ktexteditor.katetextbuffer`, as Kate does). Panero itself never
+runs as root for this.
+
+**Kate's other features** (X7, rec. a): bookmarks, code folding, the
+mini map, spelling, the vi mode, multiple cursors and the like are in
+the right-click menu and under View ⌄ › More, not in the header; their
+settings sit in Panero's Settings › Text. Kate's own menus and toolbars
+are not shown.
+
+**Limits (proposed without a question):** files over 50 MB open read
+only with a note (editing them is slow in KTextEditor); a binary file
+opens in Krusader's hex view; files on cloud drives load first (the
+"Load" of Quick View); one window (as the Player, S2).
+
+**Budgets:** a text file of 1 MB shown within 300 ms; typing never
+waits for the disk; the tool's plugin is loaded only when used.
 
 ## 9. Measured budgets and checks (all phases)
 

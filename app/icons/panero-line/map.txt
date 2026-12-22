@@ -107,6 +107,12 @@ panero-frame-back step-back
 panero-frame-forward step-forward
 panero-select mouse-pointer-2
 panero-hand hand
+panero-extract-to folder-input
+insert-link link
+# Duplicates (FM-3)
+panero-duplicates files
+# What takes space (FM-6)
+panero-space chart-pie
 media-playback-start play
 media-playback-pause pause
 media-playback-stop square

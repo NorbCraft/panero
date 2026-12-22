@@ -15,9 +15,12 @@
 #include <QGridLayout>
 #include <QLayout>
 #include <QByteArray>
+#include <QPointer>
 #include <QPushButton>
 #include <QSplitter>
 #include <QWidget>
+
+#include <functional>
 
 #include "krglobal.h"
 
@@ -77,6 +80,12 @@ public:
     /// Temporarily places the active file list on the left of Quick View.
     /// A null source restores the ordinary split and panel order.
     void setQuickViewLayout(PanelManager *source);
+    /// One tool covers a panel at a time (Quick View, Duplicates): @p owner takes
+    /// the overlay; the previous owner's @p close runs first, so it restores the
+    /// layout before the new one changes it.
+    void takeOverlay(QObject *owner, const std::function<void()> &close);
+    /// @p owner closed its overlay itself.
+    void releaseOverlay(QObject *owner);
 
 public slots:
     void slotSetActiveManager(PanelManager *manager);
@@ -112,6 +121,8 @@ private:
     QSplitter *horiz_splitter, *vert_splitter;
     QList<int> verticalSplitterSizes;
     QByteArray m_quickViewRestoreState;
+    QPointer<QObject> m_overlayOwner;
+    std::function<void()> m_overlayClose;
     QList<int> m_quickViewRestoreSizes;
     Qt::Orientation m_quickViewRestoreOrientation = Qt::Horizontal;
     PanelManager *activeMng, *leftMng, *rightMng; // saving them for panel swaps

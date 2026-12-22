@@ -101,6 +101,11 @@ if(PANERO_PLAYER)
     endif()
 endif()
 add_feature_info("Panero Player" PANERO_HAVE_PLAYER "Panero Player and Quick View's audio and video (libmpv, FFmpeg)")
+# The panel's metadata columns (FM-5): dimensions, duration, pages, artist, album, camera.
+# Without KFileMetaData the columns are not offered.
+find_package(KF5FileMetaData ${MIN_KF_VERSION} CONFIG)
+set_package_properties(KF5FileMetaData PROPERTIES TYPE RECOMMENDED PURPOSE "The panel's metadata columns (FM-5)")
+add_feature_info("Metadata columns" KF5FileMetaData_FOUND "Dimensions, Duration, Pages, Artist, Album and Camera in the panel")
 
 # ===== Get GIT revision =====
 

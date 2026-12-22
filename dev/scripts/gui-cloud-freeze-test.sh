@@ -51,7 +51,16 @@ PAN=$(pgrep -P "$GDB" -x panero)
 echo "panero pid $PAN"
 eval $("$ROOT/dev/scripts/xwin.sh")
 import -window root "$OUT/01-start.png"
-xdotool mousemove $((X+66)) $((Y+249)) click 1
+drive_xy() { # the first cloud drive's row in the sidebar (traced), as x,y
+  local xy=
+  for _ in $(seq 1 40); do
+    xy=$(grep 'ui: cloud rows' "$1" 2>/dev/null | tail -1 | grep -o 'rclone:TestDrive=[0-9]*,[0-9]*' | cut -d= -f2)
+    [ -n "$xy" ] && break; sleep 0.25
+  done
+  echo "${xy:-0,0}"
+}
+DRIVE=$(drive_xy "$OUT/gdb.log")
+xdotool mousemove "${DRIVE%,*}" "${DRIVE#*,}" click 1
 for i in $(seq 1 40); do mountpoint -q "$MNT" && break; sleep 0.5; done
 sleep 4
 RC=$(pgrep -P "$PAN" -f "rclone.*mount.* $MNT( |$)" | head -1)
@@ -113,7 +122,7 @@ step "ctrl+r" key ctrl+r &&
 step "wait 35s" sleep 35 &&
 step "up to root" key BackSpace &&
 step "cursor at root" key Down &&
-step "sidebar click drive" mousemove $((X+66)) $((Y+249)) click 1 &&
+step "sidebar click drive" mousemove "${DRIVE%,*}" "${DRIVE#*,}" click 1 &&
 step "wait 25s" sleep 25
 import -window root "$OUT/03-end.png"
 echo "tool traces on the stopped drive:"; grep -a "ui: \(pdf\|player\|quick\)" "$OUT/gdb.log" | head -12

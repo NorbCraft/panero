@@ -102,6 +102,8 @@ void PaneroQuickViewController::open()
             m_action->setChecked(isOpen());
         return;
     }
+    // another tool over a panel (Duplicates) closes first and restores the layout
+    MAIN_VIEW->takeOverlay(this, [this]() { close(); });
     m_source = MAIN_VIEW->activeManager();
     m_host = MAIN_VIEW->inactiveManager();
     if (!m_view) {
@@ -146,6 +148,8 @@ void PaneroQuickViewController::close()
         return;
     }
     m_followTimer.stop();
+    if (MAIN_VIEW)
+        MAIN_VIEW->releaseOverlay(this);
     qApp->removeEventFilter(this);
     ListPanel::cursorChangedHook = nullptr;
     for (const auto &c : qAsConst(m_connections))

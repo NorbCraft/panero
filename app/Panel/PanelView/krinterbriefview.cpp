@@ -128,6 +128,8 @@ void KrInterBriefView::setup()
     _header->hideSection(KrViewProperties::Accessed);
     _header->hideSection(KrViewProperties::DateTaken);
     _header->hideSection(KrViewProperties::Rating);
+    for (int column = KrViewProperties::Dimensions; column <= KrViewProperties::Folder; ++column)
+        _header->hideSection(column);
     _header->setStretchLastSection(true);
     _header->setSectionResizeMode(QHeaderView::Fixed);
     _header->setSectionsClickable(true);

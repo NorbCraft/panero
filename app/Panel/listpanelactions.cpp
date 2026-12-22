@@ -175,7 +175,8 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
            this, SLOT(openRightMedia()), "right media");
 
     // quick search bar
-    action(i18n("Find in This Folder…"), nullptr, Qt::CTRL + Qt::Key_F, _gui, SLOT(showSearchBar()), "search bar");
+    // Panero (FM-2): Find searches this folder and its subfolders
+    action(i18n("Find…"), "system-search", Qt::CTRL + Qt::Key_F, _gui, SLOT(showSearchBar()), "search bar");
     action(i18n("Mark in This Folder…"), nullptr, Qt::CTRL + Qt::SHIFT + Qt::Key_S, _gui, SLOT(showSearchBarSelection()), "search bar selection");
     action(i18n("Filter This Folder…"), nullptr, Qt::CTRL + Qt::Key_I, _gui, SLOT(showSearchBarFilter()), "search bar filter");
 

@@ -10,6 +10,7 @@
 #ifndef Q_OS_WIN
 #include "../panerodefaultfilemanager.h"
 #include "../panerodefaultprograms.h"
+#include "../Portal/paneroportalconfig.h"
 #endif
 
 #include "../Dialogs/panerosettings.h"
@@ -31,6 +32,7 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTabWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <KConfigCore/KConfigGroup>
@@ -538,7 +540,11 @@ KgPaneroDrives::KgPaneroDrives(bool first, QWidget *parent)
                                            i18n("Show the drive list button next to the path"), drivesBox, true,
                                            i18n("A button left of the path with all drives (Alt+F1 / Alt+F2)")));
 
-    QGroupBox *cloudBox = addGroup(i18n("Cloud"), &form);
+    QGroupBox *cloudBox = addGroup(i18n("Sidebar"), &form);
+    m_showRecent = new QCheckBox(i18n("Show the Recent section in the sidebar"), cloudBox);
+    m_showRecent->setToolTip(i18n("The folders and files you used lately, in Panero and in other programs. "
+                                  "Its menu clears it; nothing is deleted."));
+    form->addRow(QString(), m_showRecent);
     m_showCloud = new QCheckBox(i18n("Show the Cloud section in the sidebar"), cloudBox);
 #ifdef Q_OS_WIN
     m_showCloud->setToolTip(i18n("The cloud apps' folders found on this PC (OneDrive, Google Drive, Dropbox...)."));
@@ -561,6 +567,7 @@ void KgPaneroDrives::load()
     m_driveIconSize->setEnabled(m_showDrives->isChecked());
     m_driveText->setEnabled(m_showDrives->isChecked());
     m_showCloud->setChecked(PaneroSettings::showCloud());
+    m_showRecent->setChecked(PaneroSettings::showRecent());
 }
 
 bool KgPaneroDrives::save()
@@ -568,6 +575,7 @@ bool KgPaneroDrives::save()
     PaneroSettings::setShowDriveButtons(m_showDrives->isChecked());
     PaneroDriveBar::saveAppearance(m_driveIconSize->currentData().toInt(), m_driveText->currentData().toString());
     PaneroSettings::setShowCloud(m_showCloud->isChecked());
+    PaneroSettings::setShowRecent(m_showRecent->isChecked());
     return false;
 }
 
@@ -577,6 +585,7 @@ void KgPaneroDrives::defaults()
     m_driveIconSize->setCurrentIndex(m_driveIconSize->findData(22));
     m_driveText->setCurrentIndex(m_driveText->findData(QStringLiteral("beside")));
     m_showCloud->setChecked(PANERO_CLOUD_DEFAULT);
+    m_showRecent->setChecked(true);
 }
 
 // ============================================================== Desktop integration (Linux)
@@ -620,12 +629,43 @@ KgPaneroDesktop::KgPaneroDesktop(bool first, QWidget *parent)
                                          "Panero tool. In Panero, F3 opens them there either way."),
                                     programBox));
     }
+
+    // FM-8 (D-057): other applications' Open and Save dialogs, off by default
+    QFormLayout *dialogForm;
+    QGroupBox *dialogBox = addGroup(i18n("Open and Save dialogs"), &dialogForm);
+    m_portalDialogs = new QCheckBox(i18n("Show Panero's dialog when other applications open or save files"), dialogBox);
+    m_portalDialogs->setObjectName(QStringLiteral("paneroPortalDialogs"));
+    dialogForm->addRow(m_portalDialogs);
+    QString dialogNote = i18n("For applications that use the desktop's portal: Firefox, Chromium, Flatpak applications and newer "
+                              "GTK applications. Others keep the desktop's dialog. When Panero's dialog cannot open, the desktop's "
+                              "dialog opens instead.")
+        + QStringLiteral("<br>") + i18n("Log out and back in after switching: the desktop reads the setting when it starts.");
+    if (!PaneroPortalConfig::isInstalled()) {
+        m_portalDialogs->setEnabled(false);
+        dialogNote += QStringLiteral("<br>") + i18n("Not in this installation: it comes with Panero's package.");
+    }
+    dialogForm->addRow(addNote(dialogNote, dialogBox));
     finishSetup();
+}
+
+void KgPaneroDesktop::showEvent(QShowEvent *event)
+{
+    KgPaneroPage::showEvent(event);
+    if (!qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        return;
+    // after the layout settles: the switch moves when other groups add rows (the Player's switch)
+    QTimer::singleShot(600, this, [this]() {
+        if (!m_portalDialogs->isVisible())
+            return;
+        const QPoint centre = m_portalDialogs->mapToGlobal(QPoint(m_portalDialogs->height() / 2 + 40, m_portalDialogs->height() / 2));
+        qInfo("ui: settings portal switch at %d,%d", centre.x(), centre.y());
+    });
 }
 
 void KgPaneroDesktop::load()
 {
     m_defaultFileManager->setChecked(PaneroDefaultFileManager::isEnabled());
+    m_portalDialogs->setChecked(PaneroPortalConfig::isEnabled());
     for (auto it = m_defaultPrograms.constBegin(); it != m_defaultPrograms.constEnd(); ++it)
         it.value()->setChecked(PaneroDefaultPrograms::isEnabled(it.key()));
 }
@@ -642,6 +682,16 @@ bool KgPaneroDesktop::save()
             it.value()->setChecked(PaneroDefaultPrograms::isEnabled(it.key()));
         }
     }
+    const bool dialogs = m_portalDialogs->isChecked();
+    if (dialogs != PaneroPortalConfig::isEnabled()) {
+        const QString error = PaneroPortalConfig::setEnabled(dialogs);
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: portal switch on=%d error=%s", int(dialogs), qPrintable(error));
+        if (!error.isEmpty()) {
+            PaneroMessage::error(this, error, i18n("Open and Save Dialogs"));
+            m_portalDialogs->setChecked(PaneroPortalConfig::isEnabled());
+        }
+    }
     const bool on = m_defaultFileManager->isChecked();
     if (on == PaneroDefaultFileManager::isEnabled())
         return false;
@@ -656,6 +706,7 @@ bool KgPaneroDesktop::save()
 void KgPaneroDesktop::defaults()
 {
     m_defaultFileManager->setChecked(false);
+    m_portalDialogs->setChecked(false);
     for (QCheckBox *check : qAsConst(m_defaultPrograms))
         check->setChecked(false);
 }

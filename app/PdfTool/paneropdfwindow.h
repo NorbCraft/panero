@@ -55,6 +55,8 @@ public:
     /// Opens @p path at @p page (0-based); -1: where the reader left it.
     /// @p print: Print mode once it is open.
     void openFile(const QString &path, int page = -1, bool print = false);
+    /// Opens @p path in the Pages mode (the file manager's "Extract Pages…").
+    void openInPages(const QString &path);
     /// The file shown, or the one being opened.
     QString path() const { return m_opening.isEmpty() ? m_path : m_opening; }
     /// No file shown and none being opened (the start page, or a file that could not
@@ -164,6 +166,7 @@ private:
     PaneroNotice *m_notice = nullptr;
     QByteArray m_password; ///< the open file's, in memory only, for printing it
     bool m_printWhenOpen = false;
+    bool m_pagesWhenOpen = false;
 
     std::shared_ptr<SearchState> m_search;
     QTimer m_searchDelay;

@@ -2583,6 +2583,515 @@ Found while making the owner page `p27-advance` (spec
   (`01f8a3863`; here its cherry-pick `587134696`), with the key-frame
   fixtures from there (`0248fa3b9`).
 
+## 2026-12-16 — Phase 30 in advance on `feature/p30-files`: Send by E-mail, the Archive row, Copy Share Link
+
+Branch `feature/p30-files`, made from `feature/p28-photos` (`dbfdab1a0`);
+not merged (owner rule). Agent decision on the order of Phase 30's
+items: the type's actions first (FM-10, FM-1's missing rows, FM-9),
+then FM-4 Recent, FM-3 Duplicates, FM-5 metadata columns, FM-6 What
+takes space, FM-2 search, the first-start assistant, FM-8 last (as the
+plan says).
+
+- **Send by E-mail (FM-10, `9c9881c09`):** `PaneroSendMail`
+  (`app/panerosendmail.*`) hands the files to the desktop's mail program
+  with `xdg-email --subject … --attach …`. In the Photos, PDF and Video
+  sections and Quick View's footer; other files get one general entry
+  (never two). Photos over 10 MB together: a question (Send Smaller
+  Copies / Send as They Are / Cancel); the copies are 1600 px JPEGs
+  without the location (`PaneroImageSave`, the E-mail size of Convert &
+  Resize) in `~/.cache/panero/e-mail/<time>` (700; folders older than
+  two days removed), made on a worker with an Activity row and Stop.
+  Other files over 20 MB: a warning. Folders: a question to send the
+  files without them. Agent decision: "takes attachments" means the
+  mailto: handler is one of Thunderbird, Betterbird, Evolution, KMail,
+  Claws Mail, Sylpheed, SeaMonkey; otherwise (a browser, a web mail)
+  Panero says so and "Show the Files" marks them in the panel
+  (`PaneroViewerController::reveal`).
+- **Extract Pages… (FM-1):** a PDF's menu and footer open it in Pages
+  (`--position pages`, `PaneroPdfWindow::openInPages`).
+- **PaneroPopup's height** now comes from the wrapped text at the width
+  it gets, not from `sizeHint()` (a popup with two buttons had a gap
+  under its heading). Agent decision; all popup suites pass.
+- **The Archive row (FM-1, `bbf096008`):** "Extract To…" beside "Extract
+  Here" (the pack group, D-024), and both in Quick View's footer. Which
+  archives: `KrArcHandler::arcSupported` (the installed programs), so
+  the callers decide the Archive type. `unpackTo(names)` and
+  `unpackHere(names)` serve the footer. Icon `panero-extract-to`
+  (Lucide folder-input). Quick View traces its footer buttons' places
+  (`ui: quick view footer id=x,y`) for the window tests.
+- **Copy Share Link (FM-9, `1200b592e`):** `PaneroShareLink`
+  (`app/panerosharelink.*`) for one item on a mounted OneDrive, Google
+  Drive or Dropbox: after Copy Path. `rclone link` runs as a process
+  (stopped after 60 s); the first https line goes to the clipboard and a
+  notice over the panels says "Link copied · anyone with the link can
+  view". OneDrive and Dropbox: "Copy Share Link…" asks for an expiry
+  first (Never, 1, 7, 30 days; the field has the focus); a refused
+  expiry offers "Copy a Link Without Expiry". Google Drive: copied at
+  once. The link is never traced. Icon `insert-link` (Lucide link).
+  `PANERO_SHARE_LINK_TEST=<backend>` treats a stand-in drive as a
+  service (window test only).
+- **Tests:** new `gui-send-mail-test.sh` 22 (stub `xdg-email` and a stub
+  Thunderbird as the mailto: handler; no program is started) and
+  `gui-share-link-test.sh` 13 (an alias drive, the real rclone, a
+  wrapper in `stage/usr/bin/panero-rclone` that answers only `link`,
+  removed on exit; no real drive or link). `gui-type-actions-test.sh`
+  19 (the archive). Regression: popups 51, PDF 111, Quick View 45,
+  dialogs 4, file operations 17, convert 5, cloud 12; ctest 39/39.
+- Not done: Copy Share Link in Quick View's footer (cloud files wait for
+  Load there). Video's Trim… and Save Frame… come with the Player
+  branches (not repeated here).
+
+## 2026-12-16 — Phase 30 in advance: Recent and the pinned defaults (FM-4)
+
+On `feature/p30-files` (`8007ed03d`), not merged.
+
+- **Pinned defaults:** a new profile pins Home, Desktop, Documents,
+  Downloads, Pictures, Music and Videos (missing folders left out);
+  existing pins stay.
+- **Recent:** `PaneroRecent` (`app/panerorecent.*`) and the pure
+  `PaneroRecentList` (`app/FileSystem/panerorecentlist.*`, the xbel
+  reader and the merge, unit test `panerorecentlisttest` 5). Panero's own
+  history: folders the active panel showed and files opened from a panel
+  (`ListPanelFunc::execute`), 40 kept in panerorc `[Panero Recent]`; the
+  desktop's `recently-used.xbel` is read only, parsed again only when its
+  time changed, watched and re-read when Panero becomes active. The
+  merge and the existence check run in a worker; cloud and network paths
+  are not checked. Home and the pins are left out. 8 shown.
+- Agent decisions: a click on a recent folder opens it; on a file it
+  shows it in its folder with the cursor on it (the sidebar navigates;
+  "Open" is in its right-click menu): an owner question. "Clear Recent"
+  forgets Panero's history and hides what the desktop listed until then
+  (a time stamp); Panero never writes the desktop's list. The settings
+  page "Drives & Cloud" is now "Drives & Sidebar" with a Sidebar group
+  (Recent, Cloud). A right-click on any section title shows or hides
+  Recent and Cloud.
+- The sidebar traces its Recent and Cloud rows' places (`ui: recent
+  section …`, `ui: cloud rows …`); `gui-cloud-test.sh`,
+  `gui-share-link-test.sh` and `gui-cloud-freeze-test.sh` click the drive
+  from the trace (the sections moved).
+- **Tests:** `gui-recent-test.sh` 15 (the pins, the desktop's list
+  filtered, a folder and a photo recorded, a file shown, Remove, Clear,
+  Hide, shown again, the desktop's file unchanged); settings 29 (its
+  bookmark folder is no longer `~/Music`), panel 75, cloud 12, share
+  link 13; ctest 40/40.
+
+## 2026-12-16 — Phase 30 in advance: Duplicates (FM-3)
+
+On `feature/p30-files`, not merged.
+
+- **Engine:** `PaneroDuplicates` (`app/FileSystem/paneroduplicates.*`,
+  unit test `paneroduplicatestest` 7): files grouped by size, then a
+  SHA-256 of the first 64 KB, then of the whole file; hard links and
+  nested folders count once; empty files left out; hidden files only when
+  asked. It lists one folder at a time, so a skipped folder (a cloud or
+  network mount) is never listed: `QDirIterator`'s own recursion would
+  have walked into it (found while building the window).
+- **Window:** `PaneroDuplicatesView` and `PaneroDuplicatesController`
+  (`app/paneroduplicatesview.*`) over the other panel, as Quick View. The
+  search runs on a worker with an Activity row (Stop); cloud folders
+  (Panero's mounts, `~/Cloud Offline`, Windows sync folders, gvfs) are
+  skipped and counted. Keep rules Newest, Oldest, Shortest Path and In
+  Folder (the 12 folders with the most files); a group always keeps one
+  copy. Move Marked to Trash asks once (Panero's popup, short paths),
+  checks size and date of every file again first (a changed file stays,
+  and so do the marked files of a group whose kept copy changed), uses the
+  panel's delete job (Undo), then the trashed files leave their groups.
+  Entry points: a folder's menu (also marked folders), the empty space's
+  menu, Tools › Find Duplicates… (`panero find duplicates`, ui.rc 41).
+- `KrusaderView::takeOverlay`/`releaseOverlay`: one tool covers a panel
+  at a time; Quick View and Duplicates close each other first, so the
+  splitter's layout is restored before the next one changes it.
+- Agent decisions: Esc in the list closes Duplicates (as the Search
+  results in TOOLS-SPEC §5.2; Quick View's Esc only goes back to the
+  panel); Enter shows the file in its folder through
+  `PaneroViewerController::reveal` (the focus goes to the panel; Tab
+  returns); the question always asks before the Trash, as the spec says
+  ("asks once"), even with "Confirm Trash" off; "Include subfolders" is
+  remembered (`[Panero Duplicates] Subfolders`). Found while testing: the
+  footer's text widened the view and the splitter jumped when it changed;
+  it wraps now.
+- **Tests:** `gui-duplicates-test.sh` 39 (the menus, the question, the
+  groups, every keep rule, the last copy refused, Tab/Space/Insert/Enter,
+  the Trash and Ctrl+Z, a changed file left out, Esc, Quick View and
+  Duplicates replacing each other, a cloud folder refused, Home searched
+  with the two cloud folders left out). Regression: Quick View 45, panel
+  75, type actions 19, popups 51; ctest 41/41.
+
+## 2026-12-16 — Phase 30 in advance: metadata columns (FM-5)
+
+On `feature/p30-files`, not merged.
+
+- **Reader:** `PaneroFileFacts` (`app/FileSystem/panerofilefacts.*`, unit
+  test `panerofilefactstest` 7 with a PNG, a two-page PDF and a WAV made
+  in the test): KFileMetaData's extractors, metadata only (no text), one
+  extraction at a time (the plugins are not promised to be thread-safe),
+  a cache by path, size and time. KFileMetaData is optional in CMake
+  (`PANERO_HAVE_FILEMETADATA`); the Debian package build-depends on
+  `libkf5filemetadata-dev` and recommends `libkf5filemetadata-bin` (the
+  extractors).
+- **Panel:** columns Dimensions, Duration, Pages, Artist, Album and
+  Camera after Rating (`KrViewProperties`, MAX_COLUMNS 0x13). Hidden
+  until chosen (`KrInterDetailedView` keeps "Show …" keys for every
+  optional column, as Date Taken and Rating already did; a state saved
+  before the columns existed shows them hidden). The column menu has a
+  "Details" section. The model reads the rows on screen and 40 rows
+  around them (the detailed view reports them after scrolling, resizing
+  or sorting), every row while sorted by one of the columns; never on
+  slow (cloud, network) paths. Sorting: files without the value follow in
+  both directions, then the name A to Z (as Date Taken). New columns get
+  a fitting width (their values and the title with the sort arrow).
+- Agent decisions: Camera is "maker model" without the maker twice
+  ("Canon EOS R6", "Apple iPhone 12"); Artist falls back to the album
+  artist; a panel of about 500 px shows at most one or two of these
+  columns before scrolling sideways (the user chooses the columns).
+- **Tests:** `gui-metadata-columns-test.sh` 17 (each kind of file, a
+  text file without values, a cloud drive never read, 65 of 300 rows read
+  before scrolling, End reads the end, sorting both ways and reading every
+  row, the column menu). Regression: date taken 4, panel 75, settings
+  29; ctest 42/42.
+
+## 2026-12-16 — Phase 30 in advance: What takes space (FM-6)
+
+On `feature/p30-files`, not merged.
+
+- **Counting:** `PaneroSpace` (`app/DiskUsage/panerospace.*`, unit test
+  `panerospacetest` 9) counts a folder in the caller's thread into
+  Krusader's `File`/`Directory` tree, so the radial map draws the same
+  tree: file sizes (as the panel shows them), hard links once (device and
+  inode), symbolic links never followed, hidden files counted. Folders not
+  counted stay in the tree, empty, with their reason: the ones the caller
+  names (Panero: cloud and network folders), on Linux other drives and
+  `/proc`, `/sys`, `/dev`, `/run`. `replace` puts a folder counted later
+  in its place, `remove` takes a trashed one out; both fix the sizes above.
+  Krusader's `fileTree.cpp` is now its own small library
+  (`PaneroFileTree`) so the worker and its test need no widgets.
+  Found while testing: Krusader's `Directory::remove` does not delete
+  the entry, and `File::fullPath(root)` still starts at the top.
+- **View:** `PaneroSpaceView` and `PaneroSpaceController`
+  (`app/panerospaceview.*`) over the other panel through `takeOverlay`
+  (Quick View and Duplicates close first): the summary and Count Again or
+  Stop; Up and the folder's place ("Space › Big · 4.0 MiB"); List or Map
+  (remembered, `[Panero Space] View`); the list with Name, Size and a
+  Share bar, the largest first (500 rows, the rest summed in one row);
+  the footer with the selection, Show in Panel and Move to Trash. Keys:
+  Enter and Right into a folder, Backspace, Left and Alt+Up back out,
+  Enter on a file shows it in its folder, Delete moves to the Trash,
+  Menu or Shift+F10 the row's menu (Open or Count It, Show in Panel,
+  Move to Trash), Tab back to the files, Esc closes. The map is
+  Krusader's radial map without its own menu (it deletes without the
+  Trash): a click on a ring goes into it, in the middle back out.
+  Counting runs in a worker with an Activity row (Stop); the Trash is
+  the panel's job (Undo), and the trashed rows leave the tree.
+- **Entry points:** Tools' "disk usage" action (Alt+Shift+S) is now
+  "What Takes Space" and opens the view (no Disk Usage window); a
+  folder's menu and the empty space's menu. A cloud folder as the folder
+  itself asks first ("Count what takes space in …?"), then counts all of
+  it.
+- Agent decisions: the file size is counted, not the blocks on the drive
+  (as the panel, Properties and Duplicates; sparse files count their
+  full size); other drives inside the folder are not counted until
+  asked (as `du -x`); the old Disk Usage window's code stays (its
+  `DiskUsage` widget is the sidebar's viewer), only the window is no
+  longer opened; the dialog inventory no longer opens it.
+- Found in review: a count (or a Duplicates search) replaced by a newer
+  one left its Activity row behind; the row now goes when its worker
+  ends, in both views. Closing What Takes Space frees the counted tree,
+  and the map lets go of a folder before it is trashed or replaced.
+- **Tests:** `gui-space-test.sh` 36 (the menus, the count with a hard
+  link and hidden files, into folders and back by keys, the map and a
+  click in its middle, Enter on a file, Tab both ways, the row's menu,
+  Delete with the question, the sizes after the Trash, Ctrl+Z, Count
+  Again, Home with a cloud folder not counted and then counted by Enter,
+  a cloud folder asked first and counted whole, Esc, Quick View and What
+  Takes Space replacing each other). Regression: Duplicates 39, Quick
+  View 45, panel 75; ctest 43/43.
+
+## 2026-12-16 — Phase 30 in advance: the search (FM-2), first part
+
+On `feature/p30-files`, not merged. In progress: the engine and the index;
+the bar, the results in the panel and the window test come next.
+
+- **Engine:** `PaneroSearch` (`app/Search/panerosearch.*`, unit test
+  `panerosearchtest`): names (every word in the name, or a pattern with
+  `*` and `?`), the chips (kind of file by extension, changed since, larger
+  than), hidden files as the panel shows them, cloud folders skipped (the
+  caller's rule), inside documents: a document matches by its name or by
+  every word in its text; text files are read here (up to 32 MB), PDF and
+  office documents through `PaneroFileFacts::documentText` (KFileMetaData's
+  extractors with plain text, sharing FM-5's lock), or not read at all
+  where the desktop's index answered. Folders are hits by name while no
+  chip is on. Hits are handed over in small groups as they are found.
+- **Index:** `PaneroDesktopIndex` (`app/Search/panerodesktopindex.*`):
+  LocalSearch / Tracker 3 over D-Bus (`org.freedesktop.LocalSearch3`, else
+  `org.freedesktop.Tracker3.Miner.Files`; the endpoint's `Query` with a
+  pipe and bound parameters, the cursor parsed as the endpoint writes it).
+  It answers for the user folders it indexes by default (Desktop,
+  Documents, Downloads, Music, Pictures, Videos) when it knows them;
+  elsewhere the search reads the files. Found while testing: Qt keeps the
+  sent message, with a copy of the pipe's write end, while a call is
+  pending, so the call is released as soon as its reply is in.
+- **Tests:** `panerosearchtest` 9 (and an index probe that runs only from
+  `dev/scripts/search-index-test.sh`: a private Tracker 3 indexer in its
+  own D-Bus session and a throwaway HOME, never the real index; PASS:
+  it knows the user folders and finds a note by a word inside it);
+  `panerofilefactstest` 7 (now also a PDF's text).
+
+
+## 2026-12-16 — Phase 30 in advance: Find (FM-2), the bar and the results
+
+On `feature/p30-files`, not merged. FM-2 is done; agent decisions marked.
+
+- **The bar:** Krusader's search bar grows a Find state (`KrSearchBar`,
+  Ctrl+F, Edit › Find…, the toolbar's Search): the field, the Subfolders
+  (on, remembered) and Inside Documents switches beside it, a second row
+  with the Type, Date and Size chips, the status ("Search results in
+  Documents · 48 found") and Stop. Find sits on top of the list (agent
+  decision: the quick search stays where it was configured). Typing still
+  jumps to a name in the list; Enter searches; a switch or chip searches
+  again once a search ran; with no words and no chip a hint says why
+  nothing ran. Tab moves between the field and the chips (Tab is the
+  window's panel switch otherwise: the bar takes its ShortcutOverride).
+- **The results:** `PaneroFindSession` runs `PaneroSearch` in a worker and
+  puts the hits into the panel's own virtual folder (`virt:/Search
+  Results`, "… 2" for the next panel or tab) through a new
+  `VirtualFileSystem::setFiles` (no O(n²) check); the panel opens it and
+  reads it again as hits come (the first at once, then at most every
+  0.4–1.5 s as the list grows); at most 5,000 (agent decision: then the
+  search stops, "refine the search"). The bar stays while the results
+  are shown; Esc or × goes back to the folder; a folder in the results
+  opens it (the bar closes) and Back shows the results again. A name in a
+  virtual folder is the full path: the list shows the name and a new
+  Folder column ("~/Find/Photos", shortened in the middle), only while a
+  list has such names; quick search and filter match the name. The
+  Activity has a row with Stop while it runs.
+- **Inside documents:** the desktop's index (LocalSearch) answers for the
+  folders it covers; the rest is read (`Query::indexedFolders`, so Home
+  mixes both). Cloud and network folders are never read (D-018; the
+  status counts them); in a cloud folder itself only its own names are
+  searched. Agent decision, not built: the estimate before a scan over
+  30 s (TOOLS-SPEC §5.2): the status counts and Stop instead.
+- **Actions:** the toolbar's "find" opens Find; Krusader's search window
+  is Tools › Advanced Search… (Ctrl+S, action "advanced search";
+  `paneroui.rc` version 42). The cloud folder rule of Duplicates and What
+  Takes Space moved into `PaneroCloudScope` (one copy instead of three).
+  The panel's trace says how long a folder took to read (`ms=`).
+- **Tests:** `gui-search-test.sh` 43 (Ctrl+F, Enter with subfolders, the
+  Folder column, Subfolders off, Type, Date and Size, no criteria, Inside
+  Documents, Esc back, Quick View on a result, Delete and Ctrl+Z, a folder
+  and Back, the other panel's own results with a cloud folder skipped,
+  the toolbar's action; it stops itself if a panel leaves its HOME).
+  `panerosearchtest` 9 (the index for some folders, reading the others).
+  Regression: panel 75, Quick View 45, metadata columns 17, What takes
+  space 36, Duplicates 39, type actions 19, pop-ups 51, PDF 111, tools 20,
+  Recent 15; ctest 44/44.
+- **Found and fixed while testing:** Tab in the field switched panels and
+  the following keys walked the other panel out of the test's HOME (it
+  only listed folders and ran one search over `build/`; nothing was
+  changed); the test now stops when a panel leaves its HOME and presses
+  Delete only on the results.
+
+## 2026-12-17 — Phase 30 in advance: the first-start assistant (§7, FS1)
+
+On `feature/p30-files`, not merged. The one-page first start became the
+assistant of TOOLS-SPEC §7 (D-057 FS1); agent decisions marked.
+
+- **Steps:** 1 the way of working (the three cards as before, and the
+  Krusader import when a Krusader profile exists; Next waits for a card,
+  Skip does not), 2 the look (System, Light, Dark; Panero look; file
+  icons; list rows Compact, Comfortable, Spacious — agent decision: the
+  "text size" of the spec is the row and icon size Panero already has,
+  not a font size; drive buttons), 3 your folders (the default pins as
+  check boxes for a new user, Recent, hidden files), 4 cloud drives (the
+  sidebar section; "Connect a cloud drive when Panero opens"), 5 open
+  with Panero (the default file manager switch and one switch per tool,
+  each off), 6 ready (three keys that suit the chosen way of working, F1,
+  a link to the user guide). Steps 4 and 5 are Linux only (agent
+  decision: Windows has neither switch yet).
+- **Buttons:** Set Up Later, Back, Skip, Next (Start Panero on the last
+  step). Agent decision: Set Up Later saves the steps confirmed with
+  Next and keeps the defaults of the rest (Skip takes a step back out);
+  on the first step that means Krusader's commander marking, as before
+  (owner check). Help › Welcome Assistant… (renamed from Welcome Page…,
+  same action name) shows the same steps with Cancel and Apply; there
+  "Connect a cloud drive now".
+- **Add Cloud:** agent decision: not inside the assistant (it is its own
+  popup flow); the choice is stored (`[Panero] Connect Cloud After
+  Start`) and `PaneroFirstStart::afterStart` opens the sidebar's Add
+  Cloud 0.6 s after the main window shows, once.
+- **Pins:** `PaneroNavigationDock::defaultPins()` is the one list of
+  default folders (the sidebar's first start and the assistant); the
+  ones a new user unticks are kept in `[Panero Pins] Left Out Defaults`.
+- **Keyboard:** each step starts on its first control; the cards are an
+  exclusive group (arrow keys move between them, Tab leaves the group).
+- **Tests:** `gui-first-start-test.sh` 27 (the steps in order, Next
+  waiting for a card, Skip, the settings the confirmed steps write and
+  nothing from a skipped one, Connect a cloud drive opening Add Cloud
+  once, Help's assistant with the current way of working and Cancel, Set
+  Up Later on the first step: nothing saved, the default pins). `gui-settings-test.sh` and `gui-panel-test.sh`
+  click through the new steps. Regression with Find and the assistant:
+  settings 29, panel 75, archive 17, search 43, Recent 15, cloud 12;
+  ctest 44/44.
+
+## 2026-12-17 — Phase 30 in advance: other programs' Open and Save dialogs (FM-8)
+
+On `feature/p30-files`, not merged. FM-8 is done, so Phase 30 is built in
+advance; agent decisions marked.
+
+- **The minimum part** (Panero never opens another file manager) was
+  already true: Print's "Open" opens the saved PDF in its program and
+  "Show in Panero" shows the files in a panel; every "Show in folder"
+  goes to a panel; the radial map's "Open File Manager Here" cannot be
+  reached (Panero's map has its own clicks).
+- **`panero-portal`** (`app/Portal/`, libexec): the desktop portal's
+  FileChooser backend (OpenFile, SaveFile, SaveFiles, Request.Close),
+  Qt Core and D-Bus only, started by D-Bus activation. Each request
+  starts `panero --portal-chooser` (agent decision: Panero's own program
+  in a mode before KCrash and the single instance, so the chooser has
+  Panero's look; a crash ends at once instead of waiting for a crash
+  dialog) with the request as JSON on its input; the chooser answers on
+  its output. Fault rules: no program, no window within 5 s (a precise
+  timer: a coarse one fired at 4.8 s), or the chooser ending without an
+  answer: the same request goes to the backends the dialogs had before
+  (the line Panero replaced, else `default=`, else the desktop's UseIn
+  backends, then GTK's) and their answer is passed on; none there: the
+  request ends with 2. The chooser ends when panero-portal is gone (its
+  process id comes in the request: found when a stopped panero-portal
+  left a chooser open).
+- **The chooser:** the ToolKit's `PaneroFileChooser` in a window of its
+  own, with a Save kind (a name field, the base name selected, Replace
+  asked with Panero's pop-up, Cancel the default), a list of the
+  program's filters (MIME types become their patterns; a filter without
+  patterns shows every file, never none), Ctrl+Enter accepts, Enter in a
+  list without a current item takes the folder shown. SaveFiles chooses a
+  folder and asks once when files of those names are there. Agent
+  decisions: the program's extra choices are not shown (their initial
+  values are answered); the places are the chooser's own (not the
+  sidebar's pins); X11 keeps the dialog above the program's window,
+  Wayland does not yet.
+- **The switch** (Settings › Desktop Integration, "Open and Save
+  dialogs", off): writes the user's `<desktop>-portals.conf` (a copy of
+  the configuration in use, so every other portal stays as it was) with
+  `org.freedesktop.impl.portal.FileChooser=panero;`, and puts it back
+  when off (a file the user had: the replaced line is kept in a comment
+  and restored byte for byte; a file Panero made: removed). **Found
+  while testing:** xdg-desktop-portal 1.18.4 ignores a line's order (it
+  takes the first installed backend in its own order: UseIn for the
+  desktop first, then by name), so `panero;gnome;gtk;` gave GNOME's
+  dialog; Panero is now alone on the line. Disabled, with a note, when
+  `panero.portal` is not installed (AppImage, a local build). The
+  desktop reads it at the next sign-in (agent decision: no restart of
+  the user's portal from Panero).
+- **Tests:** `paneroportaldialogtest` 9 (requests, answers, the
+  portals.conf text, the switch in temporary folders). `gui-portal-test.sh`
+  47 in a private D-Bus session with its own panero-portal, GTK backend
+  and portal: the three methods, filters, Replace, Esc, the program's
+  Close, panero-portal stopped while open; faults: no chooser program,
+  a chooser without a window (GTK's dialog after 5.1 s), a chooser
+  killed while open, no fallback at all; the switch through Settings;
+  the real portal reading the user's file, and a program (a small GLib
+  client: `gdbus call` leaves the bus and the portal then closes its
+  request) getting a file through the portal from Panero's chooser.
+  `test-deb.sh` allows and checks the two new files under /usr/share
+  (not run: it needs a package build).
+- **Process hygiene:** the first test run stopped early (an unset
+  variable) and left its own panero-portal, GTK backend, chooser, Xvfb
+  and bus; they were found by their HOME and stopped by PID. The test
+  now has an exit trap and lists what its private bus started.
+- **Regression** after the file chooser's changes (Save kind, filters,
+  the name field): gui-pdf 111, gui-pdf-fill 36, gui-settings 29,
+  gui-import 11, gui-first-start 27, ctest 45/45 (with
+  `paneroportaldialogtest`), all passing.
+
+## 2026-12-17 — Owner pages for the work built in advance
+
+The last item of the advance order (2026-12-16): one owner page per
+phase built ahead, for when the owner reaches it. Specs in `dev/pages/`
+(`p26-advance.json` … `p30-advance.json`), pages made with
+`dev/scripts/owner-page.py` into `build/owner-pages/`, each checked with
+`owner-page-test.py`; the table, how the pictures are made and what
+was found: `dev/ADVANCE-WORK.md`, "Owner pages for the advance phases".
+
+- **Pages:** Panero PDF (21 pictures; W1, W2, C1), Panero Player (13;
+  S1 Space in Photos, S2 one window, L1 the GPL-3 libmpv), photo work
+  (12; Q1), Phase 29 (14; Fill & Sign's button, Cancel's place, the
+  key-frame note), the file manager (24; Q1–Q8). Every question has a
+  recommendation. Pictures are the window tests' own, cropped where a
+  popup is the point.
+- **Found while making them** (agent decisions, each small):
+  - The Player's pictures had a black grid: the Player test forces
+    OpenGL, which Xvfb's llvmpipe draws so. `PANERO_TEST_PLAYER_RENDER=
+    memory` takes them drawn in memory, as on a computer without a
+    graphics card (`feature/p27-player`, `feature/p29-trim`).
+  - Drawing in memory, a phone video held upright made libmpv abort
+    (`mp_image_crop` assertion in its software drawing): Panero
+    crashed. Fixed on both Player branches: libmpv is asked not to turn
+    the picture (`video-rotate=no`), Panero reads the turn
+    (`video-dec-params/rotate`) and turns the frame itself; size and
+    Save Frame follow. The OpenGL way is unchanged. Checked against
+    libmpv's own turned frame.
+  - "Cannot be played" showed the previous video's last frame behind
+    it: the message is now opaque on black.
+  - The first-start assistant's buttons were plain, unlike Panero's
+    pop-ups: `PaneroPopup::styleButton` (new, public) gives Next and
+    Start Panero the accent look, Later, Back and Skip the plain one.
+  - The Trim test clicked Trim before the Player had reported its
+    header when the machine was busy: it now waits for the trace.
+  - Phase 25A's `paneroactivitywindow.cpp` line 504 uses a C++17
+    `if (init; condition)` (a test trace; GCC warns). Not changed on
+    `feature/p25a-base` (the dev.3 build): an open item for its fix
+    round.
+- **Seen, not changed:** a turned video's status line gives the file's
+  own size; the file chooser's dates are in a short format unlike the
+  panel's; a PDF list box's chosen row is Poppler's white on black.
+- The Player's 500 ms start budget was missed by 15–90 ms in these
+  runs; the same start with and without the fix (three runs each) gave
+  the same times: the machine's load (about 3.6), not the change.
+- **Tests:** here `gui-first-start-test.sh` 27, `gui-popups-test.sh` 51,
+  `gui-settings-test.sh` 29 (the button change touches every pop-up);
+  the five pages 15/15 each in `owner-page-test.py`. The Player
+  branches' numbers are in their own log and `dev/ADVANCE-WORK.md`.
+
+## 2026-12-17 — In advance: the integration rehearsed, Panero Text's options, upstream re-checked
+
+The owner asked which other steps could be done in advance (Qt 6 named
+as an example), then: "Do all the 3 steps that you mentioned". Qt 6 is
+not started: D-056's trigger has not come (no Zorin OS 19 beta or date;
+Zorin OS 18.1 has Qt 6.4 and no KF6). The details of all three are in
+`dev/ADVANCE-WORK.md`, "Done in advance after the owner pages".
+
+- **Integration rehearsal** (agent decision: a scratch branch, so no
+  advance branch is merged): `rehearsal/integration` from
+  `feature/p25b-toolkit` with every advance branch merged in the
+  planned order, `git rerere` on so the resolutions replay at the real
+  integration. Code conflicts only at 28 after 27 (the image viewer:
+  slideshow and video together), Trim after 28 (a test) and 30 after
+  Trim (CMake checks, the file menu's Video and Archive rows); one
+  integration fix (`6880a4a45`, the type-actions test's rows).
+- **Found by it:** Phase 30's new rows moved two places that window
+  tests clicked at fixed positions (the dialogs switch in Settings,
+  pushed down by the Player's switch; the sidebar's folder tree,
+  pushed down by Recent, already failing on `feature/p30-files`).
+  Fixed on `feature/p30-files` (`0bbc6bf7a`): with `PANERO_UI_TRACE`
+  Settings and the sidebar say where they are, the tests read it.
+- **Found, not a product problem:** window tests in a deep worktree
+  fail because KIO's worker socket path passes 108 characters; run them
+  from a short path (the cloud tests from the main checkout with
+  `PANERO_TEST_STAGE`).
+- **Panero Text (Phase 31):** the proposal `dev/TOOLS-SPEC.md` 8.1,
+  the page `p31-text-options` (3 pictures to accept, X1–X7), pictures
+  from a mockup on `mockup/txt` (Kate's real editor component in the
+  kit's window; agent decision: a mockup branch, never merged, so the
+  phase's own code starts from the answers). The build needs
+  `libkf5texteditor-dev` later.
+- **Upstream re-check:** `dev/BACKPORTS.md` on `feature/p25a-base`
+  (list only).
+- **Tests:** the rehearsal build: `ctest` 47/47 and every window suite
+  passing (the list in `dev/ADVANCE-WORK.md`); here after the fix
+  `gui-portal-test.sh` 48, `gui-cloud-restart-test.sh` 8,
+  `gui-cloud-test.sh` 12, `gui-recent-test.sh` 15,
+  `gui-settings-test.sh` 29; the page 16/16 in `owner-page-test.py`.
+
+
 ## 2026-12-18 — The owner's test of 0.6.0~dev.3
 
 - The page went to the owner as a claude.ai page again (the owner's

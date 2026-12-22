@@ -99,7 +99,7 @@ if [ "${1:-}" = --driver ]; then
   one 18-search       "Search (Ctrl+S)"                      -           find 3
   one 19-locate       "Locate (Ctrl+Shift+L)"                -           locate
   one 20-sync         "Synchronize Folders (Ctrl+Y)"         -           "sync dirs" 3
-  one 21-disk-usage   "Disk Usage"                           -           "disk usage" 3
+  # 21: Disk Usage is no window now: What Takes Space over the other panel (FM-6)
   one 23-useractions  "Manage User Actions"                  -           "manage useractions" 3
   one 24-mountman     "Mount Manager"                        -           mountman 3
   one 25-connect      "Connect to Server (Panero's, reference)" -        "ftp new connection"

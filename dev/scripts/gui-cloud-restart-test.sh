@@ -27,7 +27,7 @@ STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_UI_TRACE=1
 if [[ -n ${PANERO_TEST_MIN_CLOUD_MOUNT_MS:-} ]]; then
     export PANERO_CLOUD_TRACE=1
 fi
@@ -63,14 +63,20 @@ eval $(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')
 xdotool mousemove $((M_X+400)) $((M_Y+300)) click 1; sleep 1.5
 check "the left panel shows the cloud folder (title: $(xdotool getwindowname "$MAIN" 2>/dev/null))" \
   bash -c "xdotool getwindowname '$MAIN' | grep -q '^Documents'"
-xdotool mousemove $((M_X+82)) $((M_Y+369)) click 1; sleep 2
+# the folder tree's rows, from the sidebar's last trace (it moves when sections are added)
+T=$(grep 'ui: \(cloud rows\|recent section\)' "$DEVHOME/run.log" | tail -1 | grep -o 'tree=[0-9]*,[0-9]*,[0-9]*' | cut -d= -f2)
+T_X=${T%%,*}; T_H=${T##*,}; T_Y=${T#*,}; T_Y=${T_Y%,*}
+check "the sidebar says where the folder tree is ($T)" test -n "$T"
+[[ ${T_H:-0} -gt 0 ]] || T_H=24
+tree_row() { echo $((${T_Y:-0} + T_H * $1 + T_H / 2)); } # 0 = the first row
+xdotool mousemove $((${T_X:-0}+80)) "$(tree_row 1)" click 1; sleep 2
 shot 02-folder-tree
 check "the restored cloud tree opens a sibling folder" \
   bash -c "xdotool getwindowname '$MAIN' | grep -q '^TreeReady'"
 xdotool key alt+period; sleep .7
 tree_hidden_reachable() {
-  for row in 345 369 393; do
-    xdotool mousemove $((M_X+100)) $((M_Y+row)) click 1; sleep .6
+  for row in 0 1 2; do
+    xdotool mousemove $((${T_X:-0}+100)) "$(tree_row $row)" click 1; sleep .6
     if xdotool getwindowname "$MAIN" | grep -q '^\.TreeHidden'; then
       return 0
     fi
@@ -78,7 +84,7 @@ tree_hidden_reachable() {
   return 1
 }
 check "hidden cloud folder appears immediately in the existing tree" tree_hidden_reachable
-xdotool mousemove $((M_X+150)) $((M_Y+370)) click 1
+xdotool mousemove $((${T_X:-0}+150)) "$(tree_row 1)" click 1
 xdotool key alt+period; sleep .7
 check "hidden cloud folder disappears immediately from the tree" test "$(tree_hidden_reachable; echo $?)" = 1
 for p in $(pgrep -P "$APID" -x panero); do kill "$p"; done; sleep 3

@@ -8,7 +8,8 @@
 # Undo (Ctrl+Z) that turns both back, Quick View's footer with the same
 # actions (none for a text file), Slideshow (PH-6) and Edit from the menu; a
 # video's "Open in Player" and "Trim…" (in the menu and Quick View's footer),
-# Trim… opening the Player in Trim.
+# Trim… opening the Player in Trim; an archive's Extract Here and Extract To…
+# in the menu and in Quick View.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$(mktemp -d /tmp/panero-type-actions.XXXXXX)"
@@ -34,6 +35,8 @@ printf 'not a photo\n' > "$L/note.txt"
 FIX="$ROOT/build/fixtures"
 [ -f "$FIX/player/keyframes.mp4" ] || "$ROOT/dev/scripts/make-fixtures.sh" >/dev/null
 cp "$FIX/player/keyframes.mp4" "$L/c-clip.mp4"
+mkdir -p "$DATA/zip"; printf 'hi\n' > "$DATA/zip/inside.txt"
+(cd "$DATA/zip" && zip -q "$L/c.zip" inside.txt) # rows: .., a.jpg, b.jpg, c-clip.mp4, c.zip, note.txt
 shown() { convert "$1" -auto-orient -format '%wx%h' info: 2>/dev/null; } # size as displayed
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -119,12 +122,12 @@ k Home; k Down
 before=$(count "quick view actions")
 k ctrl+q
 check "Quick View's footer has the photo's actions" \
-  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-photos,edit-photo,rotate-left,rotate-right,create-pdf,print,photo-sheet,slideshow' && exit 0; sleep 0.25; done; exit 1"
+  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-photos,edit-photo,rotate-left,rotate-right,create-pdf,print,photo-sheet,send-mail,slideshow' && exit 0; sleep 0.25; done; exit 1"
 sleep 1; shot "quickview-photo"
 k End
 check "Quick View's footer is empty for a text file" \
   bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'actions none' && exit 0; sleep 0.25; done; exit 1"
-k Up
+k Up; k Up # past c.zip to c-clip.mp4
 check "Quick View's footer has the video's actions" \
   bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-player,trim-video' && exit 0; sleep 0.25; done; exit 1"
 k ctrl+q
@@ -178,6 +181,40 @@ for _ in $(seq 1 "${index:-1}"); do xdotool key Down; sleep 0.1; done
 k Return
 check "Trim… opens the video in the Player's Trim" wait_for "ui: player trim on duration=" 80
 sleep 1; shot "trim-from-menu"
+
+# --- an archive: Extract Here and Extract To… (FM-1's Archive row) -------------
+xdotool windowfocus --sync "$win" 2>/dev/null; sleep 0.3
+# the photos are unmarked by the Edit part above; the rows: .., a.jpg, b.jpg, c-clip.mp4, c.zip
+k Home; k Down; k Down; k Down; k Down # the cursor on c.zip
+before=$(count "menu file")
+k shift+F10
+wait_more "ui: menu file" "$before"
+entries=$(menu_entries)
+shot "menu-archive"
+check "file menu of an archive has Extract Here and Extract To…" \
+  bash -c "grep -qx 'Extract Here' <<<'$entries' && grep -qx 'Extract To…' <<<'$entries'"
+index=$(grep -nx 'Extract To…' <<<"$entries" | cut -d: -f1)
+before=$(grep -c 'heading="Extract “c.zip”"' "$RUNLOG")
+for _ in $(seq 1 "${index:-1}"); do xdotool key Down; sleep 0.1; done
+k Return
+check "Extract To… asks for the folder" wait_more 'heading="Extract “c.zip”"' "$before"
+sleep 0.4; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3
+k ctrl+a; xdotool type --delay 30 "$R/unz"; sleep 0.5
+k Return
+check "… and extracts into it" bash -c "for _ in \$(seq 1 40); do grep -qx hi '$R/unz/inside.txt' 2>/dev/null && exit 0; sleep 0.25; done; exit 1"
+xdotool windowfocus --sync "$win" 2>/dev/null; sleep 0.3
+k Home; k Down; k Down; k Down; k Down # c.zip
+before=$(count "quick view footer")
+k ctrl+q
+check "Quick View's footer has the archive's actions" \
+  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'actions extract-here,extract-to\$' && exit 0; sleep 0.25; done; exit 1"
+wait_more "ui: quick view footer extract-here=" "$before"
+sleep 0.5; shot "quickview-archive"
+place=$(lastline "quick view footer" | grep -o 'extract-here=[0-9]*,[0-9]*' | cut -d= -f2)
+xdotool mousemove "${place%,*}" "${place#*,}" click 1; sleep 0.3
+check "its Extract Here extracts next to the archive" bash -c "for _ in \$(seq 1 40); do grep -qx hi '$L/inside.txt' 2>/dev/null && exit 0; sleep 0.25; done; exit 1"
+xdotool windowfocus --sync "$win" 2>/dev/null; sleep 0.3
+k ctrl+q
 
 stop
 echo "type actions: $PASS passed, $FAIL failed (screenshots: $SHOTS)"

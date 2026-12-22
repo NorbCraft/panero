@@ -19,11 +19,16 @@
 #include <QFont>
 
 #include "krsort.h"
+#include "krviewproperties.h"
 #include "../../ImageViewer/paneroimagemetadata.h"
+#include "../../FileSystem/panerofilefacts.h"
+
+#include <QHash>
+#include <QSet>
+#include <QVector>
 
 class FileItem;
 class KrInterView;
-class KrViewProperties;
 
 /**
  * @brief The list model for all panel views.
@@ -89,6 +94,19 @@ public:
     }
     void setDateTakenVisible(bool visible);
     void setRatingVisible(bool visible);
+    /// Panero (FM-5): a metadata column (Dimensions … Camera) is shown or hidden.
+    void setFactColumnVisible(int column, bool visible);
+    /// The rows on screen (the detailed view): their metadata is read first.
+    void setVisibleRows(int first, int last);
+    /// Panero (FM-2): the rows are search results from several folders (the Folder column).
+    bool hasPlaces() const
+    {
+        return _hasPlaces;
+    }
+    static bool isFactColumn(int column)
+    {
+        return column >= KrViewProperties::Dimensions && column <= KrViewProperties::Camera;
+    }
 
 public slots:
     void sort(int column, Qt::SortOrder order = Qt::AscendingOrder) override;
@@ -126,6 +144,24 @@ private:
     bool _dateTakenVisible = false;
     bool _ratingVisible = false;
     bool _photoFactsRunning = false;
+
+    /// The metadata columns (FM-5): read on a worker for the rows on screen and a
+    /// page around them (every row while sorted by one of them); never on cloud or
+    /// network paths.
+    void queueFileFacts();
+    void loadFileFacts();
+    QVariant factValue(const FileItem *file, int column) const;
+    using FactsList = QVector<QPair<QString, PaneroFileFacts::Facts>>;
+    QHash<QString, PaneroFileFacts::Facts> _fileFacts;
+    QSet<QString> _factsAsked; ///< read (with or without facts) or never to be read
+    QFutureWatcher<FactsList> _fileFactsTask;
+    QTimer _fileFactsTimer;
+    std::shared_ptr<std::atomic_bool> _cancelFileFacts;
+    int _factColumns = 0; ///< a bit per visible metadata column
+    bool _hasPlaces = false;
+    int _visibleFirst = 0;
+    int _visibleLast = -1; ///< -1: not told yet (the first screen is read)
+    bool _fileFactsRunning = false;
 
     QList<FileItem*>               _fileItems;
     QHash<FileItem *, QModelIndex> _fileItemNdx;
