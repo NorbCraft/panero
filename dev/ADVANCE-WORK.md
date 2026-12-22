@@ -1,6 +1,9 @@
 # Work built in advance (2026-12-11 to 2026-12-13, continued from 2026-12-16)
 
-Updated: 2026-12-22, Phase 30 integrated: the owner tested
+Updated: 2026-12-22 (evening), Phase 31 built on `feature/p30-work`
+with the owner's 0.11.0~dev.1 fixes (D-067), test build `0.12.0~dev.1`;
+`p31-text-options` was not answered, its recommendations were used.
+Before that, the same day, Phase 30 integrated: the owner tested
 `0.10.0~dev.1` (D-066: Phase 29 done; PDF tabs and the other notes
 fixed on `feature/p29-work`); `feature/p30-work` made from
 `feature/p29-work` with `feature/p30-files` merged in (Import and Convert
@@ -338,8 +341,11 @@ them is the test fix on `feature/p30-files` below.**
   `sudo apt install libkf5texteditor-dev` (the mockup loads the part
   without its headers).
 - **The page:** `p31-text-options` (above): 3 pictures of the look to
-  accept, questions X1–X7 with a recommendation each. Phase 31 in
-  `dev/PLAN.md` waits for the answers.
+  accept, questions X1–X7 with a recommendation each. Not answered: the
+  owner asked for Phase 31 to be built (2026-12-22), so it was built on
+  `feature/p30-work` with the recommended answers (D-067), without the
+  mockup branch (`mockup/txt` stays as it is) and without sudo (the
+  headers in the build SDK, `dev/ENVIRONMENT.md`).
 
 ### Upstream re-check
 

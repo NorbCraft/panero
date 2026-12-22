@@ -1,3 +1,19 @@
+panero (0.12.0~dev.1-1) noble; urgency=medium
+
+  * Test build (Phase 31 and the fixes of the 0.11.0~dev.1 test, D-067):
+    Panero Text (the panero_text tool plugin, KTextEditor: tabs, the
+    Markdown preview, safe saving with the version from before in the
+    Trash, recovery files in Panero's data folder, read-only files with
+    Edit as Administrator); Extract Here into a folder named like the
+    archive; Send by E-mail starts the mail program from its desktop
+    entry and offers another one when it fails; the portal switch offers
+    to restart xdg-desktop-portal; the Name column can grow past the
+    panel; KIO's file workers run as processes (no freeze when a slow
+    phone listing is cancelled); the folder tree stops at a phone; the
+    hand-over to a running Panero waits at most 3 s.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 22 Dec 2026 18:00:00 +0100
+
 panero (0.11.0~dev.1-1) noble; urgency=medium
 
   * Test build (Phase 30 and the fixes of the 0.10.0~dev.1 test, D-066):

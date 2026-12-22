@@ -497,7 +497,20 @@ step has Skip, and "Set up later" always ends it with the defaults.
   kit's header (Save, Find, word wrap, Markdown preview side by side).
   Its specification is section 8.1, proposed before the phase.
 
-### 8.1 Panero Text (proposal, 2026-12-17; the owner answers on the page `p31-text-options`)
+### 8.1 Panero Text (proposal, 2026-12-17; built in Phase 31, 2026-12-22, D-067)
+
+**Built** with the recommended answers X1–X7 below (the options page was
+not answered; the owner asked for the phase to be built). Where the build
+differs from the text below (D-067): saving is KTextEditor's own safe save
+(`QSaveFile`, its polkit helper for the administrator's files) instead of
+`PaneroSafeWriter`; a link opens the file it points to; the editor's
+settings are under View › More › Editor Settings… instead of Panero's
+Settings › Text; a binary file opened in the tool gets a message with
+"Open as Text Anyway" (F3 from the file manager still shows any other file
+in Krusader's viewer with its hex view); the default-program switch is
+turned on once at the next start, as for the other tools (D-064); an editor
+program set in Settings › General › Editor keeps F4 and Shift+F4. The tabs
+sit at the top, as in every tool (D-067 Q9).
 
 Written ahead of Phase 31 (owner, 2026-12-17: the steps that can be done
 in advance). The questions X1–X7 are on the owner page

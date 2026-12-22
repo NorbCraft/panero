@@ -5,6 +5,44 @@ scheduled: when one is picked up, it moves into `dev/PLAN.md` as a phase
 or fix round, and its decision goes into `dev/DECISIONS.md`. Add new items
 at the end of their section with the date and where they came from.
 
+## Still open after the tool family (owner's request, 2026-12-22)
+
+Phase 31 (Panero Text) was the last phase of the master plan; fixes come
+next, then these, in roughly this order. Each points to where it is
+described.
+
+1. **The full review** of what came into `main` since 0.4.0 (D-068),
+   **the fixes from the owner's tests** of 0.12.0~dev.1 and later rounds,
+   then the next public release from `main`.
+2. **Qt 6 / KF6** (D-056, the owner: later): when Zorin ships KF6 (Zorin
+   19, expected 2027) or a trigger fires; the steps are in `dev/PLAN.md`,
+   "Qt 6 phase".
+3. **Upstream Krusader fixes** still waiting: about 40 after 2.9.0
+   (`dev/BACKPORTS.md`), and cfae74772 (F4 with an external editor on
+   remote files), which D-060 put into Phase 30 and is not done.
+4. **Other distributions and Windows:** Stage E (Fedora, Debian,
+   openSUSE, Arch, from the beta plan) and a Windows round (the Windows
+   build is behind since preview 13).
+5. **Settings and first steps** (UX-7, UX-12–18 below): Krusader's
+   Advanced pages folded into Panero's, "Coming from Krusader".
+6. **Translations and accessibility:** a `.pot` file (German first if
+   wanted) and a screen-reader round (Orca).
+7. **Photos:** a Lightroom-like histogram (PH-10), wide-gamut editing
+   (IV-3), Photo view in a panel (image-viewer plan M10), Create PDF at
+   the photo's own size (D-061), noise reduction (D-036 Q9).
+8. **File manager:** a download's checksum (FM-12), Find's time estimate
+   before a long scan, copies in a background process (C1 b), phone
+   copies through GIO if FUSE copies prove too slow (D-067).
+9. **PDF and Player, future:** make a PDF smaller for e-mail (DOC-8), OCR
+   (DOC-9), music tags (MED-5); EPUB/DjVu (DOC-10) and re-encoding (MED-6)
+   stay with other programs.
+10. **Panero Text, later:** a page in Panero's Settings if the editor's own
+    settings prove hard to find, Panero's pop-up for a failed save
+    (KTextEditor shows its own today), sessions (the files open at the
+    last close).
+11. **1.0.0:** the user guide complete (the DocBook handbook still
+    describes Krusader), the known problems in `dev/PLAN.md` closed.
+
 ## To improve
 
 - **Histogram** (owner, 2026-12-03, D-043). It shows one brightness curve
@@ -64,6 +102,13 @@ files"):
   Resize already has cm, mm and inches.
 - **Clarity, Texture, Dehaze** (D-042, D-043 D3 = d): not wanted for now;
   kept here in case editing grows later.
+- **Phone copies through GIO** (D-067, 2026-12-22): copying from a phone
+  through `gio copy` instead of the FUSE path. Measured on the owner's
+  phone (10 photos): FUSE 2.3 s, `gio copy` 1.3 s, KIO in a worker process
+  3.0 s. Not built: with KIO's worker processes the window never waits,
+  and a second copy engine (progress, Cancel, conflicts, Undo) is a large
+  change for that gain. Pick it up if the owner finds large phone copies
+  too slow.
 
 - **Long term:** the tool family, formatted Markdown in Quick View and the
   Qt 6 switch are now approved and planned (D-055, D-056, `dev/PLAN.md`).

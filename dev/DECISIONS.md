@@ -72,10 +72,12 @@ when a new decision supersedes an older one.
 | D-060 | 0.6.0~dev.2 tested: backports B1 in Phase 30, B2 archive-only fix, B3 delete errors as pop-ups, B4/B5 only if Claude's own check shows the problem; fix round 0.6.0~dev.3 (queue name, Split off Ctrl+P, port arrows, continued copy incomplete, packing progress), then 25A is done; Claude tests itself and owner pages show screenshots to accept | active |
 | D-061 | 0.6.0~dev.4 tested, 25B done: the Activity button's look is a setting (ring, percentage and time left = default, small card), Shift+F8 deletes permanently, Edit in Quick View and the menu; Phase 26: Photos saves through the kit's Save popup and Panero's chooser (W1 a), a replaced file goes to the Trash first everywhere (W2 a), Create PDF gets Margins (C1 a; the photo's own paper size deferred) | active (the Save popup's "system folder chooser" in D-054 superseded) |
 | D-062 | Phase 27 integrated: Space plays and pauses a video in Photos (S1 a), one Player window (S2 a), Ubuntu's GPL-3 libmpv accepted: the package as a whole follows GPL-3, Panero's own code stays GPL-2.0-or-later (L1 a); one test build 0.8.0~dev.1 for Phases 26 and 27 | active |
-| D-063 | 0.8.0~dev.1 tested: video fixed on Wayland (opaque frames, bilinear chroma, main graphics chip first, turned videos shown upright), tool icons in the taskbar, Panero PDF and Player made the defaults once at the first start, a new copy stays in the Activity button, Select Text and Hand in Panero PDF, quit signals handled on the main thread; another round 0.8.0~dev.2 (N1 b), main unchanged (M1 b) | active |
+| D-063 | 0.8.0~dev.1 tested: video fixed on Wayland (opaque frames, bilinear chroma, main graphics chip first, turned videos shown upright), tool icons in the taskbar, Panero PDF and Player made the defaults once at the first start, a new copy stays in the Activity button, Select Text and Hand in Panero PDF, quit signals handled on the main thread; another round 0.8.0~dev.2 (N1 b), main unchanged (M1 b) | active (M1 b superseded by D-068) |
 | D-064 | 0.8.0~dev.2 tested, Phases 26 and 27 done: a Cloud button beside Activity (the Activity button for file operations only), video in full screen on Wayland read back into a raster window, the wheel past a video, no "Opening image…", no marks in the Player's strip, Photos the default once (P1 a), Phase 28 integrated with videos in the slideshow; test build 0.9.0~dev.1 | active |
 | D-065 | 0.9.0~dev.1 tested, Phase 28 done (N1 a): Import (PH-2) and Convert & Resize (PH-3) taken out; marks in the mark colour (red, as the file manager's), larger; header buttons show their own icon (Rating had the zoom's); phone folders listed by GIO, nothing listed ahead in gvfs; old-style windows in Panero's style; Phase 29 next, one test build 0.10.0~dev.1 | active (PH-2 and PH-3 of D-057 and TOOLS-SPEC §4.1, §4.2: dropped) |
 | D-066 | 0.10.0~dev.1 tested, Phase 29 done (N1 a): marks red (Q1 a), Fill & Sign an accent button beside Pages (Q2 a), Cancel beside Save in every mode (Q3 a), the key-frame note as it is (Q4 a); PDFs get Panero's own file icon (Papirus drew Adobe Acrobat's mark); Panero PDF opens several PDFs as tabs that can be dragged out into windows and back; drop-down lists drawn under their fields again; Phase 30 integrated, test build 0.11.0~dev.1 | active (TOOLS-SPEC §1.1 "Cancel on the left": superseded) |
+| D-067 | 0.11.0~dev.1 tested (N1 b, another round): Extract Here into a folder named like the archive (A1), Send by E-mail starts the mail program itself and offers another when it fails (X6), the portal switch offers to restart the portal (X9), the Name column can be widened past the panel in Find's results, Set Up Later gives "Two panels" (Q6 a), the chooser's places are the sidebar's pinned folders (Q8 a); the phone freeze fixed (KIO worker processes, the folder tree stops at a phone, 3 s hand-overs; GIO copies not needed, measured); Phase 31 Panero Text built with the recommended answers X1–X7 (owner: the last phase for now, then fixes; Qt 6 later); test build 0.12.0~dev.1 | active (TOOLS-SPEC §8.1: settings in the tool's View › More, KTextEditor's own saving, binary files get a message, a user's editor program keeps F4) |
+| D-068 | Phases 25–31 merged into `main` after the last check of 0.12.0~dev.1 (owner, 2026-12-22); a full review of `main` by another agent follows; supersedes M1 b of D-063 (`main` only with a release) | active |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2145,3 +2147,135 @@ The owner's answers on `dev/pages/p29-dev1.json` (db doc `tests/p29-dev1`).
   again with whole rows (a styled delegate, the rows' look in the sheet);
   window tests open one in Settings and one in Compress.
 
+## D-067 — 0.11.0~dev.1 tested; the phone freeze fixed; Panero Text (2026-12-22, owner)
+
+The owner's answers on `dev/pages/p30-dev1.json` (db doc `tests/p30-dev1`)
+and the messages after it ("This will be probably the last phase for now,
+just fixes after it. we leave qt6 for later"; "implement with the next
+step the phase 31 too and that is the last from the list. Also create me
+a short list with what is still open for future to implement").
+
+- **Accepted:** every picture except A1; X1–X5 and X7 work; X8 not tried.
+- **A1, Extract Here** ("should place the extracted stuff in a folder
+  named like the archive itself"): Extract Here makes a folder named like
+  the archive (`photos.zip` → `photos/`), also from Quick View; an archive
+  whose only entry is a folder of that name is not doubled
+  (`z.zip` with `z/…` gives `z/…`); a name that is taken gets " (2)";
+  two archives named alike in one go get "a" and "a (2)".
+- **X6 and the note "send by email is not working. When click it nothing
+  opens":** on the owner's Zorin the desktop's mail program is Evolution,
+  which ends at once there (an EGL error), and `xdg-email` cannot attach
+  files for Thunderbird as a Flatpak. Panero now starts the mail program
+  itself from its desktop entry (`PaneroSendMailCommand`: Thunderbird's
+  `-compose` with `attachment=`, Evolution's and KMail's `mailto:` with
+  `attach=`; a Flatpak through the document portal), watches it for a
+  few seconds, and when it ends with an error or a crash says so in a
+  pop-up that offers the other installed mail programs (Thunderbird
+  first) with "Use it from now on"; with no program that can attach (a
+  web mail as the default), the pop-up offers the installed ones or "Show
+  the Files".
+- **X9, Panero's dialog in Firefox** ("it is not opening … Maybe a
+  restart is needed"): it was: the desktop portal reads its settings only
+  when it starts. Turning the switch on or off now asks "Restart the
+  Portal Now" (the user's `xdg-desktop-portal.service`, through systemd's
+  D-Bus; programs that are open keep working) or "At the Next Sign-In".
+  The owner page has the short test asked for (where to click to see
+  Panero's dialog).
+- **Find's Name column** ("I cannot make the name column larger and I
+  cannot read the full file name"): the panel's columns always filled the
+  panel exactly, so the Name column could not grow past it. Dragging its
+  edge now widens it past the panel (a horizontal scroll bar appears);
+  every panel, not only the results.
+- **Q1–Q5, Q7, Q9 = a** (as built). **Q6 = a:** Set Up Later on the
+  first step gives "Two panels" (a click selects, the right button opens
+  the menu). **Q8 = a:** the places in Panero's dialog are the sidebar's
+  pinned folders (`PaneroPinnedFolders`, one list for both).
+- **N1 = b:** another round, and Phase 31 with it (the owner's message):
+  one test build **0.12.0~dev.1** (a new tool is a new minor version, as
+  in each phase; agent decision).
+- **The phone freeze** (LOG 2026-12-22): KIO's `file:` jobs run in worker
+  processes again (`KIO_ENABLE_WORKER_THREADS=0`, unless the variable is
+  set), so cancelling a slow listing never waits on the window's thread;
+  the sidebar's folder tree stops at a phone's top folder (and never lists
+  `virt:` or `krarc:`); handing over to the running Panero waits at most
+  3 s (a probe, then the call) and otherwise opens in a process of its
+  own. **Copies through GIO (item 3): not built (agent decision,
+  measured on the owner's phone, 10 photos):** the FUSE copy took 2.3 s,
+  `gio copy` 1.3 s, KIO in a worker process 3.0 s; with the worker
+  processes the window never waits, so the gain is too small for a second
+  copy engine. In `dev/IMPROVEMENTS.md`.
+- **Panero Text (Phase 31):** built with the recommended answers of
+  `p31-text-options` (never answered; the owner asked for the phase to be
+  built): tabs (X1, at the top as every tool, Q9), the Markdown preview
+  beside the text (X2), F3 and F4 on a text file open it ready to edit
+  (X3), the first save puts the version from before into the Trash and
+  Panero's Undo brings it back (X4), the recovery file in
+  `~/.local/share/panero/text-recovery` (X5), the administrator's files
+  read only with "Edit as Administrator…" (X6), Kate's other features
+  under View › More and the right-click menu (X7). Agent decisions,
+  against the proposal's text:
+  - **Saving** uses KTextEditor's own safe save (Qt's `QSaveFile`: a new
+    file beside it, renamed over the old one; the file's permissions
+    kept; a link's target written, the link stays; the administrator's
+    files through KTextEditor's polkit helper) instead of
+    `PaneroSafeWriter`: it already writes the way §1.2 asks, and the
+    helper path only exists there.
+  - **A link** opens the file it points to (the tab shows that file).
+  - **The editor's settings** are under View › More › Editor Settings…
+    (KTextEditor's own pages), not in Panero's Settings: no tool has a
+    page in Panero's Settings, and the program links no KTextEditor.
+    What View shows (word wrap, line numbers, spaces and tabs, code
+    folding, the mini map, the text size) is kept for every file and
+    window; the mini map is off until turned on.
+  - **A binary file** (`panero --tool text`, the chooser) gets a message
+    with "Open as Text Anyway"; from the file manager F3 on it still
+    opens Krusader's viewer with its hex view, as before.
+  - **Panero Text becomes the default program for text files once** (its
+    own "Text Made Default" key, as Photos in D-064 P1), for 33 text
+    types (plain text, Markdown, logs, CSV, source code, JSON, XML, YAML,
+    shell scripts …; not HTML, SVG or desktop entries). The switch is in
+    Settings › Desktop Integration; turning it off gives the types back.
+  - **A failed save** is shown by KTextEditor's own message box (it
+    cannot be replaced from outside), the success notice only after the
+    file is written.
+
+  - **An editor program the user set** (Settings › General › Editor,
+    anything but "internal editor") keeps F4 and Shift+F4; Panero Text
+    takes them only with Panero's own editor, the default. F3 and Open in
+    Text always open Panero Text.
+- **Found in the last check before the test build (2026-12-22):**
+  - A SIGTERM (the session's end) while a video played in Quick View
+    sometimes crashed Panero after it had saved ("corrupted double-linked
+    list"): windows still open at a quit are never deleted, so libmpv's
+    threads went on drawing while the program was torn down. libmpv now
+    ends when the program quits (`PaneroMpv::end` on `aboutToQuit`, the
+    surfaces free their render contexts first).
+  - On GNOME (Wayland) Panero read the pointer theme with GSettings,
+    which starts a thread that reads the environment, and then set
+    environment variables: Panero PDF crashed at its start once in the
+    Wayland test. The pointer theme is now read in a short-lived child
+    process, so Panero stays one thread until Qt starts.
+  - Extract Here: a failed or cancelled extraction removes the empty
+    folder it made.
+
+## D-068 — Phases 25–31 merged into `main`; a full review next (2026-12-22, owner)
+
+The owner, while 0.12.0~dev.1 was being finished: "before you finish, do
+another check and see if all the features were correctly implemented …
+After this step we want to make a full review by another agent, leave me
+a prompt for it, and also merge into the main."
+
+- **Merged:** `feature/p30-work` (Phases 25A–31 with every test round's
+  fixes, test build 0.12.0~dev.1) into `main` with a merge commit, after
+  the last check (D-067) and the window suite. Supersedes M1 b of D-063
+  (`main` changes only with a release): `main` now carries a test build;
+  the next public release is made from it after the review and the
+  owner's test. Nothing is pushed or published by the merge (D-038:
+  releases and tags stay local until the owner asks).
+- **The review:** a fresh session with another agent reviews what came
+  into `main` since 0.4.0 (`v0.4.0..main`); the prompt is in `dev/PLAN.md`
+  (Priorities). Its findings go into a review file and its fixes onto a
+  branch of their own, as with the earlier reviews.
+- The advance branches (`feature/p25a-base` … `feature/p30-files`,
+  `mockup/*`) stay as they are, never merged on their own
+  (`dev/ADVANCE-WORK.md`).

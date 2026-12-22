@@ -4,6 +4,25 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.12.0-dev.1
+
+- **Panero Text:** F3 or F4 on a text file opens it ready to edit:
+  several files as tabs, Markdown with its formatted text beside it,
+  find and replace, the encoding, line endings and type in the status
+  line. The first save puts the version from before into the Trash, so
+  Undo brings it back; files you cannot change open read only with
+  **Edit as Administrator…**.
+- **Extract Here** puts an archive's files into a folder named like
+  the archive.
+- **Send by E-mail…** starts your mail program itself; when it does not
+  start, Panero says so and offers another one (Thunderbird first).
+- The **Name** column can be dragged wider than the panel, so long names
+  in Find's results can be read.
+- Copying from a **phone** no longer freezes the window while you browse
+  in another tab.
+- Turning on Panero's **Open and Save dialogs** offers to restart the
+  desktop's portal, so they show at once.
+
 ## 0.11.0-dev.1
 
 - **Find** (Ctrl+F) searches the folder and its subfolders from a bar
