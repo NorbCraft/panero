@@ -38,11 +38,14 @@ tw_setup() {
          LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en
   unset WAYLAND_DISPLAY DESKTOP_STARTUP_ID XDG_ACTIVATION_TOKEN
   mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
-  local disp=":$((50 + RANDOM % 9))"
-  Xvfb "$disp" -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 &
+  # Xvfb takes a free display and says which: several tests may run at the same time
+  local display="$XDG_RUNTIME_DIR/display" i
+  rm -f "$display"
+  Xvfb -displayfd 3 -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 3>"$display" &
   TW_PIDS+=($!)
-  export DISPLAY="$disp"
-  sleep 1
+  for i in $(seq 1 40); do [ -s "$display" ] && break; sleep 0.1; done
+  export DISPLAY=":$(tr -d '[:space:]' < "$display")"
+  sleep 0.5
   # a private session bus (dbus-daemon forks; its PID comes back on the second line)
   local out
   out=$(dbus-daemon --session --fork --print-address=1 --print-pid=1)

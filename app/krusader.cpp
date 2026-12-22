@@ -85,7 +85,6 @@
 #include "GUI/terminaldock.h"
 #include "JobMan/jobman.h"
 #include "JobMan/panerojobwindow.h"
-#include "KViewer/krviewer.h"
 #include "Konfigurator/kgprotocols.h"
 #include "MountMan/kmountman.h"
 #include "Panel/PanelView/krview.h"
@@ -404,12 +403,6 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
 
     // (first run: the first-start assistant ran before the window was created,
     // main.cpp; no Konfigurator, D-022)
-
-    KConfigGroup viewerModuleGrp(krConfig, "ViewerModule");
-    if (viewerModuleGrp.readEntry("FirstRun", true)) {
-        KrViewer::configureDeps();
-        viewerModuleGrp.writeEntry("FirstRun", false);
-    }
 
     // Panero: also on the first run (upstream skipped it, so the window opened at Qt's
     // default size, about 840x600, where the Name column collapses; FS-1, D-045)

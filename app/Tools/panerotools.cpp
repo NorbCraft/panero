@@ -16,6 +16,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QPluginLoader>
+#include <QRegularExpression>
 #include <QUrl>
 
 #include <KI18n/KLocalizedString>
@@ -35,9 +36,12 @@ QStringList localPaths(const QStringList &urls)
 {
     QStringList paths;
     const QDir base = QDir::current();
+    static const QRegularExpression remote(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]+:/"));
     for (const QString &text : urls) {
         if (text.startsWith(QLatin1String("file:")))
             paths.append(QUrl(text).toLocalFile());
+        else if (remote.match(text).hasMatch())
+            paths.append(text); // a file on a server or a phone, for Panero Text
         else
             paths.append(QDir::cleanPath(base.absoluteFilePath(text)));
     }

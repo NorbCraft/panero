@@ -34,8 +34,6 @@
 #define _StartToTray      false
 // Left Tab Bar
 // Right Tab Bar
-// Size where lister is the default viewer
-#define _ListerLimit     10
 
 
 
@@ -149,8 +147,6 @@
 #else
 #define _Editor        "internal editor"
 #endif
-// Use Okteta as Hex viewer ///////
-#define _UseOktetaViewer false
 // Temp Directory /////
 #define _TempDirectory "/tmp/panero.tmp" // Panero: not shared with Krusader (RL-5)
 // Classic Quicksearch
@@ -159,10 +155,6 @@
 #define _CaseSensitiveQuicksearch false
 // Special handling of Right Arrow in Quicksearch
 #define _NavigationWithRightArrowQuicksearch true
-// View In Separate Window
-#define _ViewInSeparateWindow  false
-// Hide Single Tab in Viewer
-#define _ViewerHideSingleTab  false
 
 /////////////////////// [Advanced]
 // Permission Check ///

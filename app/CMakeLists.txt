@@ -29,7 +29,6 @@ add_subdirectory(ImageViewer)
 add_subdirectory(Print)
 add_subdirectory(Help)
 add_subdirectory(Konfigurator)
-add_subdirectory(KViewer)
 add_subdirectory(JobMan)
 add_subdirectory(Locate)
 add_subdirectory(MountMan)
@@ -96,6 +95,7 @@ set(krusader_SRCS
     paneroimport.cpp
     paneroimageviewerservice.cpp
     paneroviewercontroller.cpp
+    panerofileopener.cpp
     paneroprogramtoolhost.cpp
     panerophotorotation.cpp
     panerophotoeditpaste.cpp
@@ -141,7 +141,6 @@ target_link_libraries(panero
                       DiskUsage
                       GUI
                       Konfigurator
-                      KViewer
                       MountMan
                       FileSystem
                       PaneroRecentList
@@ -152,7 +151,6 @@ target_link_libraries(panero
                       Locate
                       UserAction
                       ActionMan
-                      KViewer
                       Filter
                       Dialogs
                       GUI
@@ -180,8 +178,6 @@ install(TARGETS panero ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(PROGRAMS io.github.norbcraft.panero.desktop
         DESTINATION ${KDE_INSTALL_APPDIR} )
 install(FILES paneroui.rc
-              panerolisterui.rc
-              paneroviewer.rc
         DESTINATION ${KDE_INSTALL_KXMLGUI5DIR}/panero)
 install(FILES midnight_commander.color
               total_commander.color

@@ -41,7 +41,7 @@
 #include "../FileSystem/virtualfilesystem.h"
 #include "../Filter/filtertabs.h"
 #include "../Filter/generalfilter.h"
-#include "../KViewer/krviewer.h"
+#include "../panerofileopener.h"
 #include "../Panel/PanelView/krview.h"
 #include "../Panel/PanelView/krviewfactory.h"
 #include "../Panel/PanelView/krviewitem.h"
@@ -553,7 +553,7 @@ void KrSearchDialog::editCurrent()
     tryPlaceSearchQueryToClipboard();
     KrViewItem *current = resultView->getCurrentKrViewItem();
     if (current)
-        KrViewer::edit(current->getFileItem()->getUrl(), this);
+        PaneroFileOpener::edit(current->getFileItem()->getUrl());
 }
 
 void KrSearchDialog::viewCurrent()
@@ -561,7 +561,7 @@ void KrSearchDialog::viewCurrent()
     tryPlaceSearchQueryToClipboard();
     KrViewItem *current = resultView->getCurrentKrViewItem();
     if (current)
-        KrViewer::view(current->getFileItem()->getUrl(), this);
+        PaneroFileOpener::view(current->getFileItem()->getUrl());
 }
 
 void KrSearchDialog::compareByContent()

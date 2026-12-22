@@ -114,7 +114,7 @@
 #include "../Dialogs/krpleasewait.h"
 #include "../Dialogs/krspwidgets.h"
 #include "../Dialogs/checksumdlg.h"
-#include "../KViewer/krviewer.h"
+#include "../panerofileopener.h"
 #include "../MountMan/kmountman.h"
 #include "../compat.h"
 #ifndef Q_OS_WIN
@@ -602,10 +602,9 @@ void ListPanelFunc::view()
     }
     // Panero: supported images open in the separate viewer, PDFs in Panero PDF (D-057 F1),
     // videos and audio in Panero Player (TOOLS-SPEC §3.1), text in Panero Text (§8.1 X3).
-    if (openImageViewer(fileName) || openPdf(fileName) || openPlayer(fileName) || openText(files()->getUrl(fileName)))
-        return;
-    KrViewer::view(files()->getUrl(fileName));
-    // nothing more to it!
+    // (a picture with the panel's other pictures; anything else: PaneroFileOpener)
+    if (!openImageViewer(fileName))
+        PaneroFileOpener::view(files()->getUrl(fileName));
 }
 
 void ListPanelFunc::viewDlg()
@@ -629,7 +628,7 @@ void ListPanelFunc::viewDlg()
         dest.setPath(dest.path() + QLatin1Char('/') + typed);
     }
 
-    KrViewer::view(dest);   // view the file
+    PaneroFileOpener::view(dest);
 }
 
 void ListPanelFunc::terminal()
@@ -648,6 +647,9 @@ void ListPanelFunc::editFile(const QUrl &filePath)
         const QString name = panel->getCurrentName();
         if (name.isNull())
             return;
+        // a picture: Photos at Edit, with the panel's other pictures
+        if (PaneroFileOpener::builtInEditor() && openImageViewer(name, ViewerStart::Edit))
+            return;
         editPath = files()->getUrl(name);
     }
 
@@ -664,11 +666,8 @@ void ListPanelFunc::editFile(const QUrl &filePath)
             return;
         }
 
-        // Panero (TOOLS-SPEC §8.1 X3): a text file opens in Panero Text, ready to edit,
-        // unless the user chose an editor of their own (Settings › Editor)
-        if (builtInEditorChosen() && openText(editPath))
-            return;
-        KrViewer::edit(editPath);
+        // Panero Text, ready to edit, or the editor the user chose (Settings › Editor)
+        PaneroFileOpener::edit(editPath);
     } else {
         KIO::StatJob* statJob = KIO::stat(editPath, KIO::HideProgressInfo);
         connect(statJob, &KIO::StatJob::result, this, &ListPanelFunc::slotStatEdit);
@@ -769,14 +768,13 @@ void ListPanelFunc::slotStatEdit(KJob* job)
         return;
     }
 
-    KrViewer::edit(url);
+    PaneroFileOpener::edit(url);
 }
 
 void ListPanelFunc::slotFileCreated(KJob *job, const QUrl filePath)
 {
     if (!job || (!job->error() || job->error() == KIO::ERR_FILE_ALREADY_EXIST)) {
-        if (!builtInEditorChosen() || !openText(filePath))
-            KrViewer::edit(filePath);
+        PaneroFileOpener::edit(filePath);
 
         if (KIO::upUrl(filePath).matches(panel->virtualPath(), QUrl::StripTrailingSlash)) {
             // Panero (D-060 D1): the cursor on the new file, as on a new folder (F7)
@@ -1372,13 +1370,6 @@ bool ListPanelFunc::openPlayer(const QString &name, const QString &position)
     if (!PaneroTools::self()->open(QStringLiteral("player"), {url.toString()}, position, QString()))
         PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
     return true;
-}
-
-bool ListPanelFunc::builtInEditorChosen()
-{
-    // "internal editor" (the default): Panero's own; anything else is the user's program
-    const QString editor = KConfigGroup(krConfig, "General").readEntry("Editor", _Editor);
-    return editor.isEmpty() || editor == QLatin1String("internal editor");
 }
 
 bool ListPanelFunc::openText(const QUrl &url, const QString &position)

@@ -5,6 +5,7 @@
 */
 
 #include "panerotextdocument.h"
+#include "panerotextremote.h"
 
 #include "../Dialogs/paneropopup.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -39,12 +40,14 @@
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
 #include <QMimeDatabase>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSet>
+#include <QShortcut>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStandardPaths>
@@ -53,10 +56,14 @@
 #include <QVBoxLayout>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <limits>
+
 namespace
 {
 constexpr int RecentLimit = 50;
-constexpr qint64 LargeFile = 50 * 1024 * 1024; ///< opened read only (TOOLS-SPEC §8.1, limits)
+/// A larger file is shown line by line, to read; the editor opens it only on request, read
+/// only (TOOLS-SPEC §8.1, limits). From a cloud drive, a server or a phone it is asked for first.
+constexpr qint64 LargeFile = 50 * 1024 * 1024;
 PaneroToolHost *s_host = nullptr;
 std::function<void(const QString &)> s_opener;
 /// The files whose version from before went to the Trash in this session: later saves add none.
@@ -83,9 +90,16 @@ QString placeKey(const QString &path)
     return QString::fromLatin1(QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha1).toHex().left(20));
 }
 
-QString fileName(const QString &path)
+/// The name of the file at a path or an address.
+QString fileName(const QString &location)
 {
-    return QFileInfo(path).fileName();
+    return PaneroTextRemote::isRemote(location) ? QUrl(location).fileName() : QFileInfo(location).fileName();
+}
+
+/// An address without its password: what is kept in the settings and shown.
+QString withoutPassword(const QString &location)
+{
+    return PaneroTextRemote::isRemote(location) ? QUrl(location).toString(QUrl::RemovePassword) : location;
 }
 
 QIcon icon(const char *name)
@@ -99,12 +113,13 @@ struct Probe {
     bool isDir = false;
     bool readable = false;
     bool binary = false;
+    bool tooLarge = false; ///< on a cloud drive or the network: not fetched yet
     qint64 size = 0;
 };
 
-/// Reads the start of @p path (a NUL byte: not text). @p whole reads all of it, so a
-/// file on a cloud drive is fetched here, on a worker, and the editor reads it at once.
-Probe probe(const QString &path, bool whole)
+/// Reads the start of @p path (a NUL byte: not text). @p whole: all of it up to that many
+/// bytes, so a file on a cloud drive is fetched here, on a worker, and then read at once.
+Probe probe(const QString &path, qint64 whole)
 {
     Probe result;
     const QFileInfo info(path);
@@ -117,7 +132,9 @@ Probe probe(const QString &path, bool whole)
     result.readable = true;
     const QByteArray head = file.read(64 * 1024);
     result.binary = head.contains('\0');
-    if (whole && !result.binary) {
+    if (whole > 0 && result.size > whole) {
+        result.tooLarge = true;
+    } else if (whole > 0) {
         char buffer[256 * 1024];
         while (file.read(buffer, sizeof buffer) > 0) { }
     }
@@ -129,7 +146,7 @@ Probe probe(const QString &path, bool whole)
 void restore(const QUrl &trashed, const QString &path)
 {
     QPointer<QWidget> window(QApplication::activeWindow());
-    PaneroTrashCopy::restore(trashed, path, [window, path](const QString &error) {
+    const auto done = [window, path](const QString &error) {
         if (!error.isEmpty()) {
             if (tracing())
                 qInfo("ui: text undo failed %s", qPrintable(error));
@@ -145,7 +162,11 @@ void restore(const QUrl &trashed, const QString &path)
             if (widget->metaObject()->indexOfMethod("reloadIfShowing(QString)") >= 0)
                 QMetaObject::invokeMethod(widget, "reloadIfShowing", Q_ARG(QString, path));
         }
-    });
+    };
+    if (PaneroTextRemote::isRemote(path))
+        PaneroTextRemote::restore(trashed, QUrl(path), done);
+    else
+        PaneroTrashCopy::restore(trashed, path, done);
 }
 }
 
@@ -220,6 +241,12 @@ PaneroTextDocument::PaneroTextDocument(QWidget *parent)
     m_preview->hide();
     m_split->setStretchFactor(0, 1);
     m_split->setStretchFactor(1, 1);
+    m_bytes = new PaneroBytesView(m_editorPage);
+    m_bytes->hide();
+    column->addWidget(m_bytes, 1);
+    buildRawFind();
+    column->addWidget(m_rawFind);
+    connect(m_bytes, &PaneroBytesView::positionChanged, this, &PaneroTextDocument::updateStatus);
     m_stack->addWidget(m_editorPage);
 
     m_messagePage = new QWidget(m_stack);
@@ -280,7 +307,6 @@ PaneroTextDocument::PaneroTextDocument(QWidget *parent)
             m_previewTimer.start();
         updateStatus();
     });
-    connect(m_document, &KTextEditor::Document::documentSavedOrUploaded, this, &PaneroTextDocument::saved);
     connect(m_document, &KTextEditor::Document::reloaded, this, [this]() {
         updateStatus();
         updatePreview();
@@ -429,6 +455,10 @@ void PaneroTextDocument::buildHeader()
     m_find->setIconText(i18n("Find"));
     m_find->setToolTip(i18n("Find and replace in the text (Ctrl+F)"));
     connect(m_find, &QAction::triggered, this, [this]() {
+        if (m_raw) {
+            openRawFind();
+            return;
+        }
         const bool readOnly = !m_document->isReadWrite();
         if (QAction *find = editorAction(readOnly ? "edit_find" : "edit_replace"))
             find->trigger();
@@ -455,6 +485,18 @@ void PaneroTextDocument::buildHeader()
     KAcceleratorManager::setNoAccel(viewButton);
     auto *viewMenu = new QMenu(viewButton);
     viewMenu->setObjectName(QStringLiteral("textViewMenu"));
+    m_asBytes = new QAction(i18n("Show as Bytes"), this);
+    m_asBytes->setCheckable(true);
+    m_asBytes->setToolTip(i18n("The bytes the file is made of"));
+    connect(m_asBytes, &QAction::triggered, this, &PaneroTextDocument::showAsBytes);
+    connect(viewMenu, &QMenu::aboutToShow, this, [this, viewMenu]() {
+        // the other entries are the editor's
+        for (QAction *action : viewMenu->actions()) {
+            if (action != m_asBytes && !action->isSeparator())
+                action->setEnabled(!m_raw);
+        }
+        m_asBytes->setChecked(m_raw && m_bytes->mode() == PaneroBytesView::Mode::Bytes);
+    });
     // Panero's names for the editor's own actions, which stay the ones that act; what
     // they show is kept for every file and window (applyViewSettings)
     const auto proxy = [this](QMenu *menu, const QString &text, const char *name) {
@@ -491,6 +533,8 @@ void PaneroTextDocument::buildHeader()
     proxy(viewMenu, i18n("Larger Text"), "view_inc_font_sizes");
     proxy(viewMenu, i18n("Smaller Text"), "view_dec_font_sizes");
     proxy(viewMenu, i18n("Normal Size"), "view_reset_font_sizes");
+    viewMenu->addSeparator();
+    viewMenu->addAction(m_asBytes);
     viewMenu->addSeparator();
     QMenu *more = viewMenu->addMenu(i18n("More"));
     more->setObjectName(QStringLiteral("textMoreMenu"));
@@ -668,9 +712,9 @@ void PaneroTextDocument::fillRecent()
         if (shown == 12)
             break;
         // a cloud or network file is listed without looking at it (D-018)
-        if (!PaneroSlowPaths::isSlowPath(file) && !QFileInfo(file).isFile())
+        if (!PaneroTextRemote::isRemote(file) && !PaneroSlowPaths::isSlowPath(file) && !QFileInfo(file).isFile())
             continue;
-        const QIcon itemIcon = QIcon::fromTheme(mimes.mimeTypeForFile(file, QMimeDatabase::MatchExtension).iconName(),
+        const QIcon itemIcon = QIcon::fromTheme(mimes.mimeTypeForFile(fileName(file), QMimeDatabase::MatchExtension).iconName(),
                                                 QIcon::fromTheme(QStringLiteral("text-plain")));
         auto *item = new QListWidgetItem(itemIcon, fileName(file), m_recent);
         item->setToolTip(file);
@@ -690,7 +734,7 @@ void PaneroTextDocument::chooseFile()
     PaneroFileChooser::Request request;
     request.title = i18n("Open a Text File");
     request.action = i18n("Open");
-    request.startFolder = m_path.isEmpty() ? QString() : QFileInfo(m_path).absolutePath();
+    request.startFolder = m_path.isEmpty() || m_remote ? QString() : QFileInfo(m_path).absolutePath();
     request.settingsGroup = QStringLiteral("Text");
     QPointer<PaneroTextDocument> self(this);
     PaneroFileChooser::choose(this, request, [self](const QStringList &paths) {
@@ -735,6 +779,8 @@ QString PaneroTextDocument::resolvedPath(const QString &path)
 {
     // a link opens the file it points to: that file is saved (the link stays), its
     // version from before goes to the Trash and Undo brings that file back
+    if (PaneroTextRemote::isRemote(path))
+        return path;
     const QFileInfo info(path);
     if (!PaneroSlowPaths::isSlowPath(path) && info.isSymLink()) { // nothing read on cloud drives here
         const QString target = info.canonicalFilePath();
@@ -744,34 +790,76 @@ QString PaneroTextDocument::resolvedPath(const QString &path)
     return info.absoluteFilePath();
 }
 
-void PaneroTextDocument::openFile(const QString &given, int line)
+void PaneroTextDocument::openFile(const QString &given, int line, As as)
 {
-    const QString path = resolvedPath(given);
-    if (!m_path.isEmpty() && m_stack->currentWidget() == m_editorPage) {
+    const QString location = resolvedPath(given);
+    if (!isBlank()) {
         // this tab's file first: its place, and its changes are not lost without asking
         if (m_document->isModified()) {
             if (s_opener) {
-                s_opener(path);
+                s_opener(location);
                 return;
             }
         }
         rememberPlace();
     }
-    load(path, line, false);
+    load(location, line, as);
 }
 
-void PaneroTextDocument::load(const QString &path, int line, bool anyway)
+void PaneroTextDocument::load(const QString &location, int line, As as, bool anySize)
 {
     const quint64 generation = ++m_loadGeneration;
-    m_path = path;
-    setWindowFilePath(path); // the tab's tooltip
-    setWindowTitle(fileName(path));
-    QElapsedTimer timer;
-    timer.start();
-    const auto checked = [this, path, line, anyway, generation, timer](const Probe &found) {
+    m_inEditor = false;
+    m_location = location;
+    setWindowFilePath(withoutPassword(location)); // the tab's tooltip
+    setWindowTitle(fileName(location));
+    if (!PaneroTextRemote::isRemote(location)) {
+        delete m_remote;
+        m_remote = nullptr;
+        m_path = location;
+        inspect(line, as, anySize);
+        return;
+    }
+    // on a server or a phone: a working copy first
+    const QUrl url(location);
+    delete m_remote;
+    m_remote = new PaneroTextRemote(url, this);
+    m_path = m_remote->path();
+    showMessage(i18n("Loading “%1”…", fileName(location)));
+    m_remote->fetch(anySize ? -1 : LargeFile, [this, line, as, generation](PaneroTextRemote::Fetched fetched, const QString &error) {
         if (generation != m_loadGeneration)
             return;
-        const QString name = fileName(path);
+        if (tracing())
+            qInfo("ui: text fetched %s result=%d", qPrintable(fileName(m_location)), int(fetched));
+        if (fetched == PaneroTextRemote::Fetched::Ok)
+            inspect(line, as, true);
+        else if (fetched == PaneroTextRemote::Fetched::Large)
+            askToLoad(m_remote->size(), line, as);
+        else
+            showMessage(i18n("“%1” could not be opened.", fileName(m_location)) + QStringLiteral("\n") + error, i18n("Try Again"), [this, line, as]() {
+                load(m_location, line, as);
+            });
+    });
+}
+
+void PaneroTextDocument::askToLoad(qint64 size, int line, As as)
+{
+    showMessage(i18n("“%1” is large (%2) and not on this computer.", fileName(m_location), KFormat().formatByteSize(double(size), 1)),
+                i18n("Load It"), [this, line, as]() {
+                    load(m_location, line, as, true);
+                });
+}
+
+void PaneroTextDocument::inspect(int line, As as, bool anySize)
+{
+    const quint64 generation = m_loadGeneration;
+    const QString path = m_path;
+    QElapsedTimer timer;
+    timer.start();
+    const auto checked = [this, path, line, as, generation, timer](const Probe &found) {
+        if (generation != m_loadGeneration)
+            return;
+        const QString name = fileName(m_location);
         if (!found.exists) {
             showMessage(i18n("“%1” is not there any more.", name));
             return;
@@ -784,13 +872,27 @@ void PaneroTextDocument::load(const QString &path, int line, bool anyway)
             showMessage(i18n("You may not read “%1”.", name));
             return;
         }
-        if (found.binary && !anyway) {
-            if (tracing())
+        if (found.tooLarge) {
+            askToLoad(found.size, line, as);
+            return;
+        }
+        const bool large = found.size > LargeFile;
+        if (as == As::Bytes || (as != As::Text && (found.binary || large))) {
+            const bool bytes = as == As::Bytes || found.binary;
+            if (tracing() && found.binary)
                 qInfo("ui: text not text %s", qPrintable(name));
-            showMessage(i18n("“%1” is not a text file. In the file manager, F3 shows any file, as text or as bytes.", name),
-                        i18n("Open as Text Anyway"), [this, path, line]() {
-                            load(path, line, true);
-                        });
+            showRaw(bytes ? PaneroBytesView::Mode::Bytes : PaneroBytesView::Mode::Lines, false);
+            if (tracing())
+                qInfo("ui: text raw %s mode=%s ms=%lld", qPrintable(name), bytes ? "bytes" : "lines", static_cast<long long>(timer.elapsed()));
+            m_bar->clearActions();
+            m_bar->setType(PaneroPanelNotice::Information);
+            const QString size = KFormat().formatByteSize(double(found.size), 1);
+            m_bar->setText(bytes ? (found.binary ? i18n("This file is not text: it is shown as bytes.") : i18n("The file's bytes."))
+                                 : i18n("This file is large (%1): it is shown to read.", size));
+            m_bar->addButton(!bytes ? i18n("Open in the Editor") : found.binary ? i18n("Open as Text Anyway") : i18n("Show as Text"), [this]() {
+                load(m_location, 0, As::Text, true);
+            });
+            m_bar->show();
             return;
         }
         if (!m_document->openUrl(QUrl::fromLocalFile(path))) {
@@ -804,21 +906,158 @@ void PaneroTextDocument::load(const QString &path, int line, bool anyway)
     if (PaneroSlowPaths::isSlowPath(path)) {
         // a cloud or network file: fetched on a worker first ("Load" of Quick View, D-018)
         showMessage(i18n("Loading “%1”…", fileName(path)));
+        const qint64 whole = anySize ? std::numeric_limits<qint64>::max() : LargeFile;
         auto *watcher = new QFutureWatcher<Probe>(this);
         connect(watcher, &QFutureWatcher<Probe>::finished, this, [watcher, checked]() {
             watcher->deleteLater();
             checked(watcher->result());
         });
-        watcher->setFuture(QtConcurrent::run([path]() {
-            return probe(path, true);
+        watcher->setFuture(QtConcurrent::run([path, whole]() {
+            return probe(path, whole);
         }));
         return;
     }
-    checked(probe(path, false));
+    checked(probe(path, 0));
+}
+
+// ---- the file as bytes, a very large text as lines (D-069) ------------------------------
+
+void PaneroTextDocument::showRaw(PaneroBytesView::Mode mode, bool keepText)
+{
+    if (!keepText)
+        m_document->closeUrl();
+    m_inEditor = keepText;
+    m_raw = true;
+    if (!m_bytes->openFile(m_path, mode)) {
+        m_raw = false;
+        showMessage(i18n("“%1” could not be opened.", fileName(m_location)));
+        return;
+    }
+    m_split->hide();
+    m_rawFind->hide();
+    m_bytes->show();
+    m_stack->setCurrentWidget(m_editorPage);
+    if (!keepText)
+        addRecent();
+    updateTitle();
+    updateActions();
+    updatePreview();
+    updateStatus();
+    m_bytes->setFocus();
+}
+
+void PaneroTextDocument::hideRaw()
+{
+    m_raw = false;
+    m_bytes->closeFile();
+    m_bytes->hide();
+    m_rawFind->hide();
+    m_split->show();
+}
+
+void PaneroTextDocument::showAsBytes(bool on)
+{
+    if (isBlank())
+        return;
+    if (tracing())
+        qInfo("ui: text show as bytes=%d %s", int(on), qPrintable(fileName(m_location)));
+    if (on && m_raw) {
+        m_bytes->setMode(PaneroBytesView::Mode::Bytes); // a large text
+    } else if (on) {
+        rememberPlace();
+        showRaw(PaneroBytesView::Mode::Bytes, true);
+        m_bar->hide();
+        if (m_document->isModified())
+            m_notice->showMessage(i18n("The bytes of the saved file, without the changes."));
+    } else if (m_inEditor) {
+        hideRaw();
+        updateActions();
+        updatePreview();
+        updateStatus();
+        m_view->setFocus();
+    } else {
+        load(m_location, 0, As::Text, true);
+    }
+}
+
+void PaneroTextDocument::buildRawFind()
+{
+    m_rawFind = new QWidget(m_editorPage);
+    m_rawFind->setObjectName(QStringLiteral("textRawFind"));
+    auto *row = new QHBoxLayout(m_rawFind);
+    row->setContentsMargins(8, 6, 8, 6);
+    m_rawFindText = new QLineEdit(m_rawFind);
+    m_rawFindText->setPlaceholderText(i18n("Find text, or bytes: 0x4D 5A"));
+    m_rawFindText->setClearButtonEnabled(true);
+    m_rawFindText->setMaximumWidth(360);
+    row->addWidget(m_rawFindText, 1);
+    const auto button = [this, row](const char *name, const QString &tip, const std::function<void()> &action) {
+        auto *made = new QToolButton(m_rawFind);
+        made->setIcon(icon(name));
+        made->setToolTip(tip);
+        made->setAccessibleName(tip);
+        made->setAutoRaise(true);
+        made->setFocusPolicy(Qt::NoFocus);
+        connect(made, &QToolButton::clicked, this, action);
+        row->addWidget(made);
+        return made;
+    };
+    const auto search = [this](bool forward) {
+        m_rawFindResult->setText(m_rawFindText->text().isEmpty() ? QString() : i18n("Searching…"));
+        m_bytes->find(m_rawFindText->text(), forward);
+    };
+    button("go-up", i18n("Find the one before (Shift+Enter)"), [search]() {
+        search(false);
+    });
+    button("go-down", i18n("Find the next (Enter)"), [search]() {
+        search(true);
+    });
+    m_rawFindResult = new QLabel(m_rawFind);
+    row->addWidget(m_rawFindResult);
+    row->addStretch(1);
+    button("window-close", i18n("Close (Esc)"), [this]() {
+        m_rawFind->hide();
+        m_bytes->setFocus();
+    });
+    connect(m_rawFindText, &QLineEdit::returnPressed, this, [search]() {
+        search(!(QApplication::keyboardModifiers() & Qt::ShiftModifier));
+    });
+    const auto shortcut = [](const QKeySequence &key, QWidget *widget, const std::function<void()> &action) {
+        auto *made = new QShortcut(key, widget);
+        made->setContext(Qt::WidgetWithChildrenShortcut);
+        connect(made, &QShortcut::activated, widget, action);
+    };
+    shortcut(QKeySequence(Qt::Key_Escape), m_rawFind, [this]() {
+        m_rawFind->hide();
+        m_bytes->setFocus();
+    });
+    shortcut(QKeySequence::Find, m_bytes, [this]() {
+        openRawFind();
+    });
+    connect(m_bytes, &PaneroBytesView::found, this, [this](qint64 at) {
+        m_rawFindResult->clear();
+        if (tracing())
+            qInfo("ui: text raw found at=%lld", static_cast<long long>(at));
+    });
+    connect(m_bytes, &PaneroBytesView::notFound, this, [this]() {
+        m_rawFindResult->setText(i18n("Not found"));
+        if (tracing())
+            qInfo("ui: text raw not found");
+    });
+    m_rawFind->hide();
+}
+
+void PaneroTextDocument::openRawFind()
+{
+    m_rawFind->show();
+    m_rawFindText->setFocus();
+    m_rawFindText->selectAll();
 }
 
 void PaneroTextDocument::loaded(int line)
 {
+    hideRaw();
+    m_inEditor = true;
     m_stack->setCurrentWidget(m_editorPage);
     const QFileInfo info(m_path);
     const bool large = info.size() > LargeFile;
@@ -842,7 +1081,7 @@ void PaneroTextDocument::loaded(int line)
             m_view->setFocus();
             m_notice->showMessage(i18n("Saving asks for the administrator's password."));
             if (tracing())
-                qInfo("ui: text edit as administrator %s", qPrintable(fileName(m_path)));
+                qInfo("ui: text edit as administrator %s", qPrintable(fileName(m_location)));
         });
 #endif
         m_bar->show();
@@ -850,13 +1089,13 @@ void PaneroTextDocument::loaded(int line)
         m_bar->hide();
     }
     if (tracing() && (large || !writable)) // the window may not be shown yet
-        qInfo("ui: text read only %s large=%d", qPrintable(fileName(m_path)), int(large));
+        qInfo("ui: text read only %s large=%d", qPrintable(fileName(m_location)), int(large));
 
     // the place where the file was left (as the Player remembers the time)
     if (line > 0) {
         goToLine(line);
     } else {
-        const QStringList place = placeSettings().readEntry(placeKey(m_path), QString()).split(QLatin1Char(','));
+        const QStringList place = placeSettings().readEntry(placeKey(withoutPassword(m_location)), QString()).split(QLatin1Char(','));
         if (place.size() == 2) {
             const int row = qBound(0, place.at(0).toInt() - 1, qMax(0, m_document->lines() - 1));
             const int column = qBound(0, place.at(1).toInt() - 1, m_document->lineLength(row));
@@ -870,7 +1109,7 @@ void PaneroTextDocument::loaded(int line)
     updateStatus();
     m_view->setFocus();
     if (tracing())
-        qInfo("ui: text cursor %s line=%d", qPrintable(fileName(m_path)), m_view->cursorPosition().line() + 1);
+        qInfo("ui: text cursor %s line=%d", qPrintable(fileName(m_location)), m_view->cursorPosition().line() + 1);
 }
 
 void PaneroTextDocument::goToLine(int line)
@@ -882,26 +1121,31 @@ void PaneroTextDocument::goToLine(int line)
     m_view->setCursorPosition(top);
     m_view->setScrollPosition(top); // the line at the top, where Quick View showed it
     if (tracing())
-        qInfo("ui: text cursor %s line=%d", qPrintable(fileName(m_path)), row + 1);
+        qInfo("ui: text cursor %s line=%d", qPrintable(fileName(m_location)), row + 1);
 }
 
-void PaneroTextDocument::reloadIfShowing(const QString &path)
+void PaneroTextDocument::reloadIfShowing(const QString &location)
 {
-    if (path != m_path || m_stack->currentWidget() != m_editorPage)
+    if (location != m_location || isBlank())
         return;
+    if (tracing())
+        qInfo("ui: text reloaded %s", qPrintable(fileName(location)));
+    if (m_remote || m_raw) {
+        load(m_location, m_raw ? 0 : m_view->cursorPosition().line() + 1, As::Suitable);
+        return;
+    }
     const KTextEditor::Cursor cursor = m_view->cursorPosition();
     m_document->documentReload();
     m_view->setCursorPosition(cursor);
-    if (tracing())
-        qInfo("ui: text reloaded %s", qPrintable(fileName(path)));
 }
 
 void PaneroTextDocument::addRecent()
 {
     KConfigGroup settings = textSettings();
     QStringList recent = settings.readEntry("Recent Files", QStringList());
-    recent.removeAll(m_path);
-    recent.prepend(m_path);
+    const QString location = withoutPassword(m_location); // no passwords in the settings
+    recent.removeAll(location);
+    recent.prepend(location);
     while (recent.size() > RecentLimit)
         recent.removeLast();
     settings.writeEntry("Recent Files", recent);
@@ -910,17 +1154,17 @@ void PaneroTextDocument::addRecent()
 
 void PaneroTextDocument::rememberPlace()
 {
-    if (m_path.isEmpty() || m_stack->currentWidget() != m_editorPage)
+    if (isBlank() || !m_inEditor)
         return;
     const KTextEditor::Cursor cursor = m_view->cursorPosition();
     KConfigGroup places = placeSettings();
-    places.writeEntry(placeKey(m_path), QStringLiteral("%1,%2").arg(cursor.line() + 1).arg(cursor.column() + 1));
+    places.writeEntry(placeKey(withoutPassword(m_location)), QStringLiteral("%1,%2").arg(cursor.line() + 1).arg(cursor.column() + 1));
     // the places of the recent files only (at most 50), so the settings do not grow
     QSet<QString> kept;
     const QStringList recent = recentFiles();
     for (const QString &file : recent)
         kept << placeKey(file);
-    kept << placeKey(m_path);
+    kept << placeKey(withoutPassword(m_location));
     const QStringList keys = places.keyList();
     for (const QString &key : keys) {
         if (!kept.contains(key))
@@ -933,18 +1177,45 @@ void PaneroTextDocument::rememberPlace()
 
 void PaneroTextDocument::save()
 {
-    if (isBlank() || !m_document->isModified() || !m_document->isReadWrite() || m_saving)
+    if (isBlank() || !m_inEditor || !m_document->isModified() || !m_document->isReadWrite() || m_saving)
         return;
-    const QString path = m_path;
-    // X4: the first save of a file in this session puts the version from before into
-    // the Trash, so Panero's Undo brings it back; later saves add no copies
-    if (s_kept.contains(path) || !QFileInfo::exists(path)) {
-        saveNow();
+    m_saving = true;
+    if (!m_remote) {
+        keepBefore();
         return;
     }
-    m_saving = true;
     QPointer<PaneroTextDocument> self(this);
-    PaneroTrashCopy::keep({path}, [self, path](const QString &error) {
+    m_remote->changedMeanwhile([self](bool changed) {
+        if (changed) {
+            PaneroPopup popup(self, PaneroPopup::Warning, i18n("“%1” was changed on %2 since you opened it", fileName(self->m_location), self->placeText()),
+                              i18n("Saving puts your version in the place of that one."));
+            popup.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel);
+            popup.addButton(i18n("Save Anyway"), QIcon(), 1, PaneroPopup::Primary);
+            const bool anyway = popup.run() == 1;
+            if (!self)
+                return;
+            if (!anyway) {
+                self->m_saving = self->m_closing = false;
+                return;
+            }
+        }
+        self->keepBefore();
+    });
+}
+
+void PaneroTextDocument::keepBefore()
+{
+    // X4: the first save of a file in this session puts the version from before into
+    // the Trash, so Panero's Undo brings it back; later saves add no copies
+    // (a file on a server: its working copy, which still is that version)
+    const QString location = m_location;
+    const QString path = m_path;
+    if (s_kept.contains(location) || !QFileInfo::exists(path)) {
+        write(QUrl());
+        return;
+    }
+    QPointer<PaneroTextDocument> self(this);
+    PaneroTrashCopy::keep({path}, [self, path, location](const QString &error) {
         if (!self)
             return;
         if (!error.isEmpty()) {
@@ -957,76 +1228,109 @@ void PaneroTextDocument::save()
             const bool anyway = popup.run() == 1;
             if (!self)
                 return;
-            self->m_saving = false;
             if (anyway) {
-                s_kept << path;
-                self->saveNow();
+                s_kept << location;
+                self->write(QUrl());
             } else {
-                self->m_closing = false;
+                self->m_saving = self->m_closing = false;
             }
             return;
         }
-        s_kept << path;
-        PaneroTrashCopy::find({path}, [self, path](const QHash<QString, QUrl> &items) {
+        s_kept << location;
+        PaneroTrashCopy::find({path}, [self, path, location](const QHash<QString, QUrl> &items) {
             const QUrl copy = items.value(path);
             if (copy.isValid() && s_host) {
-                s_host->recordUndo(i18nc("@action undo", "Und&o: Changes to %1", fileName(path)), [copy, path]() {
-                    restore(copy, path);
+                s_host->recordUndo(i18nc("@action undo", "Und&o: Changes to %1", fileName(location)), [copy, location]() {
+                    restore(copy, location);
                 });
             }
-            if (!self)
-                return;
-            self->m_saving = false;
-            // the notice only once the file is written (never success before it is)
-            if (self->saveNow() && copy.isValid())
-                self->m_notice->showMessage(i18n("Saved. The version from before is in the Trash."), i18n("Undo"), [copy, path]() {
-                    restore(copy, path);
-                });
+            if (self)
+                self->write(copy);
         });
     });
 }
 
-bool PaneroTextDocument::saveNow()
+void PaneroTextDocument::write(const QUrl &copy)
 {
-    m_saving = true;
-    const bool ok = m_document->documentSave();
-    m_saving = false;
-    if (!ok) {
+    if (!m_document->documentSave()) {
         // KTextEditor said why (it cannot write the file, or the disk is full)
-        m_closing = false;
+        m_saving = m_closing = false;
         if (tracing())
-            qInfo("ui: text save failed %s", qPrintable(fileName(m_path)));
+            qInfo("ui: text save failed %s", qPrintable(fileName(m_location)));
+        return;
     }
-    return ok;
+    if (m_remote)
+        sendToPlace(copy);
+    else
+        showSaved(copy);
 }
 
-void PaneroTextDocument::saved()
+void PaneroTextDocument::sendToPlace(const QUrl &copy)
 {
+    updateStatus(); // "Saving…"
+    QPointer<PaneroTextDocument> self(this);
+    m_remote->send([self, copy](const QString &error) {
+        if (error.isEmpty()) {
+            self->showSaved(copy);
+            return;
+        }
+        if (tracing())
+            qInfo("ui: text send failed %s: %s", qPrintable(fileName(self->m_location)), qPrintable(error));
+        self->m_saving = self->m_closing = false;
+        self->m_document->setModified(true); // still only here
+        PaneroPopup popup(self, PaneroPopup::Error, i18n("“%1” could not be saved on %2", fileName(self->m_location), self->placeText()),
+                          error + QStringLiteral("\n") + i18n("Your changes are still in this window. Try Save again."));
+        popup.addButton(i18n("Close"), QIcon(), 1, PaneroPopup::Primary);
+        popup.run();
+    });
+}
+
+/// The file is in its place: only now is it called saved.
+void PaneroTextDocument::showSaved(const QUrl &copy)
+{
+    m_saving = false;
     if (tracing())
-        qInfo("ui: text saved %s kept=%d", qPrintable(fileName(m_path)), int(s_kept.contains(m_path)));
-    if (!m_notice->isVisible())
-        m_notice->showMessage(i18n("Saved."));
+        qInfo("ui: text saved %s kept=%d", qPrintable(fileName(m_location)), int(s_kept.contains(m_location)));
+    const QString location = m_location;
+    if (copy.isValid())
+        m_notice->showMessage(i18n("Saved. The version from before is in the Trash."), i18n("Undo"), [copy, location]() {
+            restore(copy, location);
+        });
+    else if (!m_notice->isVisible())
+        m_notice->showMessage(m_remote ? i18n("Saved on %1.", placeText()) : i18n("Saved."));
     updateTitle();
     updateActions();
+    updateStatus();
     if (m_closing)
         QTimer::singleShot(0, this, &QWidget::close);
 }
 
+QString PaneroTextDocument::placeText() const
+{
+    const QUrl url(m_location);
+    if (!url.host().isEmpty())
+        return url.host();
+    return url.scheme() == QLatin1String("mtp") || url.scheme() == QLatin1String("afc") || url.scheme() == QLatin1String("gphoto2")
+        ? i18n("the phone")
+        : i18n("the server");
+}
+
 void PaneroTextDocument::closeEvent(QCloseEvent *event)
 {
-    if (!isBlank() && m_document->isModified()) {
-        if (m_saving) {
-            event->ignore();
-            return;
-        }
-        PaneroPopup popup(this, PaneroPopup::Question, i18n("Save the changes to “%1”?", fileName(m_path)),
+    if (m_saving) { // closes when the file is in its place
+        m_closing = true;
+        event->ignore();
+        return;
+    }
+    if (!isBlank() && m_inEditor && m_document->isModified()) {
+        PaneroPopup popup(this, PaneroPopup::Question, i18n("Save the changes to “%1”?", fileName(m_location)),
                           i18n("Without saving, the changes are lost."));
         popup.addButton(i18n("Cancel"), QIcon(), 3, PaneroPopup::Cancel);
         popup.addButton(i18n("&Don't Save"), QIcon(), 2, PaneroPopup::Secondary);
         popup.addButton(i18n("&Save"), QIcon(), 1, PaneroPopup::Primary);
         const int answer = popup.run();
         if (tracing())
-            qInfo("ui: text close asked %s answer=%d", qPrintable(fileName(m_path)), answer);
+            qInfo("ui: text close asked %s answer=%d", qPrintable(fileName(m_location)), answer);
         if (answer == 1) {
             // closes once it is saved (the first save puts the version from before into the Trash first)
             m_closing = true;
@@ -1063,7 +1367,7 @@ void PaneroTextDocument::updateTitle()
     if (m_path.isEmpty())
         return;
     // a changed file's tab has a dot (X1)
-    setWindowTitle(fileName(m_path) + (m_document->isModified() ? QStringLiteral(" •") : QString()));
+    setWindowTitle(fileName(m_location) + (m_document->isModified() ? QStringLiteral(" •") : QString()));
 }
 
 void PaneroTextDocument::updateActions()
@@ -1073,9 +1377,14 @@ void PaneroTextDocument::updateActions()
         action->setEnabled(open);
     m_viewButton->setEnabled(open);
     // Preview is a Markdown command: other files and the start page do not show it
-    m_previewAction->setVisible(open && isMarkdown());
+    m_previewAction->setVisible(open && !m_raw && isMarkdown());
     if (!open)
         return;
+    if (m_raw) { // to look at: Find, View and Info only
+        for (QAction *action : {m_undo, m_redo, m_save, m_print})
+            action->setEnabled(false);
+        return;
+    }
     const QAction *undo = editorAction("edit_undo");
     const QAction *redo = editorAction("edit_redo");
     m_undo->setEnabled(undo && undo->isEnabled() && m_document->isReadWrite());
@@ -1087,20 +1396,31 @@ void PaneroTextDocument::updateActions()
 void PaneroTextDocument::updateStatus()
 {
     const bool open = !isBlank();
-    m_encodingButton->setVisible(open);
-    m_endingsButton->setVisible(open);
-    m_typeButton->setVisible(open);
+    for (QToolButton *button : {m_encodingButton, m_endingsButton, m_typeButton})
+        button->setVisible(open && !m_raw);
     if (!open) {
-        m_status->nameLabel()->setText(m_path.isEmpty() ? QString() : fileName(m_path));
+        m_status->nameLabel()->setText(m_path.isEmpty() ? QString() : fileName(m_location));
         m_status->factsLabel()->clear();
         return;
     }
-    m_status->nameLabel()->setText(fileName(m_path));
+    m_status->nameLabel()->setText(fileName(m_location));
+    if (m_raw) {
+        const qint64 size = m_bytes->size();
+        QStringList facts{KFormat().formatByteSize(double(size), 1)};
+        if (size > 0)
+            facts << i18nc("a place in a file: its offset, and how far that is", "At 0x%1 (%2%)", QString::number(m_bytes->position(), 16).toUpper(),
+                           int(m_bytes->position() * 100 / size));
+        facts << i18n("Read only");
+        m_status->factsLabel()->setText(facts.join(QStringLiteral("  ·  ")));
+        return;
+    }
     const KTextEditor::Cursor cursor = m_view->cursorPosition();
     QStringList facts;
     facts << i18n("Line %1, Column %2", cursor.line() + 1, m_view->cursorPositionVirtual().column() + 1);
     facts << i18np("1 line", "%1 lines", lineCount());
-    if (!m_document->isReadWrite())
+    if (m_saving && m_remote)
+        facts << i18n("Saving…");
+    else if (!m_document->isReadWrite())
         facts << i18n("Read only");
     else if (m_document->isModified())
         facts << i18n("Changed, not saved");
@@ -1121,7 +1441,7 @@ void PaneroTextDocument::updateStatus()
 void PaneroTextDocument::updatePreview()
 {
     // a very long Markdown file is not formatted while typing (as Quick View, 512 KB)
-    const bool show = !isBlank() && isMarkdown() && m_previewAction->isChecked() && m_document->totalCharacters() <= 512 * 1024;
+    const bool show = !isBlank() && !m_raw && isMarkdown() && m_previewAction->isChecked() && m_document->totalCharacters() <= 512 * 1024;
     if (show != m_preview->isVisible()) {
         m_preview->setVisible(show);
         if (show)
@@ -1164,13 +1484,15 @@ void PaneroTextDocument::showInfo()
         inWord = letter;
     }
     QStringList lines;
-    lines << i18n("Folder: %1", QDir::toNativeSeparators(info.absolutePath()));
+    lines << i18n("Folder: %1", m_remote ? QUrl(m_location).adjusted(QUrl::RemoveFilename | QUrl::RemovePassword).toString()
+                                        : QDir::toNativeSeparators(info.absolutePath()));
     lines << i18n("Size: %1", KFormat().formatByteSize(double(info.size()), 1));
-    lines << i18n("Changed: %1", QLocale().toString(info.lastModified(), QLocale::ShortFormat));
-    lines << i18np("1 line", "%1 lines", lineCount()) + QStringLiteral(", ") + i18np("1 word", "%1 words", words) + QStringLiteral(", ")
+    lines << i18n("Changed: %1", QLocale().toString(m_remote && m_remote->changed().isValid() ? m_remote->changed() : info.lastModified(), QLocale::ShortFormat));
+    if (!m_raw)
+        lines << i18np("1 line", "%1 lines", lineCount()) + QStringLiteral(", ") + i18np("1 word", "%1 words", words) + QStringLiteral(", ")
             + i18np("1 character", "%1 characters", text.size());
-    lines << i18n("Encoding: %1", m_document->encoding());
-    lines << i18n("Kind: %1", m_typeButton->text());
+    if (!m_raw)
+        lines << i18n("Encoding: %1", m_document->encoding()) << i18n("Kind: %1", m_typeButton->text());
     PaneroPopup popup(this, PaneroPopup::Information, info.fileName(), lines.join(QLatin1Char('\n')));
     popup.addButton(i18n("Close"), QIcon(), 1, PaneroPopup::Primary);
     popup.run();

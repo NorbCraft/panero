@@ -14,8 +14,9 @@
 # F3 on Markdown shows the preview beside the text, which follows typing, and
 # the header's Preview turns it off; a file without an extension (README)
 # opens by its content; a file the user cannot change opens read only with
-# "Edit as Administrator…"; a file over 50 MB opens read only; a binary file
-# gets a message instead of the editor; the file menu's "Text" section and
+# "Edit as Administrator…"; a file over 50 MB opens at once as lines to read, a
+# file that is not text as bytes, both with Find (text, or bytes: 0x4D 5A), and
+# View > Show as Bytes turns a text into bytes and back; the file menu's "Text" section and
 # Quick View's "Open in Text", which continues at the line Quick View showed;
 # View › Word Wrap is kept for the next file; the start page lists the recent
 # files. The text tool's menu entry lists the text types.
@@ -193,6 +194,16 @@ tw_shot 07-view-menu
 k Down; k Return   # the first entry: Word Wrap
 tw_check "View › Word Wrap is taken" wait_more "ui: text view view_dynamic_word_wrap" "$before"
 tw_check "… and kept in Panero's settings" bash -c "grep -A20 '^\[Text\]' '$XDG_CONFIG_HOME/panerorc' | grep -q '^Word Wrap='"
+click_at "${view%,*}" "${view#*,}"
+sleep 0.4
+for _ in 1 2 3 4 5 6 7; do k Down; done; k Return   # past the three sizes: Show as Bytes
+tw_check "View > Show as Bytes shows a text's bytes" wait_log "ui: text show as bytes=1 long.txt"
+sleep 0.6; tw_shot 07b-as-bytes "$w"
+click_at "${view%,*}" "${view#*,}"
+sleep 0.4
+k Down; k Return   # the only entry that is on
+tw_check "… and again its text" wait_log "ui: text show as bytes=0 long.txt"
+focus_text '^long.txt'
 k ctrl+w
 
 # --- a link opens the file it points to ------------------------------------------------------------------
@@ -243,12 +254,21 @@ tw_check "… typing changes nothing" bash -c "[ \"\$(cat '$F/locked.txt')\" = '
 k ctrl+w
 pick big.log
 k F4
-tw_check "a file over 50 MB opens read only" wait_log "ui: text read only big.log large=1" 120
-ms=$(last "ui: text opened big.log" | grep -o 'ms=[0-9]*' | cut -d= -f2)
+tw_check "a file over 50 MB opens at once, as lines to read" wait_log "ui: text raw big.log mode=lines" 40
+ms=$(last "ui: text raw big.log" | grep -o 'ms=[0-9]*' | cut -d= -f2)
 echo "      big.log (52 MB) shown in ${ms:-?} ms"
+tw_check "… within the budget" test "${ms:-999}" -le 300
 w=$(tw_wait_window '^big.log' 10)
 sleep 0.8
+focus_text '^big.log'
+k ctrl+End
+k End
+k ctrl+f
+xdotool type --delay 20 "LARGE LOG"; sleep 0.2; k Return
+tw_check "… Find works in it (capital and small letters alike)" wait_log "ui: text raw found at="
+sleep 0.5
 tw_shot 11-large "$w"
+k Escape
 focus_text '^big.log'
 k ctrl+w
 
@@ -277,9 +297,17 @@ k ctrl+q
 
 # --- a binary file and the start page (panero --tool text) ------------------------------------------------------
 tw_run --tool text "$F/data.bin"
-tw_check "a binary file gets a message, not the editor" wait_log "ui: text not text data.bin"
+tw_check "a file that is not text is shown as bytes" wait_log "ui: text raw data.bin mode=bytes"
 sleep 0.8
+focus_text '^data.bin'
+before=$(count "ui: text raw found at=73")
+k ctrl+f
+xdotool type --delay 20 "0x 41 42"; sleep 0.2; k Return
+tw_check "… Find takes bytes" wait_more "ui: text raw found at=73" "$before"
+sleep 0.5
 tw_shot 14-not-text "$(text_window 'data.bin')"
+k Escape
+k ctrl+w
 tw_run --tool text
 tw_check "without a file: the start page" wait_log "ui: text start open="
 sleep 1

@@ -7,6 +7,8 @@
 add_library(panero_text MODULE
     panerotexttool.cpp
     panerotextdocument.cpp
+    panerobytesview.cpp
+    panerotextremote.cpp
 )
 target_link_libraries(panero_text
     ToolKit
@@ -17,6 +19,7 @@ target_link_libraries(panero_text
     KF5::ConfigCore
     KF5::CoreAddons
     KF5::I18n
+    KF5::KIOCore
     KF5::WidgetsAddons
     KF5::XmlGui
     Qt5::Widgets

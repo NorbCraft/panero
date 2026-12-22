@@ -26,7 +26,6 @@ set(Panel_SRCS
     listpanelframe.cpp
     panelcontextmenu.cpp
     panelfunc.cpp
-    sidebar.cpp
     viewactions.cpp
 )
 
@@ -35,7 +34,6 @@ add_library(Panel STATIC ${Panel_SRCS})
 target_link_libraries(Panel
     Dialogs
     GUI
-    KViewer
     ImageViewer
     KF5::Archive
     KF5::ConfigCore

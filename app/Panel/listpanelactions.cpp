@@ -13,7 +13,6 @@
 #include "PanelView/krviewfactory.h"
 #include "../krmainwindow.h"
 #include "../Dialogs/krdialogs.h"
-#include "../KViewer/krviewer.h"
 #include "../icon.h"
 
 // QtWidgets

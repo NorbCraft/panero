@@ -17,7 +17,7 @@
 #include "../Search/krsearchdialog.h"
 #include "../GUI/profilemanager.h"
 #include "../FileSystem/filesystemprovider.h"
-#include "../KViewer/krviewer.h"
+#include "../panerofileopener.h"
 #include "../krservices.h"
 
 #ifdef SYNCHRONIZER_ENABLED
@@ -861,14 +861,11 @@ TagString exp_PanelSize::expFunc(const KrPanel* panel, const QStringList& parame
 exp_View::exp_View()
 {
     _expression = "View";
-    _description = i18n("View File with Panero's Internal Viewer...");
+    _description = i18n("View a file in Panero...");
     _needPanel = false;
 
     addParameter(exp_parameter(i18n("Which file to view (normally '%aCurrent%'):"), "__placeholder", true));
     addParameter(exp_parameter(i18n("Choose a view mode:"), "__choose:generic;text;hex", false));
-    //addParameter( exp_parameter( i18n("Choose a window-mode"), "__choose:tab;window;panel", false ) );
-    //TODO: window-mode 'panel' should open the file in the third-hand viewer
-    addParameter(exp_parameter(i18n("Choose a window mode:"), "__choose:tab;window", false));
 }
 TagString exp_View::expFunc(const KrPanel*, const QStringList& parameter, const bool&, Expander& exp) const
 {
@@ -877,24 +874,19 @@ TagString exp_View::expFunc(const KrPanel*, const QStringList& parameter, const 
         return QString();
     }
 
-    QString viewMode, windowMode;
+    QString viewMode; // (a third parameter, tab or window, is from Krusader's viewer: ignored)
     if (parameter.count() <= 1 || parameter[1].isEmpty())
         viewMode = "generic";
     else
         viewMode = parameter[1];
 
-    if (parameter.count() <= 2 || parameter[2].isEmpty())
-        windowMode = "tab";
-    else
-        windowMode = parameter[2];
-
-    KrViewer::Mode mode = KrViewer::Generic;
-    if (viewMode == "text") mode = KrViewer::Text;
-    else if (viewMode == "hex") mode = KrViewer::Hex;
+    PaneroFileOpener::As as = PaneroFileOpener::As::Suitable;
+    if (viewMode == "text") as = PaneroFileOpener::As::Text;
+    else if (viewMode == "hex") as = PaneroFileOpener::As::Bytes;
 
     QUrl url = QUrl::fromUserInput(parameter[0], QString(), QUrl::AssumeLocalFile);
-    KrViewer::view(url, mode, (windowMode == "window"));
-    //TODO: Call the viewer with viewMode and windowMode. Filename is in parameter[0].
+    PaneroFileOpener::view(url, as);
+    // Filename is in parameter[0].
     // It would be nice if parameter[0] could also be a space-separated filename-list (provided if the first parameter is %aList(selected)%)
 
     return QString();  // this doesn't return everything, that's normal!

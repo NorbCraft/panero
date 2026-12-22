@@ -5,7 +5,7 @@
 */
 
 // Panero Text as a tool plugin (Phase 31, TOOLS-SPEC §8.1): loaded the first time Panero
-// opens a text file in it (F3 and F4 on a text file, Quick View's "Open in Text",
+// opens a text file in it (F3 and F4 on any file no other tool shows, Quick View's "Open in Text",
 // `panero --tool text`).
 
 #include "panerotextdocument.h"
@@ -51,12 +51,15 @@ public:
     }
 
     /// A file already open is shown in its tab, at @p position: a line (from 1; Quick
-    /// View's "Open in Text" continues at the line it showed). Another file comes into
+    /// View's "Open in Text" continues at the line it showed), "bytes" or "text" (as that,
+    /// whatever the file is). Another file comes into
     /// the text window used last, as a tab (into its tab without a file, if it shows
     /// one); without a window, into a new one.
     bool open(const QStringList &paths, const QString &position) override
     {
         const int line = position.toInt();
+        using As = PaneroTextDocument::As;
+        const As as = position == QLatin1String("bytes") ? As::Bytes : position == QLatin1String("text") ? As::Text : As::Suitable;
         if (paths.isEmpty()) {
             PaneroTabbedWindow *window = newWindow();
             window->addDocument(new PaneroTextDocument);
@@ -83,7 +86,7 @@ public:
                     window = newWindow();
                 window->addDocument(document);
             }
-            document->openFile(absolute, line);
+            document->openFile(absolute, line, as);
             if (window->isVisible())
                 bringForward(window);
             else
@@ -139,7 +142,7 @@ private:
                 continue;
             for (QWidget *widget : window->documents()) {
                 auto *document = qobject_cast<PaneroTextDocument *>(widget);
-                if (document && document->path() == path)
+                if (document && document->location() == path)
                     return document;
             }
         }

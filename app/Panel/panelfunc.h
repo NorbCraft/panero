@@ -152,12 +152,8 @@ public:
     /// local video or audio file or the tool is missing.
     bool openPlayer(const QString &name, const QString &position = QString());
     /// Panero Text (Phase 31) for a local text file, at line @p position;
-    /// false when the file is not text or the tool is not installed (the
-    /// caller then uses Krusader's viewer or editor).
+    /// false when the file is not text or the tool is not installed.
     bool openText(const QUrl &url, const QString &position = QString());
-    /// True while Settings › General › Editor is Panero's own ("internal editor",
-    /// the default): F4 and Shift+F4 open Panero Text then, else the program set there.
-    static bool builtInEditorChosen();
 
 protected slots:
     // Load the current url from history and refresh filesystem and panel to it

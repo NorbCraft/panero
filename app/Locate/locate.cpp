@@ -19,7 +19,7 @@
 #include "../krservices.h"
 #include "../FileSystem/filesystem.h"
 #include "../FileSystem/virtualfilesystem.h"
-#include "../KViewer/krviewer.h"
+#include "../panerofileopener.h"
 #include "../panelmanager.h"
 #include "../compat.h"
 
@@ -491,10 +491,10 @@ void LocateDlg::operate(QTreeWidgetItem *item, int task)
 
     switch (task) {
     case VIEW_ID:
-        KrViewer::view(name, this);   // view the file
+        PaneroFileOpener::view(name);
         break;
     case EDIT_ID:
-        KrViewer::edit(name, this);   // view the file
+        PaneroFileOpener::edit(name);
         break;
     case COMPARE_ID: {
         QList<QTreeWidgetItem *> list = resultList->selectedItems();

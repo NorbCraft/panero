@@ -14,7 +14,7 @@
 #include "../Panel/listpanel.h"
 #include "../Panel/panelfunc.h"
 #include "../FileSystem/krpermhandler.h"
-#include "../KViewer/krviewer.h"
+#include "../panerofileopener.h"
 #include "../Dialogs/krspwidgets.h"
 #include "../FileSystem/krquery.h"
 #include "../krservices.h"
@@ -827,10 +827,10 @@ void SynchronizerGUI::executeOperation(SynchronizerFileItem *item, int op)
     }
     break;
     case VIEW_LEFT_FILE_ID:
-        KrViewer::view(leftURL, this);   // view the file
+        PaneroFileOpener::view(leftURL);
         break;
     case VIEW_RIGHT_FILE_ID:
-        KrViewer::view(rightURL, this);   // view the file
+        PaneroFileOpener::view(rightURL);
         break;
     case COMPARE_FILES_ID:
         SLOTS->compareContent(leftURL,rightURL);
@@ -1291,16 +1291,16 @@ void SynchronizerGUI::keyPressEvent(QKeyEvent *e)
         if (e->modifiers() == Qt::ShiftModifier && item->existsInRight()) {
             QUrl rightURL = Synchronizer::fsUrl(synchronizer.rightBaseDirectory() + rightDirName + item->rightName());
             if (isedit)
-                KrViewer::edit(rightURL, this);   // view the file
+                PaneroFileOpener::edit(rightURL);
             else
-                KrViewer::view(rightURL, this);   // view the file
+                PaneroFileOpener::view(rightURL);
             return;
         } else if (e->modifiers() == 0 && item->existsInLeft()) {
             QUrl leftURL = Synchronizer::fsUrl(synchronizer.leftBaseDirectory()  + leftDirName + item->leftName());
             if (isedit)
-                KrViewer::edit(leftURL, this);   // view the file
+                PaneroFileOpener::edit(leftURL);
             else
-                KrViewer::view(leftURL, this);   // view the file
+                PaneroFileOpener::view(leftURL);
             return;
         }
     }
