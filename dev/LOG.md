@@ -3778,3 +3778,59 @@ and one during the round (drop-down lists in Settings). All on
   p30-advance's 24 Phase 30 pictures from this build), X1–X10, Q1–Q8 of
   p30-advance, Q9 (tabs at the top or under the header, for Panero Text
   too), N1.
+
+## 2026-12-22 — The phone freeze (owner's report, inspected; not fixed yet)
+
+The owner, on the installed 0.10.0~dev.1 (`/usr/bin/panero` from
+2026-12-21; not 0.9.0), with the phone (vivo, MTP) connected: Panero
+froze while preparing to copy photos from the phone, "as I navigated in
+the second tab to where I want to copy the files"; meanwhile Photos
+could not be opened from Files either. Inspected on the frozen process
+(PID 3738, started 09:39) from `/proc` only (ptrace is not allowed for
+another process without sudo, so no backtrace):
+
+- **The GUI thread** was in `futex_do_wait`, its voluntary context
+  switches unchanged for minutes: it waited for another thread.
+- **One `KIO::WorkerThread`** (started 09:40:21, when the phone's
+  folder was opened) was in `request_wait_answer`, i.e. inside a call on
+  the FUSE file system (`gvfsd-fuse`), and its context switches grew by
+  about 2.5 a second: it was going slowly through a folder, one FUSE
+  request at a time. Panero had
+  `/run/user/1000/gvfs/mtp:host=vivo_…/Internal shared storage/DCIM/Camera`
+  open as a directory (2,158 files): a `file:/` listing of the Camera
+  folder through FUSE, where each entry's `lstat` costs about 0.4 s
+  (`gio list` gives the whole folder in 1.3 s, D-065).
+- `gvfsd-mtp` itself was idle between requests; nothing was hung, only
+  slow.
+
+**Why the window froze** (KIO 5.115.0 sources, `slave.cpp`,
+`workerthread.cpp`, `scheduler.cpp`): KIO runs `file:/` jobs in a
+thread by default ("Threads are enabled by default, set
+KIO_ENABLE_WORKER_THREADS=0 to disable them"). Cancelling a job
+(`SchedulerPrivate::cancelJob` → `Slave::kill`) aborts the worker and
+then deletes the `Slave` at once (`deref()` → `delete this`); the
+`WorkerThread` is its child, and `~WorkerThread()` calls `wait()`. The
+worker only notices the abort after its current command, so the GUI
+thread waits until the whole listing of the Camera folder has gone
+through FUSE: minutes. Krusader before KF 5.9x used worker processes,
+where a kill is a signal and never waits.
+
+**Who listed the phone through KIO:** the panel lists phone folders with
+`gio list` since 0.10.0 (D-065), but the sidebar's folder tree
+(`KrFileTreeView`, a `KDirModel`/`KDirLister`) follows the current
+folder and lists it through KIO's `file:/` worker on the FUSE path; for
+slow paths it only turns off watching and the `hasChildren` reads. When
+the other tab went elsewhere, the tree opened its new root, which
+stopped the Camera listing: the cancel above. Any other `file:/` KIO job
+on the phone (a copy with F5, Properties, sizes) is cancelled the same
+way and freezes the same way; copies through FUSE are also slow.
+
+**Photos from Files while frozen:** `panero --image-viewer` finds the
+running Panero on D-Bus and calls it with a blocking `QDBusInterface::call`
+(default timeout 25 s), and on failure tries a second method (another
+25 s) before opening the photo itself; the tools' and the folders'
+hand-overs wait 25 s the same way. With the GUI thread blocked, nothing
+appears for about 50 s.
+
+The fix items are in `dev/PLAN.md` (Phase 30, "Found by the owner
+2026-12-22"). The owner was told how to end the frozen Panero.

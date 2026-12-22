@@ -1021,6 +1021,35 @@ LOG 2026-12-16).
       start 266 ms (0.10.0~dev.1: 267), RSS 167 MB (165). Details:
       `dev/LOG.md`.
 
+- [ ] **Found by the owner 2026-12-22 (0.10.0~dev.1; the same code is
+      in 0.11.0~dev.1): Panero freezes while copying photos from the
+      phone.** The phone's Camera folder was open in one tab; navigating
+      in the second tab to the destination froze the whole window for
+      minutes, and Photos could not be opened from Files meanwhile.
+      Evidence and reasons: `dev/LOG.md` 2026-12-22, "The phone freeze".
+      For the next fix round, first:
+  - [ ] No KIO worker threads: `qputenv("KIO_ENABLE_WORKER_THREADS",
+        "0")` in `main()` before the first job (KIO 5.115 runs `file:/`
+        jobs in threads by default, and killing such a job deletes the
+        thread on the GUI thread, which waits for the thread's current
+        command to end). Measure start, copies of many small files and
+        the budget; window test with a slow FUSE folder (cancel a listing
+        and a copy there; the window must keep answering).
+  - [ ] The sidebar's folder tree must not list a phone (gvfs) folder
+        through KIO and FUSE: list it like the panel (`gio list`, D-065),
+        or stop the tree at the phone's top folders.
+  - [ ] Copying from and to a phone through GIO (`gio copy`/`g_file_copy`
+        on `mtp://`, in a worker or a helper process, with progress and
+        Cancel), not through the FUSE path, where every file costs about
+        0.4 s.
+  - [ ] Handing over to the running Panero (Photos, the tools, folders
+        from other programs) waits at most about 3 s instead of D-Bus's
+        25 s (the viewer even tries twice: 50 s), then opens in a
+        process of its own.
+  - [ ] Owner check: copy a folder of photos from the phone to the
+        computer while browsing in the other tab; Photos from Files while
+        a copy runs.
+
 ### Phase 31 — Panero Text (§8)
 
 - [~] The specification is written at the start of the phase (TXT
@@ -1570,6 +1599,10 @@ The owner checks these when the files are at hand (D-038):
 
 ## Known problems
 
+- **Phone (MTP) freeze** (owner, 2026-12-22, 0.10.0~dev.1 and
+  0.11.0~dev.1): navigating while a phone folder is open can freeze
+  the window for minutes. To fix first in the next round; the items are
+  in Phase 30's section, the evidence in `dev/LOG.md` 2026-12-22.
 - Owner pages as local files (2026-12-11): `xdg-open
   build/owner-pages/<id>.html` did not open the page for the owner
   (Firefox as a Flatpak; not investigated yet, owner: "do not fix it
