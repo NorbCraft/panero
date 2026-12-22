@@ -3710,3 +3710,71 @@ and one during the round (drop-down lists in Settings). All on
   PDFs from a mistyped command on 2026-12-18, untracked).
 - **Tests:** pdf 118, pdf-fill 36, print 108, settings 39, popups 52,
   pdf-tabs 27 (and 27 in dark).
+
+## 2026-12-22 — Phase 30 integrated; test build 0.11.0~dev.1
+
+- **Branch:** `feature/p30-work` from `feature/p29-work` (`af38a6d3a`),
+  `feature/p30-files` merged (`02466ddb3`). rerere had the rehearsal's
+  resolutions for the root CMake file and the context menu; by hand:
+  `app/CMakeLists.txt` (Phase 30's sources without
+  `panerophotoconvert.cpp`), `app/Panel/CMakeLists.txt` (no
+  `PhotoImport`), the PDF plugin (the tabs kept; the "pages" position of
+  Extract Pages… opens the file in a tab in Pages), `panerotypeactions`
+  (Edit for one photo kept, no Convert, Send by E-mail for photos,
+  PDFs and videos, the Archive row), `map.txt` (both lists),
+  `paneroui.rc` 43 (41 and 42 on the two sides; the toolbar layout stays
+  41), the type-actions test (both fixtures; the integration fix
+  `6880a4a45` applied by hand with the Edit part), and the records
+  (Phase 30's LOG entries placed by date). D-065 checked: no Import or
+  Convert files, menu entries or test parts came back.
+- **Integration fixes** (`a48f5cdc6`):
+  - The first-start assistant's step 5 (Open with Panero, built in
+    advance before D-063/D-064) said each switch is off until turned on,
+    and a box left off was turned on 2 s after the window by the first
+    start's defaults (`makeToolsDefaultOnce`). Now the tools' boxes are on
+    at the first start (`PaneroDefaultPrograms::madeDefaultAtFirstStart`),
+    a confirmed step records each answer (`keep`), so a box left off
+    stays off; Skip gives the first start's defaults; folders stay off.
+    Agent decision within D-063/D-064; TOOLS-SPEC §7 says so.
+    `gui-first-start-test.sh` 34 (the boxes, Skip, a run with PDF off).
+  - `gui-cloud-button-test.sh` clicked the sidebar's Cloud section at a
+    fixed place; Recent moved it: the drive's row now comes from the
+    `ui: cloud rows` trace (17).
+  - `gui-pdf-tabs-test.sh dark` has its own HOME and pictures
+    (`build/pdf-tabs-dark-shots`): it deleted the light ones.
+  - `gui-type-actions-test.sh` raises the main window above the Player
+    (Trim) before the archive's pictures (no window manager in Xvfb).
+  - `owner-page-test.py` removes its downloads folder at exit; the
+    leftover `/tmp/owner-page-test-*` and `/tmp/panero-activation.*`
+    folders of earlier test runs were removed.
+  - The package build failed on `panerofilefactstest` (`4a627c404`): the
+    build container has KFileMetaData but not its extractor plugins
+    (`libkf5filemetadata-bin`, a Recommends), so the reads gave nothing;
+    the two read checks now skip without an extractor
+    (`PaneroFileFacts::canRead`). Without that package the metadata
+    columns are offered but stay empty (known; the package recommends it).
+- **Tests on the integrated build:** `ctest` 47/47. The whole window
+  suite, 56 scripts (55 and the tabs in dark), 1,357 checks, all pass
+  after the fixes (pdf 118, print 108, panel 75, quickview 64, popups 52,
+  portal 48, player 47, search 43, duplicates 39, settings 39,
+  player-trim 38, space 36, pdf-fill 36, first-start 34, help 34, look
+  31, wayland 32, pdf-tabs 27 and 27, photos-video 27, jobs 26, send-mail
+  22, crash 22, filemanager 21, type-actions 21, tools 20, cloud 18,
+  metadata-columns 17, archive 17, cloud-button 17, fileops 17, recent
+  15, share-link 13, …). Start to window (`budget.sh`, 9 runs): 266 ms
+  against 267 ms for the installed 0.10.0~dev.1; RSS 167 MB (165), PSS
+  81 MB (78); no plugin loads at start.
+- **Version** 0.11.0-dev.1 (`2687ca272`): What's New, changelog,
+  metainfo.
+- **Package:** `build-deb.sh` from `4a627c404`: 46/46 autotests in the
+  container, lintian without E or W. `test-deb.sh` 122 passed, 0 failed
+  (1 skipped: codec fixtures), upgrade from 0.10.0~dev.1;
+  `gui-qt5ct-test.sh` 3. `dist/panero_0.11.0~dev.1-1_amd64.deb` (sha256
+  `68cf1b1e…ad9ca6`), local tag `v0.11.0-dev.1` (not pushed).
+- **Owner page** `p30-dev1`: https://claude.ai/artifact/TZYnbUmXgNPF1XV4n1bkbn
+  (db doc `tests/p30-dev1`; `build/owner-pages/p30-dev1.html`): 36
+  pictures (the PDF tabs, Fill & Sign, Cancel, the PDF icon in a panel,
+  the drop-down lists, Multi-Rename and Synchronize Folders again, and
+  p30-advance's 24 Phase 30 pictures from this build), X1–X10, Q1–Q8 of
+  p30-advance, Q9 (tabs at the top or under the header, for Panero Text
+  too), N1.

@@ -481,8 +481,10 @@ step has Skip, and "Set up later" always ends it with the defaults.
    with Panero's Add Cloud flow (rclone), or "Later". It explains that
    cloud files are read only when opened.
 5. **Open with Panero:** folders from other programs (the default file
-   manager switch), photos with Photos, PDFs with PDF, videos and music
-   with Player (F2, each off by default and explained).
+   manager switch, off by default), photos with Photos, PDFs with PDF,
+   videos and music with Player (F2). The tools' boxes are on at the
+   first start, because Panero makes them the default programs then
+   (D-063, D-064); a box turned off here stays off.
 6. **Ready:** the three most useful keys and a link to the guide.
 
 ## 8. Text and Markdown

@@ -26,15 +26,15 @@ into `main`. The product direction is decided (Phase 24, D-055–D-057): a
 file manager with a family of tools (Photos, PDF, Player, later Text). The
 master plan, phases 25–31 with a "How to work" handoff, is in
 `dev/PLAN.md`; the specification is `dev/TOOLS-SPEC.md`. Now: Phases
-25A–28 are accepted (D-064, D-065: Import and Convert & Resize taken
-out); Phase 29 is integrated on `feature/p29-work` (from
-`feature/p28-photo-work`) with the dev.1 fixes (phone browsing, marks,
-the Rating icon, every window in Panero's style), and its test build
-0.10.0~dev.1 is with the owner; next Phase 30.
+25A–29 are accepted (D-064–D-066; Import and Convert & Resize taken out,
+D-065); Phase 30 is integrated on `feature/p30-work` (from
+`feature/p29-work`, with the dev.1 fixes: PDF tabs, Fill & Sign beside
+Pages, Cancel beside Save, Panero's PDF icon, drop-down lists), and its
+test build 0.11.0~dev.1 is with the owner; next Phase 31 (Panero Text).
 Window tests run on Xvfb (X11); `dev/scripts/gui-wayland-test.sh` checks
 video, full screen and the taskbar on Wayland in a private GNOME Shell.
-Phase 30 is built in advance on `feature/p30-files`; the map and how to
-merge it: `dev/ADVANCE-WORK.md`.
+Every branch built in advance is integrated; the map:
+`dev/ADVANCE-WORK.md`.
 Writing and design rules: `dev/STYLE.md`.
 Later work: `dev/IMPROVEMENTS.md`.
 Machine baseline and GitHub access:

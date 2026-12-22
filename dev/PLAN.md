@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-21)
+## Where things stand (2026-12-22)
 
 - **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
   https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
@@ -16,17 +16,16 @@ development build) is in `dev/archive/PLAN-history.md`.
   only; its changes are in 0.3.0.
 - **`main`:** 0.4.0 plus Print Photos (Phase 23, D-051–D-054, D-058),
   merged 2026-12-08 after the owner's test of 0.5.0~dev.5 (no release).
-- **Active branch:** `feature/p29-work` (2026-12-21), made from
-  `feature/p28-photo-work`. The owner tested `0.9.0~dev.1` (D-065):
-  Phase 28 is done, but **Import (PH-2) and Convert & Resize (PH-3) are
-  taken out** at the owner's request. The dev.1 fixes are on
-  `feature/p28-photo-work` (phone folders listed by GIO, red marks in
-  the tools, the header buttons' own icons, every dialog window in
-  Panero's style), then Phase 29 was merged in: `feature/p28-photos`
-  (Similar photos, Markup, Fill & Sign) and `feature/p29-trim` (Trim).
-  **Test build `0.10.0~dev.1`** (Phase 29 section). `main` stays
-  unchanged until the next release (M1 = b of D-063). `feature/p30-files`
-  is untouched (`dev/ADVANCE-WORK.md`).
+- **Active branch:** `feature/p30-work` (2026-12-22), made from
+  `feature/p29-work`. The owner tested `0.10.0~dev.1` (D-066): Phase 29
+  is done; the fixes (tabs in Panero PDF, Fill & Sign beside Pages,
+  Cancel beside Save, Panero's PDF icon, drop-down lists) are on
+  `feature/p29-work`. Then Phase 30 was merged in from
+  `feature/p30-files` (Import and Convert & Resize kept out, D-065).
+  **Test build `0.11.0~dev.1`** (Phase 30 section), page
+  https://claude.ai/artifact/TZYnbUmXgNPF1XV4n1bkbn (db doc
+  `tests/p30-dev1`). Every advance branch is integrated now. `main`
+  stays unchanged until the next release (M1 = b of D-063).
 - **Phase 25A:** the owner tested 0.6.0~dev.2 (D-060); the fix round is
   done: test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`,
   `dist/panero_0.6.0~dev.3-1_amd64.deb`) with the owner page
@@ -80,10 +79,10 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **Phase 29:** the owner's test of `0.10.0~dev.1` (page `p29-dev1`),
-   then its fixes; Phases 25A–28 are accepted (D-064, D-065).
-2. **The master plan below:** then phases 30–31 (Phase 30 is built in
-   advance on `feature/p30-files`). The Qt 6 phase comes when it is
+1. **Phase 30:** the owner's test of `0.11.0~dev.1` (page `p30-dev1`),
+   then its fixes; Phases 25A–29 are accepted (D-064–D-066).
+2. **The master plan below:** then Phase 31, Panero Text (its options
+   page `p31-text-options` first). The Qt 6 phase comes when it is
    triggered.
 3. Alongside: the beta feedback, Stage E (other distributions), and
    0.4.x fixes when needed.
@@ -1000,7 +999,27 @@ LOG 2026-12-16).
       sidebar's pins); the extra choices some programs offer (not shown:
       their first value is answered).
 
-One or two test builds (`0.11.0~dev.N`).
+- [x] **Integrated 2026-12-22** on `feature/p30-work` (from
+      `feature/p29-work`, D-066): `feature/p30-files` merged (rerere had
+      most resolutions; Import and Convert & Resize kept out: Panel no
+      longer links `PhotoImport`, `panerophotoconvert.cpp` is not built,
+      no Convert among the photo actions); the PDF tool keeps its tabs and
+      gets Extract Pages…'s "pages" position (the file in a tab, in
+      Pages); `paneroui.rc` 43, the toolbar layout 41.
+  - [x] Integration fixes: the first-start assistant's "Open with
+        Panero" shows the tools on at the first start (they become the
+        default programs then, D-063, D-064) and a box left off stays off
+        (it was turned on 2 s later); the cloud-button test finds its
+        drive from the sidebar's trace (Recent moved the section); the
+        type-actions test with the video, the archive and Edit.
+- [x] Test build `0.11.0~dev.1` with the owner (2026-12-22): page
+      https://claude.ai/artifact/TZYnbUmXgNPF1XV4n1bkbn (db doc
+      `tests/p30-dev1`; spec `dev/pages/p30-dev1.json`; p30-advance's
+      Q1–Q8 with it, Q9 where the tabs sit, N1),
+      `dist/panero_0.11.0~dev.1-1_amd64.deb`, local tag `v0.11.0-dev.1`.
+      Window suite 56 scripts, 1,357 checks, all pass; ctest 47/47;
+      start 266 ms (0.10.0~dev.1: 267), RSS 167 MB (165). Details:
+      `dev/LOG.md`.
 
 ### Phase 31 — Panero Text (§8)
 

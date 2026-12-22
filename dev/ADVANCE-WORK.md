@@ -1,6 +1,12 @@
 # Work built in advance (2026-12-11 to 2026-12-13, continued from 2026-12-16)
 
-Updated: 2026-12-21, Phase 29 integrated: the owner tested
+Updated: 2026-12-22, Phase 30 integrated: the owner tested
+`0.10.0~dev.1` (D-066: Phase 29 done; PDF tabs and the other notes
+fixed on `feature/p29-work`); `feature/p30-work` made from
+`feature/p29-work` with `feature/p30-files` merged in (Import and Convert
+& Resize kept out, D-065); test build `0.11.0~dev.1`. **Every advance
+branch is integrated now**; nothing is left to merge. Before that,
+2026-12-21, Phase 29 integrated: the owner tested
 `0.9.0~dev.1` (D-065: Phase 28 done; Import and Convert & Resize taken
 out); `feature/p29-work` made from `feature/p28-photo-work` (with the
 dev.1 fixes), `feature/p28-photos` (all of it) and `feature/p29-trim`
@@ -57,9 +63,10 @@ made from `feature/p27-player`.
 | `feature/p26-pdf` | see `git log` | Phase 26: Panero PDF (reading, search, copy text, printing, Pages mode with qpdf, Combine, Extract, Split, Create PDF from photos with Margins, photos as pages), the kit's file chooser and Save popup (also Photos' saving, W1), replaced files to the Trash (W2), default programs (F2), Quick View's PDF pages on Panero PDF's engine; **integrated 2026-12-18** (25B merged in) | tested together with 27 in `0.8.0~dev.1` |
 | `feature/p27-player` | see `git log` | Phase 27: Panero Player on libmpv (`app/Player/`), music, Quick View on the Player's engine, F3 and "Open in Player", the Player's default-program switch, videos in Photos (PH-1); **integrated 2026-12-18**: `feature/p26-pdf` merged in, two fixes (the Player's folder read on a worker; Photos stays maximized); the dev.1 fix round (D-063) | `0.8.0~dev.1` and `0.8.0~dev.2`: **accepted 2026-12-19** (D-064, Phases 26 and 27 done) |
 | `feature/p28-photo-work` | see `git log` | **Phase 28 integrated 2026-12-19:** `feature/p27-player` + `feature/p28-photos` up to `94f7f83b2`; the dev.2 fixes (full screen on Wayland, the wheel past a video, no "Opening image…", the Player's strip without marks), the Cloud button (toolbar layout 41), videos in the slideshow, Photos the default once | `0.9.0~dev.1`, local tag `v0.9.0-dev.1`: **accepted 2026-12-21** (D-065, Phase 28 done; Import and Convert & Resize taken out here, with the dev.1 fixes) |
-| `feature/p29-work` | see `git log` | **Phase 29 integrated 2026-12-21:** `feature/p28-photo-work` + `feature/p28-photos` (Similar photos, Markup, Fill & Sign) + `feature/p29-trim` (Trim) | `0.10.0~dev.1`, local tag `v0.10.0-dev.1`: **with the owner** |
+| `feature/p29-work` | see `git log` | **Phase 29 integrated 2026-12-21:** `feature/p28-photo-work` + `feature/p28-photos` (Similar photos, Markup, Fill & Sign) + `feature/p29-trim` (Trim) | `0.10.0~dev.1`, local tag `v0.10.0-dev.1`: **accepted by the owner 2026-12-21** (D-066); the fixes (PDF tabs, Fill & Sign beside Pages, Cancel beside Save, the PDF icon, drop-down lists) are on this branch |
+| `feature/p30-work` | see `git log` | **Phase 30 integrated 2026-12-22:** `feature/p29-work` + `feature/p30-files` (Import and Convert & Resize kept out, D-065; the PDF tool keeps its tabs and gets Extract Pages…'s "pages" position; `paneroui.rc` version 43, the toolbar layout 41) | `0.11.0~dev.1`, local tag `v0.11.0-dev.1`: **with the owner** |
 | `feature/p29-trim` | `6dd79742a` + records | **Integrated 2026-12-21 into `feature/p29-work`.** Phase 29's Trim (MED-3), **made from `feature/p27-player`**: Trim as the Player's mode (timeline with frames and handles, snapping to key frames, Play Selection, Save Clip…), the cut in the helper program `panero-trim` (libavformat stream copy), "Trim…" in a video's file menu (the menu's new Video and Audio sections) and Quick View's footer | `0.10.0~dev.N` (Phase 29, with the photo branch's part) |
-| `feature/p30-files` | see `git log` | Phase 30 in progress, **made from `feature/p28-photos`**: Send by E-mail (FM-10), Extract Pages… for a PDF, the Archive row (Extract Here, Extract To…) of the type's actions (FM-1), Copy Share Link (FM-9), Recent and the pinned defaults (FM-4), Duplicates (FM-3), the metadata columns (FM-5), What takes space (FM-6), Find (FM-2), the first-start assistant (§7), other programs' Open and Save dialogs (FM-8): **built**. **Merging it into `feature/p29-work`:** keep Import and Convert & Resize out (D-065: files deleted there stay deleted, their menu entries and test parts go); Send by E-mail keeps `PaneroConvert` and the saver's resize; `paneroui.rc` gets a version above both sides (42 there, 41 here with the Cloud button); Phase 30's first-start assistant and dialogs get `PaneroWindowStyle` automatically (check its pictures) | `0.11.0~dev.N` |
+| `feature/p30-files` | see `git log` | **Integrated 2026-12-22 into `feature/p30-work`.** Phase 30 in progress, **made from `feature/p28-photos`**: Send by E-mail (FM-10), Extract Pages… for a PDF, the Archive row (Extract Here, Extract To…) of the type's actions (FM-1), Copy Share Link (FM-9), Recent and the pinned defaults (FM-4), Duplicates (FM-3), the metadata columns (FM-5), What takes space (FM-6), Find (FM-2), the first-start assistant (§7), other programs' Open and Save dialogs (FM-8): **built**. **Merging it into `feature/p29-work`:** keep Import and Convert & Resize out (D-065: files deleted there stay deleted, their menu entries and test parts go); Send by E-mail keeps `PaneroConvert` and the saver's resize; `paneroui.rc` gets a version above both sides (42 there, 41 here with the Cloud button); Phase 30's first-start assistant and dialogs get `PaneroWindowStyle` automatically (check its pictures) | `0.11.0~dev.N` |
 | `feature/p28-photos` | `dbfdab1a0` + the page specs | **Integrated: up to `94f7f83b2` into `feature/p28-photo-work`, the rest into `feature/p29-work` (2026-12-21); Import and Convert & Resize are removed there (D-065).** Phase 28 complete: date taken in Multi-Rename (PH-4), slideshow (PH-6), star ratings (PH-7), Paste Edit to Marked Photos (PH-9), Convert & Resize (PH-3), Import from a phone, camera or card (PH-2). Phase 29 ahead: Similar Photos (PH-8), Markup in Edit (PH-5), PDF Fill & Sign and notes (DOC-5/6/7) | `0.9.0~dev.N` (Phase 28), `0.10.0~dev.N` (Phase 29) |
 
 Planned branches from 2026-12-16 (each from the branch it needs, none
@@ -347,16 +354,19 @@ handbook or archives; nothing is urgent.
 
 ## Waiting for the owner
 
-- The test of `0.9.0~dev.1` (`p28-dev1`: the Phase 28 pictures, the
-  Cloud button, full screen, Import with the phone). Phases 25A–27 are
-  accepted.
-- **Next after it: Phase 29.** Its parts are on `feature/p28-photos`
+- The test of `0.11.0~dev.1` (`p30-dev1`: the Phase 30 pictures with
+  p30-advance's questions Q1–Q8, the PDF tabs and the other dev.1 notes,
+  Q9 where the tabs sit, N1). Phases 25A–29 are accepted (D-066).
+- **Next after it: Phase 31, Panero Text**, built fresh (nothing of it
+  is built in advance); its options page `p31-text-options` first.
+- *(Done 2026-12-22, kept for the record:)* Phase 30: `feature/p30-files`
+  merged into `feature/p30-work` (from `feature/p29-work`); rerere had
+  most resolutions; `paneroui.rc` 43 (41 and 42 on the two sides), the
+  toolbar layout 41; the integration fix `6880a4a45` applied by hand
+  (the type-actions test with Edit kept).
+- *(Done 2026-12-21, kept for the record:)* Phase 29. Its parts were on `feature/p28-photos`
   after `94f7f83b2` (Similar Photos, Markup, Fill & Sign) and on
-  `feature/p29-trim` (Trim). The toolbar layout is 41 on the integrated
-  line (the Cloud button); `feature/p30-files` has `<gui version="42">`
-  for its menus and `LayoutVersion` 40: keep 42 for the gui version and
-  41 for `LayoutVersion` when it is merged (raise both if its toolbar
-  changes).
+  `feature/p29-trim` (Trim).
 - *(Done 2026-12-19, kept for the record:)* Phase 28. `feature/p28-photos` was made from `feature/p26-pdf`
   before 26's integration and before Phase 27; merge `feature/p27-player`
   into it (rerere has the rehearsal's resolutions for 28 with 27). Expect
