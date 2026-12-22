@@ -8,6 +8,8 @@
 #include "Tools/panerotools.h"
 
 #include <QApplication>
+#include <QDir>
+#include <QFile>
 #include <QLabel>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -17,17 +19,28 @@
 class PaneroToolsTest : public QObject
 {
     Q_OBJECT
+    QTemporaryDir m_plugins;
+
 private Q_SLOTS:
     void initTestCase()
     {
-        QCoreApplication::addLibraryPath(QStringLiteral(PANERO_TEST_TOOL_DIR));
+        // a plugin folder with the test tool only: the build's own folder also has the
+        // real tools, and a known tool without its plugin is part of the test
+        QVERIFY(m_plugins.isValid());
+        QVERIFY(QDir().mkpath(m_plugins.filePath(QStringLiteral("tools"))));
+        QVERIFY(QFile::copy(QStringLiteral(PANERO_TEST_TOOL_DIR "/tools/panero_test.so"), m_plugins.filePath(QStringLiteral("tools/panero_test.so"))));
+        // (the program's own folder, build/bin, is a library path by default: it has them all)
+        QStringList paths = QCoreApplication::libraryPaths();
+        paths.removeAll(QCoreApplication::applicationDirPath());
+        paths.prepend(m_plugins.path());
+        QCoreApplication::setLibraryPaths(paths);
     }
 
     void availableWithoutLoading()
     {
         PaneroTools *tools = PaneroTools::self();
         QVERIFY(tools->available().contains(QStringLiteral("test")));
-        // Text comes in a later phase; nothing is loaded before it is used
+        // a known tool whose plugin is not there is not offered; nothing is loaded before it is used
         QVERIFY(!tools->available().contains(QStringLiteral("text")));
         QVERIFY(tools->loaded().isEmpty());
     }
