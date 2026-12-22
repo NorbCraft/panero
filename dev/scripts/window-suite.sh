@@ -20,7 +20,9 @@ cd "$ROOT" || exit 2
 JOBS=${1:-5}; shift
 OUT="$ROOT/build/suite"; rm -rf "$OUT"; mkdir -p "$OUT"
 lanes=()
-together=("cloud cloud-button cloud-restart cloud-freeze" "chooser:a" "chooser:b" "chooser:c" "pdf-tabs pdf-tabs:dark" "text text:dark" "popups popups:dark" "fnkeys-shift fnkeys-shift:dark")
+# (the tests with a cloud drive too: every Panero shows a mounted drive in its drive row, and
+# two of them at a time make the row of the other tests' windows a line higher)
+together=("cloud cloud-button cloud-restart cloud-freeze chooser:c share-link" "chooser:a" "chooser:b" "pdf-tabs pdf-tabs:dark" "text text:dark" "popups popups:dark" "fnkeys-shift fnkeys-shift:dark")
 known=" qt5ct chooser "
 for lane in "${together[@]}"; do for t in $lane; do known+="${t%%:*} "; done; done
 # the long ones first, so the end is not one test that all wait for

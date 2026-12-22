@@ -18,8 +18,11 @@
 class QAbstractScrollArea;
 class QAbstractSpinBox;
 class QHBoxLayout;
+class QHeaderView;
 class QLabel;
+class QPainter;
 class QPushButton;
+class QStyleOption;
 class QToolBar;
 
 /// A rounded, slightly translucent panel in the theme's window colour for
@@ -161,6 +164,12 @@ protected:
 
 /// Thin scroll bars without arrows for a tool's side panels (K-5).
 void paneroThinScrollBars(QAbstractScrollArea *area);
+/// Panero's sort arrow in a column header, the same with every style: ^ ascending,
+/// v descending. Draws QStyle::PE_IndicatorHeaderArrow's option.
+void paneroPaintSortArrow(QPainter *painter, const QStyleOption *option);
+/// The same arrow in the header of a list of the tool kit (the panels have it from
+/// KrStyleProxy).
+void paneroSortArrows(QHeaderView *header);
 /// A flat text button in the accent colour for a panel's secondary
 /// commands, such as Reset (K-5).
 void paneroFlatTextButton(QPushButton *button);

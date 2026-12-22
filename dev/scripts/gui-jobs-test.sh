@@ -19,8 +19,8 @@ OPS="$(mktemp -d /tmp/panero-jobs-ops-XXXXXX)"
 LOG="$ROOT/build/jobs-test.log"
 SHOTS="$ROOT/build/jobs-shots"
 NOTES="$ROOT/build/jobs-notices.log"
-"$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
-DEVHOME="$ROOT/build/dev-home"
+export PANERO_DEV_HOME="$ROOT/build/dev-jobs-home"; "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
+DEVHOME="$PANERO_DEV_HOME"
 rm -rf "$SHOTS" "$NOTES"; mkdir -p "$OPS/L/many" "$OPS/L/sized" "$OPS/R" "$SHOTS"
 for f in del mv one ren three two; do printf '%s\n' "$f" > "$OPS/L/$f.txt"; done
 head -c 1048576 /dev/urandom > "$OPS/L/sized/one-mib.bin"

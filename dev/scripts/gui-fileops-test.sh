@@ -13,8 +13,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OPS="$ROOT/build/dev-ops"
 LOG="$ROOT/build/fileops-test.log"
 SHOTS="$ROOT/build/fileops-shots"
-"$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
-DEVHOME="$ROOT/build/dev-home"
+export PANERO_DEV_HOME="$ROOT/build/dev-fileops-home"; "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
+DEVHOME="$PANERO_DEV_HOME"
 rm -rf "$OPS" "$SHOTS"; mkdir -p "$OPS/L/dir with space" "$OPS/R" "$SHOTS"
 printf 'hello ü\n' > "$OPS/L/a file ü.txt"
 printf 'inner\n' > "$OPS/L/dir with space/inner.txt"

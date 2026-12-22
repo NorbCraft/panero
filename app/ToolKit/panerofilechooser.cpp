@@ -231,6 +231,7 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
     m_list->sortByColumn(qBound(0, look.readEntry("Sort Column", 0), int(PaneroFolderList::ColumnCount) - 1),
                          look.readEntry("Sort Descending", false) ? Qt::DescendingOrder : Qt::AscendingOrder);
     QHeaderView *header = m_list->header();
+    paneroSortArrows(header);
     header->setStretchLastSection(false);
     header->setSectionsMovable(false);
     header->setSectionResizeMode(PaneroFolderList::Name, QHeaderView::Stretch);
@@ -316,7 +317,6 @@ QWidget *PaneroFileChooser::buildPathRow()
 #else
     m_path->setCustomProtocols({QStringLiteral("file")});
 #endif
-    m_path->setShowFullPath(KConfigGroup(KSharedConfig::openConfig(), "Look&Feel").readEntry("Navigator Full Path", true));
     m_path->setAccessibleName(i18n("Path"));
     m_path->setToolTip(i18n("Click a folder of the path, or type a path (Ctrl+L)"));
     layout->addWidget(m_path, 1);
@@ -522,6 +522,10 @@ void PaneroFileChooser::showFolder(const QString &folder, const QString &select)
     if (m_path->isUrlEditable())
         m_path->setUrlEditable(false);
     clearPathNote();
+    // on a cloud drive the path starts with the drive ("OneDrive › Scans"), not with the
+    // folder Panero keeps it in
+    m_path->setShowFullPath(PaneroSlowPaths::mountRoot(folder).isEmpty()
+                            && KConfigGroup(KSharedConfig::openConfig(), "Look&Feel").readEntry("Navigator Full Path", true));
     m_path->setLocationUrl(QUrl::fromLocalFile(folder));
     m_places->setCurrentFolder(folder);
     m_back->setEnabled(m_historyAt > 0);
