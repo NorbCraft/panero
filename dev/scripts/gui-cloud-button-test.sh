@@ -63,8 +63,15 @@ for THEME in light dark; do
     grep -Eq 'ui: cloud button drives=2 state=offline running=0 at ' "$TW_LOG"
   toolbar_end "$THEME-offline"
 
-  # open TestDrive (the sidebar's Cloud section, sorted: Second, TestDrive) and upload a file
-  xdotool mousemove $((X + 66)) $((Y + 273)) click 1
+  # open TestDrive (its row in the sidebar's Cloud section, traced: the section moves
+  # when Recent and the pinned folders are shown) and upload a file
+  DRIVE=
+  for i in $(seq 1 40); do
+    DRIVE=$(grep 'ui: cloud rows' "$TW_LOG" | tail -1 | grep -o 'rclone:TestDrive=[0-9]*,[0-9]*' | cut -d= -f2)
+    [ -n "$DRIVE" ] && break; sleep 0.25
+  done
+  DRIVE=${DRIVE:-0,0}
+  xdotool mousemove "${DRIVE%,*}" "${DRIVE#*,}" click 1
   for i in $(seq 1 40); do mountpoint -q "$MNT" && break; sleep 0.5; done
   tw_check "$THEME: the drive opened" mountpoint -q "$MNT"
   printf 'uploaded by the test\n' > "$MNT/upload-$THEME.txt"

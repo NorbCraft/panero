@@ -12,16 +12,14 @@
 # one, and closing a window with several tabs asks first (Cancel keeps it).
 # Fill & Sign is an accent button beside Pages (D-066 Q2).
 #
-#   dev/scripts/gui-pdf-tabs-test.sh [light|dark]   (pictures: build/pdf-tabs-shots)
+#   dev/scripts/gui-pdf-tabs-test.sh [light|dark]   (pictures: build/pdf-tabs-shots, build/pdf-tabs-dark-shots)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
 THEME="${1:-light}"
-tw_setup pdf-tabs
+# its own HOME and pictures in dark (build/pdf-tabs-dark-shots), so the light ones stay
+if [ "$THEME" = dark ]; then tw_setup pdf-tabs-dark; else tw_setup pdf-tabs; fi
 export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1
-if [ "$THEME" = dark ]; then
-  printf '\n[Panero Appearance]\nTheme=2\n' >> "$XDG_CONFIG_HOME/panerorc"
-  TW_SHOTS="$TW_SHOTS-dark"; rm -rf "$TW_SHOTS"; mkdir -p "$TW_SHOTS"
-fi
+[ "$THEME" = dark ] && printf '\n[Panero Appearance]\nTheme=2\n' >> "$XDG_CONFIG_HOME/panerorc"
 F="$TW_HOME/files"
 rm -rf "$F"; mkdir -p "$F"
 python3 -I "$TW_ROOT/dev/scripts/make-test-pdfs.py" "$F" >/dev/null

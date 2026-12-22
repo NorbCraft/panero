@@ -42,6 +42,12 @@ QString setEnabled(const QString &id, bool on);
 /// switch is turned off. Nothing is done again later. Photos has its own "done"
 /// key (D-064 P1): it joined after dev.2, whose users had the others already.
 void makeToolsDefaultOnce();
+/// True while makeToolsDefaultOnce() is still to turn @p id's switch on (neither it
+/// nor the user has set it): the first-start assistant shows it on.
+bool madeDefaultAtFirstStart(const QString &id);
+/// Records the user's answer "as it is" for @p id (the first-start assistant's
+/// step confirmed without a change), so makeToolsDefaultOnce() leaves it alone.
+void keep(const QString &id);
 /// What opens the tool's files when it does not ("Document Viewer"); empty if unknown.
 QString otherProgramName(const QString &id);
 

@@ -100,6 +100,8 @@ private:
     void updateState();
     void updateReadyKeys();
     void trace(const QString &message) const;
+    /// step 5's boxes for the window tests: "folders=0 photos=1 pdf=1 player=1"
+    QString openWithState() const;
 
     const bool m_fromHelp;
     QStackedWidget *m_pages;

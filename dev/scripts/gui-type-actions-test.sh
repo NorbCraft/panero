@@ -183,7 +183,8 @@ check "Trim… opens the video in the Player's Trim" wait_for "ui: player trim o
 sleep 1; shot "trim-from-menu"
 
 # --- an archive: Extract Here and Extract To… (FM-1's Archive row) -------------
-xdotool windowfocus --sync "$win" 2>/dev/null; sleep 0.3
+# the Player (Trim) stays open: the main window above it for the pictures (no window manager)
+xdotool windowraise "$win" 2>/dev/null; xdotool windowfocus --sync "$win" 2>/dev/null; sleep 0.3
 # the photos are unmarked by the Edit part above; the rows: .., a.jpg, b.jpg, c-clip.mp4, c.zip
 k Home; k Down; k Down; k Down; k Down # the cursor on c.zip
 before=$(count "menu file")

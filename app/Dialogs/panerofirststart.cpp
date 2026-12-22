@@ -532,8 +532,9 @@ QWidget *PaneroFirstStart::createOpenWithStep()
     auto *page = new QWidget(this);
     auto *layout = stepLayout(page);
     layout->addWidget(stepHeading(i18n("Open with Panero"), page));
-    layout->addWidget(hint(i18n("Other applications can open folders and files in Panero. Each is off until you turn it on here "
-                                "or in Settings › Desktop Integration, which also turns it off again."),
+    // Panero's tools open their files from the first start (D-063, D-064): their boxes
+    // are on then; folders stay with the desktop's file manager until turned on
+    layout->addWidget(hint(i18n("Choose what other applications open in Panero. Settings › Desktop Integration changes it again later."),
                            page));
 #ifndef Q_OS_WIN
     m_fileManager = new QCheckBox(i18n("Open folders from other applications in Panero"), page);
@@ -544,7 +545,7 @@ QWidget *PaneroFirstStart::createOpenWithStep()
     layout->addWidget(m_fileManager);
     for (const PaneroDefaultPrograms::Program &program : PaneroDefaultPrograms::programs()) {
         auto *box = new QCheckBox(program.text, page);
-        box->setChecked(PaneroDefaultPrograms::isEnabled(program.id));
+        box->setChecked(PaneroDefaultPrograms::isEnabled(program.id) || PaneroDefaultPrograms::madeDefaultAtFirstStart(program.id));
         const QString instead = PaneroDefaultPrograms::otherProgramName(program.id);
         if (!instead.isEmpty())
             box->setToolTip(i18n("Instead of %1", instead));
@@ -621,6 +622,16 @@ void PaneroFirstStart::goTo(int index)
     if (index == 0 && m_cards->buttons().size() > 0 && !m_cards->checkedButton())
         m_cards->buttons().first()->setFocus();
     trace(QStringLiteral("step %1 of %2").arg(index + 1).arg(m_pages->count()));
+    if (m_steps.value(index) == OpenWithStep)
+        trace(QStringLiteral("open with %1").arg(openWithState()));
+}
+
+QString PaneroFirstStart::openWithState() const
+{
+    QString state = QStringLiteral("folders=%1").arg(m_fileManager && m_fileManager->isChecked() ? 1 : 0);
+    for (const auto &program : m_programs)
+        state += QStringLiteral(" %1=%2").arg(program.first).arg(program.second->isChecked() ? 1 : 0);
+    return state;
 }
 
 void PaneroFirstStart::next()
@@ -708,6 +719,7 @@ void PaneroFirstStart::save()
             KConfigGroup(krConfig, "Panero").writeEntry("Connect Cloud After Start", true);
     }
     if (m_confirmed.contains(OpenWithStep)) {
+        trace(QStringLiteral("open with saved %1").arg(openWithState()));
         QStringList errors;
         if (m_fileManager && m_fileManager->isChecked() != PaneroDefaultFileManager::isEnabled()) {
             const QString error = PaneroDefaultFileManager::setEnabled(m_fileManager->isChecked());
@@ -715,8 +727,12 @@ void PaneroFirstStart::save()
                 errors << error;
         }
         for (const auto &program : qAsConst(m_programs)) {
-            if (program.second->isChecked() == PaneroDefaultPrograms::isEnabled(program.first))
+            // unchanged: recorded as the user's answer, so the first start's defaults
+            // (makeToolsDefaultOnce) do not turn on a box left off here
+            if (program.second->isChecked() == PaneroDefaultPrograms::isEnabled(program.first)) {
+                PaneroDefaultPrograms::keep(program.first);
                 continue;
+            }
             const QString error = PaneroDefaultPrograms::setEnabled(program.first, program.second->isChecked());
             if (!error.isEmpty())
                 errors << error;

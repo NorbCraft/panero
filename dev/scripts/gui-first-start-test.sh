@@ -9,7 +9,10 @@
 #   the window is open; Skip keeps a step's defaults; Start Panero;
 # - the choices are in panerorc, the sidebar pins the others, Add Cloud opens;
 # - Set Up Later on a new profile starts at once with the defaults;
-# - Help › Welcome Assistant shows the steps with the current choices.
+# - Help › Welcome Assistant shows the steps with the current choices;
+# - step 5 shows the tools on (they open their files from the first start, D-063,
+#   D-064) and folders off; skipped, the first start's defaults apply; a box
+#   turned off there stays off.
 #   dev/scripts/gui-first-start-test.sh   (pictures: build/first-start-shots)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
@@ -55,9 +58,11 @@ sleep 0.4
 tw_shot 04-cloud
 k Return
 tw_check "… then what opens with Panero" wait_line "ui: first start step 5 of 6"
+tw_check "… the tools on (the first start's defaults), folders off" \
+  wait_line "ui: first start open with folders=0 photos=1 pdf=1 player=1"
 sleep 0.4
 tw_shot 05-open-with
-k alt+s                          # Skip: nothing changes in mimeapps.list
+k alt+s                          # Skip: the first start's defaults
 tw_check "Skip goes to the last step" wait_line "ui: first start step 6 of 6"
 tw_check "… and is remembered as skipped" wait_line "ui: first start skipped step=5"
 sleep 0.4
@@ -71,7 +76,9 @@ tw_check "the commander card: mouse selection 5" test "$(rcvalue 'Look&Feel' 'Mo
 tw_check "Dark" test "$(rcvalue 'Panero Appearance' Theme)" = 2
 tw_check "Music left out of the pins" bash -c "grep 'ui: pins' '$TW_LOG' | tail -1 | grep -q 'Documents' && ! grep 'ui: pins' '$TW_LOG' | tail -1 | grep -q 'Music'"
 tw_check "… remembered for the sidebar" grep -q "file://$TW_HOME/Music" <<<"$(rcvalue 'Panero Pins' 'Left Out Defaults')"
-tw_check "the skipped step changed nothing" test ! -e "$XDG_CONFIG_HOME/mimeapps.list"
+tw_check "the skipped step: the tools open their files, folders stay with the desktop" \
+  bash -c "for _ in \$(seq 1 40); do grep -q '^application/pdf=io.github.norbcraft.panero.pdf.desktop' '$XDG_CONFIG_HOME/mimeapps.list' 2>/dev/null && break; sleep 0.25; done
+           grep -q '^application/pdf=io.github.norbcraft.panero.pdf.desktop' '$XDG_CONFIG_HOME/mimeapps.list' && ! grep -q '^inode/directory=.*panero' '$XDG_CONFIG_HOME/mimeapps.list'"
 tw_check "Add Cloud opens once the window is there" bash -c "for _ in \$(seq 1 40); do xdotool search --name '^Add Cloud' >/dev/null 2>&1 && exit 0; sleep 0.25; done; exit 1"
 sleep 0.6
 tw_shot 07-add-cloud
@@ -107,6 +114,30 @@ sleep 2
 tw_check "… the default pins (Music too)" bash -c "grep 'ui: pins' '$TW_LOG' | tail -1 | grep -q 'Music'"
 tw_check "… no mouse selection written (the default)" test -z "$(rcvalue 'Look&Feel' 'Mouse Selection')"
 tw_check "… the assistant is remembered" test "$(rcvalue Panero 'First Start Assistant Shown')" = true
+
+# --- 4. step 5 confirmed with Panero PDF turned off -------------------------------------
+kill "$TW_PID" 2>/dev/null; tw_wait_exit "$TW_PID" 15
+new_profile
+tw_start --left="$TW_HOME" --right="$TW_HOME"
+tw_check "a new profile: the assistant" wait_line "ui: first start step 1 of 6" 60
+sleep 1; focus_assistant
+k space                          # the first card
+k Return; wait_line "ui: first start step 2 of 6"
+k Return; wait_line "ui: first start step 3 of 6"
+k Return; wait_line "ui: first start step 4 of 6"
+k Return
+tw_check "… step 5" wait_line "ui: first start step 5 of 6"
+k Tab Tab space                  # folders, Photos, PDF: PDF off
+k Return
+tw_check "… saved with PDF off" bash -c "for _ in \$(seq 1 20); do grep -q 'ui: first start step 6 of 6' '$TW_LOG' && exit 0; sleep 0.25; done; exit 1"
+k Return                         # Start Panero
+tw_check "… step 5 saved: PDF off, Photos and the Player on" \
+  wait_line "ui: first start open with saved folders=0 photos=1 pdf=0 player=1"
+win=$(tw_main_window 30)
+sleep 4                          # the first start's defaults come 2 s after the window
+tw_check "… PDFs stay with the desktop's program, Photos and the Player are Panero's" \
+  bash -c "! grep -q '^application/pdf=io.github.norbcraft.panero.pdf' '$XDG_CONFIG_HOME/mimeapps.list' && grep -q '=io.github.norbcraft.panero.player.desktop' '$XDG_CONFIG_HOME/mimeapps.list' && grep -q '=io.github.norbcraft.panero.imageviewer.desktop' '$XDG_CONFIG_HOME/mimeapps.list'"
+tw_check "… remembered as the user's answer" test "$(rcvalue 'Panero Integration' 'Default Program pdf')" = false
 
 cp "$TW_LOG" "$TW_ROOT/build/first-start-test.log" 2>/dev/null
 tw_finish

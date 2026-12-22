@@ -171,6 +171,21 @@ void PaneroDefaultPrograms::makeToolsDefaultOnce()
         group.sync();
 }
 
+bool PaneroDefaultPrograms::madeDefaultAtFirstStart(const QString &id)
+{
+    const KConfigGroup group(KSharedConfig::openConfig(), Group);
+    if (group.hasKey(enabledKey(id)))
+        return false;
+    return !group.readEntry(id == QLatin1String("photos") ? "Photos Made Default" : "Tools Made Default", false);
+}
+
+void PaneroDefaultPrograms::keep(const QString &id)
+{
+    KConfigGroup group(KSharedConfig::openConfig(), Group);
+    group.writeEntry(enabledKey(id), isEnabled(id));
+    group.sync();
+}
+
 QString PaneroDefaultPrograms::setEnabled(const QString &id, bool on)
 {
     Program program;

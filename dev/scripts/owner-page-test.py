@@ -10,8 +10,10 @@
 #   xvfb-run -a dev/scripts/owner-page-test.py build/owner-pages/<id>.html [shot.png]
 #
 # With shot.png, the top of the page as opened is saved there to look at.
+import atexit
 import json
 import os
+import shutil
 import sys
 import tempfile
 
@@ -26,6 +28,7 @@ from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
 
 PAGE = os.path.abspath(sys.argv[1])
 DOWNLOADS = tempfile.mkdtemp(prefix='owner-page-test-')
+atexit.register(shutil.rmtree, DOWNLOADS, True)  # the saved results are only checked here
 passed = failed = 0
 view = None
 
