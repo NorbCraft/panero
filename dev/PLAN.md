@@ -116,7 +116,8 @@ development build) is in `dev/archive/PLAN-history.md`.
          Wayland; programs that draw their own dialog keep it; Panero
          works with Files hidden (`gui-without-files-test.sh`).
    - [x] X4: a window that is open already comes to the front on Wayland.
-   - [ ] The whole window suite, the package, the page `p31-dev2`.
+   - [x] The whole window suite, the package, the page `p31-dev2`
+         (https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf).
    VS Code's frozen Save was not Panero: see D-069.
 2. **A full review of `main` by another agent** (D-068), in a fresh
    session, after this round is accepted and merged; the prompt is below.

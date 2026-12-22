@@ -8,7 +8,13 @@ bottom section.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
-@@DEV2@@
+- **0.12.0~dev.2 test, page `p31-dev2` (asked 2026-12-22):**
+  https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf (db doc `tests/p31-dev2`; local copy
+  `build/owner-pages/p31-dev2.html`): the Open and Save dialog D1–D5,
+  Panero Text V1–V2, the Name column F1, the photo's new tab F2, X1–X5 to
+  try; Q1 a preview of the chosen picture in the dialog (recommended: a,
+  later), N1 merge into `main` and start the full review (recommended: a).
+
 ## Resolved (0.12.0~dev.1, answered 2026-12-22, D-069)
 
 - **0.12.0~dev.1 test, page `p31-dev1`** (https://claude.ai/artifact/W8KoxrVhqnVtbVYdv32wfu,

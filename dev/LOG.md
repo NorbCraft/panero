@@ -3986,7 +3986,7 @@ Panero itself, in every situation, even without Files.
   off in them (`9e1c048b8`).
 - **Tests:** `dev/scripts/window-suite.sh` runs all window tests, eight
   at a time: 68 runs of 62 scripts, 1,682 checks in 9 minutes (before, one
-  after another, more than an hour). All pass on `cfd5a949e`; one test
+  after another, about an hour). All pass on `cfd5a949e`; one test
   (`imageviewer-panel`) needed its second run, it waits for the copy
   question now instead of a fixed time. The suite's first runs also found
   two tests that shared a home and mounted test drives that made the
@@ -3995,3 +3995,16 @@ Panero itself, in every situation, even without Files.
   264 ms (`budget.sh`, 5 runs), RSS 166 MB, PSS 77 MB.
 - **Version** 0.12.0-dev.2: What's New, changelog, metainfo; new build
   dependency `libkf5wayland-dev`.
+- **Package** `dist/panero_0.12.0~dev.2-1_amd64.deb` (local, tag
+  `v0.12.0-dev.2` on `808391168`, not pushed), sha256
+  `94ec9111174e5786fb899fbba1573d6142e2de3165af4d48c9f790e11fc83c7e`.
+  Container autotests 47/47, lintian without errors or warnings.
+  `test-deb.sh` (install, beside Krusader, upgrade from 0.12.0~dev.1,
+  remove): 121 passed, 1 failed, 1 skipped. The failure was the test's own
+  list of expected files, which did not know the new D-Bus file of the
+  dialogs' cloud service; with the list extended and a check that this
+  service starts Panero minimised, the install part passes (95 passed,
+  1 skipped). The other parts were not run again.
+- **Owner page** `p31-dev2`: https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf
+  (db doc `tests/p31-dev2`; `build/owner-pages/p31-dev2.html`): D1–D5,
+  V1–V2, F1–F2, X1–X5, Q1, N1.
