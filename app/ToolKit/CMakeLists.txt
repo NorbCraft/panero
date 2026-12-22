@@ -6,7 +6,7 @@
 
 # Without widgets: the file session (the files a tool shows, marks, removals), the safe
 # writer, the original kept in the Trash and the actions for the file type (FM-1)
-add_library(ToolKitData STATIC panerofilesession.cpp panerosafewriter.cpp panerotrashcopy.cpp panerotypeactions.cpp)
+add_library(ToolKitData STATIC panerofilesession.cpp panerosafewriter.cpp panerotrashcopy.cpp panerotypeactions.cpp paneromarkdown.cpp)
 set_target_properties(ToolKitData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKitData PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ToolKitData PUBLIC Qt5::Core PRIVATE KF5::I18n KF5::KIOCore)
@@ -18,9 +18,11 @@ target_include_directories(ToolKitMarkup PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ToolKitMarkup PUBLIC Qt5::Gui)
 
 # The widgets: header bar, its buttons, the full screen chrome, the strip, the mode bar, full screen, the icons
-# Panero's file chooser and Save popup, the media bar (Quick View, Photos, Player), the tool tiles and colour swatches of a drawing panel, and the window with documents as tabs
+# Panero's file chooser and Save popup, the media bar (Quick View, Photos, Player), the tool tiles and colour swatches of a drawing panel, the window with documents as tabs
+# and formatted Markdown (Quick View, Text)
 add_library(ToolKit STATIC panerotoolheader.cpp panerotoolchrome.cpp panerostrip.cpp paneromodebar.cpp panerofullscreen.cpp panerotoolicons.cpp
-    panerofilechooser.cpp panerosavepopup.cpp paneromediabar.cpp panerotooltiles.cpp panerotabbedwindow.cpp)
+    panerofilechooser.cpp panerosavepopup.cpp paneromediabar.cpp panerotooltiles.cpp panerotabbedwindow.cpp paneropinnedfolders.cpp
+    paneromarkdownview.cpp)
 set_target_properties(ToolKit PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ToolKit PUBLIC Qt5::Widgets ToolKitData PRIVATE KF5::ConfigCore KF5::I18n KF5::WidgetsAddons PaneroSlowPaths)

@@ -5,6 +5,8 @@
 */
 
 #include "panerofilechooser.h"
+#include "paneropinnedfolders.h"
+#include "paneroslowpaths.h"
 
 #include "paneromodebar.h"
 #include "panerotoolchrome.h"
@@ -20,6 +22,7 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDir>
+#include <QMap>
 #include <QEvent>
 #include <QFileInfo>
 #include <QFileSystemModel>
@@ -317,7 +320,8 @@ void PaneroFileChooser::trace(const QString &text) const
 void PaneroFileChooser::fillPlaces()
 {
     const auto add = [this](const QString &icon, const QString &label, const QString &path) {
-        if (path.isEmpty() || !QFileInfo(path).isDir())
+        // a cloud or network folder is not looked at (each look is a request, D-018)
+        if (path.isEmpty() || (!PaneroSlowPaths::isSlowPath(path) && !QFileInfo(path).isDir()))
             return;
         for (int i = 0; i < m_places->count(); ++i) {
             if (m_places->item(i)->data(Qt::UserRole).toString() == path)
@@ -332,11 +336,22 @@ void PaneroFileChooser::fillPlaces()
     };
     if (!m_request.startFolder.isEmpty())
         add(QStringLiteral("folder-open"), QFileInfo(m_request.startFolder).fileName(), m_request.startFolder);
-    add(QStringLiteral("go-home"), i18n("Home"), QDir::homePath());
-    add(QStringLiteral("folder-documents"), i18n("Documents"), location(QStandardPaths::DocumentsLocation));
-    add(QStringLiteral("folder-download"), i18n("Downloads"), location(QStandardPaths::DownloadLocation));
-    add(QStringLiteral("user-desktop"), i18n("Desktop"), location(QStandardPaths::DesktopLocation));
-    add(QStringLiteral("folder-pictures"), i18n("Pictures"), location(QStandardPaths::PicturesLocation));
+    // the sidebar's pinned folders, the same places as in Panero's window (Q8 of the
+    // owner's test of 0.11.0~dev.1); folders on this computer only
+    const QMap<QString, QString> icons = {{QDir::homePath(), QStringLiteral("go-home")},
+                                          {location(QStandardPaths::DocumentsLocation), QStringLiteral("folder-documents")},
+                                          {location(QStandardPaths::DownloadLocation), QStringLiteral("folder-download")},
+                                          {location(QStandardPaths::DesktopLocation), QStringLiteral("user-desktop")},
+                                          {location(QStandardPaths::PicturesLocation), QStringLiteral("folder-pictures")},
+                                          {location(QStandardPaths::MusicLocation), QStringLiteral("folder-music")},
+                                          {location(QStandardPaths::MoviesLocation), QStringLiteral("folder-videos")}};
+    for (const auto &pin : PaneroPinnedFolders::pinned()) {
+        if (!pin.first.isLocalFile())
+            continue;
+        const QString path = QDir::cleanPath(pin.first.toLocalFile());
+        const QString label = pin.second.isEmpty() ? QFileInfo(path).fileName() : pin.second;
+        add(icons.value(path, QStringLiteral("folder")), label, path);
+    }
     // the folders used last
     const QStringList recent = KConfigGroup(KSharedConfig::openConfig(), m_request.settingsGroup).readEntry("Chooser Folders", QStringList());
     for (const QString &folder : recent)
@@ -350,6 +365,10 @@ void PaneroFileChooser::fillPlaces()
             continue;
         add(QStringLiteral("drive-removable-media"), volume.displayName(), root);
     }
+    QStringList labels;
+    for (int i = 0; i < m_places->count(); ++i)
+        labels << m_places->item(i)->text();
+    trace(QStringLiteral("places %1").arg(labels.join(QLatin1Char('|'))));
 }
 
 void PaneroFileChooser::go(const QString &folder)

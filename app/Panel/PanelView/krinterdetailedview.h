@@ -93,6 +93,10 @@ private:
     QFont _viewFont;
     bool _autoResizeColumns;
     bool _adjusting = false; ///< Panero: a resize made by this view, not by the user
+    /// Panero: the panel's width when the user dragged a column wider than the panel
+    /// (the list scrolls sideways until the panel's width changes); 0 otherwise
+    int _overflowWidth = 0;
+    bool _headerPressed = false; ///< Panero: a mouse button went down on the header (a column drag)
     QTimer *_visibleRowsTimer = nullptr;
     mutable QString _tracedPlaces; ///< the last "ui: column places" line (traced when it changes)
 };

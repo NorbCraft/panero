@@ -5,6 +5,7 @@
 */
 
 #include "paneronavigation.h"
+#include "ToolKit/paneropinnedfolders.h"
 #include "Dialogs/paneromessage.h"
 #include "FileSystem/panerospecialfolders.h"
 #include "GUI/panerodriveactions.h"
@@ -1247,33 +1248,14 @@ QList<QPair<QUrl, QString>> PaneroNavigationDock::defaultPins()
 {
     QList<QPair<QUrl, QString>> pins;
     pins << qMakePair(QUrl::fromLocalFile(QDir::homePath()), i18n("Home"));
+    // the desktop's own folders (shared with Panero's file chooser, Q8 of p30-dev1)
+    pins << PaneroPinnedFolders::desktopFolders();
 #ifdef Q_OS_WIN
-    // Windows: what Explorer's Quick access and "This PC" offer first
-    const QList<QPair<QStandardPaths::StandardLocation, QString>> places = {
-        {QStandardPaths::DesktopLocation, i18n("Desktop")},
-        {QStandardPaths::DocumentsLocation, i18n("Documents")},
-        {QStandardPaths::DownloadLocation, i18n("Downloads")}};
-    for (const auto &place : places) {
-        const QString path = QStandardPaths::writableLocation(place.first);
-        if (path.isEmpty() || !QFileInfo::exists(path))
-            continue;
-        pins << qMakePair(QUrl::fromLocalFile(path), place.second);
-    }
+    // Windows: the drives of "This PC" too
     for (const PaneroWinShell::Drive &drive : PaneroWinShell::drives()) {
         if (!QStorageInfo(drive.rootPath).isReady())
             continue; // empty card reader or DVD drive
         pins << qMakePair(QUrl::fromLocalFile(drive.rootPath), drive.name);
-    }
-#else
-    // Linux (D-045 B10, FM-4): the desktop's own Desktop, Documents, Downloads, Pictures,
-    // Music and Videos folders (their names come from user-dirs.dirs, so they are in
-    // the user's language); missing ones are left out
-    for (const auto place : {QStandardPaths::DesktopLocation, QStandardPaths::DocumentsLocation, QStandardPaths::DownloadLocation,
-                             QStandardPaths::PicturesLocation, QStandardPaths::MusicLocation, QStandardPaths::MoviesLocation}) {
-        const QString path = QStandardPaths::writableLocation(place);
-        if (path.isEmpty() || QDir(path) == QDir::home() || !QFileInfo(path).isDir())
-            continue;
-        pins << qMakePair(QUrl::fromLocalFile(path), QFileInfo(path).fileName());
     }
 #endif
     return pins;

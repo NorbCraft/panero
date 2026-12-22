@@ -6,6 +6,7 @@
 
 #include "paneroquickview.h"
 #include "paneroquickviewwidgets.h"
+#include "../ToolKit/paneromarkdownview.h"
 #include "../ImageViewer/paneroimagecanvas.h"
 #include "../ImageViewer/paneroimageviewer.h"
 #include "../ToolKit/paneromediabar.h"
@@ -364,7 +365,7 @@ QWidget *PaneroQuickView::buildTextPage()
     m_text = new QuickTextView(page);
     l->addWidget(m_text, 1);
     m_text->installEventFilter(this);
-    m_markdown = new QuickMarkdownView(page);
+    m_markdown = new PaneroMarkdownView(page);
     m_markdown->setObjectName(QStringLiteral("quickViewMarkdown"));
     m_markdown->installEventFilter(this);
     m_markdown->hide();

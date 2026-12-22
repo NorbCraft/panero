@@ -204,6 +204,22 @@ tw_check "Back shows the results again" wait_more "ui: panel left shows virt:" "
 sleep 0.6
 tw_shot 06-back
 
+# --- the Name column grows past the panel, to read long names (owner, p30-dev1) ---------------
+leftcols() { grep "ui: columns view" "$LOG" | awk -v mid=$((W_X + W_WIDTH / 2)) '{split($4, a, "="); if (a[2] < mid) l = $0} END {print l}'; }
+field() { sed -n "s/.* $1=\([0-9-]*\).*/\1/p"; }
+c0=$(leftcols); hx=$(field x <<<"$c0"); hy=$(field y <<<"$c0"); n0=$(field name <<<"$c0")
+if [ -n "$hx" ] && [ -n "$n0" ]; then
+  ex=$((hx + n0 - 1)); ey=$((hy + 10))
+  xdotool mousemove "$ex" "$ey"; sleep 0.3; xdotool mousedown 1; sleep 0.2
+  for s in $(seq 1 40); do xdotool mousemove $((ex + s * 10)) "$ey"; sleep 0.05; done
+  xdotool mouseup 1; sleep 1
+fi
+c1=$(leftcols)
+echo "      before: $c0"; echo "      after:  $c1"
+tw_check "dragging the Name column's edge widens it past the panel" \
+  bash -c "[ '$(field name <<<"$c1")' -gt $((${n0:-0} + 250)) ] && [ '$(field sum <<<"$c1")' -gt '$(field width <<<"$c1")' ]"
+tw_shot 06b-name-wide
+
 guard
 # --- each panel its own results; a cloud folder is not searched ---------------------------
 left_panel; k Tab               # the right panel: Home

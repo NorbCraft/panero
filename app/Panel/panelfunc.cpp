@@ -22,9 +22,12 @@
 #include <QEventLoop>
 #include <QList>
 #include <QMimeData>
+#include <QMimeDatabase>
 #include <QDir>
+#include <QFileInfo>
 #include <QElapsedTimer>
 #include <QTemporaryFile>
+#include <QSet>
 #include <QUrl>
 // QtGui
 #include <QClipboard>
@@ -54,6 +57,8 @@
 #if KIO_VERSION >= QT_VERSION_CHECK(5, 71, 0)
 #include <KIO/CommandLauncherJob>
 #include <KIO/OpenUrlJob>
+#include <KIO/MkdirJob>
+#include <KJobWidgets>
 #endif
 
 #include <KIOCore/KProtocolInfo>
@@ -1514,19 +1519,95 @@ void ListPanelFunc::unpackHere()
     unpackHere(panel->getSelectedNames());
 }
 
+namespace
+{
+/// The folder an archive is extracted into: its name without the archive's extension
+/// ("Photos 2025.tar.gz" → "Photos 2025")
+QString archiveFolderName(const QString &archive)
+{
+    const QString suffix = QMimeDatabase().suffixForFileName(archive);
+    if (!suffix.isEmpty() && archive.size() > suffix.size() + 1 && archive.endsWith(QLatin1Char('.') + suffix, Qt::CaseInsensitive))
+        return archive.left(archive.size() - suffix.size() - 1);
+    const QString base = QFileInfo(archive).completeBaseName();
+    return base.isEmpty() ? archive : base;
+}
+
+/// After Extract Here: an archive that held one folder of its own name ("Photos.zip"
+/// with "Photos/…") gives "Photos/" (or "Photos (2)/"), not "Photos/Photos/". Local
+/// folders only; three renames on the same disk, nothing copied.
+void flattenSingleFolder(const QString &folder, const QString &archiveName)
+{
+    if (PaneroSlowPaths::isSlowPath(folder))
+        return; // a cloud or network folder: each look is a request (D-018)
+    const QDir dir(folder);
+    const QFileInfoList entries = dir.entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+    if (entries.size() != 1 || !entries.first().isDir() || entries.first().isSymLink() || entries.first().fileName() != archiveName)
+        return;
+    QString aside = folder + QStringLiteral(".panero-extract");
+    for (int n = 2; QFileInfo::exists(aside); ++n)
+        aside = folder + QStringLiteral(".panero-extract-%1").arg(n);
+    QDir parent = QFileInfo(folder).dir();
+    if (!parent.rename(dir.dirName(), QFileInfo(aside).fileName()))
+        return;
+    if (!QDir().rename(aside + QLatin1Char('/') + archiveName, folder)) {
+        parent.rename(QFileInfo(aside).fileName(), dir.dirName()); // as it was
+        return;
+    }
+    QDir().rmdir(aside);
+}
+}
+
 void ListPanelFunc::unpackHere(const QStringList &fileNames)
 {
     if (fileNames.isEmpty())
         return;
-    const QUrl dest = panel->virtualPath();
-    UnpackJob *job = UnpackJob::createUnpacker(files()->currentDirectory(), dest, fileNames);
-    job->setUiDelegate(KIO::createDefaultJobUiDelegate());
-    job->uiDelegate()->setAutoErrorHandlingEnabled(true);
-    krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Unpack, files()->getUrls(fileNames), dest,
-                                                       i18n("Extract to %1", dest.toDisplayString(QUrl::PreferLocalFile)), job),
-                               job);
-    // folders without a watcher (cloud drives, D-018) show the files after a refresh
-    connect(job, &UnpackJob::result, this, &ListPanelFunc::refresh);
+    // Panero (owner, 0.11.0~dev.1): each archive into a folder of its own, named like
+    // the archive, beside it (also from Find's results)
+    const QUrl here = panel->virtualPath();
+    const QList<QUrl> archives = files()->getUrls(fileNames);
+    QSet<QString> claimed; // two archives named alike ("a.zip", "a.tar.gz"): "a" and "a (2)"
+    for (const QUrl &archive : archives) {
+        const QUrl parent = archive.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+        const QString base = archiveFolderName(archive.fileName());
+        const bool listed = parent.matches(here, QUrl::StripTrailingSlash);
+        const bool canLook = parent.isLocalFile() && !PaneroSlowPaths::isSlowPath(parent.toLocalFile());
+        // a free name: from the panel's list, or the disk where looking costs nothing
+        QString name = base;
+        for (int n = 2; n < 1000; ++n) {
+            const bool taken = claimed.contains(parent.path() + QLatin1Char('/') + name)
+                || (listed ? files()->getFileItem(name) != nullptr : canLook && QFileInfo::exists(QDir(parent.toLocalFile()).filePath(name)));
+            if (!taken)
+                break;
+            name = QStringLiteral("%1 (%2)").arg(base).arg(n);
+        }
+        claimed << parent.path() + QLatin1Char('/') + name;
+        QUrl folder = parent;
+        folder.setPath(parent.path() + QLatin1Char('/') + name);
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: extract here %s into %s", qPrintable(archive.fileName()), qPrintable(name));
+        KIO::MkdirJob *mkdir = KIO::mkdir(folder);
+        KJobWidgets::setWindow(mkdir, krMainWindow);
+        connect(mkdir, &KJob::result, this, [this, archive, parent, folder, base](KJob *made) {
+            if (made->error()) {
+                made->uiDelegate()->showErrorMessage();
+                return;
+            }
+            UnpackJob *job = UnpackJob::createUnpacker(parent, folder, {archive.fileName()});
+            job->setUiDelegate(KIO::createDefaultJobUiDelegate());
+            job->uiDelegate()->setAutoErrorHandlingEnabled(true);
+            krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Unpack, {archive}, folder,
+                                                               i18n("Extract to %1", folder.toDisplayString(QUrl::PreferLocalFile)), job),
+                                       job);
+            connect(job, &UnpackJob::result, this, [this, folder, base](KJob *done) {
+                if (!done->error() && folder.isLocalFile())
+                    flattenSingleFolder(folder.toLocalFile(), base);
+                if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                    qInfo("ui: extract here done error=%d", done->error());
+                // folders without a watcher (cloud drives, D-018) show the files after a refresh
+                refresh();
+            });
+        });
+    }
 }
 
 void ListPanelFunc::createChecksum()

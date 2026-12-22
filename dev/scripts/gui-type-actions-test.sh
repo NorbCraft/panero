@@ -6,10 +6,12 @@
 # with a temporary HOME: the file menu's "Photos" section for marked photos
 # (none for a text file), Rotate Right on two photos from the panel, one
 # Undo (Ctrl+Z) that turns both back, Quick View's footer with the same
-# actions (none for a text file), Slideshow (PH-6) and Edit from the menu; a
-# video's "Open in Player" and "Trim…" (in the menu and Quick View's footer),
-# Trim… opening the Player in Trim; an archive's Extract Here and Extract To…
-# in the menu and in Quick View.
+# actions (a text file's: Open in Text), Slideshow (PH-6) and Edit from the
+# menu; a video's "Open in Player" and "Trim…" (in the menu and Quick View's
+# footer), Trim… opening the Player in Trim; an archive's Extract Here and
+# Extract To… in the menu and in Quick View; Extract Here puts an archive's
+# files into a folder named like the archive (one folder inside with that
+# name is not doubled; a second extraction goes to "z (2)").
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$(mktemp -d /tmp/panero-type-actions.XXXXXX)"
@@ -44,7 +46,7 @@ LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 RUNTIME="$DATA/run"; mkdir -p "$RUNTIME"; chmod 700 "$RUNTIME"
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$RUNTIME" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
        PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_PLAYER_AUDIO_OUTPUT=null
 unset WAYLAND_DISPLAY SESSION_MANAGER
 Xvfb -displayfd 3 -screen 0 1400x900x24 -nolisten tcp 3>"$RUNTIME/display" >/dev/null 2>&1 & XPID=$!
@@ -125,8 +127,8 @@ check "Quick View's footer has the photo's actions" \
   bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-photos,edit-photo,rotate-left,rotate-right,create-pdf,print,photo-sheet,send-mail,slideshow' && exit 0; sleep 0.25; done; exit 1"
 sleep 1; shot "quickview-photo"
 k End
-check "Quick View's footer is empty for a text file" \
-  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'actions none' && exit 0; sleep 0.25; done; exit 1"
+check "Quick View's footer has Open in Text for a text file" \
+  bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'actions open-text\$' && exit 0; sleep 0.25; done; exit 1"
 k Up; k Up # past c.zip to c-clip.mp4
 check "Quick View's footer has the video's actions" \
   bash -c "for _ in \$(seq 1 40); do grep 'ui: quick view actions' '$RUNLOG' | tail -1 | grep -q 'open-player,trim-video' && exit 0; sleep 0.25; done; exit 1"
@@ -213,9 +215,36 @@ wait_more "ui: quick view footer extract-here=" "$before"
 sleep 0.5; shot "quickview-archive"
 place=$(lastline "quick view footer" | grep -o 'extract-here=[0-9]*,[0-9]*' | cut -d= -f2)
 xdotool mousemove "${place%,*}" "${place#*,}" click 1; sleep 0.3
-check "its Extract Here extracts next to the archive" bash -c "for _ in \$(seq 1 40); do grep -qx hi '$L/inside.txt' 2>/dev/null && exit 0; sleep 0.25; done; exit 1"
+check "its Extract Here extracts into a folder named like the archive (owner, p30-dev1 A1)" \
+  bash -c "for _ in \$(seq 1 40); do grep -qx hi '$L/c/inside.txt' 2>/dev/null && exit 0; sleep 0.25; done; exit 1"
+check "… not loose beside it" test ! -e "$L/inside.txt"
 xdotool windowfocus --sync "$win" 2>/dev/null; sleep 0.3
 k ctrl+q
+
+# an archive with one folder of its name inside: that folder, not z/z; again: "z (2)"
+mkdir -p "$DATA/zip/z"; printf 'deep\n' > "$DATA/zip/z/inside2.txt"
+(cd "$DATA/zip" && zip -q -r "$L/z.zip" z)   # the last row
+extract_here_last() {
+  xdotool windowfocus --sync "$win" 2>/dev/null; sleep 0.3
+  k ctrl+r; sleep 1; k End
+  local before index
+  before=$(count "menu file")
+  k shift+F10
+  wait_more "ui: menu file" "$before"
+  index=$(menu_entries | grep -nx 'Extract Here' | cut -d: -f1)
+  for _ in $(seq 1 "${index:-1}"); do xdotool key Down; sleep 0.1; done
+  k Return
+}
+done_before=$(count "extract here done")
+extract_here_last
+wait_more "ui: extract here done error=0" "$done_before"
+check "an archive with its own folder inside: that folder, not two levels" \
+  bash -c "grep -qx deep '$L/z/inside2.txt' && [ ! -e '$L/z/z' ] && [ ! -e '$L/z.panero-extract' ]"
+done_before=$(count "extract here done")
+extract_here_last
+wait_more "ui: extract here done error=0" "$done_before"
+check "… extracted again: a folder of its own, z (2)" grep -qx deep "$L/z (2)/inside2.txt"
+shot "extract-here-folders"
 
 stop
 echo "type actions: $PASS passed, $FAIL failed (screenshots: $SHOTS)"

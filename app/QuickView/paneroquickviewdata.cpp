@@ -5,6 +5,8 @@
 */
 
 #include "paneroquickviewdata.h"
+
+#include "../ToolKit/paneromarkdown.h"
 #include "../compat/paneroqtcompat.h"
 
 #include <QBuffer>
@@ -253,15 +255,7 @@ bool isMarkdown(const QString &mimeName, const QString &fileName)
 
 QString markdownImagePath(const QString &baseDir, const QUrl &url)
 {
-    if (url.scheme().isEmpty() && url.host().isEmpty()) {
-        const QString path = url.path();
-        if (path.isEmpty())
-            return QString();
-        return QDir::cleanPath(QDir(baseDir).absoluteFilePath(path));
-    }
-    if (url.isLocalFile())
-        return QDir::cleanPath(url.toLocalFile());
-    return QString();
+    return PaneroMarkdown::localPath(baseDir, url);
 }
 
 QString mimeTypeOf(const QString &path)

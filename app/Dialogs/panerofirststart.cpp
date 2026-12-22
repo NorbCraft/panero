@@ -686,6 +686,11 @@ void PaneroFirstStart::save()
             PaneroSettings::setMouseSelection(commander ? CommanderMouse : ClassicMouse);
             PaneroOnePanel::apply(kind == PaneroChoiceCard::OnePanel); // the running window too (Help menu)
         }
+    } else if (!m_fromHelp && !importKrusader()) {
+        // Q6 of the owner's test of 0.11.0~dev.1: the first step skipped (Skip, Set Up
+        // Later) gives "Two panels" (a click selects, right-click opens the menu), what
+        // most people know; commander marking is a choice in step 1
+        PaneroSettings::setMouseSelection(ClassicMouse);
     }
     if (m_confirmed.contains(LookStep)) {
         PaneroSettings::setTheme(m_theme->checkedId());

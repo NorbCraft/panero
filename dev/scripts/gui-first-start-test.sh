@@ -8,7 +8,8 @@
 #   working; the commander card, Dark, a pinned folder left out, Add Cloud once
 #   the window is open; Skip keeps a step's defaults; Start Panero;
 # - the choices are in panerorc, the sidebar pins the others, Add Cloud opens;
-# - Set Up Later on a new profile starts at once with the defaults;
+# - Set Up Later on a new profile starts at once with the defaults (the first
+#   step's default: "Two panels", a click selects);
 # - Help › Welcome Assistant shows the steps with the current choices;
 # - step 5 shows the tools on (they open their files from the first start, D-063,
 #   D-064) and folders off; skipped, the first start's defaults apply; a box
@@ -112,7 +113,7 @@ win=$(tw_main_window 30)
 tw_check "… the main window opens" test -n "$win"
 sleep 2
 tw_check "… the default pins (Music too)" bash -c "grep 'ui: pins' '$TW_LOG' | tail -1 | grep -q 'Music'"
-tw_check "… no mouse selection written (the default)" test -z "$(rcvalue 'Look&Feel' 'Mouse Selection')"
+tw_check "… \"Two panels\": a click selects (Q6 of p30-dev1)" test "$(rcvalue 'Look&Feel' 'Mouse Selection')" = 0
 tw_check "… the assistant is remembered" test "$(rcvalue Panero 'First Start Assistant Shown')" = true
 
 # --- 4. step 5 confirmed with Panero PDF turned off -------------------------------------

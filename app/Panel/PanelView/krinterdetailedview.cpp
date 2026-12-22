@@ -121,6 +121,7 @@ KrInterDetailedView::KrInterDetailedView(QWidget *parent, KrViewInstance &instan
     setSelectionModel(new DummySelectionModel(_model, this));
 
     header()->installEventFilter(this);
+    header()->viewport()->installEventFilter(this);
     header()->setSectionResizeMode(QHeaderView::Interactive);
     header()->setStretchLastSection(false);
 
@@ -424,6 +425,12 @@ bool KrInterDetailedView::eventFilter(QObject *object, QEvent *event)
             traceColumns();
             return false;
         }
+    } else if (object == header()->viewport()) {
+        // the header's mouse events arrive at its viewport
+        if (event->type() == QEvent::MouseButtonPress)
+            _headerPressed = true;
+        else if (event->type() == QEvent::MouseButtonRelease)
+            _headerPressed = false;
     }
     return false;
 }
@@ -491,7 +498,8 @@ void KrInterDetailedView::sectionResized(int column, int oldSize, int newSize)
     // a column edge, so the columns no longer followed the window. Now the dragged edge
     // moves the width between the two columns beside it, and the Name column keeps filling
     // the panel when the window or the splitter changes.
-    const bool userDrag = (QApplication::mouseButtons() & Qt::LeftButton) && header()->underMouse();
+    // (pressed on the header rather than under the mouse: a drag may go past the panel's edge)
+    const bool userDrag = (QApplication::mouseButtons() & Qt::LeftButton) && _headerPressed;
     if (userDrag && _autoResizeColumns && oldSize != newSize)
         tradeWithNeighbour(column, newSize - oldSize);
     if (userDrag)
@@ -559,8 +567,12 @@ void KrInterDetailedView::tradeWithNeighbour(int column, int delta)
         if (remaining <= 0)
             break;
     }
-    if (remaining > 0) // every column on the right is at its minimum
-        h->resizeSection(column, h->sectionSize(column) - remaining);
+    // every column on the right is at its minimum: the dragged column grows past the
+    // panel's edge and the list scrolls sideways (owner, 0.11.0~dev.1: a long name in
+    // Find's results could not be read, the Name column would not get wider); the
+    // columns fit the panel again when it changes its width
+    if (remaining > 0)
+        _overflowWidth = h->width();
     _adjusting = false;
 }
 
@@ -579,6 +591,11 @@ void KrInterDetailedView::recalculateColumnSizes()
             sum += header()->sectionSize(i);
     }
 
+    if (_overflowWidth > 0) {
+        if (_overflowWidth == header()->width() && sum > header()->width())
+            return; // a column the user made wider than the panel
+        _overflowWidth = 0;
+    }
     if (sum != header()->width()) {
         int delta = sum - header()->width();
         int nameSize = header()->sectionSize(KrViewProperties::Name);

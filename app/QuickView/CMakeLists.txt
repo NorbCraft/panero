@@ -4,7 +4,7 @@
 
 # file reading and parsing (worker threads, unit-tested)
 add_library(QuickViewData STATIC paneroquickviewdata.cpp)
-target_link_libraries(QuickViewData PUBLIC Qt5::Core Qt5::Gui KF5::Archive KF5::Codecs)
+target_link_libraries(QuickViewData PUBLIC Qt5::Core Qt5::Gui KF5::Archive KF5::Codecs ToolKitData)
 # PDF pages come from Panero PDF's engine (PaneroPageRenderer): no Poppler here;
 # audio and video from Panero Player's (PaneroMediaProvider): no libmpv or FFmpeg here
 
