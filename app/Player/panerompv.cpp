@@ -6,6 +6,7 @@
 
 #include "panerompv.h"
 
+#include <QCoreApplication>
 #include <QFileInfo>
 #include <QTransform>
 #include <QVector>
@@ -164,6 +165,10 @@ PaneroMpv::PaneroMpv(QObject *parent)
         });
         m_statsTimer.start();
     }
+    // a window that is still open when the program quits (a quit signal, the session's
+    // end) is never deleted: libmpv's threads went on drawing into a torn-down program
+    // and broke its memory (a video in Quick View, the Wayland test)
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &PaneroMpv::end);
 }
 
 void PaneroMpv::traceStats(const char *when)
@@ -192,6 +197,19 @@ PaneroMpv::~PaneroMpv()
     mpv_set_wakeup_callback(m_handle, nullptr, nullptr);
     // the surfaces have freed their render contexts; this waits for mpv's threads
     mpv_terminate_destroy(m_handle);
+}
+
+void PaneroMpv::end()
+{
+    if (!m_handle)
+        return;
+    m_statsTimer.stop();
+    Q_EMIT ending(); // the surfaces free their render contexts (before the core ends)
+    mpv_set_wakeup_callback(m_handle, nullptr, nullptr);
+    mpv_handle *handle = m_handle;
+    m_handle = nullptr;
+    m_surfaceReady = false;
+    mpv_terminate_destroy(handle); // waits for mpv's threads
 }
 
 void PaneroMpv::wakeup(void *context)

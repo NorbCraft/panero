@@ -75,6 +75,12 @@ public:
             if (m_context)
                 mpv_render_context_report_swap(m_context);
         });
+        // libmpv ends before the widget (the program quits): the context goes first
+        connect(m_player, &PaneroMpv::ending, this, [this]() {
+            makeCurrent();
+            release();
+            doneCurrent();
+        });
     }
 
     ~GlSurface() override
@@ -199,6 +205,10 @@ public:
             m_redraw = true;
             m_wake.wakeAll();
         });
+        // libmpv ends before the widget (the program quits): the thread and the context go first
+        connect(m_player, &PaneroMpv::ending, this, [this]() {
+            stop();
+        });
         if (m_engine == Engine::OpenGL) {
             // the context is made on the thread that draws; the surface must be made here
             m_offscreen = new QOffscreenSurface;
@@ -231,21 +241,7 @@ public:
 
     ~ImageSurface() override
     {
-        if (!m_thread.isRunning() && !m_context) {
-            delete m_offscreen;
-            return;
-        }
-        m_player->setSurfaceReady(false);
-        {
-            QMutexLocker lock(&m_lock);
-            m_quit = true;
-            m_wake.wakeAll();
-        }
-        m_thread.wait(); // the OpenGL thread frees its own context
-        if (m_engine == Engine::Software && m_context) {
-            mpv_render_context_free(m_context);
-            m_player->setSurfaceTurnsPicture(false);
-        }
+        stop();
         delete m_offscreen;
     }
 
@@ -281,6 +277,26 @@ protected:
     }
 
 private:
+    /// Ends the drawing thread and frees the render context (the destructor, or
+    /// libmpv ending first when the program quits).
+    void stop()
+    {
+        if (!m_thread.isRunning() && !m_context)
+            return;
+        m_player->setSurfaceReady(false);
+        {
+            QMutexLocker lock(&m_lock);
+            m_quit = true;
+            m_wake.wakeAll();
+        }
+        m_thread.wait(); // the OpenGL thread frees its own context
+        if (m_engine == Engine::Software && m_context) {
+            mpv_render_context_free(m_context);
+            m_context = nullptr;
+            m_player->setSurfaceTurnsPicture(false);
+        }
+    }
+
     class Thread : public QThread
     {
     public:

@@ -8,7 +8,9 @@
 
 #include <csignal>
 #ifndef Q_OS_WIN
+#include <poll.h>
 #include <sys/socket.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #endif
 
@@ -232,7 +234,7 @@ void openTabsRemote(QStringList tabs, bool left, const QString& appName)
 #ifdef Q_OS_LINUX
 /// GNOME's pointer theme and size (org.gnome.desktop.interface), read with GIO
 /// loaded at run time, so Panero does not depend on it; nothing when missing.
-static void gnomePointer(QByteArray *theme, int *size)
+static void readGnomePointer(QByteArray *theme, int *size)
 {
     QLibrary gio(QStringLiteral("gio-2.0"), 0);
     if (!gio.load())
@@ -274,6 +276,55 @@ static void gnomePointer(QByteArray *theme, int *size)
     free(name);
     *size = getInt(settings, "cursor-size");
     unref(settings);
+}
+
+/// readGnomePointer() in a short-lived child process. GSettings starts a thread of
+/// its own (dconf's) that reads the environment while it connects to the session
+/// bus; the environment variables set after it (XCURSOR_*, LANGUAGE) could free the
+/// list it was reading: Panero PDF ended at its start in the Wayland test (a crash
+/// in getenv, 2026-12-22). The child takes that thread with it; this process stays
+/// one thread until Qt starts. At most 1 s; nothing when the child does not answer.
+static void gnomePointer(QByteArray *theme, int *size)
+{
+    int ends[2];
+    if (::pipe(ends) != 0)
+        return;
+    const pid_t child = ::fork();
+    if (child < 0) {
+        ::close(ends[0]);
+        ::close(ends[1]);
+        return;
+    }
+    if (child == 0) {
+        ::close(ends[0]);
+        QByteArray name;
+        int pointerSize = 0;
+        readGnomePointer(&name, &pointerSize);
+        const QByteArray answer = name + '\n' + QByteArray::number(pointerSize) + '\n';
+        const ssize_t written = ::write(ends[1], answer.constData(), size_t(answer.size()));
+        Q_UNUSED(written)
+        ::_exit(0); // nothing of this process's own is ended or written
+    }
+    ::close(ends[1]);
+    QByteArray answer;
+    pollfd readable{ends[0], POLLIN, 0};
+    char buffer[512];
+    while (::poll(&readable, 1, 1000) > 0) {
+        const ssize_t got = ::read(ends[0], buffer, sizeof buffer);
+        if (got <= 0)
+            break;
+        answer.append(buffer, int(got));
+    }
+    ::close(ends[0]);
+    if (::waitpid(child, nullptr, WNOHANG) == 0) { // still running: it does not answer
+        ::kill(child, SIGKILL);
+        ::waitpid(child, nullptr, 0);
+    }
+    const QList<QByteArray> lines = answer.split('\n');
+    if (lines.size() < 2)
+        return;
+    *theme = lines.at(0);
+    *size = lines.at(1).toInt();
 }
 #endif
 

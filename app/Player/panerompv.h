@@ -57,6 +57,12 @@ public:
     explicit PaneroMpv(QObject *parent = nullptr);
     ~PaneroMpv() override;
 
+    /// Ends libmpv and its threads now (the surfaces free their render contexts
+    /// first, on ending()); the player stays, invalid. Called when the program
+    /// quits: windows still open then are never deleted, and libmpv's threads
+    /// must not draw while the program's memory is torn down.
+    void end();
+
     bool isValid() const
     {
         return m_handle;
@@ -169,6 +175,8 @@ Q_SIGNALS:
     void ended();
     /// The file cannot be played; @p reason is libmpv's.
     void failed(const QString &reason);
+    /// libmpv ends (end()): a surface frees its render context now.
+    void ending();
 
 private:
     Q_INVOKABLE void drain();
