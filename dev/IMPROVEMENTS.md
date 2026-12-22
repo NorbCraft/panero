@@ -12,7 +12,7 @@ next, then these, in roughly this order. Each points to where it is
 described.
 
 1. **The full review** of what came into `main` since 0.4.0 (D-068),
-   **the fixes from the owner's tests** of 0.12.0~dev.1 and later rounds,
+   **the fixes from the owner's tests** of 0.12.0~dev.2 and later rounds,
    then the next public release from `main`.
 2. **Qt 6 / KF6** (D-056, the owner: later): when Zorin ships KF6 (Zorin
    19, expected 2027) or a trigger fires; the steps are in `dev/PLAN.md`,
@@ -41,7 +41,8 @@ described.
     (KTextEditor shows its own today), sessions (the files open at the
     last close).
 11. **1.0.0:** the user guide complete (the DocBook handbook still
-    describes Krusader), the known problems in `dev/PLAN.md` closed.
+    describes Krusader, its viewer and editor too, which are gone since
+    D-069), the known problems in `dev/PLAN.md` closed.
 
 ## To improve
 
@@ -69,7 +70,17 @@ described.
   after the beta. Other applications' file dialogs come from the desktop
   portal (`org.freedesktop.impl.portal.FileChooser`); a Panero backend
   would show its panels there. Step 1, Panero as the default file manager,
-  is in 0.4.0 (`app/panerodefaultfilemanager.*`).
+  is in 0.4.0 (`app/panerodefaultfilemanager.*`). **Done** in Phase 30
+  (FM-8) and D-069 (the look of Panero itself). Later, if wanted:
+  thumbnails or a preview of the chosen picture in the dialog; VS Code
+  and other Electron programs come by themselves when the distribution has
+  version 4 of the portal (xdg-desktop-portal 1.19 or later: look again
+  with Zorin 19).
+- **Panero started twice** (2026-12-22, D-069): each has its own tabs, Undo
+  and Activity, and the one closed last writes the settings. A cloud drive
+  the first one has connected opens in the second too and stays with the
+  first (it used to be taken away from it). If the owner wants several
+  windows, one process with several windows is the way, not two processes.
 - **Toolbar with text** (2026-12-04, D-048 T1): with "Text Beside Icons"
   every button shows its text (no mixing), so a 1260 px window hides the
   last buttons (Activity, Quick Settings, the menu) in the overflow. Keep

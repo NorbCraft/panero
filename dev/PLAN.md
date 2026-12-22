@@ -21,6 +21,12 @@ development build) is in `dev/archive/PLAN-history.md`.
   check), the test build **0.12.0~dev.1** (local tag `v0.12.0-dev.1` on
   the merge commit, `dist/panero_0.12.0~dev.1-1_amd64.deb`); nothing
   pushed. Work continues from `main`.
+- **Now, `feature/fixes-0.12-dev2`** (2026-12-22, from `main`): the
+  fixes of the owner's 0.12.0~dev.1 test (D-069, Priorities 1). Panero
+  Text is the only viewer and editor, the Open and Save dialog is like
+  Panero itself, open windows come to the front on Wayland. **Test build
+  0.12.0~dev.2** with the page `p31-dev2`; merged into `main` when the
+  owner accepts it.
 - **Before that, `feature/p30-work`** (2026-12-22), made from
   `feature/p29-work`. The owner tested `0.10.0~dev.1` (D-066): Phase 29
   is done; the fixes (tabs in Panero PDF, Fill & Sign beside Pages,
@@ -94,21 +100,22 @@ development build) is in `dev/archive/PLAN-history.md`.
 1. **Fix round `0.12.0~dev.2`** (D-069), branch
    `feature/fixes-0.12-dev2` from `main`: the owner's answers to
    `p31-dev1` (N1 b) and their two messages of 2026-12-22. The list:
-   - [ ] F1: the Name column can be widened, never past its longest name;
+   - [x] F1: the Name column can be widened, never past its longest name;
          the normal view stays the start.
-   - [ ] Photos opened from another program: double-click (Show in Panero)
+   - [x] Photos opened from another program: double-click (Show in Panero)
          opens a new tab in the left panel; the open tabs stay.
-   - [ ] Panero Text is the only editor and viewer: every Edit and View
+   - [x] Panero Text is the only editor and viewer: every Edit and View
          (panels, Find, Locate, Synchronize, pop-ups, user actions), files
          on servers and phones, other files as bytes; Krusader's
          viewer/editor removed.
-   - [ ] Panero's Open/Save dialog like Panero itself: pinned, cloud,
-         drives and the folder tree on the left, the panel's path bar, the
-         same columns, New Folder, hidden files.
-   - [ ] The dialog in every kind of program (GTK, Qt, Flatpak,
-         Electron, LibreOffice), above the program's window on Wayland;
-         what happens without Files ("Panero could replace Files").
-   - [ ] X4 (Panero Text with the owner's files: problem, no note).
+   - [x] Panero's Open/Save dialog like Panero itself: pinned, recent,
+         cloud, devices and the folder tree on the left, the panel's path
+         bar, the same columns, New Folder, hidden files, the other
+         program's extra choices.
+   - [x] The dialog in every kind of program, above the program's window on
+         Wayland; programs that draw their own dialog keep it; Panero
+         works with Files hidden (`gui-without-files-test.sh`).
+   - [x] X4: a window that is open already comes to the front on Wayland.
    - [ ] The whole window suite, the package, the page `p31-dev2`.
    VS Code's frozen Save was not Panero: see D-069.
 2. **A full review of `main` by another agent** (D-068), in a fresh
@@ -126,11 +133,12 @@ development build) is in `dev/archive/PLAN-history.md`.
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).
 
-**The review session's prompt** (model Opus 5.5, effort extra-high):
+**The review session's prompt** (after 0.12.0~dev.2 is accepted and merged;
+model Opus 5.6, effort extra-high):
 
 > Full review of Panero's `main` (D-068). Read AGENTS.md, dev/PLAN.md
 > (Where things stand, Priorities), dev/ARCHITECTURE.md, dev/STYLE.md,
-> CONTRIBUTING.md, the index of dev/DECISIONS.md and D-055–D-068. Review
+> CONTRIBUTING.md, the index of dev/DECISIONS.md and D-055–D-069. Review
 > what came into `main` since the public beta, `git diff v0.4.0..main`
 > (Print Photos and Phases 25–31: the kit, the tool plugins, Photos, PDF,
 > Player, Text, Phase 30's file-manager features, the portal, cloud and
@@ -152,8 +160,7 @@ Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 > `fix/main-review` from `main` (one commit per topic, the tests for
 > what changed, the whole window suite once at the end), and put what
 > needs my choice on an owner page (options, one recommendation each).
-> If my answers to `tests/p31-dev1` are in, read them, but keep that
-> work apart. Merge into main only after I accept; do not push, publish
+> Merge into main only after I accept; do not push, publish
 > or tag. Keep dev/PLAN.md and dev/LOG.md current and end with a
 > ready-to-paste prompt for the next session.
 

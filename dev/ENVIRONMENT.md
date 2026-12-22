@@ -24,8 +24,13 @@ was unpacked from the Ubuntu packages into `build/sdk-qpdf/usr/bin/qpdf`
 (2026-12-22) were unpacked from `libkf5texteditor-dev` (and its
 `libkf5syntaxhighlighting-dev`, `apt-get download`, no install) into the
 same SDK folder; its `.so` link points to the installed
-`libKF5TextEditor.so.5`. A new machine installs `libpoppler-qt5-dev`,
-`libkf5texteditor-dev` and `qpdf` instead (`bootstrap-host.sh` lists
+`libKF5TextEditor.so.5`. KWayland's (`libkf5wayland-dev`, for the dialog
+above other programs' windows on Wayland, D-069) are in `build/sdk`
+(`dev/scripts/local-sdk.sh libkf5wayland-dev libkf5waylandserver5
+libkf5waylandclient5`); the build is configured with
+`-DKF5Wayland_DIR=$PWD/build/sdk/usr/lib/x86_64-linux-gnu/cmake/KF5Wayland`.
+A new machine installs `libpoppler-qt5-dev`, `libkf5texteditor-dev`,
+`libkf5wayland-dev` and `qpdf` instead (`bootstrap-host.sh` lists
 them, from `dev/build-deps.txt`).
 
 Window tests run under Xvfb with `QT_QPA_PLATFORM=xcb`. The owner's desktop

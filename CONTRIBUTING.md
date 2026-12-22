@@ -185,6 +185,11 @@ are spelled `X.Y.Z~dev.N` so AppStream sorts `X.Y.Z` after them.
   `pkill`/`killall`.
 - After any change in shared code, run the panel suites too
   (`gui-panel-test.sh`, `gui-quickview-test.sh`, `gui-fileops-test.sh`).
+- All window tests: `dev/scripts/window-suite.sh [jobs] [words]`, several
+  at a time (5 by default; words pick the tests with that word in their
+  name). It uses the staged build, writes to `build/suite/`, and runs a
+  test that failed once more on its own. Do not build or edit the scripts
+  while it runs.
 
 ## 6. Branches, commits, releases
 

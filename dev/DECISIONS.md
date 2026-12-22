@@ -78,6 +78,7 @@ when a new decision supersedes an older one.
 | D-066 | 0.10.0~dev.1 tested, Phase 29 done (N1 a): marks red (Q1 a), Fill & Sign an accent button beside Pages (Q2 a), Cancel beside Save in every mode (Q3 a), the key-frame note as it is (Q4 a); PDFs get Panero's own file icon (Papirus drew Adobe Acrobat's mark); Panero PDF opens several PDFs as tabs that can be dragged out into windows and back; drop-down lists drawn under their fields again; Phase 30 integrated, test build 0.11.0~dev.1 | active (TOOLS-SPEC §1.1 "Cancel on the left": superseded) |
 | D-067 | 0.11.0~dev.1 tested (N1 b, another round): Extract Here into a folder named like the archive (A1), Send by E-mail starts the mail program itself and offers another when it fails (X6), the portal switch offers to restart the portal (X9), the Name column can be widened past the panel in Find's results, Set Up Later gives "Two panels" (Q6 a), the chooser's places are the sidebar's pinned folders (Q8 a); the phone freeze fixed (KIO worker processes, the folder tree stops at a phone, 3 s hand-overs; GIO copies not needed, measured); Phase 31 Panero Text built with the recommended answers X1–X7 (owner: the last phase for now, then fixes; Qt 6 later); test build 0.12.0~dev.1 | active (TOOLS-SPEC §8.1: settings in the tool's View › More, KTextEditor's own saving, binary files get a message, a user's editor program keeps F4) |
 | D-068 | Phases 25–31 merged into `main` after the last check of 0.12.0~dev.1 (owner, 2026-12-22); a full review of `main` by another agent follows; supersedes M1 b of D-063 (`main` only with a release) | active |
+| D-069 | 0.12.0~dev.1 tested (N1 b, another round): Panero Text is the only viewer and editor (Krusader's viewer, editor, Lister and per-panel sidebar removed), photos opened from other programs show in a new tab of the left panel, open windows come to the front on Wayland, the Name column widens only to its longest name, Panero's Open and Save dialog looks like Panero itself (Pinned, Recent, Cloud, Devices, Folders, the path bar) and stays above the program's window; programs that draw their own dialog keep it; Panero works with Files hidden; the frozen VS Code was the sound system, not Panero; test build 0.12.0~dev.2 | active (supersedes the viewer and hex view parts of TOOLS-SPEC §8, the Name column part of D-067) |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2279,3 +2280,87 @@ a prompt for it, and also merge into the main."
 - The advance branches (`feature/p25a-base` … `feature/p30-files`,
   `mockup/*`) stay as they are, never merged on their own
   (`dev/ADVANCE-WORK.md`).
+
+## D-069 — 0.12.0~dev.1 tested; one viewer and editor; the dialog like Panero (2026-12-22, owner)
+
+The answers to `p31-dev1` (db doc `tests/p31-dev1`): everything accepted
+or working except F1 (rejected), X2 and X4 (problems, no note). Q1 a, Q2
+a, Q3 a, N1 b (another round). Two messages followed in the chat. The
+branch is `feature/fixes-0.12-dev2` from `main`.
+
+- **One viewer and editor** (the owner: "replace the old krusader
+  viewer/editor with panero text"): F3 and F4, View and Edit in Find,
+  Locate, Synchronize Folders, the preview pop-up and user actions all go
+  through `PaneroFileOpener`: pictures to Panero Photos, PDFs to Panero
+  PDF, videos and music to Panero Player, everything else to Panero Text.
+  Krusader's viewer and editor windows (`app/KViewer/`), the Lister and
+  the old per-panel sidebar are removed (about 4,700 lines).
+  - Any other file shows as **bytes** (offset, 16 bytes, characters);
+    a text over 50 MB shows as lines, read only, a part at a time, so a
+    file of any size opens at once.
+  - Files on servers and phones open from a working copy in Panero's own
+    folder (only the user can read it) that is sent back after each save;
+    a failed send keeps the copy and says so.
+  - F4 on a picture opens Photos at Edit. An editor program the user set
+    keeps F4 and Shift+F4, as before.
+- **A photo opened from another program** and "Show in Panero" from it
+  (the owner: "open a new tab on the left panel … Or would it be better
+  to have a second session of panero?"): a **new tab in the left panel**,
+  in the running Panero; the open tabs stay. A second session was not
+  built: two Paneros would write the same settings and tabs, each with
+  its own Undo and Activity. (Starting Panero twice by hand still works.
+  Found while answering this: the second one took a connected cloud drive
+  away from the first, perhaps with files on their way; now it uses the
+  first one's connection.)
+- **F1, the Name column** (rejected: "make the name possible to resize.
+  It should not be overly dimensioned as you did"): the normal view is
+  the start again; the column can be dragged wider, never past what its
+  longest name needs.
+- **X4:** on Wayland a second file opened into a window that was already
+  open stayed behind the other windows, so F3/F4 seemed to do nothing.
+  The window now comes to the front with the activation token of the key
+  or click (`PaneroWindowFront`), in every tool and for Panero itself.
+- **X2:** the page's command could not work (`gdbus call` leaves at once,
+  and the portal closes a dialog whose program is gone). The next page
+  uses a real program.
+- **VS Code's frozen Save** ("it opens a second vscode windows but it is
+  fully frozen"): not Panero. VS Code draws GTK's own dialog; GTK plays
+  the desktop's sound for it, and the sound server hung in the kernel,
+  waiting for the laptop's sound chip. Panero changes nothing here; the
+  owner got the ways out (a restart, event sounds off, VS Code's own
+  dialog with `files.simpleDialog.enable`).
+- **The Open and Save dialog like Panero itself** (the owner: "Add the
+  folder tree also, and the cloud too, It should look similar in the end
+  with panero itself. Also how the path is added"): the sidebar's
+  sections Pinned, Recent, Cloud, Devices and Folders (the tree), the
+  panels' path bar, the panels' columns, New Folder, hidden files, and
+  the extra choices the other program offers. Cancel and the main button
+  are at the bottom when the dialog is a window of its own (the window's
+  title says what it is for); inside a tool the header keeps them.
+  - A cloud drive is connected by the running Panero (its D-Bus service),
+    never by the dialog; when Panero is not running, a click on the drive
+    starts it minimised. Only drives are offered, not servers: other
+    programs can only read real folders.
+  - On Wayland the dialog is tied to the program's window (xdg-foreign
+    through KWayland): it stays above it, takes the keyboard and closes
+    with the program. KWayland is an **optional** build dependency
+    (`libkf5wayland-dev`); without it the dialog is a window of its own.
+    A program under XWayland gets the dialog under XWayland too.
+- **Which programs show Panero's dialog** is the program's choice (the
+  portal), checked in private Wayland sessions: Flatpak programs, Firefox
+  and Chromium, GTK 4 programs with the current file dialog. VS Code (its
+  Electron asks for version 4 of the portal, Zorin 18 has 3),
+  LibreOffice, and some GNOME programs (Image Viewer, Text Editor) draw
+  their own dialog and keep it. **Panero does not force them**
+  (`GTK_USE_PORTAL` and the like for the whole session): it would gain
+  two or three programs and can break others, GNOME's own portal first.
+- **"Fully remove the files from the os"** (the owner, as an idea): with
+  Files hidden from the whole session (`gui-without-files-test.sh`)
+  Panero opens folders, "Show in folder" (closed, closing and running),
+  Properties, the Trash, the computer and the network. Zorin itself still
+  needs Files or Nemo for the icons on the desktop
+  (`zorin-desktop-icons`), so removing the package installs Nemo; hiding
+  or ignoring Files is the better way, and Panero does not do it.
+- **The desktop's own addresses** (`trash:///`, `network:///`,
+  `computer:///`, `recent:///`, phones) open the matching place in
+  Panero when another program asks for them.

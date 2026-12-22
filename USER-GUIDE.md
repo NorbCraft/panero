@@ -289,7 +289,10 @@ never changes or deletes anything there on its own.
 **F3**, **Enter** or a double-click on an image opens it in Panero Photos, in
 the order and filter of the panel. Arrows or the wheel browse; **Space** and
 **Backspace** wrap around; **Esc** returns to the photo in its panel; a
-double-click on the photo goes back to Panero. From a terminal,
+double-click on the photo goes back to Panero. For a photo opened from
+another program, a double-click shows its folder in a **new tab of the
+left panel**; the tabs you have open stay as they are. **F4** on a photo
+opens it ready to edit. From a terminal,
 `panero --tool photos FILE…` opens photos in Panero Photos only; it is
 also in the applications menu. The window opens at the size it had when
 you last closed it, and maximized if it was maximized then.
@@ -548,6 +551,10 @@ the line Quick View showed. **Shift+F4** makes a new text file there. An
 editor program set in **Settings › General › Editor** takes F4 and Shift+F4
 instead. From a terminal, `panero --tool text FILE…`; it is also in the
 applications menu.
+Panero Text is Panero's only viewer and editor: photos, PDFs, videos and
+music open in their own tool with F3, and **every other file** opens here.
+A file that is not text shows its **bytes** (their place, their values and
+the characters they stand for); nothing is changed.
 **Open…** (**Ctrl+O**) shows Panero's file chooser; without a file the
 window lists the recent ones.
 
@@ -573,7 +580,11 @@ window lists the recent ones.
   endings** (LF, CRLF) and the **type** (for the colours) are menus there.
 - A file you cannot change opens **read only**; **Edit as
   Administrator…** lets you change it, and Save then asks for the
-  administrator's password. Files over 50 MB open read only.
+  administrator's password. Files over 50 MB open read only, at once
+  whatever their size.
+- **Files on servers and phones** open too: Panero Text works on a copy in
+  its own folder and sends it back each time you save. When sending fails,
+  it says so and keeps your changes in the tab.
 - What you type is kept in Panero's own folder
   (`~/.local/share/panero/text-recovery`), never beside your files: after a
   crash, opening the file again offers to recover it.
@@ -805,11 +816,23 @@ opens them in the tool either way.
 
 **Open and Save dialogs** (*Show Panero's dialog when other applications open
 or save files*, off at first): Firefox, Chromium, Flatpak applications and
-newer GTK applications then show Panero's chooser when they open or save a
-file: the places on the left, the folder's files, **Ctrl+L** for a typed
-path, the kinds of file the application offers in a list, a name to save
-under, and **Replace** asked for a file that is already there. **Ctrl+Enter**
-takes the folder shown. Other applications keep the desktop's dialog. When
+newer GTK applications then show Panero's dialog when they open or save a
+file. It looks like Panero itself:
+
+- on the left the sidebar with **Pinned**, **Recent**, **Cloud**,
+  **Devices** and the **folder tree**;
+- at the top the panels' **path bar**: click a folder in it, or press
+  **Ctrl+L** and type a path;
+- the folder's files in the panels' columns, **New Folder**, **hidden
+  files**, the kinds of file the application offers, a name to save under,
+  and **Replace** asked for a file that is already there. **Ctrl+Enter**
+  takes the folder shown.
+
+A click on a **cloud drive** that is not connected connects it; when Panero
+is not running, it starts minimised for that and stays open, because the
+drive needs it. The application decides which dialog it shows: some draw
+their own (LibreOffice, Visual Studio Code, a few of the desktop's own
+applications) and keep it. When
 Panero's dialog cannot open (or shows nothing within 5 seconds), the
 desktop's own dialog opens instead, so an application never loses its
 dialog. The desktop's portal reads this setting when it starts, so
