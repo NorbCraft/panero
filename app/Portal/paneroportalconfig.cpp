@@ -7,6 +7,11 @@
 #include "paneroportalconfig.h"
 
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusObjectPath>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -316,6 +321,19 @@ bool isEnabled()
 {
     const QString file = effectiveFile();
     return !file.isEmpty() && fileChooserBackends(readText(file)).value(0) == QLatin1String(Backend);
+}
+
+void restartPortal(QObject *context, const std::function<void(const QString &error)> &done)
+{
+    QDBusMessage restart = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.systemd1"), QStringLiteral("/org/freedesktop/systemd1"),
+                                                          QStringLiteral("org.freedesktop.systemd1.Manager"), QStringLiteral("RestartUnit"));
+    restart << QStringLiteral("xdg-desktop-portal.service") << QStringLiteral("replace");
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(restart, 10000), context);
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, context, [watcher, done]() {
+        watcher->deleteLater();
+        const QDBusPendingReply<QDBusObjectPath> reply = *watcher;
+        done(reply.isError() ? reply.error().message() : QString());
+    });
 }
 
 QString setEnabled(bool on)

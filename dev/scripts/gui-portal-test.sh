@@ -13,8 +13,10 @@
 #   B  Faults: no chooser program, a chooser that never shows a window (5 s),
 #      a chooser killed while open, no fallback at all; GTK's dialog takes over.
 #   C  The switch in Settings › Desktop Integration writes the user's
-#      portals.conf, the desktop portal then uses Panero's chooser, and the
-#      switch off gives the file back as it was.
+#      portals.conf and offers to restart the desktop portal (a stand-in for
+#      systemd on the test's bus writes down the request), the desktop portal
+#      then uses Panero's chooser, and the switch off gives the file back as
+#      it was (the restart refused: at the next sign-in).
 #
 # Needs: Xvfb, xdotool, gdbus, ImageMagick (import), xdg-desktop-portal and
 # xdg-desktop-portal-gtk. Run after `DESTDIR=$PWD/stage cmake --install .` in build/.
@@ -39,6 +41,9 @@ DOCS="$TW_HOME/Docs"; OUT="$TW_HOME/Out"
 rm -rf "${DOCS:?}" "${OUT:?}"; mkdir -p "$DOCS/Sub" "$OUT"
 printf 'a\n' > "$DOCS/a.txt"; printf 'c\n' > "$DOCS/c d.txt"
 convert -size 8x8 xc:red "$DOCS/b.png" 2>/dev/null || printf 'png' > "$DOCS/b.png"
+# the sidebar's pinned folders: the chooser's places (owner, p30-dev1 Q8)
+kwriteconfig5 --file "$XDG_CONFIG_HOME/panerorc" --group "Panero Pins" --key Urls "file://$OUT,file://$DOCS"
+kwriteconfig5 --file "$XDG_CONFIG_HOME/panerorc" --group "Panero Pins" --key Labels "Outbox,My Docs"
 CONF="$XDG_CONFIG_HOME/xdg-desktop-portal/gnome-portals.conf"
 mkdir -p "$(dirname "$CONF")"
 printf '[preferred]\ndefault=gtk;\n' > "$CONF"
@@ -101,6 +106,7 @@ call OpenFile "Open a Test File" "{'current_folder': $(bytes "$DOCS")}"
 W=$(window "Open a Test File")
 tw_check "OpenFile: Panero's chooser opens with the program's title" test -n "$W"
 tw_check "… in the folder the program gives" wait_log "ui: chooser open title=Open a Test File folder=$DOCS" 5
+tw_check "… its places: that folder, then the sidebar's pinned folders" wait_log "ui: chooser places Docs|Outbox" 5
 tw_check "… and says it is shown (the 5-second guard stops)" wait_log "ui: portal shown 1" 5
 tw_shot 01-open "$W"
 focus "$W"; type_path "a.txt"
@@ -217,6 +223,10 @@ cp "$TW_HOME/portals-conf.orig" "$CONF"
 
 # ======================================================================= C: the switch and the desktop portal
 start_portal
+# systemd on the test's own bus: only writes down the restarts asked for
+RESTARTS="$TW_HOME/restarts.txt"; : > "$RESTARTS"
+python3 -I "$TW_ROOT/dev/scripts/lib/fake-systemd-manager.py" "$RESTARTS" >"$TW_HOME/fake-systemd.log" 2>&1 &
+TW_PIDS+=("$!")
 tw_start --left="$DOCS" --right="$OUT"
 MAIN=$(tw_main_window 40)
 tw_check "Panero's window opens" test -n "$MAIN"
@@ -240,8 +250,15 @@ SWITCH_AT=$(for _ in $(seq 1 20); do grep -o 'ui: settings portal switch at [0-9
 tw_check "Settings says where the dialogs switch is" test -n "$SWITCH_AT"
 xdotool mousemove "${SWITCH_AT%,*}" "${SWITCH_AT#*,}" click 1; sleep 0.8   # "Show Panero's dialog when other applications …"
 at $((S_WIDTH - 150)) $((S_HEIGHT - 37)) 2   # Apply
-tw_shot 21-settings-dialogs-on "$SET"
 tw_check "the switch on: Panero is first for the dialogs" wait_file "$TW_LOG" "ui: portal switch on=1 error=$" 5
+tw_check "… Panero offers to restart the desktop portal (owner, p30-dev1 X9)" \
+  wait_file "$TW_LOG" "ui: popup tone=question heading=\"Show Panero's dialog from now on?\" buttons=\[At the Next Sign-In|Restart the Portal Now\*\]" 5
+sleep 0.5; tw_shot 21-restart-question
+k Return
+tw_check "… Restart the Portal Now asks systemd to restart xdg-desktop-portal" \
+  wait_file "$RESTARTS" "^RestartUnit xdg-desktop-portal.service replace$" 5
+tw_check "… which it does (no error shown)" wait_file "$TW_LOG" "ui: portal restart error=none" 5
+tw_shot 21-settings-dialogs-on "$SET"
 tw_check "… in the user's own portals.conf, the rest kept" \
   bash -c "grep -qx 'org.freedesktop.impl.portal.FileChooser=panero;' '$CONF' && grep -qx 'default=gtk;' '$CONF'"
 
@@ -271,6 +288,11 @@ focus "$SET"
 xdotool mousemove "${SWITCH_AT%,*}" "${SWITCH_AT#*,}" click 1; sleep 0.8   # the switch off again
 at $((S_WIDTH - 150)) $((S_HEIGHT - 37)) 2
 tw_check "the switch off: the user's portals.conf is as it was" cmp -s "$CONF" "$TW_HOME/portals-conf.orig"
+tw_check "… the restart is offered again" \
+  wait_file "$TW_LOG" "ui: popup tone=question heading=\"Show the desktop's dialog again from now on?\"" 5
+sleep 0.4; k Escape
+tw_check "… Esc: at the next sign-in, nothing restarted" \
+  bash -c "grep -q 'ui: portal restart asked now=0' '$TW_LOG' && [ \$(wc -l < '$RESTARTS') -eq 1 ]"
 
 # nothing else of the test's is left running (helpers its private bus may have started)
 STRAYS=""

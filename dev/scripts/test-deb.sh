@@ -197,7 +197,7 @@ check "bundled rclone is byte-identical to the pinned release" bash -c "echo '$R
 check "panero-cloud-key installed" test -x "$libexec/panero-cloud-key"
 # other programs' Open and Save dialogs (FM-8): inert until the switch names Panero in portals.conf
 check "panero-portal installed" test -x "$libexec/panero-portal"
-check "panero.portal installed, without UseIn" bash -c "grep -qx 'DBusName=org.freedesktop.impl.portal.desktop.panero' /usr/share/xdg-desktop-portal/portals/panero.portal && ! grep -q '^UseIn' /usr/share/xdg-desktop-portal/portals/panero.portal"
+check "panero.portal installed, with an empty UseIn" bash -c "grep -qx 'DBusName=org.freedesktop.impl.portal.desktop.panero' /usr/share/xdg-desktop-portal/portals/panero.portal && grep -qx 'UseIn=' /usr/share/xdg-desktop-portal/portals/panero.portal"
 check "the portal backend's D-Bus activation points at panero-portal" \
   grep -qx "Exec=$libexec/panero-portal" /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.panero.service
 check "panero-cloud-key fails cleanly without a keyring" bash -c "! $libexec/panero-cloud-key > /tmp/key.out 2>/tmp/key.err && test ! -s /tmp/key.out"

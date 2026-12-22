@@ -6,6 +6,7 @@
 
 #include "kgpanero.h"
 #include "../Dialogs/paneromessage.h"
+#include "../Dialogs/paneropopup.h"
 #include <KWidgetsAddons/KMessageBox>
 #ifndef Q_OS_WIN
 #include "../panerodefaultfilemanager.h"
@@ -29,6 +30,7 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPointer>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTabWidget>
@@ -639,7 +641,8 @@ KgPaneroDesktop::KgPaneroDesktop(bool first, QWidget *parent)
     QString dialogNote = i18n("For applications that use the desktop's portal: Firefox, Chromium, Flatpak applications and newer "
                               "GTK applications. Others keep the desktop's dialog. When Panero's dialog cannot open, the desktop's "
                               "dialog opens instead.")
-        + QStringLiteral("<br>") + i18n("Log out and back in after switching: the desktop reads the setting when it starts.");
+        + QStringLiteral("<br>") + i18n("The desktop reads the setting when its portal starts: Panero offers to restart it after switching, "
+                                        "otherwise it works after the next sign-in.");
     if (!PaneroPortalConfig::isInstalled()) {
         m_portalDialogs->setEnabled(false);
         dialogNote += QStringLiteral("<br>") + i18n("Not in this installation: it comes with Panero's package.");
@@ -690,6 +693,8 @@ bool KgPaneroDesktop::save()
         if (!error.isEmpty()) {
             PaneroMessage::error(this, error, i18n("Open and Save Dialogs"));
             m_portalDialogs->setChecked(PaneroPortalConfig::isEnabled());
+        } else {
+            askPortalRestart(dialogs);
         }
     }
     const bool on = m_defaultFileManager->isChecked();
@@ -701,6 +706,32 @@ bool KgPaneroDesktop::save()
         m_defaultFileManager->setChecked(PaneroDefaultFileManager::isEnabled());
     }
     return false;
+}
+
+void KgPaneroDesktop::askPortalRestart(bool on)
+{
+    // the owner's test of 0.11.0~dev.1: after the switch the dialogs stayed GNOME's until the
+    // next sign-in, which the note under the switch said, but too quietly
+    PaneroPopup popup(this, PaneroPopup::Question,
+                      on ? i18n("Show Panero's dialog from now on?") : i18n("Show the desktop's dialog again from now on?"),
+                      i18n("The desktop reads this setting when its portal starts: at the next sign-in, or now if Panero restarts "
+                           "the portal. Open programs keep running; an Open or Save dialog that is open now closes, and a screen "
+                           "share stops."));
+    popup.addButton(i18n("At the Next Sign-In"), QIcon(), 2, PaneroPopup::Cancel);
+    popup.addButton(i18n("&Restart the Portal Now"), QIcon(), 1, PaneroPopup::Primary);
+    const bool now = popup.run() == 1;
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: portal restart asked now=%d", int(now));
+    if (!now)
+        return;
+    QPointer<QWidget> owner(this);
+    PaneroPortalConfig::restartPortal(this, [owner](const QString &error) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: portal restart error=%s", qPrintable(error.isEmpty() ? QStringLiteral("none") : error));
+        if (!error.isEmpty() && owner)
+            PaneroMessage::error(owner, i18n("The portal could not be restarted (%1). The setting works after the next sign-in.", error),
+                                 i18n("Open and Save Dialogs"));
+    });
 }
 
 void KgPaneroDesktop::defaults()

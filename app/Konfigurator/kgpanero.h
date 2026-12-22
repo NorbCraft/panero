@@ -160,6 +160,8 @@ protected:
     void showEvent(QShowEvent *event) override;
 
 private:
+    /// After the dialogs' switch: restart the desktop portal now, or at the next sign-in.
+    void askPortalRestart(bool on);
     QCheckBox *m_defaultFileManager;
     /// F2: one switch per tool ("Open PDFs with Panero PDF"), by the tool's id
     QMap<QString, QCheckBox *> m_defaultPrograms;

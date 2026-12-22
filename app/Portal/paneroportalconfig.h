@@ -10,6 +10,10 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
+
+class QObject;
+
 /**
  * Which program shows other programs' Open and Save dialogs (FM-8): the
  * desktop portal (xdg-desktop-portal 1.18 and later) reads it from the first
@@ -25,8 +29,9 @@
  * the desktop's dialog comes back by itself. A file the user had is changed
  * in place and the line it had is kept in a comment; turning the switch off
  * puts it back (or removes the file Panero made). Nothing outside the user's
- * own configuration is changed; the portal reads the file when it starts
- * (the next sign-in).
+ * own configuration is changed; the portal reads the file when it starts:
+ * the next sign-in, or at once when the user lets Panero restart it
+ * (restartPortal()).
  */
 namespace PaneroPortalConfig
 {
@@ -66,6 +71,12 @@ QString ownMarker();
 bool isEnabled();
 /// Turns it on or off. Returns an error to show; empty when done.
 QString setEnabled(bool on);
+
+/// Asks the user's service manager (systemd, on the session bus) to restart the
+/// desktop portal, so it reads the switch now instead of at the next sign-in.
+/// @p done gets an error to show, empty when the restart was started. Nothing
+/// happens on a bus without the service manager (tests: a private bus).
+void restartPortal(QObject *context, const std::function<void(const QString &error)> &done);
 
 /// What panero-portal hands a request to when its own chooser cannot show it: the
 /// backends of the configuration in use other than Panero, else those it had before
