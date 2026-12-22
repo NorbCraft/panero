@@ -3939,3 +3939,59 @@ The fix items are in `dev/PLAN.md` (Phase 30, "Found by the owner
   `build/owner-pages/p31-dev1.html`): the dev.1 notes (A1, E1–E2, P1–P2,
   F1–F2), Panero Text T1–T13, X1–X7 to try (with the short Firefox test
   the owner asked for), Q1–Q3, N1.
+
+## 2026-12-22 (night) — Fix round 0.12.0~dev.2 (D-069), `feature/fixes-0.12-dev2`
+
+The owner's answers to `p31-dev1` (N1 b) and two messages in the chat:
+Panero Text in place of Krusader's editor; the Open and Save dialog like
+Panero itself, in every situation, even without Files.
+
+- **Name column** (F1), **a photo from another program in a new left
+  tab**: `e62c05a23`.
+- **X4, windows on Wayland** (`b9055d2c2`): `PaneroWindowFront`; every
+  "comes to the front" goes through it (an activation token on Wayland).
+- **One viewer and editor** (`c62773600`): `PaneroFileOpener`,
+  `PaneroBytesView`, `PaneroTextRemote`; `app/KViewer/`, the Lister and
+  the per-panel sidebar removed.
+- **The dialog** (`581d64604`, `cc5d2a364`, `cfd5a949e`): the sidebar's
+  sections with the folder tree and the cloud drives, the panels' path
+  bar, columns and sort arrow, the other program's choices; above the
+  program's window on Wayland (KWayland, optional). Checked in private
+  Wayland sessions with real programs: Flatpak Firefox (open and save),
+  Flatpak Sublime Text, GTK 4's file dialog and Document Viewer (with
+  `GTK_USE_PORTAL=1`) show it. VS Code (its Electron wants portal
+  version 4, Zorin has 3), LibreOffice, Image Viewer and Text Editor draw
+  their own and keep it.
+- **Without Files** (`gui-without-files-test.sh`): Files hidden from a
+  whole session; folders, "Show in folder", Properties, the Trash, the
+  computer, the network and the portal's "open folder" all reach Panero.
+- **VS Code's frozen Save** was not Panero: GTK's dialog plays a sound,
+  and the sound server hung in the kernel on the laptop's sound chip.
+  Nothing on the owner's computer was changed.
+- **Found while testing, fixed:**
+  - after changing the view (Details, Thumbnails) the keyboard went
+    nowhere: from this round's removal of the old sidebar (a layout shows
+    a new view later than the splitter did). Found by the panel, print
+    and cloud tests;
+  - a second Panero took a connected cloud drive away from the first,
+    perhaps with files on their way (an old fault): it now uses the first
+    one's connection (`PaneroCloud::isConnectedElsewhere`,
+    `gui-cloud-restart-test.sh`);
+  - "Show in folder" while Panero was closing reached nobody: the D-Bus
+    names are given back as soon as it quits;
+  - Krusader's Disk Usage window, not opened anywhere any more, removed.
+- **Side effect of the tests, for the owner to know:** private GNOME
+  sessions ended and restarted the desktop's icons program (the icons
+  went for a moment) until `lib/gnome-session.sh` turned that extension
+  off in them (`9e1c048b8`).
+- **Tests:** `dev/scripts/window-suite.sh` runs all window tests, eight
+  at a time: 68 runs of 62 scripts, 1,682 checks in 9 minutes (before, one
+  after another, more than an hour). All pass on `cfd5a949e`; one test
+  (`imageviewer-panel`) needed its second run, it waits for the copy
+  question now instead of a fixed time. The suite's first runs also found
+  two tests that shared a home and mounted test drives that made the
+  drive row of other tests' windows two lines high: separate homes, and
+  the tests with a drive one after another. `ctest` 48/48. Start to window
+  264 ms (`budget.sh`, 5 runs), RSS 166 MB, PSS 77 MB.
+- **Version** 0.12.0-dev.2: What's New, changelog, metainfo; new build
+  dependency `libkf5wayland-dev`.

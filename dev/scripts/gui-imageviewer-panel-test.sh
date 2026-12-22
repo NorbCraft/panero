@@ -227,6 +227,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     [[ -f "$profile/left/green.png" ]]
     echo "PASS  The file manager Undo restores the Trashed photo"
     key F5
+    wait_window "^Copy" >/dev/null
     "$root/dev/scripts/xfocus-top.sh" >/dev/null
     key Return
     for _ in $(seq 1 32); do
