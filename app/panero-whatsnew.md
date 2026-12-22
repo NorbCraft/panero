@@ -4,6 +4,27 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.11.0-dev.1
+
+- **Find** (Ctrl+F) searches the folder and its subfolders from a bar
+  on top of the panel, also inside documents; the results are the panel
+  itself, so every action works on them.
+- **Find Duplicates…** and **What Takes Space** (a list and a map) open
+  beside your files, over the other panel.
+- **Recent** files and folders in the sidebar; the pinned folders start
+  with Home, Desktop, Documents, Downloads, Pictures, Music and Videos.
+- **Metadata columns:** Artist, Album, Length, Dimensions, Date Taken,
+  Camera and more (right-click a column header).
+- **Send by E-mail…** (smaller copies of large photos), **Copy Share
+  Link** for files on a cloud drive, and **Extract To…** for archives.
+- A **welcome assistant** at the first start (Help › Welcome Assistant…
+  shows it again), and Panero's **Open and Save dialogs** for other
+  programs (Settings › Desktop Integration, off at first).
+- **Panero PDF:** a second PDF opens as a **tab**; drag a tab out into
+  its own window and back. **Fill & Sign** is a button beside Pages.
+- PDF files have Panero's own icon; drop-down lists open under their
+  field again; Cancel sits beside Save in every mode.
+
 ## 0.10.0-dev.1
 
 - **Panero Photos:** **Find Similar Photos** groups photos taken one

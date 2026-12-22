@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.11.0~dev.1" date="2026-12-22" type="development">
+      <description>
+        <p>Test build: Find in the panel, Find Duplicates, What Takes Space, Recent files, metadata columns, Send by E-mail, Copy Share Link and Extract To in the file manager; a welcome assistant; Panero's Open and Save dialogs for other programs; tabs in Panero PDF.</p>
+      </description>
+    </release>
     <release version="0.10.0~dev.1" date="2026-12-21" type="development">
       <description>
         <p>Test build: Find Similar Photos and Markup in Panero Photos; Fill and Sign in Panero PDF (forms, signatures, highlights and notes); Trim in Panero Player; a phone's folders open quickly; every window in Panero's look; red marks in the tools; Import and Convert and Resize taken out.</p>

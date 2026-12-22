@@ -1,3 +1,17 @@
+panero (0.11.0~dev.1-1) noble; urgency=medium
+
+  * Test build (Phase 30 and the fixes of the 0.10.0~dev.1 test, D-066):
+    Find in the panel (with LocalSearch for the words inside documents),
+    Duplicates, What Takes Space, Recent and the pinned defaults, the
+    metadata columns (KFileMetaData), Send by E-mail, Copy Share Link,
+    Extract To…, the first-start assistant and the desktop portal's
+    FileChooser backend (panero-portal); tabs in Panero PDF that can be
+    dragged out into windows and back; Fill & Sign beside Pages; Cancel
+    beside the main button in every mode; Panero's own PDF file icon;
+    drop-down lists under their fields in styled windows.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 22 Dec 2026 12:00:00 +0100
+
 panero (0.10.0~dev.1-1) noble; urgency=medium
 
   * Test build (Phase 29 and the fixes of the 0.9.0~dev.1 test, D-065):
