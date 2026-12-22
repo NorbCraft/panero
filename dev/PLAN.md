@@ -91,17 +91,37 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **A full review of `main` by another agent** (D-068), in a fresh
-   session; the prompt is below. At the same time the owner tests
-   `0.12.0~dev.1` (page `p31-dev1`); Phases 25A–29 are accepted
-   (D-064–D-066). Phase 31 was the last phase of the master plan.
-2. **Then fixes only** (the owner, 2026-12-22): the review's and the
+1. **Fix round `0.12.0~dev.2`** (D-069), branch
+   `feature/fixes-0.12-dev2` from `main`: the owner's answers to
+   `p31-dev1` (N1 b) and their two messages of 2026-12-22. The list:
+   - [ ] F1: the Name column can be widened, never past its longest name;
+         the normal view stays the start.
+   - [ ] Photos opened from another program: double-click (Show in Panero)
+         opens a new tab in the left panel; the open tabs stay.
+   - [ ] Panero Text is the only editor and viewer: every Edit and View
+         (panels, Find, Locate, Synchronize, pop-ups, user actions), files
+         on servers and phones, other files as bytes; Krusader's
+         viewer/editor removed.
+   - [ ] Panero's Open/Save dialog like Panero itself: pinned, cloud,
+         drives and the folder tree on the left, the panel's path bar, the
+         same columns, New Folder, hidden files.
+   - [ ] The dialog in every kind of program (GTK, Qt, Flatpak,
+         Electron, LibreOffice), above the program's window on Wayland;
+         what happens without Files ("Panero could replace Files").
+   - [ ] X4 (Panero Text with the owner's files: problem, no note).
+   - [ ] The whole window suite, the package, the page `p31-dev2`.
+   VS Code's frozen Save was not Panero: see D-069.
+2. **A full review of `main` by another agent** (D-068), in a fresh
+   session, after this round is accepted and merged; the prompt is below.
+   Phases 25A–29 are accepted (D-064–D-066). Phase 31 was the last phase
+   of the master plan.
+3. **Then fixes only** (the owner, 2026-12-22): the review's and the
    owner's, then the next release from `main`, and the short list in
    `dev/IMPROVEMENTS.md` ("Still open after the tool family"). The Qt 6
    phase waits (the owner: "we leave qt6 for later").
-3. Alongside: the beta feedback, Stage E (other distributions), and
+4. Alongside: the beta feedback, Stage E (other distributions), and
    0.4.x fixes when needed.
-4. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
+5. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
 
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).

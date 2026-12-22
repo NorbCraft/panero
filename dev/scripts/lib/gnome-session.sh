@@ -49,6 +49,10 @@ echo "$DBUS_SESSION_BUS_ADDRESS" > "$GS_DIR/bus"
 list=$(gsettings get org.gnome.shell enabled-extensions)
 case "$list" in *"[]"*|"@as []") list="['panero-test@local']" ;; *) list="${list%]*}, 'panero-test@local']" ;; esac
 gsettings set org.gnome.shell enabled-extensions "$list"
+# Desktop icons (DING, also Zorin's and Ubuntu's copies) end every other DING process
+# they find in /proc when they start, the user's own session's too: never in a test
+icons=$(cd /usr/share/gnome-shell/extensions 2>/dev/null && ls -d *desktop-icons* ding@* 2>/dev/null | sed "s/.*/'&'/" | paste -sd,)
+gsettings set org.gnome.shell disabled-extensions "[${icons}]"
 gsettings set org.gnome.desktop.interface enable-animations false
 exec gnome-shell --headless --wayland --no-x11 --wayland-display=wl-panero-test --virtual-monitor 1920x1080
 SH
