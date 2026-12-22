@@ -82,6 +82,9 @@ private Q_SLOTS:
     {
         if (!PaneroFileFacts::available())
             QSKIP("built without KFileMetaData");
+        // the package build's container has the library but not its extractor plugins
+        if (!PaneroFileFacts::canRead(QStringLiteral("image/png")) || !PaneroFileFacts::canRead(QStringLiteral("application/pdf")))
+            QSKIP("KFileMetaData's extractors are not installed (libkf5filemetadata-bin)");
         QVERIFY(m_dir.isValid());
         // a picture
         const QString png = m_dir.filePath(QStringLiteral("pic.png"));
@@ -115,6 +118,8 @@ private Q_SLOTS:
     {
         if (!PaneroFileFacts::available())
             QSKIP("built without KFileMetaData");
+        if (!PaneroFileFacts::canRead(QStringLiteral("image/png")))
+            QSKIP("KFileMetaData's extractors are not installed (libkf5filemetadata-bin)");
         const QString png = m_dir.filePath(QStringLiteral("cached.png"));
         QImage image(64, 48, QImage::Format_RGB32);
         image.fill(Qt::red);

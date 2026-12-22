@@ -149,6 +149,17 @@ bool available()
 #endif
 }
 
+bool canRead(const QString &mimeType)
+{
+#ifdef PANERO_HAVE_FILEMETADATA
+    QMutexLocker lock(&s_extractorMutex);
+    return !extractors()->fetchExtractors(mimeType).isEmpty();
+#else
+    Q_UNUSED(mimeType)
+    return false;
+#endif
+}
+
 bool mayHaveFacts(const QString &path)
 {
     return available() && kindHasFacts(QMimeDatabase().mimeTypeForFile(path, QMimeDatabase::MatchExtension).name());

@@ -36,6 +36,9 @@ struct Facts {
 
 /// True when Panero was built with KFileMetaData (otherwise the columns are not offered).
 bool available();
+/// True when an extractor plugin for @p mimeType is installed (the package
+/// libkf5filemetadata-bin, which Panero's package recommends). Thread-safe.
+bool canRead(const QString &mimeType);
 /// True for the kinds of files that may have facts (by the name): photos, audio,
 /// video, PDF, office documents and e-books. Cheap; for the GUI thread.
 bool mayHaveFacts(const QString &path);
