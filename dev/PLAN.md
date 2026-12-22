@@ -15,8 +15,13 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **Approved, local:** 0.2.0 (tag `v0.2.0`, branch `release/0.2.0`), a tag
   only; its changes are in 0.3.0.
 - **`main`:** 0.4.0 plus Print Photos (Phase 23, D-051–D-054, D-058),
-  merged 2026-12-08 after the owner's test of 0.5.0~dev.5 (no release).
-- **Active branch:** `feature/p30-work` (2026-12-22), made from
+  merged 2026-12-08 after the owner's test of 0.5.0~dev.5 (no release),
+  and since 2026-12-22 **Phases 25–31** (`feature/p30-work` merged,
+  `e76978d47`, D-068: the owner asked for the merge after the last
+  check), the test build **0.12.0~dev.1** (local tag `v0.12.0-dev.1` on
+  the merge commit, `dist/panero_0.12.0~dev.1-1_amd64.deb`); nothing
+  pushed. Work continues from `main`.
+- **Before that, `feature/p30-work`** (2026-12-22), made from
   `feature/p29-work`. The owner tested `0.10.0~dev.1` (D-066): Phase 29
   is done; the fixes (tabs in Panero PDF, Fill & Sign beside Pages,
   Cancel beside Save, Panero's PDF icon, drop-down lists) are on
@@ -24,8 +29,15 @@ development build) is in `dev/archive/PLAN-history.md`.
   `feature/p30-files` (Import and Convert & Resize kept out, D-065).
   **Test build `0.11.0~dev.1`** (Phase 30 section), page
   https://claude.ai/artifact/TZYnbUmXgNPF1XV4n1bkbn (db doc
-  `tests/p30-dev1`). Every advance branch is integrated now. `main`
-  stays unchanged until the next release (M1 = b of D-063).
+  `tests/p30-dev1`). Every advance branch is integrated now.
+  **The owner tested 0.11.0~dev.1 (D-067, N1 b):** the fixes (Extract
+  Here into a folder, Send by E-mail, the portal restart, the Name
+  column, Q6, Q8) and the phone freeze are done, and **Phase 31, Panero
+  Text, is built** (the owner: "the last from the list … just fixes
+  after it. we leave qt6 for later"). **Test build `0.12.0~dev.1`**
+  with the page https://claude.ai/artifact/W8KoxrVhqnVtbVYdv32wfu (db
+  doc `tests/p31-dev1`, Phase 31 section). What stays open for later:
+  `dev/IMPROVEMENTS.md`, "Still open after the tool family".
 - **Phase 25A:** the owner tested 0.6.0~dev.2 (D-060); the fix round is
   done: test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`,
   `dist/panero_0.6.0~dev.3-1_amd64.deb`) with the owner page
@@ -79,17 +91,51 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **Phase 30:** the owner's test of `0.11.0~dev.1` (page `p30-dev1`),
-   then its fixes; Phases 25A–29 are accepted (D-064–D-066).
-2. **The master plan below:** then Phase 31, Panero Text (its options
-   page `p31-text-options` first). The Qt 6 phase comes when it is
-   triggered.
+1. **A full review of `main` by another agent** (D-068), in a fresh
+   session; the prompt is below. At the same time the owner tests
+   `0.12.0~dev.1` (page `p31-dev1`); Phases 25A–29 are accepted
+   (D-064–D-066). Phase 31 was the last phase of the master plan.
+2. **Then fixes only** (the owner, 2026-12-22): the review's and the
+   owner's, then the next release from `main`, and the short list in
+   `dev/IMPROVEMENTS.md` ("Still open after the tool family"). The Qt 6
+   phase waits (the owner: "we leave qt6 for later").
 3. Alongside: the beta feedback, Stage E (other distributions), and
    0.4.x fixes when needed.
 4. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
 
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).
+
+**The review session's prompt** (model Opus 5.5, effort extra-high):
+
+> Full review of Panero's `main` (D-068). Read AGENTS.md, dev/PLAN.md
+> (Where things stand, Priorities), dev/ARCHITECTURE.md, dev/STYLE.md,
+> CONTRIBUTING.md, the index of dev/DECISIONS.md and D-055–D-068. Review
+> what came into `main` since the public beta, `git diff v0.4.0..main`
+> (Print Photos and Phases 25–31: the kit, the tool plugins, Photos, PDF,
+> Player, Text, Phase 30's file-manager features, the portal, cloud and
+> phone handling, main.cpp, packaging, tests). Measure it against the
+> development principles in AGENTS.md: correctness and crashes; file
+> safety (nothing lost, nothing reported done before it is: saves, Trash
+> copies, Extract Here, copy/move, cloud drives and phones); a GUI thread
+> that never waits (slow folders, D-Bus, processes); threads and object
+> lifetimes (plugins, libmpv, KIO jobs, QtConcurrent, quit and session
+> end); security (D-016: no secrets on command lines, in the environment
+> or readable files; the portal backend, the document portal, polkit,
+> temporary files and permissions); one design language and wording
+> (dev/STYLE.md); maintainability (duplication, dead code, the module
+> rules); test gaps; USER-GUIDE and TOOLS-SPEC as built. Split the areas
+> across parallel subagents, verify every finding in the code (with a
+> build or a window test where it helps), and rank by severity. Write the
+> findings to dev/REVIEW-2026-12-main.md (evidence labels as in
+> dev/BETA-REVIEW-2026-12.md), fix the confirmed bugs on a branch
+> `fix/main-review` from `main` (one commit per topic, the tests for
+> what changed, the whole window suite once at the end), and put what
+> needs my choice on an owner page (options, one recommendation each).
+> If my answers to `tests/p31-dev1` are in, read them, but keep that
+> work apart. Merge into main only after I accept; do not push, publish
+> or tag. Keep dev/PLAN.md and dev/LOG.md current and end with a
+> ready-to-paste prompt for the next session.
 
 ## Master plan: the tool family (phases 25–31, D-055–D-057)
 
@@ -1021,46 +1067,68 @@ LOG 2026-12-16).
       start 266 ms (0.10.0~dev.1: 267), RSS 167 MB (165). Details:
       `dev/LOG.md`.
 
-- [ ] **Found by the owner 2026-12-22 (0.10.0~dev.1; the same code is
+- [x] **The owner's test of 0.11.0~dev.1 (D-067, N1 b):** A1 Extract
+      Here into a folder named like the archive; X6 Send by E-mail starts
+      the mail program itself and offers another when it fails; X9 the
+      portal switch offers Restart the Portal Now; Find's Name column can
+      grow past the panel; Q6 a (Set Up Later gives Two panels), Q8 a
+      (the chooser's places are the pins); Q1–Q5, Q7, Q9 as built.
+      Window tests: send-mail 31, portal 54, type-actions 24, search 44,
+      first-start; details in `dev/LOG.md`.
+- [x] **Found by the owner 2026-12-22 (0.10.0~dev.1; the same code is
       in 0.11.0~dev.1): Panero freezes while copying photos from the
-      phone.** The phone's Camera folder was open in one tab; navigating
+      phone.** Fixed in `0.12.0~dev.1` (D-067), the owner's check is on
+      the page `p31-dev1` (X3). The phone's Camera folder was open in one tab; navigating
       in the second tab to the destination froze the whole window for
       minutes, and Photos could not be opened from Files meanwhile.
       Evidence and reasons: `dev/LOG.md` 2026-12-22, "The phone freeze".
       For the next fix round, first:
-  - [ ] No KIO worker threads: `qputenv("KIO_ENABLE_WORKER_THREADS",
+  - [x] No KIO worker threads: `qputenv("KIO_ENABLE_WORKER_THREADS",
         "0")` in `main()` before the first job (KIO 5.115 runs `file:/`
         jobs in threads by default, and killing such a job deletes the
         thread on the GUI thread, which waits for the thread's current
         command to end). Measure start, copies of many small files and
         the budget; window test with a slow FUSE folder (cancel a listing
         and a copy there; the window must keep answering).
-  - [ ] The sidebar's folder tree must not list a phone (gvfs) folder
+  - [x] The sidebar's folder tree must not list a phone (gvfs) folder
         through KIO and FUSE: list it like the panel (`gio list`, D-065),
         or stop the tree at the phone's top folders.
-  - [ ] Copying from and to a phone through GIO (`gio copy`/`g_file_copy`
+  - [-] Copying from and to a phone through GIO (`gio copy`/`g_file_copy`
         on `mtp://`, in a worker or a helper process, with progress and
         Cancel), not through the FUSE path, where every file costs about
-        0.4 s.
-  - [ ] Handing over to the running Panero (Photos, the tools, folders
+        0.4 s. **Not built** (D-067, measured: 10 photos FUSE 2.3 s, gio
+        1.3 s, KIO in a process 3.0 s; the window no longer waits):
+        `dev/IMPROVEMENTS.md`.
+  - [x] Handing over to the running Panero (Photos, the tools, folders
         from other programs) waits at most about 3 s instead of D-Bus's
         25 s (the viewer even tries twice: 50 s), then opens in a
         process of its own.
-  - [ ] Owner check: copy a folder of photos from the phone to the
+  - [ ] Owner check (page `p31-dev1`, X3): copy a folder of photos from the phone to the
         computer while browsing in the other tab; Photos from Files while
         a copy runs.
 
 ### Phase 31 — Panero Text (§8)
 
-- [~] The specification is written at the start of the phase (TXT
-      options) and goes to the owner on a page. Written in advance on
-      2026-12-17: `dev/TOOLS-SPEC.md` section 8.1 (the recommended
-      answers), the page `p31-text-options` (X1–X7, pictures from a
-      mockup: Kate's real editor component in the kit's window, branch
-      `mockup/txt`, never merged; `dev/mockups/text/shoot.sh` there
-      retakes them). Waiting for the owner's answers. Before building:
-      `sudo apt install libkf5texteditor-dev`.
-- [ ] Then the tool, based on KTextEditor.
+- [x] The specification: `dev/TOOLS-SPEC.md` section 8.1, written in
+      advance on 2026-12-17 with the page `p31-text-options` (X1–X7,
+      pictures from the mockup on `mockup/txt`, never merged). The page
+      was not answered; the owner asked for the phase to be built
+      (2026-12-22), so the recommended answers apply (D-067).
+- [x] The tool, based on KTextEditor (2026-12-22, on `feature/p30-work`):
+      `app/TextTool/` (`panero_text` plugin, `PaneroTextTool`,
+      `PaneroTextDocument`), F3/F4/Shift+F4 and Open in Text in the
+      file manager and Quick View (`ListPanelFunc::openText`,
+      `PaneroTypeActions::Type::Text`), the menu entry with 33 text
+      types and "Text Made Default". KTextEditor's headers were unpacked
+      into the build SDK without sudo (`dev/ENVIRONMENT.md`). Agent
+      decisions against §8.1's text: D-067. Window test
+      `gui-text-test.sh` (52, light and dark, with an editor program
+      set in Settings keeping F4); the cloud freeze test opens a text
+      file on the stopped drive.
+- [ ] Test build `0.12.0~dev.1` with the owner: page
+      https://claude.ai/artifact/W8KoxrVhqnVtbVYdv32wfu (db doc
+      `tests/p31-dev1`; the dev.1 fixes, Panero Text, X1–X7 to try,
+      Q1–Q3, N1). Merged into `main` before the answers (D-068).
 
 ### Qt 6 phase (when triggered, D-056)
 
@@ -1600,9 +1668,8 @@ The owner checks these when the files are at hand (D-038):
 ## Known problems
 
 - **Phone (MTP) freeze** (owner, 2026-12-22, 0.10.0~dev.1 and
-  0.11.0~dev.1): navigating while a phone folder is open can freeze
-  the window for minutes. To fix first in the next round; the items are
-  in Phase 30's section, the evidence in `dev/LOG.md` 2026-12-22.
+  0.11.0~dev.1): fixed in 0.12.0~dev.1 (D-067), waiting for the owner's
+  check with the phone (page `p31-dev1`, X3).
 - Owner pages as local files (2026-12-11): `xdg-open
   build/owner-pages/<id>.html` did not open the page for the owner
   (Firefox as a Flatpak; not investigated yet, owner: "do not fix it

@@ -28,11 +28,13 @@ master plan, phases 25–31 with a "How to work" handoff, is in
 `dev/PLAN.md`; the specification is `dev/TOOLS-SPEC.md`. Now: Phases
 25A–29 are accepted (D-064–D-066; Import and Convert & Resize taken out,
 D-065); Phase 30 (with the owner's 0.11.0~dev.1 fixes, D-067) and
-Phase 31, Panero Text, are built on `feature/p30-work`; their test build
-0.12.0~dev.1 is with the owner (page `p31-dev1`). Phase 31 was the last
-phase of the master plan: after it only fixes and the release (the
-owner, 2026-12-22); Qt 6 waits. What stays open for later is the short
-list at the top of `dev/IMPROVEMENTS.md`.
+Phase 31, Panero Text, are built and merged into `main` (D-068); their
+test build 0.12.0~dev.1 is with the owner (page `p31-dev1`). Next: a full
+review of `main` by another agent (its prompt is in `dev/PLAN.md`,
+Priorities). Phase 31 was the last phase of the master plan: after it
+only fixes and the release (the owner, 2026-12-22); Qt 6 waits. What
+stays open for later is the short list at the top of
+`dev/IMPROVEMENTS.md`.
 Window tests run on Xvfb (X11); `dev/scripts/gui-wayland-test.sh` checks
 video, full screen and the taskbar on Wayland in a private GNOME Shell.
 Every branch built in advance is integrated; the map:

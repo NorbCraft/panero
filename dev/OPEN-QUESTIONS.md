@@ -8,16 +8,26 @@ bottom section.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
-- **0.11.0~dev.1 test, page `p30-dev1` (asked 2026-12-22):**
-  https://claude.ai/artifact/TZYnbUmXgNPF1XV4n1bkbn (db doc
-  `tests/p30-dev1`; fallback `build/owner-pages/p30-dev1.html`, spec
-  `dev/pages/p30-dev1.json`): the PDF tabs (T1–T5), B1, B2, I1, C1, C2,
-  Multi-Rename and Synchronize Folders again (O1, O2), Phase 30's
-  pictures (E, A, L, R, D, M, W, F, S, P), things to try X1–X10;
-  questions Q1–Q8 (from `p30-advance`: Recent's click, Esc in
-  Duplicates, size or space, Find's names, Undo in results, Set Up
-  Later's layout, the share link's expiry, the dialog's places), Q9
-  where the tabs sit, N1 (Phase 30 done → Phase 31).
+- **0.12.0~dev.1 test, page `p31-dev1` (asked 2026-12-22):**
+  https://claude.ai/artifact/W8KoxrVhqnVtbVYdv32wfu (db doc
+  `tests/p31-dev1`; fallback `build/owner-pages/p31-dev1.html`, spec
+  `dev/pages/p31-dev1.json`): the dev.1 notes (A1 Extract Here, E1–E2
+  Send by E-mail, P1–P2 the portal restart, F1 Find's Name column, F2
+  the phone), Panero Text T1–T13, things to try X1–X7 (the mail program,
+  Panero's dialog in Firefox, a phone copy, Panero Text); questions Q1
+  F3 on a text file, Q2 Panero Text as the default program, Q3 where the
+  editor's settings are, N1 (fixes and the release, or another round).
+
+## Resolved (0.11.0~dev.1, answered 2026-12-22, D-067)
+
+- **0.11.0~dev.1 test, page `p30-dev1`** (https://claude.ai/artifact/TZYnbUmXgNPF1XV4n1bkbn,
+  db doc `tests/p30-dev1`): every picture accepted except A1 (Extract
+  Here into a folder named like the archive); X6 Send by E-mail opened
+  nothing; X9 Panero's dialog did not open in Firefox (the portal needed
+  a restart); X8 skipped; note: Find's Name column could not be widened.
+  Q1–Q9 (a); Q6 Two panels, Q8 the sidebar's pinned folders. N1 (b)
+  another round, with Phase 31 (the owner: "that is the last from the
+  list", "we leave qt6 for later"). All done in 0.12.0~dev.1.
 
 ## Resolved (0.10.0~dev.1, answered 2026-12-21, D-066)
 

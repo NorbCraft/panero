@@ -3834,3 +3834,108 @@ appears for about 50 s.
 
 The fix items are in `dev/PLAN.md` (Phase 30, "Found by the owner
 2026-12-22"). The owner was told how to end the frozen Panero.
+
+## 2026-12-22 — 0.11.0~dev.1 tested (D-067); the fixes; the phone freeze fixed; Phase 31 Panero Text; test build 0.12.0~dev.1
+
+- **The owner's answers** (db doc `tests/p30-dev1`): every picture
+  accepted except A1; X6 and X9 did not work; Q1–Q9 (a), N1 (b), and in
+  messages: Phase 31 in this round, "the last from the list", fixes
+  after it, Qt 6 later, and a short list of what stays open (written at
+  the top of `dev/IMPROVEMENTS.md`). Decisions: D-067.
+- **The phone freeze** (`fcadd4812`, the inspection is the entry
+  before): `KIO_ENABLE_WORKER_THREADS=0` in `main.cpp` (unless set), the
+  folder tree stops at a gvfs top folder and never lists `virt:` or
+  `krarc:`, the hand-overs to the running Panero (Photos, the tools,
+  folders) probe for 3 s and then open in a process of their own; the
+  disk-usage tip took the screen from `QDesktopWidget` and now from
+  `QScreen`. The window tests set `GIO_USE_VOLUME_MONITOR=unix` and
+  `GVFS_DISABLE_FUSE=1`, so a test's private bus never mounts the
+  owner's phone. `gui-slow-folder-test.sh` 11 (a slow folder: the tree
+  stays, a cancel does not wait, Photos from Files opens in 3 s while
+  the window is busy). Copies through GIO not built (D-067, measured).
+- **Send by E-mail** (`031efc9f6`): `PaneroSendMailCommand` builds the
+  mail program's own command from its desktop entry (Thunderbird
+  `-compose`, Evolution and KMail `mailto:` with `attach=`, a Flatpak
+  through the document portal); Panero watches its first 8 s and on an
+  error or a crash shows a pop-up with the other mail programs and "Use
+  it from now on". `panerosendmailcommandtest` (new), `gui-send-mail-test.sh`
+  31 (a fake mail program that fails, the pop-up, the next one).
+- **The portal** (`fb78233f2`): the switch asks "Restart the Portal Now"
+  or "At the Next Sign-In"; the restart goes through systemd's D-Bus
+  (`RestartUnit` of the user's `xdg-desktop-portal.service`);
+  `panero.portal` has an empty `UseIn=` (the portal only uses Panero
+  through `portals.conf`). `gui-portal-test.sh` 54 with a fake systemd
+  manager on the private bus; `test-deb.sh` checks the file.
+- **The other answers** (`35eaaf564`): Extract Here into a folder named
+  like the archive (A1), the Name column wider than the panel
+  (`KrInterDetailedView`, every panel), Set Up Later gives Two panels
+  (Q6), the chooser's places are the sidebar's pins (Q8,
+  `PaneroPinnedFolders` in the kit); `PaneroMarkdown` and
+  `PaneroMarkdownView` moved from Quick View to the kit for Panero Text.
+  `gui-search-test.sh` 44, `gui-type-actions-test.sh` 24,
+  `gui-first-start-test.sh` 34.
+- **Phase 31, Panero Text** (`b3f0f0349`): `app/TextTool/` (the
+  `panero_text` plugin: `PaneroTextTool`, `PaneroTextDocument`, Kate's
+  editor component in the kit's tabbed window), `ListPanelFunc::openText`
+  (F3, F4, Shift+F4 on a new file, Quick View's Open in Text at the
+  shown line), the Text section of the type actions, the menu entry with
+  33 text types, "Text Made Default". Built without sudo: KTextEditor's
+  `-dev` headers unpacked into the build SDK (`dev/ENVIRONMENT.md`);
+  `debian/control` has `libkf5texteditor-dev`. Found and fixed while
+  testing: the header had two search buttons (one Find and Replace now),
+  Preview showed on non-Markdown files (only Markdown now), the line
+  count had one extra line, the mini map was on (off until turned on;
+  View's choices are kept for every file and window, `[Text]` in
+  `panerorc`), the status buttons had Qt's arrows ("UTF-8 ⌄", "LF ⌄").
+  `gui-text-test.sh` 50 in light and dark (open, F3/F4, a 52 MB log in
+  about 250 ms read only, the preview, save with the Trash copy and Undo,
+  recovery after a crash, a link, the administrator's file, settings
+  kept); `gui-cloud-freeze-test.sh` opens a text file on the stopped
+  drive with F3. `panerotoolstest` uses its own plugin folder (`4b990f9d6`):
+  the build's folder now has Panero Text.
+- **The last check before the build** (owner: "do another check … fix
+  it"): a review of the round's diff and the whole suite found
+  - the settings test (4) and the tools test (2) still assumed Panero
+    Text was not installed: the settings test now keeps a web page type
+    as "the user's other default" and checks Panero Text's switch (on at
+    the first start, off gives the Text Editor back), 43; the tools test
+    asks for a tool Panero does not know (the "not installed" case is in
+    `panerotoolstest`), 21;
+  - `gui-wayland-test.sh` failed 2 of 3 runs: SIGTERM with a video in
+    Quick View crashed after the save ("corrupted double-linked list"):
+    open windows are never deleted at a quit and libmpv's threads kept
+    drawing; `PaneroMpv::end()` on `aboutToQuit` (the surfaces free
+    their render contexts on `ending()`); and a core dump of another run
+    showed Panero PDF crashing at its start in `getenv` (dconf's thread,
+    started by reading GNOME's pointer theme with GSettings, against the
+    `setenv` calls after it): the pointer theme is read in a child
+    process. Afterwards 3 + 8 runs (the last 8 with glibc's malloc
+    checks) without a crash;
+  - F4 and Shift+F4 ignored an editor program set in Settings › General
+    › Editor: it keeps them now (`ListPanelFunc::builtInEditorChosen`,
+    the setting's hint names Panero Text, `gui-text-test.sh` checks it);
+  - Extract Here left an empty folder after a failed extraction: removed.
+- **Tests:** `ctest` 48/48. The whole window suite, 56 scripts (and the
+  PDF tabs and Panero Text in dark), 1,492 checks, all pass after the
+  fixes above (pdf 118, print 108, panel 75, quickview 64, portal 54,
+  popups 52, text 52 and 52, player 47, search 44, settings 43,
+  duplicates 39, player-trim 38, space 36, pdf-fill 36, first-start 34,
+  help 34, wayland 32, look 31, send-mail 31, pdf-tabs 27 and 27,
+  photos-video 27, jobs 26, type-actions 26, crash 22, tools 21,
+  filemanager 21, cloud 18, …, slow-folder 11). Start to window
+  (`budget.sh`, 9 runs): 284 ms, the same as the installed
+  0.11.0~dev.1 measured right after it (284 ms; the machine was busier
+  than for the 266 ms of 0.11.0~dev.1's entry); RSS 166 MB (165), PSS
+  80 MB (80); no plugin loads at start.
+- **Version** 0.12.0-dev.1: What's New, changelog, metainfo.
+- **Merged into `main`** (`e76978d47`, D-068: the owner, "also merge into
+  the main"), the records commit after it; nothing pushed.
+- **Package:** `build-deb.sh --ref main`: 47/47 autotests in the
+  container, lintian without E or W. `test-deb.sh` 122 passed, 0 failed
+  (1 skipped: codec fixtures), upgrade from 0.11.0~dev.1.
+  `dist/panero_0.12.0~dev.1-1_amd64.deb` (sha256 `c3ff4395…4cbdc942`),
+  local tag `v0.12.0-dev.1` on the merge commit (not pushed).
+- **Owner page** `p31-dev1`: https://claude.ai/artifact/W8KoxrVhqnVtbVYdv32wfu (db doc `tests/p31-dev1`;
+  `build/owner-pages/p31-dev1.html`): the dev.1 notes (A1, E1–E2, P1–P2,
+  F1–F2), Panero Text T1–T13, X1–X7 to try (with the short Firefox test
+  the owner asked for), Q1–Q3, N1.
