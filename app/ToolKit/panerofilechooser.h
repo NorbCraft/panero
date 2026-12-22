@@ -72,6 +72,9 @@ public:
     struct Request {
         Kind kind = Kind::Files;
         QString title; ///< "Open a PDF", "Insert Pages From"
+        /// The window is there for the chooser alone (other programs' dialogs): its title bar
+        /// has the title, and Cancel and the main button are at the bottom, as in a pop-up.
+        bool ownWindow = false;
         QString action; ///< the accent button: "Open", "Insert", "Choose"
         QStringList nameFilters; ///< "*.pdf"
         bool multiple = false;
@@ -143,7 +146,8 @@ private:
     QPointer<QMainWindow> m_window;
     Request m_request;
     std::function<void(const Result &)> m_done;
-    PaneroModeBar *m_bar = nullptr;
+    PaneroModeBar *m_bar = nullptr; ///< not in a window of its own
+    QAction *m_cancel = nullptr;
     QList<QWidget *> m_hiddenBars;
     QAction *m_accept = nullptr;
     QSplitter *m_split = nullptr;

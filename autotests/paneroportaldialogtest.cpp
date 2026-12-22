@@ -149,17 +149,35 @@ private Q_SLOTS:
         choice.id = QStringLiteral("encoding");
         choice.label = QStringLiteral("Encoding");
         choice.initial = QStringLiteral("utf8");
-        options.insert(QStringLiteral("choices"), QVariant::fromValue(QList<Choice>{choice}));
+        ChoiceOption utf8, latin1;
+        utf8.id = QStringLiteral("utf8");
+        utf8.label = QStringLiteral("UTF-8");
+        latin1.id = QStringLiteral("latin1");
+        latin1.label = QStringLiteral("Latin 1");
+        choice.options = {utf8, latin1};
+        Choice box; // no options: a check box
+        box.id = QStringLiteral("backup");
+        box.label = QStringLiteral("Keep a copy");
+        box.initial = QStringLiteral("false");
+        options.insert(QStringLiteral("choices"), QVariant::fromValue(QList<Choice>{choice, box}));
+        const QJsonArray offered = chooserRequest(Method::SaveFile, QString(), QString(), options).value(QStringLiteral("choices")).toArray();
+        QCOMPARE(offered.size(), 2);
+        QCOMPARE(offered.at(0).toObject().value(QStringLiteral("value")).toString(), QStringLiteral("utf8"));
+        QCOMPARE(offered.at(0).toObject().value(QStringLiteral("options")).toArray().at(1).toObject().value(QStringLiteral("id")).toString(), QStringLiteral("latin1"));
+        QVERIFY(offered.at(1).toObject().value(QStringLiteral("options")).toArray().isEmpty());
 
         QJsonObject answer;
         answer.insert(QStringLiteral("response"), 0);
         answer.insert(QStringLiteral("paths"), QJsonArray{QStringLiteral("/tmp/a b.png"), QStringLiteral("/tmp/c.png")});
         answer.insert(QStringLiteral("filter"), 0);
+        answer.insert(QStringLiteral("choices"), QJsonObject{{QStringLiteral("encoding"), QStringLiteral("latin1")}});
         const QVariantMap results = portalResults(Method::OpenFile, options, answer);
         QCOMPARE(results.value(QStringLiteral("uris")).toStringList(),
                  (QStringList{QStringLiteral("file:///tmp/a%20b.png"), QStringLiteral("file:///tmp/c.png")}));
         QCOMPARE(results.value(QStringLiteral("current_filter")).value<Filter>().name, QStringLiteral("Images"));
-        QCOMPARE(results.value(QStringLiteral("choices")).value<QList<ChoiceAnswer>>().value(0).value, QStringLiteral("utf8"));
+        QCOMPARE(results.value(QStringLiteral("choices")).value<QList<ChoiceAnswer>>().value(0).value, QStringLiteral("latin1"));
+        // one the dialog did not answer keeps the program's value
+        QCOMPARE(results.value(QStringLiteral("choices")).value<QList<ChoiceAnswer>>().value(1).value, QStringLiteral("false"));
         QCOMPARE(results.value(QStringLiteral("writable")).toBool(), true);
 
         QVariantMap many;

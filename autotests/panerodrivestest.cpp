@@ -6,6 +6,7 @@
 
 #include "panerodrivefilter.h"
 
+#include <QDir>
 #include <QTest>
 
 using PaneroDriveFilter::Kind;
@@ -115,6 +116,22 @@ private Q_SLOTS:
         QCOMPARE(PaneroDriveFilter::findGvfsFolder(name.toLower(), entries), QStringLiteral("mtp:host=vivo_V2515_10AG44133K0055M"));
         QVERIFY(PaneroDriveFilter::findGvfsFolder(QStringLiteral("mtp:host=other"), entries).isEmpty());
         QVERIFY(PaneroDriveFilter::findGvfsFolder(QString(), entries).isEmpty());
+    }
+
+    void addressesOfTheDesktop()
+    {
+        // D-069: what GNOME and other programs open when Panero is the file manager
+        const auto url = [](const char *text) { return PaneroDriveFilter::urlFromDesktop(QString::fromLatin1(text), QStringLiteral("/work"), QStringLiteral("/gvfs")); };
+        QCOMPARE(url("trash:///").toString(), QStringLiteral("trash:/"));
+        QCOMPARE(url("network:///").toString(), QStringLiteral("smb:/"));
+        QCOMPARE(url("computer:///"), QUrl(QStringLiteral("file:///")));
+        QCOMPARE(url("recent:///"), QUrl::fromLocalFile(QDir::homePath()));
+        QCOMPARE(url("mtp://vivo_V2515_10AG/Internal%20storage/DCIM/"), QUrl::fromLocalFile(QStringLiteral("/gvfs/mtp:host=vivo_V2515_10AG/Internal storage/DCIM")));
+        QCOMPARE(url("file:///tmp/a%20b/"), QUrl::fromLocalFile(QStringLiteral("/tmp/a b")));
+        QCOMPARE(url("/tmp/x/"), QUrl::fromLocalFile(QStringLiteral("/tmp/x")));
+        QCOMPARE(url("sub"), QUrl::fromLocalFile(QStringLiteral("/work/sub")));
+        QCOMPARE(url("sftp://user@host/path"), QUrl(QStringLiteral("sftp://user@host/path")));
+        QCOMPARE(url("smb://server/share/"), QUrl(QStringLiteral("smb://server/share")));
     }
 };
 

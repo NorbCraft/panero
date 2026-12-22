@@ -6,6 +6,7 @@
 
 #include "panerodrivefilter.h"
 
+#include <QDir>
 #include <QHash>
 #include <QStringList>
 
@@ -148,5 +149,27 @@ QString findGvfsFolder(const QString &name, const QStringList &entries)
             return entry;
     }
     return QString();
+}
+
+QUrl urlFromDesktop(const QString &text, const QString &workingFolder, const QString &gvfsFolder)
+{
+    const QString scheme = text.contains(QLatin1String("://")) ? text.section(QLatin1Char(':'), 0, 0).toLower() : QString();
+    if (scheme == QLatin1String("trash"))
+        return QUrl(QStringLiteral("trash:/"));
+    if (scheme == QLatin1String("network"))
+        return QUrl(QStringLiteral("smb:/"));
+    if (scheme == QLatin1String("computer") || scheme == QLatin1String("other-locations"))
+        return QUrl::fromLocalFile(QDir::rootPath());
+    // lists only Files has: the home folder instead of an error
+    if (scheme == QLatin1String("recent") || scheme == QLatin1String("starred"))
+        return QUrl::fromLocalFile(QDir::homePath());
+    if (scheme == QLatin1String("mtp") || scheme == QLatin1String("gphoto2") || scheme == QLatin1String("afc")) {
+        const QString folder = gvfsFolderName(text);
+        if (!folder.isEmpty() && !gvfsFolder.isEmpty()) {
+            const QString inside = QUrl::fromPercentEncoding(text.section(QLatin1Char('/'), 3).toUtf8());
+            return QUrl::fromLocalFile(QDir::cleanPath(gvfsFolder + QLatin1Char('/') + folder + QLatin1Char('/') + inside));
+        }
+    }
+    return QUrl::fromUserInput(text, workingFolder, QUrl::AssumeLocalFile).adjusted(QUrl::StripTrailingSlash);
 }
 }

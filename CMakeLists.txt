@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.16)
 project(panero)
 
 # Panero version (Debian mapping: 0.1.0-preview.1 -> 0.1.0~preview.1-1).
-set(VERSION "0.12.0-dev.1")
+set(VERSION "0.12.0-dev.2")
 # Upstream Krusader release this fork is based on (see dev/DECISIONS.md D-001).
 # Shown after the version in About and --version during the public beta (D-045 B01);
 # empty for 1.0.0 and later stable releases
@@ -112,6 +112,13 @@ if(PANERO_TEXT)
     endif()
 endif()
 add_feature_info("Panero Text" PANERO_HAVE_TEXT "Panero Text, the editor for text and Markdown (KTextEditor)")
+# Other programs' dialogs on Wayland (FM-8): the dialog stays above the program's window
+# (xdg-foreign). Without KWayland it is a window of its own there; X11 needs nothing.
+if(UNIX AND NOT APPLE)
+    find_package(KF5Wayland ${MIN_KF_VERSION} CONFIG)
+    set_package_properties(KF5Wayland PROPERTIES TYPE RECOMMENDED PURPOSE "Open and Save dialogs of other programs stay above their window on Wayland")
+endif()
+add_feature_info("Dialogs above the program on Wayland" KF5Wayland_FOUND "Panero's dialog in other programs is tied to the program's window on Wayland (KWayland)")
 # The panel's metadata columns (FM-5): dimensions, duration, pages, artist, album, camera.
 # Without KFileMetaData the columns are not offered.
 find_package(KF5FileMetaData ${MIN_KF_VERSION} CONFIG)

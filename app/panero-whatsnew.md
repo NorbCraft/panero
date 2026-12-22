@@ -4,6 +4,24 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.12.0-dev.2
+
+- **Panero Text** is now Panero's only viewer and editor (F3, F4): it
+  also opens files on servers and phones, texts of any size at once, and
+  any other file as its bytes. Photos, PDFs, videos and music open in
+  their own tool.
+- Panero's **Open and Save dialogs** for other programs look like Panero
+  itself: **Pinned**, **Recent**, **Cloud**, **Devices** and the **folder
+  tree** on the left, the path bar on top. On Wayland the dialog stays
+  above the program's window.
+- A photo opened from another program shows its folder in a **new tab** of
+  the left panel; the tabs you had open stay.
+- A window that is open already **comes to the front** when you open
+  another file in it.
+- The **Name** column can be dragged as wide as its longest name.
+- The **Trash**, the network and phones open in Panero when another
+  program asks for them.
+
 ## 0.12.0-dev.1
 
 - **Panero Text:** F3 or F4 on a text file opens it ready to edit:

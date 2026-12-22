@@ -1106,6 +1106,15 @@ QString KrView::sizeText(const KrViewProperties *properties, KIO::filesize_t siz
 QString KrView::shownName(const FileItem *fileItem)
 {
     const QString &name = fileItem->getName();
+    // Panero: at the top of the Trash KIO's names are "0-notes.txt" (which trash, then the name)
+    if (!name.isEmpty() && name.at(0).isDigit() && fileItem->getUrl().scheme() == QLatin1String("trash")
+        && fileItem->getUrl().path().count(QLatin1Char('/')) == 1) {
+        const int dash = name.indexOf(QLatin1Char('-'));
+        bool number = false;
+        name.left(dash).toInt(&number);
+        if (dash > 0 && number && dash + 1 < name.length())
+            return name.mid(dash + 1);
+    }
     const int slash = name.lastIndexOf(QLatin1Char('/'));
     return slash < 0 || slash == name.length() - 1 ? name : name.mid(slash + 1);
 }

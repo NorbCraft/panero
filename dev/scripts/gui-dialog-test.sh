@@ -27,9 +27,7 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
-DISP=":$((80 + RANDOM % 9))"
-Xvfb "$DISP" -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-sleep 1; export DISPLAY="$DISP"
+source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1600x1000x24
 # a window manager places windows as on a desktop (without one X11 puts every window at 0,0)
 command -v xfwm4 >/dev/null && { xfwm4 --compositor=off >/dev/null 2>&1 & }
 dbus-run-session -- "$STAGE/usr/bin/panero" --left="krarc:$DEVHOME/Archives/test.zip/inner/" --right="$DEVHOME" >"$DEVHOME/dialog-run.log" 2>&1 & APID=$!

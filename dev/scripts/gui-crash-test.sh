@@ -42,9 +42,7 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        PANERO_UI_TRACE=1
 JOURNAL="$XDG_STATE_HOME/panero/operations.jsonl"
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
-DISP=":$((80 + RANDOM % 9))"
-Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-sleep 1; export DISPLAY="$DISP"
+source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1400x900x24
 
 RUN=0
 start_panero() { # -> APID (dbus-run-session), PPID_PANERO (Panero itself)

@@ -40,9 +40,7 @@ kwriteconfig5 --file "$CFG" --group Startup --group 'Left Tab Bar' --group Tabs 
 kwriteconfig5 --file "$CFG" --group 'Panero Navigation' --key Visible true
 kwriteconfig5 --file "$CFG" --group 'Look&Feel' --key 'Show Hidden' false
 check "the drive is not connected before the start" bash -c "! mountpoint -q '$MNT'"
-DISP=":$((80 + RANDOM % 9))"
-Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-sleep 1; export DISPLAY="$DISP"
+source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1400x900x24
 # the left panel starts in the cloud folder, as restored from the last session
 dbus-run-session -- bash -c '
   printf "%s" "panero-test-keyring" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
@@ -87,6 +85,21 @@ check "hidden cloud folder appears immediately in the existing tree" tree_hidden
 xdotool mousemove $((${T_X:-0}+150)) "$(tree_row 1)" click 1
 xdotool key alt+period; sleep .7
 check "hidden cloud folder disappears immediately from the tree" test "$(tree_hidden_reachable; echo $?)" = 1
+# Panero started a second time opens the drive the first one connected; it does not take
+# it away from it (files may still be on their way to the cloud)
+FIRST=$(pgrep -P "$APID" -x panero | head -1)
+RCLONE=$(pgrep -P "$FIRST" -f "rclone.*mount.*$MNT")
+BUS=$(tr '\0' '\n' < "/proc/$FIRST/environ" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
+DBUS_SESSION_BUS_ADDRESS="$BUS" "$STAGE/usr/bin/panero" --left="$MNT/Documents" >"$DEVHOME/second.log" 2>&1 & SECOND=$!
+for _ in $(seq 1 40); do
+  W2=$(xdotool search --onlyvisible --pid "$SECOND" --name '^Documents' 2>/dev/null | head -1); [ -n "$W2" ] && break; sleep 0.5
+done
+shot 03-second-panero
+check "a second Panero shows the drive's folder" test -n "$W2"
+check "the first one's connection stays (rclone $RCLONE)" bash -c "sleep 1; test -n '$RCLONE' && kill -0 '$RCLONE' && test -e '$MNT/Documents/notes.txt'"
+check "the second one started no connection of its own" bash -c "! pgrep -P '$SECOND' -f 'rclone.*mount'"
+kill "$SECOND"; sleep 2
+check "the drive stays when the second one closes" bash -c "kill -0 '$RCLONE' && test -e '$MNT/Documents/notes.txt'"
 for p in $(pgrep -P "$APID" -x panero); do kill "$p"; done; sleep 3
 for p in $(pgrep -f "^[^ ]*rclone[^ ]* .*$MNT"); do kill $p; done
 fusermount3 -u "$MNT" 2>/dev/null; kill $XPID 2>/dev/null

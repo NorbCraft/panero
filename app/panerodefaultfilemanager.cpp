@@ -11,6 +11,7 @@
 #include "krusader.h"
 #include "krusaderview.h"
 #include "panelmanager.h"
+#include "GUI/panerodrivefilter.h"
 #include "Panel/krpanel.h"
 #include "Panel/listpanel.h"
 #include "Panel/panelfunc.h"
@@ -48,6 +49,8 @@
 #include <KWindowSystem/KX11Extras>
 
 #include <memory>
+
+#include <unistd.h>
 
 namespace
 {
@@ -288,7 +291,7 @@ void raiseMainWindow(const QString &startupId)
 
 QUrl toUrl(const QString &text)
 {
-    return QUrl::fromUserInput(text, QDir::currentPath(), QUrl::AssumeLocalFile).adjusted(QUrl::StripTrailingSlash);
+    return PaneroDriveFilter::urlFromDesktop(text, QDir::currentPath(), QStringLiteral("/run/user/%1/gvfs").arg(getuid()));
 }
 
 /// Puts the cursor on @p item as soon as @p panel lists it (tried for a few seconds).
@@ -481,6 +484,19 @@ void PaneroDefaultFileManager::startService()
         qWarning().noquote() << error;
     if (on)
         syncBusName(true);
+    // Closing takes a moment (settings, drives): a "Show in folder" from another program in
+    // that time starts a new Panero instead of asking the one that no longer answers
+    static bool leaves = false;
+    if (!leaves) {
+        leaves = true;
+        QObject::connect(qApp, &QCoreApplication::aboutToQuit, qApp, []() {
+            QDBusConnectionInterface *names = QDBusConnection::sessionBus().interface();
+            if (names) {
+                names->unregisterService(BusName);
+                names->unregisterService(QStringLiteral(PANERO_APP_ID));
+            }
+        });
+    }
 }
 
 bool PaneroDefaultFileManager::openInRunning(const QString &url, const QString &activationToken)

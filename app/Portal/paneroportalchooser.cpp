@@ -8,6 +8,9 @@
 
 #include "../Dialogs/paneropopup.h"
 #include "../ToolKit/panerofilechooser.h"
+#ifdef PANERO_HAVE_KWAYLAND
+#include "panerowaylandparent.h"
+#endif
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -82,6 +85,7 @@ public:
         m_request.startFolder = json.value(QStringLiteral("folder")).toString();
         m_request.name = json.value(QStringLiteral("name")).toString();
         m_request.settingsGroup = QLatin1String(Group);
+        m_request.ownWindow = true;
         for (const QJsonValue &value : json.value(QStringLiteral("filters")).toArray()) {
             PaneroFileChooser::Filter filter;
             filter.name = value.toObject().value(QStringLiteral("name")).toString();
@@ -123,6 +127,7 @@ public:
         m_window->show();
         m_window->raise();
         m_window->activateWindow();
+        keepAboveOnWayland(m_json.value(QStringLiteral("parent")).toString());
         // the event loop runs and the window is mapped: panero-portal stops waiting
         QTimer::singleShot(0, m_window, []() {
             say("shown");
@@ -144,6 +149,18 @@ private:
         QWindow *foreign = QWindow::fromWinId(id);
         if (foreign && m_window->windowHandle())
             m_window->windowHandle()->setTransientParent(foreign);
+    }
+
+    /// The same on Wayland (xdg-foreign), once the window is there.
+    void keepAboveOnWayland(const QString &parent)
+    {
+#ifdef PANERO_HAVE_KWAYLAND
+        const QString prefix = QStringLiteral("wayland:");
+        if (parent.startsWith(prefix) && parent.size() > prefix.size() && QGuiApplication::platformName().startsWith(QLatin1String("wayland")))
+            PaneroWaylandParent::set(m_window->windowHandle(), parent.mid(prefix.size()));
+#else
+        Q_UNUSED(parent)
+#endif
     }
 
     void ask()

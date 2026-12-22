@@ -127,9 +127,7 @@ mkdir -p "$CLOUD"
 seq 1 20000 > "$CLOUD/a-cloud-notes.txt"
 cp "$L/1-photo.jpg" "$CLOUD/b-cloud-photo.jpg"
 
-DISP=":$((80 + RANDOM % 9))"
-Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-sleep 1; export DISPLAY="$DISP"
+source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1400x900x24
 RUNLOG="$DEVHOME/quickview-run.log"
 STRACE="$DEVHOME/quickview.strace"
 k() { xdotool key "$@"; sleep 0.4; }

@@ -150,6 +150,9 @@ public:
     bool isMounted(const QString &id) const;
     bool isMounting(const QString &id) const;
     QString mountPath(const QString &id) const;
+    /// Connected, but by another Panero that runs too (Panero started twice): its folder
+    /// works here, the connection stays the other one's.
+    bool isConnectedElsewhere(const QString &id) const;
     /// The name of the drive's folder below PaneroCloudUtils::mountBaseDir().
     static QString mountFolder(const Entry &entry);
     void unmount(const QString &id);
@@ -215,6 +218,9 @@ private:
     QFileSystemWatcher *m_watcher = nullptr;
     QTimer *m_refreshTimer = nullptr;
     QHash<QString, Mount *> m_mounts;
+    QHash<QString, QString> m_elsewhere; ///< id → folder, see isConnectedElsewhere()
+    QTimer *m_elsewhereTimer = nullptr; ///< notices when the other Panero disconnects
+    void useElsewhere(const QString &id, const QString &dir);
     int m_mountTimeoutMs = 0; // test override; the default depends on the provider
     KFilePlacesModel *m_places = nullptr;
 };

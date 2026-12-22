@@ -12,14 +12,8 @@ target_link_libraries(PaneroFileTree Qt5::Core KF5::KIOCore)
 add_library(PaneroSpace STATIC panerospace.cpp)
 target_link_libraries(PaneroSpace PaneroFileTree Qt5::Core)
 
-set(DiskUsage_SRCS
-    diskusagegui.cpp
-    diskusage.cpp
-    dulistview.cpp
-    dulines.cpp
-    dufilelight.cpp )
-
-add_library(DiskUsage STATIC ${DiskUsage_SRCS} ${radialMap_SRCS} ${filelightParts_SRCS})
+# the map of What Takes Space (Krusader's Disk Usage window is gone, D-069)
+add_library(DiskUsage STATIC ${radialMap_SRCS} ${filelightParts_SRCS})
 
 target_link_libraries(DiskUsage
     PaneroFileTree

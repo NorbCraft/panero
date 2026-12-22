@@ -74,6 +74,37 @@ protected:
     }
 };
 
+// A living rclone that another running Panero started keeps the drive at @p dir.
+// Asked only when something is mounted there already.
+bool servedByAnotherPanero(const QString &dir)
+{
+#ifdef Q_OS_LINUX
+    const auto read = [](const QString &path) {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const QByteArray wanted = QFile::encodeName(dir);
+    const QStringList processes = QDir(QStringLiteral("/proc")).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString &pid : processes) {
+        if (!pid.at(0).isDigit())
+            continue;
+        const QString process = QLatin1String("/proc/") + pid;
+        const QList<QByteArray> args = read(process + QLatin1String("/cmdline")).split('\0');
+        if (args.count() < 3 || !args.first().contains("rclone") || !args.contains("mount") || !args.contains(wanted))
+            continue;
+        // "pid (name) state parent …"; the name may have spaces and brackets
+        const QByteArray stat = read(process + QLatin1String("/stat"));
+        const QByteArray parent = stat.mid(stat.lastIndexOf(')') + 2).split(' ').value(1);
+        if (parent.toLongLong() != QCoreApplication::applicationPid()
+            && read(QLatin1String("/proc/") + QString::fromLatin1(parent) + QLatin1String("/comm")).startsWith("panero"))
+            return true;
+    }
+#else
+    Q_UNUSED(dir)
+#endif
+    return false;
+}
+
 QString fusermountProgram()
 {
     QString p = QStandardPaths::findExecutable(QStringLiteral("fusermount3"));
@@ -384,7 +415,7 @@ void PaneroCloud::rebuildEntries()
         e.rcloneType = m_remoteTypes.value(name);
         e.label = PaneroCloudUtils::remoteLabel(g, name);
         if (isMounted(e.id))
-            e.url = QUrl::fromLocalFile(m_mounts.value(e.id)->dir);
+            e.url = QUrl::fromLocalFile(mountPath(e.id));
         list << e;
     }
     m_entries = list;
@@ -557,6 +588,11 @@ bool PaneroCloud::removeEntry(const Entry &e, QString *error)
     if (!e.isRclone())
         return false;
 
+    if (isConnectedElsewhere(e.id)) {
+        if (error)
+            *error = i18n("Another Panero that is running has this drive connected. Disconnect it there first.");
+        return false;
+    }
     if (isMounted(e.id) || isMounting(e.id))
         unmount(e.id);
     const QString rclone = rcloneProgram();
@@ -584,6 +620,9 @@ bool PaneroCloud::removeEntry(const Entry &e, QString *error)
 static QString signOutRemote(QWidget *parent, PaneroCloud *cloud, const PaneroCloud::Entry &e, bool *ok, QUrl *manage)
 {
     *ok = false;
+    if (cloud->isConnectedElsewhere(e.id))
+        return i18n("<b>%1</b>: not removed. Another Panero that is running has it connected; disconnect it there first.",
+                    e.label.toHtmlEscaped());
     PaneroOffline *offline = PaneroOffline::instance();
     const PaneroOffline::Settings settings = offline->settings(e.rcloneRemote);
     if (cloud->isMounted(e.id) || cloud->isMounting(e.id))
@@ -1065,14 +1104,37 @@ QUrl PaneroCloud::urlFor(const Entry &e, QWidget *) const
     if (e.isServer())
         return e.url;
     if (e.isRclone() && isMounted(e.id))
-        return QUrl::fromLocalFile(m_mounts.value(e.id)->dir);
+        return QUrl::fromLocalFile(mountPath(e.id));
     return QUrl();
 }
 
 bool PaneroCloud::isMounted(const QString &id) const
 {
     const Mount *m = m_mounts.value(id);
-    return m && m->mounted && !m->stopping;
+    return (m && m->mounted && !m->stopping) || isConnectedElsewhere(id);
+}
+
+bool PaneroCloud::isConnectedElsewhere(const QString &id) const
+{
+    return m_elsewhere.contains(id);
+}
+
+void PaneroCloud::useElsewhere(const QString &id, const QString &dir)
+{
+    m_elsewhere.insert(id, dir);
+    if (!m_elsewhereTimer) {
+        m_elsewhereTimer = new QTimer(this);
+        m_elsewhereTimer->setInterval(2000);
+        connect(m_elsewhereTimer, &QTimer::timeout, this, [this]() {
+            const QHash<QString, QString> known = m_elsewhere;
+            for (auto it = known.constBegin(); it != known.constEnd(); ++it) {
+                if (!isMountPoint(it.value()))
+                    unmount(it.key());
+            }
+        });
+    }
+    m_elsewhereTimer->start();
+    rebuildEntries();
 }
 
 bool PaneroCloud::isMounting(const QString &id) const
@@ -1084,7 +1146,7 @@ bool PaneroCloud::isMounting(const QString &id) const
 QString PaneroCloud::mountPath(const QString &id) const
 {
     const Mount *m = m_mounts.value(id);
-    return m ? m->dir : QString();
+    return m ? m->dir : m_elsewhere.value(id);
 }
 
 bool PaneroCloud::isMountPoint(const QString &dir)
@@ -1116,7 +1178,7 @@ void PaneroCloud::mount(const Entry &e)
         return;
     const QString id = e.id;
     if (isMounted(id)) {
-        emit mounted(id, QUrl::fromLocalFile(m_mounts.value(id)->dir));
+        emit mounted(id, QUrl::fromLocalFile(mountPath(id)));
         return;
     }
     if (m_mounts.contains(id))
@@ -1142,8 +1204,16 @@ void PaneroCloud::mount(const Entry &e)
     }
     QFile::setPermissions(base, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     dir = QDir(QFileInfo(base).canonicalFilePath()).filePath(folder);
-    if (isMountPoint(dir)) // left over from a crashed session
-        runFusermountUnmount(dir, true);
+    if (isMountPoint(dir)) {
+        // Panero started twice: the other one has this drive, and files may still be on
+        // their way to it. Its folder works here too; it is never taken away from it.
+        if (servedByAnotherPanero(dir)) {
+            useElsewhere(id, dir);
+            emit mounted(id, QUrl::fromLocalFile(dir));
+            return;
+        }
+        runFusermountUnmount(dir, true); // left over from a crashed session
+    }
     if (!QDir().mkpath(dir)) {
         emit mountFailed(id, i18n("Could not create the folder %1.", dir));
         return;
@@ -1269,7 +1339,7 @@ void PaneroCloud::readTransferStatus(const QString &id, QObject *context,
                                      const std::function<void(const QJsonObject &)> &done) const
 {
     const Mount *m = m_mounts.value(id);
-    if (!isMounted(id) || !m->rc.isValid()) {
+    if (!m || !isMounted(id) || !m->rc.isValid()) {
         done({});
         return;
     }
@@ -1385,6 +1455,13 @@ void PaneroCloud::finishMount(const QString &id)
 
 void PaneroCloud::unmount(const QString &id)
 {
+    if (m_elsewhere.remove(id) > 0) { // not this Panero's to disconnect
+        if (m_elsewhere.isEmpty())
+            m_elsewhereTimer->stop();
+        rebuildEntries();
+        emit unmounted(id);
+        return;
+    }
     Mount *m = m_mounts.value(id);
     if (!m)
         return;

@@ -49,9 +49,7 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 PANERO_DEBUG_JOBS=1 PANERO_JOB_WINDOW_DELAY=0 \
        PANERO_UI_TRACE=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
-DISP=":$((70 + RANDOM % 9))"
-Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-sleep 1; export DISPLAY="$DISP"
+source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1400x900x24
 dbus-run-session -- bash -c "python3 -I '$ROOT/dev/scripts/fake-notifyd.py' '$NOTES' & sleep 0.7; exec '$STAGE/usr/bin/panero' --left='$OPS/L' --right='$OPS/R'" >"$DEVHOME/jobs-run.log" 2>&1 & APID=$!
 sleep 8
 eval $("$ROOT/dev/scripts/xwin.sh")

@@ -72,6 +72,10 @@
 #include "panelmanager.h"
 #include "tabactions.h"
 
+#ifndef Q_OS_WIN
+#include <unistd.h>
+#endif
+
 #include "BookMan/krbookmarkhandler.h"
 #include "Dialogs/checksumdlg.h"
 #include "Dialogs/krpleasewait.h"
@@ -82,6 +86,7 @@
 #include "GUI/kfnkeys.h"
 #include "GUI/krremoteencodingmenu.h"
 #include "GUI/krusaderstatus.h"
+#include "GUI/panerodrivefilter.h"
 #include "GUI/terminaldock.h"
 #include "JobMan/jobman.h"
 #include "JobMan/panerojobwindow.h"
@@ -221,6 +226,8 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
     setCaption(QString());
     connect(MAIN_VIEW, &KrusaderView::activeLocationChanged, this, [this](const QUrl &url) {
         QString folder = url.adjusted(QUrl::StripTrailingSlash).fileName();
+        if (url.scheme() == QLatin1String("trash") && folder.isEmpty())
+            folder = i18n("Trash");
         if (folder.isEmpty())
             folder = url.toDisplayString(QUrl::PreferLocalFile);
         setCaption(folder);
@@ -751,7 +758,11 @@ bool Krusader::openUrl(QString url)
 
 void Krusader::doOpenUrl()
 {
+#ifdef Q_OS_WIN
     QUrl url = QUrl::fromUserInput(_urlToOpen, QDir::currentPath(), QUrl::AssumeLocalFile);
+#else
+    const QUrl url = PaneroDriveFilter::urlFromDesktop(_urlToOpen, QDir::currentPath(), QStringLiteral("/run/user/%1/gvfs").arg(getuid()));
+#endif
     _urlToOpen.clear();
     int tab = ACTIVE_MNG->findTab(url);
     if(tab >= 0)

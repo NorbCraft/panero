@@ -537,6 +537,12 @@ void ListPanel::createView()
     view->refreshColors();
 
     viewArea->layout()->addWidget(view->widget());
+    // shown and in its place now, not with the next event: the keyboard goes to the view
+    // right after the view mode changed, and only a visible widget takes it
+    if (viewArea->isVisible()) {
+        view->widget()->show();
+        viewArea->layout()->activate();
+    }
 
     view->widget()->installEventFilter(this);
     if (auto *scroll = qobject_cast<QAbstractScrollArea *>(view->widget()))

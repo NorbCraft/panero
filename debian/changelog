@@ -1,3 +1,20 @@
+panero (0.12.0~dev.2-1) noble; urgency=medium
+
+  * Test build (the fixes of the 0.12.0~dev.1 test, D-069): Panero Text is
+    the only viewer and editor (files on servers and phones, any file as
+    bytes, texts of any size); Krusader's viewer, editor, Lister and
+    per-panel sidebar removed; the Open and Save dialog with the main
+    window's sidebar (Pinned, Recent, Cloud, Devices, Folders) and path
+    bar, tied to the other program's window on Wayland (KWayland, new
+    build dependency libkf5wayland-dev); windows that are open already
+    come to the front on Wayland; a photo opened from another program
+    shows in a new tab of the left panel; the Name column widens to its
+    longest name; the desktop's trash, network and computer addresses
+    open in Panero; a second Panero no longer takes a connected cloud
+    drive away from the first.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 22 Dec 2026 21:00:00 +0100
+
 panero (0.12.0~dev.1-1) noble; urgency=medium
 
   * Test build (Phase 31 and the fixes of the 0.11.0~dev.1 test, D-067):

@@ -17,6 +17,9 @@
 #   gs_eval JS                 the shell's Eval; prints the result
 #   gs_shot FILE               a screenshot of the whole screen
 #   gs_key KEY...              keys by Clutter name: Right, space, Control_L+q
+#   gs_type TEXT               a text, character by character (no quote signs)
+#   gs_wait_window TITLE [S]   until a window whose title has TITLE is there
+#   gs_windows                 every window: title,app,FOCUS,minimized,child of TITLE
 #   gs_click X Y [BUTTON]      gs_drag X1 Y1 X2 Y2 [BUTTON]
 #   gs_window_rect TITLE       "x y w h" of the first window whose title has TITLE
 #   gs_window_app TITLE        the app ID the shell gives that window (the taskbar's)
@@ -105,6 +108,27 @@ gs_key() {
       for (const n of keys.reverse()) d.notify_keyval(t++, C['KEY_' + n], C.KeyState.RELEASED); true" >/dev/null
     sleep 0.4
   done
+}
+
+gs_type() { # text
+  gs_eval "const C = imports.gi.Clutter; const d = $(_gs_device KEYBOARD); let t = imports.gi.GLib.get_monotonic_time();
+    for (const c of '$1') { const k = C.unicode_to_keysym(c.codePointAt(0));
+      d.notify_keyval(t++, k, C.KeyState.PRESSED); d.notify_keyval(t++, k, C.KeyState.RELEASED); } true" >/dev/null
+  sleep 0.6
+}
+
+gs_wait_window() { # title part [seconds]
+  local i
+  for ((i = 0; i < ${2:-15} * 4; i++)); do
+    [ -n "$(gs_window_rect "$1")" ] && return 0
+    sleep 0.25
+  done
+  return 1
+}
+
+gs_windows() {
+  gs_eval "global.get_window_actors().map(a => a.meta_window).map(w => [w.get_title(), w.get_wm_class(), w.has_focus() ? 'FOCUS' : '',
+    w.minimized ? 'minimized' : '', w.get_transient_for() ? 'child of ' + w.get_transient_for().get_title() : ''].join(',')).join(' | ')"
 }
 
 gs_click() { # x y [button]

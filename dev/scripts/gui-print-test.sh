@@ -276,6 +276,11 @@ check "Close Without Saving closes the viewer" bash -c "sleep 0.5; grep -q 'ui: 
 
 # --- Photo Sheet… from the file menu: four photos -------------------------------
 eval "$("$ROOT/dev/scripts/xwin.sh")"
+# "Show in Panero" opened the folder of the JPEG files in a tab of its own (D-069): the
+# photos' tab is still there, close the new one
+check "Show in Panero kept the photos' tab" grep -q 'ui: reveal tab=new' "$RUNLOG"
+xdotool mousemove $((X+500)) $((Y+500)) click 1; sleep 0.5
+k ctrl+w; sleep 0.5
 xdotool mousemove $((X+300)) $((Y+174)) click 1; sleep 0.5
 k Home
 before=$(count "menu file")

@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Panero contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Window test on Wayland, in a private GNOME Shell (lib/gnome-session.sh): a file
+# opened into a tool's window that is open already brings that window to the front
+# (the owner's X4 on 0.12.0~dev.1). On X11 a program may raise its own windows; on
+# Wayland only an activation token from the window that has the keyboard does it, so
+# the tests on Xvfb cannot see it.
+#
+#   A  F4 and F3 in the panels on a second text file, on a second PDF.
+#   B  A second `panero --tool text FILE` from outside (another program opens a file).
+#
+# Needs gnome-shell with --headless; skips without it.
+#
+#   dev/scripts/gui-wayland-front-test.sh
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$ROOT/dev/scripts/lib/gnome-session.sh"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
+SHOTS="$ROOT/build/wayland-front-shots"
+PASS=0; FAIL=0
+check() { local what="$1"; shift; if "$@"; then echo "PASS  $what"; PASS=$((PASS + 1)); else echo "FAIL  $what"; FAIL=$((FAIL + 1)); fi; }
+gs_available || { echo "SKIP  needs gnome-shell with --headless"; exit 0; }
+
+GS=$(mktemp -d /tmp/panero-wf.XXXXXX) # a short folder: the session's sockets live in it
+rm -rf "$SHOTS"; mkdir -p "$SHOTS"
+finish() { gs_stop; rm -rf "$GS"; }
+trap finish EXIT
+gs_start "$GS" || { echo "FAIL  the private GNOME Shell does not start"; tail -20 "$GS/shell.log"; exit 1; }
+gs_client
+export HOME="$GS/home" XDG_CONFIG_HOME="$GS/home/.config" XDG_DATA_HOME="$GS/home/.local/share" XDG_CACHE_HOME="$GS/home/.cache"
+export PANERO_UI_TRACE=1 PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW=1 LANG=en_US.UTF-8
+export XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share"
+export PANERO_PLUGIN_DIR; PANERO_PLUGIN_DIR=$(ls -d "$STAGE"/usr/lib/*/panero/plugins | head -1)
+PANERO="$STAGE/usr/bin/panero"
+D="$HOME/Files"; mkdir -p "$D"
+printf 'first\n' > "$D/a1.txt"; printf 'second\n' > "$D/a2.txt"; printf 'third\n' > "$D/a3.txt"
+python3 -I "$ROOT/dev/scripts/make-test-pdfs.py" "$GS/pdf" >/dev/null
+cp "$GS/pdf/text.pdf" "$D/b1.pdf"; cp "$GS/pdf/text.pdf" "$D/b2.pdf"
+
+focused() { # title part: the window that has the keyboard, within 8 s
+  local i title
+  for ((i = 0; i < 32; i++)); do
+    title=$(gs_eval "const w = global.display.focus_window; w ? w.get_title() : ''")
+    [[ $title == *"$1"* ]] && return 0
+    sleep 0.25
+  done
+  echo "      in front: $title"; return 1
+}
+panels() { gs_eval "$(_gs_find 'Files — Panero').activate(global.get_current_time()); true" >/dev/null; sleep 0.6; }
+
+"$PANERO" --left="$D" --right="$D" > "$GS/panero.log" 2>&1 &
+check "Panero opens" focused "Files — Panero"
+sleep 2 # "..", a1, a2, a3, b1, b2
+gs_key Home Down F4
+check "F4 on a text file: Panero Text in front" focused "a1.txt"
+panels; gs_key Down F4
+check "F4 on a second one: its window comes to the front" focused "a2.txt"
+gs_shot "$SHOTS/1-second-text.png"
+panels; gs_key Down F3
+check "F3 on a third one too" focused "a3.txt"
+panels; gs_key Down Return
+check "Enter on a PDF: Panero PDF in front" focused "b1.pdf"
+panels; gs_key Down Return
+check "Enter on a second PDF: in front" focused "b2.pdf"
+gs_shot "$SHOTS/2-second-pdf.png"
+# another program: Enter in it opens a file with Panero, as a mail program its attachment
+cat > "$GS/other.py" <<'PY'
+import gi, sys
+gi.require_version('Gtk', '4.0')
+from gi.repository import Gtk, Gio
+def activate(app):
+    window = Gtk.ApplicationWindow(application=app, title='Other program'); window.set_default_size(700, 400)
+    button = Gtk.Button(label='Open the file'); window.set_child(button)
+    def clicked(_button):
+        program = Gio.AppInfo.create_from_commandline(sys.argv[1], 'Panero Text', Gio.AppInfoCreateFlags.SUPPORTS_STARTUP_NOTIFICATION)
+        program.launch([], window.get_display().get_app_launch_context())
+    button.connect('clicked', clicked); window.present(); button.grab_focus()
+app = Gtk.Application(application_id='org.example.PaneroFrontTest')
+app.connect('activate', activate); app.run([])
+PY
+python3 -I "$GS/other.py" "$PANERO --tool text $D/a1.txt" >> "$GS/other.log" 2>&1 &
+focused "Other program"; sleep 0.5; gs_key Return
+check "a text file opened from another program: in front" focused "a1.txt"
+gs_shot "$SHOTS/3-from-outside.png"
+cp "$GS/panero.log" "$SHOTS/"
+echo "wayland-front: $PASS passed, $FAIL failed (pictures: $SHOTS)"
+[ "$FAIL" -eq 0 ]

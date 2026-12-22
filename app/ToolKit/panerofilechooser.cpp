@@ -25,6 +25,7 @@
 #include <KUrlNavigator>
 #include <kio_version.h>
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
@@ -152,18 +153,20 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
             bar->hide();
         }
     }
-    m_bar = new PaneroModeBar(request.title, QStringLiteral("fileChooserBar"), window);
-    auto *cancel = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
-    cancel->setToolTip(i18n("Choose nothing (Esc)"));
-    m_bar->addStretch();
-    m_bar->addTitle()->setText(request.title);
-    m_bar->addStretch();
-    // Cancel beside the main button, as in every mode (D-066)
-    m_bar->addButton(cancel, Qt::ToolButtonTextBesideIcon);
+    m_cancel = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
+    m_cancel->setToolTip(i18n("Choose nothing (Esc)"));
     m_accept = new QAction(request.action.isEmpty() ? i18n("Open") : request.action, this);
-    m_bar->addPrimary(m_accept);
-    m_bar->show();
-    connect(cancel, &QAction::triggered, this, [this]() {
+    if (!request.ownWindow) {
+        m_bar = new PaneroModeBar(request.title, QStringLiteral("fileChooserBar"), window);
+        m_bar->addStretch();
+        m_bar->addTitle()->setText(request.title);
+        m_bar->addStretch();
+        // Cancel beside the main button, as in every mode (D-066)
+        m_bar->addButton(m_cancel, Qt::ToolButtonTextBesideIcon);
+        m_bar->addPrimary(m_accept);
+        m_bar->show();
+    }
+    connect(m_cancel, &QAction::triggered, this, [this]() {
         finish({});
     });
     connect(m_accept, &QAction::triggered, this, &PaneroFileChooser::accept);
@@ -326,15 +329,16 @@ QWidget *PaneroFileChooser::buildPathRow()
 QWidget *PaneroFileChooser::buildBottomRow()
 {
     const bool save = m_request.kind == Kind::Save;
-    if (!save && m_request.filters.size() < 2 && m_request.choices.isEmpty())
+    if (!save && !m_request.ownWindow && m_request.filters.size() < 2 && m_request.choices.isEmpty())
         return nullptr;
     auto *bottom = new QWidget(this);
     auto *column = new QVBoxLayout(bottom);
     column->setContentsMargins(0, 0, 0, 0);
-    column->setSpacing(4);
+    column->setSpacing(8);
     auto *row = new QHBoxLayout;
     row->setSpacing(8);
     column->addLayout(row);
+    QHBoxLayout *last = row; // the program's choices, and the buttons in a window of its own
     if (save) {
         auto *label = new QLabel(i18n("Name:"), bottom);
         m_name = new QLineEdit(bottom);
@@ -349,14 +353,19 @@ QWidget *PaneroFileChooser::buildBottomRow()
         column->addWidget(m_note);
         connect(m_name, &QLineEdit::textChanged, this, &PaneroFileChooser::updateState);
         connect(m_name, &QLineEdit::returnPressed, this, &PaneroFileChooser::accept);
-    } else {
+        if (m_request.ownWindow) {
+            last = new QHBoxLayout;
+            last->setSpacing(8);
+            column->addLayout(last);
+        }
+    } else if (!m_request.ownWindow) {
         row->addStretch(1);
     }
     for (const Choice &choice : qAsConst(m_request.choices)) {
         if (choice.options.isEmpty()) {
             auto *box = new QCheckBox(choice.label, bottom);
             box->setChecked(choice.value == QLatin1String("true"));
-            row->addWidget(box);
+            last->addWidget(box);
             m_choices.insert(choice.id, box);
             continue;
         }
@@ -367,8 +376,8 @@ QWidget *PaneroFileChooser::buildBottomRow()
         list->setCurrentIndex(qMax(0, list->findData(choice.value)));
         PaneroPopupParts::styleField(list);
         label->setBuddy(list);
-        row->addWidget(label);
-        row->addWidget(list);
+        last->addWidget(label);
+        last->addWidget(list);
         m_choices.insert(choice.id, list);
     }
     if (m_request.filters.size() > 1) {
@@ -383,6 +392,22 @@ QWidget *PaneroFileChooser::buildBottomRow()
         m_filterBox->setMinimumContentsLength(18);
         PaneroPopupParts::styleField(m_filterBox);
         row->addWidget(m_filterBox);
+    }
+    if (m_request.ownWindow) {
+        last->addStretch(1);
+        auto *cancel = new QPushButton(m_cancel->text(), bottom);
+        cancel->setToolTip(m_cancel->toolTip());
+        PaneroPopup::styleButton(cancel, PaneroPopup::Cancel);
+        connect(cancel, &QPushButton::clicked, m_cancel, &QAction::trigger);
+        auto *accept = new QPushButton(m_accept->text(), bottom);
+        PaneroPopup::styleButton(accept, PaneroPopup::Primary);
+        accept->setEnabled(m_accept->isEnabled());
+        connect(accept, &QPushButton::clicked, m_accept, &QAction::trigger);
+        connect(m_accept, &QAction::changed, accept, [this, accept]() {
+            accept->setEnabled(m_accept->isEnabled());
+        });
+        last->addWidget(cancel);
+        last->addWidget(accept);
     }
     PaneroPopupParts::styleComboLists(bottom);
     return bottom;
@@ -992,7 +1017,8 @@ void PaneroFileChooser::finish(const QStringList &paths)
     hide();
     if (m_window) {
         m_window->setProperty(OpenProperty, false);
-        m_window->removeToolBar(m_bar);
+        if (m_bar)
+            m_window->removeToolBar(m_bar);
         QStringList names;
         for (QWidget *bar : qAsConst(m_hiddenBars)) {
             bar->show();
@@ -1000,7 +1026,8 @@ void PaneroFileChooser::finish(const QStringList &paths)
         }
         trace(QStringLiteral("restored %1").arg(names.join(QLatin1Char(','))));
     }
-    m_bar->deleteLater();
+    if (m_bar)
+        m_bar->deleteLater();
     deleteLater();
     // after the bars are back, so what follows (a pop-up, a mode) finds the window as it was
     const auto done = m_done;
@@ -1052,6 +1079,11 @@ bool PaneroFileChooser::eventFilter(QObject *watched, QEvent *event)
     }
     if (inPath && enter) {
         typed(m_path->editor()->currentText());
+        return true;
+    }
+    auto *button = qobject_cast<QAbstractButton *>(widget);
+    if (enter && button && !(modifiers & Qt::ControlModifier)) {
+        button->click(); // as in every dialog
         return true;
     }
     // Ctrl+Enter accepts from anywhere; Enter in a list without a current item takes the folder shown

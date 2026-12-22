@@ -37,6 +37,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.0~dev.2" date="2026-12-22" type="development">
+      <description>
+        <p>Test build: Panero Text is the only viewer and editor, for files on servers and phones and for any other file as bytes; the Open and Save dialogs for other programs look like Panero itself, with cloud drives and the folder tree; a photo opened from another program shows in a new tab; open windows come to the front on Wayland.</p>
+      </description>
+    </release>
     <release version="0.12.0~dev.1" date="2026-12-22" type="development">
       <description>
         <p>Test build: Panero Text, an editor for text, code and Markdown with a preview beside the text; Extract Here into a folder named like the archive; Send by E-mail starts the mail program itself; the Name column can be widened; copying from a phone no longer freezes the window.</p>
