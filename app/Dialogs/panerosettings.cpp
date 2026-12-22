@@ -5,6 +5,7 @@
 */
 
 #include "panerosettings.h"
+#include "paneromessage.h"
 
 #include "../Panel/krcolorcache.h"
 #include "../Panel/listpanel.h"
@@ -269,6 +270,11 @@ bool showCloud()
     return look().readEntry("Show Cloud", PANERO_CLOUD_DEFAULT);
 }
 
+bool showRecent()
+{
+    return look().readEntry("Show Recent", true);
+}
+
 bool detailsPreviews()
 {
     return KConfigGroup(krConfig, DETAILED_VIEW_GROUP).readEntry("ShowPreviews", false);
@@ -350,6 +356,11 @@ void setShowDriveButtons(bool on)
 void setShowCloud(bool on)
 {
     look().writeEntry("Show Cloud", on);
+}
+
+void setShowRecent(bool on)
+{
+    look().writeEntry("Show Recent", on);
 }
 
 void setMouseSelection(const QString &mode)
@@ -441,7 +452,7 @@ QString restartSignature()
 
 bool askRestart(QWidget *parent)
 {
-    const auto answer = KMessageBox::questionTwoActions(
+    const auto answer = PaneroMessage::questionTwoActions(
         parent, i18n("Restart Panero now to apply the new appearance?\nYour folders and tabs are kept."), i18n("Restart Panero"),
         KGuiItem(i18n("Restart"), QStringLiteral("view-refresh")), KGuiItem(i18n("Later"), QStringLiteral("chronometer")));
     if (answer != KMessageBox::PrimaryAction)

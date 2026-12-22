@@ -7,6 +7,7 @@
 */
 
 #include "virtualfilesystem.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QDir>
@@ -181,6 +182,20 @@ void VirtualFileSystem::setMetaInformation(const QString &info)
     _metaInfoDict[currentDir()] = info;
 }
 
+void VirtualFileSystem::setFiles(const QString &dir, const QList<QUrl> &urls, const QString &metaInfo)
+{
+    if (_virtFilesystemDict.isEmpty())
+        restore();
+    QString name = dir;
+    name.remove('/');
+    if (name.isEmpty())
+        return;
+    if (!_virtFilesystemDict.contains(name))
+        mkDirInternal(name);
+    *_virtFilesystemDict[name] = urls; // a search's hits are unique: no O(n²) check as in copyFiles()
+    _metaInfoDict[name] = metaInfo;
+}
+
 // ==== protected ====
 
 bool VirtualFileSystem::refreshInternal(const QUrl &directory, bool onlyScan)
@@ -341,5 +356,5 @@ void VirtualFileSystem::slotStatResult(KJob *job)
 void VirtualFileSystem::showError(const QString &error)
 {
     QWidget *window = QApplication::activeWindow();
-    KMessageBox::error(window, error); // window can be null, is allowed
+    PaneroMessage::error(window, error); // window can be null, is allowed
 }

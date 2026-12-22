@@ -69,6 +69,8 @@ int iconSize();       ///< details view icon size
 bool showHidden();
 bool showDriveButtons();
 bool showCloud();
+/// The sidebar's Recent section (FM-4), shown by default.
+bool showRecent();
 bool detailsPreviews(); ///< thumbnails instead of icons in the details view
 QString mouseSelection();
 /// Windows: Explorer's right-click menu (with Panero's items on top) or Panero's own
@@ -85,6 +87,7 @@ void setFont(const QString &font);
 void setStoredFolderColor(const QString &value);
 void setShowDriveButtons(bool on);
 void setShowCloud(bool on);
+void setShowRecent(bool on);
 void setMouseSelection(const QString &mode);
 void setExplorerMenu(bool on);
 /// "Explorer menu (default)" / "Panero menu" (item data: the stored bool).

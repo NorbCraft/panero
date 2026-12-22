@@ -8,6 +8,9 @@ Build-Depends: debhelper-compat (= 13),
                gettext,
                libacl1-dev,
                libattr1-dev,
+               libavcodec-dev,
+               libavformat-dev,
+               libavutil-dev,
                libexiv2-dev,
                libturbojpeg0-dev,
                libkf5archive-dev,
@@ -18,6 +21,7 @@ Build-Depends: debhelper-compat (= 13),
                libkf5coreaddons-dev,
                libkf5crash-dev,
                libkf5doctools-dev,
+               libkf5filemetadata-dev,
                libkf5guiaddons-dev,
                libkf5i18n-dev,
                libkf5iconthemes-dev,
@@ -27,11 +31,13 @@ Build-Depends: debhelper-compat (= 13),
                libkf5parts-dev,
                libkf5solid-dev,
                libkf5syntaxhighlighting-dev,
+               libkf5texteditor-dev,
                libkf5textwidgets-dev,
                libkf5wallet-dev,
                libkf5widgetsaddons-dev,
                libkf5windowsystem-dev,
                libkf5xmlgui-dev,
+               libmpv-dev,
                libpoppler-qt5-dev,
                libqt5network5t64 | libqt5network5,
                ninja-build,
@@ -40,7 +46,7 @@ Build-Depends: debhelper-compat (= 13),
                libxcb1-dev,
                qtbase5-dev-tools,
                qt5-image-formats-plugins,
-               qtmultimedia5-dev,
+               libswscale-dev,
                zlib1g-dev,
 Standards-Version: 4.6.2
 Homepage: https://github.com/NorbCraft/panero
@@ -52,17 +58,20 @@ Package: panero
 Architecture: any
 # kio/kinit: KIO workers (kioslave5, file, trash, ...) and klauncher, needed
 #   for every file operation; mirrors the Ubuntu krusader package.
-# ktexteditor-katepart: the internal editor (F4) is the Kate text editor part;
-#   without it Panero warns on first start and cannot edit files.
+# ktexteditor-katepart: Kate's editor component: Panero Text (F3 and F4 on a
+#   text file, Phase 31) and Krusader's editor window for other files.
 # breeze-icon-theme: Panero uses KDE icon names and falls back to Breeze; on
 #   non-KDE desktops (Zorin/GNOME) toolbars and menus lose most icons without it.
 # kimageformat-plugins and qt5-image-formats-plugins: HEIC, AVIF, JPEG XL,
 #   camera RAW, WebP and TIFF for the image viewer and Quick View.
+# qpdf: Panero PDF's page work (Pages mode, Combine) and printing a protected
+#   PDF from an opened copy (TOOLS-SPEC §2.1).
 Depends: breeze-icon-theme,
          kimageformat-plugins,
          kinit,
          kio,
          ktexteditor-katepart,
+         qpdf,
          qt5-image-formats-plugins,
          ${misc:Depends},
          ${shlibs:Depends},
@@ -71,18 +80,19 @@ Depends: breeze-icon-theme,
 #   and extra image format previews (same set the Ubuntu dolphin package recommends);
 # packagekit: Panero offers to install KDiff3 through PackageKit's D-Bus
 #   service (authorised by the desktop's polkit agent) when it is missing.
-# libqt5multimedia5-plugins, gstreamer1.0-plugins-good: Quick View plays audio and
-#   video through Qt Multimedia's GStreamer backend;
 # fuse3: cloud drives are mounted with Panero's own rclone (FUSE);
 # gnome-keyring | kwalletmanager: the key of the encrypted cloud sign-ins is
 #   kept in the desktop keyring (Secret Service); Zorin/GNOME has gnome-keyring.
-Recommends: ffmpegthumbs,
+# cups-client: Panero PDF prints by sending the PDF itself with CUPS' lp (D-057 P2).
+# libkf5filemetadata-bin: the extractors behind the panel's metadata columns
+#   (dimensions, duration, pages, artist, album, camera; FM-5).
+Recommends: cups-client,
+            ffmpegthumbs,
+            libkf5filemetadata-bin,
             fuse3,
             gnome-keyring | kwalletmanager,
-            gstreamer1.0-plugins-good,
             kdegraphics-thumbnailers,
             kio-extras,
-            libqt5multimedia5-plugins,
             packagekit,
             qgnomeplatform-qt5,
             qtwayland5,

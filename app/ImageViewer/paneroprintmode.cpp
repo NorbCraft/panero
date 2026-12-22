@@ -7,9 +7,12 @@
 #include "paneroprintmode.h"
 
 #include "paneroeditwidgets.h"
+#include "paneromodebar.h"
+#include "panerotoolicons.h"
 #include "paneroimagecanvas.h"
-#include "paneroprintsavedialog.h"
-#include "paneroviewerchrome.h"
+#include "panerotrashfirst.h"
+#include "panerosavepopup.h"
+#include "panerotoolchrome.h"
 
 #include "paneroimagedecoder.h"
 
@@ -23,6 +26,7 @@
 #include <KSharedConfig>
 
 #include <QAction>
+#include <QAbstractButton>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -130,6 +134,7 @@ QScrollArea *scrollable(QWidget *page)
     area->setWidgetResizable(true);
     area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     area->setWidget(page);
+    paneroThinScrollBars(area);
     QObject::connect(area->verticalScrollBar(), &QScrollBar::valueChanged, area, []() { PaneroSlider::noteScrolling(); });
     return area;
 }
@@ -194,98 +199,6 @@ QString centreOf(const QWidget *w)
     return QStringLiteral("%1,%2").arg(c.x()).arg(c.y());
 }
 }
-
-/// A notice under the panel: a tinted bar with an icon, the text and buttons
-/// for its actions. (KMessageWidget follows the highlight colour in Panero,
-/// so errors and successes looked alike.)
-class PaneroPrintNotice : public QFrame
-{
-public:
-    enum Type { Information, Positive, Warning, Error };
-
-    explicit PaneroPrintNotice(QWidget *parent)
-        : QFrame(parent)
-    {
-        setObjectName(QStringLiteral("paneroPrintNotice"));
-        auto *column = new QVBoxLayout(this);
-        column->setContentsMargins(10, 8, 10, 8);
-        auto *row = new QHBoxLayout;
-        m_icon = new QLabel(this);
-        m_icon->setAlignment(Qt::AlignTop);
-        m_text = new QLabel(this);
-        m_text->setWordWrap(true);
-        m_text->setTextInteractionFlags(Qt::TextSelectableByMouse);
-        row->addWidget(m_icon);
-        row->addWidget(m_text, 1);
-        column->addLayout(row);
-        m_buttons = new QHBoxLayout;
-        m_buttons->addStretch();
-        column->addLayout(m_buttons);
-        setType(Information);
-        hide();
-    }
-
-    Type type() const
-    {
-        return m_type;
-    }
-
-    void setType(Type type)
-    {
-        m_type = type;
-        static const char *icons[] = {"dialog-information", "dialog-positive", "dialog-warning", "dialog-error"};
-        // The window's palette: this widget's own follows its style sheet,
-        // so the previous tint would mix into the next.
-        const QPalette base = parentWidget() ? parentWidget()->palette() : QPalette();
-        const QColor colours[] = {base.color(QPalette::Highlight), QColor(39, 174, 96), QColor(246, 116, 0), QColor(218, 68, 83)};
-        const QColor edge = colours[type];
-        const QColor window = base.color(QPalette::Window);
-        const auto mix = [&](double amount) {
-            return QColor::fromRgbF(window.redF() * (1 - amount) + edge.redF() * amount, window.greenF() * (1 - amount) + edge.greenF() * amount,
-                                    window.blueF() * (1 - amount) + edge.blueF() * amount);
-        };
-        setStyleSheet(QStringLiteral("#paneroPrintNotice { background: %1; border: 1px solid %2; border-radius: 8px; }")
-                          .arg(mix(0.15).name(), mix(0.6).name()));
-        const int size = style()->pixelMetric(QStyle::PM_SmallIconSize);
-        m_icon->setPixmap(QIcon::fromTheme(QString::fromLatin1(icons[type])).pixmap(size, size));
-    }
-
-    void setText(const QString &text)
-    {
-        m_text->setText(text);
-    }
-
-    QString text() const
-    {
-        return m_text->text();
-    }
-
-    void clearActions()
-    {
-        // Later: a button's own click may have led here.
-        while (m_buttons->count() > 1) {
-            QLayoutItem *item = m_buttons->takeAt(1);
-            if (QWidget *button = item->widget()) {
-                button->hide();
-                button->deleteLater();
-            }
-            delete item;
-        }
-    }
-
-    void addButton(const QString &text, const std::function<void()> &action)
-    {
-        auto *button = new QPushButton(text, this);
-        connect(button, &QPushButton::clicked, this, action);
-        m_buttons->addWidget(button);
-    }
-
-private:
-    Type m_type = Information;
-    QLabel *m_icon;
-    QLabel *m_text;
-    QHBoxLayout *m_buttons;
-};
 
 namespace
 {
@@ -352,7 +265,7 @@ PaneroPrintMode::PaneroPrintMode(QMainWindow *window)
     panelLayout->addWidget(m_panels, 1);
     auto *bottom = new QVBoxLayout;
     bottom->setContentsMargins(14, 0, 14, 0);
-    m_notice = new PaneroPrintNotice(panel);
+    m_notice = new PaneroPanelNotice(panel);
     bottom->addWidget(m_notice);
     m_status = new QLabel(panel);
     m_status->setWordWrap(true);
@@ -421,66 +334,25 @@ void PaneroPrintMode::buildBars(QMainWindow *window)
 {
     // As the edit header (layout B, D-040): Close on the left, the title in
     // the middle, the main button on the right. The crop step has its own:
-    // Cancel, the title and zoom, Done.
-    const auto makeBar = [window](const char *name, const QString &title) {
-        auto *bar = new QToolBar(title, window);
-        bar->setObjectName(QLatin1String(name));
-        bar->setMovable(false);
-        bar->setFloatable(false);
-        bar->setContextMenuPolicy(Qt::PreventContextMenu);
-        bar->setContentsMargins(6, 2, 6, 2);
-        window->addToolBar(Qt::TopToolBarArea, bar);
-        bar->hide();
-        return bar;
-    };
-    const auto stretch = [](QToolBar *bar) {
-        auto *gap = new QWidget(bar);
-        gap->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        bar->addWidget(gap);
-    };
-    const auto textButton = [](QToolBar *bar, QAction *action, const char *icon) {
-        action->setIcon(QIcon::fromTheme(QLatin1String(icon)));
-        auto *button = new QToolButton(bar);
-        button->setDefaultAction(action);
-        button->setAutoRaise(true);
-        button->setIconSize(QSize(20, 20));
-        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        bar->addWidget(button);
-        return button;
-    };
-    const auto title = [](QToolBar *bar) {
-        auto *label = new QLabel(bar);
-        QFont font = label->font();
-        font.setBold(true);
-        label->setFont(font);
-        bar->addWidget(label);
-        return label;
-    };
-
-    m_bar = makeBar("imagePrintBar", i18n("Print"));
-    auto *close = new QAction(i18n("Close"), this);
+    // the title and zoom, then Cancel beside Done.
+    m_bar = new PaneroModeBar(i18n("Print"), QStringLiteral("imagePrintBar"), window);
+    auto *close = new QAction(PaneroToolIcons::icon(QStringLiteral("window-close")), i18n("Close"), this);
     close->setToolTip(i18n("Leave (Esc); the photos and crops stay until the viewer closes"));
-    textButton(m_bar, close, "window-close");
-    stretch(m_bar);
-    m_title = title(m_bar);
-    stretch(m_bar);
-    m_goAction = new QAction(QIcon::fromTheme(QStringLiteral("document-print")), i18n("Print…"), this);
-    m_goButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, m_bar);
-    m_goButton->setDefaultAction(m_goAction);
-    m_goButton->setIconSize(QSize(20, 20));
-    m_goButton->applyStyle(Qt::ToolButtonTextOnly);
-    m_bar->addWidget(m_goButton);
-    KAcceleratorManager::setNoAccel(m_bar);
+    m_bar->addButton(close, Qt::ToolButtonTextBesideIcon);
+    m_bar->addStretch();
+    m_title = m_bar->addTitle();
+    m_bar->addStretch();
+    m_goAction = new QAction(PaneroToolIcons::icon(QStringLiteral("document-print")), i18n("Print…"), this);
+    m_goButton = m_bar->addPrimary(m_goAction);
     connect(close, &QAction::triggered, this, &PaneroPrintMode::leaveRequested);
     connect(m_goAction, &QAction::triggered, this, [this]() { output({}); });
 
-    m_cropBar = makeBar("imagePrintCropBar", i18n("Crop for Printing"));
-    auto *cancel = new QAction(i18n("Cancel"), this);
+    m_cropBar = new PaneroModeBar(i18n("Crop for Printing"), QStringLiteral("imagePrintCropBar"), window);
+    auto *cancel = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
     cancel->setToolTip(i18n("Leave the crop as it was (Esc)"));
-    textButton(m_cropBar, cancel, "dialog-cancel");
-    stretch(m_cropBar);
-    m_cropTitle = title(m_cropBar);
-    stretch(m_cropBar);
+    m_cropBar->addStretch();
+    m_cropTitle = m_cropBar->addTitle();
+    m_cropBar->addStretch();
     const auto zoomButton = [this](const QString &text, const QString &name) {
         auto *button = new QToolButton(m_cropBar);
         button->setText(text);
@@ -495,17 +367,12 @@ void PaneroPrintMode::buildBars(QMainWindow *window)
     m_zoomLabel = zoomButton(i18nc("@action zoom", "Fit"), i18n("Fit the photo in the window"));
     m_zoomLabel->setMinimumWidth(m_zoomLabel->fontMetrics().horizontalAdvance(QStringLiteral("1600%")) + 16);
     m_zoomIn = zoomButton(QStringLiteral("+"), i18n("Zoom in (Ctrl+wheel)"));
-    auto *space = new QWidget(m_cropBar);
-    space->setFixedWidth(12);
-    m_cropBar->addWidget(space);
-    auto *done = new QAction(QIcon::fromTheme(QStringLiteral("dialog-ok-apply")), i18n("Done"), this);
+    m_cropBar->addGap();
+    // Cancel beside the main button, as in every mode (D-066)
+    m_cropBar->addButton(cancel, Qt::ToolButtonTextBesideIcon);
+    auto *done = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-ok-apply")), i18n("Done"), this);
     done->setToolTip(i18n("Keep this crop for printing (Enter)"));
-    m_doneButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, m_cropBar);
-    m_doneButton->setDefaultAction(done);
-    m_doneButton->setIconSize(QSize(20, 20));
-    m_doneButton->applyStyle(Qt::ToolButtonTextOnly);
-    m_cropBar->addWidget(m_doneButton);
-    KAcceleratorManager::setNoAccel(m_cropBar);
+    m_doneButton = m_cropBar->addPrimary(done);
     connect(cancel, &QAction::triggered, this, &PaneroPrintMode::cancelCrop);
     connect(done, &QAction::triggered, this, &PaneroPrintMode::finishCrop);
     connect(m_zoomOut, &QToolButton::clicked, this, [this]() { m_cropCanvas->zoomBy(0.8); });
@@ -532,6 +399,42 @@ QWidget *PaneroPrintMode::buildPanel()
     m_targetNote->setWordWrap(true);
     m_targetNote->setForegroundRole(QPalette::PlaceholderText);
     target->addWidget(m_targetNote);
+    // DOC-4: the PDF's quality (only when saving a PDF)
+    m_pdfQualityBox = new QWidget(m_targetBox);
+    auto *quality = new QVBoxLayout(m_pdfQualityBox);
+    quality->setContentsMargins(0, 4, 0, 0);
+    quality->setSpacing(6);
+    quality->addWidget(paneroSectionTitle(i18n("Quality"), m_pdfQualityBox));
+    m_pdfQuality = new PaneroSegmented(m_pdfQualityBox);
+    m_pdfQuality->setObjectName(QStringLiteral("printPdfQuality"));
+    m_pdfQuality->addOption(i18n("Original"), i18n("The photos at 300 ppi, as printed"));
+    m_pdfQuality->addOption(i18n("Smaller"), i18n("The photos at 150 ppi: a much smaller file, for e-mail"));
+    m_pdfQuality->setCurrent(KConfigGroup(KSharedConfig::openConfig(), configGroup).readEntry("PDF Quality", 0));
+    quality->addWidget(m_pdfQuality);
+    // DOC-4 (C1 of the Phase 26 page): a PDF's pages may have an edge; printers keep none (D-052)
+    // (Create PDF only: Print's "Save as PDF" is for printing elsewhere at the actual size)
+    m_pdfMarginsTitle = paneroSectionTitle(i18n("Margins"), m_pdfQualityBox);
+    quality->addWidget(m_pdfMarginsTitle);
+    m_pdfMargins = new PaneroSegmented(m_pdfQualityBox);
+    m_pdfMargins->setObjectName(QStringLiteral("printPdfMargins"));
+    m_pdfMargins->addOption(i18nc("@item PDF page margins", "None"), i18n("The photos up to the page's edges"));
+    m_pdfMargins->addOption(i18nc("@item PDF page margins", "Small"), i18n("A white edge of 1 cm around the photos"));
+    m_pdfMargins->setCurrent(KConfigGroup(KSharedConfig::openConfig(), configGroup).readEntry("PDF Margins", 0));
+    quality->addWidget(m_pdfMargins);
+    target->addWidget(m_pdfQualityBox);
+    m_pdfQualityBox->hide();
+    connect(m_pdfQuality, &PaneroSegmented::currentChanged, this, [this](int index) {
+        KConfigGroup group(KSharedConfig::openConfig(), configGroup);
+        group.writeEntry("PDF Quality", index);
+        trace(QStringLiteral("pdf quality %1").arg(index == 1 ? QStringLiteral("smaller") : QStringLiteral("original")));
+    });
+    connect(m_pdfMargins, &PaneroSegmented::currentChanged, this, [this](int index) {
+        KConfigGroup group(KSharedConfig::openConfig(), configGroup);
+        group.writeEntry("PDF Margins", index);
+        trace(QStringLiteral("pdf margins %1").arg(index == 1 ? QStringLiteral("small") : QStringLiteral("none")));
+        if (applyPdfMargins())
+            relayout();
+    });
     connect(m_target, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
         if (m_updating)
             return;
@@ -883,7 +786,8 @@ QWidget *PaneroPrintMode::buildCropPanel()
     });
     connect(m_cropTools, &PaneroCropTools::gridToggled, this, [this]() { updateCropFrame(); });
 
-    auto *reset = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-reset")), i18n("Reset"), page);
+    auto *reset = new QPushButton(i18n("Reset"), page);
+    paneroFlatTextButton(reset);
     reset->setToolTip(i18n("The whole photo again, centred, level and unturned"));
     layout->addWidget(reset, 0, Qt::AlignLeft);
     connect(reset, &QPushButton::clicked, this, [this]() {
@@ -1024,7 +928,8 @@ void PaneroPrintMode::saveSettings()
     KConfigGroup group(KSharedConfig::openConfig(), configGroup);
     const QString target = m_target->currentData().toString();
     if (m_kind == Kind::Print) {
-        if (!target.isEmpty())
+        // Create PDF… leaves Print's printer as it was
+        if (!target.isEmpty() && !(m_pdfStart && target == QLatin1String("pdf")))
             group.writeEntry("Target", target);
         group.writeEntry("Paper", m_paperKey);
         group.writeEntry("Size", m_printSize);
@@ -1108,7 +1013,7 @@ void PaneroPrintMode::fillTargets()
     m_updating = false;
 }
 
-void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString &current)
+void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString &current, bool pdf)
 {
     if (m_cropItem)
         finishCrop();
@@ -1138,6 +1043,16 @@ void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString
     addItems(include);
     if (!m_printersLoaded)
         loadPrinters();
+    // Create PDF… (DOC-4): Print with "Save as PDF", each photo on its own page.
+    // The target stays "pdf" while it lasts (the printers, read later, fill the
+    // list again); Print… afterwards starts with its own target, which
+    // saveSettings() leaves as it was.
+    const bool wasPdf = m_pdfStart;
+    m_pdfStart = pdf && kind == Kind::Print;
+    if (m_pdfStart)
+        m_rememberedTarget = QStringLiteral("pdf");
+    else if (wasPdf && kind == Kind::Print && !switched)
+        m_rememberedTarget = KConfigGroup(KSharedConfig::openConfig(), configGroup).readEntry("Target", QString());
     fillTargets();
     m_title->setText(kind == Kind::Print ? i18n("Print") : i18n("Photo Sheet"));
     m_dock->setWindowTitle(m_title->text());
@@ -1147,7 +1062,9 @@ void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString
     m_bar->show();
     m_dock->show();
     m_sheet->setEmptyText(i18n("Add photos with + in the strip below."));
-    trace(QStringLiteral("mode on kind=%1 photos=%2").arg(kind == Kind::Print ? QStringLiteral("print") : QStringLiteral("sheet")).arg(m_layout.items.size()));
+    trace(QStringLiteral("mode on kind=%1 photos=%2")
+              .arg(m_pdfStart ? QStringLiteral("pdf") : kind == Kind::Print ? QStringLiteral("print") : QStringLiteral("sheet"))
+              .arg(m_layout.items.size()));
     targetChanged();
     m_sheet->selectItem(itemFor(m_currentPath));
     m_sheet->setFocus();
@@ -1607,6 +1524,15 @@ void PaneroPrintMode::targetChanged()
                     "lab in that size (10 × 15 sheet: order 10 × 15).");
     m_targetNote->setText(note);
     m_targetNote->setVisible(!note.isEmpty());
+    m_pdfQualityBox->setVisible(t.pdf);
+    m_pdfMarginsTitle->setVisible(m_pdfStart);
+    m_pdfMargins->setVisible(m_pdfStart);
+    if (applyPdfMargins())
+        relayout();
+    if (m_kind == Kind::Print)
+        m_title->setText(m_pdfStart && t.pdf ? i18n("Create PDF") : i18n("Print"));
+    m_dock->setWindowTitle(m_title->text());
+    trace(QStringLiteral("title %1").arg(m_title->text()));
     trace(QStringLiteral("target %1").arg(m_target->currentData().toString()));
     refresh();
 }
@@ -1718,12 +1644,21 @@ void PaneroPrintMode::applyPaper()
     trace(QStringLiteral("paper %1 borderless=%2 landscape=%3").arg(m_layout.paper.key).arg(m_layout.paper.borderless).arg(m_layout.landscapePaper));
 }
 
+bool PaneroPrintMode::applyPdfMargins()
+{
+    const double margin = m_pdfStart && target().pdf && m_pdfMargins->current() == 1 ? pdfSmallMarginMm : 0;
+    if (qFuzzyCompare(m_layout.marginMm + 1, margin + 1))
+        return false;
+    m_layout.marginMm = margin;
+    return true;
+}
+
 void PaneroPrintMode::relayout()
 {
     // A result ("Saved …") is about the print before this change.
-    if (!m_busy && m_notice->type() == PaneroPrintNotice::Positive) {
+    if (!m_busy && m_notice->type() == PaneroPanelNotice::Positive) {
         m_notice->clearActions();
-        m_notice->setType(PaneroPrintNotice::Information);
+        m_notice->setType(PaneroPanelNotice::Information);
         m_notice->hide();
     }
     applyPaper();
@@ -1849,7 +1784,7 @@ void PaneroPrintMode::refreshPanel()
 void PaneroPrintMode::showProblem(const QString &text)
 {
     m_notice->clearActions();
-    m_notice->setType(PaneroPrintNotice::Warning);
+    m_notice->setType(PaneroPanelNotice::Warning);
     m_notice->setText(text);
     m_notice->show();
 }
@@ -1862,7 +1797,7 @@ void PaneroPrintMode::refreshStatus()
     m_goAction->setEnabled(false);
     if (m_layout.items.isEmpty()) {
         m_status->setText(i18n("Add photos with + in the strip below."));
-        if (m_notice->type() != PaneroPrintNotice::Warning)
+        if (m_notice->type() != PaneroPanelNotice::Warning)
             m_notice->hide();
         trace(QStringLiteral("status items=0 sheets=0 printable=0 low=0 problem=empty"));
         return;
@@ -1913,7 +1848,7 @@ void PaneroPrintMode::refreshStatus()
         });
     }
     if (!problem.isEmpty()) {
-        m_notice->setType(PaneroPrintNotice::Error);
+        m_notice->setType(PaneroPanelNotice::Error);
         m_notice->setText(problem);
         m_notice->show();
     } else {
@@ -1925,9 +1860,9 @@ void PaneroPrintMode::refreshStatus()
                 blurry += item.ppi() < PaneroPrintLayout::blurryPpi;
             }
         }
-        if (!soft.isEmpty() && m_notice->type() != PaneroPrintNotice::Positive) {
+        if (!soft.isEmpty() && m_notice->type() != PaneroPanelNotice::Positive) {
             m_notice->clearActions();
-            m_notice->setType(PaneroPrintNotice::Warning);
+            m_notice->setType(PaneroPanelNotice::Warning);
             if (soft.size() == 1)
                 m_notice->setText(blurry ? i18n("%1 has too few pixels for this size and will look blurry. A smaller size prints sharper.", soft.first())
                                          : i18n("%1 has few pixels for this size and may look soft. A smaller size prints sharper.", soft.first()));
@@ -1935,7 +1870,7 @@ void PaneroPrintMode::refreshStatus()
                 m_notice->setText(blurry ? i18n("%1 photos have too few pixels for their sizes and may look blurry. Smaller sizes print sharper.", soft.size())
                                          : i18n("%1 photos have few pixels for their sizes and may look soft. Smaller sizes print sharper.", soft.size()));
             m_notice->show();
-        } else if (soft.isEmpty() && m_notice->type() != PaneroPrintNotice::Positive) {
+        } else if (soft.isEmpty() && m_notice->type() != PaneroPanelNotice::Positive) {
             m_notice->hide();
         }
     }
@@ -2227,7 +2162,7 @@ void PaneroPrintMode::runOutput(const QString &what, const std::function<QString
         setBusy(false);
         if (!error.isEmpty()) {
             m_notice->clearActions();
-            m_notice->setType(PaneroPrintNotice::Error);
+            m_notice->setType(PaneroPanelNotice::Error);
             m_notice->setText(error);
             m_notice->show();
             trace(QStringLiteral("output failed: %1").arg(error));
@@ -2252,14 +2187,32 @@ void PaneroPrintMode::runOutput(const QString &what, const std::function<QString
     }));
 }
 
-void PaneroPrintMode::showResult(const QString &text, const QString &openPath)
+void PaneroPrintMode::showResult(const QString &text, const QStringList &saved, bool openFile)
 {
     m_notice->clearActions();
-    m_notice->setType(PaneroPrintNotice::Positive);
+    m_notice->setType(PaneroPanelNotice::Positive);
     m_notice->setText(text);
-    if (!openPath.isEmpty())
-        m_notice->addButton(i18n("Open"), [openPath]() { QDesktopServices::openUrl(QUrl::fromLocalFile(openPath)); });
+    trace(QStringLiteral("result %1").arg(text));
+    // a PDF opens in its program; what was saved is shown in Panero (never the system's file manager)
+    if (openFile && !saved.isEmpty()) {
+        const QString file = saved.first();
+        m_notice->addButton(i18n("Open"), [file]() { QDesktopServices::openUrl(QUrl::fromLocalFile(file)); });
+    }
+    QPushButton *show = nullptr;
+    if (!saved.isEmpty()) {
+        show = m_notice->addButton(i18n("Show in Panero"), [this, saved]() {
+            trace(QStringLiteral("show saved %1").arg(saved.join(QLatin1Char('|'))));
+            Q_EMIT showFilesRequested(saved.first(), QSet<QString>(saved.begin(), saved.end()));
+        });
+    }
     m_notice->show();
+    if (show && qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        QPointer<QPushButton> button(show);
+        QTimer::singleShot(100, this, [this, button]() {
+            if (button)
+                trace(QStringLiteral("notice show-in-panero=%1").arg(centreOf(button)));
+        });
+    }
 }
 
 void PaneroPrintMode::go()
@@ -2387,6 +2340,40 @@ QString PaneroPrintMode::suggestedName() const
     return name;
 }
 
+void PaneroPrintMode::saveFiles(const PaneroPrintLayout &layout, const PaneroSavePopup::Result &chosen, bool pdf, bool sheets, double ppi,
+                                const std::function<void()> &succeeded)
+{
+    const QStringList files = chosen.files;
+    const bool keep = chosen.keepExisting;
+    if (pdf) {
+        auto written = QSharedPointer<QString>::create();
+        const QString file = files.first();
+        trace(QStringLiteral("save pdf ppi=%1").arg(ppi));
+        runOutput(i18n("Saving the PDF…"), [layout, file, keep, written, ppi](const PaneroPrintRender::Progress &progress) {
+            const QFileInfo info(file);
+            *written = keep ? PaneroPrintRender::freeName(info.absolutePath(), info.completeBaseName(), info.suffix()) : file;
+            return PaneroPrintRender::writePdf(layout, *written, progress, ppi);
+        }, [this, written, succeeded]() {
+            trace(QStringLiteral("saved pdf %1").arg(*written));
+            const QString name = QFileInfo(*written).fileName();
+            // Create PDF… makes a PDF to keep or send; Print's PDF is for printing elsewhere
+            showResult(m_pdfStart ? i18n("Saved %1.", name) : i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", name),
+                       {*written}, true);
+            succeeded();
+        });
+        return;
+    }
+    const QString folder = chosen.folder;
+    auto written = QSharedPointer<QStringList>::create();
+    runOutput(i18n("Saving the JPEG files…"), [layout, files, sheets, keep, written](const PaneroPrintRender::Progress &progress) {
+        return PaneroPrintRender::writeImages(layout, files, sheets, keep, progress, written.data());
+    }, [this, folder, written, succeeded]() {
+        trace(QStringLiteral("saved images %1").arg(written->join(QLatin1Char('|'))));
+        showResult(i18np("Saved one JPEG file in %2.", "Saved %1 JPEG files in %2.", written->size(), folder), *written);
+        succeeded();
+    });
+}
+
 void PaneroPrintMode::output(const std::function<void()> &afterSave)
 {
     if (!m_active || m_busy || m_cropItem || !m_goAction->isEnabled())
@@ -2408,9 +2395,10 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
     };
 
     if (t.pdf || t.images || t.sheets) {
-        // Panero's Save popup: the name and the folder (D-054 S2).
+        // The kit's Save popup: the name and the folder (D-054 S2), Other Folder…
+        // through Panero's file chooser in the window (W1 of the Phase 26 page)
         const bool sheet = m_kind == Kind::Sheet;
-        PaneroPrintSaveDialog::Request request;
+        PaneroSavePopup::Request request;
         request.suffix = t.pdf ? QStringLiteral("pdf") : QStringLiteral("jpg");
         request.count = t.pdf ? 1 : PaneroPrintRender::imageCount(layout, t.sheets);
         if (t.pdf) {
@@ -2421,41 +2409,34 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
             request.what = t.sheets ? i18np("One sheet", "%1 sheets", request.count) : i18np("One photo", "%1 photos", request.count);
         }
         request.name = suggestedName();
-        request.photoFolder = writable ? folder : QString();
+        request.fileFolder = writable ? folder : QString();
         const QString testFolder = qEnvironmentVariable("PANERO_PRINT_TEST_FOLDER");
         request.startFolder = !testFolder.isEmpty() ? testFolder : writable ? folder : pictures;
-        PaneroPrintSaveDialog dialog(m_window, request);
+        request.settingsGroup = QStringLiteral("Panero Print");
+        request.pictures = true;
         trace(QStringLiteral("save dialog name=%1 files=%2").arg(request.name).arg(request.count));
-        if (dialog.exec() != QDialog::Accepted) {
-            trace(QStringLiteral("save cancelled"));
-            return;
-        }
-        const QStringList files = dialog.files();
-        const bool keep = dialog.keepExisting();
-        trace(QStringLiteral("save chosen %1").arg(files.join(QLatin1Char('|'))));
-        if (t.pdf) {
-            auto written = QSharedPointer<QString>::create();
-            const QString file = files.first();
-            runOutput(i18n("Saving the PDF…"), [layout, file, keep, written](const PaneroPrintRender::Progress &progress) {
-                const QFileInfo info(file);
-                *written = keep ? PaneroPrintRender::freeName(info.absolutePath(), info.completeBaseName(), info.suffix()) : file;
-                return PaneroPrintRender::writePdf(layout, *written, progress);
-            }, [this, written, succeeded]() {
-                trace(QStringLiteral("saved pdf %1").arg(*written));
-                showResult(i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", QFileInfo(*written).fileName()), *written);
-                succeeded();
-            });
-            return;
-        }
+        const bool pdf = t.pdf;
         const bool sheets = t.sheets;
-        const QString chosen = dialog.folder();
-        auto written = QSharedPointer<QStringList>::create();
-        runOutput(i18n("Saving the JPEG files…"), [layout, files, sheets, keep, written](const PaneroPrintRender::Progress &progress) {
-            return PaneroPrintRender::writeImages(layout, files, sheets, keep, progress, written.data());
-        }, [this, chosen, written, succeeded]() {
-            trace(QStringLiteral("saved images %1").arg(written->join(QLatin1Char('|'))));
-            showResult(i18np("Saved one JPEG file in %2.", "Saved %1 JPEG files in %2.", written->size(), chosen), chosen);
-            succeeded();
+        const double ppi = m_pdfQuality->current() == 1 ? 150 : PaneroPrintLayout::outputPpi;
+        QPointer<PaneroPrintMode> self(this);
+        PaneroSavePopup::ask(m_window, request, [self, layout, pdf, sheets, ppi, succeeded](const PaneroSavePopup::Result &result) {
+            if (!self)
+                return;
+            if (result.files.isEmpty()) {
+                self->trace(QStringLiteral("save cancelled"));
+                return;
+            }
+            self->trace(QStringLiteral("save chosen %1").arg(result.files.join(QLatin1Char('|'))));
+            // the files it replaces go to the Trash first (W2)
+            paneroTrashFirst(self, result.replaced, [self, layout, pdf, sheets, ppi, succeeded, result](const QString &error) {
+                if (!self)
+                    return;
+                if (!error.isEmpty()) {
+                    self->showResult(error, {}, false);
+                    return;
+                }
+                self->saveFiles(layout, result, pdf, sheets, ppi, succeeded);
+            });
         });
         return;
     }
@@ -2490,7 +2471,7 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
         m_updating = false;
         targetChanged();
         m_notice->clearActions();
-        m_notice->setType(PaneroPrintNotice::Information);
+        m_notice->setType(PaneroPanelNotice::Information);
         m_notice->setText(i18n("The print settings use another paper. The sheets were arranged for it: check them and press Print again."));
         m_notice->show();
         return;
@@ -2501,7 +2482,7 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
         return PaneroPrintRender::print(printer.data(), layout, progress);
     }, [this, printerName, succeeded]() {
         trace(QStringLiteral("printed"));
-        showResult(i18n("Sent to %1.", printerName), QString());
+        showResult(i18n("Sent to %1.", printerName), QStringList());
         succeeded();
     });
 }
@@ -2537,6 +2518,15 @@ void PaneroPrintMode::traceGeometry() const
                    centreOf(m_arrange), centreOf(m_addButton), centreOf(m_remove))
               .arg(centreOf(m_sheetLink), centreOf(m_sheet->nextButton()), centreOf(m_sheet->previousButton()), view,
                    chips.join(QLatin1Char('|')), papers.join(QLatin1Char('|')), centreOf(m_customWidth), photos.join(QLatin1Char('|'))));
+    if (m_pdfQualityBox->isVisible()) {
+        QStringList options;
+        for (const QAbstractButton *option : m_pdfQuality->findChildren<QAbstractButton *>())
+            options << option->text() + QLatin1Char('=') + centreOf(option);
+        if (m_pdfMargins->isVisible())
+            for (const QAbstractButton *option : m_pdfMargins->findChildren<QAbstractButton *>())
+                options << QStringLiteral("Margins ") + option->text() + QLatin1Char('=') + centreOf(option);
+        trace(QStringLiteral("pdf quality geometry %1").arg(options.join(QLatin1Char('|'))));
+    }
 }
 
 void PaneroPrintMode::trace(const QString &what) const

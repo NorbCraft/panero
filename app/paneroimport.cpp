@@ -5,6 +5,7 @@
 */
 
 #include "paneroimport.h"
+#include "Dialogs/paneromessage.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -132,12 +133,12 @@ bool runPendingImport(const Paths &paths, QString *error)
 static void reportResult(QWidget *parent, bool ok, const QString &error)
 {
     if (ok) {
-        KMessageBox::information(parent,
+        PaneroMessage::information(parent,
             i18n("Your Krusader settings, bookmarks and user actions were copied to Panero. "
                  "Krusader's own files were not changed."),
             i18n("Krusader Settings Imported"));
     } else if (!error.isEmpty()) {
-        KMessageBox::error(parent, error, i18n("Importing Krusader Settings Failed"));
+        PaneroMessage::error(parent, error, i18n("Importing Krusader Settings Failed"));
     }
 }
 
@@ -161,7 +162,7 @@ bool offerImportOnFirstRun(QWidget *parent)
     if (!parent && qEnvironmentVariableIsEmpty("PANERO_NO_FIRST_START_ASSISTANT"))
         return false;
 
-    const auto answer = KMessageBox::questionTwoActions(parent,
+    const auto answer = PaneroMessage::questionTwoActions(parent,
         i18n("<p>An existing Krusader configuration was found.</p>"
              "<p>Do you want Panero to start with a copy of your Krusader settings, "
              "bookmarks and user actions? Krusader's own files are not changed.</p>"
@@ -204,12 +205,12 @@ void requestImportFromMenu(QWidget *parent)
 {
     const Paths paths = defaultPaths();
     if (!krusaderSettingsExist(paths)) {
-        KMessageBox::information(parent,
+        PaneroMessage::information(parent,
             i18n("No Krusader configuration was found (%1).", paths.krusaderConfig),
             i18n("Import Krusader Settings"));
         return;
     }
-    const auto answer = KMessageBox::warningContinueCancel(parent,
+    const auto answer = PaneroMessage::warningContinueCancel(parent,
         i18n("<p>Panero will replace its current settings with a copy of your Krusader settings, "
              "bookmarks and user actions the next time it starts.</p>"
              "<p>Krusader's files are not changed. Panero's current files are kept as backups "
@@ -220,7 +221,7 @@ void requestImportFromMenu(QWidget *parent)
     if (answer != KMessageBox::Continue)
         return;
     if (!schedulePendingImport(paths))
-        KMessageBox::error(parent, i18n("Could not write %1.", paths.pendingFlag));
+        PaneroMessage::error(parent, i18n("Could not write %1.", paths.pendingFlag));
 }
 
 } // namespace PaneroImport

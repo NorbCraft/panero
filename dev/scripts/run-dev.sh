@@ -45,7 +45,7 @@ if [[ -n "${PANERO_HIDE_TOOLS:-}" ]]; then
   export PATH="$FAKEBIN:/usr/sbin:/sbin"
 fi
 if [[ -n "$SHOT" ]]; then
-  unset WAYLAND_DISPLAY; export QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR="$DEVHOME/runtime" GIO_USE_VFS=local
+  unset WAYLAND_DISPLAY; export QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR="$DEVHOME/runtime" GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1
   DISP=":$((90 + RANDOM % 9))"
   Xvfb "$DISP" -screen 0 "${PANERO_XVFB_SIZE:-1400x900x24}" -nolisten tcp >/dev/null 2>&1 & XPID=$!
   sleep 1; export DISPLAY="$DISP"
@@ -61,7 +61,7 @@ if [[ -n "$SHOT" ]]; then
   echo "screenshot: $SHOT (log: $DEVHOME/last-run.log)"
   exit 0
 elif [[ $XVFB == 1 ]]; then
-  unset WAYLAND_DISPLAY; export QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR="$DEVHOME/runtime" GIO_USE_VFS=local
+  unset WAYLAND_DISPLAY; export QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR="$DEVHOME/runtime" GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1
   exec xvfb-run -a -s "-screen 0 ${PANERO_XVFB_SIZE:-1400x900x24}" dbus-run-session -- "${CMD[@]}"
 else
   # keep the desktop's display; a private D-Bus session avoids clashing with a running

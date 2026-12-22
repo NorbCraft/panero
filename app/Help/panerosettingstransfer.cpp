@@ -5,6 +5,7 @@
 */
 
 #include "panerosettingstransfer.h"
+#include "../Dialogs/paneromessage.h"
 
 #include "panerosettingsarchive.h"
 #include "panerowhatsnew.h"
@@ -170,16 +171,16 @@ void exportSettings(QWidget *parent)
     items = PaneroSettingsArchive::collect(locations);
     QString error;
     if (!PaneroSettingsArchive::writeArchive(path, items, PaneroWhatsNew::currentVersion(), &error)) {
-        KMessageBox::error(parent, error, i18n("Export Settings"));
+        PaneroMessage::error(parent, error, i18n("Export Settings"));
         return;
     }
-    KMessageBox::information(parent, i18n("Panero's settings were saved to:\n%1", path), i18n("Settings Exported"));
+    PaneroMessage::information(parent, i18n("Panero's settings were saved to:\n%1", path), i18n("Settings Exported"));
 }
 
 void importSettings(QWidget *parent)
 {
     if (!importSupported()) {
-        KMessageBox::information(parent, i18n("Importing settings is not available on this system yet."),
+        PaneroMessage::information(parent, i18n("Importing settings is not available on this system yet."),
                                  i18n("Import Settings"));
         return;
     }
@@ -192,7 +193,7 @@ void importSettings(QWidget *parent)
     PaneroSettingsArchive::Contents contents;
     QString error;
     if (!PaneroSettingsArchive::readArchive(path, locations, &contents, &error)) {
-        KMessageBox::error(parent,
+        PaneroMessage::error(parent,
                            i18n("<p><b>%1</b> cannot be imported.</p><p>%2</p>",
                                 QFileInfo(path).fileName().toHtmlEscaped(), error.toHtmlEscaped()),
                            i18n("Import Settings"));
@@ -240,7 +241,7 @@ void importSettings(QWidget *parent)
     QDir(stage).removeRecursively();
     if (!PaneroSettingsArchive::stage(path, contents, stage, &error)) {
         QDir(stage).removeRecursively();
-        KMessageBox::error(parent, error, i18n("Import Settings"));
+        PaneroMessage::error(parent, error, i18n("Import Settings"));
         return;
     }
     if (!krApp)
@@ -258,7 +259,7 @@ void importSettings(QWidget *parent)
         // the quit was cancelled (e.g. a running copy): nothing is imported
         QObject::disconnect(hook);
         QDir(stage).removeRecursively();
-        KMessageBox::information(parent, i18n("Panero did not close, so the settings were not imported."),
+        PaneroMessage::information(parent, i18n("Panero did not close, so the settings were not imported."),
                                  i18n("Import Settings"));
     }
 }

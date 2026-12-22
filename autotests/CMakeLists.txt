@@ -2,11 +2,25 @@
 # Panero autotests (upstream Krusader 2.8.1 has none; see dev/DECISIONS.md D-005).
 include(ECMAddTests)
 find_package(Qt5 ${MIN_QT_VERSION} CONFIG REQUIRED Test)
+# app sources compiled into tests ask their questions through PaneroMessage (FM-11)
+link_libraries(PaneroPopups)
 
 ecm_add_test(paneroimporttest.cpp ../app/paneroimport.cpp
     TEST_NAME paneroimporttest
-    LINK_LIBRARIES Qt5::Test KF5::ConfigCore KF5::I18n KF5::WidgetsAddons)
+    LINK_LIBRARIES Qt5::Test KF5::ConfigCore KF5::I18n KF5::WidgetsAddons PaneroPopups)
 target_include_directories(paneroimporttest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+
+if(NOT WIN32)
+    ecm_add_test(panerodefaultprogramstest.cpp ../app/panerodefaultprograms.cpp
+        TEST_NAME panerodefaultprogramstest
+        LINK_LIBRARIES Qt5::Test KF5::ConfigCore KF5::I18n KF5::Service)
+    target_include_directories(panerodefaultprogramstest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+endif()
+
+ecm_add_test(panerosendmailcommandtest.cpp ../app/panerosendmailcommand.cpp
+    TEST_NAME panerosendmailcommandtest
+    LINK_LIBRARIES Qt5::Test Qt5::Core KF5::CoreAddons)
+target_include_directories(panerosendmailcommandtest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 
 ecm_add_test(commandergesturetest.cpp ../app/Panel/PanelView/commandergesture.cpp
     TEST_NAME commandergesturetest
@@ -18,10 +32,42 @@ ecm_add_test(panerothemetest.cpp ../app/Panel/panerotheme.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Widgets KF5::ConfigCore)
 target_include_directories(panerothemetest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel ${CMAKE_SOURCE_DIR}/app)
 
+ecm_add_test(paneroduplicatestest.cpp
+    TEST_NAME paneroduplicatestest
+    LINK_LIBRARIES Qt5::Test Qt5::Core PaneroDuplicates)
+target_include_directories(paneroduplicatestest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
+
+ecm_add_test(panerospacetest.cpp
+    TEST_NAME panerospacetest
+    LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSpace)
+target_include_directories(panerospacetest PRIVATE ${CMAKE_SOURCE_DIR}/app/DiskUsage)
+
+ecm_add_test(panerosearchtest.cpp
+    TEST_NAME panerosearchtest
+    LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSearch PaneroDesktopIndex)
+target_include_directories(panerosearchtest PRIVATE ${CMAKE_SOURCE_DIR}/app/Search)
+
+ecm_add_test(panerofilefactstest.cpp
+    TEST_NAME panerofilefactstest
+    LINK_LIBRARIES Qt5::Test Qt5::Gui PaneroFileFacts)
+target_include_directories(panerofilefactstest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
+
+ecm_add_test(panerorecentlisttest.cpp
+    TEST_NAME panerorecentlisttest
+    LINK_LIBRARIES Qt5::Test Qt5::Core PaneroRecentList)
+target_include_directories(panerorecentlisttest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
+
 ecm_add_test(paneropathstest.cpp ../app/Panel/paneropaths.cpp
     TEST_NAME paneropathstest
     LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSlowPaths)
 target_include_directories(paneropathstest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel)
+
+if(NOT WIN32)
+    ecm_add_test(panerogiolistingtest.cpp
+        TEST_NAME panerogiolistingtest
+        LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSlowPaths)
+    target_include_directories(panerogiolistingtest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
+endif()
 
 ecm_add_test(paneroportaldragtest.cpp ../app/Panel/paneroportaldrag.cpp
     TEST_NAME paneroportaldragtest
@@ -79,9 +125,6 @@ ecm_add_test(paneroquickviewtest.cpp
     TEST_NAME paneroquickviewtest
     LINK_LIBRARIES Qt5::Test Qt5::Gui KF5::Archive QuickViewData)
 target_include_directories(paneroquickviewtest PRIVATE ${CMAKE_SOURCE_DIR}/app/QuickView)
-if(PANERO_HAVE_POPPLER)
-    target_compile_definitions(paneroquickviewtest PRIVATE PANERO_HAVE_POPPLER)
-endif()
 set_tests_properties(paneroquickviewtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 ecm_add_test(percentalsplittertest.cpp ../app/Dialogs/percentalsplitter.cpp
@@ -114,12 +157,61 @@ ecm_add_test(panerosettingsarchivetest.cpp ../app/Help/panerosettingsarchive.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Core KF5::Archive KF5::I18n)
 target_include_directories(panerosettingsarchivetest PRIVATE ${CMAKE_SOURCE_DIR}/app/Help)
 
-# Image Viewer: photo session (marks, deletion, return to the panel) and edit history.
-ecm_add_test(paneroviewersessiontest.cpp
-    TEST_NAME paneroviewersessiontest
-    LINK_LIBRARIES ImageViewerData Qt5::Test)
+# Tool kit: writing a file in place (stage, verify, rename over the original).
+ecm_add_test(panerosafewritertest.cpp
+    TEST_NAME panerosafewritertest
+    LINK_LIBRARIES ToolKitData Qt5::Test)
+
+# Tool kit: markup (PH-5): units, hit tests, painting, storing.
+ecm_add_test(paneromarkuptest.cpp
+    TEST_NAME paneromarkuptest
+    LINK_LIBRARIES ToolKitMarkup Qt5::Test)
+
+# Tool kit: the file session (marks, deletion, return to the panel); Photos: edit history.
+ecm_add_test(panerofilesessiontest.cpp
+    TEST_NAME panerofilesessiontest
+    LINK_LIBRARIES ToolKitData ImageViewerData Qt5::Test)
 
 # Image Viewer (D-023): orientation, memory budget, deferred reads, prefetch reuse and stale selections.
 ecm_add_test(paneroimagedecodertest.cpp ../app/ImageViewer/harness/fixtures.cpp
     TEST_NAME paneroimagedecodertest
     LINK_LIBRARIES ImageViewerData Qt5::Test)
+
+# Packing (Phase 25A): cancelled or failed packing leaves nothing, an existing archive
+# stays untouched until the new one is complete. Runs zip and tar on temporary folders.
+ecm_add_test(paneropacktest.cpp ../app/krservices.cpp ../app/Archive/krarchandler.cpp
+    ../app/Archive/kr7zencryptionchecker.cpp ../plugins/krarc/krarcbasemanager.cpp ../plugins/krarc/krlinecountingprocess.cpp
+    TEST_NAME paneropacktest
+    LINK_LIBRARIES Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::Wallet KF5::WidgetsAddons)
+target_include_directories(paneropacktest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+set_tests_properties(paneropacktest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The operations journal (Phase 25A, D-057 C1): interrupted operations and their partial files.
+ecm_add_test(paneroopjournaltest.cpp ../app/JobMan/paneroopjournal.cpp
+    TEST_NAME paneroopjournaltest
+    LINK_LIBRARIES Qt5::Test Qt5::Concurrent)
+target_include_directories(paneroopjournaltest PRIVATE ${CMAKE_SOURCE_DIR}/app/JobMan)
+
+# Panero's pop-ups (Phase 25A, FM-11): KMessageBox's answers in Panero's design.
+ecm_add_test(paneropopuptest.cpp
+    TEST_NAME paneropopuptest
+    LINK_LIBRARIES Qt5::Test Qt5::Widgets PaneroPopups)
+target_include_directories(paneropopuptest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+set_tests_properties(paneropopuptest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Tools as plugins (Phase 25A, D-055): loading on first use, the tool service, identity.
+ecm_add_test(panerotoolstest.cpp
+    TEST_NAME panerotoolstest
+    LINK_LIBRARIES Qt5::Test Qt5::Widgets Tools)
+target_include_directories(panerotoolstest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+target_compile_definitions(panerotoolstest PRIVATE PANERO_TEST_TOOL_DIR="${CMAKE_BINARY_DIR}/bin")
+add_dependencies(panerotoolstest panero_test)
+set_tests_properties(panerotoolstest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+if(NOT WIN32)
+# Other programs' Open and Save dialogs (FM-8): the portal's requests and answers, and
+# portals.conf (temporary XDG folders only)
+ecm_add_test(paneroportaldialogtest.cpp
+    TEST_NAME paneroportaldialogtest
+    LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus PaneroPortalCore)
+endif()

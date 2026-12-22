@@ -128,6 +128,8 @@ void KrViewItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &op
         // Panero draws a solid cursor-row frame instead of the style's dotted focus rect
         opt.state &= ~QStyle::State_HasFocus;
     }
+    if (index.column() == KrViewProperties::Folder)
+        opt.textElideMode = Qt::ElideMiddle; // Panero (FM-2): a search result's folder keeps both ends
     _dontDraw = (_currentlyEdited == index.row()) && (index.column() == KrViewProperties::Ext);
     _paintIndex = index;
     _decorationDrawn = false;

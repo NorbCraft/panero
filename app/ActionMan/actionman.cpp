@@ -23,7 +23,7 @@ ActionMan::ActionMan(QWidget * parent)
     : QDialog(parent)
 {
     setWindowModality(Qt::WindowModal);
-    setWindowTitle(i18n("ActionMan - Manage Your Useractions"));
+    setWindowTitle(i18n("Manage User Actions"));
 
     auto *mainLayout = new QVBoxLayout;
     setLayout(mainLayout);

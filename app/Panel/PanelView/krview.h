@@ -346,6 +346,10 @@ public:
     static QString permissionsText(const KrViewProperties *properties, const FileItem *fileItem);
     static QString sizeText(const KrViewProperties *properties, KIO::filesize_t size);
     static QString mimeTypeText(FileItem *fileItem);
+    /// Panero (FM-2): a search result's name is its full path (a virtual folder);
+    /// the name alone, and the folder it is in ("~/Documents/Notes"), empty for others.
+    static QString shownName(const FileItem *fileItem);
+    static QString placeText(const FileItem *fileItem);
 
 protected:
     KrView(KrViewInstance &instance, KConfig *cfg);

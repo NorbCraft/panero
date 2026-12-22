@@ -26,6 +26,9 @@ namespace PaneroSlowPaths
 {
 /// True for paths inside a cloud drive mount or a gvfs network mount.
 bool isSlowPath(const QString &path);
+/// True for paths inside GNOME's gvfs folder (phones, cameras, network shares
+/// that the desktop opened): GIO lists them faster than their folder (PaneroGioListing).
+bool isGvfsPath(const QString &path);
 /// The mount folder of a cloud drive (or gvfs mount) containing @p path, else empty.
 QString mountRoot(const QString &path);
 /// True for the top folder of one of Panero's own cloud drive mounts: browsing

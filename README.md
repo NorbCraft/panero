@@ -37,9 +37,9 @@ what does not work. The release notes list the known limitations.
   rclone) as folders, with files kept offline on request.
 - **Phones and tablets** as drives, **SFTP and SMB** shares, archives as
   folders.
-- **Quick View** (Ctrl+Q), an **image viewer with an editor** (light, color,
-  crop, resize), Multi-Rename (Ctrl+M), folder comparison and
-  synchronization.
+- **Quick View** (Ctrl+Q), **Panero Photos**, a photo viewer with an editor
+  (light, color, crop, resize) and printing, Multi-Rename (Ctrl+M), folder
+  comparison and synchronization.
 - **Panero as your default file manager**, and drag and drop into other
   applications, Flatpak ones included.
 
@@ -66,8 +66,7 @@ It runs on Ubuntu 24.04 and on distributions of the same age or newer (glibc
 2.39 or later: Linux Mint 22, Zorin OS 18, Debian 13, Fedora 40) and needs FUSE 3
 (`fusermount3`), which current desktops have. It uses the same settings as
 the `.deb`. For a menu entry and updates, open it with Gear Lever or
-AppImageLauncher; the AppImage carries update information for both. Quick
-View plays audio and video through the system's GStreamer.
+AppImageLauncher; the AppImage carries update information for both.
 
 Panero installs next to an existing Krusader without touching its files or its
 settings. Its configuration lives in `~/.config/panerorc` and
@@ -106,7 +105,7 @@ named "PANERO" exists.
 
 See [USER-GUIDE.md](USER-GUIDE.md) (also Help › User Guide) for the ways of
 working, marks and the cursor, Activity, the sidebar, phones, cloud drives,
-the image viewer and editor, and the settings.
+Panero Photos, and the settings.
 
 ## Reporting problems
 

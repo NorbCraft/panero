@@ -7,6 +7,8 @@
 */
 
 #include "panelfunc.h"
+#include "../Dialogs/paneromessage.h"
+#include "../Dialogs/paneropopupparts.h"
 #include "../Dialogs/panerodeletequestion.h"
 #include "paneroportaldrag.h"
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE)
@@ -20,8 +22,12 @@
 #include <QEventLoop>
 #include <QList>
 #include <QMimeData>
+#include <QMimeDatabase>
 #include <QDir>
+#include <QFileInfo>
+#include <QElapsedTimer>
 #include <QTemporaryFile>
+#include <QSet>
 #include <QUrl>
 // QtGui
 #include <QClipboard>
@@ -31,7 +37,10 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QInputDialog>
+#include <QLabel>
+#include <QLocale>
 #include <QPushButton>
+#include <QTimer>
 
 #include <KArchive/KTar>
 #include <KConfigCore/KDesktopFile>
@@ -40,6 +49,7 @@
 #include <KCoreAddons/KShell>
 #include <KCoreAddons/KUrlMimeData>
 #include <KI18n/KLocalizedString>
+#include <KIO/JobUiDelegateFactory>
 #include <KIO/DesktopExecParser>
 #include <KIO/JobUiDelegate>
 
@@ -47,6 +57,8 @@
 #if KIO_VERSION >= QT_VERSION_CHECK(5, 71, 0)
 #include <KIO/CommandLauncherJob>
 #include <KIO/OpenUrlJob>
+#include <KIO/MkdirJob>
+#include <KJobWidgets>
 #endif
 
 #include <KIOCore/KProtocolInfo>
@@ -63,7 +75,6 @@
 #include <KWidgetsAddons/KToggleAction>
 
 #include "dirhistoryqueue.h"
-#include "krcalcspacedialog.h"
 #include "../JobMan/jobman.h"
 #include "../JobMan/krjob.h"
 #include "../JobMan/paneroactivity.h"
@@ -80,6 +91,11 @@
 #include "../defaults.h"
 #include "../abstractpanelmanager.h"
 #include "../ImageViewer/paneroimageviewer.h"
+#include "../panerophotorotation.h"
+#include "../panerorecent.h"
+#include "../panerosendmail.h"
+#include "../ToolKit/panerotypeactions.h"
+#include "../Tools/panerotools.h"
 #include "../paneroviewercontroller.h"
 #include "../panelmanager.h"
 #include "../krservices.h"
@@ -90,9 +106,11 @@
 #include "../FileSystem/krpermhandler.h"
 #include "../FileSystem/filesystemprovider.h"
 #include "../FileSystem/sizecalculator.h"
-#include "../Dialogs/packgui.h"
 #include "../Dialogs/krdialogs.h"
-#include "../Dialogs/panerodestinationdialog.h"
+#include "../Dialogs/panerocompresspopup.h"
+#include "../Dialogs/paneroconnectpopup.h"
+#include "../Dialogs/paneropropertiespopup.h"
+#include "../Dialogs/panerocopypopup.h"
 #include "../Dialogs/krpleasewait.h"
 #include "../Dialogs/krspwidgets.h"
 #include "../Dialogs/checksumdlg.h"
@@ -395,7 +413,12 @@ void ListPanelFunc::doRefresh()
     QPointer<ListPanel> panelSave = panel;
     // NOTE: this is blocking. Returns false on error or interruption (cancel requested or panel
     // was deleted)
+    QElapsedTimer scanTime;
+    scanTime.start();
     const bool scanned = fileSystemP->refresh(url);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && panelSave)
+        fprintf(stderr, "ui: panel %s shows %s ok=%d ms=%lld\n", panel->isLeft() ? "left" : "right",
+                qPrintable((scanned ? fileSystemP->currentDirectory() : url).toString()), int(scanned), scanTime.elapsed());
     if (scanned) {
         // update the history and address bar, as the actual url might differ from the one requested
         history->setCurrentUrl(fileSystemP->currentDirectory());
@@ -444,10 +467,20 @@ void ListPanelFunc::setPaused(bool paused) {
         refresh();
 }
 
+namespace
+{
+// Panero (D-059): the folder named in a pop-up's heading ("In “Sample”")
+QString placeName(const QUrl &url)
+{
+    const QString name = url.adjusted(QUrl::StripTrailingSlash).fileName();
+    return name.isEmpty() ? url.toDisplayString(QUrl::PreferLocalFile) : name;
+}
+} // namespace
+
 void ListPanelFunc::redirectLink()
 {
     if (!files()->isLocal()) {
-        KMessageBox::error(krMainWindow, i18n("You can edit links only on local file systems"));
+        PaneroMessage::error(krMainWindow, i18n("You can edit links only on local file systems"));
         return;
     }
 
@@ -458,14 +491,17 @@ void ListPanelFunc::redirectLink()
     QString file = fileitem->getUrl().path();
     QString currentLink = fileitem->getSymDest();
     if (currentLink.isEmpty()) {
-        KMessageBox::error(krMainWindow, i18n("The current file is not a link, so it cannot be redirected."));
+        PaneroMessage::error(krMainWindow, i18n("The current file is not a link, so it cannot be redirected."));
         return;
     }
 
-    // ask the user for a new destination
+    // ask the user for a new destination (Panero: a pop-up, D-059 P1)
     bool ok = false;
-    QString newLink =
-        QInputDialog::getText(krMainWindow, i18n("Link Redirection"), i18n("Please enter the new link destination:"), QLineEdit::Normal, currentLink, &ok);
+    PaneroFieldPopup ask(krMainWindow, i18n("Redirect “%1”", fileitem->getName()), i18n("The link points to:"),
+                         QIcon::fromTheme(QStringLiteral("insert-link")));
+    ask.field()->setText(currentLink);
+    ask.setVerb(i18n("Redirect"), QIcon::fromTheme(QStringLiteral("insert-link")));
+    QString newLink = ask.ask(&ok);
 
     // if the user canceled - quit
     if (!ok || newLink == currentLink)
@@ -473,22 +509,22 @@ void ListPanelFunc::redirectLink()
 #ifdef Q_OS_WIN
     file = fileitem->getUrl().toLocalFile();
     if (!QFile::remove(file)) {
-        KMessageBox::error(krMainWindow, i18n("Cannot remove old link: %1", file));
+        PaneroMessage::error(krMainWindow, i18n("Cannot remove old link: %1", file));
         return;
     }
     if (!PaneroWinShell::createSymlink(newLink, file)) {
-        KMessageBox::error(krMainWindow, i18n("Failed to create a new link: %1", file));
+        PaneroMessage::error(krMainWindow, i18n("Failed to create a new link: %1", file));
         return;
     }
 #else
     // delete the current link
     if (unlink(file.toLocal8Bit()) == -1) {
-        KMessageBox::error(krMainWindow, i18n("Cannot remove old link: %1", file));
+        PaneroMessage::error(krMainWindow, i18n("Cannot remove old link: %1", file));
         return;
     }
     // try to create a new symlink
     if (symlink(newLink.toLocal8Bit(), file.toLocal8Bit()) == -1) {
-        KMessageBox:: /* --=={ Patch by Heiner <h.eichmann@gmx.de> }==-- */error(krMainWindow, i18n("Failed to create a new link: %1", file));
+        PaneroMessage::error(krMainWindow, i18n("Failed to create a new link: %1", file));
         return;
     }
 #endif
@@ -497,34 +533,37 @@ void ListPanelFunc::redirectLink()
 void ListPanelFunc::krlink(bool sym)
 {
     if (!files()->isLocal()) {
-        KMessageBox::error(krMainWindow, i18n("You can create links only on local file systems"));
+        PaneroMessage::error(krMainWindow, i18n("You can create links only on local file systems"));
         return;
     }
 
     QString name = panel->getCurrentName();
 
-    // ask the new link name..
+    // ask the new link name (Panero: a pop-up, D-059 P1; the name must be new here)
     bool ok = false;
-    QString linkName =
-        QInputDialog::getText(krMainWindow, i18n("New Link"),
-                              i18n("Create a new link to: %1", name), QLineEdit::Normal, name, &ok);
+    PaneroFieldPopup ask(krMainWindow, sym ? i18n("New symbolic link to “%1”", name) : i18n("New hard link to “%1”", name),
+                         i18n("In “%1”", placeName(files()->currentDirectory())), QIcon::fromTheme(QStringLiteral("insert-link")));
+    ask.field()->setText(name);
+    ask.field()->setPlaceholderText(i18n("Link name"));
+    ask.setVerb(i18n("Create"), QIcon::fromTheme(QStringLiteral("insert-link")));
+    ask.setCheck([this](const QString &text) {
+        if (text.startsWith(QLatin1Char('/')))
+            return QString(); // a link somewhere else
+        return PaneroPopupParts::nameProblem(text, files()->getFileItem(text.trimmed()) != nullptr, false);
+    });
+    ask.selectBaseName();
+    QString linkName = ask.ask(&ok).trimmed();
 
     // if the user canceled - quit
     if (!ok || linkName == name)
         return;
-
-    // if the name is already taken - quit
-    if (files()->getFileItem(linkName) != nullptr) {
-        KMessageBox::error(krMainWindow, i18n("A folder or a file with this name already exists."));
-        return;
-    }
 
 #ifdef Q_OS_WIN
     if (QDir::isRelativePath(linkName))
         linkName = files()->currentDirectory().toLocalFile() + '/' + linkName;
     name = files()->getUrl(name).toLocalFile();
     if (!(sym ? PaneroWinShell::createSymlink(name, linkName) : PaneroWinShell::createHardLink(name, linkName)))
-        KMessageBox::error(krMainWindow, sym ? i18n("Failed to create a new symlink '%1' to: '%2'", linkName, name)
+        PaneroMessage::error(krMainWindow, sym ? i18n("Failed to create a new symlink '%1' to: '%2'", linkName, name)
                                              : i18n("Failed to create a new link '%1' to '%2'", linkName, name));
     return;
 #else
@@ -535,11 +574,11 @@ void ListPanelFunc::krlink(bool sym)
 
     if (sym) {
         if (symlink(name.toLocal8Bit(), linkName.toLocal8Bit()) == -1)
-            KMessageBox::error(krMainWindow,
+            PaneroMessage::error(krMainWindow,
                                i18n("Failed to create a new symlink '%1' to: '%2'", linkName, name));
     } else {
         if (link(name.toLocal8Bit(), linkName.toLocal8Bit()) == -1)
-            KMessageBox::error(krMainWindow,
+            PaneroMessage::error(krMainWindow,
                                i18n("Failed to create a new link '%1' to '%2'", linkName, name));
     }
 #endif
@@ -558,11 +597,12 @@ void ListPanelFunc::view()
     if (!fileitem || fileitem->isDir())
         return;
     if (!fileitem->isReadable()) {
-        KMessageBox::error(nullptr, i18n("No permissions to view this file."));
+        PaneroMessage::error(nullptr, i18n("No permissions to view this file."));
         return;
     }
-    // Panero: supported images open in the separate viewer.
-    if (openImageViewer(fileName))
+    // Panero: supported images open in the separate viewer, PDFs in Panero PDF (D-057 F1),
+    // videos and audio in Panero Player (TOOLS-SPEC §3.1), text in Panero Text (§8.1 X3).
+    if (openImageViewer(fileName) || openPdf(fileName) || openPlayer(fileName) || openText(files()->getUrl(fileName)))
         return;
     KrViewer::view(files()->getUrl(fileName));
     // nothing more to it!
@@ -570,10 +610,24 @@ void ListPanelFunc::view()
 
 void ListPanelFunc::viewDlg()
 {
-    // ask the user for a url to view
-    QUrl dest = KChooseDir::getFile(i18n("Enter a URL to view:"), QUrl(panel->getCurrentName()), panel->virtualPath());
-    if (dest.isEmpty())
-        return ;   // the user canceled
+    // ask the user for a url to view (Panero: a pop-up, D-059 P1)
+    PaneroFieldPopup ask(krMainWindow, i18n("View a file"), i18n("A name here, a path or an address:"),
+                         QIcon::fromTheme(QStringLiteral("document-preview")));
+    ask.field()->setText(panel->getCurrentName());
+    ask.setVerb(i18n("View"), QIcon::fromTheme(QStringLiteral("document-preview")));
+    bool ok = false;
+    const QString typed = ask.ask(&ok).trimmed();
+    if (!ok || typed.isEmpty())
+        return; // the user canceled
+    QUrl dest;
+    if (typed.startsWith(QLatin1Char('/')) || typed.startsWith(QLatin1Char('~'))) {
+        dest = QUrl::fromLocalFile(typed.startsWith(QLatin1Char('~')) ? QDir::homePath() + typed.mid(1) : typed);
+    } else if (QUrl(typed).scheme().size() > 1) {
+        dest = QUrl(typed);
+    } else {
+        dest = panel->virtualPath().adjusted(QUrl::StripTrailingSlash);
+        dest.setPath(dest.path() + QLatin1Char('/') + typed);
+    }
 
     KrViewer::view(dest);   // view the file
 }
@@ -601,15 +655,19 @@ void ListPanelFunc::editFile(const QUrl &filePath)
         const KFileItem fileToEdit = KFileItem(editPath);
 
         if (fileToEdit.isDir()) {
-            KMessageBox::error(krMainWindow, i18n("You cannot edit a folder"));
+            PaneroMessage::error(krMainWindow, i18n("You cannot edit a folder"));
             return;
         }
 
         if (!fileToEdit.isReadable()) {
-            KMessageBox::error(nullptr, i18n("No permissions to edit this file."));
+            PaneroMessage::error(nullptr, i18n("No permissions to edit this file."));
             return;
         }
 
+        // Panero (TOOLS-SPEC §8.1 X3): a text file opens in Panero Text, ready to edit,
+        // unless the user chose an editor of their own (Settings › Editor)
+        if (builtInEditorChosen() && openText(editPath))
+            return;
         KrViewer::edit(editPath);
     } else {
         KIO::StatJob* statJob = KIO::stat(editPath, KIO::HideProgressInfo);
@@ -619,12 +677,41 @@ void ListPanelFunc::editFile(const QUrl &filePath)
 
 void ListPanelFunc::askEditFile()
 {
-    // ask the user for the filename to edit
-    const QUrl filePath = KChooseDir::getFile(i18n("Enter the filename to edit:"),
-                                       QUrl(panel->getCurrentName()), panel->virtualPath());
-    if (filePath.isEmpty()) {
-        return;   // the user canceled
+    // Panero (D-059 P1): a pop-up with a name ready to type over; a name that is already
+    // here opens that file in the editor, as before
+    PaneroFieldPopup ask(krMainWindow, i18n("New text file"),
+                         i18n("In “%1”. It opens in the editor.", placeName(files()->currentDirectory())),
+                         QIcon::fromTheme(QStringLiteral("document-new")));
+    ask.setObjectName(QStringLiteral("paneroNewFile"));
+    ask.field()->setText(i18nc("@item the name of a new text file", "New text file.txt"));
+    ask.field()->setPlaceholderText(i18n("File name"));
+    QPushButton *verb = ask.setVerb(i18n("Create"), QIcon::fromTheme(QStringLiteral("document-new")));
+    ask.setCheck([](const QString &text) {
+        return text.trimmed().startsWith(QLatin1Char('/')) || text.contains(QLatin1Char('/')) ? QString()
+                                                                                            : PaneroPopupParts::nameProblem(text, false, false);
+    });
+    ask.setHint([this, verb](const QString &text) {
+        const FileItem *item = files()->getFileItem(text.trimmed());
+        verb->setText(item && !item->isDir() ? i18n("Edit") : i18n("Create"));
+        if (item && item->isDir())
+            return i18n("“%1” is a folder here.", text.trimmed());
+        return item ? i18n("“%1” is already here: it opens in the editor.", text.trimmed()) : QString();
+    });
+    ask.selectBaseName();
+    bool ok = false;
+    const QString name = ask.ask(&ok).trimmed();
+    if (!ok || name.isEmpty())
+        return; // the user canceled
+    QUrl filePath;
+    if (name.startsWith(QLatin1Char('/'))) {
+        filePath = QUrl::fromLocalFile(name);
+    } else {
+        filePath = panel->virtualPath().adjusted(QUrl::StripTrailingSlash);
+        filePath.setPath(filePath.path() + QLatin1Char('/') + name);
     }
+    const FileItem *existing = files()->getFileItem(name);
+    if (existing && existing->isDir())
+        return; // a folder of that name: nothing to create or edit
 
     if (filePath.isLocalFile()) {
         // if the file exists, edit it instead of creating a new one
@@ -672,13 +759,13 @@ void ListPanelFunc::slotStatEdit(KJob* job)
             connect(job, &KIO::CopyJob::result, tempFile, &QTemporaryFile::deleteLater);
             return;
         } else {
-            KMessageBox::error(nullptr, job->errorString());
+            PaneroMessage::error(nullptr, job->errorString());
             return;
         }
     }
 
     if (statJob->statResult().isDir()) {
-        KMessageBox::error(nullptr, i18n("You cannot edit a folder"));
+        PaneroMessage::error(nullptr, i18n("You cannot edit a folder"));
         return;
     }
 
@@ -688,16 +775,19 @@ void ListPanelFunc::slotStatEdit(KJob* job)
 void ListPanelFunc::slotFileCreated(KJob *job, const QUrl filePath)
 {
     if (!job || (!job->error() || job->error() == KIO::ERR_FILE_ALREADY_EXIST)) {
-        KrViewer::edit(filePath);
+        if (!builtInEditorChosen() || !openText(filePath))
+            KrViewer::edit(filePath);
 
         if (KIO::upUrl(filePath).matches(panel->virtualPath(), QUrl::StripTrailingSlash)) {
+            // Panero (D-060 D1): the cursor on the new file, as on a new folder (F7)
+            panel->view->setNameToMakeCurrent(filePath.fileName());
             refresh();
         }
         if (KIO::upUrl(filePath).matches(panel->otherPanel()->virtualPath(), QUrl::StripTrailingSlash)) {
             otherFunc()->refresh();
         }
     } else {
-        KMessageBox::error(krMainWindow, job->errorString());
+        PaneroMessage::error(krMainWindow, job->errorString());
     }
 }
 
@@ -709,61 +799,45 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
     if (fileNames.isEmpty())
         return ;  // safety
 
-    QString operationText;
-    if (move) {
-        operationText = fileNames.count() == 1
-                            ? i18n("Move %1 to:", fileNames.first())
-                            : i18np("Move %1 item to:", "Move %1 items to:", fileNames.count());
-    } else {
-        operationText = fileNames.count() == 1
-                            ? i18n("Copy %1 to:", fileNames.first())
-                            : i18np("Copy %1 item to:", "Copy %1 items to:", fileNames.count());
-    }
-
-    // Panero (D-024): one-panel mode has no other panel to copy to: ask for the folder
+    // Panero (D-059 P2): one pop-up for both modes: the folder, recent and pinned folders
+    // as chips, Later (the queue). One-panel mode always asks (there is no other panel);
+    // with two panels it asks unless "Confirm Copy/Move" is off in the settings.
     const bool onePanel = MAIN_VIEW && MAIN_VIEW->isOnePanel();
+    const KConfigGroup group(krConfig, "Advanced");
+    const bool showDialog = onePanel || (move ? group.readEntry("Confirm Move", _ConfirmMove) : group.readEntry("Confirm Copy", _ConfirmCopy));
+    const bool virtualDestination = !onePanel && otherFunc()->files()->type() == FileSystem::FS_VIRTUAL;
+
     QUrl destination;
-    if (onePanel) {
-        // offered as recent: the hidden panel's folder and this panel's history
+    if (showDialog) {
+        int folders = 0;
+        for (const QString &name : fileNames) {
+            const FileItem *item = files()->getFileItem(name);
+            if (item && item->isDir())
+                ++folders;
+        }
+        // offered as chips: the hidden panel's folder and this panel's history
         QList<QUrl> visited;
-        visited << panel->otherPanel()->virtualPath();
+        if (onePanel)
+            visited << panel->otherPanel()->virtualPath();
         for (int i = 0; i < history->count(); ++i)
             visited << history->get(i);
-        destination = PaneroDestinationDialog::getDestination(operationText, move, panel->virtualPath(), visited, krMainWindow);
-        if (destination.isEmpty())
+        const PaneroCopyPopup::Answer answer =
+            PaneroCopyPopup::ask(krMainWindow, fileNames, virtualDestination ? int(fileNames.size()) : folders, move,
+                                 onePanel ? QUrl() : panel->otherPanel()->virtualPath(), panel->virtualPath(), visited);
+        if (answer.destination.isEmpty())
             return; // cancelled
+        destination = answer.destination;
+        enqueue = answer.later;
     } else {
-        destination = panel->otherPanel()->virtualPath();
+        destination = FileSystem::ensureTrailingSlash(panel->otherPanel()->virtualPath());
     }
 
-    bool fullDestPath = false;
-    const bool virtualDestination = onePanel ? destination.scheme() == QLatin1String("virt")
-                                             : otherFunc()->files()->type() == FileSystem::FS_VIRTUAL;
-    if (fileNames.count() == 1 && !virtualDestination) {
+    // one file into a folder: the full path with its name (the job refreshes the folder
+    // the path names; a path without the trailing slash is already a new name)
+    if (fileNames.count() == 1 && destination.path().endsWith(QLatin1Char('/')) && destination.scheme() != QLatin1String("virt")) {
         FileItem *item = files()->getFileItem(fileNames[0]);
-        if (item && !item->isDir()) {
-            fullDestPath = true;
-            // add original filename to destination
-            destination.setPath(QDir(destination.path()).filePath(item->getUrl().fileName()));
-        }
-    }
-    if (!fullDestPath) {
-        destination = FileSystem::ensureTrailingSlash(destination);
-    }
-
-    const KConfigGroup group(krConfig, "Advanced");
-    const bool showDialog = !onePanel && (move ? group.readEntry("Confirm Move", _ConfirmMove) :
-                                                 group.readEntry("Confirm Copy", _ConfirmCopy));
-
-    if (showDialog) {
-        // ask the user for the copy/move dest
-        const KChooseDir::ChooseResult result =
-            KChooseDir::getCopyDir(operationText, destination, panel->virtualPath(), move);
-        destination = result.url;
-        if (destination.isEmpty())
-            return ; // the user canceled
-
-        enqueue = result.enqueue;
+        if (item && !item->isDir())
+            destination.setPath(destination.path() + item->getUrl().fileName());
     }
 
     const JobMan::StartMode startMode =
@@ -817,7 +891,7 @@ void ListPanelFunc::rename(const QString &oldname, const QString &newname)
 
     if (newname.isEmpty()) {
         // show a message to avoid that e.g. the user be fast-typing and think that everything went all right
-        KMessageBox::error(krMainWindow, i18n("The renaming of \"%1\" has not been performed because the proposed name was empty.", oldname));
+        PaneroMessage::error(krMainWindow, i18n("The renaming of \"%1\" has not been performed because the proposed name was empty.", oldname));
         // return the focus to the panel
         panel->view->widget()->setFocus();
         // do not continue the renaming process
@@ -833,74 +907,23 @@ void ListPanelFunc::rename(const QString &oldname, const QString &newname)
 
 void ListPanelFunc::mkdir()
 {
-    QDialog dialog;
-    dialog.setModal(true);
-    dialog.setWindowTitle(i18n("New Folder"));
-
-    QVBoxLayout layout;
-    dialog.setLayout(&layout);
-
-    QLabel comboBoxLabel(i18n("New folder name:")); // Panero: W-60
-    layout.addWidget(&comboBoxLabel);
-
-    KrHistoryComboBox comboBox(&dialog);
-    comboBox.setMaxCount(50);
-    comboBox.setMinimumContentsLength(30); // Ensure that the window title is fully seen
-    layout.addWidget(&comboBox);
-
-    QDialogButtonBox buttonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel, &dialog);
-    buttonBox.button(QDialogButtonBox::Ok)->setText(i18n("Create")); // Panero: the button says what it does (W-60)
-    layout.addWidget(&buttonBox);
-
-    layout.setSizeConstraint(QLayout::SetFixedSize);
-
-    connect(&buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    connect(&buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-
-    connect(&comboBox, QOverload<const QString &>::of(&KrHistoryComboBox::QCOMBOBOX_ACTIVATED),
-            &comboBox, &KrHistoryComboBox::addToHistory);
-
-    // ------------------------------------------------------------------------
-    // load the history and completion list after creating the KrHistoryComboBox
-
-    // in the configuration file: the group where the configuration is saved
-    const QString confGroup = "Private";
-
-    KConfigGroup group(krConfig, confGroup);
-    const QString entryName = "NewFolder";
-
-    // in the configuration file: the key where the completion list is saved
-    const QString completionListKey = entryName + " Completion list";
-
-    QStringList list = group.readEntry(completionListKey, QStringList());
-    comboBox.completionObject()->setItems(list);
-
-    // in the configuration file: the key where the history list is saved
-    const QString historyListKey = entryName + " History list";
-
-    list = group.readEntry(historyListKey, QStringList());
-    comboBox.setHistoryItems(list);
-    // ------------------------------------------------------------------------
-
-    // Panero (UX-5, W-60): an empty name; Krusader suggested the name of the file under the
-    // cursor, which surprised people. Earlier names stay in the drop-down.
-    comboBox.setEditText(QString());
-    comboBox.lineEdit()->selectAll();
-
-    // ask the name of the new folder
-    const auto dialogResult = dialog.exec();
-    const QString dirName = comboBox.currentText();
-
-    if (dialogResult == QDialog::Accepted)
-        comboBox.addToHistory(dirName);
-
-    // save the history and completion list
-    list = comboBox.completionObject()->items();
-    group.writeEntry(completionListKey, list);
-    list = comboBox.historyItems();
-    group.writeEntry(historyListKey, list);
-
-    if (dialogResult != QDialog::Accepted)
+    // Panero (D-059 P1): a pop-up; the name is checked as it is typed ("a/b" makes both)
+    PaneroFieldPopup ask(krMainWindow, i18n("New folder"), i18n("In “%1”", placeName(files()->currentDirectory())),
+                         QIcon::fromTheme(QStringLiteral("folder-new")));
+    ask.setObjectName(QStringLiteral("paneroNewFolder"));
+    ask.field()->setPlaceholderText(i18n("Folder name"));
+    ask.setVerb(i18n("Create"), QIcon::fromTheme(QStringLiteral("folder-new")));
+    ask.setCheck([this](const QString &text) {
+        const QString first = text.trimmed().section(QLatin1Char('/'), 0, 0);
+        if (text.trimmed().startsWith(QLatin1Char('/')))
+            return QString();
+        if (text.contains(QLatin1Char('/'))) // nested folders: only the parts must be names
+            return first.isEmpty() ? QString() : PaneroPopupParts::nameProblem(first, false, true);
+        return PaneroPopupParts::nameProblem(text, files()->getFileItem(text.trimmed()) != nullptr, true);
+    });
+    bool ok = false;
+    const QString dirName = ask.ask(&ok).trimmed();
+    if (!ok || dirName.isEmpty())
         return;
 
     const QString firstName = dirName.section('/', 0, 0, QString::SectionIncludeLeadingSep);
@@ -914,7 +937,7 @@ void ListPanelFunc::mkdir()
         // focus the existing directory
         panel->view->setCurrentItem(firstName);
         // show an error message
-        KMessageBox::error(krMainWindow, i18n("A folder or a file with this name already exists."));
+        PaneroMessage::error(krMainWindow, i18n("A folder or a file with this name already exists."));
         return;
     }
 
@@ -1009,16 +1032,26 @@ static QString cloudDriveOf(const QList<QUrl> &urls)
 
 bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QString &path, bool moveToTrash)
 {
-    const QString name = QFileInfo(path).fileName();
-    const QString cloud = cloudDriveOf({QUrl::fromLocalFile(path)});
+    return confirmImageDeletion(parent, QStringList{path}, moveToTrash);
+}
+
+bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QStringList &paths, bool moveToTrash)
+{
+    QStringList names;
+    QList<QUrl> urls;
+    for (const QString &path : paths) {
+        names.append(QFileInfo(path).fileName());
+        urls.append(QUrl::fromLocalFile(path));
+    }
+    const QString cloud = cloudDriveOf(urls);
     if (moveToTrash) {
         // Panero: Ctrl+Z restores a trashed photo; the question is off by default (D-045 B15),
         // always on cloud drives (D-048)
         return (cloud.isEmpty() && !KConfigGroup(krConfig, "Advanced").readEntry("Confirm Trash", _ConfirmTrash))
-            || PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::Trash, {name}, {}, cloud);
+            || PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::Trash, names, {}, cloud);
     }
     // The viewer never falls back to permanent deletion without an explicit confirmation.
-    return PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::NoTrash, {name}, {}, cloud);
+    return PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::NoTrash, names, {}, cloud);
 }
 
 QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToTrash,
@@ -1104,7 +1137,7 @@ void ListPanelFunc::removeVirtualFiles()
               "Do you really want to delete these %1 virtual items (physical files stay "
               "untouched)?",
               fileNames.count());
-    if (KMessageBox::warningContinueCancelList(krMainWindow, text, fileNames, i18n("Warning"),
+    if (PaneroMessage::warningContinueCancelList(krMainWindow, text, fileNames, i18n("Warning"),
                                                KStandardGuiItem::remove()) != KMessageBox::Continue)
         return;
 
@@ -1138,7 +1171,7 @@ void ListPanelFunc::runCommand(const QString& cmd)
     job->start();
 #else
     if(!KRun::runCommand(cmd, krMainWindow, workdir))
-        KMessageBox::error(nullptr, i18n("Could not start %1", cmd));
+        PaneroMessage::error(nullptr, i18n("Could not start %1", cmd));
 #endif
 }
 
@@ -1152,7 +1185,7 @@ void ListPanelFunc::runService(const KService &service, const QList<QUrl>& urls)
         // opened: the marks are cleared (Total Commander, D-022)
         unselectAfterOperation();
     } else
-        KMessageBox::error(nullptr, i18n("%1 cannot open %2", service.name(), KrServices::toStringList(urls).join(", ")));
+        PaneroMessage::error(nullptr, i18n("%1 cannot open %2", service.name(), KrServices::toStringList(urls).join(", ")));
 }
 
 void ListPanelFunc::displayOpenWithDialog(const QList<QUrl>& urls)
@@ -1188,8 +1221,186 @@ QUrl ListPanelFunc::browsableArchivePath(const QString &filename)
 // this is done when you double click on a file
 void ListPanelFunc::execute(const QString& name)
 {
+    // Panero (FM-4): a file opened from the panel is one of the sidebar's Recent
+    if (FileItem *item = files()->getFileItem(name)) {
+        if (!item->isDir() && item->getUrl().isLocalFile())
+            PaneroRecent::self()->noteFile(item->getUrl());
+    }
     if (!openImageViewer(name))
         openFileNameInternal(name, true);
+}
+
+void ListPanelFunc::typeAction(const QString &id, const QStringList &names, const QString &position)
+{
+    if (id == QLatin1String("combine-pdf")) {
+        // Combine into One PDF… (FM-1, DOC-3): the PDFs in the panel's order; the tool asks where
+        QStringList urls;
+        for (const QString &name : names) {
+            const QUrl url = files()->getUrl(name);
+            if (url.isLocalFile() && PaneroTypeActions::typeOfName(name, false) == PaneroTypeActions::Type::Pdf)
+                urls << url.toString();
+        }
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(urls.size()));
+        if (urls.size() > 1 && !PaneroTools::self()->open(QStringLiteral("pdf"), urls, QStringLiteral("combine"), QString()))
+            PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
+        return;
+    }
+    if (id == QLatin1String("send-mail")) {
+        // Send by E-mail… (FM-10): any local files, from the type's section or Quick View
+        QStringList paths;
+        for (const QString &name : names) {
+            const QUrl url = files()->getUrl(name);
+            if (url.isLocalFile())
+                paths << url.toLocalFile();
+        }
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(paths.size()));
+        if (!paths.isEmpty())
+            PaneroSendMail::send(krMainWindow, paths);
+        return;
+    }
+    if (id == QLatin1String("extract-here") || id == QLatin1String("extract-to")) {
+        // the Archive row (FM-1): Krusader's unpack, here or to a folder that is asked for
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        if (id == QLatin1String("extract-here"))
+            unpackHere(names);
+        else
+            unpackTo(names);
+        return;
+    }
+    if (id == QLatin1String("extract-pdf")) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        // Extract Pages… (FM-1): the PDF in Pages, where the pages are chosen
+        if (names.size() == 1)
+            openPdf(names.first(), QStringLiteral("pages"));
+        return;
+    }
+    if (id == QLatin1String("open-pdf") || id == QLatin1String("print-pdf")) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        // Print…: each PDF in its window, in Print mode (the PDF itself goes to the printer)
+        const QString where = id == QLatin1String("print-pdf") ? QStringLiteral("print") : position;
+        for (const QString &name : names)
+            openPdf(name, where);
+        return;
+    }
+    if (id == QLatin1String("trim-video")) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        // Trim… (MED-3): the video opens in the Player's Trim
+        if (names.size() == 1)
+            openPlayer(names.first(), QStringLiteral("trim"));
+        return;
+    }
+    if (id == QLatin1String("open-text")) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        // one window, each file a tab; Quick View passes the line it showed
+        for (const QString &name : names)
+            openText(files()->getUrl(name), names.size() == 1 ? position : QString());
+        return;
+    }
+    if (id == QLatin1String("open-player")) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+        // one window (Phase 27): the first file plays; Quick View passes where it was
+        for (const QString &name : names)
+            if (openPlayer(name, position))
+                break;
+        return;
+    }
+    QStringList photos;
+    QString first;
+    for (const QString &name : names) {
+        const QUrl url = files()->getUrl(name);
+        if (url.isLocalFile() && PaneroImageViewer::supportsPath(url.toLocalFile())) {
+            photos << url.toLocalFile();
+            if (first.isEmpty())
+                first = name;
+        }
+    }
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: type action %s on %d files", qPrintable(id), int(names.size()));
+    if (photos.isEmpty())
+        return;
+    if (id == QLatin1String("open-photos"))
+        openImageViewer(first);
+    // D-053: Print and Photo Sheet start with the marked photos (or this one), in the panel's order.
+    else if (id == QLatin1String("print"))
+        openImageViewer(first, ViewerStart::Print);
+    else if (id == QLatin1String("photo-sheet"))
+        openImageViewer(first, ViewerStart::Sheet);
+    else if (id == QLatin1String("create-pdf"))
+        openImageViewer(first, ViewerStart::Pdf);
+    else if (id == QLatin1String("edit-photo"))
+        openImageViewer(first, ViewerStart::Edit);
+    else if (id == QLatin1String("slideshow"))
+        openImageViewer(first, ViewerStart::Slideshow);
+    else if (id == QLatin1String("rotate-left") || id == QLatin1String("rotate-right"))
+        PaneroPhotoRotation::rotate(photos, id == QLatin1String("rotate-right") ? 1 : -1, krMainWindow);
+}
+
+bool ListPanelFunc::openPdf(const QString &name, const QString &position)
+{
+    const FileItem *item = files()->getFileItem(name);
+    if (!item || item->isDir() || !item->isReadable())
+        return false;
+    const QUrl url = files()->getUrl(name);
+    if (!url.isLocalFile() || PaneroTypeActions::typeOfName(name, false) != PaneroTypeActions::Type::Pdf
+        || !PaneroTools::self()->available().contains(QStringLiteral("pdf")))
+        return false;
+    if (!PaneroTools::self()->open(QStringLiteral("pdf"), {url.toString()}, position, QString())) {
+        PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
+        return true;
+    }
+    return true;
+}
+
+bool ListPanelFunc::openPlayer(const QString &name, const QString &position)
+{
+    const FileItem *item = files()->getFileItem(name);
+    if (!item || item->isDir() || !item->isReadable())
+        return false;
+    const QUrl url = files()->getUrl(name);
+    const auto type = PaneroTypeActions::typeOfName(name, false);
+    if (!url.isLocalFile() || (type != PaneroTypeActions::Type::Video && type != PaneroTypeActions::Type::Audio)
+        || !PaneroTools::self()->available().contains(QStringLiteral("player")))
+        return false;
+    if (!PaneroTools::self()->open(QStringLiteral("player"), {url.toString()}, position, QString()))
+        PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
+    return true;
+}
+
+bool ListPanelFunc::builtInEditorChosen()
+{
+    // "internal editor" (the default): Panero's own; anything else is the user's program
+    const QString editor = KConfigGroup(krConfig, "General").readEntry("Editor", _Editor);
+    return editor.isEmpty() || editor == QLatin1String("internal editor");
+}
+
+bool ListPanelFunc::openText(const QUrl &url, const QString &position)
+{
+    if (!url.isLocalFile() || !PaneroTools::self()->available().contains(QStringLiteral("text")))
+        return false;
+    const QString path = url.toLocalFile();
+    using Type = PaneroTypeActions::Type;
+    bool text = PaneroTypeActions::typeOfName(path, false) == Type::Text;
+    if (!text && !PaneroSlowPaths::isSlowPath(path)) {
+        // no telling extension (README, .bashrc, a new empty file): the content
+        // decides, on local disks only (a few bytes are read)
+        const QFileInfo info(path);
+        text = info.isFile() && (info.size() == 0 || PaneroTypeActions::typeOf(QMimeDatabase().mimeTypeForFile(info).name(), false) == Type::Text);
+    }
+    if (!text)
+        return false;
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: open text %s at=%s", qPrintable(url.fileName()), qPrintable(position.isEmpty() ? QStringLiteral("-") : position));
+    if (!PaneroTools::self()->open(QStringLiteral("text"), {url.toString()}, position, QString()))
+        PaneroMessage::error(krMainWindow, PaneroTools::self()->lastError());
+    return true;
 }
 
 bool ListPanelFunc::openImageViewer(const QString &name, ViewerStart mode)
@@ -1202,14 +1413,16 @@ bool ListPanelFunc::openImageViewer(const QString &name, ViewerStart mode)
     if (!url.isLocalFile() || !PaneroImageViewer::supportsPath(url.toLocalFile()))
         return false;
 
-    // Snapshot the view's sort and filter order, without opening any files.
+    // Snapshot the view's sort and filter order, without opening any files;
+    // the videos too when Panero Player is installed (PH-1).
+    const bool videos = PaneroImageViewer::showsVideos();
     QStringList images;
     for (KrViewItem *entry = panel->view->getFirst(); entry; entry = panel->view->getNext(entry)) {
         const auto *file = files()->getFileItem(entry->name());
         if (!file || file->isDir())
             continue;
         const QUrl candidate = files()->getUrl(entry->name());
-        if (candidate.isLocalFile() && PaneroImageViewer::supportsPath(candidate.toLocalFile()))
+        if (candidate.isLocalFile() && PaneroImageViewer::showsPath(candidate.toLocalFile(), videos))
             images.append(candidate.toLocalFile());
     }
     const int start = images.indexOf(url.toLocalFile());
@@ -1218,8 +1431,12 @@ bool ListPanelFunc::openImageViewer(const QString &name, ViewerStart mode)
 
     // Panero: marks, deletion and returning to this panel (D-023, H9).
     PaneroViewerController *viewer = PaneroViewerController::open(images, start, panel);
-    if (mode != ViewerStart::View)
-        viewer->window()->beginPrint(mode == ViewerStart::Sheet);
+    if (mode == ViewerStart::Edit)
+        viewer->window()->beginEditWhenReady();
+    else if (mode == ViewerStart::Slideshow)
+        viewer->window()->startSlideshow(); // PH-6: the marked photos, or all from this one
+    else if (mode != ViewerStart::View)
+        viewer->window()->beginPrint(mode == ViewerStart::Sheet, false, mode == ViewerStart::Pdf);
     return true;
 }
 
@@ -1248,51 +1465,32 @@ void ListPanelFunc::packTo(const QUrl &suggestedFolder)
     QString defaultName = panel->virtualPath().fileName();
     if (defaultName.isEmpty())
         defaultName = "pack";
-    if (fileNames.count() == 1)
+    if (fileNames.count() == 1) {
         defaultName = fileNames.first();
-    // ask the user for archive name and packer
-    new PackGUI(defaultName, suggestedFolder.toDisplayString(QUrl::PreferLocalFile | QUrl::StripTrailingSlash),
-                fileNames.count(), fileNames.first());
-    if (PackGUI::type.isEmpty()) {
-        return ; // the user canceled
+        // one file: its name without the extension ("notes.txt" -> notes.zip)
+        const FileItem *item = files()->getFileItem(defaultName);
+        const int dot = defaultName.lastIndexOf(QLatin1Char('.'));
+        if (item && !item->isDir() && dot > 0)
+            defaultName = defaultName.left(dot);
     }
-
-#ifdef Q_OS_WIN
-    PackGUI::destination = QDir::fromNativeSeparators(PackGUI::destination); // "C:\x" is not a partial path
-#endif
-    // check for partial URLs
-    if (!PackGUI::destination.contains(":/") && !PackGUI::destination.startsWith('/')) {
-        PackGUI::destination = panel->virtualPath().toDisplayString() + '/' + PackGUI::destination;
-    }
-
-    QString destDir = PackGUI::destination;
-    if (!destDir.endsWith('/'))
-        destDir += '/';
-
-    bool packToOtherPanel = (destDir == FileSystem::ensureTrailingSlash(panel->otherPanel()->virtualPath()).toDisplayString(QUrl::PreferLocalFile));
+    // Panero (D-059 P5): name, kind and folder in a pop-up; an archive that is there is
+    // named in it (no second question)
+    const PaneroCompressPopup::Answer answer =
+        PaneroCompressPopup::ask(krMainWindow, fileNames, defaultName, suggestedFolder, panel->virtualPath());
+    if (answer.archive.isEmpty())
+        return; // cancelled
+    const QUrl destURL = answer.archive;
+    const QUrl destFolder = destURL.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+    const bool packToOtherPanel = destFolder.matches(panel->otherPanel()->virtualPath(), QUrl::StripTrailingSlash);
     // folders without a watcher (cloud drives, D-018) show the new archive after a refresh
-    const bool packHere = (destDir == FileSystem::ensureTrailingSlash(panel->virtualPath()).toDisplayString(QUrl::PreferLocalFile));
+    const bool packHere = destFolder.matches(panel->virtualPath(), QUrl::StripTrailingSlash);
 
-    QUrl destURL = QUrl::fromUserInput(destDir + PackGUI::filename + '.' + PackGUI::type, QString(), QUrl::AssumeLocalFile);
-    if (destURL.isLocalFile() && QFile::exists(destURL.toLocalFile())) { // Panero: toLocalFile, "/C:/..." on Windows
-        QString msg = i18n("<qt><p>The archive <b>%1.%2</b> already exists. Do you want to overwrite it?</p><p>All data in the previous archive will be lost.</p></qt>", PackGUI::filename, PackGUI::type);
-        if (PackGUI::type == "zip") {
-            msg = i18n("<qt><p>The archive <b>%1.%2</b> already exists. Do you want to overwrite it?</p><p>Zip will replace identically named entries in the zip archive or add entries for new names.</p></qt>", PackGUI::filename, PackGUI::type);
-        }
-        if (KMessageBox::warningContinueCancel(krMainWindow, msg, QString(), KStandardGuiItem::overwrite())
-                == KMessageBox::Cancel)
-            return ; // stop operation
-    } else if (destURL.scheme() == QStringLiteral("virt")) {
-        KMessageBox::error(krMainWindow, i18n("Cannot pack files onto a virtual destination."));
-        return;
-    }
-
-    PackJob * job = PackJob::createPacker(files()->currentDirectory(), destURL, fileNames, PackGUI::type, PackGUI::extraProps);
-    job->setUiDelegate(new KIO::JobUiDelegate());
+    PackJob * job = PackJob::createPacker(files()->currentDirectory(), destURL, fileNames, answer.type, answer.options);
+    job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
     // Panero: progress window and jobs button like the other file operations (D-022)
     krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Pack, files()->getUrls(fileNames), destURL,
-                                                       i18n("Pack to %1", destURL.toDisplayString(QUrl::PreferLocalFile)), job),
+                                                       i18n("Compress to %1", destURL.toDisplayString(QUrl::PreferLocalFile)), job),
                                job);
 
     if (packToOtherPanel)
@@ -1312,7 +1510,7 @@ void ListPanelFunc::testArchive()
         return ;  // safety
 
     TestArchiveJob * job = TestArchiveJob::testArchives(files()->currentDirectory(), fileNames);
-    job->setUiDelegate(new KIO::JobUiDelegate());
+    job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
     krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Test, files()->getUrls(fileNames), QUrl(),
                                                        i18n("Test archives"), job),
@@ -1321,28 +1519,36 @@ void ListPanelFunc::testArchive()
 
 void ListPanelFunc::unpack()
 {
-    const QStringList fileNames = panel->getSelectedNames();
+    unpackTo(panel->getSelectedNames());
+}
+
+void ListPanelFunc::unpackTo(const QStringList &fileNames)
+{
     if (fileNames.isEmpty())
         return ;  // safety
 
-    QString s;
-    if (fileNames.count() == 1)
-        s = i18n("Unpack %1 to:", fileNames[0]);
-    else
-        s = i18np("Unpack %1 file to:", "Unpack %1 files to:", fileNames.count());
+    const QString heading = fileNames.count() == 1 ? i18n("Extract “%1”", fileNames[0])
+                                                   : i18np("Extract %1 archive", "Extract %1 archives", fileNames.count());
 
-    // ask the user for the copy dest (Panero, D-024: one-panel mode suggests this folder)
+    // Panero (D-059 P5): the folder pop-up; one-panel mode suggests this folder (D-024)
     const bool onePanel = MAIN_VIEW && MAIN_VIEW->isOnePanel();
-    QUrl dest = KChooseDir::getDir(s, onePanel ? panel->virtualPath() : panel->otherPanel()->virtualPath(), panel->virtualPath());
+    QList<QUrl> visited;
+    if (onePanel)
+        visited << panel->otherPanel()->virtualPath();
+    for (int i = 0; i < history->count(); ++i)
+        visited << history->get(i);
+    QUrl dest = PaneroCopyPopup::askFolder(krMainWindow, heading, i18n("Extract"), QIcon::fromTheme(QStringLiteral("archive-extract")),
+                                           QStringLiteral("extract"), onePanel ? panel->virtualPath() : panel->otherPanel()->virtualPath(),
+                                           panel->virtualPath(), visited);
     if (dest.isEmpty()) return ;   // the user canceled
 
     bool packToOtherPanel = (dest.matches(panel->otherPanel()->virtualPath(), QUrl::StripTrailingSlash));
 
     UnpackJob * job = UnpackJob::createUnpacker(files()->currentDirectory(), dest, fileNames);
-    job->setUiDelegate(new KIO::JobUiDelegate());
+    job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
     krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Unpack, files()->getUrls(fileNames), dest,
-                                                       i18n("Unpack to %1", dest.toDisplayString(QUrl::PreferLocalFile)), job),
+                                                       i18n("Extract to %1", dest.toDisplayString(QUrl::PreferLocalFile)), job),
                                job);
 
     if (packToOtherPanel)
@@ -1352,18 +1558,102 @@ void ListPanelFunc::unpack()
 
 void ListPanelFunc::unpackHere()
 {
-    const QStringList fileNames = panel->getSelectedNames();
+    unpackHere(panel->getSelectedNames());
+}
+
+namespace
+{
+/// The folder an archive is extracted into: its name without the archive's extension
+/// ("Photos 2025.tar.gz" → "Photos 2025")
+QString archiveFolderName(const QString &archive)
+{
+    const QString suffix = QMimeDatabase().suffixForFileName(archive);
+    if (!suffix.isEmpty() && archive.size() > suffix.size() + 1 && archive.endsWith(QLatin1Char('.') + suffix, Qt::CaseInsensitive))
+        return archive.left(archive.size() - suffix.size() - 1);
+    const QString base = QFileInfo(archive).completeBaseName();
+    return base.isEmpty() ? archive : base;
+}
+
+/// After Extract Here: an archive that held one folder of its own name ("Photos.zip"
+/// with "Photos/…") gives "Photos/" (or "Photos (2)/"), not "Photos/Photos/". Local
+/// folders only; three renames on the same disk, nothing copied.
+void flattenSingleFolder(const QString &folder, const QString &archiveName)
+{
+    if (PaneroSlowPaths::isSlowPath(folder))
+        return; // a cloud or network folder: each look is a request (D-018)
+    const QDir dir(folder);
+    const QFileInfoList entries = dir.entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+    if (entries.size() != 1 || !entries.first().isDir() || entries.first().isSymLink() || entries.first().fileName() != archiveName)
+        return;
+    QString aside = folder + QStringLiteral(".panero-extract");
+    for (int n = 2; QFileInfo::exists(aside); ++n)
+        aside = folder + QStringLiteral(".panero-extract-%1").arg(n);
+    QDir parent = QFileInfo(folder).dir();
+    if (!parent.rename(dir.dirName(), QFileInfo(aside).fileName()))
+        return;
+    if (!QDir().rename(aside + QLatin1Char('/') + archiveName, folder)) {
+        parent.rename(QFileInfo(aside).fileName(), dir.dirName()); // as it was
+        return;
+    }
+    QDir().rmdir(aside);
+}
+}
+
+void ListPanelFunc::unpackHere(const QStringList &fileNames)
+{
     if (fileNames.isEmpty())
         return;
-    const QUrl dest = panel->virtualPath();
-    UnpackJob *job = UnpackJob::createUnpacker(files()->currentDirectory(), dest, fileNames);
-    job->setUiDelegate(new KIO::JobUiDelegate());
-    job->uiDelegate()->setAutoErrorHandlingEnabled(true);
-    krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Unpack, files()->getUrls(fileNames), dest,
-                                                       i18n("Unpack to %1", dest.toDisplayString(QUrl::PreferLocalFile)), job),
-                               job);
-    // folders without a watcher (cloud drives, D-018) show the files after a refresh
-    connect(job, &UnpackJob::result, this, &ListPanelFunc::refresh);
+    // Panero (owner, 0.11.0~dev.1): each archive into a folder of its own, named like
+    // the archive, beside it (also from Find's results)
+    const QUrl here = panel->virtualPath();
+    const QList<QUrl> archives = files()->getUrls(fileNames);
+    QSet<QString> claimed; // two archives named alike ("a.zip", "a.tar.gz"): "a" and "a (2)"
+    for (const QUrl &archive : archives) {
+        const QUrl parent = archive.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+        const QString base = archiveFolderName(archive.fileName());
+        const bool listed = parent.matches(here, QUrl::StripTrailingSlash);
+        const bool canLook = parent.isLocalFile() && !PaneroSlowPaths::isSlowPath(parent.toLocalFile());
+        // a free name: from the panel's list, or the disk where looking costs nothing
+        QString name = base;
+        for (int n = 2; n < 1000; ++n) {
+            const bool taken = claimed.contains(parent.path() + QLatin1Char('/') + name)
+                || (listed ? files()->getFileItem(name) != nullptr : canLook && QFileInfo::exists(QDir(parent.toLocalFile()).filePath(name)));
+            if (!taken)
+                break;
+            name = QStringLiteral("%1 (%2)").arg(base).arg(n);
+        }
+        claimed << parent.path() + QLatin1Char('/') + name;
+        QUrl folder = parent;
+        folder.setPath(parent.path() + QLatin1Char('/') + name);
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: extract here %s into %s", qPrintable(archive.fileName()), qPrintable(name));
+        KIO::MkdirJob *mkdir = KIO::mkdir(folder);
+        KJobWidgets::setWindow(mkdir, krMainWindow);
+        connect(mkdir, &KJob::result, this, [this, archive, parent, folder, base](KJob *made) {
+            if (made->error()) {
+                made->uiDelegate()->showErrorMessage();
+                return;
+            }
+            UnpackJob *job = UnpackJob::createUnpacker(parent, folder, {archive.fileName()});
+            job->setUiDelegate(KIO::createDefaultJobUiDelegate());
+            job->uiDelegate()->setAutoErrorHandlingEnabled(true);
+            krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Unpack, {archive}, folder,
+                                                               i18n("Extract to %1", folder.toDisplayString(QUrl::PreferLocalFile)), job),
+                                       job);
+            connect(job, &UnpackJob::result, this, [this, folder, base](KJob *done) {
+                if (!done->error() && folder.isLocalFile())
+                    flattenSingleFolder(folder.toLocalFile(), base);
+                // a failed or cancelled extraction (a damaged archive, a wrong password)
+                // leaves no empty folder behind; one with files in it stays
+                if (done->error() && folder.isLocalFile())
+                    QDir().rmdir(folder.toLocalFile());
+                if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                    qInfo("ui: extract here done error=%d", done->error());
+                // folders without a watcher (cloud drives, D-018) show the files after a refresh
+                refresh();
+            });
+        });
+    }
 }
 
 void ListPanelFunc::createChecksum()
@@ -1382,7 +1672,7 @@ void ListPanelFunc::createChecksum()
     if (fileNames.isEmpty())
         return; // nothing selected and no valid current file
 
-    Checksum::startCreationWizard(panel->virtualPath().toLocalFile(), fileNames);
+    Checksum::create(panel->virtualPath().toLocalFile(), fileNames);
 }
 
 void ListPanelFunc::matchChecksum()
@@ -1393,7 +1683,7 @@ void ListPanelFunc::matchChecksum()
     FileItem *currentItem = files()->getFileItem(panel->getCurrentName());
     const QString checksumFilePath = currentItem ? currentItem->getUrl().toLocalFile() : QString();
 
-    Checksum::startVerifyWizard(panel->virtualPath().toLocalFile(), checksumFilePath);
+    Checksum::verify(panel->virtualPath().toLocalFile(), checksumFilePath);
 }
 
 void ListPanelFunc::calcSpace()
@@ -1408,7 +1698,62 @@ void ListPanelFunc::calcSpace()
     }
 
     SizeCalculator *sizeCalculator = createAndConnectSizeCalculator(files()->getUrls(fileNames));
-    KrCalcSpaceDialog::showDialog(panel, sizeCalculator);
+
+    // Panero (D-059 P5): the count in a pop-up. It can go on in the background: the Size
+    // column shows each folder's size as it is counted.
+    enum { Done = 1, Stopped, Background };
+    QPointer<SizeCalculator> calculator(sizeCalculator);
+    const QString heading = fileNames.count() == 1 ? i18n("Size of “%1”", fileNames.first())
+                                                   : i18np("Size of %1 item", "Size of %1 items", fileNames.count());
+    PaneroPopup popup(krMainWindow, PaneroPopup::Information, heading);
+    popup.setObjectName(QStringLiteral("paneroFolderSizes"));
+    popup.setBadgeIcon(QIcon::fromTheme(QStringLiteral("accessories-calculator")));
+    auto *result = new QLabel(&popup);
+    result->setWordWrap(true);
+    result->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    popup.addContent(result);
+    QPushButton *background = popup.addButton(i18n("In the Background"), QIcon(), Background, PaneroPopup::Secondary);
+    background->setToolTip(i18n("Keep counting; each folder's size appears in the Size column"));
+    QPushButton *stop = popup.addButton(i18n("Stop"), QIcon(), Stopped, PaneroPopup::Cancel);
+    QPushButton *ok = popup.addButton(i18n("OK"), QIcon(), Done, PaneroPopup::Primary);
+    ok->hide();
+    popup.setDefaultResult(Background);
+
+    bool finished = false;
+    QString summary;
+    auto describe = [&]() {
+        if (!calculator)
+            return;
+        const KIO::filesize_t size = calculator->totalSize();
+        QString text = KIO::convertSize(size);
+        if (size >= 1024)
+            text = i18nc("size (bytes)", "%1 (%2 bytes)", text, QLocale().toString(size));
+        summary = i18nc("in N folders and M files", "%1 in %2 and %3", text,
+                        i18np("%1 folder", "%1 folders", calculator->totalDirs()), i18np("%1 file", "%1 files", calculator->totalFiles()));
+        result->setText(finished ? summary : summary + QLatin1Char('\n') + i18n("Counting…"));
+        popup.updateSize();
+    };
+    QTimer timer;
+    connect(&timer, &QTimer::timeout, &popup, describe);
+    timer.start(400);
+    connect(sizeCalculator, &SizeCalculator::finished, &popup, [&](bool canceled) {
+        if (canceled)
+            return;
+        finished = true;
+        timer.stop();
+        describe();
+        background->hide();
+        stop->hide();
+        ok->show();
+        ok->setDefault(true);
+        ok->setFocus();
+    });
+    describe();
+    const int answer = popup.run();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: folder sizes answer=%d finished=%d %s\n", answer, int(finished), qPrintable(summary));
+    if (answer == Stopped && !finished && calculator)
+        calculator->cancel();
 }
 
 void ListPanelFunc::quickCalcSpace()
@@ -1460,7 +1805,7 @@ void ListPanelFunc::FTPDisconnect()
 
 void ListPanelFunc::newFTPconnection()
 {
-    QUrl url = KrSpWidgets::newFTP();
+    QUrl url = PaneroConnectPopup::ask(krMainWindow); // Panero (D-059 P5)
     // if the user canceled - quit
     if (url.isEmpty())
         return;
@@ -1493,7 +1838,13 @@ void ListPanelFunc::properties()
     if (fileItems.isEmpty())
         return;
 
-    // Show the properties dialog
+    // Panero (D-059 P6): one item in Panero's pop-up; several in KDE's dialog
+    if (fileItems.size() == 1) {
+        const QString oldName = names.first();
+        if (PaneroPropertiesPopup::ask(krMainWindow, fileItems.first(), [this, oldName](const QString &newName) { rename(oldName, newName); }))
+            refresh();
+        return;
+    }
     auto *dialog = new KPropertiesDialog(fileItems, krMainWindow);
     connect(dialog, &KPropertiesDialog::applied, this, &ListPanelFunc::refresh);
     dialog->show();

@@ -409,6 +409,26 @@ void KrusaderView::setQuickViewLayout(PanelManager *source)
     }
 }
 
+void KrusaderView::takeOverlay(QObject *owner, const std::function<void()> &close)
+{
+    if (m_overlayOwner && m_overlayOwner != owner && m_overlayClose) {
+        const std::function<void()> previous = m_overlayClose;
+        m_overlayOwner = nullptr;
+        m_overlayClose = nullptr;
+        previous();
+    }
+    m_overlayOwner = owner;
+    m_overlayClose = close;
+}
+
+void KrusaderView::releaseOverlay(QObject *owner)
+{
+    if (m_overlayOwner == owner) {
+        m_overlayOwner = nullptr;
+        m_overlayClose = nullptr;
+    }
+}
+
 void KrusaderView::setTerminalEmulator(bool show, bool fullscreen)
 {
     qDebug() << "show=" << show << " fullscreen=" << fullscreen;

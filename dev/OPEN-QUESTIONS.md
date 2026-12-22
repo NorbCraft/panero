@@ -8,7 +8,70 @@ bottom section.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
+- **0.11.0~dev.1 test, page `p30-dev1` (asked 2026-12-22):**
+  https://claude.ai/artifact/TZYnbUmXgNPF1XV4n1bkbn (db doc
+  `tests/p30-dev1`; fallback `build/owner-pages/p30-dev1.html`, spec
+  `dev/pages/p30-dev1.json`): the PDF tabs (T1–T5), B1, B2, I1, C1, C2,
+  Multi-Rename and Synchronize Folders again (O1, O2), Phase 30's
+  pictures (E, A, L, R, D, M, W, F, S, P), things to try X1–X10;
+  questions Q1–Q8 (from `p30-advance`: Recent's click, Esc in
+  Duplicates, size or space, Find's names, Undo in results, Set Up
+  Later's layout, the share link's expiry, the dialog's places), Q9
+  where the tabs sit, N1 (Phase 30 done → Phase 31).
 
+## Resolved (0.10.0~dev.1, answered 2026-12-21, D-066)
+
+- **0.10.0~dev.1 test, page `p29-dev1`** (https://claude.ai/artifact/LJMo11fTPoaymzJZzyLnjL,
+  db doc `tests/p29-dev1`): D1, D2, D4, D6, S1–S3, K1, K2, F1–F6, M1–M3
+  accepted, X1–X6 work; D3 and D5 not marked (shown again). Q1 (a) red
+  marks, Q2 (a) Fill & Sign an accent button beside Pages, Q3 (a) Cancel
+  beside Save everywhere, Q4 (a) the key-frame note as it is, N1 (a)
+  Phase 29 done, Phase 30 next. Notes: the PDF file icon (Adobe's mark,
+  from Papirus), tabs in Panero PDF; during the round: drop-down lists
+  in Settings (all fixed in 0.11.0~dev.1).
+
+## Resolved (0.9.0~dev.1, answered 2026-12-21, D-065)
+
+- **0.9.0~dev.1 test, page `p28-dev1`:** K1–K4, F1, F2, N1, W1, W2, T1,
+  T2, E1–E3 accepted; X1–X3 and X5 work. Import (I1–I3, X4) and Convert
+  & Resize (C1, C2) rejected: both taken out; Q1 (a) "completely remove
+  the import". N1 (a): Phase 28 done, Phase 29 next. Notes: marks easier
+  to see, the Rating button's icon, phone browsing slow or freezing,
+  old-style windows (all fixed in 0.10.0~dev.1).
+
+## Resolved (0.8.0~dev.2, answered 2026-12-19, D-064)
+
+- **0.8.0~dev.2 test, page `p27-dev2`:** all ten pictures accepted;
+  T2–T6 work; T1: full screen video black on Wayland; P1 (a) Photos the
+  default too, once; N1 (a) Phases 26 and 27 done, Phase 28 next. Asked
+  after it: split the Activity button? Option (a), one Cloud button
+  beside Activity.
+
+## Resolved (0.8.0~dev.1, answered 2026-12-19, D-063)
+
+- **0.8.0~dev.1 test (asked 2026-12-18), page `p26p27-dev1`:** all
+  pictures accepted; T4 works; T1 (video) and T5 (the Activity list
+  opening by itself) problems; T2, T3 not tried; N1 (b) another round
+  first; M1 (b) `main` unchanged until the next release; notes: taskbar
+  icons, PDF and Player default after installing, PDF like Adobe Reader.
+
+## Resolved (Phases 26 and 27, answered 2026-12-18, D-061, D-062)
+
+- **Phase 26, work in advance (asked 2026-12-12), for the review of
+  `feature/p26-pdf`:**
+  - **W1 Photos' "Other folder…":** Print and Photo Sheet's Save popup
+    opens the system's folder chooser (D-054); the new kit Save popup
+    (Panero PDF) opens Panero's own file chooser in the window (§1.5).
+    a) Photos also uses Panero's chooser and the kit's Save popup
+    (recommended: one Save popup everywhere, no system dialog);
+    b) keep the system's chooser in Photos.
+  - **W2 Replacing a file when saving:** the PDF tool puts a replaced
+    file in the Trash; Photos' Save replaces it for good (after asking).
+    a) both put it in the Trash (recommended: Reliable, same everywhere);
+    b) leave Photos as it is.
+  - **Answered 2026-12-18:** W1 (a), W2 (a), with C1 (a) Create PDF's
+    margins; Phase 27's S1 (a), S2 (a), L1 (a) — the owner's "go ahead
+    and do all steps" on the recommended answers.
 
 ## Resolved (product direction, answered 2026-12-07)
 

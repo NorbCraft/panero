@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Panero Text
+GenericName=Text Editor
+Comment=Read and edit text and Markdown files
+Exec=panero --tool text %F
+Icon=io.github.norbcraft.panero.text
+Terminal=false
+StartupNotify=true
+Categories=Utility;TextEditor;
+StartupWMClass=io.github.norbcraft.panero.text
+# Hidden until the tool is part of Panero (D-055); its MimeType line comes with the tool.
+NoDisplay=true

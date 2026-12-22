@@ -8,6 +8,7 @@
 */
 
 #include "kraction.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QDebug>
@@ -180,7 +181,7 @@ void KrActionProcDlg::slotSaveAs()
     QFile file(filename);
     int answer = KMessageBox::Yes;
     if (file.exists())
-        answer = KMessageBox::warningYesNoCancel(this,  //parent
+        answer = PaneroMessage::warningYesNoCancel(this,  //parent
                  i18n("This file already exists.\nDo you want to overwrite it or append the output?"), //text
                  i18n("Overwrite or append?"), //caption
                  KStandardGuiItem::overwrite(),   //label for Yes-Button
@@ -195,7 +196,7 @@ void KrActionProcDlg::slotSaveAs()
         open = file.open(QIODevice::WriteOnly);
 
     if (! open) {
-        KMessageBox::error(this,
+        PaneroMessage::error(this,
                            i18n("Cannot open %1 for writing.\nNothing exported.", filename),
                            i18n("Export failed")
                           );
@@ -244,7 +245,7 @@ void KrActionProc::start(QStringList cmdLineList)
 
     if (!_action->user().isEmpty()) {
         if (!KrServices::isExecutable(KDESU_PATH)) {
-            KMessageBox::error(nullptr,
+            PaneroMessage::error(nullptr,
                 i18n("Cannot run user action, %1 not found or not executable. "
                      "Please verify that kde-cli-tools are installed.", QString(KDESU_PATH)));
             return;
@@ -253,7 +254,7 @@ void KrActionProc::start(QStringList cmdLineList)
 
     if (_action->execType() == KrAction::RunInTE
             && (! MAIN_VIEW->terminalDock()->initialise())) {
-        KMessageBox::error(nullptr, i18n("Embedded terminal emulator does not work, using output collection instead."));
+        PaneroMessage::error(nullptr, i18n("Embedded terminal emulator does not work, using output collection instead."));
     }
 
     for (QStringList::Iterator it = cmdLineList.begin(); it != cmdLineList.end(); ++it) {
@@ -294,7 +295,7 @@ void KrActionProc::start(QStringList cmdLineList)
                 QString term = group.readEntry("Terminal", _UserActions_Terminal);
                 QStringList termArgs = KShell::splitArgs(term, KShell::TildeExpand);
                 if (termArgs.isEmpty()) {
-                    KMessageBox::error(nullptr, i18nc("Arg is a string containing the bad quoting.",
+                    PaneroMessage::error(nullptr, i18nc("Arg is a string containing the bad quoting.",
                                                 "Bad quoting in terminal command:\n%1", term));
                     // This KrActionProc object was created on the heap in actionProcFactoryMethod().
                     // Because execution stops here and no later finished signal will call processExited()

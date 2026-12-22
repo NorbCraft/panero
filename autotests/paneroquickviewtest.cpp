@@ -13,8 +13,6 @@
 #include <QFile>
 #include <QImage>
 #include <QImageWriter>
-#include <QPainter>
-#include <QPdfWriter>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextCodec>
@@ -82,6 +80,29 @@ private:
     }
 
 private Q_SLOTS:
+    void markdownDetection()
+    {
+        QVERIFY(isMarkdown(QStringLiteral("text/markdown"), QStringLiteral("notes")));
+        QVERIFY(isMarkdown(QStringLiteral("text/plain"), QStringLiteral("README.md")));
+        QVERIFY(isMarkdown(QStringLiteral("application/octet-stream"), QStringLiteral("Guide.MARKDOWN")));
+        QVERIFY(!isMarkdown(QStringLiteral("text/plain"), QStringLiteral("notes.txt")));
+        QVERIFY(!isMarkdown(QStringLiteral("text/plain"), QStringLiteral("cmd.mdx")));
+    }
+
+    void markdownImagesOnlyLocal()
+    {
+        const QString base = QStringLiteral("/home/u/docs");
+        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("img/a.png"))), QStringLiteral("/home/u/docs/img/a.png"));
+        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("../b%20c.jpg"))), QStringLiteral("/home/u/b c.jpg"));
+        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("/srv/x.png"))), QStringLiteral("/srv/x.png"));
+        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("file:///tmp/y.png"))), QStringLiteral("/tmp/y.png"));
+        // never the network or inline data
+        QVERIFY(markdownImagePath(base, QUrl(QStringLiteral("https://example.com/t.png"))).isEmpty());
+        QVERIFY(markdownImagePath(base, QUrl(QStringLiteral("//example.com/t.png"))).isEmpty());
+        QVERIFY(markdownImagePath(base, QUrl(QStringLiteral("data:image/png;base64,AAAA"))).isEmpty());
+        QVERIFY(markdownImagePath(base, QUrl()).isEmpty());
+    }
+
     void initTestCase()
     {
         QVERIFY(m_dir.isValid());
@@ -104,7 +125,12 @@ private Q_SLOTS:
         QCOMPARE(classify(QStringLiteral("video/mp4"), false, QByteArray("\0\0\0\x18" "ftypmp42", 12)), Kind::Media);
         // ".ts" TypeScript mistaken for an MPEG stream
         QCOMPARE(classify(QStringLiteral("video/mp2t"), false, QByteArray("export const x = 1;\n")), Kind::Text);
-        QCOMPARE(classify(QStringLiteral("application/pdf"), false), pdfSupported() ? Kind::Pdf : Kind::Other);
+        // PDF pages only with Panero PDF's engine (Quick View sets it)
+        setPdfSupported(false);
+        QCOMPARE(classify(QStringLiteral("application/pdf"), false), Kind::Other);
+        setPdfSupported(true);
+        QCOMPARE(classify(QStringLiteral("application/pdf"), false), Kind::Pdf);
+        setPdfSupported(false);
         QCOMPARE(classify(QStringLiteral("application/octet-stream"), false, QByteArray("plain words\n")), Kind::Text);
         QCOMPARE(classify(QStringLiteral("application/octet-stream"), false, QByteArray("\x7f" "ELF\x02\x01\x01\0", 8)), Kind::Other);
         QCOMPARE(classify(QStringLiteral("application/x-executable"), false, QByteArray("\x7f" "ELF\x02\x01\x01\0", 8)), Kind::Other);
@@ -299,32 +325,6 @@ private Q_SLOTS:
         QCOMPARE(e[1].size, qint64(42));
         QVERIFY(!e[1].isDir);
         QCOMPARE(e[1].date, QDateTime(QDate(2024, 5, 1), QTime(10, 11, 13)));
-    }
-
-    void pdf()
-    {
-        if (!pdfSupported())
-            QSKIP("built without Poppler");
-        {
-            QPdfWriter writer(path(QStringLiteral("doc.pdf")));
-            writer.setTitle(QStringLiteral("Quick View test"));
-            QPainter p(&writer);
-            p.fillRect(QRect(0, 0, 2000, 2000), Qt::black);
-            writer.newPage();
-            p.fillRect(QRect(0, 0, 1000, 1000), Qt::blue);
-        }
-        PdfResult r = renderPdfPage(path(QStringLiteral("doc.pdf")), 0, 400, true);
-        QVERIFY2(r.error.isEmpty(), qPrintable(r.error));
-        QCOMPARE(r.pageCount, 2);
-        QCOMPARE(r.pageSizes.size(), 2);
-        QVERIFY(r.pageSizes.first().isValid());
-        QCOMPARE(r.title, QStringLiteral("Quick View test"));
-        QVERIFY(qAbs(r.page.width() - 400) <= 2);
-        r = renderPdfPage(path(QStringLiteral("doc.pdf")), 7, 300);
-        QCOMPARE(r.pageIndex, 1); // clamped to the last page
-        write(QStringLiteral("bad.pdf"), "%PDF-1.4 nothing");
-        r = renderPdfPage(path(QStringLiteral("bad.pdf")), 0, 300);
-        QVERIFY(!r.error.isEmpty());
     }
 
     void hex()

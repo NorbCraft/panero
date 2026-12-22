@@ -32,7 +32,7 @@ STAGE="$ROOT/build/stage"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-ops-run.XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1
 # (a short runtime folder: KIO's socket paths below a deep checkout exceed 108 bytes)
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 DISP=":$((80 + RANDOM % 9))"
@@ -94,7 +94,7 @@ if [ -n "$ARCH" ]; then
   # 8. unpack it into the left panel... switch to the right panel, select the archive
   k Tab; k End   # the archive sorts last in the right panel
   mkdir -p "$OPS/L/unpacked"
-  dlg alt+shift+u; k ctrl+a; xdotool type --delay 30 "$OPS/L/unpacked"; sleep 0.8; k alt+o; sleep 3; main   # Alt+O: OK (Return could pick a completion)
+  dlg alt+shift+u; k ctrl+a; xdotool type --delay 30 "$OPS/L/unpacked"; sleep 0.8; k Return; sleep 3; main   # Extract pop-up (D-059): Return extracts
   check "unpack extracted the file" cmp -s "$OPS/L/unpacked/a file ü.txt" "$OPS/L/a file ü.txt"
 fi
 
@@ -116,6 +116,8 @@ check "search dialog ran (screenshot saved)" test -s "$SHOTS/search.png"
 k Escape
 
 kill $APID 2>/dev/null; sleep 1; kill $XPID 2>/dev/null
+# the session bus the wrapper started (this test's home only)
+source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 # safety: close an editor a stray Return may have opened - only one on the test display
 for p in $(pgrep -x gnome-text-edit); do
   tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -qx "DISPLAY=$DISP" && kill "$p"

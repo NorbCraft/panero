@@ -7,7 +7,12 @@
 */
 
 #include "panelcontextmenu.h"
+#include "../Dialogs/paneromessage.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "../panerosendmail.h"
+#include "../panerosharelink.h"
+#include "../paneroduplicatesview.h"
+#include "../panerospaceview.h"
 #include "../panerowording.h"
 #include <QClipboard>
 #include <QApplication>
@@ -61,10 +66,13 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QMap>
 #include <QPointer>
 #include <QTimer>
 #endif
 #include "../ImageViewer/paneroimageviewer.h"
+#include "../ToolKit/panerotypeactions.h"
+#include "../Tools/panerotools.h"
 #include "../UserAction/useractionpopupmenu.h"
 #include "../UserAction/useraction.h"
 
@@ -132,24 +140,6 @@ bool isProgram(FileItem *file)
     return false;
 }
 
-/// Panero (D-024): "Send by Email" only with a mail program Panero can start that
-/// is also the desktop's mail application (mailto: handler)
-bool mailClientRegistered()
-{
-    if (!KrServices::supportedTools().contains(QStringLiteral("MAIL")))
-        return false;
-#if !defined(Q_OS_WIN) && KSERVICE_VERSION >= QT_VERSION_CHECK(5, 68, 0)
-    const KService::Ptr mailer = KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/mailto"));
-    if (!mailer)
-        return false;
-    const QString program = (mailer->exec() + QLatin1Char(' ') + mailer->desktopEntryName()).toLower();
-    return program.contains(QLatin1String("thunderbird")) || program.contains(QLatin1String("kmail"))
-        || program.contains(QLatin1String("evolution"));
-#else
-    return true;
-#endif
-}
-
 /// KDE Plasma session (its Activities exist only there)
 bool isPlasmaSession()
 {
@@ -174,7 +164,10 @@ QStringList menuEntries(const QMenu *menu)
             continue;
         }
         QString text = a->text();
+        // "&&" is a literal "&"; a single one marks the mnemonic
+        text.replace(QLatin1String("&&"), QStringLiteral("\x01"));
         text.remove(QLatin1Char('&'));
+        text.replace(QLatin1Char('\x01'), QLatin1Char('&'));
         if (a->menu())
             text += QStringLiteral(" >[") + menuEntries(a->menu()).join(QLatin1Char(',')) + QLatin1Char(']');
         if (a->isCheckable())
@@ -332,15 +325,43 @@ void PanelContextMenu::buildMenu(bool background)
         openWithAction->setIcon(Icon("document-open"));
     }
 
-    // Panero: Print… and Photo Sheet… (D-053) for local photos, next to Open With
+    // Panero (FM-1): a section named after the file type with its actions
+    // (PaneroTypeActions), as in Quick View's footer: local photos (Print…
+    // and Photo Sheet…, D-053, among them), PDFs, videos (Trim…), audio and text
+    bool mailInSection = false;
     if (!inTrash) {
-        bool anyPhoto = false;
-        for (FileItem *file : files)
-            anyPhoto = anyPhoto || (!file->isDir() && file->getUrl().isLocalFile()
-                                    && PaneroImageViewer::supportsPath(file->getUrl().toLocalFile()));
-        if (anyPhoto) {
-            addAction(Icon("document-print"), i18n("Print…"))->setData(QVariant(PRINT_ID));
-            addAction(Icon("view-grid"), i18n("Photo Sheet…"))->setData(QVariant(PHOTO_SHEET_ID));
+        // the photos among the files, or else the PDFs, the videos, the audio files
+        using Type = PaneroTypeActions::Type;
+        QMap<Type, QStringList> byType;
+        for (FileItem *file : files) {
+            if (file->isDir() || !file->getUrl().isLocalFile())
+                continue;
+            if (PaneroImageViewer::supportsPath(file->getUrl().toLocalFile()))
+                byType[Type::Photos] << file->getName();
+            else
+                byType[PaneroTypeActions::typeOfName(file->getName(), false)] << file->getName();
+        }
+        Type type = Type::None;
+        for (const Type candidate : {Type::Photos, Type::Pdf, Type::Video, Type::Audio, Type::Text}) {
+            if (byType.contains(candidate)) {
+                type = candidate;
+                break;
+            }
+        }
+        const QStringList chosen = byType.value(type);
+        const auto typeActions = PaneroTypeActions::actions(type, chosen.size(), PaneroTools::self()->available());
+        if (!chosen.isEmpty() && !typeActions.isEmpty()) {
+            addSection(PaneroTypeActions::sectionTitle(type));
+            for (const auto &typeAction : typeActions) {
+                mailInSection = mailInSection || typeAction.id == QLatin1String("send-mail");
+                QAction *action = addAction(Icon(typeAction.icon), typeAction.text);
+                action->setData(QVariant(-1));
+                const QString id = typeAction.id;
+                KrPanel *target = panel;
+                connect(action, &QAction::triggered, this, [target, id, chosen]() {
+                    target->func->typeAction(id, chosen);
+                });
+            }
         }
     }
 
@@ -361,6 +382,13 @@ void PanelContextMenu::buildMenu(bool background)
     // Panero: full path(s) as text
     addAction(Icon("edit-copy-path"), multipleSelections ? i18n("Copy Paths") : i18n("Copy Path"))
         ->setData(QVariant(COPY_PATH_ID));
+    // Panero (FM-9): a link the service makes, for one item on OneDrive, Google Drive or Dropbox
+    if (!multipleSelections && !inTrash && files.size() == 1 && files.first()->getUrl().isLocalFile()) {
+        const auto share = PaneroShareLink::kind(files.first()->getUrl().toLocalFile());
+        if (share != PaneroShareLink::Kind::None)
+            addAction(Icon("insert-link"), share == PaneroShareLink::Kind::WithExpiry ? i18n("Copy Share Link…") : i18n("Copy Share Link"))
+                ->setData(QVariant(SHARE_LINK_ID));
+    }
     addSeparator();
 
     // --------- Panero's pack/unpack (D-024): next to the files, as in the file managers
@@ -369,8 +397,18 @@ void PanelContextMenu::buildMenu(bool background)
         bool allArchives = true;
         for (FileItem *f : files)
             allArchives = allArchives && !f->isDir() && KrArcHandler::arcSupported(f->getMime());
-        if (allArchives)
+        if (allArchives) { // the Archive row of FM-1, here beside Compress… (D-024)
             addAction(Icon("archive-extract"), i18n("Extract Here"))->setData(QVariant(EXTRACT_HERE_ID));
+            addAction(Icon("panero-extract-to"), i18n("Extract To…"))->setData(QVariant(EXTRACT_TO_ID));
+        }
+        // Split one file; Combine on its first part or its check file (D-060)
+        if (files.size() == 1 && !files.first()->isDir()) {
+            const QString name = files.first()->getName();
+            if (KrActions::actCombine && (name.endsWith(QLatin1String(".001")) || name.endsWith(QLatin1String(".crc"))))
+                addAction(KrActions::actCombine);
+            else if (KrActions::actSplit)
+                addAction(KrActions::actSplit);
+        }
         addSeparator();
     }
 
@@ -449,6 +487,17 @@ void PanelContextMenu::buildMenu(bool background)
     // ---------- calculate space
     if (localFiles && (file->isDir() || multipleSelections))
         addAction(panelActions->actCalculate);
+    // ---------- duplicates in the folders (FM-3): local ones, never cloud drives
+    if (localFiles && allFilesAreDirs && !inTrash) {
+        bool searchable = true;
+        for (FileItem *f : files)
+            searchable = searchable && PaneroDuplicatesController::canSearch(f->getUrl().toLocalFile());
+        if (searchable)
+            addAction(Icon("panero-duplicates"), i18n("Find Duplicates…"))->setData(QVariant(FIND_DUPLICATES_ID));
+    }
+    // ---------- what takes space in the folder (FM-6)
+    if (localFiles && file->isDir() && !multipleSelections && !inTrash)
+        addAction(Icon("panero-space"), i18n("What Takes Space"))->setData(QVariant(WHAT_TAKES_SPACE_ID));
 
     // ---------- mount/umount/eject
     if (localFiles && file->isDir() && !multipleSelections) {
@@ -461,10 +510,13 @@ void PanelContextMenu::buildMenu(bool background)
             addAction(i18n("Eject"))->setData(QVariant(EJECT_ID));
     }
 
-    // --------- send by mail (only with a mail program Panero can start)
-    if (!allFilesAreDirs && mailClientRegistered()) {
-        addAction(Icon("mail-send"),
-                  i18n("Send by Email"))->setData(QVariant(SEND_BY_EMAIL_ID));
+    // --------- send by e-mail (FM-10): local files, when the type's section does not have it
+    if (!allFilesAreDirs && !mailInSection && !inTrash) {
+        bool local = true;
+        for (FileItem *file : files)
+            local = local && file->getUrl().isLocalFile();
+        if (local)
+            addAction(Icon("mail-send"), i18n("Send by E-mail…"))->setData(QVariant(SEND_BY_EMAIL_ID));
     }
 
 #ifdef SYNCHRONIZER_ENABLED
@@ -575,9 +627,13 @@ void PanelContextMenu::addEmptyMenuEntries()
     addSeparator();
     if (panel->virtualPath().scheme() == QLatin1String("trash"))
         addAction(Icon("trash-empty"), PANERO_TEXT(i18n("Empty Trash"), i18n("Empty Recycle Bin")))->setData(QVariant(EMPTY_TRASH_ID));
-    // a terminal in this folder
-    if (panel->func->files()->isLocal())
+    // duplicates in this folder (FM-3), what takes space in it (FM-6), and a terminal here
+    if (panel->func->files()->isLocal()) {
+        if (PaneroDuplicatesController::canSearch(panel->virtualPath().toLocalFile()))
+            addAction(Icon("panero-duplicates"), i18n("Find Duplicates…"))->setData(QVariant(FIND_DUPLICATES_ID));
+        addAction(Icon("panero-space"), i18n("What Takes Space"))->setData(QVariant(WHAT_TAKES_SPACE_ID));
         addAction(Icon("utilities-terminal"), i18n("Open Terminal Here"))->setData(QVariant(TERMINAL_HERE_ID));
+    }
 }
 
 void PanelContextMenu::performAction(int id)
@@ -621,17 +677,32 @@ void PanelContextMenu::performAction(int id)
     case EXTRACT_HERE_ID :
         panel->func->unpackHere();
         break;
-    case PRINT_ID :
-    case PHOTO_SHEET_ID : {
-        // D-053: the image viewer opens in Print or Photo Sheet with the
-        // marked photos (or this one), in the panel's order.
-        const auto start = id == PRINT_ID ? ListPanelFunc::ViewerStart::Print : ListPanelFunc::ViewerStart::Sheet;
-        for (const KFileItem &item : qAsConst(_items)) {
-            if (item.url().isLocalFile() && !item.isDir() && PaneroImageViewer::supportsPath(item.url().toLocalFile())) {
-                panel->func->openImageViewer(item.name(), start);
-                break;
-            }
-        }
+    case EXTRACT_TO_ID :
+        panel->func->unpack();
+        break;
+    case SHARE_LINK_ID :
+        if (singleURL.isLocalFile())
+            PaneroShareLink::copy(krMainWindow, singleURL.toLocalFile());
+        break;
+    case FIND_DUPLICATES_ID : {
+        // the folders of the menu, or the panel's own folder (empty space)
+        QStringList folders;
+        for (const QUrl &url : _items.urlList())
+            if (url.isLocalFile())
+                folders << url.toLocalFile();
+        if (_items.isEmpty() && panel->virtualPath().isLocalFile())
+            folders << panel->virtualPath().toLocalFile();
+        PaneroDuplicatesController::ask(panel, folders);
+        break;
+    }
+    case WHAT_TAKES_SPACE_ID : {
+        // the menu's folder, or the panel's own folder (empty space)
+        QString folder;
+        if (_items.count() == 1 && _items.first().url().isLocalFile())
+            folder = _items.first().url().toLocalFile();
+        else if (_items.isEmpty() && panel->virtualPath().isLocalFile())
+            folder = panel->virtualPath().toLocalFile();
+        PaneroSpaceController::ask(folder);
         break;
     }
     case EMPTY_TRASH_ID :
@@ -644,7 +715,11 @@ void PanelContextMenu::performAction(int id)
         krMtMan.unmount(singleURL.adjusted(QUrl::StripTrailingSlash).path());
         break;
     case SEND_BY_EMAIL_ID : {
-        SLOTS->sendFileByEmail(_items.urlList());
+        QStringList paths;
+        for (const QUrl &url : _items.urlList())
+            if (url.isLocalFile())
+                paths << url.toLocalFile();
+        PaneroSendMail::send(krMainWindow, paths);
         break;
     }
 #ifdef SYNCHRONIZER_ENABLED
@@ -708,14 +783,14 @@ void PanelContextMenu::performAction(int id)
                 paths << item.url().toLocalFile();
         const QString summary = PaneroOffline::instance()->freeUpCache(paths);
         panel->func->refresh();
-        KMessageBox::information(krMainWindow, summary + QLatin1String("\n\n")
+        PaneroMessage::information(krMainWindow, summary + QLatin1String("\n\n")
                                      + i18n("The files stay in the cloud and are downloaded again when you open them."),
                                  i18n("Free Up Space"));
         break;
     }
     case CLOUD_GDOC_OPEN_ID :
         if (singleURL.isLocalFile() && !PaneroCloud::instance()->openGoogleDocument(krMainWindow, singleURL.toLocalFile(), 0))
-            KMessageBox::information(krMainWindow, i18n("This is not a Google Docs, Sheets or Slides file."), i18n("Open in Google Docs"));
+            PaneroMessage::information(krMainWindow, i18n("This is not a Google Docs, Sheets or Slides file."), i18n("Open in Google Docs"));
         break;
     case CLOUD_GDOC_SAVE_ID :
         if (singleURL.isLocalFile() && panel->otherPanel()->virtualPath().isLocalFile()
@@ -733,11 +808,11 @@ void PanelContextMenu::performAction(int id)
         if (id == CLOUD_KEEP_ID) {
             QString error;
             if (!offline->pin(remote, rel, &error))
-                KMessageBox::error(krMainWindow, error, i18n("Always Keep on This Device"));
+                PaneroMessage::error(krMainWindow, error, i18n("Always Keep on This Device"));
         } else if (id == CLOUD_SYNC_ID) {
             offline->syncNow(remote, rel);
         } else {
-            const auto answer = KMessageBox::questionTwoActions(
+            const auto answer = PaneroMessage::questionTwoActions(
                 krMainWindow, i18n("<p>Stop keeping <b>%1</b> on this device?</p><p>Changes are uploaded first, then the synced copy is "
                                    "deleted. The folder stays in the cloud.</p>", rel.toHtmlEscaped()),
                 i18n("Stop Keeping on This Device"), KGuiItem(i18n("Stop Keeping"), QStringLiteral("edit-clear")), KStandardGuiItem::cancel());
@@ -781,7 +856,7 @@ void PanelContextMenu::setCloudPin(KrPanel *panel, const QStringList &paths, boo
     const int changed = PaneroCloudFiles::setPinState(paths, pin, &error);
     QApplication::restoreOverrideCursor();
     if (changed < paths.size())
-        KMessageBox::error(krMainWindow, i18n("Could not change %1.", error),
+        PaneroMessage::error(krMainWindow, i18n("Could not change %1.", error),
                            freeUp ? i18n("Free Up Space") : i18n("Always Keep on This Device"));
     panel->func->refresh();
 }

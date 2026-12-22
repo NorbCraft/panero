@@ -15,7 +15,7 @@ BIN="$ROOT/build/stage/usr/bin/panero"
 DEMO=/tmp/panero-shots
 rm -rf "$DEMO"; mkdir -p "$DEMO/home" "$OUT"
 export HOME="$DEMO/home" XDG_CONFIG_HOME="$DEMO/home/.config" XDG_DATA_HOME="$DEMO/home/.local/share" \
-       XDG_CACHE_HOME="$DEMO/home/.cache" XDG_RUNTIME_DIR="$DEMO/runtime" GIO_USE_VFS=local QT_QPA_PLATFORM=xcb \
+       XDG_CACHE_HOME="$DEMO/home/.cache" XDG_RUNTIME_DIR="$DEMO/runtime" GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 QT_QPA_PLATFORM=xcb \
        PANERO_NO_WHATS_NEW=1 LC_ALL=en_US.UTF-8 LANGUAGE=en
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 if [[ "$BIN" != /usr/bin/panero ]]; then

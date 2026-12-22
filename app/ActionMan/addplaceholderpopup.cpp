@@ -8,6 +8,7 @@
 */
 
 #include "addplaceholderpopup.h"
+#include "../Dialogs/paneromessage.h"
 
 // for ParameterDialog
 #include "../krglobal.h" // for konfig-access
@@ -110,7 +111,7 @@ QString AddPlaceholderPopup::getPlaceholder(const QPoint& pos)
         Expander expander;
         const exp_placeholder* currentPlaceholder = expander.placeholder(res->data().toInt() & ~(ACTIVE_MASK | OTHER_MASK | LEFT_MASK | RIGHT_MASK | INDEPENDENT_MASK));
 //       if ( &currentPlaceholder->expFunc == 0 ) {
-//          KMessageBox::error( this, "BOFH Excuse #93:\nFeature not yet implemented" );
+//          PaneroMessage::error( this, "BOFH Excuse #93:\nFeature not yet implemented" );
 //          return QString();
 //       }
         auto* parameterDialog = new ParameterDialog(currentPlaceholder, this);

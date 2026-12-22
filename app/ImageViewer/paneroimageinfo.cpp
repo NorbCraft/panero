@@ -6,6 +6,7 @@
 
 #include "paneroimageinfo.h"
 #include "paneroimagemetadata.h"
+#include "panerotoolchrome.h"
 
 #include <KLocalizedString>
 #include <QFileInfo>
@@ -107,6 +108,8 @@ QTabWidget *propertiesTabs(const QString &path, const Properties &properties)
         addField(form, i18n("Date taken"), taken);
         addField(form, i18n("UTC offset"), properties.capture.offset);
     }
+    if (properties.rating > 0) // PH-7
+        addField(form, i18n("Rating"), QString(properties.rating, QChar(0x2605)) + QString(5 - properties.rating, QChar(0x2606)));
     if (properties.modified.isValid())
         addField(form, i18n("Modified"), locale.toString(properties.modified, QLocale::ShortFormat));
     if (properties.created.isValid())
@@ -117,6 +120,7 @@ QTabWidget *propertiesTabs(const QString &path, const Properties &properties)
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
     scroll->setWidget(general);
+    paneroThinScrollBars(scroll);
     tabs->addTab(scroll, i18n("General"));
 
     if (!properties.exif.isEmpty())

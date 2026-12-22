@@ -15,7 +15,9 @@
 
 class QCheckBox;
 class QComboBox;
+class QButtonGroup;
 class QHBoxLayout;
+class QPushButton;
 class QToolButton;
 class QDoubleSpinBox;
 class QLabel;
@@ -26,10 +28,11 @@ class PaneroHistogram;
 class PaneroSegmented;
 class PaneroSlider;
 class PaneroChip;
+class PaneroSwatch;
 
 /**
  * The editor's panel on the right (dev/REVIEW-2026-12.md 8.2): the tools
- * Adjust, Crop and Resize, each on its own page; the edit header switches
+ * Adjust, Crop, Resize and Markup (PH-5), each on its own page; the edit header switches
  * between them (layout B, D-040). It shows and changes an edit session; the
  * window renders the result.
  */
@@ -38,7 +41,7 @@ class PaneroEditorPanel : public QWidget
     Q_OBJECT
 
 public:
-    enum class Tool { Adjust, Crop, Resize };
+    enum class Tool { Adjust, Crop, Resize, Markup };
 
     /// Shows and changes @p session, which outlives the panel's controls.
     PaneroEditorPanel(PaneroEditSession *session, QWidget *parent);
@@ -53,6 +56,28 @@ public:
     {
         return tool() == Tool::Crop;
     }
+    bool showingMarkup() const
+    {
+        return tool() == Tool::Markup;
+    }
+    /// Markup's chosen tool (PaneroMarkupLayer::Select or a
+    /// PaneroMarkupItem::Kind), colour and size (1–3).
+    int markupTool() const
+    {
+        return m_markupTool;
+    }
+    QColor markupColour() const
+    {
+        return m_markupColour;
+    }
+    int markupWidth() const
+    {
+        return m_markupWidth;
+    }
+    /// The markup drawn on the photo: one undo step.
+    void setMarkup(const PaneroMarkup &markup);
+    /// Shows the selected item's colour and size (no change of its own).
+    void showMarkupStyle(const QColor &colour, int width);
     bool grid() const;
     /// The crop ratio, width/height in pixels; 0 when free.
     double ratio() const;
@@ -83,11 +108,16 @@ protected:
 Q_SIGNALS:
     void changed();
     void toolChanged(PaneroEditorPanel::Tool tool);
+    /// Markup's tool, colour or size was chosen.
+    void markupStyleChanged();
 
 private:
     QWidget *createAdjustPage();
     QWidget *createCropPage();
     QWidget *createResizePage();
+    QWidget *createMarkupPage();
+    void chooseMarkupTool(int tool);
+    void updateMarkupStyle();
     PaneroSlider *addToneSlider(QVBoxLayout *layout, const QString &name, int PaneroTone::*field, int minimum = -100,
                                 int maximum = 100);
     void change(const PaneroEditRecipe &recipe, bool committed = true);
@@ -142,6 +172,13 @@ private:
     QSpinBox *m_resolution;
     QWidget *m_resolutionRow;
     QLabel *m_resizeInfo;
+    QButtonGroup *m_markupTools;
+    QList<PaneroSwatch *> m_swatches;
+    PaneroSegmented *m_markupSize;
+    QPushButton *m_markupClear;
+    int m_markupTool = 0; ///< the arrow
+    QColor m_markupColour = QColor(230, 40, 40);
+    int m_markupWidth = 2;
 };
 
 #endif

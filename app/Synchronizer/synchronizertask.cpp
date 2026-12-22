@@ -6,6 +6,7 @@
 */
 
 #include "synchronizertask.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QTimer>
@@ -122,14 +123,14 @@ void CompareContentTask::start()
     if (leftURL.isLocalFile() && rightURL.isLocalFile()) {
         leftFile = new QFile(leftURL.toLocalFile());
         if (!leftFile->open(QIODevice::ReadOnly)) {
-            KMessageBox::error(parentWidget, i18n("Error at opening %1.", leftURL.path()));
+            PaneroMessage::error(parentWidget, i18n("Error at opening %1.", leftURL.path()));
             m_state = ST_STATE_ERROR;
             return;
         }
 
         rightFile = new QFile(rightURL.toLocalFile());
         if (!rightFile->open(QIODevice::ReadOnly)) {
-            KMessageBox::error(parentWidget, i18n("Error at opening %1.", rightURL.path()));
+            PaneroMessage::error(parentWidget, i18n("Error at opening %1.", rightURL.path()));
             m_state = ST_STATE_ERROR;
             return;
         }
@@ -286,7 +287,7 @@ void CompareContentTask::slotFinished(KJob *job)
 
     if (job->error() && job->error() != KIO::ERR_USER_CANCELED && !errorPrinted) {
         errorPrinted = true;
-        KMessageBox::error(parentWidget, i18n("I/O error while comparing file %1 with %2.",
+        PaneroMessage::error(parentWidget, i18n("I/O error while comparing file %1 with %2.",
                                               leftURL.toDisplayString(QUrl::PreferLocalFile),
                                               rightURL.toDisplayString(QUrl::PreferLocalFile)));
     }

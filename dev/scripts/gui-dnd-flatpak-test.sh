@@ -37,7 +37,7 @@ shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/Downloads/run" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_UI_TRACE=1 \
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 PANERO_UI_TRACE=1 \
        PANERO_NO_WHATS_NEW=1 MOZ_ENABLE_WAYLAND=0 XDG_SESSION_TYPE=x11
 rm -rf "$XDG_RUNTIME_DIR"; mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 RUNLOG="$DEVHOME/dnd-run.log"; : > "$RUNLOG"

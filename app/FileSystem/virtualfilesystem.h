@@ -57,6 +57,10 @@ public:
     void remove(const QStringList &fileNames);
     /// Set meta information to be displayed in UI for the current directory
     void setMetaInformation(const QString &info);
+    /// Panero (FM-2): replace at once the files of the virtual folder @p dir (made
+    /// when missing), as the search does with its results. No signal: the caller
+    /// refreshes the panel that shows the folder.
+    static void setFiles(const QString &dir, const QList<QUrl> &urls, const QString &metaInfo = QString());
 
 protected:
     bool refreshInternal(const QUrl &origin, bool onlyScan) override;
@@ -67,17 +71,17 @@ private:
         const QString path = _currentDirectory.path().mid(1); // remove slash
         return path.isEmpty() ? "/" : path;
     }
-    void mkDirInternal(const QString& name);
+    static void mkDirInternal(const QString& name);
     /// Save the dictionary to file
     void save();
     /// Restore the dictionary from file
-    void restore();
+    static void restore();
 
     /// Create local or KIO fileItem. Returns 0 if file does not exist
     FileItem *createFileItem(const QUrl &url);
 
     /// Return the configuration file storing the urls of virtual files
-    KConfig &getVirtDB();
+    static KConfig &getVirtDB();
 
 private slots:
     void slotStatResult(KJob *job);

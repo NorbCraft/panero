@@ -3,89 +3,416 @@
     SPDX-FileCopyrightText: 2007-2008 Csaba Karai <cskarai@freemail.hu>
     SPDX-FileCopyrightText: 2008 Jonas Bähr <jonas.baehr@web.de>
     SPDX-FileCopyrightText: 2005-2022 Krusader Krew <https://krusader.org>
+    SPDX-FileCopyrightText: 2026 Panero contributors
 
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
 #include "checksumdlg.h"
 
-#include "../krglobal.h"
-#include "../icon.h"
-#include "../krservices.h"
-#include "../krusader.h"
-#include "../GUI/krlistwidget.h"
-#include "../GUI/krtreewidget.h"
+#include "paneromessage.h"
+#include "paneropopup.h"
+#include "paneropopupparts.h"
 
-// QtCore
+#include "../krglobal.h"
+#include "../krservices.h"
+
+#include <QApplication>
+#include <QAtomicInt>
+#include <QCheckBox>
+#include <QClipboard>
+#include <QDir>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
-#include <QList>
-#include <QMap>
-#include <QTextStream>
-// QtWidgets
-#include <QDialogButtonBox>
-#include <QFileDialog>
-#include <QGridLayout>
+#include <QFontDatabase>
+#include <QFutureWatcher>
 #include <QHBoxLayout>
-#include <QProgressBar>
-
+#include <QLabel>
+#include <QLayout>
+#include <QPlainTextEdit>
+#include <QPointer>
+#include <QPushButton>
+#include <QScrollBar>
+#include <QSharedPointer>
+#include <QTextDocument>
+#include <QTextStream>
 #include <QtConcurrent/QtConcurrentRun> // krazy:exclude=includes
 
+#include <KConfigCore/KConfig>
+#include <KConfigCore/KConfigGroup>
+#include <KCoreAddons/KFileUtils>
 #include <KI18n/KLocalizedString>
-#include <KIOWidgets/KUrlRequester>
-#include <KWidgetsAddons/KMessageBox>
 
-void Checksum::startCreationWizard(const QString &path, const QStringList &files)
+#include <cstdio>
+
+namespace
 {
-    if (files.isEmpty())
-        return;
+struct Method {
+    QString key;   ///< the file extension: md5, sha256
+    QString tool;  ///< md5sum, sha256sum
+    QString label; ///< MD5, SHA-256
+};
 
-    QDialog *dialog = new CHECKSUM_::CreateWizard(path, files);
-    dialog->show();
+QList<Method> methods()
+{
+    return {{QStringLiteral("md5"), QStringLiteral("md5sum"), QStringLiteral("MD5")},
+            {QStringLiteral("sha1"), QStringLiteral("sha1sum"), QStringLiteral("SHA-1")},
+            {QStringLiteral("sha256"), QStringLiteral("sha256sum"), QStringLiteral("SHA-256")},
+            {QStringLiteral("sha512"), QStringLiteral("sha512sum"), QStringLiteral("SHA-512")},
+            {QStringLiteral("sha224"), QStringLiteral("sha224sum"), QStringLiteral("SHA-224")},
+            {QStringLiteral("sha384"), QStringLiteral("sha384sum"), QStringLiteral("SHA-384")}};
 }
 
-void Checksum::startVerifyWizard(const QString &path, const QString &checksumFile)
+QString toolFor(const QString &key)
 {
-    QDialog *dialog = new CHECKSUM_::VerifyWizard(path, checksumFile);
-    dialog->show();
+    for (const Method &m : methods()) {
+        if (m.key == key)
+            return m.tool;
+    }
+    return QString();
 }
 
-namespace CHECKSUM_ {
+bool trace()
+{
+    return qEnvironmentVariableIsSet("PANERO_UI_TRACE");
+}
 
-bool stopListFiles;
-// async operation invoked by QtConcurrent::run in creation wizard
-QStringList listFiles(const QString &path, const QStringList &fileNames)
+/// the files to check, folders gone through (in a worker thread; @p stop ends it early)
+QStringList listFiles(const QString &path, const QStringList &fileNames, QSharedPointer<QAtomicInt> stop)
 {
     const QDir baseDir(path);
     QStringList allFiles;
-    for (const QString& fileName : fileNames) {
-        if (stopListFiles)
+    for (const QString &fileName : fileNames) {
+        if (stop->loadAcquire())
             return QStringList();
-
-        QDir subDir = QDir(baseDir.filePath(fileName));
+        QDir subDir(baseDir.filePath(fileName));
         if (subDir.exists()) {
             subDir.setFilter(QDir::Files);
             QDirIterator it(subDir, QDirIterator::Subdirectories | QDirIterator::FollowSymlinks);
             while (it.hasNext()) {
-                if (stopListFiles)
+                if (stop->loadAcquire())
                     return QStringList();
-
                 allFiles << baseDir.relativeFilePath(it.next());
             }
         } else {
-            // assume this is a file
             allFiles << fileName;
         }
     }
     return allFiles;
 }
 
+QPlainTextEdit *resultView(QWidget *parent)
+{
+    auto *view = new QPlainTextEdit(parent);
+    view->setObjectName(QStringLiteral("paneroChecksumResult"));
+    view->setReadOnly(true);
+    view->setLineWrapMode(QPlainTextEdit::NoWrap);
+    view->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    view->hide();
+    return view;
+}
+
+/// shows @p lines, as tall as they need (up to seven, then it scrolls)
+void showLines(QPlainTextEdit *view, const QStringList &lines)
+{
+    view->setPlainText(lines.join(QLatin1Char('\n')));
+    view->setVisible(!lines.isEmpty());
+    if (lines.isEmpty())
+        return;
+    // the box takes its width in the pop-up first (the pop-up's width does not change),
+    // then scrolls sideways only when a line is wider; up to 7 lines show without a scroll bar
+    view->setVerticalScrollBarPolicy(lines.size() > 7 ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+    if (QLayout *layout = view->window()->layout())
+        layout->activate();
+    int widest = 0;
+    for (const QString &line : lines)
+        widest = qMax(widest, view->fontMetrics().horizontalAdvance(line));
+    const int margin = 2 * int(view->document()->documentMargin()) + 2;
+    const bool sideways = widest + margin > view->viewport()->width();
+    view->setHorizontalScrollBarPolicy(sideways ? Qt::ScrollBarAlwaysOn : Qt::ScrollBarAlwaysOff);
+    const int shown = qBound(1, int(lines.size()), 7);
+    view->setFixedHeight(view->fontMetrics().lineSpacing() * shown + 2 * view->frameWidth() + margin
+                         + (sideways ? view->horizontalScrollBar()->sizeHint().height() : 0));
+}
+
+/// a name in @p dir that is not taken ("a.sha256", else "a (1).sha256")
+QString freeName(const QString &dir, const QString &name)
+{
+    if (!QFileInfo::exists(QDir(dir).filePath(name)))
+        return name;
+    return KFileUtils::suggestName(QUrl::fromLocalFile(dir + QLatin1Char('/')), name);
+}
+
+bool writeLines(QWidget *parent, const QString &filePath, const QStringList &lines)
+{
+    QFile file(filePath);
+    if (file.open(QIODevice::WriteOnly)) {
+        QTextStream stream(&file);
+        for (const QString &line : lines)
+            stream << line << "\n";
+        file.close();
+    }
+    if (file.error() != QFile::NoError) {
+        PaneroMessage::detailedError(parent, i18n("Panero cannot save “%1”.", filePath), file.errorString());
+        return false;
+    }
+    return true;
+}
+} // namespace
+
+QStringList Checksum::availableMethods()
+{
+    QStringList keys;
+    for (const Method &m : methods()) {
+        if (KrServices::cmdExist(m.tool))
+            keys << m.key;
+    }
+    return keys;
+}
+
+void Checksum::countCheck(const QStringList &output, int *checked, int *differ)
+{
+    int all = 0;
+    int bad = 0;
+    for (const QString &line : output) {
+        const int colon = line.lastIndexOf(QLatin1String(": "));
+        if (colon < 0)
+            continue;
+        const QString verdict = line.mid(colon + 2).trimmed();
+        if (verdict == QLatin1String("OK")) {
+            ++all;
+        } else if (verdict.startsWith(QLatin1String("FAILED"))) {
+            ++all;
+            ++bad;
+        }
+    }
+    if (checked)
+        *checked = all;
+    if (differ)
+        *differ = bad;
+}
+
+void Checksum::create(const QString &path, const QStringList &fileNames)
+{
+    if (fileNames.isEmpty())
+        return;
+    const QStringList available = availableMethods();
+    if (available.isEmpty()) {
+        PaneroMessage::error(krMainWindow, i18n("Panero finds no checksum tool (md5sum, sha256sum, …). Install the coreutils package."));
+        return;
+    }
+    QList<Method> offered;
+    QStringList labels;
+    for (const Method &m : methods()) {
+        if (available.contains(m.key) && offered.size() < 4) {
+            offered << m;
+            labels << m.label;
+        }
+    }
+    KConfigGroup config(krConfig, "Checksums");
+    const QString lastKey = config.readEntry("Method", QStringLiteral("sha256"));
+    int current = 0;
+    for (int i = 0; i < offered.size(); ++i) {
+        if (offered[i].key == lastKey)
+            current = i;
+    }
+
+    enum { Save = 1, Close };
+    const QString heading = fileNames.size() == 1 ? i18n("Checksums of “%1”", fileNames.first())
+                                                  : i18np("Checksums of %1 item", "Checksums of %1 items", fileNames.size());
+    PaneroPopup popup(krMainWindow, PaneroPopup::Information, heading);
+    popup.setObjectName(QStringLiteral("paneroChecksums"));
+    popup.setBadgeIcon(QIcon::fromTheme(QStringLiteral("document-edit-sign")));
+    popup.setMinimumWidth(760); // one width for every method: a SHA-256 line fits
+    popup.setMaximumWidth(760);
+    auto *method = new PaneroSegments(labels, current, &popup);
+    popup.addContent(PaneroPopupParts::form(&popup, {{i18n("Method"), method}}));
+    QPlainTextEdit *view = resultView(&popup);
+    popup.addContent(view);
+    auto *statusRow = new QWidget(&popup);
+    auto *statusBox = new QHBoxLayout(statusRow);
+    statusBox->setContentsMargins(0, 0, 0, 0);
+    QLabel *status = PaneroPopupParts::note(i18n("Calculating…"), statusRow);
+    auto *copy = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-copy")), i18n("Copy"), statusRow);
+    copy->setObjectName(QStringLiteral("paneroChecksumCopy"));
+    copy->setAutoDefault(false);
+    copy->setFlat(true);
+    copy->hide();
+    statusBox->addWidget(status, 1);
+    statusBox->addWidget(copy);
+    popup.addContent(statusRow);
+    QLabel *problem = PaneroPopupParts::problemLine(&popup);
+    popup.addContent(problem);
+    QCheckBox *perFile = popup.addCheckBox(i18n("A checksum file for each file"));
+    perFile->hide();
+    popup.addButton(i18n("Close"), QIcon(), Close, PaneroPopup::Cancel);
+    QPushButton *save = popup.addButton(i18n("Save"), QIcon::fromTheme(QStringLiteral("document-save")), Save, PaneroPopup::Primary);
+    save->setEnabled(false);
+
+    // the work: list the files (worker thread), then run the tool (process)
+    auto stop = QSharedPointer<QAtomicInt>::create(0);
+    QPointer<ChecksumProcess> process;
+    QFutureWatcher<QStringList> lister;
+    QStringList lines;
+    QString key = offered[current].key;
+    auto saveName = [&]() {
+        return freeName(path, (fileNames.size() > 1 ? QStringLiteral("checksum") : fileNames.first()) + QLatin1Char('.') + key);
+    };
+    auto showSaveNote = [&]() {
+        if (perFile->isVisible() && perFile->isChecked())
+            status->setText(i18np("One checksum: Save writes it next to its file.",
+                                  "%1 checksums: Save writes each next to its file.", lines.size()));
+        else
+            status->setText(i18np("One checksum: Save writes “%2” here.", "%1 checksums: Save writes “%2” here.", lines.size(), saveName()));
+        popup.updateSize();
+    };
+    auto start = [&]() {
+        stop->storeRelease(1); // an earlier listing ends
+        if (process) {
+            process->disconnect();
+            process->kill();
+            process->deleteLater();
+        }
+        stop = QSharedPointer<QAtomicInt>::create(0);
+        key = offered[method->current()].key;
+        lines.clear();
+        view->clear();
+        view->hide();
+        copy->hide();
+        perFile->hide();
+        save->setEnabled(false);
+        PaneroPopupParts::setProblem(problem, QString());
+        status->setText(i18n("Calculating…"));
+        popup.updateSize();
+        lister.setFuture(QtConcurrent::run(listFiles, path, fileNames, stop));
+    };
+    QObject::connect(&lister, &QFutureWatcher<QStringList>::finished, &popup, [&]() {
+        const QStringList files = lister.result();
+        if (files.isEmpty()) {
+            status->setText(QString());
+            PaneroPopupParts::setProblem(problem, i18n("There are no files to calculate."));
+            return;
+        }
+        process = new ChecksumProcess(&popup, path);
+        process->setProgram(KrServices::fullPathName(toolFor(key)), files);
+        QObject::connect(process.data(), &ChecksumProcess::resultReady, &popup, [&]() {
+            lines = process->stdOutput();
+            const QStringList errors = process->errOutput();
+            showLines(view, lines);
+            copy->setVisible(!lines.isEmpty());
+            perFile->setVisible(lines.size() > 1);
+            save->setEnabled(!lines.isEmpty());
+            PaneroPopupParts::setProblem(problem, errors.isEmpty() ? QString() : errors.join(QLatin1Char('\n')));
+            if (lines.isEmpty())
+                status->setText(QString());
+            else
+                showSaveNote();
+            if (trace())
+                fprintf(stderr, "ui: checksums method=%s lines=%d errors=%d\n", qPrintable(key), int(lines.size()), int(errors.size()));
+        });
+        process->start();
+    });
+    QObject::connect(method, &PaneroSegments::currentChanged, &popup, start);
+    QObject::connect(perFile, &QCheckBox::toggled, &popup, showSaveNote);
+    QObject::connect(copy, &QPushButton::clicked, &popup, [&]() {
+        QApplication::clipboard()->setText(lines.join(QLatin1Char('\n')) + QLatin1Char('\n'));
+        status->setText(i18n("Copied."));
+    });
+    start();
+
+    const int answer = popup.run();
+    stop->storeRelease(1);
+    lister.waitForFinished(); // the worker only lists names; it ends at once
+    if (trace())
+        fprintf(stderr, "ui: checksums answer=%d\n", answer);
+    if (answer != Save || lines.isEmpty())
+        return;
+    config.writeEntry("Method", key);
+    if (perFile->isVisible() && perFile->isChecked()) {
+        for (const QString &line : qAsConst(lines)) {
+            const QString file = line.mid(line.indexOf(QLatin1Char(' ')) + 2);
+            const QFileInfo info(QDir(path).filePath(file));
+            if (!writeLines(krMainWindow, QDir(info.path()).filePath(freeName(info.path(), info.fileName() + QLatin1Char('.') + key)), {line}))
+                return;
+        }
+    } else {
+        const QString name = saveName();
+        if (writeLines(krMainWindow, QDir(path).filePath(name), lines) && trace())
+            fprintf(stderr, "ui: checksums saved %s\n", qPrintable(name));
+    }
+}
+
+void Checksum::verify(const QString &path, const QString &checksumFile)
+{
+    const QFileInfo info(checksumFile);
+    const QString key = info.suffix().toLower();
+    if (!info.isFile() || toolFor(key).isEmpty()) {
+        PaneroMessage::information(krMainWindow, i18n("Put the cursor on a checksum file (.md5, .sha1, .sha256, .sha512 …) to check the "
+                                                      "files it lists."));
+        return;
+    }
+    if (!KrServices::cmdExist(toolFor(key))) {
+        PaneroMessage::error(krMainWindow, i18n("Panero cannot find %1 to check this file. Install the coreutils package.", toolFor(key)));
+        return;
+    }
+    Q_UNUSED(path)
+
+    PaneroPopup popup(krMainWindow, PaneroPopup::Information, i18n("Check “%1”", info.fileName()));
+    popup.setObjectName(QStringLiteral("paneroChecksumCheck"));
+    popup.setBadgeIcon(QIcon::fromTheme(QStringLiteral("document-edit-verify")));
+    popup.setMinimumWidth(540);
+    popup.setMaximumWidth(760);
+    QLabel *summary = new QLabel(i18n("Checking…"), &popup);
+    summary->setWordWrap(true);
+    popup.addContent(summary);
+    QPlainTextEdit *view = resultView(&popup);
+    popup.addContent(view);
+    popup.addButton(i18n("Close"), QIcon(), 1, PaneroPopup::Cancel);
+
+    // the files are listed relative to the checksum file
+    auto *process = new ChecksumProcess(&popup, info.absolutePath());
+    process->setProgram(KrServices::fullPathName(toolFor(key)), {QStringLiteral("--strict"), QStringLiteral("-c"), info.fileName()});
+    QObject::connect(process, &ChecksumProcess::resultReady, &popup, [&]() {
+        const QStringList output = process->stdOutput();
+        const QStringList errors = process->errOutput();
+        int checked = 0;
+        int differ = 0;
+        Checksum::countCheck(output, &checked, &differ);
+        const bool fine = process->exitCode() == 0 && errors.isEmpty() && differ == 0 && checked > 0;
+        if (fine)
+            summary->setText(i18np("The file is as recorded.", "All %1 files are as recorded.", checked));
+        else if (differ > 0)
+            summary->setText(i18np("One of %2 files is different or missing.", "%1 of %2 files are different or missing.", differ, checked));
+        else
+            summary->setText(i18n("The files could not be checked."));
+        popup.setBadgeIcon(QIcon::fromTheme(fine ? QStringLiteral("dialog-ok") : QStringLiteral("dialog-error")));
+        // what is wrong first
+        QStringList shown;
+        for (const QString &line : output) {
+            if (!line.endsWith(QLatin1String(": OK")))
+                shown << line;
+        }
+        shown << errors;
+        for (const QString &line : output) {
+            if (line.endsWith(QLatin1String(": OK")))
+                shown << line;
+        }
+        showLines(view, shown);
+        popup.updateSize();
+        if (trace())
+            fprintf(stderr, "ui: checksum check checked=%d differ=%d fine=%d\n", checked, differ, int(fine));
+    });
+    process->start();
+    popup.run();
+}
+
 // ------------- Checksum Process
 
-ChecksumProcess::ChecksumProcess(QObject *parent, const QString &path) : KProcess(parent),
-    m_tmpOutFile(QDir::tempPath() + QLatin1String("/krusader_XXXXXX.stdout")),
-    m_tmpErrFile(QDir::tempPath() + QLatin1String("/krusader_XXXXXX.stderr"))
+ChecksumProcess::ChecksumProcess(QObject *parent, const QString &path)
+    : KProcess(parent)
+    , m_tmpOutFile(QDir::tempPath() + QLatin1String("/panero_XXXXXX.stdout"))
+    , m_tmpErrFile(QDir::tempPath() + QLatin1String("/panero_XXXXXX.stderr"))
 {
     m_tmpOutFile.open(); // necessary to create the filename
     m_tmpErrFile.open(); // necessary to create the filename
@@ -95,8 +422,7 @@ ChecksumProcess::ChecksumProcess(QObject *parent, const QString &path) : KProces
     setStandardErrorFile(m_tmpErrFile.fileName());
     setWorkingDirectory(path);
     connect(this, &ChecksumProcess::errorOccurred, this, &ChecksumProcess::slotError);
-    connect(this, static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(&QProcess::finished),
-            this, &ChecksumProcess::slotFinished);
+    connect(this, static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(&QProcess::finished), this, &ChecksumProcess::slotFinished);
 }
 
 ChecksumProcess::~ChecksumProcess()
@@ -108,454 +434,24 @@ ChecksumProcess::~ChecksumProcess()
 void ChecksumProcess::slotError(QProcess::ProcessError error)
 {
     if (error == QProcess::FailedToStart) {
-        KMessageBox::error(nullptr, i18n("<qt>Could not start <b>%1</b>.</qt>", program().join(" ")));
+        m_failure = i18n("%1 could not start.", program().value(0));
+        m_errorLines = QStringList(m_failure);
+        emit resultReady();
     }
 }
 
 void ChecksumProcess::slotFinished(int, QProcess::ExitStatus exitStatus)
 {
     if (exitStatus != QProcess::NormalExit) {
-        KMessageBox::error(nullptr, i18n("<qt>There was an error while running <b>%1</b>.</qt>",
-                                   program().join(" ")));
+        m_failure = i18n("%1 stopped with an error.", program().value(0));
+        m_errorLines = QStringList(m_failure);
+        emit resultReady();
         return;
     }
-
     // parse result files
-    if (!KrServices::fileToStringList(&m_tmpOutFile, m_outputLines) ||
-        !KrServices::fileToStringList(&m_tmpErrFile, m_errorLines)) {
-        KMessageBox::error(nullptr, i18n("Error reading stdout or stderr"));
-        return;
+    if (!KrServices::fileToStringList(&m_tmpOutFile, m_outputLines) || !KrServices::fileToStringList(&m_tmpErrFile, m_errorLines)) {
+        m_failure = i18n("The checksum tool's output could not be read.");
+        m_errorLines = QStringList(m_failure);
     }
     emit resultReady();
 }
-
-// ------------- Generic Checksum Wizard
-
-ChecksumWizard::ChecksumWizard(const QString &path) : QWizard(krApp), m_path(path), m_process(nullptr)
-{
-    setAttribute(Qt::WA_DeleteOnClose);
-
-    // init the dictionary - pity it has to be manually
-    m_checksumTools.insert("md5", "md5sum");
-    m_checksumTools.insert("sha1", "sha1sum");
-    m_checksumTools.insert("sha256", "sha256sum");
-    m_checksumTools.insert("sha224", "sha224sum");
-    m_checksumTools.insert("sha384", "sha384sum");
-    m_checksumTools.insert("sha512", "sha512sum");
-
-    connect(this, &QWizard::currentIdChanged, this, &ChecksumWizard::slotCurrentIdChanged);
-}
-
-ChecksumWizard::~ChecksumWizard()
-{
-    if (m_process) {
-        delete m_process;
-    }
-}
-
-void ChecksumWizard::slotCurrentIdChanged(int id)
-{
-    if (id == m_introId) {
-        onIntroPage();
-    } else if (id == m_progressId) {
-        if (m_process) {
-            // we are coming from the result page;
-            delete m_process;
-            m_process = nullptr;
-            restart();
-        } else {
-            button(QWizard::BackButton)->hide();
-            button(QWizard::NextButton)->hide();
-            onProgressPage();
-        }
-    } else if (id == m_resultId) {
-        onResultPage();
-    }
-}
-
-QWizardPage *ChecksumWizard::createProgressPage(const QString &title)
-{
-    auto *page = new QWizardPage;
-
-    page->setTitle(title);
-    page->setPixmap(QWizard::LogoPixmap,
-                    Icon("process-working").pixmap(32));
-    page->setSubTitle(i18n("Please wait..."));
-
-    auto *mainLayout = new QVBoxLayout;
-    page->setLayout(mainLayout);
-
-    // "busy" indicator
-    auto *bar = new QProgressBar();
-    bar->setRange(0,0);
-
-    mainLayout->addWidget(bar);
-
-    return page;
-}
-
-bool ChecksumWizard::checkExists(const QString& type)
-{
-    if (!KrServices::cmdExist(m_checksumTools[type])) {
-        KMessageBox::error(
-            this, i18n("<qt>Panero cannot find a checksum tool that handles %1 on your system. "
-                        "Please check the <b>Dependencies</b> page in Panero's settings.</qt>",
-                        type));
-        return false;
-    }
-    return true;
-}
-
-void ChecksumWizard::runProcess(const QString &type, const QStringList &args)
-{
-    Q_ASSERT(m_process == nullptr);
-
-    m_process = new ChecksumProcess(this, m_path);
-    m_process->setProgram(KrServices::fullPathName(m_checksumTools[type]), args);
-    // show next page (with results) (only) when process is done
-    connect(m_process, &ChecksumProcess::resultReady, this, &QWizard::next);
-    // run the process
-    m_process->start();
-}
-
-void ChecksumWizard::addChecksumLine(KrTreeWidget *tree, const QString &line)
-{
-    auto *item = new QTreeWidgetItem(tree);
-    const int hashLength = line.indexOf(' '); // delimiter is either "  " or " *"
-    item->setText(0, line.left(hashLength));
-    QString fileName = line.mid(hashLength + 2);
-    if (fileName.endsWith('\n'))
-        fileName.chop(1);
-    item->setText(1, fileName);
-}
-
-// ------------- Create Wizard
-
-CreateWizard::CreateWizard(const QString &path, const QStringList &_files) : ChecksumWizard(path),
-    m_fileNames(_files)
-{
-
-    m_introId = addPage(createIntroPage());
-    m_progressId = addPage(createProgressPage(i18n("Creating Checksums")));
-    m_resultId = addPage(createResultPage());
-
-    setButton(QWizard::FinishButton,
-              QDialogButtonBox(QDialogButtonBox::Save).button(QDialogButtonBox::Save));
-
-    connect(&m_listFilesWatcher, &QFutureWatcher<QStringList>::resultReadyAt,
-            this, &CreateWizard::createChecksums);
-}
-
-QWizardPage *CreateWizard::createIntroPage()
-{
-    auto *page = new QWizardPage;
-
-    page->setTitle(i18n("Create Checksums"));
-    page->setPixmap(QWizard::LogoPixmap,
-                    Icon("document-edit-sign").pixmap(32));
-    page->setSubTitle(i18n("About to calculate checksum for the following files or folders:"));
-
-    auto *mainLayout = new QVBoxLayout;
-    page->setLayout(mainLayout);
-
-    // file list
-    auto *listWidget = new KrListWidget;
-    listWidget->addItems(m_fileNames);
-    mainLayout->addWidget(listWidget);
-
-    // checksum method
-    auto *hLayout = new QHBoxLayout;
-
-    QLabel *methodLabel = new QLabel(i18n("Select the checksum method:"));
-    hLayout->addWidget(methodLabel);
-
-    m_methodBox = new KComboBox;
-    // -- fill the combo with available methods
-    for (const QString& type: m_checksumTools.keys())
-        m_methodBox->addItem(type);
-    m_methodBox->setFocus();
-    hLayout->addWidget(m_methodBox);
-
-    mainLayout->addLayout(hLayout);
-
-    return page;
-}
-
-QWizardPage *CreateWizard::createResultPage()
-{
-    auto *page = new QWizardPage;
-
-    page->setTitle(i18n("Checksum Results"));
-
-    auto *mainLayout = new QVBoxLayout;
-    page->setLayout(mainLayout);
-
-    m_hashesTreeWidget = new KrTreeWidget(this);
-    m_hashesTreeWidget->setAllColumnsShowFocus(true);
-    m_hashesTreeWidget->setHeaderLabels(QStringList() << i18n("Hash") << i18n("File"));
-    mainLayout->addWidget(m_hashesTreeWidget);
-
-    m_errorLabel = new QLabel(i18n("Errors received:"));
-    mainLayout->addWidget(m_errorLabel);
-
-    m_errorListWidget = new KrListWidget;
-    mainLayout->addWidget(m_errorListWidget);
-
-    m_onePerFileBox = new QCheckBox(i18n("Save one checksum file for each source file"));
-    m_onePerFileBox->setChecked(false);
-    mainLayout->addWidget(m_onePerFileBox);
-
-    return page;
-}
-
-void CreateWizard::onIntroPage() { button(QWizard::NextButton)->show(); }
-
-void CreateWizard::onProgressPage()
-{
-    // first, get all files (recurse in directories) - async
-    stopListFiles = false; // QFuture cannot cancel QtConcurrent::run
-    connect(this, &CreateWizard::finished, this, [=]() { stopListFiles = true; });
-    QFuture<QStringList> listFuture = QtConcurrent::run(listFiles, m_path, m_fileNames);
-    m_listFilesWatcher.setFuture(listFuture);
-}
-
-void CreateWizard::createChecksums() {
-    const QString type = m_methodBox->currentText();
-    if (!checkExists(type)) {
-        button(QWizard::BackButton)->show();
-        return;
-    }
-
-    const QStringList &allFiles = m_listFilesWatcher.result();
-    if (allFiles.isEmpty()) {
-        KMessageBox::error(this, i18n("No files found"));
-        button(QWizard::BackButton)->show();
-        return;
-    }
-
-    runProcess(type, allFiles);
-
-    // set suggested filename
-    m_suggestedFilePath = QDir(m_path).filePath(
-        (m_fileNames.count() > 1 ? "checksum." : (m_fileNames[0] + '.')) + type);
-}
-
-void CreateWizard::onResultPage()
-{
-    // hash tools display errors into stderr, so we'll use that to determine the result of the job
-    const QStringList outputLines = m_process->stdOutput();
-    const QStringList errorLines = m_process->errOutput();
-    bool errors = !errorLines.isEmpty();
-    bool successes = !outputLines.isEmpty();
-
-    QWizardPage *page = currentPage();
-    page->setPixmap(QWizard::LogoPixmap,
-        Icon(errors || !successes ? "dialog-error" : "dialog-information").pixmap(32));
-    page->setSubTitle(errors || !successes ?
-                          i18n("Errors were detected while creating the checksums") :
-                          i18n("Checksums were created successfully"));
-
-    m_hashesTreeWidget->clear();
-    m_hashesTreeWidget->setVisible(successes);
-    if (successes) {
-        for (const QString& line : outputLines)
-            addChecksumLine(m_hashesTreeWidget, line);
-        //m_hashesTreeWidget->sortItems(1, Qt::AscendingOrder);
-    }
-
-    m_errorLabel->setVisible(errors);
-    m_errorListWidget->setVisible(errors);
-    m_errorListWidget->clear();
-    m_errorListWidget->addItems(errorLines);
-
-    m_onePerFileBox->setEnabled(outputLines.size() > 1);
-
-    button(QWizard::FinishButton)->setEnabled(successes);
-}
-
-bool CreateWizard::savePerFile()
-{
-    const QString type = m_suggestedFilePath.mid(m_suggestedFilePath.lastIndexOf('.'));
-
-    krApp->startWaiting(i18n("Saving checksum files..."), 0);
-    for (const QString& line : m_process->stdOutput()) {
-        const QString filename = line.mid(line.indexOf(' ') + 2) + type;
-        if (!saveChecksumFile(QStringList() << line, filename)) {
-            KMessageBox::error(this, i18n("Errors occurred while saving multiple checksums. Stopping"));
-            krApp->stopWait();
-            return false;
-        }
-    }
-    krApp->stopWait();
-
-    return true;
-}
-
-bool CreateWizard::saveChecksumFile(const QStringList &data, const QString &filename)
-{
-    QString filePath = filename.isEmpty() ? m_suggestedFilePath : filename;
-    if (filename.isEmpty() || QFile::exists(filePath)) {
-        filePath = QFileDialog::getSaveFileName(this, QString(), filePath);
-        if (filePath.isEmpty())
-            return false; // user pressed cancel
-    }
-
-    QFile file(filePath);
-    if (file.open(QIODevice::WriteOnly)) {
-        QTextStream stream(&file);
-        for (const QString& line : data)
-            stream << line << "\n";
-        file.close();
-    }
-
-    if (file.error() != QFile::NoError) {
-        KMessageBox::detailedError(this, i18n("Error saving file %1", filePath), file.errorString());
-        return false;
-    }
-
-    return true;
-}
-
-void CreateWizard::accept()
-{
-    const bool saved = m_onePerFileBox->isChecked() ? savePerFile() :
-                                                  saveChecksumFile(m_process->stdOutput());
-    if (saved)
-        QWizard::accept();
-}
-
-// ------------- Verify Wizard
-
-VerifyWizard::VerifyWizard(const QString &path, const QString &inputFile) : ChecksumWizard(path)
-{
-  m_checksumFile = isSupported(inputFile) ? inputFile : path;
-
-  m_introId = addPage(createIntroPage()); // m_checksumFile must already be set
-  m_progressId = addPage(createProgressPage(i18n("Verifying Checksums")));
-  m_resultId = addPage(createResultPage());
-}
-
-void VerifyWizard::slotChecksumPathChanged(const QString &path)
-{
-    m_hashesTreeWidget->clear();
-    button(QWizard::NextButton)->setEnabled(false);
-
-    if (!isSupported(path))
-        return;
-
-    m_checksumFile = path;
-
-    // parse and display checksum file content; only for the user, parsed values are not used
-    m_hashesTreeWidget->clear();
-    QFile file(m_checksumFile);
-    if (file.open(QFile::ReadOnly)) {
-        QTextStream inStream(&file);
-        while (!inStream.atEnd()) {
-            addChecksumLine(m_hashesTreeWidget, file.readLine());
-        }
-    }
-    file.close();
-
-    button(QWizard::NextButton)->setEnabled(true);
-}
-
-QWizardPage *VerifyWizard::createIntroPage()
-{
-    auto *page = new QWizardPage;
-
-    page->setTitle(i18n("Verify Checksum File"));
-    page->setPixmap(QWizard::LogoPixmap,
-                    Icon("document-edit-verify").pixmap(32));
-    page->setSubTitle(i18n("About to verify the following checksum file"));
-
-    auto *mainLayout = new QVBoxLayout;
-    page->setLayout(mainLayout);
-
-    // checksum file
-    auto *hLayout = new QHBoxLayout;
-    QLabel *checksumFileLabel = new QLabel(i18n("Checksum file:"));
-    hLayout->addWidget(checksumFileLabel);
-
-    auto *checksumFileReq = new KUrlRequester;
-    QString typesFilter;
-    for (const QString& ext: m_checksumTools.keys())
-        typesFilter += ("*." + ext + ' ');
-    checksumFileReq->setFilter(typesFilter);
-    checksumFileReq->setText(m_checksumFile);
-    checksumFileReq->setFocus();
-    connect(checksumFileReq, &KUrlRequester::textChanged, this,
-            &VerifyWizard::slotChecksumPathChanged);
-    hLayout->addWidget(checksumFileReq);
-
-    mainLayout->addLayout(hLayout);
-
-    // content of checksum file
-    m_hashesTreeWidget = new KrTreeWidget(page);
-    m_hashesTreeWidget->setAllColumnsShowFocus(true);
-    m_hashesTreeWidget->setHeaderLabels(QStringList() << i18n("Hash") << i18n("File"));
-    mainLayout->addWidget(m_hashesTreeWidget);
-
-    return page;
-}
-
-QWizardPage *VerifyWizard::createResultPage()
-{
-    auto *page = new QWizardPage;
-
-    page->setTitle(i18n("Verify Result"));
-
-    auto *mainLayout = new QVBoxLayout;
-    page->setLayout(mainLayout);
-
-    m_outputLabel = new QLabel(i18n("Result output:"));
-    mainLayout->addWidget(m_outputLabel);
-
-    m_outputListWidget = new KrListWidget;
-    mainLayout->addWidget(m_outputListWidget);
-
-    return page;
-}
-
-void VerifyWizard::onIntroPage()
-{
-    // cannot do this in constructor: NextButton->hide() is overridden
-    slotChecksumPathChanged(m_checksumFile);
-}
-
-void VerifyWizard::onProgressPage()
-{
-    // verify checksum file...
-    const QString extension = QFileInfo(m_checksumFile).suffix();
-    if (!checkExists(extension)) {
-        button(QWizard::BackButton)->show();
-        return;
-    }
-
-    runProcess(extension, QStringList() << "--strict" << "-c" << m_checksumFile);
-}
-
-void VerifyWizard::onResultPage()
-{
-    // better not only trust error output
-    const bool errors = m_process->exitCode() != 0 || !m_process->errOutput().isEmpty();
-
-    QWizardPage *page = currentPage();
-    page->setPixmap(QWizard::LogoPixmap,
-                    Icon(errors ? "dialog-error" : "dialog-information").pixmap(32));
-    page->setSubTitle(errors ? i18n("Errors were detected while verifying the checksums") :
-                               i18n("Checksums were verified successfully"));
-
-    // print everything, errors first
-    m_outputListWidget->clear();
-    m_outputListWidget->addItems(m_process->errOutput() + m_process->stdOutput());
-
-    button(QWizard::FinishButton)->setEnabled(!errors);
-}
-
-bool VerifyWizard::isSupported(const QString &path)
-{
-    const QFileInfo fileInfo(path);
-    return fileInfo.isFile() && m_checksumTools.contains(fileInfo.suffix());
-}
-
-} // NAMESPACE CHECKSUM_

@@ -5,6 +5,7 @@
 */
 
 #include "paneroprintsheetview.h"
+#include "../compat/paneroqtcompat.h"
 
 #include <KLocalizedString>
 
@@ -426,7 +427,7 @@ void PaneroPrintSheetView::mousePressEvent(QMouseEvent *event)
     if (event->button() != Qt::LeftButton)
         return;
     setFocus();
-    const int at = placementAt(event->localPos());
+    const int at = placementAt(PaneroQt::position(event));
     if (at != m_selected) {
         m_selected = at;
         viewport()->update();
@@ -436,7 +437,7 @@ void PaneroPrintSheetView::mousePressEvent(QMouseEvent *event)
         return;
     m_dragging = true;
     const auto &p = m_layout->placements[at];
-    m_pressMm = (event->localPos() - sheetOrigin(p.sheet)) / scale();
+    m_pressMm = (PaneroQt::position(event) - sheetOrigin(p.sheet)) / scale();
     m_startTopLeft = p.topLeftMm;
     viewport()->setCursor(Qt::SizeAllCursor);
 }
@@ -444,12 +445,12 @@ void PaneroPrintSheetView::mousePressEvent(QMouseEvent *event)
 void PaneroPrintSheetView::mouseMoveEvent(QMouseEvent *event)
 {
     if (!m_dragging || m_selected < 0) {
-        const int at = placementAt(event->localPos());
+        const int at = placementAt(PaneroQt::position(event));
         viewport()->setCursor(at >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
         return;
     }
     const auto &p = m_layout->placements[m_selected];
-    const QPointF mm = (event->localPos() - sheetOrigin(p.sheet)) / scale();
+    const QPointF mm = (PaneroQt::position(event) - sheetOrigin(p.sheet)) / scale();
     m_layout->move(m_selected, m_startTopLeft + mm - m_pressMm, 6 / scale());
     viewport()->update();
 }
@@ -468,7 +469,7 @@ void PaneroPrintSheetView::mouseReleaseEvent(QMouseEvent *event)
 
 void PaneroPrintSheetView::mouseDoubleClickEvent(QMouseEvent *event)
 {
-    const int at = placementAt(event->localPos());
+    const int at = placementAt(PaneroQt::position(event));
     if (at < 0)
         return;
     m_dragging = false;

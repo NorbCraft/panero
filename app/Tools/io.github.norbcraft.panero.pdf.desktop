@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Panero PDF
+GenericName=PDF Reader
+Comment=Read, print and arrange PDF files
+Exec=panero --tool pdf %F
+Icon=io.github.norbcraft.panero.pdf
+Terminal=false
+StartupNotify=true
+Categories=Office;Viewer;
+StartupWMClass=io.github.norbcraft.panero.pdf
+# Hidden until the tool is part of Panero (D-055); its MimeType line comes with the tool.
+NoDisplay=true

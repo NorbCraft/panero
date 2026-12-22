@@ -6,6 +6,7 @@
 */
 
 #include "synchronizerdirlist.h"
+#include "../Dialogs/paneromessage.h"
 
 #ifdef HAVE_POSIX_ACL
 #include <sys/acl.h>
@@ -108,7 +109,7 @@ bool SynchronizerDirList::load(const QString &urlIn, bool wait)
         const QString dir = FileSystem::ensureTrailingSlash(url).toLocalFile();
         const QDir qdir(dir);
         if (!qdir.exists() || !qdir.isReadable()) {
-            KMessageBox::error(parentWidget, i18n("Cannot open the folder %1.", dir), i18n("Error"));
+            PaneroMessage::error(parentWidget, i18n("Cannot open the folder %1.", dir), i18n("Error"));
             emit finished(result = false);
             return false;
         }
@@ -126,7 +127,7 @@ bool SynchronizerDirList::load(const QString &urlIn, bool wait)
 
         QT_DIR* qdir = QT_OPENDIR(dir.toLocal8Bit());
         if (!qdir)  {
-            KMessageBox::error(parentWidget, i18n("Cannot open the folder %1.", dir), i18n("Error"));
+            PaneroMessage::error(parentWidget, i18n("Cannot open the folder %1.", dir), i18n("Error"));
             emit finished(result = false);
             return false;
         }

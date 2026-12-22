@@ -6,6 +6,7 @@
 */
 
 #include "feedtolistboxdialog.h"
+#include "../Dialogs/paneromessage.h"
 #include "synchronizer.h"
 #include "synchronizergui.h"
 #include "../FileSystem/filesystem.h"
@@ -35,7 +36,7 @@ FeedToListBoxDialog::FeedToListBoxDialog(QWidget *parent, Synchronizer *sync,
         synchronizer(sync), syncList(syncL), equalAllowed(equOK), accepted(false)
 {
 
-    setWindowTitle(i18n("Panero::Feed to listbox"));
+    setWindowTitle(i18n("Feed to List"));
     setWindowModality(Qt::WindowModal);
 
     auto *mainLayout = new QVBoxLayout;
@@ -70,7 +71,7 @@ FeedToListBoxDialog::FeedToListBoxDialog(QWidget *parent, Synchronizer *sync,
 
     if (itemNum == 0) {
         hide();
-        KMessageBox::error(parent, i18n("No elements to feed."));
+        PaneroMessage::error(parent, i18n("No elements to feed."));
         return;
     }
 
@@ -182,7 +183,7 @@ void FeedToListBoxDialog::slotOk()
     QUrl url = QUrl(QString("virt:/") + name);
     VirtualFileSystem virtFilesystem;
     if (!virtFilesystem.refresh(url)) { // create directory if it does not exist
-        KMessageBox::error(parentWidget(), i18n("Cannot open %1.", url.toDisplayString()));
+        PaneroMessage::error(parentWidget(), i18n("Cannot open %1.", url.toDisplayString()));
         return;
     }
     virtFilesystem.addFiles(urlList);

@@ -7,6 +7,7 @@
 */
 
 #include "kractionbase.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtWidgets
 #include <QInputDialog>
@@ -66,7 +67,7 @@ void KrActionBase::handleError(const Error& err)
     //QErrorMessage::qtHandler()->showMessage(err.what());
     const QString& errorMessage = err.description();
     if (!errorMessage.isEmpty()) {
-        KMessageBox::error(krMainWindow, errorMessage);
+        PaneroMessage::error(krMainWindow, errorMessage);
     }
 }
 

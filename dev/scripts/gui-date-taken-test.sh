@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Panero contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Verify camera-clock order and asynchronous directory metadata with disposable images.
+# Verify camera-clock order, the Rating sort (PH-7) and asynchronous directory
+# metadata with disposable images.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage="${PANERO_TEST_STAGE:-$root/build/stage}"
@@ -34,11 +35,19 @@ def dated(date, fraction, timezone):
     exif = b"Exif\0\0" + tiff
     return jpeg[:2] + b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif + jpeg[2:]
 
+def rated(data, stars):
+    # XMP Rating in an APP1 segment, as photo programs write it (PH-7)
+    xmp = (b"http://ns.adobe.com/xap/1.0/\0<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?>"
+           b"<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>"
+           b"<rdf:Description rdf:about='' xmlns:xmp='http://ns.adobe.com/xap/1.0/' xmp:Rating='" + str(stars).encode() + b"'/>"
+           b"</rdf:RDF></x:xmpmeta><?xpacket end='w'?>")
+    return data[:2] + b"\xff\xe1" + struct.pack(">H", len(xmp) + 2) + xmp + data[2:]
+
 day = "2025:01:02 12:00:00"
 photos = root / "photos"
-(photos / "z-earlier.jpg").write_bytes(dated(day, "005", "-06:00"))
+(photos / "z-earlier.jpg").write_bytes(rated(dated(day, "005", "-06:00"), 2))
 (photos / "a-later.jpg").write_bytes(dated(day, "01", "+12:00"))
-(photos / "c-other-camera.jpg").write_bytes(dated(day, "010", "+02:00"))
+(photos / "c-other-camera.jpg").write_bytes(rated(dated(day, "010", "+02:00"), 5))
 for name, modified in (("b-undated.jpg", 1600000000), ("aa-undated.jpg", 1650000000)):
     photo = photos / name
     photo.write_bytes(jpeg)
@@ -104,7 +113,7 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
 
     xdotool windowfocus "$main" >/dev/null
     sort_click
-    key Down Down Down Down Down Down Down Down Return
+    key Down Down Down Down Down Down Down Down Down Return # Descending, after the six columns
     key Home Down F3
     viewer=$(photo a-later)
     xdotool windowfocus "$viewer" >/dev/null
@@ -114,6 +123,19 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     done
     key Escape
     echo "PASS  Descending Date Taken keeps ties by name and undated photos at the end"
+
+    xdotool windowfocus "$main" >/dev/null
+    sort_click
+    key Down Down Down Down Down Down Return
+    wait_match "ui: date taken ready rows=6 dated=3 rated=2"
+    sleep .3
+    key Home Down F3
+    viewer=$(photo c-other-camera)
+    xdotool windowfocus "$viewer" >/dev/null
+    key Right
+    photo z-earlier >/dev/null
+    key Escape
+    echo "PASS  Sorting by Rating (descending) puts the five-star photo first, then the two-star one"
 
     xdotool windowfocus "$main" >/dev/null
     key ctrl+l

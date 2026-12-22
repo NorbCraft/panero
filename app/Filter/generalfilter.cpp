@@ -8,6 +8,7 @@
 */
 
 #include "generalfilter.h"
+#include "../Dialogs/paneromessage.h"
 #include "filtertabs.h"
 #include "../krglobal.h"
 #include "../krservices.h"
@@ -568,7 +569,7 @@ bool GeneralFilter::getSettings(FilterSettings &s)
 {
     // check that we have (at least) what to search, and where to search in
     if (searchFor->currentText().simplified().isEmpty()) {
-        KMessageBox::error(this , i18n("No search criteria entered."));
+        PaneroMessage::error(this , i18n("No search criteria entered."));
         searchFor->setFocus();
         return false;
     }
@@ -599,7 +600,7 @@ bool GeneralFilter::getSettings(FilterSettings &s)
     if (properties & FilterTabs::HasSearchIn) {
         s.searchIn = searchIn->urlList();
         if (s.searchIn.isEmpty()) { // we need a place to search in
-            KMessageBox::error(this , i18n("Please specify a location to search in."));
+            PaneroMessage::error(this , i18n("Please specify a location to search in."));
             searchIn->lineEdit()->setFocus();
             return false;
         }

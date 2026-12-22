@@ -11,6 +11,11 @@ Comment: Panero is an independent fork of Krusader. It is not affiliated with
  licences). Its full copyright file is installed as
  /usr/share/doc/panero/libjpeg-turbo/copyright.
  .
+ Panero Player's plugin (/usr/lib/*/panero/plugins/tools/panero_player.so) links
+ Ubuntu's libmpv2, whose binary is GPL-3+ (it links libsmbclient). Panero's
+ own source stays GPL-2.0-or-later; the package as a whole, with that
+ library, is therefore distributed under the GPL version 3.
+ .
  Panero is based on Krusader 2.8.1 (https://krusader.org/,
  https://invent.kde.org/utilities/krusader) and, like Krusader, is
  distributed under the GNU General Public License version 2 or (at your

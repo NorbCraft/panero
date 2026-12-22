@@ -84,8 +84,10 @@ private:
         CLOUD_GDOC_SAVE_ID,  // Panero: save an Office copy of a Google document
         COMPRESS_ID,         // Panero: pack next to the files (D-024)
         EXTRACT_HERE_ID,     // Panero: unpack archives into their folder (D-024)
-        PRINT_ID,            // Panero: Print… (D-053)
-        PHOTO_SHEET_ID,      // Panero: Photo Sheet… (D-053)
+        EXTRACT_TO_ID,       // Panero: unpack archives to a folder that is asked for (FM-1)
+        SHARE_LINK_ID,       // Panero: a cloud drive's share link to the clipboard (FM-9)
+        FIND_DUPLICATES_ID,  // Panero: duplicates in the folders, or in the panel's folder (FM-3)
+        WHAT_TAKES_SPACE_ID, // Panero: what takes space in the folder, or in the panel's folder (FM-6)
         SERVICE_LIST_ID // ALWAYS KEEP THIS ONE LAST!!!
     };
 

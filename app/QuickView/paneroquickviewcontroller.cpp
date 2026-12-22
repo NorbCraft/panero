@@ -102,6 +102,8 @@ void PaneroQuickViewController::open()
             m_action->setChecked(isOpen());
         return;
     }
+    // another tool over a panel (Duplicates) closes first and restores the layout
+    MAIN_VIEW->takeOverlay(this, [this]() { close(); });
     m_source = MAIN_VIEW->activeManager();
     m_host = MAIN_VIEW->inactiveManager();
     if (!m_view) {
@@ -111,6 +113,11 @@ void PaneroQuickViewController::open()
             ListPanel *panel = sourcePanel();
             if (panel && panel->func && url.isValid())
                 panel->func->execute(url.fileName());
+        });
+        connect(m_view, &PaneroQuickView::typeActionRequested, this, [this](const QString &id, const QUrl &url, const QString &position) {
+            ListPanel *panel = sourcePanel();
+            if (panel && panel->func && url.isValid())
+                panel->func->typeAction(id, {url.fileName()}, position);
         });
     }
     MAIN_VIEW->setQuickViewLayout(m_source);
@@ -141,6 +148,8 @@ void PaneroQuickViewController::close()
         return;
     }
     m_followTimer.stop();
+    if (MAIN_VIEW)
+        MAIN_VIEW->releaseOverlay(this);
     qApp->removeEventFilter(this);
     ListPanel::cursorChangedHook = nullptr;
     for (const auto &c : qAsConst(m_connections))

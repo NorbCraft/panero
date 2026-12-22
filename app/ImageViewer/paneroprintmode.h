@@ -8,6 +8,7 @@
 #define PANEROPRINTMODE_H
 
 #include "../Print/paneroprintlayout.h"
+#include "panerosavepopup.h"
 
 #include <QAtomicInt>
 #include <QHash>
@@ -22,7 +23,8 @@ class PaneroChip;
 class PaneroCropTools;
 class PaneroHeaderButton;
 class PaneroImageCanvas;
-class PaneroPrintNotice;
+class PaneroModeBar;
+class PaneroPanelNotice;
 class PaneroPrintSheetView;
 class PaneroSegmented;
 class QAction;
@@ -75,7 +77,9 @@ public:
     /// Shows the mode with @p include in the print (more can be added);
     /// @p current is the photo the viewer shows. Print starts again with
     /// @p include; Photo Sheet keeps the photos it had and adds them.
-    void begin(Kind kind, const QStringList &include, const QString &current);
+    /// @p pdf: Create PDF… (DOC-4): Print with "Save as PDF" chosen, one photo
+    /// per page; the printer chosen before stays remembered for Print.
+    void begin(Kind kind, const QStringList &include, const QString &current, bool pdf = false);
     void end();
     /// Shown again with the work left as it was (closing the window asks
     /// about it, D-054 C1).
@@ -138,6 +142,8 @@ Q_SIGNALS:
     void includedChanged();
     /// The viewer should show @p path (a photo chosen on the sheet).
     void photoRequested(const QString &path);
+    /// Show what was saved in Panero: @p path under the cursor, @p files selected.
+    void showFilesRequested(const QString &path, const QSet<QString> &files);
 
 private:
     struct Target {
@@ -149,6 +155,11 @@ private:
 
     /// Saves or prints; @p afterSave runs once that succeeded.
     void output(const std::function<void()> &afterSave);
+    /// The PDF's margins into the layout (none for a printer); true when they changed.
+    bool applyPdfMargins();
+    /// Writes the PDF or the JPEG files to the places the Save popup gave.
+    void saveFiles(const PaneroPrintLayout &layout, const PaneroSavePopup::Result &chosen, bool pdf, bool sheets, double ppi,
+                   const std::function<void()> &succeeded);
     QString suggestedName() const;
     void markChanged();
     void moveSizeBox(bool toCrop);
@@ -202,7 +213,7 @@ private:
     void runOutput(const QString &what, const std::function<QString(const std::function<bool(int, int)> &)> &work,
                    const std::function<void()> &done);
     void setBusy(bool busy);
-    void showResult(const QString &text, const QString &openPath);
+    void showResult(const QString &text, const QStringList &saved, bool openFile = false);
     void showProblem(const QString &text);
     void trace(const QString &what) const;
     void traceGeometry() const;
@@ -210,6 +221,14 @@ private:
     QMainWindow *m_window;
     PaneroPrintLayout m_layout;
     Kind m_kind = Kind::Print;
+    /// Started as Create PDF… (DOC-4): the title says so while the target is a PDF.
+    bool m_pdfStart = false;
+    /// DOC-4: the PDF's photos at 300 ppi (original) or 150 ppi (smaller, for e-mail).
+    PaneroSegmented *m_pdfQuality = nullptr;
+    PaneroSegmented *m_pdfMargins = nullptr; ///< Create PDF's margins: None, Small (C1)
+    QWidget *m_pdfMarginsTitle = nullptr;
+    static constexpr double pdfSmallMarginMm = 10;
+    QWidget *m_pdfQualityBox = nullptr;
     bool m_begun = false;
     bool m_active = false;
     bool m_busy = false;
@@ -251,11 +270,11 @@ private:
     PaneroPrintSheetView *m_sheet = nullptr;
     PaneroImageCanvas *m_cropCanvas = nullptr;
 
-    QToolBar *m_bar = nullptr;
+    PaneroModeBar *m_bar = nullptr;
     QLabel *m_title = nullptr;
     QAction *m_goAction = nullptr;
     PaneroHeaderButton *m_goButton = nullptr;
-    QToolBar *m_cropBar = nullptr;
+    PaneroModeBar *m_cropBar = nullptr;
     QLabel *m_cropTitle = nullptr;
     QToolButton *m_zoomOut = nullptr;
     QToolButton *m_zoomLabel = nullptr;
@@ -339,7 +358,7 @@ private:
     QLabel *m_cropNote = nullptr;
 
     // Under the panel
-    PaneroPrintNotice *m_notice = nullptr;
+    PaneroPanelNotice *m_notice = nullptr;
     QLabel *m_status = nullptr;
     QProgressBar *m_progress = nullptr;
     QToolButton *m_cancelButton = nullptr;

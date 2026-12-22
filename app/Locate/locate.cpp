@@ -6,6 +6,7 @@
 */
 
 #include "locate.h"
+#include "../Dialogs/paneromessage.h"
 #include "../kractions.h"
 #include "../krglobal.h"
 #include "../filelisticon.h"
@@ -104,7 +105,7 @@ LocateDlg * LocateDlg::LocateDialog = nullptr;
 
 LocateDlg::LocateDlg(QWidget *parent) : QDialog(parent), isFeedToListBox(false)
 {
-    setWindowTitle(i18n("Panero::Locate"));
+    setWindowTitle(i18n("Locate"));
     setWindowModality(Qt::NonModal);
 
     auto *mainLayout = new QVBoxLayout;
@@ -272,7 +273,7 @@ void LocateDlg::slotLocate()   /* The locate button */
     group.writeEntry("Case Sensitive", isCs = caseSensitive->isChecked());
 
     if (!KrServices::cmdExist("locate")) {
-        KMessageBox::error(nullptr,
+        PaneroMessage::error(nullptr,
                            i18n("Cannot start 'locate'. Check the 'Dependencies' page in konfigurator."));
         return;
     }
@@ -312,14 +313,14 @@ void LocateDlg::slotLocate()   /* The locate button */
 void LocateDlg::locateError()
 {
     if (locateProc->error() == QProcess::FailedToStart)
-        KMessageBox::error(krMainWindow, i18n("Error during the start of 'locate' process."));
+        PaneroMessage::error(krMainWindow, i18n("Error during the start of 'locate' process."));
 }
 
 void LocateDlg::locateFinished()
 {
     if (locateProc->exitStatus() != QProcess::NormalExit || locateProc->exitStatus()) {
         if (!collectedErr.isEmpty())
-            KMessageBox::error(krMainWindow, i18n("Locate produced the following error message:\n\n%1", collectedErr));
+            PaneroMessage::error(krMainWindow, i18n("Locate produced the following error message:\n\n%1", collectedErr));
     }
 
     if (resultList->topLevelItemCount() == 0) {
@@ -538,7 +539,7 @@ void LocateDlg::operate(QTreeWidgetItem *item, int task)
             resultList->selectionModel()->clearSelection(); // HACK: QT 4 is not able to paint the focus frame because of a bug
             resultList->setCurrentItem(findCurrentItem);
         } else {
-            KMessageBox::information(this, i18n("Search string not found."));
+            PaneroMessage::information(this, i18n("Search string not found."));
         }
 
         resultList->scrollTo(resultList->currentIndex());
@@ -558,7 +559,7 @@ void LocateDlg::operate(QTreeWidgetItem *item, int task)
             resultList->selectionModel()->clearSelection(); // HACK: QT 4 is not able to paint the focus frame because of a bug
             resultList->setCurrentItem(findCurrentItem);
         } else
-            KMessageBox::information(this, i18n("Search string not found."));
+            PaneroMessage::information(this, i18n("Search string not found."));
 
         resultList->scrollTo(resultList->currentIndex());
 

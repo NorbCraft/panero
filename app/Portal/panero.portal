@@ -1,0 +1,6 @@
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.panero
+Interfaces=org.freedesktop.impl.portal.FileChooser;
+# Empty UseIn: Panero shows the dialogs only when the user turns it on (Settings ›
+# Desktop Integration writes portals.conf); flatpak-portal warns when the key is missing
+UseIn=

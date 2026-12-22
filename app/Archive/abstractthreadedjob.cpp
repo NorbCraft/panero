@@ -6,6 +6,7 @@
 */
 
 #include "abstractthreadedjob.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QTimer>
@@ -18,6 +19,7 @@
 #include <QApplication>
 
 #include <KI18n/KLocalizedString>
+#include <KIO/JobUiDelegateFactory>
 #include <KIO/JobUiDelegate>
 #include <KWidgetsAddons/KMessageBox>
 
@@ -110,7 +112,7 @@ bool AbstractThreadedJob::event(QEvent *e)
             QUrl dest = event->args()[ 1 ].value<QUrl>();
             KIO::Job *job = KIO::copy(sources, dest, KIO::HideProgressInfo);
             addSubjob(job);
-            job->setUiDelegate(new KIO::JobUiDelegate());
+            job->setUiDelegate(KIO::createDefaultJobUiDelegate());
 
             connect(job, &KIO::Job::result, this, &AbstractThreadedJob::slotDownloadResult);
             connect(job, SIGNAL(processedAmount(KJob*,KJob::Unit,qulonglong)),
@@ -127,6 +129,22 @@ bool AbstractThreadedJob::event(QEvent *e)
             auto maxValue = event->args()[ 0 ].value<qulonglong>();
             _maxProgressValue = maxValue;
             _currentProgress = 0;
+        }
+        break;
+        case CMD_BYTES_PROGRESS: {
+            // Panero: the packer's progress in bytes, the file it packs now (Activity)
+            const QList<QVariant> args = event->args();
+            setTotalAmount(KJob::Bytes, args[1].value<qulonglong>());
+            setProcessedAmount(KJob::Bytes, args[0].value<qulonglong>());
+            if (args[4].value<qulonglong>() > 0) {
+                setTotalAmount(KJob::Files, args[4].value<qulonglong>());
+                setProcessedAmount(KJob::Files, args[3].value<qulonglong>());
+            }
+            const QString current = args[2].toString();
+            if (current != _currentFile) {
+                _currentFile = current;
+                emit infoMessage(this, current);
+            }
         }
         break;
         case CMD_ADD_PROGRESS: {
@@ -160,7 +178,7 @@ bool AbstractThreadedJob::event(QEvent *e)
         case CMD_MESSAGE: {
             QString message = event->args()[ 0 ].value<QString>();
             auto *ui = dynamic_cast<KIO::JobUiDelegate*>(uiDelegate());
-            KMessageBox::information(ui ? ui->window() : nullptr, message);
+            PaneroMessage::information(ui ? ui->window() : nullptr, message);
             auto *resultResp = new QList<QVariant> ();
             addEventResponse(resultResp);
         }
@@ -239,6 +257,7 @@ class AbstractJobObserver : public KrArcObserver
 {
 protected:
     AbstractJobThread * _jobThread;
+    qulonglong _files = 0;
 public:
     explicit AbstractJobObserver(AbstractJobThread * thread): _jobThread(thread) {}
     ~AbstractJobObserver() override = default;
@@ -249,6 +268,7 @@ public:
     }
 
     void subJobStarted(const QString & jobTitle, qulonglong count) override {
+        _files = count;
         _jobThread->sendReset(jobTitle);
         _jobThread->sendMaxProgressValue(count);
     }
@@ -266,6 +286,10 @@ public:
 
     void detailedError(const QString & error, const QString & details) override {
         _jobThread->sendError(KIO::ERR_NO_CONTENT, error + '\n' + details);
+    }
+
+    void bytesProgress(qulonglong done, qulonglong total, const QString &current, qulonglong filesDone) override {
+        _jobThread->sendBytesProgress(done, total, current, filesDone, _files);
     }
 
     void incrementProgress(int c) override {
@@ -456,6 +480,13 @@ void AbstractJobThread::sendMaxProgressValue(qulonglong value)
 
     auto * infoEvent = new UserEvent(CMD_MAXPROGRESSVALUE, args);
     _job->sendEvent(infoEvent);
+}
+
+void AbstractJobThread::sendBytesProgress(qulonglong done, qulonglong total, const QString &current, qulonglong filesDone, qulonglong files)
+{
+    QList<QVariant> args;
+    args << done << total << current << filesDone << files;
+    _job->sendEvent(new UserEvent(CMD_BYTES_PROGRESS, args));
 }
 
 void AbstractJobThread::sendAddProgress(qulonglong value, const QString &progress)

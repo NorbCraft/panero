@@ -8,7 +8,8 @@ do not apply mechanically because upstream commit ab6fd00c4 reformatted the
 whole tree; the logic was ported, not the formatting.
 
 Base: `origin/main` at bfa10f64b. Upstream refs: tags v2.8.1, v2.9.0 and
-`upstream/master` (fe91f0d47) as fetched on 2026-11-17.
+`upstream/master` (fe91f0d47) as fetched on 2026-11-17; rows 21a–c from the
+re-check against `upstream/master` 3b4029cb8 (fetched 2026-12-07, Phase 25A).
 
 Legend: **applied** = taken unchanged apart from formatting; **adapted** =
 changed for KF5/Qt5 or for Panero (how is noted); **partial** = only part of
@@ -57,6 +58,9 @@ the upstream commit; **skipped** = not taken (why is noted).
 | 20d | be0d1a7bc | master | UserAction: fix a memory leak | applied | b49d1f536 | |
 | 20e | 38030e731 | master | UserAction: remove an unnecessary destructor | applied | 263bcd3fd | |
 | 20f | 34a01dbe6 | master | Fix extra lines in console output window (bug 466961) | adapted | e290f247c | Panero: insert at the end even if the user moved the cursor |
+| 21a | b0c17fb41 | master | Fix strict weak ordering in descending sort comparator (bug 527888) | adapted | 24b5c61a0 | Panero's DateTaken special case kept |
+| 21b | 89ad1c824 | master | 'gz' file paths that contain spaces | applied | 8b526437d | verified with kioclient5 ls/cat: "my notes.txt.gz" listed "my" before |
+| 21c | 4b7f16ca6 | master | Middle-click on a tab closes two tabs (bug 528526) | applied | ea38364c2 | Qt ≥ 6.11 only; no effect on Qt 5, taken for the Qt 6 port (D-056) |
 
 ### Verification done (Ubuntu 24.04 host, KF5 5.115, isolated HOME/XDG)
 
@@ -103,8 +107,14 @@ the upstream commit; **skipped** = not taken (why is noted).
 | 099c4cfc9, eee2de3ce | Panel: NameToMakeCurrent before refresh / re-add search fix | fix code that only exists after the KF6 port |
 | 6fd66a4be, b2ad6a741 | BookMan memory leak / dummy menu lifetime | KF6 `KBookmarkMenu` dummy menu; Panero (KF5) uses `KBookmarkManager::slotEditBookmarks` and a QPointer'd dummy menu |
 | 46ec093b6 | Combine similar code into a single place | swaps the two rename error messages; still buggy upstream |
+| 14efc615b | Panel: re-add fix for selecting new current item from search | re-adds a line the KF6 port lost; Panero still has it (`ListPanelFunc::openUrl`) |
+| 257c71c1b | PanelView: refactor Up/Down cursor movement | refactoring, no fix; Panero's view code differs |
 
 ## Owner decision (not applied)
+
+Decided 2026-12-11 (D-060): cfae74772 in Phase 30; 3ff36af32 as Panero's own
+archive-only fix; 6713c4132 taken as a Panero pop-up; 4a0d063a3 + c7a4ac114 and
+e78991813 only if Claude's own check shows the crash or the wrong place.
 
 | Upstream | Subject | What it would change |
 |----------|---------|----------------------|
@@ -113,3 +123,33 @@ the upstream commit; **skipped** = not taken (why is noted).
 | 6713c4132 | FileSystem: do not fail silently if deletion/trash fails | Adds error dialogs when delete/move-to-trash cannot be performed (e.g. read-only or missing trash); visible behaviour change in the delete flow, interacts with Panero's marks handling. |
 | 4a0d063a3 + c7a4ac114 | Fix crash on any action in toolbar context menu (main window + KrViewer) | Replaces the manual toolbar/statusbar/shortcut/configure-toolbar actions with standard KXmlGui setup and edits the .rc files; Panero has a customised toolbar layout and labels, so menus and saved toolbar state would change. |
 | e78991813 | Fix restoring a window's position after restart (bug 498325) | Changes how the main window geometry is restored; Panero sets its own default window size (~1280x800) and Wayland ignores positions, so it needs checking against Panero's startup geometry code. |
+
+## Re-check 2026-12-17 (list only, nothing applied)
+
+Fetched on 2026-12-17: `upstream/master` c7c9130af, `upstream/kf5`
+572b499ab, `upstream/stable` 6060d4996. Since the last check (master
+3b4029cb8, 2026-12-07) `master` has ten commits: seven translation
+syncs (`GIT_SILENT Sync po/docbooks`) and three documentation fixes;
+`kf5` and `stable` only translation syncs. No code fix.
+
+| Upstream | Subject | Applies to Panero? |
+|----------|---------|--------------------|
+| 217579ece | Handbook: the key that shows the embedded terminal | **Yes**: Panero's `doc/handbook/menu-commands.docbook` says Ctrl+Alt+T; the action (`kractions.cpp`, "toggle terminal emulator") is Ctrl+Alt+E. One line. |
+| 0714ce7b2 | Handbook: the terminal's link | **Yes**: the same entry links to `cmdline` instead of `termemu`. One line. |
+| 9c9f7692c | Developer documentation: corrected links | Yes, low value: `doc/development/index.md` has the same dead links (build.kde.org, Krazy) and moved pages. |
+
+Open upstream proposals (merge requests on `work/*` branches, not in
+`master`; watch, take only when merged or when Panero needs them):
+
+| Upstream | Subject | Applies to Panero? |
+|----------|---------|--------------------|
+| ffc2f2ef3 (`work/browse_xpi_zip`) | Browse `.xpi` files again | Yes: `krarchandler.cpp`'s zip-like types have no `application/x-xpinstall`. One line. |
+| 8246e9895 (same branch) | krarc: zip entries with a Unix host but no permission bits | Yes: `plugins/krarc/krarc.cpp` line 1700 has the same `perm.length() != 10` check, so such an entry is not a file (F3 fails). One condition. |
+| d5c2ae301 (`work/rename_error_msgs`) | Rename: the two error messages swapped | No: the swap came with 46ec093b6, which Panero skipped; Panero's messages are right. |
+| ecdc4ae1f (`work/check_comp_itself`) | Warn when a file or folder is compared with itself | Perhaps: a new warning (a behaviour change); decide with the owner if taken. |
+| b78ba9af7, b4005b0b3, 45212becb | A comment, a `const`, a user-action example's tooltip | No (no fix). |
+
+Recommendation (agent): take the two handbook lines and, once merged
+upstream, the two archive fixes in the next phase that touches the
+handbook or archives (Phase 25B's or the integration's records round);
+nothing here is urgent.

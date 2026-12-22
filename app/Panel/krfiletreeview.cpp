@@ -230,6 +230,12 @@ void KrFileTreeView::setCurrentUrl(const QUrl &url)
 {
     if (!url.isValid() || url.isEmpty()) // Panero: a new tab without a folder yet
         return;
+    // Panero: Krusader's virtual folders (search results, virt:/) are no KIO folders; KIO
+    // was asked for them ("unknown protocol virt"). Inside an archive (krarc:/) the tree,
+    // a tree of file:/ folders, had a root of another protocol ("protocol mismatch").
+    // The tree stays where it was.
+    if (url.scheme() == QLatin1String("virt") || url.scheme() == QLatin1String("krarc"))
+        return;
     mCurrentUrl = url;
     if (url.isLocalFile()) {
         if (mPendingMountUrl == url)
@@ -253,6 +259,23 @@ void KrFileTreeView::setCurrentUrl(const QUrl &url)
         }
     }
     mPendingMountUrl.clear();
+    // Panero (2026-12-22, the phone freeze): KIO lists a phone's folder (gvfs) through
+    // the gvfs folder, every file a request of its own to the phone; following the
+    // panel into the phone's Camera folder kept the phone busy for minutes. The tree
+    // shows the phone's top folder; a folder below opens there only when the user
+    // opens it in the tree.
+    if (url.isLocalFile() && PaneroSlowPaths::isGvfsPath(url.toLocalFile())) {
+        setTreeRoot(QUrl::fromLocalFile(PaneroSlowPaths::mountRoot(url.toLocalFile())));
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: tree stays at %s (gvfs)", qPrintable(PaneroSlowPaths::mountRoot(url.toLocalFile())));
+        if (isVisible(url)) {
+            setCurrentIndex(mProxyModel->mapFromSource(mSourceModel->indexForUrl(url)));
+        } else {
+            selectionModel()->clearSelection();
+            setCurrentIndex(QModelIndex());
+        }
+        return;
+    }
     if (mStartTreeFromCurrent) {
         setTreeRoot(url);
     } else {

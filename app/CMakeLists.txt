@@ -1,3 +1,13 @@
+# Panero's pop-ups (FM-11): every module asks its questions through PaneroMessage
+add_library(PaneroPopups STATIC Dialogs/paneropopup.cpp Dialogs/paneromessage.cpp Dialogs/paneropopupparts.cpp Dialogs/panerowindowstyle.cpp)
+set_target_properties(PaneroPopups PROPERTIES POSITION_INDEPENDENT_CODE ON) # also linked into the tool plugins
+target_link_libraries(PaneroPopups Qt5::Widgets KF5::WidgetsAddons KF5::I18n KF5::ConfigCore)
+link_libraries(PaneroPopups)
+# Multi-Rename's rules (pure Qt Core): also the names of resized photos (PaneroConvert)
+add_library(PaneroRenameRules STATIC Dialogs/paneromultirenamerules.cpp)
+set_target_properties(PaneroRenameRules PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(PaneroRenameRules Qt5::Core)
+
 configure_file(krusaderversion.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/krusaderversion.h)
 
 add_subdirectory(ActionMan)
@@ -6,12 +16,15 @@ add_subdirectory(BookMan)
 if(NOT WIN32)
     # cloud drives: rclone mounts (FUSE), Secret Service keyring, rc unix sockets
     add_subdirectory(Cloud)
+    # other programs' Open and Save dialogs through the desktop portal (FM-8)
+    add_subdirectory(Portal)
 endif()
 add_subdirectory(Dialogs)
 add_subdirectory(DiskUsage)
 add_subdirectory(FileSystem)
 add_subdirectory(Filter)
 add_subdirectory(GUI)
+add_subdirectory(ToolKit)
 add_subdirectory(ImageViewer)
 add_subdirectory(Print)
 add_subdirectory(Help)
@@ -22,6 +35,16 @@ add_subdirectory(Locate)
 add_subdirectory(MountMan)
 add_subdirectory(Panel)
 add_subdirectory(QuickView)
+add_subdirectory(Tools)
+if(PANERO_HAVE_POPPLER)
+    add_subdirectory(PdfTool)
+endif()
+if(PANERO_HAVE_PLAYER)
+    add_subdirectory(Player)
+endif()
+if(PANERO_HAVE_TEXT)
+    add_subdirectory(TextTool)
+endif()
 add_subdirectory(Search)
 add_subdirectory(Splitter)
 add_subdirectory(UserAction)
@@ -73,6 +96,15 @@ set(krusader_SRCS
     paneroimport.cpp
     paneroimageviewerservice.cpp
     paneroviewercontroller.cpp
+    paneroprogramtoolhost.cpp
+    panerophotorotation.cpp
+    panerophotoeditpaste.cpp
+    panerosendmail.cpp
+    panerosendmailcommand.cpp
+    panerosharelink.cpp
+    panerorecent.cpp
+    paneroduplicatesview.cpp
+    panerospaceview.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp
     panerotoolbar.cpp
@@ -84,7 +116,7 @@ qt5_add_resources(krusader_RC_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/resources.qrc" )
 
 if(NOT WIN32)
     # Panero as the default file manager (freedesktop.org, D-048 F1)
-    list(APPEND krusader_SRCS panerodefaultfilemanager.cpp paneroappimage.cpp)
+    list(APPEND krusader_SRCS panerodefaultfilemanager.cpp panerodefaultprograms.cpp paneroappimage.cpp)
 endif()
 
 if(WIN32)
@@ -100,6 +132,7 @@ endif()
 
 target_link_libraries(panero
                       PaneroHelp
+                      Tools
                       QuickView
                       Panel
                       PanelView
@@ -111,6 +144,9 @@ target_link_libraries(panero
                       KViewer
                       MountMan
                       FileSystem
+                      PaneroRecentList
+                      PaneroDuplicates
+                      PaneroSpace
                       Search
                       Splitter
                       Locate
@@ -133,7 +169,7 @@ target_link_libraries(panero
 )
 
 if(NOT WIN32)
-    target_link_libraries(panero Cloud)
+    target_link_libraries(panero Cloud PaneroPortalChooser PaneroPortalCore)
 endif()
 
 if(SYNCHRONIZER_ENABLED)
@@ -178,3 +214,7 @@ ecm_install_icons(ICONS
 install(DIRECTORY icons/panero-line/light icons/panero-line/dark
         DESTINATION ${KDE_INSTALL_DATADIR}/panero/icons/panero-line
         FILES_MATCHING PATTERN "*.svg")
+
+# port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
+panero_port_ready(PaneroPopups)
+panero_port_ready(panero)

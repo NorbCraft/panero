@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.16)
 project(panero)
 
 # Panero version (Debian mapping: 0.1.0-preview.1 -> 0.1.0~preview.1-1).
-set(VERSION "0.5.0-dev.5")
+set(VERSION "0.12.0-dev.1")
 # Upstream Krusader release this fork is based on (see dev/DECISIONS.md D-001).
 # Shown after the version in About and --version during the public beta (D-045 B01);
 # empty for 1.0.0 and later stable releases
@@ -75,21 +75,48 @@ find_package(KF5 ${MIN_KF_VERSION} REQUIRED COMPONENTS
 find_package(KF5SyntaxHighlighting ${MIN_KF_VERSION} CONFIG)
 set_package_properties(KF5SyntaxHighlighting PROPERTIES TYPE RECOMMENDED
                        PURPOSE "Quick View: syntax colours for code")
-find_package(Qt5 ${MIN_QT_VERSION} CONFIG OPTIONAL_COMPONENTS Multimedia MultimediaWidgets)
-if(Qt5Multimedia_FOUND AND Qt5MultimediaWidgets_FOUND)
-    set(PANERO_HAVE_MULTIMEDIA ON)
-endif()
-add_feature_info("Quick View audio/video" PANERO_HAVE_MULTIMEDIA "Qt5 Multimedia player in Quick View")
-# PDF pages: Linux only for now (Windows shows the file information, D-022)
-option(PANERO_QUICKVIEW_PDF "PDF pages in Quick View (Poppler-Qt5)" ${UNIX})
+# Quick View plays audio and video with Panero Player's engine (PANERO_PLAYER below)
+# Panero PDF (Poppler-Qt5), whose engine also renders Quick View's PDF pages: Linux only
+# for now (Windows shows the file information, D-022). The program itself links no Poppler.
+option(PANERO_QUICKVIEW_PDF "Panero PDF and Quick View's PDF pages (Poppler-Qt5)" ${UNIX})
 if(PANERO_QUICKVIEW_PDF)
     find_package(Poppler COMPONENTS Qt5)
-    set_package_properties(Poppler PROPERTIES TYPE RECOMMENDED PURPOSE "Quick View: PDF pages")
+    set_package_properties(Poppler PROPERTIES TYPE RECOMMENDED PURPOSE "Panero PDF and Quick View's PDF pages")
     if(Poppler_Qt5_FOUND)
         set(PANERO_HAVE_POPPLER ON)
     endif()
 endif()
-add_feature_info("Quick View PDF" PANERO_HAVE_POPPLER "PDF pages in Quick View (Poppler-Qt5)")
+add_feature_info("Panero PDF" PANERO_HAVE_POPPLER "Panero PDF and Quick View's PDF pages (Poppler-Qt5)")
+# Panero Player (Phase 27, D-055): libmpv plays; FFmpeg's libraries, which libmpv
+# brings, read lengths, tags and frames. A plugin: the program links neither.
+option(PANERO_PLAYER "Panero Player and Quick View's audio and video (libmpv)" ${UNIX})
+if(PANERO_PLAYER)
+    find_package(PkgConfig)
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(MPV IMPORTED_TARGET mpv)
+        pkg_check_modules(AVMEDIA IMPORTED_TARGET libavformat libavcodec libavutil libswscale)
+    endif()
+    if(MPV_FOUND AND AVMEDIA_FOUND)
+        set(PANERO_HAVE_PLAYER ON)
+    endif()
+endif()
+add_feature_info("Panero Player" PANERO_HAVE_PLAYER "Panero Player and Quick View's audio and video (libmpv, FFmpeg)")
+# Panero Text (Phase 31, TOOLS-SPEC §8.1): Kate's editor component. A plugin: the program
+# links no KTextEditor.
+option(PANERO_TEXT "Panero Text (KTextEditor)" ${UNIX})
+if(PANERO_TEXT)
+    find_package(KF5TextEditor ${MIN_KF_VERSION} CONFIG)
+    set_package_properties(KF5TextEditor PROPERTIES TYPE RECOMMENDED PURPOSE "Panero Text")
+    if(KF5TextEditor_FOUND)
+        set(PANERO_HAVE_TEXT ON)
+    endif()
+endif()
+add_feature_info("Panero Text" PANERO_HAVE_TEXT "Panero Text, the editor for text and Markdown (KTextEditor)")
+# The panel's metadata columns (FM-5): dimensions, duration, pages, artist, album, camera.
+# Without KFileMetaData the columns are not offered.
+find_package(KF5FileMetaData ${MIN_KF_VERSION} CONFIG)
+set_package_properties(KF5FileMetaData PROPERTIES TYPE RECOMMENDED PURPOSE "The panel's metadata columns (FM-5)")
+add_feature_info("Metadata columns" KF5FileMetaData_FOUND "Dimensions, Duration, Pages, Artist, Album and Camera in the panel")
 
 # ===== Get GIT revision =====
 
@@ -150,6 +177,28 @@ option(PANERO_BUILD_HANDBOOK "Build the DocBook handbook" ${UNIX})
 add_definitions(-DKRARC_ENABLED)
 add_definitions(-DQT_NO_URL_CAST_FROM_STRING)
 
+# Port-ready code (D-056, dev/ARCHITECTURE.md section 7, rule 2): Panero's own files
+# (panero*.cpp) build without the Qt 5 and KF5 APIs that Qt 6 and KF6 removed.
+# Krusader's files keep theirs until upstream's Qt 6 code is merged. Each folder calls
+# panero_port_ready(<target>) for its targets; the image viewer follows in Phase 25B.
+set(PANERO_PORT_READY_DEFINITIONS QT_DISABLE_DEPRECATED_BEFORE=0x050F00 KF_DISABLE_DEPRECATED_BEFORE_AND_AT=0x057300)
+# Exceptions, each changed in a later phase:
+# - paneropdfdocument.cpp (the only file with Poppler) includes Poppler-Qt5, whose headers use
+#   removed Qt 5 API (the Qt 6 phase uses Poppler-Qt6);
+# - panerodefaultfilemanager.cpp sets the X11 user time with KWindowSystem::setUserTime, whose
+#   KF5 replacement is QX11Info (Qt 5 only); the Qt 6 phase uses NETWinInfo with Qt 6's
+#   QNativeInterface::QX11Application connection.
+set(PANERO_PORT_READY_EXCEPTIONS paneropdfdocument.cpp panerodefaultfilemanager.cpp)
+function(panero_port_ready target)
+    get_target_property(_sources ${target} SOURCES)
+    foreach(_source ${_sources})
+        get_filename_component(_name "${_source}" NAME)
+        if(_name MATCHES "^panero.*\\.cpp$" AND NOT _name IN_LIST PANERO_PORT_READY_EXCEPTIONS)
+            set_property(SOURCE "${_source}" APPEND PROPERTY COMPILE_DEFINITIONS ${PANERO_PORT_READY_DEFINITIONS})
+        endif()
+    endforeach()
+endfunction()
+
 # Enable Krarc query, since MIN_KF_VERSION >= 5.23
 add_definitions(-DKRARC_QUERY_ENABLED)
 
@@ -191,10 +240,14 @@ endif(ACL_HEADERS_FOUND AND ACL_LIBS AND ATTR_LIBS)
 # ===== Compile options =====
 
 if (CMAKE_COMPILER_IS_GNUCXX)
+    # Panero: a normal variable, not the cache. Krusader wrote these into the
+    # cache with FORCE, so every new configure added them again (and KDE's
+    # flags with them) until one compile command no longer fitted into a
+    # command line ("posix_spawn: Argument list too long").
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -fno-common -ansi -Wpedantic -Wconversion -Wpointer-arith \
                          -Wcast-qual -Wcast-align -Wwrite-strings -Wsuggest-override -Wfloat-equal \
                          -Woverloaded-virtual -Wundef -Wlogical-op -Wuninitialized -Wredundant-decls -Wnoexcept \
-                         -Wnon-virtual-dtor -Wctor-dtor-privacy -Wzero-as-null-pointer-constant" CACHE STRING "" FORCE)
+                         -Wnon-virtual-dtor -Wctor-dtor-privacy -Wzero-as-null-pointer-constant")
 endif()
 
 
@@ -211,6 +264,7 @@ endif()
 add_subdirectory(plugins/krarc)
 if(BUILD_TESTING)
     add_subdirectory(autotests)
+    add_subdirectory(dev/fixtures)
 endif()
 
 

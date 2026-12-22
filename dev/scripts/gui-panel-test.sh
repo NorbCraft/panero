@@ -52,7 +52,7 @@ LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 RUNTIME="$(mktemp -d /tmp/panero-panel-run.XXXXXX)"   # short: socket paths below build/ get too long
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$RUNTIME" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
        PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1
 chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 Xvfb -displayfd 3 -screen 0 1400x900x24 -nolisten tcp 3>"$RUNTIME/display" >/dev/null 2>&1 & XPID=$!
@@ -185,7 +185,7 @@ run_theme() { # light|dark, full checks?
     check "background menu: New Text File…" has background "New Text File…"
     check "background menu: Paste" has background "Paste"
     check "background menu: Show Hidden Files" bash -c "grep 'ui: menu background' '$RUNLOG' | tail -1 | grep -Eq 'Show Hidden Files \((on|off)\)'"
-    check "background menu: Sort By submenu" bash -c "grep 'ui: menu background' '$RUNLOG' | tail -1 | grep -q 'Sort By >\[Name (on),Extension (off),Size (off),Modified (off),Date Taken (off),Type (off),---,Ascending (on),Descending (off),---,Folders First (on)\]'"
+    check "background menu: Sort By submenu" bash -c "grep 'ui: menu background' '$RUNLOG' | tail -1 | grep -q 'Sort By >\[Name (on),Extension (off),Size (off),Modified (off),Date Taken (off),Rating (off),Type (off),---,Ascending (on),Descending (off),---,Folders First (on)\]'"
   fi
   # the Sort By submenu open (screenshot): Up from the bottom reaches it reliably
   menu Home; k Up Up; k Right; sleep 0.5; shot "$theme-04-menu-sort-by"; k Escape; k Escape
@@ -210,7 +210,7 @@ run_theme() { # light|dark, full checks?
       check "thumbnails: Sort button sorts by size" bash -c "grep 'ui: sort=' '$RUNLOG' | tail -1 | grep -q 'sort=Size, ascending first=..|sub folder|a.txt|script.sh|archive.zip|notes.bin'"
     fi
     xdotool mousemove $pos click 1; sleep 0.8
-    k Down Down Down Down Down Down Down Down Return; sleep 0.8   # ..., Ascending, Descending
+    k Down Down Down Down Down Down Down Down Down Return; sleep 0.8   # six columns, Ascending, Descending
     if [ "$full" = yes ]; then
       check "thumbnails: descending" bash -c "grep 'ui: sort=' '$RUNLOG' | tail -1 | grep -q 'sort=Size, descending first=..|sub folder|photo.jpg|notes.bin'"
     fi
@@ -243,7 +243,7 @@ run_theme() { # light|dark, full checks?
     xdotool key shift+Delete; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"; sleep 0.3
     k alt+d; sleep 1.5
     check "non-empty folder: a second question" bash -c "[ -n \"\$(xdotool search --onlyvisible --name '^Delete Permanently' 2>/dev/null)\" ]"
-    check "the questions' titles are not cut off (dev.4)" bash -c "grep -q 'ui: delete question title fits' '$RUNLOG' && ! grep -q 'ui: delete question title cut' '$RUNLOG'"
+    check "the questions' titles are not cut off (dev.4)" bash -c "grep -q 'ui: popup tone=.* heading fits' '$RUNLOG' && ! grep -q 'ui: popup tone=.* heading cut' '$RUNLOG'"
     "$ROOT/dev/scripts/xfocus-top.sh" "Delete Permanently"; sleep 0.3
     shot "$theme-12b-non-empty-folder"
     k alt+s; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh"
@@ -274,11 +274,11 @@ run_theme() { # light|dark, full checks?
   shot "$theme-08-one-panel-quick-view"
   k ctrl+q; sleep 1
   check "[$theme] Quick View off: one panel again" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=0'"
-  # F5 asks for a folder
-  k Home Down Down; xdotool key F5; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh" "Copy to Folder"; sleep 0.5
-  check "[$theme] one panel: F5 asks for a folder" bash -c "grep -q 'ui: destination dialog: Copy a.txt to:' '$RUNLOG'"
+  # F5 asks for a folder (Panero's pop-up)
+  k Home Down Down; xdotool key F5; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.5
+  check "[$theme] one panel: F5 asks for a folder" bash -c "grep -q 'heading=\"Copy “a.txt”\"' '$RUNLOG'"
   shot "$theme-09-destination-dialog"
-  xdotool type --delay 30 "$DATA/R"; sleep 0.5; k alt+c; sleep 2.5   # Alt+C: Copy (Return could pick a completion)
+  k ctrl+a; xdotool type --delay 30 "$DATA/R/"; sleep 1; k Return; sleep 2.5
   "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3
   check "[$theme] one panel: F5 copied to the chosen folder" cmp -s "$DATA/L/a.txt" "$DATA/R/a.txt"
   stop
@@ -290,7 +290,8 @@ run_theme() { # light|dark, full checks?
   check "[$theme] restart: still one panel" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -Eq 'left=1 right=0|left=0 right=1'"
   check "[$theme] restart: one-panel F-key bar" bash -c "grep 'ui: fnkeys' '$RUNLOG' | tail -1 | grep -q 'one-panel:'"
   # second F5: the last folder is suggested and listed under Recent
-  k Home Down Down Down; xdotool key F5; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh" "Copy to Folder"; sleep 0.5
+  k Home Down Down Down; xdotool key F5; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.5
+  check "[$theme] second F5: the last folder is suggested" bash -c "grep 'ui: copy popup suggested' '$RUNLOG' | tail -1 | grep -qF 'suggested=$DATA/R '"
   shot "$theme-10-destination-recent"
   k Escape; sleep 1; "$ROOT/dev/scripts/xfocus-top.sh"
   check "[$theme] destination cancelled: nothing copied" test ! -e "$DATA/R/archive.zip"
@@ -365,7 +366,7 @@ XDG_CURRENT_DESKTOP=GNOME dbus-run-session -- "$STAGE/usr/bin/panero" --left="$D
 sleep 6; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.5
 # D-045: the welcome page; the first card (two panels) has the focus, Space chooses it
 shot "light-11-first-start-panels"
-k space; k Return; sleep 5   # Start Panero with two panels
+k space; for _ in 1 2 3 4 5; do k Return; done; k Return; sleep 5   # Next through the steps, Start Panero with two panels
 check "first start: the Two panels card gives two panels" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=1'"
 stop
 

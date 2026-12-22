@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Panero Player
+GenericName=Media Player
+Comment=Play videos and music
+Exec=panero --tool player %F
+Icon=io.github.norbcraft.panero.player
+Terminal=false
+StartupNotify=true
+Categories=AudioVideo;Player;
+StartupWMClass=io.github.norbcraft.panero.player
+# Hidden until the tool is part of Panero (D-055); its MimeType line comes with the tool.
+NoDisplay=true

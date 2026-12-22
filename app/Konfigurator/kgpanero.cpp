@@ -5,9 +5,13 @@
 */
 
 #include "kgpanero.h"
+#include "../Dialogs/paneromessage.h"
+#include "../Dialogs/paneropopup.h"
 #include <KWidgetsAddons/KMessageBox>
 #ifndef Q_OS_WIN
 #include "../panerodefaultfilemanager.h"
+#include "../panerodefaultprograms.h"
+#include "../Portal/paneroportalconfig.h"
 #endif
 
 #include "../Dialogs/panerosettings.h"
@@ -26,9 +30,11 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPointer>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTabWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <KConfigCore/KConfigGroup>
@@ -202,6 +208,14 @@ KgPaneroAppearance::KgPaneroAppearance(bool first, QWidget *parent)
     m_menuMode->addItem(i18n("Menu button (at the end of the toolbar)"), false);
     m_menuMode->addItem(i18n("Menu bar (Alt+letter works)"), true);
     form->addRow(i18n("Menus:"), m_menuMode);
+    // the owner's choice on 0.6.0~dev.4: B, C and D, C by default (paneroactivitylooks.h)
+    m_activityButton = new QComboBox(lookBox);
+    m_activityButton->addItem(i18nc("Activity button look", "Ring with the percentage"), QStringLiteral("ring"));
+    m_activityButton->addItem(i18nc("Activity button look", "Percentage and time left"), QStringLiteral("progress"));
+    m_activityButton->addItem(i18nc("Activity button look", "Small card: what runs, a bar, percentage and time"), QStringLiteral("card"));
+    m_activityButton->setToolTip(i18n("How the Activity button at the end of the toolbar shows a copy, move, pack or delete "
+                                      "while it runs. When nothing runs it is the round button."));
+    form->addRow(i18n("Activity button:"), m_activityButton);
     // Panero (D-045 B06): English unless the user wants the incomplete translations
     form->addRow(i18n("Language:"),
                  createCheckBox(QStringLiteral("Panero Appearance"), QStringLiteral("Use System Language"), false,
@@ -273,6 +287,7 @@ void KgPaneroAppearance::load()
     if (QAction *action = menubarAction())
         menubar = action->isChecked();
     m_menuMode->setCurrentIndex(menubar ? 1 : 0);
+    m_activityButton->setCurrentIndex(qMax(0, m_activityButton->findData(g.readEntry("Activity Button", QStringLiteral("progress")))));
     m_classicColors->setChecked(!g.readEntry("Use Panero Colors", true));
     for (const PaneroTheme::ColorKey &k : PaneroTheme::colorKeys()) {
         for (bool dark : {false, true}) {
@@ -305,6 +320,7 @@ bool KgPaneroAppearance::save()
             action->trigger();
     }
     g.writeEntry("Use Panero Colors", !m_classicColors->isChecked());
+    g.writeEntry("Activity Button", m_activityButton->currentData().toString());
     for (const PaneroTheme::ColorKey &k : PaneroTheme::colorKeys()) {
         for (bool dark : {false, true}) {
             const QString configKey = PaneroTheme::keyPrefix(dark) + QLatin1String(k.key);
@@ -336,6 +352,7 @@ void KgPaneroAppearance::defaults()
     m_font->setCurrentIndex(0);
     m_folderColor->setCurrentIndex(0);
     m_menuMode->setCurrentIndex(0);
+    m_activityButton->setCurrentIndex(1); // Percentage and time left
     m_classicColors->setChecked(false);
     for (auto it = m_colorButtons.constBegin(); it != m_colorButtons.constEnd(); ++it)
         it.value()->setColor(it.value()->defaultColor());
@@ -455,7 +472,7 @@ KgPaneroMouse::KgPaneroMouse(bool first, QWidget *parent)
                                          "<a href=\"settings:panel-mouse\">Advanced › Panel › Selection Mode</a>."),
                                     mouseBox));
     form->addRow(QString(), createCheckBox(QStringLiteral("Image Viewer"), QStringLiteral("Middle Click Full Screen"), true,
-                                           i18n("Middle-click in the image viewer switches full screen"), mouseBox, false,
+                                           i18n("Middle-click in Photos switches full screen"), mouseBox, false,
                                            i18n("A double-click on the photo goes back to Panero.")));
 
     QGroupBox *keysBox = addGroup(i18n("Keyboard"), &form);
@@ -525,7 +542,11 @@ KgPaneroDrives::KgPaneroDrives(bool first, QWidget *parent)
                                            i18n("Show the drive list button next to the path"), drivesBox, true,
                                            i18n("A button left of the path with all drives (Alt+F1 / Alt+F2)")));
 
-    QGroupBox *cloudBox = addGroup(i18n("Cloud"), &form);
+    QGroupBox *cloudBox = addGroup(i18n("Sidebar"), &form);
+    m_showRecent = new QCheckBox(i18n("Show the Recent section in the sidebar"), cloudBox);
+    m_showRecent->setToolTip(i18n("The folders and files you used lately, in Panero and in other programs. "
+                                  "Its menu clears it; nothing is deleted."));
+    form->addRow(QString(), m_showRecent);
     m_showCloud = new QCheckBox(i18n("Show the Cloud section in the sidebar"), cloudBox);
 #ifdef Q_OS_WIN
     m_showCloud->setToolTip(i18n("The cloud apps' folders found on this PC (OneDrive, Google Drive, Dropbox...)."));
@@ -548,6 +569,7 @@ void KgPaneroDrives::load()
     m_driveIconSize->setEnabled(m_showDrives->isChecked());
     m_driveText->setEnabled(m_showDrives->isChecked());
     m_showCloud->setChecked(PaneroSettings::showCloud());
+    m_showRecent->setChecked(PaneroSettings::showRecent());
 }
 
 bool KgPaneroDrives::save()
@@ -555,6 +577,7 @@ bool KgPaneroDrives::save()
     PaneroSettings::setShowDriveButtons(m_showDrives->isChecked());
     PaneroDriveBar::saveAppearance(m_driveIconSize->currentData().toInt(), m_driveText->currentData().toString());
     PaneroSettings::setShowCloud(m_showCloud->isChecked());
+    PaneroSettings::setShowRecent(m_showRecent->isChecked());
     return false;
 }
 
@@ -564,6 +587,7 @@ void KgPaneroDrives::defaults()
     m_driveIconSize->setCurrentIndex(m_driveIconSize->findData(22));
     m_driveText->setCurrentIndex(m_driveText->findData(QStringLiteral("beside")));
     m_showCloud->setChecked(PANERO_CLOUD_DEFAULT);
+    m_showRecent->setChecked(true);
 }
 
 // ============================================================== Desktop integration (Linux)
@@ -588,30 +612,134 @@ KgPaneroDesktop::KgPaneroDesktop(bool first, QWidget *parent)
                              + i18n("Log out and back in (or restart the computer) after switching: until then, "
                                     "applications that are already open may keep using the previous file manager."),
                          box));
+
+    // F2 (D-055): the tools as the default programs for their files, each off by default
+    const auto programs = PaneroDefaultPrograms::programs();
+    if (!programs.isEmpty()) {
+        QFormLayout *programForm;
+        QGroupBox *programBox = addGroup(i18n("Default programs"), &programForm);
+        for (const auto &program : programs) {
+            auto *check = new QCheckBox(program.text, programBox);
+            check->setObjectName(QStringLiteral("paneroDefaultProgram-") + program.id);
+            programForm->addRow(check);
+            m_defaultPrograms.insert(program.id, check);
+            const QString other = PaneroDefaultPrograms::otherProgramName(program.id);
+            if (!other.isEmpty())
+                programForm->addRow(addNote(i18n("Turn it off to give them back to %1.", other.toHtmlEscaped()), programBox));
+        }
+        programForm->addRow(addNote(i18n("Files opened from the desktop, a browser or another application then open in the "
+                                         "Panero tool. In Panero, F3 opens them there either way."),
+                                    programBox));
+    }
+
+    // FM-8 (D-057): other applications' Open and Save dialogs, off by default
+    QFormLayout *dialogForm;
+    QGroupBox *dialogBox = addGroup(i18n("Open and Save dialogs"), &dialogForm);
+    m_portalDialogs = new QCheckBox(i18n("Show Panero's dialog when other applications open or save files"), dialogBox);
+    m_portalDialogs->setObjectName(QStringLiteral("paneroPortalDialogs"));
+    dialogForm->addRow(m_portalDialogs);
+    QString dialogNote = i18n("For applications that use the desktop's portal: Firefox, Chromium, Flatpak applications and newer "
+                              "GTK applications. Others keep the desktop's dialog. When Panero's dialog cannot open, the desktop's "
+                              "dialog opens instead.")
+        + QStringLiteral("<br>") + i18n("The desktop reads the setting when its portal starts: Panero offers to restart it after switching, "
+                                        "otherwise it works after the next sign-in.");
+    if (!PaneroPortalConfig::isInstalled()) {
+        m_portalDialogs->setEnabled(false);
+        dialogNote += QStringLiteral("<br>") + i18n("Not in this installation: it comes with Panero's package.");
+    }
+    dialogForm->addRow(addNote(dialogNote, dialogBox));
     finishSetup();
+}
+
+void KgPaneroDesktop::showEvent(QShowEvent *event)
+{
+    KgPaneroPage::showEvent(event);
+    if (!qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        return;
+    // after the layout settles: the switch moves when other groups add rows (the Player's switch)
+    QTimer::singleShot(600, this, [this]() {
+        if (!m_portalDialogs->isVisible())
+            return;
+        const QPoint centre = m_portalDialogs->mapToGlobal(QPoint(m_portalDialogs->height() / 2 + 40, m_portalDialogs->height() / 2));
+        qInfo("ui: settings portal switch at %d,%d", centre.x(), centre.y());
+    });
 }
 
 void KgPaneroDesktop::load()
 {
     m_defaultFileManager->setChecked(PaneroDefaultFileManager::isEnabled());
+    m_portalDialogs->setChecked(PaneroPortalConfig::isEnabled());
+    for (auto it = m_defaultPrograms.constBegin(); it != m_defaultPrograms.constEnd(); ++it)
+        it.value()->setChecked(PaneroDefaultPrograms::isEnabled(it.key()));
 }
 
 bool KgPaneroDesktop::save()
 {
+    for (auto it = m_defaultPrograms.constBegin(); it != m_defaultPrograms.constEnd(); ++it) {
+        const bool wanted = it.value()->isChecked();
+        if (wanted == PaneroDefaultPrograms::isEnabled(it.key()))
+            continue;
+        const QString error = PaneroDefaultPrograms::setEnabled(it.key(), wanted);
+        if (!error.isEmpty()) {
+            PaneroMessage::error(this, error, i18n("Default Programs"));
+            it.value()->setChecked(PaneroDefaultPrograms::isEnabled(it.key()));
+        }
+    }
+    const bool dialogs = m_portalDialogs->isChecked();
+    if (dialogs != PaneroPortalConfig::isEnabled()) {
+        const QString error = PaneroPortalConfig::setEnabled(dialogs);
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: portal switch on=%d error=%s", int(dialogs), qPrintable(error));
+        if (!error.isEmpty()) {
+            PaneroMessage::error(this, error, i18n("Open and Save Dialogs"));
+            m_portalDialogs->setChecked(PaneroPortalConfig::isEnabled());
+        } else {
+            askPortalRestart(dialogs);
+        }
+    }
     const bool on = m_defaultFileManager->isChecked();
     if (on == PaneroDefaultFileManager::isEnabled())
         return false;
     const QString error = PaneroDefaultFileManager::setEnabled(on);
     if (!error.isEmpty()) {
-        KMessageBox::error(this, error, i18n("Default File Manager"));
+        PaneroMessage::error(this, error, i18n("Default File Manager"));
         m_defaultFileManager->setChecked(PaneroDefaultFileManager::isEnabled());
     }
     return false;
 }
 
+void KgPaneroDesktop::askPortalRestart(bool on)
+{
+    // the owner's test of 0.11.0~dev.1: after the switch the dialogs stayed GNOME's until the
+    // next sign-in, which the note under the switch said, but too quietly
+    PaneroPopup popup(this, PaneroPopup::Question,
+                      on ? i18n("Show Panero's dialog from now on?") : i18n("Show the desktop's dialog again from now on?"),
+                      i18n("The desktop reads this setting when its portal starts: at the next sign-in, or now if Panero restarts "
+                           "the portal. Open programs keep running; an Open or Save dialog that is open now closes, and a screen "
+                           "share stops."));
+    popup.addButton(i18n("At the Next Sign-In"), QIcon(), 2, PaneroPopup::Cancel);
+    popup.addButton(i18n("&Restart the Portal Now"), QIcon(), 1, PaneroPopup::Primary);
+    const bool now = popup.run() == 1;
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: portal restart asked now=%d", int(now));
+    if (!now)
+        return;
+    QPointer<QWidget> owner(this);
+    PaneroPortalConfig::restartPortal(this, [owner](const QString &error) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: portal restart error=%s", qPrintable(error.isEmpty() ? QStringLiteral("none") : error));
+        if (!error.isEmpty() && owner)
+            PaneroMessage::error(owner, i18n("The portal could not be restarted (%1). The setting works after the next sign-in.", error),
+                                 i18n("Open and Save Dialogs"));
+    });
+}
+
 void KgPaneroDesktop::defaults()
 {
     m_defaultFileManager->setChecked(false);
+    m_portalDialogs->setChecked(false);
+    for (QCheckBox *check : qAsConst(m_defaultPrograms))
+        check->setChecked(false);
 }
 #endif
 
@@ -637,7 +765,7 @@ KgPaneroWindows::KgPaneroWindows(bool first, QWidget *parent)
     auto *editorLabel = new QLabel(i18n("Editor (F4):"), appsBox);
     form->addRow(editorLabel, createURLRequester(QStringLiteral("General"), QStringLiteral("Editor"), QStringLiteral(_Editor),
                                                  editorLabel, appsBox, false,
-                                                 i18n("'internal editor' uses Panero's built-in editor.")));
+                                                 i18n("'internal editor' uses Panero's own: Panero Text for text files.")));
 
     QGroupBox *filesBox = addGroup(i18n("Files"), &form);
     form->addRow(QString(), createCheckBox(QStringLiteral("Look&Feel"), QStringLiteral("Rename Selects Extension"),

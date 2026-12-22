@@ -11,6 +11,7 @@
 #include <QImage>
 #include <QPoint>
 #include <QRectF>
+#include "panerowheelsteps.h"
 
 class QBuffer;
 class QPainter;
@@ -47,6 +48,8 @@ public:
     /// plays @p data with QMovie (from memory: the file is not read again)
     void setAnimation(const QByteArray &data, const QByteArray &format, const QImage &firstFrame);
     void clear();
+    /// No photo shown.
+    bool isEmpty() const { return m_image.isNull(); }
     void replaceFrame(const QImage &image);
     /// True when the photo (or the crop tool's whole photo) fits the view.
     bool isFitted() const;
@@ -68,6 +71,11 @@ public:
     void setCropFrame(const PaneroCropFrame &frame);
     /// Space kept around a fitted photo (the crop tool's handles).
     void setFitMargin(int margin);
+    /// Where the image is on the viewport, the image and the size it stands
+    /// for (the markup layer draws over it, PH-5).
+    QRectF photoRect() const { return imageRect(); }
+    const QImage &image() const { return m_image; }
+    QSize logicalSize() const { return m_originalSize; }
 
 signals:
     void zoomChanged();
@@ -121,8 +129,7 @@ private:
     bool m_dragging = false;
     QPoint m_touchStart;
     QPoint m_touchScroll;
-    QPoint m_scrollGesture;
-    bool m_gestureBrowsed = false;
+    PaneroWheelSteps m_wheelSteps;
     WheelMode m_wheelMode;
     PaneroCropFrame m_frame;
     QRectF m_cropStart;

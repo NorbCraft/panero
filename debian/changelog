@@ -1,3 +1,141 @@
+panero (0.12.0~dev.1-1) noble; urgency=medium
+
+  * Test build (Phase 31 and the fixes of the 0.11.0~dev.1 test, D-067):
+    Panero Text (the panero_text tool plugin, KTextEditor: tabs, the
+    Markdown preview, safe saving with the version from before in the
+    Trash, recovery files in Panero's data folder, read-only files with
+    Edit as Administrator); Extract Here into a folder named like the
+    archive; Send by E-mail starts the mail program from its desktop
+    entry and offers another one when it fails; the portal switch offers
+    to restart xdg-desktop-portal; the Name column can grow past the
+    panel; KIO's file workers run as processes (no freeze when a slow
+    phone listing is cancelled); the folder tree stops at a phone; the
+    hand-over to a running Panero waits at most 3 s.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 22 Dec 2026 18:00:00 +0100
+
+panero (0.11.0~dev.1-1) noble; urgency=medium
+
+  * Test build (Phase 30 and the fixes of the 0.10.0~dev.1 test, D-066):
+    Find in the panel (with LocalSearch for the words inside documents),
+    Duplicates, What Takes Space, Recent and the pinned defaults, the
+    metadata columns (KFileMetaData), Send by E-mail, Copy Share Link,
+    Extract To…, the first-start assistant and the desktop portal's
+    FileChooser backend (panero-portal); tabs in Panero PDF that can be
+    dragged out into windows and back; Fill & Sign beside Pages; Cancel
+    beside the main button in every mode; Panero's own PDF file icon;
+    drop-down lists under their fields in styled windows.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 22 Dec 2026 12:00:00 +0100
+
+panero (0.10.0~dev.1-1) noble; urgency=medium
+
+  * Test build (Phase 29 and the fixes of the 0.9.0~dev.1 test, D-065):
+    Find Similar Photos and Markup in Edit (Panero Photos); Fill & Sign,
+    highlights and notes (Panero PDF); Trim with the helper panero-trim
+    (Panero Player); gvfs folders (phones) listed by GIO in one request,
+    nothing listed ahead there; every dialog window in Panero's window
+    style; marks in the tools in the mark colour; the header buttons
+    draw their own icons; Import and Convert & Resize removed.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Mon, 21 Dec 2026 21:00:00 +0100
+
+panero (0.9.0~dev.1-1) noble; urgency=medium
+
+  * Test build (Phase 28 and the fixes of the 0.8.0~dev.2 test, D-064):
+    Import from phones, cameras and cards (verified copies into
+    Pictures/YYYY-MM, one Undo); Convert & Resize, the slideshow (videos
+    to the end or their first 10 s), star ratings and Paste Edit to
+    Marked Photos in Panero Photos; the date taken in Multi-Rename; a
+    Cloud button beside Activity (the Activity button for file operations
+    only); Photos made the default program once; video in full screen on
+    Wayland (read back into a raster window); the wheel goes on past a
+    video; no marks in the Player's strip.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Sat, 19 Dec 2026 21:00:00 +0100
+
+panero (0.8.0~dev.2-1) noble; urgency=medium
+
+  * Test build (fix round on 0.8.0~dev.1, D-063): videos on Wayland in
+    Photos, Quick View and Panero Player (opaque frames, bilinear chroma
+    for turned hardware-decoded video, VA-API first, turned videos shown
+    upright); Select Text and Hand in Panero PDF; Panero PDF and Player
+    made the default programs once at the first start; PNG icons and
+    readable SVGs for the taskbar; a new copy stays in the Activity
+    button; quit signals handled on the main thread.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Sat, 19 Dec 2026 12:00:00 +0100
+
+panero (0.8.0~dev.1-1) noble; urgency=medium
+
+  * Test build (Phases 26 and 27): Panero PDF (continuous pages, page
+    column, outline, search, copying text, printing the PDF itself, the
+    Pages mode with qpdf: rotate, delete, move, insert, extract, split;
+    Combine into One PDF; Create PDF from photos with margins); Panero
+    Player on libmpv (videos and music, covers, gapless, Quick View plays
+    through it, videos in Photos); Panero's file chooser and Save popup,
+    also for saving in Photos (a replaced file goes to the Trash first);
+    the tools as default programs (off at first); Edit in the photo
+    actions; Shift+F8 deletes permanently; the Activity button's look is
+    a setting. The package as a whole follows GPL-3 because Ubuntu's
+    libmpv2 is GPL-3+ (D-062).
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 18 Dec 2026 22:00:00 +0100
+
+panero (0.6.0~dev.4-1) noble; urgency=medium
+
+  * Test build (Phase 25B): the tool kit, the image viewer renamed Panero
+    Photos with its polished look (line icons, centred strip with round
+    marks, one zoom control, status line, thin scroll bars); photo actions
+    for the file type in the right-click menu and Quick View (Open in
+    Photos, lossless Rotate Left/Right for all marked photos with one
+    Undo, Print, Photo Sheet); the function-key bar shows the Shift+F
+    commands while Shift is held; the progress window in the pop-up look;
+    Photos opens at its last size and maximized state; Activity button
+    looks to try (PANERO_ACTIVITY_LOOK=b|c|d).
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 18 Dec 2026 17:00:00 +0100
+
+panero (0.6.0~dev.3-1) noble; urgency=medium
+
+  * Test build (Phase 25A, D-060): Continue after an interrupted copy
+    copies cut-off files again; packing reports bytes and the file being
+    packed; a failed delete or move to the Trash shows Panero's pop-up
+    with the reason, and items the Trash refuses are deleted only after
+    asking; .deb, .rpm and .war archives open with their sub-folders;
+    Enter on .gz/.bz2/.xz files opens them with krarc; Split and Combine
+    in the file's right-click menu (Split no longer on Ctrl+P); "Later"
+    is "Add to Queue"; the port in Connect to Server is a plain field;
+    the cursor goes to a new text file.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 11 Dec 2026 18:00:00 +0100
+
+panero (0.6.0~dev.2-1) noble; urgency=medium
+
+  * Test build (Phase 25A, D-059): the remaining dialogs are Panero's
+    pop-ups: New Folder, New Text File, links, an archive's password; one
+    Copy/Move pop-up with recent and pinned folders and Later; "already
+    there" with both files and Keep Both as Enter, cannot-read questions;
+    Compress, Extract, Split, Combine, Checksums, Folder Sizes, Mark by
+    Pattern, Connect to Server; Properties of one item. Includes Print
+    Photos (0.5.0~dev.5); after saving, Show in Panero opens the folder
+    in a panel instead of the system's file manager.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Tue, 08 Dec 2026 21:00:00 +0100
+
+panero (0.6.0~dev.1-1) noble; urgency=medium
+
+  * Test build (Phase 25A): an operations journal; an interrupted copy,
+    move or packing is reported at the next start (Continue, Remove
+    Partial Files, Keep); cancelled packing removes the partial archive;
+    the Activity flyout closes after a finished copy. Questions and
+    messages use Panero's pop-up design. Markdown is formatted in Quick
+    View (Source switch). panero --tool and D-Bus /Tools with tool
+    plugins loaded on first use. Upstream Krusader fixes taken over.
+    Panero's code builds without Qt 5/KF5 API that Qt 6/KF6 removed.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Mon, 07 Dec 2026 15:15:00 +0100
+
 panero (0.5.0~dev.5-1) noble; urgency=medium
 
   * Test build (D-058): landscape sheets go to the printer as an upright

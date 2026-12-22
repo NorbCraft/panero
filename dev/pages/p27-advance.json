@@ -1,0 +1,218 @@
+{
+ "id": "p27-advance",
+ "title": "Panero Player: built in advance",
+ "summaryTitle": "Panero Player and videos in Photos, built in advance (Phase 27)",
+ "eyebrow": "Panero · Phase 27, Panero Player · built in advance on feature/p27-player · 2026-12-17",
+ "heading": "Panero Player: accept the pictures",
+ "lead": "Phase 27 was built in advance: Panero Player on libmpv (videos and music), Quick View playing through it, and videos in Photos. <b>Each picture is what Panero showed in its window tests</b>, drawn in memory as on a computer without a graphics card (taken on the Trim branch, which contains this phase: the blue <b>Trim</b> button in the header comes with Phase 29). The test videos are generated test patterns, and the tests play without sound. Making this page found two problems, both fixed: a phone video held upright closed Panero when drawn in memory (V8), and a file that cannot be played showed the last video behind the message (V7). Mark each <b>Accept</b> or <b>Reject</b> and answer the questions at the end. <b>Nothing to install</b>: the test build (0.8.0~dev.N) is made when Phase 27 is integrated; then you try sound, your graphics card, Wayland and your own music. When you are done, press <b>Save results</b> and tell me, or paste the <b>Copy summary</b> text into the chat.",
+ "facts": [
+  [
+   "auto",
+   "pictures and questions"
+  ],
+  [
+   "2",
+   "problems found and fixed"
+  ]
+ ],
+ "checks": [
+  {
+   "sub": "Videos"
+  },
+  {
+   "id": "V1",
+   "what": "A video in Panero Player",
+   "how": "F3 on a video, or Open in Player. The header: Open, previous and next file, Save Frame ⌄, Open In ⌄, Info. Floating controls over the picture (they hide while a video plays): previous, play, next, the time line, volume, subtitles, full screen and ⋯ (audio track, speed, chapters, frame steps, what happens when a file ends). The folder's videos are the strip below. (The test video is a white ball moving on black.)",
+   "img": {
+    "src": "build/player-mem-shots/video.png",
+    "crop": "1180x760+0+0",
+    "alt": "Panero Player with a video, the floating controls and the strip of the folder's videos"
+   }
+  },
+  {
+   "id": "V2",
+   "what": "A preview over the time line",
+   "how": "Pointing at the time line shows that moment's frame (made on a worker, so playing does not stutter).",
+   "img": {
+    "src": "build/player-mem-shots/preview.png",
+    "crop": "1180x760+0+0",
+    "alt": "A small frame preview above the time line at 0:03"
+   }
+  },
+  {
+   "id": "V3",
+   "what": "Resume where you stopped",
+   "how": "A video opened again continues where it was left, with Start Over beside the note.",
+   "img": {
+    "src": "build/player-mem-shots/resumed.png",
+    "crop": "1180x760+0+0",
+    "alt": "Resumed at 2:00 · Start Over"
+   }
+  },
+  {
+   "id": "V4",
+   "what": "Subtitles from a file beside the video",
+   "how": "A .srt of the same name is used; the subtitles menu chooses and sets the text size.",
+   "img": {
+    "src": "build/player-mem-shots/subtitles.png",
+    "crop": "1180x760+0+0",
+    "alt": "Hello from the side file as a subtitle over the video"
+   }
+  },
+  {
+   "id": "V5",
+   "what": "Info",
+   "img": {
+    "src": "build/player-mem-shots/info.png",
+    "crop": "1180x760+0+0",
+    "alt": "Info: file, length, video h264 640 × 360, sound aac, size"
+   },
+   "how": "The file, its length, the video and sound formats and the size."
+  },
+  {
+   "id": "V6",
+   "what": "Save Frame",
+   "how": "The frame on screen as JPEG or PNG through the kit's Save popup; Undo moves it to the Trash.",
+   "img": {
+    "src": "build/player-mem-shots/save-popup.png",
+    "crop": "1180x760+0+0",
+    "alt": "Save Frame popup with the name and Save in"
+   }
+  },
+  {
+   "id": "V7",
+   "what": "A damaged video",
+   "img": {
+    "src": "build/player-mem-shots/damaged.png",
+    "crop": "1180x760+0+0",
+    "alt": "zz-damaged.mp4 cannot be played: unrecognized file format"
+   },
+   "how": "libmpv says why; the window says so on a black stage. Found while making this page: the last frame of the video before showed behind the message; fixed."
+  },
+  {
+   "id": "V8",
+   "what": "A phone video held upright",
+   "how": "Found while making this page: drawn in memory (Quick View and Photos always, the Player on a computer without a graphics card), a turned phone video made libmpv abort and closed Panero. Fixed: Panero turns the picture itself; Save Frame's photo is upright too. Known: subtitles of such a video turn with the picture when drawn in memory.",
+   "img": {
+    "src": "build/player-mem-shots/turned-memory.png",
+    "crop": "1180x760+0+0",
+    "alt": "A video filmed upright shown upright in Panero Player"
+   }
+  },
+  {
+   "sub": "Music"
+  },
+  {
+   "id": "M1",
+   "what": "Music: the cover, the tags, the folder as a list",
+   "how": "Title, artist · album and the cover from the file; the folder's tracks as a list; one track goes into the next without a gap.",
+   "img": {
+    "src": "build/player-mem-shots/audio.png",
+    "crop": "1180x760+0+0",
+    "alt": "Morning by Panero Test, with the cover and the track list Morning, Noon, Evening"
+   }
+  },
+  {
+   "sub": "Videos in Photos"
+  },
+  {
+   "id": "H1",
+   "what": "Videos in Photos' strip",
+   "how": "With the Player installed, Photos shows the folder's videos too: the strip has a frame with the length.",
+   "img": {
+    "src": "build/photos-video-shots/01-strip.png",
+    "crop": "1000x738+0+1",
+    "alt": "Photos' strip with a photo, a video with its length and other photos"
+   }
+  },
+  {
+   "id": "H2",
+   "what": "A video waits at its first frame",
+   "how": "With a small bar; Space or a click plays and pauses (see question S1). Edit, Print, Rotate, Info and zoom are off for videos; Mark, Trash and Copy Path work.",
+   "img": {
+    "src": "build/photos-video-shots/02-video.png",
+    "crop": "1000x738+0+1",
+    "alt": "A video in Photos at its first frame, the bar below it"
+   }
+  },
+  {
+   "id": "H3",
+   "what": "Open in Player continues there",
+   "img": {
+    "src": "build/photos-video-shots/04-player.png",
+    "crop": "1180x758+0+1",
+    "alt": "The same video in Panero Player at 0:04"
+   },
+   "how": "At the same time in the video; one Player window (see question S2)."
+  },
+  {
+   "id": "H4",
+   "what": "A video that cannot be played",
+   "img": {
+    "src": "build/photos-video-shots/05-damaged.png",
+    "crop": "1000x738+0+1",
+    "alt": "This video cannot be played: unrecognized file format"
+   },
+   "how": "Said in the window, the strip goes on."
+  }
+ ],
+ "questions": [
+  {
+   "group": "Behaviour",
+   "id": "S1",
+   "title": "Space on a video in Photos",
+   "ctx": "In Photos, Space goes to the next photo. On a video it plays and pauses (as in every player).",
+   "options": [
+    {
+     "v": "a",
+     "label": "Space plays and pauses a video",
+     "det": "As built; → and the strip still go to the next file.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Space always goes to the next file",
+     "det": "A video then plays with a click or Enter."
+    }
+   ]
+  },
+  {
+   "group": "Behaviour",
+   "id": "S2",
+   "title": "One Player window",
+   "ctx": "Another video or song opened from Panero plays in the Player window that is already open.",
+   "options": [
+    {
+     "v": "a",
+     "label": "One window",
+     "det": "As built; like most players.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "A window for each file",
+     "det": "Two videos can play side by side."
+    }
+   ]
+  },
+  {
+   "group": "Licence",
+   "id": "L1",
+   "title": "Ubuntu's libmpv is GPL-3",
+   "ctx": "Ubuntu's libmpv2 binary is GPL-3+ (it links libsmbclient). Panero is GPL-2.0-or-later, so the Player's plugin and that library are distributed together under GPL-3 (dev/PROVENANCE.md §4.1). Only the plugin links libmpv; the file manager does not.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Accept: the Panero package as a whole then follows GPL-3",
+     "det": "Nothing changes in Panero's own licence (GPL-2.0-or-later allows GPL-3).",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Look for another way first",
+     "det": "For example an own libmpv build without Samba; more work in packaging."
+    }
+   ]
+  }
+ ]
+}

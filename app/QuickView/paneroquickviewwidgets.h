@@ -8,6 +8,7 @@
 #define PANEROQUICKVIEWWIDGETS_H
 
 #include <QAbstractScrollArea>
+#include <QTextBrowser>
 #include <QCache>
 #include <QImage>
 #include <QPlainTextEdit>

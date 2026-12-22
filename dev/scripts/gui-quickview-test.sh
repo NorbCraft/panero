@@ -13,8 +13,12 @@
 #  4. Cloud rule: a "cloud drive" folder (Panero's mount base below
 #     XDG_CACHE_HOME, a slow path) shows "Press Space to load"; strace checks
 #     that the GUI thread never opens the file, Space loads it in a worker.
+#  5. Audio and video (Panero Player's engine, libmpv; Phase 27): a video's first
+#     frame, Space plays, "Open in Player" continues at the same time, an
+#     album's cover, a damaged file, F3; the program links no libmpv or FFmpeg.
+#     No sound is made (PANERO_PLAYER_AUDIO_OUTPUT=null).
 # Screenshots: build/quickview-shots. Uses the staged build (build/stage).
-# Extra libraries (e.g. a local sysroot with Poppler-Qt5 / Qt Multimedia) can
+# Extra libraries (e.g. a local sysroot) can
 # be passed with LD_LIBRARY_PATH and QT_PLUGIN_PATH; they are kept.
 #
 #   dev/scripts/gui-quickview-test.sh
@@ -101,15 +105,20 @@ head -c 5000 /dev/urandom > "$L/8-data.bin"
 } > "$L/9a-preview.html"
 cp "$L/1-photo.jpg" "$L/9b-preview.jpg"
 printf '%s\n' 'Short transfer log' 'Complete' > "$L/9c-preview.log"
+# Markdown (TOOLS-SPEC §8): formatted by default; the local image loads, the web one never
+printf '%s\n' '# Trip notes' '' 'Some **bold** text, *italic* and a [link](https://example.com).' '' \
+  '- first item' '- second item' '' '| Day | Place |' '|---|---|' '| 1 | Lisbon |' '| 2 | Porto |' '' \
+  '![the photo](1-photo.jpg)' '' '![from the web](https://example.com/never.png)' '' '```' 'code block' '```' > "$L/9d-readme.md"
 for i in 1 2 3; do echo "right $i" > "$DATA/R/right file $i.txt"; done
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 LIBS=$(ldd "$STAGE/usr/bin/panero")
+PLAYER_PLUGIN=$(ls "$STAGE/usr/lib/"*/panero/plugins/tools/panero_player.so 2>/dev/null | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-qv-run.XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
-       PANERO_QUICKVIEW_TRACE=1
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
+       PANERO_QUICKVIEW_TRACE=1 PANERO_PLAYER_AUDIO_OUTPUT=null
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 # (a short runtime folder: socket paths below a deep build folder exceed 108 bytes)
 # the "cloud drive": a folder below Panero's mount base is a slow path
@@ -174,8 +183,11 @@ k Down; check "animated GIF" wait_page image 2-anim.gif; sleep 0.5; shot 04-gif
 k Down; check "code" wait_page text 3-code.cpp; sleep 0.5; shot 05-code
 k Down; check "Latin-1 text" wait_page text 4-notes.txt; sleep 0.5; shot 06-latin1
 k Down; check "zip contents" wait_page archive 5-archive.zip; sleep 0.5; shot 07-zip
-if [[ "$LIBS" == *libpoppler-qt5* ]]; then
+# PDF pages come from Panero PDF's engine (the plugin); the program links no Poppler
+check "the program itself links no Poppler" bash -c "[[ '$LIBS' != *libpoppler* ]]"
+if [ -f "$STAGE/usr/lib/$LIBDIR/plugins/tools/panero_pdf.so" ]; then
   k Down; check "PDF page" wait_page pdf 6-doc.pdf; sleep 0.5; shot 08-pdf
+  check "Panero PDF's engine was loaded for it" grep -q 'quickview: pdf engine loaded' "$RUNLOG"
   check "PDF starts without rendering the other pages" bash -c "! grep -q 'pdf rendered page=' '$RUNLOG'"
   xdotool mousemove $((X+950)) $((Y+392)) click --repeat 5 --delay 70 5
   check "wheel scroll renders the next page" wait_rendered 2
@@ -185,18 +197,24 @@ if [[ "$LIBS" == *libpoppler-qt5* ]]; then
   shot 08-pdf-last
   k Escape
 else
-  k Down; check "PDF (no Poppler: file info)" wait_page info 6-doc.pdf; shot 08-pdf-info
+  k Down; check "PDF (no Panero PDF: file info)" wait_page info 6-doc.pdf; shot 08-pdf-info
 fi
-if [[ "$LIBS" == *libQt5Multimedia* ]]; then
-  k Down; check "WAV player" wait_page media 7-sound.wav; sleep 0.5; shot 09-wav
+if [ -n "$PLAYER_PLUGIN" ]; then
+  k Down; check "WAV player (Panero Player's engine)" wait_page media 7-sound.wav; sleep 0.5; shot 09-wav
+  check "the engine was loaded for it" grep -q 'quickview: media engine loaded' "$RUNLOG"
 else
-  k Down; check "WAV (no Qt Multimedia: file info)" wait_page info 7-sound.wav; shot 09-wav-info
+  k Down; check "WAV (no Panero Player: file info)" wait_page info 7-sound.wav; shot 09-wav-info
 fi
 k Down; check "binary: file info" wait_page info 8-data.bin; shot 10-binary
 k Down; check "HTML source opens" wait_page text 9a-preview.html
 k Down; check "image after HTML opens" wait_page image 9b-preview.jpg
 k Down; check "short log replaces the HTML preview safely" wait_page text 9c-preview.log
 k Up; k Up; check "HTML still opens on the way back" wait_page text 9a-preview.html
+k Down; k Down; k Down; check "Markdown opens" wait_page text 9d-readme.md; sleep 0.8; shot 10b-markdown
+check "Markdown is formatted by default" grep -q 'quickview: markdown formatted in' "$RUNLOG"
+ms=$(grep -o 'markdown formatted in [0-9]*' "$RUNLOG" | tail -1 | grep -o '[0-9]*$'); echo "markdown formatting: ${ms:-?} ms" >> "$LOG"
+check "Markdown formatting within the 100 ms switch budget" test "${ms:-999}" -lt 100
+k Up; k Up; k Up
 
 # ---- fast movement: only where the cursor stops is loaded
 before=$(lines)
@@ -267,6 +285,68 @@ check "cloud files opened after Space" test -n "$opened"
 check "never by the GUI thread ($MAIN)" bash -c "! grep -E 'cloud-(notes|photo)' '$STRACE' | grep openat | grep -q '^$MAIN '"
 grep 'quickview:' "$RUNLOG" > "$SHOTS/trace-cloud.txt"
 stop
+
+# ================= phase 3: audio and video (Panero Player's engine)
+check "the program links no libmpv, FFmpeg or Qt Multimedia" bash -c "! grep -qE 'libmpv|libavformat|libavcodec|Qt5Multimedia' <<< \"\$1\"" _ "$LIBS"
+if [ -n "$PLAYER_PLUGIN" ] && command -v ffmpeg >/dev/null; then
+  M="$DATA/M"; mkdir -p "$M"
+  ffmpeg -nostdin -loglevel error -y -f lavfi -i testsrc2=size=640x360:rate=25:duration=20 \
+    -f lavfi -i sine=frequency=440:duration=20 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -shortest "$M/a-clip.mp4"
+  ffmpeg -nostdin -loglevel error -y -f lavfi -i smptebars=size=320x320 -frames:v 1 "$DEVHOME/cover.png"
+  ffmpeg -nostdin -loglevel error -y -f lavfi -i sine=frequency=330:duration=6 -i "$DEVHOME/cover.png" -map 0 -map 1 \
+    -c:a libmp3lame -b:a 64k -c:v png -disposition:v attached_pic -metadata title="Morning Song" \
+    -metadata artist="Panero Test" -metadata album="Fixtures" "$M/b-song.mp3"
+  head -c 200000 /dev/urandom > "$M/c-broken.mp4"
+  export PANERO_UI_TRACE=1
+  start "$M"
+  k ctrl+q; sleep 1
+  k Down; check "video: the media page" wait_page media a-clip.mp4
+  sleep 2; shot 15-video-first-frame
+  check "video: shown as a video with its length" grep -q 'quickview: media item=a-clip.mp4 video=1 cover=0 length=20' "$RUNLOG"
+  check "video: paused at the start" bash -c "! grep -q 'quickview: media paused=0' '$RUNLOG'"
+  colours=$(convert "$SHOTS/15-video-first-frame.png" -crop 420x200+$((X+800))+$((Y+160)) +repage -format %k info: 2>/dev/null)
+  echo "video first frame colours: $colours" >> "$LOG"
+  check "video: the first frame is drawn" test "${colours:-0}" -gt 40
+  k Tab; check "Tab: focus on the play button" bash -c "grep 'quickview: focus=' '$RUNLOG' | tail -1 | grep -q 'focus=view'"
+  k space
+  for _ in $(seq 1 20); do grep -q 'quickview: media paused=0' "$RUNLOG" && break; sleep 0.25; done
+  check "Space plays" grep -q 'quickview: media paused=0' "$RUNLOG"
+  sleep 1.5; k Right; sleep 1
+  shot 16-video-playing
+  at=$(grep -o 'media open-in-player=[0-9]*,[0-9]*' "$RUNLOG" | tail -1 | grep -o '[0-9]*,[0-9]*')
+  check "Open in Player: its place is known" test -n "$at"
+  xdotool mousemove $((X+${at%,*})) $((Y+${at#*,})) click 1
+  for _ in $(seq 1 40); do grep -q 'ui: player play a-clip.mp4 from' "$RUNLOG" && break; sleep 0.25; done
+  from=$(grep -o 'ui: player play a-clip.mp4 from [0-9-]*' "$RUNLOG" | tail -1 | grep -o '[0-9-]*$')
+  echo "Open in Player continued at: ${from:-?} ms" >> "$LOG"
+  check "Open in Player continues at the same time (after 5 s)" test "${from:-0}" -ge 5000
+  check "Quick View paused for it" bash -c "grep 'quickview: media paused=' '$RUNLOG' | tail -1 | grep -q 'paused=1'"
+  sleep 1.5; shot 17-player-continues
+  pw=$(xdotool search --onlyvisible --name "Panero Player" 2>/dev/null | tail -1)
+  check "the Player window is open" test -n "$pw"
+  [ -n "$pw" ] && { xdotool windowfocus --sync "$pw" 2>/dev/null; sleep 0.3; xdotool key --clearmodifiers ctrl+w; sleep 1; }
+  check "Ctrl+W closes the Player" bash -c "[ -z \"\$(xdotool search --onlyvisible --name 'Panero Player' 2>/dev/null)\" ]"
+  mw=$(xdotool search --onlyvisible --name "Panero" 2>/dev/null | head -1)
+  [ -n "$mw" ] && xdotool windowfocus --sync "$mw" 2>/dev/null
+  xdotool mousemove $((X+500)) $((Y+196)) click 1; sleep 0.5
+  check "back on the video" wait_page media a-clip.mp4
+  k Down; check "music: the media page" wait_page media b-song.mp3
+  sleep 1; shot 18-music-cover
+  check "music: its cover is shown" grep -q 'quickview: media item=b-song.mp3 video=0 cover=1' "$RUNLOG"
+  k Down; check "damaged file: file info" wait_page info c-broken.mp4; shot 19-damaged
+  k Up; k Up; check "back on the video again" wait_page media a-clip.mp4
+  before=$(grep -c 'ui: player play a-clip.mp4' "$RUNLOG")
+  k F3
+  for _ in $(seq 1 40); do [ "$(grep -c 'ui: player play a-clip.mp4' "$RUNLOG")" -gt "$before" ] && break; sleep 0.25; done
+  check "F3 opens the video in Panero Player" test "$(grep -c 'ui: player play a-clip.mp4' "$RUNLOG")" -gt "$before"
+  pw=$(xdotool search --onlyvisible --name "Panero Player" 2>/dev/null | tail -1)
+  [ -n "$pw" ] && { xdotool windowfocus --sync "$pw" 2>/dev/null; sleep 0.3; xdotool key --clearmodifiers ctrl+w; sleep 1; }
+  grep -E 'quickview: media|ui: (player play|tool player)' "$RUNLOG" > "$SHOTS/trace-media.txt"
+  unset PANERO_UI_TRACE
+  stop
+else
+  echo "SKIP  audio and video (no Panero Player plugin or no ffmpeg)" | tee -a "$LOG"
+fi
 
 kill $XPID 2>/dev/null
 for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done

@@ -37,6 +37,56 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.0~dev.1" date="2026-12-22" type="development">
+      <description>
+        <p>Test build: Panero Text, an editor for text, code and Markdown with a preview beside the text; Extract Here into a folder named like the archive; Send by E-mail starts the mail program itself; the Name column can be widened; copying from a phone no longer freezes the window.</p>
+      </description>
+    </release>
+    <release version="0.11.0~dev.1" date="2026-12-22" type="development">
+      <description>
+        <p>Test build: Find in the panel, Find Duplicates, What Takes Space, Recent files, metadata columns, Send by E-mail, Copy Share Link and Extract To in the file manager; a welcome assistant; Panero's Open and Save dialogs for other programs; tabs in Panero PDF.</p>
+      </description>
+    </release>
+    <release version="0.10.0~dev.1" date="2026-12-21" type="development">
+      <description>
+        <p>Test build: Find Similar Photos and Markup in Panero Photos; Fill and Sign in Panero PDF (forms, signatures, highlights and notes); Trim in Panero Player; a phone's folders open quickly; every window in Panero's look; red marks in the tools; Import and Convert and Resize taken out.</p>
+      </description>
+    </release>
+    <release version="0.9.0~dev.1" date="2026-12-19" type="development">
+      <description>
+        <p>Test build: Import from a phone, camera or card; Convert and Resize, a slideshow with videos, star ratings and Paste Edit to Marked Photos in Panero Photos; Multi-Rename by the date taken; a Cloud button beside Activity; Photos opens photos from the first start; videos in full screen on Wayland.</p>
+      </description>
+    </release>
+    <release version="0.8.0~dev.2" date="2026-12-19" type="development">
+      <description>
+        <p>Test build: videos play properly on Wayland in Photos, Quick View and Panero Player (upright phone videos in their true colours); Select Text and Hand in Panero PDF; Panero PDF and Player become the default programs at the first start; the tools' icons in the taskbar; a new copy stays in the Activity button.</p>
+      </description>
+    </release>
+    <release version="0.8.0~dev.1" date="2026-12-18" type="development">
+      <description>
+        <p>Test build: Panero PDF (reading, search, printing, Pages with insert, extract and split, Combine, Create PDF from photos) and Panero Player (videos and music, Quick View plays through it, videos in Photos); Photos saves with Panero's Save popup; Edit in the photo actions; Shift+F8 deletes permanently; a setting for the Activity button.</p>
+      </description>
+    </release>
+    <release version="0.6.0~dev.4" date="2026-12-18" type="development">
+      <description>
+        <p>Test build: Panero Photos with its new look, photo actions in the right-click menu and Quick View, the function keys' Shift commands while Shift is held, the progress window in the pop-up look; Photos opens at its last size.</p>
+      </description>
+    </release>
+    <release version="0.6.0~dev.3" date="2026-12-11" type="development">
+      <description>
+        <p>Test build: a continued copy makes cut-off files whole, packing shows its progress, a failed delete or move to the Trash says why, .deb/.rpm/.war and .gz archives open like folders, Split and Combine in the right-click menu, Add to Queue.</p>
+      </description>
+    </release>
+    <release version="0.6.0~dev.2" date="2026-12-08" type="development">
+      <description>
+        <p>Test build: every question is a Panero pop-up (New Folder, Copy and Move with recent folders, "already there" with Keep Both, Compress, Extract, Split, Checksums, Folder Sizes, Connect to Server, Properties), and Print Photos shows saved files in Panero.</p>
+      </description>
+    </release>
+    <release version="0.6.0~dev.1" date="2026-12-07" type="development">
+      <description>
+        <p>Test build: interrupted copies are offered for continuing at the next start, cancelled packing removes the unfinished archive, questions in Panero's design, and Markdown formatted in Quick View.</p>
+      </description>
+    </release>
     <release version="0.5.0~dev.5" date="2026-12-08" type="development">
       <description>
         <p>Test build: landscape photo sheets print correctly, photos keep clear of the printer's edge, and Print can save its papers as JPEG files.</p>

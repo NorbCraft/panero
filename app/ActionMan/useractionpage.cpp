@@ -7,6 +7,7 @@
 */
 
 #include "useractionpage.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtWidgets
 #include <QFileDialog>
@@ -91,7 +92,7 @@ UserActionPage::UserActionPage(QWidget* parent)
     // ======== pseudo-toolbar end ========
     /* This seems obsolete now!
        // Display some help
-       KMessageBox::information( this, // parent
+       PaneroMessage::information( this, // parent
          i18n( "When you apply changes to an action, the modifications "
           "become available in the current session immediately.\n"
           "When closing ActionMan, you will be asked to save the changes permanently."
@@ -132,7 +133,7 @@ bool UserActionPage::continueInSpiteOfChanges()
     if (! actionProperties->isModified())
         return true;
 
-    int answer = KMessageBox::questionYesNoCancel(this,
+    int answer = PaneroMessage::questionYesNoCancel(this,
                  i18n("The current action has been modified. Do you want to apply these changes?")
                                                  );
     if (answer == KMessageBox::Cancel) {
@@ -210,7 +211,7 @@ void UserActionPage::slotRemoveAction()
     if (! dynamic_cast<UserActionListViewItem*>(actionTree->currentItem()))
         return;
 
-    int messageDelete = KMessageBox::warningContinueCancel(this,   //parent
+    int messageDelete = PaneroMessage::warningContinueCancel(this,   //parent
                         i18n("Are you sure that you want to remove all selected actions?"), //text
                         i18n("Remove Selected Actions?"),  //caption
                         KStandardGuiItem::remove(), //Label for the continue-button
@@ -261,7 +262,7 @@ void UserActionPage::slotExport()
     int answer = 0;
     if (file.open(QIODevice::ReadOnly)) {    // getting here, means the file already exists an can be read
         if (doc.setContent(&file))    // getting here means the file exists and already contains an UserAction-XML-tree
-            answer = KMessageBox::warningYesNoCancel(this,  //parent
+            answer = PaneroMessage::warningYesNoCancel(this,  //parent
                      i18n("This file already contains some useractions.\nDo you want to overwrite it or should it be merged with the selected actions?"), //text
                      i18n("Overwrite or Merge?"), //caption
                      KStandardGuiItem::overwrite(), //label for Yes-Button
@@ -270,7 +271,7 @@ void UserActionPage::slotExport()
         file.close();
     }
     if (answer == 0 && file.exists())
-        answer = KMessageBox::warningContinueCancel(this,  //parent
+        answer = PaneroMessage::warningContinueCancel(this,  //parent
                  i18n("This file already exists. Do you want to overwrite it?"), //text
                  i18n("Overwrite Existing File?"), //caption
                  KStandardGuiItem::overwrite() //label for Continue-Button
@@ -286,7 +287,7 @@ void UserActionPage::slotExport()
 
     bool success = UserAction::writeToFile(doc, filename);
     if (! success)
-        KMessageBox::error(this,
+        PaneroMessage::error(this,
                            i18n("Cannot open %1 for writing.\nNothing exported.", filename),
                            i18n("Export Failed")
                           );

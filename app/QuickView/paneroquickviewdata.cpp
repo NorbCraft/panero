@@ -6,6 +6,9 @@
 
 #include "paneroquickviewdata.h"
 
+#include "../ToolKit/paneromarkdown.h"
+#include "../compat/paneroqtcompat.h"
+
 #include <QBuffer>
 #include <QDir>
 #include <QDirIterator>
@@ -18,7 +21,6 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
-#include <QTextCodec>
 #include <QtEndian>
 
 #include <KArchive/K7Zip>
@@ -31,10 +33,6 @@
 #include <algorithm>
 #include <cstring>
 #include <memory>
-
-#ifdef PANERO_HAVE_POPPLER
-#include <poppler-qt5.h>
-#endif
 
 namespace PaneroQuickViewData
 {
@@ -223,13 +221,19 @@ bool runTool(const QString &program, const QStringList &args, QString *out, QStr
 }
 } // namespace
 
+namespace
+{
+std::atomic<bool> s_pdfSupported{false};
+}
+
 bool pdfSupported()
 {
-#ifdef PANERO_HAVE_POPPLER
-    return true;
-#else
-    return false;
-#endif
+    return s_pdfSupported;
+}
+
+void setPdfSupported(bool supported)
+{
+    s_pdfSupported = supported;
 }
 
 bool isArchiveMime(const QString &mimeName)
@@ -238,6 +242,20 @@ bool isArchiveMime(const QString &mimeName)
         return true;
     const QMimeType t = QMimeDatabase().mimeTypeForName(mimeName);
     return t.isValid() && (t.inherits(QStringLiteral("application/x-tar")));
+}
+
+bool isMarkdown(const QString &mimeName, const QString &fileName)
+{
+    if (mimeName == QLatin1String("text/markdown") || mimeName == QLatin1String("text/x-markdown"))
+        return true;
+    const QString lower = fileName.toLower();
+    return lower.endsWith(QLatin1String(".md")) || lower.endsWith(QLatin1String(".markdown")) || lower.endsWith(QLatin1String(".mdown"))
+        || lower.endsWith(QLatin1String(".mkd"));
+}
+
+QString markdownImagePath(const QString &baseDir, const QUrl &url)
+{
+    return PaneroMarkdown::localPath(baseDir, url);
 }
 
 QString mimeTypeOf(const QString &path)
@@ -313,9 +331,9 @@ QByteArray detectEncoding(const QByteArray &data)
     KEncodingProber prober(KEncodingProber::Universal);
     prober.feed(data.left(256 * 1024));
     const QByteArray guess = prober.encoding();
-    if (!guess.isEmpty() && prober.confidence() >= 0.5f && QTextCodec::codecForName(guess)
+    if (!guess.isEmpty() && prober.confidence() >= 0.5f && PaneroQt::isKnownEncoding(guess)
         && guess.toUpper() != "UTF-8") // not valid UTF-8 (checked above)
-        return QTextCodec::codecForName(guess)->name();
+        return PaneroQt::encodingName(guess);
     return QByteArrayLiteral("windows-1252");
 }
 
@@ -324,10 +342,7 @@ QString decodeText(const QByteArray &data, QByteArray *encoding)
     const QByteArray enc = detectEncoding(data);
     if (encoding)
         *encoding = enc;
-    QTextCodec *codec = QTextCodec::codecForName(enc);
-    if (!codec)
-        codec = QTextCodec::codecForName("ISO-8859-1");
-    return codec->toUnicode(data);
+    return PaneroQt::decode(data, enc);
 }
 
 TextResult loadText(const QString &path, qint64 limit)
@@ -642,64 +657,6 @@ ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxE
             r.totalSize += e.size;
         }
     }
-    return r;
-}
-
-// ----- PDF -----
-
-PdfResult renderPdfPage(const QString &path, int index, int width, bool includeLayout)
-{
-    PdfResult r;
-#ifdef PANERO_HAVE_POPPLER
-    std::unique_ptr<Poppler::Document> doc(Poppler::Document::load(path));
-    if (!doc) {
-        r.error = QStringLiteral("open");
-        return r;
-    }
-    if (doc->isLocked()) {
-        r.error = QStringLiteral("locked");
-        return r;
-    }
-    r.pageCount = doc->numPages();
-    r.title = doc->info(QStringLiteral("Title"));
-    if (r.pageCount <= 0) {
-        r.error = QStringLiteral("empty");
-        return r;
-    }
-    if (includeLayout) {
-        r.pageSizes.reserve(r.pageCount);
-        for (int i = 0; i < r.pageCount; ++i) {
-            const std::unique_ptr<Poppler::Page> page(doc->page(i));
-            const QSizeF size = page ? page->pageSizeF() : QSizeF();
-            r.pageSizes.append(size.width() > 0 && size.height() > 0 ? size : QSizeF(595, 842));
-        }
-    }
-    r.pageIndex = qBound(0, index, r.pageCount - 1);
-    doc->setRenderHint(Poppler::Document::Antialiasing);
-    doc->setRenderHint(Poppler::Document::TextAntialiasing);
-    doc->setRenderHint(Poppler::Document::TextHinting);
-    std::unique_ptr<Poppler::Page> page(doc->page(r.pageIndex));
-    if (!page) {
-        r.error = QStringLiteral("page");
-        return r;
-    }
-    const QSizeF points = page->pageSizeF();
-    if (points.width() <= 0 || points.height() <= 0) {
-        r.error = QStringLiteral("page");
-        return r;
-    }
-    // Keep each page bounded, including unusually tall PDFs and HiDPI output.
-    const double dpi = qMin(600.0, 72.0 * qMin(qMin(width, 2048) / points.width(), 3072.0 / points.height()));
-    r.page = page->renderToImage(dpi, dpi);
-    if (r.page.isNull())
-        r.error = QStringLiteral("render");
-#else
-    Q_UNUSED(path)
-    Q_UNUSED(index)
-    Q_UNUSED(width)
-    Q_UNUSED(includeLayout)
-    r.error = QStringLiteral("unsupported");
-#endif
     return r;
 }
 

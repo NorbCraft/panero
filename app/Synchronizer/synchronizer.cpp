@@ -6,6 +6,7 @@
 */
 
 #include "synchronizer.h"
+#include "../Dialogs/paneromessage.h"
 #include "synchronizerdirlist.h"
 #include "../krglobal.h"
 #include "../krservices.h"
@@ -1337,7 +1338,7 @@ void Synchronizer::synchronizeWithKGet()
             QString rightDirName = item->rightDirectory().isEmpty() ? "" : item->rightDirectory() + '/';
 
             if (progDlg == nullptr) {
-                progDlg = new KgetProgressDialog(krMainWindow, i18n("Panero::Synchronizer"),
+                progDlg = new KgetProgressDialog(krMainWindow, i18n("Synchronize Folders"),
                                                  i18n("Feeding the URLs to KGet"), true);
                 progDlg->progressBar()->setMaximum(totalCount);
                 progDlg->show();
@@ -1383,7 +1384,7 @@ void Synchronizer::synchronizeWithKGet()
 
                 p << KrServices::fullPathName("kget") << source << destURL.path();
                 if (!p.startDetached())
-                    KMessageBox::error(parentWidget, i18n("Error executing %1.", KrServices::fullPathName("kget")));
+                    PaneroMessage::error(parentWidget, i18n("Error executing %1.", KrServices::fullPathName("kget")));
             }
 
             progDlg->progressBar()->setValue(++processedCount);

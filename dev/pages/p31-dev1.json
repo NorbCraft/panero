@@ -1,0 +1,76 @@
+{
+  "id": "p31-dev1",
+  "title": "Panero 0.12.0~dev.1: Panero Text and your dev.1 notes",
+  "summaryTitle": "Panero test 0.12.0~dev.1 (Phase 31: Panero Text; the 0.11.0~dev.1 notes and the phone freeze)",
+  "eyebrow": "Panero · Phase 31, Panero Text · test build 0.12.0~dev.1 · 2026-12-22",
+  "heading": "Panero Text and your dev.1 notes",
+  "lead": "Thank you for testing 0.11.0~dev.1. This build has your notes (<b>Extract Here into a folder</b>, <b>Send by E-mail</b> that starts your mail program itself, Panero's dialog with a <b>portal restart</b>, a <b>wider Name column</b>, Set Up Later and the dialog's places as you chose), the <b>phone freeze fixed</b>, and <b>Phase 31, Panero Text</b>, the last phase of the plan: F3 or F4 on a text file opens it ready to edit. Its options page was never answered, so it is built with the recommended answers; the questions at the end let you change the main ones. <b>Each picture is what Panero showed in its window tests</b> (test folders and files; none of yours). Mark each <b>Accept</b> or <b>Reject</b>, try the things at the end with the installed build, and answer the questions. Then press <b>Submit</b>.",
+  "facts": [["auto", "pictures and things to try"], ["1,492", "window-test checks passed"], ["1", "new tool: Panero Text"]],
+  "setup": {
+    "title": "Install (for the things to try)",
+    "items": [
+      {
+        "heading": "The installed Panero (.deb)",
+        "cmd": "sudo apt install ~/Projects/panero/dist/panero_0.12.0~dev.1-1_amd64.deb",
+        "hint": "Close Panero first; your settings and shortcuts stay. At its first start Panero Text becomes the program for text files, once, as Photos, PDF and Player did (Settings › Desktop Integration has the switch). To go back: <code>sudo apt install ~/Projects/panero/dist/panero_0.11.0~dev.1-1_amd64.deb</code>."
+      },
+      {
+        "heading": "A few files to try Panero Text on (a folder in Downloads; nothing of yours is changed)",
+        "cmd": "mkdir -p ~/Downloads/panero-text-try && cd ~/Downloads/panero-text-try && printf '# Shopping\\n\\n- **bread**\\n- milk\\n\\nA [link](https://example.org).\\n' > notes.md && seq 1 500 | sed 's/^/line /' > long.txt && printf 'read only\\n' > locked.txt && chmod 444 locked.txt && echo ready",
+        "hint": "Then open <code>~/Downloads/panero-text-try</code> in Panero. Delete the folder afterwards (Shift+F8 in Panero, or <code>rm -r ~/Downloads/panero-text-try</code>)."
+      }
+    ]
+  },
+  "checks": [
+    {"sub": "Your dev.1 notes"},
+    {"id": "A1", "what": "Extract Here puts the files into a folder named like the archive", "how": "Your note on A1. <code>c.zip</code> gives the folder <code>c</code>; <code>z.zip</code>, which holds one folder <code>z</code>, gives <code>z</code> (not z/z); a second Extract Here gives <code>z (2)</code>. Quick View's Extract Here does the same.", "img": {"src": "build/type-actions-shots/extract-here-folders.png", "crop": "1260x765+69+67", "alt": "The folders c, z and z (2) beside the archives c.zip and z.zip"}},
+    {"id": "E1", "what": "When the mail program does not start", "how": "Your note on X6: on your Zorin, the desktop's mail program (Evolution) ends at once with an error. Panero now starts the mail program itself, notices that it ended, says so and offers Thunderbird (or the other mail programs installed), with \"Use Thunderbird for e-mail from now on\".", "img": {"src": "build/send-mail-shots/mailer-failed.png", "crop": "520x200+430+310", "alt": "Pop-up: Evolution did not start. Send with Thunderbird"}},
+    {"id": "E2", "what": "A web mail as the default", "how": "With a web mail as the desktop's mail program, Panero offers an installed mail program that can attach files, or shows the files marked.", "img": {"src": "build/send-mail-shots/no-mailer.png", "crop": "460x200+460+310", "alt": "Pop-up: The desktop's mail program cannot attach files. Send with Thunderbird"}},
+    {"id": "P1", "what": "Panero's dialog: restart the portal at once", "how": "Your note on X9: the desktop's portal reads the switch only when it starts. Turning it on or off now asks: <b>Restart the Portal Now</b> (programs stay open; their next Open or Save shows the new dialog) or At the Next Sign-In.", "img": {"src": "build/portal-shots/21-restart-question.png", "crop": "1280x800+159+99", "alt": "Settings, Desktop Integration, with the question Show Panero's dialog from now on?"}},
+    {"id": "P2", "what": "The dialog's places are your pinned folders (Q8)", "how": "The places on the left of Panero's dialog are the sidebar's pinned folders (here the test's Outbox and My Docs), then the drives.", "img": {"src": "build/portal-shots/01-open.png", "alt": "Panero's Open dialog with the pinned folders on the left"}},
+    {"id": "F1", "what": "The Name column wider than the panel", "how": "Your note: in Find's results the names were cut. Drag the edge of the Name column: it now grows past the panel, and a scroll bar appears below. In every panel.", "img": {"src": "build/search-shots/06b-name-wide.png", "alt": "Find's results with a very wide Name column and a horizontal scroll bar"}},
+    {"id": "F2", "what": "A phone: the folder tree stops at its top folder", "how": "Your phone freeze (X10): the sidebar's folder tree no longer reads a phone's folders (each look at a phone folder is slow), and KIO's work runs in separate processes, so a slow phone never holds the window. Here a stand-in phone folder.", "img": {"src": "build/slow-folder-shots/03-phone.png", "alt": "A phone's Camera folder in the panel; the folder tree shows only Internal shared storage"}},
+
+    {"sub": "Panero Text (Phase 31)"},
+    {"id": "T1", "what": "F4 on a text file", "how": "F3 or F4 on a text file opens it in Panero Text, ready to edit. The header: Open, Undo, Redo, Find and Replace, View, Save (blue when there is something to save), Print, Info. The status line: the line and column, then the encoding, line endings and type as menus.", "img": {"src": "build/text-shots/13-from-quick-view.png", "alt": "Panero Text with long.txt"}},
+    {"id": "T2", "what": "Several files are tabs", "how": "A second file comes in as a tab, at the top as in Panero PDF; a changed file's tab has a dot.", "img": {"src": "build/text-shots/05-two-tabs.png", "alt": "Two tabs: long.txt and README"}},
+    {"id": "T3", "what": "Save, and Undo in Panero", "how": "The first save of a file puts the version from before into the Trash; Undo in the notice (or Ctrl+Z in Panero) brings it back. Later saves add no more copies.", "img": {"src": "build/text-shots/03-saved.png", "alt": "Saved. The version from before is in the Trash. Undo"}},
+    {"id": "T4", "what": "Closing a changed file asks", "how": "Save, Don't Save or Cancel, in Panero's pop-up.", "img": {"src": "build/text-shots/06-close-asks.png", "crop": "1100x800+0+0", "alt": "Save the changes to README?"}},
+    {"id": "T5", "what": "Markdown with its preview", "how": "The formatted text beside the source, scrolling with it and following what you type. <b>Preview</b> in the header (only for Markdown) turns it off.", "img": {"src": "build/text-shots/08-markdown.png", "alt": "notes.md with its formatted text beside it"}},
+    {"id": "T6", "what": "Markdown in dark", "how": "The same in the dark look.", "img": {"src": "build/text-dark-shots/08-markdown.png", "alt": "notes.md and its preview in dark"}},
+    {"id": "T7", "what": "View", "how": "Word wrap, line numbers, spaces and tabs, the text size; <b>More</b> has Go to Line, code folding, the mini map, spelling, bookmarks, the vi mode, indentation, colours and Editor Settings…. What you choose is kept for every file.", "img": {"src": "build/text-shots/07-view-menu.png", "crop": "1100x800+0+0", "alt": "The View menu"}},
+    {"id": "T8", "what": "A file you cannot change", "how": "Opens read only with Edit as Administrator…; Save then asks for your password through the system's prompt.", "img": {"src": "build/text-shots/10-read-only.png", "alt": "You cannot change this file. Edit as Administrator"}},
+    {"id": "T9", "what": "A large file", "how": "A file over 50 MB opens read only (editing it would be slow); 52 MB was shown in about a quarter of a second.", "img": {"src": "build/text-shots/11-large.png", "alt": "big.log read only with a note"}},
+    {"id": "T10", "what": "Quick View: Open in Text", "how": "Quick View's footer has Open in Text for a text file; Panero Text continues at the line Quick View showed (here 37).", "img": {"src": "build/text-shots/12-quick-view.png", "alt": "Quick View of long.txt at line 37 with Open in Text"}},
+    {"id": "T11", "what": "The file menu's Text section", "how": "Open in Text in a text file's right-click menu, as Open in PDF for a PDF.", "img": {"src": "build/text-shots/04-file-menu.png", "alt": "The right-click menu of README with Open in Text"}},
+    {"id": "T12", "what": "The start page", "how": "<code>panero --tool text</code> or the menu entry without a file: Open… and the recent files.", "img": {"src": "build/text-shots/15-start-page.png", "alt": "Panero Text's start page with the recent files"}},
+    {"id": "T13", "what": "Not a text file", "how": "A binary file opened in Panero Text gets a message (Open as Text Anyway); from the file manager F3 shows such files in the viewer with its hex view, as before.", "img": {"src": "build/text-shots/14-not-text.png", "alt": "data.bin is not a text file"}},
+
+    {"sub": "To try with the installed build"},
+    {"id": "X1", "what": "Send by E-mail", "how": "Mark a file or two › right-click › <b>Send by E-mail…</b>. If Evolution does not start, Panero says so: choose Send with Thunderbird (with \"from now on\" ticked). Does Thunderbird open a new message with the files attached?"},
+    {"id": "X2", "what": "Panero's dialog in Firefox (the short test you asked for)", "how": "1. Panero › Settings (the gear) › <b>Desktop Integration</b> › tick <b>Show Panero's dialog when other applications open or save files</b> › <b>Apply</b> › <b>Restart the Portal Now</b>.<br>2. In Firefox press <b>Ctrl+O</b> (Open File): Panero's dialog opens (your pinned folders on the left), not GNOME's.<br>3. Or, without Firefox, run the command below in a terminal: the same dialog opens; Cancel closes it.<br>4. To get GNOME's dialog back: untick, Apply, Restart the Portal Now.", "cmd": "gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --method org.freedesktop.portal.FileChooser.OpenFile '' 'Panero test' '{}'"},
+    {"id": "X3", "what": "Copy photos from your phone", "how": "With the phone connected: open its Camera folder in one tab, go to the destination in the second tab, copy a few photos. The window should keep answering the whole time; Photos from Files should open meanwhile."},
+    {"id": "X4", "what": "Panero Text with your files", "how": "In <code>~/Downloads/panero-text-try</code> (Setup above): F4 on long.txt, type, Ctrl+S, then Ctrl+Z in Panero (the old version comes back); F3 on notes.md (the preview); F4 on locked.txt (read only). Any of your own text or Markdown files too."},
+    {"id": "X5", "what": "Text files from Files (GNOME)", "how": "After Panero's first start: double-click a .txt or .md in Files: it opens in Panero Text. Settings › Desktop Integration › <b>Open text files with Panero Text</b> off gives them back to the Text Editor."},
+    {"id": "X6", "what": "Extract Here and the Name column", "how": "Extract Here on one of your archives (a folder named like it); in Find's results drag the Name column wider."},
+    {"id": "X7", "what": "Anything still wrong?", "how": "Anything that looks or works oddly: write it in the note."}
+  ],
+  "questions": [
+    {"group": "Panero Text", "id": "Q1", "title": "F3 on a text file", "ctx": "Today F3 and F4 both open Panero Text, ready to edit (Save turns on when you change something). Krusader's viewer stays for other files and the hex view.", "options": [
+      {"v": "a", "label": "Both open Panero Text (as built)", "det": "One place for text; nothing changes until you type.", "rec": true},
+      {"v": "b", "label": "F3 opens it read only", "det": "F3 shows the file in Panero Text without editing; F4 edits."}
+    ]},
+    {"group": "Panero Text", "id": "Q2", "title": "Panero Text as the program for text files", "ctx": "At the next start Panero Text becomes the program for text files from Files and other programs, once, as Photos, PDF and Player did (the switch is in Settings › Desktop Integration).", "options": [
+      {"v": "a", "label": "Yes, once (as built)", "det": "Like the other tools; switch it off to give them back.", "rec": true},
+      {"v": "b", "label": "No, leave text files to the Text Editor", "det": "The switch starts off; in Panero F3 and F4 still open Panero Text."}
+    ]},
+    {"group": "Panero Text", "id": "Q3", "title": "Where Panero Text's settings are", "ctx": "The editor's own settings (fonts, colours, indentation, spelling …) are under View › More › Editor Settings…, in the tool, as Photos and PDF keep theirs.", "options": [
+      {"v": "a", "label": "In the tool (as built)", "det": "No page in Panero's Settings.", "rec": true},
+      {"v": "b", "label": "Also a Text page in Panero's Settings", "det": "A page with the main ones (font, tabs, word wrap) and a button to the rest."}
+    ]},
+    {"group": "Next", "id": "N1", "title": "Phase 31 done?", "ctx": "Phase 31 was the last phase of the plan. The short list of what stays open for later is in dev/IMPROVEMENTS.md (\"Still open after the tool family\").", "options": [
+      {"v": "a", "label": "Yes: fix what this page finds, then prepare the release", "det": "The fixes on this branch, then main and the next public version (0.12.0).", "rec": true},
+      {"v": "b", "label": "Another round first (0.12.0~dev.2)", "det": "Fixes and one more test build before thinking about the release."}
+    ]}
+  ]
+}

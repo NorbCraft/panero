@@ -15,6 +15,7 @@
 
 #include <KI18n/KLocalizedString>
 
+
 #include <algorithm>
 #include <limits>
 
@@ -261,3 +262,4 @@ void QuickTextView::paintLineNumbers(QPaintEvent *event)
         ++number;
     }
 }
+

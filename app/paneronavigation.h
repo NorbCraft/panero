@@ -50,7 +50,13 @@ public:
     /// Opens a cloud drive or server in the active panel, connecting it
     /// first when needed (progress window, offline fallback).
     void openCloudEntry(const PaneroCloud::Entry &entry);
+    /// Add Cloud… (the sidebar's + menu; the first-start assistant after the window opens).
+    void addCloud();
 #endif
+
+    /// The folders a new profile pins (Home and the desktop's own folders), with their
+    /// labels; the first-start assistant offers them ("Panero Pins/Left Out Defaults").
+    static QList<QPair<QUrl, QString>> defaultPins();
 
     /// Pin the active panel's current folder.
     void pinCurrentFolder();
@@ -88,6 +94,17 @@ private slots:
     void treeUrlActivated(const QUrl &url);
 
 private:
+    /// Recent (FM-4): the 8 newest folders and files (PaneroRecent)
+    void loadRecent();
+    void recentContextMenu(const QPoint &pos);
+    void openRecent(QListWidgetItem *item);
+    /// Home and the pins are not repeated in Recent.
+    void updateRecentExcluded();
+    void tracePins() const;
+    /// The sections that can be hidden, from any section's title (right-click).
+    void sectionsMenu(const QPoint &globalPos);
+    QWidget *m_recentSection = nullptr;
+    QListWidget *m_recent = nullptr;
     void updatePinHighlight();
     /// Highlights the cloud drive or server the active panel is in, else none.
     void updateCloudHighlight();

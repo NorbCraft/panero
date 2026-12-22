@@ -1,0 +1,53 @@
+{
+  "id": "p27-dev2",
+  "title": "Panero 0.8.0~dev.2: video, icons, defaults, PDF's Hand",
+  "summaryTitle": "Panero test 0.8.0~dev.2 (fix round on 0.8.0~dev.1: video on Wayland, taskbar icons, defaults, Activity, Select Text and Hand)",
+  "eyebrow": "Panero · Phases 26 and 27, fix round · test build 0.8.0~dev.2 · 2026-12-19",
+  "heading": "Your notes on dev.1: fixed, please try again",
+  "lead": "Thank you for testing 0.8.0~dev.1. <b>The video problem is found and fixed.</b> It only happens on Wayland, which is what Zorin OS uses, so the window tests (on X11) could not show it. Two faults in libmpv's output: in Photos and Quick View the picture's pixels were treated as partly see-through, so you saw it transparent, black or torn; in Panero Player a phone video held upright got its colours in the wrong places. A copy of a few of your videos was played in a private GNOME Shell on Wayland, like your desktop, and then deleted. A new window test now plays a test video with four coloured quarters, turned like a phone's, in all three places on Wayland. Also fixed: <b>the taskbar icons</b> of Panero PDF and Player; Panero PDF and Player <b>become the default programs</b> after installing; <b>a copy no longer opens the Activity list</b>; Panero PDF has <b>Select Text and Hand</b>, as in Adobe Reader. Found while testing: Panero could crash when the session ended while a video played (fixed). <b>Every picture is from the real application in a window test</b> (the video pictures on Wayland): mark each <b>Accept</b> or <b>Reject</b>. Then try the things below with the installed build and press <b>Submit</b>.",
+  "facts": [
+    ["auto", "pictures and things to try"],
+    ["942", "automatic checks passed"],
+    ["6", "problems found and fixed"]
+  ],
+  "setup": {
+    "title": "Install (for the things to try)",
+    "items": [
+      {
+        "heading": "The installed Panero (.deb)",
+        "cmd": "sudo apt install ~/Projects/panero/dist/panero_0.8.0~dev.2-1_amd64.deb",
+        "hint": "Close Panero first; your settings stay. At its first start Panero makes Panero PDF and Panero Player the default programs (once). To go back: <code>sudo apt install ~/Projects/panero/dist/panero_0.8.0~dev.1-1_amd64.deb</code>."
+      }
+    ]
+  },
+  "checks": [
+    {"sub": "Video on Wayland (your T1)"},
+    {"id": "W1", "what": "A video in Photos", "how": "A phone video held upright (the test video: four coloured quarters, turned by its metadata), playing after Space: upright, the colours in their quarters, black beside it. The status line gives the size as shown: 1080 × 1920.", "img": {"src": "build/wayland-shots/04-photos-playing.png", "crop": "1002x779+459+124", "alt": "Photos on Wayland playing the turned test video: green and yellow at the top, red and blue at the bottom"}},
+    {"id": "W2", "what": "The same video in Panero Player", "how": "With OpenGL and hardware decoding (VA-API on the main graphics chip; a laptop's NVIDIA card stays asleep). The colours are where ffmpeg puts them.", "img": {"src": "build/wayland-shots/02-player-opengl.png", "crop": "1182x799+369+114", "alt": "Panero Player on Wayland with the turned test video, upright and in its colours"}},
+    {"id": "W3", "what": "The same video in Quick View", "how": "Ctrl+Q on the video in the file manager.", "img": {"src": "build/wayland-shots/05-quickview.png", "crop": "1282x839+319+94", "alt": "Quick View on Wayland playing the turned test video beside the file list"}},
+    {"sub": "Your other notes on dev.1"},
+    {"id": "I1", "what": "Panero PDF's icon in the taskbar", "how": "Zorin's taskbar on Wayland with a PDF open: its own red PDF icon (before: an empty space). The SVG icons could not be read by the taskbar; they are readable now, and each tool also installs PNG icons.", "img": {"src": "build/wayland-shots/01-pdf.png", "crop": "260x52+0+1028", "resize": "520x", "alt": "Zorin's taskbar: menu, Files, Software, the Panero PDF icon"}},
+    {"id": "I2", "what": "Panero Player's icon in the taskbar", "img": {"src": "build/wayland-shots/02-player-opengl.png", "crop": "260x52+0+1028", "resize": "520x", "alt": "Zorin's taskbar with the Panero Player icon"}, "how": "The same for a video."},
+    {"id": "D1", "what": "PDF and Player are the default programs after installing", "how": "At the first start after installing, once: Settings › Desktop Integration shows <b>Open PDFs with Panero PDF</b> and <b>Open videos and music with Panero Player</b> switched on (Photos as it was). The previous program is remembered: switched off, it opens those files again. A switch you set yourself is never changed.", "img": {"src": "build/settings-shots/23b-settings-desktop.png", "crop": "1080x470+360+140", "alt": "Settings, Desktop Integration: Open PDFs with Panero PDF and Open videos and music with Panero Player switched on"}},
+    {"id": "A1", "what": "A copy stays in the Activity button", "how": "A copy or move no longer opens the Activity list: the button shows the percentage and the time left (your look). Click it for the details; questions and errors still come as pop-ups.", "img": {"src": "build/activity-looks-shots/light-default-window.png", "crop": "1280x300+0+0", "alt": "A copy running: 45 % and 0:05 left beside the Activity button, no list open"}},
+    {"id": "H1", "what": "Panero PDF: Select Text and Hand", "how": "As in Adobe Reader, two buttons in the header: the arrow, <b>Select Text</b> (V), and the hand, <b>Hand</b> (H, here chosen). With the Hand, drag to move the pages; a click on a link still follows it. The middle mouse button drags with either. Panero PDF remembers your choice.", "img": {"src": "build/pdf-shots/04b-hand.png", "crop": "1100x820+0+0", "alt": "Panero PDF with the Hand button chosen in the header"}},
+    {"id": "H2", "what": "Panero PDF: the right-click menu", "how": "Copy, Select All on This Page (Ctrl+A), Select Text and Hand.", "img": {"src": "build/pdf-shots/04c-context-menu.png", "crop": "1100x820+0+0", "alt": "The right-click menu: Copy, Select All on This Page, Select Text, Hand"}},
+    {"sub": "Try after installing"},
+    {"id": "T1", "what": "Your videos again", "how": "In your Camera folder: Photos (Space plays), Quick View (Ctrl+Q) and Panero Player (F3), with a video held upright and one held sideways. Smooth, upright, true colours?"},
+    {"id": "T2", "what": "The defaults and the icons", "how": "After the first start of this build: double-click a PDF and a video in Zorin's Files: they open in Panero PDF and Panero Player, each with its own icon in the taskbar."},
+    {"id": "T3", "what": "The Activity button during a real copy", "how": "Copy a large folder: nothing opens by itself; the button shows the progress; a click shows the list."},
+    {"id": "T4", "what": "Select Text and Hand on a real PDF", "how": "H, drag the pages; V, select and copy text; the middle button; the right-click menu."},
+    {"id": "T5", "what": "Print a PDF on your printer (not tried on dev.1)", "how": "Open a PDF (F3), Ctrl+P, choose the printer and pages, Print. Also both sides if your printer has it."},
+    {"id": "T6", "what": "Create PDF with Small margins (not tried on dev.1)", "how": "Mark a few photos, Create PDF…, Margins Small, Save PDF…; open the PDF: each photo with a white edge."}
+  ],
+  "questions": [
+    {"group": "Defaults", "id": "P1", "title": "Photos the default for photos too?", "ctx": "You asked for Panero PDF and Panero Player as the defaults after installing; that is done. Panero Photos' switch stays as it was (off for a new user).", "options": [
+      {"v": "a", "label": "Yes: Photos too, once at the first start", "det": "The same for all three tools (Consistent); Settings switches each off again and the previous viewer comes back.", "rec": true},
+      {"v": "b", "label": "No: only PDF and Player", "det": "Photos stays a switch the user turns on."}
+    ]},
+    {"group": "Next step", "id": "N1", "title": "Phases 26 and 27 done?", "ctx": "With these pictures accepted and the things to try working, Panero PDF and Panero Player are complete. Phase 28, photo work (slideshow, ratings, imports), is built in advance on its branch: the next session merges it and makes 0.9.0~dev.1. main stays as it is (your M1).", "options": [
+      {"v": "a", "label": "Yes: 26 and 27 are done, start Phase 28", "det": "Rejected pictures and problems from the things to try are fixed first, in the same round.", "rec": true},
+      {"v": "b", "label": "Another round first (0.8.0~dev.3)", "det": "For changes that should not wait."}
+    ]}
+  ]
+}

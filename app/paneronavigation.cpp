@@ -5,6 +5,8 @@
 */
 
 #include "paneronavigation.h"
+#include "ToolKit/paneropinnedfolders.h"
+#include "Dialogs/paneromessage.h"
 #include "FileSystem/panerospecialfolders.h"
 #include "GUI/panerodriveactions.h"
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE); Windows: preview 12
@@ -15,6 +17,8 @@
 #include "Cloud/paneroconnectserverdialog.h"
 #endif
 #include "Panel/paneroappearance.h"
+#include "panerorecent.h"
+#include "paneroviewercontroller.h"
 
 #include <QSignalBlocker>
 
@@ -34,9 +38,12 @@
 #endif
 #include "MountMan/kmountman.h"
 
+#include <cstdio>
 #include <memory>
 
+#include <QDesktopServices>
 #include <QDir>
+#include <QLocale>
 #include <QDomDocument>
 #include <QFile>
 #include <QFileInfo>
@@ -48,6 +55,7 @@
 #include <QActionGroup>
 #include <QDropEvent>
 #include <QMimeData>
+#include <QMimeDatabase>
 #include <QSplitter>
 #include <QTimer>
 
@@ -55,6 +63,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QInputDialog>
+#include "Dialogs/paneropopupparts.h"
 #include <QLineEdit>
 #include <QMenu>
 #include <QToolButton>
@@ -77,6 +86,15 @@ const int UrlRole = Qt::UserRole + 1;
 const int UdiRole = Qt::UserRole + 2;
 const int DriveLabelRole = Qt::UserRole + 3;
 const QSize CloudIconSize(22, 22);
+
+// for the window tests (PANERO_UI_TRACE): the folder tree's top-left corner
+// on the screen and the height of its first row (0 while it has none)
+QString treeTrace(const QTreeView *tree)
+{
+    const QPoint top = tree->viewport()->mapToGlobal(QPoint(0, 0));
+    const QModelIndex first = tree->indexAt(QPoint(1, 1));
+    return QStringLiteral(" tree=%1,%2,%3").arg(top.x()).arg(top.y()).arg(first.isValid() ? tree->visualRect(first).height() : 0);
+}
 
 QString iconForUrl(const QUrl &url)
 {
@@ -165,6 +183,47 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     connect(m_pins, &QListWidget::customContextMenuRequested, this, &PaneroNavigationDock::pinContextMenu);
     pinLayout->addWidget(m_pins, 1);
 
+    // Recent (FM-4): folders and files used lately, Panero's and the desktop's
+    m_recentSection = new QWidget(m_splitter);
+    auto *recentLayout = new QVBoxLayout(m_recentSection);
+    recentLayout->setContentsMargins(0, 0, 0, 0);
+    recentLayout->setSpacing(2);
+    auto *recentHeader = new QHBoxLayout;
+    recentHeader->setSpacing(2);
+    recentHeader->addWidget(sectionLabel(i18n("Recent"), m_recentSection));
+    recentHeader->addStretch();
+    auto *recentOptions = new QToolButton(m_recentSection);
+    recentOptions->setObjectName(QStringLiteral("recentOptions"));
+    recentOptions->setIcon(Icon(QStringLiteral("configure")));
+    recentOptions->setAutoRaise(true);
+    recentOptions->setPopupMode(QToolButton::InstantPopup);
+    recentOptions->setToolTip(i18n("Recent options"));
+    recentOptions->setAccessibleName(i18n("Recent options"));
+    auto *recentMenu = new QMenu(recentOptions);
+    recentMenu->addAction(Icon(QStringLiteral("edit-clear-history")), i18n("Clear Recent"), this, []() { PaneroRecent::self()->clear(); });
+    recentMenu->addAction(Icon(QStringLiteral("view-hidden")), i18n("Hide Recent"), this, [this]() {
+        PaneroRecent::setShown(false);
+        loadRecent();
+    });
+    recentOptions->setMenu(recentMenu);
+    recentHeader->addWidget(recentOptions);
+    recentLayout->addLayout(recentHeader);
+    m_recent = new QListWidget(m_recentSection);
+    m_recent->setObjectName(QStringLiteral("recentList"));
+    m_recent->setAccessibleName(i18n("Recent folders and files"));
+    m_recent->setContextMenuPolicy(Qt::CustomContextMenu);
+    m_recent->setUniformItemSizes(true);
+    m_recent->setIconSize(QSize(KrFileTreeView::IconSize, KrFileTreeView::IconSize));
+    m_recent->setMinimumHeight(30);
+    m_recent->setFrameShape(QFrame::NoFrame);
+    m_recent->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); // Panero: IC-5
+    m_recent->setTextElideMode(Qt::ElideMiddle);
+    connect(m_recent, &QListWidget::itemClicked, this, &PaneroNavigationDock::openRecent);
+    connect(m_recent, &QListWidget::itemActivated, this, &PaneroNavigationDock::openRecent);
+    connect(m_recent, &QListWidget::customContextMenuRequested, this, &PaneroNavigationDock::recentContextMenu);
+    recentLayout->addWidget(m_recent, 1);
+    connect(PaneroRecent::self(), &PaneroRecent::changed, this, &PaneroNavigationDock::loadRecent);
+
 #ifndef Q_OS_WIN
     // cloud drives and servers (D-014: rclone remotes, Connect to Server), switchable
     m_cloudSection = new QWidget(m_splitter);
@@ -182,11 +241,7 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     cloudAdd->setToolTip(i18n("Add a cloud drive or a server"));
     cloudAdd->setAccessibleName(i18n("Add cloud or server"));
     auto *cloudMenu = new QMenu(cloudAdd);
-    cloudMenu->addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud…"), this, [this]() {
-        PaneroAddCloudDialog dialog(this);
-        if (dialog.exec() == QDialog::Accepted)
-            openCloudEntry(dialog.createdEntry());
-    });
+    cloudMenu->addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud…"), this, &PaneroNavigationDock::addCloud);
     cloudMenu->addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server…"), this, [this]() {
         PaneroConnectServerDialog dialog(this);
         if (dialog.exec() == QDialog::Accepted)
@@ -245,14 +300,14 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
         const QString remote = id.startsWith(QLatin1String("rclone:")) ? id.mid(7) : QString();
         if (wasPending && !remote.isEmpty() && !PaneroOffline::instance()->pins(remote).isEmpty()
             && QFileInfo(PaneroOffline::mirrorRoot(remote)).isDir()) {
-            const auto answer = KMessageBox::questionTwoActions(
+            const auto answer = PaneroMessage::questionTwoActions(
                 this, message + QLatin1String("\n\n") + i18n("Open the folders kept on this device instead?"), i18n("Cloud Drive"),
                 KGuiItem(i18n("Open Offline Files"), QStringLiteral("folder-download")), KStandardGuiItem::close());
             if (answer == KMessageBox::PrimaryAction)
                 openUrlInActivePanel(QUrl::fromLocalFile(PaneroOffline::mirrorRoot(remote)));
             return;
         }
-        KMessageBox::error(this, message, i18n("Cloud Drive"));
+        PaneroMessage::error(this, message, i18n("Cloud Drive"));
     });
     connect(PaneroOffline::instance(), &PaneroOffline::changed, this, &PaneroNavigationDock::loadCloud);
     connect(cloud, &PaneroCloud::unmounted, this, &PaneroNavigationDock::loadCloud);
@@ -343,14 +398,26 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     treeLayout->addWidget(m_tree, 1);
 
     m_splitter->addWidget(pinSection);
+    m_splitter->addWidget(m_recentSection);
     m_splitter->addWidget(m_cloudSection);
     m_splitter->addWidget(m_devicesSection);
     m_splitter->addWidget(treeSection);
     m_splitter->setStretchFactor(0, 0);
     m_splitter->setStretchFactor(1, 0);
     m_splitter->setStretchFactor(2, 0);
-    m_splitter->setStretchFactor(3, 1);
-    m_splitter->setSizes({150, 90, 60, 400});
+    m_splitter->setStretchFactor(3, 0);
+    m_splitter->setStretchFactor(4, 1);
+    m_splitter->setSizes({196, 140, 80, 60, 400}); // seven pins (FM-4), five recent rows before it scrolls
+
+    // a right-click on a section's title: which sections the sidebar shows
+    for (QLabel *title : content->findChildren<QLabel *>()) {
+        if (!title->font().bold())
+            continue;
+        title->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(title, &QWidget::customContextMenuRequested, this, [this, title](const QPoint &pos) {
+            sectionsMenu(title->mapToGlobal(pos));
+        });
+    }
     layout->addWidget(m_splitter, 1);
 
     setWidget(content);
@@ -360,7 +427,139 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     loadPins();
     loadCloud();
     loadDevices();
+    loadRecent();
+    PaneroRecent::self()->refresh();
     connect(PaneroAppearance::instance(), &PaneroAppearance::settingsChanged, this, &PaneroNavigationDock::loadCloud);
+    connect(PaneroAppearance::instance(), &PaneroAppearance::settingsChanged, this, &PaneroNavigationDock::loadRecent);
+}
+
+void PaneroNavigationDock::loadRecent()
+{
+    const bool show = PaneroRecent::shown();
+    m_recentSection->setVisible(show);
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        // where things are once laid out, for the window tests (screen coordinates)
+        QTimer::singleShot(250, this, [this]() {
+            const auto centre = [](const QWidget *widget) {
+                const QPoint c = widget->mapToGlobal(widget->rect().center());
+                return QStringLiteral("%1,%2").arg(c.x()).arg(c.y());
+            };
+            QString rows;
+            for (int i = 0; i < m_recent->count() && m_recentSection->isVisible(); ++i) {
+                const QRect r = m_recent->visualItemRect(m_recent->item(i));
+                const QPoint c = m_recent->viewport()->mapToGlobal(r.center());
+                rows += QStringLiteral(" %1=%2,%3").arg(m_recent->item(i)->text()).arg(c.x()).arg(c.y());
+            }
+            QLabel *pinned = nullptr;
+            for (QLabel *label : widget()->findChildren<QLabel *>()) {
+                if (label->text() == i18n("Pinned"))
+                    pinned = label;
+            }
+            auto *options = m_recentSection->findChild<QToolButton *>(QStringLiteral("recentOptions"));
+            fprintf(stderr, "ui: recent section shown=%d options=%s pinned=%s rows:%s%s\n", m_recentSection->isVisible() ? 1 : 0,
+                    qPrintable(options && options->isVisible() ? centre(options) : QStringLiteral("-")),
+                    qPrintable(pinned ? centre(pinned) : QStringLiteral("-")), qPrintable(rows), qPrintable(treeTrace(m_tree)));
+        });
+    }
+    if (!show)
+        return;
+    m_recent->clear();
+    const QLocale locale;
+    const QDate today = QDate::currentDate();
+    for (const PaneroRecentList::Item &recent : PaneroRecent::self()->items()) {
+        const QString path = recent.url.toLocalFile();
+        const QString icon = recent.folder ? iconForUrl(recent.url) : QMimeDatabase().mimeTypeForFile(path, QMimeDatabase::MatchExtension).iconName();
+        auto *item = new QListWidgetItem(Icon(icon), recent.url.fileName().isEmpty() ? path : recent.url.fileName(), m_recent);
+        item->setData(UrlRole, recent.url);
+        item->setData(UdiRole, recent.folder); // here: a folder
+        item->setSizeHint(QSize(0, KrFileTreeView::RowHeight));
+        const QDateTime when = recent.when.toLocalTime();
+        const QString time = when.date() == today ? locale.toString(when.time(), QLocale::ShortFormat)
+                                                  : locale.toString(when, QLocale::ShortFormat);
+        item->setToolTip(QStringLiteral("%1\n%2").arg(path, time));
+    }
+    if (m_recent->count() == 0) {
+        auto *hint = new QListWidgetItem(i18n("Nothing opened yet"), m_recent);
+        hint->setFlags(Qt::NoItemFlags);
+    }
+}
+
+void PaneroNavigationDock::openRecent(QListWidgetItem *item)
+{
+    const QUrl url = item ? item->data(UrlRole).toUrl() : QUrl();
+    if (!url.isValid())
+        return;
+    if (item->data(UdiRole).toBool())
+        openUrlInActivePanel(url);
+    else // a file: shown in its folder, the cursor on it (Enter opens it)
+        PaneroViewerController::reveal(url.toLocalFile(), QSet<QString>());
+    m_recent->clearSelection();
+}
+
+void PaneroNavigationDock::recentContextMenu(const QPoint &pos)
+{
+    QListWidgetItem *item = m_recent->itemAt(pos);
+    const QUrl url = item ? item->data(UrlRole).toUrl() : QUrl();
+    QMenu menu(this);
+    if (url.isValid()) {
+        const bool folder = item->data(UdiRole).toBool();
+        menu.addAction(Icon(QStringLiteral("document-open")), folder ? i18n("Open") : i18n("Show in Folder"), this, [this, item]() {
+            openRecent(item);
+        });
+        if (!folder) {
+            menu.addAction(Icon(QStringLiteral("system-run")), i18n("Open"), this, [url]() {
+                QDesktopServices::openUrl(url);
+            });
+        }
+        menu.addAction(Icon(QStringLiteral("list-remove")), i18n("Remove from Recent"), this, [url]() { PaneroRecent::self()->remove(url); });
+        menu.addSeparator();
+    }
+    menu.addAction(Icon(QStringLiteral("edit-clear-history")), i18n("Clear Recent"), this, []() { PaneroRecent::self()->clear(); });
+    menu.addAction(Icon(QStringLiteral("view-hidden")), i18n("Hide Recent"), this, [this]() {
+        PaneroRecent::setShown(false);
+        loadRecent();
+    });
+    menu.exec(m_recent->viewport()->mapToGlobal(pos));
+}
+
+void PaneroNavigationDock::tracePins() const
+{
+    if (!qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        return;
+    QStringList names;
+    for (int i = 0; i < m_pins->count(); ++i)
+        names << m_pins->item(i)->text();
+    fprintf(stderr, "ui: pins %s\n", qPrintable(names.join(QLatin1Char('|'))));
+}
+
+void PaneroNavigationDock::updateRecentExcluded()
+{
+    QSet<QString> urls{QUrl::fromLocalFile(QDir::homePath()).toString()};
+    for (int i = 0; i < m_pins->count(); ++i)
+        urls << m_pins->item(i)->data(UrlRole).toUrl().toString();
+    PaneroRecent::self()->setExcluded(urls);
+}
+
+void PaneroNavigationDock::sectionsMenu(const QPoint &globalPos)
+{
+    QMenu menu(this);
+    QAction *recent = menu.addAction(i18n("Recent"));
+    recent->setCheckable(true);
+    recent->setChecked(PaneroRecent::shown());
+    connect(recent, &QAction::toggled, this, [this](bool on) {
+        PaneroRecent::setShown(on);
+        loadRecent();
+        if (on)
+            PaneroRecent::self()->refresh();
+    });
+    QAction *cloud = menu.addAction(i18n("Cloud"));
+    cloud->setCheckable(true);
+    cloud->setChecked(KConfigGroup(krConfig, "Panero Appearance").readEntry("Show Cloud", PANERO_CLOUD_DEFAULT));
+    connect(cloud, &QAction::toggled, this, [this](bool on) {
+        KConfigGroup(krConfig, "Panero Appearance").writeEntry("Show Cloud", on);
+        loadCloud();
+    });
+    menu.exec(globalPos);
 }
 
 void PaneroNavigationDock::loadDevices()
@@ -473,6 +672,27 @@ void PaneroNavigationDock::loadCloud()
         hint->setFlags(Qt::NoItemFlags);
     }
     updateCloudHighlight();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        // where the drives are once laid out, for the window tests (screen coordinates)
+        QTimer::singleShot(250, this, [this]() {
+            QString rows;
+            for (int i = 0; i < m_cloud->count(); ++i) {
+                const QString id = m_cloud->item(i)->data(UrlRole).toString();
+                if (id.isEmpty())
+                    continue;
+                const QPoint c = m_cloud->viewport()->mapToGlobal(m_cloud->visualItemRect(m_cloud->item(i)).center());
+                rows += QStringLiteral(" %1=%2,%3").arg(id).arg(c.x()).arg(c.y());
+            }
+            fprintf(stderr, "ui: cloud rows%s%s\n", qPrintable(rows), qPrintable(treeTrace(m_tree)));
+        });
+    }
+}
+
+void PaneroNavigationDock::addCloud()
+{
+    PaneroAddCloudDialog dialog(this);
+    if (dialog.exec() == QDialog::Accepted)
+        openCloudEntry(dialog.createdEntry());
 }
 
 void PaneroNavigationDock::openCloudEntry(const PaneroCloud::Entry &entry)
@@ -553,13 +773,16 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
         cloud->unmount(entry.id);
     } else if (chosen && chosen == ownClient) {
         if (PaneroAddCloudDialog::useOwnGoogleClient(this, entry))
-            KMessageBox::information(this, i18n("%1 now uses your own Google client ID.", entry.label));
+            PaneroMessage::information(this, i18n("%1 now uses your own Google client ID.", entry.label));
     } else if (chosen && chosen == rename) {
         // only the name shown in Panero: the account, its files and the
         // offline copies are not touched
         bool ok = false;
-        const QString name = QInputDialog::getText(this, i18n("Rename"), i18n("Name shown for this cloud:"), QLineEdit::Normal,
-                                                   entry.label, &ok).trimmed();
+        PaneroFieldPopup ask(this, i18n("Rename “%1”", entry.label), i18n("The name shown in Panero. The drive and its files do not change."),
+                             QIcon::fromTheme(QStringLiteral("edit-rename")));
+        ask.field()->setText(entry.label);
+        ask.setVerb(i18n("Rename"), QIcon::fromTheme(QStringLiteral("edit-rename")));
+        const QString name = ask.ask(&ok).trimmed();
         if (ok && !name.isEmpty() && name != entry.label) {
             cloud->setLabel(entry, name);
             // panels showing the drive pick up the new name (drive button)
@@ -581,9 +804,7 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
     } else if (chosen == remove) {
         cloud->confirmAndRemove(this, entry);
     } else if (chosen == addCloud) {
-        PaneroAddCloudDialog dialog(this);
-        if (dialog.exec() == QDialog::Accepted)
-            openCloudEntry(dialog.createdEntry());
+        PaneroNavigationDock::addCloud();
     } else if (chosen == addServer) {
         PaneroConnectServerDialog dialog(this);
         if (dialog.exec() == QDialog::Accepted)
@@ -598,6 +819,8 @@ void PaneroNavigationDock::activeLocationChanged(const QUrl &url, bool leftPanel
     Q_UNUSED(leftPanel)
     const bool changed = url != m_currentUrl;
     m_currentUrl = url;
+    if (changed)
+        PaneroRecent::self()->noteFolder(url);
     updatePinHighlight();
     updateCloudHighlight();
     if (changed && isVisible())
@@ -876,7 +1099,7 @@ bool PaneroNavigationDock::tryMountAndOpen(const Pin &pin)
                 if (error == Solid::NoError)
                     openUrlInActivePanel(url);
                 else
-                    KMessageBox::error(this, i18n("The drive could not be mounted: %1", errorData.toString()));
+                    PaneroMessage::error(this, i18n("The drive could not be mounted: %1", errorData.toString()));
             });
     access->setup();
     return true;
@@ -903,7 +1126,7 @@ void PaneroNavigationDock::openPin(QListWidgetItem *item)
     else if (!pin.driveLabel.isEmpty())
         message += i18n("<p>It is on the drive <b>%1</b>, which may be disconnected.</p>", pin.driveLabel.toHtmlEscaped());
 
-    const auto answer = KMessageBox::warningTwoActionsCancel(
+    const auto answer = PaneroMessage::warningTwoActionsCancel(
         this, message, i18n("Pinned Folder Unavailable"),
         canMount ? KGuiItem(i18n("Mount and Open"), QStringLiteral("media-mount")) : KGuiItem(i18n("Retry"), QStringLiteral("view-refresh")),
         KGuiItem(i18n("Unpin"), QStringLiteral("list-remove")));
@@ -1018,6 +1241,24 @@ void PaneroNavigationDock::savePins() const
     g.writeEntry("Drive Udis", udis);
     g.writeEntry("Drive Labels", drives);
     g.sync();
+    const_cast<PaneroNavigationDock *>(this)->updateRecentExcluded();
+}
+
+QList<QPair<QUrl, QString>> PaneroNavigationDock::defaultPins()
+{
+    QList<QPair<QUrl, QString>> pins;
+    pins << qMakePair(QUrl::fromLocalFile(QDir::homePath()), i18n("Home"));
+    // the desktop's own folders (shared with Panero's file chooser, Q8 of p30-dev1)
+    pins << PaneroPinnedFolders::desktopFolders();
+#ifdef Q_OS_WIN
+    // Windows: the drives of "This PC" too
+    for (const PaneroWinShell::Drive &drive : PaneroWinShell::drives()) {
+        if (!QStorageInfo(drive.rootPath).isReady())
+            continue; // empty card reader or DVD drive
+        pins << qMakePair(QUrl::fromLocalFile(drive.rootPath), drive.name);
+    }
+#endif
+    return pins;
 }
 
 void PaneroNavigationDock::loadPins()
@@ -1025,49 +1266,19 @@ void PaneroNavigationDock::loadPins()
     m_pins->clear();
     const KConfigGroup g(krConfig, PIN_GROUP);
     if (!g.hasKey("Urls")) {
-        // first start: a sensible default
-        Pin home;
-        home.url = QUrl::fromLocalFile(QDir::homePath());
-        home.label = i18n("Home");
-        addPin(home);
-#ifdef Q_OS_WIN
-        // Windows: what Explorer's Quick access and "This PC" offer first
-        const QList<QPair<QStandardPaths::StandardLocation, QString>> places = {
-            {QStandardPaths::DesktopLocation, i18n("Desktop")},
-            {QStandardPaths::DocumentsLocation, i18n("Documents")},
-            {QStandardPaths::DownloadLocation, i18n("Downloads")}};
-        for (const auto &place : places) {
-            const QString path = QStandardPaths::writableLocation(place.first);
-            if (path.isEmpty() || !QFileInfo::exists(path))
+        // first start: a sensible default; the first-start assistant may have left some out
+        const QStringList leftOut = g.readEntry("Left Out Defaults", QStringList());
+        for (const auto &place : defaultPins()) {
+            if (leftOut.contains(place.first.toString()))
                 continue;
             Pin pin;
-            pin.url = QUrl::fromLocalFile(path);
+            pin.url = place.first;
             pin.label = place.second;
             addPin(pin);
         }
-        for (const PaneroWinShell::Drive &drive : PaneroWinShell::drives()) {
-            if (!QStorageInfo(drive.rootPath).isReady())
-                continue; // empty card reader or DVD drive
-            Pin pin;
-            pin.url = QUrl::fromLocalFile(drive.rootPath);
-            pin.label = drive.name;
-            addPin(pin);
-        }
-#else
-        // Linux (D-045 B10): the desktop's own Documents, Downloads and Pictures folders
-        // (their names come from user-dirs.dirs, so they are in the user's language)
-        for (const auto place : {QStandardPaths::DocumentsLocation, QStandardPaths::DownloadLocation,
-                                 QStandardPaths::PicturesLocation}) {
-            const QString path = QStandardPaths::writableLocation(place);
-            if (path.isEmpty() || QDir(path) == QDir::home() || !QFileInfo(path).isDir())
-                continue;
-            Pin pin;
-            pin.url = QUrl::fromLocalFile(path);
-            pin.label = QFileInfo(path).fileName();
-            addPin(pin);
-        }
-#endif
         importBookmarksOnce();
+        updateRecentExcluded();
+        tracePins();
         return;
     }
     const QStringList urls = g.readEntry("Urls", QStringList());
@@ -1084,6 +1295,8 @@ void PaneroNavigationDock::loadPins()
             addPin(pin);
     }
     importBookmarksOnce();
+    updateRecentExcluded();
+    tracePins();
 }
 
 namespace
@@ -1207,7 +1420,7 @@ void PaneroNavigationDock::saveSettings() const
     g.writeEntry("Visible", isVisible());
     g.writeEntry("Width", width());
     m_tree->saveSettings(KConfigGroup(krConfig, "Panero Navigation Tree"));
-    g.writeEntry("Splitter Sections 4", m_splitter->saveState()); // Panero: with Devices (D-045)
+    g.writeEntry("Splitter Sections 5", m_splitter->saveState()); // Panero: with Recent (FM-4) and Devices (D-045)
 }
 
 void PaneroNavigationDock::restoreSettings()
@@ -1222,7 +1435,7 @@ void PaneroNavigationDock::restoreSettings()
         treeGroup.writeEntry("StartFromCurrent", false);
     }
     m_tree->restoreSettings(KConfigGroup(krConfig, "Panero Navigation Tree"));
-    const QByteArray splitter = g.readEntry("Splitter Sections 4", QByteArray());
+    const QByteArray splitter = g.readEntry("Splitter Sections 5", QByteArray());
     if (!splitter.isEmpty())
         m_splitter->restoreState(splitter);
     // single name column (default): no header needed

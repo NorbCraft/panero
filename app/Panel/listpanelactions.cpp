@@ -134,9 +134,10 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     actTest = action(i18n("T&est Archive"), "archive-extract", Qt::ALT + Qt::SHIFT + Qt::Key_E, _func, SLOT(testArchive()), "test archives");
     QAction *actAlternativeDelete = action(i18n("Delete Permanently"), "edit-delete", Qt::Key_Delete + Qt::CTRL, _func, SLOT(alternativeDeleteFiles()), "alternative delete");
     // Panero (D-024): Shift+Del deletes permanently (after asking), as in the other file
-    // managers - the right-click menu has no Delete entry any more; Ctrl+Del stays
+    // managers - the right-click menu has no Delete entry any more; Ctrl+Del stays;
+    // Shift+F8 beside F8 (the owner, 0.6.0~dev.4: the function keys' Shift layer)
     _mainWindow->actions()->setDefaultShortcuts(actAlternativeDelete,
-        {QKeySequence(Qt::CTRL + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_Delete)});
+        {QKeySequence(Qt::CTRL + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_F8)});
 
     // navigation
     actRoot = action(i18n("File System Root (/)"), "folder-red", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");
@@ -174,7 +175,8 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
            this, SLOT(openRightMedia()), "right media");
 
     // quick search bar
-    action(i18n("Find in This Folder…"), nullptr, Qt::CTRL + Qt::Key_F, _gui, SLOT(showSearchBar()), "search bar");
+    // Panero (FM-2): Find searches this folder and its subfolders
+    action(i18n("Find…"), "system-search", Qt::CTRL + Qt::Key_F, _gui, SLOT(showSearchBar()), "search bar");
     action(i18n("Mark in This Folder…"), nullptr, Qt::CTRL + Qt::SHIFT + Qt::Key_S, _gui, SLOT(showSearchBarSelection()), "search bar selection");
     action(i18n("Filter This Folder…"), nullptr, Qt::CTRL + Qt::Key_I, _gui, SLOT(showSearchBarFilter()), "search bar filter");
 
@@ -184,8 +186,8 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     actRenameF2->setToolTip(i18n("Rename file, folder, etc."));
     actViewFileF3->setToolTip(i18n("Open file in viewer."));
     actEditFileF4->setToolTip(PANERO_TEXT(i18n("<qt><p>Edit file.</p>"
-                           "<p>The editor can be defined in Konfigurator, "
-                           "default is <b>internal editor</b>.</p></qt>"),
+                           "<p>The editor can be chosen in Settings; "
+                           "the default is Panero's own <b>editor</b>.</p></qt>"),
                                           i18n("<qt><p>Edit file.</p>"
                            "<p>The editor can be defined in Settings, "
                            "default is <b>Notepad</b>.</p></qt>")));
@@ -194,8 +196,8 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     actNewFolderF7->setToolTip(i18n("Create folder in current panel."));
     actDeleteF8->setToolTip(i18n("Delete file, folder, etc."));
     actTerminalF9->setToolTip(PANERO_TEXT(i18n("<qt><p>Open terminal in current folder.</p>"
-                           "<p>The terminal can be defined in Konfigurator, "
-                           "default is <b>konsole</b>.</p></qt>"),
+                           "<p>The terminal can be chosen in Settings; "
+                           "the default is <b>Konsole</b>.</p></qt>"),
                                           i18n("<qt><p>Open a terminal in the current folder.</p>"
                            "<p>The terminal can be defined in Settings, "
                            "default is <b>Windows Terminal</b> (or <b>PowerShell</b> when it is not installed).</p></qt>")));

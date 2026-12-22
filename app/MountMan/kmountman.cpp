@@ -7,6 +7,7 @@
 */
 
 #include "kmountman.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QDir>
@@ -18,6 +19,7 @@
 #include <KCoreAddons/KJobTrackerInterface>
 #include <KCoreAddons/KProcess>
 #include <KI18n/KLocalizedString>
+#include <KIO/JobUiDelegateFactory>
 #include <KIO/JobUiDelegate>
 #include <KWidgetsAddons/KMessageBox>
 #include <KWidgetsAddons/KToolBarPopupAction>
@@ -118,7 +120,7 @@ void KMountMan::mainWindow()
 {
     // left as a precaution, although we use kde's services now
     if (!KrServices::cmdExist("mount")) {
-        KMessageBox::error(nullptr, i18n("Cannot start 'mount'. Check the 'Dependencies' page in konfigurator."));
+        PaneroMessage::error(nullptr, i18n("Cannot start 'mount'. Check the 'Dependencies' page in konfigurator."));
         return;
     }
 
@@ -185,7 +187,7 @@ void KMountMan::mount(const QString& mntPoint, bool blocking)
         }
 
         KIO::SimpleJob *job = KIO::mount(false, m->mountType().toLocal8Bit(), m->mountedFrom(), m->mountPoint(), KIO::DefaultFlags);
-        job->setUiDelegate(new KIO::JobUiDelegate());
+        job->setUiDelegate(KIO::createDefaultJobUiDelegate());
         KIO::getJobTracker()->registerJob(job);
         connect(job, &KIO::SimpleJob::result, this, &KMountMan::jobResult);
     }
@@ -230,7 +232,7 @@ void KMountMan::unmount(const QString& mntPoint, bool blocking)
         }
 
         KIO::SimpleJob *job = KIO::unmount(mntPoint, KIO::DefaultFlags);
-        job->setUiDelegate(new KIO::JobUiDelegate());
+        job->setUiDelegate(KIO::createDefaultJobUiDelegate());
         KIO::getJobTracker()->registerJob(job);
         connect(job, &KIO::SimpleJob::result, this, &KMountMan::jobResult);
     }
@@ -344,7 +346,7 @@ bool KMountMan::removable(Solid::Device d)
 void KMountMan::quickList()
 {
     if (!_operational) {
-        KMessageBox::error(nullptr, i18n("MountMan is not operational. Sorry"));
+        PaneroMessage::error(nullptr, i18n("MountMan is not operational. Sorry"));
         return;
     }
 
@@ -461,7 +463,7 @@ void KMountMan::slotTeardownDone(Solid::ErrorType error, const QVariant& errorDa
 {
     waiting = false;
     if (error != Solid::NoError && errorData.isValid()) {
-        KMessageBox::error(parentWindow, errorData.toString());
+        PaneroMessage::error(parentWindow, errorData.toString());
     }
 }
 
@@ -469,7 +471,7 @@ void KMountMan::slotSetupDone(Solid::ErrorType error, const QVariant& errorData,
 {
     waiting = false;
     if (error != Solid::NoError && errorData.isValid()) {
-        KMessageBox::error(parentWindow, errorData.toString());
+        PaneroMessage::error(parentWindow, errorData.toString());
     }
 }
 

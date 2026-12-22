@@ -53,16 +53,40 @@ Window tests drive the stage install with `xdotool` under Xvfb and
 | Area | Scripts |
 |---|---|
 | panels, marks, file operations | `gui-panel-test.sh`, `gui-fileops-test.sh`, `gui-jobs-test.sh` |
+| browsing into archives (.deb, .war, .zip, .gz) | `gui-archive-test.sh` (needs `dpkg-deb` and `zip`) |
+| sorting a large folder backwards | `gui-sort-test.sh` (30,000 files; pictures in `build/sort-shots`) |
 | Quick View, Date Taken | `gui-quickview-test.sh`, `gui-date-taken-test.sh` |
 | image viewer and editor | `gui-imageviewer-test.sh`, `gui-imageviewer-panel-test.sh`, `gui-imageviewer-open-with-test.sh`, `gui-imageviewer-editor-test.sh` |
 | cloud drives (no real accounts) | `gui-cloud-test.sh`, `gui-cloud-freeze-test.sh`, `gui-cloud-restart-test.sh` |
 | settings, dialogs, look | `gui-settings-test.sh`, `gui-dialog-test.sh`, `gui-look-test.sh`, `gui-help-test.sh` |
+| Panero's pop-ups (questions and forms) | `gui-popups-test.sh [light\|dark]` (every pop-up of D-059 opens and answers; pictures in `build/popups-shots`) |
+| Print and Photo Sheet | `gui-print-test.sh` |
+| An owner page (marks, Save and Load results, pictures) | `xvfb-run -a dev/scripts/owner-page-test.py build/owner-pages/<id>.html` |
+| tools, crash safety | `gui-tools-test.sh` (needs the test tool, below), `gui-crash-test.sh` |
 | desktop integration | `gui-filemanager-test.sh`, `gui-raise-test.sh` (GNOME Shell as the window manager; skips without it), `gui-dnd-flatpak-test.sh [app-id]` (drops into a Flatpak app, default the Flatpak Firefox; skips without it) |
 
 Editor codec checks need licensed photo fixtures: set
 `PANERO_EDITOR_CODEC_FIXTURES` to their directory. Failed-save checks use
 `PANERO_EDITOR_FULL_TEST_DIR` and `PANERO_EDITOR_READONLY_TEST_DIR` (full
 and read-only tmpfs mounts in a private mount namespace).
+
+Tools and their tests (Phase 25A):
+
+- `dev/scripts/lib/tool-window-test.sh` is the shared helper for window
+  tests (throwaway HOME, Xvfb, its own D-Bus, checks, screenshots,
+  D-Bus `/Tools`); `gui-tools-test.sh` shows how to use it.
+- The development plugin `panero_test` is built with the tests; it is
+  staged only when the build is configured with
+  `-DPANERO_INSTALL_TEST_TOOL=ON` (never in packages).
+- `dev/scripts/make-fixtures.sh` writes PDFs (`panero-fixture-pdf`),
+  videos and sounds (GStreamer and ffmpeg) to `build/fixtures`; no media files are
+  committed.
+- `dev/scripts/budget.sh [--binary /usr/bin/panero]` measures start to
+  window and idle memory (median of 5 runs) and checks that no tool
+  plugin is loaded at start. Run it at each phase end against the last
+  installed build; the budget is +5 %.
+- `dev/scripts/gui-dialog-inventory.sh [light|dark|both]` photographs
+  every dialog of the file manager into `build/dialog-inventory`.
 
 Keep test output short (`| tail`, `| grep`) and run long suites in the
 background.
@@ -101,7 +125,10 @@ are spelled `X.Y.Z~dev.N` so AppStream sorts `X.Y.Z` after them.
 - **Language:** C++11 only (`gnu++11`, set by ECM's
   `KDE_COMPILERSETTINGS_LEVEL 5.68`). No `std::optional`, structured
   bindings, `if (init; cond)` or generic lambdas. Use Qt containers and
-  idioms like the surrounding code.
+  idioms like the surrounding code. One file is compiled as `gnu++17`:
+  `app/PdfTool/paneropdfdocument.cpp`, the only file that includes
+  Poppler, because Poppler's form header (23.06 on) needs it; its own
+  code stays C++11 style.
 - **Krusader code stays close to upstream.** Keep changes to it minimal and
   mark each with a `// Panero: …` comment that says why
   (`grep -rn "// Panero:" app | head` shows examples). Do not reformat
@@ -186,10 +213,11 @@ At the end of each work session, and before any long-running step:
 - record product decisions in `dev/DECISIONS.md` (supersede, never edit
   an old entry) and questions for the owner in `dev/OPEN-QUESTIONS.md`.
 
-Test builds and decisions go to the owner on one page: start from
-`dev/pages/owner-test-page.html` and change only its data (header text,
-screenshots, `CHECKS`, `QUESTIONS`, `DOC_PATH`, `LOCAL_KEY`). The answers
-are stored in the page's database document named by `DOC_PATH`.
+Test builds and decisions go to the owner on one page: a JSON spec
+`dev/pages/<id>.json` made into one self-contained HTML file with
+`dev/scripts/owner-page.py` and checked with `owner-page-test.py`; the
+owner opens it from the disk (no account involved) and saves the answers
+as `<id>-results.json` for the next session (`dev/pages/README.md`).
 
 Never commit credentials, tokens, private keys, personal paths or data,
 downloaded camera samples or build outputs.

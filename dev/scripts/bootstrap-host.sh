@@ -33,7 +33,7 @@ DEVTOOLS=(ccache clang-format gdb)
 PACKAGING=(debhelper devscripts lintian fakeroot equivs licensecheck reuse)
 ICONS=(inkscape librsvg2-bin imagemagick scour)
 GUITEST=(xvfb xauth xdotool x11-utils kdiff3 packagekit packagekit-tools
-         kio-extras kdegraphics-thumbnailers ffmpegthumbs)
+         kio-extras kdegraphics-thumbnailers ffmpegthumbs qpdf)
 TOOLS=(gh virtinst cloud-image-utils libvirt-clients qemu-utils)
 
 echo "==> apt-get update"

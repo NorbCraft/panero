@@ -6,6 +6,8 @@
 */
 
 #include "splitter.h"
+#include "../JobMan/paneroaskuser.h"
+#include "../Dialogs/paneromessage.h"
 #include "../FileSystem/filesystem.h"
 
 // QtCore
@@ -40,7 +42,7 @@ Splitter::Splitter(QWidget* parent,  QUrl fileNameIn, QUrl destinationDirIn, boo
     setMaximum(100);
     setAutoClose(false);    /* don't close or reset the dialog automatically */
     setAutoReset(false);
-    setLabelText("Panero::Splitter");
+    setLabelText(i18n("Splitting the file…"));
     setWindowModality(Qt::WindowModal);
 }
 
@@ -69,11 +71,11 @@ void Splitter::split(KIO::filesize_t splitSizeIn)
 
     permissions = file.permissions() | QFile::WriteUser;
 
-    setWindowTitle(i18n("Panero::Splitting..."));
+    setWindowTitle(i18n("Splitting…"));
     setLabelText(i18n("Splitting the file %1...", fileName.toDisplayString(QUrl::PreferLocalFile)));
 
     if (file.isDir()) {
-        KMessageBox::error(nullptr, i18n("Cannot split a folder."));
+        PaneroMessage::error(nullptr, i18n("Cannot split a folder."));
         return;
     }
 
@@ -118,7 +120,7 @@ void Splitter::splitReceiveFinished(KJob *job)
 
     if (job->error()) {   /* any error occurred? */
         splitAbortJobs();
-        KMessageBox::error(nullptr, i18n("Error reading file %1: %2", fileName.toDisplayString(QUrl::PreferLocalFile),
+        PaneroMessage::error(nullptr, i18n("Error reading file %1: %2", fileName.toDisplayString(QUrl::PreferLocalFile),
                                    job->errorString()));
         reject();
         return;
@@ -177,9 +179,9 @@ void Splitter::statOutputFileResult(KJob* job)
             reject();
         }
     } else { // destination already exists
-        KIO::RenameDialog dlg(this, i18n("File Already Exists"), QUrl(), writeURL,
-                static_cast<KIO::RenameDialog_Options>(KIO::M_MULTI | KIO::M_OVERWRITE | KIO::M_NORENAME));
-        switch (dlg.exec()) {
+        // Panero (D-059 P3): Panero's question; the parts keep their names (no Keep Both)
+        switch (PaneroAskUser::askExists(this, writeURL, static_cast<KIO::RenameDialog_Options>(
+                                             KIO::RenameDialog_MultipleItems | KIO::RenameDialog_Overwrite | KIO::RenameDialog_NoRename))) {
         case KIO::Result_Overwrite:
             openOutputFile();
             break;
@@ -233,7 +235,7 @@ void Splitter::splitSendFinished(KJob *job)
 
     if (job->error()) {   /* any error occurred? */
         splitAbortJobs();
-        KMessageBox::error(nullptr, i18n("Error writing file %1: %2", writeURL.toDisplayString(QUrl::PreferLocalFile),
+        PaneroMessage::error(nullptr, i18n("Error writing file %1: %2", writeURL.toDisplayString(QUrl::PreferLocalFile),
                                    job->errorString()));
         reject();
         return;
@@ -278,7 +280,7 @@ void Splitter::splitFileFinished(KJob *job)
     splitWriteJob = nullptr;  /* KIO automatically deletes the object after Finished signal */
 
     if (job->error()) {   /* any error occurred? */
-        KMessageBox::error(nullptr, i18n("Error writing file %1: %2", writeURL.toDisplayString(QUrl::PreferLocalFile),
+        PaneroMessage::error(nullptr, i18n("Error writing file %1: %2", writeURL.toDisplayString(QUrl::PreferLocalFile),
                                    job->errorString()));
         reject();
         return;

@@ -7,6 +7,7 @@
 */
 
 #include "krusader.h"
+#include "Dialogs/paneromessage.h"
 #include "panerowording.h"
 #include "paneronavigation.h"
 #include "paneroviewmodeaction.h"
@@ -83,6 +84,7 @@
 #include "GUI/krusaderstatus.h"
 #include "GUI/terminaldock.h"
 #include "JobMan/jobman.h"
+#include "JobMan/panerojobwindow.h"
 #include "KViewer/krviewer.h"
 #include "Konfigurator/kgprotocols.h"
 #include "MountMan/kmountman.h"
@@ -136,7 +138,7 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
         break;
     }
     if (!message.isEmpty()) {
-        KMessageBox::error(krApp, message);
+        PaneroMessage::error(krApp, message);
     }
 
     // create an object that manages archives in several parts of the source code
@@ -154,6 +156,10 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
 
     // create job manager
     krJobMan = new JobMan(this);
+    // the Activity button's look (Settings › Look) applies at once
+    connect(PaneroAppearance::instance(), &PaneroAppearance::settingsChanged, this, []() {
+        static_cast<PaneroJobsAction *>(krJobMan->jobsAction())->reloadLook();
+    });
 
     // create the main view
     MAIN_VIEW = new KrusaderView(this);

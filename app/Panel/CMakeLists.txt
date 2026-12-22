@@ -4,11 +4,12 @@ set(Panel_SRCS
     panerotheme.cpp
     paneroappearance.cpp
     dirhistoryqueue.cpp
-    krcalcspacedialog.cpp
     krcolorcache.cpp
     krerrordisplay.cpp
     krfiletreeview.cpp
     paneropaths.cpp
+    panerocloudscope.cpp
+    panerofindsession.cpp
     paneroportaldrag.cpp
     panerowinshell.cpp
     panerodrivebar.cpp
@@ -52,10 +53,13 @@ target_link_libraries(Panel
     Qt5::DBus
 )
 
-target_link_libraries(Panel PaneroCloudFiles)
+target_link_libraries(Panel PaneroCloudFiles ToolKitData ToolKit Tools PaneroSearch PaneroDesktopIndex PaneroFileFacts)
 if(WIN32)
     # Explorer's context menu (D-019): IContextMenu, IShellFolder, window subclassing
     target_sources(Panel PRIVATE panerowinshellmenu.cpp)
     # shell icons: system image list (ImageList_GetIcon)
     target_link_libraries(Panel comctl32 ole32 shell32 uuid)
 endif()
+
+# port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
+panero_port_ready(Panel)

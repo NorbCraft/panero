@@ -6,6 +6,7 @@
 */
 
 #include "lister.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QFile>
@@ -40,6 +41,7 @@
 #include <KConfigCore/KSharedConfig>
 #include <KCoreAddons/KJobTrackerInterface>
 #include <KI18n/KLocalizedString>
+#include <KIO/JobUiDelegateFactory>
 #include <KIO/CopyJob>
 #include <KIO/TransferJob>
 #include <KIO/JobUiDelegate>
@@ -1348,7 +1350,7 @@ bool Lister::openUrl(const QUrl &listerUrl)
             _tempFile->flush();
             if (job->error()) {   /* any error occurred? */
                 auto *kioJob = qobject_cast<KIO::TransferJob *>(job);
-                KMessageBox::error(_textArea, i18n("Error reading file %1.", kioJob->url().toDisplayString(QUrl::PreferLocalFile)));
+                PaneroMessage::error(_textArea, i18n("Error reading file %1.", kioJob->url().toDisplayString(QUrl::PreferLocalFile)));
             }
             _downloading = false;
             _downloadUpdateTimer.stop();
@@ -1858,7 +1860,7 @@ void Lister::jumpToPosition()
         bool ok;
         const qulonglong upos = res.toULongLong(&ok, 16);
         if (!ok) {
-            KMessageBox::error(_textArea, i18n("Invalid number."), i18n("Jump to position"));
+            PaneroMessage::error(_textArea, i18n("Invalid number."), i18n("Jump to position"));
             return;
         }
         pos = (qint64)upos;
@@ -1866,14 +1868,14 @@ void Lister::jumpToPosition()
         bool ok;
         const qulonglong upos = res.toULongLong(&ok);
         if (!ok) {
-            KMessageBox::error(_textArea, i18n("Invalid number."), i18n("Jump to position"));
+            PaneroMessage::error(_textArea, i18n("Invalid number."), i18n("Jump to position"));
             return;
         }
         pos = (qint64)upos;
     }
 
     if (pos < 0 || pos > _fileSize) {
-        KMessageBox::error(_textArea, i18n("Number out of range."), i18n("Jump to position"));
+        PaneroMessage::error(_textArea, i18n("Number out of range."), i18n("Jump to position"));
         return;
     }
 
@@ -1897,7 +1899,7 @@ void Lister::saveAs()
     urlList << sourceUrl;
 
     KIO::Job *job = KIO::copy(urlList, url);
-    job->setUiDelegate(new KIO::JobUiDelegate());
+    job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     KIO::getJobTracker()->registerJob(job);
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
 }
@@ -1908,7 +1910,7 @@ void Lister::saveSelected()
     const qint64 start = _textArea->getCursorAnchor();
     const qint64 end = _textArea->getCursorPosition(isfirst);
     if (start == -1 || start == end) {
-        KMessageBox::error(_textArea, i18n("Nothing is selected."), i18n("Save selection..."));
+        PaneroMessage::error(_textArea, i18n("Nothing is selected."), i18n("Save selection..."));
         return;
     }
     if (start > end) {
@@ -1927,7 +1929,7 @@ void Lister::saveSelected()
     connect(saveJob, &KIO::TransferJob::dataReq, this, &Lister::slotDataSend);
     connect(saveJob, &KIO::TransferJob::result, this, &Lister::slotSendFinished);
 
-    saveJob->setUiDelegate(new KIO::JobUiDelegate());
+    saveJob->setUiDelegate(KIO::createDefaultJobUiDelegate());
     KIO::getJobTracker()->registerJob(saveJob);
     saveJob->uiDelegate()->setAutoErrorHandlingEnabled(true);
 
@@ -1985,7 +1987,7 @@ void Lister::print()
     }
 
     if (printer.pageOrder() == QPrinter::LastPageFirst) {
-        switch (KMessageBox::warningContinueCancel(_textArea,
+        switch (PaneroMessage::warningContinueCancel(_textArea,
                 i18n("Reverse printing is not supported. Continue with normal printing?"))) {
         case KMessageBox::Continue :
             break;

@@ -11,6 +11,8 @@
 
 // QtCore
 #include <QDir>
+#include <QDirIterator>
+#include <QFileInfo>
 #include <QMimeDatabase>
 #include <QMimeType>
 #include <QTimer>
@@ -49,11 +51,26 @@ void PackThread::slotStart()
     // Panero: toLocalFile, "C:/x" on Windows (path() is "/C:/x", not a folder there)
     QString arcDir = newSource.adjusted(QUrl::StripTrailingSlash).toLocalFile();
 
+    // Panero: the size of everything, for the progress in bytes (C3, D-060)
+    qulonglong totalBytes = 0;
+    for (const QString &name : qAsConst(_fileNames)) {
+        const QFileInfo info(QDir(arcDir).filePath(name));
+        if (!info.isDir()) {
+            totalBytes += qulonglong(qMax<qint64>(0, info.size()));
+            continue;
+        }
+        QDirIterator it(info.filePath(), QDir::Files | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+        while (it.hasNext() && !_exited) {
+            it.next();
+            totalBytes += qulonglong(qMax<qint64>(0, it.fileInfo().size()));
+        }
+    }
+
     setProgressTitle(i18n("Processed files"));
 
     QString save = QDir::currentPath();
     QDir::setCurrent(arcDir);
-    bool result = krArcMan.pack(_fileNames, _type, arcFile, totalFiles, _packProperties, observer());
+    bool result = krArcMan.pack(_fileNames, _type, arcFile, totalFiles, _packProperties, observer(), totalBytes);
     QDir::setCurrent(save);
 
     if (isExited())

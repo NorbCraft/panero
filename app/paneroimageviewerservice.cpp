@@ -38,6 +38,8 @@ bool PaneroImageViewerService::openImagesActivated(const QStringList &files, con
     }
 
     ++m_pending;
+    // the videos too when Panero Player is installed (PH-1); asked here, on the GUI thread
+    const bool videos = PaneroImageViewer::showsVideos();
     auto *watcher = new QFutureWatcher<QStringList>(this);
     connect(watcher, &QFutureWatcher<QStringList>::finished, this, [this, watcher, first, activationToken]() {
         --m_pending;
@@ -45,7 +47,7 @@ bool PaneroImageViewerService::openImagesActivated(const QStringList &files, con
         watcher->deleteLater();
         showWindow(images, first, activationToken);
     });
-    watcher->setFuture(QtConcurrent::run([first]() {
+    watcher->setFuture(QtConcurrent::run([first, videos]() {
         const QFileInfo file(first);
         const QDir folder(file.absolutePath());
         // Avoid scanning a fast-looking symlink that leads to a cloud folder.
@@ -54,7 +56,7 @@ bool PaneroImageViewerService::openImagesActivated(const QStringList &files, con
         QStringList images;
         const auto names = folder.entryList(QDir::Files | QDir::Hidden, QDir::Name | QDir::IgnoreCase);
         for (const QString &name : names) {
-            if (PaneroImageViewer::supportsPath(name))
+            if (PaneroImageViewer::showsPath(name, videos))
                 images.append(folder.absoluteFilePath(name));
         }
         if (!images.contains(first))

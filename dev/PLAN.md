@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-07)
+## Where things stand (2026-12-22)
 
 - **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
   https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
@@ -14,21 +14,63 @@ development build) is in `dev/archive/PLAN-history.md`.
   pages were removed on 2026-12-05 at the owner's request, their tags stay.
 - **Approved, local:** 0.2.0 (tag `v0.2.0`, branch `release/0.2.0`), a tag
   only; its changes are in 0.3.0.
-- **Active branch:** `main` (0.4.0 merged from `feature/public-beta`).
-- **Active work:** Phase 23, Print Photos (D-051, `dev/PRINT-PLAN.md`), on
-  branch `feature/print-photos`. Redesigned after the owner's answers
-  (D-052, D-053): Print… and Photo Sheet… in the image viewer, Edit's
-  crop for printing, sheets as JPEG files for kiosks and the GNOME window
-  fix; `0.5.0~dev.4` passed the owner's test; the owner measures the prints
-  (calibration page) before the merge into `main` (no release). Also waiting: the owner's beta feedback and the
-  phone check below, then Stage E (other distributions) and 0.4.x fixes.
-  Discussions and private vulnerability reporting are on.
-- **Planning (Phase 24):** round 1 is answered (D-055: a family of Panero
-  tools, a shared tool kit, plugins, Poppler + qpdf + libmpv). The base
-  is decided in D-056: merge upstream Krusader, switch to Qt 6 when Zorin
-  has KF6, and take upstream's fixes now. Round 2 is decided in D-057.
-  The planning is complete: the master plan (phases 25–31) is below,
-  with the specification in `dev/TOOLS-SPEC.md`. Phase 25A is next.
+- **`main`:** 0.4.0 plus Print Photos (Phase 23, D-051–D-054, D-058),
+  merged 2026-12-08 after the owner's test of 0.5.0~dev.5 (no release).
+- **Active branch:** `feature/p30-work` (2026-12-22), made from
+  `feature/p29-work`. The owner tested `0.10.0~dev.1` (D-066): Phase 29
+  is done; the fixes (tabs in Panero PDF, Fill & Sign beside Pages,
+  Cancel beside Save, Panero's PDF icon, drop-down lists) are on
+  `feature/p29-work`. Then Phase 30 was merged in from
+  `feature/p30-files` (Import and Convert & Resize kept out, D-065).
+  **Test build `0.11.0~dev.1`** (Phase 30 section), page
+  https://claude.ai/artifact/TZYnbUmXgNPF1XV4n1bkbn (db doc
+  `tests/p30-dev1`). Every advance branch is integrated now. `main`
+  stays unchanged until the next release (M1 = b of D-063).
+- **Phase 25A:** the owner tested 0.6.0~dev.2 (D-060); the fix round is
+  done: test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`,
+  `dist/panero_0.6.0~dev.3-1_amd64.deb`) with the owner page
+  `build/owner-pages/p25a-dev3.html` (from `dev/pages/p25a-dev3.json`; a
+  copy in `~/Downloads` for the owner's Flatpak browser): 14 pictures to
+  accept or reject, two things to try, N1 (25A done → 25B). **Tested by
+  the owner on 2026-12-18:** all 14 pictures accepted, T1 and T2 work,
+  N1 (a): 25A is done, start 25B. The answers are on the claude.ai page
+  https://claude.ai/artifact/JL6eSRAKgjTeysTbGeuXKG (database document
+  `tests/p25a-dev3`). The owner's new requests are in Phase 25A's
+  section ("From the dev.3 test").
+- **Work in advance (2026-12-11, owner: "continue to implement in
+  advance … stop just if you have a blocker"):** while the owner has not
+  yet tested 0.6.0~dev.3, the next phases are built ahead on stacked
+  branches, each from the one before: `feature/p25b-toolkit` (Phase 25B,
+  from `feature/p25a-base`), then `feature/p26-pdf`, and so on. Fixes from
+  the dev.3 test go on `feature/p25a-base` and are merged forward. Each
+  branch's state is in its own copy of this plan (its phase section) and
+  in `dev/LOG.md`. Owner pages for advance work are made but not urgent:
+  `build/owner-pages/p25b-design.html` (the K-1–K-7 look, D1, T1).
+  State on 2026-12-12: Phase 25B done (`feature/p25b-toolkit`); Phase 26
+  done (`feature/p26-pdf`: reading, printing, Pages with Insert/Extract/
+  Split, Combine, Create PDF from photos, photos as pages, the default
+  programs F2, Quick View on Panero PDF's engine); left for the owner:
+  a real printer, Create PDF's margins and "the photo's own size", the
+  open questions W1 and W2. Phase 28 was built next on
+  `feature/p28-photos` (from `feature/p26-pdf`). After the owner
+  installed libmpv-dev (2026-12-16), Phase 27 was built on
+  `feature/p27-player` (from `feature/p26-pdf`): done in advance, see
+  its section below and `dev/ADVANCE-WORK.md`. Phase 29's Trim was
+  built after it on `feature/p29-trim` (from `feature/p27-player`); next
+  in advance: Phase 30 on `feature/p30-files` (from
+  `feature/p28-photos`). **Owner's rule (2026-12-16): advance branches
+  are never merged by the advance work; an integrating agent takes them
+  in phase by phase.**
+- **Owner pages are local files from now on** (2026-12-11, owner): one
+  self-contained HTML file per page, made from a JSON spec in
+  `dev/pages/` (`dev/pages/README.md`), so they work whichever Claude
+  account a session uses.
+- **Also waiting:** the owner's beta feedback and the phone check below,
+  then Stage E (other distributions) and 0.4.x fixes. Discussions and
+  private vulnerability reporting are on.
+- **Planning (Phase 24):** complete (D-055–D-057): the master plan
+  (phases 25–31) is below, with the specification in
+  `dev/TOOLS-SPEC.md`.
 - **Releases stay local** until the owner publishes (D-038): test builds
   are tagged `vX.Y.Z-dev.N`, approved versions `vX.Y.Z`; pushing a tag
   publishes nothing.
@@ -37,11 +79,11 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **Phase 23, Print Photos:** the owner's print measurements, then the
-   merge into `main`.
-2. **The master plan below:** Phase 25A (it can start now), then 25B
-   after Phase 23 merges, then phases 26–31. The Qt 6 phase comes when it
-   is triggered.
+1. **Phase 30:** the owner's test of `0.11.0~dev.1` (page `p30-dev1`),
+   then its fixes; Phases 25A–29 are accepted (D-064–D-066).
+2. **The master plan below:** then Phase 31, Panero Text (its options
+   page `p31-text-options` first). The Qt 6 phase comes when it is
+   triggered.
 3. Alongside: the beta feedback, Stage E (other distributions), and
    0.4.x fixes when needed.
 4. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
@@ -140,42 +182,107 @@ handoff to the implementation sessions.
 Objective: make the base reliable and ready for tools before anything
 new is visible. The viewer is not refactored here.
 
-- [ ] Take over upstream Krusader's fixes since 2.9.0 that apply (D-056
+- [x] Take over upstream Krusader's fixes since 2.9.0 that apply (D-056
       B3): list `git log v2.9.0..upstream/master`, cherry-pick or adapt,
-      test each one, and log the ones skipped with the reason.
-- [ ] Crash safety (§6, D-057 C1):
-  - the operations journal for copy, move, pack, unpack and delete;
-  - the "interrupted" notice at start (Continue, Remove Partial Files,
-    Keep);
-  - cancelling removes `.part` files and partial archives (the owner's
-    bug);
-  - a test that kills Panero during a copy and checks the next start.
-- [ ] The owner's bug: the Activity flyout stays open after a finished
-      copy. Reproduce it, fix it, and add a window test.
-- [ ] Port-ready code (`dev/ARCHITECTURE.md` section 7, rules 1–2):
+      test each one, and log the ones skipped with the reason. Done
+      2026-12-07: Phase 1b had covered all but four; three taken (rows
+      21a–c), the rest skipped with reasons in `dev/BACKPORTS.md`. Five
+      behaviour changes still wait for the owner there ("Owner
+      decision"); they are on the 0.6.0~dev.2 test page.
+- [x] Crash safety (§6, D-057 C1):
+  - [x] the operations journal for copy, move, pack, unpack and delete
+        (`app/JobMan/paneroopjournal.*`, `paneroopjournaltest`);
+  - [x] the "interrupted" notice at start (Continue, Remove Partial
+    Files, Keep), also in the Activity until decided
+    (`app/JobMan/panerointerrupted.*`, `gui-crash-test.sh` 15/15);
+  - [x] cancelling removes `.part` files (KIO already does, verified) and
+    partial archives (the owner's bug, `paneropacktest`);
+  - [x] a test that kills Panero during a copy and checks the next start
+    (`dev/scripts/gui-crash-test.sh`).
+- [x] The owner's bug: the Activity flyout stays open after a finished
+      copy. Reproduce it, fix it, and add a window test. Done 2026-12-07
+      (hover case in `gui-jobs-test.sh`).
+- [x] Port-ready code (`dev/ARCHITECTURE.md` section 7, rules 1–2):
   - build Panero's own targets with
     `QT_DISABLE_DEPRECATED_BEFORE=0x050F00`;
   - replace the `QTextCodec` and event-API spots;
   - the Quick View player and Poppler-Qt5 change in phases 26 and 27.
+  Done 2026-12-07: `panero_port_ready()` in the top `CMakeLists.txt` sets
+  the Qt and KF flags on 68 of Panero's 70 files outside the viewer;
+  `app/compat/paneroqtcompat.h` holds the event and codec spots. Still
+  exempt: `paneroquickviewdata.cpp` (Poppler-Qt5, Phase 26),
+  `panerodefaultfilemanager.cpp` (`KWindowSystem::setUserTime`, Qt 6
+  phase) and the image viewer (25B).
 - [ ] Panero's pop-ups for Krusader's remaining questions (§5.6 FM-11,
       D-057 FM11): first an inventory with screenshots, then the
       `PaneroPopup` family, which 25B also uses.
-- [ ] Tools as plugins and the tool service (`dev/ARCHITECTURE.md`
+  - [x] `PaneroPopup` (the delete question's design, its own library
+        `PaneroPopups`) and `PaneroMessage` (KMessageBox's calls, same
+        answers and "Do not ask again" store); all 276 KMessageBox calls
+        in `app/` (not the viewer) use it; the delete question is built
+        on it (`paneropopuptest`, `gui-panel-test.sh` 73/73).
+  - [x] the inventory of the other dialogs with screenshots: KIO's
+        "file exists" dialog (seen in `gui-crash-test.sh`), New Folder,
+        New File, Pack, Unpack, Properties, Change Attributes, Split,
+        Combine, and Krusader's other QDialogs; then a design build page
+        for the owner (no round 2 mockup exists for these, so the design
+        checkpoint applies) before converting them. KIO's "file exists"
+        question can be replaced through an `AskUserActionInterface` in
+        front of KIO's (the way `panerointerrupted.cpp` answers it).
+        Done 2026-12-07: 29 dialogs in light and dark
+        (`dev/scripts/gui-dialog-inventory.sh`), prototypes on the local
+        branch `mockup/fm11` (never merge), and the design page
+        https://claude.ai/artifact/NwGb3cuybiM8uivNsXJhUr (questions
+        P1–P8, answers in its database doc `decisions/fm11-popups`).
+  - [x] convert the dialogs as decided in D-059 (owner's answers
+        2026-12-08), each with screenshots in light and dark. Done
+        2026-12-08; `dev/scripts/gui-popups-test.sh` (34 checks, light
+        and dark, pictures in `build/popups-shots`) opens every one:
+    - [x] P8: the wrong titles and texts of the big tool windows;
+    - [x] the pop-up parts (fields, chips, segments, form rows, More
+          options) in `PaneroPopups` (`paneropopupparts.*`);
+    - [x] P1: New Folder, New Text File, New Symlink/Hardlink, Redirect
+          Link, a new folder for pins, an archive's password (no longer
+          saved in KWallet; "Remember until Panero closes");
+    - [x] P3/P4 and P7: File exists (Enter = Keep Both, "a (1).txt") and
+          KIO's read/write questions, through `PaneroAskUser`
+          (`app/JobMan/paneroaskuser.*`); Split and Combine ask the same
+          way (`askExists`); archive, viewer and mount jobs now use the
+          default delegate so their questions are Panero's too;
+    - [x] P2: one Copy/Move pop-up for both modes (`PaneroCopyPopup`:
+          path with completion, chips, Later/F2); Extract and Combine use
+          its folder question;
+    - [x] P5: Compress, Extract, Split, Combine, Checksums, Folder
+          Sizes, Mark by Pattern, Connect to Server;
+    - [x] P6: Properties (one item; All Properties… and several items
+          open KDE's dialog). Krusader had no separate Change Attributes
+          dialog.
+- [x] Tools as plugins and the tool service (`dev/ARCHITECTURE.md`
       section 7):
   - loading on first use, tested with a small dev-only test plugin;
   - `panero --tool …` and D-Bus `/Tools`;
   - a window identity per tool;
   - the `.desktop` files and icons from `dev/mockups/tool-icons/`, with
     `NoDisplay` until each tool exists.
-- [ ] Markdown in Quick View (§8): formatted by default, with a Source
-      toggle.
-- [ ] Test tools:
+  Done 2026-12-07: `app/Tools/` (`PaneroTools`, `PaneroToolPlugin`,
+  `panero_test`), `panerotoolstest`, `gui-tools-test.sh` 19/19.
+- [x] Markdown in Quick View (§8): formatted by default, with a Source
+      toggle. Done 2026-12-07 (`gui-quickview-test.sh` 43/43).
+- [x] Test tools:
   - the shared window-test helper for tools;
   - fixture generators: PDFs with Qt's PDF writer, videos and audio with
     `gst-launch-1.0` (`x264enc`, `vp8enc`, `webmmux` are installed);
   - the budget script (start time, idle memory).
-- [ ] If Phase 23 is already merged: the Print "Open" fix (Known
-      problems).
+  Done 2026-12-07: `dev/scripts/lib/tool-window-test.sh`,
+  `dev/fixtures/` + `dev/scripts/make-fixtures.sh`,
+  `dev/scripts/budget.sh` (start to window 281 ms against 274 ms for
+  0.5.0~dev.4, +2.6 %; idle RSS 172 MB against 171 MB; no plugin loaded
+  at start).
+- [x] Phase 23 is merged (2026-12-08, merged into this branch the same
+      day): the Print "Open" fix (Known problems). Done 2026-12-08: the
+      notice offers "Show in Panero" (the folder in a panel, the saved
+      files selected; `PaneroViewerController::reveal`), a PDF also
+      "Open"; `gui-print-test.sh` 85/85.
 
 Acceptance:
 - the crash and cancel tests pass;
@@ -188,47 +295,307 @@ Acceptance:
   (measured);
 - Markdown renders.
 
-Test build `0.6.0~dev.1`.
+Test builds: `0.6.0~dev.1` (2026-12-07, not tested) and `0.6.0~dev.2`
+(2026-12-08, tag `v0.6.0-dev.2`, local), tested by the owner 2026-12-11
+(D-060).
 
-### Phase 25B — Tool kit and the polished Photos (after Phase 23 is merged)
+Fix round `0.6.0~dev.3` (D-060), then 25A is done:
+- [x] C1 a continued copy makes cut-off files whole (KIO writes local
+      copies under the final name; size and time decide), crash test.
+- [x] C3 packing shows bytes and the file being packed (Activity, copy
+      window).
+- [x] D4 "Later" is "Add to Queue" (F2 stays).
+- [x] D8 Split has no shortcut; Split / Combine in the file's right-click
+      menu.
+- [x] D11 the port in Connect to Server is a plain number field.
+- [x] B2 .deb/.rpm/.war archives: the location bar's rewrite of an archive
+      address goes back to krarc: (gui-archive-test).
+- [x] B3 a failed delete or move to the Trash shows Panero's pop-up with
+      the reason; a Trash refusal (too large) asks before deleting.
+- [x] B4, B5 checked: no crash in the viewer toolbar menu, the window
+      place comes back under GNOME Shell; nothing to fix.
+- [x] Own checks D1, C2, Q1, O1–O3. Found and fixed: Enter on a .gz went
+      to KIO's gzip filter (no listing) — now krarc (O2); the cursor did
+      not go to a new text file (D1). New tests: gui-archive-test,
+      gui-sort-test; crash test with Remove Partial Files / Keep.
+- [x] Test build `0.6.0~dev.3` (2026-12-11, local tag `v0.6.0-dev.3`) and
+      the owner page with pictures to accept (`dev/pages/p25a-dev3.json`).
+- [x] The owner's answers (2026-12-18): everything accepted; N1 (a):
+      25A is done, start 25B.
+- From the dev.3 test (owner's notes, 2026-12-18), for the 25B round
+  or the phase they belong to (not 25A fixes):
+  - [x] The packing window (Pack…) is not in the new look yet: bring it
+        to the Panero pop-up look (D-059, FM-11). Done 2026-12-18 on
+        `feature/p25b-toolkit`: the progress window of every file
+        operation (`PaneroJobWindow`) has the pop-up look.
+  - [~] The Activity button: show the copy's state a bit bigger. The
+        owner asks for options with image mockups (their ideas: a bit
+        bigger but still one square button, a percentage inside it
+        while copying, or a wider button with more details). Options
+        built 2026-12-18 as real looks (`PANERO_ACTIVITY_LOOK=b|c|d`,
+        pictures by `dev/scripts/make-activity-mockups.sh`), on the page
+        https://claude.ai/artifact/Fj6yhTXPr65dQM1bYRtsTM (spec
+        `dev/pages/p25b-activity.json`, answers in db doc
+        `tests/p25b-activity`, A1; recommended D, the card). On the
+        owner's request four more proposals were added the same day
+        (`PANERO_ACTIVITY_LOOK=e|f|g|h`: a line under the toolbar, the
+        target panel's status row, a corner card, the window title and
+        the taskbar; `app/JobMan/paneroactivitylooks.*`; question A2,
+        recommended H; not in the dev.4 package). **Answered
+        2026-12-18:** B, C and D accepted, A1 (c), A2 none; the owner:
+        "make B, C and D selectable in the options … Make C as default".
+        Done the same day: Settings › Appearance › Activity button
+        (Ring with the percentage, Percentage and time left — the
+        default —, Small card), applied at once; look A, the E–H
+        prototypes and the variable removed;
+        `gui-activity-button-test.sh` (12 checks).
+  - [x] Shift changes the F-key bar to show the Shift+F commands while
+        Shift is held, only if it stays fast and simple (otherwise
+        not). Done 2026-12-18: a quarter second of Shift alone, the keys
+        keep their places (no relayout), `gui-fnkeys-shift-test.sh`.
+  - [x] Photo viewer: open at the size of the last time; if it was
+        maximized when closed (X, double-click…), the next picture
+        opens maximized too. Done 2026-12-18,
+        `gui-imageviewer-window-test.sh` (under GNOME Shell).
+  - [x] Open in VS Code for folders: on Linux VS Code has no setting
+        for it. Done on the owner's machine only, as the Claude app
+        does for "Open in Claude Code": a KDE service menu
+        `~/.local/share/kio/servicemenus/panero-open-in-vscode.desktop`
+        (folders, `/usr/share/code/code %f`). Not part of Panero;
+        whether Panero should offer "Open in …" for installed editors
+        itself is a later question.
 
-- [ ] Extract the kit (§1.2) and move Photos onto it without changing
+### Phase 25B — Tool kit and the polished Photos (Phase 23 is merged; after 25A)
+
+Branch `feature/p25b-toolkit` (from `feature/p25a-base`, work in advance).
+**Integrated 2026-12-18** (25A accepted): `feature/p25a-base` merged in
+(c090fa72d, records only, no conflict), then the dev.3 requests above
+(packing window, Shift layer, Photos' window size; the Activity options
+page), then the test build `0.6.0~dev.4` with its owner page.
+
+- [x] Extract the kit (§1.2) and move Photos onto it without changing
       its behaviour (all viewer window tests green before and after).
-- [ ] Design build of the polish K-1–K-7 (§1.3). **Stop point:** the
-      owner's OK.
-- [ ] Implement the approved polish.
-- [ ] Rename to Panero Photos (app menu, titles, `.desktop`) and keep its
-      teal icon.
-- [ ] Build the FM-1 framework (§5.1): actions for the file type in the
-      context menu, Quick View's footer and the tool header, with the
-      photo actions.
+      `app/ToolKit`: ToolKitData (file session, safe writer, type
+      actions) and ToolKit (header, mode bar, strip, full screen, chrome,
+      status line, zoom group, Panero Line icons); ARCHITECTURE.md lists
+      the parts and "build a tool".
+- [~] Design build of the polish K-1–K-7 (§1.3), built in advance
+      (owner: continue; adjust after the answers). **Stop point:** the
+      owner's OK on `build/owner-pages/p25b-design.html`
+      (`dev/pages/p25b-design.json`: 10 before/after pictures, D1 the
+      look, T1 the window title).
+- [ ] Implement the approved polish (the design build is the
+      implementation; only the owner's changes are left).
+- [x] Rename to Panero Photos (app menu, titles, `.desktop` with a
+      `Keywords=` line: lintian notes it is missing) and keep its teal icon.
+- [x] Build the FM-1 framework (§5.1): actions for the file type in the
+      context menu (a section named after the type), Quick View's footer
+      and the tool header (Photos' header already has Rotate and Print),
+      with the photo actions: Open in Photos, Rotate Left/Right (lossless,
+      one Undo for all, refused photos listed), Print…, Photo Sheet….
+      Window test `dev/scripts/gui-type-actions-test.sh`.
+
+Agent decisions (25B, owner may change): window titles stay
+"photo.jpg — Panero" (T1 on the design page); no wider scroll bars on
+hover (thin 8 px bars, K-6); no Fill zoom step yet (Fit and 100% as
+before); in Quick View's footer the first action is named and the others
+are icons with tooltips (narrow panels).
 
 Acceptance:
 - the viewer tests and the harness benchmarks show no regression;
 - the screens match the approved design build.
 
-Test build `0.6.0~dev.N`.
+Test build `0.6.0~dev.4` (2026-12-18, local tag `v0.6.0-dev.4` on
+0a2df3d15, `dist/panero_0.6.0~dev.4-1_amd64.deb`): owner page
+https://claude.ai/artifact/3Bx9YHZp7tkgpa5UtNtonU (spec
+`dev/pages/p25b-dev4.json`, answers in db doc `tests/p25b-dev4`): 16
+pictures (the dev.3 requests, the design build K-1–K-7, FM-1), T1
+Photos' window on Wayland, T2 the Shift layer's feel, questions D1, T1,
+S1 (Shift+F8 = Delete Permanently?), N1 (25B done → Phase 26).
+**Answered 2026-12-18: all 18 checks accepted, D1 (a), T1 (a), S1 (a),
+N1 (a): 25B is done, start Phase 26.** The owner's notes, done the same
+day on `feature/p25b-toolkit` (the 25B fix round, merged forward):
+
+- [x] S1: Shift+F8 = Delete Permanently (beside Shift+Del and Ctrl+Del;
+      "Delete F8" in the Shift layer, "Trash" when F8 deletes
+      permanently).
+- [x] K4: "when text is under, the + and − should have the whole
+      height": the zoom control's − and + fill its height.
+- [x] A2: "add Edit too": the Photos section of the menu and Quick
+      View's footer have **Edit** for one photo (opens Photos in Edit,
+      also when the photo is still loading).
+- [x] "Add the logo of VS Code where we have Open in VS Code": VS Code
+      puts its icon only in `/usr/share/pixmaps` (`Icon=vscode`); Panero
+      now searches there after the icon theme (the freedesktop icon
+      spec's last place), for every program like it.
+- [x] "Saving in the photo viewer should have the Panero look like the
+      rest": done in Phase 26 (W1 (a), below): Photos' Print, Create PDF,
+      Photo Sheet and the editor's Save a Copy use the kit's Save popup
+      and Panero's file chooser.
+- [x] The Activity look (above).
 
 ### Phase 26 — Panero PDF, step 1 (§2.1, §2.3, §2.4)
 
-Before starting: the owner installs `qpdf` (the agent gives the command);
-the package gets it as a dependency.
+**Integrated 2026-12-18** (25B merged in, W1/W2/C1 done; then merged into
+`feature/p27-player`); with the owner in test build `0.8.0~dev.1`.
 
-- [ ] The PDF plugin (Poppler-Qt5, rendering workers, cache):
-  - continuous pages and the page column (D-057 P1, mockup pdf-b);
-  - outline, zoom, rotate the view, links;
-  - remembers the page;
-  - presentation in full screen;
-  - the password prompt.
-- [ ] Search in the document, and copying text (P4).
-- [ ] Print by sending the PDF itself (P2): Panero's printer and paper
-      choice, pages, copies, two-sided, fit.
-- [ ] The Pages mode (mockup pages) with the qpdf program: Combine (FM-1),
-      Extract, Insert and Split, with the safe writer, Undo and
-      Activity.
-- [ ] Create PDF from photos (DOC-4), reusing Print Photos' PDF writer.
-- [ ] Quick View on the plugin's engine; "Open in PDF" at the same page;
-      F3 opens PDF (F1); the default-program switch for PDFs (F2).
+Branch `feature/p26-pdf` (from `feature/p25b-toolkit`, work in advance).
+For development, qpdf 11.9 is unpacked without sudo into
+`build/sdk-qpdf/usr/bin` (`dev/ENVIRONMENT.md`); the package depends on
+`qpdf` (Pages mode, printing a protected PDF) and recommends
+`cups-client` (lp). Poppler-Qt5 comes from the existing SDK
+(`build/verify-0.1.2-release/sdk`).
+
+- [x] The PDF plugin `panero_pdf` (`app/PdfTool/`, Poppler-Qt5, rendering
+      workers, cache of the visible pages ±2):
+  - continuous pages and the page column with page pictures (D-057 P1);
+  - outline, zoom (Fit Width, Fit Page, 50–400 %, Ctrl+wheel), rotate
+    the view, links (inside: jump; web and e-mail: ask first; others are
+    not followed);
+  - remembers the page per file (the last 50 files);
+  - presentation in full screen (F5);
+  - the password prompt (Panero's pop-up; never saved);
+  - a start page with the recent files when started without a file.
+- [x] Search in the document (a worker, from the page being read), and
+      copying text (drag, double-click a word, Ctrl+C) (P4).
+- [x] Print by sending the PDF itself (P2): Print mode (Ctrl+P; the
+      file menu's and Quick View's "Print…" open the window in it) with
+      Photos' mode bar and panel: printer, pages (All, This Page, a
+      range such as `1-3, 5, 8-`), copies, both sides when the printer
+      has them (flip on the short edge), paper chips and More…, Fit to
+      Paper or Actual Size; the pages not printed are faded. `lp` gets
+      the file (`PaneroPdfPrintJob`, unit test
+      `autotests/paneropdfprintjobtest.cpp`); a protected PDF goes as a
+      copy opened by qpdf (password on qpdf's stdin) in a private
+      temporary folder, deleted when lp has it. Checked on a test
+      backend (stub lp, test printers); [ ] a real printer is the
+      owner's check. "The marked pages" come with the Pages mode.
+- [~] The Pages mode (mockup pages) with the qpdf program:
+  - [x] the grid; Rotate Left/Right, Delete, moving by dragging (and
+        Alt+arrows, Alt+Home/End); PDFs dropped on the grid are inserted;
+        the mode's own Undo/Redo; Cancel asks when something changed;
+  - [x] Save: qpdf writes next to the original (a separate process,
+        shown in Activity and stoppable there), Panero opens the result
+        and checks the page count, copies the original to the Trash and
+        puts the new file in place (`PaneroSafeWriter`); Panero's one
+        Undo (Ctrl+Z, also in the panel) brings the original back. The
+        plugin reaches Undo and Activity through `PaneroToolHost`;
+  - [x] Panero's file chooser in the kit (`PaneroFileChooser`, §1.5):
+        a mode in the tool's window (Cancel · title · Open), places,
+        only the wanted files, Ctrl+L for a typed path, the folders
+        used last; used by Open… (start page, header, Ctrl+O) and by
+        Insert… (Ctrl+I, after the selected pages); the start page's
+        Clear the List;
+  - [x] the kit's Save popup (`PaneroSavePopup`, on `PaneroFieldPopup`:
+        name, Save in, Other Folder… through the file chooser, numbers
+        for several files, the replace question); Extract… (Ctrl+E) and
+        Split… (at the selected pages, or every N pages) write new PDFs
+        through `PaneroPdfNewFiles` (qpdf, checked, a replaced file to the
+        Trash, Activity "Created", Panero's Undo moves them to the Trash);
+        Shift selects runs of pages in reading order;
+  - [x] Combine into One PDF… (FM-1, DOC-3): the file menu's PDF
+        section for two or more marked PDFs; `PaneroPdfCombine` checks
+        them on a worker (a PDF with a password or a damaged one is named
+        in a Warning popup, nothing written), then the Save popup in
+        Panero's window and `PaneroPdfNewFiles`;
+  - [x] photos inserted as pages (Insert… and dropping take photos):
+        `PaneroPdfPhotoPage` (PdfToolData, unit test) writes each as a
+        one-page PDF in a private temporary folder, the size of the page
+        before it, turned like the photo, the whole photo inside a 10 mm
+        margin at no more than 300 ppi; the page is then inserted like a
+        PDF's.
+- [x] Create PDF from photos (DOC-4), reusing Print Photos' PDF writer:
+      "Create PDF…" in the file menu's Photos section (FM-1), in Quick
+      View's footer and in the menu of Photos' Print button; Print mode
+      titled "Create PDF" with "Save as PDF" and a Quality choice
+      (Original 300 ppi, Smaller 150 ppi); papers A4, Letter … and
+      Fill the frame / Whole photo come from Print. [x] Margins (C1 (a)):
+      None or Small (1 cm), only in Create PDF, remembered ("PDF
+      Margins"). [ ] "The photo's own size" as the page: deferred: Print's
+      layout engine has one paper for all pages, a page size per photo
+      needs per-page papers there (and in the preview); later, with the
+      Photos phase (28) or when the owner asks.
+- [x] Quick View on the plugin's engine: Quick View asks the tool service
+      for Panero PDF's `PaneroPageRenderer` (loaded with the first PDF it
+      shows) and the program links no Poppler any more (start to window
+      285 → 258 ms, idle RSS 172 → 167 MB); [x] "Open in PDF" at the same
+      page (file menu section "PDF" and Quick View's footer); [x] F3
+      opens PDF (F1); [x] the default-program switches (F2): Settings ›
+      Desktop Integration › Default programs, "Open photos with Panero
+      Photos" and "Open PDFs with Panero PDF", off at first
+      (`PaneroDefaultPrograms`, unit test `panerodefaultprogramstest`,
+      window test in `gui-settings-test.sh`).
+
+**The owner's answers to the Phase 26 page (2026-12-18, "go ahead and do
+all steps" on the recommended answers):** W1 (a) Photos saves through
+Panero's chooser and the kit's Save popup (`PaneroSavePopup` gained
+formats and a Pictures start; the editor's save question is a
+`PaneroPopup`; `paneroprintsavedialog.*` removed); W2 (a) a file the user
+agrees to replace goes to the Trash first, also in Photos
+(`panerotrashfirst.*`, KIO::trash, then write); C1 (a) Create PDF's
+Margins (above). Checks: `gui-print-test.sh` 108 (Margins: the saved
+page has a white edge on all four sides), `gui-imageviewer-editor-test.sh`
+(Save a Copy in the popup, Replace, the remembered answer).
+
+Window test `dev/scripts/gui-pdf-test.sh` (111 checks; test PDFs from
+`dev/scripts/make-test-pdfs.py`, no library; link openers and lp are
+stubs, so no browser starts and nothing is printed; test printers come
+from `PANERO_PRINT_TEST_PRINTERS`).
+
+Agent decisions (26, owner may change): the page column is the tool's
+own list of page pictures with numbers (the kit's strip is a row of
+square cells; the Pages grid will share the page model); window titles
+"file.pdf — Panero" as in Photos (T1); a very large zoom draws a page
+picture of at most 16 MP enlarged (sharp tiles are later work); Open…
+is also a header command (first, Ctrl+O; the user can hide it) and the
+start page's accent button; the file chooser remembers only folders
+from which something was chosen (not where it was cancelled), keeps the
+last 5 per tool, and Clear the List also forgets them and the
+remembered pages; Insert… puts the pages after the last selected page
+(at the end when none is selected); the kit's Save popup uses Panero's
+file chooser for Other Folder… (Photos' Print keeps the system's folder
+chooser, D-054, until the owner says otherwise: open question); Extract
+and Split start in the PDF's folder, name the files "report pages
+3-5.pdf" and "report 1.pdf" …; Split asks first how (at the selected
+pages, or every N pages) and then for the name; a replaced file goes to
+the Trash (Photos' Save replaces without it); Undo of Extract/Split
+moves the new files to the Trash (a file they replaced stays there);
+in Pages, Ctrl+Z is the mode's own Undo, so Panero's Undo of new files
+works after leaving Pages; Shift+click and Shift+arrows in the grid
+select a run of pages in reading order (Qt's wrapping list selected a
+rectangle); Combine takes the PDFs in the panel's order (the marked
+ones), names the file after the first ("report combined.pdf") and
+saves in its folder by default (Photos' Print, Create PDF, Photo
+Sheet and the editor's copies now use the same popup: W1 (a)); it refuses PDFs that need a password
+rather than asking for each (a later step could ask); F2 writes
+`~/.config/mimeapps.list` itself, as D-048 does for folders, instead of
+`xdg-mime default` (TOOLS-SPEC §1.4): the file is the standard either
+way, and Panero needs the previous handler to give the types back
+(remembered per type in "Panero Previous Programs <tool>"; a program
+the user chose meanwhile is left alone); the switches sit on the
+Desktop Integration page, under the file manager's, and a tool is
+listed only when its launcher is installed; Create PDF is Photos' Print
+mode started with "Save as PDF" (not a mode of its own): the target
+stays "pdf" while it lasts, Print… afterwards starts with the printer
+or target it had, the Quality choice is remembered, and the notice says
+only "Saved X." (no "print at 100 %"); a photo inserted in Pages gets
+the size of the page before it (A4 when there is none) so a document
+stays one size for printing, turned to the photo, with a 10 mm margin
+so a printer's edge cuts nothing; Rotate View is Ctrl+L/Ctrl+R as Photos' rotate keys. Print:
+the panel notice and the section titles moved from Photos into the kit
+(`PaneroPanelNotice`, `paneroSectionTitle`, `paneroStyleField`); Print
+mode stays open after sending, with "Sent N pages to X." as in Photos;
+copies always start at 1, the printer, paper, sides and size are
+remembered ("PDF Print"); one-sided is sent explicitly so a printer's
+two-sided default does not surprise; Fit sends both `print-scaling=fit`
+and `fit-to-page` (IPP and older cups-filters queues). Pages: the pages
+of a protected PDF cannot be changed (saving would drop its protection,
+and a password must not go on qpdf's command line); the open file stays
+qpdf's primary input, so its outline and information are kept; the
+Pages button is an accent button as Edit in Photos (mockup); KIO does
+not say where a copy into the Trash went, so the Trash's newest item
+from the file's path is taken for Undo; the Activity history has two
+new actions, Changed and Created.
 
 Acceptance:
 - the budgets are met with the generated PDFs;
@@ -243,82 +610,456 @@ Test build `0.7.0~dev.N`.
 
 Before starting: the owner installs `libmpv-dev`.
 
-- [ ] The Player plugin on libmpv's render API:
-  - floating controls (M1, mockup player-b);
+Done in advance on `feature/p27-player` (2026-12-16; commits
+`77b5775fe`, `22283a749`, `2fd370ac0`, `35ed50c39`; details in
+`dev/LOG.md`, the owner's checks in `dev/ADVANCE-WORK.md`):
+
+- [x] The Player plugin on libmpv's render API (`app/Player/`,
+  `panero_player.so`):
+  - floating controls (M1, mockup player-b) that hide while a video
+    plays;
   - the folder as playlist;
   - resume, subtitles, audio tracks, speed (menu), frame steps;
   - the keys;
-  - Save Frame.
-- [ ] Audio (M3): cover, tags, the folder as a list, gapless.
-- [ ] Videos in Photos (PH-1): duration badges, an inline bar, "Open in
+  - Save Frame (JPEG or PNG through the Save popup, Undo).
+  - OpenGL when the GPU draws; drawing in memory on a software
+    renderer (llvmpipe) and in the program's windows.
+- [x] Audio (M3): cover, tags, the folder as a list, gapless.
+- [x] Videos in Photos (PH-1): duration badges, an inline bar, "Open in
       Player"; Edit and Print are off for videos.
-- [ ] Quick View on libmpv, with "Open in Player" at the same time. Qt
-      Multimedia leaves the main binary. F3 opens Player, and video and
-      audio get default-program switches.
+- [x] Quick View on libmpv, with "Open in Player" at the same time. Qt
+      Multimedia leaves the main binary. F3 opens Player; the Player has
+      a default-program switch ("Open videos and music with Panero
+      Player": one switch per tool, TOOLS-SPEC §1.5).
+- [x] Integrated 2026-12-18: `feature/p26-pdf` merged in (conflicts:
+      Photos' CMake list, `closeEvent`; records). The owner's answers
+      (D-062): S1 (a) Space plays and pauses a video in Photos, S2 (a) one
+      Player window, L1 (a) Ubuntu's GPL-3 libmpv accepted (LICENSING.md,
+      debian/copyright, PROVENANCE). Found and fixed while integrating:
+      the Player read the file's folder on the GUI thread (a file on a
+      stopped cloud drive held the window: `PaneroMediaPlaylist::named`,
+      the folder on a worker); Photos' video page raised the window's
+      minimum width and GNOME Shell then did not keep a window opened
+      maximized (the page's size policy is Ignored).
+- [x] The owner's checks in test build `0.8.0~dev.1` (2026-12-19,
+      D-063): accepted except video on Wayland (transparent frames in
+      memory, ghosted colours of turned phone videos in the OpenGL
+      Player), no taskbar icons for the tools, the Activity list opening
+      by itself; notes: PDF and Player default after installing, Select
+      Text and Hand in PDF. All fixed (LOG 2026-12-19); the Wayland window
+      test `gui-wayland-test.sh` (private headless GNOME Shell) covers
+      the video and icon findings.
+- [x] Test build `0.8.0~dev.2` with the owner (2026-12-19, local tag
+      `v0.8.0-dev.2`, `dist/panero_0.8.0~dev.2-1_amd64.deb`): owner page
+      `dev/pages/p27-dev2.json` (https://claude.ai/artifact/SwRActV8LZXNdRoFb3QLSo;
+      answers in db doc `tests/p27-dev2`): ten pictures, T1 again with the
+      owner's own videos (Photos, Quick View, Player), the defaults and
+      icons, the Activity button, Select Text and Hand, T5/T6 = dev.1's
+      T2 and T3 (printer, Create PDF margins); P1 (Photos the default
+      too?) and N1 (26 and 27 done → Phase 28). Measured: PDF first page
+      42 ms, video start 368 ms (OpenGL), start to window 281 ms, idle RSS
+      165 MB; all window tests and ctest pass (LOG 2026-12-19; the Photos
+      window test is on watch). **Tested by the owner (D-064):** all
+      accepted, T2–T6 work; T1: video in full screen on Wayland was black
+      (fixed in `0.9.0~dev.1`, Phase 28 section). **Phases 26 and 27 are
+      done.**
 
 Acceptance:
 - video plays within 500 ms;
 - the main binary no longer links Qt Multimedia or Poppler (both are in
-  plugins);
+  plugins; Poppler: done in Phase 26);
 - the start time is unchanged;
 - generated media fixtures play under Wayland and X11.
 
-Test build `0.8.0~dev.N`.
+Measured in advance (X11 under Xvfb, llvmpipe): a video starts in
+~350 ms (OpenGL) and Quick View shows the first frame; `readelf`/`ldd`:
+the program links no libmpv, FFmpeg, Qt Multimedia or Poppler; start to
+window 245 ms and idle RSS 165 MB (`budget.sh`, the installed
+0.6.0-dev.2: 255 ms, 172 MB). Wayland is the owner's check (no weston
+here).
+
+Test build `0.8.0~dev.1` (2026-12-18, Phases 26 and 27 together, local
+tag `v0.8.0-dev.1`, `dist/panero_0.8.0~dev.1-1_amd64.deb`): owner page
+`dev/pages/p26p27-dev1.json` (https://claude.ai/artifact/Js2um4sLioYVB7fTzgfUT8; answers in
+db doc `tests/p26p27-dev1`): the nine dev.4 notes, the PDF and Player
+pictures of the advance pages, five things to try (sound and GPU, a real
+printer, Create PDF's margins, VS Code's icon, the Activity button), N1
+(26 and 27 done → Phase 28) and M1 (25A–27 into `main`, no release).
+Measured: PDF first page 28 ms (300 pages: 34 ms; budget 300), a video
+starts in 319 ms with OpenGL (budget 500; drawn in memory 1.7 s, no
+budget), start to window 269 ms and idle RSS 165 MB (`budget.sh`, 5 runs;
+the installed 0.6.0~dev.4: 282 ms, 172 MB); the cloud-freeze test also
+opens Panero PDF, Quick View of a video and Panero Player on the stopped
+drive.
 
 ### Phase 28 — Photo work (§4.1–4.3)
 
-- [ ] Import (PH-2):
-  - the device notice and the Import view;
-  - only new items;
-  - `Pictures/YYYY-MM` (D-057 PH1);
-  - verified copies;
-  - deleting from the device only when asked.
+- [x] Import (PH-2), built ahead of the dev.3 tests (`app/PhotoImport/`):
+  - the device notice on top of the panel (gvfs phones and cameras, KIO's
+    mtp:/, cards under /media, /run/media, /mnt with a DCIM folder at the
+    top or one level down) and the Import view in place of the panel
+    (`PaneroImportPanel`, `PaneroImportView`): the newest first, the new
+    ones ticked, those imported before dimmed "Imported", thumbnails for
+    what is in view;
+  - "new": not in Panero's record of imports (`imported-photos.txt` in
+    Panero's data folder) and no file of the same name and size in the
+    destination's month folder of the file date;
+  - `Pictures/YYYY-MM` by the date taken (videos: the file date), Change…
+    with the kit's file chooser (remembered);
+  - verified copies (`PaneroImportRun`): one file at a time, staged in the
+    destination, hashed while read and read back (≤ 2 GB; larger: the
+    size), the device's file date kept, a free name, nothing replaced;
+    KIO devices: file_copy, then the device read again for the hash;
+    Activity with Stop; one Undo (the copies to the Trash, the month
+    folders Panero made removed, the record entries taken out);
+  - deleting from the device only when "Delete from the device after
+    importing" is ticked, after Panero's Danger question (default Keep).
+  Unit test `paneroimportrulestest`, `gui-import-test.sh` (11).
+  Not yet: "Import…" in Photos' "⋯" menu (it needs a device list; the
+  notice is the way in for now); the content hash for a renamed copy
+  (TOOLS-SPEC §4.1 "or the same content hash"; the record covers
+  Panero's own imports).
 
-  **Owner check** with the phone.
-- [ ] Convert & Resize (PH-3).
-- [ ] The date taken in Multi-Rename (PH-4).
-- [ ] The slideshow (PH-6).
-- [ ] Star ratings (PH-7, PH2): the strip filter and a Rating column.
-- [ ] Paste edits to the marked photos (PH-9).
+  **Owner check** with the phone (Zorin: gvfs; the KIO path for Plasma's
+  mtp:/ is untested).
+- [x] Convert & Resize (PH-3): a mode of Photos (header button, the
+      photo's menu, FM-1 "Convert & Resize…") for the marked photos or the
+      one shown; the panel: format (same / JPEG / PNG / WebP), size
+      (Original, E-mail 1600, Web 2048, Custom px or %; never larger),
+      quality, Remove location (on for E-mail and Web), names as
+      Multi-Rename's pattern, this photo's result and estimated file size;
+      Convert… asks with the kit's Save popup (its new folder variant:
+      "Converted" next to the photos); the program writes the files with
+      two workers through Photos' safe save (`PaneroPhotoConvert`),
+      Activity with Stop, one Undo (the files to the Trash, the folder
+      removed when Panero made it). Unit test `paneroconverttest`,
+      `gui-convert-test.sh` (5), type actions (14).
+- [x] The date taken in Multi-Rename (PH-4): `[d]` and `[d:YYYY-MM-DD
+      HH.mm.ss]` (the user's letters, not Qt's), the built-in preset "Date
+      taken", read on a worker with Photos' `captureForListing` only when
+      a mask asks for it (local folders; cloud and remote keep the file
+      date), Start waits for it. Unit test and `gui-rename-test.sh` (5).
+- [x] The slideshow (PH-6): F5 or the header's Slideshow (and FM-1's
+      "Slideshow"), full screen, the marked photos when two or more,
+      3/5/10 s and random order (remembered), Space pauses, ←/→ in the
+      show's order, Esc ends with full screen; the display kept awake by
+      the portal's Inhibit, else org.freedesktop.ScreenSaver
+      (`PaneroSlideshow`). Videos in the show come with Phase 27 (MED-1).
+      `gui-slideshow-test.sh` (10), type actions (11).
+- [x] Star ratings (PH-7, PH2): the strip filter and a Rating column.
+  - [x] Reading and writing (`PaneroImageRating`, metadata): XMP Rating
+        in JPEG, PNG, TIFF and WebP, `NAME.EXT.xmp` for the others; EXIF
+        and Microsoft ratings kept in step; a staged copy checked and
+        renamed (as rotation, D-041: file date + 1 s).
+  - [x] Photos: the header's Rating menu, Ctrl+Alt + the physical keys
+        0–5 (scan code; AZERTY tested), stars in the status line and the
+        full screen title, a write queue that never overlaps a rotation,
+        stars on the strip and the status line's filter (★ … ★★★★★ or
+        more; arrows and slideshows follow it).
+  - [x] The panel's Rating column (hidden by default; the header's
+        column menu shows it), Sort By "Rating", the info pane's row. The
+        panel reads the rating with the date taken (one worker, one
+        cache).
+- [x] Paste edits to the marked photos (PH-9): "Paste Edit to Marked
+      Photos…" in Edit's paste button menu and the photo's menu; asked
+      once (Save Copies `NAME-edited.*` / Replace Originals, the original
+      to the Trash first, RAW: the sidecar); the crop fitted to each
+      photo; one photo after another on a worker in the program
+      (`PaneroPhotoEditPaste`), Activity with Stop, one Undo (copies to
+      the Trash, originals back with `PaneroTrashCopy`, shared with PDF's
+      Pages). `gui-paste-marked-test.sh` (5); PDF 111, editor 11, view 10,
+      rating 9, slideshow 10, ctest 34/34 after the change.
 
-Test build `0.9.0~dev.N`.
+- [x] **Integrated 2026-12-19** on `feature/p28-photo-work` (from
+      `feature/p27-player`): `feature/p28-photos` up to `94f7f83b2` (13
+      files with conflicts, resolved as in the rehearsal; the later
+      Phase 29 commits stay for Phase 29). Videos in the slideshow
+      (TOOLS-SPEC §3.3, the gap of the integration): a video plays to its
+      end or its first 10 s (the bar's Videos menu, remembered).
+- [x] The owner's dev.2 findings and requests (D-064): video in full
+      screen on Wayland (the Player renders with OpenGL off-screen and
+      reads back into a plain window; `gui-wayland-test.sh` 32 checks
+      with full screen); the wheel over a video goes on; no "Opening
+      image…" while browsing; the Player's strip without marks; Photos
+      the default once ("Photos Made Default", unit test); the **Cloud
+      button** beside Activity (`PaneroCloudAction`, the Activity button
+      for file operations only, toolbar layout 41;
+      `gui-cloud-button-test.sh` 17, cloud 18, jobs 26).
+- [x] Test build `0.9.0~dev.1` (2026-12-19): page
+      https://claude.ai/artifact/UnuMSYBQrwH8qXGbZna4sW (db doc
+      `tests/p28-dev1`), `dist/panero_0.9.0~dev.1-1_amd64.deb`, local tag
+      `v0.9.0-dev.1`. Window suite 43 scripts, about 955 checks, all pass;
+      `test-deb.sh` 119/0; start 260–273 ms (dev.2: 260), RSS 164 MB
+      (163). Measurements and details: `dev/LOG.md`.
+- [x] **Tested by the owner 2026-12-21 (D-065): Phase 28 done.** Accepted:
+      K1–K4, F1, F2, N1, W1, W2, T1, T2, E1–E3; X1–X3 and X5 work.
+      Rejected and **taken out**: Import (I1–I3, X4, Q1 = a "completely
+      remove the import") and Convert & Resize (C1, C2). The fixes, on
+      `feature/p28-photo-work`:
+  - [x] Phone browsing (slow or freezing in DCIM › Camera): measured
+        read-only on the owner's phone (`dev/scripts/phone-browse-bench.sh`,
+        no pictures): Camera (2,158 files) 3.3 s against GIO's 1.1 s.
+        gvfs folders are now listed by `gio list` in one request on a
+        worker (`PaneroGioListing`, unit test), nothing is listed ahead
+        on a phone and a folder just read is not read again at once:
+        1.3 s, no stall of the window (a stall trace with
+        `PANERO_UI_TRACE`).
+  - [x] Marks easier to see: the tools' marks in the file manager's mark
+        colour (red, D-047), the strip's badge 24 px with a white ring and
+        a shadow, the Mark button's circle in the same red (to confirm
+        on the next page).
+  - [x] The Rating button showed the zoom's magnifier (with labels under
+        the icons every menu button drew it): each header button draws
+        its own icon; zoom uses the line magnifier. `gui-rating-test.sh`
+        compares the icons with labels.
+  - [x] Old-style windows (Multi-Rename and the others):
+        `PaneroWindowStyle` gives every dialog window the pop-ups' design
+        when it is first shown; Multi-Rename's Start is Rename, its
+        pattern parts chips; combo and spin boxes draw their own chevrons;
+        greyed text readable in dark. `gui-dialog-inventory.sh` takes the
+        bigger windows too (32–41).
 
 ### Phase 29 — Finishing touches (§2.2, §3.2, §4.3)
 
 Before starting: the owner installs `libavformat-dev` (the FFmpeg
-libraries themselves come with libmpv).
+libraries themselves come with libmpv). Done.
 
-- [ ] Markup in Edit (PH-5), with drawing tools shared with PDF.
-- [ ] PDF Fill & Sign (DOC-5, DOC-6), highlights and notes (DOC-7, P3).
-- [ ] Trim (MED-3, M2) with the helper process.
-- [ ] Similar photos (PH-8).
+Integrated 2026-12-21 on `feature/p29-work` (from
+`feature/p28-photo-work`, with the 0.9.0~dev.1 fixes): `feature/p28-photos`
+(after `94f7f83b2`) and `feature/p29-trim` merged; conflicts resolved with
+Import and Convert gone (Similar and Markup in Photos' mode list, Fill &
+Sign's layer before the Hand in the PDF view, Trim with the Player's
+folder read on a worker, the type-actions test's Edit before the video).
 
-Test build `0.10.0~dev.N`.
+- [x] Markup in Edit (PH-5), built ahead: Edit's fourth tool, "Markup"
+      (Select, Arrow, Rectangle, Ellipse, Text, Highlight, Blur,
+      Pixelate; six colors; Small/Medium/Large; Remove All Markup). The
+      items are in the recipe (`PaneroEditRecipe::markup`, units of the
+      turned photo like the crop), so they crop, turn and flip with the
+      photo, are painted last into previews, saves (also in bands) and
+      prints, and are kept in the RAW sidecar (recipe version 6); Paste
+      Edit leaves them out. The data and painting are the tool kit's
+      `ToolKitMarkup` (`PaneroMarkupOps`, ready for DOC-7); the drawing is
+      `PaneroMarkupLayer` over the canvas. Unit tests `paneromarkuptest`
+      (10) and `paneroimageedittest::markupFollowsThePhoto`;
+      `gui-markup-test.sh` (4). Open: DOC-7 uses the same items on PDF
+      pages.
+- [x] PDF Fill & Sign (DOC-5, DOC-6), highlights and notes (DOC-7, P3),
+      built ahead: "Fill & Sign" in Panero PDF's header opens a mode of
+      the reader (`PaneroPdfFillMode`): Cancel, Undo, Redo, the tools
+      Fill · Sign · Notes, Save; a panel on the right. Fill: editors over
+      the form's fields (line, text box, check box, radio, combo, list;
+      Tab in page order). Sign: signatures drawn on a pad or from a photo
+      (slider for the paper), kept in `~/.local/share/panero/signatures`
+      (folder 700, files 600); placed, moved, resized with the
+      proportions kept; the panel and the notice say it is a picture,
+      not a digital signature. Notes: Highlight (the selected text),
+      Note, Arrow, Rectangle, Ellipse, Text with Markup's tiles, colours
+      and sizes (`PaneroToolTile`/`PaneroSwatch` moved to the kit). Save:
+      Poppler writes the values and notes (standard annotations) into a
+      copy, qpdf `--overlay` lays the signatures over the pages (a
+      QPdfWriter page per signed page at its displayed size, right on
+      turned pages), the copy is checked (pages, values), the original
+      goes to the Trash, Panero's Undo brings it back; protected PDFs are
+      refused. `paneropdfdocument.cpp` is built as gnu++17 (Poppler's
+      form header; agent decision, LOG). Unit test `paneropdffilltest`
+      (8, the form fixture `panerofixtureform.h`, also
+      `panero-fixture-pdf --form`); `gui-pdf-fill-test.sh` (36).
+      Owner checks: real forms, the saved files in other readers
+      (Okular, a browser, Adobe Reader), signing with a real touchpad or
+      pen, whether Fill & Sign should be an accent button like Pages.
+- [x] Trim (MED-3, M2), built ahead on `feature/p29-trim` (from
+      `feature/p27-player`): Trim is the Player's mode (`PaneroTrimMode`;
+      the accent Trim in the header, "Trim…" in a video's file menu and
+      Quick View's footer, `--position trim`): Play Selection; "Keep
+      0:02.0 – 0:06.5 · 4.5 s · starts at the nearest key frame"; Cancel
+      and Save Clip…; the timeline (`PaneroTrimTimeline`: key frames read
+      on workers, two accent handles, the rest dimmed, the play head;
+      I/O at the play head, Home/End). The start snaps to the nearer key
+      frame when let go (the one before when the one after leaves under
+      100 ms). Save Clip… asks with the Save popup ("NAME 0.02.0-0.06.5.ext"
+      next to the video) and cuts in the helper program `panero-trim`
+      (libavformat stream copy into the source's container: video, sound
+      and subtitles, the tags and the turn; fsync), so a damaged video
+      cannot take Panero down; the clip is read back (length, streams)
+      before it is put in place; Activity with Stop; Panero's Undo puts it
+      in the Trash; a file of the same name (the original too, if chosen)
+      goes to the Trash first. The file menu got the Video and Audio
+      sections (Open in Player, Trim…). Unit test `panerotrimcuttest`
+      (10; fixtures `player/keyframes.mp4`, `-turned.mp4`, `.mkv`);
+      `gui-player-trim-test.sh` (38), `gui-type-actions-test.sh` (11).
+      Owner checks: phone videos (iPhone HEVC, Android), the clips in
+      other players and on a phone, a long film, whether the snapping
+      note is clear, Cancel beside Save (as Pages and the mockup).
+- [x] Similar photos (PH-8), built ahead: "Find Similar Photos" in the
+      photo's menu opens a mode of Photos (`PaneroSimilarMode`): the
+      folder's local photos read on all cores at 640 px (a 64-bit
+      difference hash, the Laplacian variance, the date taken; module
+      `PaneroImageSimilar`, unit-tested); a group is photos within 10 s of
+      the one before with a hash at most 12 bits apart; the sharpest is
+      starred; Keep the Best (a group, every group) marks the others; the
+      header's "Move N to Trash" moves the marked photos in one job (one
+      question when "Confirm Trash" is on), one Undo brings them back.
+      `gui-similar-test.sh` (5).
+- [x] Integration fix: Similar Photos leaves the folder's videos out and
+      pauses a playing one (`gui-photos-video-test.sh` 27).
+- [x] Test build `0.10.0~dev.1` with the owner (2026-12-21): page
+      https://claude.ai/artifact/LJMo11fTPoaymzJZzyLnjL (db doc
+      `tests/p29-dev1`; spec `dev/pages/p29-dev1.json`),
+      `dist/panero_0.10.0~dev.1-1_amd64.deb`, local tag `v0.10.0-dev.1`.
+      Window suite 46 scripts, about 1,030 checks, all pass; ctest 41/41;
+      `test-deb.sh` 119/0; start 258 ms (dev.1: 260), RSS 165 MB (165).
+      Details: `dev/LOG.md`.
+- [x] **Tested by the owner 2026-12-21 (D-066): Phase 29 done.** All
+      pictures accepted (D3, D5 not marked: shown again), X1–X6 work;
+      Q1–Q4 = a. The fixes, on `feature/p29-work` (2026-12-22):
+  - [x] Q2: Fill & Sign an accent button with its name beside Pages (the
+        PDF window 1160 px wide by default, so Print and Properties stay
+        in the header; the search field 180 px).
+  - [x] Q3: Cancel beside the main button in Fill & Sign, Print's crop
+        step and the file chooser; TOOLS-SPEC §1.1.
+  - [x] The PDF file icon: Papirus's Adobe Acrobat mark replaced by
+        Panero's (the text page in red, `fetch-papirus-icons.sh`).
+  - [x] Tabs in Panero PDF (`PaneroTabbedWindow` in the kit): a second PDF
+        as a tab, tabs dragged out into windows and back, the close
+        question; `gui-pdf-tabs-test.sh` (27, light and dark).
+  - [x] Drop-down lists (the owner's note during the round): lists under
+        their fields with whole rows again, in styled windows and pop-ups
+        (settings 39, popups 52).
 
 ### Phase 30 — File manager (§5, §7)
 
-- [ ] FM-1 complete for every type.
-- [ ] The search bar (FM-2), grown from `KrSearchBar`:
-  - the scope, the chips and the results panel;
-  - "Inside documents" (S1): LocalSearch/Tracker over D-Bus, otherwise
-    the direct search; Baloo only after asking.
-- [ ] Duplicates (FM-3).
-- [ ] Recent and the pinned defaults (FM-4), which can be hidden.
-- [ ] Metadata columns with KFileMetaData (FM-5), hidden by default.
-- [ ] What takes space (FM-6).
-- [ ] Copy Share Link (FM-9).
-- [ ] Send by E-mail (FM-10).
-- [ ] The first-start assistant (§7, FS1).
-- [ ] Other programs' dialogs (FM-8), last: `panero-portal` with the
-      fallback, as an opt-in switch, with fault tests (backend killed,
-      timeouts) before the switch is offered.
+Built in advance on `feature/p30-files` (from `feature/p28-photos`, not
+merged; order of the items: the type's actions first, then FM-4, FM-3,
+FM-5, FM-6, FM-2, the first-start assistant, FM-8 last; agent decision,
+LOG 2026-12-16).
 
-One or two test builds (`0.11.0~dev.N`).
+- [x] FM-1 complete for every type (on this branch: Extract Pages…, Send
+      by E-mail…, the Archive row with Extract To…; Video's Trim… and
+      Save Frame… come with the Player branches). Owner checks: the
+      menus and Quick View's footers.
+- [x] The search bar (FM-2), grown from `KrSearchBar`: Find (Ctrl+F, the
+      toolbar's Search) on top of the panel, Subfolders and Inside
+      Documents, the Type, Date and Size chips; the results are the
+      panel's own virtual folder with a Folder column; Esc returns;
+      LocalSearch/Tracker over D-Bus for the folders it indexes, the
+      direct search elsewhere; Baloo not asked. Krusader's window is
+      Tools › Advanced Search… (Ctrl+S). Owner checks: the owner's own
+      Documents with "Inside Documents" (the index's speed and answers),
+      the Home folder by name (time), the layout in a narrow panel (the
+      Folder column's width), the "virt:" path bar, whether Undo after a
+      Trash in the results should bring the row back (it brings the file
+      back; the row comes back with the next search). Not built: the
+      30-second estimate before a long scan (the status counts and Stop
+      instead).
+- [x] Duplicates (FM-3), over the other panel as Quick View. Owner
+      checks: a real folder of photos with copies (the time a large
+      folder takes, the keep rules, Undo); whether Esc should close the
+      list (it does, as the search results will) or only go back to the
+      files as in Quick View.
+- [x] Recent and the pinned defaults (FM-4), which can be hidden. Owner
+      checks: Recent with the owner's own recent files (GNOME's list),
+      whether a click on a recent file should open it instead of showing
+      it in its folder (it shows it: the sidebar navigates).
+- [x] Metadata columns with KFileMetaData (FM-5), hidden by default.
+      Owner checks: the owner's own music, videos and photos (values,
+      the speed of a large folder); which columns fit a panel.
+- [x] What takes space (FM-6), over the other panel as Duplicates, the
+      radial map as the second view; Tools' Disk Usage opens it (no
+      window). Owner checks: the owner's Home and `/` (how long it takes,
+      the folders not counted), the map, Move to Trash and Undo.
+- [x] Copy Share Link (FM-9). Owner checks: a real OneDrive, Google
+      Drive and Dropbox link (a file in `test-panero`), the expiry popup.
+- [x] Send by E-mail (FM-10). Owner checks: Thunderbird or Evolution
+      with real attachments; a web mail (the "Show the Files" way).
+- [x] The first-start assistant (§7, FS1): six steps (way of working,
+      look, your folders, cloud drives, open with Panero, ready), each
+      with Skip; Set Up Later starts at once with the defaults of the
+      steps not done; Help › Welcome Assistant… shows it again (Cancel
+      and Apply there). Cloud drives and Open with Panero are Linux
+      only. Owner checks: the texts; whether Set Up Later on the first
+      step should give the commander marking (it does: Krusader's
+      default mouse selection, as before the assistant); Connect a cloud
+      drive (Add Cloud opens after the window); the text size as "List
+      rows" (Compact, Comfortable, Spacious).
+- [x] Other programs' dialogs (FM-8), last: `panero-portal` (the desktop
+      portal's FileChooser backend) starts Panero's chooser in its own
+      window; on any fault (no program, no window within 5 s, a crash)
+      the request goes to the dialog the desktop had, so a program never
+      loses its dialog. The switch (Settings › Desktop Integration, off)
+      writes the user's portals.conf and gives it back. Fault tests:
+      `gui-portal-test.sh` 47. The minimum part was already true (Print's
+      Open opens the PDF itself; every "Show in folder" goes to a panel).
+      Owner checks: Firefox, Chromium and a Flatpak app on the owner's
+      Zorin after the switch and a new sign-in (a real `.deb` is needed:
+      the portal reads backends only from /usr/share); GNOME's dialog
+      when Panero's is turned off again; Wayland (the dialog is not tied
+      to the program's window there); the places (Home, Documents,
+      Downloads, Desktop, Pictures, folders used last, drives — not the
+      sidebar's pins); the extra choices some programs offer (not shown:
+      their first value is answered).
+
+- [x] **Integrated 2026-12-22** on `feature/p30-work` (from
+      `feature/p29-work`, D-066): `feature/p30-files` merged (rerere had
+      most resolutions; Import and Convert & Resize kept out: Panel no
+      longer links `PhotoImport`, `panerophotoconvert.cpp` is not built,
+      no Convert among the photo actions); the PDF tool keeps its tabs and
+      gets Extract Pages…'s "pages" position (the file in a tab, in
+      Pages); `paneroui.rc` 43, the toolbar layout 41.
+  - [x] Integration fixes: the first-start assistant's "Open with
+        Panero" shows the tools on at the first start (they become the
+        default programs then, D-063, D-064) and a box left off stays off
+        (it was turned on 2 s later); the cloud-button test finds its
+        drive from the sidebar's trace (Recent moved the section); the
+        type-actions test with the video, the archive and Edit.
+- [x] Test build `0.11.0~dev.1` with the owner (2026-12-22): page
+      https://claude.ai/artifact/TZYnbUmXgNPF1XV4n1bkbn (db doc
+      `tests/p30-dev1`; spec `dev/pages/p30-dev1.json`; p30-advance's
+      Q1–Q8 with it, Q9 where the tabs sit, N1),
+      `dist/panero_0.11.0~dev.1-1_amd64.deb`, local tag `v0.11.0-dev.1`.
+      Window suite 56 scripts, 1,357 checks, all pass; ctest 47/47;
+      start 266 ms (0.10.0~dev.1: 267), RSS 167 MB (165). Details:
+      `dev/LOG.md`.
+
+- [ ] **Found by the owner 2026-12-22 (0.10.0~dev.1; the same code is
+      in 0.11.0~dev.1): Panero freezes while copying photos from the
+      phone.** The phone's Camera folder was open in one tab; navigating
+      in the second tab to the destination froze the whole window for
+      minutes, and Photos could not be opened from Files meanwhile.
+      Evidence and reasons: `dev/LOG.md` 2026-12-22, "The phone freeze".
+      For the next fix round, first:
+  - [ ] No KIO worker threads: `qputenv("KIO_ENABLE_WORKER_THREADS",
+        "0")` in `main()` before the first job (KIO 5.115 runs `file:/`
+        jobs in threads by default, and killing such a job deletes the
+        thread on the GUI thread, which waits for the thread's current
+        command to end). Measure start, copies of many small files and
+        the budget; window test with a slow FUSE folder (cancel a listing
+        and a copy there; the window must keep answering).
+  - [ ] The sidebar's folder tree must not list a phone (gvfs) folder
+        through KIO and FUSE: list it like the panel (`gio list`, D-065),
+        or stop the tree at the phone's top folders.
+  - [ ] Copying from and to a phone through GIO (`gio copy`/`g_file_copy`
+        on `mtp://`, in a worker or a helper process, with progress and
+        Cancel), not through the FUSE path, where every file costs about
+        0.4 s.
+  - [ ] Handing over to the running Panero (Photos, the tools, folders
+        from other programs) waits at most about 3 s instead of D-Bus's
+        25 s (the viewer even tries twice: 50 s), then opens in a
+        process of its own.
+  - [ ] Owner check: copy a folder of photos from the phone to the
+        computer while browsing in the other tab; Photos from Files while
+        a copy runs.
 
 ### Phase 31 — Panero Text (§8)
 
-- [ ] The specification is written at the start of the phase (TXT
-      options) and goes to the owner on a page.
+- [~] The specification is written at the start of the phase (TXT
+      options) and goes to the owner on a page. Written in advance on
+      2026-12-17: `dev/TOOLS-SPEC.md` section 8.1 (the recommended
+      answers), the page `p31-text-options` (X1–X7, pictures from a
+      mockup: Kate's real editor component in the kit's window, branch
+      `mockup/txt`, never merged; `dev/mockups/text/shoot.sh` there
+      retakes them). Waiting for the owner's answers. Before building:
+      `sudo apt install libkf5texteditor-dev`.
 - [ ] Then the tool, based on KTextEditor.
 
 ### Qt 6 phase (when triggered, D-056)
@@ -555,7 +1296,7 @@ brief, 2026-12-06). Research, proposals and questions:
       handoff ("How to work") and the starting prompt (in `dev/LOG.md`,
       2026-12-07). Phase 24 is done.
 
-## Phase 23 — Print Photos (D-051)
+## Phase 23 — Print Photos (D-051) — done, merged into `main` 2026-12-08
 
 Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
 
@@ -655,8 +1396,8 @@ Plan, rules and steps: `dev/PRINT-PLAN.md`. Branch `feature/print-photos`.
       https://claude.ai/artifact/XR1ZfdecVveaTzSANVYEEE (db doc
       `tests/print-dev5`): L1, L2, E1, J1 all work (2026-12-08).
 - [x] Merged `feature/print-photos` into `main` (N2, no release).
-- [ ] Merge `main` into `feature/p25a-base` (the Phase 25A session; small
-      LOG/PLAN conflicts expected, see `dev/LOG.md` 2026-12-08).
+- [x] Merged `main` into `feature/p25a-base` (2026-12-08): only the
+      version and record files conflicted; the code merged cleanly.
 
 ## Phase 22 — Public beta preparation
 
@@ -858,6 +1599,20 @@ The owner checks these when the files are at hand (D-038):
 
 ## Known problems
 
+- **Phone (MTP) freeze** (owner, 2026-12-22, 0.10.0~dev.1 and
+  0.11.0~dev.1): navigating while a phone folder is open can freeze
+  the window for minutes. To fix first in the next round; the items are
+  in Phase 30's section, the evidence in `dev/LOG.md` 2026-12-22.
+- Owner pages as local files (2026-12-11): `xdg-open
+  build/owner-pages/<id>.html` did not open the page for the owner
+  (Firefox as a Flatpak; not investigated yet, owner: "do not fix it
+  now"). Until then the owner gets the page in a way that works for them
+  and pastes Copy summary.
+- `dev/scripts/gui-followup-test.sh` (2026-11-30) stops after its second
+  check: its fixed click position on the folder name no longer matches
+  the toolbar since the beta. Same on 0.5.0~dev.4, so not a regression;
+  rewrite it on `lib/tool-window-test.sh` when the panel is next touched.
+
 Image viewer and editor (details and evidence: `dev/REVIEW-2026-12.md`
 section 5; fixed in the phase named):
 
@@ -880,15 +1635,12 @@ section 5; fixed in the phase named):
 Elsewhere:
 
 - Reported by the owner (D-055), not yet analysed:
-  - The Activity flyout sometimes stays open after a copy has finished.
-  - Cancelling the creation of a ZIP archive leaves the partial archive
-    behind; it must be removed.
-  - "Open" in the notice after saving in Prepare for Print opens the
-    system's file manager (`QDesktopServices::openUrl` in
-    `PaneroPrintMode::showResult`); it must open in Panero.
-
-  The first two are fixed in the next fix round; the third before Phase
-  23 merges.
+  - ~~The Activity flyout sometimes stays open after a copy has
+    finished.~~ Fixed in 25A (973408189).
+  - ~~Cancelling the creation of a ZIP archive leaves the partial archive
+    behind.~~ Fixed in 25A (a37d4e59c).
+  - ~~"Open" in the notice after saving in Prepare for Print opens the
+    system's file manager.~~ Fixed in 25A: "Show in Panero".
 - Upstream Krusader fixed about 40 bugs after 2.9.0 that Panero still
   has: crashes in bookmarks, archives that do not open, ISO images, sort
   order, tabs (list: `git log v2.9.0..upstream/master`; DIRECTION section

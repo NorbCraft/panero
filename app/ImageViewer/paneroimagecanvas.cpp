@@ -595,24 +595,8 @@ void PaneroImageCanvas::wheelEvent(QWheelEvent *event)
         return;
     }
     if (m_wheelMode == WheelMode::Browse) {
-        int browseDelta = delta != 0 ? delta : event->angleDelta().x();
-        if (event->phase() != Qt::NoScrollPhase) {
-            if (event->phase() == Qt::ScrollBegin || event->phase() == Qt::ScrollEnd) {
-                m_scrollGesture = {};
-                m_gestureBrowsed = false;
-            }
-            if (event->phase() == Qt::ScrollMomentum || event->phase() == Qt::ScrollEnd || m_gestureBrowsed) {
-                event->accept();
-                return;
-            }
-            m_scrollGesture += event->pixelDelta().isNull() ? event->angleDelta() : event->pixelDelta();
-            browseDelta = qAbs(m_scrollGesture.x()) > qAbs(m_scrollGesture.y()) ? m_scrollGesture.x() : m_scrollGesture.y();
-            if (qAbs(browseDelta) < 48)
-                browseDelta = 0;
-            m_gestureBrowsed = browseDelta != 0;
-        }
-        if (browseDelta != 0)
-            Q_EMIT browseRequested(browseDelta > 0 ? -1 : 1);
+        if (const int step = m_wheelSteps.take(event))
+            Q_EMIT browseRequested(step);
         event->accept();
         return;
     }
@@ -648,6 +632,12 @@ bool PaneroImageCanvas::viewportEvent(QEvent *event)
 
 void PaneroImageCanvas::keyPressEvent(QKeyEvent *event)
 {
+    // 0 and 1 alone; with Ctrl+Alt they rate the photo (PH-7).
+    const bool plainDigit = !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier));
+    if ((event->key() == Qt::Key_0 || event->key() == Qt::Key_1) && !plainDigit) {
+        QAbstractScrollArea::keyPressEvent(event);
+        return;
+    }
     switch (event->key()) {
     case Qt::Key_Plus:
     case Qt::Key_Equal:

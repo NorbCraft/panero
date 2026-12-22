@@ -9,7 +9,7 @@
 #include "FileSystem/filesystem.h"
 #include "FileSystem/paneroslowpaths.h"
 #include "ImageViewer/paneroimageviewer.h"
-#include "ImageViewer/paneroviewersession.h"
+#include "ToolKit/panerofilesession.h"
 #include "JobMan/jobman.h"
 #include "JobMan/krjob.h"
 #include "JobMan/paneroundo.h"
@@ -20,6 +20,7 @@
 #include "krglobal.h"
 #include "krusaderview.h"
 #include "panelmanager.h"
+#include "panerophotoeditpaste.h"
 
 #include <KLocalizedString>
 #include <KStartupInfo>
@@ -52,11 +53,12 @@ PaneroViewerController *PaneroViewerController::open(const QStringList &paths, i
 
 PaneroViewerController::PaneroViewerController(const QStringList &paths, int start, ListPanel *source)
 {
-    m_session = new PaneroViewerSession(paths, start, this);
+    m_session = new PaneroFileSession(paths, start, this);
     m_window = new PaneroImageViewer(m_session);
     // The window deletes itself when closed and takes the controller with it.
     setParent(m_window);
     connect(m_window, &PaneroImageViewer::deleteRequested, this, &PaneroViewerController::deletePhoto);
+    connect(m_window, &PaneroImageViewer::trashManyRequested, this, &PaneroViewerController::deletePhotos);
     // Panero (D-046): Undo of a trash brings the photo back into the viewer
     connect(PaneroUndo::self(), &PaneroUndo::undone, m_window, &PaneroImageViewer::restoreTrashed);
     // Panero's one Undo (Ctrl+Z), from the panel and from Open With alike;
@@ -73,6 +75,12 @@ PaneroViewerController::PaneroViewerController(const QStringList &paths, int sta
         PaneroUndo::self()->recordCommand(i18nc("@action undo", "Und&o: Rotate %1", QFileInfo(path).fileName()),
                                           [after, turns]() { PaneroImageViewer::undoRotation(after, turns); });
     });
+    // Paste Edit to Marked Photos (PH-9): the program asks and does the work
+    connect(m_window, &PaneroImageViewer::pasteEditRequested, this,
+            [this](const QStringList &paths, const PaneroEditRecipe &recipe, const QSize &recipeSize, const QString &fromName,
+                   const PaneroImageSave::Options &saved) {
+                PaneroPhotoEditPaste::start(m_window, paths, recipe, recipeSize, fromName, saved);
+            });
     if (source)
         connectPanel(source);
     else
@@ -82,11 +90,55 @@ PaneroViewerController::PaneroViewerController(const QStringList &paths, int sta
 void PaneroViewerController::connectPanel(ListPanel *source)
 {
     m_source = source;
+    // the files Print saved (the window stays; Panero comes forward)
+    connect(m_window, &PaneroImageViewer::showInManager, this, &PaneroViewerController::reveal);
     m_folder = source->virtualPath();
     syncMarksFromPanel();
     connect(source->view->op(), &KrViewOperator::selectionChanged, this, &PaneroViewerController::syncMarksFromPanel);
     connect(m_window, &PaneroImageViewer::markChanged, this, &PaneroViewerController::markInPanel);
     connect(m_window, &PaneroImageViewer::finished, this, &PaneroViewerController::returnToPanel);
+}
+
+void PaneroViewerController::reveal(const QString &path, const QSet<QString> &marks)
+{
+    if (!MAIN_VIEW)
+        return;
+    const QUrl photo = QUrl::fromLocalFile(path);
+    const QUrl folder = QUrl::fromLocalFile(QFileInfo(path).path());
+    ListPanel *panel = MAIN_VIEW->activePanel()->gui;
+    if (panel->isLocked() && !panel->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
+        panel->manager()->newTab(folder);
+        panel = MAIN_VIEW->activePanel()->gui;
+    }
+
+    const auto selectPhoto = [panel, photo, marks]() {
+        for (const QString &marked : marks) {
+            if (KrViewItem *item = panel->view->findItemByUrl(QUrl::fromLocalFile(marked)))
+                item->setSelected(true);
+        }
+        if (KrViewItem *item = panel->view->findItemByUrl(photo))
+            panel->view->setCurrentKrViewItem(item);
+        panel->slotFocusOnMe();
+        panel->view->widget()->setFocus();
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            fprintf(stderr, "ui: reveal folder=%s current=%s selected=%d\n", qPrintable(panel->virtualPath().toLocalFile()),
+                    qPrintable(panel->view->getCurrentItem()), int(panel->view->numSelected()));
+    };
+    if (panel->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
+        selectPhoto();
+    } else {
+        auto connection = std::make_shared<QMetaObject::Connection>();
+        *connection = QObject::connect(panel, &ListPanel::pathChanged, panel, [panel, folder, selectPhoto, connection](const QUrl &current) {
+            if (current.matches(folder, QUrl::StripTrailingSlash)) {
+                QObject::disconnect(*connection);
+                QTimer::singleShot(0, panel, selectPhoto);
+            }
+        });
+        panel->func->openUrl(folder, photo.fileName());
+    }
+    krMainWindow->show();
+    krMainWindow->raise();
+    krMainWindow->activateWindow();
 }
 
 void PaneroViewerController::connectStandalone()
@@ -134,6 +186,27 @@ void PaneroViewerController::deletePhoto(const QString &path)
         KJob *result = finishedJob->kioJob();
         if (window)
             window->finishDelete(path, result && !result->error());
+    });
+    Q_EMIT jobStarted(job);
+    krJobMan->manageJob(job);
+}
+
+void PaneroViewerController::deletePhotos(const QStringList &paths)
+{
+    // local photos only reach here (Similar Photos reads local folders)
+    QList<QUrl> targets;
+    for (const QString &path : paths)
+        targets.append(QUrl::fromLocalFile(path));
+    const QPointer<PaneroViewerController> alive(this);
+    const bool confirmed = ListPanelFunc::confirmImageDeletion(m_window, paths, true);
+    if (!alive || !confirmed)
+        return;
+    ListPanelFunc *owner = m_source ? m_source->func : (MAIN_VIEW ? MAIN_VIEW->activePanel()->gui->func : nullptr);
+    KrJob *job = owner ? owner->files()->createDeleteJob(targets, true) : KrJob::createDeleteJob(targets, true);
+    const QPointer<PaneroImageViewer> window(m_window);
+    connect(job, &KrJob::terminated, this, [window, paths](KrJob *) {
+        if (window)
+            window->finishTrashMany(paths);
     });
     Q_EMIT jobStarted(job);
     krJobMan->manageJob(job);

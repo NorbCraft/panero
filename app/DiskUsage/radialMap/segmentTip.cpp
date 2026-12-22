@@ -13,7 +13,8 @@
 #include <QPainter>
 // QtWidgets
 #include <QApplication>                           //installing eventFilters
-#include <QDesktopWidget>
+#include <QGuiApplication>
+#include <QScreen>
 #include <QToolTip>                               //for its palette
 
 #include <KI18n/KLocalizedString>
@@ -41,19 +42,20 @@ SegmentTip::moveto(QPoint p, QWidget &canvas, bool placeAbove)
     p.rx() -= rect().center().x();
     p.ry() -= (placeAbove ? 8 + height() : m_cursorHeight - 8);
 
-    const QRect screen = QApplication::desktop()->screenGeometry(parentWidget());
+    // Panero: the canvas's screen (the tip has no parent: asking QDesktopWidget for a null
+    // widget's screen warned at every mouse move, 1,700 lines in the owner's journal)
+    const QScreen *at = canvas.screen() ? canvas.screen() : QGuiApplication::primaryScreen();
+    const QRect screen = at ? at->geometry() : QRect(QPoint(), size());
 
     const int x  = p.x();
     const int y  = p.y();
     const int x2 = x + width();
     const int y2 = y + height(); //how's it ever gunna get below screen height?! (well you never know I spose)
-    const int sw = screen.width();
-    const int sh = screen.height();
 
-    if (x  < 0) p.setX(0);
-    if (y  < 0) p.setY(0);
-    if (x2 > sw) p.rx() -= x2 - sw;
-    if (y2 > sh) p.ry() -= y2 - sh;
+    if (x  < screen.left()) p.setX(screen.left());
+    if (y  < screen.top()) p.setY(screen.top());
+    if (x2 > screen.right() + 1) p.rx() -= x2 - screen.right() - 1;
+    if (y2 > screen.bottom() + 1) p.ry() -= y2 - screen.bottom() - 1;
 
 
     //I'm using this QPoint to determine where to offset the bitBlt in m_pixmap

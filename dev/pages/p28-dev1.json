@@ -1,0 +1,310 @@
+{
+  "id": "p28-dev1",
+  "title": "Panero 0.9.0~dev.1: photo work, the Cloud button, full screen",
+  "summaryTitle": "Panero test 0.9.0~dev.1 (Phase 28 photo work, the Cloud button, the dev.2 fixes)",
+  "eyebrow": "Panero · Phase 28, photo work · test build 0.9.0~dev.1 · 2026-12-19",
+  "heading": "Photo work, the Cloud button and your dev.2 notes",
+  "lead": "Thank you for testing 0.8.0~dev.2: <b>Panero PDF and Panero Player are done.</b> This build adds <b>Phase 28, the photo work</b>: Import from a phone, camera or card, Convert &amp; Resize, the date taken in Multi-Rename, the slideshow (now with videos), star ratings and Paste Edit to Marked Photos. It also has <b>the Cloud button</b> you chose (option a), and your notes are fixed: <b>full screen video on Wayland</b> (it was black: a Qt 5 fault with OpenGL windows in full screen, so on Wayland the Player now draws into a normal window), the <b>mouse wheel goes on past a video</b> in Photos, <b>no \"Opening image…\"</b> while scrolling, <b>no marks</b> in the Player's list, and <b>Photos opens your photos</b> from the first start (your P1). <b>Every picture is from the real application in a window test</b> (generated test photos and videos; the card is a test folder): mark each <b>Accept</b> or <b>Reject</b>. Then try the things below with the installed build and press <b>Submit</b>.",
+  "facts": [
+    [
+      "auto",
+      "pictures and things to try"
+    ],
+    [
+      "955",
+      "window-test checks passed"
+    ],
+    [
+      "6",
+      "photo features"
+    ]
+  ],
+  "setup": {
+    "title": "Install (for the things to try)",
+    "items": [
+      {
+        "heading": "The installed Panero (.deb)",
+        "cmd": "sudo apt install ~/Projects/panero/dist/panero_0.9.0~dev.1-1_amd64.deb",
+        "hint": "Close Panero first; your settings and shortcuts stay. The toolbar is rebuilt once, for the new Cloud button. At its first start Panero makes Panero Photos the program for photos (once; Settings › Desktop Integration turns it off again). To go back: <code>sudo apt install ~/Projects/panero/dist/panero_0.8.0~dev.2-1_amd64.deb</code>."
+      }
+    ]
+  },
+  "checks": [
+    {
+      "sub": "The Cloud button (your choice: option a)"
+    },
+    {
+      "id": "K1",
+      "what": "The Cloud button beside Activity",
+      "how": "Shown once a cloud drive is set up. With one drive it is that drive's icon, with several a cloud. Left: no drive connected yet (grey; a drive connects when you open it). Right: up to date (the tick). While files upload or download, the ring fills like the Activity button's; a red ! means a drive needs attention. Light above dark.",
+      "img": {
+        "src": "build/cloud-button-shots/states.png",
+        "alt": "The toolbar's end: a grey cloud, then a blue cloud with a green tick, beside the Activity button; light and dark"
+      }
+    },
+    {
+      "id": "K2",
+      "what": "Its flyout: the cloud drives",
+      "how": "A click on the Cloud button: the state of the drives, tabs All and one per drive (only with two or more drives), the uploads and downloads and their history, Open in a Window. With one drive: no tabs, and Open opens the drive.",
+      "img": {
+        "src": "build/cloud-button-shots/flyouts.png",
+        "alt": "Cloud Drives flyout with the tabs All, Second and TestDrive, Up to date, and the uploaded files; light and dark"
+      }
+    },
+    {
+      "id": "K3",
+      "what": "The Activity button: copies, moves and deletions only",
+      "how": "Its flyout no longer has cloud tabs or uploads; the file operations, their history and Undo. Here after a copy from a cloud drive.",
+      "img": {
+        "src": "build/cloud-shots/02-cloud-copy-activity.png",
+        "crop": "1260x765+69+67",
+        "alt": "Activity flyout: Nothing running, Last: Copied zz-jobs-fixture.txt, and the copy in the history"
+      }
+    },
+    {
+      "id": "K4",
+      "what": "Open in a Window: everything together",
+      "how": "The Activity window keeps all places: all activity, the file operations, all cloud drives and each drive. From the Cloud flyout it opens on the cloud drives. Clear History clears what is shown.",
+      "img": {
+        "src": "build/cloud-button-shots/light-window.png",
+        "alt": "Activity window with All activity, Files, All cloud drives, Second and TestDrive on the left; the cloud history on the right"
+      }
+    },
+    {
+      "sub": "Your dev.2 notes"
+    },
+    {
+      "id": "F1",
+      "what": "Video in full screen on Wayland",
+      "how": "Your T1: full screen was black. In a private GNOME Shell on Wayland, like your desktop: F in Panero Player (drawn with OpenGL, here) and back, then the same with the Player drawing in memory and with a video in Photos. The test also checks that the window comes back to its size.",
+      "img": {
+        "src": "build/wayland-shots/02-player-opengl-full.png",
+        "resize": "960x",
+        "alt": "Panero Player in full screen on Wayland: the turned test video upright with its four coloured quarters"
+      }
+    },
+    {
+      "id": "F2",
+      "what": "The Player's list without marks",
+      "how": "The circles for marking were left over from Photos; the Player's list is only for playing. Here the pointer is on the third video. (The small white ball in the black test clips is part of the test video: a ball that moves around.)",
+      "img": {
+        "src": "build/player-shots/strip-hover.png",
+        "crop": "560x120+310+625",
+        "alt": "The Player's strip with six videos and no mark circles"
+      }
+    },
+    {
+      "sub": "Import from a phone, camera or card"
+    },
+    {
+      "id": "I1",
+      "what": "A card or phone is noticed on top of the panel",
+      "how": "A phone, camera or card with photos (a DCIM folder): the notice says how many new photos and videos it has, with Not Now and Import….",
+      "img": {
+        "src": "build/import-shots/notice.png",
+        "crop": "1260x765+69+67",
+        "alt": "3 new photos and 1 video on CARD, with Not Now and Import"
+      }
+    },
+    {
+      "id": "I2",
+      "what": "The Import view in place of the panel",
+      "how": "The newest first, the new ones ticked, those imported before dimmed \"Imported\". They go to Pictures/YYYY-MM by the date taken (Change… chooses another folder). Each copy is checked (read back and compared) before it counts; nothing is replaced; one Undo.",
+      "img": {
+        "src": "build/import-shots/view.png",
+        "crop": "1331x765+69+67",
+        "alt": "Import from CARD: thumbnails, the new ones ticked, one dimmed as Imported"
+      }
+    },
+    {
+      "id": "I3",
+      "what": "Deleting from the device only when asked",
+      "how": "Only with \"Delete from the device after importing\" ticked, and then Panero asks after the copies are checked; Keep on the Device is the default.",
+      "img": {
+        "src": "build/import-shots/ask-delete.png",
+        "crop": "1331x765+69+67",
+        "alt": "Delete the 3 photos and 1 video from CARD? Keep on the Device or Delete from the Device"
+      }
+    },
+    {
+      "sub": "Convert & Resize"
+    },
+    {
+      "id": "C1",
+      "what": "Convert & Resize as a mode of Photos",
+      "how": "For the marked photos or the one shown (also \"Convert & Resize…\" in the file menu): format, size (Original, E-mail 1600, Web 2048, Custom; never larger), quality, Remove the location (on for E-mail and Web), the names as in Multi-Rename, and this photo's result with its estimated size.",
+      "img": {
+        "src": "build/convert-mode.png",
+        "crop": "1000x738+0+1",
+        "alt": "Convert & Resize 2 Photos: format JPEG, size E-mail, quality, metadata, names and the result"
+      }
+    },
+    {
+      "id": "C2",
+      "what": "Convert… asks where",
+      "how": "The Save popup: by default a new folder \"Converted\" next to the photos; the originals stay as they are; one Undo.",
+      "img": {
+        "src": "build/convert-save-popup.png",
+        "alt": "Convert 2 Photos: into a new folder Converted next to the photos"
+      }
+    },
+    {
+      "sub": "Multi-Rename by the date taken"
+    },
+    {
+      "id": "N1",
+      "what": "[d:YYYY-MM-DD HH.mm.ss] and the preset \"Date taken\"",
+      "how": "Multi-Rename's new date-taken field (read from the photo, only when the pattern asks for it); files without a date keep their file date.",
+      "img": {
+        "src": "build/rename-shots/05-date-taken.png",
+        "crop": "1260x765+69+67",
+        "alt": "Multi-Rename with the pattern [d:YYYY-MM-DD HH.mm.ss] and the new names"
+      }
+    },
+    {
+      "sub": "Slideshow"
+    },
+    {
+      "id": "W1",
+      "what": "The slideshow",
+      "how": "F5 or the header's Slideshow (also in the file menu): full screen, the marked photos when two or more, 3, 5 or 10 seconds and random order (remembered); Space pauses, the arrows go back and forward, Esc ends. The screen stays on while it runs.",
+      "img": {
+        "src": "build/slideshow-bar.png",
+        "crop": "967x715+16+16",
+        "alt": "A photo in the slideshow with its bar: pause, 3, 5, 10 s, random order, end"
+      }
+    },
+    {
+      "id": "W2",
+      "what": "Videos in the slideshow",
+      "how": "A video plays when the show reaches it: to its end (the default), or its first 10 seconds. The bar's Videos button chooses; it is there only when the show has videos. Pausing the show pauses the video.",
+      "img": {
+        "src": "build/photos-video-shots/06-slideshow-videos-menu.png",
+        "crop": "700x260+150+500",
+        "alt": "The slideshow bar with the Videos button open: Play Videos to the End (chosen), Play the First 10 Seconds"
+      }
+    },
+    {
+      "sub": "Star ratings"
+    },
+    {
+      "id": "T1",
+      "what": "Rating a photo",
+      "how": "The header's Rating menu or Ctrl+Alt+0–5: the stars are written into the photo (XMP, as other programs read them; a .xmp beside RAW photos), shown on the strip, in the status line and in full screen.",
+      "img": {
+        "src": "build/rating-menu.png",
+        "crop": "1000x740+0+0",
+        "alt": "The Rating menu with one to five stars and No Rating, with their keys"
+      }
+    },
+    {
+      "id": "T2",
+      "what": "Show only the photos with stars",
+      "how": "The status line's filter (★ … ★★★★★ or more): the strip, the arrows and the slideshow follow it. In the file manager the Rating column (hidden at first) and Sort by Rating.",
+      "img": {
+        "src": "build/rating-filter.png",
+        "crop": "1000x738+0+1",
+        "alt": "2 of 2 with three stars or more: the strip shows only those photos"
+      }
+    },
+    {
+      "sub": "Paste an edit to the marked photos"
+    },
+    {
+      "id": "E1",
+      "what": "Paste Edit to Marked Photos…",
+      "how": "In Edit's paste menu and the photo's menu: the edit of this photo (light, colour, crop fitted to each photo) is applied to the marked photos.",
+      "img": {
+        "src": "build/paste-marked-edit-menu.png",
+        "crop": "1000x740+0+0",
+        "alt": "Edit with the paste menu: Paste Previous Edit and Paste Edit to Marked Photos"
+      }
+    },
+    {
+      "id": "E2",
+      "what": "Asked once: copies or the originals",
+      "how": "Save Copies (\"-edited\" after the name) is the default; Replace Originals puts each original in the Trash first. One Undo for all.",
+      "img": {
+        "src": "build/paste-marked-ask.png",
+        "alt": "Paste the edit of a.jpg to 3 marked photos? Save Copies or Replace Originals"
+      }
+    },
+    {
+      "id": "E3",
+      "what": "A photo that cannot be changed is named",
+      "how": "The others are done; the notice names the one left out and why.",
+      "img": {
+        "src": "build/paste-marked-refused.png",
+        "alt": "This photo was not changed: e.gif: GIF photos can only be saved as a copy"
+      }
+    },
+    {
+      "sub": "Things to try with the installed build"
+    },
+    {
+      "id": "X1",
+      "what": "Full screen with your own videos",
+      "how": "Your T1 again: open a video from your phone's camera folder in Panero Player and press F (or double-click), then F again; the same in Photos on a video, and in a slideshow. Full screen should show the video, and the window should come back as it was."
+    },
+    {
+      "id": "X2",
+      "what": "Scrolling through photos and videos",
+      "how": "In Photos on your camera folder: the mouse wheel goes through photos and videos alike and never stops at a video; scrolling fast shows the photo before until the next one is ready, with no \"Opening image…\" text."
+    },
+    {
+      "id": "X3",
+      "what": "The Cloud button with OneDrive",
+      "how": "Copy a few photos into a folder on your OneDrive: the Activity button shows the copy, the Cloud button the upload (the ring) and then the tick. Click the Cloud button for the uploads and their history. Delete the test photos afterwards if you like."
+    },
+    {
+      "id": "X4",
+      "what": "Import from your phone",
+      "how": "Connect the phone (allow file access on the phone): the notice on top of the panel, Import…, the new photos and videos into Pictures by month. Leave \"Delete from the device\" off. Then Undo (Ctrl+Z) if you do not want to keep the copies."
+    },
+    {
+      "id": "X5",
+      "what": "Photos opens your photos",
+      "how": "Double-click a photo in the desktop's Files app or on the desktop: it opens in Panero Photos (Settings › Desktop Integration has the switch; turned off, your previous program opens them again)."
+    }
+  ],
+  "questions": [
+    {
+      "group": "Import",
+      "id": "Q1",
+      "title": "Import… in Photos' menu",
+      "ctx": "Today the way in is the notice when a phone, camera or card is connected. The specification also has \"Import…\" in Photos' ⋯ menu, which needs a list of the connected devices.",
+      "options": [
+        {
+          "v": "a",
+          "label": "The notice is enough for now",
+          "det": "Import… in Photos comes later (IMPROVEMENTS), with a device list.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "Add Import… to Photos in the next round",
+          "det": "A small device list in Photos' menu."
+        }
+      ]
+    },
+    {
+      "group": "Next step",
+      "id": "N1",
+      "title": "Phase 28 done?",
+      "ctx": "With these pictures accepted and the things to try working, the photo work is complete. Phase 29 (Similar Photos, Markup in Edit, PDF Fill & Sign and notes, Trim for videos) is built in advance on its branches: the next session merges it and makes 0.10.0~dev.1. main stays as it is (your M1).",
+      "options": [
+        {
+          "v": "a",
+          "label": "Yes: Phase 28 is done, start Phase 29",
+          "det": "Rejected pictures and problems from the things to try are fixed first, in the same round.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "Another round first (0.9.0~dev.2)",
+          "det": "For changes that should not wait."
+        }
+      ]
+    }
+  ]
+}

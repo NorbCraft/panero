@@ -1,0 +1,227 @@
+{
+  "id": "p25b-activity",
+  "title": "Panero: a bigger Activity state",
+  "summaryTitle": "Panero Activity options (Phase 25B, from the dev.3 test)",
+  "eyebrow": "Panero · Phase 25B · options for the Activity state · 2026-12-18",
+  "heading": "The copy's state, a bit bigger: choose a look",
+  "lead": "On the dev.3 page you asked to see the state of a copy a bit bigger, with picture options. <b>Your ideas</b> (B–D) make the Activity button itself bigger. <b>Four more proposals</b> (E–H) show the state somewhere else, next to today's button: along the toolbar, in the panel the files go to, in a small card, or outside Panero in the window title and the taskbar. All of them are <b>built in the real application</b> and photographed during a real copy of 30,000 photos (light above, dark below). B–D are in the test build <b>0.6.0~dev.4</b> (the <a href=\"https://claude.ai/artifact/3Bx9YHZp7tkgpa5UtNtonU\">25B test page</a>) and can be tried with the commands below; E–H were built after it and come with the next test build. You choose one look for the button and, if you like, one addition.",
+  "facts": [
+    [
+      "8",
+      "looks"
+    ],
+    [
+      "2",
+      "questions"
+    ]
+  ],
+  "images": {
+    "title": "In the whole window, and the button when nothing runs",
+    "items": [
+      {
+        "src": "build/activity-looks-shots/light-d-window.png",
+        "resize": "1100x",
+        "alt": "Look D in the whole window",
+        "caption": "D: the button as a small card, top right, during the copy."
+      },
+      {
+        "src": "build/activity-looks-shots/light-f-window.png",
+        "resize": "1100x",
+        "alt": "Look F in the whole window",
+        "caption": "F: the status row of the right panel (where the files go) fills up."
+      },
+      {
+        "src": "build/activity-looks-shots/light-g-window.png",
+        "resize": "1100x",
+        "alt": "Look G in the whole window",
+        "caption": "G: a card at the bottom right, above the function keys, while a copy runs."
+      },
+      {
+        "src": "build/activity-looks-shots/look-idle.png",
+        "alt": "The button when nothing runs",
+        "caption": "When nothing runs, every look is this button (light, dark); E–H show nothing extra."
+      }
+    ]
+  },
+  "setup": {
+    "items": [
+      {
+        "heading": "Try a look yourself (B–D: after installing 0.6.0~dev.4 from the 25B test page; E–H: the next test build)",
+        "hint": "Close Panero first (a running Panero would take over the new start). Then start it with one look, copy a large folder with F5 and watch. Without the setting everything is today's (A)."
+      },
+      {
+        "heading": "Look B",
+        "cmd": "PANERO_ACTIVITY_LOOK=b panero"
+      },
+      {
+        "heading": "Look C",
+        "cmd": "PANERO_ACTIVITY_LOOK=c panero"
+      },
+      {
+        "heading": "Look D",
+        "cmd": "PANERO_ACTIVITY_LOOK=d panero"
+      },
+      {
+        "heading": "Look E (next build)",
+        "cmd": "PANERO_ACTIVITY_LOOK=e panero"
+      },
+      {
+        "heading": "Look F (next build)",
+        "cmd": "PANERO_ACTIVITY_LOOK=f panero"
+      },
+      {
+        "heading": "Look G (next build)",
+        "cmd": "PANERO_ACTIVITY_LOOK=g panero"
+      },
+      {
+        "heading": "Look H (next build; to see the taskbar count, switch to another window during the copy)",
+        "cmd": "PANERO_ACTIVITY_LOOK=h panero"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "sub": "Your ideas: the Activity button itself, while a copy runs (light above, dark below). Accept the ones you could live with, Reject the others (a note helps)"
+    },
+    {
+      "id": "LA",
+      "what": "A — today: the thin ring",
+      "how": "A thin ring around the copy icon, the size of the other toolbar icons.",
+      "img": {
+        "src": "build/activity-looks-shots/look-a.png",
+        "alt": "Look A: today's small ring"
+      }
+    },
+    {
+      "id": "LB",
+      "what": "B — bigger ring with the percentage",
+      "how": "Still one square button; the ring fills it, the percentage inside.",
+      "img": {
+        "src": "build/activity-looks-shots/look-b.png",
+        "alt": "Look B: a ring as large as the button with the percentage"
+      }
+    },
+    {
+      "id": "LC",
+      "what": "C — wider: percentage and time left",
+      "how": "While files are copied the button widens: the ring, “54 %” and “0:03 left”.",
+      "img": {
+        "src": "build/activity-looks-shots/look-c.png",
+        "alt": "Look C: ring, percentage and time left"
+      }
+    },
+    {
+      "id": "LD",
+      "what": "D — wider: a small card",
+      "how": "What runs (“Copying Holiday photos from L to R”, or “2 file operations”), a slim bar, the percentage and the time left.",
+      "img": {
+        "src": "build/activity-looks-shots/look-d.png",
+        "alt": "Look D: a small card with what runs, a bar, percentage and time"
+      }
+    },
+    {
+      "sub": "Four more proposals: the state somewhere else, next to today's button"
+    },
+    {
+      "id": "LE",
+      "what": "E — a progress line under the toolbar",
+      "how": "A thin accent line along the toolbar's lower edge fills from left to right, as in a web browser while a page loads. Takes no space; seen from anywhere in the window. Nothing to click.",
+      "img": {
+        "src": "build/activity-looks-shots/look-e.png",
+        "alt": "Look E: a thin line under the toolbar"
+      }
+    },
+    {
+      "id": "LF",
+      "what": "F — the status row of the panel the files go to",
+      "how": "The row under the target panel (“1 folder … 263 GiB free”) fills up and says what runs, the percentage and the time left; a click opens the progress window. Moving or deleting: the panel they come from. The row's usual text returns when the copy ends.",
+      "img": {
+        "src": "build/activity-looks-shots/look-f.png",
+        "alt": "Look F: the right panel's status row fills up with the copy's state"
+      }
+    },
+    {
+      "id": "LG",
+      "what": "G — a small card at the bottom right",
+      "how": "Appears when an operation takes longer than a moment: what runs, a bar, percentage, time left and amount, with Pause, Cancel and × (hide until the next operation). A click opens the progress window. Covers a corner of the file list while it is there.",
+      "img": {
+        "src": "build/activity-looks-shots/look-g.png",
+        "alt": "Look G: a card with the copy's state at the bottom right"
+      }
+    },
+    {
+      "id": "LH",
+      "what": "H — outside Panero: window title and taskbar",
+      "how": "The window title starts with “23 % ·”, so it shows in the window switcher (Alt+Tab) too. The taskbar is told as well: Zorin's taskbar shows a count of running operations on Panero's icon while another window is active (picture, enlarged); Ubuntu's dock and KDE's taskbar show a progress bar on the icon instead.",
+      "img": {
+        "src": "build/activity-outside-shots/look-h.png",
+        "alt": "Look H: the percentage in the title bar and a count on the taskbar icon"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "group": "The Activity button",
+      "id": "A1",
+      "title": "Which look should the Activity button have?",
+      "ctx": "A click on any of them opens the Activity as today. The chosen look becomes the only one; the others are removed. The wide looks (C, D) grow only while files are copied, moved, packed or deleted, and shrink back to the round button afterwards.",
+      "options": [
+        {
+          "v": "a",
+          "label": "A — keep today's ring",
+          "det": "Nothing changes."
+        },
+        {
+          "v": "b",
+          "label": "B — bigger ring with the percentage",
+          "det": "Stays one square button; the number is readable at a glance. No time left, no name."
+        },
+        {
+          "v": "c",
+          "label": "C — wider: percentage and time left",
+          "det": "About 150 pixels while a copy runs."
+        },
+        {
+          "v": "d",
+          "label": "D — wider: a small card (what, bar, percentage, time left)",
+          "det": "About 220 pixels while a copy runs; says what runs, so the Activity has to be opened less often. Most like the copy status of modern file managers.",
+          "rec": true
+        }
+      ]
+    },
+    {
+      "group": "Besides the button",
+      "id": "A2",
+      "title": "Should the state also show somewhere else?",
+      "ctx": "Any of these goes with any button look. If you want two of them, choose one here and name the other in the note.",
+      "options": [
+        {
+          "v": "none",
+          "label": "No — the button is enough",
+          "det": "Nothing else changes."
+        },
+        {
+          "v": "e",
+          "label": "E — the progress line under the toolbar",
+          "det": "Smallest; no text, nothing to click."
+        },
+        {
+          "v": "f",
+          "label": "F — the target panel's status row",
+          "det": "The state where the files land; replaces that row's text while the copy runs."
+        },
+        {
+          "v": "g",
+          "label": "G — the card at the bottom right",
+          "det": "The most information and Pause/Cancel without opening anything; covers a corner of the files."
+        },
+        {
+          "v": "h",
+          "label": "H — outside Panero: title and taskbar",
+          "det": "Takes no space in the window and helps while you work in another program; on Zorin the taskbar shows a count, not a bar.",
+          "rec": true
+        }
+      ]
+    }
+  ]
+}

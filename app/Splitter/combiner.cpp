@@ -6,6 +6,8 @@
 */
 
 #include "combiner.h"
+#include "../JobMan/paneroaskuser.h"
+#include "../Dialogs/paneromessage.h"
 #include "../FileSystem/filesystem.h"
 
 // QtCore
@@ -34,7 +36,7 @@ Combiner::Combiner(QWidget* parent,  QUrl baseURLIn, QUrl destinationURLIn, bool
     setMaximum(100);
     setAutoClose(false);    /* don't close or reset the dialog automatically */
     setAutoReset(false);
-    setLabelText("Panero::Combiner");
+    setLabelText(i18n("Combining the parts…"));
     setWindowModality(Qt::WindowModal);
 
     firstFileIs000 = true; //start with this assumption, will set it to false as soon as .000 isn't found
@@ -48,7 +50,7 @@ Combiner::~Combiner()
 
 void Combiner::combine()
 {
-    setWindowTitle(i18n("Panero::Combining..."));
+    setWindowTitle(i18n("Combining…"));
     setLabelText(i18n("Combining the file %1...", baseURL.toDisplayString(QUrl::PreferLocalFile)));
 
     /* check whether the .crc file exists */
@@ -59,7 +61,7 @@ void Combiner::combine()
     file.refresh();
 
     if (!file.isReadable()) {
-        int ret = KMessageBox::questionYesNo(nullptr, i18n("The CRC information file (%1) is missing.\n"
+        int ret = PaneroMessage::questionYesNo(nullptr, i18n("The CRC information file (%1) is missing.\n"
                                              "Validity checking is impossible without it. Continue combining?",
                                              splURL.toDisplayString(QUrl::PreferLocalFile)), {},
                                              KStandardGuiItem::cont(), KStandardGuiItem::cancel());
@@ -128,7 +130,7 @@ void Combiner::combineSplitFileFinished(KJob *job)
     }
 
     if (!error.isEmpty()) {
-        int ret = KMessageBox::questionYesNo(nullptr,
+        int ret = PaneroMessage::questionYesNo(nullptr,
                                              error + i18n("\nValidity checking is impossible without a good CRC file. Continue combining?"), {},
                                              KStandardGuiItem::cont(), KStandardGuiItem::cancel());
         if (ret == KMessageBox::No) {
@@ -172,15 +174,16 @@ void Combiner::statDestResult(KJob* job)
             reject();
         }
     } else { // destination already exists
+        // Panero (D-059 P3): Panero's question (Keep Both makes "name (1)")
         KIO::RenameDialog_Options mode = dynamic_cast<KIO::StatJob*>(job)->statResult().isDir() ?
-            KIO::RenameDialog_IsDirectory : KIO::RenameDialog_Overwrite;
-        KIO::RenameDialog dlg(this, i18n("File Already Exists"), QUrl(), writeURL, mode);
-        switch (dlg.exec()) {
+            KIO::RenameDialog_DestIsDirectory : KIO::RenameDialog_Overwrite;
+        QUrl renamed;
+        switch (PaneroAskUser::askExists(this, writeURL, mode, &renamed)) {
         case KIO::Result_Overwrite:
             openNextFile();
             break;
         case KIO::Result_Rename: {
-            writeURL = dlg.newDestUrl();
+            writeURL = renamed;
             statDest();
             break;
         }
@@ -263,7 +266,7 @@ void Combiner::combineReceiveFinished(KJob *job)
             }
             else if (!firstFileIs000 && fileCounter == 2) { // neither .000 nor .001 exist
                 combineAbortJobs();
-                KMessageBox::error(nullptr, i18n("Cannot open the first split file of %1.",
+                PaneroMessage::error(nullptr, i18n("Cannot open the first split file of %1.",
                                            baseURL.toDisplayString(QUrl::PreferLocalFile)));
                 reject();
             } else { // we've received the last file
@@ -311,7 +314,7 @@ void Combiner::combineSendFinished(KJob *job)
         reject();
     } else if (!error.isEmpty()) {  /* was any error message at reading ? */
         combineAbortJobs();             /* we cannot write out it in combineReceiveFinished */
-        KMessageBox::error(nullptr, error);   /* because emit accept closes it in this function */
+        PaneroMessage::error(nullptr, error);   /* because emit accept closes it in this function */
         reject();
     } else
         accept();

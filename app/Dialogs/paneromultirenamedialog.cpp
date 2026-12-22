@@ -5,18 +5,23 @@
 */
 
 #include "paneromultirenamedialog.h"
+#include "panerowindowstyle.h"
+#include "paneromessage.h"
 
 #include "../icon.h"
 #include "../krglobal.h"
+#include "../ImageViewer/paneroimagemetadata.h"
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QFutureWatcher>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
+#include "paneropopupparts.h"
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
@@ -29,6 +34,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QProcess>
+#include <QtConcurrent/QtConcurrentRun>
 
 #include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
@@ -102,6 +108,7 @@ void PaneroMultiRenameDialog::buildUi()
         b->setText(text);
         b->setToolTip(tip);
         b->setAutoRaise(false);
+        PaneroWindowStyle::makeChip(b);
         connect(b, &QToolButton::clicked, this, insert);
         return b;
     };
@@ -120,6 +127,11 @@ void PaneroMultiRenameDialog::buildUi()
     nameTokens->addWidget(tokenButton(nameBox, i18n("[YMD] Date"), i18n("Date of the last change, e.g. 20260803"), [this]() { insertToken(QStringLiteral("[YMD]")); }), 1, 0);
     nameTokens->addWidget(tokenButton(nameBox, i18n("[hms] Time"), i18n("Time of the last change, e.g. 142210"), [this]() { insertToken(QStringLiteral("[hms]")); }), 1, 1);
     nameTokens->addWidget(tokenButton(nameBox, i18n("[P] Folder"), i18n("Name of the folder the files are in ([G]: the folder above)"), [this]() { insertToken(QStringLiteral("[P]")); }), 1, 2);
+    nameTokens->addWidget(tokenButton(nameBox, i18n("[d] Date Taken"),
+                                      i18n("When the photo was taken (from the camera; otherwise the last change), "
+                                           "e.g. 2026-08-03 14.22.10. YYYY, MM, DD, HH, mm and ss can be arranged as you like."),
+                                      [this]() { insertToken(QStringLiteral("[d:YYYY-MM-DD HH.mm.ss]"), 3, 19); }),
+                          2, 0, 1, 2);
     nameLayout->addLayout(nameTokens);
     nameLayout->addStretch();
     grid->addWidget(nameBox, 0, 0, 2, 1);
@@ -219,15 +231,15 @@ void PaneroMultiRenameDialog::buildUi()
     m_presets = new QComboBox(this);
     m_presets->setMinimumContentsLength(18);
     presetRow->addWidget(m_presets);
-    auto *savePreset = new QPushButton(Icon(QStringLiteral("document-save")), i18n("Save…"), this);
-    m_deletePreset = new QPushButton(Icon(QStringLiteral("edit-delete")), i18n("Delete"), this);
-    auto *reset = new QPushButton(Icon(QStringLiteral("edit-undo")), i18n("Reset"), this);
+    auto *savePreset = new QPushButton(i18n("Save…"), this);
+    m_deletePreset = new QPushButton(i18n("Delete"), this);
+    auto *reset = new QPushButton(i18n("Reset"), this);
     reset->setToolTip(i18n("Back to [N] and [E], no search, no case change"));
     presetRow->addWidget(savePreset);
     presetRow->addWidget(m_deletePreset);
     presetRow->addWidget(reset);
     presetRow->addStretch();
-    auto *help = new QPushButton(Icon(QStringLiteral("help-contents")), i18n("Pattern Help"), this);
+    auto *help = new QPushButton(i18n("Pattern Help"), this);
     presetRow->addWidget(help);
     top->addLayout(presetRow);
     connect(savePreset, &QPushButton::clicked, this, &PaneroMultiRenameDialog::savePreset);
@@ -236,9 +248,13 @@ void PaneroMultiRenameDialog::buildUi()
     connect(help, &QPushButton::clicked, this, &PaneroMultiRenameDialog::showHelp);
     connect(m_presets, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
         const QString name = m_presets->itemData(index).toString();
-        if (!name.isEmpty())
+        // the built-in "Date taken" (PH-4) cannot be deleted
+        const bool builtIn = name == QLatin1String(":date-taken");
+        if (builtIn)
+            setOptions(Options::dateTaken());
+        else if (!name.isEmpty())
             setOptions(Options::fromString(KConfigGroup(krConfig, PRESETS_GROUP).readEntry(name, QString())));
-        m_deletePreset->setEnabled(!name.isEmpty());
+        m_deletePreset->setEnabled(!name.isEmpty() && !builtIn);
     });
 
     // preview
@@ -260,7 +276,7 @@ void PaneroMultiRenameDialog::buildUi()
     m_status->setWordWrap(true);
     bottom->addWidget(m_status, 1);
     if (!QStandardPaths::findExecutable(QStringLiteral("krename")).isEmpty()) {
-        m_krename = new QPushButton(Icon(QStringLiteral("krename")), i18n("Open in KRename"), this);
+        m_krename = new QPushButton(i18n("Open in KRename"), this);
         m_krename->setToolTip(i18n("KRename's extras: photo, music and PDF data, copy or move while renaming"));
         bottom->addWidget(m_krename);
         connect(m_krename, &QPushButton::clicked, this, [this]() {
@@ -268,19 +284,21 @@ void PaneroMultiRenameDialog::buildUi()
             for (const Entry &e : qAsConst(m_entries))
                 args << childUrl(m_folder, e.name).toString();
             if (!QProcess::startDetached(QStringLiteral("krename"), args))
-                KMessageBox::error(this, i18n("KRename could not be started."));
+                PaneroMessage::error(this, i18n("KRename could not be started."));
             else
                 QDialog::reject();
         });
     }
-    m_undo = new QPushButton(Icon(QStringLiteral("edit-undo")), i18n("Undo Last Rename"), this);
-    m_start = new QPushButton(Icon(QStringLiteral("dialog-ok-apply")), i18n("Start"), this);
+    m_undo = new QPushButton(i18n("Undo Last Rename"), this);
+    m_close = new QPushButton(i18n("Close"), this);
+    // the verb last, in the accent colour, as in the pop-ups (D-059, D-065)
+    m_start = new QPushButton(i18n("Rename"), this);
     m_start->setDefault(true);
-    m_close = new QPushButton(Icon(QStringLiteral("dialog-close")), i18n("Close"), this);
     bottom->addWidget(m_undo);
-    bottom->addWidget(m_start);
     bottom->addWidget(m_close);
+    bottom->addWidget(m_start);
     top->addLayout(bottom);
+    PaneroWindowStyle::apply(this, m_start);
     connect(m_start, &QPushButton::clicked, this, &PaneroMultiRenameDialog::start);
     connect(m_undo, &QPushButton::clicked, this, &PaneroMultiRenameDialog::undo);
     connect(m_close, &QPushButton::clicked, this, &PaneroMultiRenameDialog::reject);
@@ -352,6 +370,8 @@ void PaneroMultiRenameDialog::schedulePreview()
 void PaneroMultiRenameDialog::updatePreview()
 {
     const Options o = options();
+    if (usesDateTaken(o) && !m_takenRead)
+        readDatesTaken();
     QString regexError;
     const bool searchOk = searchIsValid(o, &regexError);
     QStringList oldNames;
@@ -364,6 +384,7 @@ void PaneroMultiRenameDialog::updatePreview()
         item.fileName = e.name;
         item.isDir = e.isDir;
         item.modified = e.modified;
+        item.taken = e.taken;
         item.parentName = parent;
         item.grandParentName = grandParent;
         oldNames << e.name;
@@ -400,7 +421,10 @@ void PaneroMultiRenameDialog::updatePreview()
     }
     m_table->setUpdatesEnabled(true);
 
-    if (!searchOk) {
+    const bool waiting = m_readingTaken && usesDateTaken(o);
+    if (waiting) {
+        m_status->setText(i18n("Reading when the photos were taken…"));
+    } else if (!searchOk) {
         m_status->setText(i18n("The search pattern is not a valid regular expression: %1", regexError));
     } else if (bad > 0) {
         m_status->setText(i18np("1 name has a problem (red, see its tooltip).", "%1 names have a problem (red, see their tooltips).", bad));
@@ -409,7 +433,58 @@ void PaneroMultiRenameDialog::updatePreview()
     } else {
         m_status->setText(i18np("1 item will be renamed.", "%1 items will be renamed.", changed));
     }
-    m_start->setEnabled(searchOk && bad == 0 && changed > 0 && m_steps.isEmpty());
+    m_start->setEnabled(!waiting && searchOk && bad == 0 && changed > 0 && m_steps.isEmpty());
+}
+
+void PaneroMultiRenameDialog::readDatesTaken()
+{
+    if (m_readingTaken || m_takenRead)
+        return;
+    // other folders (cloud, remote) keep the file dates: nothing is downloaded to read a date
+    if (!m_folder.isLocalFile()) {
+        m_takenRead = true;
+        return;
+    }
+    struct File {
+        int index;
+        QString path;
+        qint64 size;
+        qint64 modified;
+    };
+    QVector<File> files;
+    const QString folder = m_folder.toLocalFile();
+    for (int i = 0; i < m_entries.size(); ++i) {
+        const Entry &e = m_entries.at(i);
+        if (!e.isDir)
+            files.append(File{i, folder + QLatin1Char('/') + e.name, e.size, e.modified.toSecsSinceEpoch()});
+    }
+    m_readingTaken = true;
+    auto *watcher = new QFutureWatcher<QVector<QPair<int, QDateTime>>>(this);
+    connect(watcher, &QFutureWatcher<QVector<QPair<int, QDateTime>>>::finished, this, [this, watcher]() {
+        const QVector<QPair<int, QDateTime>> taken = watcher->result();
+        watcher->deleteLater();
+        int found = 0;
+        for (const auto &one : taken) {
+            if (one.first < m_entries.size() && one.second.isValid()) {
+                m_entries[one.first].taken = one.second;
+                ++found;
+            }
+        }
+        m_readingTaken = false;
+        m_takenRead = true;
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: multi-rename dates taken %d of %d", found, int(m_entries.size()));
+        schedulePreview();
+    });
+    watcher->setFuture(QtConcurrent::run([files]() {
+        QVector<QPair<int, QDateTime>> taken;
+        for (const File &file : files) {
+            const PaneroImageMetadata::CaptureTime capture = PaneroImageMetadata::captureForListing(file.path, file.size, file.modified);
+            if (capture.isValid())
+                taken.append(qMakePair(file.index, capture.clockTime));
+        }
+        return taken;
+    }));
 }
 
 void PaneroMultiRenameDialog::start()
@@ -429,7 +504,7 @@ void PaneroMultiRenameDialog::start()
         setBusy(false);
         emit renamed(m_folder);
         if (!error.isEmpty()) {
-            KMessageBox::error(this, i18n("Renaming stopped: %1\nThe files renamed so far were given their old names back.", error));
+            PaneroMessage::error(this, i18n("Renaming stopped: %1\nThe files renamed so far were given their old names back.", error));
             return;
         }
         // remember for Undo (also after the dialog is closed)
@@ -438,7 +513,7 @@ void PaneroMultiRenameDialog::start()
         g.writeEntry("Undo Old Names", oldNames);
         g.writeEntry("Undo New Names", newNames);
         g.sync();
-        // the files have their new names now: a second Start works from these
+        // the files have their new names now: a second Rename works from these
         for (int i = 0; i < m_entries.size(); ++i)
             m_entries[i].name = newNames.at(i);
         setOptions(Options());
@@ -464,7 +539,7 @@ void PaneroMultiRenameDialog::undo()
         m_folder = previousFolder;
         emit renamed(folder);
         if (!error.isEmpty()) {
-            KMessageBox::error(this, i18n("Undo stopped: %1", error));
+            PaneroMessage::error(this, i18n("Undo stopped: %1", error));
             return;
         }
         KConfigGroup group(krConfig, GROUP);
@@ -571,6 +646,7 @@ void PaneroMultiRenameDialog::loadPresets()
 {
     m_presets->clear();
     m_presets->addItem(i18n("(none)"), QString());
+    m_presets->addItem(i18n("Date taken"), QStringLiteral(":date-taken"));
     QStringList names = KConfigGroup(krConfig, PRESETS_GROUP).keyList();
     names.sort(Qt::CaseInsensitive);
     for (const QString &n : names)
@@ -582,7 +658,12 @@ void PaneroMultiRenameDialog::savePreset()
 {
     bool ok = false;
     const QString current = m_presets->currentData().toString();
-    const QString name = QInputDialog::getText(this, i18n("Save Settings"), i18n("Name for these settings:"), QLineEdit::Normal, current, &ok).trimmed();
+    PaneroFieldPopup ask(this, i18n("Save these settings"), i18n("They appear under this name in the list."),
+                         QIcon::fromTheme(QStringLiteral("document-save")));
+    ask.field()->setText(current);
+    ask.field()->setPlaceholderText(i18n("Name"));
+    ask.setVerb(i18n("Save"), QIcon::fromTheme(QStringLiteral("document-save")));
+    const QString name = ask.ask(&ok).trimmed();
     if (!ok || name.isEmpty())
         return;
     KConfigGroup g(krConfig, PRESETS_GROUP);
@@ -620,7 +701,7 @@ void PaneroMultiRenameDialog::showHelp()
              i18n("counter starting at 10, step 5, 3 digits"), i18n("name of the folder / the folder above"),
              i18n("date / time of the last change"), i18n("year (4 or 2 digits), month, day, hour, minute, second"),
              i18n("a literal [ or ]"));
-    KMessageBox::information(this,
+    PaneroMessage::information(this,
                              QStringLiteral("<qt><table cellspacing=\"4\">%1</table><p>%2</p><p>%3</p></qt>")
                                  .arg(rows,
                                       i18n("Search &amp; replace: several terms with |, e.g. <b>IMG_|DSC_</b>. With RegEx, "

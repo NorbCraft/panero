@@ -8,6 +8,7 @@
 
 #include <QHash>
 #include <QRegularExpression>
+#include <QStringView>
 #include <QJsonDocument>
 #include <QJsonObject>
 
@@ -47,10 +48,16 @@ QString part(const QString &text, const QString &spec)
     return QString(); // unknown form: nothing (the preview shows it)
 }
 
+bool usesDateTakenMask(const QString &mask)
+{
+    static const QRegularExpression token(QStringLiteral("\\[d(:[^\\[\\]]*)?\\]"));
+    return token.match(mask).hasMatch();
+}
+
 QString expand(const QString &mask, const Item &item, const QString &name, const QString &ext, const Options &o, int index)
 {
     // "[[]" and "[]]" are literal brackets; tokens hold no brackets inside
-    static const QRegularExpression token(QStringLiteral("\\[\\[\\]|\\[\\]\\]|\\[(N|E|C|P|G|YMD|hms|Y|y|M|D|h|n|s)([^\\[\\]]*)\\]"));
+    static const QRegularExpression token(QStringLiteral("\\[\\[\\]|\\[\\]\\]|\\[(N|E|C|P|G|YMD|hms|Y|y|M|D|d|h|n|s)([^\\[\\]]*)\\]"));
     QString out;
     int pos = 0;
     auto it = token.globalMatch(mask);
@@ -82,6 +89,11 @@ QString expand(const QString &mask, const Item &item, const QString &name, const
                     digits = c.captured(3).toInt();
             }
             out += pad(qint64(start) + qint64(step) * index, digits);
+        } else if (t == QLatin1String("d")) {
+            // PH-4: the date taken, else the file's date; [d] or [d:YYYY-MM-DD HH.mm.ss]
+            const QDateTime when = item.taken.isValid() ? item.taken : d;
+            if (when.isValid())
+                out += formatDate(when, spec.startsWith(QLatin1Char(':')) ? spec.mid(1) : QStringLiteral("YYYY-MM-DD HH.mm.ss"));
         } else if (t == QLatin1String("P"))
             out += part(item.parentName, spec);
         else if (t == QLatin1String("G"))
@@ -208,6 +220,44 @@ QString key(const QString &name, bool caseInsensitive)
 {
     return caseInsensitive ? name.toLower() : name;
 }
+}
+
+bool usesDateTaken(const Options &options)
+{
+    return usesDateTakenMask(options.nameMask) || usesDateTakenMask(options.extMask);
+}
+
+QString formatDate(const QDateTime &when, const QString &format)
+{
+    // the user's letters, not Qt's (whose d, h, a, t … would change other words)
+    struct Part {
+        const char *text;
+        const char *qt;
+    };
+    static const Part parts[] = {{"YYYY", "yyyy"}, {"YY", "yy"}, {"MM", "MM"}, {"DD", "dd"}, {"HH", "HH"}, {"mm", "mm"}, {"ss", "ss"}};
+    QString out;
+    for (int i = 0; i < format.size();) {
+        bool found = false;
+        for (const Part &part : parts) {
+            const QLatin1String text(part.text);
+            if (QStringView(format).mid(i).startsWith(text)) {
+                out += when.toString(QLatin1String(part.qt));
+                i += text.size();
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+            out += format.at(i++);
+    }
+    return out;
+}
+
+Options Options::dateTaken()
+{
+    Options o;
+    o.nameMask = QStringLiteral("[d:YYYY-MM-DD HH.mm.ss]");
+    return o;
 }
 
 void splitName(const QString &fileName, bool isDir, QString *name, QString *ext)

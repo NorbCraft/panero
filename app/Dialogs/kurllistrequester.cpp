@@ -6,6 +6,7 @@
 */
 
 #include "kurllistrequester.h"
+#include "paneromessage.h"
 #include "../FileSystem/filesystem.h"
 #include "../icon.h"
 #include "../compat.h"
@@ -73,7 +74,7 @@ void KURLListRequester::slotAdd()
         emit checkValidity(text, error);
 
         if (!error.isNull())
-            KMessageBox::error(this, error);
+            PaneroMessage::error(this, error);
         else {
             urlListBox->addItem(text);
             urlLineEdit->clear();

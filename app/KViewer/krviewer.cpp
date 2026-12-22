@@ -7,6 +7,7 @@
 */
 
 #include "krviewer.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QDataStream>
@@ -315,7 +316,7 @@ void KrViewer::edit(const QUrl& url, Mode mode, int new_window, QWidget * parent
         KProcess proc;
         QStringList cmdArgs = KShell::splitArgs(editor, KShell::TildeExpand);
         if (cmdArgs.isEmpty()) {
-            KMessageBox::error(krMainWindow,
+            PaneroMessage::error(krMainWindow,
                                i18nc("Arg is a string containing the bad quoting.",
                                      "Bad quoting in editor command:\n%1", editor));
             return;
@@ -324,7 +325,7 @@ void KrViewer::edit(const QUrl& url, Mode mode, int new_window, QWidget * parent
         // the problem for editors that aren't url-aware
         proc << cmdArgs << url.toDisplayString(QUrl::PreferLocalFile);
         if (!proc.startDetached())
-            KMessageBox::error(krMainWindow, i18n("Can not open \"%1\"", editor));
+            PaneroMessage::error(krMainWindow, i18n("Can not open \"%1\"", editor));
         return;
     }
 

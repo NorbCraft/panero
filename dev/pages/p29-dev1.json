@@ -1,0 +1,380 @@
+{
+ "id": "p29-dev1",
+ "title": "Panero 0.10.0~dev.1: Phase 29 and your dev.1 notes",
+ "summaryTitle": "Panero test 0.10.0~dev.1 (Phase 29: Similar photos, Markup, Fill & Sign, Trim; the dev.1 fixes)",
+ "eyebrow": "Panero · Phase 29, finishing touches · test build 0.10.0~dev.1 · 2026-12-21",
+ "heading": "Phase 29 and your dev.1 notes",
+ "lead": "Thank you for testing 0.9.0~dev.1: <b>Phase 28 is done</b>, and <b>Import and Convert &amp; Resize are taken out</b> as you asked. This build fixes your notes (marks easier to see, the Rating button's icon, browsing your phone, the windows still in the old style) and adds <b>Phase 29</b>: Similar Photos and Markup in Panero Photos, Fill &amp; Sign in Panero PDF and Trim in Panero Player. <b>Each picture is what Panero showed in its window tests</b> (test photos, a test form and a test video; none of your files). Mark each <b>Accept</b> or <b>Reject</b>, try the things at the end with the installed build, and answer the questions. Then press <b>Submit</b>.",
+ "facts": [
+  [
+   "auto",
+   "pictures and things to try"
+  ],
+  [
+   "1,030",
+   "window-test checks passed"
+  ],
+  [
+   "1.3 s",
+   "your phone's Camera folder (was 3.3 s)"
+  ]
+ ],
+ "setup": {
+  "title": "Install (for the things to try)",
+  "items": [
+   {
+    "heading": "The installed Panero (.deb)",
+    "cmd": "sudo apt install ~/Projects/panero/dist/panero_0.10.0~dev.1-1_amd64.deb",
+    "hint": "Close Panero first; your settings and shortcuts stay. To go back: <code>sudo apt install ~/Projects/panero/dist/panero_0.9.0~dev.1-1_amd64.deb</code>."
+   }
+  ]
+ },
+ "checks": [
+  {
+   "sub": "Your dev.1 notes"
+  },
+  {
+   "id": "D1",
+   "what": "Marks in Photos: red, as in the file manager",
+   "how": "Your note: the blue dot with the check was not clear enough. A marked photo's badge is now the red of marked rows in the panels (one colour for marks everywhere), a little bigger (24 px), with a white ring and a soft shadow, so it stands out on light and dark photos; the Mark button's circle is the same red. Row a is the build; rows b and c show the same strip with only the badge's colour changed, for question Q1.",
+   "img": {
+    "src": "build/p29-marks.png",
+    "alt": "The photo strip with three marked photos: a red badges (built), b blue, c green"
+   }
+  },
+  {
+   "id": "D2",
+   "what": "The Rating button shows a star",
+   "how": "With labels under the icons (your header setting) every menu button drew the zoom's magnifier, and accent buttons a pencil. Each button now draws its own icon: Rating a star, Zoom the magnifier, Print a printer.",
+   "img": {
+    "src": "build/rating-labels.png",
+    "crop": "1000x78+0+1",
+    "alt": "Photos' header with labels: Rating with a star"
+   }
+  },
+  {
+   "id": "D3",
+   "what": "Multi-Rename in Panero's style",
+   "how": "Your example. Sections are headings without frames, the pattern parts are chips, fields and buttons are rounded, and the verb is <b>Rename</b> in the accent colour, last in the row (it was Start). Everything works as before.",
+   "img": {
+    "src": "build/rename-shots/02-dialog.png",
+    "crop": "1162x662+108+88",
+    "alt": "Multi-Rename: Name pattern with chips, Search & replace, Rename in blue"
+   }
+  },
+  {
+   "id": "D4",
+   "what": "Every other window too",
+   "how": "The same style now reaches every window that still had the old look, without changing what they do: Settings, Synchronize Folders, Manage User Actions, Mount Manager, Search, Locate, Frequent Folders, What's New, Report a Problem, and KDE's Keyboard Shortcuts and Configure Toolbars. Settings below; the next pictures show more.",
+   "img": {
+    "src": "build/dialog-inventory/light/33-settings.png",
+    "alt": "Settings: the page list, headings without frames, pill tabs Light appearance and Dark appearance"
+   }
+  },
+  {
+   "id": "D5",
+   "what": "Synchronize Folders",
+   "img": {
+    "src": "build/dialog-inventory/light/20-sync.png",
+    "alt": "Synchronize Folders: pill tabs, rounded fields, Compare in blue"
+   },
+   "how": "The toggles (>, =, !=, <, Duplicates, Singles) show when they are on with a blue outline."
+  },
+  {
+   "id": "D6",
+   "what": "Manage User Actions, in dark",
+   "img": {
+    "src": "build/dialog-inventory/dark/23-useractions.png",
+    "alt": "Manage User Actions in the dark look: pill tabs, rounded fields"
+   },
+   "how": "Greyed buttons and fields stay readable in dark."
+  },
+  {
+   "sub": "Similar Photos (Panero Photos)"
+  },
+  {
+   "id": "S1",
+   "what": "Find Similar Photos",
+   "how": "In the photo's menu: a mode of Photos. The folder's photos are compared on all cores; a group is photos taken within seconds of each other with the same view; the sharpest of each group has a star.",
+   "img": {
+    "src": "build/similar-mode.png",
+    "crop": "1000x738+0+1",
+    "alt": "Similar Photos among 7 Photos: 3 photos and 2 photos in two groups, Keep the Best"
+   }
+  },
+  {
+   "id": "S2",
+   "what": "Keep the Best marks the others",
+   "how": "For one group or every group; the header's \"Move N to Trash\" moves the marked photos in one step; one Undo brings them back.",
+   "img": {
+    "src": "build/similar-marked.png",
+    "crop": "1000x738+0+1",
+    "alt": "The others marked, Move 3 to Trash in the header"
+   }
+  },
+  {
+   "id": "S3",
+   "what": "After the Trash",
+   "img": {
+    "src": "build/similar-trashed.png",
+    "crop": "1000x738+0+1",
+    "alt": "3 photos moved to the Trash; Undo (Ctrl+Z) brings them back. No similar photos left."
+   },
+   "how": "The notice offers Undo; the panel says when nothing similar is left."
+  },
+  {
+   "sub": "Markup (Photos' Edit)"
+  },
+  {
+   "id": "K1",
+   "what": "Markup: Edit's fourth tool",
+   "how": "Select, Arrow, Rectangle, Ellipse, Text, Highlight, Blur, Pixelate; six colours; Small, Medium, Large; Remove All Markup. The marks crop, turn and flip with the photo and are saved into it (a copy or the original, as Edit saves).",
+   "img": {
+    "src": "build/markup-drawn.png",
+    "crop": "1000x738+0+1",
+    "alt": "Markup with an arrow, a rectangle and pixelated text on a test photo"
+   }
+  },
+  {
+   "id": "K2",
+   "what": "A mark can be selected, moved and removed",
+   "img": {
+    "src": "build/markup-selected.png",
+    "crop": "1000x738+0+1",
+    "alt": "The arrow selected with a dashed frame"
+   },
+   "how": "With Select: drag to move, Delete removes it."
+  },
+  {
+   "sub": "Fill & Sign (Panero PDF)"
+  },
+  {
+   "id": "F1",
+   "what": "Fill a form",
+   "how": "Fill & Sign in Panero PDF's header opens a mode: Cancel, Undo, Redo, the tools Fill · Sign · Notes, Save. Fill: the form's own fields become editable (lines, text boxes, check boxes, choices, lists); Tab goes in page order.",
+   "img": {
+    "src": "build/pdf-fill-shots/02-filled.png",
+    "crop": "1099x818+0+1",
+    "alt": "A test form with name, agreement, size, country and colours filled in"
+   }
+  },
+  {
+   "id": "F2",
+   "what": "Draw a signature",
+   "how": "Sign: draw it with the mouse, a touchpad or a pen, or take it from a photo. The panel says it is a picture of the signature, not a digital signature. Signatures are kept in a private folder.",
+   "img": {
+    "src": "build/pdf-fill-shots/04-pad.png",
+    "crop": "1100x820+0+0",
+    "alt": "Draw your signature: a pad with a signature, Clear, Cancel and Use Signature"
+   }
+  },
+  {
+   "id": "F3",
+   "what": "A signature from a photo",
+   "img": {
+    "src": "build/pdf-fill-shots/06-photo.png",
+    "crop": "1100x820+0+0",
+    "alt": "Signature from a photo: the paper becomes transparent; a slider sets it"
+   },
+   "how": "The paper becomes transparent; the slider sets how much."
+  },
+  {
+   "id": "F4",
+   "what": "Placed on the page",
+   "img": {
+    "src": "build/pdf-fill-shots/05-signed.png",
+    "crop": "1099x818+0+1",
+    "alt": "The signature placed on the form, the saved signatures in the panel"
+   },
+   "how": "A click puts it on the page; drag to move, drag a corner to resize (the proportions are kept)."
+  },
+  {
+   "id": "F5",
+   "what": "Notes on the PDF",
+   "how": "Highlight (the selected text), Note, Arrow, Rectangle, Ellipse, Text, with Markup's tools, colours and sizes. They are saved as standard PDF notes, so other readers show them.",
+   "img": {
+    "src": "build/pdf-fill-shots/07-notes.png",
+    "crop": "1099x818+0+1",
+    "alt": "Notes: a highlight on Name, a rectangle, an arrow, a note icon and the text Approved"
+   }
+  },
+  {
+   "id": "F6",
+   "what": "Saved: the original in the Trash",
+   "how": "The values and notes are written into a copy, the signatures laid over the pages, the copy checked; the original goes to the Trash and Undo brings it back. The chosen entry of a list (Colours) is drawn white on black in the saved file: that is how Poppler (also Okular's and Evince's library) draws it; other readers may draw it their way.",
+   "img": {
+    "src": "build/pdf-fill-shots/08-saved.png",
+    "crop": "1099x818+0+1",
+    "alt": "The saved form in the reader with the notice: Saved. The signature is a picture on the page, not a digital signature. Undo"
+   }
+  },
+  {
+   "sub": "Trim (Panero Player)"
+  },
+  {
+   "id": "M1",
+   "what": "Trim: the Player's mode",
+   "how": "The accent Trim in the Player's header, \"Trim…\" in a video's file menu and in Quick View's footer. The timeline shows frames; two handles choose the part to keep; Play Selection plays it.",
+   "img": {
+    "src": "build/trim-mem-shots/handles.png",
+    "crop": "1180x760+0+0",
+    "alt": "Trim: the timeline with two handles, Keep 0:03,0 – 0:06,5 · 3,5 s · starts at the nearest key frame"
+   }
+  },
+  {
+   "id": "M2",
+   "what": "Save Clip…",
+   "how": "The Save popup names the clip after the video and the times, next to it. The cut copies the streams (no re-encoding, so it is fast and loses nothing) in a separate helper program; the clip is checked before it is put in place; Undo moves it to the Trash.",
+   "img": {
+    "src": "build/trim-mem-shots/save-popup.png",
+    "crop": "1180x760+0+0",
+    "alt": "Save Clip: the name keyframes 0.04.0-0.07.5, Save in the video's folder"
+   }
+  },
+  {
+   "id": "M3",
+   "what": "Saved and playing",
+   "img": {
+    "src": "build/trim-mem-shots/saved.png",
+    "crop": "1180x760+0+0",
+    "alt": "Saved keyframes 0.04.0-0.07.5.mp4, 3,5 s, with Play It"
+   },
+   "how": "The notice says the clip's name and length, with Play."
+  },
+  {
+   "sub": "Things to try with the installed build"
+  },
+  {
+   "id": "X1",
+   "what": "Your phone: DCIM › Camera",
+   "how": "Your note: browsing the phone was slow or froze Panero. Connect the phone (File transfer), open it in Panero, go to DCIM and then Camera, and back; then open a photo there in Photos and browse. Measured on your phone: the Camera folder (2,158 files) opened in 3.3 s before and in 1.3 s now (Files: about 1.1 s), with no freeze of the window in any step. Nothing on the phone is changed."
+  },
+  {
+   "id": "X2",
+   "what": "Similar Photos with your photos (on a copy)",
+   "how": "Copy a folder of your photos with bursts or repeated shots to a test folder (not your camera folder), open one in Photos, right-click › <b>Find Similar Photos</b>. Do the groups and the starred sharpest photo make sense? <b>Move N to Trash</b> moves them to the Trash; Ctrl+Z brings them back."
+  },
+  {
+   "id": "X3",
+   "what": "Markup on a copy of a photo",
+   "how": "In Photos, Edit › Markup: an arrow, a rectangle, text, blur over a face or a number plate; then Save a Copy…."
+  },
+  {
+   "id": "X4",
+   "what": "Fill & Sign with a real form",
+   "how": "Open a PDF form (a tax or bank form) in Panero PDF, <b>Fill &amp; Sign</b>: fill it, sign with your touchpad or from a photo of your signature, Save. Open the saved file in another reader (a browser, Okular or Adobe Reader): are the values, notes and the signature there?"
+  },
+  {
+   "id": "X5",
+   "what": "Trim one of your videos (on a copy)",
+   "how": "Copy a phone video to ~/Videos, open it in Panero Player, <b>Trim</b>, choose a part with the handles, <b>Save Clip…</b>. Does the clip play in other players and on your phone (sound, the right way up)?"
+  },
+  {
+   "id": "X6",
+   "what": "Any window still in the old style?",
+   "how": "If you meet a window that still looks old, write its name in the note."
+  }
+ ],
+ "questions": [
+  {
+   "group": "Your dev.1 notes",
+   "id": "Q1",
+   "title": "The colour of marks in Photos and the other tools",
+   "ctx": "Your question: \"what is better, red, green or what?\" Red is the file manager's mark colour (marked rows), so a mark means the same everywhere. Green is used for \"cropped by you\" in Print, and blue is the accent of buttons and the current photo, which is why the blue dot did not stand out.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Red, as built",
+     "det": "The same colour as marked rows in the panels; with a white ring and a shadow.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Blue, as before but bigger",
+     "det": "The accent colour, with the new ring and shadow."
+    },
+    {
+     "v": "c",
+     "label": "Green",
+     "det": "A separate colour for marks in the tools; Print's green tick would change."
+    }
+   ]
+  },
+  {
+   "group": "Fill & Sign",
+   "id": "Q2",
+   "title": "Where Fill & Sign sits in Panero PDF's header",
+   "ctx": "It is an icon in the header's Change group now (the last icon); Pages is an accent button with its name.",
+   "options": [
+    {
+     "v": "a",
+     "label": "An accent button with its name, beside Pages",
+     "det": "Easier to find: filling a form is a main reason to open a PDF.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Keep the icon",
+     "det": "A quieter header; the tooltip names it."
+    }
+   ]
+  },
+  {
+   "group": "Modes",
+   "id": "Q3",
+   "title": "Cancel's place in the modes",
+   "ctx": "Pages and Trim have Cancel beside Save on the right (as the approved mockups); Fill & Sign has Cancel on the left (as TOOLS-SPEC §1.1). One of them should change.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Beside Save everywhere",
+     "det": "As the mockups; Fill & Sign moves its Cancel and TOOLS-SPEC §1.1 follows.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "On the left everywhere",
+     "det": "Pages and Trim move theirs."
+    }
+   ]
+  },
+  {
+   "group": "Trim",
+   "id": "Q4",
+   "title": "The note \"starts at the nearest key frame\"",
+   "ctx": "A clip copied without re-encoding can only start at a key frame, so the start snaps to the nearest one when you let go of the handle; the line above the timeline says so.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Clear enough as it is",
+     "det": "",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Explain it differently",
+     "det": "Say how in the note."
+    }
+   ]
+  },
+  {
+   "group": "Next step",
+   "id": "N1",
+   "title": "Phase 29 done?",
+   "ctx": "With these pictures accepted and the things to try working, Phase 29 is complete. Phase 30 (the file manager: Find, Duplicates, What takes space, Recent, Send by E-mail, Copy Share Link, the archive actions, other programs' Open and Save dialogs) is built in advance: the next session merges it and makes 0.11.0~dev.1. main stays as it is (your M1).",
+   "options": [
+    {
+     "v": "a",
+     "label": "Yes: Phase 29 is done, start Phase 30",
+     "det": "Rejected pictures and problems from the things to try are fixed first, in the same round.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Another round first (0.10.0~dev.2)",
+     "det": "For changes that should not wait."
+    }
+   ]
+  }
+ ]
+}

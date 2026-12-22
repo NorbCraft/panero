@@ -88,6 +88,17 @@ bool isSlowPath(const QString &path)
     return false;
 }
 
+bool isGvfsPath(const QString &path)
+{
+    static const QString gvfs = []() {
+        if (qEnvironmentVariableIsEmpty("XDG_RUNTIME_DIR"))
+            return QString();
+        const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+        return runtime.isEmpty() ? QString() : runtime + QLatin1String("/gvfs/");
+    }();
+    return !gvfs.isEmpty() && path.startsWith(gvfs) && path.length() > gvfs.length();
+}
+
 QString mountRoot(const QString &path)
 {
     for (const QString &b : bases()) {
@@ -119,7 +130,10 @@ void setCurrentDir(const QString &path)
 void prefetchListings(const QStringList &dirs, int max)
 {
     const int generation = ++s_generation;
-    if (dirs.isEmpty())
+    // not in gvfs (phones, cameras, shares): listing ahead warms no cache there, and
+    // a phone answers one request at a time, so the folder the user opens next
+    // would wait behind the others
+    if (dirs.isEmpty() || isGvfsPath(dirs.first()))
         return;
     QThreadPool *pool = prefetchPool();
     pool->clear(); // folders of the previous folder that did not start yet

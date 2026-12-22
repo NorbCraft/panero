@@ -30,6 +30,7 @@
 #include <QGuiApplication>
 #include <QHash>
 #include <QTextStream>
+#include <QElapsedTimer>
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <atomic>
@@ -37,6 +38,7 @@
 #include <unistd.h>
 
 #include "paneroslowpaths.h"
+#include "panerogiolisting.h"
 #include <KIOCore/KFileItem>
 #include <KIOCore/KMountPoint>
 #include <KIOCore/KProtocolManager>
@@ -64,8 +66,74 @@ namespace
 /// Result of reading a cloud/network folder in a worker thread.
 
 /// Reads @p path: names, then the status of each entry (no file opens).
+#ifndef Q_OS_WIN
+/// A gvfs folder (a phone, a camera, a network share) read with GIO's own listing:
+/// one request for all names and details (PaneroGioListing). False when that is
+/// not possible; the folder is read the usual way then.
+bool readGvfsFolder(SlowListing &listing, const QString &path, bool showHidden)
+{
+    QVector<PaneroGioListing::Entry> entries;
+    QElapsedTimer clock;
+    clock.start();
+    if (!PaneroGioListing::list(path, entries))
+        return false;
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: gvfs listing %d entries in %lld ms\n", int(entries.size()), static_cast<long long>(clock.elapsed()));
+    listing.exists = listing.opened = listing.accessible = true;
+    QSet<QString> hidden;
+    if (!showHidden) {
+        for (const PaneroGioListing::Entry &e : qAsConst(entries)) {
+            if (e.name != QLatin1String(".hidden"))
+                continue;
+            QFile dotHidden(path + QLatin1String("/.hidden"));
+            if (dotHidden.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                QTextStream stream(&dotHidden);
+                while (!stream.atEnd()) {
+                    const QString line = stream.readLine();
+                    if (!line.isEmpty())
+                        hidden.insert(line);
+                }
+            }
+            break;
+        }
+    }
+    quint64 signature = 0;
+    for (const PaneroGioListing::Entry &e : qAsConst(entries)) {
+        if (!showHidden && (e.name.startsWith(QLatin1Char('.')) || hidden.contains(e.name)))
+            continue;
+        ++signature;
+        FileSystem::LocalStat entry;
+        if (e.isSymlink) {
+            // a link's target decides folder or file (rare in gvfs: SFTP)
+            entry = FileSystem::statLocalFile(e.name, path);
+        } else {
+            // what the gvfs folder shows where the device has no owner or rights (a phone)
+            entry.name = e.name;
+            entry.ok = true;
+            entry.isDir = e.isDir;
+            entry.size = e.isDir ? 0 : KIO::filesize_t(qMax<qint64>(0, e.size));
+            entry.mode = e.mode >= 0 ? mode_t(e.mode) : (e.isDir ? mode_t(S_IFDIR | 0700) : mode_t(S_IFREG | 0600));
+            entry.mtime = time_t(qMax<qint64>(0, e.mtime));
+            entry.ctime = e.ctime >= 0 ? time_t(e.ctime) : entry.mtime;
+            entry.atime = e.atime >= 0 ? time_t(e.atime) : entry.mtime;
+            entry.uid = e.uid >= 0 ? uid_t(e.uid) : getuid();
+            entry.gid = e.gid >= 0 ? gid_t(e.gid) : getgid();
+        }
+        signature += quint64(qHash(entry.name, 7)) * 1000003u ^ quint64(entry.size) ^ (quint64(entry.mtime) << 20)
+            ^ (entry.isDir ? 0x9E3779B97F4A7C15ull : 0);
+        listing.entries << entry;
+    }
+    listing.signature = signature;
+    return true;
+}
+#endif
+
 void readSlowFolder(SlowListing &listing, const QString &path, bool showHidden)
 {
+#ifndef Q_OS_WIN
+    if (PaneroSlowPaths::isGvfsPath(path) && readGvfsFolder(listing, path, showHidden))
+        return;
+#endif
     QStringList names;
 #ifdef Q_OS_WIN
     // Windows (no cloud mounts there yet): Qt's listing, Unicode names
@@ -702,10 +770,10 @@ bool DefaultFileSystem::refreshSlow(const QUrl &directory, const QString &path, 
     }
     job->finish(); // deletes itself
     rememberListing(path, showHidden, listing);
-    return showSlowListing(listing, path, onlyScan);
+    return showSlowListing(listing, path, onlyScan, true);
 }
 
-bool DefaultFileSystem::showSlowListing(const std::shared_ptr<SlowListing> &listing, const QString &path, bool onlyScan)
+bool DefaultFileSystem::showSlowListing(const std::shared_ptr<SlowListing> &listing, const QString &path, bool onlyScan, bool justRead)
 {
     if (!listing->exists) {
         emit error(i18n("The folder %1 does not exist.", path));
@@ -738,8 +806,11 @@ bool DefaultFileSystem::showSlowListing(const std::shared_ptr<SlowListing> &list
         // window while rclone is busy, e.g. opening a file for another app).
         // Panero's own file operations refresh through fileSystemChanged
         // (hasAutoUpdate() is false), other changes show up by the check below.
-        // show what is there now, then ask the provider for changes
-        QTimer::singleShot(0, this, &DefaultFileSystem::revalidateSlowFolder);
+        // show what is there now, then ask the provider for changes (not for a gvfs
+        // folder just read: nothing stands between it and the device, and a phone
+        // answers one request at a time; the check every 30 s follows)
+        if (!justRead || !PaneroSlowPaths::isGvfsPath(path))
+            QTimer::singleShot(0, this, &DefaultFileSystem::revalidateSlowFolder);
         if (!_slowTimer) {
             _slowTimer = new QTimer(this);
             _slowTimer->setInterval(30000);

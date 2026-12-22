@@ -14,6 +14,8 @@
 #include <QVector>
 #include <QWidgetAction>
 
+#include "paneroactivitylooks.h"
+
 
 class KJob;
 class KrJob;
@@ -75,7 +77,9 @@ private:
     bool m_cancelled = false;
     QPair<QString, QString> m_field1, m_field2;
 
+    QLabel *m_badge;
     QLabel *m_title;
+    QLabel *m_percent;
     QLabel *m_fromCaption, *m_from, *m_toCaption, *m_to;
     QProgressBar *m_bar;
     QLabel *m_amount;
@@ -90,8 +94,9 @@ private:
 };
 
 /**
- * The Activity button on the main toolbar (D-022, D-048): its icon has a ring with the
- * overall progress of the file operations; a click opens the Activity flyout.
+ * The Activity button on the main toolbar (D-022, D-048, D-064): its icon has a ring
+ * with the overall progress of the file operations; a click opens the Activity flyout.
+ * The cloud drives have their own button beside it (PaneroCloudAction).
  */
 class PaneroJobsAction : public QWidgetAction
 {
@@ -100,13 +105,16 @@ public:
     explicit PaneroJobsAction(QObject *parent);
     /// Opens the Activity flyout under the button (nothing when it is open).
     void popup();
-    /// The same for a copy or move that started: the flyout closes by itself when done.
+    /// A copy or move started: the button shows it; only without a visible button
+    /// the flyout opens, and closes by itself when done.
     void popupForNewJob();
     /// overall progress 0..100 and number of jobs
     void setProgress(int percent, int jobs);
-    /// the icon: a theme icon in the middle, a progress ring around it (file jobs), a
-    /// turning quarter for cloud transfers only, a red dot when something needs attention
-    static QIcon ringIcon(int percent, int jobs, int cloud = 0, bool attention = false);
+    /// The button's look was changed in Settings › Look.
+    void reloadLook();
+    /// the icon (menus, a toolbar shown as text): a theme icon in the middle, the
+    /// progress ring of the file operations around it
+    static QIcon ringIcon(int percent, int jobs);
 
 protected:
     QWidget *createWidget(QWidget *parent) override;
@@ -117,9 +125,7 @@ private:
 
     int m_percent = -1;
     int m_jobs = -1;
-    int m_cloud = 0;          ///< cloud uploads and downloads running (PaneroActivity)
-    bool m_attention = false; ///< a cloud drive reports a problem
-    QString m_attentionText;
+    PaneroActivityLooks::RateMeter m_meter;    ///< the wider looks' time left
 };
 
 #endif // PANEROJOBWINDOW_H

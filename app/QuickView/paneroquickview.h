@@ -8,6 +8,7 @@
 #define PANEROQUICKVIEW_H
 
 #include "paneroquickviewdata.h"
+#include "../ToolKit/panerotypeactions.h"
 
 #include <QDateTime>
 #include <QPointer>
@@ -26,10 +27,10 @@ class QToolButton;
 class QTreeWidget;
 class PaneroImageCanvas;
 class QuickTextView;
+class PaneroMarkdownView;
 class QuickPdfView;
-class QMediaPlayer;
-class QSlider;
-class QVideoWidget;
+class PaneroMediaBar;
+class PaneroMediaView;
 class QFormLayout;
 class QTimer;
 namespace KSyntaxHighlighting
@@ -84,6 +85,8 @@ public:
 signals:
     void closeRequested();
     void openRequested(const QUrl &url);
+    /// A file-type action (FM-1, PaneroTypeActions) chosen in the footer.
+    void typeActionRequested(const QString &id, const QUrl &url, const QString &position);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -93,7 +96,10 @@ private:
     struct Loaded;
     void startLoad(bool force);
     void showLoaded(const std::shared_ptr<Loaded> &loaded);
+    /// The line of the text shown at the top, for Panero Text's "Open in Text".
+    int textLine() const;
     void showWaiting();
+    void updateFooter(const QString &path);
     void showInfo(const QString &note = QString());
     void startFolderStats();
     void showFolderStats(const PaneroQuickViewData::FolderStats &stats);
@@ -103,8 +109,16 @@ private:
     void setPage(QWidget *page);
     void cancelWork();
     void stopMedia();
+    void showMedia(const std::shared_ptr<Loaded> &loaded);
+    void mediaChanged();
+    /// The position to continue at in the Player ("" from the start or resumed there)
+    QString mediaPosition() const;
     void openFind();
     void findNext(bool backwards);
+    /// Markdown: the formatted view or the source (TOOLS-SPEC §8)
+    void updateMarkdownMode();
+    /// the text page's view in use: the source or the formatted Markdown
+    QWidget *textView() const;
     void updateHeader();
     QString localPath() const;
     template<typename Work, typename Done>
@@ -132,6 +146,8 @@ private:
     QLabel *m_details = nullptr;
     QToolButton *m_close = nullptr;
     QStackedWidget *m_stack = nullptr;
+    QWidget *m_footer = nullptr;
+    PaneroTypeActions::Type m_footerType = PaneroTypeActions::Type::None;
 
     // pages
     QWidget *m_emptyPage = nullptr;
@@ -143,6 +159,12 @@ private:
     PaneroImageCanvas *m_image = nullptr;
     QWidget *m_textPage = nullptr;
     QuickTextView *m_text = nullptr;
+    PaneroMarkdownView *m_markdown = nullptr;
+    QWidget *m_markdownBar = nullptr;
+    QToolButton *m_markdownFormatted = nullptr;
+    QToolButton *m_markdownSource = nullptr;
+    bool m_isMarkdown = false;      ///< the shown text is Markdown (and small enough to format)
+    bool m_showMarkdownSource = false; ///< the user chose Source (kept while Panero runs)
     QWidget *m_findBar = nullptr;
     QLineEdit *m_findEdit = nullptr;
     QLabel *m_findStatus = nullptr;
@@ -161,12 +183,17 @@ private:
     QToolButton *m_pdfPrev = nullptr;
     QToolButton *m_pdfNext = nullptr;
     QWidget *m_mediaPage = nullptr;
-    QLabel *m_mediaIcon = nullptr;
-    QToolButton *m_mediaPlay = nullptr;
-    QSlider *m_mediaSlider = nullptr;
-    QLabel *m_mediaTime = nullptr;
-    QMediaPlayer *m_player = nullptr;
-    QVideoWidget *m_video = nullptr;
+    QWidget *m_mediaAudio = nullptr; ///< an audio file: its cover (or icon) and tags
+    QLabel *m_mediaCover = nullptr;
+    QLabel *m_mediaTitle = nullptr;
+    QLabel *m_mediaArtist = nullptr; ///< "artist · album"
+    PaneroMediaBar *m_mediaBar = nullptr;
+    /// Panero Player's view (libmpv, PaneroMediaProvider): made when the first
+    /// audio or video file is shown; nullptr without the Player
+    PaneroMediaView *m_mediaView = nullptr;
+    QString m_mediaError; ///< the error already shown for the file
+    bool m_mediaOpen = false; ///< the view has a file
+    bool m_mediaPaused = true; ///< as last traced
     QWidget *m_infoPage = nullptr;
     QFormLayout *m_infoForm = nullptr;
     QLabel *m_infoNote = nullptr;

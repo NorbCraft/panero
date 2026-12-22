@@ -16,6 +16,7 @@
 #include <QHeaderView>
 #include <QGridLayout>
 #include <QInputDialog>
+#include "../Dialogs/paneropopupparts.h"
 #include <QLabel>
 #include <QPushButton>
 
@@ -140,7 +141,11 @@ void KrAddBookmarkDlg::populateCreateInWidget(KrBookmark *root, QTreeWidgetItem 
 void KrAddBookmarkDlg::newFolder()
 {
     // get the name
-    QString newFolder = QInputDialog::getText(this, i18n("New Folder"), i18n("Folder name:"));
+    // Panero (D-059 P1): Panero's pop-up
+    PaneroFieldPopup ask(this, i18n("New folder"), i18n("For the bookmarks"), QIcon::fromTheme(QStringLiteral("folder-new")));
+    ask.field()->setPlaceholderText(i18n("Folder name"));
+    ask.setVerb(i18n("Create"), QIcon::fromTheme(QStringLiteral("folder-new")));
+    QString newFolder = ask.ask().trimmed();
     if (newFolder.isEmpty()) {
         return;
     }

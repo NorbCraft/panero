@@ -1,0 +1,243 @@
+{
+  "id": "p31-text-options",
+  "title": "Panero Text: options",
+  "summaryTitle": "Panero Text options (Phase 31, TXT)",
+  "eyebrow": "Panero · Phase 31, Panero Text · options written in advance · 2026-12-17",
+  "heading": "Panero Text: how should it work?",
+  "lead": "Panero Text is the last tool (Phase 31): open, read, change and save text, code, configuration files and Markdown safely. It is built on <b>Kate's editor component</b>, which Krusader's F4 editor already uses, so highlighting for about 300 languages, find and replace, encodings and spelling come with it. The proposal is in <code>dev/TOOLS-SPEC.md</code> section 8.1. <b>The pictures are a mockup</b>: Kate's real editor component inside Panero's tool window (header, tabs, status line), made only for this page; Save and the menus do not work yet. Accept or reject the three pictures of the look; each question has a recommendation, already selected; change what you want and add notes. <b>Nothing to install now.</b> The one package below is needed only when Phase 31 is built. When you are done, press <b>Save results</b> and tell me, or paste the <b>Copy summary</b> text into the chat.",
+  "facts": [
+    [
+      "3",
+      "pictures to accept"
+    ],
+    [
+      "7",
+      "questions"
+    ]
+  ],
+  "setup": {
+    "title": "Needed later (not now)",
+    "items": [
+      {
+        "heading": "Before Phase 31 is built: Kate's editor component for building",
+        "cmd": "sudo apt install libkf5texteditor-dev",
+        "hint": "The development files of KTextEditor (Kate's editor component); users need nothing new, Krusader's F4 editor already uses it."
+      }
+    ]
+  },
+  "images": {
+    "title": "The mockup (Kate's real editor component in Panero's window)",
+    "items": [
+      {
+        "src": "build/text-mockup-shots/01-tabs.png",
+        "crop": "1180x760+0+0",
+        "alt": "Three files as tabs: main.cpp, notes.txt (changed, a dot), README.md; C++ highlighted; header Open, Undo, Redo, Find, View, Save in the accent colour, Print, Info; status line with line, column, encoding, line endings, type",
+        "caption": "X1 a: several files as tabs in one window. notes.txt has a dot: changed, not saved. Save is the accent button."
+      },
+      {
+        "src": "build/text-mockup-shots/02-single.png",
+        "crop": "1180x760+0+0",
+        "alt": "One file in the window, no tabs",
+        "caption": "X1 b: one file per window, as Photos and PDF."
+      },
+      {
+        "src": "build/text-mockup-shots/03-md-side.png",
+        "crop": "1180x760+0+0",
+        "alt": "Markdown source on the left, the formatted text on the right; the Preview toggle on in the header",
+        "caption": "X2 a: Markdown with the formatted text beside the source; Preview is a toggle in the header."
+      },
+      {
+        "src": "build/text-mockup-shots/04-md-switch.png",
+        "crop": "1180x760+0+0",
+        "alt": "Markdown shown formatted, with a Text | Preview switch in the header",
+        "caption": "X2 b: Text | Preview, one at a time (as Quick View's Source toggle)."
+      },
+      {
+        "src": "build/text-mockup-shots/06-readonly.png",
+        "crop": "1180x760+0+0",
+        "alt": "The hosts file read only, a notice: you can read this file but not change it: it belongs to the administrator; Edit as Administrator…; Save is off",
+        "caption": "X6 a: a file of the administrator opens read only, with Edit as Administrator…"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "sub": "The look of the mockup"
+    },
+    {
+      "id": "L1",
+      "what": "Find and Replace: Kate's own bar under the text",
+      "how": "Find and Replace is Kate's own bar (regular expressions, Replace All, Find All). Its look would get Panero's flat buttons in the phase.",
+      "img": {
+        "src": "build/text-mockup-shots/05-find.png",
+        "crop": "1180x760+0+0",
+        "alt": "Kate's find and replace bar under the text: Find count, Replace total, Replace, Replace All, Find All"
+      }
+    },
+    {
+      "id": "L2",
+      "what": "Dark: Markdown beside its preview",
+      "how": "Kate follows Panero's colours by itself; the preview uses the same colours.",
+      "img": {
+        "src": "build/text-mockup-shots/07-dark-md.png",
+        "crop": "1180x760+0+0",
+        "alt": "Dark: Markdown beside its preview"
+      }
+    },
+    {
+      "id": "L3",
+      "what": "Dark: code",
+      "how": "The small column on the right is Kate's mini map of the whole file (it can be off).",
+      "img": {
+        "src": "build/text-mockup-shots/08-dark-code.png",
+        "crop": "1180x760+0+0",
+        "alt": "Dark: C++ code"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "group": "The window",
+      "id": "X1",
+      "title": "Several files at once",
+      "ctx": "Text files are often opened in twos and threes (a config file and its notes). The other tools show one file with the folder in a strip; for text a strip of thumbnails says nothing.",
+      "options": [
+        {
+          "v": "a",
+          "label": "Tabs in one window (picture X1 a)",
+          "det": "Ctrl+Tab moves between them, Ctrl+W closes one; a changed file has a dot. As gedit, Kate and Notepad.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "One file per window (picture X1 b)",
+          "det": "Like Photos and PDF; several files are several windows."
+        }
+      ]
+    },
+    {
+      "group": "The window",
+      "id": "X2",
+      "title": "Markdown preview",
+      "ctx": "The specification says “Markdown preview side by side”; the alternative is a switch, as Quick View's Source toggle.",
+      "options": [
+        {
+          "v": "a",
+          "label": "Beside the source, with a Preview toggle (picture X2 a)",
+          "det": "Both scroll together; with the toggle off the text uses the whole width.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "Text | Preview, one at a time (picture X2 b)",
+          "det": "More room for each; you switch to see the result."
+        }
+      ]
+    },
+    {
+      "group": "Opening and saving",
+      "id": "X3",
+      "title": "F3 and F4 on a text file",
+      "ctx": "Today F3 opens Krusader's viewer window and F4 Krusader's editor window (both with Kate's component). TXT-3 planned that both open the matching Panero tool.",
+      "options": [
+        {
+          "v": "a",
+          "label": "Both open Panero Text, ready to edit",
+          "det": "Save turns on when something changes; a file you cannot change opens read only. Krusader's viewer stays for “View as text” and the hex view.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "F3 opens Panero Text read only (with an Edit button), F4 ready to edit",
+          "det": "One more step to change something, but F3 never changes a file by accident."
+        },
+        {
+          "v": "c",
+          "label": "F3 keeps Krusader's viewer, F4 opens Panero Text",
+          "det": "As today for F3."
+        }
+      ]
+    },
+    {
+      "group": "Opening and saving",
+      "id": "X4",
+      "title": "Saving",
+      "ctx": "Panero's tools never write over a file directly: they write a copy beside it, check it and swap it in one step. Photos and PDF also keep the version from before in the Trash, so Undo brings it back.",
+      "options": [
+        {
+          "v": "a",
+          "label": "Safe save; the first save in a session keeps the version from before in the Trash",
+          "det": "Panero's Undo (Ctrl+Z in the file manager, or the notice's Undo) brings back the file as it was when you opened it. Later saves add no copies.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "Safe save only, no copy in the Trash",
+          "det": "Undo works only inside the editor while the file is open."
+        }
+      ]
+    },
+    {
+      "group": "Opening and saving",
+      "id": "X5",
+      "title": "Unsaved work after a crash",
+      "ctx": "Kate can keep a recovery file of unsaved changes and offer to recover them after a crash or power cut. Kate itself writes it as a hidden file next to the text file.",
+      "options": [
+        {
+          "v": "a",
+          "label": "Yes, in Panero's own data folder",
+          "det": "Recover or Discard when the file is opened again; no hidden files in your folders, nothing written to network or cloud folders while you type.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "Yes, next to the file, as Kate does",
+          "det": "Also found by Kate; hidden .swp files appear in your folders while you edit."
+        },
+        {
+          "v": "c",
+          "label": "No recovery file",
+          "det": "Unsaved changes are lost in a crash."
+        }
+      ]
+    },
+    {
+      "group": "Opening and saving",
+      "id": "X6",
+      "title": "Files of the administrator (/etc and the like)",
+      "ctx": "Kate's component can save such a file through the system's password prompt (polkit) without running the editor as root, as Kate does.",
+      "options": [
+        {
+          "v": "a",
+          "label": "Read only, with “Edit as Administrator…” (picture X6 a)",
+          "det": "Save then asks for your password with the system's prompt; Panero never runs as root for this.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "Read only; Save As… elsewhere",
+          "det": "Changing system files stays with the terminal or other programs."
+        }
+      ]
+    },
+    {
+      "group": "Kate's features",
+      "id": "X7",
+      "title": "Kate's other features",
+      "ctx": "Kate's component has many more: bookmarks, code folding, the mini map, spelling, vi mode, several cursors, sorting lines and more. Krusader's editor window shows all of them in its menus.",
+      "options": [
+        {
+          "v": "a",
+          "label": "Panero's short header; the rest in the right-click menu and View ⌄ › More",
+          "det": "Their settings are in Panero's Settings › Text. The header stays as in the pictures.",
+          "rec": true
+        },
+        {
+          "v": "b",
+          "label": "Kate's full menus, as Krusader's editor today",
+          "det": "Everything visible at once, in Kate's style."
+        }
+      ]
+    }
+  ]
+}

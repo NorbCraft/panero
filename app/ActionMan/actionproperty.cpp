@@ -6,6 +6,7 @@
 */
 
 #include "actionproperty.h"
+#include "../Dialogs/paneromessage.h"
 #include "addplaceholderpopup.h"
 
 #include "../UserAction/useraction.h"
@@ -467,23 +468,23 @@ void ActionProperty::removeFile()
 bool ActionProperty::validProperties()
 {
     if (leDistinctName->text().simplified().isEmpty()) {
-        KMessageBox::error(this, i18n("Please set a unique name for the useraction"));
+        PaneroMessage::error(this, i18n("Please set a unique name for the useraction"));
         leDistinctName->setFocus();
         return false;
     }
     if (leTitle->text().simplified().isEmpty()) {
-        KMessageBox::error(this, i18n("Please set a title for the menu entry"));
+        PaneroMessage::error(this, i18n("Please set a title for the menu entry"));
         leTitle->setFocus();
         return false;
     }
     if (leCommandline->text().simplified().isEmpty()) {
-        KMessageBox::error(this, i18n("Command line is empty"));
+        PaneroMessage::error(this, i18n("Command line is empty"));
         leCommandline->setFocus();
         return false;
     }
     if (leDistinctName->isEnabled())
         if (krApp->actionCollection()->action(leDistinctName->text())) {
-            KMessageBox::error(this,
+            PaneroMessage::error(this,
                                i18n("There already is an action with this name.\n"
                                     "If you do not have such a useraction the name is used by Panero for an internal action.")
                               );

@@ -47,9 +47,11 @@ Each tool window has these parts, top to bottom:
 
 There are two more layers:
 - **Modes** (Edit, Print, Pages, Trim, Fill & Sign, Markup) replace the
-  header with their own: Cancel on the left, the mode's tools in the
-  middle as a segmented control, and Save or Done on the right. A mode
-  can add a panel on the right. Esc steps back one level.
+  header with their own: Undo and Redo (or Close, for a mode with
+  nothing to discard) on the left, the mode's tools in the middle as a
+  segmented control, and Cancel beside Save, Done or Open on the right
+  (the owner's choice, D-066, as the round 2 mockups). A mode can add a
+  panel on the right. Esc steps back one level.
 - **Full screen** shows the content only. Floating controls appear on
   mouse movement and hide after 2 s, and the strip can be shown.
 
@@ -58,7 +60,8 @@ There are two more layers:
 | Part | Today | In the kit |
 |---|---|---|
 | Header bar with groups and customizing | `PaneroViewerToolbar`, `PaneroHeaderButton` | `PaneroToolHeader`, groups as above, per-tool command sets |
-| Mode bar (Cancel · segments · Save) | Edit, Print | `PaneroModeBar` |
+| Mode bar (Undo · segments · Cancel, Save) | Edit, Print | `PaneroModeBar` |
+| Documents as tabs, dragged out into windows and back | — | `PaneroTabbedWindow` (PDF; Text later) |
 | Strip with badges | `PaneroThumbStrip` | `PaneroStrip` with a provider interface (photos, pages, videos) |
 | Notices | `PaneroViewerNotice` | unchanged API, one style |
 | Full screen with floating controls | in `PaneroImageViewer` | `PaneroFullScreen` |
@@ -118,6 +121,12 @@ Print, Combine and Trim.
 
 ### 2.1 Step 1: reading, printing, pages, creating
 
+- **Tabs** (the owner's wish on 0.10.0~dev.1, D-066): several PDFs are
+  tabs of one window (the kit's `PaneroTabbedWindow`), above the header,
+  shown from two PDFs on. A second PDF comes into the window used last;
+  a file already open shows its tab. A tab dragged off the row becomes a
+  window, dragged onto another window's tabs a tab there. Closing a
+  window with several PDFs asks first.
 - **Reading** (DOC-1):
   - continuous pages with a page column (pages or outline, can be hidden)
     (D-057 P1);
@@ -266,48 +275,17 @@ These are not planned in Panero Player:
 
 ## 4. Photo work
 
-### 4.1 Import from phone, camera or card (PH-2)
+### 4.1 Import from phone, camera or card (PH-2) — dropped (D-065)
 
-- **Where it starts:**
-  - When a phone (MTP), a camera (gPhoto) or a card with a `DCIM`
-    folder appears in the sidebar, the panel that shows it gets a notice
-    bar: "12 new photos and 3 videos · Import…".
-  - Photos also has "Import…" in its "⋯" menu.
-- **Import view:** a mode of the panel area that shows the device's
-  photos and videos by date taken, with the new ones selected.
-  - "New" means not already in the destination: the same name, size and
-    date taken, or the same content hash when the name differs.
-  - Items already imported are shown dimmed with "Imported".
-- **Destination** (D-057 PH1): `Pictures/YYYY-MM`, a folder per month of
-  the date taken, shown as a path with "Change…". Name
-  clashes get a number, and nothing is overwritten.
-- **Copying** runs through KIO jobs (Activity, cancellable). Each file is
-  verified (size, and the hash for files ≤ 2 GB), and the file dates are
-  kept.
-- **Delete from the device** only on request, after the copies are
-  verified, asked once per import with Panero's question. Undo moves the
-  imported copies to the Trash; it cannot restore the device.
-- **Cloud photos on the phone** are not visible over MTP; the guide says
-  so.
+Built in Phase 28 and taken out after the owner's test: the owner copies
+photos from a phone themselves. A phone's folders are browsed as any
+folder (gvfs, listed by GIO in one request; D-065).
 
-### 4.2 Convert & Resize (PH-3)
+### 4.2 Convert & Resize (PH-3) — dropped (D-065)
 
-- **Where:** a mode in Photos for the marked photos (or the current one),
-  and "Convert & Resize…" in the file manager's context menu (FM-1). Both
-  open the same panel, in Photos.
-- **Panel:**
-  - Format: JPEG, PNG, WebP, or the same as the original. HEIC and RAW are
-    accepted as input wherever the system can decode them.
-  - Size: Original, E-mail (long edge 1600 px), Web (2048 px), Custom
-    (long edge or percent).
-  - Quality (JPEG and WebP).
-  - Remove location (on by default for E-mail and Web).
-  - Names: the original name plus a suffix, or a pattern.
-  - A preview of the first photo's result size ("about 420 KB each").
-- **Output:** a new folder next to the photos (default "Converted") or a
-  folder chosen in the Save popup. Originals are never changed. The work
-  runs in a worker pool and is shown in Activity, with one Undo (the new
-  files to the Trash).
+Built in Phase 28 and taken out after the owner's test ("If we edit, we
+can resize it anyway"). The size and format rules (`PaneroConvert`) stay
+for Send by E-mail (smaller photos for e-mail, Phase 30).
 
 ### 4.3 Other photo work
 
@@ -346,7 +324,7 @@ footer and the tools show the same actions.
 
 | Type | Actions |
 |---|---|
-| Photos | Open in Photos, Rotate Left/Right (lossless), Convert & Resize…, Create PDF…, Print…, Photo Sheet…, Send by E-mail…, Slideshow |
+| Photos | Open in Photos, Rotate Left/Right (lossless), Create PDF…, Print…, Photo Sheet…, Send by E-mail…, Slideshow |
 | PDF | Open in PDF, Print…, Combine into One PDF… (2 or more marked), Extract Pages…, Send by E-mail… |
 | Video | Open in Player, Trim…, Save Frame…, Send by E-mail… (with a size warning) |
 | Audio | Open in Player |
@@ -503,8 +481,10 @@ step has Skip, and "Set up later" always ends it with the defaults.
    with Panero's Add Cloud flow (rclone), or "Later". It explains that
    cloud files are read only when opened.
 5. **Open with Panero:** folders from other programs (the default file
-   manager switch), photos with Photos, PDFs with PDF, videos and music
-   with Player (F2, each off by default and explained).
+   manager switch, off by default), photos with Photos, PDFs with PDF,
+   videos and music with Player (F2). The tools' boxes are on at the
+   first start, because Panero makes them the default programs then
+   (D-063, D-064); a box turned off here stays off.
 6. **Ready:** the three most useful keys and a link to the guide.
 
 ## 8. Text and Markdown
@@ -515,7 +495,110 @@ step has Skip, and "Set up later" always ends it with the defaults.
   is a "Source" toggle; the formatted view is the default.
 - **Panero Text** (last tool phase): a KTextEditor-based window with the
   kit's header (Save, Find, word wrap, Markdown preview side by side).
-  Its specification is written at the start of its phase.
+  Its specification is section 8.1, proposed before the phase.
+
+### 8.1 Panero Text (proposal, 2026-12-17; built in Phase 31, 2026-12-22, D-067)
+
+**Built** with the recommended answers X1–X7 below (the options page was
+not answered; the owner asked for the phase to be built). Where the build
+differs from the text below (D-067): saving is KTextEditor's own safe save
+(`QSaveFile`, its polkit helper for the administrator's files) instead of
+`PaneroSafeWriter`; a link opens the file it points to; the editor's
+settings are under View › More › Editor Settings… instead of Panero's
+Settings › Text; a binary file opened in the tool gets a message with
+"Open as Text Anyway" (F3 from the file manager still shows any other file
+in Krusader's viewer with its hex view); the default-program switch is
+turned on once at the next start, as for the other tools (D-064); an editor
+program set in Settings › General › Editor keeps F4 and Shift+F4. The tabs
+sit at the top, as in every tool (D-067 Q9).
+
+Written ahead of Phase 31 (owner, 2026-12-17: the steps that can be done
+in advance). The questions X1–X7 are on the owner page
+`dev/pages/p31-text-options.json`, with pictures from a mockup made from
+Kate's real editor component in the kit's window (branch `mockup/txt`,
+never merged). The recommended answers are written in below; the page's
+answers replace them.
+
+**What it is.** Panero's tool for plain text, code, configuration files
+and Markdown: open, read, change and save them safely. Not an IDE:
+projects, version control, language servers and rich text stay with
+Kate, VS Code and LibreOffice (TXT-4, rejected).
+
+**The engine.** KTextEditor, Kate's editor component (KF5 5.115 here,
+KF6 later; Krusader's F4 already uses it as a KPart, so nothing new is
+installed for the user). The tool links the library itself
+(`KTextEditor::Document`, `View`, `ConfigInterface`): the build needs
+`libkf5texteditor-dev` (a sudo install before the phase). Highlighting
+for about 300 languages, find and replace with regular expressions,
+encodings, line endings, indentation, spelling (Sonnet), code folding,
+the "changed on disk" bar and its own Undo come with it.
+
+**The window** (TOOLS-SPEC §1.1):
+- Header: Open… · Undo · Redo · (space) · Find and Replace · Preview
+  (Markdown only) · View ⌄ (word wrap, line numbers, spaces and tabs,
+  text size) · **Save** (accent) · Print… · Info. The user arranges the
+  commands as in the other tools.
+- X1 (rec. a): several files are **tabs** in one window, under the
+  header; a changed file's tab has a dot. Ctrl+Tab moves between them,
+  Ctrl+W closes one (asking about unsaved changes with Panero's pop-up:
+  Save, Don't Save, Cancel). There is no strip: text files have no useful
+  thumbnail.
+- Status line (Panero's, not Kate's): the name, then line and column,
+  encoding, line endings, the file type, "read only" or "changed, not
+  saved". Encoding, line endings and type are menus there.
+- Start page (no file): recent text files and Open… (the kit's file
+  chooser), as PDF and Player.
+- Markdown (X2, rec. a): the formatted text **beside** the source, both
+  scrolling together, with the Preview toggle in the header; the preview
+  uses Quick View's Markdown rendering (Qt's own; links open after a
+  click, only local pictures).
+- The place in each file (line, column) is remembered, as the Player
+  remembers the time.
+
+**Opening** (X3, rec. a): F3 and F4 on a text file open Panero Text,
+ready to edit (Save turns on when something changes); a file the user
+cannot change opens read only with a notice. Krusader's viewer stays
+for "View as text" and the hex view (TXT-3). Quick View keeps showing
+text and Markdown; its "Open in Text" continues at the same line. A
+"Panero Text" menu entry and the default-program switch for text files
+follow the F2 pattern (off by default).
+
+**Saving** (X4, rec. a): always safe: written next to the file, flushed,
+checked, then renamed over it in one step (`PaneroSafeWriter`; the
+file's permissions, owner where possible, and links kept). The first
+save in a session puts the version from before into the Trash, so
+Panero's Undo (Ctrl+Z in the file manager, and the notice's Undo)
+brings it back; later saves in the same session do not add copies.
+Encoding and line endings stay as they were unless the user changes
+them.
+
+**After a crash** (X5, rec. a): Kate's recovery file is kept in Panero's
+own data folder (`~/.local/share/panero/text-recovery`, readable by the
+user only), never next to the file (no hidden files in the user's
+folders, nothing written to network or cloud folders while typing).
+After a crash Panero Text offers Recover or Discard when the file is
+opened again.
+
+**The administrator's files** (X6, rec. a): `/etc` and other files the
+user cannot change open read only with a notice and "Edit as
+Administrator…"; Save then asks for the password through the system's
+prompt (polkit, KTextEditor's own helper
+`org.kde.ktexteditor.katetextbuffer`, as Kate does). Panero itself never
+runs as root for this.
+
+**Kate's other features** (X7, rec. a): bookmarks, code folding, the
+mini map, spelling, the vi mode, multiple cursors and the like are in
+the right-click menu and under View ⌄ › More, not in the header; their
+settings sit in Panero's Settings › Text. Kate's own menus and toolbars
+are not shown.
+
+**Limits (proposed without a question):** files over 50 MB open read
+only with a note (editing them is slow in KTextEditor); a binary file
+opens in Krusader's hex view; files on cloud drives load first (the
+"Load" of Quick View); one window (as the Player, S2).
+
+**Budgets:** a text file of 1 MB shown within 300 ms; typing never
+waits for the disk; the tool's plugin is loaded only when used.
 
 ## 9. Measured budgets and checks (all phases)
 

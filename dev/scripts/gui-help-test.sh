@@ -78,7 +78,7 @@ LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 RUNTIME=$(mktemp -d "${TMPDIR:-/tmp}/panero-help.XXXXXX")
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$RUNTIME" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
        PATH="$DEVHOME/bin:$PATH"
 unset WAYLAND_DISPLAY PANERO_NO_FIRST_START_ASSISTANT PANERO_NO_WHATS_NEW XDG_CURRENT_DESKTOP QT_QPA_PLATFORMTHEME
 # a private session bus that outlives a Panero restart (dbus-run-session would end with the first Panero)

@@ -5,6 +5,7 @@
 */
 
 #include "paneroofflinedialog.h"
+#include "../Dialogs/paneromessage.h"
 #include "panerocloud.h"
 #include "panerooffline.h"
 #include "panerocloudutils.h"
@@ -98,7 +99,7 @@ PaneroOfflineDialog::PaneroOfflineDialog(const QString &remote, const QString &l
         const QString pin = selectedPin();
         if (pin.isNull())
             return;
-        const auto answer = KMessageBox::questionTwoActions(
+        const auto answer = PaneroMessage::questionTwoActions(
             this, i18n("Free up space for <b>%1</b>? Changes are uploaded first, then the local copy is deleted.",
                        (pin.isEmpty() ? i18n("(whole drive)") : pin).toHtmlEscaped()),
             i18n("Free Up Space"), KGuiItem(i18n("Free Up Space"), QStringLiteral("edit-clear")), KStandardGuiItem::cancel());
@@ -110,7 +111,7 @@ PaneroOfflineDialog::PaneroOfflineDialog(const QString &remote, const QString &l
         const QString pin = selectedPin();
         if (pin.isNull())
             return;
-        const auto answer = KMessageBox::questionTwoActions(
+        const auto answer = PaneroMessage::questionTwoActions(
             this, i18n("<p>Repair <b>%1</b>?</p><p>Both sides are compared again. Where a file differs, the newer version wins; local "
                        "files that are replaced are kept in %2.</p>",
                        (pin.isEmpty() ? i18n("(whole drive)") : pin).toHtmlEscaped(),
@@ -129,12 +130,12 @@ PaneroOfflineDialog::PaneroOfflineDialog(const QString &remote, const QString &l
     });
     connect(m_clearCache, &QPushButton::clicked, this, [this]() {
         if (PaneroCloud::instance()->mountDirs().contains(m_remote)) {
-            KMessageBox::information(this, i18n("Disconnect the cloud drive first."), i18n("Offline Files"));
+            PaneroMessage::information(this, i18n("Disconnect the cloud drive first."), i18n("Offline Files"));
             return;
         }
         const int dirty = PaneroCloudUtils::dirtyCacheEntries(PaneroRclone::cacheDir(m_remote));
         if (dirty > 0) {
-            KMessageBox::information(this,
+            PaneroMessage::information(this,
                                      i18np("1 file has not been uploaded yet. Connect the drive and wait until it is uploaded.",
                                            "%1 files have not been uploaded yet. Connect the drive and wait until they are uploaded.", dirty),
                                      i18n("Offline Files"));
@@ -142,7 +143,7 @@ PaneroOfflineDialog::PaneroOfflineDialog(const QString &remote, const QString &l
         }
         QDir(PaneroRclone::cacheDir(m_remote) + QLatin1String("/vfs")).removeRecursively();
         QDir(PaneroRclone::cacheDir(m_remote) + QLatin1String("/vfsMeta")).removeRecursively();
-        KMessageBox::information(this, i18n("The downloaded copies of opened files were deleted."), i18n("Offline Files"));
+        PaneroMessage::information(this, i18n("The downloaded copies of opened files were deleted."), i18n("Offline Files"));
     });
     connect(PaneroOffline::instance(), &PaneroOffline::changed, this, [this](const QString &r) {
         if (r == m_remote)

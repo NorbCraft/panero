@@ -198,7 +198,7 @@ void paintSheet(QPainter &painter, const PaneroPrintLayout &layout, int sheet, c
     painter.restore();
 }
 
-Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QString *error, bool wholeFrame)
+Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QString *error, bool wholeFrame, double ppi)
 {
     Images images;
     int done = 0;
@@ -216,16 +216,16 @@ Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QStrin
                 *error = photo.error;
             return Images();
         }
-        images.byItem.insert(item.id, cut(photo.image, item, PaneroPrintLayout::outputPpi, wholeFrame));
+        images.byItem.insert(item.id, cut(photo.image, item, ppi, wholeFrame));
         ++done;
     }
     return images;
 }
 
-QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Progress &progress)
+QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Progress &progress, double ppi)
 {
     QString error;
-    const Images images = prepare(layout, progress, &error);
+    const Images images = prepare(layout, progress, &error, false, ppi);
     if (images.byItem.isEmpty())
         return error.isEmpty() ? i18n("Cancelled.") : error;
     QSaveFile out(file);

@@ -6,6 +6,7 @@
 */
 
 #include "kggeneral.h"
+#include "../Dialogs/paneromessage.h"
 #include "../panerowording.h"
 
 // QtCore
@@ -310,7 +311,7 @@ void KgGeneral::slotAddExtension()
 
     if (ok) {
         if (!atomExt.startsWith('.') || atomExt.indexOf('.', 1) == -1)
-            KMessageBox::error(krMainWindow, i18n("Atomic extensions must start with '.' and must contain at least one more '.' character."), i18n("Error"));
+            PaneroMessage::error(krMainWindow, i18n("Atomic extensions must start with '.' and must contain at least one more '.' character."), i18n("Error"));
         else
             listBox->addItem(atomExt);
     }

@@ -8,6 +8,7 @@
 #include "paneroimagedecoder.h"
 #include "paneroimagemetadata.h"
 #include "paneroimagerotate.h"
+#include "panerosafewriter.h"
 
 #include "../FileSystem/panerocloudfiles.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -24,19 +25,6 @@
 #include <QTemporaryFile>
 #include <QUrl>
 
-#include <cerrno>
-#include <cstring>
-#ifdef Q_OS_WIN
-#include <io.h>
-#include <windows.h>
-#else
-#include <fcntl.h>
-#include <unistd.h>
-#endif
-#ifdef Q_OS_LINUX
-#include <sys/xattr.h>
-#endif
-
 namespace
 {
 bool slowPath(const QString &path)
@@ -48,69 +36,6 @@ bool rawFormat(const QByteArray &suffix)
 {
     return QByteArray(" arw cr2 cr3 crw dcr dng kdc mef mos mrw nef nrw orf pef raf raw rw2 sr2 srf srw x3f ")
         .contains(" " + suffix + " ");
-}
-
-bool syncFolder(const QString &folder)
-{
-#ifdef Q_OS_WIN
-    Q_UNUSED(folder);
-    return true; // NTFS orders the rename itself
-#else
-    const int fd = ::open(QFile::encodeName(folder).constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    if (fd < 0)
-        return false;
-    const bool synced = ::fsync(fd) == 0;
-    ::close(fd);
-    return synced;
-#endif
-}
-
-/// Tags, ratings and comments (user.*) and the access ACL follow the photo.
-void copyAttributes(const QString &from, const QString &to)
-{
-#ifdef Q_OS_LINUX
-    const QByteArray source = QFile::encodeName(from);
-    const QByteArray target = QFile::encodeName(to);
-    ssize_t size = ::listxattr(source.constData(), nullptr, 0);
-    if (size <= 0)
-        return;
-    QByteArray names(int(size), '\0');
-    size = ::listxattr(source.constData(), names.data(), size_t(names.size()));
-    if (size <= 0)
-        return;
-    for (const QByteArray &name : names.left(int(size)).split('\0')) {
-        if (!name.startsWith("user.") && name != "system.posix_acl_access")
-            continue;
-        const ssize_t length = ::getxattr(source.constData(), name.constData(), nullptr, 0);
-        if (length < 0)
-            continue;
-        QByteArray value(int(length), '\0');
-        const ssize_t read = ::getxattr(source.constData(), name.constData(), value.data(), size_t(value.size()));
-        if (read >= 0)
-            ::setxattr(target.constData(), name.constData(), value.constData(), size_t(read), 0);
-    }
-#else
-    Q_UNUSED(from);
-    Q_UNUSED(to);
-#endif
-}
-
-/// Renames @p staged over @p target in one step (no moment without @p target).
-bool replaceFile(const QString &staged, const QString &target, QString *error)
-{
-#ifdef Q_OS_WIN
-    if (MoveFileExW(reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(staged).utf16()),
-                    reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(target).utf16()),
-                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        return true;
-    *error = QStringLiteral("error %1").arg(GetLastError());
-    return false;
-#else
-    if (::rename(QFile::encodeName(staged).constData(), QFile::encodeName(target).constData()) == 0)
-        return true;
-    *error = QString::fromLocal8Bit(std::strerror(errno));
-    return false;
-#endif
 }
 
 QString copyName(const QString &desired, int sequence)
@@ -182,12 +107,15 @@ bool PaneroImageSave::isRaw(const QString &path)
 
 bool PaneroImageSave::changed(const Source &source)
 {
-    const QFileInfo current(source.path);
-    return !current.isFile() || current.size() != source.size || current.lastModified() != source.modified;
+    PaneroSafeWriter::Original original;
+    original.path = source.path;
+    original.size = source.size;
+    original.modified = source.modified;
+    return PaneroSafeWriter::changed(original);
 }
 
 PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Options &options,
-                                             const PaneroEditRecipe &recipe, bool allowSlowRead)
+                                             const PaneroEditRecipe &recipe, bool allowSlowRead, const QSize &recipeSize)
 {
     Result result;
     result.path = options.replace ? source.path : options.path;
@@ -201,7 +129,17 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
     if (!verifySource())
         return result;
     if (options.sidecar) {
-        result.error = PaneroImageMetadata::writeRecipe(result.path, recipe)
+        auto fitted = recipe;
+        if (recipeSize.isValid()) {
+            // the RAW's size, from a small decode
+            const auto probe = PaneroImageDecoder::decode(source.path, QSize(256, 256), allowSlowRead);
+            if (probe.status != PaneroImageFrame::Status::Ready || probe.originalSize.isEmpty()) {
+                result.error = probe.error.isEmpty() ? i18n("The original image could not be read.") : probe.error;
+                return result;
+            }
+            fitted = PaneroImageOps::adapt(recipe, recipeSize, probe.originalSize);
+        }
+        result.error = PaneroImageMetadata::writeRecipe(result.path, fitted)
             ? QString() : i18n("Could not save the RAW edit sidecar.");
         return result;
     }
@@ -211,7 +149,14 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
         result.error = frame.error.isEmpty() ? i18n("The original image could not be read.") : frame.error;
         return result;
     }
-    const auto &exportRecipe = recipe;
+    auto exportRecipe = recipeSize.isValid() ? PaneroImageOps::adapt(recipe, recipeSize, frame.originalSize) : recipe;
+    if (options.resize) {
+        // the Resize width at the crop's ratio, as Edit's Resize
+        const QSize natural = PaneroImageOps::outputSize(frame.image.size(), exportRecipe);
+        const QSize wanted = options.resize(natural);
+        if (wanted.isValid() && wanted.width() < natural.width())
+            exportRecipe.resizeWidth = wanted.width();
+    }
     const auto profile = frame.image.colorSpace();
     if (profile.isValid())
         frame.image.convertToColorSpace(QColorSpace::SRgb);
@@ -294,7 +239,7 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
             continue;
         if (staged->rename(candidate)) {
             staged->setAutoRemove(false);
-            syncFolder(folder);
+            PaneroSafeWriter::syncFolder(folder);
             result.path = candidate;
             return result;
         }
@@ -316,41 +261,32 @@ PaneroImageSave::Result PaneroImageSave::finishReplace(Result result, const Sour
 
 QSharedPointer<QTemporaryFile> PaneroImageSave::stage(const QString &folder)
 {
-    return QSharedPointer<QTemporaryFile>::create(QDir(folder).filePath(QStringLiteral(".panero-image.XXXXXX")));
+    return PaneroSafeWriter::stage(folder, QStringLiteral(".panero-image."));
 }
 
 bool PaneroImageSave::syncFile(const QString &path)
 {
-#ifdef Q_OS_WIN
-    QFile file(path);
-    return file.open(QIODevice::ReadWrite) && _commit(file.handle()) == 0;
-#else
-    const int fd = ::open(QFile::encodeName(path).constData(), O_RDONLY | O_CLOEXEC);
-    if (fd < 0)
-        return false;
-    const bool synced = ::fsync(fd) == 0;
-    ::close(fd);
-    return synced;
-#endif
+    return PaneroSafeWriter::syncFile(path);
 }
 
 QString PaneroImageSave::commit(QTemporaryFile &staged, const Source &source, bool *sourceChanged)
 {
-    const QString name = staged.fileName();
-    staged.close();
-    if (!syncFile(name))
+    PaneroSafeWriter::Original original;
+    original.path = source.path;
+    original.size = source.size;
+    original.modified = source.modified;
+    const PaneroSafeWriter::Commit done = PaneroSafeWriter::commit(staged, original);
+    switch (done.outcome) {
+    case PaneroSafeWriter::Outcome::Done:
+        return QString();
+    case PaneroSafeWriter::Outcome::NotWritten:
         return i18n("The new file could not be written to the disk.");
-    if (changed(source)) {
+    case PaneroSafeWriter::Outcome::Changed:
         if (sourceChanged)
             *sourceChanged = true;
         return i18n("The photo was changed by another program.");
+    case PaneroSafeWriter::Outcome::NotReplaced:
+        break;
     }
-    QFile::setPermissions(name, QFile::permissions(source.path));
-    copyAttributes(source.path, name);
-    QString error;
-    if (!replaceFile(name, source.path, &error))
-        return i18n("The photo could not be replaced: %1", error);
-    staged.setAutoRemove(false);
-    syncFolder(QFileInfo(source.path).absolutePath());
-    return QString();
+    return i18n("The photo could not be replaced: %1", done.detail);
 }

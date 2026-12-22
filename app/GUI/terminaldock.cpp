@@ -7,6 +7,7 @@
 */
 
 #include "terminaldock.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QDebug>
@@ -92,7 +93,7 @@ bool TerminalDock::initialise()
                 initialised = true;
                 firstInput = true;
             } else
-                KMessageBox::error(nullptr, i18n("<b>Cannot create embedded terminal.</b><br/>"
+                PaneroMessage::error(nullptr, i18n("<b>Cannot create embedded terminal.</b><br/>"
                                            "The reported error was: %1", error));
             // the Terminal Emulator may be hidden (if we are creating it only
             // to send command there and see the results later)
@@ -102,7 +103,7 @@ bool TerminalDock::initialise()
                 ACTIVE_PANEL->gui->slotFocusOnMe();
             }
         } else
-            KMessageBox::error(nullptr, i18nc("missing program - arg1 is a URL",
+            PaneroMessage::error(nullptr, i18nc("missing program - arg1 is a URL",
                                         "<b>Cannot create embedded terminal.</b><br>"
                                         "You can fix this by installing Konsole:<br/>%1",
                                         QString("<a href='%1'>%1</a>").arg(

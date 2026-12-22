@@ -88,6 +88,19 @@ for colour in $colours; do
 done
 # links into what was left out
 find "$dest" -xtype l -delete
+
+# PDF files: Papirus draws them with Adobe Acrobat's mark, which matches none of
+# its other file icons (the owner's note on 0.10.0~dev.1). Panero's PDF icon is
+# Papirus's own text page in PDF red with white lines (the shape of every size kept);
+# the links of gzip/xz/lzip PDFs follow it.
+for pdf in $(find "$dest" -type f -name application-pdf.svg); do
+    generic="$(dirname "$pdf")/text-x-generic.svg"
+    [ -e "$generic" ] || { echo "no text-x-generic.svg beside $pdf" >&2; exit 1; }
+    sed -e 's/#e4e4e4/#c03630/g' -e 's/#fafafa/#f36961/g' -e 's/style="opacity:0.5"/style="fill:#ffffff"/' \
+        "$(readlink -f "$generic")" > "$pdf.new"
+    grep -q '#c03630' "$pdf.new" && grep -q 'fill:#ffffff' "$pdf.new" || { echo "unexpected artwork in $generic" >&2; exit 1; }
+    mv "$pdf.new" "$pdf"
+done
 [ -z "$(find "$dest" -type l -lname '/*')" ] || { echo "absolute symlinks left" >&2; exit 1; }
 
 # index.theme: only the kept folders
@@ -149,6 +162,6 @@ for theme in Papirus Papirus-Dark; do
 done
 install -m 0644 "$src/LICENSE" "$out/COPYING"
 install -m 0644 "$src/AUTHORS" "$out/AUTHORS"
-printf 'Papirus icon theme by the Papirus Development Team, GPL-3.0\nhttps://github.com/PapirusDevelopmentTeam/papirus-icon-theme\nrelease %s (%s, SHA-256 %s)\nChanged by Panero (dev/scripts/fetch-papirus-icons.sh): only Papirus and\nPapirus-Dark, only the contexts %s at %s px (and @2x). The default folder\nlinks use the blue artwork. The 16 px special folders use the same blue\nfill with their original shapes. Other colour variants are omitted.\nindex.theme lists only the installed folders.\n' \
+printf 'Papirus icon theme by the Papirus Development Team, GPL-3.0\nhttps://github.com/PapirusDevelopmentTeam/papirus-icon-theme\nrelease %s (%s, SHA-256 %s)\nChanged by Panero (dev/scripts/fetch-papirus-icons.sh): only Papirus and\nPapirus-Dark, only the contexts %s at %s px (and @2x). The default folder\nlinks use the blue artwork. The 16 px special folders use the same blue\nfill with their original shapes. Other colour variants are omitted.\nThe PDF icon is the text page in red with white lines (Papirus draws the\nmark of Adobe Acrobat).\nindex.theme lists only the installed folders.\n' \
     "$tag" "$archive" "$sum" "$(echo $contexts | tr ' ' ',')" "$(echo $sizes | tr ' ' ',')" > "$out/SOURCE"
 echo "Papirus icon theme $tag verified -> $dest ($(du -sh "$dest" | cut -f1))"

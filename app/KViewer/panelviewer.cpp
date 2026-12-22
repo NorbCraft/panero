@@ -7,6 +7,7 @@
 */
 
 #include "panelviewer.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QDebug>
@@ -75,7 +76,7 @@ PanelViewerBase::~PanelViewerBase()
 void PanelViewerBase::slotStatResult(KJob* job)
 {
     if (job->error()) {
-        KMessageBox::error(this, job->errorString());
+        PaneroMessage::error(this, job->errorString());
         emit openUrlFinished(this, false);
     } else {
         const auto *statJob = dynamic_cast<KIO::StatJob*>(job);
@@ -106,9 +107,9 @@ void PanelViewerBase::openUrl(const QUrl& url)
     if (url.isLocalFile()) {
         if (!QFile::exists(url.toLocalFile())) {
 #ifdef Q_OS_WIN
-            KMessageBox::error(krMainWindow, i18n("Error at opening %1.", url.toDisplayString(QUrl::PreferLocalFile)));
+            PaneroMessage::error(krMainWindow, i18n("Error at opening %1.", url.toDisplayString(QUrl::PreferLocalFile)));
 #else
-            KMessageBox::error(krMainWindow, i18n("Error at opening %1.", url.path()));
+            PaneroMessage::error(krMainWindow, i18n("Error at opening %1.", url.path()));
 #endif
             emit openUrlFinished(this, false);
             return;
@@ -384,7 +385,7 @@ void PanelEditor::configureDeps()
 #endif
 
     if (!foundPlugin)
-        KMessageBox::error(nullptr, missingKPartMsg(), i18n("Missing Plugin"), KMessageBox::AllowLink);
+        PaneroMessage::error(nullptr, missingKPartMsg(), i18n("Missing Plugin"), KMessageBox::AllowLink);
 
 }
 
@@ -412,7 +413,7 @@ void PanelEditor::openFile(KFileItem fi)
         if(!cpart || mimetype.startsWith(QLatin1String("text/")) ||
                 mimetype.startsWith(QLatin1String("all/"))) {
             const QString fileLocation = fi.url().toDisplayString(QUrl::PreferLocalFile);
-            if(KMessageBox::Cancel == KMessageBox::warningContinueCancel(this,
+            if(KMessageBox::Cancel == PaneroMessage::warningContinueCancel(this,
                   i18n("%1 is bigger than %2 MB" , fileLocation, limitMB))) {
                 setCurrentWidget(fallback);
                 emit openUrlFinished(this, false);
@@ -440,7 +441,7 @@ void PanelEditor::openFile(KFileItem fi)
         } // else: don't show error message - assume this has been done by the editor part
     } else {
         const QString fileLocation = fi.url().toDisplayString(QUrl::PreferLocalFile);
-        KMessageBox::error(this, missingKPartMsg(), i18n("Cannot edit %1", fileLocation),
+        PaneroMessage::error(this, missingKPartMsg(), i18n("Cannot edit %1", fileLocation),
                            KMessageBox::AllowLink);
     }
 

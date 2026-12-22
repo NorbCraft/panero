@@ -1784,11 +1784,10 @@ void kio_krarcProtocol::parseLine(int lineNo, QString line)
         nextWord(line);
         // size
         size = nextWord(line).toULong();
-        // ignore the next field
+        // ignore the next field (the ratio)
         nextWord(line);
-        // full name
-        fullName = nextWord(line);
-        fullName = fullName.mid(fullName.lastIndexOf(DIR_SEPARATOR) + 1);
+        // full name: the rest of the line, as the name may contain spaces
+        fullName = line.mid(line.lastIndexOf(DIR_SEPARATOR) + 1);
     }
     if (arcType == "lzma") {
         fullName = arcFile->name();

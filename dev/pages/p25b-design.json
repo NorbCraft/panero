@@ -1,0 +1,61 @@
+{
+  "id": "p25b-design",
+  "title": "Panero Photos: design build",
+  "summaryTitle": "Panero Photos design build (Phase 25B, K-1–K-7)",
+  "eyebrow": "Panero · Phase 25B, tool kit and polished Photos · design build · 2026-12-11",
+  "heading": "The polished Photos: accept the pictures",
+  "lead": "Phase 25B moves Photos onto the tool kit that PDF and Player will share, and polishes it as proposed in the specification (K-1–K-7, D-057 K1). The other tools copy this look, so it needs your OK first. <b>Each picture shows the same window before (0.6.0~dev.3) and after</b>, taken from the real application in window tests. Mark each <b>Accept</b> or <b>Reject</b> and say what should change. Nothing to install.",
+  "facts": [["auto", "pictures to accept"], ["2", "questions"]],
+  "checks": [
+    {"sub": "K-1: one icon family"},
+    {"id": "K1a", "what": "Header icons: Panero Line everywhere",
+     "how": "Thin line icons (1.75 stroke) whatever icon set the file manager uses: Show in Panero is a folder instead of the two-colour app icon, Trash and Info are outlines, rotation and full screen match. Mark is a circle with a tick, filled with the accent colour when the photo is marked.",
+     "img": {"src": "build/p25b-design/compare/header-light.png", "alt": "Header bar before and after, light theme"}},
+    {"id": "K1b", "what": "The same in the dark theme",
+     "how": "The icons switch to their light drawing automatically.",
+     "img": {"src": "build/p25b-design/compare/header-dark.png", "alt": "Header bar before and after, dark theme"}},
+    {"id": "K1c", "what": "Edit's header",
+     "how": "Compare, Undo, Redo, Paste Previous Edit and Cancel in the same line style; Save stays the accent button.",
+     "img": {"src": "build/p25b-design/compare/editbar-light.png", "alt": "Edit header before and after"}},
+    {"sub": "K-2: the strip"},
+    {"id": "K2a", "what": "Centred strip, round mark badges",
+     "how": "A short row sits in the middle; a long one scrolls so that the current photo is in the middle. Marked photos have a round accent badge with a tick at the top right instead of square checkboxes; pointing at a photo shows an empty circle to click. The current photo keeps its accent ring.",
+     "img": {"src": "build/p25b-design/compare/strip-light.png", "alt": "Photo strip before and after, light theme"}},
+    {"id": "K2b", "what": "The strip in the dark theme",
+     "how": "",
+     "img": {"src": "build/p25b-design/compare/strip-dark.png", "alt": "Photo strip before and after, dark theme"}},
+    {"sub": "K-3 and K-6: the status line"},
+    {"id": "K3", "what": "The strip's toggle moves into the status line",
+     "how": "The small arrow above the strip is gone; the button at the right end of the status line shows or hides the strip (highlighted while shown). Ctrl+Shift+F still works. In full screen the arrow above a shown strip stays, because there is no status line there.",
+     "img": {"src": "build/p25b-design/compare/status-light.png", "alt": "Status line before and after"}},
+    {"id": "K6", "what": "Status line: the name in the normal weight",
+     "how": "The photo's name is no longer bold; position, size and marks stay quieter. Every tool will use this status line.",
+     "img": {"src": "build/p25b-design/compare/status-dark.png", "alt": "Status line before and after, dark theme"}},
+    {"sub": "K-4: one zoom control"},
+    {"id": "K4", "what": "− · Fit ⌄ · + in one control",
+     "how": "Zoom out, the level (a click switches Fit and 100%, the arrow opens Fit, 100%, 200%) and zoom in, in one rounded outline; the same in Edit and in full screen. Fill is not in the menu yet.",
+     "img": {"src": "build/p25b-design/compare/zoom-light.png", "alt": "Zoom control before and after"}},
+    {"sub": "K-5: panels"},
+    {"id": "K5", "what": "Thin scroll bars and flat text buttons",
+     "how": "Panels (Edit, Print, Info) get thin scroll bars without arrows; Reset and Original Size are flat accent-coloured text buttons instead of old push buttons. The scroll bar does not widen on hover (Qt's style sheets cannot do that; possible later with a custom style).",
+     "img": {"src": "build/p25b-design/compare/editpanel-dark.png", "alt": "Edit panel before and after, dark theme"}},
+    {"sub": "K-7: menu buttons"},
+    {"id": "K7", "what": "Print ⌄ with a gap before the arrow",
+     "how": "Menu buttons leave a small gap between the label and the arrow, as in the file manager. Visible in the header pictures above (Print ⌄, and Fit ⌄ in the zoom control).",
+     "img": {"src": "build/p25b-design/compare/zoom-dark.png", "alt": "Header right side before and after, dark theme"}}
+  ],
+  "questions": [
+    {"group": "The design", "id": "D1", "title": "Is this the look the tools copy?",
+     "ctx": "PDF (Phase 26) and Player (Phase 27) are built from the same kit: header, mode bar, strip, status line, full screen and these icons. Rejected pictures above are changed first.",
+     "options": [
+       {"v": "a", "label": "Yes, as shown (with my notes on rejected pictures)", "det": "Phase 25B continues: FM-1 (actions for the file type), then the test build 0.6.0~dev.4.", "rec": true},
+       {"v": "b", "label": "Not yet: another design round", "det": "A second design build with your changes before anything else."}
+     ]},
+    {"group": "The name", "id": "T1", "title": "Window title of Photos",
+     "ctx": "The menu entry is now Panero Photos (with search keywords such as photo, picture, image). The window title stays “photo.jpg — Panero”: Qt adds the application's name itself, so “— Panero Photos” needs a workaround per platform.",
+     "options": [
+       {"v": "a", "label": "Keep “photo.jpg — Panero”", "det": "The dock and the task switcher already show Panero Photos' name and icon.", "rec": true},
+       {"v": "b", "label": "“photo.jpg — Panero Photos”", "det": "A small platform workaround; the same later for PDF and Player."}
+     ]}
+  ]
+}

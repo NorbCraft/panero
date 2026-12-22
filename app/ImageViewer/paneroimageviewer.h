@@ -8,29 +8,45 @@
 #define PANEROIMAGEVIEWER_H
 
 #include "paneroimagedecoder.h"
+#include "paneroimagerating.h"
 #include "paneroimagerotate.h"
 #include "paneroimagesaver.h"
-#include "paneroviewersession.h"
+#include "panerofilesession.h"
+#include "panerowheelsteps.h"
 
 #include <QElapsedTimer>
 #include <QMainWindow>
+#include <QPointer>
 #include <QSet>
 #include <QStringList>
+#include <atomic>
 #include <functional>
+#include <memory>
 
 class PaneroImageCanvas;
-class PaneroThumbStrip;
+class PaneroStrip;
 class PaneroImageInfo;
-class PaneroViewerToolbar;
+class PaneroToolHeader;
 class PaneroEditorPanel;
 class PaneroPrintMode;
 class PaneroFloatingPanel;
+class PaneroFullScreen;
 class PaneroHeaderButton;
+class PaneroMediaBar;
+class PaneroMediaProvider;
+class PaneroMediaView;
+class PaneroModeBar;
 class PaneroSegmented;
-class PaneroViewerNotice;
+class PaneroSlideshow;
+class PaneroNotice;
+class PaneroSimilarMode;
+class PaneroMarkupLayer;
+class PaneroStatusLine;
 class QAction;
 class QDockWidget;
+class QKeyEvent;
 class QLabel;
+class QMenu;
 class QShortcut;
 class QStackedWidget;
 class QToolBar;
@@ -55,13 +71,27 @@ class PaneroImageViewer : public QMainWindow
 
 public:
     static bool supportsPath(const QString &path);
+    /// Videos are shown with the photos when Panero Player is installed (PH-1,
+    /// TOOLS-SPEC §3.3): they play in the window with a small bar.
+    static bool showsVideos();
+    /// A video, by its name only (no file is read).
+    static bool isVideoName(const QString &path);
+    /// What Photos shows: a photo, or with @p videos (showsVideos()) a video.
+    static bool showsPath(const QString &path, bool videos)
+    {
+        return supportsPath(path) || (videos && isVideoName(path));
+    }
+    /// Panero Player's engine (GUI thread): loaded with its plugin the first
+    /// time a video is shown; nullptr without the Player.
+    static const PaneroMediaProvider *mediaProvider();
     /// Shows the photos of @p session, which must outlive the window.
-    explicit PaneroImageViewer(PaneroViewerSession *session);
+    explicit PaneroImageViewer(PaneroFileSession *session);
     void showViewer();
     void enableShowInManager();
     void setMarkedPhotos(const QSet<QString> &marks);
     const QSet<QString> &markedPhotos() const { return m_session->marks(); }
-    void finishDelete(const QString &path, bool removed);
+    /// @p remember: Undo of the deletion brings it back (restoreTrashed()).
+    void finishDelete(const QString &path, bool removed, bool remember = true);
     /// After Undo: photos this window moved to the Trash that are back come back into the
     /// viewer at their place, the last one shown (D-046).
     void restoreTrashed();
@@ -72,21 +102,48 @@ public:
     static void photoChanged(const QString &path);
     /// Turns @p after back by @p quarterTurns on a worker (Undo of a rotation).
     static void undoRotation(const PaneroImageSave::Source &after, int quarterTurns);
+    /// A copy of @p original was saved elsewhere in Panero (Paste Edit to Marked
+    /// Photos): every viewer showing @p original adds it after it, as Edit's own copies.
+    static void photoCopied(const QString &original, const QString &copy);
+    /// @p path went to the Trash outside the viewers (Undo of a paste): every
+    /// viewer showing it leaves it out.
+    static void photoRemoved(const QString &path);
+    /// A short message over the photo (the result of work the program did for it).
+    void showMessage(const QString &text);
     /// Print, or Photo Sheet with @p sheet (D-053), with the marked photos
     /// or the current one; with @p resume the work left as it was.
-    void beginPrint(bool sheet = false, bool resume = false);
+    /// @p pdf: Create PDF… (DOC-4), Print with "Save as PDF".
+    void beginPrint(bool sheet = false, bool resume = false, bool pdf = false);
+    /// Edit on the current photo, now or as soon as it is shown (the file
+    /// type's "Edit" in the file manager and Quick View).
+    void beginEditWhenReady();
+    /// The slideshow (PH-6) in full screen: the marked photos when two or
+    /// more are marked, otherwise all, from the one shown.
+    void startSlideshow();
+    /// Similar Photos (PH-8): the folder's photos grouped, the sharpest suggested.
+    void beginSimilar();
+    /// The program moved @p paths to the Trash in one step (those still there failed).
+    void finishTrashMany(const QStringList &paths);
 
 Q_SIGNALS:
     void finished(const QStringList &paths, int current);
     void markChanged(const QString &path, bool marked);
     void deleteRequested(const QString &path);
+    /// Move the marked photos @p paths to the Trash in one step (PH-8).
+    void trashManyRequested(const QStringList &paths);
     void showInManager(const QString &path, const QSet<QString> &marks);
     /// The photo at @p path was turned by @p quarterTurns and saved; @p after
     /// is its new state on disk.
     void photoRotated(const QString &path, int quarterTurns, const PaneroImageSave::Source &after);
-
+    /// The rating of @p path was written (PH-7).
+    void photoRated(const QString &path, int stars);
+    /// Paste Edit to Marked Photos (PH-9): @p recipe, made on a photo of
+    /// @p recipeSize named @p fromName and saved with @p saved's choices, for @p paths.
+    void pasteEditRequested(const QStringList &paths, const PaneroEditRecipe &recipe, const QSize &recipeSize,
+                            const QString &fromName, const PaneroImageSave::Options &saved);
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dropEvent(QDropEvent *event) override;
     void changeEvent(QEvent *event) override;
@@ -95,6 +152,13 @@ protected:
 
 private:
     void openPhoto(int row, bool allowSlowRead = false, int page = 0);
+    /// The photo at @p row for reading ahead; empty for a video (never read ahead).
+    QString photoAt(int row) const;
+    /// A video in place of the photo, paused at its first frame (PH-1).
+    void showVideo(const QString &path);
+    void stopVideo();
+    void videoChanged();
+    void openVideoInPlayer();
     void browse(int step, bool wrap = false);
     void display(const PaneroImageFrame &frame);
     /// Decode bounds for the photo area in device pixels (HiDPI aware).
@@ -103,6 +167,39 @@ private:
     void refinePreview();
     void updateStatus();
     void toggleFullScreen();
+    void restoreWindowSize();
+    void saveWindowSize();
+    void stopSlideshow();
+    /// pauses or plays the slideshow, and the video it is on with it
+    void setSlideshowPaused(bool paused);
+    void setupSlideshow();
+    /// Star ratings (PH-7): the header's menu and Ctrl+Alt + 0–5.
+    void setupRating();
+    void ratePhoto(int stars);
+    /// Reads the rating of the photo shown, on a worker.
+    void readRating();
+    /// Writes the rating waiting, once no rotation or other write of a
+    /// photo is running.
+    void startNextRating();
+    void finishRating();
+    void updateRatingActions();
+    /// A rotation or a rating is being written or waits.
+    bool writingPhoto() const;
+    /// Ctrl+Alt plus the physical keys 1–5 above the letters, whatever
+    /// the layout (AZERTY), and 0 to remove: the stars, or -1.
+    static int ratingKey(const QKeyEvent *event);
+    /// The strip's filter (PH-7): photos with @p stars or more; 0 shows all.
+    void setupRatingFilter();
+    void setRatingFilter(int stars);
+    void applyRatingFilter();
+    bool passesFilter(const QString &path) const;
+    /// The ratings of all the window's photos, on a worker (local folders).
+    void loadRatings();
+    /// The slideshow's bar follows its state (playing, interval, order).
+    void updateSlideshowBar();
+    /// The photo after (or before) the one shown: the slideshow's order
+    /// while it runs, otherwise the next in the window (for reading ahead).
+    QString neighbourPath(int direction) const;
     /// Closes the viewer and shows the photo in Panero (double-click).
     void returnToPanero();
     /// Shows or hides the strip; full screen has its own state (owner, V3.1).
@@ -116,6 +213,12 @@ private:
     QList<QWidget *> floatingControls() const;
     /// A saved copy joins the photos after the current one (owner, V3.1).
     void addSavedCopy(const QString &path);
+    /// Paste Edit to Marked Photos (PH-9, paneroimageviewerpaste.cpp)
+    void updatePasteMarked();
+    QStringList pasteTargets() const;
+    void pasteToMarked();
+    /// The strip and the status after photos were added or removed.
+    void refreshPhotoList();
     /// Viewing in full screen: black, the bars hidden, floating controls
     /// that hide after 2 s. Off while editing in full screen.
     void setImmersive(bool immersive);
@@ -127,18 +230,22 @@ private:
     void choosePhoto(int row);
     void setupEditor();
     void createStatusLine();
-    void updateTitleColours();
     /// A Fit ⇄ 100% button with a zoom menu; every copy shows the same state.
     PaneroHeaderButton *createZoomButton(QWidget *parent);
     void updateZoomButtons();
     void setupFullScreen();
     void positionFullScreenControls();
     /// Full screen: shows the floating controls and the cursor, or hides them.
-    void showControls(bool shown);
     void showPhotoMenu(const QPoint &globalPosition);
     void copyImage();
     void copyPath();
     void endPrint();
+    /// Similar Photos (paneroimageviewersimilar.cpp)
+    void setupSimilar();
+    void endSimilar();
+    bool similarActive() const;
+    void setMarked(const QStringList &paths, bool marked);
+    void trashMarked();
     void updatePrintStrip();
     /// Photos dropped in Print mode join the strip and the print.
     void addPrintPhotos(const QStringList &paths);
@@ -155,6 +262,8 @@ private:
     void setBefore(bool before);
     void showBeforeBadge(bool shown);
     void updateCropFrame();
+    /// Markup's layer over the photo, shown in the Markup tool (PH-5).
+    void updateMarkupLayer();
     PaneroEditRecipe previewRecipe(bool crop) const;
     void inspectSource();
     void refreshEditor();
@@ -164,16 +273,18 @@ private:
     /// only when the edits were discarded (the caller may leave at once).
     bool saveEdit(const std::function<void()> &afterSave = {}, bool leaving = false);
     void runSave(const PaneroImageSave::Options &options);
+    /// Save a Copy: the kit's Save popup, then the save (the files it replaces to the Trash first).
+    void saveCopy(const PaneroImageSave::Options &chosen, const std::function<void()> &afterSave);
     void finishSave(const PaneroImageSave::Result &result);
 
-    PaneroViewerSession *m_session;
+    PaneroFileSession *m_session;
     PaneroImageDecoder m_decoder;
     PaneroImageCanvas *m_canvas = nullptr;
-    PaneroThumbStrip *m_strip = nullptr;
+    PaneroStrip *m_strip = nullptr;
     QStackedWidget *m_pages = nullptr;
     QWidget *m_messagePage = nullptr;
     QLabel *m_message = nullptr;
-    PaneroViewerToolbar *m_toolbar = nullptr;
+    PaneroToolHeader *m_toolbar = nullptr;
     PaneroImageInfo *m_infoPane = nullptr;
     QToolButton *m_stripToggle = nullptr;
     QToolButton *m_load = nullptr;
@@ -191,17 +302,23 @@ private:
     QAction *m_copyPath = nullptr;
     QAction *m_print = nullptr;
     QAction *m_photoSheet = nullptr;
+    QAction *m_createPdf = nullptr; ///< DOC-4, in the Print button's menu
     PaneroPrintMode *m_printMode = nullptr;
     QStackedWidget *m_modes = nullptr; ///< the photo pages, or the print page
     bool m_printing = false;
     bool m_infoBeforePrint = false;
+    PaneroSimilarMode *m_similarMode = nullptr;
+    PaneroMarkupLayer *m_markupLayer = nullptr;
+    QAction *m_similarAction = nullptr;
+    bool m_infoBeforeSimilar = false;
     QAction *m_showInManager = nullptr;
     QAction *m_undo = nullptr;
-    QList<QToolButton *> m_zoomButtons;
+    QList<QPointer<QToolButton>> m_zoomButtons;
     QWidget *m_stripHandle = nullptr;
+    PaneroStatusLine *m_statusLine = nullptr;
     QLabel *m_statusName = nullptr;
     QLabel *m_statusDetail = nullptr;
-    PaneroViewerNotice *m_notice = nullptr;
+    PaneroNotice *m_notice = nullptr;
     PaneroFloatingPanel *m_fullScreenTitle = nullptr;
     QLabel *m_fullScreenName = nullptr;
     PaneroFloatingPanel *m_fullScreenBar = nullptr;
@@ -214,8 +331,18 @@ private:
     QWidget *m_fullScreenMore = nullptr;
     bool m_fullScreenStrip = false;
     bool m_barExpanded = false;
-    QTimer *m_controlsTimer = nullptr;
-    bool m_controlsShown = true;
+    PaneroFullScreen *m_fullScreenControls = nullptr;
+    PaneroSlideshow *m_slideshow = nullptr;
+    QAction *m_slideshowAction = nullptr;
+    QAction *m_slideshowPause = nullptr;
+    QAction *m_slideshowShuffle = nullptr;
+    QAction *m_slideshowStop = nullptr;
+    QAction *m_slideshowVideos = nullptr; ///< how long videos play (a menu; only when the show has videos)
+    QAction *m_slideshowVideosWhole = nullptr;
+    QAction *m_slideshowVideosFirst = nullptr;
+    PaneroSegmented *m_slideshowInterval = nullptr;
+    PaneroFloatingPanel *m_slideshowBar = nullptr;
+    bool m_slideshowFullScreen = false; ///< the slideshow turned full screen on
     bool m_immersive = false;
     bool m_wasMaximized = false;
     QAction *m_info = nullptr;
@@ -224,10 +351,11 @@ private:
     QAction *m_rotateLeft = nullptr;
     QAction *m_rotateRight = nullptr;
     QAction *m_pasteEdit = nullptr;
+    QAction *m_pasteMarked = nullptr;
     QAction *m_undoEdit = nullptr;
     QAction *m_redoEdit = nullptr;
     QAction *m_saveEdit = nullptr;
-    QToolBar *m_editBar = nullptr;
+    PaneroModeBar *m_editBar = nullptr;
     QAction *m_cancelEdit = nullptr;
     PaneroSegmented *m_editTools = nullptr;
     PaneroEditPreview m_previewCache;
@@ -240,6 +368,7 @@ private:
     QLabel *m_pageLabel = nullptr;
     QTimer *m_animationTimer = nullptr;
     QTimer *m_refineTimer = nullptr;
+    QTimer *m_stalePhoto = nullptr; ///< ends showing the photo before while the next one is read
     QVector<QPair<QImage, int>> m_animation;
     int m_animationFrame = 0;
     int m_loopsLeft = 0;
@@ -280,6 +409,7 @@ private:
     PaneroEditRecipe m_previousEdit;
     QSize m_previousEditSize;
     QString m_previousEditName;
+    QStringList m_previousEditPaths;
     QFutureWatcher<PaneroImageSave::Source> m_sourceWatcher;
     QFutureWatcher<PaneroEditPreview> m_previewWatcher;
     QFutureWatcher<PaneroImageSave::Result> m_saveWatcher;
@@ -292,6 +422,26 @@ private:
     QList<PendingRotation> m_rotations; ///< waiting, in order; the first runs
     bool m_rotating = false;
     bool m_closeAfterRotation = false;
+    PaneroHeaderButton *m_ratingButton = nullptr;
+    QMenu *m_ratingMenu = nullptr;
+    QAction *m_rateAction = nullptr;
+    QVector<QAction *> m_ratingActions; ///< by stars, 0–5
+    QString m_ratingReason; ///< why the photo shown cannot be rated
+    int m_rating = 0;
+    bool m_ratingKnown = false;
+    int m_ratingRevision = 0;
+    bool m_ratingBusy = false;
+    QString m_ratingPath; ///< being written
+    int m_ratingStars = 0;
+    QString m_pendingRatingPath; ///< waits to be written (the last choice)
+    int m_pendingRating = -1;
+    QFutureWatcher<PaneroImageRating::Result> m_ratingWriter;
+    QHash<QString, int> m_ratings; ///< the window's rated photos
+    QSet<QString> m_ratedHere; ///< written by this window: newer than a listing read
+    std::shared_ptr<std::atomic_bool> m_cancelRatings;
+    QToolButton *m_ratingFilterButton = nullptr;
+    QVector<QAction *> m_ratingFilterActions; ///< by stars, 0 = all
+    int m_ratingFilter = 0;
     QFutureWatcher<PaneroImageRotate::Result> m_rotateWatcher;
     bool m_waiting = false;
     QList<QShortcut *> m_loadKeys; ///< Enter loads a waiting remote photo
@@ -301,6 +451,17 @@ private:
     bool m_showInfo = false;
     /// photos trashed from this window: path and the photo that was before it (D-046)
     QList<QPair<QString, QString>> m_trashed;
+    // a video (PH-1): Panero Player's view, made when the first video is shown
+    QWidget *m_videoPage = nullptr;
+    PaneroMediaBar *m_videoBar = nullptr;
+    PaneroMediaView *m_videoView = nullptr;
+    QTimer *m_videoClick = nullptr; ///< a click plays or pauses unless it becomes a double-click
+    bool m_currentVideo = false; ///< the item shown is a video
+    bool m_videoOpen = false; ///< the view has it
+    bool m_videoPaused = true; ///< as last traced
+    bool m_videoEnded = false; ///< the video shown played to its end (a slideshow moves on)
+    PaneroWheelSteps m_videoWheel; ///< the wheel over a video browses, as over a photo
+    QString m_videoFacts; ///< "0:20 · 640 × 360"
 };
 
 #endif // PANEROIMAGEVIEWER_H

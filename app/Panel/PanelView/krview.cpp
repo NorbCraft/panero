@@ -20,6 +20,7 @@
 #include "../FileSystem/fileitem.h"
 #include "../FileSystem/krpermhandler.h"
 #include "../Filter/filterdialog.h"
+#include "../../Dialogs/paneropopupparts.h"
 #include "../defaults.h"
 #include "../filelisticon.h"
 #include "../krcolorcache.h"
@@ -40,6 +41,10 @@
 #include <QPixmap>
 // QtWidgets
 #include <QAction>
+#include <QCheckBox>
+#include <QLabel>
+#include <QPushButton>
+#include <cstdio>
 #include <QInputDialog>
 #include <QMimeDatabase>
 #include <QMimeType>
@@ -111,8 +116,9 @@ bool KrViewOperator::searchItem(const QString &text, bool caseSensitive, int dir
     }
     const QRegExp regeEx(text, caseSensitive ? Qt::CaseSensitive : Qt::CaseInsensitive,
                          QRegExp::Wildcard);
+    // Panero (FM-2): a search result matches by its name, not by its folder
     if (!direction) {
-        if (regeEx.indexIn(item->name()) == 0) {
+        if (regeEx.indexIn(KrView::shownName(item->getFileItem())) == 0) {
             return true;
         }
         direction = 1;
@@ -122,7 +128,7 @@ bool KrViewOperator::searchItem(const QString &text, bool caseSensitive, int dir
         item = (direction > 0) ? _view->getNext(item) : _view->getPrev(item);
         if (!item)
             item = (direction > 0) ? _view->getFirst() : _view->getLast();
-        if (regeEx.indexIn(item->name()) == 0) {
+        if (regeEx.indexIn(KrView::shownName(item->getFileItem())) == 0) {
             _view->setCurrentKrViewItem(item);
             _view->makeItemVisible(item);
             return true;
@@ -1097,6 +1103,28 @@ QString KrView::sizeText(const KrViewProperties *properties, KIO::filesize_t siz
     return properties->humanReadableSize ? KIO::convertSize(size) : KrPermHandler::parseSize(size);
 }
 
+QString KrView::shownName(const FileItem *fileItem)
+{
+    const QString &name = fileItem->getName();
+    const int slash = name.lastIndexOf(QLatin1Char('/'));
+    return slash < 0 || slash == name.length() - 1 ? name : name.mid(slash + 1);
+}
+
+QString KrView::placeText(const FileItem *fileItem)
+{
+    const QString &name = fileItem->getName();
+    const int slash = name.lastIndexOf(QLatin1Char('/'));
+    if (slash < 0 || slash == name.length() - 1)
+        return QString();
+    QString folder = slash == 0 ? QStringLiteral("/") : name.left(slash);
+    const QString home = QDir::homePath();
+    if (folder == home)
+        return QStringLiteral("~");
+    if (folder.startsWith(home + QLatin1Char('/')))
+        folder = QLatin1Char('~') + folder.mid(home.size());
+    return QDir::toNativeSeparators(folder);
+}
+
 QString KrView::mimeTypeText(FileItem *fileItem)
 {
     QMimeType mt = QMimeDatabase().mimeTypeForName(fileItem->getMime());
@@ -1105,7 +1133,7 @@ QString KrView::mimeTypeText(FileItem *fileItem)
 
 bool KrView::isFiltered(FileItem *fileitem)
 {
-    if (_quickFilterMask.isValid() && _quickFilterMask.indexIn(fileitem->getName()) == -1)
+    if (_quickFilterMask.isValid() && _quickFilterMask.indexIn(KrView::shownName(fileitem)) == -1)
         return true;
 
     bool filteredOut = false;
@@ -1202,6 +1230,66 @@ void KrView::customSelection(bool select)
 {
     KConfigGroup grpSvr(_config, "Look&Feel");
     bool includeDirs = grpSvr.readEntry("Mark Dirs", _MarkDirs);
+
+    // Panero (D-059 P5): a pattern with the recent ones as chips and how many items it
+    // finds here; size, date and contents stay behind "More options…" (the full filter)
+    KConfigGroup popups(_config, "Panero Popups");
+    QStringList recent = popups.readEntry("Recent Patterns", QStringList());
+    PaneroFieldPopup popup(_widget, select ? i18n("Mark by pattern") : i18n("Unmark by pattern"),
+                           i18n("Names like *.jpg. Several patterns with spaces between them."),
+                           QIcon::fromTheme(select ? QStringLiteral("edit-select-all") : QStringLiteral("edit-select-none")));
+    popup.setObjectName(QStringLiteral("paneroMarkPattern"));
+    popup.field()->setText(recent.isEmpty() ? QStringLiteral("*") : recent.first());
+    if (recent.size() > 1) {
+        QList<QPair<QString, QString>> chips;
+        for (const QString &pattern : recent.mid(1))
+            chips << qMakePair(pattern, pattern);
+        auto *row = new PaneroChips(&popup);
+        row->setObjectName(QStringLiteral("paneroMarkChips"));
+        row->setChips(chips);
+        QObject::connect(row, &PaneroChips::chosen, &popup, [&popup](const QString &pattern) {
+            popup.field()->setText(pattern);
+            popup.field()->setFocus();
+        });
+        popup.addContent(PaneroPopupParts::note(i18n("Recent"), &popup));
+        popup.addContent(row);
+    }
+    QCheckBox *folders = popup.addCheckBox(i18n("Folders too"));
+    folders->setChecked(includeDirs);
+    int found = 0;
+    popup.setHint([this, folders, &found](const QString &text) {
+        found = 0;
+        if (text.trimmed().isEmpty())
+            return QString();
+        const KrQuery query(text.trimmed(), false);
+        for (KrViewItem *it = getFirst(); it; it = getNext(it)) {
+            if (it->name() == QLatin1String(".."))
+                continue;
+            FileItem *file = it->getMutableFileItem();
+            if (file && (folders->isChecked() || !file->isDir()) && query.match(file))
+                ++found;
+        }
+        return found == 0 ? i18n("Nothing here matches.") : i18np("One item matches.", "%1 items match.", found);
+    });
+    QObject::connect(folders, &QCheckBox::toggled, &popup, [&popup]() { popup.update(); });
+    popup.addButton(i18n("More Options…"), QIcon(), 3, PaneroPopup::Secondary)
+        ->setToolTip(i18n("By size, date, owner or contents"));
+    popup.setVerb(select ? i18n("Mark") : i18n("Unmark"));
+    popup.field()->selectAll();
+    const int answer = popup.run();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: mark pattern answer=%d pattern=%s folders=%d found=%d\n", answer, qPrintable(popup.field()->text()),
+                int(folders->isChecked()), found);
+    if (answer == 1) {
+        const QString pattern = popup.field()->text().trimmed();
+        recent.removeAll(pattern);
+        recent.prepend(pattern);
+        popups.writeEntry("Recent Patterns", recent.mid(0, 8));
+        changeSelection(KrQuery(pattern, false), select, folders->isChecked());
+        return;
+    }
+    if (answer != 3)
+        return;
 
     QString applySelToFolders = i18n("Apply &selection to folders");
     FilterDialog dialog(nullptr, i18n("Select Files"), QStringList(applySelToFolders), false);

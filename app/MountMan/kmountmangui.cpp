@@ -55,7 +55,7 @@ KMountManGUI::KMountManGUI(KMountMan *mntMan) : QDialog(mntMan->parentWindow),
     sizeX(-1),
     sizeY(-1)
 {
-    setWindowTitle(i18n("MountMan - Your Mount-Manager"));
+    setWindowTitle(i18n("Mount Manager"));
     setWindowModality(Qt::WindowModal);
 
     auto *mainLayout = new QVBoxLayout;
@@ -177,7 +177,7 @@ QLayout *KMountManGUI::createMainPage()
     // now the list is created, time to fill it with data.
     //=>mountMan->forceUpdate();
 
-    QGroupBox *box = new QGroupBox(i18n("MountMan.Info"), this);
+    QGroupBox *box = new QGroupBox(i18n("Selected device"), this);
     box->setAlignment(Qt::AlignHCenter);
     auto *vboxl = new QVBoxLayout(box);
     info = new KrFSDisplay(box);

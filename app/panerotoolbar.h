@@ -43,7 +43,7 @@ private:
 namespace PaneroToolBar
 {
 /// Version of the default toolbar layout shipped in paneroui.rc (the <gui version>).
-constexpr int LayoutVersion = 40; // 0.4.0: Back, Forward, Up; Compress and Extract, no Compare (D-045 B19, D-046)
+constexpr int LayoutVersion = 41; // 0.9.0: the Cloud button beside Activity (D-064); 40 = 0.4.0: Back, Forward, Up; Compress and Extract, no Compare (D-045 B19, D-046)
 
 /**
  * KXMLGUI keeps the toolbars of a user's local copy of paneroui.rc (written as soon

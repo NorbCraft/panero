@@ -8,7 +8,7 @@ archives, remote locations, user actions) are in the menus as before.
 
 - **Toolbar** (icons only; right-click it for the icon size or text): the
   **sidebar** button at the far left; Back, Forward, Up, Home, Refresh;
-  **Compress**, **Extract**, **Search**; **Trash** (Open Trash, Empty Trash);
+  **Compress**, **Extract**, **Search** (Find); **Trash** (Open Trash, Empty Trash);
   **Hidden Files** (Alt+.), **Details | Thumbnails**, **One Panel**
   (Ctrl+Alt+O); **Quick View** (Ctrl+Q). At the right edge: **Activity**,
   **Quick Settings** (cogwheel) and the **menu** (☰). Settings › Appearance
@@ -32,7 +32,10 @@ archives, remote locations, user actions) are in the menus as before.
   **Ctrl+Left** / **Ctrl+Right** open the folder under the cursor in the
   left or right panel.
 - **Function-key bar** at the bottom: Rename F2, View F3, Edit F4, Copy F5,
-  Move F6, New Folder F7, Trash F8, Terminal F9. F10 still quits.
+  Move F6, New Folder F7, Trash F8, Terminal F9. F10 still quits. Hold
+  **Shift** for a moment and the keys show what Shift+F does: Multi-Rename,
+  View… (a file by its name), New File, Copy Later, Move Later, Delete
+  (permanently).
 - **Sort**: click a column header (**^** ascending, **v** descending), or use
   the sort button in the path row, which also works in Thumbnails and has
   **Folders First**.
@@ -77,35 +80,91 @@ are in Settings › Advanced › Panel › Selection Mode.
 
 ## Copying, moving and deleting
 
-- **F5** copies and **F6** moves to the other panel (to a chosen folder with
-  one panel). Operations run in the background; the **Activity** flyout opens
-  under its toolbar button and closes by itself shortly after a short one.
+- **F5** copies and **F6** moves. A small pop-up asks for the folder: the
+  other panel's (with one panel, the folder used last), typed with
+  completion or chosen with the folder button; the folders used before and
+  the pinned ones are chips under it. **Enter** goes, **Add to Queue** (**F2**)
+  queues it after the operations already running. One file can get a new
+  name: type a path that is not a folder ("~/Backup/notes old.txt").
+  Operations run in the background; the **Activity** flyout opens under its
+  toolbar button and closes by itself shortly after a short one.
 - **F8** moves to the Trash without asking: **Ctrl+Z** undoes it, as it undoes
   the last copy, move, rename or new folder.
-- **Shift+Del** deletes permanently after one question that names the items
-  and says "This cannot be undone". If folders among them are not empty, a
+- **Shift+Del** (or **Shift+F8**) deletes permanently after one question that
+  names the items and says "This cannot be undone". If folders among them are not empty, a
   second question offers **Skip These Folders**, **Delete All** and Cancel.
   On a cloud drive, deleting always asks and names the drive.
-- When a file of the same name exists, Panero asks whether to replace, skip
-  or rename it.
+- When a file of the same name is already there, Panero shows both (size,
+  date, which is newer or larger) and asks: **Keep Both** (Enter: the new
+  one is saved as "notes (1).txt"), **Replace** or **Skip**; "Same for the
+  others already there" answers the rest at once. A folder onto a folder of
+  the same name is merged without asking (its files are asked about one by
+  one). A file that cannot be read offers **Skip**, **Skip All**, **Retry**
+  and **Stop**.
+- The other questions are the same kind of pop-up: **New Folder** (F7),
+  **New Text File** (Shift+F4) and new links say a problem with the name at
+  once; **Compress** asks for the name, kind and folder (password,
+  compression and parts under **More options**) and says when the archive
+  is already there; **Extract** and **Combine** ask for the folder (a new
+  one is made); **Split** offers part sizes and says how many parts it
+  makes (Split and Combine are in a file's right-click menu); **Checksums** calculates at once, **Save** writes it next to the
+  files, and **Verify Checksum** on a checksum file says which files
+  differ; **Calculate Folder Sizes** counts in a pop-up that can go on in
+  the background; **Mark by Pattern** (Ctrl++) says how many items match.
+- **Send by E-mail…** (a file's right-click menu, and Quick View for
+  photos, PDFs and videos) gives the marked files to your mail program
+  (Thunderbird, Evolution, KMail …) as attachments. Photos over 10 MB
+  together can go as smaller copies (1600 pixels, without the place they
+  were taken); your photos stay as they are. When the mail program does
+  not start, Panero says so and offers the other mail programs installed
+  (**Use it from now on** makes the choice the default). With a web mail
+  Panero offers an installed mail program or shows the files marked, to
+  attach them yourself.
+- An archive's right-click menu has **Extract Here** and **Extract To…**
+  (also in Quick View's footer). Extract Here puts the files into a new
+  folder named like the archive (`photos.zip` → `photos`; " (2)" when the
+  name is taken); an archive that holds just one folder of that name gives
+  that folder.
+- **Properties** (Alt+Enter) of one item: rename it, see its kind, size,
+  place and dates, change the program that opens files of its kind, what
+  others may do with it, and **Run as a program**. **All Properties…**
+  opens the full dialog (owner, group, special permissions).
 
 ## Activity
 
-The **Activity** button on the toolbar (its ring shows the progress) opens a
-flyout like OneDrive's on Windows:
+The **Activity** button on the toolbar opens a flyout like OneDrive's on
+Windows. While files are copied, moved, packed or deleted it shows the
+progress; how is set in Settings › Appearance › **Activity button**:
+**Percentage and time left** (the button widens a little, the default),
+**Ring with the percentage** (one round button with the number inside) or
+**Small card** (what runs, a bar, the percentage and the time left). When
+nothing runs it is a round button. The flyout has:
 
-- tabs for **All**, **Files** and each cloud drive, with their status;
+- the status of the file operations;
 - what runs now, with progress, pause and cancel; a click on a file operation
-  shows its progress window;
-- the latest history: copied, moved, renamed, moved to the Trash, deleted,
-  uploaded and downloaded, with **Show** to go to the item, and **Undo**.
+  shows its progress window (what and where, the amount and the time left;
+  **Keep in Background** or Esc hides it again, the operation goes on);
+- the latest history: copied, moved, renamed, moved to the Trash and
+  deleted, with **Show** to go to the item, and **Undo**.
 
-When a copy or move starts, the flyout opens; it closes by itself shortly after
-the operation ends, unless you point at it or click into it.
+A copy or move that starts shows in the button only; click the button to
+see the details. Questions and errors still come as their own pop-ups.
 
-**Open in a Window** shows all places on the left, the whole history with a
-search field, and for each running operation from where to where it goes and
-how many items are done. *Run Copy and Move One at a Time* (in the flyout's
+The **Cloud** button beside it appears once a cloud drive is set up: with
+one drive it shows that drive's icon, with several a cloud. A tick means
+everything is uploaded, the ring fills while files upload or download, a
+red **!** means a drive needs attention, and a grey icon means no drive is
+connected yet (a drive connects when you open it). Its flyout shows each
+drive's state, the uploads and downloads and their history, with a tab for
+each drive when there are several, and **Open** for the drive. A file
+copied into a cloud drive is in the cloud only when the Cloud button shows
+the tick again.
+
+**Open in a Window** (in both flyouts) shows all places on the left: all
+activity, the file operations, the cloud drives together and each drive;
+the whole history with a search field, and for each running operation from
+where to where it goes and how many items are done. **Clear History**
+clears what is shown. *Run Copy and Move One at a Time* (in the flyout's
 **More** menu) queues new copies and moves until the current one is done.
 
 ## Sidebar
@@ -116,11 +175,21 @@ the active panel; drag the handles between its parts to give one more room.
 - **Pinned**: **+** pins the active panel's folder, or drag folders onto the
   list. Right-click to move or unpin. **Ctrl+B** pins the current folder,
   **Ctrl+D** shows the pins as a menu. If a pin's drive is not connected,
-  Panero offers to mount it, retry or unpin.
+  Panero offers to mount it, retry or unpin. A new profile starts with Home,
+  Desktop, Documents, Downloads, Pictures, Music and Videos.
+- **Recent**: the eight folders and files used last, in Panero and in other
+  programs. A click opens a folder, or shows a file in its folder (Enter
+  then opens it). Right-click › **Remove from Recent**; the section's
+  options button: **Clear Recent** (nothing is deleted, and other programs'
+  lists stay as they are) and **Hide Recent**. Right-click any section's
+  title to show or hide Recent and Cloud (also in Settings › Drives &
+  Sidebar).
 - **Cloud**: your cloud drives and servers. **+** adds a cloud drive (Google
   Drive, OneDrive, Dropbox, pCloud, Box, Nextcloud/WebDAV, import from rclone)
   or **Connect to Server…** (WebDAV, SFTP, Windows shares/SMB, FTP; the system
-  asks for passwords and Panero does not store them).
+  asks for passwords and Panero does not store them). **Connect to
+  Server…** in the panel menu (Ctrl+N) opens a server for this panel: the
+  kind, the address or a whole URL, and the servers used before as chips.
 - **Devices**: connected phones (see *Phones*).
 - **Folders**: a tree that follows the active panel. The options button
   chooses where it starts (Home or the whole file system) and whether hidden
@@ -129,8 +198,13 @@ the active panel; drag the handles between its parts to give one more room.
 ## Views and Quick View
 
 - **Details**: sortable columns; **Ext** shows extensions separately
-  (`.tar.gz` stays together). Right-click a column header to choose columns,
-  including **Date Taken** for photos. The Name column fills the panel as the
+  (`.tar.gz` stays together). Right-click a column header to choose columns.
+  Under **Details** in that menu: **Date Taken** and **Rating** for photos,
+  **Dimensions** (pictures and videos), **Duration** (music and videos),
+  **Pages** (PDFs and office documents), **Artist**, **Album** and
+  **Camera**. They are hidden until you choose them, are read for the rows
+  you see as you scroll (all of them when you sort by one), and stay empty
+  on cloud and network drives. The Name column fills the panel as the
   window changes; drag a column edge to move width between two columns.
 - **Thumbnails**: previews for images, PDFs, videos and other files with a
   previewer installed. **Ctrl+mouse wheel** changes the tile size and switches
@@ -138,7 +212,18 @@ the active panel; drag the handles between its parts to give one more room.
 - **Hidden Files** (Alt+.) shows dot files faded.
 - **Quick View** (Ctrl+Q, the eye on the toolbar) shows the file under the
   cursor in the other panel's place: images, text, PDFs (scroll or jump to a
-  page), audio and video.
+  page), audio and video (with Panero Player; below). Markdown files (`.md`) appear formatted, with
+  their headings, lists, tables and local pictures; **Source** above
+  them shows the plain text, **Formatted** goes back. Links open in your
+  browser.
+- **Actions for the file type:** the right-click menu of photos has a
+  **Photos** section (**Open in Photos**, **Edit** for one photo, **Rotate
+  Left**, **Rotate Right**, **Create PDF…**, **Print…**, **Photo
+  Sheet…**), for the marked photos or the one under the cursor; Quick View
+  shows the same actions below the photo. **Edit** opens the photo in
+  Panero Photos' Edit. Rotating there
+  works as in Panero Photos, for all of them at once, and one **Ctrl+Z**
+  turns them all back.
 
 ## Phones
 
@@ -148,6 +233,9 @@ USB notification, then click it; Panero opens it the way the desktop's Files
 does. iPhones and iPads show their photos and videos after you unlock them
 and tap **Trust**. Only one program can open a phone at a time: if Panero
 says it did not open, close it in the other program and try again.
+A folder with thousands of photos (**DCIM › Camera**) opens about as fast
+as in Files; Panero reads a phone's folders only when you open them and
+never changes or deletes anything there on its own.
 
 ## Cloud drives
 
@@ -178,13 +266,17 @@ says it did not open, close it in the other program and try again.
   right-click the drive › **Use Own Google Client ID (Faster)…**.
 - Google Docs, Sheets and Slides open in your browser; right-click › **Save a
   Copy as Office File in Other Panel** saves a .docx, .xlsx or .pptx.
+- **Copy Share Link** (right-click a file or folder on OneDrive, Google
+  Drive or Dropbox) asks the service for a link and copies it: anyone with
+  the link can view. OneDrive and Dropbox can make links that expire after
+  1, 7 or 30 days.
 
 **Offline files**
 
 - Files you open stay on this computer for up to 30 days (green check
   outline); others are online-only (cloud badge) and download when opened.
 - Right-click files or folders: **Make Available Offline** (downloads in the
-  background, see Activity), **Free Up Space** (removes the local copies;
+  background, see the Cloud button), **Free Up Space** (removes the local copies;
   changes not uploaded yet are never removed), and for folders **Always Keep
   on This Device (Synced Copy)**: a copy in `~/Cloud Offline/<drive>/` kept
   in sync both ways, also without internet. Conflicting changes are kept side
@@ -192,16 +284,20 @@ says it did not open, close it in the other program and try again.
 - Right-click the drive › **Offline Files…** shows the synced folders,
   **Synchronize Now**, **Repair** and the space used.
 
-## Image viewer and editor
+## Panero Photos
 
-**F3**, **Enter** or a double-click on an image opens it in the viewer, in
+**F3**, **Enter** or a double-click on an image opens it in Panero Photos, in
 the order and filter of the panel. Arrows or the wheel browse; **Space** and
 **Backspace** wrap around; **Esc** returns to the photo in its panel; a
-double-click on the photo goes back to Panero.
+double-click on the photo goes back to Panero. From a terminal,
+`panero --tool photos FILE…` opens photos in Panero Photos only; it is
+also in the applications menu. The window opens at the size it had when
+you last closed it, and maximized if it was maximized then.
 
-- The header: Previous, Next, **Mark**, **Trash**, Zoom (**0** fits, **1**
-  is 100%), Full Screen, Rotate Left (**Ctrl+L**) and Right (**Ctrl+R**),
-  **Edit**, **Info** (**I**). Right-click it to configure the buttons.
+- The header: Previous, Next, **Mark**, **Rating**, **Trash**, Zoom (**0** fits, **1**
+  is 100%), Full Screen, **Slideshow** (**F5**), Rotate Left (**Ctrl+L**)
+  and Right (**Ctrl+R**), **Edit**, **Print**, **Info** (**I**).
+  Right-click it to configure the buttons.
 - **Rotating** saves at once without quality loss (JPEG losslessly, PNG,
   TIFF, BMP and lossless WebP pixel for pixel) and keeps the file date;
   **Ctrl+Z** turns it back. Formats that cannot be turned losslessly, and
@@ -210,6 +306,34 @@ double-click on the photo goes back to Panero.
   photos load when you press **Enter** or click **Load image**.
 - **Full screen**: **F**, **F11** or a middle-click. The controls hide after
   two seconds; **Ctrl+Shift+F** shows or hides the photo strip.
+- **Videos** in the folder are shown with the photos when Panero Player is
+  installed; their picture in the strip shows the length. A video waits at
+  its first frame: **Space** or a click plays and pauses it, and the bar
+  below it seeks and mutes. **Open in Player** continues in Panero Player at
+  the same time. The wheel goes on to the next photo, as over a photo. Mark
+  and Trash work as for photos; Edit, Rotate and Print are for photos only.
+- **Rating**: one to five stars from the header's **Rating** menu or
+  **Ctrl+Alt+1** … **5** (the keys above the letters, whatever the
+  keyboard layout; **Ctrl+Alt+0** removes the rating). The stars are
+  saved as the standard XMP rating that other photo programs read: inside
+  JPEG, PNG, TIFF and WebP photos (the picture and the file date stay;
+  the date moves on by one second), and in a `photo.ext.xmp` file next to
+  RAW, HEIC and other photos. Ratings are set in folders on this
+  computer. The strip shows the stars; the **star button** in the status
+  line shows only photos with that many stars or more (the arrows and a
+  slideshow pass over the others).
+- **Slideshow** (**F5**, or Slideshow in a photo's menu in the file
+  manager): full screen, one photo after another; with two or more photos
+  marked, only those. The bar at the bottom sets 3, 5 or 10 seconds and a
+  random order (both remembered); **Space** pauses and plays, the arrows
+  move, **Esc** ends the show and full screen. Videos play in the show: to
+  their end, or their first 10 seconds (the bar's **Videos** menu, shown
+  when the show has videos). The display does not dim
+  or lock while the show runs.
+- The **status line** below the photo shows its name and details; the
+  button at its right shows or hides the photo strip, where the circle at
+  a thumbnail's corner marks it; a marked photo's circle is red with a
+  white tick, the red of marked rows in the panels.
 - **Edit** (**E**, crop: **C**):
   - **Adjust**: the histogram with black point, midtones and white point;
     Exposure, Contrast, Highlights, Shadows, Whites, Blacks (**Auto Light**);
@@ -218,19 +342,246 @@ double-click on the photo goes back to Panero.
   - **Crop**: drag the frame; aspect ratios or custom sizes; **Angle**
     straightens up to 45°; rotate and mirror. **Enter** applies the crop.
   - **Resize**: pixels, percent, centimeters, millimeters or inches.
+  - **Markup**: arrows, rectangles, ellipses, text, a highlighter, and
+    **Blur** or **Pixelate** for an area (faces, names, number plates).
+    Drag on the photo to draw; with **Text**, click and type, then
+    **Enter**. Choose the color and the size (Small, Medium, Large) before
+    drawing, or pick an item with **Select** to move it, change it or
+    remove it (**Delete**). Every change can be undone. The markup is saved
+    into the photo with the other edits; it turns and crops with the photo
+    and is not part of **Paste Previous Edit**.
   - Hold **Compare** or **\\** to see the original. **Ctrl** + wheel zooms.
 - **Ctrl+S** saves: **Replace Original** (a copy of the original goes to the
   Trash first) or **Save a Copy…** (never overwrites a file). Photos keep
   their metadata at full quality; **Advanced** can leave out the location.
   RAW files are never changed: **Save Edit** keeps the adjustments in an XMP
   file next to them, **Export a Copy…** writes a JPEG.
+- **Find Similar Photos** (a photo's right-click menu): the photos of the
+  folder taken within seconds of each other with the same view (a burst,
+  the same shot again) are shown in groups on the right, the sharpest of
+  each with a star. A thumbnail shows its photo. **Keep the Best** marks
+  the other photos of a group, **Keep the Best of Every Group** those of
+  all groups; marks can be changed in the strip as always. **Move N to
+  Trash** puts the marked photos in the Trash at once, and **Ctrl+Z**
+  brings them all back. Photos in network and cloud folders are left out.
+- **The same edit on other photos**: after saving, **Ctrl+Shift+V** in Edit
+  pastes it onto the photo shown. **Paste Edit to Marked Photos…** (in the
+  menu of Edit's paste button, and in the photo's right-click menu) puts it
+  on all marked photos at once, after one question: **Save Copies** writes
+  `name-edited.jpg` (or `.png`, `.tif`) next to each photo, **Replace
+  Originals** changes them in place with each original in the Trash (RAW
+  photos keep the edit in their XMP file; photos that can only be saved as
+  a copy are listed and left alone). The crop follows each photo's shape.
+  It runs in the background (Activity shows it and can stop it), and one
+  **Ctrl+Z** undoes all of it: the copies go to the Trash, the originals
+  come back. Photos in network and cloud folders are left out.
 
-**Panero Image Viewer** also appears in other applications' **Open With**
-menu; **Show in Panero** opens the folder there with the viewer's marks.
+**Panero Photos** also appears in other applications' **Open With** menu;
+**Show in Panero** opens the folder there with its marks.
+
+## Panero PDF
+
+**F3** on a PDF opens it in Panero PDF; so do **Open in PDF** in its
+right-click menu and in Quick View (at the page Quick View shows). From
+a terminal, `panero --tool pdf FILE…`; it is also in the applications
+menu. A file opens where you left it. With two or more PDFs marked,
+**Combine into One PDF…** in the right-click menu puts all their pages,
+in the panel's order, in a new PDF; it asks for the name and the folder
+like Extract… below. PDFs that need a password are named, and nothing
+is written.
+
+- **Tabs:** a second PDF, opened from Panero or with **Open…**, comes into
+  the same window as a tab; a file already open shows its tab. The tabs
+  appear above the header as soon as two PDFs are open. **Ctrl+Tab** and
+  **Ctrl+Shift+Tab** move between them; **Ctrl+W**, the tab's **×** or a
+  middle click closes one. Drag a tab down off the tab row to put it in
+  a window of its own, and drag a tab onto another Panero PDF window's
+  tabs to make it a tab there (a right-click on a tab offers **Move to
+  New Window**, **Close Tab** and **Close Other Tabs**). Closing a
+  window with several PDFs asks first.
+- **Open…** (**Ctrl+O**, also on the start page when Panero PDF is
+  started without a file) shows Panero's own file chooser in the
+  window: the places on the left (Home, Documents, Downloads, the
+  folders used last, USB drives) and only the folders and PDFs on the
+  right. Double-click a file or press **Enter**; **Ctrl+L** takes a
+  typed path; **Backspace** goes up; **Esc** chooses nothing. The start
+  page lists the recent files; **Clear the List** forgets them.
+
+- The pages run one below the other. The **page column** on the left
+  (**F9**) shows the pages or, under **Outline**, the chapters; a click
+  goes there. Type a page number in the header (**Ctrl+G**) and press
+  **Enter**.
+- **Zoom**: Fit Width (**W**), Fit Page (**0**), 100% (**1**), **+** and
+  **−**, or **Ctrl** + wheel. **Rotate View** (**Ctrl+L**, **Ctrl+R**)
+  turns the pages on the screen only; the file stays as it is.
+- **Search** (**Ctrl+F**): the hits are marked on the pages, the status
+  line counts them; **Enter** or **F3** goes to the next, **Shift+Enter**
+  or **Shift+F3** to the previous. **Esc** clears the search.
+- **Select Text** (**V**, the arrow in the header) and **Hand** (**H**, the
+  hand next to it) work as in Adobe Reader. With Select Text, drag over the
+  text or double-click a word, then **Ctrl+C**; **Ctrl+A** selects the text
+  of the page shown. With the Hand, drag to move the pages; a click on a
+  link still follows it. The middle mouse button drags the pages with
+  either. A right-click offers Copy, Select All on This Page, Select Text
+  and Hand. Panero PDF remembers the choice.
+- **Links** inside the file jump to their page; a web or e-mail link asks
+  before it opens your browser. Other links are not followed.
+- **Presentation** (**F5**): one page per screen; arrows, **Space** or a
+  click move, **Esc** ends it.
+- A protected PDF asks for its password; Panero never saves it.
+- **Print** (**Ctrl+P**, or **Print…** in a PDF's right-click menu and
+  in Quick View): the PDF itself goes to the printer. On the right,
+  choose the printer, the pages (**All**, **This Page** or a **Range**
+  such as `1-3, 5, 8-`), the copies, **Both Sides** when the printer
+  can, the paper and **Fit to Paper** or **Actual Size**. The pages
+  that are not printed are faded. **Print** (or **Ctrl+P** again)
+  sends them; **Esc** or **Close** goes back to reading. Printing needs
+  CUPS' `lp` (package `cups-client`); a protected PDF is sent as an
+  opened copy that Panero deletes at once.
+- **Pages** (the blue button in the header) shows the pages as a grid.
+  Select pages (click, **Ctrl**/**Shift**+click, **Ctrl+A**), then
+  **Rotate Left**/**Rotate Right** (**Ctrl+L**, **Ctrl+R**) or **Delete**.
+  Drag pages to move them (or **Alt+←**/**Alt+→**, **Alt+Home**/**Alt+End**);
+  **Insert…** (**Ctrl+I**) puts the pages of other PDFs, chosen in the
+  file chooser, after the selected pages; dropping PDF files from
+  Panero's panels on the grid does the same where they are dropped.
+  Photos can be inserted the same way: each becomes a page of the size
+  of the page before it, turned like the photo, with the whole photo
+  on it.
+  **Extract…** (**Ctrl+E**) saves the selected pages, as they are shown,
+  as a new PDF; **Split…** saves all pages as several PDFs, a new one
+  beginning at each selected page or every few pages. Both ask for the
+  name and the folder (**Other Folder…** opens the file chooser); several
+  files get numbers after the name. A file of the same name is replaced
+  only after asking, and goes to the Trash. The open PDF stays as it is;
+  **Ctrl+Z** after leaving Pages moves the new files to the Trash.
+  **Shift**+click selects the pages from the one clicked before.
+  **Undo**/**Redo** (**Ctrl+Z**, **Ctrl+Shift+Z**) step through the
+  changes. Nothing is written until **Save** (**Ctrl+S**): the original
+  goes to the Trash, and **Ctrl+Z** afterwards (Panero's Undo) brings it
+  back. **Cancel** or **Esc** leaves without saving (Panero asks when
+  something was changed). The pages of a protected PDF cannot be changed.
+  Saving needs the program qpdf.
+- **Fill & Sign** (the blue button beside Pages) fills in forms, signs
+  and adds notes.
+  Three tools at the top:
+  - **Fill**: the form's fields are marked on the page; click one and
+    type, tick check boxes, choose in lists. **Tab** goes to the next
+    field.
+  - **Sign**: **Draw…** opens a pad to sign with the mouse, a touchpad or
+    a pen; **From a Photo…** takes your signature from a photo of it on
+    white paper (a slider removes the paper). Panero keeps your
+    signatures in its data folder, readable by you only; **Remove
+    Signature…** deletes one. Click a signature to put it on the page,
+    drag it into place and drag its corner to make it bigger or smaller.
+    It is a **picture** of your signature on the page, not a digital
+    signature: it carries no certificate.
+  - **Notes**: **Highlight** (select text with the mouse), **Note** (click
+    where it goes and write it), **Arrow**, **Rectangle**, **Ellipse**
+    (drag) and **Text** (click, type, **Enter**), in six colors and three
+    sizes, as in Markup for photos. With **Select**, drag a note or a
+    signature to move it; **Delete** removes it; a double-click changes a
+    note's text.
+
+  **Undo**/**Redo** (**Ctrl+Z**, **Ctrl+Shift+Z**) step through the
+  signatures and notes; typing in a field has its own Undo. Nothing is
+  written until **Save** (**Ctrl+S**): the values and notes go into the
+  PDF so other PDF readers show them, the signatures become part of the
+  page, and the original goes to the Trash; **Ctrl+Z** afterwards brings
+  it back. **Cancel** or **Esc** leaves (Panero asks when something is not
+  saved). A protected PDF cannot be filled or signed. Signing needs the
+  program qpdf.
+- **Properties** (**I**) shows the pages, the page size and the file
+  size. **Esc** closes the window (it asks first when it has several
+  PDFs).
+
+## Panero Player
+
+**F3** on a video or a music file opens it in Panero Player; so does
+**Open in Player** in Quick View, which continues at the time Quick View
+was at. From a terminal, `panero --tool player FILE…`; it is also in the
+applications menu. **Open…** (**Ctrl+O**) shows Panero's file chooser.
+
+- **Quick View** shows a video's first frame and a music file's cover,
+  title and artist. **Space** (after **Tab** into Quick View) plays and
+  pauses, **←**/**→** go five seconds back or on, **M** mutes; a click on
+  the video plays or pauses.
+- In the Player, **Space** plays and pauses; **←**/**→** go five seconds
+  back or on, with **Shift** a minute; **,** and **.** step one frame
+  while paused; **↑**/**↓** or the wheel change the volume; **M** mutes;
+  **F** or **F11** or a double-click switches full screen, **Esc** leaves
+  it. The controls hide while a video plays and come back when the mouse
+  moves.
+- The strip below shows the folder's videos or music; **Page Up** and
+  **Page Down** play the previous and the next file. Under **⋯**, **When
+  a File Ends** chooses Stop, Play the Next File or Repeat It; music
+  plays on without a gap.
+- A video longer than five minutes starts where you left it; **Start
+  Over** in the note goes back to the beginning.
+- **Subtitles** (the speech bubble): the video's own tracks, or a
+  subtitle file with the video's name next to it (`film.srt`,
+  `film.en.srt`), and the text size. **⋯** also has the audio track, the
+  speed and the chapters.
+- **Save Frame** saves the picture shown as JPEG or PNG next to the
+  video; **Ctrl+Z** in Panero moves it to the Trash. **Open In** plays
+  the file in another program. **Info** (**I**) shows the length, the
+  picture, the sound and the subtitles. **Ctrl+W** closes the window.
+- **Trim** keeps a part of a video as a new file. It is in the Player's
+  header, and **Trim…** is in a video's right-click menu and in Quick
+  View. The frames of the video lie below it: drag the two handles to
+  the part to keep, or click where to look and press **I** (the start
+  here) or **O** (the end here); **Home** and **End** go to the handles.
+  **Play Selection** (**Space**) plays the part. A copy that is not
+  re-encoded can only start at a key frame, so the start moves to the
+  nearest one when you let it go, and the bar says so. **Save Clip…**
+  (**Ctrl+S**) writes the copy next to the video ("film 0.12.4-0.47.0.mp4")
+  in the same format and quality, with the date it was filmed; the video
+  itself stays as it is. **Esc** stops a save under way or leaves Trim;
+  **Ctrl+Z** in Panero moves the new clip to the Trash.
+
+## Panero Text
+
+**F3** or **F4** on a text file (plain text, Markdown, code, configuration
+files, logs) opens it in Panero Text, ready to edit; so does **Open in
+Text** in the file's right-click menu and in Quick View, which continues at
+the line Quick View showed. **Shift+F4** makes a new text file there. An
+editor program set in **Settings › General › Editor** takes F4 and Shift+F4
+instead. From a terminal, `panero --tool text FILE…`; it is also in the
+applications menu.
+**Open…** (**Ctrl+O**) shows Panero's file chooser; without a file the
+window lists the recent ones.
+
+- Several files are **tabs** at the top (**Ctrl+Tab**, **Ctrl+W**); drag a
+  tab out into its own window and back. A changed file's tab has a dot;
+  closing it asks **Save**, **Don't Save** or **Cancel**.
+- **Save** (**Ctrl+S**) writes the file safely (a new copy is written and
+  then put in its place). The first save of a file puts the version from
+  before into the Trash: **Undo** in the notice, or **Ctrl+Z** in Panero,
+  brings it back. A link is followed: the file it points to is changed and
+  the link stays.
+- **Find** (**Ctrl+F**) and replace (**Ctrl+R**) work in a bar under the
+  text; **Undo** and **Redo** are in the header and on **Ctrl+Z** and
+  **Ctrl+Shift+Z**.
+- **Markdown** files show their formatted text beside them, scrolling
+  together; **Preview** in the header turns it off.
+- **View** has word wrap, line numbers, spaces and tabs and the text size;
+  **More** has Go to Line, code folding, the mini map, spelling while
+  typing, bookmarks, the vi typing mode, indentation, colours and **Editor
+  Settings…**. What you choose under View is kept for every file. The
+  right-click menu has the editor's own commands.
+- The status line shows the line and column; the **encoding**, the **line
+  endings** (LF, CRLF) and the **type** (for the colours) are menus there.
+- A file you cannot change opens **read only**; **Edit as
+  Administrator…** lets you change it, and Save then asks for the
+  administrator's password. Files over 50 MB open read only.
+- What you type is kept in Panero's own folder
+  (`~/.local/share/panero/text-recovery`), never beside your files: after a
+  crash, opening the file again offers to recover it.
+- Each file opens again where you left it.
 
 ## Printing photos
 
-Two commands, in the menu of the image viewer's **Print** button and
+Three commands, in the menu of Photos' **Print** button and
 when you right-click photos in a panel. The originals are never
 changed.
 
@@ -246,6 +597,16 @@ changed.
   photo alone at its print size, no paper: upload them and order that
   size) or **Sheets as JPEG Files** (each paper as a JPEG, the photo on
   it at its size).
+- **Create PDF…** is Print with **Save as PDF**: each photo on its own
+  page, the paper and the photo size as in Print. **Quality**: **Original**
+  (the photos at 300 ppi, as printed) or **Smaller** (150 ppi, a much
+  smaller file for e-mail). **Margins**: **None** (the photos up to the
+  page's edges) or **Small** (a white edge of 1 cm). Print… afterwards
+  still starts with your printer.
+- Saving from Print, Create PDF or Photo Sheet, and **Save a Copy…** in
+  the editor, use Panero's own Save popup: name, folder (Pictures at
+  first, then the last one used) and, for a copy, the format. A file you
+  agree to replace goes to the Trash first.
 - **Photo Sheet…** (**Ctrl+Shift+P**) arranges photos of any sizes on
   sheets. **Save to** **Sheets as JPEG Files** (one JPEG per sheet at 300
   ppi, without an edge: print them at a photo kiosk in the sheet's size,
@@ -281,7 +642,9 @@ changed.
   one used last, or **Other folder…**. Several files get numbers after
   the name ("Photo sheet 1.jpg", "Photo sheet 2.jpg"). A file of the same
   name is replaced only after asking; on a phone or cloud drive it stays,
-  and the new file gets "(2)" in its name.
+  and the new file gets "(2)" in its name. After saving, **Show in
+  Panero** opens the folder in a panel with the saved files marked (a PDF
+  also has **Open**).
 - **Close** (or **Esc**) leaves; your photos and crops stay until the
   viewer closes. Closing the viewer with an unsaved photo sheet (or a
   changed print) asks first: **Save…**, **Close Without Saving** or
@@ -298,10 +661,13 @@ Mark the files and press **Ctrl+M**. The patterns are Total Commander's:
 | `[C]` | counter (start, step and digits on the right; `[C10+5:3]` in the pattern) |
 | `[P]` / `[G]` | the folder's name / the folder above |
 | `[YMD]` `[hms]`, `[Y]` `[M]` `[D]` `[h]` `[n]` `[s]` | date and time of the last change |
+| `[d]`, `[d:YYYY-MM-DD HH.mm.ss]` | when the photo was taken (from the camera; otherwise the last change), arranged with YYYY, YY, MM, DD, HH, mm and ss |
+
+**Saved settings › Date taken** names photos like `2025-01-02 10.00.00.jpg`.
 
 Search & replace takes several terms separated by `|`, with options for
 case, first match only, the extension and regular expressions. The list shows
-every new name first; problems are red and **Start** waits until there are
+every new name first; problems are red and **Rename** waits until there are
 none. **Undo Last Rename** works also after closing the dialog.
 
 ## Comparing files
@@ -311,6 +677,82 @@ each panel, two marked files, or a file of the same name in the other panel;
 also for two folders. If KDiff3 is missing, Panero offers to install it.
 Tools › **Synchronize Folders…** (Ctrl+Y) compares names, sizes and dates
 instead.
+
+## Finding files
+
+**Find** (**Ctrl+F**, Edit › Find…, the toolbar's **Search**) opens a bar on
+top of the panel. Typing still jumps to a matching name in the list;
+**Enter** searches the panel's folder and its subfolders.
+
+- **Words** must all be in the name ("holiday 2025"), in any order and
+  case; `*` and `?` make a pattern (`*.pdf`).
+- **Subfolders** (on by default) and **Inside Documents** are switches
+  beside the field. Inside Documents also finds the words in the text of
+  documents: text and Markdown files, PDF and office documents. Where the
+  desktop indexes documents (GNOME's search: Documents, Downloads, Desktop,
+  Music, Pictures, Videos) its index answers at once; other folders are
+  read, with **Stop** and the count in the status line.
+- **Type**, **Date** and **Size** narrow the search (Photos, Documents,
+  Music, Videos, Archives; Today, This Week, This Month, This Year; over
+  10 MB, 100 MB or 1 GB). A chip alone, without words, finds every such
+  file ("Size › Over 1 GB"). Changing a switch or a chip searches again.
+- The **results** replace the panel's list, with a **Folder** column
+  ("~/Documents/Notes"); the status line says "Search results in
+  Documents · 48 found". Marks, Copy, Trash, Quick View and the menus work
+  as in any folder; **Enter** on a folder opens it, and **Back** returns
+  to the results. The first 5,000 are shown; refine the search for more.
+- **Esc** or the bar's **×** goes back to the folder. Each panel has its
+  own results.
+- Cloud and network folders are not searched (the status line says how
+  many were left out); in a cloud folder itself, only the names in that
+  folder are searched.
+- Krusader's search window, with every option, is Tools › **Advanced
+  Search…** (**Ctrl+S**).
+
+## Duplicates
+
+**Find Duplicates…** is in a folder's right-click menu (also for marked
+folders), in the menu of the panel's empty space and under Tools. It asks
+first, with **Include subfolders**, then lists the files with the same
+content over the other panel, as Quick View does.
+
+- The groups come with the largest saving first ("12 groups · 3.4 GB can
+  be freed"). Empty files are left out, and hidden files when the panel
+  hides them. Cloud and network folders are never read: the line says how
+  many were left out.
+- Nothing is marked at first. **Keep: Newest, Oldest, Shortest Path** or
+  **In Folder** marks all the other copies of every group; Space or Insert
+  marks one file. A group always keeps one copy unmarked.
+- **Enter** shows the file in its folder; **Tab** moves between the files
+  and the list; **Esc** closes it.
+- **Move Marked to Trash** asks once and lists the files. A file changed
+  since the search stays where it is. **Ctrl+Z** brings the files back.
+  **Find Again** looks through the same folders again.
+
+## What takes space
+
+**What Takes Space** (Tools, **Alt+Shift+S**; a folder's right-click menu;
+the menu of the panel's empty space) counts the panel's folder, or its one
+marked folder, and shows it over the other panel, as Quick View does.
+
+- The subfolders and files come with the largest first, with their size
+  and a bar of how much of the folder they take. Hidden files count; a
+  file with two names (a hard link) counts once.
+- **Enter** or **Right** goes into a folder, **Backspace** or **Left**
+  back out (also the arrow before the folder's name). **Enter** on a file
+  shows it in its folder; **Tab** moves between the files and the list;
+  **Esc** closes it.
+- **Map** shows the same folder as rings around it, the larger the wider
+  (Krusader's Disk Usage map): a click on a ring goes into its folder, a
+  click in the middle back out. **List** shows the list again.
+- Cloud and network folders are not counted at first ("Not counted"):
+  **Enter** on the row counts it. Counting a cloud folder itself asks
+  first. Other drives mounted inside the folder are not counted either
+  (**Enter** counts them); the system's own folders (`/proc`, `/sys`,
+  `/dev`, `/run`) never.
+- **Move to Trash** (or **Delete**) asks once and says how much the marked
+  rows take; the sizes shrink at once and **Ctrl+Z** brings them back.
+  **Count Again** counts the same folder again.
 
 ## Quick Settings and Settings
 
@@ -326,13 +768,20 @@ hidden files, drive buttons and the Cloud section. A change of look shows
 - **Panels**: density, row height, icon size, stripes, hidden files,
   thumbnails in Details, the check badge on marked files.
 - **Mouse & Keys**: how the mouse selects, the hold feedback, shortcuts.
-- **Drives & Cloud**: drive buttons, the drive list button, the Cloud
-  section.
-- **Desktop Integration**: Panero as the default file manager (below).
+- **Drives & Sidebar**: drive buttons, the drive list button, the
+  sidebar's Recent and Cloud sections.
+- **Desktop Integration**: Panero as the default file manager, and
+  Panero Photos, Panero PDF and Panero Player as the default programs (below).
 - **Advanced**: Krusader's original pages.
 
-**Restore Defaults** resets the page shown. **Help › Welcome Page** shows the
-first-start choices again.
+**Restore Defaults** resets the page shown. **Help › Welcome Assistant**
+shows the first-start steps again.
+
+The **first start** is a short assistant: the way of working, the look,
+the pinned folders (Recent, hidden files), cloud drives, what opens with
+Panero (folders and the tools' files, each off until turned on), and three
+keys to start with. Each step has **Skip** (keep its defaults); **Set Up
+Later** starts Panero at once with the defaults for the steps not done.
 
 ## Panero as the default file manager
 
@@ -342,6 +791,32 @@ from the desktop or another application, open in a Panero tab, and Panero
 comes to the front. **Log out and back in** (or restart) after switching:
 until then, applications that are already open may keep using the previous
 file manager. Turn it off to give folders back to the desktop's file manager.
+
+Below it, **Default programs** has one switch per tool: *Open photos with
+Panero Photos*, *Open PDFs with Panero PDF* and *Open videos and music with
+Panero Player* and *Open text files with Panero Text*. At its first start
+after installing, Panero switches them on, once (a switch you have already
+set stays as you set it).
+Switched on, photos, PDFs, videos or music opened from the desktop,
+a browser or another application open in the Panero tool; switched off,
+they go back to the program that opened them before (its name is shown
+under the switch). Panero does not switch them on again. In Panero, F3
+opens them in the tool either way.
+
+**Open and Save dialogs** (*Show Panero's dialog when other applications open
+or save files*, off at first): Firefox, Chromium, Flatpak applications and
+newer GTK applications then show Panero's chooser when they open or save a
+file: the places on the left, the folder's files, **Ctrl+L** for a typed
+path, the kinds of file the application offers in a list, a name to save
+under, and **Replace** asked for a file that is already there. **Ctrl+Enter**
+takes the folder shown. Other applications keep the desktop's dialog. When
+Panero's dialog cannot open (or shows nothing within 5 seconds), the
+desktop's own dialog opens instead, so an application never loses its
+dialog. The desktop's portal reads this setting when it starts, so
+turning the switch on or off asks: **Restart the Portal Now** (open
+applications keep working; their next dialog is the new one) or **At the
+Next Sign-In**. It needs Panero installed from its package. To try it:
+in Firefox press **Ctrl+O** (Open File): Panero's chooser opens.
 
 ## Help, settings files and updates
 

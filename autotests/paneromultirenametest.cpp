@@ -65,6 +65,25 @@ private Q_SLOTS:
         o.nameMask = QStringLiteral("[YMD]_[hms] [[][N][]] [Y]-[M]-[D] [h]h[n]m[s]s [y]");
         QCOMPARE(rename(QStringLiteral("x.txt"), o), QStringLiteral("20260803_142210 [x] 2026-08-03 14h22m10s 26.txt"));
     }
+    void dateTaken()
+    {
+        // PH-4: the date taken, else the file's date; the user's letters only
+        Options o = Options::dateTaken();
+        QVERIFY(usesDateTaken(o));
+        QVERIFY(!usesDateTaken(Options()));
+        Item photo = item(QStringLiteral("IMG_4021.JPG"));
+        photo.taken = QDateTime(QDate(2025, 1, 2), QTime(9, 5, 7));
+        QCOMPARE(newName(photo, o, 0), QStringLiteral("2025-01-02 09.05.07.JPG"));
+        QCOMPARE(rename(QStringLiteral("notes.txt"), o), QStringLiteral("2026-08-03 14.22.10.txt"));
+        o.nameMask = QStringLiteral("[d] [N]");
+        QCOMPARE(newName(photo, o, 0), QStringLiteral("2025-01-02 09.05.07 IMG_4021.JPG"));
+        o.nameMask = QStringLiteral("[d:YYMMDD_HHmm] at day [d:DD]");
+        QCOMPARE(newName(photo, o, 0), QStringLiteral("250102_0905 at day 02.JPG"));
+        QCOMPARE(formatDate(photo.taken, QStringLiteral("dated YYYY, ah")), QStringLiteral("dated 2025, ah"));
+        // [D] is still the day of the last change
+        o.nameMask = QStringLiteral("[D]");
+        QCOMPARE(newName(photo, o, 0), QStringLiteral("03.JPG"));
+    }
     void searchReplace()
     {
         Options o;

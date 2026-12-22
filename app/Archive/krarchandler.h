@@ -34,6 +34,12 @@ public:
     virtual bool wasCancelled() = 0;
     virtual void error(const QString & error) = 0;
     virtual void detailedError(const QString & error, const QString & details) = 0;
+    /// Panero: what the packer has read so far (bytes of all the files), the file it
+    /// reads now (relative to the packed folder) and how many files it has finished.
+    virtual void bytesProgress(qulonglong done, qulonglong total, const QString &current, qulonglong filesDone)
+    {
+        Q_UNUSED(done) Q_UNUSED(total) Q_UNUSED(current) Q_UNUSED(filesDone)
+    }
 
 public slots:
     virtual void incrementProgress(int) = 0;
@@ -50,7 +56,8 @@ public:
     // unpack an archive to destination directory
     bool unpack(QString archive, const QString& type, const QString& password, const QString& dest, KrArcObserver *observer );
     // pack an archive to destination directory
-    bool pack(QStringList fileNames, QString type, const QString& dest, qulonglong count, QMap<QString, QString> extraProps, KrArcObserver *observer);
+    bool pack(QStringList fileNames, QString type, const QString& dest, qulonglong count, QMap<QString, QString> extraProps, KrArcObserver *observer,
+              qulonglong bytes = 0);
     // test an archive
     bool test(const QString& archive, const QString& type, const QString& password, KrArcObserver *observer, qulonglong count = 0L);
     // returns `true` if the right unpacker exist in the system

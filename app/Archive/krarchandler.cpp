@@ -11,10 +11,17 @@
 // QtCore
 #include <QDebug>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
+#include <QFileInfo>
+#include <QTemporaryDir>
 #include <QSet>
 // QtWidgets
 #include <QApplication>
+#include <QAction>
+#include <QCheckBox>
+#include <QHash>
+#include <QLineEdit>
 
 #include <KConfigCore/KSharedConfig>
 #include <KI18n/KLocalizedString>
@@ -22,7 +29,6 @@
 #include <KIOCore/KProtocolManager>
 #include <KWallet/KWallet>
 #include <KWidgetsAddons/KMessageBox>
-#include <KWidgetsAddons/KPasswordDialog>
 #include <utility>
 
 #include "kr7zencryptionchecker.h"
@@ -30,7 +36,12 @@
 #include "../defaults.h"
 #include "../krservices.h"
 #include "../Dialogs/krpleasewait.h"
+#include "../Dialogs/paneropopupparts.h"
 #include "../../plugins/krarc/krlinecountingprocess.h"
+
+#ifndef Q_OS_WIN
+#include <cstdio>
+#endif
 
 static QStringList arcProtocols = QString("tar;bzip;bzip2;lzma;xz;gzip;krarc;zip").split(';');
 
@@ -495,7 +506,38 @@ bool KrArcHandler::test(const QString& archive, const QString& type, const QStri
     return true; // SUCCESS
 }
 
-bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest, qulonglong count, QMap<QString, QString> extraProps, KrArcObserver *observer)
+#ifdef Q_OS_LINUX
+namespace
+{
+/// Which file below @p base the packer @p pid reads now and how far (Linux: /proc). A
+/// file below @p skip (the packer's own work folder) does not count.
+bool packerReads(qint64 pid, const QString &base, const QString &skip, QString *file, qulonglong *pos)
+{
+    const QString fdDir = QStringLiteral("/proc/%1/fd").arg(pid);
+    const QStringList fds = QDir(fdDir).entryList(QDir::Files | QDir::System | QDir::NoDotAndDotDot);
+    for (const QString &fd : fds) {
+        const QString target = QFile::symLinkTarget(fdDir + QLatin1Char('/') + fd);
+        if (!target.startsWith(base + QLatin1Char('/')) || (!skip.isEmpty() && target.startsWith(skip + QLatin1Char('/'))))
+            continue;
+        QFile info(QStringLiteral("/proc/%1/fdinfo/%2").arg(pid).arg(fd));
+        if (!info.open(QIODevice::ReadOnly))
+            continue;
+        const QByteArray text = info.readAll(); // "pos:\t123\nflags: ..."
+        const int at = text.indexOf("pos:");
+        if (at < 0)
+            continue;
+        const int end = text.indexOf('\n', at);
+        *pos = text.mid(at + 4, end < 0 ? -1 : end - at - 4).trimmed().toULongLong();
+        *file = target;
+        return true;
+    }
+    return false;
+}
+} // namespace
+#endif
+
+bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest, qulonglong count, QMap<QString, QString> extraProps, KrArcObserver *observer,
+                        qulonglong bytes)
 {
     // set the right packer to do the job
     QStringList packer;
@@ -595,9 +637,28 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     if (extraProps.count("CommandLineSwitches") > 0)
         packer << QString("%1").arg(extraProps[ "CommandLineSwitches" ]);
 
+    // Panero (25A, the owner's bug): the packer writes into a hidden folder next to
+    // the archive and only a complete archive is moved to its name. Cancelling or a
+    // failure removes that folder with everything in it (the partial archive, zip's
+    // own temporary file). An existing archive that the packer adds to (zip, 7z, rar,
+    // lha, arj) is copied there first, so it stays untouched until the end; tar
+    // creates a new one.
+    const QFileInfo destInfo(dest);
+    QTemporaryDir work(destInfo.absolutePath() + QStringLiteral("/.panero-pack-XXXXXX"));
+    QString target = dest;
+    if (work.isValid()) {
+        target = work.filePath(destInfo.fileName());
+        static const QStringList creates = {QStringLiteral("tar"), QStringLiteral("tgz"), QStringLiteral("tbz"),
+                                            QStringLiteral("tlz"), QStringLiteral("txz")};
+        if (destInfo.exists() && !creates.contains(type) && !QFile::copy(dest, target)) {
+            observer->detailedError(i18n("Failed to pack %1.", dest), i18n("The existing archive could not be copied."));
+            return false;
+        }
+    }
+
     // prepare to pack
     KrLinecountingProcess proc;
-    proc << packer << dest;
+    proc << packer << target;
 
     for (auto & fileName : fileNames) {
         proc << fileName;
@@ -611,6 +672,18 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
             connect(&proc, &KrLinecountingProcess::newErrorLines, observer, &KrArcObserver::incrementProgress);
     }
 
+    // Panero (C3, D-060): the progress in bytes and the file packed now. The packers
+    // report a file only when it is done (zip) or not at all, so Panero looks at which
+    // file the packer has open and how far it has read it; the files it reported done
+    // keep the count right when many small files pass between two looks.
+    qulonglong linesDone = 0;
+    connect(&proc, &KrLinecountingProcess::newOutputLines, observer, [&linesDone](int n) { linesDone += qulonglong(qMax(0, n)); });
+    const QString base = QDir::currentPath(); // the packer runs in the packed folder
+    QString current;
+    qulonglong finished = 0, currentSize = 0, seenDone = 0;
+    QElapsedTimer sampled;
+    sampled.start();
+
     // start the packing process
     proc.start();
     // TODO make use of asynchronous process starting. waitForStarted(int msec = 30000) is blocking
@@ -620,6 +693,27 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
             observer->processEvents();
             if (observer->wasCancelled())
                 proc.kill();
+#ifdef Q_OS_LINUX
+            if (bytes > 0 && sampled.elapsed() >= 250) {
+                sampled.restart();
+                QString file;
+                qulonglong pos = 0;
+                if (packerReads(proc.processId(), base, work.isValid() ? work.path() : QString(), &file, &pos)) {
+                    if (file != current) {
+                        if (!current.isEmpty()) {
+                            finished += currentSize;
+                            ++seenDone;
+                        }
+                        current = file;
+                        currentSize = qulonglong(qMax<qint64>(0, QFileInfo(file).size()));
+                    }
+                    const qulonglong filesDone = qMax(seenDone, qMin(linesDone, count));
+                    const qulonglong byCount = count > 0 ? qulonglong(double(bytes) * double(filesDone) / double(count)) : 0;
+                    const qulonglong done = qMin(bytes, qMax(finished + qMin(pos, currentSize), byCount));
+                    observer->bytesProgress(done, bytes, file.mid(base.size() + 1), filesDone);
+                }
+            }
+#endif
         }
     ; // busy wait - need to find something better...
     observer->subJobStopped();
@@ -628,7 +722,23 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(tool, proc.exitCode())) {
         observer->detailedError(i18n("Failed to pack %1.", dest),
                                 observer->wasCancelled() ? i18n("User cancelled.") : proc.getErrorMsg());
-        return false;
+        return false; // the work folder and the partial archive in it are removed
+    }
+    if (work.isValid()) {
+        // the archive, or all its volumes (rar -v: name.part1.rar ...), to their place
+        const QFileInfoList made = QDir(work.path()).entryInfoList(QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot);
+        for (const QFileInfo &file : made) {
+            const QString to = destInfo.absolutePath() + QLatin1Char('/') + file.fileName();
+#ifdef Q_OS_WIN
+            const bool moved = (!QFile::exists(to) || QFile::remove(to)) && QFile::rename(file.filePath(), to);
+#else
+            const bool moved = std::rename(QFile::encodeName(file.filePath()).constData(), QFile::encodeName(to).constData()) == 0;
+#endif
+            if (!moved) {
+                observer->detailedError(i18n("Failed to pack %1.", dest), i18n("The archive could not be moved to %1.", to));
+                return false;
+            }
+        }
     }
 
     KConfigGroup group(krConfig, "Archives");
@@ -675,38 +785,39 @@ QString KrArcHandler::getPassword(const QString& path)
         }
     }
 
-    bool keep = true;
-    QString user = "archive";
-    QPointer<KPasswordDialog> passDlg = new KPasswordDialog(nullptr, KPasswordDialog::ShowKeepPassword);
-            passDlg->setPrompt(i18n("This archive is encrypted, please supply the password:") ),
-            passDlg->setUsername(user);
-    passDlg->setPassword(password);
-    if (passDlg->exec() == KPasswordDialog::Accepted) {
-        password = passDlg->password();
-        if (keep) {
-            if (!KWallet::Wallet::isOpen(KWallet::Wallet::NetworkWallet()) && wallet != nullptr) {
-                delete wallet;
-                wallet = nullptr;
-            }
-            if (openWallet()) {
-                bool ok = true;
-                if (!wallet->hasFolder(KWallet::Wallet::PasswordFolder()))
-                    ok = wallet->createFolder(KWallet::Wallet::PasswordFolder());
-                if (ok) {
-                    wallet->setFolder(KWallet::Wallet::PasswordFolder());
-                    QMap<QString, QString> map;
-                    map.insert("login", "archive");
-                    map.insert("password", password);
-                    wallet->writeMap(key, map);
-                }
-            }
-        }
-        delete passDlg;
-        return password;
-    }
-    delete passDlg;
-
-    return "";
+    // Panero (D-059 P1): Panero's pop-up. "Remember until Panero closes" fills the
+    // password in the next time it is asked (Enter takes it), so a wrong one can still be
+    // corrected; nothing is written to the wallet (KWallet asks to be set up on GNOME).
+    static QHash<QString, QString> remembered;
+    const bool known = remembered.contains(path);
+    if (known)
+        password = remembered.value(path);
+    PaneroFieldPopup ask(QApplication::activeWindow(), i18n("“%1” is protected", QFileInfo(path).fileName()),
+                         i18n("Enter its password."), QIcon::fromTheme(QStringLiteral("object-locked")));
+    ask.setObjectName(QStringLiteral("paneroArchivePassword"));
+    ask.field()->setEchoMode(QLineEdit::Password);
+    ask.field()->setPlaceholderText(i18n("Password"));
+    ask.field()->setText(password);
+    QAction *show = ask.field()->addAction(QIcon::fromTheme(QStringLiteral("view-visible")), QLineEdit::TrailingPosition);
+    show->setToolTip(i18n("Show the password"));
+    QLineEdit *field = ask.field();
+    QObject::connect(show, &QAction::triggered, field, [field, show]() {
+        const bool hidden = field->echoMode() == QLineEdit::Password;
+        field->setEchoMode(hidden ? QLineEdit::Normal : QLineEdit::Password);
+        show->setIcon(QIcon::fromTheme(hidden ? QStringLiteral("view-hidden") : QStringLiteral("view-visible")));
+    });
+    QCheckBox *keep = ask.addCheckBox(i18n("Remember until Panero closes"));
+    keep->setChecked(known);
+    ask.setVerb(i18n("Continue"), QIcon::fromTheme(QStringLiteral("object-unlocked")));
+    bool ok = false;
+    const QString typed = ask.ask(&ok);
+    if (!ok)
+        return QString();
+    if (keep->isChecked())
+        remembered.insert(path, typed);
+    else
+        remembered.remove(path);
+    return typed;
 }
 
 bool KrArcHandler::isArchive(const QUrl &url)
@@ -787,6 +898,14 @@ QString KrArcHandler::registeredProtocol(const QString& mimetype)
             // for example, the file is a text one (therefore, it's not an archive)
         }
     }
+#ifdef KRARC_ENABLED
+    // Panero (D-060 O2): KIO's gzip:, bzip2:, xz: and lzma: are filters that cannot list
+    // a folder, so Enter on "notes.txt.gz" ended in an error; krarc opens such a file like
+    // a folder with its one file inside
+    if (!protocol.isEmpty() && protocol != QLatin1String("krarc") && arcProtocols.contains(protocol)
+        && !KProtocolManager::supportsListing(QUrl(protocol + QStringLiteral(":/"))))
+        return QStringLiteral("krarc");
+#endif
 #ifdef Q_OS_WIN
     // Panero (Windows): no tar:/zip: KIO workers; krarc opens these with the bundled 7-Zip
     static const QSet<QString> windowsKrarc = {

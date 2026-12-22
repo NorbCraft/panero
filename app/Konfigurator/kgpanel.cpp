@@ -578,7 +578,7 @@ void KgPanel::setupButtonsTab()
     tabLayout->addWidget(buttonsCheckboxes, 0, Qt::Alignment());
     // Panero: the drive list button is set with the drive buttons
     buttonsCheckboxes->find("Media Button Visible")->hide();
-    tabLayout->addWidget(createSettingsLink(i18n("The drive list button: <a href=\"settings:drives\">Panero › Drives &amp; Cloud</a>."), tab));
+    tabLayout->addWidget(createSettingsLink(i18n("The drive list button: <a href=\"settings:drives\">Panero › Drives &amp; Sidebar</a>."), tab));
 
     QGroupBox * panelToolbarGrp = createFrame(i18n("Visible Panel Toolbar buttons"), tab);
     QGridLayout * panelToolbarGrid = createGridLayout(panelToolbarGrp);

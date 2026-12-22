@@ -5,6 +5,7 @@
 */
 
 #include "paneroaddclouddialog.h"
+#include "../Dialogs/paneromessage.h"
 #include "panerocloudrevoke.h"
 #include "panerocloudsetup.h"
 #include "panerocloudutils.h"
@@ -473,7 +474,7 @@ bool PaneroAddCloudDialog::useOwnGoogleClient(QWidget *parent, const PaneroCloud
 
     QString why;
     if (!PaneroCloudSetup::callbackPortFree(&why)) {
-        KMessageBox::error(parent, why);
+        PaneroMessage::error(parent, why);
         return false;
     }
     auto *cloud = PaneroCloud::instance();
@@ -502,7 +503,7 @@ bool PaneroAddCloudDialog::useOwnGoogleClient(QWidget *parent, const PaneroCloud
                                                     QJsonObject{{QStringLiteral("client_id"), QString()}, {QStringLiteral("client_secret"), QString()}},
                                                     nullptr);
         if (!error.isEmpty())
-            KMessageBox::error(parent, i18n("Google Drive still uses the shared client ID: %1", error));
+            PaneroMessage::error(parent, i18n("Google Drive still uses the shared client ID: %1", error));
     }
     if (wasMounted)
         cloud->mount(cloud->entry(entry.id));
@@ -680,7 +681,7 @@ bool PaneroAddCloudDialog::createRemote(const Provider &p, const QString &remote
     const QString address = PaneroCloudSetup::webDavAddress(m_url->text(), vendor, m_user->text());
     const QUrl url(address);
     if (url.scheme() != QLatin1String("https") && url.host() != QLatin1String("localhost") && url.host() != QLatin1String("127.0.0.1")) {
-        const auto answer = KMessageBox::warningTwoActions(
+        const auto answer = PaneroMessage::warningTwoActions(
             this, i18n("<p>The address <b>%1</b> is not encrypted (http). Your password would travel over the network readably.</p>"
                        "<p>Use an https address if your server has one.</p>", address.toHtmlEscaped()),
             i18n("Unencrypted Connection"), KGuiItem(i18n("Connect Anyway"), QStringLiteral("security-low")), KStandardGuiItem::cancel());
@@ -707,7 +708,7 @@ bool PaneroAddCloudDialog::runImport()
     }
     PaneroCloud *cloud = PaneroCloud::instance();
     if (!cloud->mountDirs().isEmpty()) {
-        const auto answer = KMessageBox::questionTwoActions(this, i18n("Importing disconnects your cloud drives first. Continue?"), i18n("Import"),
+        const auto answer = PaneroMessage::questionTwoActions(this, i18n("Importing disconnects your cloud drives first. Continue?"), i18n("Import"),
                                                             KGuiItem(i18n("Disconnect and Import")), KStandardGuiItem::cancel());
         if (answer != KMessageBox::PrimaryAction)
             return false;
@@ -729,7 +730,7 @@ bool PaneroAddCloudDialog::runImport()
     }
     cloud->refreshNow();
     m_created = cloud->entry(QLatin1String("rclone:") + imported.value(0));
-    KMessageBox::information(this, i18n("Imported: %1", imported.join(QLatin1String(", "))), i18n("Import"));
+    PaneroMessage::information(this, i18n("Imported: %1", imported.join(QLatin1String(", "))), i18n("Import"));
     return true;
 }
 
@@ -743,7 +744,7 @@ void PaneroAddCloudDialog::openInteractiveSetup()
     p.setArguments(cmd.mid(1));
     p.setProcessEnvironment(PaneroRclone::environment());
     if (!p.startDetached()) {
-        KMessageBox::error(this, i18n("No terminal could be started (x-terminal-emulator)."), i18n("Other Services"));
+        PaneroMessage::error(this, i18n("No terminal could be started (x-terminal-emulator)."), i18n("Other Services"));
         return;
     }
     PaneroCloud::instance()->refresh();
@@ -842,7 +843,7 @@ void PaneroAddCloudDialog::connectClicked()
     }
     busy.close();
     if (!verified) {
-        const auto answer = KMessageBox::warningTwoActions(
+        const auto answer = PaneroMessage::warningTwoActions(
             this,
             i18n("<p>Panero could not open %1:</p><p>%2</p>", label.toHtmlEscaped(), toHtml(verifyError))
                 + (p.kind == Kind::WebDav ? i18n("<p>Check the address, user name and password.</p>") : QString()),
@@ -869,7 +870,7 @@ void PaneroAddCloudDialog::connectClicked()
                                                        : i18n("<p>%1 did not report an e-mail address. Answer Yes only if you just "
                                                               "signed in yourself in the browser.</p>",
                                                               p.title.toHtmlEscaped()));
-        const auto answer = KMessageBox::questionTwoActions(this, text, i18n("Check the Account"),
+        const auto answer = PaneroMessage::questionTwoActions(this, text, i18n("Check the Account"),
                                                             KGuiItem(i18n("Yes, Keep It"), QStringLiteral("dialog-ok")),
                                                             KGuiItem(i18n("No, Remove It"), QStringLiteral("edit-delete")));
         if (answer != KMessageBox::PrimaryAction) {

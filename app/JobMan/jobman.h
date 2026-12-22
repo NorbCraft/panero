@@ -74,6 +74,8 @@ public:
     QAction *undoAction() const { return m_undoAction; }
     /// Panero: the Activity button for the main toolbar (progress ring; opens the Activity)
     QAction *jobsAction() const;
+    /// the Cloud button (D-064): the cloud drives' state; hidden until one is set up
+    QAction *cloudAction() const;
 
     /** Wait for all jobs to terminate (blocking!).
      *
@@ -130,6 +132,7 @@ private:
     QAction *m_undoAction;
 
     PaneroJobsAction *m_jobsAction;
+    QAction *m_cloudAction;
     QAction *m_pauseAllAction;
     QHash<KrJob *, QPointer<PaneroJobWindow>> m_windows;
 

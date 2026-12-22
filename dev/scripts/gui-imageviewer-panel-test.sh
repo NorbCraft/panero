@@ -272,8 +272,9 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     focus "$prompt"
     key Return
     sleep 1
-    # D-046: a failed Trash move is reported, never silent
-    error=$(wait_window "^Error")
+    # D-046: a failed Trash move is reported, never silent (D-060 B3: a
+    # Panero pop-up named by its heading)
+    error=$(wait_window "^Could not move .*locked\.png.* to the Trash")
     focus "$error"
     key Return
     sleep .5

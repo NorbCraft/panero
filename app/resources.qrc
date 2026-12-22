@@ -4,5 +4,7 @@
         <file>panero-modern.qss</file>
         <file>panero-whatsnew.md</file>
         <file>icons/icon-missing.svgz</file>
+        <file>icons/panero-chevron-down.svg</file>
+        <file>icons/panero-chevron-up.svg</file>
     </qresource>
 </RCC>

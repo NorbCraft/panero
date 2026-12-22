@@ -25,6 +25,11 @@ bundled assets and runtime dependencies is in
   library. The `.deb` package depends on the libraries that Ubuntu 24.04
   (and Zorin OS 18.1) already ship; those packages carry their own
   copyright files and their source is available from the Ubuntu archive.
+- **Panero Player** (the plugin `panero_player.so`) links Ubuntu's
+  `libmpv2`, whose binary is GPL-3.0-or-later (it links libsmbclient).
+  Panero's own code stays GPL-2.0-or-later; the package as a whole, with
+  that library, is distributed under the **GPL version 3** (owner's
+  decision D-062). The file manager itself does not link libmpv.
 - There is no warranty, as stated in the GPL.
 
 ## Components and their licenses
@@ -162,7 +167,8 @@ Panero links dynamically against Qt 5, KDE Frameworks 5, glibc, libstdc++,
 zlib and libacl from the Ubuntu archive, and uses further Ubuntu packages at
 runtime (for example `kio`, `ktexteditor-katepart`, `breeze-icon-theme`
 and, for the optional KDiff3 installation, the PackageKit D-Bus service of
-`packagekit`). Panero's look uses Qt's built-in Fusion style; no style,
+`packagekit`; Panero Player and Quick View's audio and video use `libmpv2`
+and FFmpeg's libraries, loaded with the Player's plugin). Panero's look uses Qt's built-in Fusion style; no style,
 theme or font is bundled. These are installed by the package manager as separate
 packages, each with its own `/usr/share/doc/<package>/copyright`. Their
 licenses (mostly LGPL-2.1/LGPL-3.0, GPL-compatible) are listed in
@@ -177,7 +183,7 @@ from Ubuntu, for example with `apt source <package>` or from
 of Ubuntu 24.04 that Panero needs: Qt 5, KDE Frameworks 5 with KIO's workers
 and helpers (`kioslave5`, `kiod5`), the KTextEditor part, the thumbnailers of
 `kio-extras` and `kdegraphics-thumbnailers`, KImageFormats, Poppler, Exiv2,
-Breeze icons, and the libraries these use. Their licences are mostly
+libmpv and FFmpeg (Panero Player), Breeze icons, and the libraries these use. Their licences are mostly
 LGPL-2.1/LGPL-3.0 and GPL-2.0/GPL-3.0, all compatible with Panero's
 GPL-2.0-or-later. Inside the AppImage:
 
@@ -194,9 +200,8 @@ Ubuntu with `apt source <source>=<version>` or from
 also attached to each release.
 
 Libraries every Linux desktop has (glibc, X11/Wayland client libraries,
-OpenGL, fontconfig/FreeType/HarfBuzz/FriBidi, GLib, D-Bus, ALSA, libusb) and
-GStreamer (Quick View's audio and video) are not inside: they come from the
-system, as AppImages expect.
+OpenGL, fontconfig/FreeType/HarfBuzz/FriBidi, GLib, D-Bus, ALSA, libusb) are
+not inside: they come from the system, as AppImages expect.
 
 The AppImage starts with the AppImage type-2 runtime (release `20251108`,
 <https://github.com/AppImage/type2-runtime>, MIT), a static program that

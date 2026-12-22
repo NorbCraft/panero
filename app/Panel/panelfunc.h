@@ -88,6 +88,10 @@ public slots:
     void packHere();
     /// Panero (D-024, right-click menu): Extract Here - unpack into the panel's folder
     void unpackHere();
+    /// Panero (FM-1): Extract To… for these files of the panel (Quick View's footer)
+    void unpackTo(const QStringList &fileNames);
+    /// Panero (FM-1): Extract Here for these files of the panel
+    void unpackHere(const QStringList &fileNames);
     void testArchive();
     /** Calculate the occupied space of the currently selected items and show a dialog. */
     void calcSpace();
@@ -131,10 +135,29 @@ public:
                                        const QSet<QString> &folders = {});
     /// The viewer's question for one photo at @p path (always asked on cloud drives, D-048).
     static bool confirmImageDeletion(QWidget *parent, const QString &path, bool moveToTrash);
+    /// The same for the photos @p paths at once (Similar Photos, PH-8).
+    static bool confirmImageDeletion(QWidget *parent, const QStringList &paths, bool moveToTrash);
     /// How the image viewer starts: showing the photo, or in Print or Photo Sheet (D-053).
-    enum class ViewerStart { View, Print, Sheet };
+    enum class ViewerStart { View, Print, Sheet, Pdf, Edit, Slideshow };
     /// Opens the image viewer on @p name, in @p mode.
     bool openImageViewer(const QString &name, ViewerStart mode = ViewerStart::View);
+    /// FM-1: runs the file-type action @p id (PaneroTypeActions) on the files
+    /// @p names of this panel, from the context menu or Quick View.
+    void typeAction(const QString &id, const QStringList &names, const QString &position = QString());
+    /// Opens the PDF @p name in Panero PDF (D-057 F1) at @p position (a page,
+    /// from 1); false when it is not a local PDF or the tool is missing.
+    bool openPdf(const QString &name, const QString &position = QString());
+    /// Opens the video or audio file @p name in Panero Player (TOOLS-SPEC §3.1)
+    /// at @p position (ms; empty: where it was left); false when it is not a
+    /// local video or audio file or the tool is missing.
+    bool openPlayer(const QString &name, const QString &position = QString());
+    /// Panero Text (Phase 31) for a local text file, at line @p position;
+    /// false when the file is not text or the tool is not installed (the
+    /// caller then uses Krusader's viewer or editor).
+    bool openText(const QUrl &url, const QString &position = QString());
+    /// True while Settings › General › Editor is Panero's own ("internal editor",
+    /// the default): F4 and Shift+F4 open Panero Text then, else the program set there.
+    static bool builtInEditorChosen();
 
 protected slots:
     // Load the current url from history and refresh filesystem and panel to it

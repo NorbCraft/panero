@@ -68,6 +68,7 @@ copy_as() {
     dialog=$(wait_window '^Save a Copy$')
     xdotool windowfocus "$dialog"
     sleep .3
+    [[ -f "$shots/imageviewer-save-copy.png" ]] || import -window "$dialog" "$shots/imageviewer-save-copy.png"
     if [[ -n ${1:-} ]]; then
         key ctrl+a
         xdotool type --clearmodifiers "$1"
@@ -231,7 +232,7 @@ xdotool windowfocus "$viewer"
 xdotool mousemove --window "$viewer" 25 16 click 3
 sleep .2
 key Down Down Down Return
-config=$(wait_window '^Configure Image Viewer Toolbar$')
+config=$(wait_window '^Configure Photos Toolbar$')
 xdotool windowfocus "$config"
 import -window "$config" "$shots/imageviewer-toolbar-options.png"
 eval "$(xdotool getwindowgeometry --shell "$config")"
@@ -240,7 +241,7 @@ xdotool mousemove --window "$config" 142 "$((HEIGHT - 61))" click 1
 key Return
 # Open With window: Show in Panero is the first button (D-037 order).
 grep -qE '^Hidden=show-in-panero$' "$profile/config/panerorc"
-grep -qE '^Order=previous,show-in-panero,next,mark,delete,space,' "$profile/config/panerorc"
+grep -qE '^Order=previous,show-in-panero,next,mark,rating,delete,space,' "$profile/config/panerorc"
 echo 'PASS  Viewer toolbar button visibility and order are saved'
 
 xdotool windowfocus "$viewer"

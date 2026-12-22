@@ -10,7 +10,12 @@ cp $ID.svg sc-apps-$ID.svg
 # The image viewer: raster sizes too, so taskbars that pick a fixed size find one.
 VIEWER=$ID.imageviewer
 for s in 16 22 24 32 48 64 128 256; do rsvg-convert -w $s -h $s panero-image-viewer.svg -o $s-apps-$VIEWER.png; done
-echo "rendered $(ls *-apps-$ID.png *-apps-$VIEWER.png | wc -l) PNGs"
+# The tools' launchers (PDF, Player, Text): raster sizes as well (a taskbar showed no icon
+# for an SVG-only launcher icon that GdkPixbuf could not read, 0.8.0~dev.1).
+for tool in pdf player text; do
+  for s in 16 22 24 32 48 64 128 256; do rsvg-convert -w $s -h $s panero-$tool.svg -o $s-apps-$ID.$tool.png; done
+done
+echo "rendered $(ls *-apps-$ID*.png | wc -l) PNGs"
 # Windows icon (exe, shortcuts, taskbar): the same PNGs
 convert $(for s in 16 24 32 48 64 128 256; do echo "$s-apps-$ID.png"; done) ../../windows/panero.ico
 echo "wrote app/windows/panero.ico"

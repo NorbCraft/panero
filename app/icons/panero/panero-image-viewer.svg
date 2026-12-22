@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--
-  SPDX-FileCopyrightText: 2026 Panero contributors
-  SPDX-License-Identifier: GPL-2.0-or-later
-
-  Panero Image Viewer: the Panero icon's shape in its two teal colours with
-  no gap between the halves, and a photo on top (owner, D-041, D-042).
-  Plain paths only (no clip paths or masks): Qt's SVG renderer, which draws
-  window icons, ignores them.
--->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!--
+    SPDX-FileCopyrightText: 2026 Panero contributors
+    SPDX-License-Identifier: GPL-2.0-or-later
+
+    Panero Image Viewer: the Panero icon's shape in its two teal colours with
+    no gap between the halves, and a photo on top (owner, D-041, D-042).
+    Plain paths only (no clip paths or masks): Qt's SVG renderer, which draws
+    window icons, ignores them.
+  -->
+  <!-- Keep this element near the top of the file: GdkPixbuf recognises an SVG by its first bytes. -->
   <title>Panero Image Viewer</title>
   <g transform="translate(128 128) scale(1.15) translate(-128 -125)">
     <path fill="#075a69" d="M44 44H86.5A10 10 0 0 1 94.6 48.1L102.4 59A12 12 0 0 0 112.2 64H128V206H44A12 12 0 0 1 32 194V56A12 12 0 0 1 44 44Z"/>

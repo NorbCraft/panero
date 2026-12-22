@@ -7,6 +7,7 @@
 */
 
 #include "krsearchdialog.h"
+#include "../Dialogs/paneromessage.h"
 
 // QtCore
 #include <QRegExp>
@@ -416,7 +417,7 @@ void KrSearchDialog::startSearch()
 
     // first, informative messages
     if (query->searchInArchives()) {
-        KMessageBox::information(this, i18n("Since you chose to also search in archives, "
+        PaneroMessage::information(this, i18n("Since you chose to also search in archives, "
                                             "note the following limitations:\n"
                                             "You cannot search for text (grep) while doing"
                                             " a search that includes archives."), nullptr, "searchInArchives");

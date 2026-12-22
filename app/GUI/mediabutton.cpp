@@ -6,6 +6,7 @@
 */
 
 #include "mediabutton.h"
+#include "../Dialogs/paneromessage.h"
 #include "../panerowording.h"
 #include "panerodrivefilter.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -587,10 +588,10 @@ void MediaButton::slotSetupDone(Solid::ErrorType error, const QVariant& errorDat
             name = udiNameMap[ udi ];
 
         if (errorData.isValid()) {
-            KMessageBox::error(this, i18n("An error occurred while accessing '%1', the system responded: %2",
+            PaneroMessage::error(this, i18n("An error occurred while accessing '%1', the system responded: %2",
                                           name, errorData.toString()));
         } else {
-            KMessageBox::error(this, i18n("An error occurred while accessing '%1'", name));
+            PaneroMessage::error(this, i18n("An error occurred while accessing '%1'", name));
         }
     }
 }

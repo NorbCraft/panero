@@ -46,7 +46,7 @@ STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-jobs-XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_DEBUG_JOBS=1 PANERO_JOB_WINDOW_DELAY=0 \
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 PANERO_DEBUG_JOBS=1 PANERO_JOB_WINDOW_DELAY=0 \
        PANERO_UI_TRACE=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 DISP=":$((70 + RANDOM % 9))"
@@ -78,12 +78,17 @@ k Home
 # 1. mark one.txt and two.txt, F5: copied, then the marks are gone (F8 trashes only the cursor row)
 k Home; for i in 1 2 3 4 5; do k Down; done; k Insert; k End; k Insert
 dlg F5; k Return
-# a short copy: the flyout that opened for it closes by itself when it is done (dev.4)
-for i in $(seq 1 16); do grep -q 'ui: activity flyout closed (done)' "$DEVHOME/jobs-run.log" && break; sleep 0.5; done
-check "a short copy: the Activity flyout closes by itself" grep -q 'ui: activity flyout closed (done)' "$DEVHOME/jobs-run.log"
+# a copy stays in the Activity button (owner, test of 0.8.0~dev.1): no list opens by itself
+for i in $(seq 1 16); do grep -q 'ui: activity new job shown in the button' "$DEVHOME/jobs-run.log" && break; sleep 0.5; done
+check "a new copy stays in the Activity button" grep -q 'ui: activity new job shown in the button' "$DEVHOME/jobs-run.log"
+check "no Activity list opens by itself for it" bash -c "! grep -q 'ui: activity flyout at ' '$DEVHOME/jobs-run.log'"
 main
 check "F5 copied both marked files" test -f "$OPS/R/one.txt" -a -f "$OPS/R/two.txt"
 shot after-f5
+k Home; for i in 1 2 3; do k Down; done   # del.txt
+dlg F5; k Return; sleep 2
+check "F5 copied del.txt" test -f "$OPS/R/del.txt"
+main
 k Home; for i in 1 2 3 4 5 6 7; do k Down; done   # three.txt
 k F8; sleep 2; main   # Panero: no question for the Trash (D-045 B15)
 check "marks cleared after F5 (F8 took only the cursor file)" test ! -e "$OPS/L/three.txt" -a -f "$OPS/L/one.txt" -a -f "$OPS/L/two.txt"
@@ -126,12 +131,11 @@ k space; sleep 0.5   # unmark again
 N="${PANERO_JOBS_TEST_FILES:-40000}"
 k Home; k Down   # many
 dlg F5; xdotool key Return; sleep 0.4
-check "Activity flyout opened for the new copy" grep -Eq 'ui: activity design=flyout source=all running=1 ' "$DEVHOME/jobs-run.log"
+check "the long copy stays in the Activity button too" test "$(grep -c 'ui: activity new job shown in the button' "$DEVHOME/jobs-run.log")" -ge 3
 check "copy starts without a separate progress window" bash -c "$(declare -f viewable); ! viewable 'Copying many'"
 shot auto-jobs-menu
-# Close the automatic flyout, then open it from the toolbar and request details
+# Open the list from the toolbar and request details
 # (a click on the running copy's row shows the progress window).
-xdotool key Escape
 BX=$((X + ${PANERO_JOBS_BUTTON_X:-1159}))
 DX=$((BX-250)); DY=$((Y+242))
 xdotool mousemove "$BX" $((Y+27)) click 1; sleep .5
@@ -173,7 +177,7 @@ shot after-background-job
 xdotool mousemove "$BX" $((Y+27)) click 1
 sleep .5
 check "Activity is reachable after completion and shows the history" \
-  grep -Eq 'ui: activity design=flyout source=all running=0 files=[1-9]' "$DEVHOME/jobs-run.log"
+  grep -Eq 'ui: activity design=flyout scope=files source=files running=0 files=[1-9]' "$DEVHOME/jobs-run.log"
 shot activity-history
 xdotool key Escape; sleep .3
 # the history is kept between sessions (and the copy is in it)

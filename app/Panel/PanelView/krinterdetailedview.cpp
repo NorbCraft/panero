@@ -35,8 +35,66 @@
 #include "../krcolorcache.h"
 #include "../GUI/krstyleproxy.h"
 #include "../compat.h"
+#include "../../FileSystem/panerofilefacts.h"
+
+#include <QScrollBar>
 
 #include <cstdio>
+
+namespace
+{
+/// The columns hidden unless the user shows them, and the key that remembers it.
+struct OptionalColumn {
+    int column;
+    const char *key;
+};
+const OptionalColumn s_optionalColumns[] = {
+    {KrViewProperties::DateTaken, "Show Date Taken"},
+    {KrViewProperties::Rating, "Show Rating"},
+    {KrViewProperties::Dimensions, "Show Dimensions"},
+    {KrViewProperties::Duration, "Show Duration"},
+    {KrViewProperties::Pages, "Show Pages"},
+    {KrViewProperties::Artist, "Show Artist"},
+    {KrViewProperties::Album, "Show Album"},
+    {KrViewProperties::Camera, "Show Camera"},
+};
+
+/// The metadata columns need KFileMetaData; without it they are not offered.
+bool offered(int column)
+{
+    if (column == KrViewProperties::Folder)
+        return false; // shown by itself in search results (FM-2)
+    return !ListModel::isFactColumn(column) || PaneroFileFacts::available();
+}
+
+/// A width that fits the column's usual values and its title with the sort arrow (FM-5),
+/// instead of Qt's default.
+int fittingWidth(int column, const QFontMetrics &metrics, const QHeaderView *header, const QString &title)
+{
+    QString sample;
+    switch (column) {
+    case KrViewProperties::Dimensions:
+        sample = QStringLiteral("8888 × 8888");
+        break;
+    case KrViewProperties::Duration:
+        sample = QStringLiteral("8:88:88");
+        break;
+    case KrViewProperties::Pages:
+        sample = QStringLiteral("8888");
+        break;
+    case KrViewProperties::Camera:
+        sample = QStringLiteral("Canon EOS R6 II");
+        break;
+    case KrViewProperties::Folder:
+        sample = QStringLiteral("~/Documents/Projects");
+        break;
+    default:
+        sample = QStringLiteral("Sample Artist");
+        break;
+    }
+    return qMax(metrics.horizontalAdvance(sample + QStringLiteral("    ")), header->fontMetrics().horizontalAdvance(title) + 32);
+}
+}
 
 KrInterDetailedView::KrInterDetailedView(QWidget *parent, KrViewInstance &instance, KConfig *cfg):
         QTreeView(parent),
@@ -63,6 +121,7 @@ KrInterDetailedView::KrInterDetailedView(QWidget *parent, KrViewInstance &instan
     setSelectionModel(new DummySelectionModel(_model, this));
 
     header()->installEventFilter(this);
+    header()->viewport()->installEventFilter(this);
     header()->setSectionResizeMode(QHeaderView::Interactive);
     header()->setStretchLastSection(false);
 
@@ -76,6 +135,67 @@ KrInterDetailedView::KrInterDetailedView(QWidget *parent, KrViewInstance &instan
 
     connect(header(), &QHeaderView::sectionResized, this, &KrInterDetailedView::sectionResized);
     connect(header(), &QHeaderView::sectionMoved, this, &KrInterDetailedView::sectionMoved);
+
+    // Panero (FM-5): the rows on screen, after scrolling, resizing or sorting settles
+    _visibleRowsTimer = new QTimer(this);
+    _visibleRowsTimer->setSingleShot(true);
+    _visibleRowsTimer->setInterval(60);
+    connect(_visibleRowsTimer, &QTimer::timeout, this, &KrInterDetailedView::reportVisibleRows);
+    connect(verticalScrollBar(), &QScrollBar::valueChanged, _visibleRowsTimer, QOverload<>::of(&QTimer::start));
+    connect(verticalScrollBar(), &QScrollBar::rangeChanged, _visibleRowsTimer, QOverload<>::of(&QTimer::start));
+    connect(_model, &QAbstractItemModel::layoutChanged, _visibleRowsTimer, QOverload<>::of(&QTimer::start));
+    connect(_model, &QAbstractItemModel::layoutChanged, this, &KrInterDetailedView::updatePlacesColumn);
+}
+
+void KrInterDetailedView::updatePlacesColumn()
+{
+    // Panero (FM-2): search results show the Folder column, right after the name
+    const bool show = _model->hasPlaces();
+    if (show == !header()->isSectionHidden(KrViewProperties::Folder))
+        return;
+    if (show) {
+        header()->showSection(KrViewProperties::Folder);
+        const int after = header()->visualIndex(KrViewProperties::Name) + 1;
+        if (header()->visualIndex(KrViewProperties::Folder) != after)
+            header()->moveSection(header()->visualIndex(KrViewProperties::Folder), after);
+        // its width: what is left beside the other columns, the Name column keeping the larger part
+        const QFontMetrics metrics(_viewFont);
+        const int fitting = fittingWidth(KrViewProperties::Folder, metrics, header(),
+                                         _model->headerData(KrViewProperties::Folder, Qt::Horizontal).toString());
+        int others = 0;
+        for (int i = 0; i != _model->columnCount(); i++) {
+            if (i != KrViewProperties::Name && i != KrViewProperties::Folder && !isColumnHidden(i))
+                others += header()->sectionSize(i);
+        }
+        const int room = header()->width() - others;
+        const int least = metrics.horizontalAdvance(QLatin1Char('x')) * 8;
+        header()->resizeSection(KrViewProperties::Folder, qBound(least, room * 2 / 5, qMax(least, fitting)));
+    } else {
+        header()->hideSection(KrViewProperties::Folder);
+    }
+    if (_autoResizeColumns)
+        recalculateColumnSizes();
+}
+
+void KrInterDetailedView::reportVisibleRows()
+{
+    if (!_model->ready() || _model->rowCount() == 0)
+        return;
+    const QModelIndex top = indexAt(QPoint(0, 0));
+    const QModelIndex bottom = indexAt(QPoint(0, viewport()->height() - 1));
+    _model->setVisibleRows(top.isValid() ? top.row() : 0, bottom.isValid() ? bottom.row() : _model->rowCount() - 1);
+    traceColumns(); // once laid out (the header may not have been visible at its first size)
+}
+
+void KrInterDetailedView::tellModelColumn(int column)
+{
+    const bool visible = !header()->isSectionHidden(column);
+    if (column == KrViewProperties::DateTaken)
+        _model->setDateTakenVisible(visible);
+    else if (column == KrViewProperties::Rating)
+        _model->setRatingVisible(visible);
+    else
+        _model->setFactColumnVisible(column, visible);
 }
 
 KrInterDetailedView::~KrInterDetailedView()
@@ -135,9 +255,18 @@ void KrInterDetailedView::doRestoreSettings(KConfigGroup grp)
         _model->setExtensionEnabled(!isColumnHidden(KrViewProperties::Ext));
     }
 
-    const bool showDateTaken = grp.readEntry("Show Date Taken", false);
-    setColumnHidden(KrViewProperties::DateTaken, !showDateTaken);
-    _model->setDateTakenVisible(showDateTaken);
+    // hidden unless shown by the user (a saved state from before a column existed shows it)
+    for (const OptionalColumn &optional : s_optionalColumns) {
+        setColumnHidden(optional.column, !(offered(optional.column) && grp.readEntry(optional.key, false)));
+        tellModelColumn(optional.column);
+        // a metadata column never sized by the user (new, or from a state saved before it existed)
+        if (ListModel::isFactColumn(optional.column) && headerView->sectionSize(optional.column) == headerView->defaultSectionSize())
+            headerView->resizeSection(optional.column, fittingWidth(optional.column, QFontMetrics(_viewFont), headerView,
+                                                                    _model->headerData(optional.column, Qt::Horizontal).toString()));
+    }
+
+    // the Folder column only in search results (a state saved while they were shown has it)
+    setColumnHidden(KrViewProperties::Folder, !_model->hasPlaces());
 
     // In case a column is assigned zero size for some reason, it's impossible to fix this from interface.
     // We correct this problem by enforcing the minimum width of the column.
@@ -160,7 +289,8 @@ void KrInterDetailedView::saveSettings(KConfigGroup grp, KrViewProperties::Prope
     if(properties & KrViewProperties::PropColumns) {
         QByteArray state = header()->saveState();
         grp.writeEntry("Saved State", state);
-        grp.writeEntry("Show Date Taken", !isColumnHidden(KrViewProperties::DateTaken));
+        for (const OptionalColumn &optional : s_optionalColumns)
+            grp.writeEntry(optional.key, !isColumnHidden(optional.column));
     }
 }
 
@@ -295,6 +425,12 @@ bool KrInterDetailedView::eventFilter(QObject *object, QEvent *event)
             traceColumns();
             return false;
         }
+    } else if (object == header()->viewport()) {
+        // the header's mouse events arrive at its viewport
+        if (event->type() == QEvent::MouseButtonPress)
+            _headerPressed = true;
+        else if (event->type() == QEvent::MouseButtonRelease)
+            _headerPressed = false;
     }
     return false;
 }
@@ -307,6 +443,11 @@ void KrInterDetailedView::showContextMenu(const QPoint & p)
     QVector<QAction*> actions;
 
     for(int i = KrViewProperties::Ext; i < KrViewProperties::MAX_COLUMNS; i++) {
+        if (!offered(i))
+            continue;
+        // Panero: the photo and media details after the file's own columns (FM-5)
+        if (i == KrViewProperties::DateTaken)
+            popup.addSection(i18n("Details"));
         QString text = (_model->headerData(i, Qt::Horizontal)).toString();
         QAction *act = popup.addAction(text);
         act->setCheckable(true);
@@ -330,15 +471,21 @@ void KrInterDetailedView::showContextMenu(const QPoint & p)
     } else {
         int column = res->data().toInt();
 
-        if(header()->isSectionHidden(column))
+        if(header()->isSectionHidden(column)) {
             header()->showSection(column);
-        else
+            if (ListModel::isFactColumn(column))
+                header()->resizeSection(column, fittingWidth(column, QFontMetrics(_viewFont), header(),
+                                                             _model->headerData(column, Qt::Horizontal).toString()));
+        } else {
             header()->hideSection(column);
+        }
 
         if(KrViewProperties::Ext == column)
             _model->setExtensionEnabled(!header()->isSectionHidden(KrViewProperties::Ext));
-        if (column == KrViewProperties::DateTaken)
-            _model->setDateTakenVisible(!header()->isSectionHidden(column));
+        if (column >= KrViewProperties::DateTaken && column <= KrViewProperties::Camera) {
+            tellModelColumn(column);
+            reportVisibleRows();
+        }
     }
     op()->settingsChanged(KrViewProperties::PropColumns);
 }
@@ -351,7 +498,8 @@ void KrInterDetailedView::sectionResized(int column, int oldSize, int newSize)
     // a column edge, so the columns no longer followed the window. Now the dragged edge
     // moves the width between the two columns beside it, and the Name column keeps filling
     // the panel when the window or the splitter changes.
-    const bool userDrag = (QApplication::mouseButtons() & Qt::LeftButton) && header()->underMouse();
+    // (pressed on the header rather than under the mouse: a drag may go past the panel's edge)
+    const bool userDrag = (QApplication::mouseButtons() & Qt::LeftButton) && _headerPressed;
     if (userDrag && _autoResizeColumns && oldSize != newSize)
         tradeWithNeighbour(column, newSize - oldSize);
     if (userDrag)
@@ -379,6 +527,20 @@ void KrInterDetailedView::traceColumns() const
     const QPoint at = header()->mapToGlobal(QPoint());
     fprintf(stderr, "ui: columns view=%llx x=%d y=%d name=%d ext=%d sum=%d width=%d\n", (unsigned long long)quintptr(this), at.x(), at.y(),
             header()->sectionSize(KrViewProperties::Name), header()->sectionSize(KrViewProperties::Ext), sum, header()->width());
+    // where each shown column's title is (screen coordinates), to click it
+    QStringList places;
+    for (int i = 0; i != _model->columnCount(); i++) {
+        const int middle = header()->sectionViewportPosition(i) + header()->sectionSize(i) / 2;
+        if (isColumnHidden(i) || middle < 0 || middle >= header()->width())
+            continue; // only the titles on screen
+        const QPoint centre = header()->mapToGlobal(QPoint(middle, header()->height() / 2));
+        places << QStringLiteral("%1=%2,%3").arg(_model->headerData(i, Qt::Horizontal).toString().remove(QLatin1Char(' '))).arg(centre.x()).arg(centre.y());
+    }
+    const QString line = places.join(QLatin1Char(' '));
+    if (line != _tracedPlaces) {
+        _tracedPlaces = line;
+        fprintf(stderr, "ui: column places view=%llx %s\n", (unsigned long long)quintptr(this), qPrintable(line));
+    }
 }
 
 void KrInterDetailedView::tradeWithNeighbour(int column, int delta)
@@ -405,8 +567,12 @@ void KrInterDetailedView::tradeWithNeighbour(int column, int delta)
         if (remaining <= 0)
             break;
     }
-    if (remaining > 0) // every column on the right is at its minimum
-        h->resizeSection(column, h->sectionSize(column) - remaining);
+    // every column on the right is at its minimum: the dragged column grows past the
+    // panel's edge and the list scrolls sideways (owner, 0.11.0~dev.1: a long name in
+    // Find's results could not be read, the Name column would not get wider); the
+    // columns fit the panel again when it changes its width
+    if (remaining > 0)
+        _overflowWidth = h->width();
     _adjusting = false;
 }
 
@@ -425,6 +591,11 @@ void KrInterDetailedView::recalculateColumnSizes()
             sum += header()->sectionSize(i);
     }
 
+    if (_overflowWidth > 0) {
+        if (_overflowWidth == header()->width() && sum > header()->width())
+            return; // a column the user made wider than the panel
+        _overflowWidth = 0;
+    }
     if (sum != header()->width()) {
         int delta = sum - header()->width();
         int nameSize = header()->sectionSize(KrViewProperties::Name);
@@ -531,6 +702,8 @@ void KrInterDetailedView::copySettingsFrom(KrView *other)
         _autoResizeColumns = v->_autoResizeColumns;
         header()->restoreState(v->header()->saveState());
         _model->setExtensionEnabled(!isColumnHidden(KrViewProperties::Ext));
+        for (const OptionalColumn &optional : s_optionalColumns)
+            tellModelColumn(optional.column);
         recalculateColumnSizes();
         setFileIconSize(v->fileIconSize());
     }

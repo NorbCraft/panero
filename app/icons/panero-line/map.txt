@@ -65,3 +65,70 @@ view-restore minimize
 transform-crop crop
 pan-up-symbolic chevron-up
 pan-down-symbolic chevron-down
+# The tools' headers and mode bars (Phase 25B, dev/TOOLS-SPEC.md §1.3 K-1)
+document-print printer
+edit-undo undo-2
+edit-redo redo-2
+document-save save
+document-save-as save
+dialog-cancel x
+view-split-left-right square-split-horizontal
+dialog-information info
+system-file-manager folder-open
+pan-start-symbolic chevron-left
+pan-end-symbolic chevron-right
+view-grid layout-grid
+dialog-ok-apply check
+# The strip toggle in a tool's status line (K-3); a Panero name for a Lucide icon
+panero-strip gallery-thumbnails
+# Panero PDF (Phase 26): the page column toggle
+panero-sidebar panel-left
+# Panero PDF (Phase 26): opening (the file chooser), and the Pages mode's commands
+document-open folder-open
+document-import file-input
+document-export file-output
+panero-split scissors-line-dashed
+panero-combine combine
+panero-play play
+panero-pause pause
+panero-skip-back skip-back
+panero-skip-forward skip-forward
+panero-volume-high volume-2
+panero-volume-medium volume-1
+panero-volume-low volume
+panero-volume-muted volume-x
+panero-subtitles captions
+panero-more ellipsis
+panero-save-frame camera
+panero-open-in external-link
+panero-audio music
+panero-video film
+panero-frame-back step-back
+panero-frame-forward step-forward
+panero-select mouse-pointer-2
+panero-hand hand
+panero-extract-to folder-input
+insert-link link
+# Duplicates (FM-3)
+panero-duplicates files
+# What takes space (FM-6)
+panero-space chart-pie
+media-playback-start play
+media-playback-pause pause
+media-playback-stop square
+media-playlist-shuffle shuffle
+view-presentation presentation
+rating star
+transform-scale scaling
+panero-markup-select mouse-pointer-2
+panero-markup-arrow move-up-right
+panero-markup-rectangle square
+panero-markup-ellipse circle
+panero-markup-text type
+panero-markup-highlight highlighter
+panero-markup-blur droplet
+panero-markup-pixelate grid-2x2
+# Panero PDF, Fill & Sign (DOC-5/6/7): the mode, the signature, a note
+panero-fill-sign file-pen-line
+panero-signature signature
+panero-note sticky-note

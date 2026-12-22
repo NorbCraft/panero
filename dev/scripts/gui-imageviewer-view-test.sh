@@ -119,6 +119,8 @@ echo 'PASS  Quick turns are all saved, in order, and leave no temporary files'
 key Right
 wait_window '^lossy\.webp( .*Panero)?$' >/dev/null
 wait_log 'decoded webp'
+grep -q 'image viewer keeps the photo before while reading the next' "$profile/app.log"
+echo 'PASS  The next photo replaces the one before without "Opening image…" in between'
 sleep .3
 key ctrl+r
 wait_log 'image edit started'

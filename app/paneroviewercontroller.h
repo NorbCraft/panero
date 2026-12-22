@@ -16,7 +16,7 @@
 class KrJob;
 class ListPanel;
 class PaneroImageViewer;
-class PaneroViewerSession;
+class PaneroFileSession;
 
 /**
  * Connects one image viewer window to the file manager: deleting photos,
@@ -43,6 +43,10 @@ public:
 
     PaneroImageViewer *window() const { return m_window; }
 
+    /// Shows @p path in the active panel (its folder, the cursor on it, @p marks
+    /// selected) and brings Panero's window forward.
+    static void reveal(const QString &path, const QSet<QString> &marks);
+
 Q_SIGNALS:
     void showInManager(const QString &path, const QSet<QString> &marks);
     /// A deletion started; the job may outlive the window.
@@ -55,9 +59,11 @@ private:
     void syncMarksFromPanel();
     void markInPanel(const QString &path, bool marked);
     void deletePhoto(const QString &path);
+    /// The marked photos to the Trash in one job, so one Undo brings them back (PH-8).
+    void deletePhotos(const QStringList &paths);
     void returnToPanel();
 
-    PaneroViewerSession *m_session = nullptr;
+    PaneroFileSession *m_session = nullptr;
     PaneroImageViewer *m_window = nullptr;
     QPointer<ListPanel> m_source;
     QUrl m_folder;

@@ -6,11 +6,15 @@
 
 #include "paneroeditorpanel.h"
 #include "paneroeditwidgets.h"
+#include "paneromarkuplayer.h"
+#include "panerotoolchrome.h"
+#include "panerotoolicons.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
 #include <KSharedConfig>
 
+#include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -236,6 +240,7 @@ QScrollArea *scrollable(QWidget *page)
     area->setWidgetResizable(true);
     area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     area->setWidget(page);
+    paneroThinScrollBars(area);
     // Scrolling the panel keeps the wheel off the sliders for a moment (5.4).
     QObject::connect(area->verticalScrollBar(), &QScrollBar::valueChanged, area, []() { PaneroSlider::noteScrolling(); });
     return area;
@@ -279,6 +284,7 @@ PaneroEditorPanel::PaneroEditorPanel(PaneroEditSession *session, QWidget *parent
     m_pages->addWidget(scrollable(createAdjustPage()));
     m_pages->addWidget(scrollable(createCropPage()));
     m_pages->addWidget(scrollable(createResizePage()));
+    m_pages->addWidget(scrollable(createMarkupPage()));
     layout->addWidget(m_pages, 1);
     // Fields and lists take the wheel only after a click, like the sliders;
     // otherwise it scrolls the panel (owner, 0.3.0~dev.4).
@@ -317,6 +323,7 @@ QWidget *PaneroEditorPanel::createAdjustPage()
     histogramToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     histogramToggle->setToolTip(i18n("Show or hide the histogram"));
     auto *reset = new QPushButton(i18n("Reset"), page);
+    paneroFlatTextButton(reset);
     reset->setToolTip(i18n("Set light and color back to the original"));
     auto *topRow = new QHBoxLayout;
     topRow->addWidget(histogramToggle);
@@ -560,6 +567,7 @@ QWidget *PaneroEditorPanel::createCropPage()
     hint->setPalette(quiet);
     layout->addWidget(hint);
     auto *reset = new QPushButton(i18n("Reset"), page);
+    paneroFlatTextButton(reset);
     reset->setToolTip(i18n("Undo the crop, the angle, the turns and the flips"));
     auto *apply = new QPushButton(QIcon::fromTheme(QStringLiteral("dialog-ok-apply")), i18n("Apply Crop"), page);
     apply->setToolTip(i18n("Crop the photo and go back to Adjust (Enter)"));
@@ -639,6 +647,7 @@ QWidget *PaneroEditorPanel::createResizePage()
     m_resizeInfo->setWordWrap(true);
     layout->addWidget(m_resizeInfo);
     auto *original = new QPushButton(i18n("Original Size"), page);
+    paneroFlatTextButton(original);
     original->setToolTip(i18n("Save the photo at the size of the crop"));
     auto *row = new QHBoxLayout;
     row->addStretch();
@@ -873,6 +882,7 @@ void PaneroEditorPanel::updateControls()
     m_noise->setValue(recipe().noise);
     m_colourNoise->setValue(recipe().colourNoise);
     m_histogram->setTone(recipe().tone);
+    m_markupClear->setEnabled(!recipe().markup.isEmpty());
     m_updating = false;
     if (!m_source.isEmpty()) {
         const QSize crop = cropSize();
@@ -945,4 +955,135 @@ void PaneroEditorPanel::applyScale(double percent)
     const int resized = qMax(1, qRound(percent / 100.0 * crop.width()));
     recipe.resizeWidth = resized == crop.width() ? 0 : resized;
     change(recipe);
+}
+
+QWidget *PaneroEditorPanel::createMarkupPage()
+{
+    auto *page = new QWidget;
+    page->setObjectName(QStringLiteral("markupPage"));
+    auto *layout = pageLayout(page);
+    layout->addWidget(paneroSectionTitle(i18n("Draw"), page));
+    // Select, then one tile per PaneroMarkupItem::Kind, in its order
+    struct Tile {
+        int tool;
+        const char *icon;
+        QString name;
+        QString tip;
+    };
+    const QVector<Tile> tiles{
+        {PaneroMarkupLayer::Select, "panero-markup-select", i18n("Select"), i18n("Select an item to move it, change its color or size, or remove it (Delete)")},
+        {int(PaneroMarkupItem::Kind::Arrow), "panero-markup-arrow", i18n("Arrow"), i18n("Drag from where the arrow starts to where it points")},
+        {int(PaneroMarkupItem::Kind::Rectangle), "panero-markup-rectangle", i18n("Rectangle"), i18n("Drag to draw a rectangle")},
+        {int(PaneroMarkupItem::Kind::Ellipse), "panero-markup-ellipse", i18n("Ellipse"), i18n("Drag to draw an ellipse")},
+        {int(PaneroMarkupItem::Kind::Text), "panero-markup-text", i18n("Text"), i18n("Click where the text goes, type, then press Enter")},
+        {int(PaneroMarkupItem::Kind::Highlight), "panero-markup-highlight", i18n("Highlight"), i18n("Drag to highlight, like with a marker pen")},
+        {int(PaneroMarkupItem::Kind::Blur), "panero-markup-blur", i18n("Blur"), i18n("Drag over an area to blur it (faces, names)")},
+        {int(PaneroMarkupItem::Kind::Pixelate), "panero-markup-pixelate", i18n("Pixelate"), i18n("Drag over an area to cover it with blocks (number plates, addresses)")},
+    };
+    auto *grid = new QGridLayout;
+    grid->setSpacing(4);
+    m_markupTools = new QButtonGroup(page);
+    m_markupTools->setExclusive(true);
+    for (int i = 0; i < tiles.size(); ++i) {
+        auto *tile = new PaneroToolTile(PaneroToolIcons::icon(QString::fromLatin1(tiles.at(i).icon)), tiles.at(i).name, page);
+        tile->setToolTip(tiles.at(i).tip);
+        tile->setObjectName(QStringLiteral("markupTool%1").arg(i));
+        grid->addWidget(tile, i / 4, i % 4);
+        // the group's ids are the tools plus one: −1 would ask for an automatic id
+        m_markupTools->addButton(tile, tiles.at(i).tool + 1);
+    }
+    connect(m_markupTools, &QButtonGroup::idClicked, this, [this](int id) { chooseMarkupTool(id - 1); });
+    m_markupTools->button(m_markupTool + 1)->setChecked(true);
+    layout->addLayout(grid);
+
+    layout->addSpacing(8);
+    layout->addWidget(paneroSectionTitle(i18n("Color"), page));
+    auto *colours = new QHBoxLayout;
+    colours->setSpacing(2);
+    const QVector<QPair<QColor, QString>> palette{
+        {QColor(230, 40, 40), i18n("Red")},     {QColor(255, 204, 0), i18n("Yellow")}, {QColor(40, 170, 80), i18n("Green")},
+        {QColor(30, 120, 230), i18n("Blue")},   {QColor(255, 255, 255), i18n("White")}, {QColor(20, 20, 20), i18n("Black")},
+    };
+    for (int i = 0; i < palette.size(); ++i) {
+        auto *swatch = new PaneroSwatch(palette.at(i).first, palette.at(i).second, page);
+        swatch->setObjectName(QStringLiteral("markupColour%1").arg(i));
+        m_swatches.append(swatch);
+        colours->addWidget(swatch);
+        connect(swatch, &QToolButton::clicked, this, [this, swatch]() {
+            m_markupColour = swatch->colour();
+            updateMarkupStyle();
+            Q_EMIT markupStyleChanged();
+        });
+    }
+    colours->addStretch();
+    layout->addLayout(colours);
+
+    layout->addSpacing(8);
+    layout->addWidget(paneroSectionTitle(i18n("Size"), page));
+    m_markupSize = new PaneroSegmented(page);
+    m_markupSize->setObjectName(QStringLiteral("markupSize"));
+    m_markupSize->addOption(i18n("Small"), i18n("Thin lines and small text"));
+    m_markupSize->addOption(i18n("Medium"));
+    m_markupSize->addOption(i18n("Large"), i18n("Thick lines and large text"));
+    connect(m_markupSize, &PaneroSegmented::currentChanged, this, [this](int index) {
+        if (m_updating)
+            return;
+        m_markupWidth = index + 1;
+        Q_EMIT markupStyleChanged();
+    });
+    layout->addWidget(m_markupSize);
+
+    layout->addSpacing(8);
+    auto *hint = new QLabel(i18n("Drag on the photo to draw. With Select, drag an item to move it; Delete removes it. "
+                                 "The markup is saved into the photo."),
+                            page);
+    hint->setWordWrap(true);
+    QPalette dim = hint->palette();
+    QColor text = dim.color(QPalette::WindowText);
+    text.setAlphaF(0.7);
+    dim.setColor(QPalette::WindowText, text);
+    hint->setPalette(dim);
+    layout->addWidget(hint);
+    m_markupClear = new QPushButton(i18n("Remove All Markup"), page);
+    m_markupClear->setObjectName(QStringLiteral("markupClear"));
+    m_markupClear->setToolTip(i18n("Removes every arrow, shape, text and area (Undo brings them back)"));
+    connect(m_markupClear, &QPushButton::clicked, this, [this]() { setMarkup(PaneroMarkup()); });
+    layout->addWidget(m_markupClear, 0, Qt::AlignLeft);
+    layout->addStretch();
+    updateMarkupStyle();
+    return page;
+}
+
+void PaneroEditorPanel::chooseMarkupTool(int tool)
+{
+    m_markupTool = tool;
+    Q_EMIT markupStyleChanged();
+}
+
+void PaneroEditorPanel::updateMarkupStyle()
+{
+    const bool updating = m_updating;
+    m_updating = true;
+    for (PaneroSwatch *swatch : qAsConst(m_swatches))
+        swatch->setChecked(swatch->colour() == m_markupColour);
+    m_markupSize->setCurrent(m_markupWidth - 1);
+    if (QAbstractButton *button = m_markupTools->button(m_markupTool + 1))
+        button->setChecked(true);
+    m_updating = updating;
+}
+
+void PaneroEditorPanel::setMarkup(const PaneroMarkup &markup)
+{
+    if (markup == recipe().markup)
+        return;
+    auto next = recipe();
+    next.markup = markup;
+    change(next);
+}
+
+void PaneroEditorPanel::showMarkupStyle(const QColor &colour, int width)
+{
+    m_markupColour = colour;
+    m_markupWidth = qBound(1, width, 3);
+    updateMarkupStyle();
 }

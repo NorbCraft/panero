@@ -27,3 +27,6 @@ target_link_libraries(PaneroHelp
     KF5::WidgetsAddons
     KF5::XmlGui
 )
+
+# port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
+panero_port_ready(PaneroHelp)

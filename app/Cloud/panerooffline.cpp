@@ -5,6 +5,7 @@
 */
 
 #include "panerooffline.h"
+#include "../Dialogs/paneromessage.h"
 #include "panerocloud.h"
 #include "panerocloudtransfers.h"
 #include "panerocloudutils.h"
@@ -483,7 +484,7 @@ void PaneroOffline::makeAvailableOffline(QWidget *parent, const QStringList &loc
         return;
     const Settings s = settings(remote);
     if (!s.keepOpened) {
-        const auto answer = KMessageBox::questionTwoActions(
+        const auto answer = PaneroMessage::questionTwoActions(
             parent, i18n("<p>\"Keep files I open available on this device\" is off for this drive, so downloaded files are deleted "
                          "when the drive is disconnected.</p><p>Turn it on now?</p>"),
             i18n("Make Available Offline"), KGuiItem(i18n("Turn On")), KStandardGuiItem::cancel());
@@ -760,7 +761,7 @@ bool PaneroOffline::unpin(QWidget *parent, const QString &remote, const QString 
     progress.close();
     m_blocked.insert(key(remote, rel));
     if (!synced) {
-        const auto answer = KMessageBox::warningTwoActions(
+        const auto answer = PaneroMessage::warningTwoActions(
             parent,
             i18n("<p>The local copy could not be synchronized:</p><p>%1</p><p>Changes made on this device may not be in the cloud "
                  "yet. Delete the local copy anyway?</p>",
@@ -818,7 +819,7 @@ bool PaneroOffline::unpin(QWidget *parent, const QString &remote, const QString 
     m_blocked.remove(k);
     startNext();
     if (!deleted) {
-        KMessageBox::error(parent, error, i18n("Free Up Space"));
+        PaneroMessage::error(parent, error, i18n("Free Up Space"));
         return false;
     }
     return true;

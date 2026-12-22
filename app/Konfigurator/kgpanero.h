@@ -80,6 +80,7 @@ private:
     QComboBox *m_font;
     QComboBox *m_folderColor;
     QComboBox *m_menuMode;
+    QComboBox *m_activityButton;
     QCheckBox *m_classicColors;
     QMap<QString, KColorButton *> m_colorButtons; ///< key: "Light <name>" / "Dark <name>"
     QHash<QString, QCheckBox *> m_transparent;
@@ -140,6 +141,7 @@ private:
     QComboBox *m_driveIconSize;
     QComboBox *m_driveText;
     QCheckBox *m_showCloud;
+    QCheckBox *m_showRecent;
 };
 
 #ifndef Q_OS_WIN
@@ -154,9 +156,17 @@ protected:
     void load() override;
     bool save() override;
     void defaults() override;
+    /// With PANERO_UI_TRACE: the dialogs switch's place once the page shows (for window tests)
+    void showEvent(QShowEvent *event) override;
 
 private:
+    /// After the dialogs' switch: restart the desktop portal now, or at the next sign-in.
+    void askPortalRestart(bool on);
     QCheckBox *m_defaultFileManager;
+    /// F2: one switch per tool ("Open PDFs with Panero PDF"), by the tool's id
+    QMap<QString, QCheckBox *> m_defaultPrograms;
+    /// FM-8: Panero's Open and Save dialog for other applications (the desktop portal)
+    QCheckBox *m_portalDialogs;
 };
 #endif
 

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!--
+    SPDX-FileCopyrightText: 2026 Panero contributors
+    SPDX-License-Identifier: GPL-2.0-or-later
+
+    PROPOSAL (direction round 1, 2026-12-06): Panero PDF (documents). The Panero icon's
+    shape without the gap, in this tool's two colours, with its symbol on top,
+    drawn like the image viewer's icon (D-041, D-042). Plain paths only.
+  -->
+  <!-- Keep this element near the top of the file: GdkPixbuf recognises an SVG by its first bytes. -->
+  <title>Panero PDF</title>
+  <g transform="translate(128 128) scale(1.15) translate(-128 -125)">
+    <path fill="#8e1430" d="M44 44H86.5A10 10 0 0 1 94.6 48.1L102.4 59A12 12 0 0 0 112.2 64H128V206H44A12 12 0 0 1 32 194V56A12 12 0 0 1 44 44Z"/>
+    <path fill="#c9472f" d="M128 64H212A12 12 0 0 1 224 76V194A12 12 0 0 1 212 206H128Z"/>
+    <path fill="#c41f3e" d="M44 76H128V206H44A12 12 0 0 1 32 194V88A12 12 0 0 1 44 76Z"/>
+    <path fill="#ff7657" d="M128 76H212A12 12 0 0 1 224 88V194A12 12 0 0 1 212 206H128Z"/>
+  </g>
+  <g transform="translate(250 240) scale(1.17) translate(-250 -240)">
+    <path d="M140 104H208L236 132V230A10 10 0 0 1 226 240H140A10 10 0 0 1 130 230V114A10 10 0 0 1 140 104Z" fill="#fff8f6" stroke="#3b1220" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M208 104V122A10 10 0 0 0 218 132H236" fill="none" stroke="#3b1220" stroke-width="8" stroke-linejoin="round"/>
+    <rect x="148" y="146" width="56" height="10" rx="5" fill="#c41f3e"/>
+    <rect x="148" y="168" width="70" height="9" rx="4.5" fill="#3b1220" opacity=".55"/>
+    <rect x="148" y="187" width="70" height="9" rx="4.5" fill="#3b1220" opacity=".55"/>
+    <rect x="148" y="206" width="46" height="9" rx="4.5" fill="#3b1220" opacity=".55"/>
+  </g>
+</svg>

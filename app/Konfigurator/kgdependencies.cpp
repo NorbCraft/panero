@@ -6,6 +6,7 @@
 */
 
 #include "kgdependencies.h"
+#include "../Dialogs/paneromessage.h"
 #include "../krservices.h"
 #include "../krglobal.h"
 #include "../compat.h"
@@ -150,11 +151,11 @@ void KgDependencies::slotApply(QObject *obj, const QString& configGroup, const Q
     if (urlRequester->url().toDisplayString(QUrl::PreferLocalFile) != usedPath) {
         group.writeEntry(name, usedPath);
         if (usedPath.isEmpty())
-            KMessageBox::error(this,
+            PaneroMessage::error(this,
                                i18n("The %1 path is incorrect, no valid path found.",
                                     urlRequester->url().toDisplayString(QUrl::PreferLocalFile)));
         else
-            KMessageBox::error(
+            PaneroMessage::error(
                 this, i18n("The %1 path is incorrect, %2 used instead.",
                            urlRequester->url().toDisplayString(QUrl::PreferLocalFile), usedPath));
         urlRequester->setUrl(QUrl::fromLocalFile(usedPath));

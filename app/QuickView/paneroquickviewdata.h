@@ -14,7 +14,10 @@
 #include <QSizeF>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 #include <QVector>
+
+#include "../Tools/paneropagerenderer.h"
 
 #include <atomic>
 #include <functional>
@@ -49,14 +52,26 @@ constexpr int ArchiveLimit = 20000;
 Kind classify(const QString &mimeName, bool isDir, const QByteArray &head = QByteArray());
 /// The MIME type of a local file (name and content). Reads the file.
 QString mimeTypeOf(const QString &path);
-/// True when this build can show PDF pages (Poppler).
+/// True when PDF pages can be shown: Panero PDF is installed, whose engine
+/// renders them (PaneroPageRenderer). Quick View sets it.
 bool pdfSupported();
+void setPdfSupported(bool supported);
 /// True for archive MIME types listArchive() understands.
 bool isArchiveMime(const QString &mimeName);
 
+// ----- Markdown (TOOLS-SPEC §8) -----
+/// Markdown is shown formatted up to this size; larger files as source.
+constexpr int MarkdownFormatLimit = 512 * 1024;
+/// True for a Markdown file (its MIME type or its extension).
+bool isMarkdown(const QString &mimeName, const QString &fileName);
+/// The local file an image of a Markdown file refers to: a relative path (against
+/// @p baseDir) or a file: URL. Empty for anything else (web, data:): images load only
+/// from local paths, so opening a file never reaches the network.
+QString markdownImagePath(const QString &baseDir, const QUrl &url);
+
 // ----- text -----
 /// The text encoding of @p data: a BOM, valid UTF-8, then KEncodingProber;
-/// falls back to ISO-8859-1. Returns a QTextCodec name ("UTF-8", ...).
+/// falls back to ISO-8859-1. Returns an encoding name ("UTF-8", ...).
 QByteArray detectEncoding(const QByteArray &data);
 /// Decodes @p data with detectEncoding(); @p encoding receives the name.
 QString decodeText(const QByteArray &data, QByteArray *encoding = nullptr);
@@ -125,16 +140,8 @@ ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxE
 QVector<ArchiveEntry> parse7zSlt(const QString &output);
 
 // ----- PDF -----
-struct PdfResult {
-    QImage page;
-    QVector<QSizeF> pageSizes; ///< in points, populated for the initial preview
-    int pageCount = 0;
-    int pageIndex = 0;
-    QString title;
-    QString error;
-};
-/// Renders one PDF page within the requested @p width (Poppler).
-PdfResult renderPdfPage(const QString &path, int index, int width, bool includeLayout = false);
+/// One PDF page and the layout, from Panero PDF's engine (PaneroPageRenderer).
+using PdfResult = PaneroPageRenderer::Result;
 
 // ----- other files -----
 /// "00000000  48 65 6c 6c 6f ...  |Hello...|" lines.

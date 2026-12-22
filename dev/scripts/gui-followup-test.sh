@@ -58,7 +58,8 @@ xvfb-run -a -s '-screen 0 1400x900x24' dbus-run-session -- bash -euo pipefail -c
     echo "PASS  Enter applies the edited path"
 
     import -window root "$out/breadcrumb.png"
-    xdotool mousemove "$((X+666))" "$((Y+71))" click 1
+    # the right panel current folder name in its path bar, below the drive bar
+    xdotool mousemove "$((X+1106))" "$((Y+104))" click 1
     sleep .5
     grep -q "ui: path editing panel=right editable=1" "$out/app.log"
     xdotool mousemove "$((X+400))" "$((Y+250))" click 1

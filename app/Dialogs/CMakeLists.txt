@@ -1,15 +1,14 @@
 set(Dialogs_SRCS
-    paneromultirenamerules.cpp
     paneromultirenamedialog.cpp
     panerosettings.cpp
     paneroquicksettings.cpp
     panerofirststart.cpp
     panerodeletequestion.cpp
-    panerodestinationdialog.cpp
+    panerocopypopup.cpp
     krsqueezedtextlabel.cpp
-    packgui.cpp
-    packguibase.cpp
-    newftpgui.cpp
+    panerocompresspopup.cpp
+    paneropropertiespopup.cpp
+    paneroconnectpopup.cpp
     krspwidgets.cpp
     krspecialwidgets.cpp
     krpleasewait.cpp
@@ -25,6 +24,9 @@ add_library(Dialogs STATIC ${Dialogs_SRCS})
 
 target_link_libraries(Dialogs
     PaneroSlowPaths
+    PaneroRenameRules
+    ImageViewerData
+    Qt5::Concurrent
     KF5::Completion
     KF5::ConfigWidgets
     KF5::CoreAddons
@@ -37,3 +39,6 @@ target_link_libraries(Dialogs
     KF5::Parts
     KF5::WidgetsAddons
 )
+
+# port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
+panero_port_ready(Dialogs)

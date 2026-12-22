@@ -10,7 +10,6 @@
 
 #include "krspecialwidgets.h"
 #include "krmaskchoice.h"
-#include "newftpgui.h"
 #include "../krglobal.h"
 
 // QtGui

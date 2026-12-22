@@ -25,7 +25,7 @@ STAGE="$ROOT/build/stage"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 DISP=":$((80 + RANDOM % 9))"
 Xvfb "$DISP" -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
@@ -55,7 +55,7 @@ grep -q 'krarc' "$DEVHOME/dialog-run.log" && grep -i 'does not exist' "$DEVHOME/
 
 # New Folder (F7): centred on the main window
 xdotool key Escape; sleep 0.5; xdotool key Tab; sleep 1; xdotool key F7; sleep 2; shot 03-new-folder
-DLG=$(xdotool search --onlyvisible --name '^New Folder$' | head -1)
+DLG=$(xdotool search --onlyvisible --name '^New folder$' | head -1)   # Panero's pop-up (D-059)
 if [ -n "$DLG" ]; then
   eval $(xdotool getwindowgeometry --shell "$DLG" | sed 's/^/D_/')
   dx=$(( (D_X + D_WIDTH/2) - (M_X + M_WIDTH/2) )); dy=$(( (D_Y + D_HEIGHT/2) - (M_Y + M_HEIGHT/2) ))
@@ -79,5 +79,7 @@ else
   check "found the System drive button" false
 fi
 kill $APID 2>/dev/null; sleep 2; kill -9 $APID 2>/dev/null; kill $XPID 2>/dev/null
+# the session bus the wrapper started (this test's home only)
+source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"
 [[ $FAIL == 0 ]]

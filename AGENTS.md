@@ -21,12 +21,23 @@ If you are an agent (or a human) picking this work up, read in this order:
 7. `dev/OPEN-QUESTIONS.md` — questions for the owner and their answers.
 
 Current work: the first public beta 0.4.0 (Phase 22, D-045, D-050) is
-released from `main` (tag `v0.4.0`). Print Photos (Phase 23) waits for the
-owner's print measurements before its merge. The product direction is
-decided (Phase 24, D-055–D-057): a file manager with a family of tools
-(Photos, PDF, Player, later Text). The master plan, phases 25–31 with a
-"How to work" handoff, is in `dev/PLAN.md`; the specification is
-`dev/TOOLS-SPEC.md`. Next: Phase 25A. Writing and design rules: `dev/STYLE.md`.
+released from `main` (tag `v0.4.0`); Print Photos (Phase 23) is merged
+into `main`. The product direction is decided (Phase 24, D-055–D-057): a
+file manager with a family of tools (Photos, PDF, Player, later Text). The
+master plan, phases 25–31 with a "How to work" handoff, is in
+`dev/PLAN.md`; the specification is `dev/TOOLS-SPEC.md`. Now: Phases
+25A–29 are accepted (D-064–D-066; Import and Convert & Resize taken out,
+D-065); Phase 30 (with the owner's 0.11.0~dev.1 fixes, D-067) and
+Phase 31, Panero Text, are built on `feature/p30-work`; their test build
+0.12.0~dev.1 is with the owner (page `p31-dev1`). Phase 31 was the last
+phase of the master plan: after it only fixes and the release (the
+owner, 2026-12-22); Qt 6 waits. What stays open for later is the short
+list at the top of `dev/IMPROVEMENTS.md`.
+Window tests run on Xvfb (X11); `dev/scripts/gui-wayland-test.sh` checks
+video, full screen and the taskbar on Wayland in a private GNOME Shell.
+Every branch built in advance is integrated; the map:
+`dev/ADVANCE-WORK.md`.
+Writing and design rules: `dev/STYLE.md`.
 Later work: `dev/IMPROVEMENTS.md`.
 Machine baseline and GitHub access:
 `dev/ENVIRONMENT.md`. Historical material (the original brief, completed
