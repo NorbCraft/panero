@@ -216,8 +216,10 @@ if [ -n "$hx" ] && [ -n "$n0" ]; then
 fi
 c1=$(leftcols)
 echo "      before: $c0"; echo "      after:  $c1"
-tw_check "dragging the Name column's edge widens it past the panel" \
-  bash -c "[ '$(field name <<<"$c1")' -gt $((${n0:-0} + 250)) ] && [ '$(field sum <<<"$c1")' -gt '$(field width <<<"$c1")' ]"
+# only the room its longest name needs (owner, 0.12.0~dev.1: "not overly dimensioned"): these
+# names are short, so the drag to the right end must not push the other columns out
+tw_check "the Name column can be widened, not further than its longest name" \
+  bash -c "[ '$(field name <<<"$c1")' -ge '${n0:-99999}' ] && [ '$(field sum <<<"$c1")' = '$(field width <<<"$c1")' ]"
 tw_shot 06b-name-wide
 
 guard

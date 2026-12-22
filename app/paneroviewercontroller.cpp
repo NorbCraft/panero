@@ -91,7 +91,8 @@ void PaneroViewerController::connectPanel(ListPanel *source)
 {
     m_source = source;
     // the files Print saved (the window stays; Panero comes forward)
-    connect(m_window, &PaneroImageViewer::showInManager, this, &PaneroViewerController::reveal);
+    connect(m_window, &PaneroImageViewer::showInManager, this,
+            [](const QString &path, const QSet<QString> &marks) { reveal(path, marks, Where::NewTab); });
     m_folder = source->virtualPath();
     syncMarksFromPanel();
     connect(source->view->op(), &KrViewOperator::selectionChanged, this, &PaneroViewerController::syncMarksFromPanel);
@@ -99,12 +100,27 @@ void PaneroViewerController::connectPanel(ListPanel *source)
     connect(m_window, &PaneroImageViewer::finished, this, &PaneroViewerController::returnToPanel);
 }
 
-void PaneroViewerController::reveal(const QString &path, const QSet<QString> &marks)
+void PaneroViewerController::reveal(const QString &path, const QSet<QString> &marks, Where where)
 {
     if (!MAIN_VIEW)
         return;
     const QUrl photo = QUrl::fromLocalFile(path);
     const QUrl folder = QUrl::fromLocalFile(QFileInfo(path).path());
+    // The tabs that are open stay as they are (owner, 0.12.0~dev.1): the folder shows in a
+    // tab that has it already, or in a new one.
+    if (where == Where::NewTab) {
+        PanelManager *manager = LEFT_MNG->isHidden() ? RIGHT_MNG : LEFT_MNG;
+        int tab = manager->findTab(folder);
+        if (tab < 0 && manager == LEFT_MNG && !RIGHT_MNG->isHidden() && (tab = RIGHT_MNG->findTab(folder)) >= 0)
+            manager = RIGHT_MNG;
+        if (tab >= 0)
+            manager->setActiveTab(tab);
+        else
+            manager->slotNewTab(folder);
+        manager->currentPanel()->gui->slotFocusOnMe();
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            fprintf(stderr, "ui: reveal tab=%s\n", tab >= 0 ? "open" : "new");
+    }
     ListPanel *panel = MAIN_VIEW->activePanel()->gui;
     if (panel->isLocked() && !panel->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
         panel->manager()->newTab(folder);
@@ -121,8 +137,8 @@ void PaneroViewerController::reveal(const QString &path, const QSet<QString> &ma
         panel->slotFocusOnMe();
         panel->view->widget()->setFocus();
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-            fprintf(stderr, "ui: reveal folder=%s current=%s selected=%d\n", qPrintable(panel->virtualPath().toLocalFile()),
-                    qPrintable(panel->view->getCurrentItem()), int(panel->view->numSelected()));
+            fprintf(stderr, "ui: reveal folder=%s current=%s selected=%d side=%s\n", qPrintable(panel->virtualPath().toLocalFile()),
+                    qPrintable(panel->view->getCurrentItem()), int(panel->view->numSelected()), panel->manager()->isLeft() ? "left" : "right");
     };
     if (panel->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
         selectPhoto();

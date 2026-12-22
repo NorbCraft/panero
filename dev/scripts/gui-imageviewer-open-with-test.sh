@@ -20,7 +20,7 @@ export XDG_CACHE_HOME="$profile/cache" XDG_RUNTIME_DIR="$profile/run"
 export XDG_DATA_DIRS="$stage/usr/share:/usr/local/share:/usr/share"
 export PANERO_PLUGIN_DIR
 PANERO_PLUGIN_DIR=$(find "$stage/usr/lib" -type d -path '*/panero/plugins' -print -quit)
-export QT_QPA_PLATFORM=xcb PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW=1
+export PANERO_UI_TRACE=1 QT_QPA_PLATFORM=xcb PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW=1
 unset WAYLAND_DISPLAY SESSION_MANAGER
 
 xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c '
@@ -115,6 +115,18 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     done
     ! xdotool search --onlyvisible --name "^green\.png( .*Panero)?$" >/dev/null 2>&1
     echo "PASS  A double-click on the photo goes back to Panero and closes the viewer"
+    # the tabs that were open stay (owner, 0.12.0~dev.1): a new tab on the left, used again
+    for _ in $(seq 1 30); do grep -q "ui: reveal folder=$profile/photos current=green.png .*side=left" "$profile/app.log" && break; sleep .15; done
+    grep -q "ui: reveal folder=$profile/photos current=green.png .*side=left" "$profile/app.log"
+    [[ "$(grep -c "ui: reveal tab=new" "$profile/app.log")" == 1 ]]
+    import -window "$main" "$shots/imageviewer-new-left-tab.png"
+    timeout 6 "$bin" --image-viewer "$profile/photos/red.png"
+    viewer=$(photo red)
+    xdotool windowfocus "$viewer"; sleep .3; xdotool key --clearmodifiers ctrl+Return >/dev/null
+    for _ in $(seq 1 30); do grep -q "ui: reveal folder=$profile/photos current=red.png .*side=left" "$profile/app.log" && break; sleep .15; done
+    grep -q "ui: reveal folder=$profile/photos current=red.png .*side=left" "$profile/app.log"
+    grep -q "ui: reveal tab=open" "$profile/app.log"
+    echo "PASS  The photo shows in a new tab on the left; the next one uses that tab"
     cleanup
 
     "$bin" --left="$profile/left" --right="$profile/right" >"$profile/app.log" 2>&1 &

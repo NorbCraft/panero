@@ -43,9 +43,13 @@ public:
 
     PaneroImageViewer *window() const { return m_window; }
 
-    /// Shows @p path in the active panel (its folder, the cursor on it, @p marks
-    /// selected) and brings Panero's window forward.
-    static void reveal(const QString &path, const QSet<QString> &marks);
+    enum class Where {
+        ActivePanel, ///< the active panel goes to the folder
+        NewTab ///< a tab that shows the folder already, or a new one in the left panel
+    };
+    /// Shows @p path in Panero (its folder, the cursor on it, @p marks selected) and
+    /// brings Panero's window forward.
+    static void reveal(const QString &path, const QSet<QString> &marks, Where where = Where::ActivePanel);
 
 Q_SIGNALS:
     void showInManager(const QString &path, const QSet<QString> &marks);

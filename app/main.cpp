@@ -776,7 +776,7 @@ int main(int argc, char *argv[])
                     PaneroCloud::instance()->setPlacesEnabled(true);
 #endif
                 }
-                PaneroViewerController::reveal(path, marks);
+                PaneroViewerController::reveal(path, marks, PaneroViewerController::Where::NewTab);
             });
         if (!imageViewer.openImages(paths)) {
             qWarning().noquote() << i18n("Pass at least one supported image file to --image-viewer.");
@@ -919,7 +919,9 @@ int main(int argc, char *argv[])
         PaneroDefaultFileManager::startService();
 #endif
     }
-    QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app, &PaneroViewerController::reveal);
+    QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app, [](const QString &path, const QSet<QString> &marks) {
+        PaneroViewerController::reveal(path, marks, PaneroViewerController::Where::NewTab);
+    });
 
     // catching SIGTERM, SIGHUP, SIGINT
 #ifndef Q_OS_WIN

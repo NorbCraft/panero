@@ -355,6 +355,27 @@ check "columns: after a drag the left panel still follows the window" \
   bash -c "$(declare -f num); num '$NAME1' && num '$(field "$C" name)' && [ $(field "$C" name)0 -lt ${NAME1}0 ] && [ '$(field "$C" sum)' = '$(field "$C" width)' ]"
 check "columns: the right panel follows the window too" \
   bash -c "$(declare -f num); num '$RNAME1' && num '$(field "$R" name)' && [ $(field "$R" name)0 -lt ${RNAME1}0 ] && [ '$(field "$R" sum)' = '$(field "$R" width)' ]"
+# a name longer than the panel: the Name column can be widened until the whole name shows and
+# no further (owner: p30-dev1, p31-dev1); a folder with short names has the usual widths again
+LONG="A very long name that does not fit into one panel, $(printf 'with more words %.0s' 1 2 3 4 5)end.txt"
+printf 'x\n' > "$DATA/L/$LONG"; sleep 1.5
+drag_name() { # by pixels
+  local c x y
+  c=$(columns left); x=$(( $(field "$c" x) + $(field "$c" name) - 1 )); y=$(( $(field "$c" y) + 8 ))
+  xdotool mousemove "$x" "$y"; sleep 0.3; xdotool mousedown 1; sleep 0.2
+  for step in $(seq 1 30); do xdotool mousemove $((x + step * $1 / 30)) "$y"; sleep 0.05; done
+  xdotool mouseup 1; sleep 1
+}
+C0=$(columns left); drag_name 300; C1=$(columns left)
+echo "columns with a long name: $C0 -> $C1" >> "$LOG"
+check "columns: Name grows past the panel for a long name" \
+  bash -c "[ '$(field "$C1" name)' -gt $(($(field "$C0" name) + 150)) ] && [ '$(field "$C1" sum)' -gt '$(field "$C1" width)' ]"
+xdotool mousemove $(( $(field "$C1" x) + 40 )) $(( $(field "$C1" y) + 60 )); sleep 0.2; shot "columns-long-name"
+"$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3
+rm -f "$DATA/L/$LONG"; sleep 2
+C2=$(columns left); echo "columns without the long name: $C2" >> "$LOG"
+check "columns: without the long name the list fits the panel again" \
+  bash -c "[ '$(field "$C2" name)' -lt '$(field "$C1" name)' ] && [ '$(field "$C2" sum)' = '$(field "$C2" width)' ]"
 stop
 check "columns: saved under the new key" grep -q '^Fit Columns=true' "$DEVHOME/config/panerorc"
 
