@@ -37,9 +37,11 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 PANERO_NO_WHATS_NEW=1 \
        PANERO_UI_TRACE=1
 unset WAYLAND_DISPLAY PANERO_NO_FIRST_START_ASSISTANT
-# the desktop's defaults before Panero: a text editor and another PDF program
+# the desktop's defaults before Panero: a text editor, another PDF program and a web
+# browser for web pages (no Panero tool takes them)
 MIMEAPPS="$DEVHOME/config/mimeapps.list"
-printf '[Default Applications]\ntext/plain=org.gnome.TextEditor.desktop\napplication/pdf=org.gnome.Evince.desktop\n' > "$MIMEAPPS"
+printf '[Default Applications]\ntext/plain=org.gnome.TextEditor.desktop\napplication/pdf=org.gnome.Evince.desktop\ntext/html=firefox.desktop\n' > "$MIMEAPPS"
+has_tool() { ls "$STAGE"/usr/lib/*/panero/plugins/tools/panero_"$1".so >/dev/null 2>&1; }
 # a free display chosen by Xvfb itself (other tests may run at the same time)
 Xvfb -displayfd 3 -screen 0 1600x1000x24 -nolisten tcp 3>"$DEVHOME/display" >/dev/null 2>&1 & XPID=$!
 for i in $(seq 1 20); do [ -s "$DEVHOME/display" ] && break; sleep 0.3; done
@@ -79,10 +81,15 @@ check "the commander card stores the mouse selection (Panero mode 5)" test "$(rc
 # the tools open their files from the first start on (owner, 0.8.0~dev.1), once, Photos
 # too (D-064 P1); the previous program comes back when a tool is switched off (below)
 check "first start: Panero PDF opens PDFs" grep -qx 'application/pdf=io.github.norbcraft.panero.pdf.desktop' "$MIMEAPPS"
-check "first start: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
+check "first start: the user's other defaults are kept" grep -qx 'text/html=firefox.desktop' "$MIMEAPPS"
 check "first start: Photos opens photos" grep -qx 'image/jpeg=io.github.norbcraft.panero.imageviewer.desktop' "$MIMEAPPS"
 check "first start: done once (Tools Made Default)" test "$(rcvalue 'Panero Integration' 'Tools Made Default')" = true
 check "first start: done once for Photos (Photos Made Default)" test "$(rcvalue 'Panero Integration' 'Photos Made Default')" = true
+# Panero Text (Phase 31, D-067), once, with its own key as Photos
+if has_tool text; then
+  check "first start: Panero Text opens text files" grep -qx 'text/plain=io.github.norbcraft.panero.text.desktop' "$MIMEAPPS"
+  check "first start: done once for Text (Text Made Default)" test "$(rcvalue 'Panero Integration' 'Text Made Default')" = true
+fi
 if ls "$STAGE"/usr/lib/*/panero/plugins/tools/panero_player.so >/dev/null 2>&1; then
   check "first start: Panero Player opens videos and music" bash -c \
     "grep -qx 'video/mp4=io.github.norbcraft.panero.player.desktop' '$MIMEAPPS' && grep -qx 'audio/mpeg=io.github.norbcraft.panero.player.desktop' '$MIMEAPPS'"
@@ -168,13 +175,13 @@ if [ -n "$SET" ]; then
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23c-settings-desktop-on
   check "Desktop Integration: Panero opens folders (mimeapps.list)" \
     grep -qx 'inode/directory=io.github.norbcraft.panero.desktop' "$MIMEAPPS"
-  check "Desktop Integration: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
+  check "Desktop Integration: the user's other defaults are kept" grep -qx 'text/html=firefox.desktop' "$MIMEAPPS"
   check "Desktop Integration: the activation file is written" bash -c "head -1 '$FM1' | grep -q '^# Written by Panero'"
   check "Desktop Integration: the switch is stored" test "$(rcvalue 'Panero Integration' 'Default File Manager')" = true
   xdotool mousemove $((S_X+340)) $((S_Y+112)) click 1; sleep 0.8
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2
   check "Desktop Integration off: the folder entries are removed again" bash -c "! grep -q 'inode/directory' '$MIMEAPPS'"
-  check "Desktop Integration off: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
+  check "Desktop Integration off: the user's other defaults are kept" grep -qx 'text/html=firefox.desktop' "$MIMEAPPS"
   check "Desktop Integration off: the activation file is removed" test ! -e "$FM1"
   # Default programs (F2): Panero PDF opens PDFs since the first start; off and on again,
   # the previous program comes back
@@ -184,7 +191,7 @@ if [ -n "$SET" ]; then
   check "Default programs off: the previous PDF program is the default again" \
     grep -qx 'application/pdf=org.gnome.Evince.desktop' "$MIMEAPPS"
   check "Default programs off: Panero PDF is no longer listed for PDFs" bash -c "! grep -q 'panero.pdf' '$MIMEAPPS'"
-  check "Default programs off: the user's other defaults are kept" grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
+  check "Default programs off: the user's other defaults are kept" grep -qx 'text/html=firefox.desktop' "$MIMEAPPS"
   check "Default programs off: the switch is stored as off" test "$(rcvalue 'Panero Integration' 'Default Program pdf')" = false
   xdotool mousemove $((S_X+340)) $((S_Y+337)) click 1; sleep 0.8
   xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2
@@ -195,6 +202,14 @@ if [ -n "$SET" ]; then
     xdotool mousemove $((S_X+340)) $((S_Y+391)) click 1; sleep 0.8   # "Open videos and music with Panero Player"
     xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23e-settings-player-off
     check "Default programs off: Panero Player is no longer listed" bash -c "! grep -q 'panero.player' '$MIMEAPPS'"
+  fi
+  # Panero Text (Phase 31), off: the text editor from before comes back
+  if has_tool text; then
+    xdotool mousemove $((S_X+340)) $((S_Y+445)) click 1; sleep 0.8   # "Open text files with Panero Text"
+    xdotool mousemove $((S_X+S_WIDTH-150)) $((S_Y+S_HEIGHT-37)) click 1; sleep 2; shot 23f-settings-text-off
+    check "Default programs off: the previous text editor is the default again" \
+      grep -qx 'text/plain=org.gnome.TextEditor.desktop' "$MIMEAPPS"
+    check "Default programs off: Panero Text is no longer listed" bash -c "! grep -q 'panero.text' '$MIMEAPPS'"
   fi
   xdotool mousemove $((S_X+60)) $((S_Y+28+5*20)) click 1; sleep 1; shot 24-settings-advanced
   xdotool mousemove $((S_X+70)) $((S_Y+28+8*20)) click 1; sleep 1; shot 25-settings-advanced-colors

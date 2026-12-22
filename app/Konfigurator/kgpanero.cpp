@@ -765,7 +765,7 @@ KgPaneroWindows::KgPaneroWindows(bool first, QWidget *parent)
     auto *editorLabel = new QLabel(i18n("Editor (F4):"), appsBox);
     form->addRow(editorLabel, createURLRequester(QStringLiteral("General"), QStringLiteral("Editor"), QStringLiteral(_Editor),
                                                  editorLabel, appsBox, false,
-                                                 i18n("'internal editor' uses Panero's built-in editor.")));
+                                                 i18n("'internal editor' uses Panero's own: Panero Text for text files.")));
 
     QGroupBox *filesBox = addGroup(i18n("Files"), &form);
     form->addRow(QString(), createCheckBox(QStringLiteral("Look&Feel"), QStringLiteral("Rename Selects Extension"),

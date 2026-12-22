@@ -287,4 +287,20 @@ tw_shot 15-start-page "$(text_window 'Panero Text')"
 tw_check "… lists the recent files" bash -c "grep -A3 '^\[Text\]' '$XDG_CONFIG_HOME/panerorc' >/dev/null; kreadconfig5 --file '$XDG_CONFIG_HOME/panerorc' --group Text --key 'Recent Files' | grep -q 'long.txt'"
 
 tw_check "Panero is still running" tw_alive "$TW_PID"
+
+# --- an editor program of the user's own takes F4 (Settings › General › Editor) ----------------
+kill "$TW_PID" 2>/dev/null; tw_wait_exit "$TW_PID" 10
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/my-editor.args"\n' > "$TW_HOME/my-editor"
+chmod +x "$TW_HOME/my-editor"
+kwriteconfig5 --file "$XDG_CONFIG_HOME/panerorc" --group General --key Editor "$TW_HOME/my-editor"
+tw_start --left="$F" --right="$R"
+LOG="$TW_LOG"
+MAIN=$(tw_main_window 20)
+sleep 1.5
+eval "$(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M/')"
+pick long.txt
+k F4
+tw_check "an editor program set in Settings takes F4" \
+  bash -c "for _ in \$(seq 1 20); do grep -qx '$F/long.txt' '$TW_HOME/my-editor.args' 2>/dev/null && exit 0; sleep 0.25; done; exit 1"
+tw_check "… and Panero Text is not opened" bash -c "! grep -q 'ui: open text' '$LOG'"
 tw_finish

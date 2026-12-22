@@ -155,6 +155,9 @@ public:
     /// false when the file is not text or the tool is not installed (the
     /// caller then uses Krusader's viewer or editor).
     bool openText(const QUrl &url, const QString &position = QString());
+    /// True while Settings › General › Editor is Panero's own ("internal editor",
+    /// the default): F4 and Shift+F4 open Panero Text then, else the program set there.
+    static bool builtInEditorChosen();
 
 protected slots:
     // Load the current url from history and refresh filesystem and panel to it

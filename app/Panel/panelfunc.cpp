@@ -664,8 +664,9 @@ void ListPanelFunc::editFile(const QUrl &filePath)
             return;
         }
 
-        // Panero (TOOLS-SPEC §8.1 X3): a text file opens in Panero Text, ready to edit
-        if (openText(editPath))
+        // Panero (TOOLS-SPEC §8.1 X3): a text file opens in Panero Text, ready to edit,
+        // unless the user chose an editor of their own (Settings › Editor)
+        if (builtInEditorChosen() && openText(editPath))
             return;
         KrViewer::edit(editPath);
     } else {
@@ -774,7 +775,7 @@ void ListPanelFunc::slotStatEdit(KJob* job)
 void ListPanelFunc::slotFileCreated(KJob *job, const QUrl filePath)
 {
     if (!job || (!job->error() || job->error() == KIO::ERR_FILE_ALREADY_EXIST)) {
-        if (!openText(filePath))
+        if (!builtInEditorChosen() || !openText(filePath))
             KrViewer::edit(filePath);
 
         if (KIO::upUrl(filePath).matches(panel->virtualPath(), QUrl::StripTrailingSlash)) {
@@ -1373,6 +1374,13 @@ bool ListPanelFunc::openPlayer(const QString &name, const QString &position)
     return true;
 }
 
+bool ListPanelFunc::builtInEditorChosen()
+{
+    // "internal editor" (the default): Panero's own; anything else is the user's program
+    const QString editor = KConfigGroup(krConfig, "General").readEntry("Editor", _Editor);
+    return editor.isEmpty() || editor == QLatin1String("internal editor");
+}
+
 bool ListPanelFunc::openText(const QUrl &url, const QString &position)
 {
     if (!url.isLocalFile() || !PaneroTools::self()->available().contains(QStringLiteral("text")))
@@ -1635,6 +1643,10 @@ void ListPanelFunc::unpackHere(const QStringList &fileNames)
             connect(job, &UnpackJob::result, this, [this, folder, base](KJob *done) {
                 if (!done->error() && folder.isLocalFile())
                     flattenSingleFolder(folder.toLocalFile(), base);
+                // a failed or cancelled extraction (a damaged archive, a wrong password)
+                // leaves no empty folder behind; one with files in it stays
+                if (done->error() && folder.isLocalFile())
+                    QDir().rmdir(folder.toLocalFile());
                 if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
                     qInfo("ui: extract here done error=%d", done->error());
                 // folders without a watcher (cloud drives, D-018) show the files after a refresh

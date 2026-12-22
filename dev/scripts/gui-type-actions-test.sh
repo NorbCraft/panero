@@ -246,6 +246,15 @@ wait_more "ui: extract here done error=0" "$done_before"
 check "… extracted again: a folder of its own, z (2)" grep -qx deep "$L/z (2)/inside2.txt"
 shot "extract-here-folders"
 
+# a damaged archive (the new last row): the extraction fails and leaves no empty folder
+head -c 4000 /dev/urandom > "$L/zz-damaged.zip"
+done_before=$(count "extract here done")
+extract_here_last
+wait_more "ui: extract here done error=[1-9]" "$done_before"
+check "a damaged archive: the extraction fails" test "$(count 'extract here done error=[1-9]')" -gt 0
+check "… and leaves no empty folder" test ! -e "$L/zz-damaged"
+xdotool key Escape; sleep 0.5   # the error message
+
 stop
 echo "type actions: $PASS passed, $FAIL failed (screenshots: $SHOTS)"
 [ "$FAIL" -eq 0 ]

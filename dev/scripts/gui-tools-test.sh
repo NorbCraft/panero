@@ -6,7 +6,8 @@
 # - Panero starts without loading any tool plugin;
 # - `panero --tool test FILE` hands over to the running Panero through D-Bus /Tools,
 #   which loads the plugin then, and the window carries the tool's identity;
-# - a tool that is not installed answers with a message and exit code 2;
+# - a tool Panero does not know answers with a message and exit code 2 (a known tool
+#   that is not installed: panerotoolstest, every tool is in the stage now);
 # - `panero --tool photos FILE` is the image viewer (alias of --image-viewer);
 # - on its own, `panero --tool test FILE` shows only the tool and ends with its window.
 # Needs the development test tool in the stage:
@@ -32,6 +33,9 @@ tw_check "/Tools lists photos and the test tool" bash -c "[[ \"\$1\" == *\"'phot
 if ls "$PANERO_PLUGIN_DIR"/tools/panero_pdf.* >/dev/null 2>&1; then
   tw_check "/Tools lists Panero PDF (Phase 26)" has "$avail" "'pdf'"
 fi
+if ls "$PANERO_PLUGIN_DIR"/tools/panero_text.* >/dev/null 2>&1; then
+  tw_check "/Tools lists Panero Text (Phase 31)" has "$avail" "'text'"
+fi
 tw_check "no plugin is loaded at start" test "$(tw_tools loaded)" = "(@as [],)"
 tw_shot 01-main "$main"
 
@@ -54,10 +58,10 @@ tw_check "Panero keeps running after the tool's window closed" tw_alive "$TW_PID
 r=$(tw_tools open test "['$D/report.pdf']" 12 '')
 tw_check "/Tools open(test) answers true" test "$r" = "(true,)"
 tool=$(tw_wait_window '^Panero Test Tool' 10); [ -n "$tool" ] && tw_close "$tool"
-tw_run --tool text "$D/report.pdf"
-echo "--tool text: rc=$TW_RC: $TW_OUT"
-tw_check "a tool that is not installed: exit code 2" test "$TW_RC" = 2
-tw_check "… with a message" has "$TW_OUT" "Panero Text"
+tw_run --tool nonsense "$D/report.pdf"
+echo "--tool nonsense: rc=$TW_RC: $TW_OUT"
+tw_check "a tool Panero does not know: exit code 2" test "$TW_RC" = 2
+tw_check "… with a message that names it" has "$TW_OUT" "nonsense"
 
 # ---- 4. --tool photos is the image viewer
 tw_run --tool photos "$D/photo.png"

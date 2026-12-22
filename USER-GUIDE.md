@@ -115,10 +115,16 @@ are in Settings › Advanced › Panel › Selection Mode.
   photos, PDFs and videos) gives the marked files to your mail program
   (Thunderbird, Evolution, KMail …) as attachments. Photos over 10 MB
   together can go as smaller copies (1600 pixels, without the place they
-  were taken); your photos stay as they are. With a web mail Panero shows
-  the files marked, to attach them yourself.
+  were taken); your photos stay as they are. When the mail program does
+  not start, Panero says so and offers the other mail programs installed
+  (**Use it from now on** makes the choice the default). With a web mail
+  Panero offers an installed mail program or shows the files marked, to
+  attach them yourself.
 - An archive's right-click menu has **Extract Here** and **Extract To…**
-  (also in Quick View's footer).
+  (also in Quick View's footer). Extract Here puts the files into a new
+  folder named like the archive (`photos.zip` → `photos`; " (2)" when the
+  name is taken); an archive that holds just one folder of that name gives
+  that folder.
 - **Properties** (Alt+Enter) of one item: rename it, see its kind, size,
   place and dates, change the program that opens files of its kind, what
   others may do with it, and **Run as a program**. **All Properties…**
@@ -533,6 +539,46 @@ applications menu. **Open…** (**Ctrl+O**) shows Panero's file chooser.
   itself stays as it is. **Esc** stops a save under way or leaves Trim;
   **Ctrl+Z** in Panero moves the new clip to the Trash.
 
+## Panero Text
+
+**F3** or **F4** on a text file (plain text, Markdown, code, configuration
+files, logs) opens it in Panero Text, ready to edit; so does **Open in
+Text** in the file's right-click menu and in Quick View, which continues at
+the line Quick View showed. **Shift+F4** makes a new text file there. An
+editor program set in **Settings › General › Editor** takes F4 and Shift+F4
+instead. From a terminal, `panero --tool text FILE…`; it is also in the
+applications menu.
+**Open…** (**Ctrl+O**) shows Panero's file chooser; without a file the
+window lists the recent ones.
+
+- Several files are **tabs** at the top (**Ctrl+Tab**, **Ctrl+W**); drag a
+  tab out into its own window and back. A changed file's tab has a dot;
+  closing it asks **Save**, **Don't Save** or **Cancel**.
+- **Save** (**Ctrl+S**) writes the file safely (a new copy is written and
+  then put in its place). The first save of a file puts the version from
+  before into the Trash: **Undo** in the notice, or **Ctrl+Z** in Panero,
+  brings it back. A link is followed: the file it points to is changed and
+  the link stays.
+- **Find** (**Ctrl+F**) and replace (**Ctrl+R**) work in a bar under the
+  text; **Undo** and **Redo** are in the header and on **Ctrl+Z** and
+  **Ctrl+Shift+Z**.
+- **Markdown** files show their formatted text beside them, scrolling
+  together; **Preview** in the header turns it off.
+- **View** has word wrap, line numbers, spaces and tabs and the text size;
+  **More** has Go to Line, code folding, the mini map, spelling while
+  typing, bookmarks, the vi typing mode, indentation, colours and **Editor
+  Settings…**. What you choose under View is kept for every file. The
+  right-click menu has the editor's own commands.
+- The status line shows the line and column; the **encoding**, the **line
+  endings** (LF, CRLF) and the **type** (for the colours) are menus there.
+- A file you cannot change opens **read only**; **Edit as
+  Administrator…** lets you change it, and Save then asks for the
+  administrator's password. Files over 50 MB open read only.
+- What you type is kept in Panero's own folder
+  (`~/.local/share/panero/text-recovery`), never beside your files: after a
+  crash, opening the file again offers to recover it.
+- Each file opens again where you left it.
+
 ## Printing photos
 
 Three commands, in the menu of Photos' **Print** button and
@@ -748,8 +794,9 @@ file manager. Turn it off to give folders back to the desktop's file manager.
 
 Below it, **Default programs** has one switch per tool: *Open photos with
 Panero Photos*, *Open PDFs with Panero PDF* and *Open videos and music with
-Panero Player*. At its first start after installing, Panero switches all
-three on, once (a switch you have already set stays as you set it).
+Panero Player* and *Open text files with Panero Text*. At its first start
+after installing, Panero switches them on, once (a switch you have already
+set stays as you set it).
 Switched on, photos, PDFs, videos or music opened from the desktop,
 a browser or another application open in the Panero tool; switched off,
 they go back to the program that opened them before (its name is shown
@@ -765,8 +812,11 @@ under, and **Replace** asked for a file that is already there. **Ctrl+Enter**
 takes the folder shown. Other applications keep the desktop's dialog. When
 Panero's dialog cannot open (or shows nothing within 5 seconds), the
 desktop's own dialog opens instead, so an application never loses its
-dialog. The desktop reads this setting when it starts: **log out and back
-in** after switching. It needs Panero installed from its package.
+dialog. The desktop's portal reads this setting when it starts, so
+turning the switch on or off asks: **Restart the Portal Now** (open
+applications keep working; their next dialog is the new one) or **At the
+Next Sign-In**. It needs Panero installed from its package. To try it:
+in Firefox press **Ctrl+O** (Open File): Panero's chooser opens.
 
 ## Help, settings files and updates
 
