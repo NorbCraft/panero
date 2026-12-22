@@ -24,7 +24,7 @@ BIN="$STAGE/usr/bin/panero"
 DEMO="$(mktemp -d /tmp/panero-viewer-shots.XXXXXX)"
 mkdir -p "$DEMO/home/Pictures" "$OUT"
 export HOME="$DEMO/home" XDG_CONFIG_HOME="$DEMO/home/.config" XDG_DATA_HOME="$DEMO/home/.local/share" \
-       XDG_CACHE_HOME="$DEMO/home/.cache" XDG_RUNTIME_DIR="$DEMO/runtime" GIO_USE_VFS=local QT_QPA_PLATFORM=xcb \
+       XDG_CACHE_HOME="$DEMO/home/.cache" XDG_RUNTIME_DIR="$DEMO/runtime" GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 QT_QPA_PLATFORM=xcb \
        PANERO_NO_WHATS_NEW=1 PANERO_UI_TRACE=1
 mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME"
 chmod 700 "$XDG_RUNTIME_DIR"

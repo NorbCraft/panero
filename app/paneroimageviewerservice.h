@@ -30,6 +30,11 @@ public Q_SLOTS:
     /// As openImages(); @p activationToken (the launch's X11 startup id or
     /// Wayland activation token) lets the new window come to the front.
     Q_SCRIPTABLE bool openImagesActivated(const QStringList &files, const QString &activationToken);
+    /// Answers at once: a new Panero asks it first, so it does not wait for a busy one (main.cpp).
+    Q_SCRIPTABLE bool isRunning() const
+    {
+        return true;
+    }
 
 Q_SIGNALS:
     void showInManager(const QString &path, const QSet<QString> &marks);

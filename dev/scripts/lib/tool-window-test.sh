@@ -34,7 +34,7 @@ tw_setup() {
   export HOME="$TW_HOME" XDG_CONFIG_HOME="$TW_HOME/config" XDG_DATA_HOME="$TW_HOME/data" \
          XDG_CACHE_HOME="$TW_HOME/cache" XDG_STATE_HOME="$TW_HOME/state" XDG_RUNTIME_DIR="$TW_HOME/runtime" \
          XDG_DATA_DIRS="$TW_STAGE/usr/share:/usr/local/share:/usr/share" \
-         PANERO_PLUGIN_DIR="$TW_STAGE/usr/lib/$libdir/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
+         PANERO_PLUGIN_DIR="$TW_STAGE/usr/lib/$libdir/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
          LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en
   unset WAYLAND_DISPLAY DESKTOP_STARTUP_ID XDG_ACTIVATION_TOKEN
   mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"

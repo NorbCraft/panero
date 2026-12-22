@@ -147,7 +147,7 @@ for theme in $THEMES; do
   sleep 1
   env HOME="$H" XDG_CONFIG_HOME="$H/config" XDG_DATA_HOME="$H/data" XDG_CACHE_HOME="$H/cache" \
       XDG_RUNTIME_DIR="$H/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-      PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local \
+      PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
       DISPLAY="$DISP" OUT="$OUT" STAGE="$STAGE" ONLY="${ONLY:-}" WAYLAND_DISPLAY= LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en \
       bash -c 'mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; exec dbus-run-session -- "$0" --driver "$1"' \
       "$0" "$theme" >"$OUT/driver-$theme.log" 2>&1

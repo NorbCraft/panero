@@ -28,7 +28,7 @@
 // QtGui
 #include <QPixmap>
 // QtDBus
-#include <QDBusInterface>
+#include <QDBusMessage>
 #include <QDBusConnectionInterface>
 // QtWidgets
 #include <QApplication>
@@ -98,6 +98,50 @@
 static const char *description = I18N_NOOP("Panero\nTwin-panel file manager, an independent fork of Krusader");
 static const char imageViewerObject[] = "/ImageViewer";
 static const char toolsObject[] = "/Tools";
+
+/// How long a new Panero waits for the running one to answer before it opens the
+/// files itself (2026-12-22: a window waiting for a phone kept Photos away for 50 s).
+static const int handOverWait = 3000;
+
+/**
+ * Panero: a call to the running Panero that waits at most handOverWait for a sign of
+ * life. QDBusInterface first asks the object for its interface and then waits D-Bus's
+ * 25 s for every answer, so a Panero whose window was busy (a phone, a network folder)
+ * kept the new process waiting for up to a minute. The running Panero is asked first
+ * with @p probe, a call that answers at once; only when it answers comes @p method,
+ * which may take as long as it needs (it may open a window). An older Panero without
+ * @p probe answers "unknown method": then @p method gets handOverWait too.
+ * An error reply (also "no reply") means: open it in this process.
+ */
+static QDBusMessage callRunning(QDBusConnection &dbus, const QString &object, const QString &interface, const QString &probe,
+                                const QString &method, const QVariantList &arguments)
+{
+    const QString service = QStringLiteral(PANERO_APP_ID);
+    const QDBusMessage alive = dbus.call(QDBusMessage::createMethodCall(service, object, interface, probe), QDBus::Block, handOverWait);
+    int timeout = -1; // D-Bus's own: the running Panero answers
+    if (alive.type() != QDBusMessage::ReplyMessage) {
+        const QString error = alive.errorName();
+        if (error != QLatin1String("org.freedesktop.DBus.Error.UnknownMethod")
+            && error != QLatin1String("org.freedesktop.DBus.Error.UnknownInterface")) {
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                fprintf(stderr, "ui: hand-over %s no answer (%s)\n", qPrintable(method), qPrintable(error));
+            return alive;
+        }
+        timeout = handOverWait;
+    }
+    QDBusMessage call = QDBusMessage::createMethodCall(service, object, interface, method);
+    call.setArguments(arguments);
+    return dbus.call(call, QDBus::Block, timeout);
+}
+
+/// The boolean answer of a callRunning() reply; false for an error.
+static bool repliedTrue(const QDBusMessage &reply, bool *valid = nullptr)
+{
+    const bool ok = reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty();
+    if (valid)
+        *valid = ok;
+    return ok && reply.arguments().constFirst().toBool();
+}
 
 static void registerFileManagerObjects(QDBusConnection &dbus, const QString &name, Krusader *manager)
 {
@@ -176,14 +220,13 @@ void openTabsRemote(QStringList tabs, bool left, const QString& appName)
             tabs[ i ] = QDir::currentPath() + '/' + tabs[ i ];
     }
 
-    QDBusInterface remoteApp(QStringLiteral(PANERO_APP_ID), "/Instances/" + appName + (left ? "/left_manager" : "/right_manager"),
-                             QStringLiteral(PANERO_APP_ID ".PanelManager"), QDBusConnection::sessionBus());
-    QDBusReply<void> reply;
-    if (remoteApp.isValid())
-        reply = remoteApp.call("newTabs", tabs);
-
-    if (!reply.isValid())
-        fprintf(stderr, "DBus Error: %s, %s\n", reply.error().name().toLocal8Bit().constData(), reply.error().message().toLocal8Bit().constData());
+    // Panero: no QDBusInterface (it asks for the interface first, 25 s for a busy window)
+    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral(PANERO_APP_ID), "/Instances/" + appName + (left ? "/left_manager" : "/right_manager"),
+                                                       QStringLiteral(PANERO_APP_ID ".PanelManager"), QStringLiteral("newTabs"));
+    call << tabs;
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(call, QDBus::Block, 3000);
+    if (reply.type() == QDBusMessage::ErrorMessage)
+        fprintf(stderr, "DBus Error: %s, %s\n", qPrintable(reply.errorName()), qPrintable(reply.errorMessage()));
 }
 
 #ifdef Q_OS_LINUX
@@ -255,6 +298,16 @@ int main(int argc, char *argv[])
     // configuration is read.
     if (qEnvironmentVariableIntValue("PANERO_TEST_PROFILE") == 1)
         QStandardPaths::setTestModeEnabled(true);
+#ifndef Q_OS_WIN
+    // Panero (2026-12-22, the phone freeze): KIO runs its file:/ jobs in threads of
+    // this process by default. Stopping such a job (the folder tree moving on, Cancel
+    // on a copy) deletes the thread on the GUI thread, which then waits until the
+    // thread's current request ends: on a phone or a network folder, minutes of a
+    // frozen window. As separate processes, a stopped job ends at once. Programs
+    // Panero starts inherit it; for them it only means the same.
+    if (!qEnvironmentVariableIsSet("KIO_ENABLE_WORKER_THREADS"))
+        qputenv("KIO_ENABLE_WORKER_THREADS", "0");
+#endif
 #ifdef Q_OS_LINUX
     const auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':'));
     const QString platform = qEnvironmentVariable("QT_QPA_PLATFORM");
@@ -579,14 +632,16 @@ int main(int argc, char *argv[])
         const QString service = QStringLiteral(PANERO_APP_ID);
         const bool ownsService = haveDBus && dbus.registerService(service);
         if (haveDBus && !ownsService) {
-            QDBusInterface remote(service, QLatin1String(toolsObject), QStringLiteral(PANERO_APP_ID ".Tools"), dbus);
-            QDBusReply<bool> opened = remote.call(QStringLiteral("open"), toolName, files, position, launchToken);
-            if (opened.isValid()) {
+            bool answered = false;
+            const bool opened = repliedTrue(callRunning(dbus, QLatin1String(toolsObject), QStringLiteral(PANERO_APP_ID ".Tools"), QStringLiteral("available"),
+                                                        QStringLiteral("open"), {toolName, files, position, launchToken}),
+                                            &answered);
+            if (answered) {
                 if (launchToken.isEmpty())
                     KStartupInfo::appStarted();
-                if (!opened.value())
+                if (!opened)
                     fprintf(stderr, "%s\n", qPrintable(i18n("The running Panero could not open this in %1.", PaneroTools::displayName(toolName))));
-                return opened.value() ? 0 : 2;
+                return opened ? 0 : 2;
             }
         }
         if (ownsService) {
@@ -620,14 +675,12 @@ int main(int argc, char *argv[])
         const QString object = QLatin1String(imageViewerObject);
         const bool ownsService = haveDBus && dbus.registerService(service);
         if (haveDBus && !ownsService) {
-            QDBusInterface remote(service, object, QStringLiteral(PANERO_APP_ID ".ImageViewer"), dbus);
             // The running Panero shows the window; it gets this launch's
-            // token so the window may come to the front (H8).
+            // token so the window may come to the front (H8). A Panero that does
+            // not answer within 3 s (its window busy): this process shows it.
             const QString &token = launchToken;
-            QDBusReply<bool> opened = remote.call(QStringLiteral("openImagesActivated"), paths, token);
-            if (!opened.isValid()) // a Panero from before the token was passed
-                opened = remote.call(QStringLiteral("openImages"), paths);
-            if (opened.isValid() && opened.value()) {
+            if (repliedTrue(callRunning(dbus, object, QStringLiteral(PANERO_APP_ID ".ImageViewer"), QStringLiteral("isRunning"),
+                                        QStringLiteral("openImagesActivated"), {paths, token}))) {
                 if (token.isEmpty())
                     KStartupInfo::appStarted();
                 return 0;
@@ -690,29 +743,31 @@ int main(int argc, char *argv[])
     }
 
     if (singleInstanceMode && haveDBus) {
-        QDBusInterface remoteApp(QStringLiteral(PANERO_APP_ID), "/Instances/" + appName,
-                                QStringLiteral(PANERO_APP_ID ".Instance"), QDBusConnection::sessionBus());
-        QDBusReply<bool> reply;
-        if (remoteApp.isValid())
-            reply = remoteApp.call("isRunning");
-
-        if (!reply.isValid() && reply.error().type() != QDBusError::ServiceUnknown &&
-                reply.error().type() != QDBusError::UnknownObject)
-            fprintf(stderr, "DBus Error: %s, %s\n", reply.error().name().toLocal8Bit().constData(), reply.error().message().toLocal8Bit().constData());
-
-        if (reply.isValid() && (bool)reply) {
+        // Panero: at most 3 s for the running window's answer (callRunning); a busy one
+        // (waiting for a phone or a network folder) gets a window of this process
+        const QString instance = QStringLiteral("/Instances/") + appName;
+        const QString instanceInterface = QStringLiteral(PANERO_APP_ID ".Instance");
+        QDBusMessage probe = QDBusMessage::createMethodCall(QStringLiteral(PANERO_APP_ID), instance, instanceInterface, QStringLiteral("isRunning"));
+        const QDBusMessage alive = QDBusConnection::sessionBus().call(probe, QDBus::Block, handOverWait);
+        bool running = false;
+        if (repliedTrue(alive, &running) && running) {
             KStartupInfo::appStarted();
             if (parser.isSet("left"))
                 openTabsRemote(parser.value("left").split(','), true, appName);
             if (parser.isSet("right"))
                 openTabsRemote(parser.value("right").split(','), false, appName);
             if(!url.isEmpty()) {
-                reply = remoteApp.call("openUrl", url);
-                if (!reply.isValid())
-                    fprintf(stderr, "DBus Error: %s, %s\n", reply.error().name().toLocal8Bit().constData(), reply.error().message().toLocal8Bit().constData());
+                QDBusMessage open = QDBusMessage::createMethodCall(QStringLiteral(PANERO_APP_ID), instance, instanceInterface, QStringLiteral("openUrl"));
+                open << url;
+                const QDBusMessage reply = QDBusConnection::sessionBus().call(open, QDBus::Block, handOverWait);
+                if (reply.type() == QDBusMessage::ErrorMessage)
+                    fprintf(stderr, "DBus Error: %s, %s\n", qPrintable(reply.errorName()), qPrintable(reply.errorMessage()));
             }
             return 0;
         }
+        if (alive.type() == QDBusMessage::ErrorMessage && alive.errorName() != QLatin1String("org.freedesktop.DBus.Error.ServiceUnknown")
+            && alive.errorName() != QLatin1String("org.freedesktop.DBus.Error.UnknownObject"))
+            fprintf(stderr, "DBus Error: %s, %s\n", qPrintable(alive.errorName()), qPrintable(alive.errorMessage()));
     }
 
 #ifndef Q_OS_WIN

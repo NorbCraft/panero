@@ -34,7 +34,7 @@ LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 rm -rf "$DEVHOME" "$SHOTS"; mkdir -p "$DEVHOME"/{config,data,cache,runtime} "$SHOTS"; chmod 700 "$DEVHOME/runtime"
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_NO_WHATS_NEW=1 \
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 PANERO_NO_WHATS_NEW=1 \
        PANERO_UI_TRACE=1
 unset WAYLAND_DISPLAY PANERO_NO_FIRST_START_ASSISTANT
 # the desktop's defaults before Panero: a text editor and another PDF program

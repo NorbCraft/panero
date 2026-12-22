@@ -38,7 +38,7 @@ waitlog() { local i; for i in $(seq 1 "${2:-30}"); do logged "$1" && return 0; s
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-raise-run-XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
-       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local PANERO_UI_TRACE=1 \
+       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 PANERO_UI_TRACE=1 \
        PANERO_NO_WHATS_NEW=1 GSETTINGS_BACKEND=memory XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=GNOME
 chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY DESKTOP_STARTUP_ID XDG_ACTIVATION_TOKEN
 RUNLOG="$DEVHOME/raise-run.log"; : > "$RUNLOG"

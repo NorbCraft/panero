@@ -102,7 +102,7 @@ fi
 echo "      $(gnome-shell --version), desktop $GS_DESKTOP"
 gs_client
 export HOME="$APP" XDG_CONFIG_HOME="$APP/config" XDG_DATA_HOME="$APP/data" XDG_CACHE_HOME="$APP/cache" XDG_STATE_HOME="$APP/state" \
-       XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" GIO_USE_VFS=local \
+       XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
        LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en PANERO_UI_TRACE=1 PANERO_QUICKVIEW_TRACE=1 PANERO_PLAYER_AUDIO_OUTPUT=null \
        PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1
 
