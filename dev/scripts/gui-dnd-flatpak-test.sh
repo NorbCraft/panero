@@ -23,6 +23,9 @@ flatpak info "$APP" >/dev/null 2>&1 || { echo "SKIP: the Flatpak $APP is not ins
 export PANERO_DEV_HOME="$ROOT/build/dev-dnd"
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
 DEVHOME="$PANERO_DEV_HOME"
+# the row that is dragged has a fixed place: no drive row, which grows by a line while another
+# test has a cloud drive mounted
+kwriteconfig5 --file "$DEVHOME/config/panerorc" --group "Panero Appearance" --key "Show Drive Buttons" false
 SHOTS="$ROOT/build/dnd-shots"
 LOG="$ROOT/build/dnd-test.log"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -52,7 +55,7 @@ cat > "$HOME/Downloads/drop.html" <<'HTML'
 <body style="margin:0;height:100vh;background:#dde;font:20px sans-serif">
 <p id="out">drop here</p>
 <script>
-document.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+document.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; document.title = 'OVER'; });
 document.addEventListener('drop', e => {
   e.preventDefault();
   const types = Array.from(e.dataTransfer.types).join(',');
@@ -106,17 +109,25 @@ check "the sandboxed application shows the drop page" test -n "$WIN"
 "$STAGE/usr/bin/panero" --left="$OPS/L" --right="$OPS/R" >>"$RUNLOG" 2>&1 & APID=$!
 PWIN=
 for i in $(seq 1 40); do PWIN=$(xdotool search --onlyvisible --pid "$APID" 2>/dev/null | head -1); [ -n "$PWIN" ] && break; sleep 0.5; done
-sleep 3
+for i in $(seq 1 60); do grep -q "ui: panel left shows .*/L ok=1" "$RUNLOG" && break; sleep 0.5; done # the folder is shown
+sleep 2
 xdotool windowmove "$PWIN" 0 0 windowsize "$PWIN" 1000 1000; sleep 2
 shot 01-ready
 
 # drag hello.txt (the row below "..") onto the page
 eval "$(xdotool getwindowgeometry --shell "$PWIN")"
-SX=$((X + 400)); SY=$((Y + 192))
+SX=$((X + 400)); SY=$((Y + 161))
 xdotool mousemove "$SX" "$SY" click 1; sleep 0.5
 xdotool mousemove "$SX" "$SY" mousedown 1; sleep 0.3
 for step in $(seq 1 25); do xdotool mousemove $((SX + step * 24)) $((SY + step * 8)); sleep 0.04; done
-xdotool mousemove 1400 500; sleep 0.6; xdotool mousemove 1405 505; sleep 0.6
+# hold the file over the page until the page has seen it, as a person does
+over=
+for i in $(seq 1 30); do
+  xdotool mousemove $((1400 + i % 2 * 5)) $((500 + i % 2 * 5)); sleep 0.4
+  [[ $(xdotool getwindowname "$WIN" 2>/dev/null) == OVER* ]] && { over=1; break; }
+done
+[ -n "$over" ] || echo "      the page never saw the file above it (the drag did not start, or did not get there)" | tee -a "$LOG"
+sleep 0.4
 shot 02-over-page
 xdotool mouseup 1
 TITLE=

@@ -216,6 +216,9 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     viewer=$(photo red)
     [[ ! -e "$profile/left/green.png" && -f "$profile/left/blue.png" ]]
     echo "PASS  Trash removes only the displayed photo and advances to the next"
+    # the panel has to see the photo go, or its mark is still there after Undo: at once with
+    # a file watcher, within half a second when none is free on this computer
+    sleep 1.2
 
     focus "$viewer"
     key Escape

@@ -51,6 +51,24 @@ check() { # name, command...
   else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi
 }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
+names() { ls "$DEVHOME/Holiday" | tr '\n' ' '; }
+# wait for what a step brings, not for a time: a busy computer needs longer
+names_are() { # expected names, within 10 s
+  local i; for i in $(seq 1 40); do [ "$(names)" = "$1" ] && return 0; sleep 0.25; done
+  echo "      the folder has: $(names)" | tee -a "$LOG"; return 1
+}
+logged() { # a line of the trace, within 10 s
+  local i; for i in $(seq 1 40); do grep -q "$1" "$DEVHOME/cloud-run.log" && return 0; sleep 0.25; done
+  echo "      windows: $(xdotool search --onlyvisible --name . getwindowname %@ 2>/dev/null | sort -u | tr '\n' '|')" | tee -a "$LOG"
+  grep 'multi-rename\|popup' "$DEVHOME/cloud-run.log" | tail -5 | sed 's/^/      /' | tee -a "$LOG"; return 1
+}
+open_rename() { # marks everything in the panel and opens Multi-Rename for it
+  local i
+  xdotool mousemove $((X+600)) $((Y+500)) click 1; sleep 0.5
+  xdotool key ctrl+a; sleep 0.5; xdotool key ctrl+m
+  for i in $(seq 1 60); do [ -n "$(xdotool search --onlyvisible --name 'Multi-Rename' 2>/dev/null)" ] && break; sleep 0.25; done
+  sleep 0.5; "$ROOT/dev/scripts/xfocus-top.sh" "Multi-Rename"; sleep 0.5
+}
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
@@ -69,25 +87,22 @@ sleep 8
 eval $("$ROOT/dev/scripts/xwin.sh")
 shot 01-start
 
-
-
-xdotool mousemove $((X+600)) $((Y+500)) click 1; sleep 0.5
-xdotool key ctrl+a; sleep 0.5; xdotool key ctrl+m; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh" "Multi-Rename"; sleep 0.5
+open_rename
 xdotool type --delay 40 "[P] [C]"; sleep 1; shot 02-dialog
-xdotool key Return; sleep 3; shot 03-renamed
-check "renamed with [P] [C]" test "$(ls "$DEVHOME/Holiday" | tr '\n' ' ')" = "Holiday 1.jpg Holiday 2.jpg Holiday 3.jpg Holiday 4.txt "
-xdotool key alt+u; sleep 3; shot 04-undo
-check "undo restores the names" test "$(ls "$DEVHOME/Holiday" | tr '\n' ' ')" = "DSC_0007.jpg IMG_4021.jpg IMG_4022.jpg notes.txt "
+xdotool key Return; sleep 1; shot 03-renamed
+check "renamed with [P] [C]" names_are "Holiday 1.jpg Holiday 2.jpg Holiday 3.jpg Holiday 4.txt "
+sleep 1; xdotool key alt+u; sleep 1; shot 04-undo
+check "undo restores the names" names_are "DSC_0007.jpg IMG_4021.jpg IMG_4022.jpg notes.txt "
 # PH-4: [d:…] names the photos by the date taken (the text file by its own date)
 xdotool key Escape; sleep 1
-xdotool mousemove $((X+600)) $((Y+500)) click 1; sleep 0.5
-xdotool key ctrl+a; sleep 0.5; xdotool key ctrl+m; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh" "Multi-Rename"; sleep 0.5
+for i in $(seq 1 40); do [ -z "$(xdotool search --onlyvisible --name 'Multi-Rename' 2>/dev/null)" ] && break; sleep 0.25; done
+open_rename
 xdotool type --delay 40 "[d:YYYY-MM-DD HH.mm.ss]"; sleep 2; shot 05-date-taken
-check "the dates taken are read on a worker (3 photos of 4 files)" grep -q 'ui: multi-rename dates taken 3 of 4' "$DEVHOME/cloud-run.log"
-xdotool key Return; sleep 3; shot 06-date-renamed
-check "renamed by the date taken" test "$(ls "$DEVHOME/Holiday" | tr '\n' ' ')" = "2024-12-24 18.00.00.txt 2025-01-02 10.00.00.jpg 2025-01-03 11.30.00.jpg 2025-01-04 12.45.00.jpg "
-xdotool key alt+u; sleep 3
-check "undo restores those names too" test "$(ls "$DEVHOME/Holiday" | tr '\n' ' ')" = "DSC_0007.jpg IMG_4021.jpg IMG_4022.jpg notes.txt "
+check "the dates taken are read on a worker (3 photos of 4 files)" logged 'ui: multi-rename dates taken 3 of 4'
+sleep 1; xdotool key Return; sleep 1; shot 06-date-renamed
+check "renamed by the date taken" names_are "2024-12-24 18.00.00.txt 2025-01-02 10.00.00.jpg 2025-01-03 11.30.00.jpg 2025-01-04 12.45.00.jpg "
+sleep 1; xdotool key alt+u; sleep 1
+check "undo restores those names too" names_are "DSC_0007.jpg IMG_4021.jpg IMG_4022.jpg notes.txt "
 kill $APID 2>/dev/null; sleep 3; kill -9 $APID 2>/dev/null; kill $XPID 2>/dev/null
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"
 [[ $FAIL == 0 ]]
