@@ -11,9 +11,9 @@ Phase 31 (Panero Text) was the last phase of the master plan; fixes come
 next, then these, in roughly this order. Each points to where it is
 described.
 
-1. **The full review** of what came into `main` since 0.4.0 (D-068),
-   **the fixes from the owner's tests** of 0.12.0~dev.2 and later rounds,
-   then the next public release from `main`.
+1. **The fixes of the full review** in three builds, 0.12.0~dev.3 to
+   dev.5 (D-070, `dev/PLAN.md` Priorities 2), a short second review of the
+   fixed places, then the next public release from `main` (only the .deb).
 2. **Qt 6 / KF6** (D-056, the owner: later): when Zorin ships KF6 (Zorin
    19, expected 2027) or a trigger fires; the steps are in `dev/PLAN.md`,
    "Qt 6 phase".
@@ -71,8 +71,8 @@ described.
   portal (`org.freedesktop.impl.portal.FileChooser`); a Panero backend
   would show its panels there. Step 1, Panero as the default file manager,
   is in 0.4.0 (`app/panerodefaultfilemanager.*`). **Done** in Phase 30
-  (FM-8) and D-069 (the look of Panero itself). Later, if wanted:
-  thumbnails or a preview of the chosen picture in the dialog; VS Code
+  (FM-8) and D-069 (the look of Panero itself). Thumbnails, the
+  list and a preview: D-070, 0.12.0~dev.3. Later, if wanted: VS Code
   and other Electron programs come by themselves when the distribution has
   version 4 of the portal (xdg-desktop-portal 1.19 or later: look again
   with Zorin 19).
@@ -107,6 +107,30 @@ files"):
 
 ## Ideas
 
+- **A cloud icon in the system tray** (owner, 2026-12-23, D-070): one
+  Panero in the right part of Zorin's bar with the activity of all
+  connected clouds, like OneDrive's icon in Windows, and a setting whether
+  it starts with the computer. **Propose first (a page with options), do
+  not build.** After 0.12.0~dev.5. What a first look at the code and the
+  owner's computer says (nothing tried):
+  - Zorin shows such icons through its own extension
+    (`zorin-appindicator@zorinos.com`), Ubuntu and KDE have the same;
+    plain GNOME (Fedora, Debian) shows none without an extension, so the
+    Cloud button in the window has to stay.
+  - Panero has a class for it already (`KStatusNotifierItem`, for
+    "Minimize to tray", `app/krusader.cpp`). On GNOME a click can only open
+    a menu there or a window of Panero's own, not a flyout at the icon on
+    Wayland (a window cannot choose its place).
+  - Panero already starts minimised for the dialogs' cloud service (D-069).
+    To settle: a small process of its own that holds the connections and
+    the uploads (they would then go on when the window is closed, which
+    also answers 2-4), or the whole Panero hidden. The first is the better
+    design and the larger work; it touches one Panero (Q1) and quitting
+    with uploads (2-4).
+  - Starting with the computer: a file in `~/.config/autostart`, off until
+    the owner's setting says otherwise.
+- **AppImage** (D-070 Q6: not in the next release): what has to be repaired
+  before one is offered again is in the review, 9-3.
 - **Prepare for print** (owner, 2026-12-03, D-043): get a photo ready for
   printing at common sizes (for example 10×15 cm, 13×18 cm, A4), with the
   crop ratio, the print resolution and the output size set together.
@@ -148,6 +172,15 @@ Rejected in the public beta review (D-045 B26), with the reason:
   maintenance cost; the package and AppImage tools do this.
 - Removing the Ext column or the function-key bar: proven commander
   features.
+
+Not taken from the full review (D-070 E1; numbers in
+`dev/REVIEW-2026-12-0.12-dev2.md`):
+
+- 2-16 (cloud functions with two Paneros at once), 2-17 (a failed check of
+  one's own Google client ID), 3-21 (an extra question when undoing an open
+  text), 3-23 (hard links and the group are not kept by a save): rare, and
+  more work than gain. For 3-23 one line in the specification says what is
+  not kept.
 
 Rejected in the product direction (D-055, D-056):
 

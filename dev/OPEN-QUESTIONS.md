@@ -8,19 +8,22 @@ bottom section.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
-- **0.12.0~dev.2 test, page `p31-dev2` (asked 2026-12-22):**
-  https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf (db doc `tests/p31-dev2`; local copy
-  `build/owner-pages/p31-dev2.html`): the Open and Save dialog D1–D5,
-  Panero Text V1–V2, the Name column F1, the photo's new tab F2, X1–X5 to
-  try; Q1 a preview of the chosen picture in the dialog (recommended: a,
-  later), N1 merge into `main` and start the full review (recommended: a).
-- **Decisions on the full review, page `review-012` (asked 2026-12-23):**
-  https://claude.ai/artifact/7nX1YnDCBpkATLMFBBs8Yd (db doc `tests/review-012`; local copy
-  `build/owner-pages/review-012.html`): the 43 groups A1–E1 (now, next,
-  later, no) and Q1 one Panero, Q2 Extract over existing files, Q3 a message
-  after moving to the Trash, Q4 Google share links, Q5 the first start's
-  boxes, Q6 the AppImage, Q7 the private e-mail address, Q8 the order (two
-  builds), Q9 a short second review. The recommendations are preselected.
+
+## Resolved (the full review and 0.12.0~dev.2, answered 2026-12-23, D-070)
+
+- **Decisions on the full review, page `review-012`**
+  (https://claude.ai/artifact/7nX1YnDCBpkATLMFBBs8Yd, db doc
+  `tests/review-012`): every group as recommended; Q1 (a) one Panero, Q2 (a)
+  Extract asks as Copy does, Q3 (a) a message after moving to the Trash, Q4
+  (a) ask before a public Google link, Q5 (a) the boxes stay ticked, Q6 (b)
+  no AppImage in the next release, Q7 (a) the owner switches the setting on,
+  the history stays, Q8 (a) with a third build for what is "later", Q9 (a) a
+  short second review. Notes: push when finished; an idea for a cloud icon
+  in the system tray, to be proposed, not built.
+- **0.12.0~dev.2 test, page `p31-dev2`**
+  (https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf, db doc
+  `tests/p31-dev2`): everything accepted, X1–X5 work, N1 (a). Q1 (a) with
+  the note: thumbnails or the list as in Panero, and the quick preview.
 
 ## Resolved (0.12.0~dev.1, answered 2026-12-22, D-069)
 

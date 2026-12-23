@@ -4,7 +4,7 @@ Format: `D-NNN — title (date, status)`. Supersede rather than edit.
 
 ## Index
 
-Status as of 2026-12-07. "Partly superseded" means the later decision
+Status as of 2026-12-23. "Partly superseded" means the later decision
 replaces only the parts named; the rest still applies. Update this table
 when a new decision supersedes an older one.
 
@@ -79,6 +79,7 @@ when a new decision supersedes an older one.
 | D-067 | 0.11.0~dev.1 tested (N1 b, another round): Extract Here into a folder named like the archive (A1), Send by E-mail starts the mail program itself and offers another when it fails (X6), the portal switch offers to restart the portal (X9), the Name column can be widened past the panel in Find's results, Set Up Later gives "Two panels" (Q6 a), the chooser's places are the sidebar's pinned folders (Q8 a); the phone freeze fixed (KIO worker processes, the folder tree stops at a phone, 3 s hand-overs; GIO copies not needed, measured); Phase 31 Panero Text built with the recommended answers X1–X7 (owner: the last phase for now, then fixes; Qt 6 later); test build 0.12.0~dev.1 | active (TOOLS-SPEC §8.1: settings in the tool's View › More, KTextEditor's own saving, binary files get a message, a user's editor program keeps F4) |
 | D-068 | Phases 25–31 merged into `main` after the last check of 0.12.0~dev.1 (owner, 2026-12-22); a full review of `main` by another agent follows; supersedes M1 b of D-063 (`main` only with a release) | active |
 | D-069 | 0.12.0~dev.1 tested (N1 b, another round): Panero Text is the only viewer and editor (Krusader's viewer, editor, Lister and per-panel sidebar removed), photos opened from other programs show in a new tab of the left panel, open windows come to the front on Wayland, the Name column widens only to its longest name, Panero's Open and Save dialog looks like Panero itself (Pinned, Recent, Cloud, Devices, Folders, the path bar) and stays above the program's window; programs that draw their own dialog keep it; Panero works with Files hidden; the frozen VS Code was the sound system, not Panero; test build 0.12.0~dev.2 | active (supersedes the viewer and hex view parts of TOOLS-SPEC §8, the Name column part of D-067) |
+| D-070 | The full review answered (page `review-012`) and 0.12.0~dev.2 tested, every check accepted: everything marked "now" in 0.12.0~dev.3, "next" in dev.4, "later" in an extra dev.5; one Panero by default (Q1 a), Extract asks as Copy does (Q2 a), a message with Undo after moving to the Trash (Q3 a), a question before a public Google link (Q4 a), no AppImage in the next release (Q6 b), a short second review before the merge (Q9 a); the dialog gets thumbnails, the list and a preview; then a proposal for a Panero cloud icon in the system tray, not built yet | active; supersedes "several Paneros" of D-069 and the AppImage of D-045 |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2364,3 +2365,63 @@ branch is `feature/fixes-0.12-dev2` from `main`.
 - **The desktop's own addresses** (`trash:///`, `network:///`,
   `computer:///`, `recent:///`, phones) open the matching place in
   Panero when another program asks for them.
+
+## D-070 — The full review answered; 0.12.0~dev.2 tested (2026-12-23, owner)
+
+Pages `review-012` (https://claude.ai/artifact/7nX1YnDCBpkATLMFBBs8Yd, db doc
+`tests/review-012`) and `p31-dev2`
+(https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf, db doc `tests/p31-dev2`).
+
+**0.12.0~dev.2:** all nine pictures accepted, X1–X5 work. N1 (a): done; the
+review it asks for has been made, and the merge into `main` waits for the
+fixes. Q1 (a) with a note: the Open and Save dialog gets **thumbnails or
+the list, as Panero has them, and the quick preview** if it can be done
+there. The option said "later"; the note asks for it, so it goes into dev.3
+with the dialog's other fixes (B13).
+
+**The review** (`dev/REVIEW-2026-12-0.12-dev2.md`, column "Decision"): the
+owner agreed with every group's rating.
+
+| Build | What | Findings |
+|---|---|---|
+| 0.12.0~dev.3 | A1–A8, B1–B16 ("now"), Q2, Q3, Q4 and the notes on dev.2 | 78 |
+| 0.12.0~dev.4 | C1–C13 ("next") and Q1 | 57 |
+| 0.12.0~dev.5 | D1–D5 ("later"); the owner's addition to Q8: "and also a dev 5 with what is chosen as later" | 41 |
+| not done | E1 (2-16, 2-17, 3-21, 3-23), the AppImage's repair (9-3) | 5 |
+
+(9-11, the private address in old commits, is Q7.)
+
+- **Q1 (a) One Panero:** the icon brings the open window to the front, "New
+  Window" starts a second one when it is wanted. In dev.4. A second main
+  window in the same process is not small (the main window is a global in
+  about 270 places), so "New Window" is a second process; 4-9 is fixed with
+  it.
+- **Q2 (a)** Extract asks as Copy does (Keep Both, Replace, Skip) when files
+  of the same name are there. In dev.3.
+- **Q3 (a)** "3 files moved to the Trash · Undo" each time; a question only
+  when the files come from several folders. In dev.3.
+- **Q4 (a)** Copy Share Link asks first for Google Drive too. In dev.3.
+- **Q5 (a)** The boxes on the last page of the first start stay ticked.
+- **Q6 (b)** No AppImage in the next public release, only the .deb (against
+  the recommendation; the owner: "the 0.4.0 was probably never used by
+  anyone. No issue here."). What 9-3 says is wrong with it stays written
+  down for whoever wants to bring it back.
+- **Q7 (a)** The owner switches "Keep my email addresses private" on at
+  GitHub; the public history is not rewritten.
+- **Q8 (a)** Together, in builds: dev.3, dev.4, and dev.5.
+- **Q9 (a)** A short second review by a fresh agent, only of the fixed
+  places, then the merge and the release. With dev.5 added it comes after
+  dev.5 (agent decision; the page said "after dev.4").
+
+**Pushing** (the owner's note: "after you finish push it. We have many
+changes that I do not want to lose."): the branch is pushed when the fixes
+are finished. Until then not: the findings file describes open security
+faults (1-1, 1-10, 1-12, 2-11) and the repository is public. They are fixed
+in parts 2 and 3 of dev.3; from then on a push gives nothing away, and the
+session that finishes them asks the owner.
+
+**A new idea, to be proposed after these builds, not built yet** (the
+owner): one Panero in the system tray, in the right part of Zorin's bar,
+with the clouds' activity, like OneDrive's icon in Windows but for every
+cloud Panero knows, and a setting whether it starts with the computer. A
+first look is in `dev/IMPROVEMENTS.md`, "Ideas".

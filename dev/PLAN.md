@@ -25,13 +25,15 @@ development build) is in `dev/archive/PLAN-history.md`.
   fixes of the owner's 0.12.0~dev.1 test (D-069, Priorities 1). Panero
   Text is the only viewer and editor, the Open and Save dialog is like
   Panero itself, open windows come to the front on Wayland. **Test build
-  0.12.0~dev.2** with the page `p31-dev2`, not tested by the owner yet.
-  **The full review is done** (2026-12-23, findings only):
-  `dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings, 15 of them P0. Next the
-  owner decides what goes into 0.12.0~dev.3 (Priorities 2). Merged into
-  `main` when the owner accepts it. The findings file describes open
-  security faults and the repository is public: do not push this branch
-  before 1-1, 1-10, 1-12 and 2-11 are fixed.
+  0.12.0~dev.2** is accepted by the owner (page `p31-dev2`). **The full
+  review** (`dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings, 15 of them P0)
+  is answered (D-070): the fixes come in **0.12.0~dev.3, dev.4 and dev.5**
+  on this branch (Priorities 2). Merged into `main` after a short second
+  review, when the owner says so. The findings file describes open security
+  faults and the repository is public: do not push this branch before 1-1,
+  1-10, 1-12 and 2-11 are fixed. The owner wants it pushed when the fixes
+  are finished ("many changes that I do not want to lose"): ask them as
+  soon as those four are done (part 3).
 - **Before that, `feature/p30-work`** (2026-12-22), made from
   `feature/p29-work`. The owner tested `0.10.0~dev.1` (D-066): Phase 29
   is done; the fixes (tabs in Panero PDF, Fill & Sign beside Pages,
@@ -124,40 +126,45 @@ development build) is in `dev/archive/PLAN-history.md`.
    - [x] The whole window suite, the package, the page `p31-dev2`
          (https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf).
    VS Code's frozen Save was not Panero: see D-069.
-2. **Next: the owner answers two pages**, then the fix rounds start.
-   The full review of `feature/fixes-0.12-dev2` (D-068, 2026-12-23) is
-   done: `dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings (15 P0, 45 P1, 77
-   P2, 45 P3), each with cause, evidence, fix and test. Not ready for a
-   public release before the P0 and most of the P1 are fixed.
-   - Page `review-012`: https://claude.ai/artifact/7nX1YnDCBpkATLMFBBs8Yd
-     (db doc `tests/review-012`, spec `dev/pages/review-012.json`): every
-     finding in one of 43 groups or a question, with a rating and a
-     preselected recommendation: 77 now (0.12.0~dev.3), 56 next
-     (0.12.0~dev.4), 41 later, 4 not at all; questions Q1–Q9.
-   - Page `p31-dev2` (db doc `tests/p31-dev2`): the owner's own test of
-     0.12.0~dev.2. Its N1 (merge, then review) is overtaken: the merge into
-     `main` waits for dev.4 and the owner.
-   - Proposed order of dev.3, if the owner agrees (Q8 a), one session each:
-     1. the tests themselves (A8), crashes (A6), keys and menus (A7), the
-        dialog (B13) with the owner's dev.2 notes, 8-19;
-     2. saving in Panero Text (A1), archives (A4, B1, Q2), copy and undo
-        (B2), Synchronize (B5), the Trash message (Q3);
-     3. cloud (A2, A3, B6, B7, Q4), the desktop connection (B12), sizes
-        after copying (B16);
-     4. photos, PDF, Player, Find, logging out, Quick View (A5, B3, B4,
-        B8–B11, B14, B15), then the whole suite, the package and the page.
-   - Where the fix should differ from the review's suggestion: a kept cloud
-     folder does not go to the Trash (2-3, 2-5: Free Up Space would then
-     free nothing), only files the cloud is known to have are deleted. A
-     second main window "in the same program" is not small (the main window
-     is a global in about 270 places): Q1 (a) means one Panero by default
-     and "New Window" as a second process; 4-9 has to be fixed with it.
-     3-13 and 7-13 are the same fault.
-   Until 9-12 and 9-13 are fixed: start window tests with
-   `DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent` (else a real password
-   question can appear), and do not use `dev-seed-config.sh` with real
-   drives mounted. The tools and scripts of the review are in
-   `build/review-0.12/` on the owner's computer (`work-*/scripts`).
+2. **Now: the fixes of the full review and of the owner's dev.2 notes**
+   (D-070), on `feature/fixes-0.12-dev2`. Findings with cause, evidence, fix
+   and test: `dev/REVIEW-2026-12-0.12-dev2.md`; its column "Decision" says
+   which build. Every fix gets the test the finding names, and that test
+   fails before the fix. One session per part.
+
+   **0.12.0~dev.3**
+   - [~] **Part 1:** the tests themselves (A8: 9-12, 9-13, 9-1, 9-2, 9-5),
+         crashes (A6: 7-1, 5-1, 8-2, 8-3, 8-7, 2-10), keys and menus (A7:
+         8-1, 10-8, 8-5, 8-4, 8-13), the Open and Save dialog (B13: 4-3,
+         4-5, 4-6, 4-10) with thumbnails, the list and a preview (the
+         owner's dev.2 note), 8-19 (a question behind its window).
+   - [ ] **Part 2:** saving in Panero Text (A1: 3-1, 3-3, 3-4, 7-16, 7-4),
+         archives (A4: 1-1, 1-2, 1-10, 1-12; B1: 1-3, 1-4, 1-14; Q2:
+         1-11), copy and undo (B2: 1-5, 1-6, 1-7, 1-8, 1-15), Synchronize
+         (B5: 1-23, 1-24), the message after moving to the Trash (Q3).
+   - [ ] **Part 3:** cloud (A2: 2-2, 2-3, 2-5, 2-6; A3: 2-1; B6: 2-4, 2-12;
+         B7: 2-7, 2-8, 2-9, 2-14; 2-11 of A4; Q4), the desktop connection
+         (B12: 4-1, 4-2), sizes after copying (B16: 1-9). Then ask the
+         owner about pushing.
+   - [ ] **Part 4:** photos, PDF, Player, Find, logging out, Quick View
+         (A5: 3-2, 5-8; B3: 1-17, 5-3, 5-16; B4: 8-6; B8: 3-6, 3-7, 5-11,
+         5-17, 5-18; B9: 5-4, 5-5, 5-7; B10: 6-1, 6-2, 3-5; B11: 3-8, 4-4;
+         B14: 7-2, 7-3; B15: 7-6), then the whole suite, the package and
+         the page `p31-dev3`.
+
+   **0.12.0~dev.4:** C1–C13 (57 findings) and Q1, one Panero (with 4-9).
+   **0.12.0~dev.5:** D1–D5 (41 findings). The column "Decision" lists them.
+   **Then:** the short second review of the fixed places by a fresh agent
+   (Q9), the merge into `main`, the public release (only the .deb, Q6), and
+   the proposal for a cloud icon in the system tray (`dev/IMPROVEMENTS.md`,
+   "Ideas"; a page with options, nothing built).
+
+   Where the fix should differ from the review's suggestion: a kept cloud
+   folder does not go to the Trash (2-3, 2-5: Free Up Space would then
+   free nothing), only files the cloud is known to have are deleted. "New
+   Window" is a second process (Q1). 3-13 and 7-13 are the same fault.
+   The tools and scripts of the review are in `build/review-0.12/` on the
+   owner's computer (`work-*/scripts`).
    Phases 25A–29 are accepted (D-064–D-066). Phase 31 was the last phase
    of the master plan.
 3. **Then fixes only** (the owner, 2026-12-22): the review's and the
