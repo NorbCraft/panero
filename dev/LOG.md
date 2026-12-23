@@ -4105,10 +4105,11 @@ dev.2 build first and failed there.
 - **Test results, all on the new code:**
   - `ctest` 49 of 49 (`panerocloudsecuritytest` is skipped there; run with
     its private keyring, `cloud-security-test.sh`: 16 of 16).
-    `suite-self-test.sh` 19 of 19.
-  - The whole window suite twice (71 tests, 1,796 and 1,785 checks). No test
-    failed twice, but both runs ended with "only when run again" (exit 3),
-    so each of those was looked into:
+    `suite-self-test.sh` 21 of 21.
+  - The whole window suite three times; the last run, after the changes
+    below: **71 of 71 tests at the first try, 1,778 checks, nothing left
+    running.** The first two ended with "only when run again" (exit 3), so
+    each of those tests was looked into:
     - `dnd-flatpak`: dragged a fixed row, which is a line lower while another
       test has a cloud drive mounted. Fixed; 3 of 3 beside a cloud test.
     - `imageviewer-panel`: without a free file watcher a panel looks only
@@ -4120,7 +4121,9 @@ dev.2 build first and failed there.
     - `rename`: failed once, then passed in every later run (old test 31 of
       31). **Cause not found.** The test waits for its dialog now and says
       what it saw.
-    The suite was not run a third time after the change to `dnd-flatpak`.
+    - `without-files`: passed, but lost its cleanup and left a private GNOME
+      session (37 programs) after every run. Fixed; the suite fails a test
+      that leaves a program running now.
   - Address and undefined-behaviour sanitizers: the unit tests of the changed
     parts and `chooser`, `meanwhile`, `space`, `duplicates`, `search`: no
     report.
