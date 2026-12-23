@@ -27,6 +27,11 @@ browser (Firefox as a Flatpak only receives the one file).
      Problem / Not tried, for what only the owner can try;
    - `questions`: `{"group", "id", "title", "ctx", "options": [{"v",
      "label", "det", "rec"?}]}`; the recommended option is preselected.
+     With `"row": true` a question is one short row for long lists of
+     decisions: `ctx` (what happens), `fix` (what changes), `items` (a list
+     that opens on a click) and the options in one line, without `det`;
+   - `groupNotes`: `{"group name": "one sentence under its heading"}`.
+   A page may have only questions, without `checks`.
 2. Make the page and test it:
 
    ```

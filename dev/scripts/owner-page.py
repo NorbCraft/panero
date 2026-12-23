@@ -102,6 +102,7 @@ def main():
     data = '\n'.join([
         'const CHECKS = ' + json.dumps(checks, ensure_ascii=False, indent=1) + ';',
         'const QUESTIONS = ' + json.dumps(spec.get('questions', []), ensure_ascii=False, indent=1) + ';',
+        'const GROUP_NOTES = ' + json.dumps(spec.get('groupNotes', {}), ensure_ascii=False, indent=1) + ';',
         'const SUMMARY_TITLE = ' + json.dumps(spec.get('summaryTitle', spec['title']), ensure_ascii=False) + ';',
         'const PAGE_ID = ' + json.dumps(page_id) + ';',
         'const DOC_PATH = ' + json.dumps('tests/' + page_id) + ';',

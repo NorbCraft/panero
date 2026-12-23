@@ -14,6 +14,13 @@ bottom section.
   Panero Text V1–V2, the Name column F1, the photo's new tab F2, X1–X5 to
   try; Q1 a preview of the chosen picture in the dialog (recommended: a,
   later), N1 merge into `main` and start the full review (recommended: a).
+- **Decisions on the full review, page `review-012` (asked 2026-12-23):**
+  https://claude.ai/artifact/7nX1YnDCBpkATLMFBBs8Yd (db doc `tests/review-012`; local copy
+  `build/owner-pages/review-012.html`): the 43 groups A1–E1 (now, next,
+  later, no) and Q1 one Panero, Q2 Extract over existing files, Q3 a message
+  after moving to the Trash, Q4 Google share links, Q5 the first start's
+  boxes, Q6 the AppImage, Q7 the private e-mail address, Q8 the order (two
+  builds), Q9 a short second review. The recommendations are preselected.
 
 ## Resolved (0.12.0~dev.1, answered 2026-12-22, D-069)
 

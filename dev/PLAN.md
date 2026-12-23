@@ -124,16 +124,35 @@ development build) is in `dev/archive/PLAN-history.md`.
    - [x] The whole window suite, the package, the page `p31-dev2`
          (https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf).
    VS Code's frozen Save was not Panero: see D-069.
-2. **Next: the owner decides on the review** (a session of its own). The
-   full review of `feature/fixes-0.12-dev2` (D-068, 2026-12-23) is done:
-   `dev/REVIEW-2026-12-0.12-dev2.md`, 15 P0, 45 P1, 77 P2 and 45 P3
-   findings, each with cause, evidence, suggested fix and the test it
-   needs; the table has an empty column "Decision" for the owner. Its
-   verdict: not ready for a public release before the P0 and most of the
-   P1 are fixed; nearly all of them are small. The prompt of the decision
-   session is below. Then 0.12.0~dev.3 has the chosen ones with the
-   owner's other small fixes and the answers to `p31-dev2`, if there are
-   any. The merge into `main` waits for the owner.
+2. **Next: the owner answers two pages**, then the fix rounds start.
+   The full review of `feature/fixes-0.12-dev2` (D-068, 2026-12-23) is
+   done: `dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings (15 P0, 45 P1, 77
+   P2, 45 P3), each with cause, evidence, fix and test. Not ready for a
+   public release before the P0 and most of the P1 are fixed.
+   - Page `review-012`: https://claude.ai/artifact/7nX1YnDCBpkATLMFBBs8Yd
+     (db doc `tests/review-012`, spec `dev/pages/review-012.json`): every
+     finding in one of 43 groups or a question, with a rating and a
+     preselected recommendation: 77 now (0.12.0~dev.3), 56 next
+     (0.12.0~dev.4), 41 later, 4 not at all; questions Q1–Q9.
+   - Page `p31-dev2` (db doc `tests/p31-dev2`): the owner's own test of
+     0.12.0~dev.2. Its N1 (merge, then review) is overtaken: the merge into
+     `main` waits for dev.4 and the owner.
+   - Proposed order of dev.3, if the owner agrees (Q8 a), one session each:
+     1. the tests themselves (A8), crashes (A6), keys and menus (A7), the
+        dialog (B13) with the owner's dev.2 notes, 8-19;
+     2. saving in Panero Text (A1), archives (A4, B1, Q2), copy and undo
+        (B2), Synchronize (B5), the Trash message (Q3);
+     3. cloud (A2, A3, B6, B7, Q4), the desktop connection (B12), sizes
+        after copying (B16);
+     4. photos, PDF, Player, Find, logging out, Quick View (A5, B3, B4,
+        B8–B11, B14, B15), then the whole suite, the package and the page.
+   - Where the fix should differ from the review's suggestion: a kept cloud
+     folder does not go to the Trash (2-3, 2-5: Free Up Space would then
+     free nothing), only files the cloud is known to have are deleted. A
+     second main window "in the same program" is not small (the main window
+     is a global in about 270 places): Q1 (a) means one Panero by default
+     and "New Window" as a second process; 4-9 has to be fixed with it.
+     3-13 and 7-13 are the same fault.
    Until 9-12 and 9-13 are fixed: start window tests with
    `DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent` (else a real password
    question can appear), and do not use `dev-seed-config.sh` with real
@@ -152,34 +171,29 @@ development build) is in `dev/archive/PLAN-history.md`.
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).
 
-**The decision session's prompt** (model Opus 5.6, effort high):
+**The next session's prompt** (after the owner submitted both pages; model
+Opus 5.6, effort extra-high):
 
-> The full review of Panero 0.12.0~dev.2 is done. Read AGENTS.md, dev/PLAN.md
-> (Where things stand, Priorities) and dev/REVIEW-2026-12-0.12-dev2.md: the
-> summary, the table and section 4; the details of a finding when I ask or
-> when you need them. In this session I decide what goes into 0.12.0~dev.3.
-> Change no program code, tests or packaging.
+> Continue Panero. Read AGENTS.md and dev/PLAN.md (Where things stand,
+> Priorities 2) first. I submitted two pages: the review decisions (db doc
+> tests/review-012, artifact https://claude.ai/artifact/7nX1YnDCBpkATLMFBBs8Yd)
+> and my test of 0.12.0~dev.2 (db doc tests/p31-dev2, artifact
+> https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf). Read both.
 >
-> 1. Make a page where I can tick my answers, as for the test builds
->    (claude.ai page first, local file as the fallback). Group the findings so
->    that I do not have to read 182 lines: all P0 together; the P1 by area; the
->    P2 and P3 marked "take now" as groups; "later" as one list. For each P0
->    and P1 one sentence in simple words: what happens to me, and what changes.
->    Set your recommendation as the preselected answer. Leave out how the open
->    security faults (1-1, 1-10, 1-12, 2-11) can be used: a page can be shared.
-> 2. Ask me separately, with one recommendation each: the decisions in section
->    4 that change how Panero behaves; whether the AppImage stays in the next
->    release (9-3); and what to do about the private e-mail address in old
->    commits (9-11).
-> 3. When I have answered: fill in the column "Decision", write one entry in
->    dev/DECISIONS.md, put the chosen findings into dev/PLAN.md as the fix round
->    0.12.0~dev.3 in an order that makes sense (lost files, crashes and security
->    first; findings in the same code together), split it into sessions if it is
->    too much for one, and move what waits to dev/IMPROVEMENTS.md. Bring
->    "Current work" in AGENTS.md up to date. Each fix needs the test the finding
->    names, and the test must fail before the fix.
-> 4. Commit only the documents on feature/fixes-0.12-dev2. Do not push, tag or
->    merge. Give me the prompt for the first fix session, with model and effort.
+> 1. Record my answers: the column "Decision" in
+>    dev/REVIEW-2026-12-0.12-dev2.md, one entry in dev/DECISIONS.md, the fix
+>    rounds in dev/PLAN.md in the proposed order, what waits in
+>    dev/IMPROVEMENTS.md, "Current work" in AGENTS.md.
+> 2. Then start 0.12.0~dev.3 on feature/fixes-0.12-dev2 with the first part
+>    of that order: the tests themselves, the crashes, the keys and menus, the
+>    Open and Save dialog together with my notes on dev.2.
+>
+> Read a finding's details before you fix it and check the cause yourself.
+> Each fix gets the test the finding names, and that test must fail before the
+> fix. One commit per topic. The review's scripts are in
+> build/review-0.12/work-*/scripts. Do not push, publish or merge. Keep
+> dev/PLAN.md and dev/LOG.md current, and end with the prompt for the next
+> part.
 
 ## Master plan: the tool family (phases 25–31, D-055–D-057)
 

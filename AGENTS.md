@@ -32,10 +32,11 @@ Phase 31, Panero Text, are built and merged into `main` (D-068). The
 fixes of the owner's 0.12.0~dev.1 test (D-069: Panero Text the only
 viewer and editor, the Open and Save dialog like Panero itself) are on
 `feature/fixes-0.12-dev2`; their test build 0.12.0~dev.2 is with the
-owner (page `p31-dev2`). Next (the owner, 2026-12-23): a full review of
-that branch by another agent, findings only (its prompt is in
-`dev/PLAN.md`, Priorities); then the owner chooses what goes into
-0.12.0~dev.3; the merge into `main` waits for the owner. Phase 31 was the
+owner (page `p31-dev2`). The full review of
+that branch is done (2026-12-23, `dev/REVIEW-2026-12-0.12-dev2.md`). Next:
+the owner answers the pages `review-012` and `p31-dev2`, then the fixes go
+into 0.12.0~dev.3 and dev.4 (`dev/PLAN.md`, Priorities 2);
+the merge into `main` waits for the owner. Phase 31 was the
 last phase of the master plan: after it only fixes and the release (the owner, 2026-12-22); Qt 6 waits. What
 stays open for later is the short list at the top of
 `dev/IMPROVEMENTS.md`.

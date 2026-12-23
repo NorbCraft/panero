@@ -1,0 +1,1653 @@
+{
+ "id": "review-012",
+ "title": "Panero: what we take from the review",
+ "summaryTitle": "Panero, decisions on the full review of 0.12.0~dev.2",
+ "eyebrow": "Panero · full review of 0.12.0~dev.2 · 2026-12-23",
+ "heading": "What we take from the review",
+ "lead": "The other agent found 182 things. <b>It did good work:</b> I read the code behind all 15 of its most serious findings and 17 others, and every one is real. I grouped them, rated each group and set my recommendation. <b>If you agree, you do not have to touch anything.</b> Change only what you see differently, add a note where you like, and press <b>Submit</b>. “Now” is the next build, “Next” the one after it.",
+ "facts": [
+  [
+   "182",
+   "findings, in 43 groups"
+  ],
+  [
+   "77",
+   "now, in 0.12.0~dev.3"
+  ],
+  [
+   "56",
+   "next, in 0.12.0~dev.4"
+  ],
+  [
+   "45",
+   "later or not at all"
+  ]
+ ],
+ "checks": [],
+ "groupNotes": {
+  "Critical": "Lost files, crashes and security. I would not release or merge without these.",
+  "Good to do": "Real faults that you would notice in normal use.",
+  "OK, in the second build": "Worth doing, but nothing is lost if they wait for one build.",
+  "Can wait": "Rare, or only a matter of looks.",
+  "Not worth it": "I would leave these.",
+  "Your decisions": "These change how Panero behaves, so they are yours."
+ },
+ "questions": [
+  {
+   "group": "Critical",
+   "id": "A1",
+   "row": true,
+   "title": "Panero Text can damage a file when it saves",
+   "ctx": "When the disk is full, the rest of the file is lost. When another program changed the file meanwhile, its text is overwritten without a word. When saving fails, you cannot save your text anywhere else.",
+   "fix": "Panero Text saves the way Photos and PDF do: a new file first, checked, then put in place. It tells you when the file changed on disk, gets “Save a Copy…”, and changes only what you typed.",
+   "items": [
+    "3-1 (P0) Panero Text writes straight into the user's file; a failed save destroys it",
+    "3-3 (P0) Panero Text overwrites what another program wrote, without a word",
+    "3-4 (P1) A file with a very long line is saved with added line breaks, although the notice says read only",
+    "7-16 (P1) Panero Text has no way to save somewhere else when saving fails",
+    "7-4 (P2) Saving in Panero Text changes more than the user typed"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Critical",
+   "id": "A2",
+   "row": true,
+   "title": "Offline cloud folders can lose your changes",
+   "ctx": "Free Up Space and Sign Out can delete files that are not in the cloud yet. In one question even Esc means “Delete Them”.",
+   "fix": "Only files that are surely in the cloud are deleted, and files open in another program are kept. The question gets a safe first answer and a Cancel. Servers that do not report changes no longer offer “Always Keep on This Device”.",
+   "items": [
+    "2-2 (P0) \"Other WebDAV server\": a change of the same length in a kept folder is never uploaded, and Free Up Space deletes it",
+    "2-3 (P0) Sign Out: Esc, Enter or closing the question \"Keep the offline files?\" deletes files that are not in the cloud",
+    "2-5 (P0) Stop keeping a folder (or Sign Out) while a synchronisation runs deletes the changes made meanwhile",
+    "2-6 (P0) \"Free Up Space\" on a file that is open in another program: everything saved afterwards is lost, although the program says \"saved\""
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Critical",
+   "id": "A3",
+   "row": true,
+   "title": "After Disconnect, files you move can be lost",
+   "ctx": "The panel still shows the cloud drive after Disconnect. A folder you move there leaves your disk, never reaches the cloud, and is gone after you log out.",
+   "fix": "The panel leaves the drive or says “Not connected”, and nothing can be written there.",
+   "items": [
+    "2-1 (P0) After Disconnect the panel still shows the drive; a folder moved there leaves the disk and goes to a folder that is emptied at logout"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Critical",
+   "id": "A4",
+   "row": true,
+   "title": "Archives: a lost file, and security gaps",
+   "ctx": "A compressed file without an ending (for example “backup”) is emptied when you extract it into its own folder. Four more places are not safe enough with files from other people or with passwords.",
+   "fix": "Extract writes to a hidden file first. Names, temporary files and addresses are handled safely, each with its own test.",
+   "items": [
+    "1-1 (P0) Compress: files from an untrusted folder are not handled safely",
+    "1-2 (P0) Extracting a compressed file without a file extension into its own folder destroys it",
+    "1-10 (P1) Extract: two packages at the same time get mixed up; also a security gap",
+    "1-12 (P1) Combine: a security gap with files from elsewhere",
+    "2-11 (P1) A password typed into an address is not kept secret"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Critical",
+   "id": "A5",
+   "row": true,
+   "title": "Rotate throws away a part of some photos",
+   "ctx": "A phone photo with a short video inside (motion photo) loses the video for good. PNG, TIFF and WebP pictures lose their colour profile and look different afterwards.",
+   "fix": "Rotate keeps everything in the file. Where that is not possible, the old version goes to the Trash.",
+   "items": [
+    "3-2 (P0) Rotate in Photos cuts off everything behind the picture (motion photos), with no way back",
+    "5-8 (P1) Rotating a PNG, TIFF or WebP throws away its colour profile for good"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Critical",
+   "id": "A6",
+   "row": true,
+   "title": "Panero crashes",
+   "ctx": "A right-click while a cloud or phone folder is read again. Closing several cloud tabs quickly. The menu in Recent, when the list changes. A damaged picture in Quick View, or when you rotate it.",
+   "fix": "All six causes are fixed, each with a test that crashes today.",
+   "items": [
+    "5-1 (P0) A damaged WebP picture crashes Panero, or keeps a thread busy for ever, on Rotate in the panel",
+    "7-1 (P0) A JPEG with a damaged EXIF block crashes Panero as soon as the cursor is on it in Quick View",
+    "8-2 (P0) A right-click or middle click while a cloud, server or phone folder is read again crashes Panero",
+    "8-3 (P0) Closing tabs of a cloud drive quickly (Ctrl+W, Ctrl+W) crashes Panero",
+    "8-7 (P0) The menu of a Recent entry crashes Panero when the list changes while it is open",
+    "2-10 (P1) Closing the Open dialog while a pCloud drive is being connected can crash Panero"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Critical",
+   "id": "A7",
+   "row": true,
+   "title": "Keys and menus that take the wrong file",
+   "ctx": "Del in the Find field moves files to the Trash instead of deleting a letter. F8 in Find Duplicates and What Takes Space takes the file of the panel beside it. A menu, or F2, can hit another file when the folder changes. The review puts these one step lower because the Trash brings most files back. I put them here because they can happen on any day.",
+   "fix": "Keys act on what you see selected. A menu acts on the file it was opened for, and a half-typed name is never saved.",
+   "items": [
+    "8-1 (P1) The Del key in the Find or search field moves files to the Trash",
+    "10-8 (P1) F8 in the lists of Find Duplicates and What Takes Space moves another file to the Trash, without asking",
+    "8-5 (P1) \"Move to Trash\" in an open menu takes another file when the folder changes",
+    "8-4 (P1) A file gets a half-typed name when the folder changes during F2",
+    "8-13 (P1) A command with %aCurrent% or %aList% also hits other files when a name contains \"*\""
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Critical",
+   "id": "A8",
+   "row": true,
+   "title": "First of all: the tests themselves",
+   "ctx": "A test run can say “all passed” although nothing was tested. Tests can also reach your real computer: two password questions appeared on your screen during the review.",
+   "fix": "The tests are cut off from your computer and say honestly what was skipped. This comes first, because every other fix is checked with them.",
+   "items": [
+    "9-1 (P1) The test runs say \"all passed\" when nothing was tested, when a test skipped itself, or when a fault shows only sometimes",
+    "9-2 (P2) The cloud freeze test passes when Panero has crashed",
+    "9-5 (P2) Window tests share homes, start the installed Panero, and leave processes and folders behind",
+    "9-12 (P2) The window tests act on the real computer: password questions, disks and the login manager are not cut off",
+    "9-13 (P2) The script that resets a test home can delete files through a mounted cloud drive"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B1",
+   "row": true,
+   "title": "Archives say “done” although something is wrong",
+   "ctx": "“Replace” for a 7z archive adds to the old one instead. An archive that misses unreadable files is reported as complete. If you change the folder while it starts, the wrong file can be packed.",
+   "fix": "Replace replaces, and missing files are named.",
+   "items": [
+    "1-3 (P1) \"Replace\" for a 7z archive that is already there adds to it instead",
+    "1-4 (P1) A 7z or zip archive that misses files is reported as done",
+    "1-14 (P1) The wrong file is packed when the panel changes its folder while an archive is prepared"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B2",
+   "row": true,
+   "title": "Copy, move and undo",
+   "ctx": "Copying into a new folder that you type in the pop-up fails or mixes the folders. “Continue” after an interrupted copy can delete a file you edited since. Ctrl+Z after Multi-Rename undoes something older. “Abort Jobs and Quit” can leave one job running.",
+   "fix": "The four work as the texts promise, and Continue never touches a file you changed.",
+   "items": [
+    "1-5 (P1) After an interrupted copy, \"Continue\" deletes a file the user has edited since",
+    "1-6 (P1) Copying or moving into a new folder typed in the pop-up fails or mixes the folders up",
+    "1-7 (P2) After an interrupted copy under a new name, Continue makes a second copy inside the first",
+    "1-8 (P1) Ctrl+Z after Multi-Rename undoes the operation before it",
+    "1-15 (P2) \"Abort Jobs and Quit\" leaves one of three jobs running, without a window"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B3",
+   "row": true,
+   "title": "Find Duplicates and Similar Photos can keep the wrong copy",
+   "ctx": "“Keep the Best” can keep the small copy and mark the full-size original. Duplicates can leave the copy in the Trash as the only one. “Move to Trash” in Similar Photos also takes photos you had marked for something else.",
+   "fix": "The larger photo wins, the Trash is left out, and only photos of the shown groups are moved.",
+   "items": [
+    "1-17 (P1) Find Duplicates counts files in the Trash as copies and can leave the Trash copy as the only one",
+    "5-3 (P1) \"Keep the Best\" in Similar Photos keeps the small copy and marks the full-size original for the Trash",
+    "5-16 (P1) Similar Photos: \"Move N to Trash\" also takes photos that were marked in the panel for something else"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B4",
+   "row": true,
+   "title": "Find says “Nothing found” although the word is there",
+   "ctx": "With “Inside Documents” Panero trusts the desktop’s index too much. In the test it found 2 of 6 files, and none when searching for a number.",
+   "fix": "Panero reads the files the index does not know. Such a search takes a little longer.",
+   "items": [
+    "8-6 (P1) Find with \"Inside Documents\" says \"Nothing found\" although the words are there"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B5",
+   "row": true,
+   "title": "Synchronize Folders",
+   "ctx": "“Retry” skips the file without a word. Deleted files are gone for good, not in the Trash.",
+   "fix": "Retry retries, Cancel stops, and skipped files are listed. Deleted files go to the Trash.",
+   "items": [
+    "1-23 (P1) Synchronize Folders: \"Retry\" skips the file without a word, \"Cancel\" asks again for ever",
+    "1-24 (P2) Synchronize Folders deletes and overwrites for good, and the window does not say so"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B6",
+   "row": true,
+   "title": "Cloud: quitting while files are still uploading",
+   "ctx": "Panero closes, the upload stops after 30 seconds, and nothing tells you. The files wait on this computer until you open the drive again.",
+   "fix": "Panero asks (Wait, Quit Anyway, Cancel), and says at the next start that files are waiting.",
+   "items": [
+    "2-4 (P1) Quitting with uploads still running: no question, the upload is cut after 30 seconds, and nothing ever tells the user",
+    "2-12 (P2) Quitting while a kept folder is synchronised puts broken \".partial\" files into the user's cloud"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B7",
+   "row": true,
+   "title": "Cloud: kept folders that stop synchronizing",
+   "ctx": "A folder kept on this device can stop for good while the Cloud button says “Up to date”. “Repair” can overwrite newer work in the cloud.",
+   "fix": "The Cloud button shows the problem and asks a clear question. Repair keeps both versions, and files changed on both sides keep their ending.",
+   "items": [
+    "2-7 (P1) A kept folder can stop synchronising for ever, and Panero hardly says so",
+    "2-8 (P1) Panero asks for a \"Repair\" after a short loss of connection, and Repair overwrites the newer work of others in the cloud",
+    "2-9 (P1) Free Up Space or Sign Out during the first download blocks all of Panero until the whole folder is downloaded",
+    "2-14 (P2) Conflicts: the original file name and its ending disappear on both sides"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B8",
+   "row": true,
+   "title": "Photos: edits that get lost",
+   "ctx": "Ctrl+Z in the main window can put your edit onto another photo. A saved RAW edit can be overwritten. If saving fails after “Replace”, the old photo is only in the Trash and nobody says so.",
+   "fix": "Edits stay with their photo. The new file is written and checked before the old one moves.",
+   "items": [
+    "3-6 (P1) \"Trash first, then write\": when the write fails, the old file is gone from its folder",
+    "3-7 (P1) Photos: Replace Original can do nothing and show \"Saving photo…\" for ever",
+    "5-11 (P1) Undo in the main window while a photo is edited puts the edit onto another photo; the edit of the first one is lost",
+    "5-17 (P2) \"The original photo changed on disk. Replace the current file?\" > Yes saves a picture that was never shown",
+    "5-18 (P1) A RAW photo's saved edit is not loaded when Edit is started from the file manager, and the next Save Edit overwrites it"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B9",
+   "row": true,
+   "title": "Photos: hidden names can still be read",
+   "ctx": "Blur and Pixelate are too weak for large text, and straightening moves the photo under the covered area. “Remove the location” leaves the name of the place.",
+   "fix": "Covered stays covered, and the place is really gone.",
+   "items": [
+    "5-4 (P1) Blurred or pixelated names and number plates can be uncovered again by later steps in Edit",
+    "5-5 (P1) Blur and Pixelate are too weak on wide, low pictures and on large text",
+    "5-7 (P2) \"Remove the location (GPS)\" leaves the place name, and a saved copy can still carry a small picture of what was cut away or blurred"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B10",
+   "row": true,
+   "title": "PDF: notes and typed text are missing on paper",
+   "ctx": "Text, arrows and highlights show on the screen, but the usual Linux printing drops them. On a turned page the typed text breaks up. Pages added by another program can be dropped.",
+   "fix": "The paper shows what the screen shows.",
+   "items": [
+    "6-1 (P1) Notes, highlights and typed text are missing on paper",
+    "6-2 (P1) Text typed on a turned page is broken up and lies on its side after saving",
+    "3-5 (P1) PDF: pages added by another program are dropped by Save in Pages or Fill"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B11",
+   "row": true,
+   "title": "Logging out loses unsaved work",
+   "ctx": "Changes in Photos and PDF are gone after a log-out or restart, without a question. Panero Text is safe already.",
+   "fix": "The question at log-out. A recovery file after a crash can come later.",
+   "items": [
+    "3-8 (P1) Logging out or shutting down loses unsaved work in Photos and PDF without a question",
+    "4-4 (P2) The main window opened from Photos is only half started: at logout nothing is saved"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B12",
+   "row": true,
+   "title": "Panero and the desktop",
+   "ctx": "Copying more than 16 files cuts Panero off from the desktop: “Show in folder” and dropping into some programs stop until a restart. If you open a photo or PDF before Panero, every folder from another program starts one more Panero.",
+   "fix": "Both fixed.",
+   "items": [
+    "4-1 (P1) Copying or dragging more than 16 files cuts Panero off from the desktop until it is restarted",
+    "4-2 (P1) If a photo, PDF or text file is opened before Panero, every folder opened from another program starts another Panero"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B13",
+   "row": true,
+   "title": "The Open and Save dialog",
+   "ctx": "A program that asks for several folders gets their parent folder. File names can be shown wrongly, and Alt+letter does nothing. You are testing this dialog now, so I would fix these together with your notes.",
+   "fix": "All four fixed.",
+   "items": [
+    "4-3 (P2) Another program asks for several folders, the user marks three, the program gets their parent folder",
+    "4-5 (P2) File names and texts of other programs are shown as HTML",
+    "4-6 (P3) A program can propose a name with a path, and the file is saved outside the folder that is shown",
+    "4-10 (P3) Alt+letter does nothing in the Open and Save dialog although letters are underlined"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B14",
+   "row": true,
+   "title": "Panero stops answering",
+   "ctx": "Quick View freezes on a file with one very long line, and unpacks a whole .tar.gz only to list it. A question can hide behind its own window, so Panero looks frozen.",
+   "fix": "Quick View stays quick, and questions stay in front.",
+   "items": [
+    "7-2 (P1) Quick View unpacks a whole .tar.gz into the temporary folder, only to list its names",
+    "7-3 (P1) A text file with one very long line freezes all of Panero in Quick View",
+    "8-19 (P2) A question can hide behind its own window, and the window then looks frozen"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B15",
+   "row": true,
+   "title": "Player: the screen goes dark during a film",
+   "ctx": "Nothing tells the desktop that a film is playing.",
+   "fix": "The screen stays on while a video plays, not for music.",
+   "items": [
+    "7-6 (P1) The screen goes dark during a film"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Good to do",
+   "id": "B16",
+   "row": true,
+   "title": "Wrong file sizes after copying",
+   "ctx": "A copied film can show a much too small size until you press Ctrl+R. It happens when the desktop runs out of file watchers. Your computer was at that limit during the review, so I would do it earlier than the review says.",
+   "fix": "Panero looks again when a copy ends.",
+   "items": [
+    "1-9 (P2) When too many programs watch files, panels show wrong sizes and do not say so"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)",
+     "rec": true
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C1",
+   "row": true,
+   "title": "Text that is hard to read",
+   "ctx": "Dark look: the main button of a pop-up while it is off, empty check boxes, and the word in Panero Text’s Find field. Light look: grey text is too weak.",
+   "fix": "One set of readable colours for both looks.",
+   "items": [
+    "10-1 (P2) Dark look: the main button of a pop-up cannot be read while it is off, and empty check boxes cannot be seen",
+    "10-6 (P2) Grey information text is too weak in the light look",
+    "10-12 (P2) Panero Text, dark look: the word in the Find field cannot be read"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C2",
+   "row": true,
+   "title": "Narrow windows hide buttons",
+   "ctx": "In half a screen, Save, Print and Edit disappear from the tools and nothing shows that there are more.",
+   "fix": "A visible “…” button. Save and Cancel always stay.",
+   "items": [
+    "10-4 (P2) In narrow windows Save, Print and other buttons of the tools disappear, and nothing shows that there are more"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C3",
+   "row": true,
+   "title": "PDF: forms, passwords, signatures",
+   "ctx": "Passwords with ä, ö, ü are refused. Fields with the same name do not belong together. A signature can land in the wrong place. A digital signature breaks without a warning. The page order “5, 1-3” is refused by the printer.",
+   "fix": "Each fixed, with a test file.",
+   "items": [
+    "6-4 (P2) Closing the window too early loses the print of a protected PDF",
+    "6-5 (P2) One recent file on a hanging drive freezes Panero whenever a PDF opens",
+    "6-6 (P2) The right password with ä, ö, ü or ß is refused for many PDFs",
+    "6-7 (P2) Form fields that share one name do not belong together",
+    "6-8 (P2) The signature lands in the wrong place on print-ready PDFs",
+    "6-9 (P2) A digital signature is broken without a word",
+    "6-12 (P2) Print pages \"5, 1-3\" or \"3, 3\" is accepted, then refused by CUPS",
+    "6-13 (P2) During a search the pages come slowly"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C4",
+   "row": true,
+   "title": "Printing photos",
+   "ctx": "“Sent” although the printer refused. Many photos can use up the memory. A broken photo is not named.",
+   "fix": "Honest messages and steady memory.",
+   "items": [
+    "6-3 (P2) Photos: \"Sent to <printer>\" although the printer system refused the job",
+    "6-10 (P2) Printing or saving many photos can use up the memory",
+    "6-11 (P2) A photo that cannot be read is not named",
+    "6-14 (P2) Print in Photos asks each printer in the GUI thread"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C5",
+   "row": true,
+   "title": "Photos: smaller faults",
+   "ctx": "Edited PNGs get 40 to 500 times larger. A photo stays blurred after Rotate. The strip stays half empty on wide screens. Deleted photos stay in the window. Some picture types do not open, and long GIFs do not move.",
+   "fix": "All fixed. For long GIFs only a message for now.",
+   "items": [
+    "5-2 (P2) Eight picture types are offered but never shown (TGA, PCX, SGI, RAS, EPS, HDR, RGB, RGBA)",
+    "5-6 (P2) A saved PNG gets 40 to 500 times larger after any edit",
+    "5-9 (P2) Most animated GIFs do not move, and nothing says so",
+    "5-10 (P2) X11 session: the photo window closed maximized opens at its small size, and then forgets that it was maximized (the failing window test)",
+    "5-12 (P2) After Rotate a photo stays blurred at 100% until another one is opened",
+    "5-13 (P2) Photos does not follow the folder: photos deleted, replaced or added outside stay wrong in the window",
+    "5-14 (P2) On wide screens the right part of the photo strip stays empty"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C6",
+   "row": true,
+   "title": "How new files are saved",
+   "ctx": "New files can be read only by you, so others cannot open them in a shared folder. Read-only files are replaced without a word. A linked photo becomes a copy. A multi-page TIFF loses pages.",
+   "fix": "New files behave like those of other programs.",
+   "items": [
+    "3-9 (P2) New files are readable only by the owner (mode 600)",
+    "3-10 (P2) Read-only files are replaced without a word by Photos and PDF",
+    "3-11 (P2) Rating a linked photo turns the link into a full copy",
+    "3-12 (P2) Paste Edit to Marked Photos keeps one page of a multi-page TIFF"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C7",
+   "row": true,
+   "title": "Panero Text and Quick View",
+   "ctx": "Some Windows text files open as bytes. Long Markdown notes freeze while typing. Long lines in very large files cannot be read to the end. Special files (pipes) freeze Panero for good.",
+   "fix": "All fixed.",
+   "items": [
+    "3-13 (P2) Opening a named pipe with F3 or F4 freezes all of Panero",
+    "7-7 (P2) UTF-16 text files open as bytes in Panero Text, though Quick View shows them as text",
+    "7-12 (P2) The Markdown preview freezes Panero while typing and when opening",
+    "7-13 (P2) A named pipe opened in Panero Text freezes all of Panero for ever",
+    "7-14 (P2) Large text files: the end of long lines cannot be reached, copying stops without a word",
+    "8-16 (P2) Advanced Search for a text freezes Panero for ever when it meets a named pipe"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C8",
+   "row": true,
+   "title": "Player and Trim",
+   "ctx": "The Player reads other films of a cloud folder. One damaged film stops the playlist. Trim loses the place of iPhone videos.",
+   "fix": "All fixed.",
+   "items": [
+    "7-5 (P2) The Player reads other files of a cloud folder without being asked",
+    "7-8 (P3) The seek-bar preview and Trim's pictures of upright phone videos lie on their side",
+    "7-11 (P2) A damaged film in the folder stops the playlist, and the message blames the film that just played well",
+    "7-15 (P2) Trim loses the place and the local time of iPhone videos, and chapters and fonts of .mkv films, without a word"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C9",
+   "row": true,
+   "title": "Main window: smaller faults",
+   "ctx": "A pinned cloud folder is “not available” after each start. A USB stick that cannot be opened says nothing (the review says later, I would do it here). Recent goes on recording when it is hidden. A protected archive asks up to 14 times.",
+   "fix": "All fixed.",
+   "items": [
+    "4-8 (P3) A cancelled restart starts Panero again at the next normal quit",
+    "8-8 (P2) A middle click on a folder in Find results opens a broken, empty tab",
+    "8-11 (P2) Recent goes on recording when it is hidden, and Export Settings hands the list on without saying so",
+    "8-12 (P2) Import Settings: the second import throws away the user's own settings, and a full disk leaves half a file",
+    "8-14 (P2) A pinned cloud folder \"is not available\" after every start, and Retry never helps",
+    "8-15 (P2) A drive that cannot be mounted or ejected says nothing in most places; encrypted drives have no button",
+    "10-3 (P3) Settings asks \"The current page has been changed\" although nothing was changed",
+    "10-9 (P2) A protected archive opened with Enter asks up to 14 times after Cancel, in a KDE window"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C10",
+   "row": true,
+   "title": "Old sample commands of Krusader",
+   "ctx": "Ctrl+E in a panel starts “Edit as root”, Ctrl+Alt+M mounts a drive as root, Meta+A sends files to Amarok.",
+   "fix": "The samples and their keys are taken out. Your own commands stay.",
+   "items": [
+    "10-13 (P2) Old sample actions have keys: Ctrl+E starts \"Edit as root\", Ctrl+Alt+M mounts as root"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C11",
+   "row": true,
+   "title": "Cloud: messages and import",
+   "ctx": "You see raw texts of rclone, some with risky advice. Importing sign-ins can delete one that was not imported.",
+   "fix": "Messages in plain words. Only what was imported is removed.",
+   "items": [
+    "2-13 (P2) Import from an existing rclone setup deletes sign-ins it did not import",
+    "2-15 (P2) rclone's own error texts reach the user, some of them with dangerous advice"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C12",
+   "row": true,
+   "title": "Automatic checks at every change",
+   "ctx": "No automatic run opens a window or looks for memory faults. This review found four such faults by hand.",
+   "fix": "Fix the four, and add such a run on GitHub.",
+   "items": [
+    "1-20 (P2) Counting files for an archive changes the list of open folders from a second thread",
+    "9-4 (P2) No automatic run starts a window, uses the sanitizers or builds the strict way; the four faults a sanitizer finds were found only by this review"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "OK, in the second build",
+   "id": "C13",
+   "row": true,
+   "title": "Papers for the release",
+   "ctx": "README, licence notes, the software-centre text and the user guide still describe 0.4 in places. Krusader’s old files send people to KDE.",
+   "fix": "Brought up to date just before the release.",
+   "items": [
+    "4-11 (P3) Removing the package while the dialogs are switched on: other programs cannot open or save until the next sign-in",
+    "9-7 (P2) The licence papers say things that are not true, and `reuse lint` fails",
+    "9-8 (P2) README, SECURITY, metainfo and the package text still describe 0.4; Krusader's old files send people to KDE",
+    "9-9 (P3) The promised oldest versions of Qt and KDE Frameworks are wrong; the C++11 rule is broken in three places",
+    "9-10 (P3) Checks of the build that only print",
+    "10-18 (P3) USER-GUIDE: places that do not fit the program"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)",
+     "rec": true
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Can wait",
+   "id": "D1",
+   "row": true,
+   "title": "A network drive (NAS) that does not answer freezes the window",
+   "ctx": "Only for drives mounted by the system. Panero’s own cloud drives are fine. If you use a NAS this way, choose “Next”.",
+   "fix": "Such drives are read in the background.",
+   "items": [
+    "8-9 (P2) A network folder mounted by the system (NFS, SMB, sshfs) that does not answer freezes the whole window"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later",
+     "rec": true
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Can wait",
+   "id": "D2",
+   "row": true,
+   "title": "Very large folders and very small screens",
+   "ctx": "The icon view needs about 7 seconds for 50,000 files. Five old windows do not fit on a 1024×600 screen.",
+   "fix": "Faster icons, and windows that scroll.",
+   "items": [
+    "8-10 (P2) Very large folders: the icon view needs seconds, and every new file reads all of it again",
+    "10-5 (P2) Five windows do not fit on a small screen (1024x600)"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later",
+     "rec": true
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Can wait",
+   "id": "D3",
+   "row": true,
+   "title": "Words, looks and keyboard",
+   "ctx": "Many small things: mixed icons, different buttons, old words, keys that do nothing. I would do them as one polish round with pictures for you to accept, before 1.0.",
+   "fix": "One design and one wording everywhere.",
+   "items": [
+    "8-18 (P3) Words that do not follow dev/STYLE.md (one finding)",
+    "10-2 (P3) Ctrl+H in a fresh tab opens a grey menu that Esc does not close",
+    "10-7 (P3) Photos: the Info panel stays empty after Print",
+    "10-10 (P3) \"Empty folder\" is said of a folder whose files are only filtered out",
+    "10-11 (P3) Quick View of a photo does not show the file's name",
+    "10-14 (P3) Ctrl++ (Mark by Pattern) changes the other panel on an English (US) keyboard",
+    "10-15 (P3) Words: a group of small things",
+    "10-16 (P3) Looks: a group of small things that differ between the tools",
+    "10-17 (P3) Keyboard: a group of small traps"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later",
+     "rec": true
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Can wait",
+   "id": "D4",
+   "row": true,
+   "title": "Archives, Synchronize and quitting: rare cases",
+   "ctx": "Archive passwords could be seen by another user of the same computer. Compress in Find’s results fails with a wrong message. Synchronize reads slow drives in the window itself. Quitting stops a running Combine silently.",
+   "fix": "Each fixed on its own when the code is touched.",
+   "items": [
+    "1-13 (P2) Compress, Extract and Test Archive fail in Find's results",
+    "1-16 (P2) Archive passwords are not hidden from other users of the same computer",
+    "1-18 (P2) Undo of \"Paste Edit\" on RAW photos throws away a newer edit",
+    "1-19 (P2) Cancelling \"Add to it\" for a large archive freezes the window until the archive has been copied",
+    "1-25 (P2) Synchronize Folders reads folders and compares files in the window's own thread",
+    "3-14 (P2) Quitting while Combine or Paste Edit runs stops it silently",
+    "3-15 (P2) Text on servers and phones: the promised recovery can never be offered",
+    "3-16 (P2) Saving a PDF on a slow drive works in the GUI thread"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later",
+     "rec": true
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Can wait",
+   "id": "D5",
+   "row": true,
+   "title": "About twenty groups of small gaps",
+   "ctx": "Small things in all tools, without lost files.",
+   "fix": "Fixed step by step together with other work.",
+   "items": [
+    "1-21 (P3) The checksum check understands only the English words \"OK\" and \"FAILED\"",
+    "1-22 (P3) Small things in this area",
+    "2-18 (P3) Moving something from a cloud drive to the Trash leaves an empty \".Trash-1000\" folder in the user's cloud",
+    "2-19 (P3) Copied share links lose their encoding",
+    "3-18 (P3) PDF Pages: a late \"Insert\" result is not checked against a save or a new session",
+    "3-20 (P3) Gaps in the last step of new files, and an Undo that does not say when it fails",
+    "3-22 (P3) Trim: a read error counts as the end of the film, and a helper that cannot start hangs the window",
+    "3-24 (P3) Small differences between the tools",
+    "4-7 (P3) \"Import Krusader Settings\" over existing settings undoes the user's choices about default programs",
+    "4-12 (P3) Small differences and gaps in the dialog and in \"Show in folder\"",
+    "4-13 (P3) The window can wait for slow drives and services",
+    "4-14 (P3) The switches \"Open … with Panero\" show what was chosen in Panero, not what is true",
+    "5-15 (P3) A slideshow started on a video does not play it",
+    "5-19 (P3) Small things in Photos (one finding)",
+    "6-15 (P3) \"Add a printer, then open Print again\" does not help",
+    "6-16 (P3) Small things",
+    "7-9 (P3) Trim: Esc at the last step does not stop the saving",
+    "7-10 (P3) The Player's picture surface calls a half-destroyed object when it closes",
+    "7-17 (P3) Small things in the Player, Panero Text and Quick View",
+    "8-17 (P3) Small things in the main window (one finding)",
+    "9-6 (P3) Checks that pass without the thing they name"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later",
+     "rec": true
+    },
+    {
+     "v": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "group": "Not worth it",
+   "id": "E1",
+   "row": true,
+   "title": "Four rare cases",
+   "ctx": "Cloud functions with two Paneros at once, a failed check of your own Google client ID, an extra question when undoing an open text, and hard links that are not kept by a save. The effort is larger than the benefit.",
+   "fix": "Nothing in the program. The specification says what is not kept.",
+   "items": [
+    "2-16 (P3) Second Panero (D-069): some cloud functions do not know that the other one has the drive",
+    "2-17 (P3) \"Use Own Google Client ID\": when the check after a good sign-in fails, the drive is left broken and the message says the opposite",
+    "3-21 (P3) Undo from the file manager while the Text tab has newer text",
+    "3-23 (P3) Hard links and the group are not kept by a save"
+   ],
+   "options": [
+    {
+     "v": "now",
+     "label": "Now (dev.3)"
+    },
+    {
+     "v": "next",
+     "label": "Next (dev.4)"
+    },
+    {
+     "v": "later",
+     "label": "Later"
+    },
+    {
+     "v": "no",
+     "label": "No",
+     "rec": true
+    }
+   ]
+  },
+  {
+   "group": "Your decisions",
+   "id": "Q1",
+   "title": "One Panero, or several?",
+   "ctx": "Today every click on the icon starts another Panero. They share tabs, pins and settings, and some faults come from that.",
+   "options": [
+    {
+     "v": "a",
+     "label": "One Panero",
+     "det": "The icon brings the open window to the front. “New Window” starts a second one when you want it. In dev.4.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "As now",
+     "det": "Every click starts a new one."
+    }
+   ]
+  },
+  {
+   "group": "Your decisions",
+   "id": "Q2",
+   "title": "Extract, when files of the same name are already there",
+   "ctx": "Today they are replaced without a question.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Ask as Copy does",
+     "det": "Keep Both, Replace or Skip, with both files shown. In dev.3.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Ask once before it starts",
+     "det": "“3 files are already there. Replace them?” Less work."
+    },
+    {
+     "v": "c",
+     "label": "As now",
+     "det": "Replace without a question."
+    }
+   ]
+  },
+  {
+   "group": "Your decisions",
+   "id": "Q3",
+   "title": "After moving files to the Trash",
+   "ctx": "Panero asks nothing, because Ctrl+Z brings them back. But in the panels nothing tells you that a key moved something.",
+   "options": [
+    {
+     "v": "a",
+     "label": "A short message each time",
+     "det": "“3 files moved to the Trash · Undo”. A question only when the files come from several folders. In dev.3.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Always ask first",
+     "det": "One more click each time."
+    },
+    {
+     "v": "c",
+     "label": "As now",
+     "det": "No question and no message."
+    }
+   ]
+  },
+  {
+   "group": "Your decisions",
+   "id": "Q4",
+   "title": "Google Drive: Copy Share Link",
+   "ctx": "One click makes the file readable for everyone who has the link. OneDrive and Dropbox ask first.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Ask first, as for the others",
+     "det": "In dev.3.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "As now",
+     "det": "No question for Google Drive."
+    }
+   ]
+  },
+  {
+   "group": "Your decisions",
+   "id": "Q5",
+   "title": "The first start: Panero for photos, PDFs, videos and text",
+   "ctx": "The boxes on the last page are ticked. Someone who only clicks Next makes Panero the default for these files. You decided this before; the review doubts it.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Keep them ticked",
+     "det": "The page shows it clearly, and Settings can undo it.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Not ticked",
+     "det": "Everyone has to choose it."
+    }
+   ]
+  },
+  {
+   "group": "Your decisions",
+   "id": "Q6",
+   "title": "The AppImage in the next public release",
+   "ctx": "Nobody has built one since 0.4.0, and Trim and PDF saving would not work in it on some systems.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Repair and test it in its own step, after dev.4",
+     "det": "People who use the 0.4.0 AppImage get an update.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Leave it out of the next release",
+     "det": "Only the .deb for now."
+    }
+   ]
+  },
+  {
+   "group": "Your decisions",
+   "id": "Q7",
+   "title": "Your private e-mail address in old commits on GitHub",
+   "ctx": "25 merges made on GitHub’s website carry it. You can switch this off for the future: GitHub › Settings › Emails › “Keep my email addresses private”. Agents may not change your account settings, so only you can do it.",
+   "options": [
+    {
+     "v": "a",
+     "label": "You switch it on, the history stays",
+     "det": "Takes a minute. The old commits keep the address.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Leave everything as it is",
+     "det": ""
+    },
+    {
+     "v": "c",
+     "label": "Rewrite the public history",
+     "det": "Removes it, but breaks every copy and link others have. Not a good trade."
+    }
+   ]
+  },
+  {
+   "group": "Your decisions",
+   "id": "Q8",
+   "title": "In which order?",
+   "ctx": "Your notes on dev.2 and the review touch the same code: the dialog, Panero Text and the cloud drives.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Together, in two builds",
+     "det": "0.12.0~dev.3: your dev.2 notes and everything marked “Now”. 0.12.0~dev.4: everything marked “Next”.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Your dev.2 notes first, alone",
+     "det": "A small build soon, but the critical faults stay in it, and you test one more time."
+    },
+    {
+     "v": "c",
+     "label": "Everything in one build",
+     "det": "One test for you, but about 130 fixes at once. A mistake is then hard to find."
+    }
+   ]
+  },
+  {
+   "group": "Your decisions",
+   "id": "Q9",
+   "title": "Before it goes into main",
+   "ctx": "After dev.4 the fixes themselves can have faults.",
+   "options": [
+    {
+     "v": "a",
+     "label": "A short second review, only of the fixed places",
+     "det": "By a fresh agent. Then the merge and the public release.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "No second review",
+     "det": "The merge after your test of dev.4."
+    }
+   ]
+  }
+ ]
+}

@@ -4047,3 +4047,20 @@ packaging was changed.
   section Coverage has the list per area.
 - **Next:** the owner decides what goes into 0.12.0~dev.3; the prompt is
   in `dev/PLAN.md`, Priorities.
+
+## 2026-12-23 (evening) — The review checked, the owner's decision page
+
+- **Checked:** the code behind all 15 P0 findings and 17 others was read
+  again by the session that wrote most of it; all are real. Nothing was run
+  again here; the rest stands on the review's own second check.
+- **Rated differently from the review:** up: Del in Find and F8 in the lists
+  (8-1, 10-8, as important as the P0), wrong sizes after copying (1-9),
+  questions behind their window (8-19), the dialog's faults (4-3, 4-5, 4-6,
+  4-10), drives that cannot be opened (8-15). Left out: 2-16, 2-17, 3-21,
+  3-23. The "take now" findings are split into two builds.
+- **Page `review-012`:** https://claude.ai/artifact/7nX1YnDCBpkATLMFBBs8Yd. The template has short
+  rows for long lists of decisions now (`"row": true`), and a page may have
+  only questions (`owner-page-test.py` covers both kinds).
+- A process left over from the cloud freeze test of 22 December (9-5) was
+  ended.
+- No program code was changed.
