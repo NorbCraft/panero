@@ -4064,3 +4064,68 @@ packaging was changed.
 - A process left over from the cloud freeze test of 22 December (9-5) was
   ended.
 - No program code was changed.
+
+## 2026-12-23 (night) — 0.12.0~dev.3, part 1: the tests, crashes, keys, the Open and Save dialog
+
+The owner's answers to `review-012` and `p31-dev2` are recorded (D-070).
+Then part 1, on `feature/fixes-0.12-dev2`, one commit per topic. For each
+finding the cause was checked again in the code; its test was run on the
+dev.2 build first and failed there.
+
+- **The tests themselves** (9-12, 9-13, 9-1, 9-2, 9-5):
+  `lib/test-env.sh` cuts every window test off from this computer and
+  stops and unmounts what the test started. The suite refuses a wrong word
+  and has exit codes for "nothing run" and "only at the second try". New:
+  `suite-self-test.sh`. The stricter tests found four things at once:
+  Panero Player froze (below); `gui-dnd-flatpak` and `gui-raise` had only
+  worked with the real system bus (they have an empty one of their own
+  now); the freeze test had never opened Panero Text, because `xdotool`
+  left Ctrl pressed after closing the Player.
+- **Crashes** (7-1, 5-1, 8-2, 8-3, 8-7, 2-10): damaged files in Quick View
+  and when turning a photo; a folder that changes while it is read, while
+  a menu is open or a name is typed; Cancel while a drive connects.
+- **Not in the review, found on the way:** closing Panero Player while its
+  file is on a drive that does not answer froze every window (mpv is ended
+  on its own thread now). `KrServices::quote()` put names with an
+  apostrophe between double quotes, so backticks in such a name would have
+  run as a command.
+- **Keys and menus** (8-1, 10-8, 8-5, 8-4, 8-13): Del in Find's field and
+  F8, F5, Del in Duplicates and What Takes Space no longer reach the files
+  of the panel behind; `PaneroToolList`, `FileSystem::Hold`.
+- **8-19:** a question belongs to the window that asks it.
+- **The Open and Save dialog** (4-3, 4-5, 4-6, 4-10): several folders are
+  returned; names and other programs' texts are plain text in every pop-up
+  (`PaneroPopup` takes plain text, a `PaneroMessage` with tags starts with
+  one); a program proposes a name, never a path, also not as `file:%2F…`;
+  Alt and the underlined letter work. **New, the owner's notes on dev.2:**
+  Details or Thumbnails (Alt+Shift+D, Alt+Shift+T, Ctrl and the wheel, a
+  Sort menu) and Quick View beside the files (Ctrl+Q), kept for the next
+  dialog, also in the tools' own Open… (`PaneroFolderTiles`,
+  `PaneroChooserPreview`).
+- **Test results, all on the new code:**
+  - `ctest` 49 of 49 (`panerocloudsecuritytest` is skipped there; run with
+    its private keyring, `cloud-security-test.sh`: 16 of 16).
+    `suite-self-test.sh` 19 of 19.
+  - The whole window suite twice (71 tests, 1,796 and 1,785 checks). No test
+    failed twice, but both runs ended with "only when run again" (exit 3),
+    so each of those was looked into:
+    - `dnd-flatpak`: dragged a fixed row, which is a line lower while another
+      test has a cloud drive mounted. Fixed; 3 of 3 beside a cloud test.
+    - `imageviewer-panel`: without a free file watcher a panel looks only
+      every half second, and the test pressed Undo sooner (failed 6 of 6,
+      passes 6 of 6 now). Panero itself is right here; see also 1-9.
+    - `imageviewer-window`: finding 5-10, a real fault on X11 with GNOME Shell
+      (Photos closed maximized does not always open maximized). It is in
+      dev.4 (C5) and not fixed: **this test fails by chance until then.**
+    - `rename`: failed once, then passed in every later run (old test 31 of
+      31). **Cause not found.** The test waits for its dialog now and says
+      what it saw.
+    The suite was not run a third time after the change to `dnd-flatpak`.
+  - Address and undefined-behaviour sanitizers: the unit tests of the changed
+    parts and `chooser`, `meanwhile`, `space`, `duplicates`, `search`: no
+    report.
+- **Seen, not fixed:** `panero --tool pdf` started on a drive that does not
+  answer waits until the drive answers.
+- **Not pushed** (1-1, 1-10, 1-12 and 2-11 are open): the work is only on this
+  computer. No package was built.
+- **Next:** part 2; the prompt is in `dev/PLAN.md`, Priorities.

@@ -34,7 +34,7 @@ viewer and editor, the Open and Save dialog like Panero itself) are on
 `feature/fixes-0.12-dev2`; the owner accepted 0.12.0~dev.2. The full review
 of that branch (2026-12-23, `dev/REVIEW-2026-12-0.12-dev2.md`, 182
 findings) is answered (D-070): the fixes come in three builds,
-0.12.0~dev.3 (being built, in four parts), dev.4 and dev.5, on the same
+0.12.0~dev.3 (being built, in four parts; part 1 is done), dev.4 and dev.5, on the same
 branch; the order and what is done are in `dev/PLAN.md`, Priorities 2. Then
 a short second review and the merge into `main`. Do not push the branch
 before 1-1, 1-10, 1-12 and 2-11 are fixed. Phase 31 was the

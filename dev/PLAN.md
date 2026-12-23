@@ -133,11 +133,14 @@ development build) is in `dev/archive/PLAN-history.md`.
    fails before the fix. One session per part.
 
    **0.12.0~dev.3**
-   - [~] **Part 1:** the tests themselves (A8: 9-12, 9-13, 9-1, 9-2, 9-5),
+   - [x] **Part 1** (2026-12-23, `dev/LOG.md`): the tests themselves (A8: 9-12, 9-13, 9-1, 9-2, 9-5),
          crashes (A6: 7-1, 5-1, 8-2, 8-3, 8-7, 2-10), keys and menus (A7:
          8-1, 10-8, 8-5, 8-4, 8-13), the Open and Save dialog (B13: 4-3,
-         4-5, 4-6, 4-10) with thumbnails, the list and a preview (the
-         owner's dev.2 note), 8-19 (a question behind its window).
+         4-5, 4-6, 4-10) with thumbnails, the list and Quick View (the
+         owner's dev.2 note), 8-19 (a question behind its window). Also
+         fixed: Panero Player froze when it was closed on a drive that
+         does not answer.
+         (`gui-imageviewer-window` fails by chance until 5-10 is fixed, dev.4.)
    - [ ] **Part 2:** saving in Panero Text (A1: 3-1, 3-3, 3-4, 7-16, 7-4),
          archives (A4: 1-1, 1-2, 1-10, 1-12; B1: 1-3, 1-4, 1-14; Q2:
          1-11), copy and undo (B2: 1-5, 1-6, 1-7, 1-8, 1-15), Synchronize
@@ -149,8 +152,8 @@ development build) is in `dev/archive/PLAN-history.md`.
    - [ ] **Part 4:** photos, PDF, Player, Find, logging out, Quick View
          (A5: 3-2, 5-8; B3: 1-17, 5-3, 5-16; B4: 8-6; B8: 3-6, 3-7, 5-11,
          5-17, 5-18; B9: 5-4, 5-5, 5-7; B10: 6-1, 6-2, 3-5; B11: 3-8, 4-4;
-         B14: 7-2, 7-3; B15: 7-6), then the whole suite, the package and
-         the page `p31-dev3`.
+         B14: 7-2, 7-3; B15: 7-6), then What's New (from the log of parts 1–4), the
+         whole suite, the package and the page `p31-dev3`.
 
    **0.12.0~dev.4:** C1–C13 (57 findings) and Q1, one Panero (with 4-9).
    **0.12.0~dev.5:** D1–D5 (41 findings). The column "Decision" lists them.
@@ -178,29 +181,24 @@ development build) is in `dev/archive/PLAN-history.md`.
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).
 
-**The next session's prompt** (after the owner submitted both pages; model
-Opus 5.6, effort extra-high):
+**The next session's prompt** (part 2; model Opus 5.6, effort extra-high):
 
-> Continue Panero. Read AGENTS.md and dev/PLAN.md (Where things stand,
-> Priorities 2) first. I submitted two pages: the review decisions (db doc
-> tests/review-012, artifact https://claude.ai/artifact/7nX1YnDCBpkATLMFBBs8Yd)
-> and my test of 0.12.0~dev.2 (db doc tests/p31-dev2, artifact
-> https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf). Read both.
+> Continue Panero on feature/fixes-0.12-dev2. Read AGENTS.md, dev/PLAN.md
+> (Where things stand, Priorities 2), D-070 in dev/DECISIONS.md and the last
+> entry of dev/LOG.md first. Part 1 of 0.12.0~dev.3 is done. Do part 2:
+> saving in Panero Text (3-1, 3-3, 3-4, 7-16, 7-4), archives (1-1, 1-2, 1-10,
+> 1-12, 1-3, 1-4, 1-14, and 1-11: Extract asks as Copy does), copy and undo
+> (1-5, 1-6, 1-7, 1-8, 1-15), Synchronize (1-23, 1-24), and the message with
+> Undo after moving to the Trash (Q3).
 >
-> 1. Record my answers: the column "Decision" in
->    dev/REVIEW-2026-12-0.12-dev2.md, one entry in dev/DECISIONS.md, the fix
->    rounds in dev/PLAN.md in the proposed order, what waits in
->    dev/IMPROVEMENTS.md, "Current work" in AGENTS.md.
-> 2. Then start 0.12.0~dev.3 on feature/fixes-0.12-dev2 with the first part
->    of that order: the tests themselves, the crashes, the keys and menus, the
->    Open and Save dialog together with my notes on dev.2.
->
-> Read a finding's details before you fix it and check the cause yourself.
-> Each fix gets the test the finding names, and that test must fail before the
-> fix. One commit per topic. The review's scripts are in
-> build/review-0.12/work-*/scripts. Do not push, publish or merge. Keep
-> dev/PLAN.md and dev/LOG.md current, and end with the prompt for the next
-> part.
+> Read a finding's details in dev/REVIEW-2026-12-0.12-dev2.md before you fix
+> it and check the cause yourself. Each fix gets the test the finding names,
+> and that test must fail before the fix (keep a build of the old code for
+> this: PANERO_TEST_STAGE and PANERO_TEST_TAG, CONTRIBUTING.md section 5).
+> One commit per topic. The review's scripts are in
+> build/review-0.12/work-*/scripts. Do not push, publish or merge. Run the
+> whole window suite at the end. Keep dev/PLAN.md and dev/LOG.md current, and
+> end with the prompt for part 3.
 
 ## Master plan: the tool family (phases 25–31, D-055–D-057)
 
