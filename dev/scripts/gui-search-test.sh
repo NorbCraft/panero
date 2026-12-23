@@ -249,5 +249,34 @@ act "find"
 tw_check "the toolbar's search (find) opens Find" wait_more "ui: search opened" "$before"
 k Escape
 
+# --- the keys of the field change the text, never the files (review 8-1) -----------------
+trashed() { ls "$XDG_DATA_HOME/Trash/files" 2>/dev/null | wc -l; }
+words() { lastline "ui: search started" | sed 's/^.*words="\(.*\)" subfolders=.*$/\1/'; }
+mkdir -p "$F/Keys/sub"; for n in 1 2 3; do echo $n > "$F/Keys/sub/report $n.txt"; done; echo x > "$F/Keys/first.txt"
+left_panel; k ctrl+l; k ctrl+a; xdotool type --delay 30 "$F/Keys"; k Return
+wait_more "ui: panel left shows file://$F/Keys ok=1" 0; sleep 0.6
+left_panel; k End; trash_before=$(trashed)
+k ctrl+f; xdotool type --delay 60 "xreport"; k Home Delete; sleep 0.8
+tw_check "Del in the Find field takes no file" test "$(trashed)" = "$trash_before" -a -e "$F/Keys/first.txt"
+before=$(count "ui: search done")
+k Return
+tw_check "… but the letter after the cursor" search "$before" "found=3 "
+tw_check "… the word is report" test "$(words)" = report
+before=$(count "ui: search done")
+k ctrl+a Delete; sleep 1
+tw_shot 08-cleared
+tw_check "after a search, Ctrl+A and Del clear the field, not the results" \
+  test "$(trashed)" = "$trash_before" -a "$(ls "$F/Keys/sub" | wc -l)" = 3
+xdotool type --delay 60 'fir`'; k Insert BackSpace Return
+tw_check "… a new word can be typed at once, \` and Insert included" search "$before" "found=1 "
+tw_check "… the word is fir" test "$(words)" = fir
+k Down; before=$(count "ui: search left"); k Return
+tw_check "Down goes into the results" wait_more "ui: panel left shows virt:" 0
+k Escape
+left_panel; k ctrl+l; k ctrl+a; xdotool type --delay 30 "$F/Keys"; k Return; sleep 1
+left_panel; k Home; xdotool type --delay 60 "first"; sleep 0.4; k Left Left Delete; sleep 0.8
+tw_check "Del in the quick search takes no file either" test "$(trashed)" = "$trash_before" -a -e "$F/Keys/first.txt"
+k Escape
+
 cp "$LOG" "$TW_ROOT/build/search-test.log" 2>/dev/null
 tw_finish

@@ -146,6 +146,18 @@ before=$(count "ui: duplicates focus=list")
 k Tab
 tw_check "Tab goes back into the list" wait_more "ui: duplicates focus=list" "$before"
 
+# --- the panel's file keys mean the list while it has the keyboard (review 10-8) ------
+all=$(find "$D" | LC_ALL=C sort)
+before=$(count 'popup tone=question heading="Move these 3 duplicates to the Trash?"')
+k F8
+tw_check "F8 asks about the marked copies" popup_open 'Move these 3 duplicates to the Trash?' "$before"
+k Escape
+before=$(count "ui: duplicates file key refused"); popups=$(count "ui: popup")
+k F2 F5 F6 shift+F8 ctrl+c
+tw_check "F2, F5, F6, Shift+F8 and Ctrl+C do nothing there" \
+  test "$(count "ui: duplicates file key refused")" = $((before + 5)) -a "$(count "ui: popup")" = "$popups"
+tw_check "… and no file of the panel went away" test "$(find "$D" | LC_ALL=C sort)" = "$all"
+
 # --- Move Marked to Trash, then Undo ------------------------------------------------
 before=$(count 'popup tone=question heading="Move these 3 duplicates to the Trash?"')
 click_at "$(button trash)"

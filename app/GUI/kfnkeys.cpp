@@ -28,6 +28,7 @@
 #include "../krglobal.h"
 #include "../krmainwindow.h"
 #include "../kractions.h"
+#include "../panerotoollist.h"
 #include "../panerowording.h"
 #include "../Panel/listpanelactions.h"
 #include "../Panel/paneroappearance.h"
@@ -85,7 +86,11 @@ PaneroFnButton::PaneroFnButton(QAction *action, const QString &word, const QStri
     watch(action);
     // the face shown decides what a click runs (the Shift face while Shift is held)
     connect(this, &QAbstractButton::clicked, this, [this]() {
-        if (m_face.action)
+        // a list of files over a panel has the keyboard: the button means that list, as its key does
+        PaneroToolList *list = PaneroToolList::isFileAction(m_face.action) ? PaneroToolList::focused() : nullptr;
+        if (list)
+            list->perform(m_face.action);
+        else if (m_face.action)
             m_face.action->trigger();
     });
     syncState();

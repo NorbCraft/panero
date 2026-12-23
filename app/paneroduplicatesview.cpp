@@ -817,11 +817,17 @@ bool PaneroDuplicatesView::eventFilter(QObject *watched, QEvent *event)
     const bool listKey = watched == m_tree
         && (key == Qt::Key_Space || key == Qt::Key_Insert || key == Qt::Key_Return || key == Qt::Key_Enter);
     const bool ours = mods == Qt::NoModifier && (key == Qt::Key_Tab || key == Qt::Key_Backtab || key == Qt::Key_Escape || listKey);
-    if (!ours)
+    // the panel's file keys would work on the panel beside the list
+    const QAction *fileAction = ours ? nullptr : PaneroToolList::fileAction(ke);
+    if (!ours && !fileAction)
         return QWidget::eventFilter(watched, event);
     if (type == QEvent::ShortcutOverride) {
         // these keys are the panel's shortcuts elsewhere (Tab switches panels): the list takes them
         ke->accept();
+        return true;
+    }
+    if (fileAction) {
+        perform(fileAction);
         return true;
     }
     switch (key) {
@@ -844,6 +850,26 @@ bool PaneroDuplicatesView::eventFilter(QObject *watched, QEvent *event)
     default:
         return QWidget::eventFilter(watched, event); // Space marks, Enter shows the file
     }
+}
+
+void PaneroDuplicatesView::trashFromKey()
+{
+    trace(QStringLiteral("trash key enabled=%1").arg(m_trash->isEnabled() ? 1 : 0));
+    if (m_trash->isEnabled()) {
+        emit trashRequested();
+        return;
+    }
+    m_hint = i18n("Mark the copies to remove first, with Space.");
+    m_hintTimer.start();
+    marksChanged();
+}
+
+void PaneroDuplicatesView::fileKeyRefused()
+{
+    trace(QStringLiteral("file key refused"));
+    m_hint = i18n("This key works in the panels. Tab goes to the files.");
+    m_hintTimer.start();
+    marksChanged();
 }
 
 void PaneroDuplicatesView::keyPressEvent(QKeyEvent *event)

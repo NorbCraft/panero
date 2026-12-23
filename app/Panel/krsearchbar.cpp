@@ -400,6 +400,10 @@ bool KrSearchBar::eventFilter(QObject *watched, QEvent *event)
             ke->key() != Qt::Key_Backspace &&
             ke->key() != Qt::Key_Left &&
             ke->key() != Qt::Key_Right &&
+            // these change the text (in the list Del moves files to the Trash, "`" goes home)
+            ke->key() != Qt::Key_Delete &&
+            ke->key() != Qt::Key_Insert &&
+            ke->key() != Qt::Key_QuoteLeft &&
             // Find: Home and End stay in the field, Tab goes on to the chips
             !(_find && (ke->key() == Qt::Key_Home || ke->key() == Qt::Key_End || ke->key() == Qt::Key_Tab))) {
             const bool handled = _view->handleKeyEvent(ke);
@@ -642,6 +646,11 @@ void KrSearchBar::showFind()
     _textBox->setFocus();
     _textBox->lineEdit()->selectAll();
     traceFind(QStringLiteral("opened folder=%1").arg(folderName(_session->isResults(_folder) ? _origin : _folder)));
+}
+
+bool KrSearchBar::isTypingWords() const
+{
+    return _find && isVisible() && _textBox->hasFocus();
 }
 
 void KrSearchBar::folderChanged(const QUrl &url)

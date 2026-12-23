@@ -104,6 +104,7 @@ set(krusader_SRCS
     panerosharelink.cpp
     panerorecent.cpp
     paneroduplicatesview.cpp
+    panerotoollist.cpp
     panerospaceview.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp

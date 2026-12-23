@@ -8,6 +8,7 @@
 #define PANEROSPACEVIEW_H
 
 #include "DiskUsage/panerospace.h"
+#include "panerotoollist.h"
 
 #include <QFutureWatcher>
 #include <QHash>
@@ -41,7 +42,7 @@ class QTreeWidgetItem;
  * and the system's virtual folders are not counted unless asked (Enter on
  * their row). "Move to Trash" asks once and comes with Undo.
  */
-class PaneroSpaceView : public QWidget
+class PaneroSpaceView : public QWidget, public PaneroToolList
 {
     Q_OBJECT
 public:
@@ -56,7 +57,7 @@ public:
     void reset();
     bool counting() const;
     /// The selected rows that can go to the Trash (counted ones), and their size.
-    QStringList selectedPaths(quint64 *bytes) const;
+    QStringList selectedPaths(quint64 *bytes = nullptr) const;
     /// Files moved away or deleted (the Trash job ended): they leave the tree.
     void removeGone(const QStringList &paths);
     void focusList();
@@ -75,6 +76,8 @@ Q_SIGNALS:
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void trashFromKey() override;
+    void fileKeyRefused() override;
 
 private:
     struct Shared {

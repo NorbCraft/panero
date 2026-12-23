@@ -870,15 +870,38 @@ void PaneroSpaceView::showContextMenu(QTreeWidgetItem *item, const QPoint &globa
     QMenu menu(this);
     const PaneroSpace::Skip skip = skipOf(file);
     QStringList entries;
+    // (paths, not the entries of the tree: a count that ends or a file that reaches the Trash
+    // while the menu is open takes them away)
+    const QString path = file->fullPath();
+    const auto still = [this, path]() -> Directory * {
+        File *now = find(path);
+        if (!now || !now->isDir()) {
+            showHint(i18n("“%1” is no longer here.", QFileInfo(path).fileName()));
+            return nullptr;
+        }
+        return static_cast<Directory *>(now);
+    };
+    const QStringList selected = selectedPaths();
     if (skip == PaneroSpace::Skip::Cloud || skip == PaneroSpace::Skip::OtherDrive) {
-        menu.addAction(Icon(QStringLiteral("view-refresh")), i18n("Count It"), this, [this, file]() { countLater(static_cast<Directory *>(file)); });
+        menu.addAction(Icon(QStringLiteral("view-refresh")), i18n("Count It"), this, [this, still]() {
+            if (Directory *dir = still())
+                countLater(dir);
+        });
     } else if (skip == PaneroSpace::Skip::None && file->isDir()) {
-        menu.addAction(Icon(QStringLiteral("go-next")), i18n("Open"), this, [this, file]() { enter(static_cast<Directory *>(file)); });
+        menu.addAction(Icon(QStringLiteral("go-next")), i18n("Open"), this, [this, still]() {
+            if (Directory *dir = still())
+                enter(dir);
+        });
     }
     menu.addAction(m_show->icon(), m_show->text(), m_show, &QPushButton::click)->setEnabled(m_list->selectedItems().size() <= 1);
     if (skip == PaneroSpace::Skip::None) {
         menu.addSeparator();
-        menu.addAction(m_trash->icon(), m_trash->text(), this, &PaneroSpaceView::trashRequested)->setEnabled(m_trash->isEnabled());
+        menu.addAction(m_trash->icon(), m_trash->text(), this, [this, selected]() {
+            if (selectedPaths() == selected)
+                emit trashRequested();
+            else
+                showHint(i18n("The list has changed; nothing was done."));
+        })->setEnabled(m_trash->isEnabled());
     }
     for (QAction *action : menu.actions())
         if (!action->isSeparator())
@@ -1155,11 +1178,17 @@ bool PaneroSpaceView::eventFilter(QObject *watched, QEvent *event)
     // the row's menu (the panel's Shift+F10 would open the files' menu)
     const bool menuKey = onList && plain && (key == Qt::Key_Menu || (key == Qt::Key_F10 && (ke->modifiers() & Qt::ShiftModifier)));
     ours = ours || menuKey;
-    if (!ours)
+    // the panel's file keys would work on the panel beside the list
+    const QAction *fileAction = ours ? nullptr : PaneroToolList::fileAction(ke);
+    if (!ours && !fileAction)
         return QWidget::eventFilter(watched, event);
     if (type == QEvent::ShortcutOverride) {
         // these keys are the panel's shortcuts elsewhere (Tab switches panels, Delete deletes): the view takes them
         ke->accept();
+        return true;
+    }
+    if (fileAction) {
+        perform(fileAction);
         return true;
     }
     if (menuKey) {
@@ -1192,12 +1221,24 @@ bool PaneroSpaceView::eventFilter(QObject *watched, QEvent *event)
         activate(m_list->currentItem());
         return true;
     case Qt::Key_Delete:
-        if (m_trash->isEnabled())
-            emit trashRequested();
+        trashFromKey();
         return true;
     default:
         return QWidget::eventFilter(watched, event);
     }
+}
+
+void PaneroSpaceView::trashFromKey()
+{
+    trace(QStringLiteral("trash key enabled=%1").arg(m_trash->isEnabled() ? 1 : 0));
+    if (m_trash->isEnabled())
+        emit trashRequested();
+}
+
+void PaneroSpaceView::fileKeyRefused()
+{
+    trace(QStringLiteral("file key refused"));
+    showHint(i18n("This key works in the panels. Tab goes to the files."));
 }
 
 void PaneroSpaceView::keyPressEvent(QKeyEvent *event)
