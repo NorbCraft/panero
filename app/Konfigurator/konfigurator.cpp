@@ -233,7 +233,7 @@ bool Konfigurator::slotPageSwitch(KPageWidgetItem *current, KPageWidgetItem *bef
     }
 
     if (currentPg->isChanged()) {
-        int result = PaneroMessage::questionYesNoCancel(nullptr, i18n("The current page has been changed. Do you want to apply changes?"), {}, KStandardGuiItem::apply(), KStandardGuiItem::discard());
+        int result = PaneroMessage::questionYesNoCancel(this, i18n("The current page has been changed. Do you want to apply changes?"), {}, KStandardGuiItem::apply(), KStandardGuiItem::discard());
 
         switch (result) {
         case KMessageBox::No:

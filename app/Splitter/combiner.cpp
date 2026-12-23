@@ -61,7 +61,7 @@ void Combiner::combine()
     file.refresh();
 
     if (!file.isReadable()) {
-        int ret = PaneroMessage::questionYesNo(nullptr, i18n("The CRC information file (%1) is missing.\n"
+        int ret = PaneroMessage::questionYesNo(parentWidget(), i18n("The CRC information file (%1) is missing.\n"
                                              "Validity checking is impossible without it. Continue combining?",
                                              splURL.toDisplayString(QUrl::PreferLocalFile)), {},
                                              KStandardGuiItem::cont(), KStandardGuiItem::cancel());
@@ -130,7 +130,7 @@ void Combiner::combineSplitFileFinished(KJob *job)
     }
 
     if (!error.isEmpty()) {
-        int ret = PaneroMessage::questionYesNo(nullptr,
+        int ret = PaneroMessage::questionYesNo(parentWidget(),
                                              error + i18n("\nValidity checking is impossible without a good CRC file. Continue combining?"), {},
                                              KStandardGuiItem::cont(), KStandardGuiItem::cancel());
         if (ret == KMessageBox::No) {

@@ -231,6 +231,7 @@ ButtonCode twoActions(QWidget *parent, PaneroPopup::Tone tone, const QString &te
                       const KGuiItem &secondary, const QString &dontAskAgain, Options options)
 {
     Ask a;
+    a.parent = parent;
     a.tone = tone;
     a.kind = TwoActions;
     a.text = text;
@@ -247,6 +248,7 @@ ButtonCode threeActions(QWidget *parent, PaneroPopup::Tone tone, const QString &
                         const KGuiItem &secondary, const KGuiItem &cancel, const QString &dontAskAgain, Options options)
 {
     Ask a;
+    a.parent = parent;
     a.tone = tone;
     a.kind = TwoActionsCancel;
     a.text = text;
@@ -263,6 +265,7 @@ ButtonCode continueCancel(QWidget *parent, const QString &text, const QStringLis
                           const KGuiItem &cancel, const QString &dontAskAgain, Options options)
 {
     Ask a;
+    a.parent = parent;
     a.tone = PaneroPopup::Warning;
     a.kind = ContinueCancel;
     a.text = text;

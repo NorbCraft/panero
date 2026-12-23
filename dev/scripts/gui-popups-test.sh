@@ -290,4 +290,19 @@ key Return; sleep 1
 tw_check "Mark by pattern: the pop-up counts and marks" has 'ui: mark pattern answer=1 pattern=\*.txt folders=0 found=3'
 
 chmod 600 "$L/locked.txt"; chmod 755 "$L/ro"
+# --- a question belongs to the window that asks it, not to the main window (review 8-19) ------
+kill "$TW_PID" 2>/dev/null; wait "$TW_PID" 2>/dev/null
+D="$TW_HOME/Data/Same"; mkdir -p "$D"; echo a > "$D/a.txt"
+tw_start --left="$D" --right="$D"
+m=$(tw_main_window 20); xdotool windowfocus "$m"; sleep 1.5
+key ctrl+y
+w=$(tw_wait_window 'Synchronize Folders' 10); xdotool windowfocus "$w"; sleep 1
+eval "$(xdotool getwindowgeometry --shell "$w")"
+before=$(xdotool search --onlyvisible --class panero | sort)
+xdotool mousemove $((X + 709)) $((Y + 603)) click 1   # Compare: the same folder on both sides
+q=; for _ in $(seq 1 30); do q=$(comm -13 <(echo "$before") <(xdotool search --onlyvisible --class panero | sort) | head -1); [ -n "$q" ] && break; sleep 0.2; done
+sleep 0.4; tw_shot 99-owner
+owner=$(xprop -id "${q:-0}" WM_TRANSIENT_FOR 2>/dev/null | grep -o '0x[0-9a-f]*')
+tw_check "a question of Synchronize Folders belongs to that window" test -n "$q" -a "$((${owner:-0}))" = "$w"
+
 tw_finish
