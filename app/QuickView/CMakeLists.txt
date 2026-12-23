@@ -12,6 +12,7 @@ add_library(QuickView STATIC
     paneroquickview.cpp
     paneroquickviewwidgets.cpp
     paneroquickviewcontroller.cpp
+    paneroquickviewpane.cpp
 )
 target_link_libraries(QuickView
     QuickViewData

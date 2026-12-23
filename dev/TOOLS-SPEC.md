@@ -112,7 +112,8 @@ Print, Combine and Trim.
   The chooser is a panel with places and a filtered list, not the system
   dialog. As built (D-069): the places are the main sidebar's (Pinned,
   Recent, Cloud, Devices, Folders), the path is the panels' path bar, the
-  list has the panels' columns.
+  list has the panels' columns. Thumbnails in place of the columns and
+  Quick View beside them are switches kept for the next dialog (D-070).
 - F2 (D-055): in Settings → Default programs, one switch per tool ("Open
   PDFs with Panero PDF"), off by default. When switched on, Panero
   registers its `.desktop` file for the MIME types through

@@ -86,7 +86,7 @@ ButtonCode ask(const Ask &a)
 
     QString heading, text;
     split(a.text, &heading, &text);
-    PaneroPopup popup(a.parent, a.tone, heading, text);
+    PaneroPopup popup(a.parent, a.tone, heading, text, isFormatted(a.text) ? Qt::RichText : Qt::PlainText);
     if (!a.title.isEmpty())
         popup.setWindowTitle(a.title);
     popup.setLinksOpen(a.options & KMessageBox::AllowLink);
@@ -127,6 +127,14 @@ ButtonCode ask(const Ask &a)
 }
 } // namespace
 
+bool isFormatted(const QString &message)
+{
+    // Our own texts with tags all start with one. Guessing from the whole text (as QLabel
+    // does) would read the name of a file, "<u>x", as HTML and show another name.
+    static const QRegularExpression tag(QStringLiteral("^\\s*<(qt|p|b|html)( [^<>]*)?>"), QRegularExpression::CaseInsensitiveOption);
+    return tag.match(message).hasMatch();
+}
+
 void split(const QString &message, QString *heading, QString *text)
 {
     heading->clear();
@@ -134,7 +142,7 @@ void split(const QString &message, QString *heading, QString *text)
     const QString m = withoutQt(message);
     if (m.isEmpty())
         return;
-    if (!Qt::mightBeRichText(m)) {
+    if (!isFormatted(message)) {
         const int newline = m.indexOf(QLatin1Char('\n'));
         const QString first = (newline < 0 ? m : m.left(newline)).trimmed();
         const QString rest = newline < 0 ? QString() : m.mid(newline + 1).trimmed();

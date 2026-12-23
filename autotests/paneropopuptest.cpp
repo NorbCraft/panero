@@ -85,6 +85,32 @@ private Q_SLOTS:
         const QString longSentence = QStringLiteral("Panero could not find the program. ") + QString(150, QLatin1Char('x'));
         QTest::newRow("long paragraph") << longSentence << "Panero could not find the program." << QString(150, QLatin1Char('x'));
         QTest::newRow("qt list") << "<qt>Missing:<ul><li>zip</li></ul></qt>" << "" << "Missing:<ul><li>zip</li></ul>";
+        QTest::newRow("a name with tags") << "Replace \u201c<u>x</u>\u201d?\n<b>y</b> is there." << "Replace \u201c<u>x</u>\u201d?" << "<b>y</b> is there.";
+    }
+
+    /// Review 4-5: names of files are shown as they are, never read as HTML.
+    void namesAreNotHtml()
+    {
+        const QString name = QStringLiteral("<u>x</u>.txt");
+        Qt::TextFormat heading = Qt::AutoText, text = Qt::AutoText;
+        const auto formats = [&](PaneroPopup *p) {
+            heading = p->findChild<QLabel *>(QStringLiteral("paneroPopupHeading"))->textFormat();
+            text = p->findChild<QLabel *>(QStringLiteral("paneroPopupText"))->textFormat();
+            QTest::keyClick(p, Qt::Key_Escape);
+        };
+        PaneroPopup popup(nullptr, PaneroPopup::Question, name, name);
+        QCOMPARE(popup.windowTitle(), name);
+        QCOMPARE(popup.findChild<QLabel *>(QStringLiteral("paneroPopupHeading"))->textFormat(), Qt::PlainText);
+        QCOMPARE(popup.findChild<QLabel *>(QStringLiteral("paneroPopupText"))->textFormat(), Qt::PlainText);
+        onPopup(formats);
+        PaneroMessage::error(nullptr, QStringLiteral("Cannot open %1.\n%1 is damaged.").arg(name));
+        QCOMPARE(heading, Qt::PlainText);
+        QCOMPARE(text, Qt::PlainText);
+        // our own texts with tags start with one
+        onPopup(formats);
+        PaneroMessage::error(nullptr, QStringLiteral("<p>Cannot open <b>it</b>.</p><p>It is damaged.</p>"));
+        QCOMPARE(heading, Qt::RichText);
+        QCOMPARE(text, Qt::RichText);
     }
 
     void split()

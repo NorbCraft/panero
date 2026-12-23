@@ -848,8 +848,17 @@ void PaneroQuickView::showItem(const Item &item)
     startLoad(false);
 }
 
+void PaneroQuickView::setOnlyShows()
+{
+    m_onlyShows = true;
+    m_footer->hide();
+    m_mediaBar->setOpenInPlayerVisible(false);
+}
+
 void PaneroQuickView::updateFooter(const QString &path)
 {
+    if (m_onlyShows)
+        return;
     // the type comes from the name (no file is read here)
     auto type = m_item.isDir || path.isEmpty() ? PaneroTypeActions::Type::None
                                                : PaneroTypeActions::typeOfName(path, PaneroImageViewer::supportsPath(path));
@@ -1292,7 +1301,7 @@ void PaneroQuickView::showInfo(const QString &note)
     m_infoNote->setText(note);
     m_infoNote->setVisible(!note.isEmpty());
     m_hexButton->setVisible(!m_item.isDir && !localPath().isEmpty() && r && !r->mime.startsWith(QLatin1String("inode/")));
-    m_openButton->setVisible(!m_item.isDir);
+    m_openButton->setVisible(!m_item.isDir && !m_onlyShows);
     setPage(m_infoPage);
     if (r) {
         QStringList parts{r->mimeComment, shortSize(r->size)};
@@ -1489,7 +1498,7 @@ void PaneroQuickView::focusContent()
     else if (page == m_mediaPage)
         target = m_mediaBar->playButton();
     else if (page == m_infoPage)
-        target = m_hex->isVisible() ? static_cast<QWidget *>(m_hex) : m_openButton;
+        target = m_hex->isVisible() ? static_cast<QWidget *>(m_hex) : m_onlyShows ? m_hexButton : m_openButton;
     trace(QStringLiteral("focus=view"));
     if (target) {
         if (target->focusPolicy() == Qt::NoFocus)

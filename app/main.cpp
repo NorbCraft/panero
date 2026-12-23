@@ -57,6 +57,7 @@
 #include "JobMan/paneroopjournal.h"
 #include "JobMan/panerointerrupted.h"
 #include "JobMan/paneroaskuser.h"
+#include "QuickView/paneroquickviewpane.h"
 #include "ToolKit/panerotoolchrome.h"
 #include "ToolKit/panerotoolicons.h"
 #include "Dialogs/paneropopup.h"
@@ -625,6 +626,7 @@ int main(int argc, char *argv[])
         krConfig = KSharedConfig::openConfig().data();
         PaneroAppearance::instance()->apply();
         PaneroProgramPlaces::install(false);
+        PaneroQuickViewPane::install();
         return PaneroPortalChooser::run();
     }
 #endif
@@ -711,6 +713,7 @@ int main(int argc, char *argv[])
 #ifndef Q_OS_WIN
         PaneroProgramPlaces::install(false);
 #endif
+        PaneroQuickViewPane::install();
         PaneroResizeBand::install();
         app.setQuitOnLastWindowClosed(false);
         const auto quitWhenIdle = [&app, &imageViewer]() {
@@ -757,6 +760,7 @@ int main(int argc, char *argv[])
 #ifndef Q_OS_WIN
         PaneroProgramPlaces::install(true); // Show in Panero opens the main window here
 #endif
+        PaneroQuickViewPane::install();
         PaneroResizeBand::install();
         // Jobs owns widget actions. Destroy them before QApplication tears down styles.
         std::unique_ptr<JobMan> viewerJobs(new JobMan(nullptr));
@@ -887,6 +891,7 @@ int main(int argc, char *argv[])
 #ifndef Q_OS_WIN
     PaneroProgramPlaces::install(true);
 #endif
+    PaneroQuickViewPane::install();
     auto *krusader = new Krusader(parser);
     makeToolsDefaultLater(&app);
 

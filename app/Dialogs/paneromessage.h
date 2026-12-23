@@ -74,6 +74,9 @@ ButtonCode warningContinueCancelList(QWidget *parent, const QString &text, const
                                      const KGuiItem &buttonCancel = KStandardGuiItem::cancel(),
                                      const QString &dontAskAgainName = QString(), Options options = KMessageBox::Notify);
 
+/// The message has tags: it starts with one (<p>, <b>, <qt>, <html>). Every other text is
+/// shown as it is; in a text with tags, escape the names (toHtmlEscaped()).
+bool isFormatted(const QString &message);
 /// How a message is split into the bold heading and the text below (tests).
 void split(const QString &message, QString *heading, QString *text);
 } // namespace PaneroMessage

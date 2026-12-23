@@ -132,6 +132,13 @@ private Q_SLOTS:
         QCOMPARE(request.value(QStringLiteral("name")).toString(), QStringLiteral("old.txt"));
         QCOMPARE(request.value(QStringLiteral("folder")).toString(), QStringLiteral("/srv/notes"));
 
+        // a program proposes a name, not another folder than the one shown (review 4-6)
+        options.remove(QStringLiteral("current_file"));
+        options.insert(QStringLiteral("current_name"), QStringLiteral("~/secret/./x.desktop"));
+        request = chooserRequest(Method::SaveFile, QString(), QString(), options);
+        QCOMPARE(request.value(QStringLiteral("name")).toString(), QStringLiteral("x.desktop"));
+        QCOMPARE(request.value(QStringLiteral("folder")).toString(), QStringLiteral("/tmp"));
+
         QVariantMap many;
         many.insert(QStringLiteral("files"), QVariant::fromValue(QList<QByteArray>{bytes(QStringLiteral("one.txt")), bytes(QStringLiteral("dir/two.txt"))}));
         request = chooserRequest(Method::SaveFiles, QString(), QString(), many);

@@ -234,7 +234,8 @@ QJsonObject chooserRequest(Method method, const QString &parentWindow, const QSt
 
     QString start = pathFromBytes(options.value(QStringLiteral("current_folder")).toByteArray());
     if (method == Method::SaveFile) {
-        QString name = options.value(QStringLiteral("current_name")).toString();
+        // a name, not a path: only the user chooses another folder than the one shown
+        QString name = options.value(QStringLiteral("current_name")).toString().section(QLatin1Char('/'), -1);
         const QString file = pathFromBytes(options.value(QStringLiteral("current_file")).toByteArray());
         if (!file.isEmpty()) {
             // saving an existing file again: its folder and its name

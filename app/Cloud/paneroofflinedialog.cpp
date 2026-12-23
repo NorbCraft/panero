@@ -100,7 +100,7 @@ PaneroOfflineDialog::PaneroOfflineDialog(const QString &remote, const QString &l
         if (pin.isNull())
             return;
         const auto answer = PaneroMessage::questionTwoActions(
-            this, i18n("Free up space for <b>%1</b>? Changes are uploaded first, then the local copy is deleted.",
+            this, i18n("<p>Free up space for <b>%1</b>?</p><p>Changes are uploaded first, then the local copy is deleted.</p>",
                        (pin.isEmpty() ? i18n("(whole drive)") : pin).toHtmlEscaped()),
             i18n("Free Up Space"), KGuiItem(i18n("Free Up Space"), QStringLiteral("edit-clear")), KStandardGuiItem::cancel());
         if (answer == KMessageBox::PrimaryAction)

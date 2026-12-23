@@ -18,10 +18,10 @@ target_include_directories(ToolKitMarkup PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ToolKitMarkup PUBLIC Qt5::Gui)
 
 # The widgets: header bar, its buttons, the full screen chrome, the strip, the mode bar, full screen, the icons
-# Panero's file chooser and Save popup, the media bar (Quick View, Photos, Player), the tool tiles and colour swatches of a drawing panel, the window with documents as tabs
+# Panero's file chooser (columns, thumbnails, Quick View beside them) and Save popup, the media bar (Quick View, Photos, Player), the tool tiles and colour swatches of a drawing panel, the window with documents as tabs
 # and formatted Markdown (Quick View, Text)
 add_library(ToolKit STATIC panerotoolheader.cpp panerotoolchrome.cpp panerostrip.cpp paneromodebar.cpp panerofullscreen.cpp panerotoolicons.cpp
-    panerofilechooser.cpp panerochooserplaces.cpp panerofolderlist.cpp panerofoldertree.cpp paneroplacessource.cpp panerosavepopup.cpp paneromediabar.cpp panerotooltiles.cpp panerotabbedwindow.cpp paneropinnedfolders.cpp
+    panerofilechooser.cpp panerochooserplaces.cpp panerofolderlist.cpp panerofoldertree.cpp paneroplacessource.cpp panerofoldertiles.cpp panerochooserpreview.cpp panerosavepopup.cpp paneromediabar.cpp panerotooltiles.cpp panerotabbedwindow.cpp paneropinnedfolders.cpp
     paneromarkdownview.cpp)
 set_target_properties(ToolKit PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

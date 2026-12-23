@@ -238,7 +238,7 @@ static bool offerKDiff3Install()
                           "You can set its location in <b>Configure Panero &gt; Dependencies</b>.");
         else if (reason.isEmpty())
             reason = i18n("KDiff3 could not be installed automatically.");
-        const QString message = reason
+        const QString message = QStringLiteral("<p>%1</p>").arg(reason)
             + i18n("<p>You can install KDiff3 with the <b>Software</b> application, or in a terminal with:</p>"
                    "<p><tt>sudo apt install kdiff3</tt></p><p>Click <b>Retry</b> afterwards.</p>");
         const auto retry = PaneroMessage::warningTwoActions(krApp, message, i18n("KDiff3 Not Installed"),
@@ -590,8 +590,8 @@ void KrSlots::multiRename()
 void KrSlots::rootKrusader()
 {
     if (PaneroMessage::warningContinueCancel(
-            krApp, i18n("Improper operations in root mode can damage your operating system. "
-                        "<p>Furthermore, running UI applications as root is insecure and can "
+            krApp, i18n("Improper operations in root mode can damage your operating system.\n"
+                        "Furthermore, running UI applications as root is insecure and can "
                         "allow attackers to gain root access."),
             QString(), KStandardGuiItem::cont(), KStandardGuiItem::cancel(), "Confirm Root Mode",
             KMessageBox::Notify | KMessageBox::Dangerous) != KMessageBox::Continue)

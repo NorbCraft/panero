@@ -826,7 +826,12 @@ file. It looks like Panero itself:
 - the folder's files in the panels' columns, **New Folder**, **hidden
   files**, the kinds of file the application offers, a name to save under,
   and **Replace** asked for a file that is already there. **Ctrl+Enter**
-  takes the folder shown.
+  takes the folder shown;
+- **Details** or **Thumbnails** (the two buttons at the top right, or
+  **Alt+Shift+D** and **Alt+Shift+T**; **Ctrl** and the mouse wheel change
+  the size), and **Quick View** (**Ctrl+Q**) beside the files, with the
+  picture, text, PDF or video the cursor is on. The next dialog opens the
+  way you left this one.
 
 A click on a **cloud drive** that is not connected connects it; when Panero
 is not running, it starts minimised for that and stays open, because the

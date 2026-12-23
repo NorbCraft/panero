@@ -20,6 +20,7 @@
 #include <QScreen>
 #include <QScrollArea>
 #include <QShortcut>
+#include <QTextDocumentFragment>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWindow>
@@ -129,13 +130,14 @@ QPixmap PaneroPopup::badge(const QIcon &icon, const QColor &tint, qreal dpr, int
     return pixmap;
 }
 
-PaneroPopup::PaneroPopup(QWidget *parent, Tone tone, const QString &heading, const QString &text)
+PaneroPopup::PaneroPopup(QWidget *parent, Tone tone, const QString &heading, const QString &text, Qt::TextFormat format)
     : QDialog(ownerFor(parent), Qt::Dialog)
     , m_tone(tone)
 {
     setObjectName(QStringLiteral("paneroPopup"));
     // the heading names the window for screen readers (the window has no title bar)
-    setWindowTitle(heading.isEmpty() ? QStringLiteral("Panero") : heading);
+    const QString plainHeading = format == Qt::PlainText ? heading : QTextDocumentFragment::fromHtml(heading).toPlainText();
+    setWindowTitle(plainHeading.isEmpty() ? QStringLiteral("Panero") : plainHeading);
 
     m_layout = new QVBoxLayout(this);
     m_layout->setContentsMargins(22, 20, 22, 16);
@@ -151,7 +153,9 @@ PaneroPopup::PaneroPopup(QWidget *parent, Tone tone, const QString &heading, con
     m_texts = new QVBoxLayout;
     m_texts->setSpacing(4);
     if (!heading.isEmpty()) {
-        m_heading = new QLabel(heading, this);
+        m_heading = new QLabel(this);
+        m_heading->setTextFormat(format);
+        m_heading->setText(heading);
         m_heading->setObjectName(QStringLiteral("paneroPopupHeading"));
         QFont font = m_heading->font();
         font.setBold(true);
@@ -163,7 +167,9 @@ PaneroPopup::PaneroPopup(QWidget *parent, Tone tone, const QString &heading, con
         m_texts->addWidget(m_heading);
     }
     if (!text.isEmpty()) {
-        m_text = new QLabel(text, this);
+        m_text = new QLabel(this);
+        m_text->setTextFormat(format);
+        m_text->setText(text);
         m_text->setObjectName(QStringLiteral("paneroPopupText"));
         m_text->setWordWrap(true);
         m_text->setTextInteractionFlags(Qt::TextSelectableByMouse);

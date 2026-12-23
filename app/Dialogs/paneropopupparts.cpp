@@ -106,7 +106,9 @@ void PaneroPopupParts::styleComboLists(QWidget *root)
 
 QLabel *PaneroPopupParts::note(const QString &text, QWidget *parent)
 {
-    auto *label = new QLabel(text, parent);
+    auto *label = new QLabel(parent);
+    label->setTextFormat(Qt::PlainText); // it may name a file: never read as HTML
+    label->setText(text);
     label->setWordWrap(true);
     QPalette p = label->palette();
     QColor c = p.color(QPalette::WindowText);
@@ -120,6 +122,7 @@ QLabel *PaneroPopupParts::problemLine(QWidget *parent)
 {
     auto *label = new QLabel(parent);
     label->setObjectName(QStringLiteral("paneroPopupProblem"));
+    label->setTextFormat(Qt::PlainText);
     label->setWordWrap(true);
     QPalette p = label->palette();
     p.setColor(QPalette::WindowText, dark(parent) ? QColor(0xff, 0x8a, 0x7a) : PaneroPopup::toneColor(PaneroPopup::Danger));

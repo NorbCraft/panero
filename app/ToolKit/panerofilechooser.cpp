@@ -10,7 +10,9 @@
 #include "../Dialogs/paneropopupparts.h"
 #include "../FileSystem/paneroslowpaths.h"
 #include "panerochooserplaces.h"
+#include "panerochooserpreview.h"
 #include "panerofolderlist.h"
+#include "panerofoldertiles.h"
 #include "panerofoldertree.h"
 #include "paneromodebar.h"
 #include "paneroplacessource.h"
@@ -27,6 +29,7 @@
 
 #include <QAbstractButton>
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
@@ -41,10 +44,13 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
+#include <QMenu>
 #include <QMimeData>
+#include <QMimeDatabase>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSplitter>
+#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStyledItemDelegate>
 #include <QTimer>
@@ -52,12 +58,15 @@
 #include <QToolButton>
 #include <QTreeView>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 #include <QtConcurrentRun>
 
 namespace
 {
 constexpr int RecentFolders = 5;
 constexpr int SidebarWidth = 220;
+constexpr int QuickViewWidth = 360;
+constexpr int FollowDelay = 150; ///< ms, as Quick View beside a panel
 const char OpenProperty[] = "paneroFileChooserOpen";
 const char Group[] = "Panero Chooser"; ///< the look, the same for every tool and program
 
@@ -96,6 +105,12 @@ QString folderName(const QString &folder)
 {
     const QString name = QFileInfo(folder).fileName();
     return folder == QDir::homePath() ? i18n("Home") : name.isEmpty() ? folder : name;
+}
+
+/// A text of another program for a label whose "&" marks a letter.
+QString withoutMnemonic(QString text)
+{
+    return text.replace(QLatin1Char('&'), QLatin1String("&&"));
 }
 
 /// The panels' rows: 24 px, room around the text.
@@ -213,7 +228,8 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
     m_pathNote = PaneroPopupParts::problemLine(right);
     column->addWidget(m_pathNote);
 
-    m_list = new QTreeView(right);
+    m_views = new QStackedWidget(right);
+    m_list = new QTreeView(m_views);
     m_list->setObjectName(QStringLiteral("fileChooserList"));
     m_list->setAccessibleName(i18n("Files"));
     m_list->setModel(m_files);
@@ -240,11 +256,26 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
     header->resizeSection(PaneroFolderList::Size, metrics.horizontalAdvance(QStringLiteral("1,023.9 MiB")) + 20);
     header->resizeSection(PaneroFolderList::Modified, metrics.horizontalAdvance(QLocale().toString(QDateTime({2026, 12, 28}, {22, 58}), QLocale::ShortFormat)) + 28);
     paneroThinScrollBars(m_list);
-    column->addWidget(m_list, 1);
+    m_tiles = new PaneroFolderTiles(m_files, m_views);
+    m_tiles->setObjectName(QStringLiteral("fileChooserTiles"));
+    m_tiles->setAccessibleName(m_list->accessibleName());
+    m_tiles->setSelectionMode(m_list->selectionMode());
+    m_tiles->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_tiles->setFrameShape(QFrame::StyledPanel);
+    m_tiles->setThumbnailSize(look.readEntry("Thumbnail Size", int(PaneroFolderTiles::DefaultSize)));
+    QItemSelectionModel *own = m_tiles->selectionModel();
+    m_tiles->setSelectionModel(m_list->selectionModel());
+    delete own;
+    paneroThinScrollBars(m_tiles);
+    m_views->addWidget(m_list);
+    m_views->addWidget(m_tiles);
+    m_view = m_list;
+    column->addWidget(m_views, 1);
 
-    m_message = new QWidget(m_list);
+    m_message = new QWidget(m_views);
     auto *messageLayout = new QVBoxLayout(m_message);
     m_messageText = new QLabel(m_message);
+    m_messageText->setTextFormat(Qt::PlainText); // it names folders
     m_messageText->setAlignment(Qt::AlignCenter);
     m_messageText->setWordWrap(true);
     m_messageButton = new QPushButton(m_message);
@@ -253,8 +284,9 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
     m_message->hide();
     connect(m_messageButton, &QPushButton::clicked, this, &PaneroFileChooser::cancelOpening);
 
-    if (QWidget *bottom = buildBottomRow())
-        column->addWidget(bottom);
+    m_bottom = buildBottomRow();
+    if (m_bottom)
+        column->addWidget(m_bottom);
     applyFilter();
 
     m_places = new PaneroChooserPlaces(folders, fileShown, m_split);
@@ -267,6 +299,7 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
     connectParts();
     const bool hidden = look.readEntry("Show Hidden", KConfigGroup(KSharedConfig::openConfig(), "Look&Feel").readEntry("Show Hidden", false));
     setShowHidden(hidden);
+    setThumbnails(look.readEntry("Thumbnails", false));
 
     setGeometry(window->centralWidget()->geometry());
     window->centralWidget()->installEventFilter(this);
@@ -274,13 +307,15 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
     raise();
     QWidget::show();
     go(start);
+    if (m_quickView)
+        setQuickView(look.readEntry("Quick View", false));
     if (m_name) {
         // the name is typed first; the extension stays (as other Save dialogs do)
         m_name->setFocus();
-        const int dot = request.name.lastIndexOf(QLatin1Char('.'));
-        m_name->setSelection(0, dot > 0 ? dot : request.name.size());
+        const int dot = m_name->text().lastIndexOf(QLatin1Char('.'));
+        m_name->setSelection(0, dot > 0 ? dot : m_name->text().size());
     } else {
-        m_list->setFocus();
+        m_view->setFocus();
     }
     trace(QStringLiteral("open title=%1 folder=%2").arg(request.title, start));
 }
@@ -323,6 +358,24 @@ QWidget *PaneroFileChooser::buildPathRow()
     m_newFolder = button(QStringLiteral("folder-new"), QStringLiteral("fileChooserNewFolder"), i18n("New Folder (F7)"));
     m_hidden = button(QStringLiteral("view-hidden"), QStringLiteral("fileChooserHidden"), i18n("Hidden Files (Ctrl+H)"));
     m_hidden->setCheckable(true);
+    layout->addSpacing(6);
+    // the panels' two views and their keys
+    m_detailsButton = button(QStringLiteral("view-list-details"), QStringLiteral("fileChooserDetails"), i18n("Details (Alt+Shift+D)"));
+    m_thumbnailsButton = button(QStringLiteral("view-preview"), QStringLiteral("fileChooserThumbnails"), i18n("Thumbnails (Alt+Shift+T)"));
+    for (QToolButton *view : {m_detailsButton, m_thumbnailsButton})
+        view->setCheckable(true);
+    m_sort = button(QStringLiteral("view-sort"), QStringLiteral("fileChooserSort"), i18n("Sort"));
+    m_sort->setPopupMode(QToolButton::InstantPopup);
+    auto *order = new QMenu(m_sort);
+    connect(order, &QMenu::aboutToShow, this, [this, order]() { fillSortMenu(order); });
+    m_sort->setMenu(order);
+    if (PaneroChooserPreview::instance()) {
+        layout->addSpacing(6);
+        m_quickView = button(QStringLiteral("panero-quick-view"), QStringLiteral("fileChooserQuickView"), i18n("Quick View (Ctrl+Q)"));
+        if (m_quickView->icon().isNull())
+            m_quickView->setIcon(QIcon::fromTheme(QStringLiteral("document-preview")));
+        m_quickView->setCheckable(true);
+    }
     return row;
 }
 
@@ -340,17 +393,18 @@ QWidget *PaneroFileChooser::buildBottomRow()
     column->addLayout(row);
     QHBoxLayout *last = row; // the program's choices, and the buttons in a window of its own
     if (save) {
-        auto *label = new QLabel(i18n("Name:"), bottom);
+        auto *label = new QLabel(i18n("&Name:"), bottom);
         m_name = new QLineEdit(bottom);
         m_name->setObjectName(QStringLiteral("fileChooserName"));
         m_name->setAccessibleName(i18n("Name"));
-        m_name->setText(m_request.name);
+        setName(m_request.name.section(QLatin1Char('/'), -1)); // a name; paths are the user's
         PaneroPopupParts::styleField(m_name);
         label->setBuddy(m_name);
         row->addWidget(label);
         row->addWidget(m_name, 1);
         m_note = PaneroPopupParts::problemLine(bottom);
         column->addWidget(m_note);
+        connect(m_name, &QLineEdit::textEdited, this, [this]() { m_nameTyped = true; });
         connect(m_name, &QLineEdit::textChanged, this, &PaneroFileChooser::updateState);
         connect(m_name, &QLineEdit::returnPressed, this, &PaneroFileChooser::accept);
         if (m_request.ownWindow) {
@@ -363,13 +417,15 @@ QWidget *PaneroFileChooser::buildBottomRow()
     }
     for (const Choice &choice : qAsConst(m_request.choices)) {
         if (choice.options.isEmpty()) {
-            auto *box = new QCheckBox(choice.label, bottom);
+            auto *box = new QCheckBox(withoutMnemonic(choice.label), bottom);
             box->setChecked(choice.value == QLatin1String("true"));
             last->addWidget(box);
             m_choices.insert(choice.id, box);
             continue;
         }
-        auto *label = new QLabel(choice.label, bottom);
+        auto *label = new QLabel(bottom);
+        label->setTextFormat(Qt::PlainText); // another program's words
+        label->setText(withoutMnemonic(choice.label));
         auto *list = new QComboBox(bottom);
         for (const auto &option : choice.options)
             list->addItem(option.second, option.first);
@@ -418,17 +474,17 @@ void PaneroFileChooser::connectParts()
     // the files have the keyboard then, as a panel has after a click in the sidebar
     connect(m_places, &PaneroChooserPlaces::folderChosen, this, [this](const QString &folder) {
         go(folder);
-        m_list->setFocus();
+        m_view->setFocus();
     });
     connect(m_places, &PaneroChooserPlaces::fileChosen, this, [this](const QString &path) {
         const QFileInfo file(path); // (the name and folder only: nothing is looked at)
         go(file.path(), file.fileName());
-        m_list->setFocus();
+        m_view->setFocus();
     });
     connect(m_places, &PaneroChooserPlaces::openRequested, this, [this](const QString &id, const QString &label) {
         m_select.clear();
         openPlace(id, label);
-        m_list->setFocus();
+        m_view->setFocus();
     });
     connect(m_back, &QToolButton::clicked, this, [this]() { step(-1); });
     connect(m_forward, &QToolButton::clicked, this, [this]() { step(1); });
@@ -446,7 +502,19 @@ void PaneroFileChooser::connectParts()
         dropEvent(event);
     });
     connect(m_list, &QTreeView::activated, this, &PaneroFileChooser::activated);
+    connect(m_tiles, &PaneroFolderTiles::activated, this, &PaneroFileChooser::activated);
     connect(m_list->selectionModel(), &QItemSelectionModel::selectionChanged, this, &PaneroFileChooser::updateState);
+    connect(m_detailsButton, &QToolButton::clicked, this, [this]() { setThumbnails(false); });
+    connect(m_thumbnailsButton, &QToolButton::clicked, this, [this]() { setThumbnails(true); });
+    if (m_quickView) {
+        m_follow = new QTimer(this);
+        m_follow->setSingleShot(true);
+        m_follow->setInterval(FollowDelay);
+        connect(m_follow, &QTimer::timeout, this, &PaneroFileChooser::showInQuickView);
+        connect(m_quickView, &QToolButton::clicked, this, &PaneroFileChooser::setQuickView);
+        connect(m_list->selectionModel(), &QItemSelectionModel::currentChanged, m_follow, QOverload<>::of(&QTimer::start));
+        connect(m_files, &PaneroFolderList::modelReset, m_follow, QOverload<>::of(&QTimer::start));
+    }
     connect(m_list->header(), &QHeaderView::sortIndicatorChanged, this, [](int column, Qt::SortOrder order) {
         KConfigGroup look(KSharedConfig::openConfig(), Group);
         look.writeEntry("Sort Column", column);
@@ -481,8 +549,11 @@ void PaneroFileChooser::trace(const QString &text) const
 
 void PaneroFileChooser::traceGeometry() const
 {
-    trace(QStringLiteral("geometry list=%1 places=%2 location=%3 newfolder=%4 hidden=%5 rows:%6")
-              .arg(centreOf(m_list->viewport()), centreOf(m_places), centreOf(m_path), centreOf(m_newFolder), centreOf(m_hidden), m_places->traceRows()));
+    trace(QStringLiteral("geometry list=%1 places=%2 location=%3 newfolder=%4 hidden=%5 details=%6 thumbnails=%7")
+              .arg(centreOf(m_view->viewport()), centreOf(m_places), centreOf(m_path), centreOf(m_newFolder), centreOf(m_hidden),
+                   centreOf(m_detailsButton), centreOf(m_thumbnailsButton))
+          + (m_sort->isVisible() ? QStringLiteral(" sort=") + centreOf(m_sort) : QString())
+          + (m_quickView ? QStringLiteral(" quickview=") + centreOf(m_quickView) : QString()) + QStringLiteral(" rows:") + m_places->traceRows());
 }
 
 // ================================================================ going to a folder
@@ -605,8 +676,8 @@ void PaneroFileChooser::listed()
         const QModelIndex index = m_files->indexOf(m_select);
         m_select.clear();
         if (index.isValid()) {
-            m_list->setCurrentIndex(index);
-            m_list->scrollTo(index, QAbstractItemView::PositionAtCenter);
+            m_view->setCurrentIndex(index);
+            m_view->scrollTo(index, QAbstractItemView::PositionAtCenter);
         }
     }
     if (m_files->rowCount() > 0)
@@ -676,7 +747,7 @@ void PaneroFileChooser::say(const QString &text, const QString &button)
 
 void PaneroFileChooser::placeMessage()
 {
-    const QRect area = m_list->viewport()->geometry();
+    const QRect area = m_view->viewport()->geometry();
     const QSize size(qMin(area.width() - 20, 420), qMin(area.height(), m_message->heightForWidth(qMin(area.width() - 20, 420))));
     m_message->setGeometry(QRect(area.center() - QPoint(size.width() / 2, size.height() / 2 + area.height() / 8), size));
     m_message->raise();
@@ -687,7 +758,7 @@ void PaneroFileChooser::keepSelection()
     m_keptNames = selectedNames(true) + selectedNames(false);
     const PaneroFolderList::Entry *current = m_files->entry(m_list->currentIndex());
     m_keptCurrent = current ? current->name : QString();
-    m_keptScroll = m_list->verticalScrollBar()->value();
+    m_keptScroll = m_view->verticalScrollBar()->value();
 }
 
 void PaneroFileChooser::restoreSelection()
@@ -702,8 +773,8 @@ void PaneroFileChooser::restoreSelection()
         if (index.isValid())
             m_list->selectionModel()->select(index, QItemSelectionModel::Select | QItemSelectionModel::Rows);
     }
-    m_list->doItemsLayout();
-    m_list->verticalScrollBar()->setValue(m_keptScroll);
+    m_view->doItemsLayout();
+    m_view->verticalScrollBar()->setValue(m_keptScroll);
 }
 
 // ================================================================ typing a path
@@ -730,7 +801,7 @@ void PaneroFileChooser::typed(const QString &text)
     const QString path = typedPath(text);
     if (path.isEmpty()) {
         m_path->setUrlEditable(false);
-        m_list->setFocus();
+        m_view->setFocus();
         return;
     }
     const auto refuse = [this, text](const QString &reason) {
@@ -755,13 +826,13 @@ void PaneroFileChooser::typed(const QString &text)
         const QFileInfo target(facts.path);
         if (facts.dir) {
             go(facts.path);
-            m_list->setFocus();
+            m_view->setFocus();
         } else if (m_request.kind == Kind::Save && facts.parentExists) {
             // a name, or a path to a new file: saved there
             if (target.path() != m_folder)
                 showFolder(target.path(), QString());
             m_path->setUrlEditable(false);
-            m_name->setText(target.fileName());
+            setName(target.fileName());
             acceptName(target.fileName());
         } else if (facts.exists && m_request.kind == Kind::Files
                    // another program's filters are what it suggests; a tool opens only its own kind
@@ -850,6 +921,143 @@ void PaneroFileChooser::newFolder()
     made->setFuture(QtConcurrent::run([path]() { return QDir().mkdir(path); }));
 }
 
+// ================================================================ how the files show
+
+void PaneroFileChooser::setThumbnails(bool on)
+{
+    m_detailsButton->setChecked(!on);
+    m_thumbnailsButton->setChecked(on);
+    m_sort->setVisible(on);
+    QAbstractItemView *view = on ? static_cast<QAbstractItemView *>(m_tiles) : m_list;
+    if (view == m_view)
+        return;
+    const bool focus = m_view->hasFocus();
+    m_view = view;
+    // the thumbnails have one column: a cursor on "Size" would be nowhere in them
+    const QModelIndex current = m_view->currentIndex().siblingAtColumn(0);
+    if (current.isValid())
+        m_view->selectionModel()->setCurrentIndex(current, QItemSelectionModel::NoUpdate);
+    m_views->setCurrentWidget(view);
+    if (focus)
+        view->setFocus();
+    if (current.isValid())
+        view->scrollTo(current);
+    placeMessage();
+    trace(QStringLiteral("view %1").arg(on ? QStringLiteral("thumbnails %1").arg(m_tiles->thumbnailSize()) : QStringLiteral("details")));
+    QTimer::singleShot(0, this, &PaneroFileChooser::traceGeometry);
+}
+
+void PaneroFileChooser::zoom(int direction)
+{
+    // as in the panels: Details zooms into the smallest thumbnails, and those out to Details
+    if (m_view == m_list) {
+        if (direction < 0)
+            return;
+        m_tiles->setThumbnailSize(0);
+        setThumbnails(true);
+    } else if (!m_tiles->zoom(direction)) {
+        if (direction < 0) {
+            setThumbnails(false);
+            m_tiles->setThumbnailSize(PaneroFolderTiles::DefaultSize); // for the button
+        }
+    } else {
+        m_view->scrollTo(m_view->currentIndex());
+        trace(QStringLiteral("view thumbnails %1").arg(m_tiles->thumbnailSize()));
+    }
+}
+
+void PaneroFileChooser::fillSortMenu(QMenu *menu)
+{
+    menu->clear();
+    const int column = m_list->header()->sortIndicatorSection();
+    const Qt::SortOrder order = m_list->header()->sortIndicatorOrder();
+    const auto add = [this, menu](QActionGroup *group, const QString &text, bool on, int by, Qt::SortOrder to) {
+        QAction *action = menu->addAction(text);
+        action->setCheckable(true);
+        action->setChecked(on);
+        group->addAction(action);
+        connect(action, &QAction::triggered, this, [this, by, to]() { m_list->sortByColumn(by, to); });
+    };
+    auto *columns = new QActionGroup(menu);
+    add(columns, i18nc("sort by", "Name"), column == PaneroFolderList::Name, PaneroFolderList::Name, order);
+    add(columns, i18nc("sort by", "Extension"), column == PaneroFolderList::Extension, PaneroFolderList::Extension, order);
+    add(columns, i18nc("sort by", "Size"), column == PaneroFolderList::Size, PaneroFolderList::Size, order);
+    add(columns, i18nc("sort by", "Modified"), column == PaneroFolderList::Modified, PaneroFolderList::Modified, order);
+    menu->addSeparator();
+    auto *orders = new QActionGroup(menu);
+    add(orders, i18nc("sort order", "Ascending"), order == Qt::AscendingOrder, column, Qt::AscendingOrder);
+    add(orders, i18nc("sort order", "Descending"), order == Qt::DescendingOrder, column, Qt::DescendingOrder);
+}
+
+void PaneroFileChooser::setQuickView(bool on)
+{
+    PaneroChooserPreview *preview = PaneroChooserPreview::instance();
+    if (!preview || !m_quickView)
+        return;
+    m_quickView->setChecked(on);
+    if (on == (m_pane && m_pane->isVisibleTo(m_split)))
+        return;
+    trace(QStringLiteral("quick view %1").arg(on ? QStringLiteral("on") : QStringLiteral("off")));
+    if (!on) {
+        if (m_pane->isAncestorOf(QApplication::focusWidget()))
+            m_view->setFocus();
+        preview->show(m_pane, {});
+        m_pane->hide();
+        return;
+    }
+    const QList<int> sizes = m_split->sizes();
+    if (!m_pane) {
+        m_pane = preview->create(m_split, [this]() { setQuickView(false); });
+        m_pane->setMinimumWidth(200);
+        m_split->addWidget(m_pane);
+        m_split->setStretchFactor(2, 0);
+    }
+    m_pane->show();
+    const int files = sizes.value(1);
+    const int wanted = KConfigGroup(KSharedConfig::openConfig(), Group).readEntry("Quick View Width", int(QuickViewWidth));
+    const int width = qBound(200, wanted, qMax(200, files / 2)); // the files keep half
+    m_split->setSizes({sizes.value(0), qMax(1, files - width), width});
+    showInQuickView();
+}
+
+void PaneroFileChooser::showInQuickView()
+{
+    if (m_finished || !m_pane || !m_pane->isVisibleTo(m_split))
+        return;
+    m_follow->stop();
+    PaneroChooserPreview::File file;
+    const QModelIndex current = m_view->currentIndex();
+    if (const PaneroFolderList::Entry *entry = m_files->entry(current)) {
+        file.path = m_files->path(current);
+        file.dir = entry->dir;
+        file.size = entry->size;
+        file.modified = entry->modified;
+        file.icon = entry->dir ? QStringLiteral("inode-directory")
+                               : QMimeDatabase().mimeTypeForFile(entry->name, QMimeDatabase::MatchExtension).iconName();
+    }
+    PaneroChooserPreview::instance()->show(m_pane, file);
+}
+
+bool PaneroFileChooser::pressMnemonic(int key)
+{
+    if (!m_bottom)
+        return false;
+    const QKeySequence wanted(int(Qt::ALT) + key);
+    for (QAbstractButton *button : m_bottom->findChildren<QAbstractButton *>()) {
+        if (button->isVisible() && QKeySequence::mnemonic(button->text()) == wanted) {
+            button->click(); // (nothing when it is greyed)
+            return true;
+        }
+    }
+    for (QLabel *label : m_bottom->findChildren<QLabel *>()) {
+        if (label->isVisible() && label->buddy() && QKeySequence::mnemonic(label->text()) == wanted) {
+            label->buddy()->setFocus(Qt::ShortcutFocusReason);
+            return true;
+        }
+    }
+    return false;
+}
+
 // ================================================================ choosing
 
 QStringList PaneroFileChooser::selectedNames(bool files) const
@@ -908,8 +1116,8 @@ void PaneroFileChooser::updateState()
         m_accept->setEnabled(m_opening.isEmpty() && !typedName.isEmpty() && !readOnly);
         PaneroPopupParts::setProblem(m_note, readOnly ? i18n("You may not save files in “%1”.", folderName(m_folder)) : QString());
         // a file chosen in the list gives its name
-        if (files.size() == 1 && m_list->hasFocus() && m_name->text() != files.first())
-            m_name->setText(files.first());
+        if (files.size() == 1 && m_view->hasFocus() && m_name->text() != files.first())
+            setName(files.first());
         return;
     }
     // a selected folder: Open goes into it
@@ -926,7 +1134,7 @@ void PaneroFileChooser::activated()
         return;
     }
     if (m_request.kind == Kind::Save)
-        m_name->setText(entry->name);
+        setName(entry->name);
     accept();
 }
 
@@ -937,12 +1145,15 @@ void PaneroFileChooser::accept()
     const QDir folder(m_folder);
     const QStringList folders = selectedNames(false);
     if (m_request.kind == Kind::Folder) {
-        // a selected folder, else the folder shown
-        finish({folders.size() == 1 ? folder.filePath(folders.first()) : m_folder});
+        // the selected folders, else the folder shown
+        QStringList chosen;
+        for (const QString &name : folders)
+            chosen << folder.filePath(name);
+        finish(chosen.isEmpty() ? QStringList{m_folder} : chosen);
         return;
     }
     if (m_request.kind == Kind::Save) {
-        acceptName(typedPath(m_name->text()));
+        acceptName(m_nameTyped ? typedPath(m_name->text()) : m_name->text());
         return;
     }
     QStringList paths;
@@ -952,6 +1163,12 @@ void PaneroFileChooser::accept()
         finish(paths);
     else if (folders.size() == 1)
         go(folder.filePath(folders.first()));
+}
+
+void PaneroFileChooser::setName(const QString &name)
+{
+    m_nameTyped = false;
+    m_name->setText(name);
 }
 
 void PaneroFileChooser::acceptName(const QString &name)
@@ -991,12 +1208,23 @@ void PaneroFileChooser::finish(const QStringList &paths)
     qApp->removeEventFilter(this);
     if (m_window && m_window->centralWidget())
         m_window->centralWidget()->removeEventFilter(this);
+    if (m_follow)
+        m_follow->stop();
     KConfigGroup look(KSharedConfig::openConfig(), Group);
     look.writeEntry("Sidebar Width", m_split->sizes().value(0));
+    look.writeEntry("Thumbnails", m_view == m_tiles);
+    look.writeEntry("Thumbnail Size", m_tiles->thumbnailSize());
+    if (m_quickView) {
+        look.writeEntry("Quick View", m_quickView->isChecked());
+        if (m_pane && m_pane->isVisible()) {
+            look.writeEntry("Quick View Width", m_pane->width());
+            PaneroChooserPreview::instance()->show(m_pane, {}); // it stops reading and playing
+        }
+    }
     if (!m_places->sectionSizes().isEmpty())
         look.writeEntry("Sidebar Sections", m_places->sectionSizes());
     if (!paths.isEmpty() && !m_request.settingsGroup.isEmpty()) {
-        const QString folder = m_request.kind == Kind::Folder ? paths.first() : QFileInfo(paths.first()).absolutePath();
+        const QString folder = m_request.kind == Kind::Folder && paths.size() == 1 ? paths.first() : QFileInfo(paths.first()).absolutePath();
         // (the folder used last, also for a file that is still to be saved)
         KConfigGroup settings(KSharedConfig::openConfig(), m_request.settingsGroup);
         QStringList recent = settings.readEntry("Chooser Folders", QStringList());
@@ -1049,9 +1277,13 @@ bool PaneroFileChooser::eventFilter(QObject *watched, QEvent *event)
         setGeometry(m_window->centralWidget()->geometry());
         return false;
     }
-    if (resized && watched == m_list) {
+    if (resized && watched == m_view->viewport()) {
         placeMessage();
         return false;
+    }
+    if (event->type() == QEvent::Wheel && watched == m_view->viewport() && static_cast<QWheelEvent *>(event)->modifiers() == Qt::ControlModifier) {
+        zoom(static_cast<QWheelEvent *>(event)->angleDelta().y() > 0 ? 1 : -1);
+        return true;
     }
     const bool key = event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress;
     auto *widget = qobject_cast<QWidget *>(watched);
@@ -1066,14 +1298,41 @@ bool PaneroFileChooser::eventFilter(QObject *watched, QEvent *event)
     const Qt::KeyboardModifiers modifiers = press->modifiers() & ~Qt::KeypadModifier;
     const bool enter = press->key() == Qt::Key_Return || press->key() == Qt::Key_Enter;
     const bool inPath = m_path->isUrlEditable() && (widget == m_path->editor() || m_path->editor()->isAncestorOf(widget));
-    const bool inList = widget == m_list;
+    const bool inList = widget == m_view;
     const bool inText = inPath || qobject_cast<QLineEdit *>(widget);
+    const bool inPane = m_pane && (widget == m_pane || m_pane->isAncestorOf(widget));
+    if (inPane) {
+        // Quick View has its own keys (scrolling, Find, playing); Tab goes on, Esc goes back
+        const bool tab = press->key() == Qt::Key_Tab || press->key() == Qt::Key_Backtab;
+        const bool escape = press->key() == Qt::Key_Escape && !PaneroChooserPreview::instance()->wantsEscape(m_pane);
+        if (tab || escape) {
+            m_view->setFocus(Qt::OtherFocusReason);
+            if (press->key() == Qt::Key_Tab)
+                focusNextPrevChild(true);
+            return true;
+        }
+        if (!(modifiers & (Qt::ControlModifier | Qt::AltModifier)) || (modifiers == Qt::ControlModifier && press->key() == Qt::Key_F))
+            return false;
+    } else if (inList && m_pane && m_pane->isVisible()) {
+        if (press->key() == Qt::Key_Tab && modifiers == Qt::NoModifier) { // as from a panel into Quick View
+            showInQuickView();
+            PaneroChooserPreview::instance()->focusContent(m_pane);
+            return true;
+        }
+        if (press->key() == Qt::Key_Space && modifiers == Qt::NoModifier) {
+            showInQuickView();
+            if (PaneroChooserPreview::instance()->isWaiting(m_pane)) {
+                PaneroChooserPreview::instance()->load(m_pane);
+                return true;
+            }
+        }
+    }
     if (press->key() == Qt::Key_Escape) {
         if (inPath) {
             clearPathNote();
             m_path->setUrlEditable(false);
             m_path->setLocationUrl(QUrl::fromLocalFile(m_folder));
-            m_list->setFocus();
+            m_view->setFocus();
         } else if (!m_opening.isEmpty()) {
             cancelOpening();
         } else {
@@ -1091,7 +1350,7 @@ bool PaneroFileChooser::eventFilter(QObject *watched, QEvent *event)
         return true;
     }
     // Ctrl+Enter accepts from anywhere; Enter in a list without a current item takes the folder shown
-    if (enter && ((modifiers & Qt::ControlModifier) || (inList && !m_list->currentIndex().isValid()))) {
+    if (enter && ((modifiers & Qt::ControlModifier) || (inList && !m_view->currentIndex().isValid()))) {
         accept();
         return true;
     }
@@ -1101,6 +1360,15 @@ bool PaneroFileChooser::eventFilter(QObject *watched, QEvent *event)
     }
     if (modifiers == Qt::ControlModifier && press->key() == Qt::Key_H) {
         m_hidden->toggle();
+        return true;
+    }
+    if (modifiers == Qt::ControlModifier && press->key() == Qt::Key_Q) {
+        if (m_quickView)
+            m_quickView->click();
+        return true;
+    }
+    if (modifiers == (Qt::AltModifier | Qt::ShiftModifier) && (press->key() == Qt::Key_D || press->key() == Qt::Key_T)) {
+        setThumbnails(press->key() == Qt::Key_T);
         return true;
     }
     if (press->key() == Qt::Key_F7 || (modifiers == (Qt::ControlModifier | Qt::ShiftModifier) && press->key() == Qt::Key_N)) {
@@ -1122,16 +1390,18 @@ bool PaneroFileChooser::eventFilter(QObject *watched, QEvent *event)
             return true;
         }
     }
-    if (!inText && press->key() == Qt::Key_Backspace) {
+    if (modifiers == Qt::AltModifier && pressMnemonic(press->key()))
+        return true;
+    if (!inText && !inPane && press->key() == Qt::Key_Backspace) {
         up();
         return true;
     }
     // a path typed or pasted while the files have the keyboard goes to the path bar
-    if (!inText && (press->text() == QLatin1String("/") || press->text() == QLatin1String("~"))) {
+    if (!inText && !inPane && (press->text() == QLatin1String("/") || press->text() == QLatin1String("~"))) {
         editPath(press->text());
         return true;
     }
-    if (!inText && press->matches(QKeySequence::Paste)) {
+    if (!inText && !inPane && press->matches(QKeySequence::Paste)) {
         const QString text = QApplication::clipboard()->text().trimmed();
         if (looksLikePath(text))
             editPath(text);

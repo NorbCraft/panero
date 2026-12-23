@@ -94,7 +94,7 @@ bool TerminalDock::initialise()
                 firstInput = true;
             } else
                 PaneroMessage::error(nullptr, i18n("<b>Cannot create embedded terminal.</b><br/>"
-                                           "The reported error was: %1", error));
+                                           "The reported error was: %1", error.toHtmlEscaped()));
             // the Terminal Emulator may be hidden (if we are creating it only
             // to send command there and see the results later)
             if (focusW) {

@@ -17,14 +17,19 @@
 class KUrlNavigator;
 class PaneroChooserPlaces;
 class PaneroFolderList;
+class PaneroFolderTiles;
 class PaneroModeBar;
+class QAbstractItemView;
 class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
 class QMainWindow;
+class QMenu;
 class QPushButton;
 class QSplitter;
+class QStackedWidget;
+class QTimer;
 class QToolButton;
 class QTreeView;
 
@@ -35,8 +40,10 @@ class QTreeView;
  * (D-069): the sidebar's places on the left (Pinned, Recent, Cloud, Devices,
  * the folder tree), the panels' path bar above the files (click a folder of the
  * path, or type a path with Ctrl+L), the panels' columns, Back, Forward, Up,
- * New Folder (F7) and hidden files (Ctrl+H). Only files of the wanted kind are
- * listed. A tool opens it with choose() and gets the chosen paths (none when
+ * New Folder (F7) and hidden files (Ctrl+H). The files show as the panels' Details or
+ * Thumbnails (Alt+Shift+D, Alt+Shift+T, Ctrl and the wheel), with Quick View beside them
+ * when it is on (Ctrl+Q); all of this is kept for the next dialog. Only files of the
+ * wanted kind are listed. A tool opens it with choose() and gets the chosen paths (none when
  * cancelled).
  *
  * Other programs' Open and Save dialogs (FM-8, `panero-portal`) use it too:
@@ -129,9 +136,18 @@ private:
     void activated();
     void accept();
     void acceptName(const QString &name);
+    /// A name that is taken as it is: the one proposed, a file of the list.
+    void setName(const QString &name);
     void finish(const QStringList &paths);
     void updateState();
     void applyFilter();
+    void setThumbnails(bool on);
+    void zoom(int direction);
+    void fillSortMenu(QMenu *menu);
+    void setQuickView(bool on);
+    void showInQuickView(); ///< the file the cursor is on
+    /// Alt and an underlined letter in the bottom row.
+    bool pressMnemonic(int key);
     void keepSelection();
     void restoreSelection();
     /// A line in the middle of the list: loading, an empty folder, a problem.
@@ -158,12 +174,23 @@ private:
     QToolButton *m_newFolder = nullptr;
     QToolButton *m_hidden = nullptr;
     KUrlNavigator *m_path = nullptr;
-    QTreeView *m_list = nullptr;
+    QStackedWidget *m_views = nullptr;
+    QTreeView *m_list = nullptr; ///< Details
+    PaneroFolderTiles *m_tiles = nullptr; ///< Thumbnails: the same model and selection
+    QAbstractItemView *m_view = nullptr; ///< the one that shows
+    QToolButton *m_detailsButton = nullptr;
+    QToolButton *m_thumbnailsButton = nullptr;
+    QToolButton *m_sort = nullptr; ///< with the thumbnails, which have no column headers
+    QToolButton *m_quickView = nullptr;
+    QWidget *m_pane = nullptr; ///< Quick View (PaneroChooserPreview), made when it is first on
+    QTimer *m_follow = nullptr; ///< it follows the cursor after a pause
+    QWidget *m_bottom = nullptr;
     PaneroFolderList *m_files = nullptr;
     QWidget *m_message = nullptr;
     QLabel *m_messageText = nullptr;
     QPushButton *m_messageButton = nullptr;
     QLineEdit *m_name = nullptr; ///< Save
+    bool m_nameTyped = false; ///< only a name the user typed may be a path
     QLabel *m_pathNote = nullptr; ///< why the path typed cannot be shown
     QLabel *m_note = nullptr; ///< Save: why it is not possible here
     QComboBox *m_filterBox = nullptr; ///< with Request::filters

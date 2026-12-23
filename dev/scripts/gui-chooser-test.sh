@@ -16,11 +16,13 @@
 #   C  A cloud drive (rclone's "alias" of a local folder): connected by the running
 #      Panero; by Panero started minimised through the bus when it does not run; and what
 #      the dialog says when it cannot be.
+#   D  Thumbnails and Quick View, kept for the next dialog; several folders; names with
+#      HTML or a path in them; the keys of the underlined letters.
 #
 # The portal itself: gui-portal-test.sh. Needs Xvfb, xdotool, ImageMagick, FUSE,
 # gnome-keyring. Run after `DESTDIR=$PWD/stage cmake --install .` in build/.
 #
-#   dev/scripts/gui-chooser-test.sh [a|b|c]   one part; parts may run at the same time
+#   dev/scripts/gui-chooser-test.sh [a|b|c|d]   one part; parts may run at the same time
 
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/lib/tool-window-test.sh"
@@ -228,6 +230,64 @@ tw_shot c4-not-started "$W"
 go "$D"
 tw_check "… other folders still work" then_log "ui: chooser listed" 5
 quit
+fi
+
+# ======================================================================= D: views, Quick View, names
+if [[ "${PART:-d}" == d ]]; then
+export PANERO_QUICKVIEW_TRACE=1
+printf 'first line\n' > "$D/Letters/a letter.txt"
+start pictures "Open Picture" "\"kind\":\"open\",\"accept\":\"Open\",\"multiple\":true,\"folder\":\"$HOME/Pictures\""
+wait_for "ui: chooser geometry" 5
+click thumbnails
+tw_check "Thumbnails: the button switches the view" then_log "ui: chooser view thumbnails 96"
+tw_check "… the pictures are there" then_log "ui: chooser thumbnails 2 of 2"
+sleep 0.3; tw_shot d1-thumbnails "$W"
+read -r X Y <<<"$(row list)"; mark; xdotool mousemove "$X" "$Y" keydown ctrl click 4 keyup ctrl; sleep 0.3
+tw_check "Ctrl and the wheel: larger" then_log "ui: chooser view thumbnails 112"
+k ctrl+q
+tw_check "Ctrl+Q: Quick View beside the files" then_log "ui: chooser quick view on"
+k Home; k Right
+tw_check "… it shows the picture the cursor is on" then_log "quickview: page=image .*a.jpg"
+sleep 0.3; tw_shot d2-quick-view "$W"
+k Right
+tw_check "… and follows it" then_log "quickview: page=image .*b.jpg"
+k Tab; k Escape
+tw_check "Tab goes into it, Esc back to the files, not out of the dialog" tw_alive "$PID"
+k ctrl+Return
+tw_check "Open takes the file" answered "\"paths\":[\"$HOME/Pictures/b.jpg\"]"
+tw_wait_exit "$PID" 8
+start kept "Open Letter" "\"kind\":\"open\",\"accept\":\"Open\",\"folder\":\"$D/Letters\""
+tw_check "the next dialog: the same view and size, Quick View on" \
+  bash -c "$(declare -f wait_for); LOG='$LOG'; wait_for 'ui: chooser view thumbnails 112' 3 && wait_for 'ui: chooser quick view on' 3"
+k End
+tw_check "… a text" then_log "quickview: page=text .*a letter.txt"
+sleep 0.3; tw_shot d3-text "$W"
+k alt+shift+d; tw_check "Alt+Shift+D: Details" then_log "ui: chooser view details"
+k ctrl+q; tw_check "Ctrl+Q: Quick View off" then_log "ui: chooser quick view off"
+quit
+
+mkdir -p "$D/Three"/{One,Two,Four}
+start folders "Select Folders" "\"kind\":\"folder\",\"accept\":\"Select\",\"multiple\":true,\"folder\":\"$D/Three\""
+wait_for "ui: chooser listed 3" 3; k ctrl+a; k ctrl+Return
+tw_check "three folders marked: three folders are the answer" answered "\"paths\":[\"$D/Three/Four\",\"$D/Three/One\",\"$D/Three/Two\"]"
+
+# names and other programs' texts are shown as they are
+mkdir -p "$D/<h1>Big"; printf 'old\n' > "$D/<h1>Big/<u>x"
+start markup "Save Markup" "\"kind\":\"save\",\"accept\":\"&Save\",\"name\":\"<u>x\",\"folder\":\"$D/<h1>Big\",\"choices\":[{\"id\":\"a\",\"label\":\"<h1>Keep A & B</h1>\",\"value\":\"1\",\"options\":[{\"id\":\"1\",\"label\":\"One\"},{\"id\":\"2\",\"label\":\"Two\"}]}]"
+wait_for "ui: chooser listed 1" 3; sleep 0.4; tw_shot d4-markup-label "$W"
+k alt+s
+tw_check "Alt and the underlined letter of Save" then_log "ui: chooser replace asked <u>x"
+sleep 0.6; tw_shot d5-markup-replace # (that names are plain text: paneropopuptest)
+k Return; sleep 0.4; xdotool windowfocus --sync "$W"
+quit
+
+# a program's proposal is a name: it does not lead out of the folder that is shown
+mkdir -p "$HOME/secret"
+for name in '~/secret/x.desktop' 'file:%2F'"$(printf '%s' "${HOME#/}" | sed 's#/#%2F#g')"'%2Fsecret%2Fy.desktop'; do
+  start proposal "Save Proposal" "\"kind\":\"save\",\"accept\":\"Save\",\"name\":\"$name\",\"folder\":\"$D/Three\""
+  wait_for "ui: chooser listed 3" 3; k Return
+  tw_check "proposed “${name:0:9}…”: saved in the folder shown" answered "\"paths\":[\"$D/Three/"
+done
 fi
 
 tw_check "no dialog crashed or complained about its widgets" bash -c "! grep -hE 'QObject::|QLayout|crashed|ASSERT' '$TW_HOME'/[0-9]*-*.log"

@@ -126,7 +126,7 @@ SaveAnswer askSave(QWidget *parent, const QString &path, const PaneroImageSave::
         explanation = source.replaceReason + QLatin1Char(' ') + i18n("Save a Copy asks for a folder and a name.");
     if (!canSave)
         explanation = blocked.isEmpty() ? i18n("The photo is not ready to be saved yet.") : blocked;
-    PaneroPopup popup(parent, PaneroPopup::Question, i18n("Save the changes to %1?", fileName.toHtmlEscaped()), explanation);
+    PaneroPopup popup(parent, PaneroPopup::Question, i18n("Save the changes to %1?", fileName), explanation);
     popup.setObjectName(QStringLiteral("paneroSaveEditPopup"));
     popup.setWindowTitle(i18n("Save Edited Photo"));
     popup.setBadgeIcon(PaneroToolIcons::icon(QStringLiteral("document-save")));

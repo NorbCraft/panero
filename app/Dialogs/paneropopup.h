@@ -52,9 +52,11 @@ public:
         Cancel,    ///< Cancel: also what Esc and closing the window answer
     };
 
-    /// @p heading: the question or the message in bold (plain or rich text); @p text:
-    /// what it means, below (may be empty).
-    PaneroPopup(QWidget *parent, Tone tone, const QString &heading, const QString &text = QString());
+    /// @p heading: the question or the message in bold; @p text: what it means, below (may
+    /// be empty). Both are shown as they are, so a file called "<b>x" is named "<b>x";
+    /// Qt::RichText is for texts with tags of our own (names in them: toHtmlEscaped()).
+    PaneroPopup(QWidget *parent, Tone tone, const QString &heading, const QString &text = QString(),
+                Qt::TextFormat format = Qt::PlainText);
 
     /// Another icon on the disc than the tone's (the Trash for "Move to Trash").
     void setBadgeIcon(const QIcon &icon);
