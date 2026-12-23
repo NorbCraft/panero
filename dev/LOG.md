@@ -4016,3 +4016,34 @@ first, by another agent, findings only, on `feature/fixes-0.12-dev2`. Its
 prompt in `dev/PLAN.md` is rewritten for that (before: review and fix on
 `main`). The owner chooses from the findings afterwards; the chosen ones
 go into 0.12.0~dev.3 with other small fixes. Page `p31-dev2` stays open.
+
+## 2026-12-23 — The full review of 0.12.0~dev.2 (findings only)
+
+Ten areas, one reviewer each, at most three at a time; each finding was
+checked a second time by the main session. No program code, test or
+packaging was changed.
+
+- **Result:** `dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings: 15 P0,
+  45 P1, 77 P2, 45 P3. Not ready for a public release before the P0 and
+  most of the P1 are fixed; 13 of the 15 P0 and 34 of the 45 P1 are small
+  work. Common cause: the tests use whole files, fast folders and nothing
+  else happening.
+- **Tests run:** `ctest` 48/48 in a normal build, 47/48 with the address
+  and undefined-behaviour sanitizers (`panerojobstest` has a
+  use-after-free in the test itself). Window tests on the sanitizer build:
+  44 runs, 1,070 checks by the main session, more by the reviewers;
+  `gui-imageviewer-window-test.sh` fails (finding 5-10), other failures
+  came from the copied test folders. The crashes found need cases the
+  tests do not have.
+- **Side effects, for the owner to know:** two test runs (15:18) brought a
+  real administrator password question onto the owner's screen, because
+  the window tests are not cut off from the system bus (9-12). It was not
+  answered and nothing was changed. After that the tests ran without the
+  system bus; one of them asked it once for the list of drives, reading
+  only. A process of the test round of 22 December (`panero --tool pdf`
+  on a file of `build/dev-cloud`) still runs; it was left alone.
+- **Not tested:** real cloud accounts, phones, a NAS, a printer, FAT and
+  network drives, a real logout, KDE, the AppImage, a new package. The
+  section Coverage has the list per area.
+- **Next:** the owner decides what goes into 0.12.0~dev.3; the prompt is
+  in `dev/PLAN.md`, Priorities.
