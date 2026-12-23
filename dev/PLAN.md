@@ -25,7 +25,8 @@ development build) is in `dev/archive/PLAN-history.md`.
   fixes of the owner's 0.12.0~dev.1 test (D-069, Priorities 1). Panero
   Text is the only viewer and editor, the Open and Save dialog is like
   Panero itself, open windows come to the front on Wayland. **Test build
-  0.12.0~dev.2** with the page `p31-dev2`; merged into `main` when the
+  0.12.0~dev.2** with the page `p31-dev2`, not tested by the owner yet;
+  the full review comes first (Priorities 2). Merged into `main` when the
   owner accepts it.
 - **Before that, `feature/p30-work`** (2026-12-22), made from
   `feature/p29-work`. The owner tested `0.10.0~dev.1` (D-066): Phase 29
@@ -119,8 +120,13 @@ development build) is in `dev/archive/PLAN-history.md`.
    - [x] The whole window suite, the package, the page `p31-dev2`
          (https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf).
    VS Code's frozen Save was not Panero: see D-069.
-2. **A full review of `main` by another agent** (D-068), in a fresh
-   session, after this round is accepted and merged; the prompt is below.
+2. **Next: a full review by another agent** (D-068), in a fresh session,
+   on `feature/fixes-0.12-dev2` as it is in 0.12.0~dev.2. The owner put
+   it before their own test of the build (2026-12-23). It only writes
+   `dev/REVIEW-2026-12-0.12-dev2.md`; the prompt is below. Then the owner
+   chooses from the findings, and 0.12.0~dev.3 has the chosen ones with
+   their other small fixes and the answers to `p31-dev2`, if there are
+   any. The merge into `main` waits for the owner.
    Phases 25A–29 are accepted (D-064–D-066). Phase 31 was the last phase
    of the master plan.
 3. **Then fixes only** (the owner, 2026-12-22): the review's and the
@@ -134,36 +140,103 @@ development build) is in `dev/archive/PLAN-history.md`.
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).
 
-**The review session's prompt** (after 0.12.0~dev.2 is accepted and merged;
-model Opus 5.6, effort extra-high):
+**The review session's prompt** (model Opus 5.6, effort extra-high):
 
-> Full review of Panero's `main` (D-068). Read AGENTS.md, dev/PLAN.md
-> (Where things stand, Priorities), dev/ARCHITECTURE.md, dev/STYLE.md,
-> CONTRIBUTING.md, the index of dev/DECISIONS.md and D-055–D-069. Review
-> what came into `main` since the public beta, `git diff v0.4.0..main`
-> (Print Photos and Phases 25–31: the kit, the tool plugins, Photos, PDF,
-> Player, Text, Phase 30's file-manager features, the portal, cloud and
-> phone handling, main.cpp, packaging, tests). Measure it against the
-> development principles in AGENTS.md: correctness and crashes; file
-> safety (nothing lost, nothing reported done before it is: saves, Trash
-> copies, Extract Here, copy/move, cloud drives and phones); a GUI thread
-> that never waits (slow folders, D-Bus, processes); threads and object
-> lifetimes (plugins, libmpv, KIO jobs, QtConcurrent, quit and session
-> end); security (D-016: no secrets on command lines, in the environment
-> or readable files; the portal backend, the document portal, polkit,
-> temporary files and permissions); one design language and wording
-> (dev/STYLE.md); maintainability (duplication, dead code, the module
-> rules); test gaps; USER-GUIDE and TOOLS-SPEC as built. Split the areas
-> across parallel subagents, verify every finding in the code (with a
-> build or a window test where it helps), and rank by severity. Write the
-> findings to dev/REVIEW-2026-12-main.md (evidence labels as in
-> dev/BETA-REVIEW-2026-12.md), fix the confirmed bugs on a branch
-> `fix/main-review` from `main` (one commit per topic, the tests for
-> what changed, the whole window suite once at the end), and put what
-> needs my choice on an owner page (options, one recommendation each).
-> Merge into main only after I accept; do not push, publish
-> or tag. Keep dev/PLAN.md and dev/LOG.md current and end with a
-> ready-to-paste prompt for the next session.
+> Full review of Panero as it is in the test build 0.12.0~dev.2: branch
+> feature/fixes-0.12-dev2 (tag v0.12.0-dev.2). You did not write this code;
+> look at it with fresh eyes. This session only reviews. Change no program
+> code, no tests and no packaging. The result is one findings file. I read
+> it later, choose what we take, and the fixes come in another session.
+>
+> Read first: AGENTS.md, dev/PLAN.md (Where things stand, Priorities, known
+> problems), dev/ARCHITECTURE.md, dev/STYLE.md, CONTRIBUTING.md, the index of
+> dev/DECISIONS.md with D-055 to D-069, and "Still open" at the top of
+> dev/IMPROVEMENTS.md. The logs say what was meant and tested; check claims
+> in the code, do not trust them.
+>
+> What to review: Panero's own code, about 105,000 added lines of C++ since
+> Krusader (git diff v2.8.1..HEAD). Read everything that is new since the
+> public beta in full (git diff v0.4.0..HEAD, about 60,000 lines). Of the
+> older code, read in full whatever touches files, cloud drives, sign-ins and
+> deleting. Unchanged Krusader code only where Panero depends on it.
+>
+> Areas, the most important first:
+> 1. File operations: copy, move, delete, Trash, Undo, interrupted jobs,
+>    archives and Extract Here, duplicates (app/FileSystem, JobMan, Archive).
+> 2. Cloud drives, servers, phones, offline files, share links, sign-ins
+>    (app/Cloud; security rules D-016).
+> 3. Saving in all tools: safe writing, copies in the Trash, unsaved work at
+>    quit, session end or a crash; the shared kit and loading of the tools
+>    (app/ToolKit, app/Tools).
+> 4. The Open and Save dialog for other programs, D-Bus, default programs,
+>    start and single window, Wayland (app/Portal, app/main.cpp).
+> 5. Photos and printing (app/ImageViewer, app/Print).
+> 6. PDF (app/PdfTool).
+> 7. Player, Panero Text, Quick View (app/Player, app/TextTool, QuickView).
+> 8. Main window: panels, tabs, sidebar, Find, dialogs, Settings, Help.
+> 9. Packaging, build, tests: what is not tested, tests that cannot fail,
+>    licences.
+> 10. The running program: every main window and dialog in light and dark, in
+>     a small window, by keyboard only. Compare with dev/STYLE.md, the
+>     USER-GUIDE and the principles in AGENTS.md (intuitive, modern,
+>     responsive, consistent, reliable).
+>
+> Look for: lost or damaged files; something reported done before it is;
+> crashes; use after delete; threads; a window that freezes on slow folders,
+> D-Bus or processes; secrets in command lines, the environment, logs or
+> readable files; unsafe temporary files; paths and names with odd
+> characters; missing error messages; differences between similar features;
+> duplicate or dead code; wrong or unclear words.
+>
+> How to work:
+> - Use subagents, one per area, at most three at a time, on the same model
+>   as you. Give each its area, the rules in AGENTS.md and the finding format
+>   below. Each writes to its own file in build/review-0.12/ as it goes, so
+>   nothing is lost if my usage limit stops the session.
+> - Check every finding yourself before it goes into the final file: read the
+>   code around it, try to prove it wrong, and reproduce it with a small test
+>   or a window test where you can. Drop what turns out wrong. Keep what you
+>   could not settle in its own section, "Not confirmed".
+> - Build in separate folders (build-review/, and build-asan/ with
+>   -fsanitize=address,undefined), not in build/. Run ctest and the window
+>   tests that fit the area against the sanitizer build. Do not build while
+>   window tests run. Install nothing; if a tool is missing, name it at the
+>   end.
+> - Tests use temporary HOME and XDG folders. Do not touch my running Panero,
+>   my settings, my files, my cloud drives or my phone. Do not push, publish,
+>   tag or merge.
+> - Do not report what dev/PLAN.md or dev/IMPROVEMENTS.md already lists,
+>   unless it is worse than written there. If you disagree with a decision in
+>   dev/DECISIONS.md, put it in a section of its own.
+>
+> The findings file: dev/REVIEW-2026-12-0.12-dev2.md. Start it early and
+> update it after each area. It contains:
+> 1. A summary of at most one page in simple words: is this ready for a
+>    public release, and the most important findings.
+> 2. A table of all findings, the most serious first: number, severity, area,
+>    title in plain words, work to fix (small, medium, large), your
+>    recommendation (take now, later, leave), and an empty column "Decision"
+>    for me.
+> 3. Each finding: what the user would notice; how to make it happen; the
+>    cause with file and line; the evidence (O observed, C read in the code,
+>    A assumption); the suggested fix, its risk and the test it needs.
+>    Severity: P0 lost files, crash or security; P1 fix before a release;
+>    P2 should be fixed; P3 polish.
+> 4. Not confirmed; decisions you would question; missing tests.
+> 5. What is good and should stay as it is, short.
+> 6. Coverage: for each area what was read in full, what only in part, what
+>    was not looked at, and which tests ran with their results. Be honest
+>    here; a gap I know about is fine.
+> Do not fill the list up: ten real problems are worth more than a hundred
+> opinions about style. Group the same fault in many places as one finding.
+>
+> If the session stops at a limit, I will write "continue": read
+> build/review-0.12/ and the coverage section and go on from there.
+>
+> At the end: add a short entry to dev/LOG.md and update dev/PLAN.md, commit
+> only these documents on this branch, and give me the ten most important
+> findings in simple words plus a ready-to-paste prompt for the session in
+> which I decide what goes into 0.12.0~dev.3.
 
 ## Master plan: the tool family (phases 25–31, D-055–D-057)
 

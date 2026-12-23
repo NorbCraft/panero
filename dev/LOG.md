@@ -4008,3 +4008,11 @@ Panero itself, in every situation, even without Files.
 - **Owner page** `p31-dev2`: https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf
   (db doc `tests/p31-dev2`; `build/owner-pages/p31-dev2.html`): D1–D5,
   V1–V2, F1–F2, X1–X5, Q1, N1.
+
+## 2026-12-23 — The full review comes before the owner's test
+
+The owner has no time to test 0.12.0~dev.2 now and wants the full review
+first, by another agent, findings only, on `feature/fixes-0.12-dev2`. Its
+prompt in `dev/PLAN.md` is rewritten for that (before: review and fix on
+`main`). The owner chooses from the findings afterwards; the chosen ones
+go into 0.12.0~dev.3 with other small fixes. Page `p31-dev2` stays open.
