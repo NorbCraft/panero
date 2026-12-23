@@ -58,6 +58,10 @@ check "a skipped test is named in the last line (exit $CODE: $(last))" grep -q '
 standin zzsometimes 'F="$(dirname "$0")/../../build/zz-second"; [ -e "$F" ] && { echo "PASS  thing"; exit 0; }; touch "$F"; echo "FAIL  thing"; exit 1'
 suite 2 zzsometimes
 check "passed only the second time: its own exit code and words (exit $CODE: $(last))" test "$CODE" -eq 3
+standin zzleaves "trap - EXIT; setsid sleep 300 & echo \$! > '$WORK/left0.pid'; echo 'PASS  thing'"
+suite 2 zzleaves
+check "a test that leaves a program running fails and names it (exit $CODE)" test "$CODE" -eq 1 -a "$(grep -c 'left running: 1 sleep' <<<"$OUT")" -ge 1
+check "… and the suite stops it" bash -c "[ -s '$WORK/left0.pid' ] && ! kill -0 \$(cat '$WORK/left0.pid') 2>/dev/null"
 printf '#!/usr/bin/env bash\necho "PASS  one"\n' > "$TREE/dev/scripts/gui-zzopen-test.sh"; chmod +x "$TREE/dev/scripts/gui-zzopen-test.sh"
 suite 2 zzopen
 check "a test without the shared environment is refused (exit $CODE)" test "$CODE" -eq 2

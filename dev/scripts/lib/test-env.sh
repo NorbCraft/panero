@@ -86,7 +86,7 @@ _test_exit() {
 }
 
 if [ -z "${PANERO_TEST_RUN:-}" ]; then # not inside another test
-  export PANERO_TEST_RUN="$$-$(date +%s%N)"
+  export PANERO_TEST_RUN="${PANERO_SUITE_RUN:-}$$-$(date +%s%N)" # (the suite looks for its part of the mark)
   trap _test_exit EXIT
   trap 'exit 143' TERM
   trap 'exit 130' INT

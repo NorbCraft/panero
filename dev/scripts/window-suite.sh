@@ -57,13 +57,26 @@ for lane in "${together[@]}"; do
   [ -n "$lane" ] && lanes+=("$lane")
 done
 [ ${#lanes[@]} -gt 0 ] || { echo "no test has one of these words in its name: $*" >&2; exit 2; }
+export SUITE_ID="suite$$"
+left_running() { # the mark of one test: its programs that still run (tests stop their own, lib/test-env.sh)
+  ( unset PANERO_SUITE_RUN; grep -lzE -- "^PANERO_TEST_RUN=${1//./\\.}" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3 )
+}
+export -f left_running
 run_lane() { # tests of one lane, one after another
-  local t start code
+  local t start code left
   for t in $1; do
     start=$SECONDS
+    export PANERO_SUITE_RUN="$SUITE_ID.${t/:/-}$2."
     # shellcheck disable=SC2046 # "name:argument"
     timeout 900 "dev/scripts/gui-${t%%:*}-test.sh" $([[ $t == *:* ]] && echo "${t#*:}") > "build/suite/${t/:/-}$2.log" 2>&1 < /dev/null
     code=$?
+    left=$(left_running "$PANERO_SUITE_RUN"); [ -n "$left" ] && { sleep 2; left=$(left_running "$PANERO_SUITE_RUN"); }
+    if [ -n "$left" ]; then
+      # shellcheck disable=SC2046,SC2086
+      echo "FAIL  left running:" $(ps -o comm= -p $left | sort | uniq -c) >> "build/suite/${t/:/-}$2.log"
+      # shellcheck disable=SC2086
+      kill -9 $left 2>/dev/null
+    fi
     # some tests count, some stop at the first failure: the exit code and the lines decide
     grep -q '^FAIL' "build/suite/${t/:/-}$2.log" && code=1
     # no result at all is not a pass

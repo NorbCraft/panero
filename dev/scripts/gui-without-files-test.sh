@@ -35,7 +35,8 @@ if [ -z "${PANERO_WITHOUT_FILES:-}" ]; then
     [ -e "/usr/$f" ] || { echo "SKIP  needs an installed Panero (its files are replaced for this test only)"; exit 0; }
     binds+=(--ro-bind "$STAGE/$f" "/usr/$f")
   done
-  PANERO_WITHOUT_FILES=1 exec bwrap --dev-bind / / "${binds[@]}" bash "${BASH_SOURCE[0]}"
+  # without the mark of this shell: "exec" drops its cleanup, the one inside needs its own
+  exec env -u PANERO_TEST_RUN PANERO_WITHOUT_FILES=1 bwrap --dev-bind / / "${binds[@]}" bash "${BASH_SOURCE[0]}"
 fi
 
 SHOTS="$ROOT/build/without-files-shots"
