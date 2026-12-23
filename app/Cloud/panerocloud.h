@@ -196,6 +196,10 @@ private:
     void watchConfigFile();
     void cancelAsyncRefresh();
     void pollMount(const QString &id);
+    /// What rclone must say about the drive before it is mounted; empty, or why not.
+    /// Waits in the event loop.
+    static QString prepareRemote(const Entry &entry);
+    bool cancelPreparing(const QString &id);
     void stopConnecting(const QString &id, const QString &message);
     void mountProcessFinished(const QString &id, int exitCode);
     void finishMount(const QString &id);
@@ -218,6 +222,7 @@ private:
     QFileSystemWatcher *m_watcher = nullptr;
     QTimer *m_refreshTimer = nullptr;
     QHash<QString, Mount *> m_mounts;
+    QHash<QString, bool> m_preparing; ///< in mount(), rclone is being asked; true: cancelled meanwhile
     QHash<QString, QString> m_elsewhere; ///< id → folder, see isConnectedElsewhere()
     QTimer *m_elsewhereTimer = nullptr; ///< notices when the other Panero disconnects
     void useElsewhere(const QString &id, const QString &dir);

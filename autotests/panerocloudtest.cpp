@@ -23,6 +23,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 
 #include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
@@ -67,8 +68,11 @@ private slots:
     void cacheMeta();
     void rcProtocol();
     void folderCache();
+    void connectingNeverSticks();
+    void cancelWhileRcloneIsAsked();
 
 private:
+    PaneroCloud::Entry drive(const QString &name, const QString &type, const QByteArray &option);
     QTemporaryDir m_tmp;
 };
 
@@ -688,6 +692,62 @@ void PaneroCloudTest::callbackPort()
         squatter6.close();
     }
     QVERIFY2(PaneroCloudSetup::callbackPortFree(&why), qPrintable(why));
+}
+
+// A drive in Panero's own rclone configuration (not encrypted: no keyring in this test).
+PaneroCloud::Entry PaneroCloudTest::drive(const QString &name, const QString &type, const QByteArray &option)
+{
+    QDir().mkpath(QFileInfo(PaneroRclone::configPath()).path());
+    QFile file(PaneroRclone::configPath());
+    if (file.open(QIODevice::WriteOnly))
+        file.write("[" + name.toUtf8() + "]\ntype = " + type.toUtf8() + "\n" + option + "\n");
+    PaneroCloud::Entry entry;
+    entry.id = QStringLiteral("rclone:") + name;
+    entry.type = QStringLiteral("rclone");
+    entry.rcloneRemote = name;
+    entry.rcloneType = type;
+    return entry;
+}
+
+// A pCloud drive that is refused must not stay "Connecting…" (review 2-10)
+void PaneroCloudTest::connectingNeverSticks()
+{
+    if (PaneroRclone::program().isEmpty() || !PaneroCloud::fuseAvailable())
+        QSKIP("rclone or the FUSE tools are missing");
+    const PaneroCloud::Entry entry = drive(QStringLiteral("pc"), QStringLiteral("pcloud"), "hostname = example.invalid");
+    auto *cloud = PaneroCloud::instance();
+    QSignalSpy failed(cloud, &PaneroCloud::mountFailed);
+    for (int attempt = 1; attempt <= 2; ++attempt) {
+        cloud->mount(entry);
+        QCOMPARE(failed.count(), attempt);
+        QVERIFY2(failed.last().at(1).toString().contains(QLatin1String("example.invalid")), qPrintable(failed.last().at(1).toString()));
+        QVERIFY(!cloud->isMounting(entry.id));
+    }
+}
+
+// Cancelled in the moment in which rclone is asked about the drive (review 2-10, a crash)
+void PaneroCloudTest::cancelWhileRcloneIsAsked()
+{
+    if (PaneroRclone::program().isEmpty() || !PaneroCloud::fuseAvailable())
+        QSKIP("rclone or the FUSE tools are missing");
+    const PaneroCloud::Entry entry = drive(QStringLiteral("al"), QStringLiteral("alias"), "remote = " + QFile::encodeName(m_tmp.path()));
+    auto *cloud = PaneroCloud::instance();
+    QSignalSpy failed(cloud, &PaneroCloud::mountFailed);
+    QSignalSpy mounted(cloud, &PaneroCloud::mounted);
+    bool connecting = false;
+    QTimer::singleShot(0, cloud, [&connecting, cloud, entry]() { // while mount() waits for rclone's answer
+        connecting = cloud->isMounting(entry.id);
+        cloud->mount(entry); // a second click changes nothing
+        cloud->cancelMount(entry.id);
+    });
+    cloud->mount(entry);
+    QVERIFY(connecting);
+    QTRY_COMPARE(failed.count(), 1);
+    QCOMPARE(failed.first().at(0).toString(), entry.id);
+    QTest::qWait(500);
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(mounted.count(), 0);
+    QVERIFY(!cloud->isMounting(entry.id));
 }
 
 QTEST_GUILESS_MAIN(PaneroCloudTest)

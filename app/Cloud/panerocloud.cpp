@@ -1139,6 +1139,8 @@ void PaneroCloud::useElsewhere(const QString &id, const QString &dir)
 
 bool PaneroCloud::isMounting(const QString &id) const
 {
+    if (m_preparing.contains(id))
+        return !m_preparing.value(id);
     const Mount *m = m_mounts.value(id);
     return m && !m->mounted && !m->stopping;
 }
@@ -1172,6 +1174,24 @@ bool PaneroCloud::runFusermountUnmount(const QString &dir, bool lazy)
     return p.waitForFinished(5000) && p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
 }
 
+QString PaneroCloud::prepareRemote(const Entry &e)
+{
+    if (e.rcloneType == QLatin1String("pcloud")) {
+        // rclone checks the pCloud host only during sign-in; an imported or
+        // edited remote could name another server and receive the token
+        QString hostError;
+        if (!PaneroCloudSetup::checkPcloudHost(e.rcloneRemote, &hostError))
+            return hostError;
+    }
+    if (e.rcloneType == QLatin1String("alias")) {
+        QByteArray out;
+        PaneroRclone::run({QStringLiteral("config"), QStringLiteral("redacted"), e.rcloneRemote}, &out, nullptr, 15000);
+        PaneroOffline::instance()->setCacheSubPath(e.rcloneRemote,
+                                                   PaneroCloudUtils::aliasCacheSubPath(PaneroCloudUtils::iniValue(QString::fromUtf8(out), QStringLiteral("remote"))));
+    }
+    return QString();
+}
+
 void PaneroCloud::mount(const Entry &e)
 {
     if (!e.isRclone())
@@ -1181,7 +1201,7 @@ void PaneroCloud::mount(const Entry &e)
         emit mounted(id, QUrl::fromLocalFile(mountPath(id)));
         return;
     }
-    if (m_mounts.contains(id))
+    if (m_mounts.contains(id) || m_preparing.contains(id))
         return; // mounting or stopping; the signal follows
 
     const QString rclone = rcloneProgram();
@@ -1191,6 +1211,16 @@ void PaneroCloud::mount(const Entry &e)
     }
     if (!fuseAvailable()) {
         emit mountFailed(id, i18n("The FUSE tools (fusermount3) are not installed."));
+        return;
+    }
+    // rclone's own questions come before there is a Mount: the wait for the answer runs
+    // the event loop, in which the connection may be cancelled
+    m_preparing.insert(id, false);
+    QString problem = prepareRemote(e);
+    if (m_preparing.take(id))
+        problem = i18n("Cancelled.");
+    if (!problem.isEmpty()) {
+        emit mountFailed(id, problem);
         return;
     }
 
@@ -1251,21 +1281,6 @@ void PaneroCloud::mount(const Entry &e)
 
     m->process->setProcessChannelMode(QProcess::SeparateChannels);
     m->process->setStandardOutputFile(QProcess::nullDevice());
-    if (e.rcloneType == QLatin1String("pcloud")) {
-        // rclone checks the pCloud host only during sign-in; an imported or
-        // edited remote could name another server and receive the token
-        QString hostError;
-        if (!PaneroCloudSetup::checkPcloudHost(e.rcloneRemote, &hostError)) {
-            emit mountFailed(id, hostError);
-            return;
-        }
-    }
-    if (e.rcloneType == QLatin1String("alias")) {
-        QByteArray out;
-        PaneroRclone::run({QStringLiteral("config"), QStringLiteral("redacted"), e.rcloneRemote}, &out, nullptr, 15000);
-        PaneroOffline::instance()->setCacheSubPath(e.rcloneRemote,
-                                                   PaneroCloudUtils::aliasCacheSubPath(PaneroCloudUtils::iniValue(QString::fromUtf8(out), QStringLiteral("remote"))));
-    }
     QStringList args{QStringLiteral("mount"), e.rcloneRemote + QLatin1Char(':'), dir};
     args << PaneroOffline::instance()->mountCacheArgs(e.rcloneRemote);
     // Folder listings stay in memory: the whole tree is read after mounting
@@ -1370,7 +1385,18 @@ void PaneroCloud::readTransferStatus(const QString &id, QObject *context,
 
 void PaneroCloud::cancelMount(const QString &id)
 {
+    if (cancelPreparing(id))
+        return;
     stopConnecting(id, i18n("Cancelled."));
+}
+
+bool PaneroCloud::cancelPreparing(const QString &id)
+{
+    const auto it = m_preparing.find(id);
+    if (it == m_preparing.end())
+        return false;
+    it.value() = true; // mount() says so once rclone has answered
+    return true;
 }
 
 void PaneroCloud::stopConnecting(const QString &id, const QString &message)
@@ -1462,6 +1488,8 @@ void PaneroCloud::unmount(const QString &id)
         emit unmounted(id);
         return;
     }
+    if (cancelPreparing(id))
+        return;
     Mount *m = m_mounts.value(id);
     if (!m)
         return;
@@ -1496,7 +1524,7 @@ void PaneroCloud::unmount(const QString &id)
 
 void PaneroCloud::unmountAll()
 {
-    const QStringList ids = m_mounts.keys();
+    const QStringList ids = m_mounts.keys() + m_preparing.keys();
     for (const QString &id : ids)
         unmount(id);
 }
