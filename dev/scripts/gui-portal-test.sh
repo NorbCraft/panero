@@ -27,7 +27,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/tool-window-test.sh"
 tw_setup portal
 # an early stop (a failed step, Ctrl+C) still stops what the test started
 cleanup() { local i; for ((i = ${#TW_PIDS[@]} - 1; i >= 0; i--)); do kill "${TW_PIDS[$i]}" 2>/dev/null; done; }
-trap cleanup EXIT
+test_on_exit cleanup
 export PANERO_UI_TRACE=1 XDG_CURRENT_DESKTOP=GNOME
 PORTAL_BIN=$(find "$TW_STAGE/usr/lib" -name panero-portal -type f | head -1)
 FRONTEND=/usr/libexec/xdg-desktop-portal

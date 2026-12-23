@@ -8,13 +8,14 @@
 #
 #   dev/scripts/gui-rename-test.sh     (after a staged build: dev/scripts/run-dev.sh --no-build or ninja install)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-export PANERO_DEV_HOME="$ROOT/build/dev-cloud"
+export PANERO_DEV_HOME="$ROOT/build/dev-rename"
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
 DEVHOME="$PANERO_DEV_HOME"
-DATA="$ROOT/build/dev-cloud-data"
+DATA="$ROOT/build/dev-rename-data"
 SHOTS="$ROOT/build/rename-shots"
-LOG="$ROOT/build/cloud-test.log"
+LOG="$ROOT/build/rename-test.log"
 rm -rf "$DATA" "$SHOTS"; mkdir -p "$DATA/Documents/Reports" "$DATA/Photos" "$SHOTS"
 for f in Documents/a.txt Documents/Reports/r1.txt Photos/p1.jpg Photos/p2.jpg notes.txt; do
   head -c 2000 /dev/urandom > "$DATA/$f"
@@ -51,7 +52,7 @@ check() { # name, command...
 }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
@@ -88,8 +89,5 @@ check "renamed by the date taken" test "$(ls "$DEVHOME/Holiday" | tr '\n' ' ')" 
 xdotool key alt+u; sleep 3
 check "undo restores those names too" test "$(ls "$DEVHOME/Holiday" | tr '\n' ' ')" = "DSC_0007.jpg IMG_4021.jpg IMG_4022.jpg notes.txt "
 kill $APID 2>/dev/null; sleep 3; kill -9 $APID 2>/dev/null; kill $XPID 2>/dev/null
-for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done
-# the session bus and the test keyring outlive the session (this test's home only)
-source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"
 [[ $FAIL == 0 ]]

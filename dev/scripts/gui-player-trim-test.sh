@@ -15,6 +15,7 @@
 # Sound goes nowhere (libmpv's null output); the media are
 # dev/scripts/make-fixtures.sh's (keyframes.mp4: a key frame every second).
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 FIX="$ROOT/build/fixtures"
 [ -f "$FIX/player/keyframes.mp4" ] && [ -f "$FIX/player/keyframes-turned.mp4" ] || "$ROOT/dev/scripts/make-fixtures.sh" >/dev/null
@@ -94,7 +95,7 @@ stop() {
   kill "$APID" 2>/dev/null; sleep 1; kill -9 "$APID" 2>/dev/null; wait "$APID" 2>/dev/null
   APID=
 }
-trap 'stop; cp "$RUNLOG" "$ROOT/build/trim-test.log" 2>/dev/null; kill "$BUSPID" "$XPID" 2>/dev/null; rm -rf "$DATA"' EXIT
+test_on_exit 'stop; cp "$RUNLOG" "$ROOT/build/trim-test.log" 2>/dev/null; kill "$BUSPID" "$XPID" 2>/dev/null; test_remove "$DATA"'
 
 # the timeline in screen pixels: strip=x,y,w,h, the length of the video
 STRIP=; DURATION=

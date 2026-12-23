@@ -13,6 +13,7 @@
 # files into a folder named like the archive (one folder inside with that
 # name is not doubled; a second extraction goes to "z (2)").
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$(mktemp -d /tmp/panero-type-actions.XXXXXX)"
 export PANERO_DEV_HOME="$DATA/home"
@@ -75,7 +76,7 @@ stop() {
   kill "$APID" 2>/dev/null; sleep 0.5; kill -9 "$APID" 2>/dev/null; wait "$APID" 2>/dev/null
   APID=
 }
-trap 'stop; kill "$XPID" 2>/dev/null; rm -rf "$DATA"' EXIT
+test_on_exit 'stop; kill "$XPID" 2>/dev/null; test_remove "$DATA"'
 
 : > "$RUNLOG"
 dbus-run-session -- bash -c '"$1/usr/bin/panero" --left="$2" --right="$3" & p=$!; echo $p > "$4"; wait $p' \

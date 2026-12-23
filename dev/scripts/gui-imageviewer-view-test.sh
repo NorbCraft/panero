@@ -9,12 +9,13 @@
 # own strip setting) and Edit in full screen. The double-click that goes
 # back to Panero is in gui-imageviewer-open-with-test.sh.
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage="${PANERO_TEST_STAGE:-$root/build/stage}"
 [ -x "$stage/usr/bin/panero" ] || { echo "Stage the app in $stage first." >&2; exit 2; }
 profile=$(mktemp -d /tmp/panero-image-view.XXXXXX)
-trap 'rm -rf "$profile"' EXIT
+test_on_exit 'test_remove "$profile"'
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 printf '\n[Panero Appearance]\nShow Drive Buttons=false\n' >> "$profile/config/panerorc"   # click positions assume no drive bar (D-046)
 mkdir -p "$profile"/{photos,cache,data,run}

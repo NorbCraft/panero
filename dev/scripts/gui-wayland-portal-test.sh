@@ -17,6 +17,7 @@
 #
 #   dev/scripts/gui-wayland-portal-test.sh
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/dev/scripts/lib/gnome-session.sh"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -32,7 +33,7 @@ fi
 GS=$(mktemp -d /tmp/panero-wp.XXXXXX) # a short folder: the session's sockets live in it
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
 finish() { gs_stop; rm -rf "$GS"; }
-trap finish EXIT
+test_on_exit finish
 gs_start "$GS" || { echo "FAIL  the private GNOME Shell does not start"; tail -20 "$GS/shell.log"; exit 1; }
 gs_client
 export HOME="$GS/home" XDG_CONFIG_HOME="$GS/home/.config" XDG_DATA_HOME="$GS/home/.local/share" XDG_CACHE_HOME="$GS/home/.cache"

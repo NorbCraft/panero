@@ -36,6 +36,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=O
 cmake --build build -j"$(nproc)"
 
 # unit tests: offscreen, with a throw-away HOME
+# ("Skipped" in the list: the test checked nothing here, for example without rclone)
 (cd build && QT_QPA_PLATFORM=offscreen HOME=$(mktemp -d) ctest --output-on-failure)
 
 # run Panero with its own profile in build/dev-home (never your real settings)
@@ -188,8 +189,20 @@ are spelled `X.Y.Z~dev.N` so AppStream sorts `X.Y.Z` after them.
 - All window tests: `dev/scripts/window-suite.sh [jobs] [words]`, several
   at a time (5 by default; words pick the tests with that word in their
   name). It uses the staged build, writes to `build/suite/`, and runs a
-  test that failed once more on its own. Do not build or edit the scripts
-  while it runs.
+  test that failed once more on its own. Exit code 0: all passed; 1: a test
+  failed; 2: nothing was run (a wrong word); 3: a test passed only at the
+  second try, which is a fault to look for, not a pass. Do not build or edit
+  the scripts while it runs. `dev/scripts/suite-self-test.sh` tests the
+  suite and the helpers themselves.
+- A window test sources `lib/test-env.sh` first (or
+  `lib/tool-window-test.sh`, which does): it cuts the test off from this
+  computer (system bus, session, display, installed Panero) and stops and
+  unmounts what the test started when it ends. The suite refuses a test
+  without it.
+- `PANERO_TEST_STAGE=<dir>` runs a window test on another staged build;
+  with `PANERO_TEST_TAG=<word>` the tests of `tool-window-test.sh` use a
+  home of their own, so the same test can run on two builds at once ("it
+  must fail before the fix").
 
 ## 6. Branches, commits, releases
 

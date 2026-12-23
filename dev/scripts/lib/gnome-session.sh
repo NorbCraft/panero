@@ -60,7 +60,8 @@ gsettings set org.gnome.desktop.interface enable-animations false
 exec gnome-shell --headless --wayland --no-x11 --wayland-display=wl-panero-test --virtual-monitor 1920x1080
 SH
   chmod +x "$GS_DIR/inner.sh"
-  env -i PATH=/usr/bin:/bin HOME="$GS_DIR/home" GS_DIR="$GS_DIR" XDG_RUNTIME_DIR="$GS_DIR/run" \
+  test_system_bus "$GS_DIR/run"
+  env -i PATH="${PATH%%:*}:/usr/bin:/bin" PANERO_TEST_RUN="$PANERO_TEST_RUN" DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SYSTEM_BUS_ADDRESS" HOME="$GS_DIR/home" GS_DIR="$GS_DIR" XDG_RUNTIME_DIR="$GS_DIR/run" \
     XDG_CONFIG_HOME="$GS_DIR/home/.config" XDG_DATA_HOME="$GS_DIR/home/.local/share" XDG_CACHE_HOME="$GS_DIR/home/.cache" \
     XDG_DATA_DIRS="$data_dirs" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP="${GS_DESKTOP:-zorin:GNOME}" LANG=en_US.UTF-8 \
     setsid dbus-run-session -- "$GS_DIR/inner.sh" > "$GS_DIR/shell.log" 2>&1 &

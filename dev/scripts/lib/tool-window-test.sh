@@ -18,13 +18,15 @@
 # 0,0 and are captured one by one with `import -window`; Esc closes them.
 
 TW_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+source "$TW_ROOT/dev/scripts/lib/test-env.sh"
 TW_STAGE="${PANERO_TEST_STAGE:-$TW_ROOT/build/stage}"
 TW_PASS=0
 TW_FAIL=0
 TW_PIDS=()
 
 tw_setup() {
-  local name="$1" libdir
+  # (PANERO_TEST_TAG: a home of its own, to run a test on two builds at the same time)
+  local name="$1${PANERO_TEST_TAG:+-$PANERO_TEST_TAG}" libdir
   TW_NAME="$name"
   TW_HOME="$TW_ROOT/build/$name-home"
   TW_SHOTS="$TW_ROOT/build/$name-shots"
@@ -36,7 +38,6 @@ tw_setup() {
          XDG_DATA_DIRS="$TW_STAGE/usr/share:/usr/local/share:/usr/share" \
          PANERO_PLUGIN_DIR="$TW_STAGE/usr/lib/$libdir/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
          LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en
-  unset WAYLAND_DISPLAY DESKTOP_STARTUP_ID XDG_ACTIVATION_TOKEN
   mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
   # Xvfb takes a free display and says which: several tests may run at the same time
   local display="$XDG_RUNTIME_DIR/display" i
@@ -65,6 +66,16 @@ tw_start() {
   TW_PID=$!
   TW_PIDS+=("$TW_PID")
   TW_LOG="$log"
+}
+
+# tw_shim NAME: builds lib/shims/NAME.c and prints the library, for LD_PRELOAD="$(…)" tw_start
+tw_shim() {
+  gcc -shared -fPIC -O1 -o "$TW_HOME/$1.so" "$TW_ROOT/dev/scripts/lib/shims/$1.c" -ldl -lpthread && echo "$TW_HOME/$1.so"
+}
+
+# tw_watch_shim: the stand-in for file watching, only when this computer has no watcher free
+tw_watch_shim() {
+  python3 -I -c 'import ctypes, sys; sys.exit(ctypes.CDLL(None).inotify_init() < 0)' || tw_shim fakeinotify
 }
 
 # Panero in the foreground (a launch that hands over and ends); sets TW_RC and TW_OUT

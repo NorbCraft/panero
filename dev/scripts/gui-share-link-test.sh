@@ -9,11 +9,15 @@
 # with a made-up address; every other rclone command runs the real rclone.
 # No real cloud drive and no real link are involved.
 #
-# The wrapper is put where the staged build looks first
-# (stage/usr/bin/panero-rclone) and removed again on exit.
+# The wrapper is put where Panero looks first (usr/bin/panero-rclone), in this
+# test's own copy of the staged build (hard links), never in the shared one.
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
+mkdir -p "$ROOT/build"; COPY="$(mktemp -d "$ROOT/build/share-link-stage.XXXXXX")"
+cp -al "$STAGE/." "$COPY" 2>/dev/null || cp -a "$STAGE/." "$COPY"
+STAGE="$COPY"; export PATH="$STAGE/usr/bin:$PATH"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 WORK="$(mktemp -d /tmp/panero-share-link.XXXXXX)"
 export PANERO_DEV_HOME="$WORK/home"
@@ -43,7 +47,7 @@ REAL="$STAGE/usr/lib/$(dirname "$LIBDIR")/libexec/panero/rclone"
 [ -x "$REAL" ] || REAL="$(ls "$STAGE"/usr/lib/*/libexec/panero/rclone 2>/dev/null | head -1)"
 LINKS="$WORK/links.txt"; NOEXPIRE="$WORK/no-expiry"; : > "$LINKS"
 WRAPPER="$STAGE/usr/bin/panero-rclone"
-[ -e "$WRAPPER" ] && { echo "FAIL  $WRAPPER is there already" >&2; rm -rf "$WORK"; exit 1; }
+rm -f "$WRAPPER"
 cat > "$WRAPPER" <<EOF
 #!/bin/bash
 for a in "\$@"; do
@@ -69,11 +73,12 @@ unset WAYLAND_DISPLAY SESSION_MANAGER XDG_CURRENT_DESKTOP DESKTOP_SESSION KDE_FU
 MNT="$RUNTIME/panero-cloud/TestDrive"
 Xvfb -displayfd 3 -screen 0 1400x900x24 -nolisten tcp 3>"$RUNTIME/display" >/dev/null 2>&1 & XPID=$!
 for _ in $(seq 1 20); do [ -s "$RUNTIME/display" ] && break; sleep 0.2; done
-[ -s "$RUNTIME/display" ] || { echo "FAIL  Xvfb could not start" >&2; kill "$XPID"; rm -f "$WRAPPER"; rm -rf "$WORK"; exit 1; }
+[ -s "$RUNTIME/display" ] || { echo "FAIL  Xvfb could not start" >&2; exit 1; }
 export DISPLAY=":$(cat "$RUNTIME/display")"
 RUNLOG="$WORK/run.log"
 PIDFILE="$RUNTIME/panero.pid"
 APID=
+test_on_exit cleanup
 k() { xdotool key --clearmodifiers "$@"; sleep 0.5; }
 lastline() { grep "ui: $1" "$RUNLOG" | tail -1; }
 count() { grep -c "ui: $1" "$RUNLOG"; }
@@ -109,13 +114,8 @@ cleanup() {
   fusermount3 -u "$MNT" 2>/dev/null
   cp "$RUNLOG" "$ROOT/build/share-link-test.log" 2>/dev/null
   kill "$XPID" 2>/dev/null
-  rm -f "$WRAPPER"
-  # the accessibility bus Qt starts for the session outlives it
-  for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$RUNTIME/"); do kill "$p" 2>/dev/null; done
-  rm -rf "$WORK"
+  test_remove "$WORK" "$COPY"
 }
-trap cleanup EXIT
-
 : > "$RUNLOG"
 # a private session bus with a test keyring below the temporary HOME
 dbus-run-session -- bash -c '

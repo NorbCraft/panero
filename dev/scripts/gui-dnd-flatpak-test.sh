@@ -16,6 +16,7 @@
 #   dev/scripts/gui-dnd-flatpak-test.sh [app-id]   (default org.mozilla.firefox;
 #   after a staged build: DESTDIR=build/stage ninja -C build install)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 APP="${1:-org.mozilla.firefox}"
 flatpak info "$APP" >/dev/null 2>&1 || { echo "SKIP: the Flatpak $APP is not installed"; exit 0; }
@@ -70,6 +71,7 @@ export DISPLAY=":$(cat "$DEVHOME/display")"
 dbus-run-session -- bash -c 'echo "$DBUS_SESSION_BUS_ADDRESS" > "$0/bus"; exec sleep 900' "$DEVHOME" >>"$RUNLOG" 2>&1 & BUSPID=$!
 for i in $(seq 1 20); do [ -s "$DEVHOME/bus" ] && break; sleep 0.2; done
 export DBUS_SESSION_BUS_ADDRESS="$(cat "$DEVHOME/bus")"
+mkdir -p "$DEVHOME/system-bus"; test_system_bus "$DEVHOME/system-bus" # Flatpak does not start without one
 descendants() { local p; for p in $(pgrep -P "$1"); do descendants "$p"; echo "$p"; done; }
 
 # the sandboxed application: a new profile in its own data folder, no network. The

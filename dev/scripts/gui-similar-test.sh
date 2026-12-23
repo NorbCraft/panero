@@ -12,12 +12,13 @@
 # three soft photos in the Trash in one step, the groups go; one Undo
 # brings the three back; Esc leaves the mode.
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage="${PANERO_TEST_STAGE:-$root/build/stage}"
 [ -x "$stage/usr/bin/panero" ] || { echo "Stage the app in $stage first." >&2; exit 2; }
 profile=$(mktemp -d /tmp/panero-similar.XXXXXX)
-trap 'rm -rf "$profile"' EXIT
+test_on_exit 'test_remove "$profile"'
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 mkdir -p "$profile"/{photos,cache,data,run}
 chmod 700 "$profile/run"

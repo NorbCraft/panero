@@ -5,12 +5,13 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DEVHOME="${PANERO_DEV_HOME:-$ROOT/build/dev-home}"
-# Headless runs may leave gvfs / xdg-document-portal mounts below the dev home.
-# Each test is responsible for stopping the processes it started.
-for m in $(awk -v d="$DEVHOME/" 'index($2, d) == 1 {print $2}' /proc/mounts | sort -r); do
-  fusermount -u "$m" 2>/dev/null || fusermount -uz "$m" 2>/dev/null || true
-done
-rm -rf "$DEVHOME"; mkdir -p "$DEVHOME/config"
+# Headless runs may leave gvfs, xdg-document-portal or cloud drive mounts below the dev
+# home. Each test is responsible for stopping the processes it started; a mount that is
+# still there afterwards stops this script: rm would go through it (review 9-13).
+source "$ROOT/dev/scripts/lib/mounts.sh"
+unmount_below "$DEVHOME" || {
+  echo "$DEVHOME is not reset: still mounted: $(mounts_below "$DEVHOME" | tr '\n' ' ')" >&2; exit 1; }
+rm -rf --one-file-system "$DEVHOME"; mkdir -p "$DEVHOME/config"
 # the version of this checkout: a returning user who has seen its What's New (D-024)
 VERSION=$(sed -n 's/^set(VERSION "\(.*\)")/\1/p' "$ROOT/CMakeLists.txt")
 cat > "$DEVHOME/config/panerorc" <<CFG

@@ -26,9 +26,9 @@ set -u
 source "$(dirname "${BASH_SOURCE[0]}")/lib/tool-window-test.sh"
 PART="${1:-}"
 tw_setup "chooser${PART:+-$PART}"
-[ "$HOME" = "$TW_ROOT/build/chooser${PART:+-$PART}-home" ] || { echo "not the test's HOME: $HOME"; exit 2; }
+[ "$HOME" = "$TW_ROOT/build/chooser${PART:+-$PART}${PANERO_TEST_TAG:+-$PANERO_TEST_TAG}-home" ] || { echo "not the test's HOME: $HOME"; exit 2; }
 cleanup() { local i; for ((i = ${#TW_PIDS[@]} - 1; i >= 0; i--)); do kill "${TW_PIDS[$i]}" 2>/dev/null; done; }
-trap cleanup EXIT
+test_on_exit cleanup
 export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 XDG_CURRENT_DESKTOP=GNOME
 D="$HOME/Documents"
 mkdir -p "$HOME"/{Desktop,Downloads,Music,Videos,Projects/Enclosure,Locked} "$D/Letters/2026" "$D/Taxes" "$HOME/Pictures/Holiday" "$XDG_DATA_HOME"

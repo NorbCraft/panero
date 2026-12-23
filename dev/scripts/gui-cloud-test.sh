@@ -9,6 +9,7 @@
 #
 #   dev/scripts/gui-cloud-test.sh     (after a staged build: dev/scripts/run-dev.sh --no-build or ninja install)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-cloud"
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -181,9 +182,5 @@ xdotool mousemove $((X+797)) $((Y+107)) click 1; sleep 1
 kill $APID 2>/dev/null; sleep 3; kill -9 $APID 2>/dev/null
 fusermount3 -u "$MNT" 2>/dev/null
 kill $XPID 2>/dev/null
-# the session bus and the test keyring outlive the session (this test's home only)
-source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
-# the accessibility bus Qt starts for the session outlives it
-for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"
 [[ $FAIL == 0 ]]

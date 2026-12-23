@@ -10,6 +10,7 @@
 # Clear Recent, Hide Recent and showing it again from a section title's
 # menu. The desktop's list is a file written here; it is never changed.
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$(mktemp -d /tmp/panero-recent.XXXXXX)"
 export PANERO_DEV_HOME="$DATA/home"
@@ -88,7 +89,7 @@ stop() {
   kill "$APID" 2>/dev/null; sleep 0.5; kill -9 "$APID" 2>/dev/null; wait "$APID" 2>/dev/null
   APID=
 }
-trap 'stop; cp "$RUNLOG" "$ROOT/build/recent-test.log" 2>/dev/null; kill "$XPID" 2>/dev/null; rm -rf "$DATA"' EXIT
+test_on_exit 'stop; cp "$RUNLOG" "$ROOT/build/recent-test.log" 2>/dev/null; kill "$XPID" 2>/dev/null; test_remove "$DATA"'
 
 : > "$RUNLOG"
 dbus-run-session -- bash -c '"$1/usr/bin/panero" --left="$2" --right="$2" & p=$!; echo $p > "$3"; wait $p' \

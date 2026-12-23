@@ -18,11 +18,12 @@
 #   DESTDIR=build/stage ninja -C build install && dev/scripts/gui-look-test.sh
 #   PHASES="2 3" dev/scripts/gui-look-test.sh   (only some parts)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DEVHOME="$ROOT/build/dev-look"
 DATA="$ROOT/build/dev-look-data"
 SHOTS="$ROOT/build/look-shots"
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LOG="$ROOT/build/look-test.log"
 RUNLOG="$DEVHOME/run.log"
 PASS=0; FAIL=0; SKIP=0
@@ -89,7 +90,7 @@ stop() {
   fi
   wait "$APID" 2>/dev/null; APID=""
 }
-trap 'stop; kill $XPID 2>/dev/null; rm -rf "$RUNDIR"' EXIT
+test_on_exit 'stop; kill $XPID 2>/dev/null; test_remove "$RUNDIR"'
 # positions inside the window (Xvfb without a window manager, 1260x765 window)
 TAB_Y=69          # tab strip
 LEFT_FREE_X=450   # free space right of the left panel's "+"

@@ -16,6 +16,7 @@
 #
 #   dev/scripts/gui-without-files-test.sh
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}/usr"
 source "$ROOT/dev/scripts/lib/gnome-session.sh"
@@ -43,7 +44,7 @@ check() { local what="$1"; shift; if "$@"; then echo "PASS  $what"; PASS=$((PASS
 GS=$(mktemp -d /tmp/panero-wo.XXXXXX) # a short folder: the session's sockets live in it
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
 finish() { gs_stop; rm -rf "$GS"; }
-trap finish EXIT
+test_on_exit finish
 export GS_DESKTOP=zorin:GNOME
 DIRS="$STAGE/share:/usr/local/share:/usr/share"
 gs_start "$GS" "$DIRS" || { echo "FAIL  the private GNOME Shell does not start"; tail -20 "$GS/shell.log"; exit 1; }

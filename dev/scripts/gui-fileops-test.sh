@@ -9,6 +9,7 @@
 #
 #   dev/scripts/gui-fileops-test.sh            (after dev/scripts/run-dev.sh has staged a build)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OPS="$ROOT/build/dev-ops"
 LOG="$ROOT/build/fileops-test.log"
@@ -28,7 +29,7 @@ check() { # name, command...
   else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name// /_}.png" 2>/dev/null; fi
 }
 
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-ops-run.XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
@@ -114,8 +115,6 @@ check "search dialog ran (screenshot saved)" test -s "$SHOTS/search.png"
 k Escape
 
 kill $APID 2>/dev/null; sleep 1; kill $XPID 2>/dev/null
-# the session bus the wrapper started (this test's home only)
-source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 # safety: close an editor a stray Return may have opened - only one on the test display
 for p in $(pgrep -x gnome-text-edit); do
   tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -qx "DISPLAY=$DISP" && kill "$p"

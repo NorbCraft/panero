@@ -15,6 +15,7 @@
 # the file menu (Save as PDF, Original or Smaller). No printer is used
 # (PANERO_PRINT_NO_PRINTERS).
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-print"
 DEVHOME="$PANERO_DEV_HOME"
@@ -101,7 +102,7 @@ stop() {
   kill $APID 2>/dev/null; sleep 0.5; kill -9 $APID 2>/dev/null; wait $APID 2>/dev/null
   APID=
 }
-trap 'stop; kill "$XPID" 2>/dev/null; rm -rf "$RUNTIME"' EXIT
+test_on_exit 'stop; kill "$XPID" 2>/dev/null; test_remove "$RUNTIME"'
 
 : > "$RUNLOG"
 PIDFILE="$RUNTIME/panero.pid"

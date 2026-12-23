@@ -20,6 +20,7 @@
 #
 #   dev/scripts/gui-wayland-test.sh
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/dev/scripts/lib/gnome-session.sh"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -41,7 +42,7 @@ APP="$ROOT/build/wayland-home"
 PANERO_DEV_HOME="$APP" "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
 finish() { gs_stop; rm -rf "$GS"; }
-trap finish EXIT
+test_on_exit finish
 
 # ---- the test files
 M="$APP/Media"; mkdir -p "$M"

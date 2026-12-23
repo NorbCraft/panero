@@ -171,7 +171,7 @@ menu "$THEME-23-menu-split"
 tw_check "Split is in the file's right-click menu (no Ctrl+P: that is Print)" bash -c "grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Split File…' && ! grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Combine Files'"
 act split; popup 'Split “big.bin”'
 tw_shot "$THEME-09-split" "$(xdotool getactivewindow 2>/dev/null || echo root)"
-key Return; sleep 3
+key Return; for _ in $(seq 1 60); do [ -f "$R/big.bin.crc" ] && break; sleep 0.25; done; sleep 0.5
 tw_check "Split: three parts and the check file" bash -c "test -f '$R/big.bin.001' && test -f '$R/big.bin.003' && test ! -e '$R/big.bin.004' && test -f '$R/big.bin.crc'"
 cursorTo parts.001; menu
 tw_check "… and a part's menu offers Combine instead" bash -c "grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Combine Files…' && ! grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Split File'"

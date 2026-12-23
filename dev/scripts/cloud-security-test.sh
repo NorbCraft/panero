@@ -12,6 +12,7 @@
 # Needs: dbus-run-session (dbus-daemon), gnome-keyring, fuse3 for the mount part,
 #        a build configured with -DPANERO_RCLONE_BINARY.
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 repo_root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 build=${1:-$repo_root/build}
 build=$(cd "$build" && pwd)
@@ -30,7 +31,7 @@ cleanup() {
     rm -rf "$tmp" || true
     exit "$status"
 }
-trap cleanup EXIT
+test_on_exit cleanup
 mkdir -p "$tmp/home" "$tmp/run"
 chmod 700 "$tmp/run"
 

@@ -12,11 +12,12 @@
 #
 #   dev/scripts/gui-help-test.sh   (after a staged build: DESTDIR=build/stage ninja -C build install)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-help"
 DEVHOME="$PANERO_DEV_HOME"
 SHOTS="$ROOT/build/help-shots"
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 RC="$DEVHOME/config/panerorc"
 VERSION=$(sed -n 's/^set(VERSION "\(.*\)")/\1/p' "$ROOT/CMakeLists.txt")
 PASS=0; FAIL=0
@@ -100,7 +101,7 @@ stop() {
 cleanup() { stop; kill "$XPID" 2>/dev/null; [ -s "$DEVHOME/dbus.pid" ] && kill "$(cat "$DEVHOME/dbus.pid")" 2>/dev/null
             sleep 1; fusermount -u "$RUNTIME/gvfs" 2>/dev/null || fusermount -uz "$RUNTIME/gvfs" 2>/dev/null
             rm -rf "$RUNTIME" 2>/dev/null || true; }
-trap cleanup EXIT
+test_on_exit cleanup
 
 # ---- 1. What's New once after an update ------------------------------------------------------
 start --left="$DEVHOME/Files" --right="$DEVHOME"

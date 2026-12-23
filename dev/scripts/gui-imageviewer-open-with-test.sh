@@ -3,10 +3,11 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Exercise the external launcher and D-Bus forwarding without a real profile.
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage="${PANERO_TEST_STAGE:-$root/build/stage}"
 profile=$(mktemp -d /tmp/panero-open-images.XXXXXX)
-trap 'rm -rf "$profile"' EXIT
+test_on_exit 'test_remove "$profile"'
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 mkdir -p "$profile"/{photos,left,right,cache,data,run}
 chmod 700 "$profile/run"

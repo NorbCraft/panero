@@ -10,10 +10,11 @@
 #
 #   dev/scripts/gui-settings-test.sh   (after a staged build: DESTDIR=build/stage ninja -C build install)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DEVHOME="$ROOT/build/dev-settings"
 SHOTS="$ROOT/build/settings-shots"
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 RC="$DEVHOME/config/panerorc"
 PASS=0; FAIL=0
 check() { local name="$1"; shift
@@ -58,7 +59,7 @@ stop() {
   fi
   wait "$APID" 2>/dev/null; APID=""
 }
-trap 'stop; kill $XPID 2>/dev/null' EXIT
+test_on_exit 'stop; kill $XPID 2>/dev/null'
 
 # ---- 1. first start: the assistant on an empty profile ---------------------------------
 start --left="$DEVHOME" --right="$DEVHOME"

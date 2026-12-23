@@ -13,6 +13,7 @@
 #
 #   dev/scripts/gui-jobs-test.sh     (after dev/scripts/run-dev.sh has staged a build)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # the disposable files live in /tmp (short paths, no personal folder names in the screenshots)
 OPS="$(mktemp -d /tmp/panero-jobs-ops-XXXXXX)"

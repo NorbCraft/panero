@@ -7,8 +7,9 @@
 # a dialog without a parent (New Folder, F7) opens centred on the Panero window;
 # the System drive button's right-click menu has Properties and Disks (Linux).
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-export PANERO_DEV_HOME="$ROOT/build/dev-cloud"
+export PANERO_DEV_HOME="$ROOT/build/dev-dialog"
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
 DEVHOME="$PANERO_DEV_HOME"
 SHOTS="$ROOT/build/dialog-shots"
@@ -21,7 +22,7 @@ check() { local name="$1"; shift
   if "$@"; then echo "PASS  $name"; PASS=$((PASS+1)); else echo "FAIL  $name"; FAIL=$((FAIL+1)); fi; }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
@@ -77,7 +78,5 @@ else
   check "found the System drive button" false
 fi
 kill $APID 2>/dev/null; sleep 2; kill -9 $APID 2>/dev/null; kill $XPID 2>/dev/null
-# the session bus the wrapper started (this test's home only)
-source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"
 [[ $FAIL == 0 ]]

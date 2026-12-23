@@ -14,6 +14,7 @@
 # (build/stage). Dialogs are opened through KXmlGui's D-Bus activateAction, so
 # actions without a shortcut are reached too. Pictures: build/dialog-inventory/.
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$ROOT/build/dialog-inventory"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"

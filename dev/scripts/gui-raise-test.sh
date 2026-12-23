@@ -15,6 +15,7 @@
 #
 #   dev/scripts/gui-raise-test.sh   (after a staged build: DESTDIR=build/stage ninja -C build install)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 command -v gnome-shell >/dev/null || { echo "SKIP: gnome-shell is not installed"; exit 0; }
 export PANERO_DEV_HOME="$ROOT/build/dev-raise"
@@ -51,7 +52,9 @@ for i in $(seq 1 20); do [ -s "$DEVHOME/bus" ] && break; sleep 0.2; done
 export DBUS_SESSION_BUS_ADDRESS="$(cat "$DEVHOME/bus")"
 descendants() { local p; for p in $(pgrep -P "$1"); do descendants "$p"; echo "$p"; done; }
 
-# GNOME Shell as this display's window manager (no extensions of the machine)
+# GNOME Shell as this display's window manager (no extensions of the machine); it does not
+# start without a system bus: an empty one of the test's own
+test_system_bus "$XDG_RUNTIME_DIR"
 gnome-shell --x11 --replace --mode=user >"$DEVHOME/shell.log" 2>&1 & SHELLPID=$!
 for i in $(seq 1 60); do xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id' && break; sleep 0.5; done
 sleep 4; xdotool key Escape; sleep 1   # leave the overview GNOME opens at the start

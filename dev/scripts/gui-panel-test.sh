@@ -20,6 +20,7 @@
 #
 #   dev/scripts/gui-panel-test.sh            (after dev/scripts/run-dev.sh has staged a build)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-panel"
 DEVHOME="$PANERO_DEV_HOME"
@@ -83,7 +84,7 @@ stop() { # Panero itself (dbus-run-session alone would leave it running on the d
   kill $APID 2>/dev/null; sleep 0.5; kill -9 $APID 2>/dev/null; wait $APID 2>/dev/null
   APID=
 }
-trap 'stop; kill "$XPID" 2>/dev/null; rm -rf "$RUNTIME"' EXIT
+test_on_exit 'stop; kill "$XPID" 2>/dev/null; test_remove "$RUNTIME"'
 menu() { # keys to reach the row, then the menu; prints nothing, leaves the menu open
   local before; before=$(grep -c 'ui: menu' "$RUNLOG")
   k "$@"; k shift+F10; sleep 0.7

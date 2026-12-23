@@ -17,6 +17,7 @@
 #
 #   dev/scripts/gui-filemanager-test.sh   (after a staged build: DESTDIR=build/stage ninja -C build install)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-fm"
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null

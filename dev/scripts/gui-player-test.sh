@@ -14,6 +14,7 @@
 # kept; a damaged file. Sound goes nowhere (libmpv's null output); the media
 # are dev/scripts/make-fixtures.sh's.
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 FIX="$ROOT/build/fixtures"
 [ -f "$FIX/player/long.mp4" ] && [ -f "$FIX/player/keyframes-turned.mp4" ] && [ -f "$FIX/video/clip-h264.mp4" ] || "$ROOT/dev/scripts/make-fixtures.sh" >/dev/null
@@ -100,7 +101,7 @@ stop() {
   kill "$APID" 2>/dev/null; sleep 1; kill -9 "$APID" 2>/dev/null; wait "$APID" 2>/dev/null
   APID=
 }
-trap 'stop; cp "$RUNLOG" "$ROOT/build/player-test.log" 2>/dev/null; kill "$BUSPID" "$XPID" 2>/dev/null; rm -rf "$DATA"' EXIT
+test_on_exit 'stop; cp "$RUNLOG" "$ROOT/build/player-test.log" 2>/dev/null; kill "$BUSPID" "$XPID" 2>/dev/null; test_remove "$DATA"'
 
 # --- a video: the budget, OpenGL, the folder as the list --------------------------
 before=$(count "player started in")

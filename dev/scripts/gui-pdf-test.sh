@@ -23,6 +23,7 @@
 # system's, or build/sdk-qpdf). Nothing is printed: lp is a stub that writes
 # down its arguments, and the printers are test printers.
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$(mktemp -d /tmp/panero-pdf-test.XXXXXX)"
 export PANERO_DEV_HOME="$DATA/home"
@@ -114,7 +115,7 @@ stop() {
   kill "$APID" 2>/dev/null; sleep 1; kill -9 "$APID" 2>/dev/null; wait "$APID" 2>/dev/null
   APID=
 }
-trap 'stop; cp "$RUNLOG" "$ROOT/build/pdf-test.log" 2>/dev/null; kill "$BUSPID" "$XPID" 2>/dev/null; rm -rf "$DATA"' EXIT
+test_on_exit 'stop; cp "$RUNLOG" "$ROOT/build/pdf-test.log" 2>/dev/null; kill "$BUSPID" "$XPID" 2>/dev/null; test_remove "$DATA"'
 
 # --- the tool alone: open, budget, outline --------------------------------------
 before=$(count "pdf first page shown")

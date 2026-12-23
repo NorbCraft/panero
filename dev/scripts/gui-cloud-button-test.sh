@@ -122,8 +122,6 @@ for THEME in light dark; do
   stop_panero
 done
 rm -f "$TW_SHOTS/full.png"
-# the test keyring outlives the session bus (this test's home only)
-source "$TW_ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$TW_HOME"
 for P in offline uptodate; do
   convert "$TW_SHOTS/light-$P.png" "$TW_SHOTS/dark-$P.png" -append "$TW_SHOTS/both-$P.png" 2>/dev/null
 done

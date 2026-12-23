@@ -23,6 +23,7 @@
 #
 #   dev/scripts/gui-quickview-test.sh
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-quickview"
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -347,7 +348,6 @@ else
 fi
 
 kill $XPID 2>/dev/null
-for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done
 rm -rf "$XDG_RUNTIME_DIR"
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS, log: $LOG)"
 [[ $FAIL == 0 ]]

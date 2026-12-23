@@ -7,6 +7,7 @@
 # not connected (as after closing Panero with a cloud folder open). Panero must
 # connect the drive and show the folder and its tree, without an error.
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-cloud-restart"
 rm -rf "$PANERO_DEV_HOME"; "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -56,6 +57,7 @@ if [[ -n ${PANERO_TEST_MIN_CLOUD_MOUNT_MS:-} ]]; then
 fi
 check "no error pop-up" test -z "$(xdotool search --onlyvisible --name '^Error' 2>/dev/null)"
 MAIN=$(xdotool search --onlyvisible --class panero 2>/dev/null | while read w; do n=$(xdotool getwindowname $w); case "$n" in *Panero*) echo $w;; esac; done | head -1)
+[ -n "$MAIN" ] || { check "Panero's window is there" false; tail -5 "$DEVHOME/run.log"; exit 1; }
 # the window title names the active panel's folder: activate the left panel
 eval $(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')
 xdotool mousemove $((M_X+400)) $((M_Y+300)) click 1; sleep 1.5
@@ -103,8 +105,5 @@ check "the drive stays when the second one closes" bash -c "kill -0 '$RCLONE' &&
 for p in $(pgrep -P "$APID" -x panero); do kill "$p"; done; sleep 3
 for p in $(pgrep -f "^[^ ]*rclone[^ ]* .*$MNT"); do kill $p; done
 fusermount3 -u "$MNT" 2>/dev/null; kill $XPID 2>/dev/null
-for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done
-# the session bus and the test keyring outlive the session (this test's home only)
-source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"
 [[ $FAIL == 0 ]]

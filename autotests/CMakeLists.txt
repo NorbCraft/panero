@@ -223,3 +223,9 @@ ecm_add_test(paneroportaldialogtest.cpp
     TEST_NAME paneroportaldialogtest
     LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus PaneroPortalCore)
 endif()
+
+# A test that skipped everything (no rclone, no FFmpeg …) is "Skipped" in ctest's list, not
+# "Passed": the two that passed are QtTest's own first and last step (review 9-1)
+get_property(_panero_tests DIRECTORY PROPERTY TESTS)
+set_tests_properties(${_panero_tests} PROPERTIES
+    SKIP_REGULAR_EXPRESSION "Totals: [12] passed, 0 failed, [1-9][0-9]* skipped")

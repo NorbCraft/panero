@@ -10,6 +10,7 @@
 #
 #   dev/scripts/gui-crash-test.sh     (after dev/scripts/run-dev.sh has staged a build)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OPS="$(mktemp -d /tmp/panero-crash-ops-XXXXXX)"
 DEVHOME="$(mktemp -d /tmp/panero-crash-home-XXXXXX)"
