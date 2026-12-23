@@ -140,7 +140,7 @@ ListPanelFunc::ListPanelFunc(ListPanel *parent) : QObject(parent),
 ListPanelFunc::~ListPanelFunc()
 {
     if (fileSystemP) {
-        fileSystemP->deleteLater();
+        fileSystemP->dispose();
     }
     delete history;
     if (_quickSizeCalculator)
@@ -386,7 +386,7 @@ void ListPanelFunc::doRefresh()
         // disconnect older signals
         disconnect(fileSystemP, nullptr, panel, nullptr);
 
-        fileSystemP->deleteLater();
+        fileSystemP->dispose();
         fileSystemP = fileSystem; // v != 0 so this is safe
     } else {
         if (fileSystemP->isRefreshing()) {
@@ -416,15 +416,15 @@ void ListPanelFunc::doRefresh()
     QElapsedTimer scanTime;
     scanTime.start();
     const bool scanned = fileSystemP->refresh(url);
-    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && panelSave)
+    if (!panelSave || fileSystem != fileSystemP)
+        return; // the panel is closed, or went on to a place with another filesystem
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         fprintf(stderr, "ui: panel %s shows %s ok=%d ms=%lld\n", panel->isLeft() ? "left" : "right",
                 qPrintable((scanned ? fileSystemP->currentDirectory() : url).toString()), int(scanned), scanTime.elapsed());
     if (scanned) {
         // update the history and address bar, as the actual url might differ from the one requested
         history->setCurrentUrl(fileSystemP->currentDirectory());
         panel->setNavigatorUrl(fileSystemP->currentDirectory());
-    } else if (!panelSave) {
-        return;
     }
 
     panel->view->setNameToMakeCurrent(QString());

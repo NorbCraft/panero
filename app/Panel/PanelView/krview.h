@@ -108,6 +108,8 @@ signals:
     void contextMenu(const QPoint &point);
     void emptyContextMenu(const QPoint &point);
     void renameItem(const QString &oldName, const QString &newName);
+    /// A new name is being typed in the list, or no longer.
+    void nameEditorOpen(bool open);
     void executed(const QString &name);
     void goInside(const QString &name);
     void needFocus();

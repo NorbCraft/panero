@@ -14,6 +14,7 @@
 #include "krmousehandler.h"
 #include "listmodel.h"
 #include "krviewitem.h"
+#include "krviewitemdelegate.h"
 #include "../krpreviews.h"
 #include "../krcolorcache.h"
 #include "../FileSystem/dirlisterinterface.h"
@@ -278,6 +279,10 @@ void KrInterView::sort()
 
 void KrInterView::clear()
 {
+    // another folder comes while a name is typed: without the current item Qt would take the
+    // half-typed name for the new one
+    if (auto *delegate = dynamic_cast<KrViewItemDelegate *>(_itemView->itemDelegate()))
+        delegate->dropEditor();
     _selection.clear();
     _itemView->clearSelection();
     _itemView->setCurrentIndex(QModelIndex());

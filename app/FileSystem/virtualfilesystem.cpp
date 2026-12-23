@@ -231,6 +231,10 @@ bool VirtualFileSystem::refreshInternal(const QUrl &directory, bool onlyScan)
     while (it.hasNext()) {
         const QUrl url = it.next();
         FileItem *item = createFileItem(url);
+        if (isDisposed()) { // while it waited for a server
+            delete item;
+            return false;
+        }
         if (!item) { // remove URL from the list for a file that no longer exists
             it.remove();
         } else {
@@ -322,6 +326,7 @@ FileItem *VirtualFileSystem::createFileItem(const QUrl &url)
     }
 
     KIO::StatJob *statJob = KIO::stat(url, KIO::HideProgressInfo);
+    _refreshJob = statJob;
     connect(statJob, &KIO::Job::result, this, &VirtualFileSystem::slotStatResult);
 
     // ugly: we have to wait here until the stat job is finished

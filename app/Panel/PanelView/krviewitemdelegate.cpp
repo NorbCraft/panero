@@ -7,6 +7,7 @@
 
 #include "krviewitemdelegate.h"
 
+#include "krview.h"
 #include "krviewproperties.h"
 #include "listmodel.h"
 #include "../../defaults.h"
@@ -217,7 +218,22 @@ QWidget * KrViewItemDelegate::createEditor(QWidget *parent, const QStyleOptionVi
 {
     _currentlyEdited = index.row();
     _editor = QItemDelegate::createEditor(parent, sovi, index);
+    // (the editor's parent is the view's viewport)
+    if (auto *view = _editor ? dynamic_cast<KrView *>(parent->parentWidget()) : nullptr) {
+        KrViewOperator *op = view->op();
+        emit op->nameEditorOpen(true);
+        QObject::connect(_editor, &QObject::destroyed, op, [op]() { emit op->nameEditorOpen(false); });
+    }
     return _editor;
+}
+
+void KrViewItemDelegate::dropEditor()
+{
+    if (!_editor)
+        return;
+    QWidget *editor = _editor;
+    onEditorClose();
+    emit closeEditor(editor, QAbstractItemDelegate::RevertModelCache);
 }
 
 void KrViewItemDelegate::setEditorData(QWidget *editor, const QModelIndex &index) const

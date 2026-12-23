@@ -15,6 +15,7 @@
 #include "../panerospaceview.h"
 #include "../panerowording.h"
 #include <QClipboard>
+#include <QFileInfo>
 #include <QApplication>
 
 // QtGui
@@ -83,13 +84,39 @@ PanelContextMenu* PanelContextMenu::run(const QPoint &pos, KrPanel *panel, bool 
     if (runShellMenu(pos, panel, background))
         return nullptr;
 #endif
+    // the menu is about the files it was opened for: a change of the folder is shown when it
+    // is closed (the entries act on the marks and the cursor, which would move to another
+    // file), and it closes when another folder comes
+    FileSystem *files = panel->func->files();
+    const FileSystem::Hold hold(files);
     auto menu = new PanelContextMenu(panel, background);
+    connect(files, &DirListerInterface::cleared, menu, &QMenu::close);
+    connect(files, &QObject::destroyed, menu, &QMenu::close);
     QAction * res = menu->exec(pos);
     int result = res && res->data().canConvert<int>() ?
                      res->data().toInt() :
                      -1;
+    if (result != -1 && hold.changed() && menu->saysWhatIsGone())
+        return menu;
     menu->performAction(result);
     return menu;
+}
+
+bool PanelContextMenu::saysWhatIsGone() const
+{
+    QStringList gone;
+    for (const KFileItem &item : _items) {
+        const QFileInfo file(item.url().toLocalFile());
+        if (item.url().isLocalFile() && !PaneroSlowPaths::isSlowPath(file.filePath()) && !file.exists() && !file.isSymLink())
+            gone << item.url().fileName();
+    }
+    if (gone.isEmpty())
+        return false;
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: menu target gone %d\n", int(gone.size()));
+    PaneroMessage::information(krMainWindow, i18np("“%2” is no longer in this folder.\nNothing was done.",
+                                                   "%1 of these items are no longer in this folder.\nNothing was done.", gone.size(), gone.first()));
+    return true;
 }
 
 #if KIO_VERSION < QT_VERSION_CHECK(5, 79, 0)

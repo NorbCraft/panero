@@ -78,8 +78,12 @@ void FileSystemProvider::refreshFilesystems(const QUrl &directory, bool removed)
             mountPoint = kMountPoint->mountPoint();
     }
 
-    for(const QPointer<FileSystem>& fileSystemPointer: _fileSystems) {
+    // a copy: a refresh can wait in its own event loop, where tabs are opened and closed
+    const QList<QPointer<FileSystem>> fileSystems = _fileSystems;
+    for (const QPointer<FileSystem> &fileSystemPointer : fileSystems) {
         FileSystem *fs = fileSystemPointer.data();
+        if (!fs)
+            continue;
         // refresh all filesystems currently showing this directory
         // and always refresh filesystems showing a virtual directory; it can contain files from
         // various places, we don't know if they were (re)moved. Refreshing is also fast enough.

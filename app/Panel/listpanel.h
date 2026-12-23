@@ -43,6 +43,7 @@
 
 #include "krpanel.h"
 #include "panelcontextmenu.h"
+#include "../FileSystem/filesystem.h"
 
 #define PROP_SYNC_BUTTON_ON               1
 #define PROP_LOCKED                       2
@@ -248,6 +249,7 @@ private:
     QUrl _pinnedUrl; // only for TabState::PINNED
     TabState _tabState;
     QScopedPointer<PanelContextMenu> _contextMenu;
+    QScopedPointer<FileSystem::Hold> _nameEditorHold; ///< while a new name is typed in the list
 };
 
 #endif

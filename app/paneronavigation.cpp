@@ -218,8 +218,9 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     m_recent->setFrameShape(QFrame::NoFrame);
     m_recent->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); // Panero: IC-5
     m_recent->setTextElideMode(Qt::ElideMiddle);
-    connect(m_recent, &QListWidget::itemClicked, this, &PaneroNavigationDock::openRecent);
-    connect(m_recent, &QListWidget::itemActivated, this, &PaneroNavigationDock::openRecent);
+    const auto open = [this](const QListWidgetItem *item) { openRecent(item->data(UrlRole).toUrl(), item->data(UdiRole).toBool()); };
+    connect(m_recent, &QListWidget::itemClicked, this, open);
+    connect(m_recent, &QListWidget::itemActivated, this, open);
     connect(m_recent, &QListWidget::customContextMenuRequested, this, &PaneroNavigationDock::recentContextMenu);
     recentLayout->addWidget(m_recent, 1);
     connect(PaneroRecent::self(), &PaneroRecent::changed, this, &PaneroNavigationDock::loadRecent);
@@ -484,12 +485,11 @@ void PaneroNavigationDock::loadRecent()
     }
 }
 
-void PaneroNavigationDock::openRecent(QListWidgetItem *item)
+void PaneroNavigationDock::openRecent(const QUrl &url, bool folder)
 {
-    const QUrl url = item ? item->data(UrlRole).toUrl() : QUrl();
     if (!url.isValid())
         return;
-    if (item->data(UdiRole).toBool())
+    if (folder)
         openUrlInActivePanel(url);
     else // a file: shown in its folder, the cursor on it (Enter opens it)
         PaneroViewerController::reveal(url.toLocalFile(), QSet<QString>());
@@ -503,8 +503,8 @@ void PaneroNavigationDock::recentContextMenu(const QPoint &pos)
     QMenu menu(this);
     if (url.isValid()) {
         const bool folder = item->data(UdiRole).toBool();
-        menu.addAction(Icon(QStringLiteral("document-open")), folder ? i18n("Open") : i18n("Show in Folder"), this, [this, item]() {
-            openRecent(item);
+        menu.addAction(Icon(QStringLiteral("document-open")), folder ? i18n("Open") : i18n("Show in Folder"), this, [this, url, folder]() {
+            openRecent(url, folder);
         });
         if (!folder) {
             menu.addAction(Icon(QStringLiteral("system-run")), i18n("Open"), this, [url]() {

@@ -504,6 +504,7 @@ bool DefaultFileSystem::refreshInternal(const QUrl &directory, bool onlyScan)
 
     // start the listing job
     KIO::ListJob *job = KIO::listDir(_currentDirectory, KIO::HideProgressInfo, showHiddenFiles());
+    _refreshJob = job;
     connect(job, &KIO::ListJob::entries, this, &DefaultFileSystem::slotAddFiles);
     connect(job, &KIO::ListJob::redirection, this, &DefaultFileSystem::slotRedirection);
     connect(job, &KIO::ListJob::permanentRedirection, this, &DefaultFileSystem::slotRedirection);
@@ -585,6 +586,9 @@ void DefaultFileSystem::slotWatcherDirty(const QString& path)
         refresh();
         return;
     }
+
+    if (putOff())
+        return;
 
     const QString name = QUrl::fromLocalFile(path).fileName();
 
@@ -750,6 +754,7 @@ bool DefaultFileSystem::refreshSlow(const QUrl &directory, const QString &path, 
     QFutureWatcher<void> watcher;
     auto *job = new PaneroListJob;
     QPointer<PaneroListJob> jobGuard(job);
+    _refreshJob = job; // also before it is announced: a closed tab stops it (dispose())
     QEventLoop loop;
     connect(&watcher, &QFutureWatcher<void>::finished, &loop, &QEventLoop::quit);
     connect(job, &KJob::finished, &loop, &QEventLoop::quit);

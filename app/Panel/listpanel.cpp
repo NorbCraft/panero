@@ -555,6 +555,8 @@ void ListPanel::createView()
     connect(view->op(), &KrViewOperator::middleButtonClicked, this,  QOverload<KrViewItem *>::of(&ListPanel::duplicateTab));
     connect(view->op(), &KrViewOperator::currentChanged, this, &ListPanel::slotCurrentChanged);
     connect(view->op(), &KrViewOperator::renameItem, func, QOverload<const QString &, const QString &>::of(&ListPanelFunc::rename));
+    connect(view->op(), &KrViewOperator::nameEditorOpen, this,
+            [this](bool open) { _nameEditorHold.reset(open ? new FileSystem::Hold(func->files()) : nullptr); });
     connect(view->op(), &KrViewOperator::executed, func, &ListPanelFunc::execute);
     connect(view->op(), &KrViewOperator::goInside, func, &ListPanelFunc::goInside);
     connect(view->op(), &KrViewOperator::needFocus, this, [=]() { slotFocusOnMe(); });
@@ -600,6 +602,7 @@ void ListPanel::changeType(int type)
         createView();
         searchBar->setView(view);
         delete oldView;
+        _nameEditorHold.reset();
 
         view->setFilter(filter, filterSettings, filterApplysToDirs);
         view->setSelectionUrls(selection);
@@ -889,7 +892,10 @@ void ListPanel::slotStartUpdate(bool directoryChange)
     const QUrl currentUrl = virtualPath();
     if (directoryChange) {
 
-        if (this == ACTIVE_PANEL && !MAIN_VIEW->terminalDock()->hasFocus()) {
+        // the results of Find come while its field is being typed in: it keeps the keyboard
+        // (letters went on into the field, but Ctrl+A and Del to every file found)
+        const bool typingWords = searchBar->isTypingWords();
+        if (this == ACTIVE_PANEL && !MAIN_VIEW->terminalDock()->hasFocus() && !typingWords) {
             slotFocusOnMe();
         }
 
@@ -903,6 +909,8 @@ void ListPanel::slotStartUpdate(bool directoryChange)
         krApp->popularUrls()->addUrl(currentUrl);
 
         searchBar->folderChanged(currentUrl); // hides the bar unless it shows its search's results
+        if (typingWords && !searchBar->isTypingWords() && this == ACTIVE_PANEL)
+            slotFocusOnMe();
     }
 
     if (compareMode)

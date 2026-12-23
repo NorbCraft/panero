@@ -97,7 +97,8 @@ private:
     /// Recent (FM-4): the 8 newest folders and files (PaneroRecent)
     void loadRecent();
     void recentContextMenu(const QPoint &pos);
-    void openRecent(QListWidgetItem *item);
+    /// (the address, not the list's item: the list is filled again whenever it changes)
+    void openRecent(const QUrl &url, bool folder);
     /// Home and the pins are not repeated in Recent.
     void updateRecentExcluded();
     void tracePins() const;

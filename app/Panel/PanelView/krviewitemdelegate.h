@@ -10,6 +10,7 @@
 
 // QtWidgets
 #include <QItemDelegate>
+#include <QPointer>
 
 /// Opacity of hidden files and folders (name and icon), D-024.
 constexpr qreal PaneroHiddenOpacity = 0.6;
@@ -35,6 +36,9 @@ public:
     /// Set the next file name selection in the editor.
     void cycleEditorSelection();
 
+    /// Close an open editor; what was typed is not used.
+    void dropEditor();
+
     /// Paint one tile of the thumbnails grid (preview on top, wrapped name below).
     void paintTile(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const;
 
@@ -43,7 +47,7 @@ private:
     bool fadedNow() const;
     mutable int _currentlyEdited;
     mutable bool _dontDraw;
-    mutable QWidget *_editor;
+    mutable QPointer<QWidget> _editor;
     mutable QModelIndex _paintIndex; ///< index being painted (for drawDecoration/drawDisplay)
     mutable bool _decorationDrawn = false;
 
