@@ -14,6 +14,7 @@
 #include <QImage>
 #include <QImageWriter>
 #include <QTemporaryDir>
+#include <QtEndian>
 #include <QTest>
 #include <QTextCodec>
 
@@ -189,6 +190,34 @@ private Q_SLOTS:
         QCOMPARE(exifDate(QByteArray("not a jpeg")), QString());
         QCOMPARE(exifDate(QByteArray("\xFF\xD8\xFF\xE1\x00", 5)), QString()); // truncated
         QCOMPARE(exifDate(QByteArray("\xFF\xD8\xFF\xDA\x00\x02", 6)), QString());
+    }
+
+    /// 7-1: offsets near 4 GB wrapped round and passed the check (a crash as soon as the
+    /// cursor was on the photo)
+    void damagedExif()
+    {
+        const auto jpeg = [](const QByteArray &tiff) {
+            const QByteArray body = QByteArray("Exif\0\0", 6) + tiff;
+            const int size = body.size() + 2;
+            return QByteArray("\xFF\xD8\xFF\xE1", 4) + char(size >> 8) + char(size & 0xFF) + body + QByteArray("\xFF\xD9", 2);
+        };
+        const auto number = [](quint32 value) {
+            char bytes[4];
+            qToLittleEndian(value, bytes);
+            return QByteArray(bytes, 4);
+        };
+        const QByteArray head("II*\0", 4);
+        const QByteArray one = head + number(8) + QByteArray("\x01\0", 2) + QByteArray("\x32\x01\x02\0", 4); // one entry: DateTime, text
+        const QVector<QByteArray> damaged {
+            head + number(0xFFFFFFFF) + QByteArray(32, '\0'),
+            head + number(0xFFFFFFFE) + QByteArray(32, '\0'),
+            head + QByteArray(200, '\xFF'), // an erased flash block
+            one + number(0x40) + number(0xFFFFFFF0) + QByteArray(64, '\0'),
+            one + number(0xFFFFFFFF) + number(2) + QByteArray(64, '\0'),
+            one + number(0x80000000) + number(0x80000000) + QByteArray(64, '\0'),
+        };
+        for (const QByteArray &tiff : damaged)
+            QCOMPARE(exifDate(jpeg(tiff)), QString());
     }
 
     void images()

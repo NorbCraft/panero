@@ -93,15 +93,15 @@ bool losslessStillWebp(const QString &path)
     const QByteArray data = head(path, 64 * 1024);
     if (!data.startsWith("RIFF") || data.mid(8, 4) != "WEBP")
         return false;
-    int at = 12;
+    qint64 at = 12; // the length comes from the file: up to 4 GB, more than an int holds
     while (at + 8 <= data.size()) {
-        const QByteArray type = data.mid(at, 4);
-        const quint32 length = qFromLittleEndian<quint32>(data.constData() + at + 4);
+        const QByteArray type = data.mid(int(at), 4);
+        const qint64 length = qFromLittleEndian<quint32>(data.constData() + at + 4);
         if (type == "VP8L")
             return true;
         if (type == "VP8 " || type == "ANIM" || type == "ALPH")
             return false;
-        at += 8 + int(length + (length & 1));
+        at += 8 + length + (length & 1);
     }
     return false;
 }

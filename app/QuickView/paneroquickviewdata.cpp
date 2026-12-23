@@ -111,16 +111,18 @@ quint32 rd32(const uchar *p, bool le)
     return le ? qFromLittleEndian<quint32>(p) : qFromBigEndian<quint32>(p);
 }
 
-/// reads an ASCII tag from an IFD inside the TIFF block @p t (size @p n)
+/// reads an ASCII tag from an IFD inside the TIFF block @p t (size @p n). The offsets and
+/// counts come from the file: their sums are made in 64 bits, so a damaged one cannot wrap
+/// round and pass the check.
 QString ifdAscii(const uchar *t, int n, quint32 ifd, quint16 wanted, bool le, quint32 *exifPointer = nullptr)
 {
-    if (ifd + 2 > quint32(n))
+    if (quint64(ifd) + 2 > quint64(n))
         return QString();
     const quint16 count = rd16(t + ifd, le);
     QString result;
     for (int e = 0; e < count; ++e) {
-        const quint32 off = ifd + 2 + 12 * e;
-        if (off + 12 > quint32(n))
+        const quint64 off = quint64(ifd) + 2 + 12 * e;
+        if (off + 12 > quint64(n))
             break;
         const quint16 tag = rd16(t + off, le);
         const quint16 type = rd16(t + off + 2, le);
@@ -128,8 +130,8 @@ QString ifdAscii(const uchar *t, int n, quint32 ifd, quint16 wanted, bool le, qu
         if (exifPointer && tag == 0x8769)
             *exifPointer = rd32(t + off + 8, le);
         if (tag == wanted && type == 2 && cnt > 0) {
-            const quint32 at = cnt <= 4 ? off + 8 : rd32(t + off + 8, le);
-            if (at + cnt <= quint32(n))
+            const quint64 at = cnt <= 4 ? off + 8 : rd32(t + off + 8, le);
+            if (at + cnt <= quint64(n))
                 result = QString::fromLatin1(reinterpret_cast<const char *>(t + at), int(cnt)).trimmed();
             result.remove(QChar(0));
         }

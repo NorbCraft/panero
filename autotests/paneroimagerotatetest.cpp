@@ -17,6 +17,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTransform>
+#include <QtEndian>
 #include <QtTest>
 #include <exiv2/exiv2.hpp>
 
@@ -38,6 +39,7 @@ private Q_SLOTS:
     void jpegKeepsMetadataAndProfile();
     void pngTurnsExactly();
     void otherPhotosRotateInEdit();
+    void damagedWebpIsRefused();
     void refusesAChangedPhoto();
     void sharedThumbnailFollowsTheFile();
 
@@ -259,6 +261,27 @@ void PaneroImageRotateTest::otherPhotosRotateInEdit()
         QFile::setPermissions(locked, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         QVERIFY(!source.rotateInPlace);
         QVERIFY(source.rotateReason.contains(QStringLiteral("read-only")));
+    }
+}
+
+/// 5-1: a chunk length near 4 GB made the position negative (a crash) or left it where it
+/// was (for ever)
+void PaneroImageRotateTest::damagedWebpIsRefused()
+{
+    QTemporaryDir directory;
+    for (const quint32 length : {0xFFFFFFF8u, 0x80000000u, 0xFFFFFF00u, 0x7FFFFFF6u, 0xFFFFFFFFu, 0x7FFFFFFFu}) {
+        QByteArray data = QByteArrayLiteral("RIFF") + QByteArray(4, '\x20') + QByteArrayLiteral("WEBPXXXX");
+        char number[4];
+        qToLittleEndian(length, number);
+        data.append(number, 4);
+        data.append(QByteArray(64, 'x'));
+        const QString path = directory.filePath(QStringLiteral("%1.webp").arg(length));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(data);
+        file.close();
+        const auto source = PaneroImageSave::inspect(path, false);
+        QVERIFY2(!source.rotateInPlace, qPrintable(path));
     }
 }
 
