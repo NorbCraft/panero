@@ -186,6 +186,14 @@ ecm_add_test(paneropacktest.cpp ../app/krservices.cpp ../app/Archive/krarchandle
 target_include_directories(paneropacktest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 set_tests_properties(paneropacktest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+if(NOT WIN32)
+# File names in shell commands: user actions, the command line (review 8-13)
+ecm_add_test(paneroshellquotetest.cpp ../app/krservices.cpp ../plugins/krarc/krarcbasemanager.cpp ../plugins/krarc/krlinecountingprocess.cpp
+    TEST_NAME paneroshellquotetest
+    LINK_LIBRARIES Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::CoreAddons KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::Wallet KF5::WidgetsAddons)
+target_include_directories(paneroshellquotetest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+endif()
+
 # The operations journal (Phase 25A, D-057 C1): interrupted operations and their partial files.
 ecm_add_test(paneroopjournaltest.cpp ../app/JobMan/paneroopjournal.cpp
     TEST_NAME paneroopjournaltest

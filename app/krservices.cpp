@@ -17,6 +17,7 @@
 #include <QtGlobal>
 
 #include <KConfigCore/KSharedConfig>
+#include <KCoreAddons/KShell>
 #include <KIOCore/KProtocolManager>
 #include "../plugins/krarc/krarcbasemanager.h"
 #include <utility>
@@ -117,11 +118,14 @@ bool KrServices::fileToStringList(QFile *file, QStringList& target, bool keepEmp
 
 QString KrServices::quote(const QString& name)
 {
-    if (!name.contains('\''))
-        return '\'' + name + '\'';
-    if (!name.contains('"') && !name.contains('$'))
-        return '\"' + name + '\"';
-    return escape(name);
+    // (between single quotes the shell reads nothing as a command; double quotes let `…` run)
+    QString quoted = name;
+    return QLatin1Char('\'') + quoted.replace(QLatin1Char('\''), QLatin1String("'\\''")) + QLatin1Char('\'');
+}
+
+QString KrServices::shellWord(const QString &name)
+{
+    return name.isEmpty() ? name : KShell::quoteArg(name);
 }
 
 QStringList KrServices::quote(const QStringList& names)
@@ -194,16 +198,6 @@ QStringList KrServices::supportedTools() {
     return tools;
 }
 
-
-QString KrServices::escape(QString name)
-{
-    const QString evilstuff = "\\\"'`()[]{}!?;$&<>| \t\r\n";  // stuff that should get escaped
-
-    for (auto i : evilstuff)
-        name.replace(i, ('\\' + i));
-
-    return name;
-}
 
 QString KrServices::escapeFileUrl(QString urlString)
 {

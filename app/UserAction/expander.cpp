@@ -221,31 +221,10 @@ SIMPLE_PLACEHOLDER_CLASS(exp_View)
 //////////////////////// utils ////////////////////////
 ////////////////////////////////////////////////////////////
 
-/**
- * escapes everything that confuses bash in filenames
- * @param s String to manipulate
- * @return escaped string
- */
-QString bashquote(QString s)
-{
-    /*
-    // we _can_not_ use this function because it _encloses_ the sting in single-quotes!
-    // In this case quotes strings could not be concatenated anymore
-    return KrServices::quote(s);
-    */
-
-    static const QString evilstuff = "\\\"'`()[]{}!?;$&<>| \t\r\n";  // stuff that should get escaped
-
-    for (auto i : evilstuff)
-        s.replace(i, ('\\' + i));
-
-    return s;
-}
-
 QString separateAndQuote(QStringList list, const QString& separator, const bool quote)
 {
     if (quote)
-        transform(list.begin(), list.end(), list.begin(), bashquote);
+        transform(list.begin(), list.end(), list.begin(), KrServices::shellWord);
 
     // QLineEdit::text() always escapes special characters, revert this for newline and tab
     QString decodedSeparator = separator;
@@ -278,7 +257,7 @@ TagString exp_Path::expFunc(const KrPanel* panel, const QStringList& parameter, 
     if (parameter.count() > 0 && parameter[0].toLower() == "no")    // don't escape spaces
         return TagString(result);
     else
-        return TagString(bashquote(result));
+        return TagString(KrServices::shellWord(result));
 }
 
 exp_Count::exp_Count()
@@ -351,7 +330,7 @@ TagString exp_Current::expFunc(const KrPanel* panel, const QStringList& paramete
     }
 
     const bool escapeSpaces = parameter.count() < 2 || parameter[1].toLower() != "no";
-    return escapeSpaces ? bashquote(result) : result;
+    return escapeSpaces ? KrServices::shellWord(result) : result;
 }
 
 exp_List::exp_List()
@@ -755,7 +734,7 @@ TagString exp_Each::expFunc(const KrPanel* panel, const QStringList& parameter, 
                              useUrl, exp, "Each");
 
     if (!(parameter.count() <= 3 || parameter[3].toLower() != "yes"))
-        transform(l.begin(), l.end(), l.begin(), bashquote);
+        transform(l.begin(), l.end(), l.begin(), KrServices::shellWord);
 
     ret.insertTag(0, l);
     return ret;

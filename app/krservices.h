@@ -32,7 +32,10 @@ public:
     static QString      urlToLocalPath(const QUrl &url);
     static bool         fileToStringList(QTextStream *stream, QStringList& target, bool keepEmptyLines = false);
     static bool         fileToStringList(QFile *file, QStringList& target, bool keepEmptyLines = false);
+    /// @p name as one word of a shell command, always in quotes.
     static QString      quote(const QString& name);
+    /// The same, but a name without special characters stays as it is (as KShell::quoteArg()).
+    static QString      shellWord(const QString &name);
     static QStringList  quote(const QStringList& names);
     static QList<QUrl>  toUrlList(const QStringList &list);
     static QStringList  toStringList(const QList<QUrl> &list);
@@ -51,9 +54,6 @@ public:
      * Help > Report a Problem; nothing leaves the computer unless the user copies it.
      */
     static QStringList recentLogLines();
-
-protected:
-    static QString    escape(QString name);
 
 private:
     KrServices() {}
