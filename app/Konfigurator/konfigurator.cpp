@@ -17,6 +17,7 @@
 #include "../Dialogs/krdialogs.h"
 
 // QtGui
+#include <cstdio>
 #include <QPixmap>
 #include <QResizeEvent>
 #include <QGuiApplication>
@@ -227,6 +228,8 @@ bool Konfigurator::slotPageSwitch(KPageWidgetItem *current, KPageWidgetItem *bef
         return true;
 
     auto *currentPg = qobject_cast<KonfiguratorPage *>(before->widget());
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: settings left %s changed=%d\n", qPrintable(pageIds.key(before)), int(currentPg->isChanged()));
 
     if (internalCall) {
         internalCall = false;

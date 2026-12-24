@@ -106,7 +106,8 @@ public:
     static void restart();
 
 public slots:
-    void quit();
+    /// Closes the window and ends Panero; false when something kept it open.
+    bool quit();
     void moveToTop();
     void statusBarUpdate(const QString& mess);
     // in use by Krusader only

@@ -720,8 +720,7 @@ void KgPanel::setupMouseModeTab()
 
     mouseLayout->addWidget(mouseDetailGroup, 0, 1, 2, 1);
 
-    // Disable the details-button if not in custom-mode
-    slotSelectionModeChanged();
+    showSelectionMode();
 
     // -------------- Preview -----------------
     QGroupBox *mousePreviewGroup = createFrame(i18n("Preview"), tab_mouse);
@@ -876,6 +875,19 @@ void KgPanel::slotSelectionModeChanged()
     mouseCheckboxes->find("Immediate Context Menu")->setChecked(selectionMode->showContextMenu() == -1);
     mouseCheckboxes->find("Reset Selection Items")->setChecked(selectionMode->resetSelectionItems());
     mouseCheckboxes->find("Deferred Right Toggle")->setChecked(selectionMode->deferRightButtonToggle());
+}
+
+void KgPanel::showSelectionMode()
+{
+    slotSelectionModeChanged();
+    for (int i = 0; i < mouseCheckboxes->count(); i++)
+        mouseCheckboxes->find(i)->extension()->setChanged(false);
+}
+
+void KgPanel::loadInitialValues()
+{
+    KonfiguratorPage::loadInitialValues();
+    showSelectionMode();
 }
 
 void KgPanel::slotMouseCheckBoxChanged()

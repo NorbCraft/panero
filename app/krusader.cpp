@@ -736,10 +736,10 @@ const char* Krusader::appIconName() {
         return PANERO_APP_ID;
 }
 
-void Krusader::quit()
+bool Krusader::quit()
 {
     _quit = true; // remember that we want to quit and not close to tray
-    close(); // continues with closeEvent()...
+    return close(); // continues with closeEvent()...
 }
 
 void Krusader::moveToTop() {
@@ -846,13 +846,15 @@ void Krusader::restart()
     // and restored by the new process. --new-window: also when another window is open
     const QString exe = QCoreApplication::applicationFilePath();
     const QString pid = QString::number(QCoreApplication::applicationPid());
-    connect(qApp, &QCoreApplication::aboutToQuit, qApp, [exe, pid]() {
+    const QMetaObject::Connection next = connect(qApp, &QCoreApplication::aboutToQuit, qApp, [exe, pid]() {
         QProcess::startDetached(QStringLiteral("/bin/sh"),
                                 {QStringLiteral("-c"),
                                  QStringLiteral("while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$2\" --new-window"),
                                  QStringLiteral("panero-restart"), pid, exe});
     });
-    App->quit();
+    // cancelled (a copy that runs, a text that is not saved): the next quit is only a quit
+    if (!App->quit())
+        disconnect(next);
 }
 
 void Krusader::emergencySaveSettings()
