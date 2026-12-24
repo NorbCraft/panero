@@ -264,6 +264,7 @@ public:
     void setNameToMakeCurrent(const QString& name) { _nameToMakeCurrent = name; }
     QString firstUnmarkedBelowCurrent(const bool skipCurrent);
     QString statistics();
+    virtual KIO::filesize_t calcSize() = 0; ///< of all files shown
     const KrViewProperties *properties() const { return _properties; }
     KrViewOperator *op() const { return _operator; }
     void showPreviews(bool show);
@@ -357,7 +358,6 @@ protected:
     KrView(KrViewInstance &instance, KConfig *cfg);
 
     virtual void doRestoreSettings(KConfigGroup grp);
-    virtual KIO::filesize_t calcSize() = 0;
     virtual KIO::filesize_t calcSelectedSize() = 0;
     void sortModeUpdated(KrViewProperties::ColumnType sortColumn, bool descending);
     inline void setWidget(QWidget *w) { _widget = w; }

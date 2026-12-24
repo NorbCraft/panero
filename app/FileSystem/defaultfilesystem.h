@@ -55,7 +55,12 @@ public:
     bool canMoveToTrash(const QStringList &) const override { return isLocal(); }
 
     QString mountPoint() const override { return _mountPoint; }
-    bool hasAutoUpdate() const override { return !_watcher.isNull(); }
+    bool hasAutoUpdate() const override
+    {
+        // without a file watcher of the kernel (the user's limit is used up) KDirWatch looks at
+        // the folder's date only, and a file that has grown keeps its first size (review 1-9)
+        return _watcher && _watcher->internalMethod() == KDirWatch::INotify;
+    }
     void updateFilesystemInfo() override;
 
 protected:

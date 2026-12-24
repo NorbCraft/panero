@@ -745,6 +745,9 @@ void ListPanel::setButtons()
 void ListPanel::slotUpdateTotals()
 {
     totals->setText(view->statistics());
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: panel %s totals files=%u bytes=%llu\n", isLeft() ? "left" : "right", view->numFiles(),
+                static_cast<unsigned long long>(view->calcSize()));
 }
 
 void ListPanel::compareDirs(bool otherPanelToo)
