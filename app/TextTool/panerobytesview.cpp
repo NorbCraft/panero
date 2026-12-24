@@ -18,6 +18,7 @@
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QTextCodec>
+#include <QTimer>
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <cmath>
@@ -115,6 +116,7 @@ bool PaneroBytesView::openFile(const QString &path, Mode mode)
     if (!m_file.open(QIODevice::ReadOnly))
         return false;
     m_size = m_file.size();
+    m_columns = 0;
     m_offsetDigits = m_size > 0xffffffffLL ? 12 : 8;
     // UTF-8, or one character per byte (a cut character at the end of the part read is fine)
     QTextCodec::ConverterState state;
@@ -185,7 +187,7 @@ void PaneroBytesView::updateScrollBars()
     verticalScrollBar()->setSingleStep(1);
     verticalScrollBar()->setValue(fits || m_size == 0 ? 0 : int(double(ScrollSteps) * double(m_top) / double(m_size)));
     m_settingBar = false;
-    const int columns = m_mode == Mode::Bytes ? m_offsetDigits + 2 + PerRow * 3 + 2 + PerRow + 1 : 400;
+    const int columns = m_mode == Mode::Bytes ? m_offsetDigits + 2 + PerRow * 3 + 2 + PerRow + 1 : m_columns;
     horizontalScrollBar()->setRange(0, qMax(0, int(columns * m_char) + 16 - viewport()->width()));
     horizontalScrollBar()->setPageStep(viewport()->width());
     horizontalScrollBar()->setSingleStep(int(m_char * 4));
@@ -298,6 +300,8 @@ void PaneroBytesView::paintLines(QPainter &painter)
     const int left = 8 - horizontalScrollBar()->value();
     const int ascent = QFontMetrics(font()).ascent() + 1;
     const int rows = visibleRows() + 1;
+    const QFontMetricsF metrics(font());
+    qreal widest = 0;
     qint64 offset = m_top;
     for (int row = 0; row < rows && offset < m_size; ++row) {
         QByteArray line = read(offset, LineLimit);
@@ -309,14 +313,23 @@ void PaneroBytesView::paintLines(QPainter &painter)
         if (hasSelection() && m_selectionStart < offset + line.size() && m_selectionEnd > offset) {
             const int from = int(qMax<qint64>(0, m_selectionStart - offset));
             const int to = int(qMin<qint64>(line.size(), m_selectionEnd - offset));
-            const QFontMetricsF metrics(font());
             const qreal x1 = metrics.horizontalAdvance(decoded(line.left(from)));
             const qreal x2 = metrics.horizontalAdvance(decoded(line.left(to)));
             painter.fillRect(QRectF(left + x1, y, qMax(m_char / 2, x2 - x1), m_row), palette().highlight());
         }
         painter.setPen(palette().color(QPalette::Text));
-        painter.drawText(QPointF(left, y + ascent), decoded(line));
+        const QString text = decoded(line);
+        painter.drawText(QPointF(left, y + ascent), text);
+        widest = qMax(widest, qreal(line.size()) * m_char > viewport()->width() ? metrics.horizontalAdvance(text) : 0);
         offset = next;
+    }
+    // the widest line seen so far decides how far it scrolls to the right
+    const int columns = int(std::ceil(widest / m_char)) + 2;
+    if (columns > m_columns) {
+        m_columns = columns;
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: text raw columns=%d", m_columns);
+        QTimer::singleShot(0, this, &PaneroBytesView::updateScrollBars);
     }
 }
 
@@ -358,6 +371,10 @@ void PaneroBytesView::keyPressEvent(QKeyEvent *event)
 {
     if (event->matches(QKeySequence::Copy)) {
         copy(false);
+        return;
+    }
+    if (event->matches(QKeySequence::SelectAll)) {
+        select(0, m_size);
         return;
     }
     switch (event->key()) {
@@ -485,6 +502,8 @@ void PaneroBytesView::copy(bool asBytes)
     if (!hasSelection())
         return;
     const QByteArray data = read(m_selectionStart, qMin(m_selectionEnd - m_selectionStart, CopyLimit));
+    if (m_selectionEnd - m_selectionStart > CopyLimit)
+        Q_EMIT copyCut(CopyLimit);
     if (asBytes)
         QApplication::clipboard()->setText(QString::fromLatin1(data.toHex(' ')).toUpper());
     else

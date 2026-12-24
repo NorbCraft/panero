@@ -279,6 +279,7 @@ QString PaneroImageSave::commit(QTemporaryFile &staged, const Source &source, bo
     switch (done.outcome) {
     case PaneroSafeWriter::Outcome::Done:
         return QString();
+    case PaneroSafeWriter::Outcome::Exists:
     case PaneroSafeWriter::Outcome::NotWritten:
         return i18n("The new file could not be written to the disk.");
     case PaneroSafeWriter::Outcome::Changed:

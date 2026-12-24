@@ -8,6 +8,7 @@
 #define PANEROTEXTREMOTE_H
 
 #include <QDateTime>
+#include <QLockFile>
 #include <QObject>
 #include <QTemporaryDir>
 #include <QUrl>
@@ -26,6 +27,7 @@ class PaneroTextRemote : public QObject
     Q_OBJECT
 public:
     PaneroTextRemote(const QUrl &url, QObject *parent);
+    ~PaneroTextRemote() override;
 
     /// An address of a file that is not on this computer ("sftp://…", "mtp:/…").
     static bool isRemote(const QString &address);
@@ -61,7 +63,12 @@ private:
     void remember(const std::function<void()> &then);
 
     QUrl m_url;
-    std::unique_ptr<QTemporaryDir> m_folder;
+    /// The folder of the working copy: always the same one for an address, so what was
+    /// typed can be recovered after a crash (the recovery file goes by the copy's path).
+    /// While another window has it, one with a random name.
+    QString m_folder;
+    std::unique_ptr<QLockFile> m_lock;
+    std::unique_ptr<QTemporaryDir> m_own;
     qint64 m_size = -1;
     QDateTime m_changed;
 };

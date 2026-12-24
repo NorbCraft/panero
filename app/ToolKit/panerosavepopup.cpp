@@ -61,10 +61,15 @@ QString centreOf(const QWidget *widget)
 QString cleanName(const QString &text, const QString &suffix)
 {
     QString name = text.trimmed();
-    const QString dotted = QLatin1Char('.') + suffix;
-    if (name.endsWith(dotted, Qt::CaseInsensitive))
-        name.chop(dotted.size());
+    if (!suffix.isEmpty() && name.endsWith(QLatin1Char('.') + suffix, Qt::CaseInsensitive))
+        name.chop(suffix.size() + 1);
     return name.trimmed();
+}
+
+/// ".pdf", or nothing for a file without an extension.
+QString dotted(const QString &suffix)
+{
+    return suffix.isEmpty() ? QString() : QLatin1Char('.') + suffix;
 }
 
 /// A folder the GUI thread may look at (not a phone or a cloud drive, D-018).
@@ -90,18 +95,18 @@ QStringList PaneroSavePopup::plannedNames(const QString &folder, const QString &
     const QDir dir(folder);
     QStringList files;
     if (count == 1)
-        files << dir.filePath(name + QLatin1Char('.') + suffix);
+        files << dir.filePath(name + dotted(suffix));
     for (int n = 1; count > 1 && n <= count; ++n)
-        files << dir.filePath(QStringLiteral("%1 %2.%3").arg(name).arg(n).arg(suffix));
+        files << dir.filePath(QStringLiteral("%1 %2%3").arg(name).arg(n).arg(dotted(suffix)));
     return files;
 }
 
 QString PaneroSavePopup::freeName(const QString &folder, const QString &name, const QString &suffix)
 {
     const QDir dir(folder);
-    QString file = name + QLatin1Char('.') + suffix;
+    QString file = name + dotted(suffix);
     for (int n = 2; dir.exists(file); ++n)
-        file = QStringLiteral("%1 (%2).%3").arg(name).arg(n).arg(suffix);
+        file = QStringLiteral("%1 (%2)%3").arg(name).arg(n).arg(dotted(suffix));
     return dir.filePath(file);
 }
 

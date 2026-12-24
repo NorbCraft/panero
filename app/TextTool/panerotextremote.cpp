@@ -14,9 +14,13 @@
 #include <KLocalizedString>
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
+#include <QFileInfo>
+#include <QLockFile>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QtConcurrent/QtConcurrentRun>
 
 namespace
 {
@@ -39,6 +43,47 @@ QString safeName(const QUrl &url)
     return name.isEmpty() || name == QLatin1String(".") || name == QLatin1String("..") ? QStringLiteral("file") : name;
 }
 
+/// Only the user can read what is in it.
+bool makePrivate(const QString &folder)
+{
+    return QDir().mkpath(folder) && QFile::setPermissions(folder, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+}
+
+/// Working copies a crash left behind go, except where what was typed can still be
+/// recovered (PaneroTextDocument::prepareEditor has the recovery files' folder).
+void cleanUp()
+{
+    const QDir folder(copiesFolder());
+    const QDir recovery(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/panero/text-recovery"));
+    static const QRegularExpression ours(QStringLiteral("^(?:[0-9a-f]{40}|[A-Za-z]{6})$"));
+    const QDateTime yesterday = QDateTime::currentDateTime().addDays(-1);
+    for (const QFileInfo &copy : folder.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
+        if (!ours.match(copy.fileName()).hasMatch())
+            continue;
+        const QString path = copy.absoluteFilePath();
+        QLockFile lock(path + QStringLiteral(".lock"));
+        lock.setStaleLockTime(0);
+        // a random name (another window's, or an older version's) has no lock: old enough only
+        if (copy.fileName().size() == 40 ? !lock.tryLock(0) : copy.lastModified() > yesterday)
+            continue;
+        bool recoverable = false;
+        for (const QFileInfo &file : QDir(path).entryInfoList(QDir::Files | QDir::Hidden)) {
+            const QByteArray name = QCryptographicHash::hash(file.absoluteFilePath().toUtf8(), QCryptographicHash::Sha1).toHex();
+            recoverable = recoverable || !recovery.entryList({QString::fromLatin1(name) + QStringLiteral("*.kate-swp")}, QDir::Files | QDir::Hidden).isEmpty();
+        }
+        if (!recoverable)
+            QDir(path).removeRecursively();
+    }
+}
+
+void cleanUpOnce()
+{
+    static bool done = false;
+    if (!done)
+        QtConcurrent::run(cleanUp);
+    done = true;
+}
+
 QDateTime timeOf(const KIO::UDSEntry &entry)
 {
     const qint64 seconds = entry.numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME, -1);
@@ -49,8 +94,28 @@ QDateTime timeOf(const KIO::UDSEntry &entry)
 PaneroTextRemote::PaneroTextRemote(const QUrl &url, QObject *parent)
     : QObject(parent)
     , m_url(url)
-    , m_folder(newFolder())
 {
+    const QByteArray address = url.adjusted(QUrl::RemovePassword | QUrl::NormalizePathSegments).toEncoded();
+    const QString folder = copiesFolder() + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(address, QCryptographicHash::Sha1).toHex());
+    makePrivate(copiesFolder());
+    m_lock.reset(new QLockFile(folder + QStringLiteral(".lock")));
+    m_lock->setStaleLockTime(0); // it lasts as long as its program
+    if (m_lock->tryLock(200) && makePrivate(folder)) { // the cleaning looks at it for a moment
+        m_folder = folder;
+    } else {
+        m_lock.reset();
+        m_own = newFolder();
+        m_folder = m_own->isValid() ? m_own->path() : QString();
+    }
+    cleanUpOnce(); // not before this folder is taken
+}
+
+PaneroTextRemote::~PaneroTextRemote()
+{
+    if (m_lock) {
+        QDir(m_folder).removeRecursively();
+        m_lock->unlock();
+    }
 }
 
 bool PaneroTextRemote::isRemote(const QString &address)
@@ -61,12 +126,12 @@ bool PaneroTextRemote::isRemote(const QString &address)
 
 QString PaneroTextRemote::path() const
 {
-    return m_folder->filePath(safeName(m_url));
+    return m_folder + QLatin1Char('/') + safeName(m_url);
 }
 
 void PaneroTextRemote::fetch(qint64 limit, const std::function<void(Fetched, const QString &)> &done)
 {
-    if (!m_folder->isValid()) {
+    if (m_folder.isEmpty()) {
         done(Fetched::Failed, i18n("Panero cannot write in %1.", copiesFolder()));
         return;
     }

@@ -2019,6 +2019,7 @@ void PaneroPdfFillMode::committed(const PaneroSafeWriter::Commit &commit)
     case PaneroSafeWriter::Outcome::Changed:
         fail(i18n("“%1” was changed by another program", fileName(m_path)), i18n("Nothing was saved; a copy of the original is in the Trash."));
         return;
+    case PaneroSafeWriter::Outcome::Exists:
     case PaneroSafeWriter::Outcome::NotWritten:
     case PaneroSafeWriter::Outcome::NotReplaced:
         fail(i18n("The changes could not be saved"), i18n("“%1” is as it was; a copy of it is in the Trash.", fileName(m_path)) + QStringLiteral("\n") + commit.detail);

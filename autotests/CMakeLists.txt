@@ -162,6 +162,11 @@ ecm_add_test(panerosafewritertest.cpp
     TEST_NAME panerosafewritertest
     LINK_LIBRARIES ToolKitData Qt5::Test)
 
+# Panero Text: writing a text (whole or not at all, only what was typed).
+ecm_add_test(panerotextwritertest.cpp ../app/TextTool/panerotextwriter.cpp
+    TEST_NAME panerotextwritertest
+    LINK_LIBRARIES ToolKitData KF5::Archive KF5::I18n Qt5::Test)
+
 # Tool kit: markup (PH-5): units, hit tests, painting, storing.
 ecm_add_test(paneromarkuptest.cpp
     TEST_NAME paneromarkuptest

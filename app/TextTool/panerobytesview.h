@@ -65,6 +65,8 @@ Q_SIGNALS:
     void positionChanged();
     void found(qint64 offset);
     void notFound();
+    /// Only the first @p bytes of the marked part were copied.
+    void copyCut(qint64 bytes);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -101,6 +103,7 @@ private:
     qreal m_char = 8;
     int m_row = 16;
     int m_offsetDigits = 8;
+    int m_columns = 0; ///< the widest line drawn so far (lines mode)
     qint64 m_anchor = -1;
     qint64 m_selectionStart = 0;
     qint64 m_selectionEnd = 0;

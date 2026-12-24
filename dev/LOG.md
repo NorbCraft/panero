@@ -4132,3 +4132,18 @@ dev.2 build first and failed there.
 - **Not pushed** (1-1, 1-10, 1-12 and 2-11 are open): the work is only on this
   computer. No package was built.
 - **Next:** part 2; the prompt is in `dev/PLAN.md`, Priorities.
+
+## 2026-12-24 — 0.12.0~dev.3, parts 2 to 6 (all fixes, D-071)
+
+One entry for the work on all parts; what was decided on the way is in D-072.
+
+- **Panero Text** (3-1, 3-3, 3-4, 7-4, 7-16 of part 2; the other findings of
+  this tool were taken along: 3-13 with 7-13, 3-15, 7-7, 7-12, 7-14): new
+  `PaneroTextWriter`, `PaneroSafeWriter::create()`, the watched file, Save a
+  Copy…, a Markdown preview made on a worker. New tests: `panerotextwritertest`,
+  `gui-text-save-test.sh` (`bytes`, `full`, `outside`, `crash`; the shim
+  `fulldisk.c`) and `gui-text-large-test.sh`; the server part of
+  `gui-view-edit-test.sh` has a crash now. On the old code `bytes` fails 7 of 16,
+  `full` 8 of 14, `outside` 10 of 13, `large` 6 of 8. Markdown with 12 photos:
+  the longest answer while typing went from 509 ms to 2 ms, with 450 KB of text
+  from 2,551 ms to 94 ms.

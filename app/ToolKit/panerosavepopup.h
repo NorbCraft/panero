@@ -31,7 +31,7 @@ struct Request {
     QString title; ///< the heading: "Extract 3 Pages"
     QString action; ///< the verb: "Extract"; empty: "Save"
     QString name; ///< the suggested name, without the suffix
-    QString suffix; ///< "pdf"
+    QString suffix; ///< "pdf"; empty: the name as it is typed ("README")
     int count = 1; ///< the files written; more than one get numbers
     QString what; ///< what is written: "3 pages", "4 parts"
     QString fileFolder; ///< the file's own folder (listed first); empty when it cannot be written

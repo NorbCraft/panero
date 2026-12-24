@@ -85,6 +85,11 @@ bool cannotOpen(const QUrl &url, bool edit)
         PaneroMessage::error(krMainWindow, edit ? i18n("You cannot edit a folder") : i18n("“%1” is a folder.", url.fileName()));
         return true;
     }
+    if (info.exists() && !info.isFile()) {
+        // reading a pipe waits until another program writes into it
+        PaneroMessage::error(krMainWindow, i18n("“%1” is a pipe or a device, not a file that can be shown.", url.fileName()));
+        return true;
+    }
     if (info.exists() && !info.isReadable()) {
         PaneroMessage::error(krMainWindow, edit ? i18n("No permissions to edit this file.") : i18n("No permissions to view this file."));
         return true;

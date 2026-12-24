@@ -8,6 +8,7 @@
 #define PANEROTEXTDOCUMENT_H
 
 #include "panerobytesview.h"
+#include "panerotextwriter.h"
 
 #include <QMainWindow>
 #include <QPointer>
@@ -27,6 +28,7 @@ class PaneroPanelNotice;
 class PaneroStatusLine;
 class PaneroTextRemote;
 class PaneroToolHeader;
+class KDirWatch;
 class PaneroToolHost;
 class QLabel;
 class QLineEdit;
@@ -38,11 +40,13 @@ class QToolButton;
 /**
  * A Panero Text document (Phase 31, TOOLS-SPEC §8.1), a tab of a PaneroTabbedWindow:
  * the tool header, Kate's editor component (KTextEditor) with the Markdown preview
- * beside it, and Panero's status line. Saving is KTextEditor's own (a new file next to
- * the old one, flushed, then renamed over it; permissions kept); the first save of a
- * file in a session first puts the version from before into the Trash, which Panero's
- * Undo brings back. Kate's recovery files stay in Panero's data folder. Without a file
- * the tab shows its start page with the recent files.
+ * beside it, and Panero's status line. Panero writes the file itself (panerotextwriter.h:
+ * a new file next to the old one, flushed, then renamed over it; permissions kept), as
+ * KTextEditor would write into it; only "Edit as Administrator" is KTextEditor's. The
+ * first save of a file in a session first puts the version from before into the Trash,
+ * which Panero's Undo brings back. What another program does to the file meanwhile is
+ * said, and never overwritten without asking. Kate's recovery files stay in Panero's
+ * data folder. Without a file the tab shows its start page with the recent files.
  */
 class PaneroTextDocument : public QMainWindow
 {
@@ -85,8 +89,11 @@ public:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    bool event(QEvent *event) override;
 
 private:
+    struct Probe; ///< what looking at a file found
+    static Probe probe(const QString &path, qint64 whole);
     void buildHeader();
     void buildStartPage();
     void buildStatus();
@@ -100,6 +107,10 @@ private:
     /// A large file that is not on this computer is fetched only when the user says so.
     void askToLoad(qint64 size, int line, As as);
     void loaded(int line);
+    /// Whether the text can be changed here, and the bar that says why not.
+    void showLimits();
+    /// The file as it is on the disk now; the bar and what can be changed follow.
+    void takeOver(const Probe &found);
     /// Not in the editor: the file's bytes, or the lines of a very large text. The
     /// editor keeps its text when it has one (@p keepText: Show as Bytes).
     void showRaw(PaneroBytesView::Mode mode, bool keepText);
@@ -108,8 +119,30 @@ private:
     void buildRawFind();
     void openRawFind();
     void save();
+    /// The text goes into a new file of the user's choice; this one stays open as it is.
+    void saveCopy();
+    /// The text as the file's bytes; empty with @p ok false when the user said no (its
+    /// encoding does not have every character).
+    QByteArray bytesToWrite(bool *ok);
     /// Writes the file; @p copy is the version from before in the Trash (or invalid).
     void write(const QUrl &copy);
+    /// What the editor does itself when it saves: the text counts as saved, and its
+    /// recovery file belongs to the file as it is now.
+    void markSaved(qint64 revision);
+    void showNotSaved(const QString &error, bool damaged);
+    /// Another program changed the file, or it is gone: looks (on a worker for a slow
+    /// drive) and says so.
+    void checkOutside();
+    void outsideFound(const Probe &found);
+    void look(const std::function<void(const Probe &)> &then);
+    /// The file on the disk is the one this text came from (its content, not only its date).
+    bool isAsBefore(const Probe &found) const;
+    /// The user chose the text here over @p other, which Save puts into the Trash.
+    void keepMine(const Probe &other);
+    void readAgain(const Probe &found);
+    void watchFile();
+    void copySaved(const QString &path, const PaneroTextWriter::Written &written);
+    int lineEnd() const; ///< of the editor: 0 LF, 1 CRLF, 2 CR
     /// The first save of a file in a session: its version from before into the Trash first.
     void keepBefore();
     QString placeText() const; ///< the server's name, or "the phone"
@@ -136,6 +169,21 @@ private:
     PaneroTextRemote *m_remote = nullptr; ///< for an address
     bool m_raw = false; ///< m_bytes shows the file, not the editor
     bool m_inEditor = false; ///< the editor holds this file's text
+    PaneroSafeWriter::Original m_onDisk; ///< the file as it was read or written last
+    QByteArray m_onDiskHash; ///< of its content; empty for a large one
+    PaneroTextWriter::LineEnds m_lineEnds;
+    bool m_notText = false; ///< a file that is not text, in the editor all the same: to read only
+    bool m_editorProtects = false; ///< the editor had to change the text to show it (very long lines)
+    bool m_asAdministrator = false; ///< saving goes through the system's password prompt
+    bool m_edited = false; ///< changed here since it was opened
+    enum class Outside { Same, Changed, Missing } m_outside = Outside::Same;
+    bool m_missing = false; ///< not in its place at the last look; the second one counts
+    bool m_saidReadAgain = false;
+    bool m_readingAgain = false;
+    QString m_compressed; ///< the type of a compressed text file
+    KDirWatch *m_watch = nullptr;
+    QTimer m_outsideTimer;
+    bool m_checking = false;
     KTextEditor::Document *m_document = nullptr;
     KTextEditor::View *m_view = nullptr;
     quint64 m_loadGeneration = 0;
@@ -170,6 +218,7 @@ private:
     QAction *m_find = nullptr;
     QAction *m_previewAction = nullptr;
     QAction *m_save = nullptr;
+    QAction *m_saveCopy = nullptr;
     QAction *m_print = nullptr;
     QAction *m_info = nullptr;
     QList<QAction *> m_documentActions; ///< enabled once a file is open

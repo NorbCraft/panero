@@ -18,14 +18,41 @@
 #include <windows.h>
 #else
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 #ifdef Q_OS_LINUX
+#include <linux/fs.h>
+#include <sys/syscall.h>
 #include <sys/xattr.h>
 #endif
 
 namespace
 {
+/// Renames @p staged to @p target, which must not exist: 0, or the errno (EEXIST: it does).
+int renameToNew(const QString &staged, const QString &target)
+{
+#ifdef Q_OS_WIN
+    if (MoveFileExW(reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(staged).utf16()),
+                    reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(target).utf16()), MOVEFILE_WRITE_THROUGH))
+        return 0;
+    return GetLastError() == ERROR_ALREADY_EXISTS ? EEXIST : EIO;
+#else
+    const QByteArray from = QFile::encodeName(staged);
+    const QByteArray to = QFile::encodeName(target);
+#if defined(Q_OS_LINUX) && defined(SYS_renameat2)
+    if (::syscall(SYS_renameat2, AT_FDCWD, from.constData(), AT_FDCWD, to.constData(), RENAME_NOREPLACE) == 0)
+        return 0;
+    if (errno != EINVAL && errno != ENOSYS) // (some network and FUSE drives do not know it)
+        return errno;
+#endif
+    struct stat there;
+    if (::lstat(to.constData(), &there) == 0)
+        return EEXIST;
+    return ::rename(from.constData(), to.constData()) == 0 ? 0 : errno;
+#endif
+}
+
 /// Renames @p staged over @p target in one step (no moment without @p target).
 bool replaceFile(const QString &staged, const QString &target, QString *error)
 {
@@ -125,6 +152,51 @@ void PaneroSafeWriter::copyAttributes(const QString &from, const QString &to)
     Q_UNUSED(from);
     Q_UNUSED(to);
 #endif
+}
+
+void PaneroSafeWriter::giveNewFileMode(const QString &path)
+{
+#ifdef Q_OS_LINUX
+    // umask() can only be read by setting it, for the whole process: /proc has it since Linux 4.7
+    static const mode_t mask = []() -> mode_t {
+        QFile status(QStringLiteral("/proc/self/status"));
+        if (status.open(QIODevice::ReadOnly)) {
+            const QList<QByteArray> lines = status.readAll().split('\n');
+            for (const QByteArray &line : lines) {
+                bool ok = false;
+                const uint value = line.startsWith("Umask:") ? line.mid(6).trimmed().toUInt(&ok, 8) : 0;
+                if (ok)
+                    return mode_t(value);
+            }
+        }
+        return 022;
+    }();
+    ::chmod(QFile::encodeName(path).constData(), 0666 & ~mask);
+#elif !defined(Q_OS_WIN)
+    QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+#else
+    Q_UNUSED(path);
+#endif
+}
+
+PaneroSafeWriter::Commit PaneroSafeWriter::create(QTemporaryFile &staged, const QString &target)
+{
+    Commit result;
+    const QString name = staged.fileName();
+    staged.close();
+    giveNewFileMode(name);
+    if (!syncFile(name)) {
+        result.outcome = Outcome::NotWritten;
+        return result;
+    }
+    if (const int error = renameToNew(name, target)) {
+        result.outcome = error == EEXIST ? Outcome::Exists : Outcome::NotReplaced;
+        result.detail = QString::fromLocal8Bit(std::strerror(error));
+        return result;
+    }
+    staged.setAutoRemove(false);
+    syncFolder(QFileInfo(target).absolutePath());
+    return result;
 }
 
 PaneroSafeWriter::Commit PaneroSafeWriter::commit(QTemporaryFile &staged, const Original &original)

@@ -561,11 +561,20 @@ window lists the recent ones.
 - Several files are **tabs** at the top (**Ctrl+Tab**, **Ctrl+W**); drag a
   tab out into its own window and back. A changed file's tab has a dot;
   closing it asks **Save**, **Don't Save** or **Cancel**.
-- **Save** (**Ctrl+S**) writes the file safely (a new copy is written and
-  then put in its place). The first save of a file puts the version from
-  before into the Trash: **Undo** in the notice, or **Ctrl+Z** in Panero,
-  brings it back. A link is followed: the file it points to is changed and
-  the link stays.
+- **Save** (**Ctrl+S**) writes the file safely: a new copy is written and
+  then put in its place, so a full disk or a crash leaves the file as it
+  was. Only what you typed changes: line endings, encoding, spaces at the
+  end of a line and a missing last line break stay as they are. The first
+  save of a file puts the version from before into the Trash: **Undo** in
+  the notice, or **Ctrl+Z** in Panero, brings it back. A link is followed:
+  the file it points to is changed and the link stays.
+- **Save a Copy…** (**Ctrl+Shift+S**) saves the text under another name or
+  in another folder. When saving fails, the message offers it too.
+- **When another program changes the open file**, Panero Text shows the new
+  version, or, if you typed something, says so and lets you choose: **Show
+  the Other Version** or **Keep My Version**. Save asks before it replaces
+  the other version, which then goes to the Trash. If the file is deleted,
+  the text stays in the window and Save puts it back.
 - **Find** (**Ctrl+F**) and replace (**Ctrl+R**) work in a bar under the
   text; **Undo** and **Redo** are in the header and on **Ctrl+Z** and
   **Ctrl+Shift+Z**.

@@ -525,6 +525,12 @@ Panero Text shows any other file as its bytes, a text over 50 MB as lines
 (read only, any size at once), and files on servers and phones from a
 working copy that is sent back after each save.
 
+**Since 0.12.0~dev.3** (D-072): Panero writes the files itself, with
+`PaneroTextWriter` and `PaneroSafeWriter` as §1.2 asks. KTextEditor's own
+save, which "Built" above calls safe, empties the file and writes over it, so
+a full disk lost the text (review 3-1); only the administrator's files still
+go through its helper. Panero also watches the open file (review 3-3).
+
 Written ahead of Phase 31 (owner, 2026-12-17: the steps that can be done
 in advance). The questions X1–X7 are on the owner page
 `dev/pages/p31-text-options.json`, with pictures from a mockup made from

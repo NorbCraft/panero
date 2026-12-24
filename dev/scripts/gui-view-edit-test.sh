@@ -76,7 +76,7 @@ if [ -x "$RCLONE" ]; then
   tw_check "F4 on a file on a server fetches it" wait_log "ui: text fetched notes.txt result=0"
   tw_check "… and opens it in Panero Text" wait_log "ui: text opened notes.txt lines=2"
   copies="$XDG_DATA_HOME/panero/text-remote"
-  tw_check "… from a working copy only the user can read" bash -c "[ \"\$(stat -c %a '$copies'/*)\" = 700 ] && ls '$copies'/*/notes.txt"
+  tw_check "… from a working copy only the user can read" bash -c "[ \"\$(stat -c %a '$copies'/*/)\" = 700 ] && ls '$copies'/*/notes.txt"
   sleep 1; focus_text '^notes.txt'; k ctrl+End
   xdotool type --delay 20 "from Panero"; sleep 0.3
   tw_shot 02-server-changed "$TEXTW"
@@ -120,6 +120,22 @@ if [ -x "$RCLONE" ]; then
   tw_check "an address with a password opens" wait_log "ui: text opened notes.txt" 40
   sleep 1
   tw_check "… and the password is not in the settings" bash -c "! grep -rq secret-word '$XDG_CONFIG_HOME' '$XDG_DATA_HOME'"
+  # Panero ends unexpectedly: what was typed is offered again (review 3-15), and working
+  # copies without anything to recover go
+  for w in $(xdotool search --onlyvisible --name '^notes.txt'); do xdotool windowfocus "$w"; k ctrl+w; done
+  mkdir -p "$copies/$(printf 'a%.0s' $(seq 40))" "$copies/oldone" "$copies/newone"; touch -d '3 days ago' "$copies/oldone"
+  kill "$TW_PID" 2>/dev/null; tw_wait_exit "$TW_PID" 10
+  tw_start --tool text "webdav://127.0.0.1:$PORT/notes.txt"; LOG="$TW_LOG"
+  tw_check "the file on the server opens in a new Panero" wait_log "ui: text opened notes.txt" 60
+  sleep 1; focus_text '^notes.txt'; k ctrl+Home; xdotool type --delay 20 "not saved yet "
+  tw_check "working copies from before are cleaned up" bash -c "for _ in \$(seq 20); do [ \"\$(ls '$copies' | grep -cE '^(a{40}|oldone)\$')\" = 0 ] && break; sleep 0.25; done; [ \"\$(ls '$copies' | grep -cE '^(a{40}|oldone)\$')\" = 0 ] && [ -d '$copies/newone' ]"
+  for _ in $(seq 1 90); do find "$XDG_DATA_HOME/panero/text-recovery" -name '*.kate-swp' -size +100c | grep -q . && break; sleep 0.25; done; sleep 0.5
+  kill -9 "$TW_PID"; wait "$TW_PID" 2>/dev/null
+  tw_start --tool text "webdav://127.0.0.1:$PORT/notes.txt"; LOG="$TW_LOG"
+  wait_log "ui: text opened notes.txt" 60; sleep 1.5; focus_text '^notes.txt'; tw_shot 07-server-recover "$TEXTW"
+  k alt+r; sleep 0.8
+  k ctrl+s; wait_log "ui: text saved notes.txt" 20
+  tw_check "after a crash the text typed in a file on a server is recovered" grep -q "^not saved yet " "$SRV/notes.txt"
   kill "$SERVER" 2>/dev/null
 else
   echo "SKIP  files on a server: no build/rclone/rclone (dev/scripts/fetch-rclone.sh)"

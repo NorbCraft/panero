@@ -81,6 +81,7 @@ when a new decision supersedes an older one.
 | D-069 | 0.12.0~dev.1 tested (N1 b, another round): Panero Text is the only viewer and editor (Krusader's viewer, editor, Lister and per-panel sidebar removed), photos opened from other programs show in a new tab of the left panel, open windows come to the front on Wayland, the Name column widens only to its longest name, Panero's Open and Save dialog looks like Panero itself (Pinned, Recent, Cloud, Devices, Folders, the path bar) and stays above the program's window; programs that draw their own dialog keep it; Panero works with Files hidden; the frozen VS Code was the sound system, not Panero; test build 0.12.0~dev.2 | active (supersedes the viewer and hex view parts of TOOLS-SPEC §8, the Name column part of D-067) |
 | D-070 | The full review answered (page `review-012`) and 0.12.0~dev.2 tested, every check accepted: everything marked "now" in 0.12.0~dev.3, "next" in dev.4, "later" in an extra dev.5; one Panero by default (Q1 a), Extract asks as Copy does (Q2 a), a message with Undo after moving to the Trash (Q3 a), a question before a public Google link (Q4 a), no AppImage in the next release (Q6 b), a short second review before the merge (Q9 a); the dialog gets thumbnails, the list and a preview; then a proposal for a Panero cloud icon in the system tray, not built yet | active; supersedes "several Paneros" of D-069 and the AppImage of D-045 |
 | D-071 | One test build with all the fixes of the review (0.12.0~dev.3 has what dev.3, dev.4 and dev.5 would have had); no builds in between | active; changes the builds of D-070 |
+| D-072 | Choices made while fixing the review's findings | active; corrects D-067 (how Panero Text saves) |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2436,3 +2437,29 @@ owner tests once. The order stays (parts 2, 3 and 4, then the lists "dev.4"
 and "dev.5" as parts 5 and 6), as do one commit per topic and a test for each
 fix. Everything else of D-070 stands: what is not done, no push before 1-1,
 1-10, 1-12 and 2-11 are fixed, and the owner is asked before it.
+
+## D-072 — Choices made while fixing the review's findings (from 2026-12-24, agent)
+
+Small decisions of the build 0.12.0~dev.3, by module, where a finding left the
+way open or the code showed something else. The owner can change any of them.
+
+**Panero Text** (3-1, 3-3, 3-4, 3-13, 3-15, 7-4, 7-7, 7-12, 7-14, 7-16)
+- D-067 says that KTextEditor saves safely. It does not: with KF5 5.115 it
+  opens the file, empties it and writes. Panero writes texts itself now
+  (`PaneroTextWriter`): beside the file, flushed, then in its place. A file
+  with another owner or a second name, or in a folder that takes no new files,
+  is written in place, and its old content comes back when that fails.
+- Only what was typed changes. "Remove trailing spaces" and "New line at the
+  end" of the editor are off unless the user switches them on. The editor's
+  modelines and `.editorconfig` files for these two are not followed.
+- Several kinds of line ends in one file cannot be kept (the editor has one for
+  the whole file): the window says so when the file opens.
+- After its own save Panero calls three private slots of KTextEditor by name,
+  so its recovery file and Undo go on correctly. `gui-text-save-test.sh crash`
+  says when a later version no longer has them.
+- A file that nobody typed in is read again by itself when another program
+  changes it; else the user chooses. New: Save a Copy… (Ctrl+Shift+S).
+- The Markdown preview is made on a worker and apart from the view, which is
+  about thirty times as fast; pictures are decoded on a worker and kept.
+- The working copy of a file on a server has a folder named after its address,
+  with a lock while it is open.
