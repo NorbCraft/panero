@@ -5,7 +5,8 @@
 # Printing photos (review 6-3, 6-11), the whole way: Print, the print dialog, lp and a
 # stand-in for CUPS (lib/fake-cups.py). Nothing is printed. "Sent to …" only when CUPS
 # took the sheet; what CUPS says when it refuses is shown; a photo that cannot be read
-# is named.
+# is named. A printer added while Photos or a PDF is open is there when Print opens
+# again (review 6-15).
 #
 #   dev/scripts/gui-print-send-test.sh
 set -uo pipefail
@@ -15,6 +16,7 @@ tw_setup "print-send"
 export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1
 F="$TW_HOME/photos"; rm -rf "$F"; mkdir -p "$F"
 CUPS="$TW_HOME/cups"; rm -f "$CUPS"*
+export FAKE_CUPS_NONE="$CUPS-none"; touch "$FAKE_CUPS_NONE"
 python3 "$TW_ROOT/dev/scripts/lib/fake-cups.py" "$CUPS.port" "$CUPS.log" "$CUPS-refuses" &
 TW_PIDS+=($!)
 for _ in $(seq 1 50); do [ -s "$CUPS.port" ] && break; sleep 0.1; done
@@ -36,6 +38,9 @@ jobs() { grep -cE '^(Print-Job|Send-Document)' "$CUPS.log"; }
 convert -size 640x480 gradient:red-blue "$F/beach.jpg"; convert -size 640x480 gradient:green-blue "$F/lake.jpg"
 tw_start --image-viewer "$F/beach.jpg"; focus '^beach'; soon 8 seen "image viewer decoded"; sleep 0.5
 key ctrl+p; soon 8 seen "print status items=1"
+tw_check "no printer yet" soon 10 seen "print printers 0"
+key Escape; soon 5 seen "print mode off"; rm "$FAKE_CUPS_NONE"; sleep 0.3
+key ctrl+p
 tw_check "the printer is in the list" soon 10 seen "print printers 1"
 target=$(at target); xdotool mousemove "${target%,*}" "${target#*,}" click 1; sleep 0.5; key Home; key Return
 tw_check "the printer is chosen" soon 5 seen "print target printer:Test"
@@ -60,4 +65,15 @@ send 6-dialog
 tw_check "a photo that is gone is named" soon 15 bash -c "grep -a 'ui: print output failed' '$TW_LOG' | tail -1 | grep -q 'beach.jpg'"
 sleep 0.4; tw_shot 7-gone
 tw_check "... and nothing goes to the printer" [ "$(jobs)" = "$before" ]
+
+kill "$TW_PID"; tw_wait_exit "$TW_PID" 8
+# the same in Panero PDF
+touch "$FAKE_CUPS_NONE"; convert "$F/lake.jpg" "$F/letter.pdf"
+tw_start --tool pdf "$F/letter.pdf"; focus '^letter'; soon 8 seen "pdf opened"; sleep 0.5
+key ctrl+p
+tw_check "PDF: no printer yet" soon 10 seen "pdf print printers 0"
+sleep 0.4; tw_shot 8-pdf-none
+key Escape; sleep 0.5; rm "$FAKE_CUPS_NONE"; key ctrl+p
+tw_check "PDF: the printer added meanwhile is there" soon 10 seen "pdf print state .*printer=Test"
+sleep 0.4; tw_shot 9-pdf-printer
 tw_finish

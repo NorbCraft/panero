@@ -948,16 +948,23 @@ void PaneroPrintMode::saveSettings()
 
 void PaneroPrintMode::loadPrinters()
 {
-    m_printersLoaded = true;
+    if (m_printersLoading)
+        return;
+    m_printersLoading = true;
     // In the background: CUPS can take a moment.
     auto *watcher = new QFutureWatcher<PrinterList>(this);
     connect(watcher, &QFutureWatcher<PrinterList>::finished, this, [this, watcher]() {
         const PrinterList list = watcher->result();
         watcher->deleteLater();
-        for (const QString &name : list.names)
-            m_printers << QStringLiteral("printer:") + name;
-        m_printerLabels = list.labels;
+        m_printersLoading = false;
         trace(QStringLiteral("printers %1").arg(list.names.size()));
+        QStringList printers;
+        for (const QString &name : list.names)
+            printers << QStringLiteral("printer:") + name;
+        if (printers == m_printers && list.labels == m_printerLabels)
+            return; // the list is as it was
+        m_printers = printers;
+        m_printerLabels = list.labels;
         fillTargets();
         targetChanged();
     });
@@ -1026,8 +1033,7 @@ void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString
     m_unsaved = kind == Kind::Sheet;
     m_layout.manual = false;
     addItems(include);
-    if (!m_printersLoaded)
-        loadPrinters();
+    loadPrinters();
     // Create PDF… (DOC-4): Print with "Save as PDF", each photo on its own page.
     // The target stays "pdf" while it lasts (the printers, read later, fill the
     // list again); Print… afterwards starts with its own target, which

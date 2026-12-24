@@ -369,15 +369,20 @@ void PaneroPdfPrintMode::loadPrinters()
     if (m_printersLoading)
         return;
     m_printersLoading = true;
-    m_printerNote->setText(i18n("Looking for printers…"));
-    m_printerNote->show();
+    if (m_printers.isEmpty()) {
+        m_printerNote->setText(i18n("Looking for printers…"));
+        m_printerNote->show();
+    }
     auto *watcher = new QFutureWatcher<QVector<Printer>>(this);
     connect(watcher, &QFutureWatcher<QVector<Printer>>::finished, this, [this, watcher]() {
-        m_printers = watcher->result();
+        const QVector<Printer> printers = watcher->result();
         watcher->deleteLater();
         m_printersLoading = false;
+        trace(QStringLiteral("printers %1").arg(printers.size()));
+        if (m_printersLoaded && !printers.isEmpty() && printers == m_printers)
+            return; // the list is as it was: what was chosen meanwhile stays
         m_printersLoaded = true;
-        trace(QStringLiteral("printers %1").arg(m_printers.size()));
+        m_printers = printers;
         fillPrinters();
     });
     watcher->setFuture(QtConcurrent::run(&PaneroPdfPrintMode::readPrinters));
@@ -594,10 +599,9 @@ void PaneroPdfPrintMode::begin(const QString &path, int pageCount, int currentPa
     m_bar->show();
     m_panel->show();
     trace(QStringLiteral("on pages=%1 current=%2 protected=%3").arg(pageCount).arg(currentPage).arg(password.isEmpty() ? 0 : 1));
-    if (!m_printersLoaded)
-        loadPrinters();
-    else
+    if (m_printersLoaded)
         printerChanged();
+    loadPrinters();
     refresh();
     traceGeometry();
 }

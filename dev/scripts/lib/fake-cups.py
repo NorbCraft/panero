@@ -5,6 +5,7 @@
 # A stand-in for CUPS on 127.0.0.1 for the tests of printing (review 6-3): one printer,
 # "Test". Nothing is printed. Programs find it through CUPS_SERVER=127.0.0.1:PORT.
 #   fake-cups.py PORTFILE LOG [accept|refuse|file whose existence means "refuse"] [answer after N s]
+# While the file $FAKE_CUPS_NONE exists it has no printer.
 # It takes a free port and writes it to PORTFILE; LOG gets each request, and
 # LOG.pdf the last document it took.
 import http.server
@@ -103,7 +104,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         log.write("%s %s bytes=%d\n" % (OPS.get(operation, hex(operation)), self.path, len(body)))
         time.sleep(delay)
         status, groups = 0, b""
-        if operation in (0xB, 0x4001, 0x4002):
+        message = 'Destination "Test" is not accepting jobs.'
+        if operation in (0xB, 0x4001, 0x4002) and os.path.exists(os.environ.get("FAKE_CUPS_NONE", "/nonexistent")):
+            status, message = 0x0406, "No destinations added."
+        elif operation in (0xB, 0x4001, 0x4002):
             groups = (b"\x04" + attribute(0x42, "printer-name", "Test") + attribute(0x45, "printer-uri-supported", "ipp://localhost/printers/Test")
                       + attribute(0x23, "printer-state", 3) + attribute(0x22, "printer-is-accepting-jobs", b"\x01")
                       + attribute(0x23, "printer-type", 0x1000 | 4) + attribute(0x41, "printer-info", "Test printer")
@@ -117,7 +121,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     document.write(body[body.index(b"%PDF"):])
         answer = (struct.pack(">HHI", 0x0200, status, request) + b"\x01" + attribute(0x47, "attributes-charset", "utf-8")
                   + attribute(0x48, "attributes-natural-language", "en")
-                  + (attribute(0x41, "status-message", 'Destination "Test" is not accepting jobs.') if status else b"") + groups + b"\x03")
+                  + (attribute(0x41, "status-message", message) if status else b"") + groups + b"\x03")
         self.send_response(200)
         self.send_header("Content-Type", "application/ipp")
         self.send_header("Content-Length", str(len(answer)))

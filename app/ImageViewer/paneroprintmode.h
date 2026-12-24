@@ -170,6 +170,7 @@ private:
     void setPaperChips();
     void loadSettings();
     void saveSettings();
+    /// Reads the printers on a worker, each time Print or Photo Sheet opens: one may have been added.
     void loadPrinters();
     void fillTargets();
 
@@ -262,7 +263,7 @@ private:
     QString m_sheetSize = QStringLiteral("10x15");
     QString m_rememberedTarget;
     QString m_rememberedPaper;
-    bool m_printersLoaded = false;
+    bool m_printersLoading = false;
     QStringList m_printers; ///< "printer:NAME" data
     QStringList m_printerLabels;
     QVector<PaneroPrintPaper> m_papers;

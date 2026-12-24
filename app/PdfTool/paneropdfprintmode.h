@@ -72,6 +72,7 @@ private:
         QString key; ///< the printer's keyword, given to lp as media=
         QString label;
         QSizeF mm; ///< portrait
+        bool operator==(const Paper &other) const { return key == other.key && label == other.label && mm == other.mm; }
     };
     struct Printer {
         QString name;
@@ -79,10 +80,15 @@ private:
         bool twoSided = false;
         QVector<Paper> papers;
         QString defaultPaper;
+        bool operator==(const Printer &other) const
+        {
+            return name == other.name && label == other.label && twoSided == other.twoSided && papers == other.papers && defaultPaper == other.defaultPaper;
+        }
     };
 
     void buildBar(QMainWindow *window);
     void buildPanel();
+    /// Reads the printers on a worker, each time Print opens: one may have been added.
     void loadPrinters();
     void fillPrinters();
     void printerChanged();
