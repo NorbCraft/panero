@@ -69,6 +69,8 @@
 #include "GUI/mediabutton.h"
 #include "GUI/terminaldock.h"
 #include "Tools/panerowindowfront.h"
+
+#include <KIOGui/KIO/CommandLauncherJob>
 #include "Konfigurator/konfigurator.h"
 #include "Locate/locate.h"
 #include "MountMan/kmountman.h"
@@ -541,6 +543,25 @@ void KrSlots::runTerminal(const QString & dir)
     proc << sepdArgs;
     if (!proc.startDetached())
         PaneroMessage::error(krApp, i18n("Error executing %1.", term));
+}
+
+void KrSlots::newWindow()
+{
+    QStringList arguments{QStringLiteral("--new-window")};
+    // (a comma separates tabs there)
+    const auto folder = [](PanelManager *side) {
+        return side->currentPanel()->virtualPath().toString(QUrl::FullyEncoded).replace(QLatin1Char(','), QLatin1String("%2C"));
+    };
+    arguments << QStringLiteral("--left=") + folder(LEFT_MNG) << QStringLiteral("--right=") + folder(RIGHT_MNG);
+    const QString appImage = qEnvironmentVariable("APPIMAGE");
+    // as the desktop starts programs, so that the window comes to the front
+    auto *job = new KIO::CommandLauncherJob(appImage.isEmpty() ? QCoreApplication::applicationFilePath() : appImage, arguments, this);
+    job->setDesktopName(QStringLiteral(PANERO_APP_ID));
+    connect(job, &KJob::result, this, [job]() {
+        if (job->error())
+            PaneroMessage::error(krMainWindow, i18n("Panero could not open a new window: %1", job->errorString()));
+    });
+    job->start();
 }
 
 void KrSlots::homeTerminal()

@@ -112,8 +112,11 @@ bool PaneroCloudService::start(QWidget *window)
     // the object first: a call that is waiting for the name finds it
     auto *service = new PaneroCloudService(window);
     if (bus.isConnected() && bus.registerObject(objectPath(), service, QDBusConnection::ExportScriptableSlots | QDBusConnection::ExportScriptableSignals)
-        && bus.registerService(busName()))
+        && bus.interface()) {
+        // a second window waits for the name and has it when the first one closes
+        bus.interface()->registerService(busName(), QDBusConnectionInterface::QueueService, QDBusConnectionInterface::DontAllowReplacement);
         return true;
+    }
     bus.unregisterObject(objectPath());
     delete service;
     return false;

@@ -123,8 +123,6 @@
 #define _DefaultSortMethod KrViewProperties::Krusader
 // Show splashscreen
 #define _ShowSplashScreen false
-// Single instance mode
-#define _SingleInstanceMode false
 
 /////////////////////// [General]
 // Move To Trash //////

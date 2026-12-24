@@ -43,7 +43,6 @@
 #include <QMenuBar>
 #include <QDesktopWidget>
 // QtDBus
-#include <QDBusInterface>
 
 #include <KConfigCore/KSharedConfig>
 #include <KConfigGui/KWindowConfig>
@@ -101,6 +100,7 @@
 #ifndef Q_OS_WIN
 #include "Cloud/panerocloud.h"
 #include "Cloud/panerouploads.h"
+#include "paneroinstance.h"
 #endif
 #include "UserAction/expander.h"
 // This makes gcc-4.1 happy. Warning about possible problem with KrAction's dtor not called
@@ -109,7 +109,6 @@
 
 // define the static members
 Krusader *Krusader::App = nullptr;
-QString   Krusader::AppName;
 
 // construct the views, statusbar and menu bars and prepare Krusader to start
 // (Windows: plain Qt::Window. Explicit title/help hints make Qt draw a dialog
@@ -442,9 +441,6 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
     // so queue it for the main loop
     QTimer::singleShot(0, ACTIVE_PANEL->view->widget(), QOverload<>::of(&QWidget::setFocus));
 
-    _openUrlTimer.setSingleShot(true);
-    connect(&_openUrlTimer, &QTimer::timeout, this, &Krusader::doOpenUrl);
-
     auto *startupInfo = new KStartupInfo(0, this);
     connect(startupInfo, &KStartupInfo::gotNewStartup,
             this, &Krusader::slotGotNewStartup);
@@ -697,12 +693,9 @@ void Krusader::acceptClose() {
 
     emit shutdown();
 
-    // Removes the DBUS registration of the application. Single instance mode requires unique appid.
-    // As Krusader is exiting, we release that unique appid, so new Krusader instances
-    // can be started.
-
-    QDBusConnection dbus = QDBusConnection::sessionBus();
-    dbus.unregisterObject("/Instances/" + Krusader::AppName);
+#ifndef Q_OS_WIN
+    PaneroInstance::leave(); // a start from now on opens a window of its own
+#endif
 }
 
 // the please wait dialog functions
@@ -752,30 +745,13 @@ void Krusader::moveToTop() {
     KWindowSystem::forceActiveWindow(winId());
 }
 
-bool Krusader::isRunning() {
-    moveToTop(); //FIXME - doesn't belong here
-    return true;
-}
-
-bool Krusader::isLeftActive()  {
-    return MAIN_VIEW->isLeftActive();
-}
-
-bool Krusader::openUrl(QString url)
-{
-    _urlToOpen = std::move(url);
-    _openUrlTimer.start(0);
-    return true;
-}
-
-void Krusader::doOpenUrl()
+void Krusader::openUrl(const QString &text)
 {
 #ifdef Q_OS_WIN
-    QUrl url = QUrl::fromUserInput(_urlToOpen, QDir::currentPath(), QUrl::AssumeLocalFile);
+    const QUrl url = QUrl::fromUserInput(text, QDir::currentPath(), QUrl::AssumeLocalFile);
 #else
-    const QUrl url = PaneroDriveFilter::urlFromDesktop(_urlToOpen, QDir::currentPath(), QStringLiteral("/run/user/%1/gvfs").arg(getuid()));
+    const QUrl url = PaneroDriveFilter::urlFromDesktop(text, QDir::currentPath(), QStringLiteral("/run/user/%1/gvfs").arg(getuid()));
 #endif
-    _urlToOpen.clear();
     int tab = ACTIVE_MNG->findTab(url);
     if(tab >= 0)
         ACTIVE_MNG->setActiveTab(tab);
@@ -862,15 +838,14 @@ void Krusader::restart()
 {
     if (!App)
         return;
-    // the new process waits until this one is gone (single instance mode would
-    // otherwise hand the start over to this closing window); settings and tabs are
-    // saved on quit and restored by the new process
+    // the new process waits until this one is gone; settings and tabs are saved on quit
+    // and restored by the new process. --new-window: also when another window is open
     const QString exe = QCoreApplication::applicationFilePath();
     const QString pid = QString::number(QCoreApplication::applicationPid());
     connect(qApp, &QCoreApplication::aboutToQuit, qApp, [exe, pid]() {
         QProcess::startDetached(QStringLiteral("/bin/sh"),
                                 {QStringLiteral("-c"),
-                                 QStringLiteral("while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$2\""),
+                                 QStringLiteral("while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$2\" --new-window"),
                                  QStringLiteral("panero-restart"), pid, exe});
     });
     App->quit();

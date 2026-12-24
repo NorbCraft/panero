@@ -9,7 +9,6 @@
 #include <KWindowSystem>
 
 #include <QGuiApplication>
-#include <QPointer>
 #include <QWidget>
 #include <QWindow>
 
@@ -78,23 +77,32 @@ void PaneroWindowFront::bring(QWidget *widget, const QString &given)
         return;
     }
     // a new window has the focus from the desktop; one that is open already asks for it
+    if (!wasVisible || !QGuiApplication::focusWindow() || QGuiApplication::focusWindow() == handle)
+        return;
+    withToken(handle, [handle](const QString &got) { activateOnWayland(handle, got); });
+}
+
+void PaneroWindowFront::withToken(QObject *context, const std::function<void(const QString &)> &done)
+{
     // with the user's last key or click in the window that is active now
     QWindow *from = QGuiApplication::focusWindow();
-    if (!wasVisible || !from || from == handle)
+    if (!from || QGuiApplication::platformName() != QLatin1String("wayland")) {
+        done(QString());
         return;
+    }
     while (from->transientParent() && (from->flags() & Qt::Popup) == Qt::Popup)
         from = from->transientParent(); // a menu closes: its window asks
     const quint32 serial = KWindowSystem::lastInputSerial(from);
-    auto *waiting = new QObject(handle); // one answer, or none when the window closes first
-    const QPointer<QWindow> target(handle);
+    auto *waiting = new QObject(context); // one answer, or none when the window closes first
     QObject::connect(KWindowSystem::self(), &KWindowSystem::xdgActivationTokenArrived, waiting,
-                     [waiting, serial, target](int answered, const QString &given) {
+                     [waiting, serial, done](int answered, const QString &given) {
                          if (quint32(answered) != serial)
                              return;
+                         const auto answer = done; // (this function ends with its connection)
+                         const QString token = given;
                          waiting->deleteLater();
                          QObject::disconnect(KWindowSystem::self(), nullptr, waiting, nullptr);
-                         if (target)
-                             activateOnWayland(target, given);
+                         answer(token);
                      });
     KWindowSystem::requestXdgActivationToken(from, serial, QGuiApplication::desktopFileName());
 }

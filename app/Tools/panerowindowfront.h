@@ -9,6 +9,9 @@
 
 #include <QString>
 
+#include <functional>
+
+class QObject;
 class QWidget;
 
 /**
@@ -23,6 +26,10 @@ namespace PaneroWindowFront
 /// Shows @p window (restored when it is minimised) in front, with the keyboard focus.
 /// @p token: the asking program's Wayland activation token or X11 startup id, if it sent one.
 void bring(QWidget *window, const QString &token = QString());
+
+/// For a window of another process (another Panero): on Wayland @p done gets a token for the
+/// user's last key or click in the active window; elsewhere it is called at once, without one.
+void withToken(QObject *context, const std::function<void(const QString &)> &done);
 
 /// While it lives, windows that tools open or bring to the front use @p token: another
 /// program (or the desktop) asked for them. Reaches the tools' plugins too.

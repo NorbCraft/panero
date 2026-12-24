@@ -40,6 +40,12 @@ archives, remote locations, user actions) are in the menus as before.
   the sort button in the path row, which also works in Thumbnails and has
   **Folders First**.
 
+- **One Panero**: started again (the icon, `panero` or `panero FOLDER` in a
+  terminal, a folder from another program), the window that is open comes to
+  the front and shows the folder in a tab. **File › New Window** (or the
+  right-click menu of the icon, `panero --new-window`) opens another one with
+  the same folders.
+
 ## Ways of working
 
 Choose on the first start, later in Quick Settings › *Work with*:

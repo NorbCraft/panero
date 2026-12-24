@@ -61,6 +61,8 @@ public slots:
     void compareContent(const QUrl&, const QUrl&);
     void insertFileName(bool fullPath);
     void rootKrusader();
+    /// Another main window, a process of its own, with the folders of this one (D-070 Q1).
+    void newWindow();
     void swapPanels();
     void showHiddenFiles(bool show);
     void toggleSwapSides();

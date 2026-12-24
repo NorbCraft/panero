@@ -4185,3 +4185,9 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   repair; with a very long home folder rclone's socket path was too long and no
   drive could be connected; `cancelWhileRcloneIsAsked` depended on how fast rclone
   answers.
+- **The desktop** (4-1, 4-2, 4-9, 1-9 and One Panero, D-070 Q1): new
+  `PaneroDocumentPortal` (drags, the clipboard, attachments) and `PaneroInstance`;
+  `DefaultFileSystem::hasAutoUpdate()` is only true with a real file watcher.
+  `paneroportaldragtest` has a stand-in portal now and fails with 17 files on the
+  old way; new `gui-one-panero-test.sh` (`folders` 13, `windows` 7 checks; the old
+  code fails 11 and 4) and `gui-sizes-test.sh` with the shim `noinotify.c`.

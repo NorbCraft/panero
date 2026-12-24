@@ -10,6 +10,7 @@
 #include "krglobal.h"
 #include "krusader.h"
 #include "krusaderview.h"
+#include "paneroviewercontroller.h"
 #include "panelmanager.h"
 #include "GUI/panerodrivefilter.h"
 #include "Panel/krpanel.h"
@@ -469,7 +470,6 @@ void PaneroDefaultFileManager::startService()
     static PaneroFileManager1 *object = nullptr;
     if (!object) {
         object = new PaneroFileManager1(QCoreApplication::instance());
-        // also reachable through Panero's own name: a second start hands its folder over
         if (!bus.registerObject(ObjectPath, object, QDBusConnection::ExportAllSlots))
             qWarning() << "Could not register" << ObjectPath << bus.lastError();
     }
@@ -499,18 +499,27 @@ void PaneroDefaultFileManager::startService()
     }
 }
 
-bool PaneroDefaultFileManager::openInRunning(const QString &url, const QString &activationToken)
+void PaneroDefaultFileManager::show(const PaneroInstance::Launch &launch)
 {
-    if (!isEnabled())
-        return false;
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected() || !bus.interface() || !bus.interface()->isServiceRegistered(QStringLiteral(PANERO_APP_ID)))
-        return false;
-    const QUrl target = toUrl(url);
-    const bool folder = !target.isLocalFile() || QFileInfo(target.toLocalFile()).isDir();
-    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral(PANERO_APP_ID), ObjectPath, Interface,
-                                                       folder ? QStringLiteral("ShowFolders") : QStringLiteral("ShowItems"));
-    call << QStringList{target.toString()} << activationToken;
-    const QDBusMessage reply = bus.call(call, QDBus::Block, 5000);
-    return reply.type() == QDBusMessage::ReplyMessage;
+    if (launch.background || !MAIN_VIEW)
+        return;
+    if (!launch.left.isEmpty())
+        LEFT_MNG->newTabs(launch.left);
+    if (!launch.right.isEmpty())
+        RIGHT_MNG->newTabs(launch.right);
+    if (launch.fromTool && !launch.items.isEmpty()) {
+        PaneroViewerController::reveal(launch.items.first(), QSet<QString>(launch.marks.constBegin(), launch.marks.constEnd()),
+                                       PaneroViewerController::Where::NewTab);
+    } else {
+        for (const QString &item : launch.items) {
+            const QUrl url = toUrl(item);
+            // (a file on a server cannot be told from a folder without asking it)
+            if (!url.isLocalFile() || !QFileInfo(url.toLocalFile()).isFile())
+                showFolder(url, QString());
+            else
+                showFolder(url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash), url.fileName());
+        }
+    }
+    raiseMainWindow(launch.token);
 }
+

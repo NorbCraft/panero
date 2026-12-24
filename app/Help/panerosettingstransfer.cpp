@@ -106,7 +106,7 @@ const char RestartScript[] =
     "  shift 2\n"
     "done\n"
     "if [ \"$failed\" = 0 ]; then : > \"$stage/applied\"; else : > \"$stage/failed\"; fi\n"
-    "exec \"$exe\"\n";
+    "exec \"$exe\" --new-window\n";
 } // namespace
 
 bool importSupported()

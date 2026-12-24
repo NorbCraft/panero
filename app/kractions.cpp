@@ -60,6 +60,7 @@
 QAction *KrActions::actCompare = nullptr;
 QAction *KrActions::actDiskUsage = nullptr;
 QAction *KrActions::actHomeTerminal = nullptr;
+QAction *KrActions::actNewWindow = nullptr;
 QAction *KrActions::actRemoteEncoding = nullptr;
 RecentlyClosedTabsMenu *KrActions::actClosedTabsMenu = nullptr;
 QAction *KrActions::actProfiles = nullptr;
@@ -302,6 +303,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
         (*execTypeArray[ cmdExecMode ])->setChecked(true);
 
 
+    NEW_KACTION(actNewWindow, i18n("New &Window"), "window-new", 0, SLOTS, SLOT(newWindow()), "new_window");
     NEW_KACTION(actHomeTerminal, i18n("Open &Terminal"), "utilities-terminal", 0, SLOTS, SLOT(homeTerminal()), "terminal@home");
 
     actMountMan = krMtMan.action();

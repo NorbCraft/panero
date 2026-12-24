@@ -30,7 +30,7 @@ public:
     static QAction *actCompare;
     static QAction *actCmdlinePopup, *actLocate, *actSwitchFullScreenTE;
     static QAction *actDiskUsage, *actSavePosition, *actImportKrusader, *actViewColors, *actOpenTrash;
-    static QAction *actHomeTerminal, *actProfiles;
+    static QAction *actHomeTerminal, *actProfiles, *actNewWindow;
     static QAction *actMountMan, *actNewTool, *actSwapPanels, *actSwapSides;
     static QAction *actKonfigurator, *actToolsSetup, *actFind, *actAdvancedSearch;
     static QAction *actRemoteEncoding;

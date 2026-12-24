@@ -2543,3 +2543,18 @@ way open or the code showed something else. The owner can change any of them.
 - A sign-in that is typed in the server's address is taken out of it and put in
   the fields; it stood in rclone's command line and in the settings.
 - Copy Share Link asks first for Google Drive too, so it has "…" there.
+
+**The desktop** (4-1, 4-2, 4-9, 1-9, D-070 Q1)
+- One Panero is not a setting: "Single instance mode" in the settings is gone.
+  A start opens a window of its own only with `--new-window` or `--profile`, from
+  another home folder, or when the open window does not answer within 3 seconds.
+- Main windows have a bus name of their own (`…panero.Window`), so a tool that was
+  opened first no longer gets the folders. Krusader's D-Bus objects
+  `/Instances/…` (open a tab from a script) are gone: nothing used them.
+- New Window has no key: Ctrl+N is Connect to Server, and Ctrl+Shift+N is New
+  Folder in Files. It can be given one in Configure Shortcuts.
+- Files for the document portal go in groups of 16. A drag of more than 5,000 files
+  is offered as plain paths only.
+- Without a free file watcher the panels are read again when an operation ends.
+  Changes that other programs make to the size of a file are still not seen then
+  (Ctrl+R); a file watcher costs one of 128 per user, and Panero cannot get more.
