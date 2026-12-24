@@ -42,6 +42,7 @@
 #include "Panel/panerowinshell.h"
 #include "Panel/panerowinshellmenu.h"
 #endif
+#include "FileSystem/paneroslowpaths.h"
 #include "MountMan/kmountman.h"
 
 #include <cstdio>
@@ -1195,8 +1196,11 @@ void PaneroNavigationDock::openPin(QListWidgetItem *item)
     if (!item)
         return;
     const Pin pin = pinFromItem(item);
-    if (!pin.url.isLocalFile() || QFileInfo(pin.url.toLocalFile()).isDir()) {
-        openUrlInActivePanel(pin.url); // remote pins: KIO reports errors in the panel
+    // remote pins: KIO reports errors in the panel. A folder of a cloud drive: the panel
+    // connects the drive first; a look at it here would wait for the network
+    if (!pin.url.isLocalFile() || PaneroSlowPaths::isSlowPath(pin.url.toLocalFile())
+        || QFileInfo(pin.url.toLocalFile()).isDir()) {
+        openUrlInActivePanel(pin.url);
         return;
     }
 
