@@ -12,6 +12,7 @@
 #include <QDir>
 #include <QFile>
 #include <QImageReader>
+#include <QPainter>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -37,6 +38,7 @@ private Q_SLOTS:
     void toneModel();
     void lanczosComparison();
     void keepsMetadataAndOriginal();
+    void pngKeepsItsDepthAndSize();
     void failedSaveAndReplacementRecovery();
     void replaceKeepsThePathAndAttributes();
     void rawRecipeRoundTrip();
@@ -474,6 +476,64 @@ void PaneroImageEditTest::keepsMetadataAndOriginal()
         QVERIFY2(tag.groupName() != "GPSInfo", tag.key().c_str());
     QVERIFY(exiv->xmpData().findKey(Exiv2::XmpKey("Xmp.exif.GPSLatitude")) == exiv->xmpData().end());
     QCOMPARE(exiv->exifData()["Exif.Photo.DateTimeOriginal"].toString(), std::string("2024:08:23 10:11:12"));
+}
+
+/// An arrow on a screenshot must not make it fifty times larger (review 5-6).
+void PaneroImageEditTest::pngKeepsItsDepthAndSize()
+{
+    QTemporaryDir directory;
+    const auto path = directory.filePath(QStringLiteral("shot.png"));
+    QImage image(1440, 860, QImage::Format_RGB32);
+    {
+        QPainter painter(&image);
+        painter.fillRect(image.rect(), QColor(246, 247, 249));
+        for (int row = 0; row < 40; ++row) {
+            painter.fillRect(QRect(0, row * 21, 1440, 1), QColor(210, 214, 220));
+            // like text (this test has no fonts)
+            for (int stroke = 0; stroke < 400; ++stroke)
+                painter.fillRect(12 + stroke * 3, row * 21 + 6 + (stroke * stroke + row) % 5, 1 + stroke % 2, 2 + (stroke * 7 + row) % 6, QColor(30 + row, 40, 60));
+        }
+    }
+    QVERIFY(image.save(path));
+    PaneroImageSave::Options options;
+    options.path = directory.filePath(QStringLiteral("edited.png"));
+    options.format = "png";
+    PaneroEditRecipe recipe;
+    recipe.tone.exposure = 10;
+    const auto result = PaneroImageSave::save(PaneroImageSave::inspect(path, false), options, recipe, false);
+    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    const qint64 before = QFileInfo(path).size(), after = QFileInfo(result.path).size();
+    QVERIFY2(after < before * 3, qPrintable(QStringLiteral("%1 -> %2").arg(before).arg(after)));
+    QCOMPARE(QImage::toPixelFormat(QImageReader(result.path).imageFormat()).bitsPerPixel(), uchar(32)); // 8 bits a colour
+
+    // a photo with 16 bits keeps them
+    const auto deepPath = directory.filePath(QStringLiteral("deep.png"));
+    QImage deep(300, 20, QImage::Format_RGBX64);
+    for (int y = 0; y < deep.height(); ++y) {
+        auto *line = reinterpret_cast<QRgba64 *>(deep.scanLine(y));
+        for (int x = 0; x < deep.width(); ++x)
+            line[x] = QRgba64::fromRgba64(quint16(20000 + x * 17), 20000, quint16(40000 - x * 13), 65535);
+    }
+    QVERIFY(deep.save(deepPath));
+    options.path = directory.filePath(QStringLiteral("deep-edited.png"));
+    const auto kept = PaneroImageSave::save(PaneroImageSave::inspect(deepPath, false), options, recipe, false);
+    QVERIFY2(kept.error.isEmpty(), qPrintable(kept.error));
+    const QImage written(kept.path);
+    QVERIFY(written.format() == QImage::Format_RGBX64 || written.format() == QImage::Format_RGBA64);
+    QSet<quint16> reds;
+    for (int x = 0; x < written.width(); ++x)
+        reds.insert(written.pixelColor(x, 5).rgba64().red());
+    QVERIFY2(reds.size() > 100, qPrintable(QString::number(reds.size())));
+
+    // see-through parts stay see-through
+    QImage glass(50, 50, QImage::Format_ARGB32);
+    glass.fill(QColor(200, 0, 0, 100));
+    const auto glassPath = directory.filePath(QStringLiteral("glass.png"));
+    QVERIFY(glass.save(glassPath));
+    options.path = directory.filePath(QStringLiteral("glass-edited.png"));
+    const auto clear = PaneroImageSave::save(PaneroImageSave::inspect(glassPath, false), options, recipe, false);
+    QVERIFY2(clear.error.isEmpty(), qPrintable(clear.error));
+    QCOMPARE(QImage(clear.path).pixelColor(20, 20).alpha(), 100);
 }
 
 void PaneroImageEditTest::failedSaveAndReplacementRecovery()

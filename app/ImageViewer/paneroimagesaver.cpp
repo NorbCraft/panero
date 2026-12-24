@@ -50,6 +50,23 @@ QString copyName(const QString &desired, int sequence)
 
 }
 
+static bool moreThanEightBits(QImage::Format format)
+{
+    switch (format) {
+    case QImage::Format_RGBX64:
+    case QImage::Format_RGBA64:
+    case QImage::Format_RGBA64_Premultiplied:
+    case QImage::Format_BGR30:
+    case QImage::Format_A2BGR30_Premultiplied:
+    case QImage::Format_RGB30:
+    case QImage::Format_A2RGB30_Premultiplied:
+    case QImage::Format_Grayscale16:
+        return true;
+    default:
+        return false;
+    }
+}
+
 PaneroImageSave::Source PaneroImageSave::inspect(const QString &path, bool allowSlowRead)
 {
     Source source;
@@ -175,6 +192,10 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
     const auto profile = frame.image.colorSpace();
     if (profile.isValid())
         frame.image.convertToColorSpace(QColorSpace::SRgb);
+    // 16 bits only when the photo has them: else a PNG or TIFF gets many times larger (review 5-6)
+    const bool deep = moreThanEightBits(frame.image.format());
+    const bool grey = !deep && !profile.isValid() && (frame.image.format() == QImage::Format_Grayscale8 || frame.image.format() == QImage::Format_Indexed8)
+        && frame.image.isGrayscale();
     // Photos above 64 megapixels are rendered in bands (D-042).
     auto edited = PaneroImageOps::render(frame.image, exportRecipe);
     frame.image = QImage();
@@ -193,7 +214,14 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
         return result;
     }
     QImageWriter writer(staged.data(), options.format);
-    writer.setQuality(options.quality);
+    if (options.format == "png" || options.format == "tiff" || options.format == "tif") {
+        // (for Qt's PNG writer "quality 100" means "do not compress")
+        if (!deep)
+            edited = edited.convertToFormat(edited.hasAlphaChannel() ? QImage::Format_ARGB32 : grey && edited.isGrayscale() ? QImage::Format_Grayscale8
+                                                                                                                            : QImage::Format_RGB32);
+    } else {
+        writer.setQuality(options.quality);
+    }
     if (options.format == "jpeg")
         edited = edited.convertToFormat(QImage::Format_RGB32);
     if (!writer.write(edited) || !staged->flush()) {
