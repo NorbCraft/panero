@@ -69,10 +69,10 @@ if(NOT WIN32)
     target_include_directories(panerogiolistingtest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
 endif()
 
-ecm_add_test(paneroportaldragtest.cpp ../app/Panel/paneroportaldrag.cpp
+ecm_add_test(paneroportaldragtest.cpp ../app/Panel/paneroportaldrag.cpp ../app/panerodocumentportal.cpp
     TEST_NAME paneroportaldragtest
     LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus Qt5::Concurrent)
-target_include_directories(paneroportaldragtest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel)
+target_include_directories(paneroportaldragtest PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/app/Panel)
 
 if(NOT WIN32) # Cloud is not offered on Windows (rclone mount needs FUSE)
 # Cloud backend (rclone / KIO servers). The mount test needs rclone in PATH and
