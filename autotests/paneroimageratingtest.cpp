@@ -26,6 +26,7 @@ private Q_SLOTS:
     void starText();
     void placeByFormat();
     void jpegHoldsTheRating();
+    void linkStaysALink();
     void otherRatingsFollow();
     void pngAndWebp();
     void sidecarForOtherFormats();
@@ -129,6 +130,35 @@ void PaneroImageRatingTest::jpegHoldsTheRating()
     QVERIFY2(cleared.error.isEmpty(), qPrintable(cleared.error));
     QCOMPARE(xmpValue(path, "Xmp.xmp.Rating"), QString());
     QCOMPARE(PaneroImageMetadata::read(path).rating, 0);
+}
+
+/// A photo in a folder of links (an album) is rated itself; the link stays a link (review 3-11).
+void PaneroImageRatingTest::linkStaysALink()
+{
+    QTemporaryDir dir;
+    QVERIFY(QDir(dir.path()).mkdir(QStringLiteral("real")) && QDir(dir.path()).mkdir(QStringLiteral("album")));
+    const QString real = dir.filePath(QStringLiteral("real/photo.jpg")), link = dir.filePath(QStringLiteral("album/photo.jpg"));
+    QVERIFY(pattern().save(real, "JPEG", 90));
+    QVERIFY(QFile::link(real, link));
+    const auto result = PaneroImageRating::write(source(link), 4);
+    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    QVERIFY(QFileInfo(link).isSymLink());
+    QCOMPARE(QFileInfo(link).canonicalFilePath(), QFileInfo(real).canonicalFilePath());
+    QCOMPARE(PaneroImageMetadata::read(real).rating, 4);
+    QCOMPARE(PaneroImageMetadata::read(link).rating, 4);
+    // the folder of the photo counts, not the one of the link
+    QVERIFY(QFile::setPermissions(dir.filePath(QStringLiteral("real")), QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+    if (!QFileInfo(dir.filePath(QStringLiteral("real"))).isWritable()) // (not as root)
+        QVERIFY(!PaneroImageRating::unavailableReason(link).isEmpty());
+    QVERIFY(QFile::setPermissions(dir.filePath(QStringLiteral("real")), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    // a RAW photo's rating lies beside the name that was opened
+    QFile raw(dir.filePath(QStringLiteral("real/shot.cr2")));
+    QVERIFY(raw.open(QIODevice::WriteOnly) && raw.write("raw") == 3);
+    raw.close();
+    const QString rawLink = dir.filePath(QStringLiteral("album/shot.cr2"));
+    QVERIFY(QFile::link(raw.fileName(), rawLink));
+    QVERIFY(PaneroImageRating::write(source(rawLink), 2).error.isEmpty());
+    QVERIFY(QFile::exists(rawLink + QStringLiteral(".xmp")));
 }
 
 void PaneroImageRatingTest::otherRatingsFollow()

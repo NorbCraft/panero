@@ -218,7 +218,7 @@ void PaneroImageViewer::finishRating()
         if (current) {
             m_openedBytes = result.after.size;
             m_openedModified = result.after.modified;
-            if (m_haveSource && m_editSource.path == path) {
+            if (m_haveSource && m_editSource.path == result.after.path) { // (the photo behind a link)
                 m_editSource.size = result.after.size;
                 m_editSource.modified = result.after.modified;
             }

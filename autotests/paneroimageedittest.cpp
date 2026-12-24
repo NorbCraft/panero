@@ -9,6 +9,7 @@
 #include "../app/ImageViewer/paneroimagesaver.h"
 
 #include <QColorSpace>
+#include <QDataStream>
 #include <QDir>
 #include <QFile>
 #include <QImageReader>
@@ -38,6 +39,7 @@ private Q_SLOTS:
     void toneModel();
     void lanczosComparison();
     void keepsMetadataAndOriginal();
+    void severalPicturesAreNotReplaced();
     void pngKeepsItsDepthAndSize();
     void failedSaveAndReplacementRecovery();
     void replaceKeepsThePathAndAttributes();
@@ -476,6 +478,38 @@ void PaneroImageEditTest::keepsMetadataAndOriginal()
         QVERIFY2(tag.groupName() != "GPSInfo", tag.key().c_str());
     QVERIFY(exiv->xmpData().findKey(Exiv2::XmpKey("Xmp.exif.GPSLatitude")) == exiv->xmpData().end());
     QCOMPARE(exiv->exifData()["Exif.Photo.DateTimeOriginal"].toString(), std::string("2024:08:23 10:11:12"));
+}
+
+/// Paste Edit, Rotate and the editor would keep only the first picture (review 3-12).
+void PaneroImageEditTest::severalPicturesAreNotReplaced()
+{
+    QTemporaryDir directory;
+    // two pages of 1 x 1 in one TIFF, written by hand
+    QByteArray tiff("II*\0\x08\0\0\0", 8);
+    const auto page = [](quint32 next) {
+        QByteArray ifd;
+        QDataStream out(&ifd, QIODevice::WriteOnly);
+        out.setByteOrder(QDataStream::LittleEndian);
+        const QVector<QPair<int, int>> tags{{256, 1}, {257, 1}, {258, 8}, {259, 1}, {262, 1}, {273, 8}, {277, 1}, {278, 1}, {279, 1}};
+        out << quint16(tags.size());
+        for (const auto &tag : tags)
+            out << quint16(tag.first) << quint16(4) << quint32(1) << quint32(tag.second);
+        out << next;
+        return ifd;
+    };
+    const int length = page(0).size();
+    tiff += page(quint32(8 + length)) + page(0);
+    const auto path = directory.filePath(QStringLiteral("scan.tif"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly) && file.write(tiff) == tiff.size());
+    file.close();
+    if (QImageReader(path).imageCount() != 2)
+        QSKIP("no TIFF plugin");
+    const auto source = PaneroImageSave::inspect(path, false);
+    QVERIFY(source.several);
+    QVERIFY(!source.canReplace);
+    QVERIFY(!source.rotateInPlace);
+    QVERIFY(!source.replaceReason.isEmpty());
 }
 
 /// An arrow on a screenshot must not make it fifty times larger (review 5-6).

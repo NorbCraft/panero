@@ -55,8 +55,22 @@ QString starText(int stars)
     return QString(stars, QChar(0x2605)) + QString(5 - stars, QChar(0x2606));
 }
 
-QString unavailableReason(const QString &path)
+/// The photo itself behind a link: the link stays one (review 3-11). A rating in a file
+/// beside it (RAW, HEIC …) belongs to the name that was opened.
+static QString ratedFile(const QString &path)
 {
+    const QFileInfo file(path);
+    if (!file.isSymLink() || PaneroImageMetadata::ratingInSidecar(path))
+        return path;
+    const QString real = file.canonicalFilePath();
+    return real.isEmpty() ? path : real;
+}
+
+QString unavailableReason(const QString &opened)
+{
+    if (PaneroSlowPaths::isSlowPath(opened))
+        return i18n("Ratings are set for photos in folders on this computer.");
+    const QString path = ratedFile(opened);
     const QFileInfo file(path);
     if (PaneroSlowPaths::isSlowPath(path) || PaneroCloudFiles::avoidReading(path))
         return i18n("Ratings are set for photos in folders on this computer.");
@@ -72,8 +86,11 @@ QString unavailableReason(const QString &path)
     return QString();
 }
 
-Result write(const PaneroImageSave::Source &source, int stars)
+Result write(const PaneroImageSave::Source &opened, int stars)
 {
+    PaneroImageSave::Source source = opened;
+    source.path = ratedFile(opened.path);
+    PaneroImageMetadata::forget(opened.path);
     Result result;
     result.after = source;
     const QString reason = unavailableReason(source.path);
