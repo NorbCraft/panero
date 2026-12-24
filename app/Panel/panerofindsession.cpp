@@ -131,7 +131,6 @@ void PaneroFindSession::start(const PaneroSearch::Query &query, const QString &s
                 bool ok = false;
                 const QSet<QString> documents = PaneroDesktopIndex::documents(covered, PaneroSearch::words(run.words), &ok);
                 if (ok) {
-                    run.indexedFolders = covered;
                     run.indexed = documents;
                     QMutexLocker lock(&shared->mutex);
                     shared->indexUsed = true;
