@@ -379,7 +379,7 @@ QWidget *PaneroFileChooser::buildPathRow()
 QWidget *PaneroFileChooser::buildBottomRow()
 {
     const bool save = m_request.kind == Kind::Save;
-    if (!save && !m_request.ownWindow && m_request.filters.size() < 2 && m_request.choices.isEmpty())
+    if (!save && !m_request.writes && !m_request.ownWindow && m_request.filters.size() < 2 && m_request.choices.isEmpty())
         return nullptr;
     auto *bottom = new QWidget(this);
     auto *column = new QVBoxLayout(bottom);
@@ -388,6 +388,8 @@ QWidget *PaneroFileChooser::buildBottomRow()
     auto *row = new QHBoxLayout;
     row->setSpacing(8);
     column->addLayout(row);
+    m_note = PaneroPopupParts::problemLine(bottom);
+    column->insertWidget(save ? 1 : 0, m_note); // below the name, or above the buttons
     QHBoxLayout *last = row; // the program's choices, and the buttons in a window of its own
     if (save) {
         auto *label = new QLabel(i18n("&Name:"), bottom);
@@ -399,8 +401,6 @@ QWidget *PaneroFileChooser::buildBottomRow()
         label->setBuddy(m_name);
         row->addWidget(label);
         row->addWidget(m_name, 1);
-        m_note = PaneroPopupParts::problemLine(bottom);
-        column->addWidget(m_note);
         connect(m_name, &QLineEdit::textEdited, this, [this]() { m_nameTyped = true; });
         connect(m_name, &QLineEdit::textChanged, this, &PaneroFileChooser::updateState);
         connect(m_name, &QLineEdit::returnPressed, this, &PaneroFileChooser::accept);
@@ -679,6 +679,9 @@ void PaneroFileChooser::listed()
     }
     if (m_files->rowCount() > 0)
         say(QString());
+    else if (m_files->unreadableNames() && !m_files->hasEntries())
+        say(i18np("One file is not shown: its name is written in an old way (not UTF-8).",
+                  "%1 files are not shown: their names are written in an old way (not UTF-8).", m_files->unreadableNames()));
     else if (m_request.kind == Kind::Folder)
         say(i18n("No folders in “%1”", folderName(m_folder)));
     else
@@ -1095,14 +1098,31 @@ bool PaneroFileChooser::confirmReplace(const QString &path)
     return yes;
 }
 
+void PaneroFileChooser::setNote(const QString &text)
+{
+    if (!m_note || m_note->text() == text)
+        return;
+    PaneroPopupParts::setProblem(m_note, text);
+    if (!text.isEmpty())
+        trace(QStringLiteral("note %1").arg(text));
+}
+
 void PaneroFileChooser::updateState()
 {
     if (m_finished)
         return;
     const QStringList files = selectedNames(true);
     m_newFolder->setEnabled(m_files->isWritable());
+    const QString mayNot = i18n("You may not save files in “%1”.", folderName(m_folder));
+    // files QDir has no name for are named, at least
+    const int unreadable = m_files->unreadableNames();
+    const QString missing = unreadable && m_files->rowCount() > 0
+        ? i18np("One file is not shown: its name is written in an old way (not UTF-8).", "%1 files are not shown: their names are written in an old way (not UTF-8).", unreadable)
+        : QString();
     if (m_request.kind == Kind::Folder) {
-        m_accept->setEnabled(m_opening.isEmpty());
+        const bool readOnly = m_request.writes && selectedNames(false).isEmpty() && !m_files->isWritable() && !m_files->hasFailed();
+        m_accept->setEnabled(m_opening.isEmpty() && !m_files->hasFailed() && !readOnly);
+        setNote(readOnly ? mayNot : QString());
         return;
     }
     if (m_request.kind == Kind::Save) {
@@ -1111,12 +1131,13 @@ void PaneroFileChooser::updateState()
         const bool here = !typedName.contains(QLatin1Char('/')) && typedName != QLatin1String("~");
         const bool readOnly = here && !m_files->isWritable();
         m_accept->setEnabled(m_opening.isEmpty() && !typedName.isEmpty() && !readOnly);
-        PaneroPopupParts::setProblem(m_note, readOnly ? i18n("You may not save files in “%1”.", folderName(m_folder)) : QString());
+        setNote(readOnly ? mayNot : missing);
         // a file chosen in the list gives its name
         if (files.size() == 1 && m_view->hasFocus() && m_name->text() != files.first())
             setName(files.first());
         return;
     }
+    setNote(missing);
     // a selected folder: Open goes into it
     m_accept->setEnabled(m_opening.isEmpty() && (!files.isEmpty() || selectedNames(false).size() == 1));
 }
@@ -1146,7 +1167,19 @@ void PaneroFileChooser::accept()
         QStringList chosen;
         for (const QString &name : folders)
             chosen << folder.filePath(name);
-        finish(chosen.isEmpty() ? QStringList{m_folder} : chosen);
+        if (!m_request.writes || chosen.size() != 1) {
+            finish(chosen.isEmpty() ? QStringList{m_folder} : chosen);
+            return;
+        }
+        const int question = ++m_question;
+        PaneroFolderList::ask(chosen.first(), this, [this, question](const PaneroFolderList::Facts &facts) {
+            if (m_finished || question != m_question)
+                return;
+            if (facts.dir && facts.writable)
+                finish({facts.path});
+            else
+                setNote(i18n("You may not save files in “%1”.", folderName(facts.path)));
+        });
         return;
     }
     if (m_request.kind == Kind::Save) {
@@ -1184,7 +1217,12 @@ void PaneroFileChooser::acceptName(const QString &name)
         }
         if (!facts.parentExists) {
             trace(QStringLiteral("no folder %1").arg(QFileInfo(facts.path).path()));
-            PaneroPopupParts::setProblem(m_note, i18n("There is no folder “%1”.", QFileInfo(facts.path).path()));
+            setNote(i18n("There is no folder “%1”.", QFileInfo(facts.path).path()));
+            m_name->selectAll();
+            return;
+        }
+        if (!facts.writable) {
+            setNote(i18n("You may not save files in “%1”.", folderName(QFileInfo(facts.path).path())));
             m_name->selectAll();
             return;
         }

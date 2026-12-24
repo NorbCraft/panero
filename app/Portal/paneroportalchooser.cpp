@@ -8,6 +8,7 @@
 
 #include "../Dialogs/paneropopup.h"
 #include "../ToolKit/panerofilechooser.h"
+#include "../ToolKit/panerowork.h"
 #ifdef PANERO_HAVE_KWAYLAND
 #include "panerowaylandparent.h"
 #endif
@@ -79,6 +80,7 @@ public:
             m_request.kind = PaneroFileChooser::Kind::Save;
         else
             m_request.kind = PaneroFileChooser::Kind::Files;
+        m_request.writes = m_saveFiles; // (a folder chosen by another program may be there to be read)
         m_request.title = json.value(QStringLiteral("title")).toString();
         m_request.action = json.value(QStringLiteral("accept")).toString();
         m_request.multiple = json.value(QStringLiteral("multiple")).toBool();
@@ -171,22 +173,33 @@ private:
                 answer(QStringList(), -1);
                 return;
             }
-            if (m_saveFiles && !confirmFiles(result.paths.first())) {
-                ask(); // another folder
+            if (!m_saveFiles) {
+                answer(result.paths, result.filter);
                 return;
             }
-            answer(result.paths, result.filter);
+            // several files into one folder: which are there already? (the drive may be slow)
+            const QString folder = result.paths.first();
+            const QStringList files = m_files;
+            const int filter = result.filter;
+            PaneroWork::run(m_window, [folder, files]() {
+                QStringList existing;
+                for (const QString &name : files) {
+                    if (QFileInfo::exists(QDir(folder).absoluteFilePath(name)))
+                        existing << name;
+                }
+                return existing;
+            }, [this, folder, filter](const QStringList &existing) {
+                if (confirmReplace(folder, existing))
+                    answer({folder}, filter);
+                else
+                    ask(); // another folder
+            });
         });
     }
 
-    /// Several files into one folder: replacing those already there is asked once.
-    bool confirmFiles(const QString &folder)
+    /// Replacing files that are already there is asked once.
+    bool confirmReplace(const QString &folder, const QStringList &existing)
     {
-        QStringList existing;
-        for (const QString &name : qAsConst(m_files)) {
-            if (QFileInfo::exists(QDir(folder).absoluteFilePath(name)))
-                existing << name;
-        }
         if (existing.isEmpty())
             return true;
         const QString heading = existing.size() == 1 ? i18n("Replace “%1”?", existing.first()) : i18np("Replace one file?", "Replace %1 files?", existing.size());

@@ -329,6 +329,7 @@ void chooseOther(QMainWindow *window, const PaneroSavePopup::Request &request, c
     choose.kind = PaneroFileChooser::Kind::Folder;
     choose.title = i18n("Save In");
     choose.action = i18n("Choose");
+    choose.writes = true;
     choose.startFolder = request.startFolder;
     choose.settingsGroup = request.settingsGroup;
     QPointer<QMainWindow> guard(window);

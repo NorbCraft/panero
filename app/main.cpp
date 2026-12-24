@@ -837,10 +837,7 @@ int main(int argc, char *argv[])
     // before the crash handler and the single instance: a chooser that fails ends at once,
     // and panero-portal opens the desktop's dialog instead
     if (parser.isSet(portalChooser)) {
-        krConfig = KSharedConfig::openConfig().data();
-        PaneroAppearance::instance()->apply();
-        PaneroProgramPlaces::install(false);
-        PaneroQuickViewPane::install();
+        prepareWindows(false);
         return PaneroPortalChooser::run();
     }
 #endif

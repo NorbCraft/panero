@@ -85,6 +85,7 @@ public:
         QString action; ///< the accent button: "Open", "Insert", "Choose"
         QStringList nameFilters; ///< "*.pdf"
         bool multiple = false;
+        bool writes = false; ///< Kind::Folder: files are saved into the folder chosen
         QString startFolder; ///< empty: the folder used last, or Documents
         QString settingsGroup; ///< the tool's settings group, for the folders used last
         QList<Filter> filters; ///< a choice of kinds of file (in place of nameFilters)
@@ -140,6 +141,7 @@ private:
     void setName(const QString &name);
     void finish(const QStringList &paths);
     void updateState();
+    void setNote(const QString &text);
     void applyFilter();
     void setThumbnails(bool on);
     void zoom(int direction);
@@ -192,7 +194,7 @@ private:
     QLineEdit *m_name = nullptr; ///< Save
     bool m_nameTyped = false; ///< only a name the user typed may be a path
     QLabel *m_pathNote = nullptr; ///< why the path typed cannot be shown
-    QLabel *m_note = nullptr; ///< Save: why it is not possible here
+    QLabel *m_note = nullptr; ///< why it is not possible here, or what is not shown
     QComboBox *m_filterBox = nullptr; ///< with Request::filters
     QMap<QString, QWidget *> m_choices;
     QString m_folder;

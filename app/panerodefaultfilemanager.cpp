@@ -23,6 +23,7 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDBusConnection>
+#include <QHash>
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
 #include <QDBusReply>
@@ -295,25 +296,34 @@ QUrl toUrl(const QString &text)
     return PaneroDriveFilter::urlFromDesktop(text, QDir::currentPath(), QStringLiteral("/run/user/%1/gvfs").arg(getuid()));
 }
 
-/// Puts the cursor on @p item as soon as @p panel lists it (tried for a few seconds).
-void selectWhenListed(QPointer<ListPanel> panel, const QUrl &item, int attempts)
+/// Puts the cursor on the first of @p items as soon as @p panel lists it (tried for a few
+/// seconds) and marks them when they are several.
+void selectWhenListed(QPointer<ListPanel> panel, const QList<QUrl> &items, int attempts)
 {
     if (!panel)
         return;
-    if (KrViewItem *entry = panel->view->findItemByUrl(item)) {
-        panel->view->setCurrentKrViewItem(entry);
+    KrViewItem *first = panel->view->findItemByUrl(items.first());
+    // (one that is gone meanwhile: the others are shown all the same)
+    for (int i = 1; !first && attempts <= 0 && i < items.size(); ++i)
+        first = panel->view->findItemByUrl(items.at(i));
+    if (first) {
+        panel->view->setCurrentKrViewItem(first);
+        if (items.size() > 1)
+            panel->view->setSelectionUrls(items);
         panel->view->widget()->setFocus();
-        if (tracing())
-            fprintf(stderr, "ui: filemanager1 current=%s\n", qPrintable(item.fileName()));
+        if (tracing()) {
+            fprintf(stderr, "ui: filemanager1 current=%s\n", qPrintable(first->name()));
+            fprintf(stderr, "ui: filemanager1 marked %u\n", panel->view->numSelected());
+        }
         return;
     }
     if (attempts > 0)
-        QTimer::singleShot(100, panel, [panel, item, attempts]() { selectWhenListed(panel, item, attempts - 1); });
+        QTimer::singleShot(100, panel, [panel, items, attempts]() { selectWhenListed(panel, items, attempts - 1); });
 }
 
 /// @p folder in a tab (one that shows it already, or a new one in the active panel);
-/// @p current: the item to put the cursor on
-void showFolder(const QUrl &folder, const QString &current)
+/// @p names: the items to show in it, the cursor on the first one
+void showFolder(const QUrl &folder, const QStringList &names)
 {
     if (!MAIN_VIEW)
         return;
@@ -329,16 +339,38 @@ void showFolder(const QUrl &folder, const QString &current)
     panel->slotFocusOnMe();
     if (tracing())
         fprintf(stderr, "ui: filemanager1 folder=%s tab=%s current=%s\n", qPrintable(folder.toDisplayString(QUrl::PreferLocalFile)),
-                tab >= 0 ? "open" : "new", qPrintable(current));
-    if (current.isEmpty())
+                tab >= 0 ? "open" : "new", qPrintable(names.value(0)));
+    if (names.isEmpty())
         return;
     // the cursor on the item once the folder is listed (a new tab reads it after this
     // call; an open tab may not list a file that came later: it is read again)
-    QUrl item = folder;
-    item.setPath(QDir::cleanPath(folder.path() + QLatin1Char('/') + current));
-    if (tab >= 0 && !panel->view->findItemByUrl(item))
+    QList<QUrl> items;
+    bool missing = false;
+    for (const QString &name : names) {
+        QUrl item = folder;
+        item.setPath(QDir::cleanPath(folder.path() + QLatin1Char('/') + name));
+        missing = missing || !panel->view->findItemByUrl(item);
+        items << item;
+    }
+    if (tab >= 0 && missing)
         panel->func->refresh();
-    selectWhenListed(panel, item, 50);
+    selectWhenListed(panel, items, 50);
+}
+
+/// The folders of @p items, each opened once, with all its items (review 4-12, 4-13)
+void showItems(const QList<QUrl> &items)
+{
+    QList<QUrl> folders;
+    QHash<QUrl, QStringList> names;
+    for (const QUrl &item : items) {
+        const QUrl url = item.adjusted(QUrl::StripTrailingSlash);
+        const QUrl folder = url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+        if (!names.contains(folder))
+            folders << folder;
+        names[folder] << url.fileName();
+    }
+    for (const QUrl &folder : qAsConst(folders))
+        showFolder(folder, names.value(folder));
 }
 } // namespace
 
@@ -349,7 +381,7 @@ void PaneroFileManager1::ShowFolders(const QStringList &uris, const QString &sta
     if (tracing())
         fprintf(stderr, "ui: filemanager1 ShowFolders %d\n", int(uris.size()));
     for (const QString &uri : uris)
-        showFolder(toUrl(uri), QString());
+        showFolder(toUrl(uri), QStringList());
     raiseMainWindow(startupId);
 }
 
@@ -357,10 +389,10 @@ void PaneroFileManager1::ShowItems(const QStringList &uris, const QString &start
 {
     if (tracing())
         fprintf(stderr, "ui: filemanager1 ShowItems %d\n", int(uris.size()));
-    for (const QString &uri : uris) {
-        const QUrl url = toUrl(uri);
-        showFolder(url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash), url.fileName());
-    }
+    QList<QUrl> items;
+    for (const QString &uri : uris)
+        items << toUrl(uri);
+    showItems(items);
     raiseMainWindow(startupId);
 }
 
@@ -511,14 +543,16 @@ void PaneroDefaultFileManager::show(const PaneroInstance::Launch &launch)
         PaneroViewerController::reveal(launch.items.first(), QSet<QString>(launch.marks.constBegin(), launch.marks.constEnd()),
                                        PaneroViewerController::Where::NewTab);
     } else {
+        QList<QUrl> files;
         for (const QString &item : launch.items) {
             const QUrl url = toUrl(item);
             // (a file on a server cannot be told from a folder without asking it)
             if (!url.isLocalFile() || !QFileInfo(url.toLocalFile()).isFile())
-                showFolder(url, QString());
+                showFolder(url, QStringList());
             else
-                showFolder(url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash), url.fileName());
+                files << url;
         }
+        showItems(files);
     }
     raiseMainWindow(launch.token);
 }

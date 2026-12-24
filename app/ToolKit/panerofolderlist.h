@@ -53,6 +53,11 @@ public:
     void reload();
     /// The folder can be written to (true on drives where asking takes a request).
     bool isWritable() const { return m_writable; }
+    /// It could not be read: it is gone, or closed to the user.
+    bool hasFailed() const { return m_failed; }
+    /// Files that are not shown: their names are not written in the characters this computer
+    /// uses (UTF-8), and Qt has no name for them.
+    int unreadableNames() const { return m_unreadableNames; }
 
     /// Only files of these names ("*.png"); none: every file. Folders always show.
     void setPatterns(const QStringList &patterns);
@@ -81,6 +86,7 @@ public:
         bool exists = false;
         bool dir = false;
         bool parentExists = false;
+        bool writable = true; ///< files can be saved in it; a file's: in its folder
         QString path; ///< absolute and clean
     };
     static void ask(const QString &path, QObject *context, const std::function<void(const Facts &)> &done);
@@ -105,6 +111,8 @@ private:
     bool m_showHidden = false;
     bool m_loading = false;
     bool m_writable = true;
+    bool m_failed = false;
+    int m_unreadableNames = 0;
     bool m_shown = false; ///< it was read before: missing now means removed
     int m_generation = 0;
     int m_column = Name;

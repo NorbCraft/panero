@@ -22,10 +22,14 @@
 #include <QFutureWatcher>
 #include <QLocale>
 #include <QMimeDatabase>
+#include <QTextCodec>
 #include <QTimer>
 #include <QtConcurrentRun>
 
 #include <algorithm>
+#ifndef Q_OS_WIN
+#include <dirent.h>
+#endif
 
 namespace
 {
@@ -34,7 +38,29 @@ struct Listing {
     bool ok = false;
     bool exists = true;
     bool writable = true;
+    int unreadableNames = 0;
 };
+
+/// QDir leaves out names that are not in the characters of the system, without a word.
+int countUnreadableNames(const QString &folder)
+{
+    int count = 0;
+#ifndef Q_OS_WIN
+    DIR *names = ::opendir(QFile::encodeName(folder).constData());
+    if (!names)
+        return 0;
+    while (const dirent *entry = ::readdir(names)) {
+        QTextCodec::ConverterState state;
+        QTextCodec::codecForLocale()->toUnicode(entry->d_name, int(qstrlen(entry->d_name)), &state);
+        if (state.invalidChars || state.remainingChars)
+            ++count;
+    }
+    ::closedir(names);
+#else
+    Q_UNUSED(folder)
+#endif
+    return count;
+}
 
 Listing listFolder(const QString &folder)
 {
@@ -75,6 +101,8 @@ Listing listFolder(const QString &folder)
         const QDateTime modified = file.lastModified();
         add(it.fileName(), dir, file.isSymLink(), file.isHidden(), dir ? 0 : file.size(), modified.isValid() ? modified.toSecsSinceEpoch() : -1);
     }
+    if (!slow)
+        listing.unreadableNames = countUnreadableNames(folder);
     listing.ok = true;
     return listing;
 }
@@ -119,6 +147,8 @@ void PaneroFolderList::setFolder(const QString &folder)
     m_all.clear();
     m_rows.clear();
     m_writable = true;
+    m_failed = false;
+    m_unreadableNames = 0;
     m_shown = false;
     endResetModel();
     load();
@@ -145,6 +175,8 @@ void PaneroFolderList::load()
             const bool shown = m_shown;
             beginResetModel();
             m_writable = false;
+            m_failed = true;
+            m_unreadableNames = 0;
             m_all.clear();
             m_rows.clear();
             endResetModel();
@@ -157,6 +189,8 @@ void PaneroFolderList::load()
         beginResetModel();
         m_all = listing.entries;
         m_writable = listing.writable;
+        m_failed = false;
+        m_unreadableNames = listing.unreadableNames;
         m_shown = true;
         arrange();
         endResetModel();
@@ -380,7 +414,9 @@ void PaneroFolderList::ask(const QString &path, QObject *context, const std::fun
         const QFileInfo info(facts.path);
         facts.exists = info.exists();
         facts.dir = info.isDir();
-        facts.parentExists = QFileInfo(info.absolutePath()).isDir();
+        const QFileInfo parent(info.absolutePath());
+        facts.parentExists = parent.isDir();
+        facts.writable = PaneroSlowPaths::isSlowPath(facts.path) || (facts.dir ? info : parent).isWritable();
         return facts;
     }));
 }

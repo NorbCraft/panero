@@ -79,6 +79,14 @@ check "ShowItems: the folder in a new tab" logged "ui: filemanager1 folder=$OPS/
 waitlog "ui: filemanager1 current=report.txt" 10
 check "ShowItems: the file is current" logged "ui: filemanager1 current=report.txt"
 sleep 1.5; shot 02-show-items
+# review 4-12, 4-13: several files of a folder are marked, and the folder is opened once
+LIST=""; for i in $(seq 1 60); do echo "$i" >"$OPS/docs/item $i.txt"; LIST+="${LIST:+', '}file://$OPS/docs/item%20$i.txt"; done
+BEFORE=$(grep -c 'ui: filemanager1 folder=' "$RUNLOG")
+check "ShowItems with 60 files answered" fm ShowItems "$LIST"
+waitlog "ui: filemanager1 marked 60" 10
+check "ShowItems: they are all marked" logged "ui: filemanager1 marked 60"
+check "ShowItems: ... the folder is opened once" test "$(grep -c 'ui: filemanager1 folder=' "$RUNLOG")" = $((BEFORE + 1))
+sleep 0.8; shot 02-show-many
 check "ShowFolders answered" fm ShowFolders "file://$OPS/docs"
 waitlog "ui: filemanager1 folder=$OPS/docs tab=open" 10
 check "ShowFolders: the open tab is reused" logged "ui: filemanager1 folder=$OPS/docs tab=open"

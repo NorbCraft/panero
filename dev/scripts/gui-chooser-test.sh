@@ -152,7 +152,12 @@ sleep 0.6; write "Letters"; sleep 0.3; tw_shot b2-new-folder-exists
 xdotool key ctrl+a; write "Saved pages"; k Return
 tw_check "the new folder is made and shown" bash -c "for i in \$(seq 20); do grep -q 'ui: chooser folder $D/Saved pages\$' '$LOG' && exit 0; sleep 0.2; done; exit 1"
 tw_check "… it is there" test -d "$D/Saved pages"
-xdotool windowfocus --sync "$W"; sleep 0.2; go "$HOME/Locked"
+xdotool windowfocus --sync "$W"; sleep 0.2
+go "$HOME/Locked/typed.html" # review 4-12: a typed path there, too
+tw_check "a path into a folder that may not be written to: refused" then_log "ui: chooser note You may not save files in “Locked”"
+sleep 0.3; tw_shot b3-read-only-path "$W"
+tw_check "… nothing is saved there" bash -c "! grep -q result '$OUT'"
+go "$HOME/Locked"
 tw_check "a folder that may not be written to" then_log "ui: chooser listed 0"
 sleep 0.3; tw_shot b3-read-only "$W"
 k ctrl+Return; sleep 0.5
@@ -167,6 +172,24 @@ tw_check "a name in a folder that is not there is refused" then_log "ui: chooser
 tw_shot b4-no-folder "$W"
 quit
 tw_check "Esc: response 1, no file" answered '"paths":[],"response":1'
+
+# review 4-12: several files into a folder that takes none; a program that only reads it may
+printf 'there\n' > "$D/Saved pages/two.txt"
+start files "Save Files" "\"kind\":\"savefiles\",\"accept\":\"Save\",\"files\":[\"one.txt\",\"two.txt\"],\"folder\":\"$HOME/Locked\""
+tw_check "several files into a folder that may not be written to: Save is off and says why" wait_for "ui: chooser note You may not save files in “Locked”" 3
+sleep 0.3; tw_shot b5-files-read-only "$W"
+k ctrl+Return; sleep 0.5; tw_check "… nothing is saved there" bash -c "! grep -q result '$OUT'"
+go "$D/Saved pages"; wait_for "ui: chooser listed" 3; sleep 0.4; mark; k ctrl+Return
+sleep 0.8; tw_shot b6-files-replace; "$TW_ROOT/dev/scripts/xfocus-top.sh" "Replace"; k alt+r
+tw_check "… into another one: what is there is asked about" answered "\"paths\":[\"$D/Saved pages\"]"
+start read "Open Folder" "\"kind\":\"folder\",\"accept\":\"Open\",\"folder\":\"$HOME/Locked\""
+wait_for "ui: chooser listed 0" 3; k ctrl+Return
+tw_check "a folder to be read may be a read-only one" answered "\"paths\":[\"$HOME/Locked\"]"
+mkdir -p "$HOME/Closed"; chmod 000 "$HOME/Closed"
+start closed "Open Folder" "\"kind\":\"folder\",\"accept\":\"Open\",\"folder\":\"$HOME/Closed\""
+wait_for "ui: chooser not listed" 3; k ctrl+Return; sleep 0.5
+tw_check "… but not one that cannot be looked into" bash -c "! grep -q result '$OUT'"
+quit; chmod 755 "$HOME/Closed"
 
 fi
 # ======================================================================= C: a cloud drive
@@ -264,6 +287,15 @@ tw_check "… a text" then_log "quickview: page=text .*a letter.txt"
 sleep 0.3; tw_shot d3-text "$W"
 k alt+shift+d; tw_check "Alt+Shift+D: Details" then_log "ui: chooser view details"
 k ctrl+q; tw_check "Ctrl+Q: Quick View off" then_log "ui: chooser quick view off"
+quit
+
+# names that are not UTF-8: Qt has none for them; the dialog says that they are missing (4-12)
+mkdir -p "$D/Old"; printf 'x\n' > "$D/Old/"$'caf\xe9.txt'
+start old "Open Old" "\"kind\":\"open\",\"accept\":\"Open\",\"folder\":\"$D/Old\""
+tw_check "a name that is not UTF-8: the folder is not called empty" wait_for "ui: chooser says One file is not shown" 3
+sleep 0.3; tw_shot d6-old-names "$W"
+printf 'x\n' > "$D/Old/new.txt"
+tw_check "… nor is it hidden among others" wait_for "ui: chooser note One file is not shown" 5
 quit
 
 mkdir -p "$D/Three"/{One,Two,Four}
