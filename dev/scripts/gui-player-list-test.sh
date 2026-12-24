@@ -6,12 +6,14 @@
 #   broken  a damaged film in the list is skipped and named; one at the end is named, too,
 #           and never the film before it (review 7-11).
 #   cloud   on a cloud drive only the file that plays is read, not the whole folder (7-5).
+#   trim    Esc and closing the window while a trimmed clip takes the place of an older file:
+#           it is finished, and no hidden file stays (review 7-9).
 #
-#   dev/scripts/gui-player-list-test.sh [broken|cloud]   (default: all)
+#   dev/scripts/gui-player-list-test.sh [broken|cloud|trim]   (default: all)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
 command -v ffmpeg >/dev/null || { echo "SKIP  player-list: ffmpeg is not installed"; exit 0; }
-CASES=${1:-broken cloud}
+CASES=${1:-broken cloud trim}
 tw_setup "plist-${1:-all}"
 export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_PLAYER_AUDIO_OUTPUT=null PANERO_PLAYER_RENDER=memory
 D="$TW_HOME/play"; rm -rf "$D"; mkdir -p "$D"
@@ -55,6 +57,29 @@ case_cloud() {
   got=$(readfiles); echo "      a song opened, read: $got"
   tw_check "cloud: opening a song does not read the whole album" bash -c "[[ '$got' == *s01.mp3* ]] && ! grep -qE 's0[3-6]|v0' <<<'$got'"
   stop
+}
+
+case_trim() {
+  local fix="$TW_ROOT/build/fixtures/player/keyframes.mp4" slow lib w at x y wide name
+  [ -f "$fix" ] || "$TW_ROOT/dev/scripts/make-fixtures.sh" >/dev/null
+  slow=$(mktemp -d /tmp/panero-slow-trim.XXXXXX); mkdir -p "$slow/panero-slow"; cp "$fix" "$slow/panero-slow/"
+  lib=$(tw_shim slowstat); export PANERO_SLOWSTAT_MS=1500 PANERO_SLOWSTAT_WHEN="$slow/now"
+  LD_PRELOAD="$lib" tw_start --tool player --position trim "$slow/panero-slow/keyframes.mp4"
+  soon 15 seen "trim strip="; sleep 1.5
+  at=$(grep -aoP 'player trim strip=\K[0-9,]+' "$TW_LOG" | tail -1); IFS=, read -r x y wide _ <<<"$at"
+  w=$(tw_wait_window 'Panero Player|keyframes' 10); xdotool windowfocus "$w"; sleep 0.4
+  xdotool mousemove $((x + wide * 7 / 10)) $((y + 30)) click 1; sleep 1.2; xdotool windowfocus "$w"; xdotool key o; sleep 0.8
+  xdotool key ctrl+s; soon 5 grep -aq "save popup open" "$TW_LOG"; sleep 0.6
+  name=$(grep -a "save popup open" "$TW_LOG" | tail -1 | sed 's/.* name=//; s/ folder=.*//'); echo old >"$slow/panero-slow/$name.mp4"
+  "$TW_ROOT/dev/scripts/xfocus-top.sh"; xdotool key Return; sleep 1; "$TW_ROOT/dev/scripts/xfocus-top.sh"
+  xdotool key alt+r; for _ in $(seq 100); do seen "trim verified" && break; sleep 0.02; done; touch "$slow/now"
+  xdotool windowfocus "$w"; sleep 0.2; xdotool key Escape; sleep 0.4; xdotool key ctrl+w; sleep 0.3; tw_shot trim-1
+  tw_check "trim: the window is still there while the old file moves" bash -c "kill -0 $TW_PID && ! grep -aq 'player trim saved' '$TW_LOG'"
+  tw_check "trim: ... and closes by itself when the clip has its place" tw_wait_exit "$TW_PID" 40
+  tw_check "trim: the clip is there" [ "$(ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "$slow/panero-slow/$name.mp4" 2>/dev/null | head -1)" = h264 ]
+  tw_check "trim: ... and nothing half finished" [ "$(ls -A "$slow/panero-slow" | grep -c '^\.')" = 0 ]
+  tw_check "trim: the old file is in the Trash" bash -c "[ \"\$(cat '$XDG_DATA_HOME/Trash/files/$name.mp4' '$slow'/.Trash*/files/'$name.mp4' /tmp/.Trash-$UID/files/'$name.mp4' 2>/dev/null)\" = old ]"
+  kill "$TW_PID" 2>/dev/null; rm -rf "$slow"; unset PANERO_SLOWSTAT_MS PANERO_SLOWSTAT_WHEN
 }
 
 for c in $CASES; do "case_$c"; done

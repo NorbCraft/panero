@@ -369,7 +369,7 @@ Clip cut(const QString &source, qint64 start, qint64 end, const QString &target,
     while (true) {
         result = av_read_frame(input.format, packet);
         if (result < 0)
-            break; // the end of the file, or a damaged end: the clip ends there
+            break;
         const int index = packet->stream_index;
         if (index < 0 || index >= map.size() || map.at(index) < 0 || done.at(index) || timeOf(packet) == AV_NOPTS_VALUE) {
             av_packet_unref(packet);
@@ -431,8 +431,21 @@ Clip cut(const QString &source, qint64 start, qint64 end, const QString &target,
         }
     }
     av_packet_free(&packet);
-    if (!videoStarted) {
+    // only the end of the film ends it early: a drive that is gone or a damaged part does not
+    // make a clip that is shorter than the one wanted (review 3-22). The MP4 reader answers
+    // "the end" also when the drive fails (the file itself knows) and when the file is not
+    // there to its end (its index knows).
+    int broken = result < 0 && result != AVERROR_EOF ? result : input.format->pb ? input.format->pb->error : 0;
+    if (broken == AVERROR_EOF)
+        broken = 0;
+    bool shorter = false;
+    if (result == AVERROR_EOF && input.format->duration > 0 && input.format->duration_estimation_method != AVFMT_DURATION_FROM_BITRATE) {
+        const int64_t wanted = qMin<int64_t>(endUs, input.origin() + input.format->duration);
+        shorter = wanted - lastUs > qMax<int64_t>(2 * AV_TIME_BASE, (wanted - keyUs) / 20);
+    }
+    if (!videoStarted || broken < 0 || shorter) {
         clip.error = QStringLiteral("read");
+        clip.detail = broken < 0 ? message(broken) : QString();
         return clip;
     }
     result = av_write_trailer(output.format);

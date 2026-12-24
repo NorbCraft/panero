@@ -13,6 +13,7 @@
 
 #include "../Dialogs/paneropopup.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "../ToolKit/paneroclosing.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/panerofullscreen.h"
 #include "../ToolKit/paneroinhibit.h"
@@ -1170,6 +1171,12 @@ void PaneroPlayerWindow::changeEvent(QEvent *event)
 
 void PaneroPlayerWindow::closeEvent(QCloseEvent *event)
 {
+    if (trimming() && m_trim->isPlacing()) { // the old file may be in the Trash already: a moment more
+        event->ignore();
+        m_closeWhenSaved = true;
+        PaneroClosing::setLater(this, true);
+        return;
+    }
     if (trimming() && m_trim->isSaving()) {
         PaneroPopup popup(this, PaneroPopup::Warning, i18n("A clip is being saved"), i18n("Closing the window stops it; nothing is kept."));
         popup.addButton(i18n("Keep Saving"), QIcon(), 2, PaneroPopup::Cancel);
@@ -1368,6 +1375,13 @@ void PaneroPlayerWindow::beginTrim()
         m_trim = new PaneroTrimMode(this, m_player, s_host);
         m_column->insertWidget(1, m_trim->timeline());
         connect(m_trim, &PaneroTrimMode::leaveRequested, this, &PaneroPlayerWindow::endTrim);
+        connect(m_trim, &PaneroTrimMode::savingEnded, this, [this]() {
+            if (m_closeWhenSaved) {
+                m_closeWhenSaved = false;
+                PaneroClosing::setLater(this, false);
+                close();
+            }
+        });
         connect(m_trim, &PaneroTrimMode::saved, this, [this](const QString &path, const QString &message) {
             endTrim();
             // the clip in the list of this folder; the original replaced: the clip plays

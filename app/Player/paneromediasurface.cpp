@@ -85,6 +85,8 @@ public:
 
     ~GlSurface() override
     {
+        // the context goes after this object has: its last signal must not call back here (review 7-10)
+        disconnect(m_contextGone);
         makeCurrent();
         release();
         doneCurrent();
@@ -109,7 +111,8 @@ protected:
         }
         mpv_render_context_set_update_callback(m_context, &GlSurface::frameWaiting, this);
         // a new top-level window gives the widget a new context: draw again there
-        connect(context(), &QOpenGLContext::aboutToBeDestroyed, this, [this]() {
+        disconnect(m_contextGone);
+        m_contextGone = connect(context(), &QOpenGLContext::aboutToBeDestroyed, this, [this]() {
             makeCurrent();
             release();
             doneCurrent();
@@ -168,6 +171,7 @@ private:
 
     PaneroMpv *m_player;
     mpv_render_context *m_context = nullptr;
+    QMetaObject::Connection m_contextGone;
     std::atomic<bool> m_waiting{false};
     bool m_newFrame = false; ///< the next paint shows a new frame (statistics)
 };

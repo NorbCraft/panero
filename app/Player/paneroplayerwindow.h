@@ -117,6 +117,7 @@ private:
 
     PaneroMpv *m_player = nullptr;
     bool m_skipping = false; ///< going on past files that cannot be played
+    bool m_closeWhenSaved = false; ///< the window was closed while a clip went to its place
     QWidget *m_surface = nullptr;
     QWidget *m_stage = nullptr;
     PaneroStartPage *m_startPage = nullptr;

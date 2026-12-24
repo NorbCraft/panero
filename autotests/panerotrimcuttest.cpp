@@ -279,6 +279,16 @@ private Q_SLOTS:
         damaged.close();
         QCOMPARE(PaneroTrimCut::cut(damaged.fileName(), 0, 1000, m_dir.filePath(QStringLiteral("d.mp4")), {}).error, QStringLiteral("open"));
         QCOMPARE(PaneroTrimCut::keyFramesAround(damaged.fileName(), 1000).error, QStringLiteral("open"));
+        // review 3-22: a film that is there only in part. What it has can be cut; a clip that
+        // would end before the wanted end is no clip.
+        const QString streamed = m_dir.filePath(QStringLiteral("streamed.mp4"));
+        QCOMPARE(QProcess::execute(QStringLiteral("ffmpeg"), {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-y"), QStringLiteral("-i"),
+                                                              fixture(QStringLiteral("keyframes.mp4")), QStringLiteral("-c"), QStringLiteral("copy"),
+                                                              QStringLiteral("-movflags"), QStringLiteral("+faststart"), streamed}), 0);
+        QFile part(streamed);
+        QVERIFY(part.resize(part.size() * 6 / 10));
+        QCOMPARE(PaneroTrimCut::cut(streamed, 0, 2000, m_dir.filePath(QStringLiteral("p1.mp4")), {}).error, QString());
+        QCOMPARE(PaneroTrimCut::cut(streamed, 0, 9000, m_dir.filePath(QStringLiteral("p2.mp4")), {}).error, QStringLiteral("read"));
         // a container that cannot be written
         QCOMPARE(PaneroTrimCut::cut(fixture(QStringLiteral("keyframes.mp4")), 0, 1000, m_dir.filePath(QStringLiteral("x.unknown-format")), {}).error,
                  QStringLiteral("format"));
