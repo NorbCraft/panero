@@ -9,17 +9,7 @@
 #include <KLocalizedString>
 
 #include <QRandomGenerator>
-#include <QVariantMap>
 #include <algorithm>
-
-#if defined(Q_OS_LINUX) && defined(QT_DBUS_LIB)
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusObjectPath>
-#include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
-#define PANERO_SLIDESHOW_DBUS
-#endif
 
 namespace
 {
@@ -32,14 +22,10 @@ void trace(const QString &line)
 
 PaneroSlideshow::PaneroSlideshow(QObject *parent)
     : QObject(parent)
+    , m_awake(new PaneroInhibit(PaneroInhibit::Idle, this))
 {
     m_timer.setSingleShot(false);
     connect(&m_timer, &QTimer::timeout, this, &PaneroSlideshow::advance);
-}
-
-PaneroSlideshow::~PaneroSlideshow()
-{
-    keepAwake(false);
 }
 
 const QVector<int> &PaneroSlideshow::intervals()
@@ -55,7 +41,7 @@ void PaneroSlideshow::start(const QStringList &photos, const QString &current)
     m_running = true;
     m_paused = false;
     startTimer();
-    keepAwake(true);
+    m_awake->hold(i18n("A slideshow is running"));
     trace(QStringLiteral("on interval=%1 order=%2 photos=%3").arg(m_interval).arg(m_shuffled ? QStringLiteral("shuffled") : QStringLiteral("shown")).arg(m_order.size()));
     Q_EMIT changed();
 }
@@ -70,7 +56,7 @@ void PaneroSlideshow::stop()
     m_timer.stop();
     m_photos.clear();
     m_order.clear();
-    keepAwake(false);
+    m_awake->release();
     trace(QStringLiteral("off"));
     Q_EMIT changed();
 }
@@ -176,82 +162,4 @@ void PaneroSlideshow::makeOrder(const QString &current)
         // the photo shown stays first; the others in a random order
         std::shuffle(m_order.begin() + 1, m_order.end(), *QRandomGenerator::global());
     }
-}
-
-void PaneroSlideshow::keepAwake(bool awake)
-{
-#ifdef PANERO_SLIDESHOW_DBUS
-    if (!awake) {
-        // an answer still on its way is released when it arrives
-        ++m_awakeGeneration;
-        release(m_portalRequest, m_cookie);
-        m_portalRequest.clear();
-        m_cookie = 0;
-        return;
-    }
-    if (!m_portalRequest.isEmpty() || m_cookie)
-        return;
-    const int generation = ++m_awakeGeneration;
-    // the portal first (GNOME, KDE, Flatpak): flag 8 is "idle"
-    QDBusMessage portal = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Desktop"), QStringLiteral("/org/freedesktop/portal/desktop"),
-                                                         QStringLiteral("org.freedesktop.portal.Inhibit"), QStringLiteral("Inhibit"));
-    QVariantMap options;
-    options.insert(QStringLiteral("reason"), i18n("A slideshow is running"));
-    portal << QString() << uint(8) << options;
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(portal, 5000), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, generation]() {
-        watcher->deleteLater();
-        QDBusPendingReply<QDBusObjectPath> reply = *watcher;
-        if (!reply.isError()) {
-            trace(QStringLiteral("awake portal"));
-            if (generation != m_awakeGeneration)
-                release(reply.value().path(), 0); // stopped meanwhile
-            else
-                m_portalRequest = reply.value().path();
-            return;
-        }
-        // org.freedesktop.ScreenSaver (older desktops)
-        QDBusMessage saver = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.ScreenSaver"), QStringLiteral("/ScreenSaver"),
-                                                           QStringLiteral("org.freedesktop.ScreenSaver"), QStringLiteral("Inhibit"));
-        saver << QStringLiteral("Panero") << i18n("A slideshow is running");
-        auto *second = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(saver, 5000), this);
-        connect(second, &QDBusPendingCallWatcher::finished, this, [this, second, generation]() {
-            second->deleteLater();
-            QDBusPendingReply<uint> cookie = *second;
-            if (cookie.isError()) {
-                trace(QStringLiteral("awake none"));
-                return;
-            }
-            trace(QStringLiteral("awake screensaver"));
-            if (generation != m_awakeGeneration)
-                release(QString(), cookie.value());
-            else
-                m_cookie = cookie.value();
-        });
-    });
-#else
-    Q_UNUSED(awake)
-#endif
-}
-
-void PaneroSlideshow::release(const QString &portalRequest, uint cookie)
-{
-#ifdef PANERO_SLIDESHOW_DBUS
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!portalRequest.isEmpty()) {
-        bus.asyncCall(QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Desktop"), portalRequest,
-                                                     QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Close")));
-        trace(QStringLiteral("awake released"));
-    }
-    if (cookie) {
-        QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.ScreenSaver"), QStringLiteral("/ScreenSaver"),
-                                                           QStringLiteral("org.freedesktop.ScreenSaver"), QStringLiteral("UnInhibit"));
-        call << cookie;
-        bus.asyncCall(call);
-        trace(QStringLiteral("awake released"));
-    }
-#else
-    Q_UNUSED(portalRequest)
-    Q_UNUSED(cookie)
-#endif
 }

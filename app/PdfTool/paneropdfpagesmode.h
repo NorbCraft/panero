@@ -11,9 +11,11 @@
 #include "paneropdfpageedit.h"
 
 #include "../ToolKit/panerosafewriter.h"
+#include "../ToolKit/panerounsaved.h"
 
 #include <QAbstractListModel>
 #include <QHash>
+#include <QJsonObject>
 #include <QListView>
 #include <QPixmap>
 #include <QPointer>
@@ -108,6 +110,8 @@ public:
 
 Q_SIGNALS:
     void leaveRequested();
+    /// Something to tell the user in passing.
+    void message(const QString &text);
     /// The new file is in place: the window opens it again at @p page.
     void saved(const QString &path, int page, const QString &message);
     void factsChanged(const QString &facts);
@@ -122,6 +126,11 @@ private:
     void removeSelected();
     void moveSelected(int step);
     void moveTo(const QList<int> &rows, int before);
+    /// The folder for photos written as pages; empty when there is none.
+    QString photoFolder();
+    /// What is kept while the pages are not saved, and the way back from it (review 3-8).
+    QJsonObject state() const;
+    void restore(const QJsonObject &state);
     void insertFiles(const QStringList &paths, int before);
     /// Insert…: PDFs chosen in Panero's file chooser go after the selected pages.
     void chooseInsert();
@@ -167,6 +176,12 @@ private:
     bool m_active = false;
     bool m_busy = false;
     PaneroSafeWriter::Original m_original;
+    PaneroUnsaved *m_unsaved;
+    struct PhotoPage {
+        QString photo;
+        QSizeF size;
+    };
+    QHash<QString, PhotoPage> m_photoOf; ///< a photo's page (a PDF in m_photoPages) → the photo and the page's size
     QSharedPointer<QTemporaryFile> m_staged;
     QProcess *m_process = nullptr;
     bool m_stopped = false;

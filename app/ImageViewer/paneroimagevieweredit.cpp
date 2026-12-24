@@ -5,6 +5,7 @@
 */
 
 #include "paneroimageviewer.h"
+#include "paneroimagemetadata.h"
 #include "paneroeditorpanel.h"
 #include "paneroeditwidgets.h"
 #include "panerorenderengine.h"
@@ -542,6 +543,8 @@ void PaneroImageViewer::sourceChangedWhileEditing(const PaneroImageSave::Result 
         return;
     m_keptEdit = m_editor->recipe();
     m_keptEditSize = m_originalSize;
+    m_keptEditPath = path;
+    m_keptFromLastTime = false;
     const int tool = int(m_editor->tool());
     endEdit();
     m_decoder.forget(path);
@@ -585,14 +588,46 @@ void PaneroImageViewer::resumeEdit()
     }
     if (tool == PaneroEditorPanel::Tool::Resize)
         m_editor->selectTool(tool);
-    if (m_keptEditSize.isValid()) {
-        auto kept = PaneroImageOps::adapt(m_keptEdit, m_keptEditSize, m_originalSize);
-        kept.markup = m_keptEdit.markup;
-        m_editor->paste(kept);
+}
+
+void PaneroImageViewer::applyKeptEdit()
+{
+    if (!m_editing || !m_keptEditSize.isValid() || m_keptEditPath != m_session->currentPath())
+        return;
+    auto kept = PaneroImageOps::adapt(m_keptEdit, m_keptEditSize, m_originalSize);
+    kept.markup = m_keptEdit.markup;
+    m_keptEditSize = QSize();
+    m_editor->paste(kept);
+    if (m_keptFromLastTime)
+        m_notice->showMessage(i18n("Your changes from last time are back. Undo (Ctrl+Z) takes them off."));
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: edit kept %s", m_keptFromLastTime ? "from last time" : "on the new photo");
+}
+
+PaneroSafeWriter::Original PaneroImageViewer::openedFile() const
+{
+    PaneroSafeWriter::Original file;
+    file.path = QFileInfo(m_session->currentPath()).canonicalFilePath();
+    file.size = m_openedBytes;
+    file.modified = m_openedModified;
+    return file;
+}
+
+void PaneroImageViewer::findUnsavedEdit()
+{
+    const QString path = m_session->currentPath();
+    if (m_keptEditPath != path)
         m_keptEditSize = QSize();
-        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-            qInfo("ui: edit kept on the new photo");
-    }
+    if (m_keptEditSize.isValid() || m_editing || !m_canEdit)
+        return;
+    const QJsonObject state = PaneroUnsaved::find(QStringLiteral("photos"), openedFile());
+    PaneroEditRecipe recipe;
+    if (state.isEmpty() || !PaneroImageMetadata::recipeFromText(state.value(QStringLiteral("recipe")).toString().toUtf8(), recipe))
+        return;
+    m_keptEdit = recipe;
+    m_keptEditSize = m_originalSize;
+    m_keptEditPath = path;
+    m_keptFromLastTime = true;
 }
 
 void PaneroImageViewer::beginEdit(bool crop)
@@ -653,6 +688,7 @@ void PaneroImageViewer::beginEdit(bool crop)
     m_editor->selectCrop(crop);
     updateFileActions();
     refreshEditor();
+    applyKeptEdit();
 }
 
 void PaneroImageViewer::endEdit()
@@ -660,6 +696,7 @@ void PaneroImageViewer::endEdit()
     if (!m_editing)
         return;
     m_editing = false;
+    m_unsaved->clear(); // saved, or given up
     m_edit->setText(i18n("Edit"));
     m_edit->setToolTip(i18n("Edit this photo (E)"));
     qApp->removeEventFilter(this);
@@ -792,6 +829,13 @@ void PaneroImageViewer::refreshEditor()
         return;
     const auto recipe = m_editor->recipe();
     const auto pixels = PaneroImageOps::outputSize(m_originalSize, recipe);
+    if (m_editor->dirty()) {
+        m_unsaved->keep(openedFile(), [this]() {
+            return QJsonObject{{QStringLiteral("recipe"), QString::fromUtf8(PaneroImageMetadata::recipeAsText(m_editor->recipe()))}};
+        });
+    } else {
+        m_unsaved->clear();
+    }
     updateCropFrame();
     m_pasteEdit->setEnabled(!m_saving && m_previousEditSize.isValid());
     updatePasteMarked();
@@ -1010,6 +1054,7 @@ void PaneroImageViewer::finishSave(const PaneroImageSave::Result &result)
         m_editSource.sidecarText = result.sidecarText;
     }
     m_editor->markSaved();
+    m_unsaved->clear();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: image edit saved %s", qPrintable(QFileInfo(result.path).fileName()));
     // a copy saved under the photo's own name takes its place (3-6)

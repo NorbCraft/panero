@@ -63,6 +63,7 @@
 #include "ToolKit/panerotoolchrome.h"
 #include "JobMan/paneroundo.h"
 #include "paneromainnotice.h"
+#include "panerosessionend.h"
 #include "panerowording.h"
 #include "ToolKit/panerotoolicons.h"
 #include "Dialogs/paneropopup.h"
@@ -397,6 +398,7 @@ static void prepareWindows(bool ownsClouds)
     // KIO's questions during copies (file already there, cannot read or write) are
     // Panero's pop-ups (D-059 P3, P4, P7), for every KIO job of the process
     PaneroAskUser::install();
+    PaneroSessionEnd::install();
 }
 
 /// Everything that goes with a new main window @p krusader, however Panero was started.

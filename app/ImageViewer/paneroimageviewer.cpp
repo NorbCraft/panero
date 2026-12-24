@@ -6,6 +6,7 @@
 
 #include "paneroimageviewer.h"
 
+#include "paneroinhibit.h"
 #include "paneroimagesimilarmode.h"
 #include "paneroprintmode.h"
 #include "paneroslideshow.h"
@@ -195,6 +196,8 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     layout->addWidget(m_strip);
     setCentralWidget(central);
     m_notice = new PaneroNotice(m_pages, central);
+    m_unsaved = new PaneroUnsaved(QStringLiteral("photos"), this);
+    m_videoAwake = new PaneroInhibit(PaneroInhibit::Idle, this);
 
     // The header bar (D-037): one slim bar, no status bar.
     m_toolbar = new PaneroToolHeader(i18n("Photos"), QStringLiteral("Image Viewer Header"), this);
@@ -714,6 +717,7 @@ void PaneroImageViewer::stopVideo()
     if (m_videoView && m_videoOpen)
         m_videoView->close();
     m_videoOpen = false;
+    m_videoAwake->release();
 }
 
 void PaneroImageViewer::videoChanged()
@@ -722,6 +726,10 @@ void PaneroImageViewer::videoChanged()
         return;
     const PaneroMediaView::State state = m_videoView->state();
     m_videoBar->setState(state.position, state.duration, state.paused, state.muted);
+    if (!state.paused && !state.ended && state.error.isEmpty())
+        m_videoAwake->hold(i18n("A video is playing"));
+    else
+        m_videoAwake->release();
     if (state.paused != m_videoPaused) {
         m_videoPaused = state.paused;
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
@@ -867,7 +875,16 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
         m_canvas->setFocus();
         if (!m_canEdit)
             m_resumeTool = -1;
+        findUnsavedEdit();
         resumeEdit();
+        if (m_keptEditSize.isValid() && m_keptFromLastTime && !m_editing && !m_slideshow->isRunning() && !m_printing) {
+            const QString path = m_session->currentPath();
+            m_notice->showMessage(i18n("Your changes to “%1” were not saved when Panero ended.", QFileInfo(path).fileName()), i18n("Continue"),
+                                  [this, path]() {
+                if (m_session->currentPath() == path)
+                    beginEditWhenReady();
+            });
+        }
         return;
     }
     m_resumeTool = -1;
@@ -1770,6 +1787,7 @@ void PaneroImageViewer::closeEvent(QCloseEvent *event)
         endPrint();
     QMainWindow::closeEvent(event);
     if (event->isAccepted()) {
+        m_unsaved->clear();
         stopVideo();
         saveWindowSize();
         Q_EMIT finished(m_session->paths(), m_session->current());

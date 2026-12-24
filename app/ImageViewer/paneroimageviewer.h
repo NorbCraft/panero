@@ -13,6 +13,7 @@
 #include "paneroimagesaver.h"
 #include "panerofilesession.h"
 #include "panerosavepopup.h"
+#include "panerounsaved.h"
 #include "panerowheelsteps.h"
 
 #include <QElapsedTimer>
@@ -39,6 +40,7 @@ class PaneroMediaView;
 class PaneroModeBar;
 class PaneroSegmented;
 class PaneroSlideshow;
+class PaneroInhibit;
 class PaneroNotice;
 class PaneroSimilarMode;
 class PaneroMarkupLayer;
@@ -119,6 +121,11 @@ public:
     /// type's "Edit" in the file manager and Quick View).
     void beginEditWhenReady();
     void resumeEdit();
+    /// The changes kept for the photo shown (m_keptEdit) go into the edit that has just begun.
+    void applyKeptEdit();
+    /// Changes to this photo that a Panero that ended without saving has left (3-8).
+    void findUnsavedEdit();
+    PaneroSafeWriter::Original openedFile() const;
     /// The photo was changed or taken away on the disk while it was edited.
     void sourceChangedWhileEditing(const PaneroImageSave::Result &outcome);
     /// The slideshow (PH-6) in full screen: the marked photos when two or
@@ -391,6 +398,9 @@ private:
     /// The edit to put on the photo when it is shown again (it was changed on the disk while edited).
     PaneroEditRecipe m_keptEdit;
     QSize m_keptEditSize;
+    QString m_keptEditPath; ///< the photo it belongs to
+    bool m_keptFromLastTime = false; ///< from a Panero that ended
+    PaneroUnsaved *m_unsaved = nullptr;
     bool m_before = false;
     /// Edit was opened for the crop tool (C, or a turn that needs Edit) and
     /// no other tool was used: Esc then also leaves Edit.
@@ -466,6 +476,7 @@ private:
     QTimer *m_videoClick = nullptr; ///< a click plays or pauses unless it becomes a double-click
     bool m_currentVideo = false; ///< the item shown is a video
     bool m_videoOpen = false; ///< the view has it
+    PaneroInhibit *m_videoAwake = nullptr; ///< the display stays on while it plays
     bool m_videoPaused = true; ///< as last traced
     bool m_videoEnded = false; ///< the video shown played to its end (a slideshow moves on)
     PaneroWheelSteps m_videoWheel; ///< the wheel over a video browses, as over a photo

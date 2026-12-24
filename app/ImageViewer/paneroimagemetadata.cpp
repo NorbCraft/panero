@@ -584,6 +584,81 @@ QByteArray recipeText(const QString &path)
 #endif
 }
 
+QByteArray recipeAsText(const PaneroEditRecipe &recipe)
+{
+    const auto &tone = recipe.tone;
+    const QJsonArray values{6, tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.whites, tone.blacks,
+                           tone.temperature, tone.tint, tone.vibrance, tone.saturation,
+                           recipe.turns, recipe.flipHorizontal, recipe.flipVertical, recipe.straighten,
+                           recipe.crop.x(), recipe.crop.y(), recipe.crop.width(), recipe.crop.height(),
+                           recipe.resizeWidth, recipe.dpi, recipe.sharpen, recipe.noise, recipe.colourNoise,
+                           PaneroMarkupOps::toJson(recipe.markup)};
+    return QJsonDocument(values).toJson(QJsonDocument::Compact);
+}
+
+bool recipeFromText(const QByteArray &text, PaneroEditRecipe &recipe)
+{
+    const auto values = QJsonDocument::fromJson(text).array();
+    const int version = values.at(0).toInt();
+    // Version 1 (0.3.0~dev.1) had levels instead of Whites and Blacks.
+    // Version 3 (0.3.0~dev.3) has the layout of 2; its crop is in units
+    // of the turned photo, where 1 and 2 measured it in the largest level
+    // frame of a straightened photo. Such old frames are made to fit when
+    // used (PaneroImageOps::cropArea); only test builds wrote them.
+    // Version 4 (0.3.0~dev.4) adds Sharpen at the end, version 5
+    // (0.3.0~dev.5) Noise Reduction and Colour Noise, version 6
+    // (0.9.0~dev) the markup (PH-5) as a JSON text at the end.
+    if (!((version == 1 && values.size() == 20) || ((version == 2 || version == 3) && values.size() == 21)
+          || (version == 4 && values.size() == 22) || (version == 5 && values.size() == 24) || (version == 6 && values.size() == 25)))
+        return false;
+    auto number = [&values](int index, int low, int high) {
+        return qBound(low, values.at(index).toInt(), high);
+    };
+    PaneroEditRecipe decoded;
+    int next = 1;
+    if (version == 1) {
+        decoded.tone.exposure = number(1, -40, 40) * 10;
+        decoded.tone.contrast = number(2, -100, 100);
+        decoded.tone.saturation = number(3, -100, 100);
+        decoded.tone.temperature = number(4, -100, 100);
+        decoded.tone.tint = number(5, -100, 100);
+        decoded.tone.blacks = -qBound(0, number(6, 0, 98) * 5, 100);
+        decoded.tone.whites = qBound(0, (100 - number(8, 2, 100)) * 5, 100);
+        next = 9;
+    } else {
+        int *fields[] = {&decoded.tone.exposure, &decoded.tone.contrast, &decoded.tone.highlights, &decoded.tone.shadows,
+                         &decoded.tone.whites, &decoded.tone.blacks, &decoded.tone.temperature, &decoded.tone.tint,
+                         &decoded.tone.vibrance, &decoded.tone.saturation};
+        for (int *field : fields) {
+            *field = number(next, field == &decoded.tone.exposure ? -400 : -100, field == &decoded.tone.exposure ? 400 : 100);
+            ++next;
+        }
+    }
+    decoded.turns = number(next, 0, 3);
+    decoded.flipHorizontal = values.at(next + 1).toBool();
+    decoded.flipVertical = values.at(next + 2).toBool();
+    decoded.straighten = number(next + 3, -450, 450);
+    decoded.crop = QRectF(values.at(next + 4).toDouble(), values.at(next + 5).toDouble(),
+                         values.at(next + 6).toDouble(), values.at(next + 7).toDouble());
+    // A straightened frame may reach beyond 0…1, never by a whole photo.
+    decoded.crop &= QRectF(-1, -1, 3, 3);
+    if (decoded.crop.isEmpty())
+        return false;
+    // Version 1 stored a fixed width and height (the crop had their ratio).
+    decoded.resizeWidth = number(next + 8, 0, 32768);
+    decoded.dpi = number(version == 1 ? 19 : next + 9, 0, 2400);
+    if (version >= 4)
+        decoded.sharpen = number(next + 10, 0, 100);
+    if (version >= 5) {
+        decoded.noise = number(next + 11, 0, 100);
+        decoded.colourNoise = number(next + 12, 0, 100);
+    }
+    if (version >= 6)
+        decoded.markup = PaneroMarkupOps::fromJson(values.at(next + 13).toString());
+    recipe = decoded;
+    return true;
+}
+
 bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
 {
 #ifdef PANERO_HAVE_EXIV2
@@ -595,65 +670,7 @@ bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
         const auto item = data.findKey(Exiv2::XmpKey(recipeKey));
         if (item == data.end())
             return false;
-        const auto values = QJsonDocument::fromJson(QByteArray::fromStdString(item->toString())).array();
-        const int version = values.at(0).toInt();
-        // Version 1 (0.3.0~dev.1) had levels instead of Whites and Blacks.
-        // Version 3 (0.3.0~dev.3) has the layout of 2; its crop is in units
-        // of the turned photo, where 1 and 2 measured it in the largest level
-        // frame of a straightened photo. Such old frames are made to fit when
-        // used (PaneroImageOps::cropArea); only test builds wrote them.
-        // Version 4 (0.3.0~dev.4) adds Sharpen at the end, version 5
-        // (0.3.0~dev.5) Noise Reduction and Colour Noise, version 6
-        // (0.9.0~dev) the markup (PH-5) as a JSON text at the end.
-        if (!((version == 1 && values.size() == 20) || ((version == 2 || version == 3) && values.size() == 21)
-              || (version == 4 && values.size() == 22) || (version == 5 && values.size() == 24) || (version == 6 && values.size() == 25)))
-            return false;
-        auto number = [&values](int index, int low, int high) {
-            return qBound(low, values.at(index).toInt(), high);
-        };
-        PaneroEditRecipe decoded;
-        int next = 1;
-        if (version == 1) {
-            decoded.tone.exposure = number(1, -40, 40) * 10;
-            decoded.tone.contrast = number(2, -100, 100);
-            decoded.tone.saturation = number(3, -100, 100);
-            decoded.tone.temperature = number(4, -100, 100);
-            decoded.tone.tint = number(5, -100, 100);
-            decoded.tone.blacks = -qBound(0, number(6, 0, 98) * 5, 100);
-            decoded.tone.whites = qBound(0, (100 - number(8, 2, 100)) * 5, 100);
-            next = 9;
-        } else {
-            int *fields[] = {&decoded.tone.exposure, &decoded.tone.contrast, &decoded.tone.highlights, &decoded.tone.shadows,
-                             &decoded.tone.whites, &decoded.tone.blacks, &decoded.tone.temperature, &decoded.tone.tint,
-                             &decoded.tone.vibrance, &decoded.tone.saturation};
-            for (int *field : fields) {
-                *field = number(next, field == &decoded.tone.exposure ? -400 : -100, field == &decoded.tone.exposure ? 400 : 100);
-                ++next;
-            }
-        }
-        decoded.turns = number(next, 0, 3);
-        decoded.flipHorizontal = values.at(next + 1).toBool();
-        decoded.flipVertical = values.at(next + 2).toBool();
-        decoded.straighten = number(next + 3, -450, 450);
-        decoded.crop = QRectF(values.at(next + 4).toDouble(), values.at(next + 5).toDouble(),
-                             values.at(next + 6).toDouble(), values.at(next + 7).toDouble());
-        // A straightened frame may reach beyond 0…1, never by a whole photo.
-        decoded.crop &= QRectF(-1, -1, 3, 3);
-        if (decoded.crop.isEmpty())
-            return false;
-        // Version 1 stored a fixed width and height (the crop had their ratio).
-        decoded.resizeWidth = number(next + 8, 0, 32768);
-        decoded.dpi = number(version == 1 ? 19 : next + 9, 0, 2400);
-        if (version >= 4)
-            decoded.sharpen = number(next + 10, 0, 100);
-        if (version >= 5) {
-            decoded.noise = number(next + 11, 0, 100);
-            decoded.colourNoise = number(next + 12, 0, 100);
-        }
-        if (version >= 6)
-            decoded.markup = PaneroMarkupOps::fromJson(values.at(next + 13).toString());
-        recipe = decoded;
-        return true;
+        return recipeFromText(QByteArray::fromStdString(item->toString()), recipe);
     } catch (const std::exception &) {
         return false;
     }
@@ -672,14 +689,7 @@ bool writeRecipe(const QString &path, const PaneroEditRecipe &recipe)
         Exiv2::XmpData data;
         if (QFileInfo::exists(path) && !readXmp(path, data))
             return false;
-        const auto &tone = recipe.tone;
-        const QJsonArray values{6, tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.whites, tone.blacks,
-                               tone.temperature, tone.tint, tone.vibrance, tone.saturation,
-                               recipe.turns, recipe.flipHorizontal, recipe.flipVertical, recipe.straighten,
-                               recipe.crop.x(), recipe.crop.y(), recipe.crop.width(), recipe.crop.height(),
-                               recipe.resizeWidth, recipe.dpi, recipe.sharpen, recipe.noise, recipe.colourNoise,
-                               PaneroMarkupOps::toJson(recipe.markup)};
-        data[recipeKey] = QJsonDocument(values).toJson(QJsonDocument::Compact).toStdString();
+        data[recipeKey] = recipeAsText(recipe).toStdString();
         std::string encoded;
         if (Exiv2::XmpParser::encode(encoded, data) != 0)
             return false;

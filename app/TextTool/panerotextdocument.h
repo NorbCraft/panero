@@ -30,6 +30,7 @@ class PaneroTextRemote;
 class PaneroToolHeader;
 class KDirWatch;
 class PaneroToolHost;
+class PaneroUnsaved;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -169,6 +170,7 @@ private:
     PaneroTextRemote *m_remote = nullptr; ///< for an address
     bool m_raw = false; ///< m_bytes shows the file, not the editor
     bool m_inEditor = false; ///< the editor holds this file's text
+    PaneroUnsaved *m_unsaved = nullptr; ///< the question at the end of a session; the text itself is in KTextEditor's recovery file
     PaneroSafeWriter::Original m_onDisk; ///< the file as it was read or written last
     QByteArray m_onDiskHash; ///< of its content; empty for a large one
     PaneroTextWriter::LineEnds m_lineEnds;

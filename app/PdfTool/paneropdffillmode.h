@@ -13,6 +13,7 @@
 #include "../ToolKit/panerosafewriter.h"
 
 #include <QHash>
+#include <QJsonObject>
 #include <QList>
 #include <QObject>
 #include <QPointer>
@@ -26,6 +27,7 @@ class PaneroSegmented;
 class PaneroSwatch;
 class PaneroToolHost;
 class PaneroToolTile;
+class PaneroUnsaved;
 class QAction;
 class QButtonGroup;
 class QLabel;
@@ -90,6 +92,8 @@ Q_SIGNALS:
     void leaveRequested();
     /// The new file is in place: the window opens it again at @p page.
     void saved(const QString &path, int page, const QString &message);
+    /// Something to tell the user in passing.
+    void message(const QString &text);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -119,6 +123,9 @@ private:
     void setNoteTool(int tool);
     void trace(const QString &text) const;
     void traceGeometry();
+    /// What is kept while it is not saved, and the way back from it (review 3-8).
+    QJsonObject state() const;
+    void restore(const QJsonObject &state);
 
     // fields
     void loadFields();
@@ -218,6 +225,8 @@ private:
     QPointF m_textAt;
 
     PaneroSafeWriter::Original m_original;
+    PaneroUnsaved *m_unsaved;
+    QJsonObject m_kept; ///< from last time, until the fields are there
     QSharedPointer<QTemporaryFile> m_staged;
     QString m_activityKey;
     bool m_savingSignatures = false;

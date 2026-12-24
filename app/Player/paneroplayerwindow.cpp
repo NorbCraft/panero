@@ -14,6 +14,7 @@
 #include "../Dialogs/paneropopup.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/panerofullscreen.h"
+#include "../ToolKit/paneroinhibit.h"
 #include "../ToolKit/paneromediabar.h"
 #include "../ToolKit/panerosafewriter.h"
 #include "../ToolKit/panerosavepopup.h"
@@ -349,6 +350,7 @@ void PaneroPlayerWindow::buildControls()
     previewColumn->addWidget(m_previewTime);
 
     m_autoHide = new PaneroFullScreen(m_surface, this);
+    m_awake = new PaneroInhibit(PaneroInhibit::Idle, this);
     m_autoHide->setControls({m_controls});
     connect(m_autoHide, &PaneroFullScreen::controlsShownChanged, this, [this](bool shown) {
         if (!shown)
@@ -685,6 +687,7 @@ void PaneroPlayerWindow::fileChanged(const QString &path)
     m_status->nameLabel()->setText(fileName(m_current));
     updateFacts();
     placeOverlays();
+    updateAwake();
     updateAutoHide();
     if (m_resumedAt > 0 && path == m_current) {
         const qint64 at = m_resumedAt;
@@ -782,6 +785,7 @@ void PaneroPlayerWindow::updateState()
     m_bar->setState(state.position, state.duration, state.paused, state.muted);
     m_bar->setVolume(m_player->volume());
     updateTrimAction();
+    updateAwake();
     if (m_trimWhenLoaded && (m_audio || !state.error.isEmpty())) {
         m_trimWhenLoaded = false;
     } else if (m_trimWhenLoaded && canTrim()) {
@@ -791,6 +795,16 @@ void PaneroPlayerWindow::updateState()
     if (trimming())
         return; // the timeline shows the place; the controls stay hidden
     updateAutoHide();
+}
+
+void PaneroPlayerWindow::updateAwake()
+{
+    // not for music: the screen may go dark then
+    const PaneroMediaView::State state = m_player->state();
+    if (!m_audio && state.video && !state.paused && !state.ended && state.error.isEmpty() && !m_current.isEmpty())
+        m_awake->hold(i18n("A video is playing"));
+    else
+        m_awake->release();
 }
 
 void PaneroPlayerWindow::updateAutoHide()
@@ -1092,6 +1106,7 @@ void PaneroPlayerWindow::closeEvent(QCloseEvent *event)
     }
     rememberPosition();
     m_player->stop();
+    m_awake->release();
     QMainWindow::closeEvent(event);
 }
 

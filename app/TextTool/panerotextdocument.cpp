@@ -16,6 +16,7 @@
 #include "../ToolKit/panerotoolheader.h"
 #include "../ToolKit/panerotoolicons.h"
 #include "../ToolKit/panerotrashcopy.h"
+#include "../ToolKit/panerounsaved.h"
 #include "../Tools/panerotoolhost.h"
 
 #include <KAcceleratorManager>
@@ -346,8 +347,16 @@ PaneroTextDocument::PaneroTextDocument(QWidget *parent)
     });
     m_outsideTimer.setSingleShot(true);
     connect(&m_outsideTimer, &QTimer::timeout, this, &PaneroTextDocument::checkOutside);
+    m_unsaved = new PaneroUnsaved(QStringLiteral("text"), this);
     connect(m_document, &KTextEditor::Document::modifiedChanged, this, [this]() {
         m_edited = m_edited || m_document->isModified();
+        if (m_document->isModified()) {
+            PaneroSafeWriter::Original file;
+            file.path = m_location;
+            m_unsaved->keep(file);
+        } else {
+            m_unsaved->clear();
+        }
         updateTitle();
         updateActions();
         updateStatus();

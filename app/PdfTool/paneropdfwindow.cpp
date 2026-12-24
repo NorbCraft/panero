@@ -17,6 +17,7 @@
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolheader.h"
 #include "../ToolKit/panerotoolicons.h"
+#include "../ToolKit/panerounsaved.h"
 #include "../Tools/panerotoolhost.h"
 #include "../Tools/panerowindowfront.h"
 
@@ -937,7 +938,22 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
         }
         if (m_readAgain)
             m_notice->showMessage(i18n("“%1” was changed by another program, so it was read again.", QFileInfo(m_path).fileName()));
+        else if (after == After::Nothing)
+            offerUnsaved();
         m_readAgain = false;
+    });
+}
+
+void PaneroPdfWindow::offerUnsaved()
+{
+    const bool pages = !PaneroUnsaved::find(QStringLiteral("pdf-pages"), m_original).isEmpty();
+    if (!m_password.isEmpty() || (!pages && PaneroUnsaved::find(QStringLiteral("pdf-fill"), m_original).isEmpty()))
+        return;
+    m_notice->showMessage(i18n("Your changes to “%1” were not saved when Panero ended.", QFileInfo(m_path).fileName()), i18n("Continue"), [this, pages]() {
+        if (pages)
+            beginPages();
+        else
+            beginFill();
     });
 }
 
@@ -1171,6 +1187,9 @@ void PaneroPdfWindow::beginPages()
                     s_opener(file);
             });
         });
+        connect(m_pagesMode, &PaneroPdfPagesMode::message, this, [this](const QString &text) {
+            m_notice->showMessage(text);
+        });
         connect(m_pagesMode, &PaneroPdfPagesMode::saved, this, [this](const QString &path, int page, const QString &message) {
             endPages();
             openFile(path, page);
@@ -1232,6 +1251,9 @@ void PaneroPdfWindow::beginFill()
         m_fillMode = new PaneroPdfFillMode(this, m_view, s_host);
         m_reader->layout()->addWidget(m_fillMode->panel());
         connect(m_fillMode, &PaneroPdfFillMode::leaveRequested, this, &PaneroPdfWindow::endFill);
+        connect(m_fillMode, &PaneroPdfFillMode::message, this, [this](const QString &text) {
+            m_notice->showMessage(text);
+        });
         connect(m_fillMode, &PaneroPdfFillMode::saved, this, [this](const QString &path, int page, const QString &message) {
             endFill();
             openFile(path, page);

@@ -5,11 +5,16 @@
 # Static and position-independent: linked into the program and into each tool plugin.
 
 # Without widgets: the file session (the files a tool shows, marks, removals), the safe
-# writer, putting new files in place, the original kept in the Trash and the actions for the file type (FM-1)
-add_library(ToolKitData STATIC panerofilesession.cpp panerosafewriter.cpp paneronewfiles.cpp panerotrashcopy.cpp panerotypeactions.cpp paneromarkdown.cpp)
+# writer, putting new files in place, the original kept in the Trash, the actions for the file type (FM-1),
+# unsaved work kept for the next start, and what the desktop is asked not to do meanwhile
+add_library(ToolKitData STATIC panerofilesession.cpp panerosafewriter.cpp paneronewfiles.cpp panerotrashcopy.cpp panerotypeactions.cpp paneromarkdown.cpp
+    paneroinhibit.cpp panerounsaved.cpp)
 set_target_properties(ToolKitData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKitData PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ToolKitData PUBLIC Qt5::Core PRIVATE KF5::I18n KF5::KIOCore)
+if(NOT WIN32)
+    target_link_libraries(ToolKitData PRIVATE Qt5::DBus)
+endif()
 
 # Markup (PH-5, DOC-7): the drawn items over a photo or a page, painting them and storing them; no widgets
 add_library(ToolKitMarkup STATIC paneromarkup.cpp)

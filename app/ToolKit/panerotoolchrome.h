@@ -107,10 +107,12 @@ public:
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
 private:
     void place();
     void present(const QString &text, const QString &actionText, int timeout);
+    void traceButton() const;
     QWidget *m_area;
     QLabel *m_text;
     QToolButton *m_action;

@@ -10,6 +10,7 @@
 #include "paneropdfphotopage.h" // the photo types
 
 #include "../Dialogs/paneropopup.h"
+#include "../ToolKit/panerounsaved.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromodebar.h"
 #include "../ToolKit/panerotoolchrome.h"
@@ -23,6 +24,7 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
+#include <QBuffer>
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QFileInfo>
@@ -30,6 +32,8 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QImageReader>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -57,6 +61,17 @@ using FieldKind = PaneroPdfDocument::FormField::Kind;
 
 namespace
 {
+QJsonArray jsonOf(const QRectF &rect)
+{
+    return QJsonArray{rect.x(), rect.y(), rect.width(), rect.height()};
+}
+
+QRectF rectOf(const QJsonValue &value)
+{
+    const QJsonArray numbers = value.toArray();
+    return QRectF(numbers.at(0).toDouble(), numbers.at(1).toDouble(), numbers.at(2).toDouble(), numbers.at(3).toDouble());
+}
+
 bool tracing()
 {
     return qEnvironmentVariableIsSet("PANERO_UI_TRACE");
@@ -294,6 +309,7 @@ PaneroPdfFillMode::PaneroPdfFillMode(QMainWindow *window, PaneroPdfView *view, P
     , m_window(window)
     , m_view(view)
     , m_host(host)
+    , m_unsaved(new PaneroUnsaved(QStringLiteral("pdf-fill"), this))
 {
     buildBar(window);
     buildPanel();
@@ -594,6 +610,7 @@ void PaneroPdfFillMode::begin(const QString &path, const PaneroSafeWriter::Origi
     m_changedFields.clear();
     m_selected = -1;
     m_drag = Drag::None;
+    m_kept = PaneroUnsaved::find(QStringLiteral("pdf-fill"), original);
     m_active = true;
     m_busy = false;
     m_bar->show();
@@ -626,6 +643,7 @@ void PaneroPdfFillMode::end()
     m_changedFields.clear();
     m_selected = -1;
     m_drag = Drag::None;
+    m_unsaved->clear(); // saved, or given up
     m_view->setLayer(nullptr);
     m_view->clearSelection();
     m_view->viewport()->unsetCursor();
@@ -746,6 +764,122 @@ void PaneroPdfFillMode::updateActions()
     m_undo->setEnabled(m_active && !m_busy && !m_undoStack.isEmpty());
     m_redo->setEnabled(m_active && !m_busy && !m_redoStack.isEmpty());
     m_save->setEnabled(m_active && !m_busy && isChanged());
+    if (m_active && isChanged())
+        m_unsaved->keep(m_original, [this]() { return state(); });
+    else
+        m_unsaved->clear();
+}
+
+// ---- unsaved work (review 3-8) ----------------------------------------------------
+
+QJsonObject PaneroPdfFillMode::state() const
+{
+    QJsonArray fields, items;
+    for (const Field &field : m_fields) {
+        const auto changed = m_changedFields.constFind(field.field.id);
+        if (changed == m_changedFields.constEnd() || field.field.password)
+            continue; // (a password is not written to a file)
+        QJsonArray chosen;
+        for (int row : changed->chosen)
+            chosen.append(row);
+        fields.append(QJsonObject{{QStringLiteral("id"), field.field.id},
+                                  {QStringLiteral("text"), changed->text},
+                                  {QStringLiteral("checked"), changed->checked},
+                                  {QStringLiteral("chosen"), chosen}});
+    }
+    for (const Item &item : m_items) {
+        if (item.isSignature) {
+            QByteArray png;
+            QBuffer buffer(&png);
+            buffer.open(QIODevice::WriteOnly);
+            item.signature.image.save(&buffer, "PNG");
+            items.append(QJsonObject{{QStringLiteral("page"), item.signature.page},
+                                     {QStringLiteral("area"), jsonOf(item.signature.area)},
+                                     {QStringLiteral("signature"), QString::fromLatin1(png.toBase64())}});
+            continue;
+        }
+        const PaneroPdfDocument::Note &note = item.note;
+        QJsonArray boxes, points;
+        for (const QRectF &box : note.boxes)
+            boxes.append(jsonOf(box));
+        for (const QPointF &point : note.points)
+            points.append(QJsonArray{point.x(), point.y()});
+        items.append(QJsonObject{{QStringLiteral("page"), note.page},
+                                 {QStringLiteral("kind"), int(note.kind)},
+                                 {QStringLiteral("boxes"), boxes},
+                                 {QStringLiteral("points"), points},
+                                 {QStringLiteral("colour"), note.colour.name()},
+                                 {QStringLiteral("width"), note.width},
+                                 {QStringLiteral("text"), note.text}});
+    }
+    return QJsonObject{{QStringLiteral("fields"), fields}, {QStringLiteral("items"), items}};
+}
+
+void PaneroPdfFillMode::restore(const QJsonObject &state)
+{
+    QHash<int, QJsonObject> values;
+    for (const QJsonValue &value : state.value(QStringLiteral("fields")).toArray())
+        values.insert(value.toObject().value(QStringLiteral("id")).toInt(-1), value.toObject());
+    for (int i = 0; i < m_fields.size(); ++i) {
+        const Field &field = m_fields.at(i);
+        if (!values.contains(field.field.id) || field.field.readOnly || m_changedFields.contains(field.field.id))
+            continue; // (what was typed since the form was opened stays)
+        const QJsonObject value = values.value(field.field.id);
+        const QString text = value.value(QStringLiteral("text")).toString();
+        const QJsonArray chosen = value.value(QStringLiteral("chosen")).toArray();
+        m_updating = true;
+        if (auto *edit = qobject_cast<QLineEdit *>(field.editor))
+            edit->setText(text);
+        else if (auto *edit = qobject_cast<QPlainTextEdit *>(field.editor))
+            edit->setPlainText(text);
+        else if (auto *check = qobject_cast<QAbstractButton *>(field.editor))
+            check->setChecked(value.value(QStringLiteral("checked")).toBool());
+        else if (auto *combo = qobject_cast<QComboBox *>(field.editor)) {
+            combo->setCurrentIndex(chosen.isEmpty() ? -1 : chosen.at(0).toInt(-1));
+            if (chosen.isEmpty() && combo->isEditable())
+                combo->setEditText(text);
+        } else if (auto *list = qobject_cast<QListWidget *>(field.editor)) {
+            for (int row = 0; row < list->count(); ++row)
+                list->item(row)->setSelected(chosen.contains(QJsonValue(row)));
+        }
+        m_updating = false;
+        fieldEdited(i);
+    }
+    QList<Item> items = m_items;
+    for (const QJsonValue &value : state.value(QStringLiteral("items")).toArray()) {
+        const QJsonObject object = value.toObject();
+        const int page = object.value(QStringLiteral("page")).toInt(-1);
+        if (page < 0 || page >= m_document->pageCount())
+            continue;
+        Item item;
+        item.isSignature = object.contains(QStringLiteral("signature"));
+        if (item.isSignature) {
+            item.signature.page = page;
+            item.signature.area = rectOf(object.value(QStringLiteral("area")));
+            item.signature.image = QImage::fromData(QByteArray::fromBase64(object.value(QStringLiteral("signature")).toString().toLatin1()));
+            if (item.signature.image.isNull() || !item.signature.area.isValid())
+                continue;
+        } else {
+            const int kind = object.value(QStringLiteral("kind")).toInt(-1);
+            if (kind < 0 || kind > int(Kind::Text))
+                continue;
+            item.note.page = page;
+            item.note.kind = Kind(kind);
+            for (const QJsonValue &box : object.value(QStringLiteral("boxes")).toArray())
+                item.note.boxes << rectOf(box);
+            for (const QJsonValue &point : object.value(QStringLiteral("points")).toArray())
+                item.note.points << QPointF(point.toArray().at(0).toDouble(), point.toArray().at(1).toDouble());
+            item.note.colour = QColor(object.value(QStringLiteral("colour")).toString());
+            item.note.width = object.value(QStringLiteral("width")).toInt(2);
+            item.note.text = object.value(QStringLiteral("text")).toString();
+        }
+        items << item;
+    }
+    if (items.size() != m_items.size())
+        changeItems(items, m_items);
+    trace(QStringLiteral("restored fields=%1 items=%2").arg(m_changedFields.size()).arg(m_items.size()));
+    if (isChanged())
+        Q_EMIT message(i18n("Your changes from last time are back. Cancel leaves the form without them."));
 }
 
 void PaneroPdfFillMode::traceGeometry()
@@ -841,6 +975,9 @@ void PaneroPdfFillMode::createEditors(const QList<PaneroPdfDocument::FormField> 
     setTool(m_tool);
     placeEditors();
     trace(QStringLiteral("fields %1").arg(count));
+    if (!m_kept.isEmpty())
+        restore(m_kept);
+    m_kept = QJsonObject();
 }
 
 QWidget *PaneroPdfFillMode::createEditor(const PaneroPdfDocument::FormField &field, int index)

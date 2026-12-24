@@ -102,6 +102,8 @@ private:
                 const QString &path, const QByteArray &password, int page);
     /// What starts when the file is open.
     enum class After { Nothing, Print, Pages, Fill };
+    /// Changes kept when Panero ended without a question (review 3-8): the notice has Continue.
+    void offerUnsaved();
     /// Another program wrote a new version of the file (or took it away) since it was read:
     /// reads it again, then @p after starts. False when the document is the file as it is.
     bool readAgainIfChanged(After after);

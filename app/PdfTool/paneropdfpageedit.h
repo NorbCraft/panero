@@ -60,6 +60,10 @@ public:
     /// Inserts @p pageCount pages of @p path before @p before. Returns their rows.
     QList<int> insert(int before, const QString &path, int pageCount);
 
+    /// The list as it was in an earlier window (one step of Undo): @p sources[0] is the open
+    /// file. False, and nothing changed, when a page's file is not among them.
+    bool restore(const QStringList &sources, const QVector<Page> &pages);
+
     bool canUndo() const { return !m_undo.isEmpty(); }
     bool canRedo() const { return !m_redo.isEmpty(); }
     void undo();

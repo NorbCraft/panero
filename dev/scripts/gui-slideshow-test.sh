@@ -9,7 +9,7 @@
 # more marked photos make the show, the end button returns to the window and
 # leaving full screen ends the show. Keeping the display awake asks the
 # desktop portal, then org.freedesktop.ScreenSaver; the private session bus
-# has neither, so the trace says "awake none".
+# has neither, so the trace says "inhibit display none".
 set -euo pipefail
 source "$(dirname "$0")/lib/test-env.sh"
 
@@ -90,8 +90,8 @@ key F5
 wait_log 'slideshow on interval=5 order=shown photos=4'
 wait_log 'full screen on'
 wait_log 'slideshow bar '
-wait_log 'slideshow awake (none|portal|screensaver)' 1 80
-echo "PASS  F5 starts the slideshow in full screen with all four photos ($(grep -oE 'slideshow awake [a-z]+' "$log" | tail -1))"
+wait_log 'inhibit display (none|portal|older)' 1 80
+echo "PASS  F5 starts the slideshow in full screen with all four photos ($(grep -oE 'inhibit display [a-z]+' "$log" | tail -1))"
 
 press 3s
 wait_log 'slideshow interval 3'

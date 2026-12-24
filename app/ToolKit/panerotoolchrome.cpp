@@ -22,6 +22,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
+#include <QShowEvent>
 #include <QStyleOptionToolButton>
 #include <QToolBar>
 #include <QToolButton>
@@ -405,10 +406,15 @@ void PaneroNotice::present(const QString &text, const QString &actionText, int t
     place();
     show();
     raise();
-    if (!actionText.isEmpty() && qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
-        const QPoint at = m_action->mapToGlobal(m_action->rect().center());
-        fprintf(stderr, "ui: notice button \"%s\" at %d,%d\n", qPrintable(actionText), at.x(), at.y());
-    }
+    traceButton();
+}
+
+void PaneroNotice::traceButton() const
+{
+    if (m_action->isHidden() || !qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        return;
+    const QPoint at = m_action->mapToGlobal(m_action->rect().center());
+    fprintf(stderr, "ui: notice button \"%s\" at %d,%d\n", qPrintable(m_action->text()), at.x(), at.y());
 }
 
 void PaneroNotice::place()
@@ -420,9 +426,20 @@ void PaneroNotice::place()
 
 bool PaneroNotice::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_area && isVisible() && (event->type() == QEvent::Resize || event->type() == QEvent::Move))
+    // (also before the window is shown for the first time, when it gets its size)
+    if (watched == m_area && !isHidden() && (event->type() == QEvent::Resize || event->type() == QEvent::Move))
         place();
     return PaneroFloatingPanel::eventFilter(watched, event);
+}
+
+void PaneroNotice::showEvent(QShowEvent *event)
+{
+    PaneroFloatingPanel::showEvent(event);
+    place();
+    if (m_hide.isActive())
+        m_hide.start(); // the time to read it begins when it can be read
+    if (!event->spontaneous())
+        QTimer::singleShot(100, this, &PaneroNotice::traceButton); // (the window has its size now)
 }
 
 PaneroStatusLine::PaneroStatusLine(QWidget *parent)

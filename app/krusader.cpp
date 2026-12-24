@@ -8,6 +8,7 @@
 
 #include "krusader.h"
 #include "Dialogs/paneromessage.h"
+#include "panerosessionend.h"
 #include "panerowording.h"
 #include "paneronavigation.h"
 #include "paneroviewmodeaction.h"
@@ -625,8 +626,11 @@ bool Krusader::queryClose() {
     if (isStarting)
         return false;
 
-    if (qApp->isSavingSession()) { // KDE is logging out, accept the close
-        acceptClose();
+    if (qApp->isSavingSession()) {
+        if (PaneroSessionEnd::stopped())
+            return false; // unsaved work: the user stays
+        // another program may still stop the log-out: Panero goes on until it is ended
+        saveSettings();
         return true;
     }
 

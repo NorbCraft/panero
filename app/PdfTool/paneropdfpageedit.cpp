@@ -67,6 +67,21 @@ void PaneroPdfPageEdit::remember()
     m_redo.clear();
 }
 
+bool PaneroPdfPageEdit::restore(const QStringList &sources, const QVector<Page> &pages)
+{
+    if (pages.isEmpty() || sources.isEmpty() || sources.first() != m_sources.value(0))
+        return false;
+    for (const Page &page : pages) {
+        if (page.source < 0 || page.source >= sources.size() || page.page < 0 || page.turns < 0 || page.turns > 3
+            || (page.source == 0 && page.page >= m_originalCount))
+            return false;
+    }
+    remember();
+    m_sources = sources;
+    m_pages = pages;
+    return true;
+}
+
 void PaneroPdfPageEdit::rotate(const QList<int> &rows, int quarterTurns)
 {
     const QList<int> chosen = sortedUnique(rows, m_pages.size());

@@ -28,6 +28,8 @@
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QMainWindow>
 #include <QMimeData>
@@ -54,6 +56,41 @@ namespace
 constexpr int NumberHeight = 20;
 constexpr int Padding = 10;
 const char PagesMime[] = "application/x-panero-pdf-pages";
+
+/// A file whose pages come in.
+struct Opened {
+    QString path; ///< the PDF; for a photo the page it was written as
+    QString name; ///< the file chosen
+    QString photo; ///< the photo, when it is one
+    QSizeF pageSize; ///< what its page was made to fit
+    std::shared_ptr<PaneroPdfDocument> document;
+    PaneroPdfDocument::Status status = PaneroPdfDocument::Status::Damaged;
+};
+
+/// Opens @p path (on a worker). A photo is first written as a one-page PDF in @p photoFolder,
+/// on a page like @p pageSize.
+Opened openPages(const QString &path, const QSizeF &pageSize, const QString &photoFolder)
+{
+    Opened file;
+    file.path = QFileInfo(path).absoluteFilePath();
+    file.name = QFileInfo(path).fileName();
+    if (PaneroPdfPhotoPage::isPhoto(path)) {
+        QTemporaryFile page(photoFolder + QStringLiteral("/photo-XXXXXX.pdf"));
+        page.setAutoRemove(false);
+        if (photoFolder.isEmpty() || !page.open())
+            return file;
+        page.close();
+        if (!PaneroPdfPhotoPage::write(file.path, pageSize, page.fileName()).isEmpty()) {
+            QFile::remove(page.fileName());
+            return file;
+        }
+        file.photo = file.path;
+        file.pageSize = pageSize;
+        file.path = page.fileName();
+    }
+    file.document = PaneroPdfDocument::open(file.path, QByteArray(), &file.status);
+    return file;
+}
 
 bool tracing()
 {
@@ -394,6 +431,7 @@ PaneroPdfPagesMode::PaneroPdfPagesMode(QMainWindow *window, PaneroToolHost *host
     : QObject(window)
     , m_window(window)
     , m_host(host)
+    , m_unsaved(new PaneroUnsaved(QStringLiteral("pdf-pages"), this))
 {
     m_grid = new PagesGrid;
     m_grid->setObjectName(QStringLiteral("pdfPagesGrid"));
@@ -534,6 +572,7 @@ void PaneroPdfPagesMode::begin(const QString &path, const PaneroSafeWriter::Orig
     m_currentPage = currentPage;
     m_original = original;
     m_photoPages.reset();
+    m_photoOf.clear();
     m_edit.reset(path, document->pageCount());
     m_model->clear();
     m_model->setDocument(0, document);
@@ -549,6 +588,9 @@ void PaneroPdfPagesMode::begin(const QString &path, const PaneroSafeWriter::Orig
         refresh(QList<int>() << -1);
     }, Qt::UniqueConnection);
     trace(QStringLiteral("on pages=%1 current=%2").arg(m_edit.count()).arg(currentPage + 1));
+    const QJsonObject kept = PaneroUnsaved::find(QStringLiteral("pdf-pages"), m_original);
+    if (!kept.isEmpty())
+        restore(kept);
     if (tracing()) {
         QTimer::singleShot(500, this, [this]() {
             if (!m_active || m_edit.count() == 0)
@@ -580,6 +622,7 @@ void PaneroPdfPagesMode::end()
     if (!m_active)
         return;
     m_active = false;
+    m_unsaved->clear(); // saved, or given up
     m_bar->hide();
     for (QAction *action : qAsConst(m_keys))
         action->setEnabled(false);
@@ -628,6 +671,12 @@ void PaneroPdfPagesMode::refresh(const QList<int> &select)
         const int focus = keep.isEmpty() ? qMin(current, m_edit.count() - 1) : keep.last();
         if (focus >= 0)
             m_grid->selectionModel()->setCurrentIndex(m_model->index(focus, 0), QItemSelectionModel::NoUpdate);
+    }
+    if (m_active && !onlyState) {
+        if (m_edit.isChanged())
+            m_unsaved->keep(m_original, [this]() { return state(); });
+        else
+            m_unsaved->clear();
     }
     const QList<int> rows = selectedRows();
     const bool idle = m_active && !m_busy;
@@ -709,15 +758,7 @@ void PaneroPdfPagesMode::insertFiles(const QStringList &paths, int before)
 {
     if (!m_active || m_busy || paths.isEmpty())
         return;
-    // Opened on a worker; the pages go in once all are read. A photo is
-    // first written as a one-page PDF, the size of the page before it.
-    struct Opened {
-        QString path; ///< the PDF inserted (a photo's page in m_photoPages)
-        QString name; ///< the file chosen
-        QString photoPage; ///< for the window test: "name WxH" in points
-        std::shared_ptr<PaneroPdfDocument> document;
-        PaneroPdfDocument::Status status = PaneroPdfDocument::Status::Damaged;
-    };
+    // Opened on a worker; the pages go in once all are read.
     QSizeF pageSize;
     if (m_edit.count() > 0) {
         const PaneroPdfPageEdit::Page &page = m_edit.pages().at(qBound(0, before - 1, m_edit.count() - 1));
@@ -727,13 +768,8 @@ void PaneroPdfPagesMode::insertFiles(const QStringList &paths, int before)
                 pageSize.transpose();
         }
     }
-    QString photoFolder;
-    if (std::any_of(paths.begin(), paths.end(), [](const QString &path) { return PaneroPdfPhotoPage::isPhoto(path); })) {
-        if (!m_photoPages || !m_photoPages->isValid())
-            m_photoPages.reset(new QTemporaryDir(QDir::tempPath() + QStringLiteral("/panero-pdf-photos-XXXXXX")));
-        if (m_photoPages->isValid())
-            photoFolder = m_photoPages->path();
-    }
+    const QString photos = std::any_of(paths.begin(), paths.end(), [](const QString &path) { return PaneroPdfPhotoPage::isPhoto(path); }) ? photoFolder()
+                                                                                                                                       : QString();
     auto *watcher = new QFutureWatcher<QVector<Opened>>(this);
     connect(watcher, &QFutureWatcher<QVector<Opened>>::finished, this, [this, watcher, before]() {
         const QVector<Opened> opened = watcher->result();
@@ -748,8 +784,11 @@ void PaneroPdfPagesMode::insertFiles(const QStringList &paths, int before)
                 refused << file.name;
                 continue;
             }
-            if (!file.photoPage.isEmpty())
-                trace(QStringLiteral("photo page %1").arg(file.photoPage));
+            if (!file.photo.isEmpty()) {
+                m_photoOf.insert(file.path, {file.photo, file.pageSize});
+                const QSizeF size = file.document->pageSize(0);
+                trace(QStringLiteral("photo page %1 %2x%3").arg(file.name).arg(qRound(size.width())).arg(qRound(size.height())));
+            }
             const QList<int> rows = m_edit.insert(at, file.path, file.document->pageCount());
             m_model->setDocument(m_edit.sources().indexOf(file.path), file.document);
             inserted += rows;
@@ -767,34 +806,96 @@ void PaneroPdfPagesMode::insertFiles(const QStringList &paths, int before)
             popup.run();
         }
     });
-    watcher->setFuture(QtConcurrent::run([paths, pageSize, photoFolder]() {
+    watcher->setFuture(QtConcurrent::run([paths, pageSize, photos]() {
         QVector<Opened> result;
-        for (const QString &path : paths) {
-            Opened file;
-            file.path = QFileInfo(path).absoluteFilePath();
-            file.name = QFileInfo(path).fileName();
-            if (PaneroPdfPhotoPage::isPhoto(path)) {
-                QTemporaryFile page(photoFolder + QStringLiteral("/photo-XXXXXX.pdf"));
-                page.setAutoRemove(false);
-                if (photoFolder.isEmpty() || !page.open()) {
-                    result.append(file);
-                    continue;
-                }
-                page.close();
-                if (!PaneroPdfPhotoPage::write(file.path, pageSize, page.fileName()).isEmpty()) {
-                    QFile::remove(page.fileName());
-                    result.append(file);
-                    continue;
-                }
-                file.path = page.fileName();
-            }
-            file.document = PaneroPdfDocument::open(file.path, QByteArray(), &file.status);
-            if (file.document && file.path != QFileInfo(path).absoluteFilePath()) {
-                const QSizeF size = file.document->pageSize(0);
-                file.photoPage = QStringLiteral("%1 %2x%3").arg(file.name).arg(qRound(size.width())).arg(qRound(size.height()));
-            }
-            result.append(file);
+        for (const QString &path : paths)
+            result.append(openPages(path, pageSize, photos));
+        return result;
+    }));
+}
+
+QString PaneroPdfPagesMode::photoFolder()
+{
+    if (!m_photoPages || !m_photoPages->isValid())
+        m_photoPages.reset(new QTemporaryDir(QDir::tempPath() + QStringLiteral("/panero-pdf-photos-XXXXXX")));
+    return m_photoPages->isValid() ? m_photoPages->path() : QString();
+}
+
+// ---- unsaved work (review 3-8) --------------------------------------------------------
+
+QJsonObject PaneroPdfPagesMode::state() const
+{
+    QJsonArray sources, pages;
+    for (const QString &source : m_edit.sources()) {
+        const PhotoPage photo = m_photoOf.value(source);
+        QJsonObject object{{QStringLiteral("path"), photo.photo.isEmpty() ? source : photo.photo}};
+        if (!photo.photo.isEmpty()) {
+            object.insert(QStringLiteral("width"), photo.size.width());
+            object.insert(QStringLiteral("height"), photo.size.height());
         }
+        sources.append(object);
+    }
+    for (const PaneroPdfPageEdit::Page &page : m_edit.pages())
+        pages.append(QJsonArray{page.source, page.page, page.turns});
+    return QJsonObject{{QStringLiteral("sources"), sources}, {QStringLiteral("pages"), pages}};
+}
+
+void PaneroPdfPagesMode::restore(const QJsonObject &state)
+{
+    const QJsonArray sources = state.value(QStringLiteral("sources")).toArray();
+    QStringList paths;
+    QVector<QSizeF> sizes;
+    bool photo = false;
+    for (int i = 1; i < sources.size(); ++i) {
+        const QJsonObject source = sources.at(i).toObject();
+        paths << source.value(QStringLiteral("path")).toString();
+        sizes << QSizeF(source.value(QStringLiteral("width")).toDouble(), source.value(QStringLiteral("height")).toDouble());
+        photo = photo || PaneroPdfPhotoPage::isPhoto(paths.last());
+    }
+    QVector<PaneroPdfPageEdit::Page> pages;
+    for (const QJsonValue &value : state.value(QStringLiteral("pages")).toArray()) {
+        const QJsonArray page = value.toArray();
+        pages.append(PaneroPdfPageEdit::Page(page.at(0).toInt(-1), page.at(1).toInt(-1), page.at(2).toInt(-1)));
+    }
+    const QString photos = photo ? photoFolder() : QString();
+    auto *watcher = new QFutureWatcher<QVector<Opened>>(this);
+    const QString path = m_path;
+    connect(watcher, &QFutureWatcher<QVector<Opened>>::finished, this, [this, watcher, pages, path]() {
+        const QVector<Opened> opened = watcher->result();
+        watcher->deleteLater();
+        // the user has begun something else meanwhile: that stays
+        if (!m_active || m_busy || m_path != path || m_edit.isChanged())
+            return;
+        QStringList sources{m_path}, missing;
+        QVector<PaneroPdfPageEdit::Page> there;
+        for (const Opened &file : opened) {
+            if (!file.document)
+                missing << file.name;
+            sources << file.path;
+        }
+        for (const PaneroPdfPageEdit::Page &page : pages) {
+            const auto document = page.source > 0 ? opened.value(page.source - 1).document : nullptr;
+            if (page.source == 0 || (document && page.page < document->pageCount()))
+                there << page;
+        }
+        if (!m_edit.restore(sources, there))
+            return;
+        for (int i = 0; i < opened.size(); ++i) {
+            if (opened.at(i).document)
+                m_model->setDocument(i + 1, opened.at(i).document);
+            if (!opened.at(i).photo.isEmpty())
+                m_photoOf.insert(opened.at(i).path, {opened.at(i).photo, opened.at(i).pageSize});
+        }
+        trace(QStringLiteral("restored pages=%1").arg(there.size()));
+        refresh({0});
+        Q_EMIT message(missing.isEmpty() ? i18n("Your changes from last time are back. Undo (Ctrl+Z) takes them off.")
+                                         : i18n("Your changes from last time are back, without the pages from %1: that file cannot be read.",
+                                                missing.join(QStringLiteral(", "))));
+    });
+    watcher->setFuture(QtConcurrent::run([paths, sizes, photos]() {
+        QVector<Opened> result;
+        for (int i = 0; i < paths.size(); ++i)
+            result.append(openPages(paths.at(i), sizes.at(i), photos));
         return result;
     }));
 }

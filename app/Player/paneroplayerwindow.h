@@ -19,6 +19,7 @@
 
 class PaneroFloatingPanel;
 class PaneroFullScreen;
+class PaneroInhibit;
 class PaneroMediaBar;
 class PaneroMpv;
 class PaneroNotice;
@@ -90,6 +91,7 @@ private:
     void placeOverlays();
     void updateSubtitlePlace();
     void updateAutoHide();
+    void updateAwake();
     void setFullScreen(bool on);
     void togglePause();
     void step(int files);
@@ -123,6 +125,7 @@ private:
     PaneroFloatingPanel *m_controls = nullptr;
     PaneroMediaBar *m_bar = nullptr;
     PaneroFullScreen *m_autoHide = nullptr;
+    PaneroInhibit *m_awake = nullptr; ///< the display stays on while a film plays
     PaneroNotice *m_notice = nullptr;
     PaneroStrip *m_strip = nullptr;
     PaneroStatusLine *m_status = nullptr;

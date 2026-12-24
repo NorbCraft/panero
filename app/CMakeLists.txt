@@ -88,6 +88,7 @@ set(krusader_SRCS
     panelmanager.cpp
     krservices.cpp
     main.cpp
+    panerosessionend.cpp
     krusaderview.cpp
     krusader.cpp
     krslots.cpp
