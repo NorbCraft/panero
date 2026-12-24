@@ -154,6 +154,25 @@ private Q_SLOTS:
         QCOMPARE(PaneroMessage::questionYesNo(nullptr, QStringLiteral("Go on?")), KMessageBox::PrimaryAction);
     }
 
+    /// Tab to a button, then Enter: that button answers, not the main one.
+    void enterPressesTheButtonWithTheFocus()
+    {
+        const auto secondButton = [](PaneroPopup *p) {
+            for (QPushButton *b : p->findChildren<QPushButton *>()) {
+                if (b->text().remove(QLatin1Char('&')) == QLatin1String("Change")) {
+                    b->setFocus(Qt::TabFocusReason);
+                    QTest::keyClick(b, Qt::Key_Return);
+                }
+            }
+        };
+        PaneroPopup popup(nullptr, PaneroPopup::Warning, QStringLiteral("It is signed"));
+        popup.addButton(QStringLiteral("Cancel"), QIcon(), 3, PaneroPopup::Cancel);
+        popup.addButton(QStringLiteral("Change"), QIcon(), 2, PaneroPopup::Secondary);
+        popup.addButton(QStringLiteral("Copy"), QIcon(), 1, PaneroPopup::Primary);
+        onPopup(secondButton);
+        QCOMPARE(popup.run(), 2);
+    }
+
     void errorHasHeadingAndDetails()
     {
         QString heading;

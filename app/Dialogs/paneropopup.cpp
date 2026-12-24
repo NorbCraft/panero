@@ -11,6 +11,7 @@
 #include <QEvent>
 #include <QEventLoop>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QListWidget>
 #include <QMimeDatabase>
@@ -340,6 +341,19 @@ void PaneroPopup::updateSize()
     setMinimumHeight(0);
     setMaximumHeight(QWIDGETSIZE_MAX);
     fitSize();
+}
+
+void PaneroPopup::keyPressEvent(QKeyEvent *event)
+{
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+        for (const Button &b : qAsConst(m_buttons)) {
+            if (b.button->hasFocus() && b.button->isEnabled()) {
+                b.button->click();
+                return;
+            }
+        }
+    }
+    QDialog::keyPressEvent(event);
 }
 
 void PaneroPopup::done(int result)

@@ -75,6 +75,7 @@ public:
     QPushButton *addButton(const QString &text, const QIcon &icon, int result, Role role = Secondary);
     /// The button that has the focus and Enter (default: the Primary one, or Cancel for
     /// Danger).
+    /// Enter on another button, reached with Tab, answers with that one.
     void setDefaultResult(int result);
     /// The widget that gets the focus when the pop-up opens (a field); Enter still
     /// answers with the default button while it is enabled.
@@ -103,6 +104,7 @@ public:
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
 
 private:
     bool belongsToMe(QObject *object) const;
