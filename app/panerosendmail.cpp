@@ -18,6 +18,7 @@
 #include "ImageViewer/paneroimagesaver.h"
 #include "ImageViewer/paneroimageviewer.h"
 #include "JobMan/paneroactivity.h"
+#include "ToolKit/panerowork.h"
 #include "paneroviewercontroller.h"
 
 #include <KApplicationTrader>
@@ -376,28 +377,39 @@ void sendSmaller(QWidget *window, const QStringList &files, const std::function<
 }
 }
 
-namespace PaneroSendMail
+namespace
 {
-void send(QWidget *window, const QStringList &paths)
-{
+/// The marked files as the drive has them now.
+struct Marked {
     QStringList files;
     int folders = 0;
     qint64 total = 0;
-    qint64 photoBytes = 0;
     int photos = 0;
+};
+
+Marked look(const QStringList &paths)
+{
+    Marked marked;
     for (const QString &path : paths) {
         const QFileInfo info(path);
         if (info.isDir()) {
-            ++folders;
+            ++marked.folders;
         } else if (info.isFile()) {
-            files << info.absoluteFilePath();
-            total += info.size();
-            if (isPhoto(info.absoluteFilePath())) {
-                ++photos;
-                photoBytes += info.size();
-            }
+            marked.files << info.absoluteFilePath();
+            marked.total += info.size();
+            if (isPhoto(info.absoluteFilePath()))
+                ++marked.photos;
         }
     }
+    return marked;
+}
+
+void sendMarked(QWidget *window, const Marked &marked)
+{
+    const QStringList files = marked.files;
+    const int folders = marked.folders;
+    const qint64 total = marked.total;
+    const int photos = marked.photos;
     QList<Mailer> installed;
     const Mailer mailer = desktopMailer(&installed);
     trace(QStringLiteral("files=%1 folders=%2 total=%3 photos=%4 mailer=%5")
@@ -406,6 +418,12 @@ void send(QWidget *window, const QStringList &paths)
               .arg(total)
               .arg(photos)
               .arg(mailer.kind == Kind::None ? QString() : mailer.name));
+    if (files.isEmpty() && folders == 0) {
+        PaneroPopup popup(window, PaneroPopup::Warning, i18n("The files are no longer there"), i18n("They were moved, renamed or deleted, or their drive was removed."));
+        popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+        popup.run();
+        return;
+    }
     if (files.isEmpty()) {
         PaneroPopup popup(window, PaneroPopup::Information, i18n("Folders cannot be attached to an e-mail"),
                           i18n("Pack them into one file first (Compress…), then send that."));
@@ -459,5 +477,15 @@ void send(QWidget *window, const QStringList &paths)
             return;
     }
     launch(window, files, mailer);
+}
+}
+
+namespace PaneroSendMail
+{
+void send(QWidget *window, const QStringList &paths)
+{
+    // the files may be on a phone or a cloud drive, and many (review 4-13)
+    QObject *context = window ? static_cast<QObject *>(window) : qApp;
+    PaneroWork::run(context, [paths]() { return look(paths); }, [window](const Marked &marked) { sendMarked(window, marked); });
 }
 }

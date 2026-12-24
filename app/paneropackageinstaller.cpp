@@ -9,11 +9,14 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDBusReply>
 #include <QDBusVariant>
 #include <QEventLoop>
 #include <QLocale>
 #include <QProgressDialog>
+#include <QSysInfo>
 #include <QTimer>
 
 #include <KI18n/KLocalizedString>
@@ -55,11 +58,34 @@ PaneroPackageInstaller::Result PaneroPackageInstaller::install(QWidget *parent, 
     return installer.exec(error);
 }
 
+bool PaneroPackageInstaller::fits(const QString &arch, const QString &cpu)
+{
+    if (arch.isEmpty() || arch == QLatin1String("all") || arch == QLatin1String("noarch") || arch == QLatin1String("any") || arch == cpu)
+        return true;
+    if (cpu == QLatin1String("x86_64"))
+        return arch == QLatin1String("amd64");
+    if (cpu == QLatin1String("arm64"))
+        return arch == QLatin1String("aarch64");
+    return cpu == QLatin1String("arm") && (arch == QLatin1String("armhf") || arch.startsWith(QLatin1String("armv7")));
+}
+
+QDBusMessage PaneroPackageInstaller::ask(const QDBusMessage &message)
+{
+    return QDBusConnection::systemBus().call(message, QDBus::BlockWithGui, 25000);
+}
+
+void PaneroPackageInstaller::wait()
+{
+    if (!m_finished && !m_cancelled)
+        m_loop->exec();
+}
+
 bool PaneroPackageInstaller::createTransaction()
 {
+    m_finished = false;
     QDBusMessage msg = QDBusMessage::createMethodCall(QLatin1String(PK_SERVICE), QLatin1String(PK_PATH),
                                                       QLatin1String(PK_INTERFACE), QStringLiteral("CreateTransaction"));
-    const QDBusReply<QDBusObjectPath> reply = QDBusConnection::systemBus().call(msg, QDBus::Block, 10000);
+    const QDBusReply<QDBusObjectPath> reply = ask(msg);
     if (!reply.isValid()) {
         m_error = reply.error().message();
         return false;
@@ -78,8 +104,8 @@ bool PaneroPackageInstaller::createTransaction()
     QDBusMessage hints = transactionCall(m_transaction, QStringLiteral("SetHints"));
     hints << QStringList{QStringLiteral("interactive=true"), QStringLiteral("background=false"),
                          QStringLiteral("locale=") + QLocale().name() + QStringLiteral(".UTF-8")};
-    bus.call(hints, QDBus::Block, 5000);
-    return true;
+    ask(hints);
+    return !m_cancelled;
 }
 
 PaneroPackageInstaller::Result PaneroPackageInstaller::exec(QString *error)
@@ -110,11 +136,13 @@ PaneroPackageInstaller::Result PaneroPackageInstaller::exec(QString *error)
 
     // 1. resolve the package name to a package id
     if (!createTransaction() || !runResolve()) {
+        if (m_cancelled)
+            return Result::Cancelled;
         if (error)
             *error = m_error.isEmpty() ? i18n("Could not contact the PackageKit service.") : m_error;
         return Result::NoInstaller;
     }
-    loop.exec();
+    wait();
     if (m_cancelled) {
         return Result::Cancelled;
     }
@@ -136,12 +164,14 @@ PaneroPackageInstaller::Result PaneroPackageInstaller::exec(QString *error)
     m_exitCode = 0;
     m_error.clear();
     if (!createTransaction() || !runInstall()) {
+        if (m_cancelled)
+            return Result::Cancelled;
         if (error)
             *error = m_error;
         return Result::Failed;
     }
     poll.start(400);
-    loop.exec();
+    wait();
     poll.stop();
     if (m_cancelled || m_exitCode == EXIT_CANCELLED)
         return Result::Cancelled;
@@ -159,7 +189,7 @@ bool PaneroPackageInstaller::runResolve()
 {
     QDBusMessage msg = transactionCall(m_transaction, QStringLiteral("Resolve"));
     msg << QVariant::fromValue<quint64>(FILTER_NONE) << QStringList{m_packageName};
-    const QDBusMessage reply = QDBusConnection::systemBus().call(msg, QDBus::Block, 10000);
+    const QDBusMessage reply = ask(msg);
     if (reply.type() == QDBusMessage::ErrorMessage) {
         m_error = reply.errorMessage();
         return false;
@@ -171,7 +201,7 @@ bool PaneroPackageInstaller::runInstall()
 {
     QDBusMessage msg = transactionCall(m_transaction, QStringLiteral("InstallPackages"));
     msg << QVariant::fromValue<quint64>(FLAG_ONLY_TRUSTED) << QStringList{m_packageId};
-    const QDBusMessage reply = QDBusConnection::systemBus().call(msg, QDBus::Block, 10000);
+    const QDBusMessage reply = ask(msg);
     if (reply.type() == QDBusMessage::ErrorMessage) {
         m_error = reply.errorMessage();
         return false;
@@ -185,8 +215,7 @@ void PaneroPackageInstaller::onPackage(uint info, const QString &packageId, cons
     const QStringList parts = packageId.split(QLatin1Char(';'));
     if (parts.value(0) != m_packageName)
         return;
-    const QString arch = parts.value(2);
-    if (!arch.isEmpty() && arch != QLatin1String("amd64") && arch != QLatin1String("all") && arch != QLatin1String("x86_64"))
+    if (!fits(parts.value(2), QSysInfo::currentCpuArchitecture()))
         return;
     if (info == INFO_INSTALLED) {
         m_packageInstalled = true;
@@ -208,6 +237,7 @@ void PaneroPackageInstaller::onErrorCode(uint code, const QString &details)
 void PaneroPackageInstaller::onFinished(uint exitCode, uint)
 {
     m_exitCode = exitCode;
+    m_finished = true;
     if (m_loop)
         m_loop->quit();
 }
@@ -217,14 +247,18 @@ void PaneroPackageInstaller::pollProgress()
     QDBusMessage msg = QDBusMessage::createMethodCall(QLatin1String(PK_SERVICE), m_transaction.path(),
                                                       QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
     msg << QLatin1String(PK_TRANSACTION) << QStringLiteral("Percentage");
-    const QDBusReply<QDBusVariant> reply = QDBusConnection::systemBus().call(msg, QDBus::Block, 1000);
-    if (!reply.isValid() || !m_progress)
-        return;
-    const uint percentage = reply.value().variant().toUInt();
-    if (percentage <= 100) {
-        m_progress->setMaximum(100);
-        m_progress->setValue(int(percentage));
-    }
+    auto *answer = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(msg, 2000), this);
+    connect(answer, &QDBusPendingCallWatcher::finished, this, [this, answer]() {
+        const QDBusPendingReply<QDBusVariant> reply = *answer;
+        answer->deleteLater();
+        if (reply.isError() || !m_progress)
+            return;
+        const uint percentage = reply.value().variant().toUInt();
+        if (percentage <= 100) {
+            m_progress->setMaximum(100);
+            m_progress->setValue(int(percentage));
+        }
+    });
 }
 
 void PaneroPackageInstaller::cancelRequested()

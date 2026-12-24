@@ -169,6 +169,12 @@ ecm_add_test(panerosafewritertest.cpp
     TEST_NAME panerosafewritertest
     LINK_LIBRARIES ToolKitData Qt5::Test)
 
+# Installing a missing program through PackageKit, with a stand-in for it.
+ecm_add_test(paneropackageinstallertest.cpp ../app/paneropackageinstaller.cpp
+    TEST_NAME paneropackageinstallertest
+    LINK_LIBRARIES KF5::I18n Qt5::DBus Qt5::Test Qt5::Widgets)
+set_tests_properties(paneropackageinstallertest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Tool kit: unsaved work kept for the next start (review 3-8).
 ecm_add_test(panerounsavedtest.cpp
     TEST_NAME panerounsavedtest

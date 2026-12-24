@@ -7,6 +7,7 @@
 #ifndef PANEROPACKAGEINSTALLER_H
 #define PANEROPACKAGEINSTALLER_H
 
+#include <QDBusMessage>
 #include <QDBusObjectPath>
 #include <QObject>
 #include <QString>
@@ -38,6 +39,9 @@ public:
 
     /// Runs the installation with a modal progress dialog. @p error gets a message on failure.
     static Result install(QWidget *parent, const QString &packageName, const QString &displayName, QString *error);
+    /// A package for the architecture @p arch (Debian's or RPM's name) runs on a computer with
+    /// @p cpu (QSysInfo's name).
+    static bool fits(const QString &arch, const QString &cpu);
 
 private slots:
     void onPackage(uint info, const QString &packageId, const QString &summary);
@@ -51,6 +55,10 @@ private:
     bool createTransaction();
     bool runResolve();
     bool runInstall();
+    /// Asks PackageKit; the window stays alive meanwhile (it is started by this and may take its time).
+    static QDBusMessage ask(const QDBusMessage &message);
+    /// Waits for the end of the transaction, which may have come already.
+    void wait();
     Result exec(QString *error);
 
     QWidget *m_parent;
@@ -62,6 +70,7 @@ private:
     uint m_exitCode = 0;
     QString m_error;
     bool m_cancelled = false;
+    bool m_finished = false; ///< the current transaction
     QProgressDialog *m_progress = nullptr;
     QTimer *m_poll = nullptr;
     QEventLoop *m_loop = nullptr;
