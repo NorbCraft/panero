@@ -43,25 +43,26 @@ void PackThread::slotStart()
     if (newSource.isEmpty())
         return;
 
-    unsigned long totalFiles = 0;
-
-    countLocalFiles(newSource, _fileNames, totalFiles);
-
     QString arcFile = tempFileIfRemote(_destUrl, _type);
     // Panero: toLocalFile, "C:/x" on Windows (path() is "/C:/x", not a folder there)
     QString arcDir = newSource.adjusted(QUrl::StripTrailingSlash).toLocalFile();
 
-    // Panero: the size of everything, for the progress in bytes (C3, D-060)
+    // Panero: the size and the number of everything, for the progress (C3, D-060). Read here:
+    // Panero's file systems belong to the window's thread (review 1-20)
     qulonglong totalBytes = 0;
+    unsigned long totalFiles = 0;
+    sendReset(i18n("Counting files"));
     for (const QString &name : qAsConst(_fileNames)) {
         const QFileInfo info(QDir(arcDir).filePath(name));
         if (!info.isDir()) {
+            ++totalFiles;
             totalBytes += qulonglong(qMax<qint64>(0, info.size()));
             continue;
         }
         QDirIterator it(info.filePath(), QDir::Files | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
         while (it.hasNext() && !_exited) {
             it.next();
+            ++totalFiles;
             totalBytes += qulonglong(qMax<qint64>(0, it.fileInfo().size()));
         }
     }

@@ -98,7 +98,6 @@ protected:
 
     QList<QUrl> remoteUrls(const QUrl &baseUrl, const QStringList & files);
     QUrl downloadIfRemote(const QUrl &baseUrl, const QStringList & files);
-    void countLocalFiles(const QUrl &baseUrl, const QStringList &names, unsigned long &totalFiles);
 
     void sendError(int errorCode, const QString& message);
     void sendInfo(const QString& message, const QString& a1 = QString(), const QString& a2 = QString(), const QString& a3 = QString(), const QString& a4 = QString());

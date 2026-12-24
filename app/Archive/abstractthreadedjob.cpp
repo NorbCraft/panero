@@ -21,6 +21,7 @@
 
 #include <KI18n/KLocalizedString>
 #include <KIO/JobUiDelegateFactory>
+#include <KIO/CopyJob>
 #include <KIO/JobUiDelegate>
 #include <KJobWidgets/KJobWidgets>
 #include <KWidgetsAddons/KMessageBox>
@@ -28,7 +29,6 @@
 #include "krarchandler.h"
 #include "../krglobal.h"
 #include "../krservices.h"
-#include "../FileSystem/filesystemprovider.h"
 
 #ifdef Q_OS_LINUX
 #include <fcntl.h>
@@ -538,43 +538,6 @@ void AbstractJobThread::sendAddProgress(qulonglong value, const QString &progres
 
     auto * infoEvent = new UserEvent(CMD_ADD_PROGRESS, args);
     _job->sendEvent(infoEvent);
-}
-
-void countFiles(const QString &path, unsigned long &totalFiles, bool &stop)
-{
-    const QDir dir(path);
-    if (!dir.exists()) {
-        totalFiles++; // assume it's a file
-        return;
-    }
-
-    for (const QString& name : dir.entryList(QDir::NoDotAndDotDot)) {
-        if (stop)
-            return;
-
-        countFiles(dir.absoluteFilePath(name), totalFiles, stop);
-    }
-}
-
-void AbstractJobThread::countLocalFiles(const QUrl &baseUrl, const QStringList &names,
-                                       unsigned long &totalFiles)
-{
-    sendReset(i18n("Counting files"));
-
-    FileSystem *calcSpaceFileSystem = FileSystemProvider::instance().getFilesystem(baseUrl);
-    calcSpaceFileSystem->scanDir(baseUrl);
-    for (const QString& name : names) {
-        if (_exited)
-            return;
-
-        const QString path = calcSpaceFileSystem->getUrl(name).toLocalFile();
-        if (!QFileInfo::exists(path))
-            return;
-
-        countFiles(path, totalFiles, _exited);
-    }
-
-    delete calcSpaceFileSystem;
 }
 
 KrArcObserver * AbstractJobThread::observer()
