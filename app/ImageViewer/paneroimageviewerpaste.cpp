@@ -93,7 +93,12 @@ void PaneroImageViewer::photoRemoved(const QString &path)
     for (QWidget *window : QApplication::topLevelWidgets()) {
         auto *viewer = qobject_cast<PaneroImageViewer *>(window);
         // a photo the viewer is deleting itself finishes that way
-        if (!viewer || !viewer->m_session->paths().contains(path) || !viewer->m_session->beginDelete(path))
+        if (!viewer || !viewer->m_session->paths().contains(path))
+            continue;
+        // being edited: it stays shown with its changes; Save says that it is gone
+        if (viewer->m_editing && viewer->m_session->currentPath() == path)
+            continue;
+        if (!viewer->m_session->beginDelete(path))
             continue;
         viewer->finishDelete(path, true, false);
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))

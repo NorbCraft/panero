@@ -70,23 +70,6 @@ QByteArray head(const QString &path, int bytes)
     return file.open(QIODevice::ReadOnly) ? file.read(bytes) : QByteArray();
 }
 
-/// An animated PNG has an acTL chunk before its image data.
-bool animatedPng(const QString &path)
-{
-    const QByteArray data = head(path, 64 * 1024);
-    int at = 8;
-    while (at + 8 <= data.size()) {
-        const quint32 length = qFromBigEndian<quint32>(data.constData() + at);
-        const QByteArray type = data.mid(at + 4, 4);
-        if (type == "acTL")
-            return true;
-        if (type == "IDAT" || length > quint32(data.size()))
-            return false;
-        at += 12 + int(length);
-    }
-    return false;
-}
-
 /// Lossless WebP stores its picture in a VP8L chunk; animations have ANIM.
 bool losslessStillWebp(const QString &path)
 {
@@ -128,6 +111,51 @@ bool progressiveJpeg(const QByteArray &data)
         at += 2 + qFromBigEndian<quint16>(data.constData() + at + 2);
     }
     return false;
+}
+
+/// Phones write more behind the first picture of a JPEG: the short video of a motion photo, a
+/// gain map, a second picture. @p end is where the first picture ends (behind its end marker);
+/// @p counted: an MPF segment inside it says how far away the others are, so that nothing
+/// between that segment and them may grow or shrink.
+struct FirstPicture {
+    int end;
+    bool counted;
+};
+
+FirstPicture firstPicture(const QByteArray &data)
+{
+    FirstPicture picture{int(data.size()), false};
+    qint64 at = 2;
+    bool scan = false;
+    while (at + 2 <= data.size()) {
+        if (scan) { // compressed picture data: only a real marker ends it
+            at = data.indexOf('\xFF', int(at));
+            if (at < 0 || at + 2 > data.size())
+                return picture;
+        }
+        const uchar marker = uchar(data.at(int(at) + 1));
+        if (uchar(data.at(int(at))) != 0xFF)
+            return picture; // damaged: leave everything together
+        if (marker == 0xFF) {
+            ++at;
+            continue;
+        }
+        if (marker == 0xD9) {
+            picture.end = int(at + 2);
+            return picture;
+        }
+        if (marker <= 0x01 || (marker >= 0xD0 && marker <= 0xD8)) {
+            at += 2;
+            continue;
+        }
+        if (at + 4 > data.size())
+            return picture;
+        if (marker == 0xE2 && data.mid(int(at + 4), 4) == QByteArray("MPF", 4))
+            picture.counted = true;
+        scan = marker == 0xDA;
+        at += 2 + qFromBigEndian<quint16>(data.constData() + at + 2);
+    }
+    return picture;
 }
 
 #ifdef PANERO_HAVE_TURBOJPEG
@@ -183,21 +211,29 @@ QString turnJpeg(const PaneroImageSave::Source &source, int turns, QTemporaryFil
     if (data.size() != input.size())
         return i18n("The photo could not be read completely.");
     const int after = turnedOrientation(PaneroImageMetadata::orientation(source.path), turns);
+    const FirstPicture first = firstPicture(data);
+    const QByteArray behind = data.mid(first.end);
     QByteArray turned;
     QSize pixels;
 #ifdef PANERO_HAVE_TURBOJPEG
     const TJXOP operation = transformFor(fromExif(after));
-    if (operation != TJXOP_NONE)
+    if (operation != TJXOP_NONE && (behind.isEmpty() || !first.counted))
         turned = losslessTransform(data, operation, &pixels);
 #endif
     const bool turnPixels = !turned.isEmpty();
-    if (!writeAll(staged, turnPixels ? turned : data))
+    if (!writeAll(staged, turnPixels ? turned + behind : data))
         return i18n("The rotated photo could not be written: %1", staged.errorString());
     staged.close();
     // Lossless pixels: the photo is now upright as stored. Otherwise only the
     // tag says how to show it (D-036 Q3).
     if (!PaneroImageMetadata::setOrientation(staged.fileName(), turnPixels ? 1 : after, turnPixels ? pixels : QSize()))
         return i18n("The photo's orientation could not be saved in its metadata.");
+    if (!behind.isEmpty()) {
+        QFile written(staged.fileName());
+        if (!written.open(QIODevice::ReadOnly) || !written.seek(qMax<qint64>(0, written.size() - behind.size()))
+            || written.readAll() != behind)
+            return i18n("The video or second picture stored in this photo could not be kept, so it was not rotated.");
+    }
     applied = turnPixels ? Applied::Pixels : Applied::OrientationTag;
     return QString();
 }
@@ -217,7 +253,11 @@ QString reencode(const PaneroImageSave::Source &source, const QByteArray &format
     QImage image = reader.read();
     if (image.isNull())
         return i18n("The photo could not be read: %1", reader.errorString());
-    const QImage turned = image.transformed(QTransform().rotate(90 * turns));
+    // Qt's turned picture forgets the color space it is in
+    const QColorSpace space = image.colorSpace();
+    const QByteArray profile = PaneroImageMetadata::profile(source.path);
+    QImage turned = image.transformed(QTransform().rotate(90 * turns));
+    turned.setColorSpace(space);
     image = QImage();
     QImageWriter writer(&staged, format);
     if (format == "tiff")
@@ -234,14 +274,12 @@ QString reencode(const PaneroImageSave::Source &source, const QByteArray &format
         check.setAutoTransform(true);
         return check.read();
     };
-    QImage written = readBack();
-    const QColorSpace profile = turned.colorSpace();
-    if (profile.isValid() && written.colorSpace() != profile) {
-        written = QImage();
-        if (!PaneroImageMetadata::writeProfile(staged.fileName(), profile.iccProfile()))
-            return i18n("The photo's color profile could not be kept.");
-        written = readBack();
-    }
+    // The profile itself, byte for byte: Qt knows only the simple ones and writes its own form.
+    const QByteArray wanted = profile.isEmpty() && space.isValid() && readBack().colorSpace() != space ? space.iccProfile() : profile;
+    if (!wanted.isEmpty() && PaneroImageMetadata::profile(staged.fileName()) != wanted
+        && (!PaneroImageMetadata::writeProfile(staged.fileName(), wanted) || PaneroImageMetadata::profile(staged.fileName()) != wanted))
+        return i18n("The photo's color profile could not be kept.");
+    const QImage written = readBack();
     if (!samePixels(written, turned))
         return i18n("This photo cannot be rotated without changing its pixels. Use Edit to save a rotated copy.");
     applied = Applied::Reencoded;
@@ -278,6 +316,23 @@ bool verify(const QString &original, const QString &staged, int turns)
     }
     return difference <= qint64(after.width()) * after.height() * 3 * 4;
 }
+}
+
+// An animated PNG has an acTL chunk before its image data.
+bool animatedPng(const QString &path)
+{
+    const QByteArray data = head(path, 64 * 1024);
+    int at = 8;
+    while (at + 8 <= data.size()) {
+        const quint32 length = qFromBigEndian<quint32>(data.constData() + at);
+        const QByteArray type = data.mid(at + 4, 4);
+        if (type == "acTL")
+            return true;
+        if (type == "IDAT" || length > quint32(data.size()))
+            return false;
+        at += 12 + int(length);
+    }
+    return false;
 }
 
 int turnedOrientation(int orientation, int quarterTurns)
@@ -320,7 +375,7 @@ Plan plan(const PaneroImageSave::Source &source)
         plan.reason = i18n("%1 photos cannot be turned in place without losing quality, so Edit saves a rotated copy.", name);
         return plan;
     }
-    if (reader.imageCount() > 1 || (format == "png" && animatedPng(source.path))) {
+    if (source.several || reader.imageCount() > 1) {
         plan.reason = i18n("Animations and multi-page images are rotated in Edit and saved as a copy.");
         return plan;
     }

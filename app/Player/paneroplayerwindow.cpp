@@ -28,7 +28,6 @@
 #include <KConfigGroup>
 #include <KFormat>
 #include <KIO/ApplicationLauncherJob>
-#include <KIO/CopyJob>
 #include <KLocalizedString>
 #include <KSharedConfig>
 
@@ -1437,17 +1436,20 @@ void PaneroPlayerWindow::saveFrame(const QString &suffix)
     PaneroSavePopup::ask(this, request, [self, frame, suffix](const PaneroSavePopup::Result &result) {
         if (!self || result.files.isEmpty())
             return;
-        self->writeFrame(frame, result.files.first(), result.keepExisting, suffix);
+        self->writeFrame(frame, result, suffix);
     });
 }
 
-void PaneroPlayerWindow::writeFrame(const QImage &frame, const QString &target, bool keepExisting, const QString &suffix)
+void PaneroPlayerWindow::writeFrame(const QImage &frame, const PaneroSavePopup::Result &chosen, const QString &suffix)
 {
+    const QString target = chosen.files.first();
+    const bool keepExisting = chosen.keepExisting;
+    const QStringList replaced = chosen.replaced;
     // written next to the target, read back, then put in place; a file of the same name goes to the Trash
     const QString folder = QFileInfo(target).absolutePath();
     auto *watcher = new QFutureWatcher<FrameWrite>(this);
     QPointer<PaneroPlayerWindow> self(this);
-    connect(watcher, &QFutureWatcher<FrameWrite>::finished, this, [self, watcher, target, keepExisting]() {
+    connect(watcher, &QFutureWatcher<FrameWrite>::finished, this, [self, watcher, target, keepExisting, replaced]() {
         const FrameWrite written = watcher->result();
         watcher->deleteLater();
         if (!self)
@@ -1462,39 +1464,18 @@ void PaneroPlayerWindow::writeFrame(const QImage &frame, const QString &target, 
             fail(written.error);
             return;
         }
-        auto place = [self, written, target, keepExisting, fail]() {
-            const QFileInfo wanted(target);
-            const QString path = keepExisting ? PaneroSavePopup::freeName(wanted.absolutePath(), wanted.completeBaseName(), wanted.suffix()) : target;
-            if (!QFile::rename(written.staged, path)) {
-                QFile::remove(written.staged);
-                fail(i18n("%1 could not be put in place.", wanted.fileName()));
+        PaneroNewFiles::place({{written.staged, target}}, keepExisting, replaced, self, [self, fail](const PaneroNewFiles::Placed &placed) {
+            if (!placed.error.isEmpty()) {
+                fail(placed.error);
                 return;
             }
-            PaneroSafeWriter::syncFolder(wanted.absolutePath());
-            self->trace(QStringLiteral("frame saved %1").arg(path));
+            const QString path = placed.paths().first();
             const QString name = QFileInfo(path).fileName();
-            if (s_host) {
-                const QUrl url = QUrl::fromLocalFile(path);
-                s_host->recordUndo(i18n("Und&o: Create %1", name), [url]() {
-                    KIO::trash({url}, KIO::HideProgressInfo);
-                });
-            }
+            self->trace(QStringLiteral("frame saved %1").arg(path));
+            if (s_host)
+                s_host->recordUndo(i18n("Und&o: Create %1", name), PaneroSavePopup::undoOf(placed));
             self->m_notice->showMessage(i18n("Saved “%1”.", name));
-        };
-        if (!keepExisting && QFileInfo::exists(target)) {
-            auto *job = KIO::trash({QUrl::fromLocalFile(target)}, KIO::HideProgressInfo);
-            connect(job, &KJob::result, self.data(), [job, written, place, fail]() {
-                if (job->error()) {
-                    QFile::remove(written.staged);
-                    fail(i18n("The file of the same name could not be moved to the Trash, so it was not replaced.") + QLatin1Char('\n')
-                         + job->errorString());
-                    return;
-                }
-                place();
-            });
-            return;
-        }
-        place();
+        });
     });
     watcher->setFuture(QtConcurrent::run([frame, folder, suffix]() {
         FrameWrite result;
@@ -1510,7 +1491,7 @@ void PaneroPlayerWindow::writeFrame(const QImage &frame, const QString &target, 
         const bool ok = writer.write(frame);
         staged.close();
         // read back: a full disk or a broken encoder must not leave a damaged photo
-        if (!ok || QImageReader(staged.fileName()).size() != frame.size() || !PaneroSafeWriter::syncFile(staged.fileName())) {
+        if (!ok || QImageReader(staged.fileName()).size() != frame.size()) {
             QFile::remove(staged.fileName());
             result.error = ok ? i18n("The written file could not be read back.") : writer.errorString();
             return result;

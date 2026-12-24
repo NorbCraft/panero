@@ -12,6 +12,7 @@
 #include "paneroimagerotate.h"
 #include "paneroimagesaver.h"
 #include "panerofilesession.h"
+#include "panerosavepopup.h"
 #include "panerowheelsteps.h"
 
 #include <QElapsedTimer>
@@ -117,6 +118,9 @@ public:
     /// Edit on the current photo, now or as soon as it is shown (the file
     /// type's "Edit" in the file manager and Quick View).
     void beginEditWhenReady();
+    void resumeEdit();
+    /// The photo was changed or taken away on the disk while it was edited.
+    void sourceChangedWhileEditing(const PaneroImageSave::Result &outcome);
     /// The slideshow (PH-6) in full screen: the marked photos when two or
     /// more are marked, otherwise all, from the one shown.
     void startSlideshow();
@@ -384,6 +388,9 @@ private:
     bool m_editing = false;
     /// Edit stays open on the next photo (H7): the tool to reopen, or -1.
     int m_resumeTool = -1;
+    /// The edit to put on the photo when it is shown again (it was changed on the disk while edited).
+    PaneroEditRecipe m_keptEdit;
+    QSize m_keptEditSize;
     bool m_before = false;
     /// Edit was opened for the crop tool (C, or a turn that needs Edit) and
     /// no other tool was used: Esc then also leaves Edit.
@@ -414,6 +421,7 @@ private:
     QFutureWatcher<PaneroEditPreview> m_previewWatcher;
     QFutureWatcher<PaneroImageSave::Result> m_saveWatcher;
     std::function<void()> m_afterSave;
+    PaneroSavePopup::Result m_copyChoice; ///< Save a Copy: where it goes and what it replaces
     struct PendingRotation {
         QString path;
         PaneroImageSave::Source source;

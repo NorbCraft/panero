@@ -60,7 +60,9 @@ Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QStrin
 
 /// Writes all sheets as a PDF to @p file at @p ppi (DOC-4: 300 for the
 /// original quality, less for a smaller file). Returns an error text or empty.
-QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Progress &progress, double ppi = PaneroPrintLayout::outputPpi);
+/// @p title: the document's title; empty: the name of @p file.
+QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Progress &progress, double ppi = PaneroPrintLayout::outputPpi,
+                 const QString &title = QString());
 /// Writes each photo as its own JPEG (copies once each), or each sheet with
 /// @p sheets, to @p files in order: one per photo or sheet (imageCount()).
 /// With @p keepExisting a file that exists stays and the new one gets a free

@@ -179,6 +179,18 @@ void PaneroSafeWriter::giveNewFileMode(const QString &path)
 #endif
 }
 
+PaneroSafeWriter::Commit PaneroSafeWriter::giveName(const QString &staged, const QString &target)
+{
+    Commit result;
+    if (const int error = renameToNew(staged, target)) {
+        result.outcome = error == EEXIST ? Outcome::Exists : Outcome::NotReplaced;
+        result.detail = QString::fromLocal8Bit(std::strerror(error));
+        return result;
+    }
+    syncFolder(QFileInfo(target).absolutePath());
+    return result;
+}
+
 PaneroSafeWriter::Commit PaneroSafeWriter::create(QTemporaryFile &staged, const QString &target)
 {
     Commit result;
@@ -189,13 +201,9 @@ PaneroSafeWriter::Commit PaneroSafeWriter::create(QTemporaryFile &staged, const 
         result.outcome = Outcome::NotWritten;
         return result;
     }
-    if (const int error = renameToNew(name, target)) {
-        result.outcome = error == EEXIST ? Outcome::Exists : Outcome::NotReplaced;
-        result.detail = QString::fromLocal8Bit(std::strerror(error));
-        return result;
-    }
-    staged.setAutoRemove(false);
-    syncFolder(QFileInfo(target).absolutePath());
+    result = giveName(name, target);
+    if (result.outcome == Outcome::Done)
+        staged.setAutoRemove(false);
     return result;
 }
 

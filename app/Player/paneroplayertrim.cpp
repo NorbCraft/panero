@@ -18,7 +18,6 @@
 #include "../ToolKit/panerotoolicons.h"
 #include "../Tools/panerotoolhost.h"
 
-#include <KIO/CopyJob>
 #include <KLocalizedString>
 
 #include <QAction>
@@ -748,6 +747,7 @@ void PaneroTrimMode::save()
     PaneroSavePopup::ask(m_window, request, [self](const PaneroSavePopup::Result &result) {
         if (!self || !self->m_active || result.files.isEmpty())
             return;
+        self->m_replaced = result.replaced;
         self->writeClip(result.files.first(), result.keepExisting);
     });
 }
@@ -885,48 +885,26 @@ void PaneroTrimMode::cutFinished(int exitCode)
 
 void PaneroTrimMode::placeClip()
 {
-    QPointer<PaneroTrimMode> self(this);
-    auto place = [self]() {
-        if (!self)
-            return;
-        const QFileInfo wanted(self->m_target);
-        const QString path = self->m_keepExisting ? PaneroSavePopup::freeName(wanted.absolutePath(), wanted.completeBaseName(), wanted.suffix()) : self->m_target;
-        if (!QFile::rename(self->m_staged, path)) {
-            self->finishSaving(i18n("%1 could not be put in place.", wanted.fileName()));
+    // a file of the same name (the original too, when that was chosen) goes to the Trash
+    const QString staged = m_staged;
+    m_staged.clear();
+    PaneroNewFiles::place({{staged, m_target}}, m_keepExisting, m_replaced, this, [this](const PaneroNewFiles::Placed &placed) {
+        if (!placed.error.isEmpty()) {
+            finishSaving(placed.error);
             return;
         }
-        PaneroSafeWriter::syncFolder(wanted.absolutePath());
-        self->m_staged.clear();
+        if (!placed.replaced.isEmpty())
+            trace(QStringLiteral("replaced file in the trash"));
+        const QString path = placed.paths().first();
         const QString name = QFileInfo(path).fileName();
-        if (self->m_host) {
-            const QUrl url = QUrl::fromLocalFile(path);
-            self->m_host->recordUndo(i18n("Und&o: Create %1", name), [url]() {
-                KIO::trash({url}, KIO::HideProgressInfo);
-            });
-        }
-        self->trace(QStringLiteral("saved %1").arg(path));
-        const QString length = lengthText(self->m_timeline->end() - self->m_timeline->start());
-        self->m_target = path;
-        self->finishSaving(QString());
-        Q_EMIT self->saved(path, i18n("Saved “%1”, %2.", name, length));
-    };
-    // a file of the same name (the original too, when that was chosen) goes to the Trash first
-    if (!m_keepExisting && QFileInfo::exists(m_target)) {
-        auto *job = KIO::trash({QUrl::fromLocalFile(m_target)}, KIO::HideProgressInfo);
-        connect(job, &KJob::result, this, [self, job, place]() {
-            if (!self)
-                return;
-            if (job->error()) {
-                self->finishSaving(i18n("The file of the same name could not be moved to the Trash, so it was not replaced.") + QLatin1Char('\n')
-                                   + job->errorString());
-                return;
-            }
-            self->trace(QStringLiteral("replaced file in the trash"));
-            place();
-        });
-        return;
-    }
-    place();
+        if (m_host)
+            m_host->recordUndo(i18n("Und&o: Create %1", name), PaneroSavePopup::undoOf(placed));
+        trace(QStringLiteral("saved %1").arg(path));
+        const QString length = lengthText(m_timeline->end() - m_timeline->start());
+        m_target = path;
+        finishSaving(QString());
+        Q_EMIT saved(path, i18n("Saved “%1”, %2.", name, length));
+    });
 }
 
 void PaneroTrimMode::finishSaving(const QString &error)

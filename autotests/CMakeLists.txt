@@ -169,6 +169,12 @@ ecm_add_test(panerosafewritertest.cpp
     TEST_NAME panerosafewritertest
     LINK_LIBRARIES ToolKitData Qt5::Test)
 
+# Tool kit: putting finished new files in place, with the files they replace in the Trash.
+ecm_add_test(paneronewfilestest.cpp
+    TEST_NAME paneronewfilestest
+    LINK_LIBRARIES ToolKitData Qt5::Test Qt5::Widgets)
+set_tests_properties(paneronewfilestest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Panero Text: writing a text (whole or not at all, only what was typed).
 ecm_add_test(panerotextwritertest.cpp ../app/TextTool/panerotextwriter.cpp
     TEST_NAME panerotextwritertest

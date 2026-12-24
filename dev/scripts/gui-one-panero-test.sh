@@ -78,6 +78,7 @@ case_windows() {
   tw_check "windows: the one of the same moment had both folders" bash -c "grep -q 'Url=file://$F/A' '$XDG_CONFIG_HOME/panerorc' && grep -q 'Url=file://$F/B' '$XDG_CONFIG_HOME/panerorc'"
   tw_start "$F/E"
   tw_check "windows: the first one closed: the second one takes it" soon 8 shown "ui: filemanager1 folder=$F/E tab=new" "$log"
+  soon 8 shown "shows file://$F/E" "$log"; sleep 0.5
   # the menu's New Window (KDE's own D-Bus access to the main window's actions)
   gdbus call --session --dest "$APP" --object-path /panero/MainWindow_1 --method org.kde.KMainWindow.activateAction new_window >/dev/null 2>&1
   tw_check "windows: File › New Window starts one with the same folders" soon 10 pgrep -xf "$(readlink -f "$TW_STAGE/usr/bin/panero") --new-window --left=file://$F/D --right=file://$F/E"

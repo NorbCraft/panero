@@ -166,6 +166,19 @@ QVector<Tag> tags(const Data &data, const Exiv2::ExifData *exif = nullptr)
     return result;
 }
 
+QByteArray profileOf(Exiv2::Image &image)
+{
+    if (!image.iccProfileDefined())
+        return QByteArray();
+#if EXIV2_TEST_VERSION(0, 28, 0)
+    const auto &data = image.iccProfile();
+    return QByteArray(data.c_str(), int(data.size()));
+#else
+    const auto *data = image.iccProfile();
+    return QByteArray(reinterpret_cast<const char *>(data->pData_), int(data->size_));
+#endif
+}
+
 void readExiv2(const QString &path, Properties &result)
 {
     initializeExiv2();
@@ -181,13 +194,7 @@ void readExiv2(const QString &path, Properties &result)
         result.iptc = tags(image->iptcData());
         result.xmp = tags(image->xmpData());
         if (image->iccProfileDefined()) {
-#if EXIV2_TEST_VERSION(0, 28, 0)
-            const auto &data = image->iccProfile();
-            const QByteArray profile(data.c_str(), int(data.size()));
-#else
-            const auto *data = image->iccProfile();
-            const QByteArray profile(reinterpret_cast<const char *>(data->pData_), int(data->size_));
-#endif
+            const QByteArray profile = profileOf(*image);
             result.hasProfile = profile.size() >= 128;
             if (result.hasProfile) {
                 result.profileName = profileDescription(profile);
@@ -285,13 +292,6 @@ int compareCaptureTime(const CaptureTime &left, const CaptureTime &right)
     return QString::compare(left.fraction, right.fraction, Qt::CaseSensitive);
 }
 
-bool copyForEdit(const QString &original, const QString &output, const QSize &pixels, bool removeLocation)
-{
-#ifdef PANERO_HAVE_EXIV2
-    try {
-        initializeExiv2();
-        auto source = Exiv2::ImageFactory::open(QFile::encodeName(original).toStdString());
-        if (!source.get())
 #ifdef PANERO_HAVE_EXIV2
 namespace
 {
@@ -334,6 +334,13 @@ template<typename Data> void removeTags(Data &data, bool places)
 }
 #endif
 
+bool copyForEdit(const QString &original, const QString &output, const QSize &pixels, bool removeLocation)
+{
+#ifdef PANERO_HAVE_EXIV2
+    try {
+        initializeExiv2();
+        auto source = Exiv2::ImageFactory::open(QFile::encodeName(original).toStdString());
+        if (!source.get())
             return true; // Qt-only format with no Exiv2 metadata.
         auto target = Exiv2::ImageFactory::open(QFile::encodeName(output).toStdString());
         if (!target.get())
@@ -487,6 +494,25 @@ bool setOrientation(const QString &path, int orientation, const QSize &pixels)
 #endif
 }
 
+QByteArray profile(const QString &path)
+{
+#ifdef PANERO_HAVE_EXIV2
+    try {
+        initializeExiv2();
+        auto image = Exiv2::ImageFactory::open(QFile::encodeName(path).toStdString());
+        if (!image.get())
+            return {};
+        image->readMetadata();
+        return profileOf(*image);
+    } catch (const std::exception &) {
+        return {};
+    }
+#else
+    Q_UNUSED(path);
+    return {};
+#endif
+}
+
 bool writeProfile(const QString &path, const QByteArray &profile)
 {
 #ifdef PANERO_HAVE_EXIV2
@@ -538,6 +564,25 @@ bool readXmp(const QString &path, Exiv2::XmpData &data)
 }
 }
 #endif
+
+QByteArray recipeText(const QString &path)
+{
+#ifdef PANERO_HAVE_EXIV2
+    try {
+        registerRecipeNamespace();
+        Exiv2::XmpData data;
+        if (!QFileInfo::exists(path) || !readXmp(path, data))
+            return {};
+        const auto item = data.findKey(Exiv2::XmpKey(recipeKey));
+        return item == data.end() ? QByteArray() : QByteArray::fromStdString(item->toString());
+    } catch (const std::exception &) {
+        return {};
+    }
+#else
+    Q_UNUSED(path);
+    return {};
+#endif
+}
 
 bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
 {

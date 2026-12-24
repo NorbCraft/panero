@@ -30,6 +30,9 @@ struct Source {
     QString replaceReason;
     bool hasSidecar = false;
     PaneroEditRecipe sidecar;
+    QByteArray sidecarText; ///< the saved edit as it was read (a save looks whether it is still that one)
+    /// A TIFF with several pages or an animation: Edit would keep only the first picture.
+    bool several = false;
     /// Rotate turns the file itself (PaneroImageRotate); otherwise it opens
     /// Edit, for the reason given.
     bool rotateInPlace = false;
@@ -47,6 +50,8 @@ struct Options {
     bool keepFileDate = false;
     bool replace = false;
     bool sidecar = false;
+    /// A copy: leave it staged, checked, in Result::staged (PaneroNewFiles puts it in place).
+    bool stageOnly = false;
     /// The saved size for the photo's size after the edit (never larger; photos
     /// made smaller for e-mail); empty: as the edit makes it.
     std::function<QSize(const QSize &)> resize;
@@ -55,10 +60,11 @@ struct Options {
 struct Result {
     QString path;
     QString error;
-    /// For Replace original: the verified file that will take the original's place.
+    /// For Replace original and Options::stageOnly: the verified file that will take its place.
     QSharedPointer<QTemporaryFile> staged;
     bool sourceChanged = false;
     Source currentSource;
+    QByteArray sidecarText; ///< the edit as written (Options::sidecar)
 };
 
 Source inspect(const QString &path, bool allowSlowRead);

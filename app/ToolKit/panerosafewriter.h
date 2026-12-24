@@ -68,6 +68,9 @@ Commit commit(QTemporaryFile &staged, const Original &original);
 /// Gives a staged file the permissions any new file gets (the umask): a temporary
 /// file is readable by its owner only.
 void giveNewFileMode(const QString &path);
+/// Renames a finished file to @p target in one step, never over a file that is there, and
+/// flushes the folder.
+Commit giveName(const QString &staged, const QString &target);
 /// The last steps of every new file: flushes the staged file, gives it normal
 /// permissions and renames it to @p target, never over a file that is there.
 Commit create(QTemporaryFile &staged, const QString &target);

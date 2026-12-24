@@ -518,9 +518,9 @@ xdotool windowfocus "$win"; sleep 0.3
 before=$(count "pdf pages off")
 k Escape
 wait_more "ui: pdf pages off" "$before"
-before=$(count "pdf new files undo trashed")
+before=$(count "new files undone")
 k ctrl+z
-check "Panero's Undo (Ctrl+Z) moves the 3 new PDFs to the Trash" bash -c "for _ in \$(seq 1 40); do [ \$(grep -c 'ui: pdf new files undo trashed 3' '$RUNLOG') -gt $before ] && [ ! -e '$F/insert 1.pdf' ] && exit 0; sleep 0.25; done; exit 1"
+check "Panero's Undo (Ctrl+Z) moves the 3 new PDFs to the Trash" bash -c "for _ in \$(seq 1 40); do [ \$(grep -c 'ui: new files undone 3' '$RUNLOG') -gt $before ] && [ ! -e '$F/insert 1.pdf' ] && exit 0; sleep 0.25; done; exit 1"
 check "they are in the Trash" bash -c "ls '$DEVHOME/data/Trash/files/' | grep -q '^insert 1'"
 k Escape
 ended || stop

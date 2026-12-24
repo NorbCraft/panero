@@ -865,16 +865,13 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
         if (m_canEdit)
             inspectSource();
         m_canvas->setFocus();
-        if (m_resumeTool >= 0) {
-            const auto tool = PaneroEditorPanel::Tool(m_resumeTool);
+        if (!m_canEdit)
             m_resumeTool = -1;
-            beginEdit(tool == PaneroEditorPanel::Tool::Crop);
-            if (m_editing && tool == PaneroEditorPanel::Tool::Resize)
-                m_editor->selectTool(tool);
-        }
+        resumeEdit();
         return;
     }
     m_resumeTool = -1;
+    m_keptEditSize = QSize();
 
     m_waiting = frame.status == PaneroImageFrame::Status::NeedsExplicitLoad;
     for (QShortcut *shortcut : qAsConst(m_loadKeys))
@@ -1078,6 +1075,7 @@ void PaneroImageViewer::finishDelete(const QString &path, bool removed, bool rem
         close();
         return;
     case PaneroFileSession::DeleteOutcome::CurrentRemoved:
+        endEdit(); // (its steps belong to the photo that is gone)
         m_strip->setKeys(m_session->paths());
         applyRatingFilter();
         m_strip->setMarks(m_session->marks());
@@ -1116,7 +1114,15 @@ void PaneroImageViewer::restoreTrashed()
     m_strip->setKeys(m_session->paths());
     applyRatingFilter();
     m_strip->setMarks(m_session->marks());
-    openPhoto(shown);
+    // While a photo is edited, saved, printed or shown in a slideshow it stays: its edit must not
+    // go onto the one that came back (5-11).
+    if (m_editing || m_saving || m_printing || similarActive() || m_slideshow->isRunning()) {
+        m_strip->setCurrentRow(m_session->current());
+        updateFileActions();
+        updateStatus();
+    } else {
+        openPhoto(shown);
+    }
     m_notice->showMessage(i18n("Restored %1", QFileInfo(m_session->pathAt(shown)).fileName()));
 }
 

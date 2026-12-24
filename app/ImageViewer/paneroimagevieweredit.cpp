@@ -16,7 +16,7 @@
 #include "panerotoolchrome.h"
 #include "panerotoolheader.h"
 #include "panerosavepopup.h"
-#include "panerotrashfirst.h"
+#include "paneronewfiles.h"
 #include "../Dialogs/paneromessage.h"
 #include "../Dialogs/paneropopup.h"
 
@@ -43,6 +43,7 @@
 #include <QPushButton>
 #include <QShortcut>
 #include <QSpinBox>
+#include <QTemporaryFile>
 #include <QToolBar>
 #include <QTimer>
 #include <QToolButton>
@@ -417,8 +418,13 @@ void PaneroImageViewer::setupEditor()
             rotatePhoto(waiting % 4);
         } else if (waiting % 4) {
             beginEdit(true);
-            m_editor->rotate(waiting % 4);
+            if (m_editing)
+                m_editor->rotate(waiting % 4);
         }
+        if (m_haveSource)
+            resumeEdit(); // Edit waited for a RAW photo's saved edit
+        else
+            m_resumeTool = -1;
         if (m_editSource.hasSidecar && !m_editing) {
             ++m_previewRevision;
             startPreview();
@@ -465,6 +471,21 @@ void PaneroImageViewer::setupEditor()
     });
     connect(&m_saveWatcher, &QFutureWatcher<PaneroImageSave::Result>::finished, this, [this]() {
         const auto outcome = m_saveWatcher.result();
+        if (m_saveOptions.stageOnly && !outcome.staged.isNull()) {
+            // Save a Copy (3-6): the copy is written and checked; only now a file of the same name
+            // goes to the Trash and the copy takes its name.
+            outcome.staged->setAutoRemove(false);
+            PaneroNewFiles::place({{outcome.staged->fileName(), outcome.path}}, m_copyChoice.keepExisting, m_copyChoice.replaced, this,
+                                  [this, outcome](const PaneroNewFiles::Placed &placed) {
+                auto done = outcome;
+                done.staged.clear();
+                done.error = placed.error;
+                if (!placed.files.isEmpty())
+                    done.path = placed.files.first().path;
+                finishSave(done);
+            });
+            return;
+        }
         if (!m_replaceFinishing && !outcome.staged.isNull()) {
             // Replace original (7.5): a copy of the original goes to the Trash
             // first; the original's path never disappears.
@@ -485,20 +506,48 @@ void PaneroImageViewer::setupEditor()
             return;
         }
         if (outcome.sourceChanged) {
-            if (outcome.currentSource.canReplace &&
-                QMessageBox::question(this, i18n("Original Changed"),
-                    i18n("The original photo changed on disk since you opened it. Replace the current file?"),
-                    QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
-                m_editSource = outcome.currentSource;
-                runSave(m_saveOptions);
-                return;
-            }
-            setSaving(false);
-            m_afterSave = {};
+            sourceChangedWhileEditing(outcome);
             return;
         }
         finishSave(outcome);
     });
+}
+
+void PaneroImageViewer::sourceChangedWhileEditing(const PaneroImageSave::Result &outcome)
+{
+    setSaving(false);
+    m_notice->dismiss();
+    m_afterSave = {};
+    const QString path = m_session->currentPath();
+    const QString name = QFileInfo(path).fileName();
+    const bool there = QFileInfo(path).isFile();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: edit original %s", there ? "changed" : "gone");
+    if (!there) {
+        PaneroPopup popup(this, PaneroPopup::Error, i18n("“%1” is no longer there", name),
+                          i18n("It was moved, renamed or deleted while you edited it, so nothing was saved. Your changes are still here: "
+                               "put the photo back and save again."));
+        popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+        popup.run();
+        return;
+    }
+    // The changes were made on the old picture; on the new one they may cut or cover another part
+    // (5-17): the user sees them on it before anything is saved.
+    PaneroPopup popup(this, PaneroPopup::Question, i18n("“%1” was changed by another program", name),
+                      i18n("Nothing was saved. Panero can show the photo as it is now with your changes on it. Look at it, then save again.")
+                          + (outcome.error.isEmpty() ? QString() : QLatin1Char('\n') + outcome.error));
+    popup.addButton(i18n("Show the New Photo"), QIcon(), 1, PaneroPopup::Primary);
+    popup.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel);
+    if (popup.run() != 1 || !m_editing || m_saving || m_session->currentPath() != path)
+        return;
+    m_keptEdit = m_editor->recipe();
+    m_keptEditSize = m_originalSize;
+    const int tool = int(m_editor->tool());
+    endEdit();
+    m_decoder.forget(path);
+    m_strip->refreshKey(path);
+    m_resumeTool = tool;
+    openPhoto(m_session->current(), m_allowSlowRead);
 }
 
 void PaneroImageViewer::inspectSource()
@@ -522,10 +571,41 @@ void PaneroImageViewer::beginEditWhenReady()
         m_resumeTool = int(PaneroEditorPanel::Tool::Adjust); // when the photo is shown
 }
 
+void PaneroImageViewer::resumeEdit()
+{
+    if (m_resumeTool < 0 || !m_canEdit)
+        return;
+    const auto tool = PaneroEditorPanel::Tool(m_resumeTool);
+    m_resumeTool = -1;
+    beginEdit(tool == PaneroEditorPanel::Tool::Crop);
+    if (!m_editing) {
+        if (m_resumeTool >= 0)
+            m_resumeTool = int(tool); // it waits for the saved edit
+        return;
+    }
+    if (tool == PaneroEditorPanel::Tool::Resize)
+        m_editor->selectTool(tool);
+    if (m_keptEditSize.isValid()) {
+        auto kept = PaneroImageOps::adapt(m_keptEdit, m_keptEditSize, m_originalSize);
+        kept.markup = m_keptEdit.markup;
+        m_editor->paste(kept);
+        m_keptEditSize = QSize();
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: edit kept on the new photo");
+    }
+}
+
 void PaneroImageViewer::beginEdit(bool crop)
 {
     if (!m_canEdit || m_saving)
         return;
+    // A RAW photo starts with its saved edit, which is read on another thread; without it, the
+    // next save would write over it (5-18).
+    if (!m_editing && !m_haveSource && PaneroImageSave::isRaw(m_session->currentPath())) {
+        m_resumeTool = int(crop ? PaneroEditorPanel::Tool::Crop : PaneroEditorPanel::Tool::Adjust);
+        inspectSource();
+        return;
+    }
     stopSlideshow();
     endSimilar();
     // Edit keeps full screen but needs its panel and bars (owner, V3 test).
@@ -886,19 +966,11 @@ void PaneroImageViewer::saveCopy(const PaneroImageSave::Options &chosen, const s
         options.path = result.files.first();
         options.format = formatForSuffix(result.suffix);
         options.keepMetadata = keepMetadata && options.format != "heic";
-        // a file of the same name: to the Trash first (the popup asked), then the copy takes its name
+        options.stageOnly = true;
+        self->m_copyChoice = result;
         self->setSaving(true);
-        paneroTrashFirst(self, result.replaced, [self, options, afterSave](const QString &error) {
-            if (!self)
-                return;
-            if (!error.isEmpty()) {
-                self->setSaving(false);
-                PaneroMessage::error(self, error, i18n("Could Not Save Photo"));
-                return;
-            }
-            self->m_afterSave = afterSave;
-            self->runSave(options);
-        });
+        self->m_afterSave = afterSave;
+        self->runSave(options);
     });
 }
 
@@ -935,11 +1007,15 @@ void PaneroImageViewer::finishSave(const PaneroImageSave::Result &result)
     if (m_saveOptions.sidecar) {
         m_editSource.hasSidecar = true;
         m_editSource.sidecar = m_previousEdit;
+        m_editSource.sidecarText = result.sidecarText;
     }
     m_editor->markSaved();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: image edit saved %s", qPrintable(QFileInfo(result.path).fileName()));
-    if (m_saveOptions.replace) {
+    // a copy saved under the photo's own name takes its place (3-6)
+    const bool replaced = m_saveOptions.replace
+        || (!m_saveOptions.sidecar && QFileInfo(result.path).canonicalFilePath() == QFileInfo(m_session->currentPath()).canonicalFilePath());
+    if (replaced) {
         endEdit();
         m_decoder.forget(m_session->currentPath());
         m_strip->refreshKey(m_session->currentPath());
@@ -948,7 +1024,7 @@ void PaneroImageViewer::finishSave(const PaneroImageSave::Result &result)
     // A copy saved next to its original joins the photos after it; one saved
     // in another folder does not, so the strip keeps showing this folder
     // (owner, V4 test). The viewer stays on the photo being edited.
-    const bool copy = !m_saveOptions.replace && !m_saveOptions.sidecar;
+    const bool copy = !replaced && !m_saveOptions.sidecar;
     const QString saved = result.path;
     const bool here = copy && QFileInfo(saved).absolutePath() == QFileInfo(m_session->currentPath()).absolutePath();
     if (here)

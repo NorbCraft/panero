@@ -10,7 +10,7 @@
 #include "paneromodebar.h"
 #include "panerotoolicons.h"
 #include "paneroimagecanvas.h"
-#include "panerotrashfirst.h"
+#include "paneronewfiles.h"
 #include "panerosavepopup.h"
 #include "panerotoolchrome.h"
 
@@ -2343,34 +2343,67 @@ QString PaneroPrintMode::suggestedName() const
 void PaneroPrintMode::saveFiles(const PaneroPrintLayout &layout, const PaneroSavePopup::Result &chosen, bool pdf, bool sheets, double ppi,
                                 const std::function<void()> &succeeded)
 {
+    // Written under hidden names first: a photo of these sheets may be the very file that is
+    // replaced, and a failed or cancelled save must leave everything as it was (3-6).
     const QStringList files = chosen.files;
-    const bool keep = chosen.keepExisting;
+    const QString suffix = QFileInfo(files.first()).suffix();
+    QVector<PaneroNewFiles::File> staged;
+    QStringList hidden;
+    for (const QString &file : files) {
+        hidden << PaneroNewFiles::stagedName(QFileInfo(file).absolutePath(), QStringLiteral("print"), suffix);
+        staged.append({hidden.last(), file});
+    }
+    auto written = QSharedPointer<QStringList>::create();
+    const auto cleaned = [staged, written](QString error) {
+        if (!error.isEmpty()) {
+            for (const PaneroNewFiles::File &file : staged) {
+                QFile::remove(file.staged);
+                error.replace(file.staged, file.target);
+            }
+        }
+        return error;
+    };
+    QPointer<PaneroPrintMode> self(this);
+    const auto place = [self, staged, written, chosen](const std::function<void(const QStringList &)> &placed) {
+        QVector<PaneroNewFiles::File> finished;
+        for (const PaneroNewFiles::File &file : staged) {
+            if (written->contains(file.staged))
+                finished.append(file);
+        }
+        PaneroNewFiles::place(finished, chosen.keepExisting, chosen.replaced, self, [self, placed](const PaneroNewFiles::Placed &result) {
+            if (!result.error.isEmpty())
+                self->showResult(result.error, {}, false);
+            else
+                placed(result.paths());
+        });
+    };
     if (pdf) {
-        auto written = QSharedPointer<QString>::create();
-        const QString file = files.first();
+        const QString title = QFileInfo(files.first()).completeBaseName();
         trace(QStringLiteral("save pdf ppi=%1").arg(ppi));
-        runOutput(i18n("Saving the PDF…"), [layout, file, keep, written, ppi](const PaneroPrintRender::Progress &progress) {
-            const QFileInfo info(file);
-            *written = keep ? PaneroPrintRender::freeName(info.absolutePath(), info.completeBaseName(), info.suffix()) : file;
-            return PaneroPrintRender::writePdf(layout, *written, progress, ppi);
-        }, [this, written, succeeded]() {
-            trace(QStringLiteral("saved pdf %1").arg(*written));
-            const QString name = QFileInfo(*written).fileName();
-            // Create PDF… makes a PDF to keep or send; Print's PDF is for printing elsewhere
-            showResult(m_pdfStart ? i18n("Saved %1.", name) : i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", name),
-                       {*written}, true);
-            succeeded();
+        runOutput(i18n("Saving the PDF…"), [layout, hidden, written, cleaned, title, ppi](const PaneroPrintRender::Progress &progress) {
+            *written = hidden;
+            return cleaned(PaneroPrintRender::writePdf(layout, hidden.first(), progress, ppi, title));
+        }, [this, place, succeeded]() {
+            place([this, succeeded](const QStringList &paths) {
+                trace(QStringLiteral("saved pdf %1").arg(paths.first()));
+                const QString name = QFileInfo(paths.first()).fileName();
+                // Create PDF… makes a PDF to keep or send; Print's PDF is for printing elsewhere
+                showResult(m_pdfStart ? i18n("Saved %1.", name) : i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", name),
+                           paths, true);
+                succeeded();
+            });
         });
         return;
     }
     const QString folder = chosen.folder;
-    auto written = QSharedPointer<QStringList>::create();
-    runOutput(i18n("Saving the JPEG files…"), [layout, files, sheets, keep, written](const PaneroPrintRender::Progress &progress) {
-        return PaneroPrintRender::writeImages(layout, files, sheets, keep, progress, written.data());
-    }, [this, folder, written, succeeded]() {
-        trace(QStringLiteral("saved images %1").arg(written->join(QLatin1Char('|'))));
-        showResult(i18np("Saved one JPEG file in %2.", "Saved %1 JPEG files in %2.", written->size(), folder), *written);
-        succeeded();
+    runOutput(i18n("Saving the JPEG files…"), [layout, hidden, sheets, cleaned, written](const PaneroPrintRender::Progress &progress) {
+        return cleaned(PaneroPrintRender::writeImages(layout, hidden, sheets, false, progress, written.data()));
+    }, [this, folder, place, succeeded]() {
+        place([this, folder, succeeded](const QStringList &paths) {
+            trace(QStringLiteral("saved images %1").arg(paths.join(QLatin1Char('|'))));
+            showResult(i18np("Saved one JPEG file in %2.", "Saved %1 JPEG files in %2.", paths.size(), folder), paths);
+            succeeded();
+        });
     });
 }
 
@@ -2427,16 +2460,7 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
                 return;
             }
             self->trace(QStringLiteral("save chosen %1").arg(result.files.join(QLatin1Char('|'))));
-            // the files it replaces go to the Trash first (W2)
-            paneroTrashFirst(self, result.replaced, [self, layout, pdf, sheets, ppi, succeeded, result](const QString &error) {
-                if (!self)
-                    return;
-                if (!error.isEmpty()) {
-                    self->showResult(error, {}, false);
-                    return;
-                }
-                self->saveFiles(layout, result, pdf, sheets, ppi, succeeded);
-            });
+            self->saveFiles(layout, result, pdf, sheets, ppi, succeeded);
         });
         return;
     }

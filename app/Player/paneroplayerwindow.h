@@ -9,6 +9,7 @@
 
 #include "paneromediaplaylist.h"
 #include "paneroresumestore.h"
+#include "panerosavepopup.h"
 
 #include <QHash>
 #include <QImage>
@@ -96,7 +97,7 @@ private:
     void setAtEnd(AtEnd atEnd);
     void chooseFile();
     void saveFrame(const QString &suffix);
-    void writeFrame(const QImage &frame, const QString &target, bool keepExisting, const QString &suffix);
+    void writeFrame(const QImage &frame, const PaneroSavePopup::Result &chosen, const QString &suffix);
     void showInfo();
     void fillOpenIn();
     void showPreview(qint64 ms, const QPoint &anchor);

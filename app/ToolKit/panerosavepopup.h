@@ -7,6 +7,8 @@
 #ifndef PANEROSAVEPOPUP_H
 #define PANEROSAVEPOPUP_H
 
+#include "paneronewfiles.h"
+
 #include <QList>
 #include <QStringList>
 
@@ -66,6 +68,10 @@ void ask(QMainWindow *window, const Request &request, const std::function<void(c
 QStringList plannedNames(const QString &folder, const QString &name, const QString &suffix, int count);
 /// "name.suffix" in @p folder, else "name (2).suffix", "name (3).suffix" …
 QString freeName(const QString &folder, const QString &name, const QString &suffix);
+
+/// The Undo of files put in place: they go to the Trash, the ones they replaced come back. What
+/// did not work is said in a pop-up.
+std::function<void()> undoOf(const PaneroNewFiles::Placed &placed);
 }
 
 #endif // PANEROSAVEPOPUP_H

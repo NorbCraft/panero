@@ -110,6 +110,22 @@ QString PaneroSavePopup::freeName(const QString &folder, const QString &name, co
     return dir.filePath(file);
 }
 
+std::function<void()> PaneroSavePopup::undoOf(const PaneroNewFiles::Placed &placed)
+{
+    return [placed]() {
+        PaneroNewFiles::takeBack(placed, [placed](const QString &error) {
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                qInfo("ui: new files undone %d restored=%d %s", int(placed.files.size()), int(placed.replaced.size()),
+                      qPrintable(QString(error).replace(QLatin1Char('\n'), QLatin1Char(' '))));
+            if (error.isEmpty())
+                return;
+            PaneroPopup popup(QApplication::activeWindow(), PaneroPopup::Error, i18n("Not everything could be undone"), error);
+            popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+            popup.run();
+        });
+    };
+}
+
 void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std::function<void(const Result &)> &done)
 {
     if (!window) {

@@ -222,7 +222,7 @@ Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QStrin
     return images;
 }
 
-QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Progress &progress, double ppi)
+QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Progress &progress, double ppi, const QString &title)
 {
     QString error;
     const Images images = prepare(layout, progress, &error, false, ppi);
@@ -234,7 +234,7 @@ QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Pro
     {
         QPdfWriter pdf(&out);
         pdf.setCreator(QStringLiteral("Panero"));
-        pdf.setTitle(QFileInfo(file).completeBaseName());
+        pdf.setTitle(title.isEmpty() ? QFileInfo(file).completeBaseName() : title);
         pdf.setResolution(int(PaneroPrintLayout::outputPpi));
         pdf.setPageLayout(pageLayout(layout));
         QPainter painter;

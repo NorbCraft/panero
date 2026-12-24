@@ -194,6 +194,7 @@ private:
     QString m_staged;
     QString m_target;
     bool m_keepExisting = false;
+    QStringList m_replaced; ///< the file of the same name the user agreed to replace
     bool m_stopped = false;
     QString m_cutDone; ///< the helper's "done …" line
     QString m_cutError;

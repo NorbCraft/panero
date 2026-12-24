@@ -87,7 +87,11 @@ int exifNumber(const QString &path, const char *key, int fallback);
 /// After the pixels were turned, @p pixels is their new size: the pixel
 /// dimensions follow and the stale EXIF thumbnail is removed.
 bool setOrientation(const QString &path, int orientation, const QSize &pixels = QSize());
+/// The ICC profile stored in @p path, byte for byte; empty when there is none.
+QByteArray profile(const QString &path);
 bool writeProfile(const QString &path, const QByteArray &profile);
+/// The saved edit in @p path as it is written there; empty when there is none.
+QByteArray recipeText(const QString &path);
 bool readRecipe(const QString &path, PaneroEditRecipe &recipe);
 bool writeRecipe(const QString &path, const PaneroEditRecipe &recipe);
 }

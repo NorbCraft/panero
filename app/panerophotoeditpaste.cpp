@@ -97,6 +97,8 @@ Step prepare(const QString &path, const PaneroEditRecipe &recipe, const QSize &r
     step.source = PaneroImageSave::inspect(path, false);
     if (step.source.path.isEmpty())
         return refuse(QFileInfo::exists(path) ? i18n("it is in a network or cloud folder") : i18n("it is no longer there"));
+    if (step.source.several)
+        return refuse(i18n("it has several pages or an animation, and only the first picture would be kept"));
 
     PaneroImageSave::Options options;
     options.quality = saved.quality;
