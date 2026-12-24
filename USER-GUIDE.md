@@ -707,7 +707,11 @@ Tools › **Compare by Content…** opens KDiff3 for the file under the cursor i
 each panel, two marked files, or a file of the same name in the other panel;
 also for two folders. If KDiff3 is missing, Panero offers to install it.
 Tools › **Synchronize Folders…** (Ctrl+Y) compares names, sizes and dates
-instead.
+instead, and copies what is newer. With **Asymmetric** the left folder becomes
+like the right one: what is only on the left goes to the Trash (**Ctrl+Z**
+brings it back); on a server it is deleted permanently, after a question. A file
+that changed after the comparison stays as it is. When something was left out,
+a list says what and why, and **Compare Again** shows what is left to do.
 
 ## Finding files
 

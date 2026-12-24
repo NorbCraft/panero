@@ -4168,3 +4168,7 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   `popups`, `rename`, `crash`, `share-link`. Five checks of `popups` failed twice on
   the way and passed when it ran alone: this computer has only 128 file watchers
   for all programs, and a panel without one does not see what other programs do.
+- **Synchronize Folders** (1-23, 1-24): `SynchronizeRun` replaces the loop in
+  `Synchronizer`; the window says Trash or permanently and lists what was not
+  done. New test `gui-synchronize-test.sh` (`errors` 10, `delete` 7 checks); the
+  old code fails 7 and 5 of them.

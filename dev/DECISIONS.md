@@ -2502,3 +2502,16 @@ way open or the code showed something else. The owner can change any of them.
 - After a crash a file counts as half copied only when it is shorter than the
   original and ends with the same bytes as the original at that place. It goes to
   the Trash; everything else stays.
+
+**Synchronize Folders** (1-23, 1-24)
+- The run is a class of its own now (`SynchronizeRun`); the window only shows it.
+- Copies come first, deletions last, and nothing is deleted after Stop. Local
+  deletions are one step in the Trash, with the message and Undo of F8. On a
+  server they are permanent: the window says so and asks, and a folder that has
+  something else in it than the list showed stays.
+- Each file that would be replaced or deleted is looked at again first. When its
+  size or date is no longer the one of the comparison, it stays. "Confirm
+  overwrites" stays off by default: the list has shown what is replaced.
+- The window stays open when something was left out, with Compare Again.
+- Names that end with a space were cut off, so another file could be overwritten
+  ("notes.txt " wrote over "notes.txt"); found while testing.

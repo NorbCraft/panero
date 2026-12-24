@@ -1223,25 +1223,25 @@ void SynchronizerGUI::refresh()
 
 void SynchronizerGUI::synchronize()
 {
-    int             copyToLeftNr, copyToRightNr, deleteNr;
-    KIO::filesize_t copyToLeftSize, copyToRightSize, deleteSize;
-
-    if (!synchronizer.totalSizes(&copyToLeftNr, &copyToLeftSize, &copyToRightNr, &copyToRightSize,
-                                 &deleteNr, &deleteSize)) {
-        PaneroMessage::information(parentWidget(), i18n("Synchronizer has nothing to do."));
+    SynchronizeDialog::Todo todo;
+    if (!synchronizer.totalSizes(&todo.leftNr, &todo.leftSize, &todo.rightNr, &todo.rightSize, &todo.deleteNr, &todo.deleteSize)) {
+        PaneroMessage::information(this, i18n("Synchronizer has nothing to do."));
         return;
     }
 
-    auto *sd = new SynchronizeDialog(this, &synchronizer,
-            copyToLeftNr, copyToLeftSize, copyToRightNr,
-            copyToRightSize, deleteNr, deleteSize,
-            parallelThreadsSpinBox->value());
-
-    wasSync = sd->wasSyncronizationStarted();
-    delete sd;
-
-    if (wasSync)
+    SynchronizeDialog dialog(this, &synchronizer, todo, parallelThreadsSpinBox->value());
+    const int result = dialog.exec();
+    if (result == SynchronizeDialog::NotStarted)
+        return;
+    wasSync = true;
+    if (result == SynchronizeDialog::Complete) {
         closeDialog();
+    } else if (result == SynchronizeDialog::CompareAgain) {
+        compare();
+    } else {
+        // the list no longer shows the two folders as they are
+        btnSynchronize->setEnabled(false);
+    }
 }
 
 void SynchronizerGUI::statusInfo(const QString& info)

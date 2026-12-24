@@ -19,7 +19,8 @@
 
 #include <KIO/Job>
 
-# include "synchronizertask.h"
+#include "synchronizerun.h"
+#include "synchronizertask.h"
 #include "synchronizerfileitem.h"
 
 class KrQuery;
@@ -44,12 +45,14 @@ public:
     void    setMarkFlags(bool left, bool equal, bool differs, bool right, bool dup, bool sing, bool del);
     int     refresh(bool nostatus = false);
     bool    totalSizes(int *, KIO::filesize_t *, int *, KIO::filesize_t *, int *, KIO::filesize_t *);
-    void    synchronize(QWidget *, bool leftCopyEnabled, bool rightCopyEnabled, bool deleteEnabled,
-                        bool overWrite, int parThreads);
+    /// does what the list shows; the caller deletes it (after finished())
+    SynchronizeRun *createRun(SynchronizeRun::Options options, QWidget *window);
+    /// what is deleted goes to the Trash (this computer, Trash in use); else it is permanent
+    bool    deletesToTrash() const;
+    /// what is deleted, without what is in a deleted folder
+    QStringList namesToDelete(QSet<QString> *folders) const;
     void    synchronizeWithKGet();
     void    setScrolling(bool scroll);
-    void    pause();
-    void    resume();
     void    swapSides();
     void    reset();
     void    clearLists();
@@ -76,14 +79,7 @@ public:
 signals:
     void    comparedFileData(SynchronizerFileItem *);
     void    markChanged(SynchronizerFileItem *, bool);
-    void    synchronizationFinished();
-    void    processedSizes(int, KIO::filesize_t, int, KIO::filesize_t, int, KIO::filesize_t);
-    void    pauseAccepted();
     void    statusInfo(QString);
-
-public slots:
-    void    slotTaskFinished(KJob*);
-    void    slotProcessedSize(KJob * , qulonglong);
 
 private:
     bool                  isDir(const FileItem * file);
@@ -111,9 +107,6 @@ private:
                                             const QString &, bool isDir = false, bool isTemp = false);
     bool    isMarked(TaskType task, bool dupl);
     bool    markParentDirectories(SynchronizerFileItem *);
-    void    synchronizeLoop();
-    SynchronizerFileItem * getNextTask();
-    void    executeTask(SynchronizerFileItem * task);
     void    setPermanent(SynchronizerFileItem *);
     void    operate(SynchronizerFileItem *item, void (*)(SynchronizerFileItem *));
     void    compareLoop();
@@ -153,36 +146,16 @@ protected:
     bool                              markDuplicates; // show the duplicated items
     bool                              markSingles;    // show the single items
 
-    bool                              leftCopyEnabled;// copy to left is enabled at synchronize
-    bool                              rightCopyEnabled;// copy to right is enabled at synchronize
-    bool                              deleteEnabled;  // delete is enabled at synchronize
-    bool                              overWrite;      // overwrite or query each modification
-    bool                              autoSkip;       // automatic skipping
-    bool                              paused;         // pause flag
-    bool                              disableNewTasks;// at mkdir the further task creation is disabled
-
-    int                               leftCopyNr;     // the file number copied to left
-    int                               rightCopyNr;    // the file number copied to right
-    int                               deleteNr;       // the number of the deleted files
     int                               parallelThreads;// the number of the parallel processing threads
-    KIO::filesize_t                   leftCopySize;   // the total size copied to left
-    KIO::filesize_t                   rightCopySize;  // the total size copied to right
-    KIO::filesize_t                   deleteSize;     // the size of the deleted files
 
     int                               comparedDirs;   // the number of the compared directories
     int                               fileCount;      // the number of counted files
 
 private:
     QList<SynchronizerTask *>         stack;          // stack for comparing
-    QMap<KJob *, SynchronizerFileItem *> jobMap;  // job maps
-    QMap<KJob *, KIO::filesize_t>      receivedMap;   // the received file size
-    SynchronizerFileItem             *lastTask;       // reference to the last stack
-    int                               inTaskFinished; // counter of quasy 'threads' in slotTaskFinished
 
     QStringList                       selectedFiles;  // the selected files to compare
     QWidget                          *parentWidget;   // the parent widget
-    QWidget                          *syncDlgWidget;  // the synchronizer dialog widget
-    QListIterator<SynchronizerFileItem *> resultListIt; // iterator for result list
 };
 
 class QProgressBar;
