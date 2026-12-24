@@ -74,7 +74,7 @@ case_changed() {
   local n; n=$(times "pdf opened")
   key ctrl+p
   tw_check "changed: Print, too" soon 8 more "pdf opened" "$n"
-  tw_check "changed: ... all 12 pages" soon 5 bash -c "grep -a 'ui: pdf print state' '$TW_LOG' | tail -1 | grep -q 'pages=12'"
+  tw_check "changed: … all 12 pages" soon 5 bash -c "grep -a 'ui: pdf print state' '$TW_LOG' | tail -1 | grep -q 'pages=12'"
   key Escape; sleep 0.6
   # nothing changed: nothing is read again
   n=$(times "pdf opened"); click "$(last 'pdf header fill=\K[0-9]+,[0-9]+')" 1; soon 5 more "pdf fill on" 1
@@ -82,7 +82,7 @@ case_changed() {
   key Escape; sleep 0.6
   rm "$F/report.pdf"; click "$(last 'pdf header fill=\K[0-9]+,[0-9]+')" 1
   tw_check "changed: the file is gone: the window says so" soon 5 seen "pdf file gone report.pdf"
-  tw_check "changed: ... and starts nothing" [ "$(times "pdf fill on")" = 2 ]
+  tw_check "changed: … and starts nothing" [ "$(times "pdf fill on")" = 2 ]
   tw_shot changed-3
   stop
 }
@@ -93,9 +93,9 @@ case_readonly() {
   pages_mode "$F/ro.pdf"; focus '^ro'; soon 8 seen "pdf pages on pages=5"
   key Home; key Delete; key ctrl+s; sleep 2
   tw_shot readonly-1
-  tw_check "readonly: Pages does not change the file" have "$F/ro.pdf" 5
-  tw_check "readonly: ... and says why" seen "pdf pages error .*read-only"
-  tw_check "readonly: nothing went to the Trash" [ ! -e "$T/ro.pdf" ]
+  tw_check "readonly: Pages says why it cannot save" seen "pdf pages error .*read-only"
+  tw_check "readonly: … it does not change the file" have "$F/ro.pdf" 5
+  tw_check "readonly: … nothing went to the Trash" [ ! -e "$T/ro.pdf" ]
   stop
 }
 
@@ -135,7 +135,7 @@ case_print() {
   sleep 1; tw_shot print-1
   tw_check "print: the window is closed, Panero still sends the PDF" kill -0 "$TW_PID"
   tw_check "print: lp got the opened copy" soon 10 bash -c "qpdf --show-encryption '$TW_HOME/lp-last.pdf' | grep -q 'not encrypted'"
-  tw_check "print: ... all of it" have "$TW_HOME/lp-last.pdf" 5
+  tw_check "print: … all of it" have "$TW_HOME/lp-last.pdf" 5
   tw_check "print: then Panero ends by itself" tw_wait_exit "$TW_PID" 10
   tw_check "print: no copy stays behind" bash -c "[ -z \"\$(ls '$TW_HOME/tmp' | grep panero-print)\" ]"
   # lp refuses when nobody is there any more
@@ -145,7 +145,7 @@ case_print() {
   tw_check "print: a refusal is said although the window is closed" test -n "$(tw_wait_window 'refused.* was not printed' 12)"
   tw_shot print-2
   "$TW_ROOT/dev/scripts/xfocus-top.sh" 'was not printed'; key Return
-  tw_check "print: ... and Panero ends when it is read" tw_wait_exit "$TW_PID" 10
+  tw_check "print: … and Panero ends when it is read" tw_wait_exit "$TW_PID" 10
   kill -0 "$TW_PID" 2>/dev/null && stop
 }
 
@@ -159,13 +159,13 @@ case_recent() {
   LD_PRELOAD="$lib" tw_start --tool pdf "$F/new.pdf"
   tw_check "recent: the PDF opens" soon 25 seen "pdf opened new.pdf status=0"
   took=$(( ($(date +%s%N) - start) / 1000000 ))
-  tw_check "recent: ... without waiting for a drive that does not answer (${took} ms)" [ "$took" -lt 3500 ]
+  tw_check "recent: … without waiting for a drive that does not answer (${took} ms)" [ "$took" -lt 3500 ]
   stop
   start=$(date +%s%N)
   LD_PRELOAD="$lib" tw_start --tool pdf
   tw_check "recent: the start page" soon 25 seen "pdf recent"
   took=$(( ($(date +%s%N) - start) / 1000000 ))
-  tw_check "recent: ... is there at once (${took} ms)" [ "$took" -lt 3500 ]
+  tw_check "recent: … is there at once (${took} ms)" [ "$took" -lt 3500 ]
   focus '^Panero PDF'; tw_shot recent-1 "$W"
   tw_check "recent: a file that is gone leaves the list when Panero knows" soon 15 seen "pdf recent 2"
   tw_shot recent-2 "$W"
@@ -181,13 +181,14 @@ case_slow() {
   touch "$slow/now" # from here on the drive takes 0.6 s for each look at the file
   n=$(times "pdf page 12"); xdotool key ctrl+p; sleep 0.2; xdotool key End
   tw_check "slow: Print waits for the drive, the window goes on" bash -c "for _ in 1 2 3 4 5; do [ \$(grep -ac 'ui: pdf page 12' '$TW_LOG') -gt $n ] && exit 0; sleep 0.2; done; exit 1"
-  tw_check "slow: ... then Print is there" soon 15 seen "pdf print state"
-  tw_check "slow: ... and the window never waited for the drive" waited
-  key Escape; sleep 0.8; click "$(last 'pdf header pages=\K[0-9]+,[0-9]+')" 0.2; soon 15 seen "pdf pages on pages=12"
-  tw_check "slow: Pages, too" waited
+  tw_check "slow: … then Print is there" soon 15 seen "pdf print state"
+  tw_check "slow: … and the window never waited for the drive" waited
+  key Escape; sleep 0.8; click "$(last 'pdf header pages=\K[0-9]+,[0-9]+')" 0.2
+  tw_check "slow: Pages opens on it" soon 15 seen "pdf pages on pages=12"
+  tw_check "slow: … and the window never waited for that" waited
   key Home; key Delete; key ctrl+s; soon 40 seen "pdf pages saved"
   tw_check "slow: Pages saves on it" test "$(qpdf --show-npages "$slow/panero-slow/far.pdf")" = 11
-  tw_check "slow: ... and the window never waited" waited
+  tw_check "slow: … and the window never waited" waited
   rm -f "$slow/now"; stop; rm -rf "$slow"; unset PANERO_SLOWSTAT_MS PANERO_SLOWSTAT_WHEN PANERO_SLOWSTAT_LOG
 }
 
@@ -207,9 +208,9 @@ case_signed() {
   tw_wait_window 'Save a Copy' 6 >/dev/null; sleep 0.4; tw_shot signed-2
   "$TW_ROOT/dev/scripts/xfocus-top.sh" 'Save a Copy'; key Return
   tw_check "signed: Enter saves a copy" soon 8 seen "pdf fill saved a copy .*contract copy.pdf"
-  tw_check "signed: ... with the change" bash -c "qpdf --json '$F/contract copy.pdf' | grep -q '\"u:seen\"\|\"seen\"'"
-  tw_check "signed: ... the signed PDF is as it was" [ "$sum" = "$(sha256sum < "$F/contract.pdf")" ]
-  tw_check "signed: ... and the copy is shown" soon 8 seen "pdf opened contract copy.pdf status=0"
+  tw_check "signed: … with the change" bash -c "qpdf --json '$F/contract copy.pdf' | grep -q '\"u:seen\"\|\"seen\"'"
+  tw_check "signed: … the signed PDF is as it was" [ "$sum" = "$(sha256sum < "$F/contract.pdf")" ]
+  tw_check "signed: … and the copy is shown" soon 8 seen "pdf opened contract copy.pdf status=0"
   sleep 0.8; tw_shot signed-3
   # Pages, and "Change This PDF"
   pages_mode "$F/contract.pdf"; focus '^contract'; soon 8 seen "pdf pages on pages=1"; sleep 0.4
@@ -217,7 +218,7 @@ case_signed() {
   tw_check "signed: Pages asks, too" test -n "$(tw_wait_window 'digitally signed' 6)"
   "$TW_ROOT/dev/scripts/xfocus-top.sh" 'digitally signed'; key shift+Tab; tw_shot signed-4; key Return
   tw_check "signed: Change This PDF changes it" soon 8 seen "pdf pages saved 1 pages"
-  tw_check "signed: ... the file is another one now" [ "$sum" != "$(sha256sum < "$F/contract.pdf")" ]
+  tw_check "signed: … the file is another one now" [ "$sum" != "$(sha256sum < "$F/contract.pdf")" ]
   stop
 }
 
@@ -285,7 +286,7 @@ case_open() {
   focus 'is protected'; xdotool type pass; key Return
   tw_check "open: the protected PDF opens after its password" soon 6 seen "pdf opened protected.pdf status=0 pages=12"
   sleep 0.8; tw_shot open-both
-  tw_check "open: ... and the PDF that came meanwhile has a tab of its own" \
+  tw_check "open: … and the PDF that came meanwhile has a tab of its own" \
     bash -c "grep -a 'ui: tabs pdf' '$TW_LOG' | tail -1 | grep 'tabs=2' | grep 'protected.pdf' | grep -q 'good.pdf'"
   stop
 
@@ -306,8 +307,8 @@ case_extract() {
   tw_check "extract: the pop-up says what stays behind" soon 4 seen "pdf pages new files what=1 page, without the bookmarks and the attached files"
   tw_shot extract-1; key Return
   tw_check "extract: one page is written" soon 8 have "$F/report page 1.pdf" 1
-  tw_check "extract: ... without the bookmarks" bash -c "! qpdf --qdf --object-streams=disable '$F/report page 1.pdf' - 2>/dev/null | grep -aq '/Outlines'"
-  tw_check "extract: ... and without the attached file" bash -c "! qpdf --list-attachments '$F/report page 1.pdf' | grep -q private"
+  tw_check "extract: … without the bookmarks" bash -c "! qpdf --qdf --object-streams=disable '$F/report page 1.pdf' - 2>/dev/null | grep -aq '/Outlines'"
+  tw_check "extract: … and without the attached file" bash -c "! qpdf --list-attachments '$F/report page 1.pdf' | grep -q private"
   tw_check "extract: the page is the one of the PDF" bash -c "[ \"\$(pdftotext -l 1 '$F/report.pdf' -)\" = \"\$(pdftotext '$F/report page 1.pdf' -)\" ]"
   stop
 }

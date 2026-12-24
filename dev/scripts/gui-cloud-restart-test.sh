@@ -19,9 +19,6 @@ for f in Documents/report-2026.txt Documents/notes.txt; do head -c 1500 /dev/ura
 mkdir -p "$DEVHOME/config/panero/cloud"; chmod 700 "$DEVHOME/config/panero/cloud"
 printf '[TestDrive]\ntype = alias\nremote = %s\n' "$DATA" > "$DEVHOME/config/panero/cloud/rclone.conf"
 chmod 600 "$DEVHOME/config/panero/cloud/rclone.conf"
-PASS=0; FAIL=0
-check() { local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1)); else echo "FAIL  $name"; FAIL=$((FAIL+1)); fi; }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -40,7 +37,7 @@ kwriteconfig5 --file "$CFG" --group Startup --group 'Left Tab Bar' --key ActiveT
 kwriteconfig5 --file "$CFG" --group Startup --group 'Left Tab Bar' --group Tabs --group Tab0 --key Url "file://$MNT/Documents"
 kwriteconfig5 --file "$CFG" --group 'Panero Navigation' --key Visible true
 kwriteconfig5 --file "$CFG" --group 'Look&Feel' --key 'Show Hidden' false
-check "the drive is not connected before the start" bash -c "! mountpoint -q '$MNT'"
+mountpoint -q "$MNT" && { check "nothing is mounted before the start" false; exit 1; }
 source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1400x900x24
 # the left panel starts in the cloud folder, as restored from the last session
 dbus-run-session -- bash -c '
@@ -55,7 +52,7 @@ if [[ -n ${PANERO_TEST_MIN_CLOUD_MOUNT_MS:-} ]]; then
     check "drive mounted after the old deadline" awk -v minimum="$PANERO_TEST_MIN_CLOUD_MOUNT_MS" \
         '/Panero cloud mount ready after/ && $6 >= minimum { ok=1 } END { exit !ok }' "$DEVHOME/run.log"
 fi
-check "no error pop-up" test -z "$(xdotool search --onlyvisible --name '^Error' 2>/dev/null)"
+check "… without an error pop-up" test -z "$(xdotool search --onlyvisible --name '^Error' 2>/dev/null)"
 MAIN=$(xdotool search --onlyvisible --class panero 2>/dev/null | while read w; do n=$(xdotool getwindowname $w); case "$n" in *Panero*) echo $w;; esac; done | head -1)
 [ -n "$MAIN" ] || { check "Panero's window is there" false; tail -5 "$DEVHOME/run.log"; exit 1; }
 # the window title names the active panel's folder: activate the left panel

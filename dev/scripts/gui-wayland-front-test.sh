@@ -20,8 +20,6 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/dev/scripts/lib/gnome-session.sh"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 SHOTS="$ROOT/build/wayland-front-shots"
-PASS=0; FAIL=0
-check() { local what="$1"; shift; if "$@"; then echo "PASS  $what"; PASS=$((PASS + 1)); else echo "FAIL  $what"; FAIL=$((FAIL + 1)); fi; }
 gs_available || { echo "SKIP  needs gnome-shell with --headless"; exit 0; }
 
 GS=$(mktemp -d /tmp/panero-wf.XXXXXX) # a short folder: the session's sockets live in it

@@ -470,6 +470,10 @@ void KrSearchDialog::startSearch()
     if (result->numFileItems())
         mainFeedToListBoxBtn->setEnabled(true);
     searchingLabel->setText(i18n("Finished searching."));
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) { // for the window tests
+        fprintf(stderr, "ui: advanced search found=%d\n", int(result->numFileItems()));
+        fflush(stderr);
+    }
 
     // go to the first result. Note: `getFirst()` doesn't cause problems 
     // if the results list is empty

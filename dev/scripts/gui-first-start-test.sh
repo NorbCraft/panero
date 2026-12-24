@@ -40,7 +40,7 @@ sleep 1; focus_assistant
 tw_shot 01-working
 k Return
 sleep 0.5
-tw_check "Next waits for a way of working" bash -c "! grep -q 'ui: first start step 2 of 6' '$TW_LOG'"
+tw_check "… Next waits for a way of working" bash -c "! grep -q 'ui: first start step 2 of 6' '$TW_LOG'"
 k Right space                    # the second card (arrows move between the cards): two panels, commander
 k Return
 tw_check "Next goes to the look" wait_line "ui: first start step 2 of 6"

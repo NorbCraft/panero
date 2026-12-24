@@ -35,7 +35,8 @@ export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1
 D="$HOME/Documents"
 mkdir -p "$HOME"/{Desktop,Downloads,Music,Videos,Projects/Enclosure,Locked} "$D/Letters/2026" "$D/Taxes" "$HOME/Pictures/Holiday" "$XDG_DATA_HOME"
 for f in "report 2.pdf" "report 10.pdf" notes.txt archive.tar.gz .secret.txt; do printf 'x\n' > "$D/$f"; done
-for f in a b; do convert -size 64x64 xc:orange "$HOME/Pictures/$f.jpg"; done
+convert -size 900x600 gradient:'#7db9e8-#fbe3b5' -fill '#4a7c59' -draw "polygon 0,420 200,300 420,410 650,260 900,400 900,600 0,600" "$HOME/Pictures/a.jpg" # hills
+convert -size 900x600 gradient:'#ff9a5a-#ffd8a8' -fill '#35506b' -draw "rectangle 0,430 900,600" -fill '#fff4e0' -draw "circle 640,330 640,285" "$HOME/Pictures/b.jpg" # the sea
 chmod a-w "$HOME/Locked"
 ago() { date -u -d "$1" +%Y-%m-%dT%H:%M:%S.123456Z; }
 cat > "$XDG_DATA_HOME/recently-used.xbel" <<XBEL

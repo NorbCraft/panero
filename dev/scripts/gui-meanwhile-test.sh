@@ -84,16 +84,17 @@ else
   xdotool mousemove "$ROW_X" "$(row 1)" click 1; sleep 0.8
   k F2; sleep 0.4; ty "new na"
   echo download > "$L/download.part"; sleep 1.5; tw_shot watch-rename-1
-  tw_check "a file that appears during F2: nothing is renamed yet" test -e "$L/alpha.txt" -a ! -e "$L/new na"
+  early=$([ -e "$L/alpha.txt" ] && [ ! -e "$L/new na" ] && echo yes)
   ty "me"; tw_shot watch-rename-2; k Return; sleep 1.2; tw_shot watch-rename-3
-  tw_check "… the whole name typed is the new name ($(ls "$L" | tr '\n' ' '))" test -e "$L/new name" -a ! -e "$L/alpha.txt"
+  tw_check "a file that appears during F2: the whole name typed is the new name ($(ls "$L" | tr '\n' ' '))" test -e "$L/new name" -a ! -e "$L/alpha.txt"
+  tw_check "… nothing was renamed when the file came" test "$early" = yes
   tw_check "… and the new file is shown then" wait_more "ui: folder read after it was put off" 0
   # Esc: nothing is renamed, and the change comes too
   before=$(seen "ui: folder read after it was put off")
   xdotool mousemove "$ROW_X" "$(row 1)" click 1; sleep 0.8
   k F2; sleep 0.4; ty "other"; echo more > "$L/download2.part"; sleep 1; k Escape
-  tw_check "Esc after such a change renames nothing ($(ls "$L" | tr '\n' ' '))" test ! -e "$L/other" -a "$(ls "$L" | wc -l)" = 7
-  tw_check "… and the change is shown" wait_more "ui: folder read after it was put off" "$before"
+  tw_check "Esc after such a change: the change is shown" wait_more "ui: folder read after it was put off" "$before"
+  tw_check "… and nothing is renamed ($(ls "$L" | tr '\n' ' '))" test ! -e "$L/other" -a "$(ls "$L" | wc -l)" = 7
   tw_shot watch-rename-4
   stop
 

@@ -20,12 +20,6 @@ export PANERO_DEV_HOME="$DATA/home"
 DEVHOME="$PANERO_DEV_HOME"
 SHOTS="$ROOT/build/type-actions-shots"
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1))
-  else echo "FAIL  $name"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name//[^A-Za-z0-9]/_}.png" 2>/dev/null; fi
-}
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -93,9 +87,9 @@ xdotool mousemove $((X+300)) $((Y+174)) click 1; sleep 0.5
 k End
 before=$(count "menu file")
 k shift+F10
-wait_more "ui: menu file" "$before"
+check "the file menu of a text file opens" wait_more "ui: menu file" "$before"
 entries=$(menu_entries)
-check "file menu of a text file has no Photos actions" bash -c "! grep -qx -e 'Rotate Right' -e 'Open in Photos' <<<'$entries'"
+check "… without Photos actions" bash -c "! grep -qx -e 'Rotate Right' -e 'Open in Photos' <<<'$entries'"
 k Escape
 
 # --- two marked photos: Rotate Right, then Undo ---------------------------------
@@ -118,7 +112,7 @@ check "both photos are turned on disk ($a_before → $(shown "$L/a.jpg"), $b_bef
   bash -c "[ '$(shown "$L/a.jpg")' = '240x320' ] && [ '$(shown "$L/b.jpg")' = '96x160' ]"
 k ctrl+z
 for _ in $(seq 1 40); do [ "$(shown "$L/a.jpg")" = "$a_before" ] && [ "$(shown "$L/b.jpg")" = "$b_before" ] && break; sleep 0.25; done
-check "one Undo turns both back" bash -c "[ '$(shown "$L/a.jpg")' = '$a_before' ] && [ '$(shown "$L/b.jpg")' = '$b_before' ]"
+check "… one Undo turns both back" bash -c "[ '$(shown "$L/a.jpg")' = '$a_before' ] && [ '$(shown "$L/b.jpg")' = '$b_before' ]"
 
 # --- Quick View's footer: the same actions --------------------------------------
 k Home; k Down

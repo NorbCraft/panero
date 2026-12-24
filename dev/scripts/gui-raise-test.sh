@@ -30,9 +30,7 @@ printf 'report\n' > "$OPS/docs/report.txt"
 printf '\n[Panero Integration]\nDefault File Manager=true\n' >> "$DEVHOME/config/panerorc"
 printf '[Default Applications]\ninode/directory=io.github.norbcraft.panero.desktop\n' > "$DEVHOME/config/mimeapps.list"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1)); else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi; }
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 logged() { grep -q -- "$1" "$RUNLOG"; }
 waitlog() { local i; for i in $(seq 1 "${2:-30}"); do logged "$1" && return 0; sleep 0.5; done; return 1; }
@@ -76,18 +74,20 @@ fm() {
 "$STAGE/usr/bin/panero" --left="$OPS/L" --right="$OPS/R" >>"$RUNLOG" 2>&1 & APID=$!
 waitlog 'ui: filemanager1 owner' 40
 sleep 3
+check "Panero runs and answers for the file manager" logged 'ui: filemanager1 owner'
 # the other application: a window over the left part of the screen
 xmessage -geometry 700x500+50+50 "another application" >/dev/null 2>&1 & OTHERPID=$!
 sleep 2
 
-check "another window is active after a click into it" focus_other
+check "… another window is active after a click into it" focus_other
 shot 01-other-active
-check "ShowFolders answered" fm ShowFolders "file://$OPS/docs"
+fm ShowFolders "file://$OPS/docs"; RC=$?
 check "ShowFolders: Panero comes to the front" panero_active
+check "… and the call is answered" test "$RC" = 0
 xprop -id "$(xdotool getactivewindow)" _NET_WM_STATE >>"$RUNLOG" 2>&1
 shot 02-after-show-folders
 
-check "another window is active again" focus_other
+check "… another window is active again" focus_other
 timeout 20 "$STAGE/usr/bin/panero" "$OPS/other" >>"$RUNLOG" 2>&1
 check "a folder opened from another application: Panero comes to the front" panero_active
 shot 03-after-second-start

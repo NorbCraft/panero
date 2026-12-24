@@ -20,6 +20,14 @@
 #   test_on_exit 'commands'    the test's own clean-up (in place of `trap … EXIT`), run
 #                              after its processes are stopped
 #   test_remove DIR...         rm -rf that never goes into a mounted drive
+#   check NAME COMMAND...      prints PASS or FAIL and counts it in $PASS and $FAIL; the test
+#                              ends with [ "$FAIL" = 0 ]. CHECK_LOG=FILE keeps the lines, too;
+#                              a failure leaves a picture in $SHOTS when that folder is there.
+#                              (tw_check of lib/tool-window-test.sh follows the same rule:)
+#
+# A check that something did NOT happen passes also when nothing happened at all (review
+# 9-6). Let it follow a check that the test got that far, and begin its name with "… " (or
+# "case: … "): such a check belongs to the one before it and fails when that one failed.
 
 export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent/panero-test
 unset SESSION_MANAGER DESKTOP_STARTUP_ID XDG_ACTIVATION_TOKEN DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET
@@ -74,6 +82,26 @@ _test_unmount() { # drives the test mounted in its own folders (never the user's
 }
 
 test_on_exit() { _test_own_cleanup="$1"; }
+
+PASS=0 FAIL=0 CHECK_LAST=0 CHECK_WHY=
+check_true() { # name command...: does the check pass? (CHECK_WHY: for the line of a failure)
+  local _what="$1"; shift # (a name of its own: the command may be a function that reads the test's variables)
+  CHECK_WHY=
+  if [[ $_what =~ (^|: )"… " && $CHECK_LAST != 0 ]]; then CHECK_WHY=" (the check before it failed)"
+  elif "$@"; then CHECK_LAST=0; return 0; fi
+  CHECK_LAST=1; return 1
+}
+
+check() { # name command...
+  local _what="$1" _line
+  if check_true "$@"; then _line="PASS  $_what"; PASS=$((PASS + 1))
+  else
+    _line="FAIL  $_what$CHECK_WHY"; FAIL=$((FAIL + 1))
+    [ -d "${SHOTS:-}" ] && timeout 5 import -window root "$SHOTS/fail-${_what//[^A-Za-z0-9]/_}.png" 2>/dev/null
+  fi
+  if [ -n "${CHECK_LOG:-}" ]; then echo "$_line" | tee -a "$CHECK_LOG"; else echo "$_line"; fi
+  return "$CHECK_LAST"
+}
 
 _test_exit() {
   local code=$?

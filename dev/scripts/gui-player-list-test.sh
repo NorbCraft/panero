@@ -31,11 +31,11 @@ case_broken() {
   tw_start --tool player "$D/1-first.mp4"
   tw_check "broken: the first film plays" soon 12 title '^1-first'
   tw_check "broken: the damaged one is named" soon 12 seen "cannot play 2-broken.mp4"
-  tw_check "broken: ... and the third plays" soon 8 title '^3-third'
+  tw_check "broken: … and the third plays" soon 8 title '^3-third'
   sleep 0.4; tw_shot broken-1
   tw_check "broken: a damaged one at the end is named, too" soon 12 seen "cannot play 4-broken.mp4"
-  tw_check "broken: ... in the title as well" soon 5 title '^4-broken'
-  tw_check "broken: the films that played are not blamed" bash -c "! grep -aqE 'cannot play (1-first|3-third)' '$TW_LOG'"
+  tw_check "broken: … in the title as well" soon 5 title '^4-broken'
+  tw_check "broken: … and the films that played are not blamed" bash -c "! grep -aqE 'cannot play (1-first|3-third)' '$TW_LOG'"
   sleep 0.6; tw_shot broken-2
   stop
 }
@@ -52,7 +52,7 @@ case_cloud() {
   local got; got=$(readfiles); echo "      a film opened, read: $got"
   # (the next one is opened ahead by the player itself when the first is near its end)
   tw_check "cloud: opening a film reads that film" bash -c "[[ '$got' == *v01.mp4* ]]"
-  tw_check "cloud: ... and not the others of the folder" bash -c "! grep -qE 'v0[3-8]|s0' <<<'$got'"
+  tw_check "cloud: … and not the others of the folder" bash -c "! grep -qE 'v0[3-8]|s0' <<<'$got'"
   stop
   old; tw_start --tool player "$C/s01.mp3"; soon 10 title '^s01' && sleep 3; tw_shot cloud-2
   got=$(readfiles); echo "      a song opened, read: $got"
@@ -76,9 +76,9 @@ case_trim() {
   xdotool key alt+r; for _ in $(seq 100); do seen "trim verified" && break; sleep 0.02; done; touch "$slow/now"
   xdotool windowfocus "$w"; sleep 0.2; xdotool key Escape; sleep 0.4; xdotool key ctrl+w; sleep 0.3; tw_shot trim-1
   tw_check "trim: the window is still there while the old file moves" bash -c "kill -0 $TW_PID && ! grep -aq 'player trim saved' '$TW_LOG'"
-  tw_check "trim: ... and closes by itself when the clip has its place" tw_wait_exit "$TW_PID" 40
+  tw_check "trim: … and closes by itself when the clip has its place" tw_wait_exit "$TW_PID" 40
   tw_check "trim: the clip is there" [ "$(ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "$slow/panero-slow/$name.mp4" 2>/dev/null | head -1)" = h264 ]
-  tw_check "trim: ... and nothing half finished" [ "$(ls -A "$slow/panero-slow" | grep -c '^\.')" = 0 ]
+  tw_check "trim: … and nothing half finished" [ "$(ls -A "$slow/panero-slow" | grep -c '^\.')" = 0 ]
   tw_check "trim: the old file is in the Trash" bash -c "[ \"\$(cat '$XDG_DATA_HOME/Trash/files/$name.mp4' '$slow'/.Trash*/files/'$name.mp4' /tmp/.Trash-$UID/files/'$name.mp4' 2>/dev/null)\" = old ]"
   kill "$TW_PID" 2>/dev/null; rm -rf "$slow"; unset PANERO_SLOWSTAT_MS PANERO_SLOWSTAT_WHEN
 }

@@ -6,7 +6,8 @@
 # suite must do before their "passed" means something. No window is opened and no
 # Panero is needed.
 # - window-suite.sh with small stand-in tests: a wrong word, a missing number, a test
-#   that prints nothing, one that skips, one that passes only the second time.
+#   that prints nothing, one that skips, one that passes only the second time; a check
+#   that belongs to the one before it.
 # - lib/test-env.sh: no system bus, no session manager, the test build first in PATH;
 #   what a test leaves running is stopped, also when it ends early or is stopped.
 # - dev-seed-config.sh never deletes through a mounted drive (a stand-in drive with a
@@ -55,6 +56,9 @@ suite 2 zzskip
 check "only skipped tests: not \"all passed\" (exit $CODE: $(last))" test "$CODE" -ne 0
 suite 2 zzgood zzskip
 check "a skipped test is named in the last line (exit $CODE: $(last))" grep -q 'skipped.*zzskip' <<<"$(last)"
+standin zzfollows 'check "Panero opens" false; check "… no error" true; check "keys: … nor another" true; check "alone" true; [ "$FAIL" = 0 ]'
+follows() { local out; out=$("$TREE/dev/scripts/gui-zzfollows-test.sh"); [ $? = 1 ] && [ "$(grep -c '^FAIL' <<<"$out")" = 3 ] && [ "$(grep '^PASS' <<<"$out")" = "PASS  alone" ]; }
+check "a check whose name starts with \"… \" fails with the one before it (review 9-6)" follows
 standin zzsometimes 'F="$(dirname "$0")/../../build/zz-second"; [ -e "$F" ] && { echo "PASS  thing"; exit 0; }; touch "$F"; echo "FAIL  thing"; exit 1'
 suite 2 zzsometimes
 check "passed only the second time: its own exit code and words (exit $CODE: $(last))" test "$CODE" -eq 3

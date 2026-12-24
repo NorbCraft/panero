@@ -24,12 +24,7 @@ SHOTS="$ROOT/build/print-shots"
 LOG="$ROOT/build/print-test.log"
 rm -rf "$SHOTS" "$DEVHOME" "$DATA"; mkdir -p "$SHOTS"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name//[^A-Za-z0-9]/_}.png" 2>/dev/null; fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -125,7 +120,7 @@ check "Print on, one photo" wait_for "ui: print mode on kind=print photos=1"
 wait_for "print status items=1 .*low=" 40
 check "one photo, one sheet, printable" bash -c "grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'items=1 sheets=1 printable=1 low=0'"
 check "the paper turns with the landscape photo" bash -c "grep 'ui: print paper ' '$RUNLOG' | tail -1 | grep -q 'landscape=1'"
-check "no separate print window" bash -c "! xdotool search --onlyvisible --name '^Print Photos' >/dev/null 2>&1"
+check "… in the viewer, without a window of its own" bash -c "! xdotool search --onlyvisible --name '^Print Photos' >/dev/null 2>&1"
 shot print-fill
 before=$(count "print saved pdf")
 save_with print
@@ -283,11 +278,11 @@ check "Show in Panero kept the photos' tab" grep -q 'ui: reveal tab=new' "$RUNLO
 xdotool mousemove $((X+500)) $((Y+500)) click 1; sleep 0.5
 k ctrl+w; sleep 0.5
 xdotool mousemove $((X+300)) $((Y+174)) click 1; sleep 0.5
-k Home
+k Home; k Down # note.txt, below ".." (the check looked at the menu of ".." before: review 9-6)
 before=$(count "menu file")
 k shift+F10
-wait_more "ui: menu file" "$before"
-check "file menu of a text file has no Print" bash -c "! grep 'ui: menu file' '$RUNLOG' | tail -1 | tr '|' '\n' | grep -qx 'Print…'"
+check "the file menu of a text file opens" wait_more "ui: menu file" "$before"
+check "… without Print" bash -c "! grep 'ui: menu file' '$RUNLOG' | tail -1 | tr '|' '\n' | grep -qx 'Print…'"
 k Escape
 k Home; k Down; k Insert; k Insert; k Insert; k Insert; k Insert
 before=$(count "menu file")

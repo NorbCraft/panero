@@ -27,12 +27,7 @@ mkdir -p "$DEVHOME/config/panero/cloud"; chmod 700 "$DEVHOME/config/panero/cloud
 printf '[TestDrive]\ntype = alias\nremote = %s\n' "$DATA" > "$DEVHOME/config/panero/cloud/rclone.conf"
 chmod 600 "$DEVHOME/config/panero/cloud/rclone.conf"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -154,7 +149,7 @@ xdotool key Delete; sleep 1.2; "$ROOT/dev/scripts/xfocus-top.sh" "Move to Trash"
 for _ in $(seq 1 40); do [ -e "$DATA/zz-jobs-fixture.txt" ] || break; sleep .25; done
 check "cloud drive: the file is in this computer's Trash" test -e "$DEVHOME/data/Trash/files/zz-jobs-fixture.txt" -a ! -e "$DATA/zz-jobs-fixture.txt"
 for _ in $(seq 1 40); do ls -d "$DATA"/.Trash-* >/dev/null 2>&1 || break; sleep .25; done
-check "... and no empty Trash folder stays in the cloud" bash -c "! ls -d '$DATA'/.Trash-*"
+check "… and no empty Trash folder stays in the cloud" bash -c "! ls -d '$DATA'/.Trash-*"
 "$ROOT/dev/scripts/xfocus-top.sh"
 
 # the panel shows the drive: focus it, Backspace (up) must stay in the drive

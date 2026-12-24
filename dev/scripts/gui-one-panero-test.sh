@@ -75,7 +75,7 @@ case_windows() {
   soon 15 shown "shows file://$F/D" "$log"; sleep 2
   tw_check "windows: New Window: a second Panero" are 2
   tw_start "$F/C"; soon 8 are 2
-  tw_check "windows: a folder goes to the first one" bash -c "! grep -aqF 'filemanager1 folder=$F/C' '$log'"
+  tw_check "windows: … a folder goes to the first one" bash -c "! grep -aqF 'filemanager1 folder=$F/C' '$log'"
   kill "$one"; tw_wait_exit "$one" 10; sleep 0.5
   tw_check "windows: the one of the same moment had both folders" bash -c "grep -q 'Url=file://$F/A' '$XDG_CONFIG_HOME/panerorc' && grep -q 'Url=file://$F/B' '$XDG_CONFIG_HOME/panerorc'"
   tw_start "$F/E"

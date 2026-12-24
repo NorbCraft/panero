@@ -35,12 +35,7 @@ for i in range(int(sys.argv[2])):
         f.write(os.urandom(2048))
 " "$OPS/L/many" "${PANERO_JOBS_TEST_FILES:-40000}"
 : > "$LOG"; : > "$NOTES"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name// /_}.png" 2>/dev/null; fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -80,7 +75,7 @@ dlg F5; k Return
 # a copy stays in the Activity button (owner, test of 0.8.0~dev.1): no list opens by itself
 for i in $(seq 1 16); do grep -q 'ui: activity new job shown in the button' "$DEVHOME/jobs-run.log" && break; sleep 0.5; done
 check "a new copy stays in the Activity button" grep -q 'ui: activity new job shown in the button' "$DEVHOME/jobs-run.log"
-check "no Activity list opens by itself for it" bash -c "! grep -q 'ui: activity flyout at ' '$DEVHOME/jobs-run.log'"
+check "… no Activity list opens by itself for it" bash -c "! grep -q 'ui: activity flyout at ' '$DEVHOME/jobs-run.log'"
 main
 check "F5 copied both marked files" test -f "$OPS/R/one.txt" -a -f "$OPS/R/two.txt"
 shot after-f5

@@ -47,18 +47,18 @@ case_photos() {
   photo "$F/beach.jpg"; turn; term
   tw_check "photos: ended in good order with a changed photo" in_order
   tw_check "photos: the edit is kept" kept
-  tw_check "photos: ... for the user only" bash -c "[ \"\$(stat -c %a '$U' '$U'/*.json | tr '\n' ' ')\" = '700 600 ' ]"
-  tw_check "photos: the photo is as it was" size "$F/beach.jpg" 600x400
+  tw_check "photos: … for the user only" bash -c "[ \"\$(stat -c %a '$U' '$U'/*.json | tr '\n' ' ')\" = '700 600 ' ]"
+  tw_check "photos: … and the photo is as it was" size "$F/beach.jpg" 600x400
   photo "$F/beach.jpg"; soon 5 seen "unsaved found photos beach.jpg"; sleep 0.6; tw_shot photos-1 "$W"
-  tw_check "photos: ... with a notice in the middle of the window, below" bash -c "at=\$(grep -aoP 'notice button \"Continue\" at \K[0-9,]+' '$TW_LOG' | tail -1); [ \${at%,*} -gt 400 ] && [ \${at#*,} -gt 300 ]"
+  tw_check "photos: … with a notice in the middle of the window, below" bash -c "at=\$(grep -aoP 'notice button \"Continue\" at \K[0-9,]+' '$TW_LOG' | tail -1); [ \${at%,*} -gt 400 ] && [ \${at#*,} -gt 300 ]"
   key e
   tw_check "photos: Edit goes on with the change" soon 6 seen "edit kept from last time"
   tw_shot photos-2 "$W"; sleep 1.2
   key ctrl+z; sleep 1
-  tw_check "photos: Undo takes it off, and nothing is kept any more" none
+  tw_check "photos: … Undo takes it off, and nothing is kept any more" none
   key ctrl+shift+z; sleep 1.2; key ctrl+s; focus '^Save Edited Photo'; key alt+r; soon 8 seen "image edit saved"
   tw_check "photos: saved, turned" soon 5 size "$F/beach.jpg" 400x600
-  tw_check "photos: ... and nothing is kept" soon 3 none
+  tw_check "photos: … and nothing is kept" soon 3 none
   term
   # another photo in its place: the edit is not for that one
   photo "$F/other.jpg"; turn; sleep 1.2; kill -9 "$TW_PID"; wait "$TW_PID" 2>/dev/null
@@ -81,14 +81,14 @@ PY
   key Home; key Delete; key ctrl+i; soon 5 seen "chooser open"; key ctrl+l; xdotool type --delay 20 "$F/photo.jpg"; key Return
   soon 8 seen "pdf pages inserted"; key r; sleep 0.3; term
   tw_check "pages: ended in good order" in_order
-  tw_check "pages: the file is as it was" have "$F/report.pdf" 5
+  tw_check "pages: … the file is as it was" have "$F/report.pdf" 5
   pdf "$F/report.pdf"; soon 5 seen "unsaved found pdf-pages"; sleep 0.6; tw_shot pages-1 "$W"
   click "$(last 'pdf header pages=\K[0-9]+,[0-9]+')" 1
   tw_check "pages: 4 pages and the photo are back" soon 8 seen "pdf pages restored pages=5"
   sleep 1; tw_shot pages-2 "$W"
   key ctrl+s; soon 10 seen "pdf pages saved"
-  tw_check "pages: ... and saved" bash -c "pdfimages -list '$F/report.pdf' | grep -q ' 600 '"
-  tw_check "pages: ... and nothing is kept" soon 3 none
+  tw_check "pages: … and saved" bash -c "pdfimages -list '$F/report.pdf' | grep -q ' 600 '"
+  tw_check "pages: … and nothing is kept" soon 3 none
   term
 }
 
@@ -109,8 +109,8 @@ case_fill() {
   tw_check "fill: two fields and the text are back" soon 8 seen "pdf fill restored fields=2 items=1"
   sleep 0.6; tw_shot fill-2 "$W"
   key ctrl+s; soon 12 seen "pdf fill saved"; sleep 0.5
-  tw_check "fill: ... and saved" bash -c "qpdf --json '$F/form.pdf' | grep -q 'Grace Hopper' && qpdf --json '$F/form.pdf' | grep -q 'Paid'"
-  tw_check "fill: ... and nothing is kept" soon 3 none
+  tw_check "fill: … and saved" bash -c "qpdf --json '$F/form.pdf' | grep -q 'Grace Hopper' && qpdf --json '$F/form.pdf' | grep -q 'Paid'"
+  tw_check "fill: … and nothing is kept" soon 3 none
   term
 }
 
@@ -121,7 +121,7 @@ case_main() {
   tw_check "main: Show in Panero opens the main window" [ -n "$(tw_main_window 15)" ]
   sleep 2; term
   tw_check "main: ended in good order" in_order
-  tw_check "main: ... and the window's settings are saved" bash -c "[ \"\$(md5sum <'$C')\" != '$before' ] && grep -q '^Left ' '$C'"
+  tw_check "main: … and the window's settings are saved" bash -c "[ \"\$(md5sum <'$C')\" != '$before' ] && grep -q '^Left ' '$C'"
 }
 
 case_tools() {
@@ -139,12 +139,12 @@ case_awake() {
   tw_start --tool player "$F/film.mp4"; focus '^film'
   tw_check "awake: the display stays on while a film plays" soon 10 asked "inhibit 8"
   key space
-  tw_check "awake: ... not while it is paused" soon 5 asked "close 8"
+  tw_check "awake: … not while it is paused" soon 5 asked "close 8"
   key space; soon 5 test "$(grep -c 'inhibit 8' "$L")" = 2; term; : >"$L"
   photo "$F/one.jpg"; turn
   tw_check "awake: unsaved work is named before a log-out" soon 5 asked 'inhibit 1 “one.jpg” has unsaved changes'
   key ctrl+z
-  tw_check "awake: ... not any more once it is undone" soon 5 asked "close 1"
+  tw_check "awake: … not any more once it is undone" soon 5 asked "close 1"
   term; : >"$L"
   photo "$F/one.jpg"; key Left; sleep 1; key space
   tw_check "awake: a video in Photos, too" soon 8 asked "inhibit 8"
@@ -163,16 +163,16 @@ case_logout() {
   sleep 0.8; tw_shot logout-1
   focus 'unsaved changes\|^Panero'; key Escape
   tw_check "logout: Cancel Log Out stops it" soon 5 said cancel
-  tw_check "logout: ... and the edit goes on" bash -c "sleep 1; kill -0 $TW_PID && grep -aq 'session end stopped' '$TW_LOG'"
+  tw_check "logout: … and the edit goes on" bash -c "sleep 1; kill -0 $TW_PID && grep -aq 'session end stopped' '$TW_LOG'"
   focus '^leave'; kill -USR1 $sm; sleep 1.5; key alt+l
   tw_check "logout: Log Out lets it go on" soon 5 said died
-  tw_check "logout: ... Panero ends" tw_wait_exit "$TW_PID" 8
-  tw_check "logout: ... and keeps the edit" kept
+  tw_check "logout: … Panero ends" tw_wait_exit "$TW_PID" 8
+  tw_check "logout: … and keeps the edit" kept
   : >"$TW_HOME/none"; local n; n=$(grep -c interact "$L")
   tw_start "$F"; W=$(tw_main_window 15); sleep 2; kill -USR1 $sm
   tw_check "logout: the main window without unsaved work ends without a question" tw_wait_exit "$TW_PID" 10
-  tw_check "logout: ... really none" [ "$(grep -c interact "$L")" = "$n" ]
-  tw_check "logout: ... in good order" bash -c "wait $TW_PID 2>/dev/null; [ \$(grep -c died '$L') = 2 ]"
+  tw_check "logout: … really none" [ "$(grep -c interact "$L")" = "$n" ]
+  tw_check "logout: … in good order" bash -c "wait $TW_PID 2>/dev/null; [ \$(grep -c died '$L') = 2 ]"
   unset SESSION_MANAGER
 }
 
@@ -192,8 +192,8 @@ case_rate() {
   sleep 0.8; focus '^one\.jpg'; touch "$slow/now"; xdotool key --clearmodifiers ctrl+alt+5; sleep 0.2
   xdotool windowfocus "$win"; key F10
   tw_check "rate: Quit waits for the rating that is being written, then Panero ends" tw_wait_exit "$TW_PID" 25
-  tw_check "rate: ... and it is written" rated 5
-  tw_check "rate: ... nothing else stays" [ "$(ls -A "$slow/panero-slow")" = one.jpg ]
+  tw_check "rate: … and it is written" rated 5
+  tw_check "rate: … nothing else stays" [ "$(ls -A "$slow/panero-slow")" = one.jpg ]
   kill "$TW_PID" 2>/dev/null; rm -rf "$slow"; unset PANERO_SLOWSTAT_MS PANERO_SLOWSTAT_WHEN
 }
 
@@ -214,7 +214,7 @@ case_quit() {
   tw_check "quit: Cancel keeps Panero" kill -0 "$TW_PID"
   xdotool windowfocus "$win"; key F10; focus 'not finished. Quit Panero' && key alt+q
   tw_check "quit: Stop and Quit ends it" tw_wait_exit "$TW_PID" 8
-  tw_check "quit: ... and no unfinished file stays" bash -c "sleep 0.5; ! ls -A '$F' | grep -q '^\.panero-'"
+  tw_check "quit: … and no unfinished file stays" bash -c "sleep 0.5; ! ls -A '$F' | grep -q '^\.panero-'"
 }
 
 for c in $CASES; do "case_$c"; done

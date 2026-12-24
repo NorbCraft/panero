@@ -27,12 +27,6 @@ DEVHOME="$PANERO_DEV_HOME"
 RENDER="${PANERO_TEST_PLAYER_RENDER:-opengl}"
 SHOTS="$ROOT/build/trim-shots"; [ "$RENDER" = memory ] && SHOTS="$ROOT/build/trim-mem-shots"
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1))
-  else echo "FAIL  $name"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name//[^A-Za-z0-9]/_}.png" 2>/dev/null; fi
-}
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -142,7 +136,7 @@ shot trim
 before=$(count "player trim save asked")
 focus; k ctrl+s
 sleep 0.5
-check "Save Clip… waits until the handles moved" test "$(count "player trim save asked")" -eq "$before"
+check "… Save Clip… waits until the handles moved" test "$(count "player trim save asked")" -eq "$before"
 
 # --- the start handle snaps to the nearest key frame ---------------------------
 before=$(count "player trim start wanted")
@@ -195,8 +189,8 @@ clip=$(lastline "player trim saved" | sed 's/.*trim saved //')
 echo "      $clip"
 check "it is checked before it is put in place" grep -q "ui: player trim verified" "$RUNLOG"
 check "it is named after the video and the times" bash -c "basename '$clip' | grep -Eq '^keyframes 0\.04\.0-0\.07\.[45]\.mp4$'"
-check "the original is untouched" cmp -s "$M/keyframes.mp4" "$FIX/player/keyframes.mp4"
-check "nothing hidden is left behind" bash -c "! ls -A '$M' | grep -q '^\.panero-clip'"
+check "… the original is untouched" cmp -s "$M/keyframes.mp4" "$FIX/player/keyframes.mp4"
+check "… nothing hidden is left behind" bash -c "! ls -A '$M' | grep -q '^\.panero-clip'"
 length=$(probe -show_entries format=duration "$clip" | cut -d= -f2)
 expected=$(( end - 4000 ))
 check "its length is what was kept (${length:-?} s, ${expected} ms)" python3 -c "import sys; sys.exit(0 if abs(float('${length:-0}') * 1000 - $expected) < 200 else 1)"
@@ -231,7 +225,7 @@ check "a save is under way" wait_more "ui: player trim progress 25" "$(count "pl
 focus; k Escape
 check "Esc stops it" wait_more "ui: player trim stopped" "$before"
 sleep 0.5
-check "nothing is left of it" bash -c "! ls -A '$M' | grep -q -e '^\.panero-clip' -e '^keyframes 0.01'"
+check "… nothing is left of it" bash -c "! ls -A '$M' | grep -q -e '^\.panero-clip' -e '^keyframes 0.01'"
 check "Trim stays open after a stop" test "$(count "player trim off")" -eq "$offs"
 unset PANERO_TRIM_TEST_DELAY
 
@@ -260,7 +254,7 @@ if [ -f "$DATA/sound/tone.wav" ]; then
   tool --position trim "$DATA/sound/tone.wav"
   check "audio opens in the Player" wait_more "ui: player loaded tone.wav" 0 60
   sleep 1.5
-  check "but not in Trim" test "$(count "player trim on")" -eq "$before"
+  check "… but not in Trim" test "$(count "player trim on")" -eq "$before"
   check "Trim is off for audio" bash -c "grep 'ui: player trim available' '$RUNLOG' | tail -1 | grep -q 'available 0'"
 fi
 

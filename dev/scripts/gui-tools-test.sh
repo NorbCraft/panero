@@ -41,17 +41,17 @@ tw_shot 01-main "$main"
 
 # ---- 2. --tool hands over to the running Panero, which loads the plugin now
 tw_run --tool test --position 7 "$D/report.pdf"
-tw_check "--tool test hands over and ends (exit 0)" test "$TW_RC" = 0
 tool=$(tw_wait_window '^Panero Test Tool — report.pdf$' 10)
-tw_check "the test tool's window opened in the running Panero" test -n "$tool"
+tw_check "--tool test: the window opens in the running Panero" test -n "$tool"
+tw_check "… and the second start ends (exit 0)" test "$TW_RC" = 0
 tw_check "the plugin is loaded now" test "$(tw_tools loaded)" = "(['test'],)"
 cls=$(tw_window_class "$tool"); echo "WM_CLASS: $cls"
 tw_check "the window has the tool's identity" has "$cls" '"io.github.norbcraft.panero.test"'
 mcls=$(tw_window_class "$main"); echo "main WM_CLASS: $mcls"
-tw_check "the main window keeps Panero's identity" test "${mcls/panero.test/}" = "$mcls"
+tw_check "… the main window keeps Panero's identity" test "${mcls/panero.test/}" = "$mcls"
 tw_shot 02-test-tool "$tool"
 tw_close "$tool"
-tw_check "Esc closes the tool window" tw_gone '^Panero Test Tool' 5
+tw_check "… Esc closes the tool window" tw_gone '^Panero Test Tool' 5
 tw_check "Panero keeps running after the tool's window closed" tw_alive "$TW_PID"
 
 # ---- 3. D-Bus open directly; a missing tool
@@ -65,9 +65,9 @@ tw_check "… with a message that names it" has "$TW_OUT" "nonsense"
 
 # ---- 4. --tool photos is the image viewer
 tw_run --tool photos "$D/photo.png"
-tw_check "--tool photos hands over (exit 0)" test "$TW_RC" = 0
 viewer=$(tw_wait_window 'photo.png' 10)
-tw_check "the image viewer opened" test -n "$viewer"
+tw_check "--tool photos: Photos opens in the running Panero" test -n "$viewer"
+tw_check "… and the second start ends (exit 0)" test "$TW_RC" = 0
 [ -n "$viewer" ] && { tw_shot 03-photos "$viewer"; xdotool windowfocus "$viewer"; xdotool key Escape; sleep 1; }
 kill "$TW_PID"; tw_wait_exit "$TW_PID" 10
 

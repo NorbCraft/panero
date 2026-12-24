@@ -38,7 +38,7 @@ echo "      PDF at 640, in the menu: $(menu_of pdfToolbar)"
 at=$(more_of pdfToolbar)
 tw_check "PDF, 640 wide: a \"…\" button has what does not fit" test -n "$at"
 [ -n "$at" ] && xdotool mousemove $at click 1; sleep 0.8; tw_shot 03-pdf-menu
-tw_check "… Properties and Presentation among it" grep -q 'Presentation=.*Properties' <<< "$(last 'ui: bar menu ')"
+tw_check "… Info and Presentation among it" grep -q 'Presentation=.*Info' <<< "$(last 'ui: bar menu ')"
 pick Presentation; sleep 1; xdotool key Escape; sleep 0.5
 tw_check "… and a click on an entry does it" wait_line 'ui: pdf presentation' 4
 xdotool windowfocus "$w"; before=$(md5sum < "$F/doc.pdf")

@@ -31,9 +31,7 @@ printf 'report\n' > "$OPS/docs/report.txt"; printf 'a\n' > "$OPS/docs/a.txt"; pr
 printf '\n[Panero Integration]\nDefault File Manager=true\n' >> "$DEVHOME/config/panerorc"
 printf '[Default Applications]\ninode/directory=io.github.norbcraft.panero.desktop\n' > "$DEVHOME/config/mimeapps.list"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1)); else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi; }
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 logged() { grep -q -- "$1" "$RUNLOG"; }
 waitlog() { local i; for i in $(seq 1 "${2:-30}"); do logged "$1" && return 0; sleep 0.5; done; return 1; }
@@ -74,43 +72,48 @@ grep -q '^Exec=' /usr/share/dbus-1/services/org.freedesktop.FileManager1.service
 sleep 2; shot 01-started
 
 # ---- 2. "Show in folder": a new tab with the file current; the same folder again reuses it
-check "ShowItems answered" fm ShowItems "file://$OPS/docs/report.txt"
+fm ShowItems "file://$OPS/docs/report.txt"; RC=$?
 waitlog "ui: filemanager1 folder=$OPS/docs tab=new current=report.txt" 10
 check "ShowItems: the folder in a new tab" logged "ui: filemanager1 folder=$OPS/docs tab=new current=report.txt"
+check "… and the call is answered" test "$RC" = 0
 waitlog "ui: filemanager1 current=report.txt" 10
 check "ShowItems: the file is current" logged "ui: filemanager1 current=report.txt"
 sleep 1.5; shot 02-show-items
 # review 4-12, 4-13: several files of a folder are marked, and the folder is opened once
 LIST=""; for i in $(seq 1 60); do echo "$i" >"$OPS/docs/item $i.txt"; LIST+="${LIST:+', '}file://$OPS/docs/item%20$i.txt"; done
 BEFORE=$(grep -c 'ui: filemanager1 folder=' "$RUNLOG")
-check "ShowItems with 60 files answered" fm ShowItems "$LIST"
+fm ShowItems "$LIST"; RC=$?
 waitlog "ui: filemanager1 marked 60" 10
-check "ShowItems: they are all marked" logged "ui: filemanager1 marked 60"
-check "ShowItems: ... the folder is opened once" test "$(grep -c 'ui: filemanager1 folder=' "$RUNLOG")" = $((BEFORE + 1))
+check "ShowItems with 60 files: they are all marked" logged "ui: filemanager1 marked 60"
+check "… and the call is answered" test "$RC" = 0
+check "… and the folder is opened once" test "$(grep -c 'ui: filemanager1 folder=' "$RUNLOG")" = $((BEFORE + 1))
 sleep 0.8; shot 02-show-many
-check "ShowFolders answered" fm ShowFolders "file://$OPS/docs"
+fm ShowFolders "file://$OPS/docs"; RC=$?
 waitlog "ui: filemanager1 folder=$OPS/docs tab=open" 10
 check "ShowFolders: the open tab is reused" logged "ui: filemanager1 folder=$OPS/docs tab=open"
+check "… and the call is answered" test "$RC" = 0
 
 # ---- 3. a folder opened from another application: "panero <folder>" goes to the running window
 START=$(date +%s)
 timeout 20 "$STAGE/usr/bin/panero" "$OPS/other" >>"$RUNLOG" 2>&1; RC=$?
-check "a second start hands the folder over and ends" test "$RC" = 0 -a $(( $(date +%s) - START )) -lt 10
+SECONDS_USED=$(( $(date +%s) - START ))
 waitlog "ui: filemanager1 folder=$OPS/other tab=new" 10
-check "the running window opened the folder in a tab" logged "ui: filemanager1 folder=$OPS/other tab=new"
+check "a second start: the running window opens the folder in a tab" logged "ui: filemanager1 folder=$OPS/other tab=new"
+check "… and the second one ends" test "$RC" = 0 -a "$SECONDS_USED" -lt 10
 sleep 1.5; shot 03-second-start
-check "only one Panero runs" test "$(pgrep -c -P $$ -x panero)" -le 1
+check "only one Panero runs" test "$(pgrep -c -P $$ -x panero)" = 1
 
 # ---- 4. Panero closed: the bus starts it for "Show in folder"
 kill "$APID" 2>/dev/null; sleep 2; kill -9 "$APID" 2>/dev/null; wait "$APID" 2>/dev/null
 : > "$DEVHOME/after-close.log"
-check "ShowFolders starts Panero when it is closed" fm ShowFolders "file://$OPS/docs"
+fm ShowFolders "file://$OPS/docs"; RC=$?
 sleep 3
 # the Panero with this test's own runtime folder (the bus may start it outside its process tree)
 ours() { local p; for p in $(pgrep -x panero); do tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" && echo "$p"; done; }
 ACTIVATED=$(ours | head -1)
-check "the started Panero is this build" test -n "$ACTIVATED" -a "$(readlink "/proc/$ACTIVATED/exe" 2>/dev/null)" = "$(readlink -f "$STAGE/usr/bin/panero")"
-check "the started Panero answered" bash -c "[ \$(grep -c 'ui: filemanager1 ShowFolders' '$RUNLOG') -ge 2 ]"
+check "ShowFolders starts Panero when it is closed, this build" test -n "$ACTIVATED" -a "$(readlink "/proc/$ACTIVATED/exe" 2>/dev/null)" = "$(readlink -f "$STAGE/usr/bin/panero")"
+check "… the call is answered" test "$RC" = 0
+check "… by the started Panero" bash -c "[ \$(grep -c 'ui: filemanager1 ShowFolders' '$RUNLOG') -ge 2 ]"
 shot 04-activated
 [ -n "$ACTIVATED" ] && { kill "$ACTIVATED" 2>/dev/null; sleep 2; kill -9 "$ACTIVATED" 2>/dev/null; }
 

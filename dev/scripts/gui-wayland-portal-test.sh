@@ -22,8 +22,6 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/dev/scripts/lib/gnome-session.sh"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 SHOTS="$ROOT/build/wayland-portal-shots"
-PASS=0; FAIL=0
-check() { local what="$1"; shift; if "$@"; then echo "PASS  $what"; PASS=$((PASS + 1)); else echo "FAIL  $what"; FAIL=$((FAIL + 1)); fi; }
 FRONTEND=/usr/libexec/xdg-desktop-portal
 if ! gs_available || [ ! -x "$FRONTEND" ] || ! python3 -I -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null \
    || ! python3 -I -c 'import gi; gi.require_version("Gtk", "4.0"); from gi.repository import Gtk' 2>/dev/null; then

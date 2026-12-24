@@ -33,9 +33,7 @@ OPS="$(mktemp -d /tmp/panero-dnd-XXXXXX)"
 rm -rf "$SHOTS"; mkdir -p "$SHOTS" "$OPS/L" "$OPS/R"
 printf 'hello from panero\n' > "$OPS/L/hello.txt"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1)); else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi; }
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)

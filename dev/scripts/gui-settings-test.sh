@@ -16,9 +16,6 @@ DEVHOME="$ROOT/build/dev-settings"
 SHOTS="$ROOT/build/settings-shots"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 RC="$DEVHOME/config/panerorc"
-PASS=0; FAIL=0
-check() { local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1)); else echo "FAIL  $name"; FAIL=$((FAIL+1)); fi; }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 key() { xdotool key --clearmodifiers "$@"; sleep 0.6; }
 win() { xdotool search --onlyvisible --name "$1" 2>/dev/null | head -1; }

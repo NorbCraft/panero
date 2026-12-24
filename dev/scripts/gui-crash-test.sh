@@ -27,12 +27,7 @@ for i in range(int(sys.argv[2])):
         f.write(os.urandom(2048))
 " "$OPS/L/many" "${PANERO_CRASH_TEST_FILES:-40000}"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)

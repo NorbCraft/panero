@@ -49,11 +49,11 @@ toTop; tw_shot 4-busy; k Return
 press SECRET
 tw_check "a drive with a password asks for it" wait_more 'ui: popup.*SECRET.*is protected' 0
 toTop; tw_shot 5-password; xdotool type --delay 30 wrong; k Return
-tw_check "... a wrong one is asked again" wait_more 'ui: popup.*Wrong password for .*SECRET' 0
+tw_check "… a wrong one is asked again" wait_more 'ui: popup.*Wrong password for .*SECRET' 0
 toTop; xdotool type --delay 30 secret; k Return
-tw_check "... the right one opens the drive" wait_more "ui: panel .* shows file://$M/SECRET" 0
+tw_check "… the right one opens the drive" wait_more "ui: panel .* shows file://$M/SECRET" 0
 sleep 1; tw_shot 6-opened "$main"
 names=$(grep -a 'ui: drive buttons' "$TW_LOG" | tail -1 | tr ' ' '\n' | grep -c SECRET)
-tw_check "... and is listed once per panel, not a second time ($names)" test "$names" = 1
+tw_check "… and is listed once per panel, not a second time ($names)" test "$names" = 1
 tw_check "nothing of the password is written down" bash -c "! grep -aq 'secret' '$TW_LOG' '$M/calls.txt'"
 tw_finish

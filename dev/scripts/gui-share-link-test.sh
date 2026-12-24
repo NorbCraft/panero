@@ -32,12 +32,6 @@ MODE=${1:-}
 SHOTS="$ROOT/build/share-link${MODE:+-$MODE}-shots"
 [ "$MODE" = plain ] && export PANERO_SHARE_LINK_TEST_PLAIN=1
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1))
-  else echo "FAIL  $name"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name//[^A-Za-z0-9]/_}.png" 2>/dev/null; fi
-}
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -141,7 +135,8 @@ eval "$("$ROOT/dev/scripts/xwin.sh")"
 focus_drive
 k End
 open_menu; entries=$(menu_entries); k Escape
-check "a local file's menu has no Copy Share Link" bash -c "! grep -q 'Share Link' <<<'$entries'"
+check "a local file's menu opens" grep -q 'Rename' <<<"$entries"
+check "… without Copy Share Link" bash -c "! grep -q 'Share Link' <<<'$entries'"
 
 drive_xy() { # the first cloud drive's row in the sidebar (traced), as x,y
   local xy=

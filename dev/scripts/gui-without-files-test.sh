@@ -40,8 +40,6 @@ if [ -z "${PANERO_WITHOUT_FILES:-}" ]; then
 fi
 
 SHOTS="$ROOT/build/without-files-shots"
-PASS=0; FAIL=0
-check() { local what="$1"; shift; if "$@"; then echo "PASS  $what"; PASS=$((PASS + 1)); else echo "FAIL  $what"; FAIL=$((FAIL + 1)); fi; }
 GS=$(mktemp -d /tmp/panero-wo.XXXXXX) # a short folder: the session's sockets live in it
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
 finish() { gs_stop; rm -rf "$GS"; }

@@ -61,7 +61,12 @@ Window tests drive the stage install with `xdotool` under Xvfb and
 | cloud drives (no real accounts) | `gui-cloud-test.sh`, `gui-cloud-freeze-test.sh`, `gui-cloud-restart-test.sh` |
 | settings, dialogs, look | `gui-settings-test.sh`, `gui-dialog-test.sh`, `gui-look-test.sh`, `gui-help-test.sh` |
 | Panero's pop-ups (questions and forms) | `gui-popups-test.sh [light\|dark]` (every pop-up of D-059 opens and answers; pictures in `build/popups-shots`) |
-| Print and Photo Sheet | `gui-print-test.sh` |
+| Print and Photo Sheet | `gui-print-test.sh`, `gui-print-send-test.sh` (a stand-in for CUPS) |
+| Panero Text, PDF and Photos: saving, other programs, a full disk | `gui-text-save-test.sh`, `gui-pdf-file-test.sh`, `gui-photo-save-test.sh` |
+| names, links, pins, the terminal, the folder's list | `gui-main-window-test.sh` |
+| Undo, Quit, log-out, one Panero | `gui-undo-test.sh`, `gui-end-test.sh`, `gui-one-panero-test.sh` |
+| drives and servers that are slow, gone or protected | `gui-drives-test.sh` (a stand-in for UDisks2), `gui-dead-server-test.sh`, `gui-slow-folder-test.sh` |
+| both looks, small screens, narrow windows | `gui-looks-test.sh`, `gui-small-screen-test.sh`, `gui-narrow-test.sh` |
 | An owner page (marks, Save and Load results, pictures) | `xvfb-run -a dev/scripts/owner-page-test.py build/owner-pages/<id>.html` |
 | tools, crash safety | `gui-tools-test.sh` (needs the test tool, below), `gui-crash-test.sh` |
 | desktop integration | `gui-filemanager-test.sh`, `gui-raise-test.sh` (GNOME Shell as the window manager; skips without it), `gui-dnd-flatpak-test.sh [app-id]` (drops into a Flatpak app, default the Flatpak Firefox; skips without it) |
@@ -92,6 +97,16 @@ Tools and their tests (Phase 25A):
   undefined-behaviour sanitizers (`build-asan/`) and runs the unit tests
   and six window tests; CI does it every week and after a merge into
   `main`. Run it before a merge.
+- `dev/scripts/text-check.py` reads every text of the program and
+  `dev/scripts/icon-check.py` every command's symbol: both follow
+  `dev/STYLE.md` and run in CI on every push.
+- A check of the form "this did not happen" is only worth something after a
+  check that Panero got that far. In `tool-window-test.sh` a check whose name
+  starts with `… ` belongs to the one before it and fails when that one
+  failed. Every test script ends with an error when a check failed.
+  Stand-ins for what a test must not touch (CUPS, UDisks2, a portal, a slow
+  or dead drive, a full disk) are in `dev/scripts/lib/`; see
+  `dev/ARCHITECTURE.md`, "Shared helpers".
 - `dev/scripts/gui-dialog-inventory.sh [light|dark|both]` photographs
   every dialog of the file manager into `build/dialog-inventory`.
 

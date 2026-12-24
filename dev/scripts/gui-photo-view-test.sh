@@ -34,12 +34,12 @@ case_sharp() {
   key 1; tw_check "sharp: 100 % shows the lines" soon 6 is_sharp
   # (Rotate shows the whole photo; 100 % is asked for before the file is written, and after it)
   xdotool key ctrl+r; key 1; soon 10 seen "image rotated lines.jpg"
-  tw_check "sharp: ... after Rotate too" soon 6 is_sharp
+  tw_check "sharp: … after Rotate too" soon 6 is_sharp
   tw_shot sharp-1 "$W"
   key 0; key 1
-  tw_check "sharp: ... and after Fit and 100 % again" soon 6 is_sharp
+  tw_check "sharp: … and after Fit and 100 % again" soon 6 is_sharp
   key ctrl+r; key ctrl+r; soon 10 bash -c "[ \$(grep -ac 'ui: image rotated' '$TW_LOG') -ge 2 ]"; sleep 1; key 1
-  tw_check "sharp: ... after two more turns" soon 6 is_sharp
+  tw_check "sharp: … after two more turns" soon 6 is_sharp
   tw_shot sharp-2 "$W"
   stop
 }
@@ -55,16 +55,16 @@ case_outside() {
     bash -c "import -window $W png:- | convert - -crop ${WIDTH}x120+0+$((HEIGHT - 150)) +repage -fuzz 12% -fill black +opaque orange -format '%[fx:mean>0.005]' info: | grep -q 1"
   key Right
   tw_check "outside: the deleted photos leave the strip, both at once" soon 6 seen "image viewer gone 2 left 3"
-  tw_check "outside: ... and the next one shows" soon 5 bash -c "[ -n \"\$(xdotool search --onlyvisible --name '^e\.jpg')\" ]"
+  tw_check "outside: … and the next one shows" soon 5 bash -c "[ -n \"\$(xdotool search --onlyvisible --name '^e\.jpg')\" ]"
   sleep 0.6; tw_shot outside-2 "$W"
   # Delete on a photo that is gone meanwhile
   rm "$F/e.jpg"; key Delete
   tw_check "outside: Move to Trash of a photo that is gone does not ask" soon 6 seen "image viewer gone 1 left 2"
-  tw_check "outside: ... the one before shows" soon 5 bash -c "[ -n \"\$(xdotool search --onlyvisible --name '^b\.jpg')\" ]"
+  tw_check "outside: … the one before shows" soon 5 bash -c "[ -n \"\$(xdotool search --onlyvisible --name '^b\.jpg')\" ]"
   # the whole folder is away (a drive was taken out): the list stays
   mv "$F" "$F.away"; key Left; sleep 1.5; tw_shot outside-3 "$W"
   tw_check "outside: when the drive is away the list stays" bash -c "[ \$(grep -ac 'ui: image viewer gone' '$TW_LOG') = 2 ]"
-  mv "$F.away" "$F"; key Right; key Left; tw_check "outside: ... and shows again when it is back" soon 6 bash -c "[ -n \"\$(xdotool search --onlyvisible --name '^a\.jpg')\" ]"
+  mv "$F.away" "$F"; key Right; key Left; tw_check "outside: … and shows again when it is back" soon 6 bash -c "[ -n \"\$(xdotool search --onlyvisible --name '^a\.jpg')\" ]"
   sleep 0.6; tw_shot outside-4 "$W"
   tw_check "outside: Photos still runs" tw_alive "$TW_PID"
   stop
@@ -97,7 +97,7 @@ case_ends() {
   key Home; tw_check "ends: Home shows the first one" soon 5 shows a
   # a slider in Edit keeps its own Home and End
   key e; soon 5 seen "image edit started"; key End; sleep 0.8
-  tw_check "ends: ... not in Edit" shows a
+  tw_check "ends: … not in Edit" shows a
   key Escape; stop
 }
 

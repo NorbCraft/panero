@@ -44,12 +44,7 @@ for name, date in (("IMG_4021.jpg", "2025:01:03 11:30:00"), ("IMG_4022.jpg", "20
 PY
 rm -f "$DEVHOME/Holiday/.base.jpg"; touch -d "2024-12-24 18:00:00" "$DEVHOME/Holiday/notes.txt"
 mkdir -p "$DEVHOME/config"; printf '\n[Panero Appearance]\nShow Drive Buttons=true\n' >> "$DEVHOME/config/panerorc"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 names() { ls "$DEVHOME/Holiday" | tr '\n' ' '; }
 # wait for what a step brings, not for a time: a busy computer needs longer

@@ -20,9 +20,6 @@ SHOTS="$ROOT/build/help-shots"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 RC="$DEVHOME/config/panerorc"
 VERSION=$(sed -n 's/^set(VERSION "\(.*\)")/\1/p' "$ROOT/CMakeLists.txt")
-PASS=0; FAIL=0
-check() { local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1)); else echo "FAIL  $name"; FAIL=$((FAIL+1)); fi; }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 key() { xdotool key --clearmodifiers "$@"; sleep 0.7; }
 win() { xdotool search --onlyvisible --name "$1" 2>/dev/null | tail -1; }
@@ -110,7 +107,7 @@ check "What's New opens after an update (last seen 0.0.9)" waitwin "^What's New 
 sleep 1; shot 01-whats-new-after-update-light
 check "the version is remembered (Last Version Seen=$VERSION)" test "$(rcvalue "$RC" Panero 'Last Version Seen')" = "$VERSION"
 focus "^What's New in Panero$"; key Escape
-check "What's New closes" gonewin "^What's New in Panero$"
+check "… What's New closes with Escape" gonewin "^What's New in Panero$"
 
 # ---- 2. F1: the keyboard shortcut overview ----------------------------------------------------
 focusmain
@@ -125,11 +122,11 @@ check "the overview closes with Escape" gonewin '^Keyboard Shortcuts$'
 focusmain; key F1; waitwin '^Keyboard Shortcuts$' 6; focus '^Keyboard Shortcuts$'
 key alt+h                                            # Change Shortcuts...
 check "Change Shortcuts... opens the shortcut editor" waitwin 'Configure Keyboard Shortcuts' 8
-check "... and the overview closed" gonewin '^Keyboard Shortcuts$'
+check "… and the overview closed" gonewin '^Keyboard Shortcuts$'
 sleep 0.5; shot 04b-shortcut-editor-light
 focus 'Configure Keyboard Shortcuts'; key Escape
-check "the shortcut editor closes" gonewin 'Configure Keyboard Shortcuts'
-check "no ambiguous shortcut in the log" bash -c "! grep -qi 'ambiguous' '$LOG'"
+check "… the shortcut editor closes" gonewin 'Configure Keyboard Shortcuts'
+check "… no ambiguous shortcut in the log" bash -c "! grep -qi 'ambiguous' '$LOG'"
 grep -i 'ambiguous' "$LOG" | head -3
 
 # ---- 3. Help menu, What's New from the menu ----------------------------------------------------
@@ -224,9 +221,9 @@ waitwin "^What's New in Panero$" 6; sleep 0.5; shot 14-whats-new-dark
 focus "^What's New in Panero$"; key Escape
 focusmain; key alt+h; key r; waitwin '^Report a Problem$' 6; sleep 0.5; shot 15-report-problem-dark
 focus '^Report a Problem$'; key Escape
-focusmain; key alt+s; key x; waitwin '^Export Settings$' 6; sleep 0.5; shot 16-export-dark
+focusmain; key alt+s; key x; check "dark pass: the windows open" waitwin '^Export Settings$' 6; sleep 0.5; shot 16-export-dark
 focus '^Export Settings$'; key Escape
-check "dark pass: no ambiguous shortcut in the log" bash -c "! grep -qi 'ambiguous' '$LOG'"
+check "dark pass: … no ambiguous shortcut in the log" bash -c "! grep -qi 'ambiguous' '$LOG'"
 stop
 
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"

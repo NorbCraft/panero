@@ -22,12 +22,7 @@ printf 'inner\n' > "$OPS/L/dir with space/inner.txt"
 head -c 3000 /dev/urandom > "$OPS/L/photo 1.jpg"
 ln -s "a file ü.txt" "$OPS/L/zz link"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name// /_}.png" 2>/dev/null; fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
@@ -35,7 +30,7 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-ops-run.XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1
 # (a short runtime folder: KIO's socket paths below a deep checkout exceed 108 bytes)
-mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
+mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY; export PANERO_UI_TRACE=1
 source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1400x900x24
 dbus-run-session -- "$STAGE/usr/bin/panero" --left="$OPS/L" --right="$OPS/R" >"$DEVHOME/fileops-run.log" 2>&1 & APID=$!
 sleep 8
@@ -56,9 +51,13 @@ check "F5 copy (unicode name)" cmp -s "$OPS/L/a file ü.txt" "$OPS/R/a file ü.t
 
 # 2. copy again -> overwrite question -> cancel keeps the target unchanged
 printf 'changed target\n' > "$OPS/R/a file ü.txt"
-dlg F5; k Return; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh" "exists"; k Escape; sleep 1.5; main
-check "overwrite question closed by Cancel" bash -c "! xwininfo -root -tree | grep -qi 'already exists'"
-check "overwrite cancelled keeps target" grep -q 'changed target' "$OPS/R/a file ü.txt"
+asks() { [ -n "$(xdotool search --onlyvisible --name '^Replace' 2>/dev/null)" ]; }
+dlg F5; k Return; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh" "Replace"
+check "copying over a file asks" asks
+k Escape; sleep 1.5; main
+gone() { ! asks; }
+check "… Cancel closes the question" gone
+check "… and keeps the target" grep -q 'changed target' "$OPS/R/a file ü.txt"
 
 # 3. new folder
 dlg F7; xdotool type --delay 40 "new folder ü"; sleep 0.3; k Return; sleep 1.5; main
@@ -111,7 +110,7 @@ xdotool key alt+Left; sleep 1   # back to the previous folder
 # 10. search dialog opens (Ctrl+S) and finds the txt file
 k Tab; dlg ctrl+s; xdotool type --delay 40 "*.txt"; k Return; sleep 3
 import -window root "$SHOTS/search.png"
-check "search dialog ran (screenshot saved)" test -s "$SHOTS/search.png"
+check "Advanced Search finds the .txt files" grep -q 'ui: advanced search found=2' "$DEVHOME/fileops-run.log"
 k Escape
 
 kill $APID 2>/dev/null; sleep 1; kill $XPID 2>/dev/null
@@ -121,3 +120,4 @@ for p in $(pgrep -x gnome-text-edit); do
 done
 rm -rf "$XDG_RUNTIME_DIR"
 echo "RESULT: $PASS passed, $FAIL failed (log $LOG, screenshots $SHOTS)" | tee -a "$LOG"
+[ "$FAIL" = 0 ]

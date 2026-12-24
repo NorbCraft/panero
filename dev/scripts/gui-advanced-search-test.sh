@@ -24,5 +24,6 @@ xdotool windowfocus "$w"; sleep 0.4; key alt+t; xdotool type --delay 20 hello; s
 key Return; sleep 1.5
 tw_check "the search ends although there is a named pipe" answers
 tw_shot 2-found "$w"
-key Escape; tw_check "... and the window can be closed" tw_gone '^Search' 5
+tw_check "… and has found both files with the text" grep -aq 'ui: advanced search found=2' "$TW_LOG"
+key Escape; tw_check "… and the window can be closed" tw_gone '^Search' 5
 tw_finish

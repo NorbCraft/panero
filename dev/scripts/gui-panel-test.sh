@@ -29,12 +29,7 @@ SHOTS="$ROOT/build/panel-shots"
 LOG="$ROOT/build/panel-test.log"
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name//[^A-Za-z0-9]/_}.png" 2>/dev/null; fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 make_data() {
@@ -86,13 +81,15 @@ stop() { # Panero itself (dbus-run-session alone would leave it running on the d
 }
 test_on_exit 'stop; kill "$XPID" 2>/dev/null; test_remove "$RUNTIME"'
 menu() { # keys to reach the row, then the menu; prints nothing, leaves the menu open
-  local before; before=$(grep -c 'ui: menu' "$RUNLOG")
+  local before; before=$(grep -c 'ui: menu' "$RUNLOG"); MENU_FROM=$(wc -l < "$RUNLOG")
   k "$@"; k shift+F10; sleep 0.7
   for _ in $(seq 1 20); do [ "$(grep -c 'ui: menu' "$RUNLOG")" -gt "$before" ] && break; sleep 0.2; done
 }
-entries() { lastline "menu $1" | sed 's/^.*ui: menu [a-z]*: //' | tr '|' '\n'; }
+entries() { # of the menu opened last; nothing when none opened
+  tail -n "+$((${MENU_FROM:-0} + 1))" "$RUNLOG" | grep "ui: menu $1" | tail -1 | sed 's/^.*ui: menu [a-z]*: //' | tr '|' '\n'
+}
 has() { entries "$1" | grep -qx -- "$2"; }
-hasnt() { ! lastline "menu $1" | tr '|' '\n' | grep -q -- "$2"; }
+hasnt() { [ -n "$(entries "$1")" ] && ! entries "$1" | grep -q -- "$2"; }
 trash_with_enter() {
   # Panero (D-045 B15): moving to the Trash asks nothing; Ctrl+Z brings the file back
   local view="$1" name="zz trash $1.jpg" warning=""
@@ -143,7 +140,7 @@ run_theme() { # light|dark, full checks?
 
   # ---- function-key bar, two panels
   check "[$theme] two-panel F-key bar" bash -c "grep 'ui: fnkeys' '$RUNLOG' | tail -1 | grep -q 'two-panel: Rename F2|View F3|Edit F4|Copy F5|Move F6|New Folder F7|Trash F8|Terminal F9$'"
-  check "[$theme] no Quit on the F-key bar" bash -c "! grep 'ui: fnkeys' '$RUNLOG' | tail -1 | grep -q Quit"
+  check "… [$theme] no Quit on it" bash -c "! grep 'ui: fnkeys' '$RUNLOG' | tail -1 | grep -q Quit"
   shot "$theme-01-two-panels"
 
   # ---- right-click menu on a.txt (rows: .. | sub folder | a.txt | archive.zip | notes.bin | photo.jpg | script.sh)
@@ -153,7 +150,7 @@ run_theme() { # light|dark, full checks?
     lastline "menu file" >> "$LOG"
     check "file menu: Open (not Run) for a text file" has file "Open"
     check "file menu: no Preview" hasnt file "Preview"
-    check "file menu: no Delete entry" bash -c "! grep 'ui: menu file' '$RUNLOG' | tail -1 | tr '|' '\n' | grep -Eq '^(ui: menu file: )?Delete'"
+    check "file menu: no Delete entry" hasnt file "^Delete"
     check "file menu: no Link Handling" hasnt file "Link Handling"
     check "file menu: no Activities outside Plasma" hasnt file "Activities"
     check "file menu: no Create New" hasnt file "Create New"
@@ -232,9 +229,10 @@ run_theme() { # light|dark, full checks?
     printf 'bye\n' > "$DATA/L/zz delete me.txt"; k ctrl+r; sleep 1
     k End; xdotool key shift+Delete; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3
     shot "$theme-12-shift-del-asks"
+    check "Shift+Del asks, the file is still there" test -e "$DATA/L/zz delete me.txt"
     k alt+d; sleep 1.5; "$ROOT/dev/scripts/xfocus-top.sh"
     check "Shift+Del deletes after asking" test ! -e "$DATA/L/zz delete me.txt"
-    check "Shift+Del does not use the Trash" bash -c "! ls '$DEVHOME/data/Trash/files' 2>/dev/null | grep -q 'zz delete me'"
+    check "… and does not use the Trash" bash -c "! ls '$DEVHOME/data/Trash/files' 2>/dev/null | grep -q 'zz delete me'"
     xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
 
     # ---- non-empty folders: one more question in the same look (D-048 D3); Skip keeps the folder
@@ -295,7 +293,7 @@ run_theme() { # light|dark, full checks?
   check "[$theme] second F5: the last folder is suggested" bash -c "grep 'ui: copy popup suggested' '$RUNLOG' | tail -1 | grep -qF 'suggested=$DATA/R '"
   shot "$theme-10-destination-recent"
   k Escape; sleep 1; "$ROOT/dev/scripts/xfocus-top.sh"
-  check "[$theme] destination cancelled: nothing copied" test ! -e "$DATA/R/archive.zip"
+  check "… [$theme] cancelled: nothing copied" test ! -e "$DATA/R/archive.zip"
   xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
   k ctrl+alt+o; sleep 1
   check "[$theme] two panels again" bash -c "grep 'ui: panels' '$RUNLOG' | tail -1 | grep -q 'left=1 right=1'"

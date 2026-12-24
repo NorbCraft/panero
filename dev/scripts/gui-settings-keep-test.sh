@@ -38,7 +38,7 @@ if [ "$PART" = pages ]; then
   pages=$(grep -a "ui: settings left" "$TW_LOG" | awk '{print $4}' | sort -u | wc -l)
   tw_check "every page was shown and left ($pages)" test "$pages" -ge 14
   tw_check "none says that it was changed" bash -c "! grep -a 'ui: settings left' '$TW_LOG' | grep -q 'changed=1'"
-  tw_check "... and nothing is asked" bash -c "! grep -aq 'ui: popup' '$TW_LOG'"
+  tw_check "… and nothing is asked" bash -c "! grep -aq 'ui: popup' '$TW_LOG'"
   k Escape; tw_gone '^Settings' 5
   kill "$TW_PID"; tw_wait_exit "$TW_PID" 8
   tw_check "nothing was written for the mouse" bash -c "! grep -q 'Custom Selection Mode' '$RC'"
@@ -67,7 +67,7 @@ elif [ "$PART" = restart ]; then
   tw_check "later: a normal quit" tw_wait_exit "$TW_PID" 10
   sleep 3
   again=$(mine)
-  tw_check "... and Panero does not start again" test -z "$again"
+  tw_check "… and Panero does not start again" test -z "$again"
   for p in $again; do kill "$p"; done # started by this test
 
 else
@@ -79,9 +79,11 @@ else
   tw_check "Recent has the folder used" bash -c "$(declare -f group); RC='$RC'; group | grep -q private"
   kwriteconfig5 --file "$RC" --group "Panero Appearance" --key "Show Recent" false
   start
-  xdotool type --delay 60 "private"; sleep 0.4; k Return; sleep 1.2; k BackSpace; sleep 1
+  xdotool type --delay 60 "private"; sleep 0.4; k Return; sleep 1.2
+  tw_check "hidden: the folder is opened again" grep -aq "ui: panel .* shows file://.*private" "$TW_LOG"
+  k BackSpace; sleep 1
   tw_shot 1-hidden "$main"
   kill "$TW_PID"; tw_wait_exit "$TW_PID" 8
-  tw_check "hidden: nothing is written down, and the list is empty" bash -c "$(declare -f group); RC='$RC'; ! group | grep -q 'private\|files'"
+  tw_check "hidden: … nothing is written down, and the list is empty" bash -c "$(declare -f group); RC='$RC'; ! group | grep -q 'private\|files'"
 fi
 tw_finish

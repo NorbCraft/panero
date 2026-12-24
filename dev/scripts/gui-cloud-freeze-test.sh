@@ -77,11 +77,6 @@ import -window root "$OUT/02-opened.png"
 xdotool mousemove $((X+1000)) $((Y+500)) click 1; sleep 0.5
 xdotool key Home Return; sleep 2; xdotool key BackSpace; sleep 2
 
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1)); else echo "FAIL  $name"; FAIL=$((FAIL+1)); fi
-}
 BUS=$(tr '\0' '\n' < "/proc/$PAN/environ" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
 answers() { # the main thread answers a question over D-Bus within 5 s
   DBUS_SESSION_BUS_ADDRESS="$BUS" timeout 5 gdbus call --session --timeout 5 --dest io.github.norbcraft.panero \

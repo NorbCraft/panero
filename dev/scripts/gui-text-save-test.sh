@@ -119,8 +119,8 @@ elif [ "$PART" = full ]; then
   k ctrl+s
   tw_check "Save on a full disk fails and says so" wait_more "ui: text save failed novel.txt" 0
   sleep 0.6; tw_shot full
-  tw_check "the file on the disk is as it was" cmp -s "$D/novel.txt" "$TW_HOME/novel.orig"
-  tw_check "nothing else is left in the folder" test "$(ls -A "$D" | wc -l)" = 3
+  tw_check "… the file on the disk is as it was" cmp -s "$D/novel.txt" "$TW_HOME/novel.orig"
+  tw_check "… nothing else is left in the folder" test "$(ls -A "$D" | wc -l)" = 3
   # the popup's main button: Save a Copy…, into a folder with room
   before=$(seen "ui: text copy saved"); k Return; sleep 1.2; tw_shot copy
   k ctrl+a; ty "novel rescued"; tw_shot copy-name
@@ -152,7 +152,7 @@ elif [ "$PART" = outside ]; then
   tw_check "… and saving keeps the other program's change" grep -q '^mine quiet from outside$' "$F/quiet.txt"
   # only its date changed: nothing to say
   before=$(seen "ui: text outside"); touch "$F/quiet.txt"; sleep 1.5
-  tw_check "a new date alone is not a change" test "$(seen "ui: text outside")" -eq "$before"
+  tw_check "… a new date alone is not a change" test "$(seen "ui: text outside")" -eq "$before"
   # typed, then changed outside: asked at Save
   "$TW_STAGE/usr/bin/panero" --tool text "$F/edited.txt" >/dev/null 2>&1; front '^edited'; ty "mine "
   save edited.txt; ty "more "
@@ -164,7 +164,7 @@ elif [ "$PART" = outside ]; then
   tw_check "Save asks before it replaces that version" wait_more "ui: text save over another version edited.txt" 0
   sleep 0.6; tw_shot asks
   k Escape; sleep 0.8
-  tw_check "Cancel leaves it" bash -c "cmp -s '$F/edited.txt' '$TW_HOME/other.txt' && [ \$(grep -ac 'ui: text saved edited.txt' '$TW_LOG') -eq $before ]"
+  tw_check "… Cancel leaves it" bash -c "cmp -s '$F/edited.txt' '$TW_HOME/other.txt' && [ \$(grep -ac 'ui: text saved edited.txt' '$TW_LOG') -eq $before ]"
   front '^edited'; k ctrl+s; sleep 0.8; k Return
   tw_check "Save Anyway saves" wait_more "ui: text saved edited.txt" "$before"
   tw_check "… this window's text" grep -q '^mine more edited 1$' "$F/edited.txt"

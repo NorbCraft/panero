@@ -57,7 +57,7 @@ case_copy() {
   focus '^Replace' && key alt+r
   tw_check "copy: the Trash is not writable: an error" soon 15 seen "print output failed: The file of the same name could not be moved to the Trash"
   sleep 0.4; tw_shot copy-3; chmod 700 "$T" "$T/../info"
-  tw_check "copy: ... and the file stays as it was" [ "$sum" = "$(sha256sum < "$F/beach.jpg")" ]
+  tw_check "copy: … and the file stays as it was" [ "$sum" = "$(sha256sum < "$F/beach.jpg")" ]
   stop
 }
 
@@ -93,11 +93,12 @@ case_undo() {
   local n; for n in a b c; do convert -size 640x480 xc:$([ $n = a ] && echo red || { [ $n = b ] && echo green || echo blue; }) "$F/$n.jpg"; done
   tw_start --left="$F" --right="$TW_HOME"; local main; main=$(tw_main_window); xdotool windowfocus "$main"; sleep 1.5
   local X Y; eval "$("$TW_ROOT/dev/scripts/xwin.sh")"; xdotool mousemove "$((X + 490))" "$((Y + 175))" click 1; key Home; key Down; key Down; key F3
-  focus '^b\.jpg'; sleep 0.8; key Delete; sleep 1.2
+  focus '^b\.jpg'; sleep 0.8; key Delete
+  tw_check "undo: Delete puts the photo into the Trash" soon 5 test ! -e "$F/b.jpg"; sleep 1.2
   focus '^[ac]\.jpg'; local edited; edited=$(xdotool getwindowname "$W" | cut -c1-5)
   key e; soon 5 seen "image edit started"; key ctrl+r; sleep 0.8
   xdotool windowfocus "$main"; sleep 0.4; key ctrl+z
-  tw_check "undo: the deleted photo is back" soon 8 test -f "$F/b.jpg"
+  tw_check "undo: … Undo in the main window brings it back" soon 8 test -f "$F/b.jpg"
   sleep 1; tw_shot undo-1
   tw_check "undo: Photos stays on the photo being edited" bash -c "[ -n \"\$(xdotool search --onlyvisible --name '^${edited%.jpg}\.jpg')\" ]"
   focus "^${edited%.jpg}\.jpg" && { key ctrl+s; focus '^Save Edited Photo'; key alt+r; soon 8 seen "image edit saved"; }

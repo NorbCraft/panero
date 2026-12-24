@@ -56,9 +56,8 @@ tw_setup() {
 }
 
 tw_check() {
-  local what="$1"; shift
-  if "$@"; then echo "PASS  $what"; TW_PASS=$((TW_PASS + 1)); return 0; fi
-  echo "FAIL  $what"; TW_FAIL=$((TW_FAIL + 1)); return 1 # (`|| return` where nothing after it can work)
+  if check_true "$@"; then echo "PASS  $1"; TW_PASS=$((TW_PASS + 1)); return 0; fi # (lib/test-env.sh)
+  echo "FAIL  $1$CHECK_WHY"; TW_FAIL=$((TW_FAIL + 1)); return 1 # (`|| return` where nothing after it can work)
 }
 
 # Panero in the background with the given arguments; its output in $TW_HOME/<n>.log
@@ -75,9 +74,10 @@ tw_shim() {
   gcc -shared -fPIC -O1 -o "$TW_HOME/$1.so" "$TW_ROOT/dev/scripts/lib/shims/$1.c" -ldl -lpthread && echo "$TW_HOME/$1.so"
 }
 
-# tw_watch_shim: the stand-in for file watching, only when this computer has no watcher free
+# tw_watch_shim: the stand-in for file watching, only when this computer has none to spare
+# (Panero needs a few; without one KDE looks at every folder again and again)
 tw_watch_shim() {
-  python3 -I -c 'import ctypes, sys; sys.exit(ctypes.CDLL(None).inotify_init() < 0)' || tw_shim fakeinotify
+  python3 -I -c 'import ctypes, sys; c = ctypes.CDLL(None); sys.exit(any(c.inotify_init() < 0 for i in range(10)))' || tw_shim fakeinotify
 }
 
 # Panero in the foreground (a launch that hands over and ends); sets TW_RC and TW_OUT

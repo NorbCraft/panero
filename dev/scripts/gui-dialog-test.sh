@@ -17,9 +17,6 @@ rm -rf "$SHOTS" "$DEVHOME/Archives"; mkdir -p "$SHOTS" "$DEVHOME/Archives/src/in
 echo hello > "$DEVHOME/Archives/src/inner/a.txt"
 (cd "$DEVHOME/Archives/src" && zip -qr ../test.zip inner)
 grep -q 'Show Drive Buttons' "$DEVHOME/config/panerorc" 2>/dev/null || printf '\n[Panero Appearance]\nShow Drive Buttons=true\n' >> "$DEVHOME/config/panerorc"
-PASS=0; FAIL=0
-check() { local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1)); else echo "FAIL  $name"; FAIL=$((FAIL+1)); fi; }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"

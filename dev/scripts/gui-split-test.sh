@@ -53,19 +53,19 @@ combine film.bin.001 film.bin
 popup 'Replace “film.bin”?' && key alt+r
 tw_check "Combine with a damaged part: said" popup '“film.bin” is damaged'
 tw_shot 2-damaged; key Return; sleep 0.6
-tw_check "... the file that had the name is as it was" grep -qx before "$R/film.bin"
-tw_check "... nothing else is left" clean
+tw_check "… the file that had the name is as it was" grep -qx before "$R/film.bin"
+tw_check "… nothing else is left" clean
 
 cp "$TW_HOME/right.002" "$L/film.bin.002"
 combine film.bin.001 film.bin 2
 popup 'Replace “film.bin”?' 2 && key alt+r
 tw_check "Combine with the right parts: the original again" soon 8 cmp -s "$L/original" "$R/film.bin"
-tw_check "... nothing else is left" clean
+tw_check "… nothing else is left" clean
 
 combine none.txt.001 none.txt
 sleep 1; "$TW_ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3; tw_shot 3-no-check-file; key Return # without a check file: Continue
 tw_check "Combine an empty part: an empty file" soon 5 test -e "$R/none.txt"
-tw_check "... and Panero is still there" kill -0 "$TW_PID"
+tw_check "… and Panero is still there" kill -0 "$TW_PID"
 
 xdotool windowfocus "$win"; key shift+F4; popup "New text file"
 key ctrl+a; xdotool type --delay 30 "$L/ro/a.txt"; sleep 0.4; key Return

@@ -33,12 +33,7 @@ SHOTS="$ROOT/build/quickview-shots"
 LOG="$ROOT/build/quickview-test.log"
 rm -rf "$DATA" "$SHOTS"; mkdir -p "$DATA/L/0-Project/src" "$DATA/R/right-side-folder" "$SHOTS"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 # ---- test files (sorted: folder first, then 1..8)
@@ -187,7 +182,7 @@ check "the program itself links no Poppler" bash -c "[[ '$LIBS' != *libpoppler* 
 if [ -f "$STAGE/usr/lib/$LIBDIR/plugins/tools/panero_pdf.so" ]; then
   k Down; check "PDF page" wait_page pdf 6-doc.pdf; sleep 0.5; shot 08-pdf
   check "Panero PDF's engine was loaded for it" grep -q 'quickview: pdf engine loaded' "$RUNLOG"
-  check "PDF starts without rendering the other pages" bash -c "! grep -q 'pdf rendered page=' '$RUNLOG'"
+  check "… without rendering the other pages" bash -c "! grep -q 'pdf rendered page=' '$RUNLOG'"
   xdotool mousemove $((X+950)) $((Y+392)) click --repeat 5 --delay 70 5
   check "wheel scroll renders the next page" wait_rendered 2
   shot 08-pdf-scrolled
@@ -273,7 +268,7 @@ k Down; check "cloud photo: waiting for Space" wait_page waiting b-cloud-photo.j
 sleep 1
 MAIN=$(head -1 "$STRACE" | awk '{print $1}')
 check "strace: main thread found" test -n "$MAIN"
-check "no file opened before Space" bash -c "! grep -E 'cloud-(notes|photo)' '$STRACE' | grep -q 'openat'"
+check "… no file opened before Space" bash -c "! grep -E 'cloud-(notes|photo)' '$STRACE' | grep -q 'openat'"
 k space; check "Space loads the photo" wait_page image b-cloud-photo.jpg; sleep 0.5; shot 14-cloud-loaded
 k Up; check "next cloud file waits again" wait_page waiting a-cloud-notes.txt
 k space; check "Space loads the text" wait_page text a-cloud-notes.txt
@@ -281,7 +276,7 @@ sleep 0.5
 opened=$(grep -E 'cloud-(notes|photo)' "$STRACE" | grep 'openat' | grep -v ENOENT)
 echo "opens of the cloud files:" >> "$LOG"; echo "$opened" >> "$LOG"
 check "cloud files opened after Space" test -n "$opened"
-check "never by the GUI thread ($MAIN)" bash -c "! grep -E 'cloud-(notes|photo)' '$STRACE' | grep openat | grep -q '^$MAIN '"
+check "… never by the GUI thread ($MAIN)" bash -c "! grep -E 'cloud-(notes|photo)' '$STRACE' | grep openat | grep -q '^$MAIN '"
 grep 'quickview:' "$RUNLOG" > "$SHOTS/trace-cloud.txt"
 stop
 
@@ -302,7 +297,7 @@ if [ -n "$PLAYER_PLUGIN" ] && command -v ffmpeg >/dev/null; then
   k Down; check "video: the media page" wait_page media a-clip.mp4
   sleep 2; shot 15-video-first-frame
   check "video: shown as a video with its length" grep -q 'quickview: media item=a-clip.mp4 video=1 cover=0 length=20' "$RUNLOG"
-  check "video: paused at the start" bash -c "! grep -q 'quickview: media paused=0' '$RUNLOG'"
+  check "video: … paused at the start" bash -c "! grep -q 'quickview: media paused=0' '$RUNLOG'"
   colours=$(convert "$SHOTS/15-video-first-frame.png" -crop 420x200+$((X+800))+$((Y+160)) +repage -format %k info: 2>/dev/null)
   echo "video first frame colours: $colours" >> "$LOG"
   check "video: the first frame is drawn" test "${colours:-0}" -gt 40

@@ -49,22 +49,22 @@ sleep 1
 touch "$CUPS-refuses"; send 1-dialog
 tw_check "CUPS refuses: Panero says so" soon 15 seen "print output failed: "
 sleep 0.4; tw_shot 2-refused
-tw_check "... in the words of CUPS" bash -c "grep -a 'ui: print output failed' '$TW_LOG' | grep 'not accepting jobs' | grep -qv 'bin/lp'"
-tw_check "... and never \"Sent to\"" bash -c "! grep -aqE 'ui: print (printed|result Sent)' '$TW_LOG'"
+tw_check "… in the words of CUPS" bash -c "grep -a 'ui: print output failed' '$TW_LOG' | grep 'not accepting jobs' | grep -qv 'bin/lp'"
+tw_check "… and never \"Sent to\"" bash -c "! grep -aqE 'ui: print (printed|result Sent)' '$TW_LOG'"
 
 rm "$CUPS-refuses"; before=$(jobs); send 3-dialog
 tw_check "CUPS takes it: Sent to Test" soon 15 seen "print result Sent to Test"
 sleep 0.4; tw_shot 4-sent
-tw_check "... one sheet, once" bash -c "[ $(jobs) -gt $before ] && [ \"\$(qpdf --show-npages '$CUPS.log.pdf')\" = 1 ]"
+tw_check "… one sheet, once" bash -c "[ $(jobs) -gt $before ] && [ \"\$(qpdf --show-npages '$CUPS.log.pdf')\" = 1 ]"
 pdftoppm -r 40 -png "$CUPS.log.pdf" "$TW_SHOTS/5-sheet" 2>/dev/null
-tw_check "... with the photo on it" bash -c "convert '$TW_SHOTS'/5-sheet*.png -resize 1x1 txt:- | grep -qvE '#(FFFFFF|000000)'"
+tw_check "… with the photo on it" bash -c "convert '$TW_SHOTS'/5-sheet*.png -resize 1x1 txt:- | grep -qvE '#(FFFFFF|000000)'"
 
 # a photo that goes away after it was put on the sheet
 before=$(jobs); mv "$F/beach.jpg" "$TW_HOME/beach.jpg"
 send 6-dialog
 tw_check "a photo that is gone is named" soon 15 bash -c "grep -a 'ui: print output failed' '$TW_LOG' | tail -1 | grep -q 'beach.jpg'"
 sleep 0.4; tw_shot 7-gone
-tw_check "... and nothing goes to the printer" [ "$(jobs)" = "$before" ]
+tw_check "… and nothing goes to the printer" [ "$(jobs)" = "$before" ]
 
 kill "$TW_PID"; tw_wait_exit "$TW_PID" 8
 # the same in Panero PDF

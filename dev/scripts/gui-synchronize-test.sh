@@ -83,15 +83,15 @@ elif [ "$PART" = slow ]; then
   head -c 700000 /dev/urandom >"$L/sub/changed"; cp -p "$L/sub/changed" "$R/sub/"; printf Z | dd of="$R/sub/changed" bs=1 seek=690000 conv=notrunc 2>/dev/null
   touch -d '2024-05-05 10:00' "$R/sub/changed"; echo new >"$L/sub/deep/new"; touch -d '2024-01-01 10:00' "$L/sub/deep/new"
   lib=$(tw_shim slowstat); export LD_PRELOAD="$lib:$(tw_watch_shim)" PANERO_SLOWSTAT_MS=150 PANERO_SLOWSTAT_WHEN="$D/now" PANERO_SLOWSTAT_LOG="$D/waited"
-  # (the panel looks at its own folder, the comparison at what is below it; without a free
-  # file watcher KDE would look at the folder again and again)
-  waited() { local w; touch "$D/waited"; mv "$D/waited" "$D/waited.last"; w=$(grep -c "/sub/" "$D/waited.last"); [ "${w:-0}" = 0 ] || { echo "  the window waited $w times: $(sort "$D/waited.last" | uniq -c | sort -rn | head -3 | tr "\n" " ")"; false; }; }
+  # (the panel looks at its own folder and at the icon of the row "sub", the comparison at what is
+  # below it; without a free file watcher KDE would look at the folder again and again)
+  waited() { local w; touch "$D/waited"; mv "$D/waited" "$D/waited.last"; w=$(grep "/sub/" "$D/waited.last" | grep -vc "/sub/\.directory$"); [ "${w:-0}" = 0 ] || { echo "  the window waited $w times: $(sort "$D/waited.last" | uniq -c | sort -rn | head -3 | tr "\n" " ")"; false; }; }
   fw_start; touch "$D/now"; compare 1
   tw_check "slow: compared, by content, too" settle "ui: synchronize compared equal=7 different=0 left=0 right=2 delete=0 stopped=0" 300
-  tw_check "slow: ... and the window never waited for the drive" waited
+  tw_check "slow: … and the window never waited for the drive" waited
   begin 1; tw_check "slow: synchronized" settle "ui: synchronize finished left=0 right=2 removed=0 of=2 notdone=0" 300
-  tw_check "slow: ... the copy has its date" test "$(stat -c %Y "$R/sub/deep/new")" = "$(stat -c %Y "$L/sub/deep/new")"
-  tw_check "slow: ... and the window never waited" waited
+  tw_check "slow: … the copy has its date" test "$(stat -c %Y "$R/sub/deep/new")" = "$(stat -c %Y "$L/sub/deep/new")"
+  tw_check "slow: … and the window never waited" waited
   fw_stop; unset LD_PRELOAD; rm -rf "$D"
 fi
 tw_finish

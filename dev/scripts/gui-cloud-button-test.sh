@@ -41,8 +41,9 @@ toolbar_end() { # picture name
 # 1. no cloud drive: no button
 tw_start --left="$L" --right="$L"
 W=$(tw_main_window 20)
+tw_check "no cloud drive: Panero's window" test -n "$W"
 sleep 3
-tw_check "no cloud drive: no Cloud button" bash -c "! grep -q 'ui: cloud button visible=1' '$TW_LOG'"
+tw_check "… no Cloud button" bash -c "! grep -q 'ui: cloud button visible=1' '$TW_LOG'"
 stop_panero
 
 # 2. two drives
@@ -55,7 +56,7 @@ for THEME in light dark; do
   [ "$THEME" = dark ] && printf '\n[Panero Appearance]\nTheme=2\n' >> "$XDG_CONFIG_HOME/panerorc"
   tw_start --left="$L" --right="$L"
   W=$(tw_main_window 20)
-  [ -n "$W" ] || { echo "FAIL  no main window ($THEME)"; continue; }
+  tw_check "$THEME: Panero's window" test -n "$W" || continue
   sleep 3
   eval "$(xdotool getwindowgeometry --shell "$W")"
   xdotool mousemove $((X + 500)) $((Y + 400)); sleep 0.3

@@ -45,13 +45,14 @@ PY
   done
   tw_check "tar: the archive is listed" on archive b-backup
   echo "  the largest file Panero had open: $((most / 1000000)) MB"
-  tw_check "tar: nothing was unpacked into a file" [ "$most" -lt 100000000 ]
+  tw_check "tar: … nothing was unpacked into a file" [ "$most" -lt 100000000 ]
   tw_shot tar-1 "$W"
   # on the way over it, the reading ends
   xdotool key Down; soon 5 on text c.txt; xdotool key Up; sleep 0.8; xdotool key Down; sleep 0.8
+  tw_check "tar: the cursor went on: the next file is shown" on text c.txt
   cpu() { awk '{print $14 + $15}' /proc/"$TW_PID"/stat; }
   a=$(cpu); sleep 1.5; b=$(cpu); echo "  CPU used after the cursor went on: $((b - a)) ticks in 1.5 s"
-  tw_check "tar: the cursor went on: Panero does not go on reading" [ $((b - a)) -lt 40 ]
+  tw_check "tar: … and Panero does not go on reading" [ $((b - a)) -lt 40 ]
   stop
 }
 
@@ -72,8 +73,8 @@ PY
     xdotool key Down; slowest=0
     for i in $(seq 1 25); do ms=$(answer); [ "$ms" -gt "$slowest" ] && slowest=$ms; on '\(text\|info\)' "$f" && [ "$i" -gt 6 ] && break; sleep 0.05; done
     echo "  $f: the slowest answer took $slowest ms"
-    tw_check "lines: $f does not stop Panero" [ "$slowest" -lt 700 ]
-    tw_check "lines: ... and is shown" on text "$f"
+    tw_check "lines: $f is shown" on text "$f"
+    tw_check "lines: … and does not stop Panero" [ "$slowest" -lt 700 ]
     sleep 0.3; tw_shot "lines-$f" "$W"
   done
   # what is copied is the file's text, not the pieces it is shown in

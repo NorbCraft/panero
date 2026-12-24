@@ -26,9 +26,8 @@ SHOTS="$ROOT/build/look-shots"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LOG="$ROOT/build/look-test.log"
 RUNLOG="$DEVHOME/run.log"
-PASS=0; FAIL=0; SKIP=0
-check() { local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1)); else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi; }
+SKIP=0
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 skip() { echo "SKIP  $1" | tee -a "$LOG"; SKIP=$((SKIP+1)); }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 k() { xdotool key --clearmodifiers "$@"; sleep 0.7; }

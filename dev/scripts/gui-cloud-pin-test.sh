@@ -23,7 +23,8 @@ kwriteconfig5 --file "$RC" --group "Panero Navigation" --key Visible true
 
 tw_start --left="$TW_HOME" --right="$TW_HOME"
 main=$(tw_main_window); sleep 2; xdotool windowfocus "$main"
-tw_check "the drive is not connected" bash -c "! mountpoint -q '$MNT'"
+tw_check "Panero's window" test -n "$main"
+tw_check "… the drive is not connected yet" bash -c "! mountpoint -q '$MNT'"
 at=$(grep -a 'ui: recent section' "$TW_LOG" | tail -1 | grep -o 'pinned=[0-9]*,[0-9]*' | cut -d= -f2)
 tw_check "the sidebar says where Pinned is ($at)" test -n "$at"
 # the rows below the section's title: Here, CloudDocs
@@ -31,8 +32,8 @@ xdotool mousemove $((${at%,*} + 20)) $((${at#*,} + 50)) click 1
 shown() { local i; for ((i = 0; i < 60; i++)); do grep -aq "ui: panel .* shows file://$MNT/Documents" "$TW_LOG" && return 0; sleep 0.25; done; return 1; }
 tw_check "a click opens the pinned folder" shown
 tw_shot 1-clicked
-tw_check "... without a question" bash -c "! grep -a 'ui: popup' '$TW_LOG' | grep -qi 'pinned\|available'"
-tw_check "... and the drive is connected" mountpoint -q "$MNT"
+tw_check "… without a question" bash -c "! grep -a 'ui: popup' '$TW_LOG' | grep -qi 'pinned\|available'"
+tw_check "… and the drive is connected" mountpoint -q "$MNT"
 kill "$TW_PID"; tw_wait_exit "$TW_PID" 12 || kill -9 "$TW_PID"
 for _ in $(seq 1 20); do mountpoint -q "$MNT" || break; sleep 0.25; done
 mountpoint -q "$MNT" && fusermount3 -u "$MNT"

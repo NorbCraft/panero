@@ -25,8 +25,6 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/dev/scripts/lib/gnome-session.sh"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 SHOTS="$ROOT/build/wayland-shots"
-PASS=0; FAIL=0
-check() { local what="$1"; shift; if "$@"; then echo "PASS  $what"; PASS=$((PASS + 1)); else echo "FAIL  $what"; FAIL=$((FAIL + 1)); fi; }
 
 if ! gs_available || ! command -v ffmpeg >/dev/null || ! python3 -c 'import PIL' 2>/dev/null; then
   echo "SKIP  needs gnome-shell with --headless, ffmpeg and Python's PIL"; exit 0
