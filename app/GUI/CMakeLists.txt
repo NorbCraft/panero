@@ -14,6 +14,7 @@ set(GUI_SRCS
     panerodialogplacement.cpp
     paneroresizeband.cpp
     panerodriveactions.cpp
+    panerovolumes.cpp
     kcmdmodebutton.cpp
     recentlyclosedtabsmenu.cpp
     terminaldock.cpp)

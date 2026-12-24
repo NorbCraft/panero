@@ -896,17 +896,8 @@ QString KrArcHandler::getPassword(const QString& path)
     PaneroFieldPopup ask(QApplication::activeWindow(), i18n("“%1” is protected", QFileInfo(path).fileName()),
                          i18n("Enter its password."), QIcon::fromTheme(QStringLiteral("object-locked")));
     ask.setObjectName(QStringLiteral("paneroArchivePassword"));
-    ask.field()->setEchoMode(QLineEdit::Password);
-    ask.field()->setPlaceholderText(i18n("Password"));
+    ask.setPassword();
     ask.field()->setText(password);
-    QAction *show = ask.field()->addAction(QIcon::fromTheme(QStringLiteral("view-visible")), QLineEdit::TrailingPosition);
-    show->setToolTip(i18n("Show the password"));
-    QLineEdit *field = ask.field();
-    QObject::connect(show, &QAction::triggered, field, [field, show]() {
-        const bool hidden = field->echoMode() == QLineEdit::Password;
-        field->setEchoMode(hidden ? QLineEdit::Normal : QLineEdit::Password);
-        show->setIcon(QIcon::fromTheme(hidden ? QStringLiteral("view-hidden") : QStringLiteral("view-visible")));
-    });
     QCheckBox *keep = ask.addCheckBox(i18n("Remember until Panero closes"));
     keep->setChecked(known);
     ask.setVerb(i18n("Continue"), QIcon::fromTheme(QStringLiteral("object-unlocked")));

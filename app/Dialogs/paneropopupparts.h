@@ -156,6 +156,8 @@ public:
     /// Returns the problem with a text ("" when it can be used). Without it, any text
     /// that is not empty can be used.
     void setCheck(const std::function<QString(const QString &)> &problem);
+    /// A password: dots, with a button in the field that shows it.
+    void setPassword();
     /// The text may be empty (a password, a value to clear).
     void setEmptyAllowed(bool allowed);
     /// Selects the name without its extension when the pop-up opens ("notes|.txt").

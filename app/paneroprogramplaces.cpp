@@ -9,6 +9,7 @@
 #include "Cloud/panerocloud.h"
 #include "Cloud/panerocloudservice.h"
 #include "FileSystem/panerospecialfolders.h"
+#include "GUI/panerovolumes.h"
 #include "Panel/panerodrivebar.h"
 #include "ToolKit/paneropinnedfolders.h"
 #include "defaults.h"
@@ -18,8 +19,6 @@
 
 #include <KConfigGroup>
 #include <KLocalizedString>
-#include <Solid/Device>
-#include <Solid/StorageAccess>
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -33,7 +32,6 @@
 #include <QProcess>
 #include <QTimer>
 
-#include <memory>
 
 namespace
 {
@@ -340,21 +338,13 @@ void PaneroProgramPlaces::openDevice(const QString &id, const QString &device)
             });
             return;
         }
-        auto *access = Solid::Device(drive.udi).as<Solid::StorageAccess>();
-        if (!access)
+        if (drive.udi.isEmpty())
             break;
-        const QString udi = drive.udi, name = drive.label;
-        auto connection = std::make_shared<QMetaObject::Connection>();
-        *connection = connect(access, &Solid::StorageAccess::setupDone, this,
-                              [this, connection, id, udi, name](Solid::ErrorType error, const QVariant &, const QString &doneUdi) {
-                                  if (doneUdi != udi)
-                                      return;
-                                  QObject::disconnect(*connection); // once
-                                  const auto *mounted = Solid::Device(udi).as<Solid::StorageAccess>();
-                                  const bool ok = error == Solid::NoError && mounted && mounted->isAccessible();
-                                  answer(id, ok ? mounted->filePath() : QString(), ok ? QString() : i18n("“%1” could not be mounted.", name));
-                              });
-        access->setup();
+        const QString name = drive.label;
+        PaneroVolumes::mount(drive.udi, nullptr, [this, id](const QString &folder) { answer(id, folder, QString()); },
+                             [this, id, name](const QString &reason) {
+                                 answer(id, QString(), reason.isEmpty() ? QString() : i18n("“%1” could not be mounted.\n%2", name, reason));
+                             });
         return;
     }
     answer(id, QString(), i18n("This device is not connected any more."));

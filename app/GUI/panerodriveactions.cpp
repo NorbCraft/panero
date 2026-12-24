@@ -5,6 +5,7 @@
 */
 
 #include "panerodriveactions.h"
+#include "panerovolumes.h"
 #include "../Dialogs/paneromessage.h"
 #include "../FileSystem/paneroslowpaths.h"
 #include "../icon.h"
@@ -52,13 +53,13 @@ bool removableDrive(Solid::Device volume)
     return false;
 }
 
-Solid::OpticalDrive *opticalDrive(Solid::Device volume)
+bool isOptical(Solid::Device volume)
 {
     for (Solid::Device d = volume; d.isValid(); d = d.parent()) {
-        if (auto *drive = d.as<Solid::OpticalDrive>())
-            return drive;
+        if (d.is<Solid::OpticalDrive>())
+            return true;
     }
-    return nullptr;
+    return false;
 }
 } // namespace
 
@@ -113,43 +114,21 @@ int PaneroDriveActions::addTo(QMenu *menu, const QString &udi, const QString &mo
 
     if (access) {
         const bool removable = removableDrive(volume);
-        Solid::OpticalDrive *optical = opticalDrive(volume);
+        const bool optical = isOptical(volume);
+        const QPointer<QWidget> parent(dialogParent);
         if (!mounted) {
-            menu->addAction(Icon(QStringLiteral("media-mount")), i18n("Mount"), menu, [udi]() {
-                if (auto *a = Solid::Device(udi).as<Solid::StorageAccess>())
-                    a->setup();
-            });
+            menu->addAction(Icon(QStringLiteral("media-mount")), i18n("Mount"), menu,
+                            [udi, parent]() { PaneroVolumes::mount(udi, parent); });
             ++added;
         } else if (!optical) {
             menu->addAction(Icon(removable ? QStringLiteral("media-eject") : QStringLiteral("media-unmount")),
-                            removable ? i18n("Safely Remove") : i18n("Unmount"), menu, [udi, dialogParent]() {
-            auto *access = Solid::Device(udi).as<Solid::StorageAccess>();
-            if (!access || !access->isAccessible())
-                return;
-            auto *request = new QObject(dialogParent);
-            QPointer<QWidget> parent(dialogParent);
-            QObject::connect(access, &Solid::StorageAccess::teardownDone, request,
-                             [request, parent](Solid::ErrorType error, const QVariant &details, const QString &) {
-                request->deleteLater();
-                if (error != Solid::NoError)
-                    PaneroMessage::error(parent, i18n("The drive could not be unmounted. %1", details.toString()));
-            });
-            QObject::connect(access, &QObject::destroyed, request, &QObject::deleteLater);
-            if (!access->teardown()) {
-                request->deleteLater();
-                PaneroMessage::error(parent, i18n("The drive could not be unmounted."));
-            }
-        });
+                            removable ? i18n("Safely Remove") : i18n("Unmount"), menu,
+                            [udi, parent]() { PaneroVolumes::unmount(udi, parent); });
             ++added;
         }
         if (optical) {
-            menu->addAction(Icon(QStringLiteral("media-eject")), i18n("Eject"), menu, [udi]() {
-                Solid::Device dev(udi);
-                if (auto *a = dev.as<Solid::StorageAccess>(); a && a->isAccessible())
-                    a->teardown();
-                if (auto *d = opticalDrive(dev))
-                    d->eject();
-            });
+            menu->addAction(Icon(QStringLiteral("media-eject")), i18n("Eject"), menu,
+                            [udi, parent]() { PaneroVolumes::eject(udi, parent); });
             ++added;
         }
     }

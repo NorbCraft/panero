@@ -16,6 +16,7 @@
 #include "../krglobal.h"
 #include "../icon.h"
 #include "panerodriveactions.h"
+#include "panerovolumes.h"
 #include "../Panel/panerodrivebar.h"
 #ifdef Q_OS_WIN
 #include "../Panel/panerowinshell.h"
@@ -54,7 +55,7 @@ QString MediaButton::remotePrefix = QLatin1String("remote:");
 
 
 MediaButton::MediaButton(QWidget *parent) : QToolButton(parent),
-        popupMenu(nullptr), rightMenu(nullptr), openInNewTab(false)
+        popupMenu(nullptr), rightMenu(nullptr)
 {
     setAutoRaise(true);
     setIcon(Icon("system-file-manager"));
@@ -559,40 +560,16 @@ void MediaButton::mount(const QString& udi, bool open, bool newtab)
     Solid::Device device(udi);
     auto *access = device.as<Solid::StorageAccess>();
     if (access && !access->isAccessible()) {
-        if (open)
-            udiToOpen = device.udi(), openInNewTab = newtab;
-        connect(access, &Solid::StorageAccess::setupDone, this, &MediaButton::slotSetupDone);
         connect(access, &Solid::StorageAccess::teardownRequested, &krMtMan, &KMountMan::slotTeardownRequested, Qt::UniqueConnection);
-        access->setup();
-    }
-}
-
-void MediaButton::slotSetupDone(Solid::ErrorType error, const QVariant& errorData, const QString &udi)
-{
-    if (error == Solid::NoError) {
-        if (udi == udiToOpen) {
-            auto *access = Solid::Device(udi).as<Solid::StorageAccess>();
-            if (access && access->isAccessible()) {
-                if (openInNewTab)
-                    emit newTab(QUrl::fromLocalFile(access->filePath()));
-                else
-                    emit openUrl(QUrl::fromLocalFile(access->filePath()));
-            }
-            udiToOpen = QString(), openInNewTab = false;
-        }
-    } else {
-        if (udi == udiToOpen)
-            udiToOpen = QString(), openInNewTab = false;
-        QString name;
-        if (udiNameMap.contains(udi))
-            name = udiNameMap[ udi ];
-
-        if (errorData.isValid()) {
-            PaneroMessage::error(this, i18n("An error occurred while accessing '%1', the system responded: %2",
-                                          name, errorData.toString()));
-        } else {
-            PaneroMessage::error(this, i18n("An error occurred while accessing '%1'", name));
-        }
+        QPointer<MediaButton> self(this);
+        PaneroVolumes::mount(udi, this, [self, open, newtab](const QString &folder) {
+            if (!self || !open)
+                return;
+            if (newtab)
+                emit self->newTab(QUrl::fromLocalFile(folder));
+            else
+                emit self->openUrl(QUrl::fromLocalFile(folder));
+        });
     }
 }
 

@@ -9,6 +9,7 @@
 #include "paneropopup.h"
 #include "../ToolKit/panerocolours.h"
 
+#include <QAction>
 #include <QAbstractItemView>
 #include <QButtonGroup>
 #include <QApplication>
@@ -440,6 +441,21 @@ void PaneroFieldPopup::setCheck(const std::function<QString(const QString &)> &p
 {
     m_check = problem;
     update();
+}
+
+void PaneroFieldPopup::setPassword()
+{
+    m_field->setEchoMode(QLineEdit::Password);
+    m_field->setPlaceholderText(i18n("Password"));
+    m_field->setAccessibleName(i18n("Password"));
+    QAction *show = m_field->addAction(QIcon::fromTheme(QStringLiteral("view-visible")), QLineEdit::TrailingPosition);
+    show->setToolTip(i18n("Show the password"));
+    connect(show, &QAction::triggered, m_field, [this, show]() {
+        const bool hidden = m_field->echoMode() == QLineEdit::Password;
+        m_field->setEchoMode(hidden ? QLineEdit::Normal : QLineEdit::Password);
+        show->setIcon(QIcon::fromTheme(hidden ? QStringLiteral("view-hidden") : QStringLiteral("view-visible")));
+        show->setToolTip(hidden ? i18n("Hide the password") : i18n("Show the password"));
+    });
 }
 
 void PaneroFieldPopup::setEmptyAllowed(bool allowed)

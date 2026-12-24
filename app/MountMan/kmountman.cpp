@@ -164,7 +164,8 @@ void KMountMan::mount(const QString& mntPoint, bool blocking)
             connect(access, &Solid::StorageAccess::setupDone, this, &KMountMan::slotSetupDone, Qt::UniqueConnection);
             if (blocking)
                 waiting = true; // prepare to block
-            access->setup();
+            if (!access->setup())
+                waiting = false; // nothing was started: no answer will come
         }
     } else {
         KMountPoint::List possible = KMountPoint::possibleMountPoints(KMountPoint::NeedMountOptions);

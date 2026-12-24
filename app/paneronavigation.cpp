@@ -43,6 +43,7 @@
 #include "Panel/panerowinshellmenu.h"
 #endif
 #include "FileSystem/paneroslowpaths.h"
+#include "GUI/panerovolumes.h"
 #include "MountMan/kmountman.h"
 
 #include <cstdio>
@@ -1176,18 +1177,8 @@ bool PaneroNavigationDock::tryMountAndOpen(const Pin &pin)
     auto *access = device.is<Solid::StorageAccess>() ? device.as<Solid::StorageAccess>() : nullptr;
     if (!device.isValid() || !access || access->isAccessible())
         return false;
-    // normal desktop mount (udisks2, with the system's own authorisation if needed)
     const QUrl url = pin.url;
-    auto connection = std::make_shared<QMetaObject::Connection>();
-    *connection = connect(access, &Solid::StorageAccess::setupDone, this,
-            [this, url, connection](Solid::ErrorType error, const QVariant &errorData, const QString &) {
-                QObject::disconnect(*connection); // one-shot (Qt 5 has no SingleShotConnection)
-                if (error == Solid::NoError)
-                    openUrlInActivePanel(url);
-                else
-                    PaneroMessage::error(this, i18n("The drive could not be mounted: %1", errorData.toString()));
-            });
-    access->setup();
+    PaneroVolumes::mount(pin.driveUdi, this, [this, url](const QString &) { openUrlInActivePanel(url); });
     return true;
 }
 
