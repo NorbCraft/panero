@@ -49,7 +49,10 @@
 #include <KI18n/KLocalizedString>
 #include <KWidgetsAddons/KMessageBox>
 
+#include <KIOCore/kdirnotify.h>
+#include <QDBusConnection>
 #include <csignal>
+#include <unistd.h>
 #ifdef Q_OS_LINUX
 #include <sys/prctl.h>
 #endif
@@ -189,6 +192,23 @@ PaneroCloud::PaneroCloud(QObject *parent)
     watchConfigFile();
     refresh();
     tidyMountFolders();
+    m_trashTimer = new QTimer(this);
+    m_trashTimer->setSingleShot(true);
+    const int wait = qEnvironmentVariableIntValue("PANERO_CLOUD_TIDY_MS"); // (tests)
+    m_trashTimer->setInterval(wait > 0 ? wait : 30000);
+    connect(m_trashTimer, &QTimer::timeout, this, &PaneroCloud::tidyTrash);
+    auto *notify = new OrgKdeKDirNotifyInterface(QString(), QString(), QDBusConnection::sessionBus(), this);
+    connect(notify, &OrgKdeKDirNotifyInterface::FilesRemoved, this, [this](const QStringList &files) {
+        for (auto it = m_mounts.constBegin(); it != m_mounts.constEnd(); ++it) {
+            const QString inside = QUrl::fromLocalFile(it.value()->dir).toString() + QLatin1Char('/');
+            for (const QString &file : files) {
+                if (file.startsWith(inside)) {
+                    tidyTrashLater(it.key());
+                    break;
+                }
+            }
+        }
+    });
     // cloud folders shown in a panel are re-read from the provider in the
     // background (DefaultFileSystem, stale-while-revalidate)
     PaneroSlowPaths::setRevalidator([this](const QString &dir, QObject *context, std::function<void()> done) {
@@ -952,6 +972,33 @@ bool PaneroCloud::hasTree(const QString &id) const
     return m && m->mounted && m->treeRead;
 }
 
+void PaneroCloud::tidyTrashLater(const QString &id)
+{
+    m_trashToTidy.insert(id);
+    m_trashTimer->start();
+}
+
+void PaneroCloud::tidyTrash()
+{
+    const QSet<QString> drives = m_trashToTidy;
+    m_trashToTidy.clear();
+    for (const QString &id : drives) {
+        const Mount *m = m_mounts.value(id);
+        if (!m || !m->mounted || m->stopping)
+            continue;
+        const QByteArray trash = QFile::encodeName(m->dir + QStringLiteral("/.Trash-%1").arg(getuid()));
+        QtConcurrent::run([trash]() {
+            struct stat folder;
+            if (::lstat(trash.constData(), &folder) != 0 || !S_ISDIR(folder.st_mode))
+                return;
+            // (a folder that has something in it stays: rmdir() refuses)
+            ::rmdir((trash + "/info").constData());
+            ::rmdir((trash + "/files").constData());
+            ::rmdir(trash.constData());
+        });
+    }
+}
+
 void PaneroCloud::readTree(const QString &id)
 {
     Mount *m = m_mounts.value(id);
@@ -1390,6 +1437,7 @@ void PaneroCloud::pollMount(const QString &id)
         rebuildEntries();
         addPlace(id);
         readTree(id);
+        tidyTrashLater(id); // what an earlier session left
         emit mounted(id, QUrl::fromLocalFile(m->dir));
         return;
     }

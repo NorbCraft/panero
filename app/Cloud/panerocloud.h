@@ -221,6 +221,11 @@ private:
     void mountProcessFinished(const QString &id, int exitCode);
     void finishMount(const QString &id);
     void tidyMountFolders();
+    /// KDE makes a folder ".Trash-<user number>" at the top of a drive before it finds out
+    /// that a cloud drive cannot be used for it (the files go to the Trash of this computer).
+    /// The empty folder is taken away a while after the last file went (review 2-18).
+    void tidyTrashLater(const QString &id);
+    void tidyTrash();
     static bool isMountPoint(const QString &dir);
     static bool runFusermountUnmount(const QString &dir, bool lazy);
     KConfigGroup group() const;
@@ -239,6 +244,8 @@ private:
     bool m_listed = false;
     QFileSystemWatcher *m_watcher = nullptr;
     QTimer *m_refreshTimer = nullptr;
+    QTimer *m_trashTimer = nullptr;
+    QSet<QString> m_trashToTidy; ///< drives, see tidyTrashLater()
     QHash<QString, Mount *> m_mounts;
     QSet<QString> m_quiet; ///< see isQuiet()
     QHash<QString, bool> m_preparing; ///< in mount(), rclone is being asked; true: cancelled meanwhile

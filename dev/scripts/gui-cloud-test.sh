@@ -40,7 +40,7 @@ LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
-       PANERO_CLOUD_TRANSFER_TRACE=1 PANERO_UI_TRACE=1
+       PANERO_CLOUD_TRANSFER_TRACE=1 PANERO_CLOUD_TIDY_MS=2500 PANERO_UI_TRACE=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 MNT="$XDG_RUNTIME_DIR/panero-cloud/TestDrive"
 source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1400x900x24
@@ -147,6 +147,14 @@ check "cloud drive: moving to the Trash asks" test -n "$Q"
 shot 02-cloud-trash-question
 xdotool key Escape; sleep .8
 check "cloud drive: Esc keeps the file" test -e "$DATA/zz-jobs-fixture.txt"
+"$ROOT/dev/scripts/xfocus-top.sh"
+# review 2-18: Enter moves it to this computer's Trash, and KDE's attempt at a Trash on the
+# drive leaves no ".Trash-1000" in the user's cloud
+xdotool key Delete; sleep 1.2; "$ROOT/dev/scripts/xfocus-top.sh" "Move to Trash"; xdotool key Return
+for _ in $(seq 1 40); do [ -e "$DATA/zz-jobs-fixture.txt" ] || break; sleep .25; done
+check "cloud drive: the file is in this computer's Trash" test -e "$DEVHOME/data/Trash/files/zz-jobs-fixture.txt" -a ! -e "$DATA/zz-jobs-fixture.txt"
+for _ in $(seq 1 40); do ls -d "$DATA"/.Trash-* >/dev/null 2>&1 || break; sleep .25; done
+check "... and no empty Trash folder stays in the cloud" bash -c "! ls -d '$DATA'/.Trash-*"
 "$ROOT/dev/scripts/xfocus-top.sh"
 
 # the panel shows the drive: focus it, Backspace (up) must stay in the drive
