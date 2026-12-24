@@ -9,7 +9,8 @@
 # - "Open in Player" pauses it and continues in Panero Player at the same time;
 # - a photo after it is shown as before; a damaged video shows a message;
 # - the wheel over the video goes on to the next item, as over a photo;
-# - a slideshow plays a video to its end, or its first 10 s (a setting);
+# - a slideshow plays a video to its end, or its first 10 s (a setting), also the one it
+#   starts on; a photo that is read slowly has its whole time;
 # - Similar Photos leaves the folder's videos out.
 # Needs Panero Player in the stage (libmpv) and ffmpeg for the test video. No sound
 # is made (PANERO_PLAYER_AUDIO_OUTPUT=null).
@@ -159,5 +160,52 @@ took=$(show_time 2-short.mp4 3-photo.png 30)
 echo "      the 20 s video stayed ${took:-?} s (its first 10 s)"
 tw_check "slideshow, \"Play the First 10 Seconds\": the next photo after 10 s" \
   bash -c "[ -n '$took' ] && (( \$(echo '$took >= 9 && $took < 13' | bc) ))"
+kill "$TW_PID" 2>/dev/null; tw_wait_exit "$TW_PID" 10
+
+# ---- 7. the show starts on a video: it plays to its end too (review 5-15)
+kwriteconfig5 --file "$XDG_CONFIG_HOME/panerorc" --group 'Image Viewer' --key 'Slideshow Videos' whole
+V="$TW_HOME/First"; mkdir -p "$V"
+ffmpeg -nostdin -loglevel error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=7 -c:v libx264 -preset ultrafast \
+  -pix_fmt yuv420p "$V/1-first.mp4"
+cp "$S/1-photo.jpg" "$V/2-photo.jpg"; cp "$S/3-photo.png" "$V/3-photo.png"
+tw_start --tool photos "$V/2-photo.jpg"
+w=$(tw_wait_window '2-photo.jpg' 15)
+focus "$w"; key Left; wait_log 'ui: image viewer video 1-first.mp4' 5; sleep 0.5; key F5
+tw_check "slideshow started on a video: it plays" wait_log 'ui: image viewer video paused 0' 3
+tw_check "… to its end, then the photo" wait_log 'ui: slideshow next 2-photo.jpg' 12
+tw_check "… not after the photos' 3 s" grep_log 'ui: image viewer video ended'
+kill "$TW_PID" 2>/dev/null; tw_wait_exit "$TW_PID" 10
+
+# ---- 8. a photo that takes long to read (a large RAW, a network folder) has its whole
+# time on the screen: the 3 s start when it is shown (review 5-15)
+W="$TW_HOME/panero-slow"; mkdir -p "$W"
+for n in 1 2 3 4 5; do cp "$S/1-photo.jpg" "$W/$n-photo.jpg"; done
+export PANERO_SLOWSTAT_WORKERS=1 PANERO_SLOWSTAT_MS=2300
+LD_PRELOAD="$(tw_shim slowstat)" tw_start --tool photos "$W/1-photo.jpg"
+unset PANERO_SLOWSTAT_WORKERS PANERO_SLOWSTAT_MS
+w=$(tw_wait_window '1-photo.jpg' 40); wait_log 'ui: image viewer decoded' 30
+focus "$w"; key F5
+wait_log 'ui: slideshow next 4-photo.jpg' 60
+stayed=$(python3 -I - "$TW_LOG" <<'PY'
+import re, sys
+shown = None
+seen = False
+for line in open(sys.argv[1], errors="replace"):
+    m = re.match(r"(\d+):(\d+):(\d+\.\d+)-info .*ui: (.*)", line)
+    if not m:
+        continue
+    t = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+    if m.group(4).startswith("slideshow next 3-photo.jpg"):
+        seen = True
+    elif seen and shown is None and m.group(4).startswith("image viewer decoded"):
+        shown = t
+    elif m.group(4).startswith("slideshow next 4-photo.jpg"):
+        print("%.2f" % (t - shown) if shown else "never")
+        break
+PY
+)
+echo "      the slow photo was on the screen for ${stayed:-?} s"
+tw_check "slideshow: a photo that is read slowly is shown for its whole time" \
+  bash -c "[ -n '$stayed' ] && [ '$stayed' != never ] && (( \$(echo '$stayed >= 2.8' | bc) ))"
 kill "$TW_PID" 2>/dev/null; tw_wait_exit "$TW_PID" 10
 tw_finish

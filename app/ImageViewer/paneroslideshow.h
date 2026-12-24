@@ -56,11 +56,17 @@ public:
     /// The show is on a video (true) or a photo: a video holds the show until it
     /// ends (videoEnded()), or for its first 10 seconds.
     void setOnVideo(bool video);
+    /// The next photo is being read: its time starts with photoShown(), so a slow one (a
+    /// large RAW, a network folder) is not left out. After ReadingLimit the show goes on.
+    void photoAsked();
+    void photoShown();
     bool isOnVideo() const { return m_onVideo; }
     /// The video shown played to its end: the next photo now.
     void videoEnded();
 
     static const QVector<int> &intervals();
+    /// seconds a photo may take to be read before the show goes on without it
+    enum { ReadingLimit = 30 };
 
 Q_SIGNALS:
     /// Time for the next photo.
@@ -82,6 +88,7 @@ private:
     int m_interval = 5;
     VideoLength m_videoLength = VideoLength::Whole;
     bool m_onVideo = false;
+    bool m_reading = false; ///< the photo is not on the screen yet
     PaneroInhibit *m_awake; ///< the display stays on
 };
 

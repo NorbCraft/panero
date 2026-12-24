@@ -40,6 +40,7 @@ void PaneroSlideshow::start(const QStringList &photos, const QString &current)
     makeOrder(current);
     m_running = true;
     m_paused = false;
+    m_reading = false;
     startTimer();
     m_awake->hold(i18n("A slideshow is running"));
     trace(QStringLiteral("on interval=%1 order=%2 photos=%3").arg(m_interval).arg(m_shuffled ? QStringLiteral("shuffled") : QStringLiteral("shown")).arg(m_order.size()));
@@ -118,6 +119,8 @@ void PaneroSlideshow::startTimer()
 {
     if (!m_running || m_paused)
         m_timer.stop();
+    else if (m_reading)
+        m_timer.start(ReadingLimit * 1000);
     else if (!m_onVideo)
         m_timer.start(m_interval * 1000);
     else if (m_videoLength == VideoLength::First10)
@@ -139,9 +142,27 @@ void PaneroSlideshow::setVideoLength(VideoLength length)
 
 void PaneroSlideshow::setOnVideo(bool video)
 {
-    if (!m_running || video == m_onVideo)
+    if (!m_running || (video == m_onVideo && !m_reading))
         return;
     m_onVideo = video;
+    m_reading = false;
+    startTimer();
+}
+
+void PaneroSlideshow::photoAsked()
+{
+    if (!m_running)
+        return;
+    m_onVideo = false;
+    m_reading = true;
+    startTimer();
+}
+
+void PaneroSlideshow::photoShown()
+{
+    if (!m_running || !m_reading)
+        return;
+    m_reading = false;
     startTimer();
 }
 

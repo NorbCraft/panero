@@ -4,7 +4,8 @@
 // Window tests only (tw_shim): a drive that does not answer. Looking at, opening or changing a file below a
 // folder called "panero-slow" takes $PANERO_SLOWSTAT_MS milliseconds, in every thread; with
 // $PANERO_SLOWSTAT_WHEN only while a file of that name exists. $PANERO_SLOWSTAT_LOG gets a
-// line for each look that the window's own thread of Panero waited for.
+// line for each look that the window's own thread of Panero waited for. With
+// $PANERO_SLOWSTAT_WORKERS only the other threads wait (a photo that takes long to read).
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <dirent.h>
@@ -24,6 +25,8 @@ static void slow(const char *path)
 {
     const char *ms = getenv("PANERO_SLOWSTAT_MS");
     const char *when = getenv("PANERO_SLOWSTAT_WHEN");
+    if (getenv("PANERO_SLOWSTAT_WORKERS") && syscall(SYS_gettid) == getpid())
+        return;
     if (path && ms && strstr(path, "/panero-slow/") && (!when || faccessat(AT_FDCWD, when, F_OK, 0) == 0))
     {
         const char *log = getenv("PANERO_SLOWSTAT_LOG");

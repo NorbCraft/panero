@@ -596,7 +596,7 @@ void PaneroImageViewer::openPhoto(int row, bool allowSlowRead, int page)
     m_session->setCurrent(row);
     m_currentVideo = isVideoName(m_session->currentPath()) && !supportsPath(m_session->currentPath());
     m_videoFacts.clear();
-    m_slideshow->setOnVideo(false); // showVideo() holds the show while the video plays
+    m_slideshow->photoAsked(); // the time starts when it is shown; showVideo() holds the show while a video plays
     readRating();
     if (m_ratingFilter > 0)
         applyRatingFilter(); // a photo rated down leaves the strip once another shows
@@ -876,6 +876,7 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
         return;
     }
     m_stalePhoto->stop();
+    m_slideshow->photoShown();
     if (frame.status == PaneroImageFrame::Status::Ready) {
         m_originalSize = frame.originalSize;
         m_loadedSize = frame.image.size();
@@ -1422,6 +1423,16 @@ void PaneroImageViewer::startSlideshow()
     m_slideshow->start(photos, first);
     if (m_slideshowFullScreen)
         toggleFullScreen();
+    if (first == m_session->currentPath() && m_videoOpen && m_videoView) {
+        // the show starts on the video that is open: it plays from where it is, as the ones
+        // after it do from their beginning (choosePhoto() does nothing for the photo shown)
+        m_slideshow->setOnVideo(true);
+        if (m_videoEnded) {
+            m_videoEnded = false;
+            m_videoView->seek(0, true);
+        }
+        m_videoView->setPaused(false);
+    }
     choosePhoto(m_session->paths().indexOf(first));
     m_fullScreenControls->showControls(true);
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
