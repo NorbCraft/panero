@@ -29,7 +29,7 @@ development build) is in `dev/archive/PLAN-history.md`.
   review** (`dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings, 15 of them P0)
   is answered (D-070), and **all fixes are in one test build,
   0.12.0~dev.3** (D-071, D-072; Priorities 2; the owner's page is
-  `p31-dev3`). Merged into `main` after a short second review, when the
+  `p31-dev3`, https://claude.ai/artifact/JWL5mMqGvjx333Px5pSTu3). Merged into `main` after a short second review, when the
   owner says so. Nothing of this branch is pushed. The security faults that
   the findings file describes (1-1, 1-10, 1-12, 2-11) are fixed, so it may
   be; the owner wants it pushed ("many changes that I do not want to
@@ -155,8 +155,14 @@ development build) is in `dev/archive/PLAN-history.md`.
          3-21, 3-23, 9-3 (the AppImage) and 9-11 (D-070), and what
          `dev/IMPROVEMENTS.md` lists under "Left out of 0.12.0~dev.3 on
          purpose".
-   - [~] **The build:** What's New, the USER-GUIDE and the release note, the
-         whole suite, sanitizers, the package and the page `p31-dev3`.
+   - [x] **The build** (2026-12-24, local tag `v0.12.0-dev.3` on 8a50ca684,
+         `dist/panero_0.12.0~dev.3-1_amd64.deb`): What's New, the USER-GUIDE
+         and the release note, the whole suite, sanitizers, the package test
+         (numbers in `dev/LOG.md`).
+   - [ ] **The owner's test**, page `p31-dev3`:
+         https://claude.ai/artifact/JWL5mMqGvjx333Px5pSTu3
+         (db doc `tests/p31-dev3`). It also asks what comes next (N1) and
+         whether to push (N2).
    **Then:** the short second review of the fixed places by a fresh agent
    (Q9), the merge into `main`, the public release (only the .deb, Q6), and
    the proposal for a cloud icon in the system tray (`dev/IMPROVEMENTS.md`,

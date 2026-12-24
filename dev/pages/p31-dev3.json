@@ -8,7 +8,7 @@
  "facts": [
   ["auto", "pictures and things to try"],
   ["176", "of 182 findings done; 6 left out, as you decided"],
-  ["2,500", "window-test checks passed"]
+  ["2,372", "window-test checks passed"]
  ],
  "setup": {
   "title": "Install (for the things to try)",

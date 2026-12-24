@@ -4264,3 +4264,30 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   `gui-fileops-test.sh` had tested nothing for weeks: they looked for a question
   "already exists" that has had another title since the pop-ups of D-059.
   Advanced Search traces what it found.
+- **Found while the build was checked:** Panero could take a file that was just
+  copied to a cloud drive for uploaded. rclone empties its note about a cached
+  file and writes it anew; who read it in that moment saw nothing. Quit did not ask
+  then, and with "Keep opened files" off, or with Free Up Space, the only copy
+  could be deleted. The note is read again, and one that stays unreadable counts as
+  not uploaded (`panerocloudtest`, `notesThatAreBeingWritten`; in 0.12.0~dev.2 too).
+  It had stayed hidden because `cloud-security-test.sh` ended with 0 when a test
+  failed, since part 1; `suite-self-test.sh` checks that now.
+- **The build** (local tag `v0.12.0-dev.3` on 8a50ca684, nothing pushed):
+  - Window suite (7 jobs, 13 minutes): 145 tests, 2,372 checks, all passed the
+    first time and none skipped. The run before it had found four tests to
+    repair (`synchronize:slow` without a free inotify instance, "Info" in
+    `narrow`, the start of the Player without a graphics card, `print`). After the
+    fix of the cloud notes: the tests with a cloud drive again, and both private
+    cloud test programs in full (16 and 19 passed).
+  - Sanitizers (address, undefined behaviour): 62 unit tests, the six window
+    tests of `sanitizer-suite.sh` and 69 more window tests of the changed places
+    on `build-asan`: no report. Two time limits were missed there, because that
+    build is about three times slower.
+  - `dist/panero_0.12.0~dev.3-1_amd64.deb`, built in the clean container, lintian
+    without E or W. The first build stopped at four unit tests that only pass on a
+    computer like this one (files of the source folder, root, another TGA plugin);
+    they are fixed. `test-deb.sh`: 123 passed, 0 failed, 1 skipped (the photo
+    fixtures) with the upgrade from 0.4.0-1; the upgrade from 0.12.0~dev.2, too.
+  - Start to window, in turn with the installed 0.12.0~dev.2: 317 and 309 ms
+    (median of 7), idle 168 MB RSS, no tool plugin loaded at start.
+  - The owner's page: `p31-dev3` (address in `dev/PLAN.md`, Priorities 2).

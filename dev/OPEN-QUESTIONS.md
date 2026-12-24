@@ -5,6 +5,11 @@ bottom section.
 
 ## Open
 
+- **0.12.0~dev.3 test, page `p31-dev3` (asked 2026-12-24):**
+  https://claude.ai/artifact/JWL5mMqGvjx333Px5pSTu3
+  (db doc `tests/p31-dev3`). Twelve pictures, eight things to try (X1–X8),
+  N1 (what comes next; recommended: the short second review, then the merge),
+  N2 (push `main`, the branch and its tags; recommended: yes).
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
