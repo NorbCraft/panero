@@ -8,13 +8,13 @@
 
 #include "panerosettings.h"
 #include "../Panel/panerotheme.h"
+#include "../ToolKit/paneromodebar.h"
 #include "../krglobal.h"
 #include "../krslots.h"
 #include "../krusader.h"
 #include "../paneroonepanel.h"
 
 #include <QApplication>
-#include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QWindow>
@@ -26,7 +26,6 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QTimer>
-#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <KI18n/KLocalizedString>
@@ -60,8 +59,10 @@ void PaneroQuickSettings::popup(QWidget *window, QWidget *anchor)
     popup->move(pos);
     popup->show();
     popup->activateWindow();
-    if (QAbstractButton *first = popup->m_themes->checkedButton())
-        first->setFocus(Qt::PopupFocusReason);
+    for (auto *choice : popup->m_themes->findChildren<QAbstractButton *>()) {
+        if (choice->isChecked())
+            choice->setFocus(Qt::PopupFocusReason);
+    }
 }
 
 PaneroQuickSettings::PaneroQuickSettings(QWidget *window)
@@ -82,29 +83,22 @@ PaneroQuickSettings::PaneroQuickSettings(QWidget *window)
     m_layout->addWidget(title);
 
     // ---- Light / Dark / System
-    auto *themeRow = new QHBoxLayout;
-    themeRow->setSpacing(0);
-    m_themes = new QButtonGroup(this);
+    // (the tools' control: the choice is filled with the accent colour, in both looks)
+    m_themes = new PaneroSegmented(this);
     const struct {
         int value;
         QString text;
-        const char *icon;
-    } themes[] = {{1, i18n("Light"), "weather-clear"}, {2, i18n("Dark"), "weather-clear-night"}, {0, i18n("System"), "preferences-desktop-theme"}};
+    } themes[] = {{1, i18n("Light")}, {2, i18n("Dark")}, {0, i18n("System")}};
+    QVector<int> values;
     for (const auto &t : themes) {
-        auto *button = new QToolButton(this);
-        button->setText(t.text);
-        button->setIcon(QIcon::fromTheme(QLatin1String(t.icon)));
-        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        button->setCheckable(true);
-        button->setAutoRaise(false);
-        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        button->setChecked(PaneroSettings::theme() == t.value);
-        button->setToolTip(t.value == 0 ? i18n("Follow the desktop's light/dark setting") : QString());
-        m_themes->addButton(button, t.value);
-        themeRow->addWidget(button);
+        m_themes->addOption(t.text, t.value == 0 ? i18n("Follow the desktop's light/dark setting") : QString());
+        if (PaneroSettings::theme() == t.value)
+            m_themes->setCurrent(values.size());
+        values << t.value;
     }
-    m_layout->addLayout(themeRow);
-    connect(m_themes, &QButtonGroup::idClicked, this, [this](int value) {
+    m_layout->addWidget(m_themes);
+    connect(m_themes, &PaneroSegmented::currentChanged, this, [this, values](int index) {
+        const int value = values.at(index);
         if (value == PaneroSettings::theme())
             return;
         PaneroSettings::setTheme(value);

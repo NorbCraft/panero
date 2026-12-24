@@ -7,6 +7,7 @@
 #include "paneropopupparts.h"
 
 #include "paneropopup.h"
+#include "../ToolKit/panerocolours.h"
 
 #include <QAbstractItemView>
 #include <QButtonGroup>
@@ -77,10 +78,7 @@ QString PaneroPopupParts::fieldSheet()
 
 QColor PaneroPopupParts::dimmedText()
 {
-    // halfway between the text and the window: readable on light and dark (palette(mid) is not)
-    const QPalette p = QApplication::palette();
-    const QColor a = p.color(QPalette::WindowText), b = p.color(QPalette::Window);
-    return QColor((a.red() + b.red()) / 2, (a.green() + b.green()) / 2, (a.blue() + b.blue()) / 2);
+    return PaneroColours::quiet(QApplication::palette());
 }
 
 void PaneroPopupParts::styleField(QWidget *field)

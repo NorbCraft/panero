@@ -141,7 +141,7 @@ target_include_directories(percentalsplittertest PRIVATE ${CMAKE_SOURCE_DIR}/app
 
 # Panero's look (D-024): file icon layer (Papirus), default icon theme, bundled
 # font, and the guard against Qt platform themes (qt5ct) changing the look.
-ecm_add_test(paneroappearancetest.cpp ../app/Panel/paneroappearance.cpp ../app/Panel/panerotheme.cpp
+ecm_add_test(paneroappearancetest.cpp ../app/Panel/paneroappearance.cpp ../app/Panel/panerostyle.cpp ../app/Panel/panerotheme.cpp
     ../app/Panel/paneroiconthemes.cpp
     TEST_NAME paneroappearancetest
     LINK_LIBRARIES Qt5::Test Qt5::Widgets Qt5::DBus KF5::ConfigCore KF5::I18n)

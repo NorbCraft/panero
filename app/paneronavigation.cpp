@@ -5,6 +5,7 @@
 */
 
 #include "paneronavigation.h"
+#include "ToolKit/panerocolours.h"
 #include "ToolKit/paneropinnedfolders.h"
 #include "Dialogs/paneromessage.h"
 #include "FileSystem/panerospecialfolders.h"
@@ -31,6 +32,7 @@
 #include "paneromainnotice.h"
 #include "ToolKit/panerotoolchrome.h"
 #include "Panel/krfiletreeview.h"
+#include "Panel/krcolorcache.h"
 #include "Panel/krpanel.h"
 #include "Panel/listpanel.h"
 #include "Panel/panelfunc.h"
@@ -45,6 +47,7 @@
 #include <cstdio>
 #include <memory>
 
+#include <QApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QLocale>
@@ -121,6 +124,15 @@ QLabel *sectionLabel(const QString &text, QWidget *parent)
     label->setFont(f);
     return label;
 }
+
+/// "Nothing opened yet": quieter than an entry, but written to be read (review 10-6).
+void inkHints(QListWidget *list)
+{
+    for (int row = 0; list && row < list->count(); ++row) {
+        if (list->item(row)->flags() == Qt::NoItemFlags)
+            list->item(row)->setForeground(PaneroColours::quiet(QApplication::palette()));
+    }
+}
 } // namespace
 
 namespace
@@ -138,6 +150,10 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
 {
     setObjectName(QStringLiteral("panero_navigation_dock"));
     s_navigationDock = this;
+    connect(&KrColorCache::getColorCache(), &KrColorCache::colorsRefreshed, this, [this]() {
+        inkHints(m_recent);
+        inkHints(m_cloud);
+    });
     setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable);
     setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
 
@@ -496,6 +512,7 @@ void PaneroNavigationDock::loadRecent()
     if (m_recent->count() == 0) {
         auto *hint = new QListWidgetItem(i18n("Nothing opened yet"), m_recent);
         hint->setFlags(Qt::NoItemFlags);
+        inkHints(m_recent);
     }
 }
 
@@ -684,6 +701,7 @@ void PaneroNavigationDock::loadCloud()
     if (m_cloud->count() == 0) {
         auto *hint = new QListWidgetItem(i18n("Add a cloud drive with +"), m_cloud);
         hint->setFlags(Qt::NoItemFlags);
+        inkHints(m_cloud);
     }
     updateCloudHighlight();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {

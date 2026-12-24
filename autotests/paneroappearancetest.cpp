@@ -12,7 +12,10 @@
 
 #include "paneroappearance.h"
 #include "paneroiconthemes.h"
+#include "panerostyle.h"
 #include "panerotheme.h"
+#include "Dialogs/paneropopup.h"
+#include "ToolKit/panerocolours.h"
 #include "krglobal.h"
 
 #include <QApplication>
@@ -21,9 +24,12 @@
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QImage>
+#include <QPainter>
+#include <QPushButton>
 #include <QStandardPaths>
 #include <QStyle>
 #include <QStyleFactory>
+#include <QStyleOption>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
@@ -93,6 +99,75 @@ private Q_SLOTS:
         look().writeEntry("Theme", 1); // light, whatever the test machine prefers
         look().writeEntry("Panero Style", true);
     }
+    /// review 10-1, 10-6, 10-12: what says something can be read, what can be ticked can be seen
+    void coloursCanBeRead_data()
+    {
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("light") << false;
+        QTest::newRow("dark") << true;
+    }
+    void coloursCanBeRead()
+    {
+        using namespace PaneroColours;
+        QFETCH(bool, dark);
+        const QPalette p = PaneroAppearance::paneroPalette(dark);
+        const auto above = [&p](QPalette::ColorGroup group, QPalette::ColorRole ink, QPalette::ColorRole ground, double wanted) {
+            const double found = ratio(p.color(group, ink), p.color(group, ground));
+            if (found < wanted)
+                qWarning() << group << ink << "on" << ground << found << "of" << wanted;
+            return found >= wanted;
+        };
+        for (QPalette::ColorRole ground : {QPalette::Window, QPalette::Base, QPalette::AlternateBase, QPalette::Button}) {
+            QVERIFY(above(QPalette::Active, QPalette::PlaceholderText, ground, Readable));
+            QVERIFY(above(QPalette::Disabled, QPalette::ButtonText, ground, Visible));
+        }
+        QVERIFY(above(QPalette::Active, QPalette::Link, QPalette::Window, Readable)); // text in the accent colour
+        QVERIFY(above(QPalette::Active, QPalette::HighlightedText, QPalette::Highlight, Readable));
+
+        QApplication::setPalette(p);
+        // the main button of a pop-up while it is off
+        QPushButton button(QStringLiteral("\u2588\u2588\u2588\u2588"));
+        PaneroPopup::styleButton(&button, PaneroPopup::Primary);
+        button.setEnabled(false);
+        button.resize(120, 40);
+        const QImage off = button.grab().toImage();
+        QVERIFY2(ratio(off.pixelColor(60, 20), off.pixelColor(14, 20)) >= 2.9, qPrintable(off.pixelColor(60, 20).name() + off.pixelColor(14, 20).name()));
+        // an empty check box and radio button
+        PaneroStyle style;
+        for (QStyle::PrimitiveElement box : {QStyle::PE_IndicatorCheckBox, QStyle::PE_IndicatorRadioButton}) {
+            QImage picture(30, 30, QImage::Format_ARGB32);
+            picture.fill(p.color(QPalette::Window));
+            QPainter painter(&picture);
+            QStyleOptionButton option;
+            option.palette = p;
+            option.rect = QRect(8, 8, 14, 14);
+            option.state = QStyle::State_Enabled | QStyle::State_Off;
+            style.drawPrimitive(box, &option, &painter);
+            painter.end();
+            const QColor edge = picture.pixelColor(8, 15), inside = picture.pixelColor(12, 15);
+            QVERIFY2(ratio(edge, inside) >= 2.6, qPrintable(edge.name() + inside.name())); // (the line is smoothed)
+        }
+        QApplication::setPalette(QApplication::style()->standardPalette());
+    }
+
+    /// review 10-12: the green and red of KDE's parts belong to the look
+    void coloursOfKdesParts()
+    {
+        look().writeEntry("Theme", 2);
+        PaneroAppearance::instance()->apply();
+        const QString path = qApp->property("KDE_COLOR_SCHEME_PATH").toString();
+        QVERIFY(QFile::exists(path));
+        const KConfig scheme(path, KConfig::SimpleConfig);
+        const KConfigGroup view(&scheme, "Colors:View");
+        const QColor ground = PaneroTheme::readColor(view.readEntry("BackgroundNormal", QString()));
+        QCOMPARE(ground, QApplication::palette().color(QPalette::Base));
+        for (const char *key : {"ForegroundNormal", "ForegroundInactive", "ForegroundPositive", "ForegroundNegative", "ForegroundNeutral", "ForegroundLink"})
+            QVERIFY2(PaneroColours::ratio(PaneroTheme::readColor(view.readEntry(key, QString())), ground) >= PaneroColours::Readable, key);
+        look().writeEntry("Theme", 1);
+        PaneroAppearance::instance()->apply();
+        QVERIFY(qApp->property("KDE_COLOR_SCHEME_PATH").toString() != path);
+    }
+
     void cleanupTestCase()
     {
         KrGlobal::config = nullptr;

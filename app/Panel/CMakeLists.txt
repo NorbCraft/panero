@@ -3,6 +3,7 @@ add_subdirectory(PanelView)
 set(Panel_SRCS
     panerotheme.cpp
     paneroappearance.cpp
+    panerostyle.cpp
     dirhistoryqueue.cpp
     krcolorcache.cpp
     krerrordisplay.cpp

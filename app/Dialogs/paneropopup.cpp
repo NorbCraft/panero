@@ -311,12 +311,12 @@ void PaneroPopup::styleButton(QPushButton *button, Role role, Tone tone)
 {
     if (role == Primary) {
         const QString fill = toneColor(tone == Danger ? Danger : Question).name();
-        // disabled as the tool header's accent button: the mid colour, the window's text
+        // off: a plain button's ground; the grey can be read on it in both looks (review 10-1)
         button->setStyleSheet(QStringLiteral("QPushButton { background: %1; color: white; border: 1px solid %1;"
                                              " border-radius: 7px; padding: 6px 14px; }"
                                              "QPushButton:hover { background: %2; }"
                                              "QPushButton:focus { border: 2px solid palette(window-text); }"
-                                             "QPushButton:disabled { background: palette(mid); border-color: palette(mid); color: palette(window); }")
+                                             "QPushButton:disabled { background: palette(midlight); border-color: palette(midlight); color: #838383; }")
                                   .arg(fill, QColor(fill).lighter(112).name()));
     } else {
         button->setStyleSheet(QStringLiteral("QPushButton { border-radius: 7px; padding: 6px 14px; }"));

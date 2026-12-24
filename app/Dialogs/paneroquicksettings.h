@@ -10,8 +10,8 @@
 #include <QFrame>
 
 class QAbstractButton;
-class QButtonGroup;
 class QCheckBox;
+class PaneroSegmented;
 class QComboBox;
 class QFormLayout;
 class QVBoxLayout;
@@ -40,7 +40,7 @@ private:
 
     QVBoxLayout *m_layout;
     QFormLayout *m_form;
-    QButtonGroup *m_themes;
+    PaneroSegmented *m_themes;
     QComboBox *m_iconTheme = nullptr;
     QComboBox *m_density;
     QWidget *m_restartRow;

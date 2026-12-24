@@ -156,7 +156,7 @@ QToolButton *linkButton(const QString &text, const QString &toolTip, QWidget *pa
     button->setAutoRaise(true);
     button->setToolButtonStyle(Qt::ToolButtonTextOnly);
     QPalette accent = button->palette();
-    accent.setColor(QPalette::ButtonText, accent.color(QPalette::Highlight));
+    accent.setColor(QPalette::ButtonText, accent.color(QPalette::Link));
     button->setPalette(accent);
     return button;
 }

@@ -41,8 +41,9 @@ struct Scheme {
                                  ///< selection colour, e.g. the folder tree's current folder
 };
 
-/// Default accent: the Krusader (Qt Fusion) highlight colour.
-constexpr QRgb DefaultAccent = 0x308cc6;
+/// Default accent: Krusader's (Qt Fusion's) highlight #308cc6, a little darker, so that the
+/// white text on it can be read (review 10-6).
+constexpr QRgb DefaultAccent = 0x2a7bae;
 
 /// Configured accent for the light or dark look (Panero palette Highlight).
 QColor accentColor(bool dark);

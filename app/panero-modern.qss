@@ -28,7 +28,7 @@ KrInterDetailedView[paneroActive="true"], KrInterThumbnailView[paneroActive="tru
 KrInterDetailedView[paneroActive="true"]:!active, KrInterThumbnailView[paneroActive="true"]:!active, KrInterBriefView[paneroActive="true"]:!active { border: 1px solid palette(mid); }
 QHeaderView { background: transparent; }
 QHeaderView::section {
-    background: palette(base); color: #8a9199;
+    background: palette(base); color: @quiet;
     border: none; border-bottom: 1px solid palette(midlight); padding: 5px 8px;
 }
 QHeaderView::section:hover { color: palette(text); }
@@ -48,7 +48,7 @@ MediaButton {
 KUrlNavigator { margin: 2px 0; }
 
 /* compact tabs and a flat function-key bar */
-PanelTabBar::tab { border: none; padding: 6px 14px; margin: 3px 2px 0 0; border-radius: 7px; background: transparent; color: #8a9199; }
+PanelTabBar::tab { border: none; padding: 6px 14px; margin: 3px 2px 0 0; border-radius: 7px; background: transparent; color: @quiet; }
 PanelTabBar::tab:selected { background: palette(base); color: palette(text); border: 1px solid palette(midlight); }
 KFnKeys QPushButton { border: none; border-radius: 7px; padding: 5px 2px; background: transparent; color: palette(window-text); }
 KFnKeys QPushButton:hover { background: palette(base); }
@@ -75,7 +75,7 @@ QTreeView#fileChooserList::item:selected { background: palette(highlight); color
 #fileChooserPlaces QListWidget::item:hover:!selected, #fileChooserPlaces PaneroFolderTree::item:hover:!selected { background: palette(midlight); }
 
 QStatusBar { border: none; }
-QStatusBar QLabel { padding: 2px 8px; color: #8a9199; }
+QStatusBar QLabel { padding: 2px 8px; color: @quiet; }
 
 /* @panero-colors: the active panel's bottom row in the accent colour */
 ListPanelFrame { border: none; border-radius: 7px; padding: 0 8px; margin-top: 1px; }

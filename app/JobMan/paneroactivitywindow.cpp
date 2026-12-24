@@ -6,6 +6,7 @@
 
 #include "paneroactivitywindow.h"
 #include "../compat/paneroqtcompat.h"
+#include "../ToolKit/panerocolours.h"
 #include "panerointerrupted.h"
 #include "paneroopjournal.h"
 #include "../Dialogs/paneropopup.h"
@@ -68,7 +69,7 @@ QColor stateColor(PaneroActivitySource::State state)
     case PaneroActivitySource::Error:
         return Danger;
     default:
-        return QColor(0x8a, 0x91, 0x99);
+        return PaneroColours::quiet(QApplication::palette());
     }
 }
 

@@ -106,6 +106,31 @@ tw_shot 01-opened "$w"
 tw_check "a plain text file has no Preview command" bash -c "for _ in \$(seq 1 20); do grep -q 'ui: text header .* preview=- ' '$LOG' && exit 0; sleep 0.25; done; exit 1"
 tw_check "no recovery file before a change" bash -c "! ls '$RECOVERY' 2>/dev/null | grep -q ."
 
+# --- Find: what is typed can be read while the field is green (found) or red (not found) --------
+find_ratio() { # the contrast of the look's text on the Find field's colour, in tenths
+  timeout 5 import -window "$w" "$TW_HOME/find.png"
+  python3 -I - "$TW_HOME/find.png" "$THEME" <<'PY'
+import collections, sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB'); w, h = im.size
+strip = im.crop((40, h - 70, w - 300, h - 20))
+coloured = [c for c in strip.getdata() if max(c) - min(c) > 12 and abs(c[2] - (c[0] + c[1]) / 2) < 40]
+if len(coloured) < 2000: sys.exit(print(0))
+def lum(c):
+    return sum(f * (v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4) for f, v in zip((.2126, .7152, .0722), (x / 255 for x in c)))
+a, b = lum(collections.Counter(coloured).most_common(1)[0][0]), lum((0xe4, 0xe7, 0xeb) if sys.argv[2] == 'dark' else (0x1f, 0x23, 0x28))
+print(int(10 * (max(a, b) + .05) / (min(a, b) + .05)))
+PY
+}
+focus_text '^long.txt'
+k ctrl+Home; k ctrl+f; xdotool type --delay 20 "line"; sleep 0.6
+found=$(find_ratio); xdotool type --delay 20 "zzz"; sleep 0.6; none=$(find_ratio)
+echo "      contrast in the Find field: found $found/10, not found $none/10"
+tw_check "Find: a word that is found can be read" test "$found" -ge 45
+tw_check "Find: … and one that is not" test "$none" -ge 45
+tw_shot 01-find "$w"
+k Escape
+
 # --- a change: the dot, the recovery file -------------------------------------------------------
 focus_text '^long.txt'
 k ctrl+End

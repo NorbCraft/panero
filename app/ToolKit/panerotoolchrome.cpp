@@ -234,12 +234,13 @@ void PaneroHeaderButton::paintEvent(QPaintEvent *)
     QColor ink = palette().color(isEnabled() ? QPalette::Active : QPalette::Disabled, QPalette::WindowText);
     QColor fill = Qt::transparent;
     if (m_kind == Kind::Accent) {
-        fill = palette().color(isEnabled() ? QPalette::Highlight : QPalette::Mid);
+        fill = palette().color(isEnabled() ? QPalette::Highlight : QPalette::Midlight);
         if (down)
             fill = fill.darker(115);
         else if (hover)
             fill = fill.lighter(112);
-        ink = palette().color(isEnabled() ? QPalette::HighlightedText : QPalette::Window);
+        if (isEnabled())
+            ink = palette().color(QPalette::HighlightedText);
     } else if (down || hover) {
         fill = ink;
         fill.setAlpha(down ? 60 : 28);
@@ -579,10 +580,10 @@ void paneroFlatTextButton(QPushButton *button)
 {
     button->setFlat(true);
     button->setCursor(Qt::PointingHandCursor);
-    button->setStyleSheet(QStringLiteral("QPushButton { color: palette(highlight); border: none; padding: 4px 8px; background: transparent; }"
+    button->setStyleSheet(QStringLiteral("QPushButton { color: palette(link); border: none; padding: 4px 8px; background: transparent; }"
                                          " QPushButton:hover { background: rgba(128, 128, 128, 40); border-radius: 6px; }"
                                          " QPushButton:pressed { background: rgba(128, 128, 128, 70); border-radius: 6px; }"
-                                         " QPushButton:disabled { color: palette(mid); }"));
+                                         " QPushButton:disabled { color: #838383; }"));
 }
 
 QLabel *paneroSectionTitle(const QString &text, QWidget *parent)

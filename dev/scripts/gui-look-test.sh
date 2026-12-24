@@ -101,6 +101,22 @@ LEFT_ROW_X=420
 OTHER_BTN_Y=104   # path bar with no tab strip (below the drive buttons row)
 LEFT_OTHER_X=690  # the left panel's other-panel button (icon part)
 want() { case " ${PHASES:-1 2 3 4 5} " in *" $1 "*) return 0 ;; esac; return 1; }
+# the path of the panel that is not the active one can be read (review 10-6): the strongest ink of the path row
+path_readable() { # picture
+  python3 -I - "$SHOTS/$1.png" "$1" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB')
+def lum(c):
+    return sum(f * (v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4) for f, v in zip((.2126, .7152, .0722), (x / 255 for x in c)))
+from collections import Counter
+row = im.crop((470, 161, 625, 182)) # the left panel's path; the right one is active at the start
+ground = lum(Counter(row.getdata()).most_common(1)[0][0])
+best = max((max(l, ground) + .05) / (min(l, ground) + .05) for l in map(lum, set(row.getdata())))
+print('      path of the other panel: contrast %.1f' % best)
+sys.exit(0 if 4.3 <= best < 9 else 1)
+PY
+}
 click() { xdotool mousemove $((X+$1)) $((Y+$2)) click "${3:-1}"; sleep 0.7; }
 
 LOOK='Theme=1
@@ -111,6 +127,7 @@ if want 1; then
 seed "$LOOK"
 start "$DATA/L" "$DATA/R"
 shot 01-light
+check "light: the other panel's path can be read, and is quieter" path_readable 01-light
 if [ $HAVE_PAPIRUS = 1 ]; then
   check "Papirus file icons by default (light)" logged 'Panero appearance: dark = false icon theme = "panero-line-light-panero-files-Papirus-'
 else skip "Papirus not in the staged build (-DPANERO_ICON_THEMES_DIR)"; fi
@@ -247,6 +264,7 @@ seed "${LOOK/Theme=1/Theme=2}
 Show Drive Buttons=true"
 start "$DATA/L" "$DATA/R"
 shot 08-dark
+check "dark: the other panel's path can be read, and is quieter" path_readable 08-dark
 if [ $HAVE_PAPIRUS = 1 ]; then
   check "Papirus-Dark with the dark look" logged 'icon theme = "panero-line-dark-panero-files-Papirus-Dark-'
 fi

@@ -8,6 +8,7 @@
 
 #include "listpanel.h"
 #include "../ToolKit/paneropathbar.h"
+#include "../ToolKit/panerocolours.h"
 #include "../Dialogs/paneromessage.h"
 #include "paneroportaldrag.h"
 
@@ -648,6 +649,8 @@ bool ListPanel::eventFilter(QObject * watched, QEvent * e)
         QObject *child = static_cast<QChildEvent *>(e)->child();
         if (child->inherits("KDEPrivate::KUrlNavigatorButton"))
             child->installEventFilter(this);
+        if (auto *part = qobject_cast<QWidget *>(child))
+            inkPath(part);
     }
     if (urlNavigator && !urlNavigator->isUrlEditable() && watched->parent() == urlNavigator
         && watched->inherits("KDEPrivate::KUrlNavigatorButton") && e->type() == QEvent::MouseButtonRelease) {
@@ -816,9 +819,24 @@ void ListPanel::compareDirs(bool otherPanelToo)
         otherPanel()->gui->compareDirs(false);
 }
 
+/// The path of the panel that is not the active one is quieter, but can be read: KUrlNavigator's
+/// own way (setActive) writes it at 38 % of its ink (review 10-6). Set on each part of the path:
+/// widgets do not take their parent's palette while the application has a style sheet.
+void ListPanel::inkPath(QWidget *part)
+{
+    if (!part->inherits("KDEPrivate::KUrlNavigatorButtonBase"))
+        return;
+    QPalette palette = QApplication::palette();
+    if (!m_pathActive)
+        palette.setColor(QPalette::WindowText, PaneroColours::quiet(palette));
+    part->setPalette(palette);
+}
+
 void ListPanel::slotRefreshColors()
 {
     view->refreshColors();
+    for (QWidget *part : urlNavigator->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
+        inkPath(part);
     emit signalRefreshColors(this == ACTIVE_PANEL);
 }
 
@@ -846,7 +864,7 @@ void ListPanel::slotFocusOnMe(bool focus)
         view->prepareForPassive();
     }
 
-    urlNavigator->setActive(focus);
+    m_pathActive = focus;
     slotRefreshColors();
     updateActiveFrame(focus);
 

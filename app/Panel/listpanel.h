@@ -241,6 +241,7 @@ protected:
     KrErrorDisplay *fileSystemError;
 
 private:
+    void inkPath(QWidget *part);
     bool handleDropInternal(QDropEvent *event, const QString &dir);
     void connectQuickSizeCalculator(SizeCalculator *sizeCalculator);
 
@@ -248,6 +249,7 @@ private:
     QUrl _navigatorUrl; // distinguish between new user set URL and new custom set URL
     QUrl _pinnedUrl; // only for TabState::PINNED
     TabState _tabState;
+    bool m_pathActive = false; // the active panel's path is written in full ink, the other's in the quiet one
     QScopedPointer<PanelContextMenu> _contextMenu;
     QScopedPointer<FileSystem::Hold> _nameEditorHold; ///< while a new name is typed in the list
 };

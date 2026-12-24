@@ -94,6 +94,7 @@ private:
     void applyFont(bool paneroStyle);
     void applyIconTheme(bool dark);
     void applyStyleSheet(bool paneroStyle);
+    void applyColourScheme(bool paneroStyle);
     void rememberApplied(bool paneroStyle);
     static bool isFusion(const QStyle *style);
 

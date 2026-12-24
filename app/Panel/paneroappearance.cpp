@@ -7,6 +7,9 @@
 #include "paneroappearance.h"
 #include "panerotheme.h"
 #include "paneroiconthemes.h"
+#include "panerostyle.h"
+
+#include "../ToolKit/panerocolours.h"
 
 #include "../krglobal.h"
 
@@ -20,6 +23,7 @@
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QIcon>
 #include <QProcess>
 #include <QStandardPaths>
@@ -182,19 +186,19 @@ QPalette PaneroAppearance::paneroPalette(bool dark)
     };
     if (!dark) {
         set3(QPalette::Window, QColor(0xf5, 0xf6, 0xf8), QColor());
-        set3(QPalette::WindowText, QColor(0x1f, 0x23, 0x28), QColor(0x9a, 0xa0, 0xa6));
+        set3(QPalette::WindowText, QColor(0x1f, 0x23, 0x28), QColor(0x84, 0x8b, 0x93));
         set3(QPalette::Base, QColor(0xff, 0xff, 0xff), QColor(0xf5, 0xf6, 0xf8));
         set3(QPalette::AlternateBase, QColor(0xf3, 0xf5, 0xf8), QColor());
-        set3(QPalette::Text, QColor(0x1f, 0x23, 0x28), QColor(0x9a, 0xa0, 0xa6));
+        set3(QPalette::Text, QColor(0x1f, 0x23, 0x28), QColor(0x84, 0x8b, 0x93));
         set3(QPalette::Button, QColor(0xee, 0xf0, 0xf3), QColor());
-        set3(QPalette::ButtonText, QColor(0x1f, 0x23, 0x28), QColor(0x9a, 0xa0, 0xa6));
+        set3(QPalette::ButtonText, QColor(0x1f, 0x23, 0x28), QColor(0x84, 0x8b, 0x93));
         set3(QPalette::BrightText, QColor(0xff, 0xff, 0xff), QColor());
         set3(QPalette::Highlight, PaneroTheme::accentColor(false), QColor(0xc4, 0xc9, 0xd0));
         set3(QPalette::HighlightedText, QColor(0xff, 0xff, 0xff), QColor());
         set3(QPalette::ToolTipBase, QColor(0xff, 0xff, 0xff), QColor());
         set3(QPalette::ToolTipText, QColor(0x1f, 0x23, 0x28), QColor());
-        set3(QPalette::PlaceholderText, QColor(0x8a, 0x91, 0x99), QColor());
-        set3(QPalette::Link, QColor(0x1d, 0x4e, 0xd8), QColor());
+        set3(QPalette::PlaceholderText, QColor(0x66, 0x6d, 0x76), QColor());
+        set3(QPalette::Link, PaneroColours::readable(PaneroTheme::accentColor(false), QColor(0xf5, 0xf6, 0xf8)), QColor());
         set3(QPalette::LinkVisited, QColor(0x6d, 0x28, 0xd9), QColor());
         set3(QPalette::Light, QColor(0xff, 0xff, 0xff), QColor());
         set3(QPalette::Midlight, QColor(0xe6, 0xe8, 0xec), QColor());
@@ -203,19 +207,19 @@ QPalette PaneroAppearance::paneroPalette(bool dark)
         set3(QPalette::Shadow, QColor(0x6b, 0x72, 0x7b), QColor());
     } else {
         set3(QPalette::Window, QColor(0x23, 0x26, 0x2b), QColor());
-        set3(QPalette::WindowText, QColor(0xe4, 0xe7, 0xeb), QColor(0x6b, 0x72, 0x80));
+        set3(QPalette::WindowText, QColor(0xe4, 0xe7, 0xeb), QColor(0x7d, 0x85, 0x90));
         set3(QPalette::Base, QColor(0x1d, 0x20, 0x25), QColor(0x23, 0x26, 0x2b));
         set3(QPalette::AlternateBase, QColor(0x24, 0x28, 0x2e), QColor());
-        set3(QPalette::Text, QColor(0xe4, 0xe7, 0xeb), QColor(0x6b, 0x72, 0x80));
+        set3(QPalette::Text, QColor(0xe4, 0xe7, 0xeb), QColor(0x7d, 0x85, 0x90));
         set3(QPalette::Button, QColor(0x2c, 0x30, 0x36), QColor());
-        set3(QPalette::ButtonText, QColor(0xe4, 0xe7, 0xeb), QColor(0x6b, 0x72, 0x80));
+        set3(QPalette::ButtonText, QColor(0xe4, 0xe7, 0xeb), QColor(0x7d, 0x85, 0x90));
         set3(QPalette::BrightText, QColor(0xff, 0xff, 0xff), QColor());
         set3(QPalette::Highlight, PaneroTheme::accentColor(true), QColor(0x3a, 0x3f, 0x47));
         set3(QPalette::HighlightedText, QColor(0xff, 0xff, 0xff), QColor());
         set3(QPalette::ToolTipBase, QColor(0x2c, 0x30, 0x36), QColor());
         set3(QPalette::ToolTipText, QColor(0xe4, 0xe7, 0xeb), QColor());
-        set3(QPalette::PlaceholderText, QColor(0x80, 0x87, 0x91), QColor());
-        set3(QPalette::Link, QColor(0x6e, 0xa8, 0xff), QColor());
+        set3(QPalette::PlaceholderText, QColor(0x9a, 0xa1, 0xab), QColor());
+        set3(QPalette::Link, PaneroColours::readable(PaneroTheme::accentColor(true), QColor(0x23, 0x26, 0x2b)), QColor());
         set3(QPalette::LinkVisited, QColor(0xb3, 0x92, 0xf0), QColor());
         set3(QPalette::Light, QColor(0x3a, 0x3f, 0x47), QColor());
         set3(QPalette::Midlight, QColor(0x33, 0x37, 0x3e), QColor());
@@ -380,6 +384,64 @@ void PaneroAppearance::applyFont(bool paneroStyle)
     }
 }
 
+void PaneroAppearance::applyColourScheme(bool paneroStyle)
+{
+    // KDE's parts (the editor's Find bar, its messages) take their green and red from a colour
+    // scheme file, not from the palette: without KDE that is the light one in the dark look too
+    // (review 10-12)
+    const char *const property = "KDE_COLOR_SCHEME_PATH";
+    if (!paneroStyle) {
+        qApp->setProperty(property, QVariant());
+        return;
+    }
+    const QPalette p = QApplication::palette();
+    const bool dark = p.color(QPalette::Window).lightness() < 128;
+    QByteArray text = "[General]\nColorScheme=Panero\nName=Panero\n";
+    const auto colour = [&text](const char *key, const QColor &c) {
+        text += QByteArray(key) + '=' + QByteArray::number(c.red()) + ',' + QByteArray::number(c.green()) + ',' + QByteArray::number(c.blue()) + '\n';
+    };
+    const struct {
+        const char *set;
+        QPalette::ColorRole ground, other, ink;
+    } sets[] = {{"View", QPalette::Base, QPalette::AlternateBase, QPalette::Text},
+                {"Window", QPalette::Window, QPalette::AlternateBase, QPalette::WindowText},
+                {"Button", QPalette::Button, QPalette::Midlight, QPalette::ButtonText},
+                {"Selection", QPalette::Highlight, QPalette::Highlight, QPalette::HighlightedText},
+                {"Tooltip", QPalette::ToolTipBase, QPalette::AlternateBase, QPalette::ToolTipText},
+                {"Complementary", QPalette::Window, QPalette::AlternateBase, QPalette::WindowText},
+                {"Header", QPalette::Window, QPalette::AlternateBase, QPalette::WindowText}};
+    for (const auto &s : sets) {
+        const QColor ground = p.color(s.ground);
+        text += "\n[Colors:" + QByteArray(s.set) + "]\n";
+        colour("BackgroundNormal", ground);
+        colour("BackgroundAlternate", p.color(s.other));
+        colour("ForegroundNormal", p.color(s.ink));
+        colour("ForegroundInactive", PaneroColours::readable(PaneroColours::quiet(p), ground));
+        colour("ForegroundActive", PaneroColours::readable(p.color(QPalette::Link), ground));
+        colour("ForegroundLink", PaneroColours::readable(p.color(QPalette::Link), ground));
+        colour("ForegroundVisited", PaneroColours::readable(p.color(QPalette::LinkVisited), ground));
+        colour("ForegroundNegative", PaneroColours::readable(QColor(0xda, 0x44, 0x53), ground));
+        colour("ForegroundNeutral", PaneroColours::readable(QColor(0xf6, 0x74, 0x00), ground));
+        colour("ForegroundPositive", PaneroColours::readable(QColor(0x27, 0xae, 0x60), ground));
+        colour("DecorationFocus", p.color(QPalette::Highlight));
+        colour("DecorationHover", p.color(QPalette::Highlight));
+    }
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/panero");
+    // (a name for each set of colours: KDE reads the file once and keeps it)
+    const QString path = QStringLiteral("%1/%2-%3.colors").arg(folder, dark ? QStringLiteral("dark") : QStringLiteral("light"),
+                                                               p.color(QPalette::Highlight).name().mid(1));
+    QFile file(path);
+    const bool same = file.open(QIODevice::ReadOnly) && file.readAll() == text;
+    file.close();
+    if (!same) {
+        QDir().mkpath(folder);
+        QSaveFile fresh(path);
+        if (!fresh.open(QIODevice::WriteOnly) || fresh.write(text) != text.size() || !fresh.commit())
+            return;
+    }
+    qApp->setProperty(property, path);
+}
+
 void PaneroAppearance::applyStyleSheet(bool paneroStyle)
 {
     auto *app = qobject_cast<QApplication *>(QCoreApplication::instance());
@@ -391,6 +453,8 @@ void PaneroAppearance::applyStyleSheet(bool paneroStyle)
     QFile file(!devStyle.isEmpty() ? devStyle : QStringLiteral(":/panero-modern.qss"));
     if ((paneroStyle || !devStyle.isEmpty()) && file.open(QIODevice::ReadOnly)) {
         sheet = QString::fromUtf8(file.readAll());
+        // (a style sheet has no name for this colour of the palette)
+        sheet.replace(QLatin1String("@quiet"), PaneroColours::quiet(QApplication::palette()).name());
         if (!PaneroTheme::usePaneroColors()) // classic Krusader colours for the status rows
             sheet.remove(QRegularExpression(QStringLiteral("/\\* @panero-colors.*?@end \\*/"),
                                             QRegularExpression::DotMatchesEverythingOption));
@@ -426,10 +490,12 @@ void PaneroAppearance::apply()
     m_inGuard = true; // (our own changes below are not a platform theme's)
     if (paneroStyle) {
         if (!isFusion(QApplication::style()))
-            QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+            QApplication::setStyle(new PaneroStyle);
         QApplication::setPalette(paneroPalette(dark));
+        applyColourScheme(true);
         m_applied = true;
     } else if (m_applied) {
+        applyColourScheme(false);
         // back to the system style/palette
         if (!m_originalStyle.isEmpty())
             QApplication::setStyle(QStyleFactory::create(m_originalStyle));
@@ -533,7 +599,7 @@ void PaneroAppearance::guard()
     ++m_reapplied;
     m_inGuard = true;
     if (style)
-        QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+        QApplication::setStyle(new PaneroStyle);
     if (palette || style)
         QApplication::setPalette(m_appliedPalette);
     if (font)
