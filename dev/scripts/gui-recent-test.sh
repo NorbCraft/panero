@@ -162,7 +162,7 @@ k Down; k Return
 check "a section title's menu shows it again" wait_more "ui: recent section shown=1" "$before"
 sleep 0.4; shot 05-shown-again
 
-check "the desktop's list was never changed" bash -c "[ \"\$(sha256sum '$XBEL')\" = '$XBEL_SUM' ]"
+check "… the desktop's list was never changed" bash -c "[ \"\$(sha256sum '$XBEL')\" = '$XBEL_SUM' ]"
 
 stop
 check "Panero's history and the setting are kept in panerorc" \

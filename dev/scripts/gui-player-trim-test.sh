@@ -164,7 +164,7 @@ xdotool mousemove "${play%,*}" "${play#*,}" click 1
 check "Play Selection plays from the start handle" wait_more "ui: player trim play selection from 3000" 0
 check "and stops at the end handle" wait_more "ui: player trim selection played to" "$before" 48
 at=$(lastline "player trim selection played to" | grep -o 'to [0-9]*' | grep -o '[0-9]*')
-check "at the end handle ($at ms, the handle at $end ms)" bash -c "[ ${at:-0} -ge $((end - 40)) ] && [ ${at:-0} -le $((end + 250)) ]"
+check "… at the end handle ($at ms, the handle at $end ms)" bash -c "[ ${at:-0} -ge $((end - 40)) ] && [ ${at:-0} -le $((end + 250)) ]"
 
 # --- I and O at the play head ----------------------------------------------------
 before=$(count "player trim start wanted")

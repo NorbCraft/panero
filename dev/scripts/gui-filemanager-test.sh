@@ -130,10 +130,11 @@ check "AppImage: the launcher starts the AppImage file (quoted)" grep -qF "Exec=
 check "AppImage: the launcher is hidden and handles folders" bash -c "grep -q '^NoDisplay=true' '$LAUNCHER' && grep -q '^MimeType=inode/directory;' '$LAUNCHER'"
 check "AppImage: the activation file starts the AppImage file" grep -qF "'$FAKE'" "$ACTIVATION"
 kill "$FPID" 2>/dev/null; sleep 2; kill -9 "$FPID" 2>/dev/null; wait "$FPID" 2>/dev/null
-check "AppImage: ShowFolders starts the AppImage when Panero is closed" fm ShowFolders "file://$OPS/docs"
+fm ShowFolders "file://$OPS/docs"; RC=$?
 sleep 3
 ACTIVATED=$(ours | head -1)
-check "AppImage: the started Panero knows it is the AppImage" bash -c "tr '\0' '\n' < /proc/$ACTIVATED/environ 2>/dev/null | grep -qxF 'APPIMAGE=$FAKE'"
+check "AppImage: ShowFolders starts it when Panero is closed, and it knows that it is the AppImage" bash -c "tr '\0' '\n' < /proc/$ACTIVATED/environ 2>/dev/null | grep -qxF 'APPIMAGE=$FAKE'"
+check "AppImage: … and the call is answered" test "$RC" = 0
 shot 05-appimage-activated
 
 # stop what this test started (by PID): the activated Panero, the bus, Xvfb

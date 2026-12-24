@@ -76,9 +76,9 @@ tw_start --tool test "$D/report.pdf"
 alone=$TW_PID
 tool=$(tw_wait_window '^Panero Test Tool — report.pdf$' 15)
 tw_check "on its own: the tool's window opened" test -n "$tool"
-tw_check "on its own: no file manager window" test -z "$(tw_main_window 1)"
+tw_check "on its own: … no file manager window" test -z "$(tw_main_window 1)"
 tw_check "on its own: D-Bus /Tools answers" test "$(tw_tools loaded)" = "(['test'],)"
 tw_close "$tool"
-tw_check "on its own: Panero ends with the tool's last window" tw_wait_exit "$alone" 10
+tw_check "on its own: … Panero ends with the tool's last window" tw_wait_exit "$alone" 10
 
 tw_finish

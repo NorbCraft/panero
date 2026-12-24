@@ -169,9 +169,9 @@ if [ "$MODE" = plain ]; then
   menu_choose 'Copy Share Link…'
   check "plain: it asks first" wait_more 'ui: popup tone=question heading="Share “report.txt”"' "$before"
   sleep 0.4; shot 03-ask-plain
-  check "plain: no link is made before the answer" test ! -s "$LINKS"
+  check "plain: … no link is made before the answer" test ! -s "$LINKS"
   k Escape; sleep 1
-  check "plain: Esc: no link is made" test ! -s "$LINKS"
+  check "plain: … nor after Esc" test ! -s "$LINKS"
   focus_drive; k Home; k Down
   menu_choose 'Copy Share Link…'; sleep 0.8; k Return
   check "plain: Copy Link: the link as the service gave it, with its %20" wait_more "ui: share link copied host=share.example.invalid chars=47 expire=none" 0

@@ -64,8 +64,9 @@ case_photos() {
   photo "$F/other.jpg"; turn; sleep 1.2; kill -9 "$TW_PID"; wait "$TW_PID" 2>/dev/null
   tw_check "photos: kept after a crash, too" kept
   convert -size 500x300 gradient:blue-white "$F/other.jpg"
-  photo "$F/other.jpg"; key e; soon 5 seen "image edit started"; sleep 1
-  tw_check "photos: not offered for another photo of the same name" bash -c "! grep -aq 'unsaved found\|kept from last' '$TW_LOG'"
+  photo "$F/other.jpg"; key e
+  tw_check "photos: the other photo is edited" soon 5 seen "image edit started"; sleep 1
+  tw_check "photos: … nothing is offered for another photo of the same name" bash -c "! grep -aq 'unsaved found\|kept from last' '$TW_LOG'"
   term
 }
 

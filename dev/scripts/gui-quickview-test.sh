@@ -236,7 +236,7 @@ shot 12-closed
 right_half "$SHOTS/00-panels.png" "$DEVHOME/before.png"; right_half "$SHOTS/12-closed.png" "$DEVHOME/after.png"
 diff=$(compare -metric AE "$DEVHOME/before.png" "$DEVHOME/after.png" null: 2>&1 | cut -d' ' -f1)
 echo "right panel pixels changed: $diff" >> "$LOG"
-check "right panel restored" test "${diff%.*}" -lt 200
+check "… right panel restored" test "${diff%.*}" -lt 200
 k ctrl+q; sleep 0.5; k ctrl+q; sleep 0.5
 check "toggle twice works" bash -c "tail -2 '$RUNLOG' | grep -q 'quickview: closed'"
 xdotool mousemove $((X+820)) $((Y+194)) click 1
@@ -267,7 +267,7 @@ check "cloud text: waiting for Space" wait_page waiting a-cloud-notes.txt; sleep
 k Down; check "cloud photo: waiting for Space" wait_page waiting b-cloud-photo.jpg
 sleep 1
 MAIN=$(head -1 "$STRACE" | awk '{print $1}')
-check "strace: main thread found" test -n "$MAIN"
+check "… strace: main thread found" test -n "$MAIN"
 check "… no file opened before Space" bash -c "! grep -E 'cloud-(notes|photo)' '$STRACE' | grep -q 'openat'"
 k space; check "Space loads the photo" wait_page image b-cloud-photo.jpg; sleep 0.5; shot 14-cloud-loaded
 k Up; check "next cloud file waits again" wait_page waiting a-cloud-notes.txt

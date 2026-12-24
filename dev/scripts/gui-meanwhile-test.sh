@@ -109,9 +109,9 @@ else
     mv "$L/b.txt" "$TW_HOME/elsewhere-b.txt"; sleep 1.5
     for _ in $(seq 1 "${index:-1}"); do xdotool key Down; sleep 0.06; done
     k Return; sleep 1.5; tw_shot "watch-menu-${entry%% *}"
-    tw_check "$entry in the menu of a file that is gone takes no other file ($(ls "$L" | tr '\n' ' '))" \
+    tw_check "$entry in the menu of a file that is gone says that the folder has changed" grep -aq 'ui: menu target gone' "$TW_LOG"
+    tw_check "… and takes no other file ($(ls "$L" | tr '\n' ' '))" \
       test "$(ls "$L" | tr '\n' ' ')" = "a.txt c.txt d.txt " -a -z "$(ls "$XDG_DATA_HOME/Trash/files" 2>/dev/null)"
-    tw_check "… and says that the folder has changed" grep -aq 'ui: menu target gone' "$TW_LOG"
     stop
   done
 

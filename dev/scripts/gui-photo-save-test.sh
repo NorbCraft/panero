@@ -103,7 +103,7 @@ case_undo() {
   tw_check "undo: Photos stays on the photo being edited" bash -c "[ -n \"\$(xdotool search --onlyvisible --name '^${edited%.jpg}\.jpg')\" ]"
   focus "^${edited%.jpg}\.jpg" && { key ctrl+s; focus '^Save Edited Photo'; key alt+r; soon 8 seen "image edit saved"; }
   tw_check "undo: the edit goes into its own photo" same "$F/$edited" 480x640
-  tw_check "undo: the one that came back is as it was" same "$F/b.jpg" 640x480
+  tw_check "undo: … the one that came back is as it was" same "$F/b.jpg" 640x480
   stop
 }
 
