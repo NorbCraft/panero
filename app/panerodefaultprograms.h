@@ -15,7 +15,7 @@
 /**
  * Panero's tools as the default programs for their files (F2, D-055, TOOLS-SPEC
  * §1.5): in Settings › Desktop Integration, one switch per tool ("Open PDFs
- * with Panero PDF"), off by default. On, the tool's launcher becomes the
+ * with Panero PDF"). On, the tool's launcher becomes the
  * default for the MIME types its .desktop file lists, in the user's own
  * ~/.config/mimeapps.list only, and the entries that were there are
  * remembered; off puts them back (or leaves the desktop's own choice when
@@ -32,6 +32,8 @@ struct Program {
 
 /// The tools that can be default programs in this installation (their launchers are installed).
 QList<Program> programs();
+/// Whether the tool opens its files now, as ~/.config/mimeapps.list says: another program
+/// chosen in the desktop's settings turns the switch off, Panero chosen there turns it on.
 bool isEnabled(const QString &id);
 /// Turns the switch for @p id on or off. Returns an error to show; empty when done.
 QString setEnabled(const QString &id, bool on);
@@ -51,6 +53,9 @@ void keep(const QString &id);
 /// What opens the tool's files when it does not ("Document Viewer"); empty if unknown.
 QString otherProgramName(const QString &id);
 
+/// Whether @p desktopId is the default in @p mimeAppsFile for the first of @p types and for
+/// most of them (one kind of file given to another program leaves the switch on).
+bool isDefault(const QString &mimeAppsFile, const QString &desktopId, const QStringList &types);
 /// The change itself, on @p mimeAppsFile: on, @p desktopId becomes the default for
 /// @p types and is listed first among their applications, and @p previous gets
 /// the entries it replaced ("" for none; an entry already Panero's is not

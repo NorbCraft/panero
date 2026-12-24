@@ -29,6 +29,7 @@ OPS="$(mktemp -d /tmp/panero-fm-XXXXXX)"
 rm -rf "$SHOTS"; mkdir -p "$SHOTS" "$OPS/L" "$OPS/R" "$OPS/docs" "$OPS/other"
 printf 'report\n' > "$OPS/docs/report.txt"; printf 'a\n' > "$OPS/docs/a.txt"; printf 'b\n' > "$OPS/other/b.txt"
 printf '\n[Panero Integration]\nDefault File Manager=true\n' >> "$DEVHOME/config/panerorc"
+printf '[Default Applications]\ninode/directory=io.github.norbcraft.panero.desktop\n' > "$DEVHOME/config/mimeapps.list"
 : > "$LOG"
 PASS=0; FAIL=0
 check() { local name="$1"; shift

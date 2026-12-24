@@ -32,6 +32,7 @@ APP=io.github.norbcraft.panero
 
 case_folders() {
   kwriteconfig5 --file "$XDG_CONFIG_HOME/panerorc" --group "Panero Integration" --key "Default File Manager" true
+  printf '[Default Applications]\ninode/directory=%s.desktop\n' "$APP" > "$XDG_CONFIG_HOME/mimeapps.list"
   tw_start --tool text "$F/A/x.txt"; local tool=$TW_PID; tw_wait_window 'x\.txt' 15 >/dev/null; sleep 1
   tw_start --left="$F/A" --right="$F/A"; local main=$TW_PID log=$TW_LOG
   tw_check "folders: Panero's window opens beside the tool's" started; sleep 3
@@ -41,6 +42,7 @@ case_folders() {
   kill "$tool"; tw_wait_exit "$tool" 10; sleep 0.5
   tw_check "folders: the tool closed: Panero has the program's name" bash -c "[ '$(owner $APP)' = '$main' ]"
   kwriteconfig5 --file "$XDG_CONFIG_HOME/panerorc" --group "Panero Integration" --key "Default File Manager" --delete
+  rm "$XDG_CONFIG_HOME/mimeapps.list"
   tw_start "$F/C"
   tw_check "folders: also when Panero is not the default file manager" soon 8 are 1
   tw_check "folders: … in a tab" soon 5 shown "ui: filemanager1 folder=$F/C tab=new" "$log"

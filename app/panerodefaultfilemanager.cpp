@@ -415,7 +415,13 @@ void PaneroFileManager1::ShowItemProperties(const QStringList &uris, const QStri
 
 bool PaneroDefaultFileManager::isEnabled()
 {
-    return KConfigGroup(KSharedConfig::openConfig(), Group).readEntry(EnabledKey, false);
+    if (!KConfigGroup(KSharedConfig::openConfig(), Group).readEntry(EnabledKey, false))
+        return false;
+    // Another file manager chosen in the desktop's settings meanwhile: the switch is off, and
+    // "Show in folder" goes there as well. The AppImage's and the package's launcher are both Panero.
+    KConfig mimeApps(mimeAppsFile(), KConfig::SimpleConfig);
+    const QString entry = KConfigGroup(&mimeApps, DefaultsGroup).readEntry(FolderType, QString()).section(QLatin1Char(';'), 0, 0);
+    return entry == QLatin1String(PANERO_APP_ID ".desktop") || entry == QLatin1String(PANERO_APP_ID "-appimage.desktop");
 }
 
 QString PaneroDefaultFileManager::otherFileManagerName()

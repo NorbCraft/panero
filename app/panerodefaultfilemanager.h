@@ -48,7 +48,8 @@ public Q_SLOTS:
  */
 namespace PaneroDefaultFileManager
 {
-/// The switch (Settings › Desktop Integration).
+/// The switch (Settings › Desktop Integration): turned on, and folders still open in Panero
+/// (~/.config/mimeapps.list): another file manager chosen in the desktop's settings turns it off.
 bool isEnabled();
 /// Turns it on or off. Returns an error to show; empty when done.
 QString setEnabled(bool on);
