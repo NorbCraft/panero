@@ -1454,23 +1454,54 @@ void ListPanelFunc::packHere()
     packTo(panel->virtualPath());
 }
 
+bool ListPanelFunc::archiveSource(const QStringList &names, QUrl *folder, QStringList *below)
+{
+    *folder = files()->currentDirectory();
+    *below = names;
+    if (files()->type() != FileSystem::FS_VIRTUAL)
+        return true;
+    // the results' own address (virt:/) is no place a packer can work in (review 1-13)
+    const QList<QUrl> urls = files()->getUrls(names);
+    const auto parentOf = [](const QUrl &url) { return url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash); };
+    QUrl base = urls.isEmpty() ? QUrl() : parentOf(urls.first());
+    bool found = !base.isEmpty() && base.scheme() != QLatin1String("virt");
+    for (int i = 1; found && i < urls.size(); ++i) {
+        const QUrl parent = parentOf(urls.at(i));
+        while (found && base != parent && !base.isParentOf(parent)) {
+            const QUrl up = KIO::upUrl(base).adjusted(QUrl::StripTrailingSlash);
+            // (files on a server are fetched into one folder: they must come from one)
+            found = base.isLocalFile() && up != base;
+            base = up;
+        }
+    }
+    if (!found) {
+        PaneroMessage::information(krMainWindow, i18n("These files are not in one place. Copy them into one folder first."));
+        return false;
+    }
+    *folder = base;
+    below->clear();
+    const QString start = base.path().endsWith(QLatin1Char('/')) ? base.path() : base.path() + QLatin1Char('/');
+    for (const QUrl &url : urls)
+        below->append(url.path().mid(start.size()));
+    return true;
+}
+
 void ListPanelFunc::packTo(const QUrl &suggestedFolder)
 {
-    const QStringList fileNames = panel->getSelectedNames();
-    if (fileNames.isEmpty())
-        return ;  // safety
-
-    if (fileNames.count() == 0)
-        return ; // nothing to pack
+    const QStringList marked = panel->getSelectedNames();
+    QStringList fileNames;
+    QUrl source;
+    if (marked.isEmpty() || !archiveSource(marked, &source, &fileNames))
+        return;
 
     // choose the default name
     QString defaultName = panel->virtualPath().fileName();
     if (defaultName.isEmpty())
         defaultName = "pack";
     if (fileNames.count() == 1) {
-        defaultName = fileNames.first();
+        defaultName = fileNames.first().section(QLatin1Char('/'), -1);
         // one file: its name without the extension ("notes.txt" -> notes.zip)
-        const FileItem *item = files()->getFileItem(defaultName);
+        const FileItem *item = files()->getFileItem(marked.first());
         const int dot = defaultName.lastIndexOf(QLatin1Char('.'));
         if (item && !item->isDir() && dot > 0)
             defaultName = defaultName.left(dot);
@@ -1478,7 +1509,7 @@ void ListPanelFunc::packTo(const QUrl &suggestedFolder)
     // Panero (D-059 P5): name, kind and folder in a pop-up; an archive that is there is
     // named in it (no second question)
     const PaneroCompressPopup::Answer answer =
-        PaneroCompressPopup::ask(krMainWindow, fileNames, defaultName, suggestedFolder, panel->virtualPath());
+        PaneroCompressPopup::ask(krMainWindow, fileNames, defaultName, suggestedFolder.scheme() == QLatin1String("virt") ? source : suggestedFolder, source);
     if (answer.archive.isEmpty())
         return; // cancelled
     const QUrl destURL = answer.archive;
@@ -1487,11 +1518,11 @@ void ListPanelFunc::packTo(const QUrl &suggestedFolder)
     // folders without a watcher (cloud drives, D-018) show the new archive after a refresh
     const bool packHere = destFolder.matches(panel->virtualPath(), QUrl::StripTrailingSlash);
 
-    PackJob * job = PackJob::createPacker(files()->currentDirectory(), destURL, fileNames, answer.type, answer.options);
+    PackJob * job = PackJob::createPacker(source, destURL, fileNames, answer.type, answer.options);
     job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
     // Panero: progress window and jobs button like the other file operations (D-022)
-    krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Pack, files()->getUrls(fileNames), destURL,
+    krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Pack, files()->getUrls(marked), destURL,
                                                        i18n("Compress to %1", destURL.toDisplayString(QUrl::PreferLocalFile)), job),
                                job);
 
@@ -1519,14 +1550,16 @@ bool ListPanelFunc::folderAmong(const QStringList &fileNames)
 
 void ListPanelFunc::testArchive()
 {
-    const QStringList fileNames = panel->getSelectedNames();
-    if (fileNames.isEmpty() || folderAmong(fileNames))
+    const QStringList marked = panel->getSelectedNames();
+    QStringList fileNames;
+    QUrl source;
+    if (marked.isEmpty() || folderAmong(marked) || !archiveSource(marked, &source, &fileNames))
         return;
 
-    TestArchiveJob * job = TestArchiveJob::testArchives(files()->currentDirectory(), fileNames);
+    TestArchiveJob * job = TestArchiveJob::testArchives(source, fileNames);
     job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
-    krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Test, files()->getUrls(fileNames), QUrl(),
+    krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Test, files()->getUrls(marked), QUrl(),
                                                        i18n("Test archives"), job),
                                job);
 }
@@ -1536,12 +1569,14 @@ void ListPanelFunc::unpack()
     unpackTo(panel->getSelectedNames());
 }
 
-void ListPanelFunc::unpackTo(const QStringList &fileNames)
+void ListPanelFunc::unpackTo(const QStringList &marked)
 {
-    if (fileNames.isEmpty() || folderAmong(fileNames))
+    QStringList fileNames;
+    QUrl source;
+    if (marked.isEmpty() || folderAmong(marked) || !archiveSource(marked, &source, &fileNames))
         return;
 
-    const QString heading = fileNames.count() == 1 ? i18n("Extract “%1”", fileNames[0])
+    const QString heading = fileNames.count() == 1 ? i18n("Extract “%1”", fileNames.first().section(QLatin1Char('/'), -1))
                                                    : i18np("Extract %1 archive", "Extract %1 archives", fileNames.count());
 
     // Panero (D-059 P5): the folder pop-up; one-panel mode suggests this folder (D-024)
@@ -1552,16 +1587,15 @@ void ListPanelFunc::unpackTo(const QStringList &fileNames)
     for (int i = 0; i < history->count(); ++i)
         visited << history->get(i);
     QUrl dest = PaneroCopyPopup::askFolder(krMainWindow, heading, i18n("Extract"), QIcon::fromTheme(QStringLiteral("archive-extract")),
-                                           QStringLiteral("extract"), onePanel ? panel->virtualPath() : panel->otherPanel()->virtualPath(),
-                                           panel->virtualPath(), visited);
+                                           QStringLiteral("extract"), onePanel ? source : panel->otherPanel()->virtualPath(), source, visited);
     if (dest.isEmpty()) return ;   // the user canceled
 
     bool packToOtherPanel = (dest.matches(panel->otherPanel()->virtualPath(), QUrl::StripTrailingSlash));
 
-    UnpackJob * job = UnpackJob::createUnpacker(files()->currentDirectory(), dest, fileNames);
+    UnpackJob * job = UnpackJob::createUnpacker(source, dest, fileNames);
     job->setUiDelegate(KIO::createDefaultJobUiDelegate());
     job->uiDelegate()->setAutoErrorHandlingEnabled(true);
-    krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Unpack, files()->getUrls(fileNames), dest,
+    krJobMan->manageStartedJob(KrJob::createStartedJob(KrJob::Unpack, files()->getUrls(marked), dest,
                                                        i18n("Extract to %1", dest.toDisplayString(QUrl::PreferLocalFile)), job),
                                job);
 

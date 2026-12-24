@@ -91,12 +91,16 @@ public slots:
     /// Panero (D-024, right-click menu): Extract Here - unpack into the panel's folder
     void unpackHere();
     /// Panero (FM-1): Extract To… for these files of the panel (Quick View's footer)
-    void unpackTo(const QStringList &fileNames);
+    void unpackTo(const QStringList &marked);
     /// Panero (FM-1): Extract Here for these files of the panel
     void unpackHere(const QStringList &fileNames);
     void testArchive();
     /// Says so and returns true when a folder is among @p fileNames that are to be archives.
     bool folderAmong(const QStringList &fileNames);
+    /// The folder the archive commands work in, and the names @p names have there. In Find's
+    /// results (files of any folders) it is the folder all of them are below. False: there is
+    /// none, the user was told.
+    bool archiveSource(const QStringList &names, QUrl *folder, QStringList *below);
     /** Calculate the occupied space of the currently selected items and show a dialog. */
     void calcSpace();
     /** Calculate the occupied space of the current item without dialog. */

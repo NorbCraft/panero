@@ -13,6 +13,7 @@
 # - Esc returns to the folder; a folder in the results opens it and Back
 #   shows the results again; Quick View shows a result; Delete moves a
 #   result to the Trash and Ctrl+Z brings it back;
+# - Compress packs the results with the folders they lie in;
 # - a middle click on a folder in the results opens it in a new tab;
 # - each panel has its own results; a cloud folder is not searched;
 # - the toolbar's search (action "find") opens Find too.
@@ -204,6 +205,14 @@ k alt+Left
 tw_check "Back shows the results again" wait_more "ui: panel left shows virt:" "$before"
 sleep 0.6
 tw_shot 06-back
+# Compress what was found: it lies in several folders, the archive keeps them (review 1-13)
+left_panel; k ctrl+a; before=$(count "ui: popup tone=")
+k alt+shift+p
+if wait_more "ui: popup tone=" "$before" 12; then sleep 0.4; toTop; k ctrl+a; xdotool type --delay 40 found; tw_shot 07-compress; k Return; fi
+tw_check "Compress in the results packs what was found" bash -c "for _ in \$(seq 1 40); do [ -s '$TW_HOME/found.zip' ] && exit 0; sleep 0.25; done; exit 1"
+tw_check "… with the folders it lies in" bash -c \
+  "list=\$(unzip -Z1 '$TW_HOME/found.zip' 2>/dev/null); for f in 'Holiday Pictures/' 'Photos/holiday 2025.jpg' a/b/c/holiday-deep.txt; do grep -qxF \"\$f\" <<< \"\$list\" || exit 1; done"
+left_panel; act "unselect all"
 # a middle click on the folder in the results: a tab with that folder (review 8-8)
 hy=$(grep "ui: columns view" "$LOG" | tail -1 | sed -n 's/.* y=\([0-9]*\).*/\1/p')
 before=$(count "ui: panel left shows file://$F/Holiday Pictures ok=1"); virt=$(count "ui: panel left shows virt:")
