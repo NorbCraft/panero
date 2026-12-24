@@ -218,8 +218,8 @@ void KgGeneral::createGeneralTab()
     terminalGrid->addWidget(terminalLabel, 1, 1);
 
     KONFIGURATOR_CHECKBOX_PARAM terminal_settings[] = { //   cfg_class  cfg_name     default        text            restart tooltip
-        {"General", "Send CDs", _SendCDs, i18n("Embedded Terminal sends Chdir on panel change"), false, i18n("When checked, whenever the panel is changed (for example, by pressing Tab), Panero changes the current folder in the embedded terminal.") },
-        {"General", "Follow Terminal CD", _FollowTerminalCD, i18n("Active panel follows Embedded Terminal working directory"), false, i18n("When checked, whenever terminal working directory is changed (for example, by executing 'cd' or 'popd' command), Panero changes the current folder of active panel.") },
+        {"General", "Send CDs", _SendCDs, i18n("Embedded terminal follows the active panel"), false, i18n("When checked, whenever the panel is changed (for example, by pressing Tab), Panero changes the current folder in the embedded terminal.") },
+        {"General", "Follow Terminal CD", _FollowTerminalCD, i18n("Active panel follows the embedded terminal"), false, i18n("When checked, the active panel goes where the embedded terminal goes (for example with the command cd).") },
     };
     cbs = createCheckBoxGroup(1, 0, terminal_settings, 2 /*count*/, terminalGrp, PAGE_GENERAL);
     terminalGrid->addWidget(cbs, 2, 0, 1, 2);
@@ -241,7 +241,7 @@ void KgGeneral::slotFindTools()
     QPointer<KrResultTableDialog> dlg = new KrResultTableDialog(this,
             KrResultTableDialog::Tool,
             i18n("Search results"),
-            i18n("Searching for tools..."),
+            i18n("Searching for tools…"),
             "tools-wizard",
             i18n("Make sure to install new tools in your <code>$PATH</code> (e.g. /usr/bin)"));
     dlg->exec();

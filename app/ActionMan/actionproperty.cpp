@@ -468,7 +468,7 @@ void ActionProperty::removeFile()
 bool ActionProperty::validProperties()
 {
     if (leDistinctName->text().simplified().isEmpty()) {
-        PaneroMessage::error(this, i18n("Please set a unique name for the useraction"));
+        PaneroMessage::error(this, i18n("Please set a unique name for the user action"));
         leDistinctName->setFocus();
         return false;
     }
@@ -486,7 +486,7 @@ bool ActionProperty::validProperties()
         if (krApp->actionCollection()->action(leDistinctName->text())) {
             PaneroMessage::error(this,
                                i18n("There already is an action with this name.\n"
-                                    "If you do not have such a useraction the name is used by Panero for an internal action.")
+                                    "If you do not have such a user action the name is used by Panero for an internal action.")
                               );
             leDistinctName->setFocus();
             return false;

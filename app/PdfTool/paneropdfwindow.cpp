@@ -597,7 +597,7 @@ void PaneroPdfWindow::buildHeader()
             beginPrint();
     });
 
-    QAction *properties = m_header->addCommand(QStringLiteral("properties"), Group::Details, icon("dialog-information"), i18n("Properties"));
+    QAction *properties = m_header->addCommand(QStringLiteral("properties"), Group::Details, icon("dialog-information"), i18n("Info"));
     properties->setShortcut(QKeySequence(Qt::Key_I));
     connect(properties, &QAction::triggered, this, &PaneroPdfWindow::showProperties);
 

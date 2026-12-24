@@ -30,11 +30,11 @@ KgUserActions::KgUserActions(bool first, QWidget* parent) :
 
     // terminal for the UserActions
     QLabel *labelInfo = new QLabel(i18n(
-                                       "Here you can configure settings about useractions.\n"
-                                       "To set up, configure and manage your useractions please use ActionMan."
+                                       "User actions are commands of your own in Panero's menus.\n"
+                                       "Create and change them in Manage User Actions."
                                    ), InfoGroup);
     InfoGrid->addWidget(labelInfo, 0, 0);
-    QPushButton *actionmanButton = new QPushButton(i18n("Start ActionMan"), InfoGroup);
+    QPushButton *actionmanButton = new QPushButton(i18n("Manage User Actions…"), InfoGroup);
     connect(actionmanButton, &QPushButton::clicked, this, &KgUserActions::startActionMan);
     InfoGrid->addWidget(actionmanButton, 1, 0);
 

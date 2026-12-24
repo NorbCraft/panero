@@ -600,7 +600,7 @@ void PaneroPlayerWindow::openFiles(const QStringList &paths, qint64 start, bool 
     m_strip->setKeys(m_list.files());
     fillAudioPage();
     if (m_list.count() == 0) {
-        m_message->setText(i18n("Open a video or an audio file with Ctrl+O."));
+        m_message->setText(i18n("Or select a video or an audio file in Panero and press F3."));
         m_message->show();
         placeOverlays();
         return;

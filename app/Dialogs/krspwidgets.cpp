@@ -60,7 +60,7 @@ KrQuery KrSpWidgets::getMask(const QString& caption, bool nameOnly, QWidget * pa
 KrMaskChoiceSub::KrMaskChoiceSub(QWidget * parent) : KrMaskChoice(parent)
 {
     PixmapLabel1->setPixmap(Icon("edit-select").pixmap(32));
-    label->setText(i18n("Enter a selection:"));
+    label->setText(i18n("Pattern, for example *.jpg:"));
     // the predefined selections list
     KConfigGroup group(krConfig, "Private");
     QStringList lst = group.readEntry("Predefined Selections", QStringList());

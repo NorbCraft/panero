@@ -602,7 +602,7 @@ void KgColors::slotExportColors()
     }
     QFile f(file);
     if (f.exists() && PaneroMessage::warningContinueCancel(this,
-            i18n("File %1 already exists. Are you sure you want to overwrite it?", file),
+            i18n("The file %1 already exists. Replace it?", file),
             i18n("Warning"), KStandardGuiItem::overwrite()) != KMessageBox::Continue) return;
     if (!f.open(QIODevice::WriteOnly)) {
         PaneroMessage::error(this, i18n("Error: unable to write to file"), i18n("Error"));

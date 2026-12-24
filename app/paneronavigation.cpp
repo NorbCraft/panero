@@ -698,7 +698,7 @@ void PaneroNavigationDock::loadCloud()
             tip += QLatin1Char('\n') + i18n("Connecting…");
         item->setToolTip(tip);
         if (cloud->isMounting(e.id))
-            item->setText(i18nc("cloud entry while connecting", "%1 (connecting...)", e.label));
+            item->setText(i18nc("cloud entry while connecting", "%1 (connecting…)", e.label));
     }
     if (m_cloud->count() == 0) {
         auto *hint = new QListWidgetItem(i18n("Add a cloud drive with +"), m_cloud);

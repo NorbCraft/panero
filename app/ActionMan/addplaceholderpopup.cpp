@@ -55,7 +55,7 @@ AddPlaceholderPopup::AddPlaceholderPopup(QWidget *parent) : QMenu(parent)
     addMenu(_rightSub);
     addMenu(_independentSub);
 
-    QAction *chooseExecAct = _independentSub->addAction(i18n("Choose executable..."));
+    QAction *chooseExecAct = _independentSub->addAction(i18n("Choose executable…"));
     chooseExecAct->setData(QVariant(EXECUTABLE_ID));
 
     _independentSub->addSeparator();

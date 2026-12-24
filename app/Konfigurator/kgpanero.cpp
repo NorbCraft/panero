@@ -477,7 +477,7 @@ KgPaneroMouse::KgPaneroMouse(bool first, QWidget *parent)
                                            i18n("A double-click on the photo goes back to Panero.")));
 
     QGroupBox *keysBox = addGroup(i18n("Keyboard"), &form);
-    auto *shortcuts = new QPushButton(QIcon::fromTheme(QStringLiteral("configure-shortcuts")), i18n("Keyboard Shortcuts..."), keysBox);
+    auto *shortcuts = new QPushButton(QIcon::fromTheme(QStringLiteral("configure-shortcuts")), i18n("Keyboard Shortcuts…"), keysBox);
     connect(shortcuts, &QPushButton::clicked, this, []() {
         if (QAction *keys = krApp->actionCollection()->action(KStandardAction::name(KStandardAction::KeyBindings)))
             keys->trigger();
@@ -550,9 +550,9 @@ KgPaneroDrives::KgPaneroDrives(bool first, QWidget *parent)
     form->addRow(QString(), m_showRecent);
     m_showCloud = new QCheckBox(i18n("Show the Cloud section in the sidebar"), cloudBox);
 #ifdef Q_OS_WIN
-    m_showCloud->setToolTip(i18n("The cloud apps' folders found on this PC (OneDrive, Google Drive, Dropbox...)."));
+    m_showCloud->setToolTip(i18n("The cloud apps' folders found on this PC (OneDrive, Google Drive, Dropbox…)."));
 #else
-    m_showCloud->setToolTip(i18n("Cloud drives and servers you added (Add Cloud..., Connect to Server...)."));
+    m_showCloud->setToolTip(i18n("Cloud drives and servers you added (Add Cloud…, Connect to Server…)."));
 #endif
     form->addRow(QString(), m_showCloud);
 #ifndef Q_OS_WIN

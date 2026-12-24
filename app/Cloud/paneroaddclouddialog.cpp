@@ -116,7 +116,7 @@ public:
         setWindowTitle(i18n("Sign in to %1", service));
         setModal(true);
         auto *layout = new QVBoxLayout(this);
-        layout->addWidget(new QLabel(i18n("<b>Sign in to %1 in your browser...</b>", service.toHtmlEscaped()), this));
+        layout->addWidget(new QLabel(i18n("<b>Sign in to %1 in your browser…</b>", service.toHtmlEscaped()), this));
         auto *text = new QLabel(i18n("Your web browser opens the sign-in page of %1. Check that the address in the browser belongs to %1, "
                                      "sign in there and allow access, then come back here: Panero continues by itself. Panero never sees "
                                      "your password.",
@@ -600,7 +600,7 @@ void PaneroAddCloudDialog::updateState()
         else if (exists)
             m_nameHint->setText(i18n("A cloud drive named \"%1\" already exists.", remote));
         else
-            m_nameHint->setText(i18n("Internal name: %1", remote));
+            m_nameHint->setText(remote == m_name->text().trimmed() ? QString() : i18n("rclone knows it as %1.", remote));
         ok = !m_name->text().trimmed().isEmpty() && !exists;
         if (p.kind == Kind::WebDav)
             ok = ok && !m_url->text().trimmed().isEmpty() && !m_user->text().trimmed().isEmpty() && !m_password->text().isEmpty();

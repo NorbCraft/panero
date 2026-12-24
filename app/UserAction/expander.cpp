@@ -238,7 +238,7 @@ QString separateAndQuote(QStringList list, const QString& separator, const bool 
 exp_Path::exp_Path()
 {
     _expression = "Path";
-    _description = i18n("Panel's Path...");
+    _description = i18n("Panel's Path…");
     _needPanel = true;
 
     addParameter(exp_parameter(i18n("Automatically escape spaces"), "__yes", false));
@@ -263,7 +263,7 @@ TagString exp_Path::expFunc(const KrPanel* panel, const QStringList& parameter, 
 exp_Count::exp_Count()
 {
     _expression = "Count";
-    _description = i18n("Number of...");
+    _description = i18n("Number of…");
     _needPanel = true;
 
     addParameter(exp_parameter(i18n("Count:"), "__choose:All;Files;Dirs;Selected", false));
@@ -305,7 +305,7 @@ TagString exp_Filter::expFunc(const KrPanel* panel, const QStringList&, const bo
 exp_Current::exp_Current()
 {
     _expression = "Current";
-    _description = i18n("Current File (!= Selected File)...");
+    _description = i18n("Current File (!= Selected File)…");
     _needPanel = true;
 
     addParameter(exp_parameter(i18n("Omit the current path (optional)"), "__no", false));
@@ -336,7 +336,7 @@ TagString exp_Current::expFunc(const KrPanel* panel, const QStringList& paramete
 exp_List::exp_List()
 {
     _expression = "List";
-    _description = i18n("Item List of...");
+    _description = i18n("Item List of…");
     _needPanel = true;
 
     addParameter(exp_parameter(i18n("Which items:"), "__choose:All;Files;Dirs;Selected", false));
@@ -370,7 +370,7 @@ TagString exp_List::expFunc(const KrPanel* panel, const QStringList& parameter, 
 exp_ListFile::exp_ListFile()
 {
     _expression = "ListFile";
-    _description = i18n("Filename of an Item List...");
+    _description = i18n("Filename of an Item List…");
     _needPanel = true;
 
     addParameter(exp_parameter(i18n("Which items:"), "__choose:All;Files;Dirs;Selected", false));
@@ -416,7 +416,7 @@ TagString exp_ListFile::expFunc(const KrPanel* panel, const QStringList& paramet
 exp_Select::exp_Select()
 {
     _expression = "Select";
-    _description = i18n("Manipulate the Selection...");
+    _description = i18n("Manipulate the Selection…");
     _needPanel = true;
 
     addParameter(exp_parameter(i18n("Selection mask:"), "__select", true));
@@ -447,7 +447,7 @@ TagString exp_Select::expFunc(const KrPanel* panel, const QStringList& parameter
 exp_Goto::exp_Goto()
 {
     _expression = "Goto";
-    _description = i18n("Jump to a Location...");
+    _description = i18n("Jump to a Location…");
     _needPanel = true;
 
     addParameter(exp_parameter(i18n("Choose a path:"), "__goto", true));
@@ -494,7 +494,7 @@ exp_Search::exp_Search() {
 exp_Ask::exp_Ask()
 {
     _expression = "Ask";
-    _description = i18n("Ask Parameter from User...");
+    _description = i18n("Ask Parameter from User…");
     _needPanel = false;
 
     addParameter(exp_parameter(i18n("Question:"), "Where do you want do go today?", true));
@@ -534,7 +534,7 @@ TagString exp_Ask::expFunc(const KrPanel*, const QStringList& parameter, const b
 exp_Clipboard::exp_Clipboard()
 {
     _expression = "Clipboard";
-    _description = i18n("Copy to Clipboard...");
+    _description = i18n("Copy to Clipboard…");
     _needPanel = false;
 
     addParameter(exp_parameter(i18n("What to copy:"), "__placeholder", true));
@@ -564,7 +564,7 @@ TagString exp_Clipboard::expFunc(const KrPanel*, const TagStringList& parameter,
 exp_Copy::exp_Copy()
 {
     _expression = "Copy";
-    _description = i18n("Copy a File/Folder...");
+    _description = i18n("Copy a File/Folder…");
     _needPanel = false;
 
     addParameter(exp_parameter(i18n("What to copy:"), "__placeholder", true));
@@ -608,7 +608,7 @@ TagString exp_Copy::expFunc(const KrPanel*, const TagStringList& parameter, cons
 exp_Move::exp_Move()
 {
     _expression = "Move";
-    _description = i18n("Move/Rename a File/Folder...");
+    _description = i18n("Move/Rename a File/Folder…");
     _needPanel = false;
 
     addParameter(exp_parameter(i18n("What to move/rename:"), "__placeholder", true));
@@ -647,7 +647,7 @@ TagString exp_Move::expFunc(const KrPanel*, const TagStringList& parameter, cons
 exp_Sync::exp_Sync()
 {
     _expression = "Sync";
-    _description = i18n("Load a Synchronizer Profile...");
+    _description = i18n("Load a Synchronizer Profile…");
     _needPanel = false;
 
     addParameter(exp_parameter(i18n("Choose a profile:"), "__syncprofile", true));
@@ -669,7 +669,7 @@ TagString exp_Sync::expFunc(const KrPanel*, const QStringList& parameter, const 
 exp_NewSearch::exp_NewSearch()
 {
     _expression = "NewSearch";
-    _description = i18n("Load a Searchmodule Profile...");
+    _description = i18n("Load a Searchmodule Profile…");
     _needPanel = false;
 
     addParameter(exp_parameter(i18n("Choose a profile:"), "__searchprofile", true));
@@ -689,7 +689,7 @@ TagString exp_NewSearch::expFunc(const KrPanel*, const QStringList& parameter, c
 exp_Profile::exp_Profile()
 {
     _expression = "Profile";
-    _description = i18n("Load a Panel Profile...");
+    _description = i18n("Load a Panel Profile…");
     _needPanel = false;
 
     addParameter(exp_parameter(i18n("Choose a profile:"), "__panelprofile", true));
@@ -697,7 +697,7 @@ exp_Profile::exp_Profile()
 TagString exp_Profile::expFunc(const KrPanel*, const QStringList& parameter, const bool&, Expander& exp) const
 {
     if (parameter.count() == 0 || parameter[0].isEmpty()) {
-        setError(exp, Error(Error::exp_S_FATAL, Error::exp_C_ARGUMENT, i18n("Expander: no profile specified for %_Profile(profile)%; abort...")));
+        setError(exp, Error(Error::exp_S_FATAL, Error::exp_C_ARGUMENT, i18n("Expander: no profile specified for %_Profile(profile)%; abort…")));
         return QString();
     }
 
@@ -709,7 +709,7 @@ TagString exp_Profile::expFunc(const KrPanel*, const QStringList& parameter, con
 exp_Each::exp_Each()
 {
     _expression = "Each";
-    _description = i18n("Separate Program Call for Each...");
+    _description = i18n("Separate Program Call for Each…");
     _needPanel = true;
 
     addParameter(exp_parameter(i18n("Which items:"), "__choose:All;Files;Dirs;Selected", false));
@@ -743,7 +743,7 @@ TagString exp_Each::expFunc(const KrPanel* panel, const QStringList& parameter, 
 exp_ColSort::exp_ColSort()
 {
     _expression = "ColSort";
-    _description = i18n("Set Sorting for This Panel...");
+    _description = i18n("Set Sorting for This Panel…");
     _needPanel = true;
 
     addParameter(exp_parameter(i18n("Choose a column:"), "__choose:Name;Ext;Type;Size;Modified;Perms;rwx;Owner;Group", true));
@@ -812,7 +812,7 @@ TagString exp_ColSort::expFunc(const KrPanel* panel, const QStringList& paramete
 exp_PanelSize::exp_PanelSize()
 {
     _expression = "PanelSize";
-    _description = i18n("Set Relation Between the Panels...");
+    _description = i18n("Set Relation Between the Panels…");
     _needPanel = true;
 
     addParameter(exp_parameter(i18n("Set the new size in percent:"), "__int:0;100;5;50", true));
@@ -840,7 +840,7 @@ TagString exp_PanelSize::expFunc(const KrPanel* panel, const QStringList& parame
 exp_View::exp_View()
 {
     _expression = "View";
-    _description = i18n("View a file in Panero...");
+    _description = i18n("View a file in Panero…");
     _needPanel = false;
 
     addParameter(exp_parameter(i18n("Which file to view (normally '%aCurrent%'):"), "__placeholder", true));

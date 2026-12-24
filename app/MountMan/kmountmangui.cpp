@@ -395,7 +395,7 @@ void KMountManGUI::clicked(QTreeWidgetItem *item, const QPoint & pos)
     fsData *system = getFsData(item);
     // create the menu
     QMenu popup;
-    popup.setTitle(i18n("MountMan"));
+    popup.setTitle(i18n("Mount Manager"));
     if (!system->mounted()) {
         QAction *mountAct = popup.addAction(i18n("Mount"));
         mountAct->setData(QVariant(MOUNT_ID));

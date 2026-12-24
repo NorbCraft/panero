@@ -128,6 +128,10 @@ void setupActions(KXmlGuiWindow *window)
         QObject::connect(factory, &KXMLGUIFactory::clientAdded, window, [actions, window](KXMLGUIClient *) {
             releaseF1(actions);
             redirectHandbook(actions, window);
+            for (QAction *action : actions->actions()) { // KDE's own commands ("Configure Toolbars...")
+                if (action->text().endsWith(QLatin1String("...")))
+                    action->setText(action->text().chopped(3) + QChar(0x2026));
+            }
         });
         QObject::connect(factory, &KXMLGUIFactory::shortcutsSaved, window, [actions]() {
             releaseF1(actions);

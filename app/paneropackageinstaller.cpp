@@ -132,7 +132,7 @@ PaneroPackageInstaller::Result PaneroPackageInstaller::exec(QString *error)
     }
 
     // 2. install it (PolicyKit asks for authorisation)
-    progress.setLabelText(i18n("Installing %1...\nYou may be asked to authenticate.", m_displayName));
+    progress.setLabelText(i18n("Installing %1…\nYou may be asked to authenticate.", m_displayName));
     m_exitCode = 0;
     m_error.clear();
     if (!createTransaction() || !runInstall()) {

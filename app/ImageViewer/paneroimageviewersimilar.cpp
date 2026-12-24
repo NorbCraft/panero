@@ -58,8 +58,7 @@ void PaneroImageViewer::beginSimilar()
         connect(m_similarMode, &PaneroSimilarMode::trashRequested, this, &PaneroImageViewer::trashMarked);
     }
     setImmersive(false);
-    m_infoBeforeSimilar = m_infoPane->isVisible();
-    m_infoPane->hide();
+    setInfoAside(true);
     m_toolbar->hide();
     m_strip->show();
     // the folder's videos (PH-1) are not compared
@@ -79,8 +78,7 @@ void PaneroImageViewer::endSimilar()
         return;
     m_similarMode->end();
     m_toolbar->show();
-    if (m_infoBeforeSimilar)
-        m_infoPane->show();
+    setInfoAside(false);
     updateStrip();
     updateFileActions();
     if (isFullScreen())

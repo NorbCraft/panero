@@ -129,6 +129,6 @@ to the Krusader project.
 ## For contributors and agents
 
 Start with `CONTRIBUTING.md` (build, test, conventions) and
-`dev/ARCHITECTURE.md` (how the code is organised). The plan, decisions and
+`dev/ARCHITECTURE.md` (how the code is organized). The plan, decisions and
 work log are in `dev/`; `AGENTS.md` gives the reading order. Krusader's own
 project documents are kept in `doc/krusader/`.

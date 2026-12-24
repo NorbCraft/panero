@@ -51,7 +51,7 @@ Combiner::~Combiner()
 void Combiner::combine()
 {
     setWindowTitle(i18n("Combining…"));
-    setLabelText(i18n("Combining the file %1...", baseURL.toDisplayString(QUrl::PreferLocalFile)));
+    setLabelText(i18n("Combining the file %1…", baseURL.toDisplayString(QUrl::PreferLocalFile)));
 
     /* check whether the .crc file exists */
     splURL = baseURL.adjusted(QUrl::RemoveFilename);

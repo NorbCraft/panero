@@ -49,7 +49,7 @@ KrMaskChoice::KrMaskChoice(QWidget* parent)
     HeaderLayout->addWidget(PixmapLabel1);
 
     label = new QLabel(this);
-    label->setText(i18n("Select the following files:"));
+    label->setText(i18n("Mark these files:"));
     HeaderLayout->addWidget(label);
 
     selection = new KComboBox(this);
@@ -59,7 +59,7 @@ KrMaskChoice::KrMaskChoice(QWidget* parent)
     MainLayout->addWidget(selection);
 
     auto* GroupBox1 = new QGroupBox(this);
-    GroupBox1->setTitle(i18n("Predefined Selections"));
+    GroupBox1->setTitle(i18n("Saved Patterns"));
     MainLayout->addWidget(GroupBox1);
 
     auto* gbLayout = new QHBoxLayout(GroupBox1);

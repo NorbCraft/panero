@@ -181,26 +181,26 @@ void PaneroMultiRenameDialog::buildUi()
     auto *searchLayout = new QGridLayout(searchBox);
     m_search = new QLineEdit(searchBox);
     m_search->setPlaceholderText(i18n("e.g. IMG_|DSC_"));
-    m_search->setToolTip(i18n("Several terms separated by |; with regular expressions: groups for $1, $2 ..."));
+    m_search->setToolTip(i18n("Several terms separated by |; with regular expressions: groups for $1, $2 …"));
     m_replace = new QLineEdit(searchBox);
     m_replace->setToolTip(i18n("One replacement for all terms, or one per term separated by |"));
     searchLayout->addWidget(new QLabel(i18n("Search for:"), searchBox), 0, 0);
-    searchLayout->addWidget(m_search, 0, 1, 1, 4);
+    searchLayout->addWidget(m_search, 0, 1, 1, 2);
     searchLayout->addWidget(new QLabel(i18n("Replace with:"), searchBox), 1, 0);
-    searchLayout->addWidget(m_replace, 1, 1, 1, 4);
-    m_caseSensitive = new QCheckBox(i18n("Aa"), searchBox);
+    searchLayout->addWidget(m_replace, 1, 1, 1, 2);
+    m_caseSensitive = new QCheckBox(i18n("Case sensitive"), searchBox);
     m_caseSensitive->setToolTip(i18n("Upper and lower case must match"));
-    m_firstOnly = new QCheckBox(i18n("1×"), searchBox);
-    m_firstOnly->setToolTip(i18n("Replace only the first match"));
-    m_inExtension = new QCheckBox(i18n("[E]"), searchBox);
+    m_firstOnly = new QCheckBox(i18n("First match only"), searchBox);
+    m_firstOnly->setToolTip(i18n("Replace only the first match in each name"));
+    m_inExtension = new QCheckBox(i18n("Extension too"), searchBox);
     m_inExtension->setToolTip(i18n("Search in the extension too"));
-    m_regex = new QCheckBox(i18n("RegEx"), searchBox);
-    m_regex->setToolTip(i18n("Regular expressions"));
+    m_regex = new QCheckBox(i18n("Regular expression"), searchBox);
+    m_regex->setToolTip(i18n("Search for: is a regular expression, as in Perl"));
     searchLayout->addWidget(m_caseSensitive, 2, 1);
     searchLayout->addWidget(m_firstOnly, 2, 2);
-    searchLayout->addWidget(m_inExtension, 2, 3);
-    searchLayout->addWidget(m_regex, 2, 4);
-    searchLayout->setRowStretch(3, 1);
+    searchLayout->addWidget(m_inExtension, 3, 1);
+    searchLayout->addWidget(m_regex, 3, 2);
+    searchLayout->setRowStretch(4, 1);
     grid->addWidget(searchBox, 0, 2, 2, 1);
 
     // case and counter

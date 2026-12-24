@@ -621,7 +621,7 @@ void PaneroTextDocument::buildHeader()
     proxy(more, i18n("Bookmarks"), "bookmarks");
     proxy(more, i18n("Typing Mode (Vi)"), "view_input_modes");
     proxy(more, i18n("Indentation"), "tools_indentation");
-    proxy(more, i18n("Colours"), "view_schemas");
+    proxy(more, i18n("Colors"), "view_schemas");
     more->addSeparator();
     proxy(more, i18n("Editor Settings…"), "set_confdlg");
     viewButton->setMenu(viewMenu);
@@ -783,7 +783,7 @@ void PaneroTextDocument::buildStatus()
     };
     m_encodingButton = menuButton(QStringLiteral("textEncoding"), i18n("The text's encoding: how its characters are stored"), "set_encoding");
     m_endingsButton = menuButton(QStringLiteral("textLineEndings"), i18n("How lines end: Linux and Mac (LF) or Windows (CRLF)"), "set_eol");
-    m_typeButton = menuButton(QStringLiteral("textType"), i18n("The kind of text, for its colours"), "tools_highlighting");
+    m_typeButton = menuButton(QStringLiteral("textType"), i18n("The kind of text, for its colors"), "tools_highlighting");
 }
 
 void PaneroTextDocument::fillRecent()

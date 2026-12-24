@@ -55,32 +55,32 @@ UserActionPage::UserActionPage(QWidget* parent)
     newButton = new QToolButton(this);
     newButton->setIcon(Icon("document-new"));
     newButton->setAutoRaise(true);
-    newButton->setToolTip(i18n("Create new useraction"));
+    newButton->setToolTip(i18n("Create new user action"));
 
     importButton = new QToolButton(this);
     importButton->setIcon(Icon("document-import"));
     importButton->setAutoRaise(true);
-    importButton->setToolTip(i18n("Import useractions"));
+    importButton->setToolTip(i18n("Import user actions"));
 
     exportButton = new QToolButton(this);
     exportButton->setIcon(Icon("document-export"));
     exportButton->setAutoRaise(true);
-    exportButton->setToolTip(i18n("Export useractions"));
+    exportButton->setToolTip(i18n("Export user actions"));
 
     copyButton = new QToolButton(this);
     copyButton->setIcon(Icon("edit-copy"));
     copyButton->setAutoRaise(true);
-    copyButton->setToolTip(i18n("Copy useractions to clipboard"));
+    copyButton->setToolTip(i18n("Copy user actions to clipboard"));
 
     pasteButton = new QToolButton(this);
     pasteButton->setIcon(Icon("edit-paste"));
     pasteButton->setAutoRaise(true);
-    pasteButton->setToolTip(i18n("Paste useractions from clipboard"));
+    pasteButton->setToolTip(i18n("Paste user actions from clipboard"));
 
     removeButton = new QToolButton(this);
     removeButton->setIcon(Icon("edit-delete"));
     removeButton->setAutoRaise(true);
-    removeButton->setToolTip(i18n("Delete selected useractions"));
+    removeButton->setToolTip(i18n("Remove the selected user actions"));
 
     toolbarLayout->addWidget(newButton);
     toolbarLayout->addWidget(importButton);
@@ -91,17 +91,6 @@ UserActionPage::UserActionPage(QWidget* parent)
     toolbarLayout->addWidget(removeButton);
     toolbarLayout->addStretch(1000);   // some very large stretch-factor
     // ======== pseudo-toolbar end ========
-    /* This seems obsolete now!
-       // Display some help
-       PaneroMessage::information( this, // parent
-         i18n( "When you apply changes to an action, the modifications "
-          "become available in the current session immediately.\n"
-          "When closing ActionMan, you will be asked to save the changes permanently."
-         ),
-        QString(), // caption
-        "show UserAction help" //dontShowAgainName for the config
-       );
-    */
     layout->addLayout(toolbarLayout);
     auto *split = new QSplitter(this);
     layout->addWidget(split, 1000);   // again a very large stretch-factor to fix the height of the toolbar
@@ -214,8 +203,8 @@ void UserActionPage::slotRemoveAction()
         return;
 
     int messageDelete = PaneroMessage::warningContinueCancel(this,   //parent
-                        i18n("Are you sure that you want to remove all selected actions?"), //text
-                        i18n("Remove Selected Actions?"),  //caption
+                        i18n("Remove the selected user actions? This cannot be undone."), //text
+                        i18n("Remove User Actions"),  //caption
                         KStandardGuiItem::remove(), //Label for the continue-button
                         KStandardGuiItem::cancel(),
                         "Confirm Remove UserAction", //dontAskAgainName (for the config-file)
@@ -265,7 +254,7 @@ void UserActionPage::slotExport()
     if (file.open(QIODevice::ReadOnly)) {    // getting here, means the file already exists an can be read
         if (doc.setContent(&file))    // getting here means the file exists and already contains an UserAction-XML-tree
             answer = PaneroMessage::warningYesNoCancel(this,  //parent
-                     i18n("This file already contains some useractions.\nDo you want to overwrite it or should it be merged with the selected actions?"), //text
+                     i18n("This file already contains some user actions.\nDo you want to overwrite it or should it be merged with the selected actions?"), //text
                      i18n("Overwrite or Merge?"), //caption
                      KStandardGuiItem::overwrite(), //label for Yes-Button
                      KGuiItem(i18n("Merge")) //label for No-Button

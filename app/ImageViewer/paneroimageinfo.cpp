@@ -141,7 +141,7 @@ QTabWidget *propertiesTabs(const QString &path, const Properties &properties)
 }
 
 PaneroImageInfo::PaneroImageInfo(QWidget *parent)
-    : QDockWidget(i18n("Image Properties"), parent)
+    : QDockWidget(i18nc("the panel with the photo's details", "Info"), parent)
     , m_pages(new QStackedWidget(this))
     , m_message(new QLabel(m_pages))
 {
@@ -150,11 +150,11 @@ PaneroImageInfo::PaneroImageInfo(QWidget *parent)
     auto *header = new QWidget(this);
     auto *headerLayout = new QHBoxLayout(header);
     headerLayout->setContentsMargins(8, 2, 4, 2);
-    headerLayout->addWidget(new QLabel(i18n("Image Properties"), header), 1);
+    headerLayout->addWidget(new QLabel(i18nc("the panel with the photo's details", "Info"), header), 1);
     auto *close = new QToolButton(header);
     close->setAutoRaise(true);
     close->setIcon(QIcon::fromTheme(QStringLiteral("window-close"), style()->standardIcon(QStyle::SP_TitleBarCloseButton)));
-    close->setToolTip(i18n("Close Image Properties"));
+    close->setToolTip(i18n("Close Info (I)"));
     close->setAccessibleName(close->toolTip());
     headerLayout->addWidget(close);
     connect(close, &QToolButton::clicked, this, &QDockWidget::close);

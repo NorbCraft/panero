@@ -43,6 +43,9 @@ jobs:
       - name: Every file names its copyright and licence (REUSE)
         run: reuse --suppress-deprecation lint
 
+      - name: The program's texts follow dev/STYLE.md
+        run: dev/scripts/text-check.py
+
       - name: Fetch Panero's rclone (pinned, checksum verified)
         run: dev/scripts/fetch-rclone.sh "$RUNNER_TEMP/rclone" amd64
 

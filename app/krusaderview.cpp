@@ -193,7 +193,7 @@ void KrusaderView::updateOnePanelTexts()
     if (!actions)
         return;
     actions->actCopyF5->setText(_onePanel ? i18n("Copy to Folder…") : i18n("Copy to Other Panel"));
-    actions->actMoveF6->setText(_onePanel ? i18n("Move to Folder...") : i18n("Move to Other Panel"));
+    actions->actMoveF6->setText(_onePanel ? i18n("Move to Folder…") : i18n("Move to Other Panel"));
     actions->actCopyF5->setToolTip(_onePanel ? i18n("Copy the files to a folder you choose.") : i18n("Copy file from one panel to the other."));
     actions->actMoveF6->setToolTip(_onePanel ? i18n("Move the files to a folder you choose.") : i18n("Move file from one panel to the other."));
 }

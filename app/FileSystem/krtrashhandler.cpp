@@ -49,8 +49,7 @@ void KrTrashHandler::emptyTrash()
 #ifdef Q_OS_WIN
     // Windows: KIO's question speaks of the "Trash"
     if (PaneroMessage::warningContinueCancel(krMainWindow,
-                                           i18n("Do you really want to empty the Recycle Bin? All items in it will be "
-                                                "permanently deleted."),
+                                           i18n("Empty the Recycle Bin? Everything in it is deleted for good."),
                                            i18n("Empty Recycle Bin"),
                                            KGuiItem(i18n("Empty Recycle Bin"), QStringLiteral("trash-empty")))
         != KMessageBox::Continue)

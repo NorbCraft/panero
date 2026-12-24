@@ -708,7 +708,7 @@ bool AbstractJobThread::getArchiveInformation(QString &path, QString &type, QStr
 
     // Check that the archive is supported
     if (!KrArcHandler::arcSupported(type)) {
-        sendError(KIO::ERR_NO_CONTENT, i18nc("%1=archive filename", "%1, unsupported archive type.", arcName));
+        sendError(KIO::ERR_NO_CONTENT, i18nc("%1=file name", "“%1” is not an archive Panero can open.", arcName));
         return false;
     }
 

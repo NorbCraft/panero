@@ -348,7 +348,7 @@ KIO::WorkerResult kio_krarcProtocol::mkdir(const QUrl &url, int permissions)
     // pack the directory
     KrLinecountingProcess proc;
     proc << putCmd << arcFilePath << packedName(arcType) + localeEncodedString(tempDir);
-    infoMessage(i18n("Creating %1...", url.fileName()));
+    infoMessage(i18n("Creating %1…", url.fileName()));
     QDir::setCurrent(arcTempDir);
     const bool ran = runProgram(proc, true, true);
 
@@ -457,7 +457,7 @@ KIO::WorkerResult kio_krarcProtocol::put(const QUrl &url, int permissions, KIO::
     // pack the file
     KrLinecountingProcess proc;
     proc << putCmd << getPath(arcFile->url()) << packedName(arcType) + localeEncodedString(tempFile);
-    infoMessage(i18n("Packing %1...", url.fileName()));
+    infoMessage(i18n("Packing %1…", url.fileName()));
     QDir::setCurrent(arcTempDir);
     const bool ran = runProgram(proc, true, true);
 
@@ -565,7 +565,7 @@ KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, bool wrongPassword)
         connect(&proc, &KrLinecountingProcess::newOutputData, this, &kio_krarcProtocol::receivedData);
         proc.setMerge(false);
     }
-    infoMessage(i18n("Unpacking %1...", url.fileName()));
+    infoMessage(i18n("Unpacking %1…", url.fileName()));
     // change the working directory to our arcTempDir
     QDir::setCurrent(arcTempDir);
 
@@ -727,7 +727,7 @@ KIO::WorkerResult kio_krarcProtocol::del(QUrl const & url, bool isFile)
     }
     KrLinecountingProcess proc;
     proc << delCmd << getPath(arcFile->url()) << (arcType == "zip" ? zipPattern(file) : localeEncodedString(file));
-    infoMessage(i18n("Deleting %1...", url.fileName()));
+    infoMessage(i18n("Deleting %1…", url.fileName()));
     runProgram(proc, true, true);
     if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
         return WorkerResult::fail(ERR_CANNOT_WRITE, getPath(url) + "\n\n" + proc.getErrorMsg());
@@ -844,7 +844,7 @@ KIO::WorkerResult kio_krarcProtocol::copy(const QUrl &url, const QUrl &dest, int
                 proc.setStandardInputFile("/dev/ptmx");
             proc.setOutputChannelMode(KProcess::SeparateChannels); // without this output redirection has no effect
 
-            infoMessage(i18n("Unpacking %1...", url.fileName()));
+            infoMessage(i18n("Unpacking %1…", url.fileName()));
             runProgram(proc);
             if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
                 return WorkerResult::fail(KIO::ERR_CANNOT_WRITE, getPath(dest, QUrl::StripTrailingSlash) + "\n\n" + proc.getErrorMsg());
