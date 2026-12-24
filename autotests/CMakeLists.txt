@@ -185,6 +185,12 @@ ecm_add_test(panerobartest.cpp
     LINK_LIBRARIES ToolKit Qt5::Test)
 set_tests_properties(panerobartest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# Tool kit: the strip of thumbnails.
+ecm_add_test(panerostriptest.cpp
+    TEST_NAME panerostriptest
+    LINK_LIBRARIES ToolKit Qt5::Test)
+set_tests_properties(panerostriptest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Tool kit: putting finished new files in place, with the files they replace in the Trash.
 ecm_add_test(paneronewfilestest.cpp
     TEST_NAME paneronewfilestest
