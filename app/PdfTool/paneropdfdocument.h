@@ -180,6 +180,8 @@ public:
     QList<QRectF> search(int page, const QString &text, bool matchCase) const;
     /// The page's form fields that can be filled (no push buttons or signature fields).
     QList<FormField> formFields(int page) const;
+    /// Somebody has signed it digitally: a change makes that signature invalid. Run on a worker.
+    bool isDigitallySigned() const;
     /// Writes @p source with @p changes as a new file @p target (Poppler, a
     /// fresh copy of the document; run on a worker). Empty when done, else why not.
     static QString writeChanges(const QString &source, const Changes &changes, const QString &target);

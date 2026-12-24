@@ -1112,6 +1112,46 @@ void PaneroPdfPagesMode::save()
 {
     if (!m_active || m_busy || !m_edit.isChanged())
         return;
+    setBusy(true); // (it is looked at on a worker)
+    PaneroPdfSigned::ask(m_window, m_path, m_model->document(0), this, [this](const PaneroPdfSigned::Answer &to) {
+        setBusy(false);
+        if (!to.save || !m_active)
+            return;
+        if (to.copy.isEmpty())
+            write();
+        else
+            writeCopy(to);
+    });
+}
+
+void PaneroPdfPagesMode::writeCopy(const PaneroPdfSigned::Answer &to)
+{
+    if (PaneroSafeWriter::changed(m_original)) {
+        fail(i18n("“%1” was changed by another program", fileName(m_path)), i18n("Nothing was saved. Leave Pages and open the file again to see the changes."));
+        return;
+    }
+    PaneroPdfNewFiles::Output output;
+    output.arguments = m_edit.qpdfArguments(QStringLiteral("out"));
+    output.pages = m_edit.count();
+    output.target = to.copy;
+    auto *job = new PaneroPdfNewFiles({output}, to.keepExisting, m_host, i18n("Saving a copy of %1", fileName(m_path)), this);
+    setBusy(true);
+    connect(job, &PaneroPdfNewFiles::finished, this, [this](const QStringList &written, const QString &error) {
+        setBusy(false);
+        const QString path = written.value(0);
+        if (!error.isEmpty() || path.isEmpty()) {
+            fail(i18n("The copy was not saved"), error);
+            return;
+        }
+        PaneroPdfSigned::known(path);
+        const int page = qMin(m_currentPage, m_edit.count() - 1);
+        Q_EMIT savedCopy(path, page, i18n("Saved as “%1”. “%2” is as it was, with its signature.", fileName(path), fileName(m_path)));
+    });
+    job->start();
+}
+
+void PaneroPdfPagesMode::write()
+{
     const QString name = fileName(m_path);
     if (PaneroSafeWriter::changed(m_original)) {
         fail(i18n("“%1” was changed by another program", name), i18n("Nothing was saved. Leave Pages and open the file again to see the changes."));

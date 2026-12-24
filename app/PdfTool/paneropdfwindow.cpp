@@ -1202,6 +1202,11 @@ void PaneroPdfWindow::beginPages()
         connect(m_pagesMode, &PaneroPdfPagesMode::message, this, [this](const QString &text) {
             m_notice->showMessage(text);
         });
+        connect(m_pagesMode, &PaneroPdfPagesMode::savedCopy, this, [this](const QString &path, int page, const QString &message) {
+            endPages();
+            openFile(path, page);
+            m_notice->showMessage(message);
+        });
         connect(m_pagesMode, &PaneroPdfPagesMode::saved, this, [this](const QString &path, int page, const QString &message) {
             endPages();
             openFile(path, page);
@@ -1265,6 +1270,11 @@ void PaneroPdfWindow::beginFill()
         connect(m_fillMode, &PaneroPdfFillMode::leaveRequested, this, &PaneroPdfWindow::endFill);
         connect(m_fillMode, &PaneroPdfFillMode::message, this, [this](const QString &text) {
             m_notice->showMessage(text);
+        });
+        connect(m_fillMode, &PaneroPdfFillMode::savedCopy, this, [this](const QString &path, int page, const QString &message) {
+            endFill();
+            openFile(path, page);
+            m_notice->showMessage(message);
         });
         connect(m_fillMode, &PaneroPdfFillMode::saved, this, [this](const QString &path, int page, const QString &message) {
             endFill();

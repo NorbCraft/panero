@@ -2,16 +2,23 @@
 # SPDX-FileCopyrightText: 2026 Panero contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# A PDF that is open while something happens to its file (review 3-5, 3-10):
+# A PDF that is open while something happens to its file (review 3-5, 3-10), and other
+# cases about the file itself (review part 5):
 #   changed   another program writes a new version: Pages, Fill & Sign and Print read it
 #             again first, so Save never puts the old pages over it. The file is gone:
 #             the window says so.
 #   readonly  a file whose permissions say "no changes" is not replaced.
+#   print     the window is closed at once after Print: the printer still gets the PDF, a
+#             protected one as an opened copy that is deleted afterwards; a refusal is said
+#             (6-4). lp is a stub, nothing is printed.
+#   recent    a recent file on a drive that does not answer holds up nothing (6-5).
+#   signed    a digitally signed PDF: asked before it is changed; a copy is the way on (6-9).
+#   shared    form fields of one name hold one value (6-7).
 #
-#   dev/scripts/gui-pdf-file-test.sh [changed|readonly]   (default: both)
+#   dev/scripts/gui-pdf-file-test.sh [changed|readonly|print|recent|signed|shared]   (default: all)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
-CASES=${1:-changed readonly}
+CASES=${1:-changed readonly print recent signed shared}
 tw_setup "pdffile-${1:-all}"
 command -v qpdf >/dev/null || { echo "qpdf is needed (Pages saves with it)"; tw_finish; exit 1; }
 export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_PRINT_NO_PRINTERS=1
@@ -83,6 +90,131 @@ case_readonly() {
   tw_check "readonly: Pages does not change the file" have "$F/ro.pdf" 5
   tw_check "readonly: ... and says why" seen "pdf pages error .*read-only"
   tw_check "readonly: nothing went to the Trash" bash -c "[ -z \"\$(ls -A '$T' 2>/dev/null)\" ]"
+  stop
+}
+
+# lp takes 3 seconds and then keeps what it got (lp-fail: it refuses)
+stub_lp() {
+  mkdir -p "$TW_HOME/stubs" "$TW_HOME/tmp"
+  cat > "$TW_HOME/stubs/lp" <<STUB
+#!/bin/sh
+printf '%s\n' "\$*" >> "$TW_HOME/lp-calls.txt"
+sleep 3
+for last; do :; done
+cp "\$last" "$TW_HOME/lp-last.pdf" 2>/dev/null || { echo "lp: the file is gone" >&2; exit 1; }
+if [ -e "$TW_HOME/lp-fail" ]; then echo "lp: The printer is locked in the cellar." >&2; exit 1; fi
+echo "request id is Office-42 (1 file(s))"
+STUB
+  chmod +x "$TW_HOME/stubs/lp"; : > "$TW_HOME/lp-calls.txt"; rm -f "$TW_HOME/lp-last.pdf" "$TW_HOME/lp-fail"
+  export PATH="$TW_HOME/stubs:$PATH" PANERO_PRINT_TEST_PRINTERS="Office|duplex|A4,Letter" TMPDIR="$TW_HOME/tmp"
+  unset PANERO_PRINT_NO_PRINTERS
+}
+
+# prints the open PDF and closes its window at once
+print_and_close() {
+  key ctrl+p; soon 8 bash -c "grep -a 'ui: pdf print state' '$TW_LOG' | tail -1 | grep -q ' ok=1'"
+  xdotool key ctrl+p; sleep "${1:-0.1}"; xdotool key ctrl+w
+}
+
+case_print() {
+  stub_lp
+  qpdf --allow-weak-crypto --encrypt Schlüssel owner 128 --use-aes=y -- "$TW_HOME/pages-5.pdf" "$F/locked.pdf"
+  tw_start --tool pdf "$F/locked.pdf"
+  tw_wait_window 'locked.* is protected' 8 >/dev/null; "$TW_ROOT/dev/scripts/xfocus-top.sh" 'is protected'; sleep 0.4
+  xdotool type --delay 30 Schl; xdotool key udiaeresis; xdotool type --delay 30 ssel; key Return
+  tw_check "print: a password with ü opens the older kind of protection" soon 8 seen "pdf opened locked.pdf status=0"
+  if ! focus '^locked'; then stop; return; fi
+  sleep 0.8
+  print_and_close
+  sleep 1; tw_shot print-1
+  tw_check "print: the window is closed, Panero still sends the PDF" kill -0 "$TW_PID"
+  tw_check "print: lp got the opened copy" soon 10 bash -c "qpdf --show-encryption '$TW_HOME/lp-last.pdf' | grep -q 'not encrypted'"
+  tw_check "print: ... all of it" have "$TW_HOME/lp-last.pdf" 5
+  tw_check "print: then Panero ends by itself" tw_wait_exit "$TW_PID" 10
+  tw_check "print: no copy stays behind" bash -c "[ -z \"\$(ls '$TW_HOME/tmp' | grep panero-print)\" ]"
+  # lp refuses when nobody is there any more
+  touch "$TW_HOME/lp-fail"; cp "$TW_HOME/pages-5.pdf" "$F/refused.pdf"
+  doc "$F/refused.pdf"
+  print_and_close 0.5
+  tw_check "print: a refusal is said although the window is closed" test -n "$(tw_wait_window 'refused.* was not printed' 12)"
+  tw_shot print-2
+  "$TW_ROOT/dev/scripts/xfocus-top.sh" 'was not printed'; key Return
+  tw_check "print: ... and Panero ends when it is read" tw_wait_exit "$TW_PID" 10
+  kill -0 "$TW_PID" 2>/dev/null && stop
+}
+
+case_recent() {
+  local slow lib took start; slow=$(mktemp -d /tmp/panero-recent.XXXXXX); mkdir -p "$slow/panero-slow"
+  cp "$TW_HOME/pages-5.pdf" "$slow/panero-slow/old.pdf"; cp "$TW_HOME/pages-12.pdf" "$F/new.pdf"
+  kwriteconfig5 --file "$XDG_CONFIG_HOME/panerorc" --group PDF --key "Recent Files" "$slow/panero-slow/old.pdf,$slow/panero-slow/gone.pdf,$F/new.pdf"
+  lib=$(tw_shim slowstat); PANERO_SLOWSTAT_MS=4000
+  export PANERO_SLOWSTAT_MS
+  start=$(date +%s%N)
+  LD_PRELOAD="$lib" tw_start --tool pdf "$F/new.pdf"
+  tw_check "recent: the PDF opens" soon 25 seen "pdf opened new.pdf status=0"
+  took=$(( ($(date +%s%N) - start) / 1000000 ))
+  tw_check "recent: ... without waiting for a drive that does not answer (${took} ms)" [ "$took" -lt 3500 ]
+  stop
+  start=$(date +%s%N)
+  LD_PRELOAD="$lib" tw_start --tool pdf
+  tw_check "recent: the start page" soon 25 seen "pdf recent"
+  took=$(( ($(date +%s%N) - start) / 1000000 ))
+  tw_check "recent: ... is there at once (${took} ms)" [ "$took" -lt 3500 ]
+  focus '^Panero PDF'; tw_shot recent-1 "$W"
+  tw_check "recent: a file that is gone leaves the list when Panero knows" soon 15 seen "pdf recent 2"
+  tw_shot recent-2 "$W"
+  stop; rm -rf "$slow"
+}
+
+case_signed() {
+  "$TW_ROOT/build/bin/panero-fixture-pdf" "$F/contract.pdf" --signature
+  local sum before; sum=$(sha256sum < "$F/contract.pdf")
+  doc "$F/contract.pdf"
+  click "$(last 'pdf header fill=\K[0-9]+,[0-9]+')" 1; soon 8 seen "pdf fill fields 1"; sleep 0.5
+  click "$(last 'pdf fill field remark at=\K[0-9]+,[0-9]+')"; xdotool type --delay 15 "seen"; key ctrl+s
+  tw_check "signed: Save asks first" test -n "$(tw_wait_window 'contract.* is digitally signed' 6)" || { stop; return; }
+  tw_shot signed-1
+  "$TW_ROOT/dev/scripts/xfocus-top.sh" 'digitally signed'; key Escape
+  sleep 0.5
+  tw_check "signed: Cancel writes nothing" bash -c "[ '$sum' = \"\$(sha256sum < '$F/contract.pdf')\" ] && ! grep -aq 'pdf fill save ' '$TW_LOG'"
+  focus '^contract'; key ctrl+s; tw_wait_window 'digitally signed' 6 >/dev/null
+  "$TW_ROOT/dev/scripts/xfocus-top.sh" 'digitally signed'; key Return
+  tw_wait_window 'Save a Copy' 6 >/dev/null; sleep 0.4; tw_shot signed-2
+  "$TW_ROOT/dev/scripts/xfocus-top.sh" 'Save a Copy'; key Return
+  tw_check "signed: Enter saves a copy" soon 8 seen "pdf fill saved a copy .*contract copy.pdf"
+  tw_check "signed: ... with the change" bash -c "qpdf --json '$F/contract copy.pdf' | grep -q '\"u:seen\"\|\"seen\"'"
+  tw_check "signed: ... the signed PDF is as it was" [ "$sum" = "$(sha256sum < "$F/contract.pdf")" ]
+  tw_check "signed: ... and the copy is shown" soon 8 seen "pdf opened contract copy.pdf status=0"
+  sleep 0.8; tw_shot signed-3
+  # Pages, and "Change This PDF"
+  pages_mode "$F/contract.pdf"; focus '^contract'; soon 8 seen "pdf pages on pages=1"; sleep 0.4
+  key Home; key ctrl+r; key ctrl+s
+  tw_check "signed: Pages asks, too" test -n "$(tw_wait_window 'digitally signed' 6)"
+  "$TW_ROOT/dev/scripts/xfocus-top.sh" 'digitally signed'; key shift+Tab; tw_shot signed-4; key Return
+  tw_check "signed: Change This PDF changes it" soon 8 seen "pdf pages saved 1 pages"
+  tw_check "signed: ... the file is another one now" [ "$sum" != "$(sha256sum < "$F/contract.pdf")" ]
+  stop
+}
+
+case_shared() {
+  "$TW_ROOT/build/bin/panero-fixture-pdf" "$F/shared.pdf" --shared
+  doc "$F/shared.pdf"
+  click "$(last 'pdf header fill=\K[0-9]+,[0-9]+')" 1; soon 8 seen "pdf fill fields 7"; sleep 0.8
+  local boxes yes no
+  boxes=$(grep -aoP 'pdf fill field married at=\K[0-9]+,[0-9]+' "$TW_LOG" | sort -u -t, -k2,2n -k1,1n | head -2)
+  yes=$(sed -n 1p <<<"$boxes"); no=$(sed -n 2p <<<"$boxes")
+  click "$yes"; click "$no"
+  tw_check "shared: No is ticked" soon 3 seen "pdf fill field married=on"
+  tw_shot shared-1 "$W"
+  click "$(grep -aoP 'pdf fill field name at=\K[0-9]+,[0-9]+' "$TW_LOG" | sort -u -t, -k2,2n | head -1)"
+  xdotool type --delay 15 "Anna"; key ctrl+s
+  tw_check "shared: Save writes it" soon 10 seen "pdf fill saved"
+  qpdf --qdf --object-streams=disable "$F/shared.pdf" "$TW_HOME/shared-plain.pdf" 2>/dev/null
+  tw_check "shared: married is No, Yes is off" bash -c "grep -a -A6 '/T (married)' '$TW_HOME/shared-plain.pdf' | grep -q '/V /No' || pdftotext -v 2>&1 | grep -q none"
+  pdftoppm -r 72 -png "$F/shared.pdf" "$TW_HOME/shared"
+  dark() { convert "$1" -crop "$2" -colorspace Gray -format '%[fx:minima<0.4]' info:; }
+  tw_check "shared: the page shows No only" [ "$(dark "$TW_HOME/shared-1.png" 14x14+103+283)$(dark "$TW_HOME/shared-1.png" 14x14+203+283)$(dark "$TW_HOME/shared-2.png" 14x14+103+283)" = 010 ]
+  tw_check "shared: the name typed on page 1 is on page 2 as well" [ "$(dark "$TW_HOME/shared-1.png" 60x16+101+82)$(dark "$TW_HOME/shared-2.png" 60x16+101+82)" = 11 ]
   stop
 }
 

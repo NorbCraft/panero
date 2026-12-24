@@ -9,6 +9,7 @@
 
 #include "paneropdfdocument.h"
 #include "paneropdfpageedit.h"
+#include "paneropdfsigned.h"
 
 #include "../ToolKit/panerosafewriter.h"
 #include "../ToolKit/panerounsaved.h"
@@ -114,6 +115,8 @@ Q_SIGNALS:
     void message(const QString &text);
     /// The new file is in place: the window opens it again at @p page.
     void saved(const QString &path, int page, const QString &message);
+    /// The pages are in a new file, @p path; the PDF itself stayed as it is.
+    void savedCopy(const QString &path, int page, const QString &message);
     void factsChanged(const QString &facts);
     /// New PDFs were written (Extract, Split); @p message says so.
     void created(const QStringList &files, const QString &message);
@@ -146,6 +149,9 @@ private:
     void committed(const PaneroSafeWriter::Commit &commit);
     void fail(const QString &text, const QString &detail = QString());
     void setBusy(bool busy);
+    /// Into the PDF itself, or into @p to's copy.
+    void write();
+    void writeCopy(const PaneroPdfSigned::Answer &to);
     void trace(const QString &text) const;
 
     QPointer<QMainWindow> m_window;

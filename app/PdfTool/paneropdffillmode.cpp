@@ -2069,6 +2069,9 @@ void PaneroPdfFillMode::fail(const QString &text, const QString &detail)
         m_host->endActivity(m_activityKey, true, fileName(m_path), m_path, detail.isEmpty() ? text : detail);
     m_activityKey.clear();
     m_staged.clear();
+    if (!m_stagedCopy.isEmpty())
+        QFile::remove(m_stagedCopy);
+    m_stagedCopy.clear();
     if (m_busy)
         setBusy(false);
     PaneroPopup popup(m_window, PaneroPopup::Error, text, detail);
@@ -2083,12 +2086,23 @@ void PaneroPdfFillMode::save()
     commitText();
     if (!isChanged())
         return;
+    setBusy(true); // (it is looked at on a worker)
+    PaneroPdfSigned::ask(m_window, m_path, m_document, this, [this](const PaneroPdfSigned::Answer &to) {
+        setBusy(false);
+        if (to.save && m_active)
+            write(to);
+    });
+}
+
+void PaneroPdfFillMode::write(const PaneroPdfSigned::Answer &to)
+{
     const QString name = fileName(m_path);
+    const bool copy = !to.copy.isEmpty();
     if (PaneroSafeWriter::changed(m_original)) {
         fail(i18n("“%1” was changed by another program", name), i18n("Nothing was saved. Leave Fill & Sign and open the file again to see the changes."));
         return;
     }
-    if (PaneroSafeWriter::readOnly(m_original.path)) {
+    if (!copy && PaneroSafeWriter::readOnly(m_original.path)) {
         fail(i18n("“%1” is read-only", name), i18n("Nothing was saved. Allow changes in the file's Properties and save again."));
         return;
     }
@@ -2107,14 +2121,19 @@ void PaneroPdfFillMode::save()
         return;
     }
     // Written next to the original, so it can take the original's place in one step.
-    const QString folder = QFileInfo(m_original.path).absolutePath();
-    m_staged = PaneroSafeWriter::stage(folder, QStringLiteral(".panero-pdf-"));
-    if (!m_staged->open()) {
-        m_staged.clear();
-        fail(i18n("“%1” cannot be changed", name), i18n("Panero cannot write in %1.", folder));
-        return;
+    const QString folder = QFileInfo(copy ? to.copy : m_original.path).absolutePath();
+    if (copy) {
+        m_stagedCopy = PaneroNewFiles::stagedName(folder, QStringLiteral("pdf"), QStringLiteral("pdf"));
+    } else {
+        m_staged = PaneroSafeWriter::stage(folder, QStringLiteral(".panero-pdf-"));
+        if (!m_staged->open()) {
+            m_staged.clear();
+            fail(i18n("“%1” cannot be changed", name), i18n("Panero cannot write in %1.", folder));
+            return;
+        }
+        m_staged->close();
     }
-    m_staged->close();
+    m_to = to;
     m_savingSignatures = !signatures.isEmpty();
     m_activityKey = QStringLiteral("pdf-fill:") + m_path;
     if (m_host)
@@ -2122,7 +2141,7 @@ void PaneroPdfFillMode::save()
     setBusy(true);
     trace(QStringLiteral("save fields=%1 notes=%2 signatures=%3").arg(changes.fields.size()).arg(changes.notes.size()).arg(signatures.size()));
     const QString source = m_original.path;
-    const QString target = m_staged->fileName();
+    const QString target = copy ? m_stagedCopy : m_staged->fileName();
     auto *watcher = new QFutureWatcher<QString>(this);
     connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher]() {
         const QString problem = watcher->result();
@@ -2141,6 +2160,10 @@ void PaneroPdfFillMode::written(const QString &problem)
         return;
     }
     trace(QStringLiteral("verified"));
+    if (!m_to.copy.isEmpty()) {
+        placeCopy();
+        return;
+    }
     // A copy of the original goes to the Trash first; the original's path never disappears.
     QPointer<PaneroPdfFillMode> self(this);
     const QString original = m_original.path;
@@ -2156,6 +2179,28 @@ void PaneroPdfFillMode::written(const QString &problem)
             if (self)
                 self->trashed(items.value(original));
         });
+    });
+}
+
+void PaneroPdfFillMode::placeCopy()
+{
+    const QVector<PaneroNewFiles::File> files{PaneroNewFiles::File{m_stagedCopy, m_to.copy}};
+    m_stagedCopy.clear(); // (its own from here on)
+    PaneroNewFiles::place(files, m_to.keepExisting, m_to.replaced, this, [this](const PaneroNewFiles::Placed &placed) {
+        const QString path = placed.paths().value(0);
+        if (!placed.error.isEmpty() || path.isEmpty()) {
+            fail(i18n("The copy was not saved"), placed.error);
+            return;
+        }
+        trace(QStringLiteral("saved a copy %1").arg(path));
+        PaneroPdfSigned::known(path);
+        if (m_host) {
+            m_host->endActivity(m_activityKey, false, fileName(path), path, QString());
+            m_host->recordUndo(i18n("Und&o: Create %1", fileName(path)), PaneroSavePopup::undoOf(placed));
+        }
+        m_activityKey.clear();
+        m_busy = false;
+        Q_EMIT savedCopy(path, m_view->currentPage(), i18n("Saved as “%1”. “%2” is as it was, with its signature.", fileName(path), fileName(m_path)));
     });
 }
 

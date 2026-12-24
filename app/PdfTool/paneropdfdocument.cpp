@@ -597,6 +597,17 @@ QList<PaneroPdfDocument::FormField> PaneroPdfDocument::formFields(int page) cons
     return result;
 }
 
+bool PaneroPdfDocument::isDigitallySigned() const
+{
+    const Turn turn(this);
+    const QVector<Poppler::FormFieldSignature *> fields = m_document->signatures();
+    const bool is = std::any_of(fields.begin(), fields.end(), [](const Poppler::FormFieldSignature *field) {
+        return field->signatureType() != Poppler::FormFieldSignature::UnsignedSignature;
+    });
+    qDeleteAll(fields);
+    return is;
+}
+
 QString PaneroPdfDocument::writeChanges(const QString &source, const Changes &changes, const QString &target)
 {
     std::unique_ptr<Poppler::Document> document(Poppler::Document::load(source));

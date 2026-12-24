@@ -9,6 +9,7 @@
 
 #include "paneropdfdocument.h"
 #include "paneropdffill.h"
+#include "paneropdfsigned.h"
 #include "paneropdfview.h"
 #include "../ToolKit/panerosafewriter.h"
 
@@ -92,6 +93,8 @@ Q_SIGNALS:
     void leaveRequested();
     /// The new file is in place: the window opens it again at @p page.
     void saved(const QString &path, int page, const QString &message);
+    /// The changes are in a new file, @p path; the PDF itself stayed as it is.
+    void savedCopy(const QString &path, int page, const QString &message);
     /// Something to tell the user in passing.
     void message(const QString &text);
 
@@ -174,7 +177,10 @@ private:
     // saving
     void fail(const QString &text, const QString &detail = QString());
     void setBusy(bool busy);
+    /// Into the PDF itself, or into @p to's copy.
+    void write(const PaneroPdfSigned::Answer &to);
     void written(const QString &problem);
+    void placeCopy();
     void trashed(const QUrl &copy);
     void committed(const PaneroSafeWriter::Commit &commit);
 
@@ -231,6 +237,8 @@ private:
     PaneroUnsaved *m_unsaved;
     QJsonObject m_kept; ///< from last time, until the fields are there
     QSharedPointer<QTemporaryFile> m_staged;
+    PaneroPdfSigned::Answer m_to; ///< where the changes go, while they are written
+    QString m_stagedCopy;
     QString m_activityKey;
     bool m_savingSignatures = false;
 };
