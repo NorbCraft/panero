@@ -148,6 +148,16 @@ files"):
     with uploads (2-4).
   - Starting with the computer: a file in `~/.config/autostart`, off until
     the owner's setting says otherwise.
+  - The owner's wish in more detail (2026-12-24): the icon stands for the
+    clouds and the drives are "more or less always connected", with an option
+    to have them connected or not. It only has to serve Panero, the owner's
+    only file manager; no other file manager needs support. For the page: a
+    switch for each drive (kept connected: at the start, after sleep and when
+    the network is back; or only when opened, as today).
+  - What exists: "Show and close to tray" (Settings, General) keeps Panero and
+    its connected drives running when the window is closed. The icon there is
+    Panero's, says nothing about the clouds, and after a start each drive
+    still waits to be opened.
 - **AppImage** (D-070 Q6: not in the next release): what has to be repaired
   before one is offered again is in the review, 9-3.
 - **Prepare for print** (owner, 2026-12-03, D-043): get a photo ready for
