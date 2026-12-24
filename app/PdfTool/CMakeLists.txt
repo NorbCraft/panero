@@ -16,6 +16,7 @@ add_library(panero_pdf MODULE
     paneropdfview.cpp
     paneropdfpages.cpp
     paneropdfprintmode.cpp
+    paneropdfsend.cpp
     paneropdfpagesmode.cpp
     paneropdffillmode.cpp
     paneropdfnewfiles.cpp

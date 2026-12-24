@@ -9,6 +9,7 @@
 
 #include "paneropdfcombine.h"
 #include "paneropdfpreview.h"
+#include "paneropdfsend.h"
 #include "paneropdfwindow.h"
 
 #include "../ToolKit/panerotabbedwindow.h"
@@ -48,6 +49,14 @@ public:
             PaneroToolIdentity::show(window, QStringLiteral("pdf"));
         };
         PaneroTabbedWindow::registerKind(kind);
+        PaneroPdfSend::whenIdle([this]() {
+            if (windowCount() == 0)
+                Q_EMIT idle();
+        });
+    }
+    ~PaneroPdfTool() override
+    {
+        PaneroPdfSend::whenIdle(nullptr);
     }
 
     /// A file already open is shown in its tab at @p position: a page (from 1),
@@ -131,8 +140,9 @@ public:
         int count = 0;
         for (const QPointer<PaneroTabbedWindow> &window : m_windows)
             count += window ? 1 : 0;
-        // a combine (no window of its own) keeps a Panero started for the tool alive
-        count += PaneroPdfCombine::running();
+        // a combine (no window of its own) keeps a Panero started for the tool alive;
+        // so does a print whose window was closed at once
+        count += PaneroPdfCombine::running() + PaneroPdfSend::running();
         return count;
     }
 
@@ -153,7 +163,7 @@ private:
                 if (!m_windows.at(i) || m_windows.at(i).data() == window)
                     m_windows.removeAt(i);
             }
-            if (m_windows.isEmpty())
+            if (windowCount() == 0)
                 Q_EMIT idle();
         });
         return window;

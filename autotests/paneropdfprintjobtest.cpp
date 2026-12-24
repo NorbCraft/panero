@@ -28,6 +28,10 @@ private Q_SLOTS:
         QTest::newRow("en dash") << QStringLiteral("3–5") << "3-5";
         QTest::newRow("same page as range") << "7-7" << "7";
         QTest::newRow("trailing comma") << "1,2," << "1,2";
+        // CUPS refuses pages that fall back or stand twice (6-12)
+        QTest::newRow("not in order") << "5, 1-3" << "1-3,5";
+        QTest::newRow("a page twice") << "3,3" << "3";
+        QTest::newRow("ranges that overlap") << "4-8, 1-5, 7" << "1-8";
     }
     void parsesRanges()
     {

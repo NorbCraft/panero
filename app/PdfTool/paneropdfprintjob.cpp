@@ -10,6 +10,8 @@
 
 #include <QRegularExpression>
 
+#include <algorithm>
+
 namespace PaneroPdfPrintJob
 {
 namespace
@@ -72,9 +74,18 @@ Ranges parseRange(const QString &text, int pageCount, QString *error)
     }
     if (ranges.isEmpty())
         return fail(i18n("Write the pages to print, for example 1-3, 5."));
+    // CUPS takes only rising pages, each once: "5, 1-3" and "3, 3" are 1-3,5 and 3 (review 6-12)
+    std::sort(ranges.begin(), ranges.end());
+    Ranges joined;
+    for (const auto &range : qAsConst(ranges)) {
+        if (!joined.isEmpty() && range.first <= joined.last().second)
+            joined.last().second = qMax(joined.last().second, range.second);
+        else
+            joined.append(range);
+    }
     if (error)
         error->clear();
-    return ranges;
+    return joined;
 }
 
 Ranges chosenPages(const Options &options, QString *error)

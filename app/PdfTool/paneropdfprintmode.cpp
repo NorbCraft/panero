@@ -5,7 +5,9 @@
 */
 
 #include "paneropdfprintmode.h"
+#include "paneropdfsend.h"
 
+#include "../ToolKit/panerolp.h"
 #include "../ToolKit/paneromodebar.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolicons.h"
@@ -18,8 +20,6 @@
 #include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDir>
-#include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QGridLayout>
@@ -29,12 +29,9 @@
 #include <QMenu>
 #include <QPageSize>
 #include <QPrinterInfo>
-#include <QProcess>
 #include <QScrollArea>
 #include <QSpinBox>
 #include <QTimer>
-#include <QStandardPaths>
-#include <QTemporaryDir>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QtConcurrent/QtConcurrentRun>
@@ -77,10 +74,6 @@ QString centreOf(const QWidget *widget)
     return QStringLiteral("%1,%2").arg(centre.x()).arg(centre.y());
 }
 
-QString findProgram(const char *name)
-{
-    return QStandardPaths::findExecutable(QString::fromLatin1(name));
-}
 }
 
 PaneroPdfPrintMode::PaneroPdfPrintMode(QMainWindow *window)
@@ -99,13 +92,8 @@ PaneroPdfPrintMode::PaneroPdfPrintMode(QMainWindow *window)
 
 PaneroPdfPrintMode::~PaneroPdfPrintMode()
 {
-    if (m_process) {
-        // lp hands the file over in a moment; it is left to finish on its own.
-        m_process->disconnect(this);
-        m_process->setParent(nullptr);
-        QObject::connect(m_process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), m_process, &QObject::deleteLater);
-    }
-    delete m_copyFolder;
+    if (m_send)
+        m_send->leaveAlone(); // the print goes on without its window (review 6-4)
 }
 
 void PaneroPdfPrintMode::trace(const QString &text) const
@@ -537,7 +525,7 @@ void PaneroPdfPrintMode::refresh()
         m_summary->setText(o.copies > 1 ? i18np("%2 copies · 1 sheet of paper", "%2 copies · %1 sheets of paper", paper, o.copies)
                                         : i18np("1 sheet of paper", "%1 sheets of paper", paper));
     }
-    m_printAction->setEnabled(!ranges.isEmpty() && !m_printers.isEmpty() && !m_process);
+    m_printAction->setEnabled(!ranges.isEmpty() && !m_printers.isEmpty() && !m_send);
     QVector<bool> printed;
     if (!ranges.isEmpty() && o.pages != Pages::All) {
         printed.fill(false, m_pageCount);
@@ -645,7 +633,7 @@ void PaneroPdfPrintMode::showError(const QString &text)
 
 void PaneroPdfPrintMode::print()
 {
-    if (!m_active || m_process)
+    if (!m_active || m_send)
         return;
     const Options o = options();
     QString error;
@@ -660,8 +648,8 @@ void PaneroPdfPrintMode::print()
     }
     if (m_printers.isEmpty())
         return;
-    if (findProgram("lp").isEmpty()) {
-        showError(i18n("Printing needs the lp program of CUPS, which was not found. Install the package cups-client."));
+    if (PaneroLp::program().isEmpty()) {
+        showError(PaneroLp::missing());
         return;
     }
     m_sendingTo = m_printer->currentText();
@@ -671,110 +659,34 @@ void PaneroPdfPrintMode::print()
         showError(i18n("The file is no longer there: %1", m_path));
         return;
     }
-    if (m_password.isEmpty()) {
-        send(m_path);
-        return;
-    }
-
-    // A protected PDF: CUPS cannot open it, so qpdf writes an opened copy
-    // into a private folder; the password goes to qpdf's standard input.
-    const QString qpdf = findProgram("qpdf");
-    if (qpdf.isEmpty()) {
-        showError(i18n("Printing a protected PDF needs the qpdf program, which was not found. Install the package qpdf."));
-        return;
-    }
-    delete m_copyFolder;
-    m_copyFolder = new QTemporaryDir(QDir::tempPath() + QStringLiteral("/panero-print-XXXXXX"));
-    if (!m_copyFolder->isValid()) {
-        showError(i18n("Could not make a temporary folder for printing."));
-        delete m_copyFolder;
-        m_copyFolder = nullptr;
-        return;
-    }
-    QFile::setPermissions(m_copyFolder->path(), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
-    const QString copy = m_copyFolder->filePath(QFileInfo(m_path).fileName());
-    m_process = new QProcess(this);
-    m_process->setProgram(qpdf);
-    m_process->setArguments({QStringLiteral("--password-file=-"), QStringLiteral("--decrypt"), QStringLiteral("--"), m_path, copy});
-    m_printAction->setEnabled(false);
-    m_summary->setText(i18n("Preparing the protected PDF…"));
-    connect(m_process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, [this, copy](int code, QProcess::ExitStatus status) {
-        const QString errors = QString::fromLocal8Bit(m_process->readAllStandardError()).trimmed();
-        m_process->deleteLater();
-        m_process = nullptr;
-        // 3: qpdf finished with warnings, the copy is written
-        if (status == QProcess::NormalExit && (code == 0 || code == 3) && QFileInfo::exists(copy)) {
+    m_send = new PaneroPdfSend(m_path, m_password, [o](const QString &file) { return lpArguments(o, file); });
+    connect(m_send.data(), &PaneroPdfSend::sending, this, [this](const QStringList &arguments) {
+        if (!m_password.isEmpty())
             trace(QStringLiteral("opened protected copy"));
-            send(copy);
-            return;
-        }
-        delete m_copyFolder;
-        m_copyFolder = nullptr;
-        refresh();
-        showError(i18n("The protected PDF could not be prepared for printing.") + (errors.isEmpty() ? QString() : QStringLiteral("\n") + errors));
+        trace(QStringLiteral("lp %1").arg(arguments.join(QLatin1Char(' '))));
+        m_summary->setText(i18n("Sending to %1…", m_sendingTo));
+        m_notice->hide();
     });
-    connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart && m_process) {
-            m_process->deleteLater();
-            m_process = nullptr;
-            delete m_copyFolder;
-            m_copyFolder = nullptr;
-            refresh();
-            showError(i18n("qpdf could not be started."));
-        }
-    });
-    m_process->start();
-    m_process->write(m_password + '\n');
-    m_process->closeWriteChannel();
-}
-
-void PaneroPdfPrintMode::send(const QString &file)
-{
-    const QStringList args = lpArguments(options(), file);
-    trace(QStringLiteral("lp %1").arg(args.join(QLatin1Char(' '))));
-    m_process = new QProcess(this);
-    m_process->setProgram(findProgram("lp"));
-    m_process->setArguments(args);
-    m_process->setStandardInputFile(QProcess::nullDevice());
+    connect(m_send.data(), &PaneroPdfSend::done, this, &PaneroPdfPrintMode::sent);
     m_printAction->setEnabled(false);
-    m_summary->setText(i18n("Sending to %1…", m_sendingTo));
-    m_notice->hide();
-    connect(m_process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, [this](int code, QProcess::ExitStatus status) {
-        const QString output = QString::fromLocal8Bit(m_process->readAllStandardOutput());
-        const QString errors = QString::fromLocal8Bit(m_process->readAllStandardError());
-        sent(status == QProcess::NormalExit ? code : -1, output, errors);
-    });
-    connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart && m_process)
-            sent(-1, QString(), i18n("lp could not be started."));
-    });
-    m_process->start();
+    if (!m_password.isEmpty())
+        m_summary->setText(i18n("Preparing the protected PDF…"));
+    m_send->start();
 }
 
-void PaneroPdfPrintMode::sent(int exitCode, const QString &output, const QString &errors)
+void PaneroPdfPrintMode::sent(const QString &error, const QString &output)
 {
-    if (m_process) {
-        m_process->deleteLater();
-        m_process = nullptr;
-    }
-    // lp has handed the file to CUPS when it ends: the opened copy can go.
-    delete m_copyFolder;
-    m_copyFolder = nullptr;
+    m_send = nullptr;
     refresh();
-    if (exitCode == 0) {
-        const QString id = requestId(output);
-        trace(QStringLiteral("sent id=%1").arg(id));
-        m_notice->clearActions();
-        m_notice->setType(PaneroPanelNotice::Positive);
-        m_notice->setText(m_sendingCopies > 1
-                              ? i18np("Sent 1 page, %2 copies, to %3.", "Sent %1 pages, %2 copies of each, to %3.", m_sendingPages, m_sendingCopies, m_sendingTo)
-                              : i18np("Sent 1 page to %2.", "Sent %1 pages to %2.", m_sendingPages, m_sendingTo));
-        m_notice->show();
+    if (!error.isEmpty()) {
+        showError(error);
         return;
     }
-    QString detail = errors.trimmed();
-    if (detail.startsWith(QLatin1String("lp: ")))
-        detail = detail.mid(4);
-    showError(detail.isEmpty() ? i18n("The printer did not take the PDF (lp ended with code %1).", exitCode)
-                               : i18n("The printer did not take the PDF: %1", detail));
+    trace(QStringLiteral("sent id=%1").arg(requestId(output)));
+    m_notice->clearActions();
+    m_notice->setType(PaneroPanelNotice::Positive);
+    m_notice->setText(m_sendingCopies > 1
+                          ? i18np("Sent 1 page, %2 copies, to %3.", "Sent %1 pages, %2 copies of each, to %3.", m_sendingPages, m_sendingCopies, m_sendingTo)
+                          : i18np("Sent 1 page to %2.", "Sent %1 pages to %2.", m_sendingPages, m_sendingTo));
+    m_notice->show();
 }

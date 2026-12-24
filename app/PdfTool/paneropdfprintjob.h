@@ -42,14 +42,15 @@ struct Options {
 /**
  * Reads a page range such as "1-3, 5, 8-" ("8-": to the last page; "-4":
  * from the first). Spaces are ignored and ";" separates as "," does.
- * Returns the ranges, or none with @p error set.
+ * Returns the ranges in rising order, each page once (CUPS takes no others), or none
+ * with @p error set.
  */
 Ranges parseRange(const QString &text, int pageCount, QString *error = nullptr);
 
 /// The pages @p options print, as ranges; empty if the range is not valid.
 Ranges chosenPages(const Options &options, QString *error = nullptr);
 
-/// The number of pages in @p ranges (a page written twice counts twice, as CUPS prints it twice).
+/// The number of pages in @p ranges.
 int countPages(const Ranges &ranges);
 
 /// "1-3,5,8-20" for lp's -P.
