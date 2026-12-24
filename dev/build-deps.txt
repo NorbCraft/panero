@@ -31,6 +31,9 @@ libkf5widgetsaddons-dev
 libkf5windowsystem-dev
 libkf5xmlgui-dev
 libkf5guiaddons-dev
+# The columns with facts about files (as in the package); its tools make the test files
+libkf5filemetadata-dev
+libkf5filemetadata-bin
 # Quick View (D-022): code colours; Panero PDF (and Quick View's PDF pages)
 libkf5syntaxhighlighting-dev
 libpoppler-qt5-dev
@@ -48,6 +51,9 @@ libkf5i18n-dev
 libacl1-dev
 libattr1-dev
 zlib1g-dev
+# For the tests
+qpdf
+ffmpeg
 xvfb
 xauth
 appstream

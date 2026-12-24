@@ -54,6 +54,8 @@ bool waitForUndo()
 
 bool runJob(KJob *job)
 {
+    job->setAutoDelete(false); // its error() is read afterwards
+    job->setParent(qApp);
     QSignalSpy spy(job, &KJob::result);
     const bool ok = spy.wait(15000);
     // FileUndoManager adds the command right after the job's result
