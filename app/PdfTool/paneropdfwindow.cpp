@@ -14,6 +14,7 @@
 #include "../Dialogs/paneropopup.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromodebar.h"
+#include "../ToolKit/panerorecentfiles.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolheader.h"
 #include "../ToolKit/panerotoolicons.h"
@@ -715,7 +716,7 @@ void PaneroPdfWindow::buildStartPage()
     };
     connect(m_recent, &QListWidget::itemActivated, this, openRecent);
     connect(m_recent, &QListWidget::itemClicked, this, openRecent);
-    fillRecent();
+    PaneroRecentFiles::fillWhenShown(m_startPage, [this]() { fillRecent(); });
     if (tracing()) {
         QTimer::singleShot(1500, openButton, [openButton, clear]() {
             if (!openButton->isVisible())
@@ -730,21 +731,26 @@ void PaneroPdfWindow::buildStartPage()
 void PaneroPdfWindow::fillRecent()
 {
     m_recent->clear();
-    int shown = 0;
     for (const QString &file : recentFiles()) {
-        if (shown == 12)
+        if (m_recent->count() == 12)
             break;
-        if (!QFileInfo(file).isFile())
-            continue;
         auto *item = new QListWidgetItem(QIcon::fromTheme(QStringLiteral("application-pdf")), QFileInfo(file).fileName(), m_recent);
         item->setToolTip(file);
         item->setData(Qt::UserRole, file);
-        ++shown;
     }
+    showRecent();
+    PaneroRecentFiles::dropGone(m_recent, [this]() { showRecent(); });
+}
+
+void PaneroPdfWindow::showRecent()
+{
+    const int shown = m_recent->count();
     m_recent->setVisible(shown > 0);
     m_clearRecent->setVisible(shown > 0);
     m_recent->setFixedHeight(qMin(shown, 12) * (m_recent->sizeHintForRow(0) + 2) + 8);
     m_recentHint->setText(shown > 0 ? i18n("Recent files:") : i18n("Or select a PDF in Panero and press F3."));
+    if (tracing())
+        qInfo("ui: pdf recent %d", shown);
 }
 
 void PaneroPdfWindow::chooseFile()

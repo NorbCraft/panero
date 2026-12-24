@@ -11,6 +11,7 @@
 #include "../FileSystem/paneroslowpaths.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromarkdownview.h"
+#include "../ToolKit/panerorecentfiles.h"
 #include "../ToolKit/panerosavepopup.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolheader.h"
@@ -736,7 +737,7 @@ void PaneroTextDocument::buildStartPage()
     };
     connect(m_recent, &QListWidget::itemActivated, this, openRecent);
     connect(m_recent, &QListWidget::itemClicked, this, openRecent);
-    fillRecent();
+    PaneroRecentFiles::fillWhenShown(m_startPage, [this]() { fillRecent(); });
     if (tracing()) {
         QTimer::singleShot(1500, openButton, [openButton]() {
             if (!openButton->isVisible())
@@ -788,21 +789,23 @@ void PaneroTextDocument::buildStatus()
 void PaneroTextDocument::fillRecent()
 {
     m_recent->clear();
-    int shown = 0;
     const QMimeDatabase mimes;
     for (const QString &file : recentFiles()) {
-        if (shown == 12)
+        if (m_recent->count() == 12)
             break;
-        // a cloud or network file is listed without looking at it (D-018)
-        if (!PaneroTextRemote::isRemote(file) && !PaneroSlowPaths::isSlowPath(file) && !QFileInfo(file).isFile())
-            continue;
         const QIcon itemIcon = QIcon::fromTheme(mimes.mimeTypeForFile(fileName(file), QMimeDatabase::MatchExtension).iconName(),
                                                 QIcon::fromTheme(QStringLiteral("text-plain")));
         auto *item = new QListWidgetItem(itemIcon, fileName(file), m_recent);
         item->setToolTip(file);
         item->setData(Qt::UserRole, file);
-        ++shown;
     }
+    showRecent();
+    PaneroRecentFiles::dropGone(m_recent, [this]() { showRecent(); });
+}
+
+void PaneroTextDocument::showRecent()
+{
+    const int shown = m_recent->count();
     m_recent->setVisible(shown > 0);
     m_clearRecent->setVisible(shown > 0);
     m_recent->setFixedHeight(qMin(shown, 12) * (m_recent->sizeHintForRow(0) + 2) + 8);

@@ -95,6 +95,7 @@ private:
     void buildSideColumn();
     void buildStartPage();
     void fillRecent();
+    void showRecent();
     /// Panero's file chooser in this window (TOOLS-SPEC §1.5).
     void chooseFile();
     void load(const QString &path, const QByteArray &password, int page);

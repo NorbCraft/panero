@@ -27,7 +27,7 @@ target_link_libraries(ToolKitMarkup PUBLIC Qt5::Gui)
 # and formatted Markdown (Quick View, Text)
 add_library(ToolKit STATIC panerobar.cpp panerotoolheader.cpp panerotoolchrome.cpp panerostrip.cpp paneromodebar.cpp panerofullscreen.cpp panerotoolicons.cpp
     panerofilechooser.cpp panerochooserplaces.cpp panerofolderlist.cpp panerofoldertree.cpp paneroplacessource.cpp panerofoldertiles.cpp panerochooserpreview.cpp panerosavepopup.cpp paneromediabar.cpp panerotooltiles.cpp panerotabbedwindow.cpp paneropinnedfolders.cpp
-    paneromarkdownview.cpp)
+    paneromarkdownview.cpp panerorecentfiles.cpp)
 set_target_properties(ToolKit PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ToolKit PUBLIC Qt5::Widgets ToolKitData KF5::KIOWidgets

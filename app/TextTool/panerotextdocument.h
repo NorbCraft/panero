@@ -99,6 +99,7 @@ private:
     void buildStartPage();
     void buildStatus();
     void fillRecent();
+    void showRecent();
     void chooseFile();
     void showMessage(const QString &text, const QString &button = QString(), const std::function<void()> &action = {});
     /// The file is read: checks, then into the editor.
