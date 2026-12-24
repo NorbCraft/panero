@@ -8,6 +8,7 @@
 
 #include "krsearchdialog.h"
 #include "../Dialogs/paneromessage.h"
+#include "../ToolKit/paneromaximized.h"
 
 // QtCore
 #include <QRegExp>
@@ -299,7 +300,7 @@ KrSearchDialog::KrSearchDialog(const QString& profile, QWidget* parent)
         resize(sizeX, sizeY);
 
     if (group.readEntry("Window Maximized",  false))
-        showMaximized();
+        PaneroMaximized::show(this);
     else
         show();
 
@@ -352,7 +353,7 @@ void KrSearchDialog::closeDialog(bool isAccept)
 
     group.writeEntry("Window Width", sizeX);
     group.writeEntry("Window Height", sizeY);
-    group.writeEntry("Window Maximized", isMaximized());
+    group.writeEntry("Window Maximized", PaneroMaximized::is(this));
 
     resultView->saveSettings(KConfigGroup(&group, "ResultView"));
 

@@ -15,6 +15,7 @@
 #include "paneroimageinfo.h"
 #include "paneroeditorpanel.h"
 #include "panerofullscreen.h"
+#include "paneromaximized.h"
 #include "paneromediabar.h"
 #include "../Tools/paneromediaview.h"
 #include "../Tools/panerotools.h"
@@ -1816,14 +1817,14 @@ void PaneroImageViewer::restoreWindowSize()
         size = size.boundedTo(screen->availableGeometry().size());
     resize(size.expandedTo(QSize(480, 360)));
     if (settings.readEntry("Window Maximized", false))
-        setWindowState(windowState() | Qt::WindowMaximized);
+        PaneroMaximized::ask(this);
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: photos window opens %dx%d maximized=%d", width(), height(), isMaximized() ? 1 : 0);
 }
 
 void PaneroImageViewer::saveWindowSize()
 {
-    const bool maximized = isFullScreen() ? m_wasMaximized : isMaximized();
+    const bool maximized = isFullScreen() ? m_wasMaximized : PaneroMaximized::is(this);
     // a maximized or full-screen window keeps the size it has when it is restored
     QSize size = (isMaximized() || isFullScreen()) ? normalGeometry().size() : this->size();
     KConfigGroup settings(KSharedConfig::openConfig(), "Image Viewer");

@@ -7,6 +7,7 @@
 
 #include "synchronizergui.h"
 #include "../Dialogs/paneromessage.h"
+#include "../ToolKit/paneromaximized.h"
 #include "../krglobal.h"
 #include "../filelisticon.h"
 #include "../defaults.h"
@@ -588,7 +589,7 @@ void SynchronizerGUI::initGUI(const QString& profileName, QUrl leftURL, QUrl rig
     }
 
     if (group.readEntry("Window Maximized", false)) {
-        setWindowState(windowState() | Qt::WindowMaximized);
+        PaneroMaximized::ask(this);
     } else {
         int sx = group.readEntry("Window Width", -1);
         int sy = group.readEntry("Window Height", -1);
@@ -936,7 +937,7 @@ void SynchronizerGUI::closeDialog()
 
     group.writeEntry("Window Width", size().width());
     group.writeEntry("Window Height", size().height());
-    group.writeEntry("Window Maximized", isMaximized());
+    group.writeEntry("Window Maximized", PaneroMaximized::is(this));
 
     group.writeEntry("State", syncList->header()->saveState());
 

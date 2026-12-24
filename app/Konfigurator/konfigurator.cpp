@@ -10,6 +10,7 @@
 
 #include "konfigurator.h"
 #include "../Dialogs/paneromessage.h"
+#include "../ToolKit/paneromaximized.h"
 #include "../panerowording.h"
 #include "../krglobal.h"
 #include "../icon.h"
@@ -81,7 +82,7 @@ Konfigurator::Konfigurator(bool f, const QString &startPage) : KPageDialog((QWid
     }
 
     if (group.readEntry("Window Maximized",  false))
-        showMaximized();
+        PaneroMaximized::show(this);
     else
         show();
 }
@@ -101,7 +102,7 @@ void Konfigurator::closeDialog()
 
     group.writeEntry("Window Width", sizeX);
     group.writeEntry("Window Height", sizeY);
-    group.writeEntry("Window Maximized", isMaximized());
+    group.writeEntry("Window Maximized", PaneroMaximized::is(this));
 }
 
 void Konfigurator::reject()

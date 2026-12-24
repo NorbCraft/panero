@@ -8,6 +8,7 @@
 
 #include "krslots.h"
 #include "Dialogs/paneromessage.h"
+#include "ToolKit/paneromaximized.h"
 #include "panerowording.h"
 #include "Dialogs/panerocopypopup.h"
 #include "Dialogs/paneromultirenamedialog.h"
@@ -463,7 +464,7 @@ void KrSlots::search()
     if (KrSearchDialog::SearchDialog != nullptr) {
         KConfigGroup group(krConfig, "Search");
         if (group.readEntry("Window Maximized",  false))
-            KrSearchDialog::SearchDialog->showMaximized();
+            PaneroMaximized::show(KrSearchDialog::SearchDialog);
         else
             KrSearchDialog::SearchDialog->showNormal();
 

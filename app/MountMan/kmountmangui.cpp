@@ -9,6 +9,7 @@
 
 #include "kmountmangui.h"
 #include "../krglobal.h"
+#include "../ToolKit/paneromaximized.h"
 #include "../icon.h"
 #include "../Dialogs/krspecialwidgets.h"
 #include "../defaults.h"
@@ -97,7 +98,7 @@ KMountManGUI::KMountManGUI(KMountMan *mntMan) : QDialog(mntMan->parentWindow),
         resize(600, 300);
 
     if (group.readEntry("Window Maximized",  false))
-        showMaximized();
+        PaneroMaximized::show(this);
     else
         show();
 
@@ -115,7 +116,7 @@ KMountManGUI::~KMountManGUI()
 
     group.writeEntry("Window Width", sizeX);
     group.writeEntry("Window Height", sizeY);
-    group.writeEntry("Window Maximized", isMaximized());
+    group.writeEntry("Window Maximized", PaneroMaximized::is(this));
     group.writeEntry("Last State", mountList->header()->saveState());
     group.writeEntry("ShowOnlyRemovable", cbShowOnlyRemovable->isChecked());
 }
