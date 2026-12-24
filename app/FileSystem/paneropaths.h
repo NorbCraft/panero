@@ -17,6 +17,10 @@ namespace PaneroPaths
  * locations the root of that location (scheme://host/).
  */
 QUrl homeOrDriveRoot(const QUrl &url);
+
+/// QUrl::fromUserInput() for a folder or file, without its look at a path where that
+/// can wait for the network (PaneroSlowPaths::mayWait()).
+QUrl fromText(const QString &text, const QString &workingFolder = QString());
 }
 
 #endif // PANEROPATHS_H

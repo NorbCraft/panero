@@ -14,6 +14,7 @@
 #include "kractions.h"
 #include "krusaderview.h"
 #include "krmainwindow.h"
+#include "FileSystem/paneropaths.h"
 #include "Panel/listpanel.h"
 #include "Panel/panelfunc.h"
 #include "Panel/PanelView/krview.h"
@@ -663,7 +664,7 @@ void PanelManager::slotPinTab()
 
 void PanelManager::newTabs(const QStringList& urls) {
     for(int i = 0; i < urls.count(); i++)
-        slotNewTab(QUrl::fromUserInput(urls[i], QString(), QUrl::AssumeLocalFile));
+        slotNewTab(PaneroPaths::fromText(urls[i]));
 }
 
 ListPanel *PanelManager::tabAt(int index)

@@ -7,14 +7,25 @@
 #include "paneroslowpaths.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
+#include <QHash>
+#include <QMutex>
+#include <QSemaphore>
+#include <QSharedPointer>
 #include <QStandardPaths>
 #include <QThreadPool>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <algorithm>
 #include <atomic>
 
 #include <dirent.h>
+#ifndef Q_OS_WIN
+#include <limits.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -49,6 +60,113 @@ QStringList cloudBases()
     }
     return b;
 }
+
+#ifdef Q_OS_LINUX
+struct Mount {
+    QByteArray point;
+    bool server;
+};
+
+/// "\040" and the like in /proc/self/mountinfo
+QByteArray unescaped(const QByteArray &field)
+{
+    if (!field.contains('\\'))
+        return field;
+    QByteArray out;
+    for (int i = 0; i < field.size(); ++i) {
+        if (field.at(i) == '\\' && i + 3 < field.size()) {
+            out += char(field.mid(i + 1, 3).toInt(nullptr, 8));
+            i += 3;
+        } else {
+            out += field.at(i);
+        }
+    }
+    return out;
+}
+
+bool isServerType(const QByteArray &type, const QByteArray &source)
+{
+    static const QList<QByteArray> types{"nfs", "nfs4", "cifs", "smb3", "smbfs", "ncpfs", "afs", "coda", "ceph", "lustre", "beegfs", "gfs2",
+                                         "ocfs2", "autofs", "fuse.sshfs", "fuse.davfs", "fuse.curlftpfs", "fuse.smbnetfs", "fuse.glusterfs",
+                                         "fuse.rclone", "fuse.s3fs", "fuse.gcsfuse", "fuse.ceph", "fuse.kio-fuse", "fuse.google-drive-ocamlfuse"};
+    // davfs2 mounts as plain "fuse", with the address as the source
+    return types.contains(type) || (type == "fuse" && source.contains("://"));
+}
+
+/// the mounted file systems, read again after a second (the kernel's list: no file system is asked)
+QVector<Mount> mounts()
+{
+    static QMutex mutex;
+    static QVector<Mount> list;
+    static QElapsedTimer age;
+    const QMutexLocker lock(&mutex);
+    if (age.isValid() && age.elapsed() < 1000)
+        return list;
+    list.clear();
+    QFile file(QStringLiteral("/proc/self/mountinfo"));
+    if (file.open(QIODevice::ReadOnly)) {
+        const QList<QByteArray> lines = file.readAll().split('\n');
+        for (const QByteArray &line : lines) {
+            // id parent major:minor root MOUNTPOINT options [fields] - TYPE SOURCE options
+            const QList<QByteArray> f = line.split(' ');
+            const int dash = f.indexOf("-", 6);
+            if (dash > 0 && f.size() > dash + 2)
+                list.append({unescaped(f.at(4)), isServerType(f.at(dash + 1), unescaped(f.at(dash + 2)))});
+        }
+    }
+    age.start();
+    return list;
+}
+
+/// the mount that holds @p path (of several at one place the last one is seen)
+const Mount *mountOf(const QVector<Mount> &list, const QByteArray &path)
+{
+    const Mount *found = nullptr;
+    for (const Mount &m : list) {
+        if ((m.point == "/" || path == m.point || (path.startsWith(m.point) && path.at(m.point.size()) == '/'))
+            && (!found || m.point.size() >= found->point.size()))
+            found = &m;
+    }
+    return found;
+}
+
+QByteArray findServerMount(const QByteArray &absolutePath)
+{
+    const QVector<Mount> list = mounts();
+    if (std::none_of(list.constBegin(), list.constEnd(), [](const Mount &m) { return m.server; }))
+        return QByteArray();
+    // one name after the other: only what is not on a server is asked whether it is a link
+    QList<QByteArray> rest = absolutePath.split('/');
+    QByteArray at;
+    int links = 0;
+    while (!rest.isEmpty()) {
+        const QByteArray name = rest.takeFirst();
+        if (name.isEmpty() || name == ".")
+            continue;
+        if (name == "..") {
+            at.truncate(qMax(0, at.lastIndexOf('/')));
+            continue;
+        }
+        const QByteArray next = at + '/' + name;
+        const Mount *mount = mountOf(list, next);
+        if (mount && mount->server)
+            return mount->point;
+        char target[PATH_MAX];
+        const ssize_t length = ::readlink(next.constData(), target, sizeof target);
+        if (length <= 0) {
+            at = next;
+            continue;
+        }
+        if (++links > 40)
+            return QByteArray();
+        const QByteArray to(target, int(length));
+        if (to.startsWith('/'))
+            at.clear();
+        rest = to.split('/') + rest;
+    }
+    return QByteArray();
+}
+#endif
 
 std::atomic<int> s_generation{0};
 
@@ -88,6 +206,67 @@ bool isSlowPath(const QString &path)
     return false;
 }
 
+QString serverMount(const QString &path)
+{
+#ifdef Q_OS_LINUX
+    if (path.startsWith(QLatin1Char('/')))
+        return QFile::decodeName(findServerMount(QFile::encodeName(path)));
+#else
+    Q_UNUSED(path)
+#endif
+    return QString();
+}
+
+bool mayWait(const QString &path)
+{
+    return isSlowPath(path) || !serverMount(path).isEmpty();
+}
+
+bool serverAnswers(const QString &mountPoint)
+{
+#ifdef Q_OS_LINUX
+    struct Question {
+        QSemaphore answered;
+        bool known = false;   // the answer came (guarded by the mutex)
+        qint64 took = 0;      // … after this time (ms)
+        QElapsedTimer since;  // … from its start, later from the answer on
+    };
+    static QMutex mutex;
+    static QHash<QString, QSharedPointer<Question>> questions;
+    static QThreadPool *pool = nullptr; // its own: threads that wait for a dead server stay away from the others
+    QSharedPointer<Question> question;
+    {
+        const QMutexLocker lock(&mutex);
+        if (!pool) {
+            pool = new QThreadPool;
+            pool->setMaxThreadCount(32);
+        }
+        question = questions.value(mountPoint);
+        if (question && !question->known)
+            return false; // still waiting
+        if (question && question->since.elapsed() < 2000)
+            return question->took < 500; // one that is awake, but far too busy to be waited for
+        question = QSharedPointer<Question>::create();
+        question->since.start();
+        questions.insert(mountPoint, question);
+    }
+    QtConcurrent::run(pool, [question, mountPoint]() {
+        struct stat st;
+        ::stat(QFile::encodeName(mountPoint).constData(), &st);
+        {
+            const QMutexLocker lock(&mutex);
+            question->known = true;
+            question->took = question->since.restart();
+        }
+        question->answered.release();
+    });
+    return question->answered.tryAcquire(1, 200);
+#else
+    Q_UNUSED(mountPoint)
+    return true;
+#endif
+}
+
 bool isGvfsPath(const QString &path)
 {
     static const QString gvfs = []() {
@@ -124,7 +303,7 @@ bool isCloudRoot(const QString &path)
 
 void setCurrentDir(const QString &path)
 {
-    QDir::setCurrent(isSlowPath(path) ? QDir::homePath() : path);
+    QDir::setCurrent(mayWait(path) ? QDir::homePath() : path);
 }
 
 void prefetchListings(const QStringList &dirs, int max)

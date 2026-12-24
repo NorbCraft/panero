@@ -7,6 +7,7 @@
 */
 
 #include "filesystem.h"
+#include "paneroslowpaths.h"
 
 #include <memory>
 
@@ -349,7 +350,10 @@ FileSystem::LocalStat FileSystem::statLocalFile(const QString &name, const QStri
         }
         else {
             const QFileInfo linkFile(dir, s.linkDestination);
-            if (!linkFile.exists())
+            const QString server = PaneroSlowPaths::serverMount(linkFile.absoluteFilePath());
+            if (!server.isEmpty() && !PaneroSlowPaths::serverAnswers(server))
+                s.isDir = true; // nobody knows now: such links lead to folders most of the time
+            else if (!linkFile.exists())
                 s.brokenLink = true;
             else if (linkFile.isDir())
                 s.isDir = true;

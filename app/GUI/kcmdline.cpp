@@ -36,6 +36,7 @@
 #include "../krservices.h"
 #include "../ActionMan/addplaceholderpopup.h"
 #include "kcmdmodebutton.h"
+#include "../FileSystem/paneropaths.h"
 #include "../FileSystem/paneroslowpaths.h"
 
 CmdLineCombo::CmdLineCombo(QWidget *parent) : KrHistoryComboBox(parent), _handlingLineEditResize(false)
@@ -234,7 +235,7 @@ void KCMDLine::slotRun()
             dir = QDir::homePath();
         else if (dir.left(1) != "/" && !dir.contains(":/"))
             dir = cmdLine->path() + (cmdLine->path() == "/" ? "" : "/") + dir;
-        SLOTS->refresh(QUrl::fromUserInput(dir,QDir::currentPath(),QUrl::AssumeLocalFile));
+        SLOTS->refresh(PaneroPaths::fromText(dir, QDir::currentPath()));
     } else {
         exec();
         cmdLine->clearEditText();

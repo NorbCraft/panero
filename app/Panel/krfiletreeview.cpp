@@ -28,8 +28,10 @@
 #include <QMenu>
 #include <QMimeData>
 #include <QProxyStyle>
+#include <QTimer>
 #include "../icon.h"
 
+#include <KDirWatch>
 #include <KFileItemListProperties>
 #include <KJobWidgets>
 #include <KToggleAction>
@@ -145,6 +147,13 @@ KrFileTreeView::KrFileTreeView(QWidget *parent)
     // the tree only follows it, e.g. "krarc:/ does not exist" inside an archive)
     static_cast<KCoreDirLister *>(mSourceModel->dirLister())->setAutoErrorHandlingEnabled(false);
 
+    // … and no watching of a server's folder: when the computer has no file watcher free,
+    // that is a look at it every second in this thread
+    connect(static_cast<KCoreDirLister *>(mSourceModel->dirLister()), &KCoreDirLister::started, this, [](const QUrl &url) {
+        if (url.isLocalFile() && PaneroSlowPaths::mayWait(url.toLocalFile()))
+            QTimer::singleShot(0, qApp, [url]() { KDirWatch::self()->removeDir(url.adjusted(QUrl::StripTrailingSlash).toLocalFile()); });
+    });
+
     mProxyModel = new KDirSortFilterProxyModel(this);
     mProxyModel->setSourceModel(mSourceModel);
     setModel(mProxyModel);
@@ -239,6 +248,18 @@ void KrFileTreeView::setCurrentUrl(const QUrl &url)
             selectionModel()->clearSelection();
             setCurrentIndex(QModelIndex());
         }
+        return;
+    }
+    // KIO looks at a folder in this thread before it lists it: the tree does not follow the
+    // panel to a server that sleeps, but as soon as it answers
+    const QString server = url.isLocalFile() ? PaneroSlowPaths::serverMount(url.toLocalFile()) : QString();
+    if (!server.isEmpty() && !PaneroSlowPaths::serverAnswers(server)) {
+        selectionModel()->clearSelection();
+        setCurrentIndex(QModelIndex());
+        QTimer::singleShot(3000, this, [this, url]() {
+            if (mCurrentUrl == url && !isVisible(url))
+                setCurrentUrl(url);
+        });
         return;
     }
     if (mStartTreeFromCurrent) {

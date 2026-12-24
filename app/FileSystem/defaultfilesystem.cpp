@@ -420,7 +420,8 @@ void DefaultFileSystem::updateFilesystemInfo()
 
     // Panero: on a cloud/network mount statfs is a network request; use a
     // cached value and refresh it in the background
-    if (PaneroSlowPaths::isSlowPath(path)) {
+    const QString server = PaneroSlowPaths::serverMount(path);
+    if (!server.isEmpty() || PaneroSlowPaths::isSlowPath(path)) {
         struct SpaceInfo {
             KIO::filesize_t size = 0;
             KIO::filesize_t available = 0;
@@ -428,15 +429,16 @@ void DefaultFileSystem::updateFilesystemInfo()
             bool running = false;
         };
         static QHash<QString, SpaceInfo> cache;
-        const QString root = PaneroSlowPaths::mountRoot(path);
+        const QString root = server.isEmpty() ? PaneroSlowPaths::mountRoot(path) : server;
+        const QString kind = server.isEmpty() ? QStringLiteral("cloud") : QStringLiteral("network");
         _mountPoint = root;
         SpaceInfo &entry = cache[root];
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         if (entry.time > 0)
-            emit fileSystemInfoChanged("", QStringLiteral("cloud"), entry.size, entry.available);
+            emit fileSystemInfoChanged("", kind, entry.size, entry.available);
         else
-            emit fileSystemInfoChanged(i18n("Reading space information..."), QStringLiteral("cloud"), 0, 0);
-        if (!entry.running && now - entry.time > 2 * 60 * 1000) {
+            emit fileSystemInfoChanged(i18n("Reading space information..."), kind, 0, 0);
+        if (!entry.running && now - entry.time > (server.isEmpty() ? 2 * 60 * 1000 : 3000)) {
             entry.running = true;
             struct Space {
                 bool valid = false;
@@ -444,7 +446,7 @@ void DefaultFileSystem::updateFilesystemInfo()
                 KIO::filesize_t available = 0;
             };
             auto *watcher = new QFutureWatcher<Space>(this);
-            connect(watcher, &QFutureWatcher<Space>::finished, this, [this, watcher, root]() {
+            connect(watcher, &QFutureWatcher<Space>::finished, this, [this, watcher, root, kind]() {
                 const Space info = watcher->result();
                 watcher->deleteLater();
                 SpaceInfo &e = cache[root];
@@ -454,8 +456,8 @@ void DefaultFileSystem::updateFilesystemInfo()
                 e.size = info.size;
                 e.available = info.available;
                 e.time = QDateTime::currentMSecsSinceEpoch();
-                if (_currentDirectory.isLocalFile() && PaneroSlowPaths::mountRoot(_currentDirectory.path()) == root)
-                    emit fileSystemInfoChanged("", QStringLiteral("cloud"), e.size, e.available);
+                if (_currentDirectory.isLocalFile() && _mountPoint == root)
+                    emit fileSystemInfoChanged("", kind, e.size, e.available);
             });
             watcher->setFuture(QtConcurrent::run([root]() {
                 const KDiskFreeSpaceInfo info = KDiskFreeSpaceInfo::freeSpaceInfo(root);
@@ -632,7 +634,7 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     const QString path = KrServices::urlToLocalPath(directory);
 #endif
 
-    if (PaneroSlowPaths::isSlowPath(path))
+    if (PaneroSlowPaths::mayWait(path))
         return refreshSlow(directory, path, onlyScan);
     if (_slowTimer)
         _slowTimer->stop();
@@ -714,10 +716,10 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     // clean up
     QT_CLOSEDIR(dir);
     QDir::setCurrent(savedDir);
-#endif
 
     if (!onlyScan)
         startWatching();
+#endif
 
     return true;
 }
@@ -808,7 +810,9 @@ bool DefaultFileSystem::showSlowListing(const std::shared_ptr<SlowListing> &list
     if (!onlyScan) {
         // list the next level ahead so opening a subfolder does not wait for
         // the network
-        PaneroSlowPaths::prefetchListings(subDirs);
+        const bool server = !PaneroSlowPaths::isSlowPath(path);
+        if (!server)
+            PaneroSlowPaths::prefetchListings(subDirs);
         // no KDirWatch here: addDir(WatchFiles) resolves the path and stats
         // every file in the GUI thread, each waiting for the drive (a frozen
         // window while rclone is busy, e.g. opening a file for another app).
@@ -817,17 +821,17 @@ bool DefaultFileSystem::showSlowListing(const std::shared_ptr<SlowListing> &list
         // show what is there now, then ask the provider for changes (not for a gvfs
         // folder just read: nothing stands between it and the device, and a phone
         // answers one request at a time; the check every 30 s follows)
-        if (!justRead || !PaneroSlowPaths::isGvfsPath(path))
+        if (!justRead || !(server || PaneroSlowPaths::isGvfsPath(path)))
             QTimer::singleShot(0, this, &DefaultFileSystem::revalidateSlowFolder);
         if (!_slowTimer) {
             _slowTimer = new QTimer(this);
-            _slowTimer->setInterval(30000);
             connect(_slowTimer, &QTimer::timeout, this, [this]() {
                 if (QGuiApplication::applicationState() == Qt::ApplicationActive)
                     revalidateSlowFolder();
             });
         }
-        _slowTimer->start();
+        // a server in the house is asked as often as KDirWatch does it for NFS
+        _slowTimer->start(server ? 5000 : 30000);
     }
     return true;
 }
@@ -837,7 +841,7 @@ void DefaultFileSystem::revalidateSlowFolder()
     if (_slowChecking || _isRefreshing || !_currentDirectory.isLocalFile())
         return;
     const QString path = _currentDirectory.toLocalFile();
-    if (!PaneroSlowPaths::isSlowPath(path))
+    if (!PaneroSlowPaths::mayWait(path))
         return;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (path == _revalidatedPath && now - _revalidatedAt < 20000) {
@@ -864,7 +868,7 @@ void DefaultFileSystem::checkSlowFolder()
     if (_slowChecking || _isRefreshing || !_currentDirectory.isLocalFile())
         return;
     const QString path = _currentDirectory.toLocalFile();
-    if (!PaneroSlowPaths::isSlowPath(path))
+    if (!PaneroSlowPaths::mayWait(path))
         return;
     _slowChecking = true;
     auto listing = std::make_shared<SlowListing>();

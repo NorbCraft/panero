@@ -101,7 +101,7 @@ endif()
 # Which mounts get a drive button (D-019): pure classification of mount table entries.
 ecm_add_test(panerodrivestest.cpp ../app/GUI/panerodrivefilter.cpp
     TEST_NAME panerodrivestest
-    LINK_LIBRARIES Qt5::Test Qt5::Core KF5::I18n)
+    LINK_LIBRARIES PaneroSlowPaths Qt5::Test Qt5::Core KF5::I18n)
 target_include_directories(panerodrivestest PRIVATE ${CMAKE_SOURCE_DIR}/app/GUI)
 
 # Multi-Rename rules (D-019): Total Commander style patterns, search & replace, conflicts, order.
@@ -219,10 +219,10 @@ ecm_add_test(paneroimagedecodertest.cpp ../app/ImageViewer/harness/fixtures.cpp
 
 # Packing (Phase 25A): cancelled or failed packing leaves nothing, an existing archive
 # stays untouched until the new one is complete. Runs zip and tar on temporary folders.
-ecm_add_test(paneropacktest.cpp ../app/krservices.cpp ../app/Archive/krarchandler.cpp ../app/FileSystem/paneroslowpaths.cpp
+ecm_add_test(paneropacktest.cpp ../app/krservices.cpp ../app/Archive/krarchandler.cpp
     ../app/Archive/kr7zencryptionchecker.cpp ../plugins/krarc/krarcbasemanager.cpp ../plugins/krarc/krlinecountingprocess.cpp
     TEST_NAME paneropacktest
-    LINK_LIBRARIES Qt5::Concurrent Qt5::DBus Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::WidgetsAddons)
+    LINK_LIBRARIES PaneroSlowPaths Qt5::Concurrent Qt5::DBus Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::WidgetsAddons)
 target_include_directories(paneropacktest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 set_tests_properties(paneropacktest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -237,7 +237,7 @@ add_dependencies(panerokrarctest kio_krarc)
 # File names in shell commands: user actions, the command line (review 8-13)
 ecm_add_test(paneroshellquotetest.cpp ../app/krservices.cpp ../plugins/krarc/krarcbasemanager.cpp ../plugins/krarc/krlinecountingprocess.cpp
     TEST_NAME paneroshellquotetest
-    LINK_LIBRARIES Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::CoreAddons KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::WidgetsAddons)
+    LINK_LIBRARIES PaneroSlowPaths Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::CoreAddons KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::WidgetsAddons)
 target_include_directories(paneroshellquotetest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 endif()
 

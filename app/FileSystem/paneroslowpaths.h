@@ -29,12 +29,24 @@ bool isSlowPath(const QString &path);
 /// True for paths inside GNOME's gvfs folder (phones, cameras, network shares
 /// that the desktop opened): GIO lists them faster than their folder (PaneroGioListing).
 bool isGvfsPath(const QString &path);
+/// The mount point of a server's folder that this computer mounted itself (NFS, SMB,
+/// sshfs, WebDAV: /etc/fstab, autofs or by hand) and that holds @p path, else empty.
+/// Asks only the list of mounts and the links on the way, never the server.
+QString serverMount(const QString &path);
+/// A cloud drive, gvfs or a server's folder (serverMount()): looking at a file can wait
+/// for the network, so the GUI thread does not. Unlike on a slow path, reading a file
+/// costs no download, so thumbnails and the like are made as usual (in their workers).
+bool mayWait(const QString &path);
+/// Whether the server of @p mountPoint (serverMount()) answers now: a worker looks at the
+/// folder, and the caller waits a fifth of a second at most. One that did not answer is
+/// not asked again before it has.
+bool serverAnswers(const QString &mountPoint);
 /// The mount folder of a cloud drive (or gvfs mount) containing @p path, else empty.
 QString mountRoot(const QString &path);
 /// True for the top folder of one of Panero's own cloud drive mounts: browsing
 /// a cloud never goes above it (no "..", Up stops there).
 bool isCloudRoot(const QString &path);
-/// Sets the process's working directory to @p path - except on a slow path:
+/// Sets the process's working directory to @p path - except where mayWait():
 /// chdir() there waits for the drive (a frozen window while rclone is busy,
 /// e.g. downloading) and keeps the mount busy; the home folder is used then.
 /// Commands Panero starts get their folder explicitly, not from this.

@@ -7,6 +7,7 @@
 */
 
 #include "filesystemprovider.h"
+#include "paneroslowpaths.h"
 
 #ifdef HAVE_POSIX_ACL
 #include <sys/acl.h>
@@ -73,7 +74,9 @@ void FileSystemProvider::refreshFilesystems(const QUrl &directory, bool removed)
 
     QString mountPoint = "";
     if (directory.isLocalFile()) {
-        KMountPoint::Ptr kMountPoint = KMountPoint::currentMountPoints().findByPath(directory.path());
+        // where a server can be waited for, KMountPoint would ask it
+        mountPoint = PaneroSlowPaths::isSlowPath(directory.path()) ? PaneroSlowPaths::mountRoot(directory.path()) : PaneroSlowPaths::serverMount(directory.path());
+        KMountPoint::Ptr kMountPoint = mountPoint.isEmpty() ? KMountPoint::currentMountPoints().findByPath(directory.path()) : KMountPoint::Ptr();
         if (kMountPoint)
             mountPoint = kMountPoint->mountPoint();
     }

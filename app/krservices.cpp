@@ -23,6 +23,7 @@
 #include <utility>
 
 #include "krglobal.h"
+#include "FileSystem/paneropaths.h"
 #include "defaults.h"
 
 QString KrServices::GLOBAL_MESSAGE_PATTERN = "%{time hh:mm:ss.zzz}-%{type} %{category} %{function}@%{line} # %{message}";
@@ -140,7 +141,7 @@ QList<QUrl> KrServices::toUrlList(const QStringList &list)
 {
     QList<QUrl> result;
     for (QStringList::ConstIterator it = list.constBegin(); it != list.constEnd(); ++it) {
-        result.append(QUrl::fromUserInput(*it, QDir::currentPath(), QUrl::AssumeLocalFile));
+        result.append(PaneroPaths::fromText(*it, QDir::currentPath()));
     }
     return result;
 }

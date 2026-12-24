@@ -11,6 +11,14 @@
 #include <QFileInfo>
 #include <QStorageInfo>
 
+QUrl PaneroPaths::fromText(const QString &text, const QString &workingFolder)
+{
+    const QString path = text.startsWith(QLatin1String("file:/")) ? QUrl(text).toLocalFile() : text;
+    if (path.startsWith(QLatin1Char('/')) && PaneroSlowPaths::mayWait(path))
+        return QUrl::fromLocalFile(QDir::cleanPath(path));
+    return QUrl::fromUserInput(text, workingFolder, QUrl::AssumeLocalFile);
+}
+
 QUrl PaneroPaths::homeOrDriveRoot(const QUrl &url)
 {
     if (!url.isValid() || url.scheme().isEmpty()) // e.g. a new tab that has no folder yet
@@ -47,6 +55,7 @@ QUrl PaneroPaths::homeOrDriveRoot(const QUrl &url)
     const QString home = QDir::cleanPath(QDir::homePath());
     if (path == home || path.startsWith(home + QLatin1Char('/')))
         return QUrl::fromLocalFile(home);
-    const QString mountPoint = QStorageInfo(path).rootPath();
+    const QString server = PaneroSlowPaths::serverMount(path); // (nor is a server asked)
+    const QString mountPoint = server.isEmpty() ? QStorageInfo(path).rootPath() : server;
     return QUrl::fromLocalFile(mountPoint.isEmpty() ? QDir::rootPath() : mountPoint);
 }

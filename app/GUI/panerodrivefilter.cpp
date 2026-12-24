@@ -5,6 +5,7 @@
 */
 
 #include "panerodrivefilter.h"
+#include "../FileSystem/paneropaths.h"
 
 #include <QDir>
 #include <QHash>
@@ -170,6 +171,6 @@ QUrl urlFromDesktop(const QString &text, const QString &workingFolder, const QSt
             return QUrl::fromLocalFile(QDir::cleanPath(gvfsFolder + QLatin1Char('/') + folder + QLatin1Char('/') + inside));
         }
     }
-    return QUrl::fromUserInput(text, workingFolder, QUrl::AssumeLocalFile).adjusted(QUrl::StripTrailingSlash);
+    return PaneroPaths::fromText(text, workingFolder).adjusted(QUrl::StripTrailingSlash);
 }
 }
