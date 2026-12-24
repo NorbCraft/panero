@@ -15,6 +15,7 @@
 
 #include <QColorSpace>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QImageWriter>
 #include <QPainter>
@@ -22,9 +23,11 @@
 #include <QPrintEngine>
 #include <QPrinter>
 #include <QSaveFile>
+#include <QSet>
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace
 {
@@ -59,27 +62,136 @@ void paintGuides(QPainter &painter, const QRectF &frame)
     painter.restore();
 }
 
-/// Paints in mm with text at a size in mm (fonts do not follow the scale
-/// the same way on every device).
-/// Paints every sheet. With @p turnedOnWidthMm (a landscape sheet on a
-/// portrait page of that width) each sheet is turned a quarter clockwise:
+/// Black and white, for a printer told to print so.
+void toGrey(QImage &image)
+{
+    const int dpmX = image.dotsPerMeterX(), dpmY = image.dotsPerMeterY();
+    image = image.convertToFormat(QImage::Format_Grayscale8).convertToFormat(QImage::Format_RGB32);
+    image.setDotsPerMeterX(dpmX);
+    image.setDotsPerMeterY(dpmY);
+}
+
+/// The photos of the sheet that is painted. Each is read when its sheet comes and dropped when the
+/// next sheet does not show it, so a hundred photos need no more memory than a few (review 6-10),
+/// and Stop is heard before every photo.
+class SheetPhotos
+{
+public:
+    SheetPhotos(const PaneroPrintLayout &layout, const PaneroPrintRender::Progress &progress, double ppi, bool grey)
+        : m_layout(layout)
+        , m_progress(progress)
+        , m_ppi(ppi)
+        , m_grey(grey)
+    {
+    }
+
+    /// False: stopped, or a photo cannot be read (error()).
+    bool load(int sheet)
+    {
+        QSet<int> shown;
+        for (const auto &p : m_layout.placements)
+            if (p.sheet == sheet)
+                shown.insert(p.item);
+        for (auto it = m_images.byItem.begin(); it != m_images.byItem.end();)
+            it = shown.contains(it.key()) ? std::next(it) : m_images.byItem.erase(it);
+        for (const auto &item : m_layout.items) {
+            if (!shown.contains(item.id) || m_images.byItem.contains(item.id))
+                continue;
+            if (!goOn())
+                return false;
+            const PaneroPrintRender::Photo photo = PaneroPrintRender::load(item.path, QSize());
+            if (photo.image.isNull()) {
+                m_error = PaneroPrintRender::unreadable(item.path, photo.error);
+                return false;
+            }
+            QImage image = PaneroPrintRender::cut(photo.image, item, m_ppi);
+            if (m_grey)
+                toGrey(image);
+            m_images.byItem.insert(item.id, image);
+            m_done.insert(item.id);
+        }
+        return goOn();
+    }
+    const PaneroPrintRender::Images &images() const { return m_images; }
+    QString error() const { return m_error; }
+
+private:
+    bool goOn()
+    {
+        if (!m_progress || m_progress(m_done.size(), m_layout.items.size()))
+            return true;
+        m_error = i18n("Cancelled.");
+        return false;
+    }
+    const PaneroPrintLayout &m_layout;
+    const PaneroPrintRender::Progress &m_progress;
+    double m_ppi;
+    bool m_grey;
+    PaneroPrintRender::Images m_images;
+    QSet<int> m_done;
+    QString m_error;
+};
+
+/// A photo that is gone is said before the first page, not after a hundred.
+QString missingPhoto(const PaneroPrintLayout &layout)
+{
+    for (const auto &item : layout.items) {
+        const QFileInfo file(item.path);
+        if (!file.isFile() || !file.isReadable())
+            return PaneroPrintRender::unreadable(item.path, file.exists() ? i18n("Panero may not read it.") : i18n("The file is not there."));
+    }
+    return QString();
+}
+
+/// Paints every sheet; returns an error text or empty. With @p turnedOnWidthMm (a landscape
+/// sheet on a portrait page of that width) each sheet is turned a quarter clockwise:
 /// its left edge lies on the page's top, its top on the page's right.
-bool paintAll(QPainter &painter, const PaneroPrintLayout &layout, const PaneroPrintRender::Images &images, double dotsPerMm,
-              const std::function<bool()> &newPage, double turnedOnWidthMm = 0)
+QString paintAll(QPainter &painter, const PaneroPrintLayout &layout, SheetPhotos &photos, double dotsPerMm, const std::function<bool()> &newPage,
+                 double turnedOnWidthMm = 0)
 {
     for (int sheet = 0; sheet < layout.sheets; ++sheet) {
+        if (!photos.load(sheet))
+            return photos.error();
         if (sheet > 0 && !newPage())
-            return false;
+            return i18n("The next page could not be started.");
         painter.save();
         painter.scale(dotsPerMm, dotsPerMm);
         if (turnedOnWidthMm > 0) {
             painter.translate(turnedOnWidthMm, 0);
             painter.rotate(90);
         }
-        PaneroPrintRender::paintSheet(painter, layout, sheet, images);
+        PaneroPrintRender::paintSheet(painter, layout, sheet, photos.images());
         painter.restore();
     }
-    return true;
+    return QString();
+}
+
+/// How wide the upright page is on which a landscape sheet lies turned; 0 for an upright sheet.
+double turnedWidth(const PaneroPrintLayout &layout)
+{
+    return layout.landscapePaper ? std::min(layout.paper.mm.width(), layout.paper.mm.height()) : 0;
+}
+
+QString writePages(QIODevice *out, const PaneroPrintLayout &layout, const PaneroPrintRender::Progress &progress, double ppi, const QString &title,
+                   bool upright, bool grey)
+{
+    const QString missing = missingPhoto(layout);
+    if (!missing.isEmpty())
+        return missing;
+    QPdfWriter pdf(out);
+    pdf.setCreator(QStringLiteral("Panero"));
+    pdf.setTitle(title);
+    pdf.setResolution(int(PaneroPrintLayout::outputPpi));
+    pdf.setPageLayout(upright ? QPageLayout(layout.paper.pageSize(), QPageLayout::Portrait, QMarginsF(0, 0, 0, 0), QPageLayout::Millimeter)
+                              : pageLayout(layout));
+    QPainter painter;
+    if (!painter.begin(&pdf))
+        return i18n("The pages could not be written.");
+    SheetPhotos photos(layout, progress, ppi, grey);
+    const QString error = paintAll(painter, layout, photos, pdf.resolution() / mmPerInch, [&pdf]() { return pdf.newPage(); },
+                                   upright ? turnedWidth(layout) : 0);
+    painter.end();
+    return error;
 }
 }
 
@@ -90,7 +202,7 @@ Photo load(const QString &path, const QSize &bounds)
     Photo photo;
     PaneroImageFrame frame = PaneroImageDecoder::decode(path, bounds, true);
     if (frame.status != PaneroImageFrame::Status::Ready || frame.image.isNull()) {
-        photo.error = frame.error.isEmpty() ? i18n("%1 could not be read.", QFileInfo(path).fileName()) : frame.error;
+        photo.error = frame.error;
         return photo;
     }
     QImage image = frame.image;
@@ -125,6 +237,12 @@ Photo load(const QString &path, const QSize &bounds)
     }
     photo.image = image;
     return photo;
+}
+
+QString unreadable(const QString &path, const QString &reason)
+{
+    const QString text = i18n("“%1” could not be read. Nothing was printed or saved.", QFileInfo(path).fileName());
+    return reason.isEmpty() ? text : text + QLatin1Char('\n') + reason;
 }
 
 QImage cut(const QImage &photo, const PaneroPrintItem &item, double ppi, bool wholeFrame)
@@ -213,7 +331,7 @@ Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QStrin
         const Photo photo = load(item.path, QSize());
         if (photo.image.isNull()) {
             if (error)
-                *error = photo.error;
+                *error = unreadable(item.path, photo.error);
             return Images();
         }
         images.byItem.insert(item.id, cut(photo.image, item, ppi, wholeFrame));
@@ -224,31 +342,26 @@ Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QStrin
 
 QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Progress &progress, double ppi, const QString &title)
 {
-    QString error;
-    const Images images = prepare(layout, progress, &error, false, ppi);
-    if (images.byItem.isEmpty())
-        return error.isEmpty() ? i18n("Cancelled.") : error;
     QSaveFile out(file);
     if (!out.open(QIODevice::WriteOnly))
         return i18n("Could not write %1: %2", file, out.errorString());
-    {
-        QPdfWriter pdf(&out);
-        pdf.setCreator(QStringLiteral("Panero"));
-        pdf.setTitle(title.isEmpty() ? QFileInfo(file).completeBaseName() : title);
-        pdf.setResolution(int(PaneroPrintLayout::outputPpi));
-        pdf.setPageLayout(pageLayout(layout));
-        QPainter painter;
-        if (!painter.begin(&pdf))
-            return i18n("Could not write %1.", file);
-        const double dotsPerMm = pdf.resolution() / mmPerInch;
-        paintAll(painter, layout, images, dotsPerMm, [&pdf]() {
-            return pdf.newPage();
-        });
-        painter.end();
-    }
+    const QString error = writePages(&out, layout, progress, ppi, title.isEmpty() ? QFileInfo(file).completeBaseName() : title, false, false);
+    if (!error.isEmpty())
+        return error; // (what was written goes with the QSaveFile)
     if (!out.commit())
         return i18n("Could not write %1: %2", file, out.errorString());
     return QString();
+}
+
+QString writeForPrinter(const PaneroPrintLayout &layout, const QString &file, const Progress &progress, const QString &title, bool grey)
+{
+    QFile out(file);
+    if (!out.open(QIODevice::WriteOnly))
+        return i18n("Could not write %1: %2", file, out.errorString());
+    const QString error = writePages(&out, layout, progress, PaneroPrintLayout::outputPpi, title, true, grey);
+    if (error.isEmpty() && (!out.flush() || out.error() != QFileDevice::NoError))
+        return i18n("Could not write %1: %2", file, out.errorString());
+    return error;
 }
 
 QString freeName(const QString &folder, const QString &baseName, const QString &suffix)
@@ -305,17 +418,23 @@ QString writeImages(const PaneroPrintLayout &layout, const QStringList &files, b
         const QFileInfo info(file);
         return keepExisting ? freeName(info.absolutePath(), info.completeBaseName(), info.suffix()) : file;
     };
-    QString error;
-    const Images images = prepare(layout, progress, &error, !sheets);
-    if (images.byItem.isEmpty())
-        return error.isEmpty() ? i18n("Cancelled.") : error;
+    const QString missing = missingPhoto(layout);
+    if (!missing.isEmpty())
+        return missing;
     if (!sheets) {
+        // one photo after the other, never all of them in memory
         for (int index = 0; index < layout.items.size(); ++index) {
             const PaneroPrintItem &item = layout.items.at(index);
-            if (!images.byItem.contains(item.id))
+            const bool used = std::any_of(layout.placements.begin(), layout.placements.end(), [&item](const PaneroPrintPlacement &p) { return p.item == item.id; });
+            if (!used)
                 continue;
+            if (progress && !progress(index, layout.items.size()))
+                return i18n("Cancelled.");
+            const Photo photo = load(item.path, QSize());
+            if (photo.image.isNull())
+                return unreadable(item.path, photo.error);
             const QString path = target(files.at(index));
-            error = saveJpeg(images.byItem.value(item.id), path);
+            const QString error = saveJpeg(cut(photo.image, item, PaneroPrintLayout::outputPpi, true), path);
             if (!error.isEmpty())
                 return error;
             if (written)
@@ -326,7 +445,10 @@ QString writeImages(const PaneroPrintLayout &layout, const QStringList &files, b
     const double dotsPerMm = PaneroPrintLayout::outputPpi / mmPerInch;
     const QSizeF paper = layout.paperMm();
     const QSize size(int(std::lround(paper.width() * dotsPerMm)), int(std::lround(paper.height() * dotsPerMm)));
+    SheetPhotos photos(layout, progress, PaneroPrintLayout::outputPpi, false);
     for (int sheet = 0; sheet < layout.sheets; ++sheet) {
+        if (!photos.load(sheet))
+            return photos.error();
         QImage page(size, QImage::Format_RGB32);
         page.fill(Qt::white);
         page.setColorSpace(QColorSpace::SRgb);
@@ -335,10 +457,10 @@ QString writeImages(const PaneroPrintLayout &layout, const QStringList &files, b
         page.setDotsPerMeterY(dpm);
         QPainter painter(&page);
         painter.scale(dotsPerMm, dotsPerMm);
-        paintSheet(painter, layout, sheet, images);
+        paintSheet(painter, layout, sheet, photos.images());
         painter.end();
         const QString path = target(files.at(sheet));
-        error = saveJpeg(page, path);
+        const QString error = saveJpeg(page, path);
         if (!error.isEmpty())
             return error;
         if (written)
@@ -378,21 +500,19 @@ void setUpPrinter(QPrinter *printer, const PaneroPrintLayout &layout)
 
 QString print(QPrinter *printer, const PaneroPrintLayout &layout, const Progress &progress)
 {
-    QString error;
-    const Images images = prepare(layout, progress, &error);
-    if (images.byItem.isEmpty())
-        return error.isEmpty() ? i18n("Cancelled.") : error;
+    const QString missing = missingPhoto(layout);
+    if (!missing.isEmpty())
+        return missing;
     QPainter painter;
     if (!painter.begin(printer))
         return i18n("The printer could not be started.");
-    const double dotsPerMm = printer->resolution() / mmPerInch;
-    const bool ok = paintAll(
-        painter, layout, images, dotsPerMm,
-        [printer]() {
-            return printer->newPage();
-        },
-        layout.landscapePaper ? std::min(layout.paper.mm.width(), layout.paper.mm.height()) : 0);
-    painter.end();
-    return ok ? QString() : i18n("Printing stopped.");
+    SheetPhotos photos(layout, progress, PaneroPrintLayout::outputPpi, false);
+    const QString error = paintAll(painter, layout, photos, printer->resolution() / mmPerInch, [printer]() { return printer->newPage(); }, turnedWidth(layout));
+    if (!error.isEmpty())
+        printer->abort();
+    const bool ended = painter.end();
+    if (error.isEmpty() && (!ended || printer->printerState() == QPrinter::Error))
+        return i18n("The printer did not take the pages.");
+    return error;
 }
 }

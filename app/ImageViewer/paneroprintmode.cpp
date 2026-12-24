@@ -17,6 +17,7 @@
 #include "paneroimagedecoder.h"
 
 #include "../FileSystem/paneroslowpaths.h"
+#include "../Print/paneroprintjob.h"
 #include "../Print/paneroprintrender.h"
 #include "../Print/paneroprintsheetview.h"
 
@@ -74,13 +75,33 @@ constexpr double mmPerInch = 25.4;
 const char *configGroup = "Panero Print";
 /// Preview sides: small for the sheets (every photo), large for the crop.
 constexpr int smallSide = 720;
+/// With so many photos the small pictures are smaller: they are all kept.
+constexpr int manyPhotos = 100;
+constexpr int smallSideOfMany = 480;
 constexpr int largeSide = 3072;
 constexpr int largeKept = 2;
 
 struct PrinterList {
-    QStringList names;
-    QString defaultName;
+    QStringList names; ///< the default printer first
+    QStringList labels;
 };
+
+/// Call from a worker: CUPS asks each printer, and a network printer may take seconds (review 6-14).
+PrinterList readPrinters()
+{
+    PrinterList list;
+    if (qEnvironmentVariableIsSet("PANERO_PRINT_NO_PRINTERS"))
+        return list;
+    list.names = QPrinterInfo::availablePrinterNames();
+    const QString first = QPrinterInfo::defaultPrinterName();
+    if (list.names.removeOne(first))
+        list.names.prepend(first);
+    for (const QString &name : qAsConst(list.names)) {
+        const QString description = QPrinterInfo::printerInfo(name).description();
+        list.labels << (description.isEmpty() ? name : description);
+    }
+    return list;
+}
 
 /// Papers a printer offers, with their minimum margins. Call from a worker
 /// (CUPS may ask the network).
@@ -957,27 +978,14 @@ void PaneroPrintMode::loadPrinters()
     connect(watcher, &QFutureWatcher<PrinterList>::finished, this, [this, watcher]() {
         const PrinterList list = watcher->result();
         watcher->deleteLater();
-        QStringList names = list.names;
-        // The default printer first.
-        if (names.removeOne(list.defaultName))
-            names.prepend(list.defaultName);
-        for (const QString &name : qAsConst(names)) {
-            const QPrinterInfo info = QPrinterInfo::printerInfo(name);
+        for (const QString &name : list.names)
             m_printers << QStringLiteral("printer:") + name;
-            m_printerLabels << (info.description().isEmpty() ? name : info.description());
-        }
+        m_printerLabels = list.labels;
         trace(QStringLiteral("printers %1").arg(list.names.size()));
         fillTargets();
         targetChanged();
     });
-    watcher->setFuture(QtConcurrent::run([]() {
-        PrinterList list;
-        if (!qEnvironmentVariableIsSet("PANERO_PRINT_NO_PRINTERS")) {
-            list.names = QPrinterInfo::availablePrinterNames();
-            list.defaultName = QPrinterInfo::defaultPrinterName();
-        }
-        return list;
-    }));
+    watcher->setFuture(QtConcurrent::run(&readPrinters));
 }
 
 void PaneroPrintMode::fillTargets()
@@ -1020,6 +1028,7 @@ void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString
     const bool switched = !m_begun || kind != m_kind;
     if (m_begun && switched)
         saveSettings();
+    m_leftOut.clear();
     // Print starts again with the photos asked for; Photo Sheet keeps its
     // photos. The crops are kept either way (m_memory).
     if (switched || kind == Kind::Print) {
@@ -1204,6 +1213,8 @@ void PaneroPrintMode::removeItem(int id)
     if (!item)
         return;
     remember(*item);
+    if (m_small.size() > manyPhotos)
+        m_small.remove(item->path); // read again when it comes back
     m_layout.removeItem(id);
     m_previewKeys.remove(id);
     m_sheet->setPreviewImage(id, QImage());
@@ -1269,7 +1280,7 @@ void PaneroPrintMode::requestPreview(const QString &path, bool large)
                     cancelCrop();
                 removeItem(id);
                 m_memory.remove(path);
-                showProblem(photo.error.isEmpty() ? i18n("%1 could not be read and was left out.", QFileInfo(path).fileName()) : photo.error);
+                leftOut(path, photo.error);
                 trace(QStringLiteral("unreadable %1").arg(QFileInfo(path).fileName()));
                 relayout();
                 Q_EMIT includedChanged();
@@ -1301,8 +1312,9 @@ void PaneroPrintMode::requestPreview(const QString &path, bool large)
         if (m_cropItem && id == m_cropItem)
             showCropImage();
     });
-    watcher->setFuture(QtConcurrent::run([path, large]() {
-        return PaneroPrintRender::load(path, QSize(large ? largeSide : smallSide, large ? largeSide : smallSide));
+    const int side = large ? largeSide : m_layout.items.size() > manyPhotos ? smallSideOfMany : smallSide;
+    watcher->setFuture(QtConcurrent::run([path, side]() {
+        return PaneroPrintRender::load(path, QSize(side, side));
     }));
 }
 
@@ -1781,6 +1793,24 @@ void PaneroPrintMode::refreshPanel()
     m_updating = false;
 }
 
+void PaneroPrintMode::leftOut(const QString &path, const QString &reason)
+{
+    // Always which one (review 6-11); several come one after the other, into one message.
+    m_leftOut.append(QFileInfo(path).fileName());
+    const int count = m_leftOut.size();
+    constexpr int named = 6;
+    QStringList names;
+    for (int i = 0; i < qMin(count, named); ++i)
+        names << QStringLiteral("“%1”").arg(m_leftOut.at(i));
+    if (count > named)
+        names << i18np("one more", "%1 more", count - named);
+    if (count == 1)
+        showProblem(i18n("%1 could not be read and was left out.", names.first()) + (reason.isEmpty() ? QString() : QLatin1Char('\n') + reason));
+    else
+        showProblem(i18np("%1 photo could not be read and was left out: %2", "%1 photos could not be read and were left out: %2", count,
+                          names.join(QStringLiteral(", "))));
+}
+
 void PaneroPrintMode::showProblem(const QString &text)
 {
     m_notice->clearActions();
@@ -2161,9 +2191,10 @@ void PaneroPrintMode::runOutput(const QString &what, const std::function<QString
         watcher->deleteLater();
         setBusy(false);
         if (!error.isEmpty()) {
+            const bool stopped = m_cancel.loadAcquire() != 0;
             m_notice->clearActions();
-            m_notice->setType(PaneroPanelNotice::Error);
-            m_notice->setText(error);
+            m_notice->setType(stopped ? PaneroPanelNotice::Information : PaneroPanelNotice::Error);
+            m_notice->setText(stopped ? i18n("Stopped. Nothing was printed or saved.") : error);
             m_notice->show();
             trace(QStringLiteral("output failed: %1").arg(error));
             return;
@@ -2502,9 +2533,17 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
     }
     PaneroPrintRender::setUpPrinter(printer.data(), layout);
     const QString printerName = m_target->currentText();
-    runOutput(i18n("Sending to the printer…"), [layout, printer](const PaneroPrintRender::Progress &progress) {
+#ifdef Q_OS_WIN
+    const auto work = [layout, printer](const PaneroPrintRender::Progress &progress) {
         return PaneroPrintRender::print(printer.data(), layout, progress);
-    }, [this, printerName, succeeded]() {
+    };
+#else
+    const PaneroPrintJob::Job job = PaneroPrintJob::jobOf(*printer, suggestedName());
+    const auto work = [layout, job](const PaneroPrintRender::Progress &progress) {
+        return PaneroPrintJob::send(layout, job, progress);
+    };
+#endif
+    runOutput(i18n("Sending to the printer…"), work, [this, printerName, succeeded]() {
         trace(QStringLiteral("printed"));
         showResult(i18n("Sent to %1.", printerName), QStringList());
         succeeded();

@@ -5,7 +5,7 @@
 # Print and Photo Sheet modes (D-053; the modes are in ImageViewer, the
 # crop is Edit's canvas).
 
-add_library(PrintData STATIC paneroprintlayout.cpp paneroprintrender.cpp)
+add_library(PrintData STATIC paneroprintlayout.cpp paneroprintrender.cpp paneroprintjob.cpp)
 target_link_libraries(PrintData
     PUBLIC Qt5::Gui Qt5::PrintSupport ImageViewerData
     PRIVATE KF5::I18n

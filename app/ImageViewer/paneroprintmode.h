@@ -215,6 +215,8 @@ private:
     void setBusy(bool busy);
     void showResult(const QString &text, const QStringList &saved, bool openFile = false);
     void showProblem(const QString &text);
+    /// The photo at @p path cannot be read: it is not printed, and the notice names it.
+    void leftOut(const QString &path, const QString &reason);
     void trace(const QString &what) const;
     void traceGeometry() const;
 
@@ -241,6 +243,7 @@ private:
     QString m_currentPath;
     /// Previews: small ones for the sheets (every photo), large ones for the crop.
     QHash<QString, QImage> m_small;
+    QStringList m_leftOut; ///< the names of photos that could not be read
     QHash<QString, QImage> m_large;
     QHash<QString, QSize> m_pixels; ///< full size as printed, of every photo read
     QStringList m_largeOrder;

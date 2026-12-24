@@ -4,11 +4,13 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "../app/Print/paneroprintjob.h"
 #include "../app/Print/paneroprintlayout.h"
 #include "../app/Print/paneroprintrender.h"
 
 #include <KLocalizedString>
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QImage>
 #include <QImageReader>
@@ -20,6 +22,7 @@
 #include <QTest>
 
 #include <cmath>
+#include <functional>
 
 namespace
 {
@@ -38,6 +41,16 @@ QString photo(const QTemporaryDir &dir, const QString &name, const QSize &size, 
     const QString path = dir.filePath(name);
     image.save(path, "PNG");
     return path;
+}
+
+/// One more photo that fills a page of its own.
+void addPage(PaneroPrintLayout &layout, const QString &path, const QSize &size)
+{
+    const int id = layout.addItem(path, size, QStringLiteral("page"), QSizeF(100, 150));
+    layout.item(id)->fit = true;
+    layout.updatePageItems();
+    layout.syncPlacements();
+    layout.arrange();
 }
 
 /// Bounds of the pixels close to @p colour.
@@ -420,11 +433,17 @@ private Q_SLOTS:
         const QPointF at = layout.placements[0].topLeftMm;
         const QSizeF frame = layout.items[0].frameMm();
         const QSizeF onSheet = layout.placements[0].turned ? frame.transposed() : frame;
-        QPrinter printer(QPrinter::HighResolution);
-        printer.setOutputFormat(QPrinter::PdfFormat);
-        printer.setOutputFileName(dir.filePath(QStringLiteral("page.pdf")));
-        PaneroPrintRender::setUpPrinter(&printer, layout);
-        QCOMPARE(PaneroPrintRender::print(&printer, layout, nullptr), QString());
+        for (bool withLp : {false, true}) {
+        const QString file = dir.filePath(QStringLiteral("page.pdf"));
+        if (withLp) {
+            QCOMPARE(PaneroPrintRender::writeForPrinter(layout, file, nullptr, QString(), false), QString());
+        } else {
+            QPrinter printer(QPrinter::HighResolution);
+            printer.setOutputFormat(QPrinter::PdfFormat);
+            printer.setOutputFileName(file);
+            PaneroPrintRender::setUpPrinter(&printer, layout);
+            QCOMPARE(PaneroPrintRender::print(&printer, layout, nullptr), QString());
+        }
         // 254 dpi: 10 pixels per mm.
         QCOMPARE(QProcess::execute(pdftoppm, {QStringLiteral("-r"), QStringLiteral("254"), QStringLiteral("-png"), QStringLiteral("-singlefile"),
                                              dir.filePath(QStringLiteral("page.pdf")), dir.filePath(QStringLiteral("page"))}),
@@ -438,6 +457,221 @@ private Q_SLOTS:
         // The sheet's (x, y) lies at the page's (210 − y − height, x).
         QVERIFY2(qAbs(box.left() - (210 - at.y() - onSheet.height()) * 10) <= 3 && qAbs(box.top() - at.x() * 10) <= 3,
                  qPrintable(QStringLiteral("%1,%2 for %3,%4").arg(box.left()).arg(box.top()).arg(at.x()).arg(at.y())));
+        }
+    }
+
+    /// 6-11: which photo could not be read is always said, and nothing is left behind.
+    void namesThePhotoThatCannotBeRead()
+    {
+        QTemporaryDir dir;
+        PaneroPrintLayout layout;
+        layout.paper = a4();
+        QFile bad(dir.filePath(QStringLiteral("beach.jpg")));
+        QVERIFY(bad.open(QIODevice::WriteOnly));
+        bad.write("not a photo");
+        bad.close();
+        addPage(layout, photo(dir, QStringLiteral("good.png"), QSize(600, 800), Qt::green), QSize(600, 800));
+        addPage(layout, bad.fileName(), QSize(600, 800));
+        const QString pdf = dir.filePath(QStringLiteral("out.pdf"));
+        const QString error = PaneroPrintRender::writePdf(layout, pdf, nullptr);
+        QVERIFY2(error.contains(QLatin1String("beach.jpg")), qPrintable(error));
+        QVERIFY(!QFile::exists(pdf));
+        QStringList written;
+        const QString second = PaneroPrintRender::writeImages(layout, {dir.filePath(QStringLiteral("1.jpg")), dir.filePath(QStringLiteral("2.jpg"))}, true, false,
+                                                              nullptr, &written);
+        QVERIFY2(second.contains(QLatin1String("beach.jpg")), qPrintable(second));
+        // one that is gone is said at once
+        QVERIFY(bad.remove());
+        int asked = 0;
+        const QString gone = PaneroPrintRender::writePdf(layout, pdf, [&asked](int, int) { return ++asked > 0; });
+        QVERIFY2(gone.contains(QLatin1String("beach.jpg")), qPrintable(gone));
+        QCOMPARE(asked, 0);
+    }
+
+    /// 6-10: the photos of one sheet are in memory, not all of them.
+    void manyPhotosNeedTheMemoryOfAFew()
+    {
+        QTemporaryDir dir;
+        const auto most = [](const std::function<void()> &work) {
+            QFile reset(QStringLiteral("/proc/self/clear_refs"));
+            if (!reset.open(QIODevice::WriteOnly) || reset.write("5") != 1)
+                return -1;
+            reset.close();
+            work();
+            QFile status(QStringLiteral("/proc/self/status"));
+            if (!status.open(QIODevice::ReadOnly))
+                return -1;
+            for (const QByteArray &line : status.readAll().split('\n'))
+                if (line.startsWith("VmHWM:"))
+                    return line.mid(6).trimmed().split(' ').first().toInt() / 1024;
+            return -1;
+        };
+        const QString path = photo(dir, QStringLiteral("large.png"), QSize(2480, 3508), Qt::darkCyan);
+        const auto pages = [&](int count) {
+            PaneroPrintLayout layout;
+            layout.paper = a4();
+            for (int i = 0; i < count; ++i) {
+                const QString copy = dir.filePath(QStringLiteral("large-%1.png").arg(i));
+                if (!QFile::exists(copy))
+                    QFile::copy(path, copy);
+                addPage(layout, copy, QSize(2480, 3508));
+            }
+            return layout;
+        };
+        const PaneroPrintLayout few = pages(2), many = pages(12);
+        QCOMPARE(many.sheets, 12);
+        const auto pdf = [&](const PaneroPrintLayout &layout) {
+            return most([&]() { QCOMPARE(PaneroPrintRender::writePdf(layout, dir.filePath(QStringLiteral("m.pdf")), nullptr), QString()); });
+        };
+        const auto jpeg = [&](const PaneroPrintLayout &layout, bool sheets) {
+            QStringList files;
+            for (int i = 0; i < layout.sheets; ++i)
+                files << dir.filePath(QStringLiteral("m%1.jpg").arg(i));
+            return most([&]() { QCOMPARE(PaneroPrintRender::writeImages(layout, files, sheets, false, nullptr), QString()); });
+        };
+        pdf(few); // (the libraries' own first use)
+        const int small = pdf(few), large = pdf(many);
+        if (small < 0)
+            QSKIP("the kernel does not say how much memory was used");
+        QVERIFY2(large - small < 100, qPrintable(QStringLiteral("PDF: %1 MB for 2 photos, %2 MB for 12").arg(small).arg(large)));
+        for (bool sheets : {true, false}) {
+            const int a = jpeg(few, sheets), b = jpeg(many, sheets);
+            QVERIFY2(b - a < 100, qPrintable(QStringLiteral("JPEG: %1 MB for 2 photos, %2 MB for 12").arg(a).arg(b)));
+        }
+    }
+
+    /// 6-3: photos go to the printer with lp: what was chosen goes along, a refusal is heard,
+    /// and Stop works as long as lp has not handed them over.
+    void printsWithLp()
+    {
+        QTemporaryDir dir;
+        QFile lp(dir.filePath(QStringLiteral("lp")));
+        QVERIFY(lp.open(QIODevice::WriteOnly));
+        lp.write("#!/bin/sh\nfor last; do :; done\nprintf '%s\\n' \"$@\" > '" + QFile::encodeName(dir.path()) + "/arguments'\n"
+                 "[ -e '" + QFile::encodeName(dir.path()) + "/slow' ] && sleep 20\n"
+                 "cp \"$last\" '" + QFile::encodeName(dir.path()) + "/sent.pdf'\n"
+                 "[ -e '" + QFile::encodeName(dir.path()) + "/refuse' ] && { echo 'lp: The tray is empty.' >&2; exit 1; }\n"
+                 "echo 'request id is Office-7 (1 file(s))'\n");
+        lp.close();
+        QVERIFY(lp.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", QFile::encodeName(dir.path()) + ':' + path);
+        const auto cleanup = [&path]() { qputenv("PATH", path); };
+        PaneroPrintLayout layout;
+        layout.paper = a4();
+        addPage(layout, photo(dir, QStringLiteral("red.png"), QSize(1200, 1600), Qt::red), QSize(1200, 1600));
+        addPage(layout, photo(dir, QStringLiteral("blue.png"), QSize(1200, 1600), Qt::blue), QSize(1200, 1600));
+
+        PaneroPrintJob::Job job;
+        job.printer = QStringLiteral("Office");
+        job.title = QStringLiteral("Two photos");
+        job.media = QStringLiteral("A4");
+        job.sides = QStringLiteral("one-sided");
+        job.copies = 2;
+        job.options = {{QStringLiteral("print-scaling"), QStringLiteral("none")}, {QStringLiteral("MediaType"), QStringLiteral("Glossy \"X\"")}};
+        const QString error = PaneroPrintJob::send(layout, job, nullptr);
+        QFile arguments(dir.filePath(QStringLiteral("arguments")));
+        QVERIFY(arguments.open(QIODevice::ReadOnly));
+        QStringList given = QString::fromUtf8(arguments.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        arguments.close();
+        const QString file = given.takeLast();
+        const bool gone = !QFile::exists(file);
+        QFile::setPermissions(dir.path(), QFile::permissions(dir.path()));
+        QFile(dir.filePath(QStringLiteral("refuse"))).open(QIODevice::WriteOnly);
+        const QString refused = PaneroPrintJob::send(layout, job, nullptr);
+        QFile::remove(dir.filePath(QStringLiteral("refuse")));
+        QFile(dir.filePath(QStringLiteral("slow"))).open(QIODevice::WriteOnly);
+        QElapsedTimer timer;
+        timer.start();
+        const QString stopped = PaneroPrintJob::send(layout, job, [&timer](int, int) { return timer.elapsed() < 3000; });
+        const qint64 took = timer.elapsed();
+        cleanup();
+        QCOMPARE(error, QString());
+        QCOMPARE(given, (QStringList{QStringLiteral("-d"), QStringLiteral("Office"), QStringLiteral("-t"), QStringLiteral("Two photos"), QStringLiteral("-n"),
+                                     QStringLiteral("2"), QStringLiteral("-o"), QStringLiteral("collate=true"), QStringLiteral("-o"), QStringLiteral("media=A4"),
+                                     QStringLiteral("-o"), QStringLiteral("sides=one-sided"), QStringLiteral("-o"), QStringLiteral("print-scaling=none"),
+                                     QStringLiteral("-o"), QStringLiteral("MediaType=\"Glossy \\\"X\\\"\""), QStringLiteral("--")}));
+        QVERIFY(gone); // the temporary PDF
+        QFile sent(dir.filePath(QStringLiteral("sent.pdf")));
+        QVERIFY(sent.open(QIODevice::ReadOnly));
+        const QByteArray pdf = sent.readAll();
+        QVERIFY(pdf.startsWith("%PDF") && pdf.contains("/Count 2"));
+        QVERIFY2(refused.contains(QLatin1String("The tray is empty")), qPrintable(refused));
+        QVERIFY(!stopped.isEmpty() && took < 10000);
+    }
+
+    /// The same with the real lp and a stand-in for CUPS that takes jobs, or refuses them.
+    void hearsWhatCupsSays()
+    {
+        const QString python = QStandardPaths::findExecutable(QStringLiteral("python3"));
+        if (python.isEmpty() || QStandardPaths::findExecutable(QStringLiteral("lp")).isEmpty())
+            QSKIP("python3 or lp is not installed");
+        QTemporaryDir dir;
+        PaneroPrintLayout layout;
+        layout.paper = a4();
+        addPage(layout, photo(dir, QStringLiteral("red.png"), QSize(600, 800), Qt::red), QSize(600, 800));
+        PaneroPrintJob::Job job;
+        job.printer = QStringLiteral("Test");
+        const QByteArray before = qgetenv("CUPS_SERVER");
+        const QString script = QFINDTESTDATA("../dev/scripts/lib/fake-cups.py");
+        QVERIFY(!script.isEmpty());
+        for (bool accepts : {true, false}) {
+            const QString port = dir.filePath(accepts ? QStringLiteral("port1") : QStringLiteral("port2"));
+            const QString log = dir.filePath(accepts ? QStringLiteral("log1") : QStringLiteral("log2"));
+            QProcess server;
+            server.start(python, {QStringLiteral("-I"), script, port, log, accepts ? QStringLiteral("accept") : QStringLiteral("refuse")});
+            QVERIFY(server.waitForStarted());
+            QTRY_VERIFY(QFile::exists(port));
+            QFile number(port);
+            QVERIFY(number.open(QIODevice::ReadOnly));
+            qputenv("CUPS_SERVER", "127.0.0.1:" + number.readAll());
+            const QString error = PaneroPrintJob::send(layout, job, nullptr);
+            if (before.isEmpty())
+                qunsetenv("CUPS_SERVER");
+            else
+                qputenv("CUPS_SERVER", before);
+            server.kill();
+            server.waitForFinished();
+            if (accepts) {
+                QCOMPARE(error, QString());
+                QVERIFY(QFile::exists(log + QStringLiteral(".pdf")));
+            } else {
+                QVERIFY2(error.contains(QLatin1String("not accepting jobs")), qPrintable(error));
+            }
+        }
+    }
+
+    /// The print dialog's choices, as lp gets them.
+    void takesTheDialogsChoices()
+    {
+        PaneroPrintLayout layout;
+        layout.paper = a4();
+        QPrinter printer(QPrinter::HighResolution);
+        printer.setOutputFormat(QPrinter::PdfFormat);
+        PaneroPrintRender::setUpPrinter(&printer, layout);
+        printer.setCopyCount(3);
+        printer.setCollateCopies(false);
+        printer.setColorMode(QPrinter::GrayScale);
+        printer.setDuplex(QPrinter::DuplexShortSide);
+        const PaneroPrintJob::Job job = PaneroPrintJob::jobOf(printer, QStringLiteral("x"));
+        QCOMPARE(job.media, QStringLiteral("A4"));
+        QCOMPARE(job.copies, 3);
+        QVERIFY(!job.collate && job.grey);
+        // (a PDF has no sides: Qt keeps what is set only for a real printer)
+        QCOMPARE(job.sides, printer.duplex() == QPrinter::DuplexShortSide ? QStringLiteral("two-sided-short-edge") : QStringLiteral("one-sided"));
+        // black and white is in the pages: no red is left
+        const QString pdftoppm = QStandardPaths::findExecutable(QStringLiteral("pdftoppm"));
+        if (pdftoppm.isEmpty())
+            QSKIP("pdftoppm is not installed");
+        QTemporaryDir dir;
+        addPage(layout, photo(dir, QStringLiteral("red.png"), QSize(600, 800), Qt::red), QSize(600, 800));
+        for (bool grey : {false, true}) {
+            const QString pdf = dir.filePath(QStringLiteral("grey.pdf"));
+            QCOMPARE(PaneroPrintRender::writeForPrinter(layout, pdf, nullptr, QString(), grey), QString());
+            QCOMPARE(QProcess::execute(pdftoppm, {QStringLiteral("-r"), QStringLiteral("30"), QStringLiteral("-png"), QStringLiteral("-singlefile"), pdf,
+                                                 dir.filePath(QStringLiteral("grey"))}), 0);
+            QCOMPARE(bounds(QImage(dir.filePath(QStringLiteral("grey.png"))), Qt::red).isEmpty(), grey);
+        }
     }
 
     void outputs()

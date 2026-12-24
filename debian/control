@@ -86,7 +86,7 @@ Depends: breeze-icon-theme,
 # fuse3: cloud drives are mounted with Panero's own rclone (FUSE);
 # gnome-keyring | kwalletmanager: the key of the encrypted cloud sign-ins is
 #   kept in the desktop keyring (Secret Service); Zorin/GNOME has gnome-keyring.
-# cups-client: Panero PDF prints by sending the PDF itself with CUPS' lp (D-057 P2).
+# cups-client: Panero prints PDFs and photos with CUPS' lp (D-057 P2, D-072).
 # libkf5filemetadata-bin: the extractors behind the panel's metadata columns
 #   (dimensions, duration, pages, artist, album, camera; FM-5).
 Recommends: cups-client,
