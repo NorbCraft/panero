@@ -13,6 +13,7 @@
 # - Esc returns to the folder; a folder in the results opens it and Back
 #   shows the results again; Quick View shows a result; Delete moves a
 #   result to the Trash and Ctrl+Z brings it back;
+# - a middle click on a folder in the results opens it in a new tab;
 # - each panel has its own results; a cloud folder is not searched;
 # - the toolbar's search (action "find") opens Find too.
 #   dev/scripts/gui-search-test.sh   (pictures: build/search-shots)
@@ -203,6 +204,14 @@ k alt+Left
 tw_check "Back shows the results again" wait_more "ui: panel left shows virt:" "$before"
 sleep 0.6
 tw_shot 06-back
+# a middle click on the folder in the results: a tab with that folder (review 8-8)
+hy=$(grep "ui: columns view" "$LOG" | tail -1 | sed -n 's/.* y=\([0-9]*\).*/\1/p')
+before=$(count "ui: panel left shows file://$F/Holiday Pictures ok=1"); virt=$(count "ui: panel left shows virt:")
+xdotool mousemove $((W_X + 320)) $((${hy:-0} + 66)); sleep 0.2; xdotool click 2
+tw_check "A middle click on a folder in the results opens it in a new tab" \
+  wait_more "ui: panel left shows file://$F/Holiday Pictures ok=1" "$before"
+sleep 0.6; tw_shot 06b-middle
+k ctrl+w; wait_more "ui: panel left shows virt:" "$virt" 8; left_panel
 
 # --- the Name column grows past the panel, to read long names (owner, p30-dev1) ---------------
 leftcols() { grep "ui: columns view" "$LOG" | awk -v mid=$((W_X + W_WIDTH / 2)) '{split($4, a, "="); if (a[2] < mid) l = $0} END {print l}'; }

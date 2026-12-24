@@ -1476,10 +1476,8 @@ void ListPanel::duplicateTab(KrViewItem *it)
     else if (it->name() == "..") {
         duplicateTab(KIO::upUrl(virtualPath()), true);
     } else if (func->getFileItem(it)->isDir()) {
-        QUrl url = virtualPath();
-        url = url.adjusted(QUrl::StripTrailingSlash);
-        url.setPath(url.path() + '/' + (it->name()));
-        duplicateTab(url, true);
+        // the folder's own address: in results the name is a whole path
+        duplicateTab(func->getFileItem(it)->getUrl(), true);
     }
 }
 
