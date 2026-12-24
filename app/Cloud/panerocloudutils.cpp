@@ -17,10 +17,12 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QThread>
 
 #include <KConfigCore/KConfigGroup>
 #include <KI18n/KLocalizedString>
 
+#include <algorithm>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -337,19 +339,35 @@ QString safeFileName(const QString &name)
     return f;
 }
 
-int dirtyCacheEntries(const QString &remoteCacheDir)
+/// How many of these files of the cache are not uploaded, from rclone's notes about them.
+static int notUploaded(QStringList notes)
 {
     int dirty = 0;
-    QDirIterator it(remoteCacheDir + QLatin1String("/vfsMeta"), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
-    while (it.hasNext()) {
-        QFile f(it.next());
-        if (f.size() > 1024 * 1024 || !f.open(QIODevice::ReadOnly))
-            continue;
-        const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-        if (o.value(QStringLiteral("Dirty")).toBool(false))
+    // false: rclone is writing the note just now (it empties the file and writes it anew)
+    const auto counted = [&dirty](const QString &path) {
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly))
+            return true; // gone: uploaded and taken out of the cache
+        const QJsonDocument note = QJsonDocument::fromJson(f.readAll());
+        if (note.isObject() && note.object().value(QStringLiteral("Dirty")).toBool(false))
             ++dirty;
+        return note.isObject();
+    };
+    for (int i = 0; i <= 100 && !notes.isEmpty(); ++i) {
+        if (i > 0)
+            QThread::msleep(2);
+        notes.erase(std::remove_if(notes.begin(), notes.end(), counted), notes.end());
     }
-    return dirty;
+    return dirty + notes.size(); // nobody knows what is in a note that stays unreadable
+}
+
+int dirtyCacheEntries(const QString &remoteCacheDir)
+{
+    QStringList notes;
+    QDirIterator it(remoteCacheDir + QLatin1String("/vfsMeta"), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+    while (it.hasNext())
+        notes << it.next();
+    return notUploaded(notes);
 }
 
 QSet<QString> openFiles(const QString &folder, const QByteArray &program)
@@ -485,10 +503,7 @@ QString vfsMetaFile(const QString &remoteCacheDir, const QString &remote, const 
 
 bool isDirtyMeta(const QString &metaFile)
 {
-    QFile f(metaFile);
-    if (f.size() > 1024 * 1024 || !f.open(QIODevice::ReadOnly))
-        return false;
-    return QJsonDocument::fromJson(f.readAll()).object().value(QStringLiteral("Dirty")).toBool(false);
+    return notUploaded({metaFile}) > 0;
 }
 
 QString aliasCacheSubPath(const QString &aliasTarget)

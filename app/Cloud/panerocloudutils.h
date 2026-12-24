@@ -99,7 +99,8 @@ bool isEncryptedRcloneConfig(const QByteArray &head);
 QString safeFileName(const QString &name);
 
 /// Number of files in the remote's VFS cache that rclone has not uploaded yet
-/// ("Dirty": true in <cache>/vfsMeta). Such a cache must not be deleted.
+/// ("Dirty": true in <cache>/vfsMeta). Such a cache must not be deleted. A note that cannot
+/// be read counts too; one that is being written is read again (at most 0.2 s).
 int dirtyCacheEntries(const QString &remoteCacheDir);
 
 /// The files below @p folder that programs of this user have open; with @p program, only
@@ -129,7 +130,8 @@ QString oneDriveScopes(bool readOnly, bool includeShared);
 QString vfsCacheFile(const QString &remoteCacheDir, const QString &remote, const QString &relativePath);
 /// Path of rclone's metadata file for a cache file (<cache>/vfsMeta/<remote>/<path>).
 QString vfsMetaFile(const QString &remoteCacheDir, const QString &remote, const QString &relativePath);
-/// True when rclone's metadata file marks the cache file as not uploaded yet.
+/// True when rclone's metadata file marks the cache file as not uploaded yet, or cannot be
+/// read (as dirtyCacheEntries()).
 bool isDirtyMeta(const QString &metaFile);
 
 /// The VFS cache subfolder of an "alias" remote: rclone names the cache after

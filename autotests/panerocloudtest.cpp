@@ -25,9 +25,13 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
+#include <QElapsedTimer>
+#include <QThread>
 
 #include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
+#include <atomic>
+#include <thread>
 #include <unistd.h>
 
 using namespace PaneroCloudUtils;
@@ -76,6 +80,7 @@ private slots:
     void bisyncArguments();
     void releasedCopies();
     void filesOpenThroughRclone();
+    void notesThatAreBeingWritten();
     void baseFolderIsReadOnly();
     void connectingNeverSticks();
     void cancelWhileRcloneIsAsked();
@@ -942,6 +947,55 @@ void PaneroCloudTest::filesOpenThroughRclone()
     QCOMPARE(openFiles(cache, "another"), QSet<QString>());
     rclone.kill();
     rclone.waitForFinished();
+}
+
+// rclone writes a file's note anew in place: who looks just then finds it empty or half
+// written, and that is not "uploaded" (the cache would be deleted with the only copy)
+void PaneroCloudTest::notesThatAreBeingWritten()
+{
+    QTemporaryDir cache;
+    const QString folder = cache.path() + QStringLiteral("/vfsMeta/gd");
+    QVERIFY(QDir().mkpath(folder));
+    const auto note = [&folder](const QString &name, const QByteArray &text) {
+        QFile f(folder + QLatin1Char('/') + name);
+        return f.open(QIODevice::WriteOnly) && f.write(text) == text.size();
+    };
+    QVERIFY(note(QStringLiteral("clean.txt"), "{\"Size\": 3, \"Dirty\": false}"));
+    QCOMPARE(dirtyCacheEntries(cache.path()), 0);
+    QVERIFY(note(QStringLiteral("film.mp4"), "{\"Size\": 3, \"Dirty\": true}"));
+    QCOMPARE(dirtyCacheEntries(cache.path()), 1);
+
+    std::atomic_bool end{false};
+    std::thread rclone([&end, &folder]() {
+        while (!end) {
+            QFile f(folder + QStringLiteral("/film.mp4"));
+            f.open(QIODevice::WriteOnly);
+            QThread::msleep(3);
+            f.write("{\"Size\": 3, ");
+            f.flush();
+            QThread::msleep(3);
+            f.write("\"Dirty\": true}");
+            f.close();
+            QThread::msleep(4);
+        }
+    });
+    int missed = 0;
+    for (int i = 0; i < 60; ++i) {
+        missed += dirtyCacheEntries(cache.path()) != 1;
+        missed += !isDirtyMeta(folder + QStringLiteral("/film.mp4")); // Free Up Space deletes what is not
+        QThread::msleep(1);
+    }
+    end = true;
+    rclone.join();
+    QCOMPARE(missed, 0);
+
+    // a note that stays like that (a full disk, a crash): nobody knows, so it is not "uploaded"
+    QVERIFY(note(QStringLiteral("film.mp4"), ""));
+    QVERIFY(note(QStringLiteral("half.txt"), "{\"Size\": 3, "));
+    QElapsedTimer time;
+    time.start();
+    QCOMPARE(dirtyCacheEntries(cache.path()), 2);
+    QVERIFY(time.elapsed() < 2000);
 }
 
 // review 2-1: nothing can be put beside the drives, in a folder that is emptied at logout
