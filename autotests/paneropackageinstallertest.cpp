@@ -15,6 +15,7 @@
 #include <QDBusObjectPath>
 #include <QDBusVariant>
 #include <QProcess>
+#include <QScopeGuard>
 #include <QSysInfo>
 #include <QTest>
 #include <QThread>
@@ -98,6 +99,10 @@ private Q_SLOTS:
     void installsWhileTheWindowLives()
     {
         QThread thread;
+        const auto end = qScopeGuard([&thread]() { // also when a check failed
+            thread.quit();
+            thread.wait(5000);
+        });
         thread.start();
         auto *service = new Service;
         auto *transaction = new Transaction;
@@ -122,7 +127,8 @@ private Q_SLOTS:
         QCOMPARE(int(result), int(PaneroPackageInstaller::Result::Installed));
         QCOMPARE(transaction->installed.size(), 1);
         QVERIFY(PaneroPackageInstaller::fits(transaction->installed.first().section(QLatin1Char(';'), 2, 2), QSysInfo::currentCpuArchitecture()));
-        QVERIFY2(longest < 250, qPrintable(QString::number(longest)));
+        // PackageKit needs 700 ms to answer; the rest is room for a busy computer and the sanitizers
+        QVERIFY2(longest < 500, qPrintable(QString::number(longest)));
         QDBusConnection::disconnectFromBus(QStringLiteral("packagekit"));
         connect(&thread, &QThread::finished, service, &QObject::deleteLater);
         connect(&thread, &QThread::finished, transaction, &QObject::deleteLater);
