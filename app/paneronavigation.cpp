@@ -1033,6 +1033,7 @@ void PaneroNavigationDock::pinCurrentFolder()
 
 bool PaneroNavigationDock::pinUrl(const QUrl &folderUrl, const QString &label)
 {
+    takeOtherPins(); // first, so the new one is the last in the list
     Pin pin;
     pin.url = folderUrl.adjusted(QUrl::StripTrailingSlash);
     if (!pin.url.isValid())
@@ -1305,12 +1306,59 @@ void PaneroNavigationDock::pinContextMenu(const QPoint &pos)
     }
 }
 
-void PaneroNavigationDock::savePins() const
+QList<PaneroNavigationDock::Pin> PaneroNavigationDock::pinsIn(const KConfigGroup &group)
 {
+    const QStringList urls = group.readEntry("Urls", QStringList());
+    const QStringList labels = group.readEntry("Labels", QStringList());
+    const QStringList udis = group.readEntry("Drive Udis", QStringList());
+    const QStringList drives = group.readEntry("Drive Labels", QStringList());
+    QList<Pin> pins;
+    for (int i = 0; i < urls.size(); ++i) {
+        Pin pin;
+        pin.url = QUrl(urls[i]);
+        pin.label = labels.value(i, pin.url.fileName());
+        pin.driveUdi = udis.value(i);
+        pin.driveLabel = drives.value(i);
+        if (pin.url.isValid())
+            pins << pin;
+    }
+    return pins;
+}
+
+void PaneroNavigationDock::takeOtherPins()
+{
+    // from the file itself: the settings in memory are as old as this program
+    const KConfig file(krConfig->name(), KConfig::SimpleConfig);
+    const KConfigGroup group(&file, PIN_GROUP);
+    if (!group.hasKey("Urls"))
+        return; // never saved
+    QSet<QUrl> theirs, mine;
+    const QList<Pin> pins = pinsIn(group);
+    for (const Pin &pin : pins)
+        theirs << pin.url;
+    for (int i = m_pins->count() - 1; i >= 0; --i) {
+        const QUrl url = m_pins->item(i)->data(UrlRole).toUrl();
+        if (m_savedPins.contains(url) && !theirs.contains(url))
+            delete m_pins->takeItem(i); // unpinned there
+        else
+            mine << url;
+    }
+    for (const Pin &pin : pins) {
+        if (!mine.contains(pin.url) && !m_savedPins.contains(pin.url))
+            addPin(pin); // pinned there
+    }
+    m_savedPins = theirs;
+}
+
+void PaneroNavigationDock::savePins()
+{
+    takeOtherPins();
     KConfigGroup g(krConfig, PIN_GROUP);
     QStringList urls, labels, udis, drives;
+    m_savedPins.clear();
     for (int i = 0; i < m_pins->count(); ++i) {
         const QListWidgetItem *item = m_pins->item(i);
+        m_savedPins << item->data(UrlRole).toUrl();
         urls << item->data(UrlRole).toUrl().toString();
         labels << item->text();
         udis << item->data(UdiRole).toString();
@@ -1321,7 +1369,8 @@ void PaneroNavigationDock::savePins() const
     g.writeEntry("Drive Udis", udis);
     g.writeEntry("Drive Labels", drives);
     g.sync();
-    const_cast<PaneroNavigationDock *>(this)->updateRecentExcluded();
+    updateRecentExcluded();
+    tracePins();
 }
 
 QList<QPair<QUrl, QString>> PaneroNavigationDock::defaultPins()
@@ -1344,6 +1393,7 @@ QList<QPair<QUrl, QString>> PaneroNavigationDock::defaultPins()
 void PaneroNavigationDock::loadPins()
 {
     m_pins->clear();
+    m_savedPins.clear();
     const KConfigGroup g(krConfig, PIN_GROUP);
     if (!g.hasKey("Urls")) {
         // first start: a sensible default; the first-start assistant may have left some out
@@ -1355,24 +1405,16 @@ void PaneroNavigationDock::loadPins()
             pin.url = place.first;
             pin.label = place.second;
             addPin(pin);
+            m_savedPins << pin.url;
         }
         importBookmarksOnce();
         updateRecentExcluded();
         tracePins();
         return;
     }
-    const QStringList urls = g.readEntry("Urls", QStringList());
-    const QStringList labels = g.readEntry("Labels", QStringList());
-    const QStringList udis = g.readEntry("Drive Udis", QStringList());
-    const QStringList drives = g.readEntry("Drive Labels", QStringList());
-    for (int i = 0; i < urls.size(); ++i) {
-        Pin pin;
-        pin.url = QUrl(urls[i]);
-        pin.label = labels.value(i, pin.url.fileName());
-        pin.driveUdi = udis.value(i);
-        pin.driveLabel = drives.value(i);
-        if (pin.url.isValid())
-            addPin(pin);
+    for (const Pin &pin : pinsIn(g)) {
+        addPin(pin);
+        m_savedPins << pin.url;
     }
     importBookmarksOnce();
     updateRecentExcluded();

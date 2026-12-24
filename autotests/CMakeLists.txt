@@ -292,6 +292,13 @@ ecm_add_test(paneroportaldialogtest.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus PaneroPortalCore)
 endif()
 
+if(NOT WIN32)
+# Not a test: the terminal of dev/scripts/gui-main-window-test.sh, instead of Konsole's part
+add_library(panero_fake_terminal MODULE faketerminalpart.cpp)
+target_link_libraries(panero_fake_terminal KF5::Parts KF5::CoreAddons)
+set_target_properties(panero_fake_terminal PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/autotests)
+endif()
+
 # A test that skipped everything (no rclone, no FFmpeg …) is "Skipped" in ctest's list, not
 # "Passed": the two that passed are QtTest's own first and last step (review 9-1)
 get_property(_panero_tests DIRECTORY PROPERTY TESTS)

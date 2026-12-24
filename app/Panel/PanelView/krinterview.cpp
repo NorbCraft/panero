@@ -331,6 +331,7 @@ void KrInterView::clear()
     _itemView->clearSelection();
     _itemView->setCurrentIndex(QModelIndex());
     _model->clear();
+    _mouseHandler->itemGone(nullptr);
     QHashIterator< FileItem *, KrViewItem *> it(_itemHash);
     while (it.hasNext())
         delete it.next().value();
@@ -352,6 +353,8 @@ KrViewItem* KrInterView::preAddItem(FileItem *fileitem)
 
 void KrInterView::preDeleteItem(KrViewItem *item)
 {
+    _mouseHandler->itemGone(item);
+
     // update selection
     setSelected(item->getFileItem(), false);
 

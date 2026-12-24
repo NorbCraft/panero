@@ -57,6 +57,7 @@ struct SlowListing {
     bool exists = false;
     bool opened = false;
     bool accessible = false;
+    int code = 0; ///< errno, when it could not be opened
     QList<FileSystem::LocalStat> entries;
     quint64 signature = 0;
     int leftOut = 0; ///< hidden files that are not in the list
@@ -160,8 +161,10 @@ void readSlowFolder(SlowListing &listing, const QString &path, bool showHidden)
         return;
     listing.exists = true;
     QT_DIR *dir = QT_OPENDIR(encoded.constData());
-    if (!dir)
+    if (!dir) {
+        listing.code = errno;
         return;
+    }
     listing.opened = true;
     listing.accessible = ::access(encoded.constData(), X_OK) == 0;
     QT_DIRENT *dirEnt;
@@ -742,8 +745,9 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     _folderTime = folderTime(path);
     QT_DIR* dir = QT_OPENDIR(path.toLocal8Bit());
     if (!dir) {
+        const QString reason = cannotOpen(path, errno);
         delete _watcher;
-        emit error(i18n("Cannot open the folder %1.", path));
+        emit error(reason);
         return false;
     }
 
@@ -751,7 +755,7 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     const QString savedDir = QDir::currentPath();
     if (!QDir::setCurrent(path)) {
         delete _watcher;
-        emit error(i18nc("%1=folder path", "Access to %1 denied", path));
+        emit error(cannotOpen(path, EACCES));
         QT_CLOSEDIR(dir);
         return false;
     }
@@ -867,11 +871,11 @@ bool DefaultFileSystem::showSlowListing(const std::shared_ptr<SlowListing> &list
         return false;
     }
     if (!listing->opened) {
-        emit error(i18n("Cannot open the folder %1.", path));
+        emit error(cannotOpen(path, listing->code));
         return false;
     }
     if (!listing->accessible) {
-        emit error(i18nc("%1=folder path", "Access to %1 denied", path));
+        emit error(cannotOpen(path, EACCES));
         return false;
     }
 

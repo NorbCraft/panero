@@ -155,7 +155,10 @@ void TerminalDock::sendInput(const QString& input, bool clearCommand)
 */
 void TerminalDock::sendCd(const QString& path)
 {
-    if (path.compare(lastPath) != 0) {
+    // while a program runs in the terminal the text would be typed into it, into the file of an
+    // editor even (as Dolphin); the next folder after it brings the terminal along again
+    const bool programRuns = t && t->foregroundProcessId() != -1;
+    if (path.compare(lastPath) != 0 && !programRuns) {
         // A space exists in front of the `cd` so as to avoid that Krusader's embedded terminal adds a lot of `cd`
         // messages to the shell history, in Dolphin it's done the same way: https://bugs.kde.org/show_bug.cgi?id=204039
         sendInput(QString(" cd ") + KrServices::quote(path) + QString("\n"));

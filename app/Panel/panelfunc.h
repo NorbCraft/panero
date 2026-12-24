@@ -113,6 +113,9 @@ public slots:
         copyToClipboard(true);
     }
     void copyToClipboard(bool move = false);
+    /// The marked files (or the current one) to work with. When some have a name no program can
+    /// find them by, says so and offers to go on without them; empty: nothing to do.
+    QStringList markedNames();
     void pasteFromClipboard();
     void syncOtherPanel();
     /** Disable refresh if panel is not visible. */

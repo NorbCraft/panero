@@ -62,6 +62,8 @@ public:
     /// when missing), as the search does with its results. No signal: the caller
     /// refreshes the panel that shows the folder.
     static void setFiles(const QString &dir, const QList<QUrl> &urls, const QString &metaInfo = QString());
+    /// What the virtual folder @p dir holds; the ones that are gone leave it when it is read.
+    static QList<QUrl> files(const QString &dir);
 
 protected:
     bool refreshInternal(const QUrl &origin, bool onlyScan) override;

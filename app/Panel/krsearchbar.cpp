@@ -647,6 +647,12 @@ void KrSearchBar::folderChanged(const QUrl &url)
     hideBar();
 }
 
+void KrSearchBar::resultsRead()
+{
+    if (_find && _session->isResults(_folder))
+        _session->recount();
+}
+
 void KrSearchBar::setFindState(bool find)
 {
     if (_find == find)
@@ -791,6 +797,8 @@ void KrSearchBar::updateFindStatus()
         text = i18n("The first %1 found in %2 · refine the search", QLocale().toString(PaneroFindSession::Limit), where);
     } else if (status.stopped) {
         text = i18np("Stopped · 1 found in %2", "Stopped · %1 found in %2", status.found, where);
+    } else if (status.found == 0 && status.taken) {
+        text = i18n("Nothing is left of what was found in %1", where);
     } else if (status.found == 0) {
         text = i18n("Nothing found in %1", where);
     } else {

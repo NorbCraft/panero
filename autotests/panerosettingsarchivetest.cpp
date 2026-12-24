@@ -190,7 +190,7 @@ private Q_SLOTS:
         QString error;
         QVERIFY2(writeArchive(archive, collect(m_source), QStringLiteral("0.1.1"), Lists::LeaveOut, &error), qPrintable(error));
         QVERIFY(QFileInfo::exists(archive));
-        QVERIFY(!QFileInfo::exists(archive + QStringLiteral(".part")));
+        QCOMPARE(QDir(m_tmp.path()).entryList({QStringLiteral("export*")}, QDir::Files | QDir::Hidden), QStringList{QStringLiteral("export.tar.gz")});
         // no secret in the file
         KCompressionDevice gz(new QFile(archive), true, KCompressionDevice::GZip);
         QVERIFY(gz.open(QIODevice::ReadOnly));
@@ -213,6 +213,26 @@ private Q_SLOTS:
         QCOMPARE(readFile(stageDir + QStringLiteral("/kxmlgui5/panero/paneroui.rc")),
                  QByteArray("<gui version=\"35\" name=\"panero\"/>\n"));
         QVERIFY(!QFileInfo::exists(stageDir + QStringLiteral("/PANERO-SETTINGS.txt")));
+    }
+
+    void onlyTheUserMayReadTheExport() // review 8-17: names of folders and servers are in it
+    {
+#ifdef Q_OS_WIN
+        QSKIP("Windows has no such rights");
+#endif
+        const QString archive = m_tmp.path() + QStringLiteral("/rights.tar.gz");
+        writeFile(archive, "an older export"); // everyone may read this one
+        QFile::setPermissions(archive, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+        QString error;
+        QVERIFY2(writeArchive(archive, collect(m_source), QStringLiteral("0.1.1"), Lists::LeaveOut, &error), qPrintable(error));
+        QVERIFY(readFile(archive).size() > 100);
+        const QFile::Permissions others = QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup | QFile::ReadOther | QFile::WriteOther | QFile::ExeOther;
+        QVERIFY(!(QFile::permissions(archive) & others));
+
+        // a folder that cannot be written to: the message, nothing left
+        const QString missing = m_tmp.path() + QStringLiteral("/not-there/export.tar.gz");
+        QVERIFY(!writeArchive(missing, collect(m_source), QStringLiteral("0.1.1"), Lists::LeaveOut, &error));
+        QVERIFY(!error.isEmpty());
     }
 
     void leavesOutWhatTheUserDid() // review 8-11

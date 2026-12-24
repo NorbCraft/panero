@@ -30,6 +30,7 @@ struct Listing {
         QString acl, defaultAcl;
     };
     bool opened = false;
+    int code = 0; ///< errno, when it could not be opened
     QVector<Entry> entries;
 };
 
@@ -55,8 +56,10 @@ Listing readFolder(const QString &dir, bool ignoreHidden)
 #else
     QT_DIR *folder = QT_OPENDIR(dir.toLocal8Bit().constData());
     listing.opened = folder != nullptr;
-    if (!folder)
+    if (!folder) {
+        listing.code = errno;
         return listing;
+    }
     while (const QT_DIRENT *entry = QT_READDIR(folder)) {
         const QString name = QString::fromLocal8Bit(entry->d_name);
         if (name != QLatin1String(".") && name != QLatin1String(".."))
@@ -140,7 +143,7 @@ void SynchronizerDirList::load(const QString &urlIn)
         const bool leaveOutHidden = ignoreHidden;
         PaneroWork::run(this, [dir, leaveOutHidden]() { return readFolder(dir, leaveOutHidden); }, [this, dir](const Listing &listing) {
             if (!listing.opened) {
-                PaneroMessage::error(parentWidget, i18n("Cannot open the folder %1.", dir), i18n("Error"));
+                PaneroMessage::error(parentWidget, FileSystem::cannotOpen(dir, listing.code), i18n("Error"));
                 emit finished(false);
                 return;
             }

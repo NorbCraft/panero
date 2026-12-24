@@ -95,6 +95,10 @@ void PopularUrls::load()
     for (uit = urlList.begin(), rit = rankList.begin(); uit != urlList.end() && rit != rankList.end(); ++uit, ++rit) {
         auto node = new UrlNode;
         node->url = QUrl(*uit);
+        if (node->url.scheme() == QLatin1String("virt")) { // see addUrl()
+            delete node;
+            continue;
+        }
         node->rank = *rit;
         appendNode(node);
         ranks.insert(node->url.url(), node);
@@ -123,6 +127,9 @@ QList<QUrl> PopularUrls::getMostPopularUrls(int max)
 // sure to bump it up the list if needed
 void PopularUrls::addUrl(const QUrl& url)
 {
+    if (url.scheme() == QLatin1String("virt"))
+        return; // the results of Find are no place to come back to
+
     QUrl tmpurl = url;
     tmpurl.setPassword(QString()); // make sure no passwords are permanently stored
     if (!tmpurl.path().endsWith('/')) // make a uniform trailing slash policy

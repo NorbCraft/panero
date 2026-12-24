@@ -196,6 +196,12 @@ void VirtualFileSystem::setFiles(const QString &dir, const QList<QUrl> &urls, co
     _metaInfoDict[name] = metaInfo;
 }
 
+QList<QUrl> VirtualFileSystem::files(const QString &dir)
+{
+    const QList<QUrl> *urls = _virtFilesystemDict.value(QString(dir).remove('/'));
+    return urls ? *urls : QList<QUrl>();
+}
+
 // ==== protected ====
 
 bool VirtualFileSystem::refreshInternal(const QUrl &directory, bool onlyScan)

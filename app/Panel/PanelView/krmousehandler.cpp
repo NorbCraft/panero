@@ -517,6 +517,19 @@ void KrMouseHandler::cancelTwoClickRename()
     CANCEL_TWO_CLICK_RENAME;
 }
 
+void KrMouseHandler::itemGone(const KrViewItem *item)
+{
+    // a button is held while the folder is read again: what it was pressed on may be gone
+    if (!item || item == _clickedItem)
+        _clickedItem = nullptr;
+    if (!item || item == _rightClickedItem)
+        _rightClickedItem = nullptr;
+    if (!item || item == _singleClickedItem) {
+        _singleClickedItem = nullptr;
+        CANCEL_TWO_CLICK_RENAME;
+    }
+}
+
 bool KrMouseHandler::dragEnterEvent(QDragEnterEvent *e)
 {
     QList<QUrl> URLs = KUrlMimeData::urlsFromMimeData(e->mimeData());

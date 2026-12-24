@@ -130,7 +130,10 @@ private:
     };
 
     void addPin(const Pin &pin);
-    void savePins() const;
+    static QList<Pin> pinsIn(const KConfigGroup &group);
+    /// What another Panero program pinned or unpinned since this one last read or wrote the list.
+    void takeOtherPins();
+    void savePins();
     void loadPins();
     void importBookmarksOnce();
     void openUrlInActivePanel(const QUrl &url);
@@ -140,6 +143,7 @@ private:
     KConfigGroup treeConfig() const;
 
     QListWidget *m_pins;
+    QSet<QUrl> m_savedPins; ///< the list as this program last read or wrote it
     QToolButton *m_pinButton;
     KrFileTreeView *m_tree;
     QSplitter *m_splitter;

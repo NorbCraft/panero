@@ -204,6 +204,8 @@ public:
         QString linkDestination;
     };
     static LocalStat statLocalFile(const QString &name, const QString &directory);
+    /// Why the folder @p path cannot be opened, in words (@p code: errno).
+    static QString cannotOpen(const QString &path, int code);
     /// The file item for a status from statLocalFile() (GUI thread only).
     static FileItem *createFileItemFromStat(const LocalStat &stat, const QString &directory,
                                             bool virt = false);

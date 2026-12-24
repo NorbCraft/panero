@@ -8,6 +8,7 @@
 
 #include "panelfunc.h"
 #include "../Dialogs/paneromessage.h"
+#include "../Dialogs/paneropopup.h"
 #include "../Dialogs/paneropopupparts.h"
 #include "../Dialogs/panerodeletequestion.h"
 #include "paneroportaldrag.h"
@@ -94,6 +95,7 @@
 #include "../panerophotorotation.h"
 #include "../panerorecent.h"
 #include "../panerosendmail.h"
+#include "../ToolKit/paneronewfiles.h"
 #include "../ToolKit/panerotypeactions.h"
 #include "../Tools/panerotools.h"
 #include "../paneroviewercontroller.h"
@@ -489,8 +491,14 @@ void ListPanelFunc::redirectLink()
     if (!fileitem)
         return;
 
-    QString file = fileitem->getUrl().path();
-    QString currentLink = fileitem->getSymDest();
+    // (the folder may be read again while the question waits: nothing of the item after it)
+    const QString name = fileitem->getName();
+#ifdef Q_OS_WIN
+    const QString file = fileitem->getUrl().toLocalFile();
+#else
+    const QString file = fileitem->getUrl().path();
+#endif
+    const QString currentLink = fileitem->getSymDest();
     if (currentLink.isEmpty()) {
         PaneroMessage::error(krMainWindow, i18n("The current file is not a link, so it cannot be redirected."));
         return;
@@ -498,7 +506,7 @@ void ListPanelFunc::redirectLink()
 
     // ask the user for a new destination (Panero: a pop-up, D-059 P1)
     bool ok = false;
-    PaneroFieldPopup ask(krMainWindow, i18n("Redirect “%1”", fileitem->getName()), i18n("The link points to:"),
+    PaneroFieldPopup ask(krMainWindow, i18n("Redirect “%1”", name), i18n("The link points to:"),
                          QIcon::fromTheme(QStringLiteral("insert-link")));
     ask.field()->setText(currentLink);
     ask.setVerb(i18n("Redirect"), QIcon::fromTheme(QStringLiteral("insert-link")));
@@ -508,7 +516,6 @@ void ListPanelFunc::redirectLink()
     if (!ok || newLink == currentLink)
         return;
 #ifdef Q_OS_WIN
-    file = fileitem->getUrl().toLocalFile();
     if (!QFile::remove(file)) {
         PaneroMessage::error(krMainWindow, i18n("Cannot remove old link: %1", file));
         return;
@@ -518,14 +525,17 @@ void ListPanelFunc::redirectLink()
         return;
     }
 #else
-    // delete the current link
-    if (unlink(file.toLocal8Bit()) == -1) {
-        PaneroMessage::error(krMainWindow, i18n("Cannot remove old link: %1", file));
+    // the new link is made under a hidden name first and then takes the old one's place in one
+    // step: when anything fails, the old link is still there (review 8-17)
+    const QByteArray staged = QFile::encodeName(PaneroNewFiles::stagedName(QFileInfo(file).path(), QStringLiteral("link"), QStringLiteral("tmp")));
+    if (symlink(QFile::encodeName(newLink).constData(), staged.constData()) == -1) {
+        PaneroMessage::error(krMainWindow, i18n("The link “%1” was not changed.\n%2", name, qt_error_string(errno)));
         return;
     }
-    // try to create a new symlink
-    if (symlink(newLink.toLocal8Bit(), file.toLocal8Bit()) == -1) {
-        PaneroMessage::error(krMainWindow, i18n("Failed to create a new link: %1", file));
+    if (::rename(staged.constData(), QFile::encodeName(file).constData()) == -1) {
+        const QString reason = qt_error_string(errno);
+        unlink(staged.constData());
+        PaneroMessage::error(krMainWindow, i18n("The link “%1” was not changed.\n%2", name, reason));
         return;
     }
 #endif
@@ -790,13 +800,60 @@ void ListPanelFunc::slotFileCreated(KJob *job, const QUrl filePath)
     }
 }
 
+/// Qt reads a name that is not UTF-8 (from an old archive or computer) with "\uFFFD" in it, and
+/// then finds no file of that name. One of them stopped the work on all others.
+static bool cannotBeFound(const QUrl &url)
+{
+#ifndef Q_OS_WIN
+    if (!url.isLocalFile() || !url.fileName().contains(QChar(QChar::ReplacementCharacter)))
+        return false;
+    QT_STATBUF st;
+    return QT_LSTAT(QFile::encodeName(url.toLocalFile()).constData(), &st) != 0 && errno == ENOENT;
+#else
+    Q_UNUSED(url)
+    return false;
+#endif
+}
+
+QStringList ListPanelFunc::markedNames()
+{
+    QStringList names = panel->getSelectedNames();
+    QStringList lost;
+    for (const QString &name : qAsConst(names)) {
+        if (cannotBeFound(files()->getUrl(name)))
+            lost << name;
+    }
+    if (lost.isEmpty())
+        return names;
+    for (const QString &name : qAsConst(lost))
+        names.removeAll(name);
+
+    PaneroPopup popup(krMainWindow, PaneroPopup::Warning,
+                      i18np("Panero cannot use a file with this name", "Panero cannot use %1 files with these names", lost.size()),
+                      i18np("Its name holds characters that are not UTF-8, so the file cannot be found by its name. Rename it "
+                            "in a terminal first, for example with the program “convmv”.",
+                            "Their names hold characters that are not UTF-8, so the files cannot be found by their names. "
+                            "Rename them in a terminal first, for example with the program “convmv”.",
+                            lost.size()));
+    popup.setItems(lost);
+    enum { GoOn = 1, Stop };
+    if (names.isEmpty()) {
+        popup.addButton(i18n("Close"), QIcon(), Stop, PaneroPopup::Cancel);
+        popup.run();
+        return QStringList();
+    }
+    popup.addButton(i18n("Cancel"), QIcon(), Stop, PaneroPopup::Cancel);
+    popup.addButton(i18np("Continue Without It", "Continue Without Them", lost.size()), QIcon(), GoOn, PaneroPopup::Primary);
+    return popup.run() == GoOn ? names : QStringList();
+}
+
 void ListPanelFunc::copyFiles(bool enqueue, bool move)
 {
     panel->searchBar->hideBarIfSearching();
 
-    const QStringList fileNames = panel->getSelectedNames();
+    const QStringList fileNames = markedNames();
     if (fileNames.isEmpty())
-        return ;  // safety
+        return;
 
     // Panero (D-059 P2): one pop-up for both modes: the folder, recent and pinned folders
     // as chips, Later (the queue). One-panel mode always asks (there is no other panel);
@@ -979,7 +1036,7 @@ void ListPanelFunc::deleteFiles(bool moveToTrash)
     }
 
     // first get the selected file names list
-    const QStringList fileNames = panel->getSelectedNames();
+    const QStringList fileNames = markedNames();
     if (fileNames.isEmpty())
         return;
 
@@ -1974,7 +2031,7 @@ void ListPanelFunc::clipboardChanged(QClipboard::Mode mode)
 
 void ListPanelFunc::copyToClipboard(bool move)
 {
-    const QStringList fileNames = panel->getSelectedNames();
+    const QStringList fileNames = markedNames();
     if (fileNames.isEmpty())
         return ;  // safety
 

@@ -48,6 +48,7 @@ public:
         bool stopped = false;
         bool capped = false;   ///< stopped at Limit
         bool indexUsed = false; ///< the desktop's index answered for some folders
+        bool taken = false;    ///< some hits were moved away or deleted since
     };
 
     explicit PaneroFindSession(QObject *parent = nullptr);
@@ -64,6 +65,9 @@ public:
     void stop();
     bool isRunning() const;
     Status status() const;
+    /// The results folder was read again: files that are gone (moved to the Trash …) are not
+    /// counted any more.
+    void recount();
     /// Empties the results folder (the bar closed).
     void clear();
 

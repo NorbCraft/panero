@@ -12,6 +12,7 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QTemporaryFile>
 
 #include <KArchive/KArchiveDirectory>
 #include <KArchive/KArchiveFile>
@@ -223,8 +224,15 @@ QByteArray withoutPersonal(const QByteArray &panerorc)
 
 bool writeArchive(const QString &archivePath, const QVector<Item> &items, const QString &version, Lists lists, QString *error)
 {
-    const QString part = archivePath + QStringLiteral(".part");
-    QFile::remove(part);
+    // names of folders and servers are in it: only the user may read it, from the first byte on
+    // (a temporary file is 0600, and KTar keeps that)
+    QTemporaryFile staged(archivePath + QStringLiteral(".XXXXXX.part"));
+    if (!staged.open()) {
+        setError(error, i18n("Could not create %1.", archivePath));
+        return false;
+    }
+    staged.close();
+    const QString part = staged.fileName();
     const QDateTime now = QDateTime::currentDateTime();
     QStringList names;
     for (const Item &item : items)
@@ -262,8 +270,13 @@ bool writeArchive(const QString &archivePath, const QVector<Item> &items, const 
             return false;
         }
     }
+#ifdef Q_OS_WIN
     QFile::remove(archivePath);
-    if (!QFile::rename(part, archivePath)) {
+    const bool placed = QFile::rename(part, archivePath);
+#else // in one step: an older export stays when this fails
+    const bool placed = ::rename(QFile::encodeName(part).constData(), QFile::encodeName(archivePath).constData()) == 0;
+#endif
+    if (!placed) {
         setError(error, i18n("Could not write %1.", archivePath));
         QFile::remove(part);
         return false;

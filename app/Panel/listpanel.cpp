@@ -490,8 +490,11 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
 
 ListPanel::~ListPanel()
 {
+    // no part of this panel asks its filter while they go one after the other
     view->widget()->removeEventFilter(this);
-    urlNavigator->editor()->removeEventFilter(this);
+    urlNavigator->removeEventFilter(this);
+    for (QWidget *part : urlNavigator->findChildren<QWidget *>())
+        part->removeEventFilter(this);
     cancelProgress();
     delete view;
     view = nullptr;
@@ -938,6 +941,8 @@ void ListPanel::slotStartUpdate(bool directoryChange)
             slotFocusOnMe();
     }
 
+    searchBar->resultsRead(); // some of them may be in the Trash now
+
     if (compareMode)
         otherPanel()->view->refresh();
 
@@ -1321,6 +1326,8 @@ void ListPanel::slotFilesystemError(const QString& msg)
     slotRefreshColors();
     fileSystemError->setText(i18n("Error: %1", msg));
     fileSystemError->show();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: panel %s error %s\n", isLeft() ? "left" : "right", qPrintable(msg));
 }
 
 void ListPanel::showButtonMenu(QToolButton *b)
