@@ -6,6 +6,8 @@
 
 #include "panerotoolchrome.h"
 
+#include <cstdio>
+
 #include <QAbstractScrollArea>
 #include <QAbstractSpinBox>
 #include <QAction>
@@ -378,6 +380,11 @@ void PaneroNotice::dismiss()
     hide();
 }
 
+QString PaneroNotice::text() const
+{
+    return isHidden() ? QString() : m_text->text();
+}
+
 void PaneroNotice::setBottomMargin(int margin)
 {
     m_bottomMargin = margin;
@@ -398,6 +405,10 @@ void PaneroNotice::present(const QString &text, const QString &actionText, int t
     place();
     show();
     raise();
+    if (!actionText.isEmpty() && qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        const QPoint at = m_action->mapToGlobal(m_action->rect().center());
+        fprintf(stderr, "ui: notice button \"%s\" at %d,%d\n", qPrintable(actionText), at.x(), at.y());
+    }
 }
 
 void PaneroNotice::place()

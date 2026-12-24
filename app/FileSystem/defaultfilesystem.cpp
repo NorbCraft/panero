@@ -277,7 +277,7 @@ DefaultFileSystem::DefaultFileSystem()
 
 void DefaultFileSystem::copyFiles(const QList<QUrl> &urls, const QUrl &destination,
                             KIO::CopyJob::CopyMode mode, bool showProgressInfo,
-                            JobMan::StartMode startMode)
+                            JobMan::StartMode startMode, const QList<QUrl> &madeFolders)
 {
     // resolve relative path before resolving symlinks
     const QUrl dest = resolveRelativePath(destination);
@@ -285,6 +285,7 @@ void DefaultFileSystem::copyFiles(const QList<QUrl> &urls, const QUrl &destinati
     KIO::JobFlags flags = showProgressInfo ? KIO::DefaultFlags : KIO::HideProgressInfo;
 
     KrJob *krJob = KrJob::createCopyJob(mode, urls, dest, flags);
+    krJob->setMadeFolders(madeFolders);
     // destination can be a full path with filename when copying/moving a single file
     const QUrl destDir = dest.adjusted(QUrl::RemoveFilename);
     connect(krJob, &KrJob::started, this, [=](KIO::Job *job) { connectJobToDestination(job, destDir); });

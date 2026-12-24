@@ -100,6 +100,8 @@ public:
     /// stays until replaced or dismissed.
     void showBusy(const QString &text);
     void dismiss();
+    /// The message that is shown now; empty while there is none.
+    QString text() const;
     /// Space kept free at the bottom of the area (for example for a strip).
     void setBottomMargin(int margin);
 

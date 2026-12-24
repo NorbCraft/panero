@@ -5,6 +5,7 @@
 */
 
 #include "paneroaskuser.h"
+#include "paneroundo.h"
 
 #include "../Dialogs/paneropopup.h"
 #include "../Dialogs/paneropopupparts.h"
@@ -373,6 +374,32 @@ void PaneroAskUser::askUserSkip(KJob *job, KIO::SkipDialog_Options options, cons
 
 void PaneroAskUser::askUserDelete(const QList<QUrl> &urls, DeletionType deletionType, ConfirmationType confirmationType, QWidget *parent)
 {
+    // Ctrl+Z after a copy or a new folder deletes what was made: Panero's question, with
+    // the words for it (KIO's says only "permanently delete")
+    if (deletionType == Delete && PaneroUndo::self()->isAsking()) {
+        const bool folder = PaneroUndo::self()->undoesNewFolder();
+        const int count = int(urls.size());
+        auto *popup = new PaneroPopup(parent ? parent : QApplication::activeWindow(), PaneroPopup::Danger,
+                                      folder ? i18n("Undo: delete the new folder?") : i18np("Undo: delete the copy?", "Undo: delete the %1 copies?", count),
+                                      folder ? i18n("Only when it is empty.") : i18n("The copies are deleted permanently. The originals stay as they are."));
+        popup->setObjectName(QStringLiteral("paneroUndoQuestion"));
+        QStringList names;
+        QSet<QString> folders;
+        for (const QUrl &url : urls) {
+            names << url.adjusted(QUrl::StripTrailingSlash).fileName();
+            if (folder)
+                folders << names.last();
+        }
+        popup->setItems(names, folders);
+        popup->addButton(i18n("Cancel"), QIcon(), 1, PaneroPopup::Cancel);
+        popup->addButton(i18n("&Delete Permanently"), QIcon::fromTheme(QStringLiteral("edit-delete")), 2, PaneroPopup::Primary);
+        QTimer::singleShot(0, popup, [this, popup, urls, deletionType, parent]() {
+            const bool allowed = popup->run() == 2;
+            popup->deleteLater();
+            Q_EMIT askUserDeleteResult(allowed, urls, deletionType, parent);
+        });
+        return;
+    }
     m_kio->askUserDelete(urls, deletionType, confirmationType, parent);
 }
 

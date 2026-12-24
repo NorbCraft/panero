@@ -14,6 +14,7 @@
 #include "Dialogs/paneropopupparts.h"
 #include "ToolKit/panerotoolchrome.h"
 #include "krglobal.h"
+#include "paneromainnotice.h"
 
 #include <KLocalizedString>
 
@@ -21,7 +22,6 @@
 #include <QClipboard>
 #include <QComboBox>
 #include <QFileInfo>
-#include <QMainWindow>
 #include <QPointer>
 #include <QProcess>
 #include <QTimer>
@@ -64,16 +64,10 @@ Kind kindOfBackend(const QString &backend)
     return Kind::None;
 }
 
-/// One notice over the panels for the links (the busy line, then the result).
+/// The notice over the panels (the busy line, then the result).
 PaneroNotice *notice()
 {
-    static QPointer<PaneroNotice> shared;
-    auto *main = qobject_cast<QMainWindow *>(krMainWindow);
-    if (!shared && main && main->centralWidget()) {
-        shared = new PaneroNotice(main->centralWidget(), main);
-        shared->setObjectName(QStringLiteral("paneroShareLinkNotice"));
-    }
-    return shared;
+    return PaneroMainNotice::get();
 }
 
 QString expiryText(const QString &expire)

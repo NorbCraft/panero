@@ -18,6 +18,7 @@
 #include "../panerowording.h"
 
 // QtCore
+#include <algorithm>
 #include <QPointer>
 #include <QEventLoop>
 #include <QList>
@@ -75,6 +76,7 @@
 #include <KWidgetsAddons/KToggleAction>
 
 #include "dirhistoryqueue.h"
+#include "../JobMan/paneronewfolder.h"
 #include "../JobMan/jobman.h"
 #include "../JobMan/krjob.h"
 #include "../JobMan/paneroactivity.h"
@@ -806,6 +808,7 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
     const bool virtualDestination = !onePanel && otherFunc()->files()->type() == FileSystem::FS_VIRTUAL;
 
     QUrl destination;
+    QUrl newFolder; // may not be there yet
     if (showDialog) {
         int folders = 0;
         for (const QString &name : fileNames) {
@@ -826,6 +829,7 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
             return; // cancelled
         destination = answer.destination;
         enqueue = answer.later;
+        newFolder = answer.newFolder;
     } else {
         destination = FileSystem::ensureTrailingSlash(panel->otherPanel()->virtualPath());
     }
@@ -855,7 +859,13 @@ void ListPanelFunc::copyFiles(bool enqueue, bool move)
     }
 
     const KIO::CopyJob::CopyMode mode = move ? KIO::CopyJob::Move : KIO::CopyJob::Copy;
-    FileSystemProvider::instance().startCopyFiles(fileUrls, destination, mode, true, startMode);
+    if (newFolder.isEmpty()) {
+        FileSystemProvider::instance().startCopyFiles(fileUrls, destination, mode, true, startMode);
+    } else { // the pop-up said "will be made": first the folder, then the copy (review 1-6)
+        PaneroNewFolder::ensure(newFolder, krMainWindow, [fileUrls, destination, mode, startMode](const QList<QUrl> &made) {
+            FileSystemProvider::instance().startCopyFiles(fileUrls, destination, mode, true, startMode, made);
+        });
+    }
 
     // the copied/moved files are unmarked once the job is started (Total Commander, D-022);
     // a cancelled dialog returned above and kept them
@@ -1028,6 +1038,14 @@ static QString cloudDriveOf(const QList<QUrl> &urls)
     return QString();
 }
 
+/// True when @p urls are not all in one folder (search results): what is marked may be more
+/// than what is seen, so moving them to the Trash asks (D-070 Q3).
+static bool inSeveralFolders(const QList<QUrl> &urls)
+{
+    auto folder = [](const QUrl &url) { return url.adjusted(QUrl::StripTrailingSlash).adjusted(QUrl::RemoveFilename); };
+    return std::any_of(urls.cbegin(), urls.cend(), [&](const QUrl &url) { return folder(url) != folder(urls.first()); });
+}
+
 bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QString &path, bool moveToTrash)
 {
     return confirmImageDeletion(parent, QStringList{path}, moveToTrash);
@@ -1045,8 +1063,11 @@ bool ListPanelFunc::confirmImageDeletion(QWidget *parent, const QStringList &pat
     if (moveToTrash) {
         // Panero: Ctrl+Z restores a trashed photo; the question is off by default (D-045 B15),
         // always on cloud drives (D-048)
-        return (cloud.isEmpty() && !KConfigGroup(krConfig, "Advanced").readEntry("Confirm Trash", _ConfirmTrash))
-            || PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::Trash, names, {}, cloud);
+        const bool folders = inSeveralFolders(urls);
+        if (folders)
+            std::transform(paths.cbegin(), paths.cend(), names.begin(), [](const QString &path) { return KShell::tildeCollapse(path); });
+        return (cloud.isEmpty() && !folders && !KConfigGroup(krConfig, "Advanced").readEntry("Confirm Trash", _ConfirmTrash))
+            || PaneroDeleteQuestion::ask(parent, folders ? PaneroDeleteQuestion::TrashFromFolders : PaneroDeleteQuestion::Trash, names, {}, cloud);
     }
     // The viewer never falls back to permanent deletion without an explicit confirmation.
     return PaneroDeleteQuestion::ask(parent, PaneroDeleteQuestion::NoTrash, names, {}, cloud);
@@ -1056,9 +1077,10 @@ QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToT
                                            bool virtualFS, bool showPath, bool trashUnavailable,
                                            const QSet<QString> &folders)
 {
+    const bool severalFolders = moveToTrash && inSeveralFolders(urls);
     QStringList files;
     for (const QUrl& fileUrl : urls) {
-        files.append(showPath ? fileUrl.toDisplayString(QUrl::PreferLocalFile) : fileUrl.fileName());
+        files.append(showPath || severalFolders ? KShell::tildeCollapse(fileUrl.toDisplayString(QUrl::PreferLocalFile)) : fileUrl.fileName());
     }
 
     const KConfigGroup advancedGroup(krConfig, "Advanced");
@@ -1066,12 +1088,13 @@ QList<QUrl> ListPanelFunc::confirmDeletion(const QList<QUrl> &urls, bool moveToT
     // is on; permanent deletion says that it is permanent; where the Trash was asked for but is not
     // available, the question always comes; on cloud drives it always comes too (D-048)
     const QString cloud = cloudDriveOf(urls);
-    const bool ask = !cloud.isEmpty()
+    const bool ask = !cloud.isEmpty() || severalFolders
         || (moveToTrash ? advancedGroup.readEntry("Confirm Trash", _ConfirmTrash)
                         : (trashUnavailable || advancedGroup.readEntry("Confirm Delete", _ConfirmDelete)));
     if (ask) {
         // Panero (D-047): one movable question in Panero's look for all cases
-        const PaneroDeleteQuestion::Kind kind = moveToTrash ? PaneroDeleteQuestion::Trash
+        const PaneroDeleteQuestion::Kind kind = severalFolders ? PaneroDeleteQuestion::TrashFromFolders
+                                                : moveToTrash ? PaneroDeleteQuestion::Trash
                                                 : trashUnavailable ? PaneroDeleteQuestion::NoTrash
                                                 : virtualFS ? PaneroDeleteQuestion::SearchResults
                                                             : PaneroDeleteQuestion::Permanent;

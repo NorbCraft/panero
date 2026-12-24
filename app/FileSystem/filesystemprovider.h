@@ -42,7 +42,8 @@ public:
     void startCopyFiles(const QList<QUrl> &urls, const QUrl &destination,
                         KIO::CopyJob::CopyMode mode = KIO::CopyJob::Copy,
                         bool showProgressInfo = true,
-                        JobMan::StartMode startMode = JobMan::Default);
+                        JobMan::StartMode startMode = JobMan::Default,
+                        const QList<QUrl> &madeFolders = QList<QUrl>());
 
     /**
      * Handle file dropping. Starts a copy job for copying, moving or linking files to a destination

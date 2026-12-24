@@ -16,13 +16,15 @@
 #include <QThreadPool>
 #include <QUrl>
 
-/// One operation that began and never ended (Panero was stopped while it ran).
+/// One operation that began and never ended: Panero was stopped while it ran, or another
+/// Panero still runs it.
 struct PaneroJournalEntry {
     QString id;
     QString type;      ///< "copy", "move", "delete", "pack", "unpack"
     QList<QUrl> sources;
     QUrl destination;  ///< the folder or the new name (copy, move, unpack); the archive (pack)
     QDateTime started;
+    QString process;   ///< the Panero it belongs to (PaneroOperationJournal::processMark)
 };
 
 /**
@@ -38,9 +40,13 @@ struct PaneroJournalEntry {
  *
  * At start, interrupted() reads the journal and compact() rewrites it with only the
  * entries still to be resolved. partialFiles() finds what such an operation left
- * behind (KIO's ".part" files, local files a copy cut off, the packer's work
- * folder); removePartialFiles()
- * removes exactly those.
+ * behind (KIO's ".part" files, local files a copy cut off, the work folders of
+ * packing and extracting); removePartialFiles() removes exactly those, after it has
+ * looked again.
+ *
+ * Several Paneros share the file: each operation carries the mark of its process, the
+ * ones of a living process are not interrupted, and a lock file keeps two processes from
+ * writing at once.
  */
 class PaneroOperationJournal : public QObject
 {
@@ -65,6 +71,10 @@ public:
     QList<PaneroJournalEntry> interrupted() const;
     /// Rewrites the journal with only the beginnings in @p keep (atomically).
     void compact(const QList<PaneroJournalEntry> &keep);
+    /// This process as the journal names it ("PID-start time"); empty where it cannot be told.
+    static QString processMark(qint64 pid);
+    /// True when the Panero that began @p entry still runs (also when it is this one).
+    static bool stillRuns(const PaneroJournalEntry &entry);
 
     /// At start: in the background, reads the journal, keeps only the operations that
     /// never ended, looks for their partial files, then emits interruptedFound() in
@@ -78,14 +88,19 @@ public:
     void resolve(const QString &id);
 
     /// What @p entry left behind: ".part" files of the copied items (local folders
-    /// only, at most @p limit entries looked at) and the packer's work folders.
+    /// only, at most @p limit entries looked at), files a copy cut off and the work
+    /// folders of packing and extracting. Reads files: not in the GUI thread.
     static QStringList partialFiles(const PaneroJournalEntry &entry, int limit = 20000);
     /// True when @p copy is a file an operation begun at @p started was still writing
-    /// (KIO writes a local copy under its final name): written since then, and its
-    /// size differs from @p source's.
+    /// (KIO writes a local copy under its final name): written since then, shorter than
+    /// @p source and the same as its beginning. A file somebody has edited since is not.
     static bool isUnfinishedCopy(const QFileInfo &source, const QFileInfo &copy, const QDateTime &started);
-    /// Removes the files and folders partialFiles() found; false if one stayed.
-    static bool removePartialFiles(const QStringList &paths, const QDateTime &started = QDateTime());
+    /// True when the one folder of @p entry was copied under a new name: the
+    /// destination is the folder itself, not the place it went into.
+    static bool isNewName(const PaneroJournalEntry &entry);
+    /// Removes what partialFiles() found (@p paths), files to the Trash. Looks again
+    /// first: what is no longer a partial file stays. False if a partial file stayed.
+    static bool removePartialFiles(const PaneroJournalEntry &entry, const QStringList &paths);
 
 Q_SIGNALS:
     void interruptedFound();

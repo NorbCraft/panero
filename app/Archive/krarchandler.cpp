@@ -9,6 +9,7 @@
 #include "krarchandler.h"
 
 // QtCore
+#include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
 #include <QElapsedTimer>
@@ -414,7 +415,7 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
     // observer asks before anything is replaced, and cancelling or a damaged archive
     // leaves nothing behind. On a cloud or network drive it is in the temporary folder:
     // half a tree is not uploaded and then renamed.
-    QTemporaryDir work((PaneroSlowPaths::isSlowPath(dest) ? QDir::tempPath() : dest) + QStringLiteral("/.panero-extract-XXXXXX"));
+    QTemporaryDir work((PaneroSlowPaths::isSlowPath(dest) ? QDir::tempPath() : dest) + QStringLiteral("/.panero-extract-%1-XXXXXX").arg(QCoreApplication::applicationPid()));
     if (!work.isValid()) {
         observer->detailedError(i18n("Failed to unpack %1.", archive), i18n("Nothing can be written in %1.", dest));
         return false;
@@ -727,7 +728,7 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     // Who was not asked (the pop-up does not look on a cloud drive) gets a new name.
     const QString archive = existing.isEmpty() ? freeArchiveName(dest) : dest;
     const QFileInfo destInfo(archive);
-    QTemporaryDir work(destInfo.absolutePath() + QStringLiteral("/.panero-pack-XXXXXX"));
+    QTemporaryDir work(destInfo.absolutePath() + QStringLiteral("/.panero-pack-%1-XXXXXX").arg(QCoreApplication::applicationPid()));
     QString target = archive;
     if (work.isValid()) {
         target = work.filePath(destInfo.fileName());

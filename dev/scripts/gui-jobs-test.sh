@@ -114,8 +114,8 @@ check "Ctrl+Z undid the rename" test -f "$OPS/L/ren.txt" -a ! -e "$OPS/L/renamed
 # 5. new folder and undo
 dlg F7; xdotool type --delay 40 "newdir"; k Return; sleep 1.5; main
 check "F7 created newdir" test -d "$OPS/L/newdir"
-# (KIO asks before it deletes the folder again: "Delete Permanently")
-k ctrl+z; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh"; shot undo-new-folder-question; k alt+p; sleep 2; main
+# (it asks before it deletes the folder again: "Delete Permanently")
+k ctrl+z; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh"; shot undo-new-folder-question; k alt+d; sleep 2; main
 check "Ctrl+Z removed the new folder" test ! -e "$OPS/L/newdir"
 
 # 6. Space on a folder: size instead of <DIR>, and the folder is marked

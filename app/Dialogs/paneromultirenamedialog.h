@@ -24,6 +24,7 @@ class QPushButton;
 class QSpinBox;
 class QTableWidget;
 class QTimer;
+class PaneroRenameBatch;
 
 /**
  * Multi-Rename (Ctrl+M, D-019): renames the selected files of one folder with
@@ -74,8 +75,9 @@ private:
     void updateUndoButton();
     using Steps = QList<QPair<QString, QString>>;
     /// Runs the renames one by one; on an error the finished ones are undone.
-    void runSteps(const Steps &steps, const std::function<void(const QString &error)> &done);
-    void runNext();
+    void run(const QUrl &folder, const Steps &steps, const std::function<void(const QString &error)> &done);
+    /// Ctrl+Z undoes the batch, also when this window is closed.
+    void recordUndo(const QUrl &folder, const QStringList &oldNames, const QStringList &newNames);
 
     QUrl m_folder;
     QList<Entry> m_entries;
@@ -110,15 +112,7 @@ private:
     QWidget *m_options = nullptr;
     QTimer *m_previewTimer = nullptr;
 
-    // running renames
-    Steps m_steps;
-    Steps m_done;
-    int m_next = 0;
-    bool m_cancel = false;
-    bool m_rollingBack = false;
-    QString m_error;
-    std::function<void(const QString &)> m_finished;
-    QPointer<KJob> m_job;
+    QPointer<PaneroRenameBatch> m_batch; ///< while it renames
 };
 
 #endif // PANEROMULTIRENAMEDIALOG_H

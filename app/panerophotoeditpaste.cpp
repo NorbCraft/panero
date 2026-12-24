@@ -454,7 +454,7 @@ void PaneroPhotoEditPaste::start(QWidget *window, const QStringList &paths, cons
                            "RAW photos keep the edit in their .xmp file."));
     popup.setItems(names);
     enum { Cancel = 1, Copies, Replace };
-    popup.addButton(i18n("Cancel"), QIcon::fromTheme(QStringLiteral("dialog-cancel")), Cancel, PaneroPopup::Cancel);
+    popup.addButton(i18n("Cancel"), QIcon(), Cancel, PaneroPopup::Cancel);
     popup.addButton(i18n("Save &Copies"), QIcon::fromTheme(QStringLiteral("document-save-as")), Copies,
                     lastReplace ? PaneroPopup::Secondary : PaneroPopup::Primary);
     popup.addButton(i18n("&Replace Originals"), QIcon::fromTheme(QStringLiteral("document-save")), Replace,

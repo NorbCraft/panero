@@ -1,5 +1,6 @@
 set(Dialogs_SRCS
     paneromultirenamedialog.cpp
+    panerorenamebatch.cpp
     panerosettings.cpp
     paneroquicksettings.cpp
     panerofirststart.cpp

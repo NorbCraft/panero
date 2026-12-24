@@ -23,7 +23,7 @@ namespace
 
 bool permanent(PaneroDeleteQuestion::Kind kind)
 {
-    return kind != PaneroDeleteQuestion::Trash;
+    return kind != PaneroDeleteQuestion::Trash && kind != PaneroDeleteQuestion::TrashFromFolders;
 }
 
 /// "It is removed from OneDrive." (D-048)
@@ -41,12 +41,15 @@ PaneroDeleteQuestion::Answer PaneroDeleteQuestion::run(QWidget *parent, Kind kin
     QString title, consequence;
     switch (kind) {
     case Trash:
+    case TrashFromFolders:
         title = PANERO_TEXT(i18np("Move this item to the Trash?", "Move these %1 items to the Trash?", count),
                             i18np("Move this item to the Recycle Bin?", "Move these %1 items to the Recycle Bin?", count));
         consequence = PANERO_TEXT(i18np("You can bring it back with Undo (Ctrl+Z) or from the Trash.",
                                          "You can bring them back with Undo (Ctrl+Z) or from the Trash.", count),
                                   i18np("You can bring it back with Undo (Ctrl+Z) or from the Recycle Bin.",
                                         "You can bring them back with Undo (Ctrl+Z) or from the Recycle Bin.", count));
+        if (kind == TrashFromFolders)
+            consequence = i18n("They are in different folders.") + QLatin1Char(' ') + consequence;
         if (!cloudDrive.isEmpty()) // KIO keeps a copy in the Trash on this computer
             consequence = removedFrom(cloudDrive, count) + QLatin1Char(' ') + consequence;
         break;
@@ -92,7 +95,7 @@ PaneroDeleteQuestion::Answer PaneroDeleteQuestion::run(QWidget *parent, Kind kin
         dontAsk = popup.addCheckBox(i18n("Do not ask again"));
         dontAsk->setToolTip(i18n("Settings › Advanced › Confirm Trash"));
     }
-    popup.addButton(i18n("Cancel"), Icon(QStringLiteral("dialog-cancel")), Cancel + 1, PaneroPopup::Cancel);
+    popup.addButton(i18n("Cancel"), QIcon(), Cancel + 1, PaneroPopup::Cancel);
     if (kind == NonEmptyFolders && canSkip) {
         QPushButton *skip = popup.addButton(i18np("&Skip This Folder", "&Skip These Folders", count), QIcon(), Skip + 1);
         skip->setToolTip(i18n("Delete the other items and keep these folders"));

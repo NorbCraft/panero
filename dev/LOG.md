@@ -4157,3 +4157,14 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   `lib/files-window-test.sh`, `panerokrarctest`, more in `paneropacktest`. On the
   old code `compress` fails 4 of 6, `extract` 4 of 9, `side` 4 of 5,
   `panerokrarctest` 5 of 8.
+- **Copy and undo** (1-5 to 1-8, 1-15 and the Trash message, Q3): the journal
+  knows which Panero an operation belongs to and leaves edited files alone;
+  `PaneroNewFolder` makes a typed folder before the copy; `PaneroUndo` keeps
+  steps with numbers and asks itself; `PaneroRenameBatch` is one step;
+  `JobMan::waitForJobs()` stops all operations; `PaneroMainNotice` is the one
+  message over the panels. New test: `gui-undo-test.sh` (`newfolder` 8, `undo` 15,
+  `stop` 7 checks), more in `paneroopjournaltest`. On the old code `newfolder`
+  fails 6 of 8, `undo` 8 of 14, `stop` 6 of 7. Also green: `jobs`, `fileops`,
+  `popups`, `rename`, `crash`, `share-link`. Five checks of `popups` failed twice on
+  the way and passed when it ran alone: this computer has only 128 file watchers
+  for all programs, and a panel without one does not see what other programs do.

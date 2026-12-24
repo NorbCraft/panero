@@ -2484,3 +2484,21 @@ way open or the code showed something else. The owner can change any of them.
   long as the packer needs (it gave up after 30 seconds and said "done"), and
   looks at the right archive before it renames.
 - The progress window waits while a question is open; it could cover it.
+
+**Copy and undo** (1-5 to 1-8, 1-15, D-070 Q3)
+- A folder that is typed in F5 or F6 and not there yet is always the folder the
+  items go into, also for one folder: "~/new" is made, and "Pictures" becomes
+  "~/new/Pictures". One *file* can still get a new name that way. Undo removes the
+  folders that were made, when they are empty.
+- Multi-Rename is one step of Undo: all names, or none when one cannot be
+  given back.
+- One Undo at a time, and one that was refused (Cancel) stays the next step.
+- Undoing a copy or a new folder asks in Panero's own pop-up; it was KDE's.
+- "3 items moved to the Trash · Undo" stands over the panels above the status
+  lines, in the place of the other messages of the window (Copy Share Link, an
+  interrupted copy): one message at a time.
+- Each Panero writes its number into the list of operations. An operation of a
+  Panero that still runs is not "interrupted".
+- After a crash a file counts as half copied only when it is shorter than the
+  original and ends with the same bytes as the original at that place. It goes to
+  the Trash; everything else stays.

@@ -40,7 +40,7 @@ OUT="$ROOT/build/suite"; rm -rf "$OUT"; mkdir -p "$OUT"
 lanes=()
 # (the tests with a cloud drive too: every Panero shows a mounted drive in its drive row, and
 # two of them at a time make the row of the other tests' windows a line higher)
-together=("cloud cloud-button cloud-restart cloud-freeze chooser:c share-link" "chooser:a" "chooser:b" "chooser:d" "meanwhile:slow" "meanwhile:watch" "archive:compress" "archive:extract" "archive:side" "text-save:bytes" "text-save:full" "text-save:outside" "text-save:crash" "pdf-tabs pdf-tabs:dark" "text text:dark" "popups popups:dark" "fnkeys-shift fnkeys-shift:dark")
+together=("cloud cloud-button cloud-restart cloud-freeze chooser:c share-link" "chooser:a" "chooser:b" "chooser:d" "meanwhile:slow" "meanwhile:watch" "archive:compress" "archive:extract" "archive:side" "text-save:bytes" "text-save:full" "text-save:outside" "text-save:crash" "undo:newfolder" "undo:undo" "undo:stop" "pdf-tabs pdf-tabs:dark" "text text:dark" "popups popups:dark" "fnkeys-shift fnkeys-shift:dark")
 known=" qt5ct chooser "
 for lane in "${together[@]}"; do for t in $lane; do known+="${t%%:*} "; done; done
 # the long ones first, so the end is not one test that all wait for

@@ -26,6 +26,9 @@ struct Answer {
     /// a folder (with a trailing slash) or, for one file, the full new path; empty when
     /// cancelled
     QUrl destination;
+    /// the folder it goes into when that is not there, or when only a look that takes time
+    /// would tell: the caller makes it first (PaneroNewFolder); else empty
+    QUrl newFolder;
     bool later = false;
 };
 

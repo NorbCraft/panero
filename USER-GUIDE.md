@@ -88,8 +88,17 @@ are in Settings › Advanced › Panel › Selection Mode.
   name: type a path that is not a folder ("~/Backup/notes old.txt").
   Operations run in the background; the **Activity** flyout opens under its
   toolbar button and closes by itself shortly after a short one.
-- **F8** moves to the Trash without asking: **Ctrl+Z** undoes it, as it undoes
-  the last copy, move, rename or new folder.
+  A folder that is typed and not there yet is made first (the pop-up says so),
+  and everything goes into it under its own name.
+- **F8** moves to the Trash without asking and says so, with **Undo**. Only
+  when the items are in different folders (search results) it asks first.
+- **Ctrl+Z** takes back the last step: a copy, a move, a rename (all of a
+  Multi-Rename), a new folder or what went to the Trash. Undoing a copy deletes
+  the copies and asks first; with Cancel it stays the next step.
+- **Quit** while operations run says how many and asks: **Stop and Quit** ends
+  all of them. After a crash Panero offers to go on with a copy or move that was
+  cut off; files that you changed since then stay as they are, and half copied
+  files go to the Trash.
 - **Shift+Del** (or **Shift+F8**) deletes permanently after one question that
   names the items and says "This cannot be undone". If folders among them are not empty, a
   second question offers **Skip These Folders**, **Delete All** and Cancel.

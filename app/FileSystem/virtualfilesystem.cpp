@@ -47,7 +47,7 @@ VirtualFileSystem::VirtualFileSystem()
 
 void VirtualFileSystem::copyFiles(const QList<QUrl> &urls, const QUrl &destination,
                          KIO::CopyJob::CopyMode /*mode*/, bool /*showProgressInfo*/,
-                         JobMan::StartMode /*startMode*/)
+                         JobMan::StartMode /*startMode*/, const QList<QUrl> & /*madeFolders*/)
 {
     const QString dir = QDir(destination.path()).absolutePath().remove('/');
 

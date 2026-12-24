@@ -38,10 +38,10 @@ FileSystem *FileSystemProvider::getFilesystem(const QUrl &url, FileSystem *oldFi
 
 void FileSystemProvider::startCopyFiles(const QList<QUrl> &urls, const QUrl &destination,
                                   KIO::CopyJob::CopyMode mode, bool showProgressInfo,
-                                  JobMan::StartMode startMode)
+                                  JobMan::StartMode startMode, const QList<QUrl> &madeFolders)
 {
     FileSystem *fs = getFilesystemInstance(destination);
-    fs->copyFiles(urls, destination, mode, showProgressInfo, startMode);
+    fs->copyFiles(urls, destination, mode, showProgressInfo, startMode, madeFolders);
 }
 
 void FileSystemProvider::startDropFiles(QDropEvent *event, const QUrl &destination, QWidget *targetWidget)

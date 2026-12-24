@@ -68,11 +68,13 @@ public:
     }
 
     /// Copy (copy, move or link) files in this filesystem.
-    /// Destination is absolute URL. May implemented async.
+    /// Destination is absolute URL. May implemented async. Panero: @p madeFolders were made
+    /// for it (KrJob::setMadeFolders).
     virtual void copyFiles(const QList<QUrl> &urls, const QUrl &destination,
                            KIO::CopyJob::CopyMode mode = KIO::CopyJob::Copy,
                            bool showProgressInfo = true,
-                           JobMan::StartMode startMode = JobMan::Default) = 0;
+                           JobMan::StartMode startMode = JobMan::Default,
+                           const QList<QUrl> &madeFolders = QList<QUrl>()) = 0;
     /// Handle file dropping in this filesystem. Destination is absolute URL. May implemented async.
     /// Panero: returns the drop job (its copy starts after the drop menu), or nullptr when the
     /// files were handled at once.

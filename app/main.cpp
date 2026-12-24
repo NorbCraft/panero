@@ -59,6 +59,9 @@
 #include "JobMan/paneroaskuser.h"
 #include "QuickView/paneroquickviewpane.h"
 #include "ToolKit/panerotoolchrome.h"
+#include "JobMan/paneroundo.h"
+#include "paneromainnotice.h"
+#include "panerowording.h"
 #include "ToolKit/panerotoolicons.h"
 #include "Dialogs/paneropopup.h"
 #include "Dialogs/panerowindowstyle.h"
@@ -920,13 +923,39 @@ int main(int argc, char *argv[])
     // (a notice over the panels with Show; it stays in the Activity until decided)
     QObject::connect(PaneroOperationJournal::self(), &PaneroOperationJournal::interruptedFound, krusader, [krusader]() {
         const QString text = PaneroInterrupted::notice();
-        if (text.isEmpty() || !krusader->centralWidget())
+        PaneroNotice *notice = PaneroMainNotice::get();
+        if (text.isEmpty() || !notice)
             return;
-        auto *notice = new PaneroNotice(krusader->centralWidget(), krusader);
-        notice->setObjectName(QStringLiteral("paneroInterruptedNotice"));
         notice->showMessage(text, i18n("Show"), [krusader]() { PaneroInterrupted::resolve(krusader); });
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
             fprintf(stderr, "ui: interrupted notice \"%s\"\n", qPrintable(text));
+    });
+    // moving to the Trash does not ask: it says what it did, with Undo beside it (D-070 Q3)
+    QObject::connect(PaneroUndo::self(), &PaneroUndo::trashed, krusader, [krusader](const QList<QUrl> &urls) {
+        PaneroNotice *notice = PaneroMainNotice::get();
+        if (!notice || urls.isEmpty())
+            return;
+        const QString name = urls.first().fileName();
+        const int step = PaneroUndo::self()->nextStep();
+        const QString text = urls.size() == 1
+            ? PANERO_TEXT(i18n("“%1” moved to the Trash", name), i18n("“%1” moved to the Recycle Bin", name))
+            : PANERO_TEXT(i18np("%1 item moved to the Trash", "%1 items moved to the Trash", urls.size()),
+                          i18np("%1 item moved to the Recycle Bin", "%1 items moved to the Recycle Bin", urls.size()));
+        notice->showMessage(text, i18n("Undo"), [step]() {
+            if (PaneroUndo::self()->nextStep() == step)
+                PaneroUndo::self()->undo();
+        });
+        // something else is the next step now (done or undone): Undo would mean that
+        auto *watch = new QObject(notice);
+        QObject::connect(PaneroUndo::self(), &PaneroUndo::nextStepChanged, watch, [notice, watch, step, text]() {
+            if (PaneroUndo::self()->nextStep() == step)
+                return;
+            if (notice->text() == text)
+                notice->dismiss();
+            watch->deleteLater();
+        });
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            fprintf(stderr, "ui: trash notice \"%s\"\n", qPrintable(text));
     });
     PaneroOperationJournal::self()->checkAtStart();
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, []() { PaneroOperationJournal::self()->flush(); });

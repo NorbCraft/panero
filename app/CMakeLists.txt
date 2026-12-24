@@ -102,6 +102,7 @@ set(krusader_SRCS
     panerosendmail.cpp
     panerosendmailcommand.cpp
     panerosharelink.cpp
+    paneromainnotice.cpp
     panerorecent.cpp
     paneroduplicatesview.cpp
     panerotoollist.cpp

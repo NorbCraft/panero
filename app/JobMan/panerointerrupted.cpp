@@ -57,20 +57,20 @@ QStringList itemsOf(const PaneroJournalEntry &e, const QStringList &partial)
 }
 
 /// removes the partial files outside the GUI thread, then @p then (in the GUI thread)
-void removeInBackground(QWidget *parent, const QStringList &partial, const QDateTime &started, const std::function<void()> &then = {})
+void removeInBackground(QWidget *parent, const PaneroJournalEntry &entry, const QStringList &partial, const std::function<void()> &then = {})
 {
     auto *watcher = new QFutureWatcher<bool>();
     QPointer<QWidget> guard(parent);
     QObject::connect(watcher, &QFutureWatcher<bool>::finished, watcher, [watcher, guard, then]() {
         if (!watcher->result())
-            PaneroMessage::error(guard, i18n("Some partial files could not be removed."));
+            PaneroMessage::error(guard, i18n("Some partial files could not be moved to the Trash."));
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
             fprintf(stderr, "ui: interrupted partial files removed=%s\n", watcher->result() ? "all" : "some");
         if (then)
             then();
         watcher->deleteLater();
     });
-    watcher->setFuture(QtConcurrent::run([partial, started]() { return PaneroOperationJournal::removePartialFiles(partial, started); }));
+    watcher->setFuture(QtConcurrent::run([entry, partial]() { return PaneroOperationJournal::removePartialFiles(entry, partial); }));
 }
 
 /// Answers "the file is already there" for the rest of an interrupted copy: a file
@@ -99,17 +99,23 @@ public:
     void askUserRename(KJob *job, const QString &, const QUrl &src, const QUrl &dest, KIO::RenameDialog_Options, KIO::filesize_t,
                        KIO::filesize_t, const QDateTime &, const QDateTime &, const QDateTime &, const QDateTime &) override
     {
-        // one file at a time (Skip, not AutoSkip, so the next file is asked about too)
-        const bool again = src.isLocalFile() && dest.isLocalFile()
-            && PaneroOperationJournal::isUnfinishedCopy(QFileInfo(src.toLocalFile()), QFileInfo(dest.toLocalFile()), m_started);
-        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && again)
-            fprintf(stderr, "ui: interrupted continue copies again %s\n", qPrintable(dest.fileName()));
-        // answered after the call returns, as a dialog would
+        // one file at a time (Skip, not AutoSkip, so the next file is asked about too);
+        // looked at on a worker: it reads the end of both files
         QPointer<KJob> guard(job);
-        QTimer::singleShot(0, this, [this, guard, again]() {
+        auto *watcher = new QFutureWatcher<bool>(this);
+        connect(watcher, &QFutureWatcher<bool>::finished, this, [this, watcher, guard, dest]() {
+            const bool again = watcher->result();
+            watcher->deleteLater();
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && again)
+                fprintf(stderr, "ui: interrupted continue copies again %s\n", qPrintable(dest.fileName()));
             if (guard)
                 Q_EMIT askUserRenameResult(again ? KIO::Result_Overwrite : KIO::Result_Skip, QUrl(), guard);
         });
+        const QDateTime started = m_started;
+        watcher->setFuture(QtConcurrent::run([src, dest, started]() {
+            return src.isLocalFile() && dest.isLocalFile()
+                && PaneroOperationJournal::isUnfinishedCopy(QFileInfo(src.toLocalFile()), QFileInfo(dest.toLocalFile()), started);
+        }));
     }
     void askUserSkip(KJob *job, KIO::SkipDialog_Options options, const QString &errorText) override
     {
@@ -151,6 +157,8 @@ void continueOperation(const PaneroJournalEntry &e)
         return;
     KrJob *job = KrJob::createCopyJob(e.type == QLatin1String("move") ? KIO::CopyJob::Move : KIO::CopyJob::Copy, sources, e.destination,
                                       KIO::DefaultFlags);
+    // a folder that was copied under a new name goes on in that folder, not inside it
+    job->setDestinationIsNewName(PaneroOperationJournal::isNewName(e));
     const QDateTime started = e.started;
     QObject::connect(job, &KrJob::started, job, [started](KIO::Job *kjob) {
         if (auto *copy = qobject_cast<KIO::CopyJob *>(kjob)) {
@@ -206,6 +214,8 @@ void PaneroInterrupted::resolve(QWidget *parent)
         QString text = i18n("Panero stopped while it ran (started %1).", QLocale().toString(e.started, QLocale::ShortFormat));
         if (!partial.isEmpty())
             text += QLatin1Char(' ') + i18np("One partial file was left behind.", "%1 partial files were left behind.", partial.size());
+        if (!partial.isEmpty() && copyOrMove)
+            text += QLatin1Char(' ') + i18n("Partial files go to the Trash.");
         if (copyOrMove)
             text += QLatin1Char(' ') + i18n("Continue copies what is missing and what was cut off; finished files are kept.");
 
@@ -223,10 +233,10 @@ void PaneroInterrupted::resolve(QWidget *parent)
         switch (popup.run()) {
         case Continue:
             // the partial files first: the copy writes those files anew
-            removeInBackground(parent, partial, e.started, [e]() { continueOperation(e); });
+            removeInBackground(parent, e, partial, [e]() { continueOperation(e); });
             break;
         case RemovePartial:
-            removeInBackground(parent, partial, e.started);
+            removeInBackground(parent, e, partial);
             break;
         default:
             break;

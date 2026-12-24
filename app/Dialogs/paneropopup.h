@@ -89,9 +89,9 @@ public:
     void done(int result) override;
 
     Tone tone() const { return m_tone; }
-    /// The tinted icon disc (also for other Panero windows).
-    /// a pop-up waits for its answer: nothing else may open above it
+    /// A pop-up waits for its answer: nothing else may open above it.
     static bool isAsking();
+    /// The tinted icon disc (also for other Panero windows).
     static QPixmap badge(const QIcon &icon, const QColor &tint, qreal dpr, int size = 48);
     static QColor toneColor(Tone tone);
     /// Panero's button look, also for other Panero windows: Primary filled with the

@@ -9,10 +9,14 @@
 
 #include "panerorecyclebin.h"
 
+#include <QList>
 #include <QObject>
+#include <QUrl>
 #include <QVector>
 
 #include <functional>
+
+class KJob;
 
 /**
  * Undo for file operations (Ctrl+Z, D-022). KIO's FileUndoManager records copy, move,
@@ -35,8 +39,24 @@ public:
     void recordRecycled(const QList<PaneroRecycleBin::Item> &items);
     /// One of Panero's own changes as an undo step, for example a photo turned
     /// in the image viewer. @p text is the menu wording ("Und&o: Rotate"),
-    /// @p undo starts reverting it.
-    void recordCommand(const QString &text, const std::function<void()> &undo);
+    /// @p undo starts reverting it. Returns the step's number for forget().
+    int recordCommand(const QString &text, const std::function<void()> &undo);
+    /// The step @p id was undone in another way (a button of its own).
+    void forget(int id);
+    /// The number of the step undo() takes next; 0: none.
+    int nextStep() const;
+
+    /// undo() gives the step to FileUndoManager now, which asks before it deletes something
+    bool isAsking() const { return m_asking; }
+    /// … and the step is a new folder, not a copy.
+    bool undoesNewFolder() const { return m_stack.isEmpty() ? false : m_stack.last().newFolder; }
+
+    /// Folders (outermost first) made for the copy or move @p job: undoing it removes them
+    /// again when they are empty, and so does a job that did nothing. To be called before
+    /// FileUndoManager records the job.
+    void noteMadeFolders(KJob *job, const QList<QUrl> &folders);
+    /// @p urls were moved to the Trash and are the newest step: emits trashed().
+    void noteTrashed(const QList<QUrl> &urls);
 
 public Q_SLOTS:
     void undo();
@@ -44,26 +64,41 @@ public Q_SLOTS:
 Q_SIGNALS:
     void undoAvailable(bool available);
     void undoTextChanged(const QString &text);
+    /// Another step is the next one to undo (a new one, or one was undone).
+    void nextStepChanged();
+    /// These items went to the Trash; nextStep() brings them back.
+    void trashed(const QList<QUrl> &urls);
     /// An undo finished (successfully or not): panels showing the folders may refresh.
     void undone();
 
 private:
     explicit PaneroUndo(QObject *parent = nullptr);
-    void kioRecorded();
+    void kioRecorded(bool newFolder);
     void update();
     void dropStaleMarkers();
     /// the newest entry is one of Panero's own (not FileUndoManager's)
     bool ownOnTop() const;
 
     struct Entry {
+        int id = 0;
         bool kio = true;
+        bool newFolder = false;
+        QList<QUrl> madeFolders; ///< for a copy into a new folder: removed after it
         QList<PaneroRecycleBin::Item> items;
         QString text;
         std::function<void()> command;
     };
     /// the newest of Panero's own entries, if it is the next to undo
     const Entry *ownTop() const;
+    int push(Entry entry);
+    /// FileUndoManager works on a step now: nothing else is undone meanwhile
+    bool isUndoing() const;
+    static void removeIfEmpty(QList<QUrl> folders);
     QVector<Entry> m_stack;
+    int m_lastId = 0;
+    bool m_asking = false;
+    int m_undoing = 0;         ///< the step given to FileUndoManager (it may ask first)
+    QList<QUrl> m_madeFolders; ///< for the step that is recorded next
     bool m_lastAvailable = false;
     QString m_lastText;
 };

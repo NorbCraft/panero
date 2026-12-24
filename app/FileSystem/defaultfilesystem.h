@@ -42,7 +42,8 @@ public:
     void copyFiles(const QList<QUrl> &urls, const QUrl &destination,
                            KIO::CopyJob::CopyMode mode = KIO::CopyJob::Copy,
                            bool showProgressInfo = true,
-                           JobMan::StartMode startMode = JobMan::Default) override;
+                           JobMan::StartMode startMode = JobMan::Default,
+                           const QList<QUrl> &madeFolders = QList<QUrl>()) override;
     KIO::DropJob *dropFiles(const QUrl &destination, QDropEvent *event, QWidget *targetWidget) override;
 
     void addFiles(const QList<QUrl> &fileUrls, KIO::CopyJob::CopyMode mode,

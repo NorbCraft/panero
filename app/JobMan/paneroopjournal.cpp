@@ -6,6 +6,7 @@
 
 #include "paneroopjournal.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -14,9 +15,12 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLockFile>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QUuid>
 
+#include <algorithm>
 #include <cstdio>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -56,7 +60,38 @@ QJsonObject beginObject(const PaneroJournalEntry &e)
                        {QStringLiteral("type"), e.type},
                        {QStringLiteral("sources"), sources},
                        {QStringLiteral("destination"), urlText(e.destination)},
+                       {QStringLiteral("process"), e.process},
                        {QStringLiteral("time"), e.started.toUTC().toString(Qt::ISODate)}};
+}
+
+/// Held while the file is written: another Panero may write its lines now. Without the
+/// lock (a folder that takes no new files) it goes on as before.
+void lockJournal(QLockFile &lock)
+{
+    lock.setStaleLockTime(10000);
+    lock.tryLock(10000);
+}
+
+/// The process a work folder names (".panero-pack-PID-XXXXXX"); 0 when it names none.
+qint64 ownerOf(const QString &workFolder)
+{
+    static const QRegularExpression pattern(QStringLiteral("^\\.panero-(?:pack|extract)-(\\d+)-"));
+    return pattern.match(workFolder).captured(1).toLongLong();
+}
+
+/// The work folders in @p folder that nobody works in, written since @p since.
+QStringList workFolders(const QString &folder, const QString &pattern, const QDateTime &since)
+{
+    QStringList found;
+    const QFileInfoList work = QDir(folder).entryInfoList({pattern}, QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot);
+    for (const QFileInfo &info : work) {
+        const qint64 pid = ownerOf(info.fileName());
+        if (pid > 0 && !PaneroOperationJournal::processMark(pid).isEmpty())
+            continue; // a Panero that runs is filling it (or one with its number: then it stays)
+        if (!since.isValid() || info.lastModified() >= since)
+            found.append(info.filePath());
+    }
+    return found;
 }
 
 void syncFile(QFile &file)
@@ -95,6 +130,8 @@ QString PaneroOperationJournal::begin(const QString &type, const QList<QUrl> &so
     e.sources = sources;
     e.destination = destination;
     e.started = QDateTime::currentDateTime();
+    static const QString self = processMark(QCoreApplication::applicationPid());
+    e.process = self;
     append(lineOf(beginObject(e)));
     return e.id;
 }
@@ -113,6 +150,8 @@ void PaneroOperationJournal::append(const QByteArray &line)
     const QString path = m_path;
     QtConcurrent::run(&m_writer, [path, line]() {
         QDir().mkpath(QFileInfo(path).path());
+        QLockFile lock(path + QStringLiteral(".lock"));
+        lockJournal(lock);
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly | QIODevice::Append))
             return;
@@ -148,6 +187,7 @@ QList<PaneroJournalEntry> PaneroOperationJournal::interrupted() const
             for (const QJsonValue &v : o.value(QStringLiteral("sources")).toArray())
                 e.sources.append(QUrl(v.toString()));
             e.destination = QUrl(o.value(QStringLiteral("destination")).toString());
+            e.process = o.value(QStringLiteral("process")).toString();
             e.started = QDateTime::fromString(o.value(QStringLiteral("time")).toString(), Qt::ISODate).toLocalTime();
             index.insert(id, int(begun.size()));
             begun.append(e);
@@ -163,9 +203,33 @@ QList<PaneroJournalEntry> PaneroOperationJournal::interrupted() const
     return open;
 }
 
+QString PaneroOperationJournal::processMark(qint64 pid)
+{
+#ifdef Q_OS_LINUX
+    // the start time is the 22nd field; the second one, the name, may hold blanks and brackets
+    QFile stat(QStringLiteral("/proc/%1/stat").arg(pid));
+    if (stat.open(QIODevice::ReadOnly)) {
+        const QByteArray line = stat.readAll();
+        const QList<QByteArray> fields = line.mid(line.lastIndexOf(')') + 2).split(' ');
+        if (fields.size() > 19 && fields.at(0) != "Z")
+            return QString::number(pid) + QLatin1Char('-') + QString::fromLatin1(fields.at(19));
+    }
+#else
+    Q_UNUSED(pid)
+#endif
+    return QString();
+}
+
+bool PaneroOperationJournal::stillRuns(const PaneroJournalEntry &entry)
+{
+    return !entry.process.isEmpty() && processMark(entry.process.section(QLatin1Char('-'), 0, 0).toLongLong()) == entry.process;
+}
+
 void PaneroOperationJournal::compact(const QList<PaneroJournalEntry> &keep)
 {
     m_writer.waitForDone();
+    QLockFile lock(m_path + QStringLiteral(".lock"));
+    lockJournal(lock);
     compactNow(keep);
 }
 
@@ -174,8 +238,15 @@ void PaneroOperationJournal::checkAtStart()
     // in the writer thread: lines of operations that start meanwhile come after the
     // rewrite and are kept
     QtConcurrent::run(&m_writer, [this]() {
-        const QList<PaneroJournalEntry> open = interrupted();
-        compactNow(open);
+        QList<PaneroJournalEntry> open;
+        {
+            QDir().mkpath(QFileInfo(m_path).path());
+            QLockFile lock(m_path + QStringLiteral(".lock"));
+            lockJournal(lock);
+            open = interrupted();
+            compactNow(open); // also what runs now: its end is still to come
+        }
+        open.erase(std::remove_if(open.begin(), open.end(), &PaneroOperationJournal::stillRuns), open.end());
         QList<QStringList> partial;
         for (const PaneroJournalEntry &e : open)
             partial.append(partialFiles(e));
@@ -229,7 +300,7 @@ QStringList PaneroOperationJournal::partialFiles(const PaneroJournalEntry &entry
     QStringList found;
     if (!entry.destination.isLocalFile())
         return found;
-    const QString dest = entry.destination.toLocalFile();
+    const QString dest = QDir::cleanPath(entry.destination.toLocalFile());
     int looked = 0;
     // a ".part" file counts only if it was written after the operation began: one of
     // a browser's downloads in the same folder is not Panero's
@@ -258,18 +329,16 @@ QStringList PaneroOperationJournal::partialFiles(const PaneroJournalEntry &entry
     auto localSource = [](const QUrl &url) {
         return url.isLocalFile() ? url.adjusted(QUrl::StripTrailingSlash).toLocalFile() : QString();
     };
+    const QDateTime workSince = entry.started.isValid() ? since : QDateTime();
 
     if (entry.type == QLatin1String("pack")) {
         // the packer's work folder next to the archive (KrArcHandler::pack)
-        const QFileInfo archive(dest);
-        const QStringList work = QDir(archive.absolutePath())
-                                     .entryList({QStringLiteral(".panero-pack-*")}, QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot);
-        for (const QString &name : work)
-            found.append(archive.absolutePath() + QLatin1Char('/') + name);
-        return found;
+        return workFolders(QFileInfo(dest).absolutePath(), QStringLiteral(".panero-pack-*"), workSince);
     }
+    if (entry.type == QLatin1String("unpack")) // the same of unpacking (KrArcHandler::unpack)
+        return workFolders(QFileInfo(dest).absoluteFilePath(), QStringLiteral(".panero-extract-*"), workSince);
     if (entry.type != QLatin1String("copy") && entry.type != QLatin1String("move"))
-        return found; // delete and unpack leave no partial files Panero knows of
+        return found; // deleting leaves no partial files
 
     if (!QFileInfo(dest).isDir()) {
         // one file copied to a new name: "name.part", or the name itself cut off
@@ -281,7 +350,10 @@ QStringList PaneroOperationJournal::partialFiles(const PaneroJournalEntry &entry
     }
     // into a folder: the items keep their names there. One folder copied to a new
     // name (the destination did not exist before) is the destination itself.
-    bool inside = false;
+    if (isNewName(entry)) {
+        scanFolder(dest, localSource(entry.sources.first()));
+        return found;
+    }
     for (const QUrl &source : entry.sources) {
         const QString name = source.adjusted(QUrl::StripTrailingSlash).fileName();
         if (name.isEmpty())
@@ -289,44 +361,69 @@ QStringList PaneroOperationJournal::partialFiles(const PaneroJournalEntry &entry
         const QString target = dest + QLatin1Char('/') + name;
         const QFileInfo info(target);
         if (info.isDir() && !info.isSymLink()) {
-            inside = true;
             scanFolder(target, localSource(source));
         } else if (info.exists() || isPartial(target + QStringLiteral(".part"))) {
-            inside = true;
             if (isPartial(target + QStringLiteral(".part")))
                 found.append(target + QStringLiteral(".part"));
             else if (isCutOff(target, localSource(source)))
                 found.append(target);
         }
     }
-    if (!inside && entry.sources.size() == 1 && QFileInfo(dest).lastModified() >= since)
-        scanFolder(dest, localSource(entry.sources.first()));
     return found;
+}
+
+bool PaneroOperationJournal::isNewName(const PaneroJournalEntry &entry)
+{
+    if (entry.sources.size() != 1 || !entry.destination.isLocalFile()
+        || (entry.type != QLatin1String("copy") && entry.type != QLatin1String("move")))
+        return false;
+    const QUrl source = entry.sources.first().adjusted(QUrl::StripTrailingSlash);
+    if (!source.isLocalFile())
+        return false; // cannot be told without asking the server
+    const QDir from(source.toLocalFile());
+    const QDir to(entry.destination.toLocalFile());
+    if (!from.exists() || !to.exists() || to.exists(source.fileName())
+        || (entry.started.isValid() && QFileInfo(to.absolutePath()).lastModified() < entry.started.addSecs(-60)))
+        return false;
+    // everything in it comes from the source: a folder the item went into (or would have,
+    // had it come so far) is empty or has something else in it
+    const QStringList names = to.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+    return !names.isEmpty() && std::all_of(names.cbegin(), names.cend(), [&from](const QString &name) {
+        return from.exists(name) || (name.endsWith(QLatin1String(".part")) && from.exists(name.left(name.size() - 5)));
+    });
 }
 
 bool PaneroOperationJournal::isUnfinishedCopy(const QFileInfo &source, const QFileInfo &copy, const QDateTime &started)
 {
     // a finished copy has its source's size (and KIO gives it the source's date at the end)
-    return copy.isFile() && !copy.isSymLink() && source.isFile() && copy.size() != source.size()
-        && (!started.isValid() || copy.lastModified() >= started.addSecs(-60));
+    if (!copy.isFile() || copy.isSymLink() || !source.isFile() || copy.size() >= source.size()
+        || (started.isValid() && copy.lastModified() < started.addSecs(-60)))
+        return false;
+    // shorter because it was cut off, or because somebody has edited it? A cut-off copy
+    // ends in the middle of its source.
+    constexpr qint64 Block = 64 * 1024;
+    const qint64 from = std::max<qint64>(0, copy.size() - Block);
+    QFile a(source.filePath()), b(copy.filePath());
+    if (!a.open(QIODevice::ReadOnly) || !b.open(QIODevice::ReadOnly) || !a.seek(from) || !b.seek(from))
+        return false;
+    const QByteArray end = b.read(Block);
+    return end.size() == copy.size() - from && a.read(end.size()) == end;
 }
 
-bool PaneroOperationJournal::removePartialFiles(const QStringList &paths, const QDateTime &started)
+bool PaneroOperationJournal::removePartialFiles(const PaneroJournalEntry &entry, const QStringList &paths)
 {
+    // The question may have waited for hours. Only what is a partial file now: not a
+    // file that somebody edited meanwhile, not one that another Panero has finished.
+    const QStringList now = partialFiles(entry);
     bool all = true;
     for (const QString &path : paths) {
+        if (!now.contains(path))
+            continue;
         const QFileInfo info(path);
-        // only what partialFiles() finds: ".part" files, the packer's work folders, and
-        // files a copy cut off (written since the operation began); never a folder and
-        // never an older file
-        const bool cutOff = started.isValid() && info.isFile() && !info.isSymLink() && info.lastModified() >= started.addSecs(-60);
-        if (info.isDir() && !info.isSymLink() && info.fileName().startsWith(QLatin1String(".panero-pack-"))) {
-            all = QDir(path).removeRecursively() && all;
-        } else if ((path.endsWith(QLatin1String(".part")) && (info.isFile() || info.isSymLink())) || cutOff) {
-            all = QFile::remove(path) && all;
-        } else if (info.exists() || info.isSymLink()) {
-            all = false;
-        }
+        if (info.isDir() && !info.isSymLink())
+            all = QDir(path).removeRecursively() && all; // a work folder: made by Panero, for Panero
+        else
+            all = QFile::moveToTrash(path) && all;
     }
     return all;
 }

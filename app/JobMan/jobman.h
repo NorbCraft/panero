@@ -13,7 +13,6 @@
 #include <QHash>
 #include <QPointer>
 // QtWidgets
-#include <QMessageBox>
 #include <QPushButton>
 #include <QProgressBar>
 
@@ -103,6 +102,8 @@ public:
 signals:
     /// Panero: a job is now managed (started or queued) - the panels show its progress
     void jobManaged(KrJob *krJob);
+    /// The last operation has ended.
+    void allJobsEnded();
 
 protected slots:
     void slotKJobStarted(KJob *krJob);
@@ -113,7 +114,6 @@ protected slots:
     void slotTerminated(KrJob *krJob);
     void slotUpdateControlAction();
     void slotUndoTextChange(const QString &text);
-    void slotUpdateMessageBox();
     /// Panero: show (again) the progress window of a job
     void showJobWindow(KrJob *krJob);
 
@@ -136,8 +136,7 @@ private:
     QAction *m_pauseAllAction;
     QHash<KrJob *, QPointer<PaneroJobWindow>> m_windows;
 
-    QMessageBox *m_messageBox;
-    bool m_autoCloseMessageBox;
+    bool m_stoppingAll = false; ///< quitting: the queue does not go on
 
 };
 
