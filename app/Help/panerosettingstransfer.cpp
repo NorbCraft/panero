@@ -6,6 +6,7 @@
 
 #include "panerosettingstransfer.h"
 #include "../Dialogs/paneromessage.h"
+#include "../Dialogs/paneropopup.h"
 
 #include "panerosettingsarchive.h"
 #include "panerowhatsnew.h"
@@ -23,7 +24,6 @@
 #include <QFileInfo>
 #include <QLabel>
 #include <QLocale>
-#include <QMessageBox>
 #include <QPointer>
 #include <QProcess>
 #include <QPushButton>
@@ -274,27 +274,25 @@ bool reportImportResult(QWidget *mainWindow)
         list.close();
     }
     QDir(stageDir()).removeRecursively();
+    const QString heading = applied   ? i18n("Your settings were imported")
+        : notImported.isEmpty() ? i18n("Some settings could not be imported")
+                                : i18n("Not imported: %1", notImported.join(QStringLiteral(", ")));
     const QString text = applied
-        ? i18n("<p><b>Your settings were imported.</b></p>"
-               "<p>The previous files were kept with the ending <i>.before-import</i>.</p><p>%1</p>", cloudNote())
+        ? i18n("The previous files were kept with the ending <i>.before-import</i>.") + QStringLiteral("<br><br>") + cloudNote()
         : notImported.isEmpty()
-        ? i18n("<p><b>Some settings could not be imported.</b></p>"
-               "<p>They are as they were before. Check that the disk is not full and that the settings folders can be "
-               "written, and import again.</p>")
-        : i18n("<p><b>Not imported: %1.</b></p>"
-               "<p>There you still have your own settings; the others were imported. Check that the disk is not full and "
-               "that the settings folders can be written, and import again.</p>", notImported.join(QStringLiteral(", ")));
+        ? i18n("They are as they were before. Check that the disk is not full and that the settings folders can be "
+               "written, and import again.")
+        : i18n("There you still have your own settings; the others were imported. Check that the disk is not full and "
+               "that the settings folders can be written, and import again.");
     QPointer<QWidget> window(mainWindow);
-    QTimer::singleShot(800, mainWindow, [window, text, applied]() {
+    QTimer::singleShot(800, mainWindow, [window, heading, text, applied]() {
         if (!window)
             return;
-        auto *box = new QMessageBox(applied ? QMessageBox::Information : QMessageBox::Warning, i18n("Settings Imported"),
-                                    text, QMessageBox::Ok, window);
-        box->setObjectName(QStringLiteral("PaneroImportResult"));
-        box->setAttribute(Qt::WA_DeleteOnClose);
-        box->setTextFormat(Qt::RichText);
-        box->setModal(false);
-        box->show();
+        PaneroPopup popup(window, applied ? PaneroPopup::Information : PaneroPopup::Warning, heading, text, Qt::RichText);
+        popup.setObjectName(QStringLiteral("PaneroImportResult"));
+        popup.setWindowTitle(i18n("Settings Imported"));
+        popup.addButton(i18n("Close"), QIcon(), 1, PaneroPopup::Primary);
+        popup.run();
     });
     return true;
 }

@@ -24,14 +24,14 @@
 
 using PaneroSafeWriter::Outcome;
 
-namespace
-{
-bool there(const QString &path)
+bool PaneroNewFiles::taken(const QString &path)
 {
     const QFileInfo info(path);
     return info.exists() || info.isSymLink();
 }
 
+namespace
+{
 QString nameOf(const QString &path)
 {
     return QFileInfo(path).fileName();
@@ -168,7 +168,7 @@ QString PaneroNewFiles::stagedName(const QString &folder, const QString &word, c
     QString name;
     do {
         name = dir.filePath(QStringLiteral(".panero-%1-%2.%3").arg(word).arg(QRandomGenerator::global()->generate(), 8, 16, QLatin1Char('0')).arg(suffix));
-    } while (there(name));
+    } while (PaneroNewFiles::taken(name));
     return name;
 }
 
@@ -206,7 +206,7 @@ void PaneroNewFiles::place(const QVector<File> &files, bool keepExisting, const 
         QStringList old;
         QList<QUrl> urls;
         for (const QString &path : qAsConst(work->replace)) {
-            if (there(path)) {
+            if (PaneroNewFiles::taken(path)) {
                 old << path;
                 urls << QUrl::fromLocalFile(path);
             }
@@ -232,7 +232,7 @@ void PaneroNewFiles::place(const QVector<File> &files, bool keepExisting, const 
             // the job did not say where they are: look for them
             QStringList unknown;
             for (const QString &path : old) {
-                if (!there(path) && !work->placed.replaced.contains(path))
+                if (!PaneroNewFiles::taken(path) && !work->placed.replaced.contains(path))
                     unknown << path;
             }
             if (unknown.isEmpty()) {
@@ -254,7 +254,7 @@ void PaneroNewFiles::takeBack(const Placed &placed, const std::function<void(con
     QList<QUrl> urls;
     QHash<QString, QUrl> back = placed.replaced;
     for (const PaneroSafeWriter::Original &file : placed.files) {
-        if (!there(file.path)) {
+        if (!PaneroNewFiles::taken(file.path)) {
             errors->append(i18n("“%1” is no longer there.", nameOf(file.path)));
         } else if (PaneroSafeWriter::changed(file)) {
             errors->append(i18n("“%1” was changed since, so it stays.", nameOf(file.path)));
@@ -280,7 +280,7 @@ void PaneroNewFiles::takeBack(const Placed &placed, const std::function<void(con
         if (job->error()) {
             errors->append(job->errorString());
             for (const QString &path : back.keys()) {
-                if (there(path))
+                if (PaneroNewFiles::taken(path))
                     items.remove(path); // the new one is still in its place
             }
         }

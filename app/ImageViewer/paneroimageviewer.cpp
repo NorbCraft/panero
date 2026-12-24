@@ -6,10 +6,12 @@
 
 #include "paneroimageviewer.h"
 
+#include "paneroclosing.h"
 #include "paneroinhibit.h"
 #include "paneroimagesimilarmode.h"
 #include "paneroprintmode.h"
 #include "paneroslideshow.h"
+#include "../Dialogs/paneromessage.h"
 #include "../FileSystem/paneroslowpaths.h"
 #include "paneroimagecanvas.h"
 #include "paneroimageinfo.h"
@@ -45,7 +47,6 @@
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QMimeDatabase>
-#include <QMessageBox>
 #include <QMimeData>
 #include <QTransform>
 #include <QtConcurrentRun>
@@ -769,7 +770,7 @@ void PaneroImageViewer::openVideoInPlayer()
     const QString position = state.ended || state.position < 500 ? QString() : QString::number(state.position);
     m_videoView->setPaused(true);
     if (!PaneroTools::self()->open(QStringLiteral("player"), {QUrl::fromLocalFile(m_session->currentPath()).toString()}, position, QString()))
-        QMessageBox::warning(this, i18n("Panero Player"), PaneroTools::self()->lastError());
+        PaneroMessage::error(this, i18n("Panero Player cannot be used") + QLatin1Char('\n') + PaneroTools::self()->lastError());
 }
 
 QSize PaneroImageViewer::previewBounds() const
@@ -1860,10 +1861,19 @@ void PaneroImageViewer::closeEvent(QCloseEvent *event)
     // A rotation or a rating being saved finishes first; the window closes after it.
     if (writingPhoto()) {
         m_closeAfterRotation = true;
+        PaneroClosing::setLater(this, true);
+        event->ignore();
+        return;
+    }
+    if (m_saving) { // (when it could not be saved, it stays open)
+        if (!m_afterSave)
+            m_afterSave = [this]() { close(); };
+        PaneroClosing::setLater(this, true);
         event->ignore();
         return;
     }
     if (!confirmLeave([this]() { close(); })) {
+        PaneroClosing::setLater(this, m_saving);
         event->ignore();
         return;
     }
@@ -2241,8 +2251,7 @@ void PaneroImageViewer::finishRotation()
         if (current)
             reloadIfShowing(done.path);
         updateFileActions();
-        QMessageBox::warning(this, i18n("Could Not Rotate Photo"),
-                             i18n("%1 was not changed.\n%2", QFileInfo(done.path).fileName(), result.error));
+        PaneroMessage::error(this, i18n("“%1” could not be rotated", QFileInfo(done.path).fileName()) + QLatin1Char('\n') + result.error);
         startNextRotation();
         return;
     }
@@ -2301,8 +2310,7 @@ void PaneroImageViewer::undoRotation(const PaneroImageSave::Source &after, int q
         const auto result = watcher->result();
         watcher->deleteLater();
         if (!result.error.isEmpty()) {
-            QMessageBox::warning(QApplication::activeWindow(), i18n("Could Not Undo the Rotation"),
-                                 i18n("%1 was not changed.\n%2", QFileInfo(path).fileName(), result.error));
+            PaneroMessage::error(QApplication::activeWindow(), i18n("The rotation of “%1” could not be undone", QFileInfo(path).fileName()) + QLatin1Char('\n') + result.error);
             return;
         }
         photoChanged(path);

@@ -34,6 +34,10 @@
 // QtCore
 #include <QDir>
 #include <QDateTime>
+#include <QElapsedTimer>
+#include <QEventLoop>
+#include <QPointer>
+#include <QTimer>
 #include <QStringList>
 #include <QStandardPaths>
 // QtGui
@@ -103,6 +107,7 @@
 #include "Cloud/panerouploads.h"
 #include "paneroinstance.h"
 #endif
+#include "ToolKit/paneroclosing.h"
 #include "UserAction/expander.h"
 // This makes gcc-4.1 happy. Warning about possible problem with KrAction's dtor not called
 #include "UserAction/kraction.h"
@@ -685,7 +690,23 @@ bool Krusader::queryClose() {
 
         if (!w) break;
 
-        if (!w->close()) {
+        const QPointer<QWidget> window(w);
+        const bool closed = w->close();
+        if (!closed && PaneroClosing::isLater(w)) { // it finishes the file it writes first
+            QEventLoop loop;
+            QTimer look;
+            QElapsedTimer waited;
+            waited.start();
+            connect(&look, &QTimer::timeout, &loop, [&loop, &waited, window]() {
+                if (!window || window->isHidden() || !PaneroClosing::isLater(window) || waited.elapsed() > 60000)
+                    loop.quit();
+            });
+            look.start(50);
+            loop.exec();
+            if (!window || window->isHidden() || !PaneroClosing::isLater(window))
+                continue;
+        }
+        if (!closed) {
             if (w->inherits("QDialog")) {
                 fprintf(stderr, "Failed to close: %s\n", w->metaObject()->className());
             }

@@ -12,6 +12,8 @@
 #include "paneroimageinfo.h"
 #include "paneroimagemetadata.h"
 #include "paneroimagerating.h"
+#include "paneroclosing.h"
+#include "../Dialogs/paneromessage.h"
 #include "panerotoolchrome.h"
 #include "panerotoolheader.h"
 #include "panerotoolicons.h"
@@ -21,10 +23,10 @@
 #include <KLocalizedString>
 
 #include <QActionGroup>
+#include <QApplication>
 #include <QFileInfo>
 #include <QKeyEvent>
 #include <QMenu>
-#include <QMessageBox>
 #include <QTimer>
 #include <QtConcurrentRun>
 
@@ -174,8 +176,10 @@ void PaneroImageViewer::startNextRating()
 {
     // A rotation of the photo, or its inspection, goes first.
     if (m_ratingBusy || m_pendingRating < 0 || m_rotating || !m_rotations.isEmpty() || m_inspecting) {
-        if (m_closeAfterRotation && !writingPhoto())
+        if (m_closeAfterRotation && !writingPhoto()) {
+            PaneroClosing::setLater(this, false);
             close();
+        }
         return;
     }
     const QString path = m_pendingRatingPath;
@@ -198,6 +202,44 @@ void PaneroImageViewer::startNextRating()
         source.path = path;
         source.size = file.size();
         source.modified = file.lastModified();
+        const int before = PaneroImageMetadata::read(path).rating;
+        PaneroImageRating::Result result = PaneroImageRating::write(source, stars);
+        result.before = before;
+        return result;
+    }));
+}
+
+void PaneroImageViewer::undoRating(const QString &path, int stars)
+{
+    auto *watcher = new QFutureWatcher<PaneroImageRating::Result>(qApp);
+    connect(watcher, &QFutureWatcher<PaneroImageRating::Result>::finished, qApp, [watcher, path, stars]() {
+        const PaneroImageRating::Result result = watcher->result();
+        watcher->deleteLater();
+        if (!result.error.isEmpty()) {
+            PaneroMessage::error(QApplication::activeWindow(), i18n("The rating of “%1” could not be undone", QFileInfo(path).fileName()) + QLatin1Char('\n') + result.error);
+            return;
+        }
+        if (tracing())
+            qInfo("ui: photo rating undone %s %d", qPrintable(QFileInfo(path).fileName()), stars);
+        for (QWidget *window : QApplication::topLevelWidgets()) {
+            auto *viewer = qobject_cast<PaneroImageViewer *>(window);
+            if (!viewer)
+                continue;
+            viewer->m_ratedHere.insert(path);
+            if (stars > 0)
+                viewer->m_ratings.insert(path, stars);
+            else
+                viewer->m_ratings.remove(path);
+            viewer->m_strip->setRatings(viewer->m_ratings);
+        }
+        photoChanged(path);
+    });
+    watcher->setFuture(QtConcurrent::run([path, stars]() {
+        PaneroImageSave::Source source;
+        const QFileInfo file(path);
+        source.path = path;
+        source.size = file.size();
+        source.modified = file.lastModified();
         return PaneroImageRating::write(source, stars);
     }));
 }
@@ -212,7 +254,7 @@ void PaneroImageViewer::finishRating()
     if (!result.error.isEmpty()) {
         if (current && m_pendingRating < 0)
             readRating(); // what the file holds
-        QMessageBox::warning(this, i18n("Could Not Set Rating"), i18n("%1 was not changed.\n%2", QFileInfo(path).fileName(), result.error));
+        PaneroMessage::error(this, i18n("“%1” could not be rated", QFileInfo(path).fileName()) + QLatin1Char('\n') + result.error);
     } else {
         // The file's size and date changed; what waits for it follows.
         if (current) {
@@ -242,9 +284,15 @@ void PaneroImageViewer::finishRating()
             m_infoPane->setPhoto({}, false); // read again: the pane's Rating row
             updateInfo();
         }
-        if (m_pendingRating < 0)
-            m_notice->showMessage(stars ? i18n("Rated %1", PaneroImageRating::starText(stars)) : i18n("Rating removed"));
-        Q_EMIT photoRated(path, stars);
+        if (stars != result.before)
+            Q_EMIT photoRated(path, stars, result.before);
+        if (m_pendingRating < 0) {
+            const QString text = stars ? i18n("Rated %1", PaneroImageRating::starText(stars)) : i18n("Rating removed");
+            if (m_undo && stars != result.before) // (as after a rotation)
+                m_notice->showMessage(text, i18n("Undo"), [this]() { m_undo->trigger(); });
+            else
+                m_notice->showMessage(text);
+        }
     }
     updateFileActions();
     startNextRating();

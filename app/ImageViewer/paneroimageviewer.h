@@ -106,6 +106,8 @@ public:
     static void photoChanged(const QString &path);
     /// Turns @p after back by @p quarterTurns on a worker (Undo of a rotation).
     static void undoRotation(const PaneroImageSave::Source &after, int quarterTurns);
+    /// Gives @p path the stars it had (Panero's Undo); every open window shows it.
+    static void undoRating(const QString &path, int stars);
     /// A copy of @p original was saved elsewhere in Panero (Paste Edit to Marked
     /// Photos): every viewer showing @p original adds it after it, as Edit's own copies.
     static void photoCopied(const QString &original, const QString &copy);
@@ -148,7 +150,7 @@ Q_SIGNALS:
     /// is its new state on disk.
     void photoRotated(const QString &path, int quarterTurns, const PaneroImageSave::Source &after);
     /// The rating of @p path was written (PH-7).
-    void photoRated(const QString &path, int stars);
+    void photoRated(const QString &path, int stars, int before);
     /// Paste Edit to Marked Photos (PH-9): @p recipe, made on a photo of
     /// @p recipeSize named @p fromName and saved with @p saved's choices, for @p paths.
     void pasteEditRequested(const QStringList &paths, const PaneroEditRecipe &recipe, const QSize &recipeSize,

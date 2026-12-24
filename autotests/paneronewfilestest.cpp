@@ -102,6 +102,14 @@ private Q_SLOTS:
         QVERIFY(!refused.error.isEmpty());
         QCOMPARE(read(target), QByteArray("old"));
         QCOMPARE(list(dir.path()), (QStringList{QStringLiteral("a (2).txt"), QStringLiteral("a.txt")}));
+        // review 3-24: a link whose file is gone has its name, too
+        const QString link = dir.filePath(QStringLiteral("b.txt"));
+        QVERIFY(QFile::link(dir.filePath(QStringLiteral("gone.txt")), link));
+        QVERIFY(PaneroNewFiles::taken(link));
+        QVERIFY(!PaneroNewFiles::taken(dir.filePath(QStringLiteral("gone.txt"))));
+        QVERIFY(write(staged, "beside"));
+        QCOMPARE(place({{staged, link}}, true, {}).paths(), QStringList{dir.filePath(QStringLiteral("b (2).txt"))});
+        QVERIFY(QFileInfo(link).isSymLink());
     }
 
     void replacesAndUndoes()

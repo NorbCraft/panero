@@ -28,6 +28,9 @@ class QObject;
  */
 namespace PaneroNewFiles
 {
+/// The name is taken: by a file, a folder or a link that leads nowhere.
+bool taken(const QString &path);
+
 struct File {
     QString staged; ///< the finished file under its hidden name; place() removes it when it fails
     QString target;

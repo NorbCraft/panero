@@ -166,7 +166,7 @@ void PaneroPdfNewFiles::staged(const QStringList &files, const QString &error)
     for (int i = 0; i < files.size(); ++i) {
         const QString target = QFileInfo(m_outputs.at(i).target).absoluteFilePath();
         finished.append({files.at(i), target});
-        if (!m_keepExisting && QFileInfo::exists(target))
+        if (!m_keepExisting && PaneroNewFiles::taken(target))
             replaced << target;
     }
     if (!replaced.isEmpty())

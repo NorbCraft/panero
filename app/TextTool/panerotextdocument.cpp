@@ -9,6 +9,7 @@
 
 #include "../Dialogs/paneropopup.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "../ToolKit/paneroclosing.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromarkdownview.h"
 #include "../ToolKit/panerostartpage.h"
@@ -1464,7 +1465,7 @@ void PaneroTextDocument::save()
             if (!self)
                 return;
             if (!anyway) {
-                m_saving = m_closing = false;
+                saveEnded();
                 updateStatus();
                 checkOutside();
                 return;
@@ -1485,7 +1486,7 @@ void PaneroTextDocument::save()
             if (!self)
                 return;
             if (!anyway) {
-                self->m_saving = self->m_closing = false;
+                self->saveEnded();
                 return;
             }
         }
@@ -1522,7 +1523,7 @@ void PaneroTextDocument::keepBefore()
                 s_kept << location;
                 self->write(QUrl());
             } else {
-                self->m_saving = self->m_closing = false;
+                self->saveEnded();
             }
             return;
         }
@@ -1599,7 +1600,7 @@ void PaneroTextDocument::write(const QUrl &copy)
         // the system asks for the password and writes the file (KTextEditor's helper)
         if (!m_document->documentSave()) {
             // KTextEditor said why
-            m_saving = m_closing = false;
+            saveEnded();
             if (tracing())
                 qInfo("ui: text save failed %s", qPrintable(fileName(m_location)));
             return;
@@ -1617,7 +1618,7 @@ void PaneroTextDocument::write(const QUrl &copy)
     if (!self)
         return;
     if (!ok) {
-        m_saving = m_closing = false;
+        saveEnded();
         updateStatus();
         return;
     }
@@ -1680,9 +1681,16 @@ void PaneroTextDocument::markSaved(qint64 revision)
         m_document->setModified(false);
 }
 
-void PaneroTextDocument::showNotSaved(const QString &error, bool damaged)
+/// Not saved, or not now: the document stays open.
+void PaneroTextDocument::saveEnded()
 {
     m_saving = m_closing = false;
+    PaneroClosing::setLater(this, false);
+}
+
+void PaneroTextDocument::showNotSaved(const QString &error, bool damaged)
+{
+    saveEnded();
     if (tracing())
         qInfo("ui: text save failed %s: %s", qPrintable(fileName(m_location)), qPrintable(error));
     updateStatus();
@@ -1802,7 +1810,7 @@ void PaneroTextDocument::sendToPlace(const QUrl &copy)
         }
         if (tracing())
             qInfo("ui: text send failed %s: %s", qPrintable(fileName(self->m_location)), qPrintable(error));
-        self->m_saving = self->m_closing = false;
+        self->saveEnded();
         self->m_document->setModified(true); // still only here
         PaneroPopup popup(self, PaneroPopup::Error, i18n("“%1” could not be saved on %2", fileName(self->m_location), self->placeText()),
                           error + QStringLiteral("\n") + i18n("Your changes are still in this window. Try Save again."));
@@ -1828,7 +1836,10 @@ void PaneroTextDocument::showSaved(const QUrl &copy)
     updateActions();
     updateStatus();
     if (m_closing)
-        QTimer::singleShot(0, this, &QWidget::close);
+        QTimer::singleShot(0, this, [this]() {
+            PaneroClosing::setLater(this, false);
+            close();
+        });
 }
 
 QString PaneroTextDocument::placeText() const
@@ -1845,6 +1856,7 @@ void PaneroTextDocument::closeEvent(QCloseEvent *event)
 {
     if (m_saving) { // closes when the file is in its place
         m_closing = true;
+        PaneroClosing::setLater(this, true);
         event->ignore();
         return;
     }
@@ -1860,6 +1872,7 @@ void PaneroTextDocument::closeEvent(QCloseEvent *event)
         if (answer == 1) {
             // closes once it is saved (the first save puts the version from before into the Trash first)
             m_closing = true;
+            PaneroClosing::setLater(this, true);
             event->ignore();
             save();
             return;

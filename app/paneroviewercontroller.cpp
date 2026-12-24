@@ -66,6 +66,10 @@ PaneroViewerController::PaneroViewerController(const QStringList &paths, int sta
         PaneroUndo::self()->recordCommand(i18nc("@action undo", "Und&o: Rotate %1", QFileInfo(path).fileName()),
                                           [after, turns]() { PaneroImageViewer::undoRotation(after, turns); });
     });
+    connect(m_window, &PaneroImageViewer::photoRated, this, [](const QString &path, int, int before) {
+        PaneroUndo::self()->recordCommand(i18nc("@action undo", "Und&o: Rate %1", QFileInfo(path).fileName()),
+                                          [path, before]() { PaneroImageViewer::undoRating(path, before); });
+    });
     // Paste Edit to Marked Photos (PH-9): the program asks and does the work
     connect(m_window, &PaneroImageViewer::pasteEditRequested, this,
             [this](const QStringList &paths, const PaneroEditRecipe &recipe, const QSize &recipeSize, const QString &fromName,

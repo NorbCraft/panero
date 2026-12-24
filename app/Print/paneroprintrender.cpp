@@ -368,7 +368,8 @@ QString freeName(const QString &folder, const QString &baseName, const QString &
 {
     const QDir dir(folder);
     QString name = baseName + QLatin1Char('.') + suffix;
-    for (int n = 2; dir.exists(name); ++n)
+    // (a link that leads nowhere has the name, too)
+    for (int n = 2; dir.exists(name) || QFileInfo(dir.filePath(name)).isSymLink(); ++n)
         name = QStringLiteral("%1 (%2).%3").arg(baseName).arg(n).arg(suffix);
     return dir.filePath(name);
 }

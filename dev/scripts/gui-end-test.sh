@@ -11,12 +11,14 @@
 #   awake     the desktop is asked to keep the display on while a film plays (not for a pause)
 #             and to name unsaved work before it logs out
 #   logout    an X11 session asks first: Cancel Log Out, Log Out
+#   rate      a rating is undone in the main window; Quit waits for one that is being written
+#             instead of refusing without a word (review 3-24)
 #   quit      Quit while two PDFs are combined asks first, and no unfinished file stays (review 3-14)
 #
 #   dev/scripts/gui-end-test.sh [CASE]   (default: all)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
-CASES=${1:-photos pages fill main tools awake logout quit}
+CASES=${1:-photos pages fill main tools awake logout rate quit}
 tw_setup "end-${1:-all}"
 export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1
 FIX="$TW_ROOT/build/fixtures"; [ -f "$FIX/player/long.mp4" ] || "$TW_ROOT/dev/scripts/make-fixtures.sh" >/dev/null
@@ -172,6 +174,27 @@ case_logout() {
   tw_check "logout: ... really none" [ "$(grep -c interact "$L")" = "$n" ]
   tw_check "logout: ... in good order" bash -c "wait $TW_PID 2>/dev/null; [ \$(grep -c died '$L') = 2 ]"
   unset SESSION_MANAGER
+}
+
+case_rate() {
+  local slow lib win; slow=$(mktemp -d /tmp/panero-slow-end.XXXXXX); mkdir -p "$slow/panero-slow"; convert -size 640x480 gradient:red-blue "$slow/panero-slow/one.jpg"
+  stars() { python3 -I -c 'import re, sys; m = re.search(rb"xmp:Rating[^0-9]*([0-9])", open(sys.argv[1], "rb").read()); print(m.group(1).decode() if m else 0)' "$slow/panero-slow/one.jpg"; }
+  rated() { [ "$(stars)" = "$1" ]; }
+  lib=$(tw_shim slowstat); export PANERO_SLOWSTAT_MS=400 PANERO_SLOWSTAT_WHEN="$slow/now"
+  LD_PRELOAD="$lib" tw_start --left="$slow/panero-slow" --right="$F"
+  win=$(tw_main_window 20); sleep 1.5; eval "$(xdotool getwindowgeometry --shell "$win")"
+  xdotool windowfocus "$win" mousemove $((X + WIDTH / 2 - 60)) $((Y + HEIGHT * 2 / 3)) click 1; sleep 0.4
+  key Home; key Down; key F3; focus '^one\.jpg'; soon 8 seen "image viewer decoded"; sleep 0.8
+  key ctrl+alt+4
+  tw_check "rate: 4 stars are in the photo" soon 6 rated 4
+  sleep 0.6; xdotool windowfocus "$win"; sleep 0.4; key ctrl+z
+  tw_check "rate: Undo in the main window takes them off" soon 6 rated 0
+  sleep 0.8; focus '^one\.jpg'; touch "$slow/now"; xdotool key --clearmodifiers ctrl+alt+5; sleep 0.2
+  xdotool windowfocus "$win"; key F10
+  tw_check "rate: Quit waits for the rating that is being written, then Panero ends" tw_wait_exit "$TW_PID" 25
+  tw_check "rate: ... and it is written" rated 5
+  tw_check "rate: ... nothing else stays" [ "$(ls -A "$slow/panero-slow")" = one.jpg ]
+  kill "$TW_PID" 2>/dev/null; rm -rf "$slow"; unset PANERO_SLOWSTAT_MS PANERO_SLOWSTAT_WHEN
 }
 
 case_quit() {

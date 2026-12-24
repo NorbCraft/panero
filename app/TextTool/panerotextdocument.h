@@ -130,6 +130,7 @@ private:
     /// What the editor does itself when it saves: the text counts as saved, and its
     /// recovery file belongs to the file as it is now.
     void markSaved(qint64 revision);
+    void saveEnded();
     void showNotSaved(const QString &error, bool damaged);
     /// Another program changed the file, or it is gone: looks (on a worker for a slow
     /// drive) and says so.

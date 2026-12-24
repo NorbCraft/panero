@@ -17,6 +17,7 @@
 #include "panerotoolchrome.h"
 #include "panerotoolheader.h"
 #include "panerosavepopup.h"
+#include "paneroclosing.h"
 #include "paneronewfiles.h"
 #include "../Dialogs/paneromessage.h"
 #include "../Dialogs/paneropopup.h"
@@ -40,7 +41,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QShortcut>
 #include <QSpinBox>
@@ -182,13 +182,17 @@ SaveAnswer askSave(QWidget *parent, const QString &path, const PaneroImageSave::
     popup.addButton(i18n("Cancel"), QIcon(), Cancel, PaneroPopup::Cancel);
     if (leaving)
         popup.addButton(i18n("&Don't Save"), QIcon(), Discard, PaneroPopup::Secondary);
-    QPushButton *copy = popup.addButton(source.raw ? i18n("E&xport a Copy…") : i18n("Save a &Copy…"), QIcon(), Copy, PaneroPopup::Secondary);
-    QPushButton *replace = popup.addButton(source.raw ? i18n("&Save Edit") : i18n("&Replace Original"), QIcon(), Save, PaneroPopup::Primary);
+    // the filled button is the one Enter presses: what was chosen last (review 5-19)
+    const bool canReplace = canSave && (source.raw || source.canReplace);
+    const bool preferReplace = canReplace && viewerSettings().readEntry("Save Choice", QString()) == QLatin1String("replace");
+    QPushButton *copy = popup.addButton(source.raw ? i18n("E&xport a Copy…") : i18n("Save a &Copy…"), QIcon(), Copy,
+                                        preferReplace ? PaneroPopup::Secondary : PaneroPopup::Primary);
+    QPushButton *replace = popup.addButton(source.raw ? i18n("&Save Edit") : i18n("&Replace Original"), QIcon(), Save,
+                                           preferReplace ? PaneroPopup::Primary : PaneroPopup::Secondary);
     copy->setEnabled(canSave);
-    replace->setEnabled(canSave && (source.raw || source.canReplace));
+    replace->setEnabled(canReplace);
     if (!source.raw && !source.canReplace)
         replace->setToolTip(source.replaceReason);
-    const bool preferReplace = viewerSettings().readEntry("Save Choice", QString()) == QLatin1String("replace") && replace->isEnabled();
     popup.setDefaultResult(preferReplace ? Save : copy->isEnabled() ? Copy : Cancel);
 
     const int answer = popup.run();
@@ -1039,9 +1043,11 @@ void PaneroImageViewer::finishSave(const PaneroImageSave::Result &result)
     m_afterSave = {};
     if (!result.error.isEmpty()) {
         m_notice->dismiss();
-        QMessageBox::warning(this, i18n("Could Not Save Photo"), result.error);
+        PaneroMessage::error(this, i18n("“%1” could not be saved", QFileInfo(m_session->currentPath()).fileName()) + QLatin1Char('\n') + result.error);
+        PaneroClosing::setLater(this, false);
         return;
     }
+    PaneroClosing::setLater(this, false);
 
     m_previousEdit = m_editor->recipe();
     m_previousEditSize = m_originalSize;

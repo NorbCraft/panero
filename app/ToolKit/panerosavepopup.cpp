@@ -105,7 +105,7 @@ QString PaneroSavePopup::freeName(const QString &folder, const QString &name, co
 {
     const QDir dir(folder);
     QString file = name + dotted(suffix);
-    for (int n = 2; dir.exists(file); ++n)
+    for (int n = 2; PaneroNewFiles::taken(dir.filePath(file)); ++n)
         file = QStringLiteral("%1 (%2)%3").arg(name).arg(n).arg(dotted(suffix));
     return dir.filePath(file);
 }
@@ -291,7 +291,7 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
         }
         QStringList existing;
         for (const QString &file : qAsConst(result.files)) {
-            if (QFileInfo::exists(file))
+            if (PaneroNewFiles::taken(file))
                 existing << QFileInfo(file).fileName();
         }
         if (!existing.isEmpty()) {
@@ -311,7 +311,7 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
                 return;
             }
             for (const QString &file : qAsConst(result.files)) {
-                if (QFileInfo::exists(file))
+                if (PaneroNewFiles::taken(file))
                     result.replaced << file;
             }
         }
