@@ -14,6 +14,8 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QPainter>
+#include <QPdfWriter>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -82,6 +84,31 @@ class PaneroPdfFillTest : public QObject
         PaneroPdfDocument::Status status = PaneroPdfDocument::Status::Damaged;
         auto document = PaneroPdfDocument::open(path, QByteArray(), &status);
         return status == PaneroPdfDocument::Status::Ok ? document : nullptr;
+    }
+
+    static bool run(const QString &program, const QStringList &arguments, const QString &output = QString(), int most = 3)
+    {
+        QProcess process;
+        process.setProgram(program);
+        process.setArguments(arguments);
+        process.setStandardErrorFile(QProcess::nullDevice());
+        if (output.isEmpty())
+            process.setStandardOutputFile(QProcess::nullDevice());
+        else
+            process.setStandardOutputFile(output);
+        process.start();
+        // (qpdf 3: with warnings, here about the form's fields)
+        return process.waitForFinished(30000) && process.exitStatus() == QProcess::NormalExit && (process.exitCode() == 0 || process.exitCode() == most);
+    }
+
+    static int redPixels(const QImage &image)
+    {
+        int count = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x)
+                count += qRed(image.pixel(x, y)) > 180 && qGreen(image.pixel(x, y)) < 100 && qBlue(image.pixel(x, y)) < 100 ? 1 : 0;
+        }
+        return count;
     }
 
 private Q_SLOTS:
@@ -275,7 +302,7 @@ private Q_SLOTS:
         QVERIFY2(yellow.red() > 200 && yellow.green() > 160 && yellow.blue() < 120, qPrintable(name(yellow)));
         QVERIFY(isWhite(at(page, 0.8, 0.455))); // the second line is shorter
         QVERIFY2(isRed(at(page, 0.7, 0.6)), qPrintable(name(at(page, 0.7, 0.6))));
-        QVERIFY(isRed(at(page, 0.7, 0.7 + 2.0 / 792)) || isRed(at(page, 0.7, 0.7 + 3.0 / 792)));
+        QVERIFY(isRed(at(page, 0.7, 0.7))); // on the line the user drew, as in the preview
         QVERIFY(isWhite(at(page, 0.7, 0.75)));
         // the text's letters are red somewhere in its box
         bool red = false;
@@ -290,6 +317,97 @@ private Q_SLOTS:
         QVERIFY2(isRed(at(rotated, 0.6 + 1.5 / 792, 0.75)), qPrintable(name(at(rotated, 0.6 + 1.5 / 792, 0.75))));
         QVERIFY(isWhite(at(rotated, 0.75, 0.75)));
         QVERIFY(isWhite(at(rotated, 0.1 + 1.5 / 792, 0.25))); // not where the unturned page would put it
+    }
+
+    /// 6-1: notes need an appearance of their own, or paper (and some readers) show none of them.
+    void notesArePrinted()
+    {
+        const QString filter = QStringLiteral("/usr/lib/cups/filter/pdftopdf");
+        if (m_qpdf.isEmpty())
+            QSKIP("qpdf is not installed");
+        const QString compact = m_dir.filePath(QStringLiteral("compact.pdf")); // a cross-reference stream, objects packed
+        QVERIFY(run(m_qpdf, {QStringLiteral("--object-streams=generate"), m_form, compact}));
+        const QList<Note::Kind> kinds{Note::Kind::Highlight, Note::Kind::Note, Note::Kind::Arrow, Note::Kind::Rectangle, Note::Kind::Ellipse, Note::Kind::Text};
+        for (const QString &source : {m_form, compact}) {
+            for (const Note::Kind kind : kinds) {
+                Note note;
+                note.page = 1;
+                note.kind = kind;
+                note.colour = Qt::red;
+                note.points = {QPointF(0.5, 0.6), QPointF(0.8, 0.8)};
+                note.boxes = {QRectF(0.5, 0.6, 0.3, 0.05)};
+                note.text = kind == Note::Kind::Text ? QString::fromUtf8("Grüße, őszi 5 €\nsecond line") : QStringLiteral("obj << (");
+                note.width = 3;
+                PaneroPdfDocument::Changes changes;
+                changes.notes << note;
+                const QString target = m_dir.filePath(QStringLiteral("print.pdf"));
+                QFile::remove(target);
+                QCOMPARE(PaneroPdfFill::write(source, changes, {}, target, m_qpdf), QString());
+                const QByteArray what = QByteArray("kind ") + QByteArray::number(int(kind)) + (source == compact ? " compact" : "");
+                QVERIFY2(run(m_qpdf, {QStringLiteral("--check"), target}, QString(), 0), what);
+                // only what was added, nothing before it changed
+                QFile before(source), after(target);
+                QVERIFY(before.open(QIODevice::ReadOnly) && after.open(QIODevice::ReadOnly));
+                QCOMPARE(after.read(before.size()), before.readAll());
+                const int shown = redPixels(open(target)->render(1, 144));
+                QVERIFY2(shown > 200, what + ": " + QByteArray::number(shown));
+                // as printed: only what has an appearance is left
+                const QString printed = m_dir.filePath(QStringLiteral("printed.pdf"));
+                QVERIFY2(run(m_qpdf, {QStringLiteral("--flatten-annotations=print"), target, printed}), what);
+                const int flat = redPixels(open(printed)->render(1, 144));
+                QVERIFY2(qAbs(flat - shown) <= shown / 10, what + ": " + QByteArray::number(shown) + " shown, " + QByteArray::number(flat) + " printed");
+                if (QFileInfo::exists(filter) && source == m_form) {
+                    QFile::remove(printed);
+                    QVERIFY(run(filter, {QStringLiteral("1"), QStringLiteral("u"), QStringLiteral("t"), QStringLiteral("1"), QString(), target}, printed));
+                    const int paper = redPixels(open(printed)->render(1, 144));
+                    QVERIFY2(qAbs(paper - shown) <= shown / 10, what + ": " + QByteArray::number(shown) + " shown, " + QByteArray::number(paper) + " on paper");
+                }
+            }
+        }
+    }
+
+    /// 6-2: text on a turned page stands upright, in one line, as the user typed it.
+    void textStandsUprightOnTurnedPages()
+    {
+        if (m_qpdf.isEmpty())
+            QSKIP("qpdf is not installed");
+        const QString blank = m_dir.filePath(QStringLiteral("blank.pdf"));
+        {
+            QPdfWriter writer(blank);
+            writer.setPageSize(QPageSize(QPageSize::A4));
+            QPainter painter(&writer);
+        }
+        QImage upright;
+        for (const int turn : {0, 90, 180, 270}) {
+            const QString source = m_dir.filePath(QStringLiteral("turned-%1.pdf").arg(turn));
+            QVERIFY(run(m_qpdf, {blank, QStringLiteral("--rotate=+%1").arg(turn), source}));
+            const QSizeF size = open(source)->pageSize(0);
+            QCOMPARE(size.width() > size.height(), turn % 180 == 90);
+            Note text;
+            text.page = 0;
+            text.kind = Note::Kind::Text;
+            text.colour = Qt::red;
+            text.points = {QPointF(100 / size.width(), 100 / size.height())};
+            text.text = QStringLiteral("Name: Grace Hopper");
+            PaneroPdfDocument::Changes changes;
+            changes.notes << text;
+            const QString target = m_dir.filePath(QStringLiteral("typed-%1.pdf").arg(turn));
+            QCOMPARE(PaneroPdfFill::write(source, changes, {}, target, m_qpdf), QString());
+            const QImage page = open(target)->render(0, 144);
+            const QImage typed = page.copy(190, 190, 400, 60).convertToFormat(QImage::Format_RGB32);
+            const int ink = redPixels(typed);
+            QVERIFY2(ink > 200 && ink == redPixels(page), qPrintable(QStringLiteral("%1°: %2 of %3").arg(turn).arg(ink).arg(redPixels(page))));
+            if (turn == 0) {
+                upright = typed;
+                continue;
+            }
+            int different = 0;
+            for (int y = 0; y < typed.height(); ++y) {
+                for (int x = 0; x < typed.width(); ++x)
+                    different += qAbs(qGreen(typed.pixel(x, y)) - qGreen(upright.pixel(x, y))) > 128 ? 1 : 0;
+            }
+            QVERIFY2(different < ink / 4, qPrintable(QStringLiteral("%1°: %2 pixels differ of %3").arg(turn).arg(different).arg(ink)));
+        }
     }
 
     void signsOnTurnedPages()

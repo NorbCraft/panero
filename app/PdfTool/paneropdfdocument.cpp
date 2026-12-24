@@ -6,16 +6,21 @@
 
 #include "paneropdfdocument.h"
 
+#include "paneropdfappearance.h"
+
 #include <KLocalizedString>
 
 #include <QFontMetricsF>
 #include <QLinkedList>
 #include <QMutexLocker>
 #include <QPainter>
+#include <QUuid>
 
 #include <poppler-annotation.h>
 #include <poppler-form.h>
 #include <poppler-qt5.h>
+
+#include <cmath>
 
 namespace
 {
@@ -60,6 +65,93 @@ QRectF around(const QVector<QPointF> &points)
     return QRectF(QPointF(left, top), QPointF(right, bottom));
 }
 
+/// The length of an arrow's head for a line of @p line points.
+double headOf(double line)
+{
+    return qMax(8.0, line * 4);
+}
+
+/// How @p note looks, as Fill & Sign's preview draws it (paneropdffillmode.cpp, paintItem()).
+QByteArray appearanceOf(const PaneroPdfDocument::Note &note, const QSizeF &size)
+{
+    using Kind = PaneroPdfDocument::Note::Kind;
+    using PaneroPdfAppearance::fill;
+    using PaneroPdfAppearance::stroke;
+    const double line = PaneroPdfDocument::Note::lineWidthOf(note.width);
+    const auto points = [&size](const QPointF &p) { return QPointF(p.x() * size.width(), p.y() * size.height()); };
+    const QRectF corners(points(note.points.value(0)), points(note.points.value(1)));
+    QPainterPath path;
+    switch (note.kind) {
+    case Kind::Highlight:
+        for (const QRectF &box : note.boxes)
+            path.addRect(QRectF(points(box.topLeft()), points(box.bottomRight())));
+        return fill(path, note.colour, size);
+    case Kind::Note: {
+        const QRectF box = QRectF(corners.topLeft(), QSizeF(PaneroPdfDocument::Note::iconSide(), PaneroPdfDocument::Note::iconSide()));
+        path.addRoundedRect(box.adjusted(1, 1, -1, -1), 3, 3);
+        QPainterPath lines;
+        for (int i = 1; i <= 3; ++i) {
+            const qreal y = box.top() + box.height() * (0.2 + 0.2 * i);
+            lines.moveTo(box.left() + box.width() * 0.25, y);
+            lines.lineTo(box.right() - box.width() * 0.25, y);
+        }
+        return fill(path, note.colour, size) + stroke(path, note.colour.darker(150), 1, size)
+            + stroke(lines, note.colour.lightness() > 140 ? QColor(60, 60, 60) : QColor(Qt::white), 1.2, size);
+    }
+    case Kind::Arrow: {
+        const QPointF tail = corners.topLeft(), head = corners.bottomRight();
+        path.moveTo(tail);
+        path.lineTo(head);
+        const double angle = std::atan2(head.y() - tail.y(), head.x() - tail.x());
+        const double spread = 150.0 * M_PI / 180.0;
+        for (const double turn : {spread, -spread}) {
+            path.moveTo(head);
+            path.lineTo(head + QPointF(std::cos(angle + turn), std::sin(angle + turn)) * headOf(line));
+        }
+        return stroke(path, note.colour, line, size);
+    }
+    case Kind::Rectangle:
+        path.addRect(corners.normalized());
+        return stroke(path, note.colour, line, size);
+    case Kind::Ellipse:
+        path.addEllipse(corners.normalized());
+        return stroke(path, note.colour, line, size);
+    case Kind::Text: {
+        // the letters as shapes, at the size textBox() measures
+        QFont font(QStringLiteral("Helvetica"));
+        font.setPixelSize(100);
+        const QFontMetricsF metrics(font);
+        qreal baseline = metrics.ascent();
+        const QStringList lines = note.text.split(QLatin1Char('\n'));
+        for (const QString &text : lines) {
+            path.addText(QPointF(0, baseline), font, text);
+            baseline += metrics.lineSpacing();
+        }
+        const qreal scale = PaneroPdfDocument::Note::textSizeOf(note.width) / 100.0;
+        const qreal padding = PaneroPdfDocument::Note::TextPadding;
+        const QPointF at = corners.topLeft() + QPointF(padding, padding);
+        return fill(QTransform(scale, 0, 0, scale, at.x(), at.y()).map(path), note.colour, size);
+    }
+    }
+    return QByteArray();
+}
+
+/// The page's own rotation (/Rotate) in quarter turns clockwise.
+int turnsOf(const Poppler::Page &page)
+{
+    switch (page.orientation()) {
+    case Poppler::Page::Landscape:
+        return 1;
+    case Poppler::Page::UpsideDown:
+        return 2;
+    case Poppler::Page::Seascape:
+        return 3;
+    case Poppler::Page::Portrait:
+        break;
+    }
+    return 0;
+}
+
 /// The Poppler annotation for @p note on a page of @p size points (as displayed).
 std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Note &note, const QSizeF &size)
 {
@@ -67,8 +159,8 @@ std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Not
     std::unique_ptr<Poppler::Annotation> annotation;
     QRectF boundary;
     const double line = PaneroPdfDocument::Note::lineWidthOf(note.width);
-    // a margin for the line, normalized each way
-    const QSizeF pad(size.width() > 0 ? line / size.width() : 0, size.height() > 0 ? line / size.height() : 0);
+    // a point, normalized each way
+    const QSizeF point(size.width() > 0 ? 1 / size.width() : 0, size.height() > 0 ? 1 / size.height() : 0);
     switch (note.kind) {
     case Kind::Highlight: {
         auto *highlight = new Poppler::HighlightAnnotation();
@@ -110,7 +202,8 @@ std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Not
         QT_WARNING_POP
         arrow->setLineEndStyle(Poppler::LineAnnotation::OpenArrow);
         // room for the arrow's head
-        boundary = around(note.points).adjusted(-pad.width() * 4, -pad.height() * 4, pad.width() * 4, pad.height() * 4);
+        const double pad = headOf(line);
+        boundary = around(note.points).adjusted(-pad * point.width(), -pad * point.height(), pad * point.width(), pad * point.height());
         annotation.reset(arrow);
         break;
     }
@@ -118,7 +211,9 @@ std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Not
     case Kind::Ellipse: {
         auto *shape = new Poppler::GeomAnnotation();
         shape->setGeomType(note.kind == Kind::Rectangle ? Poppler::GeomAnnotation::InscribedSquare : Poppler::GeomAnnotation::InscribedCircle);
-        boundary = around(note.points);
+        // the line runs along the corners the user drew: half of it lies outside
+        boundary = around(note.points)
+                       .adjusted(-line / 2 * point.width(), -line / 2 * point.height(), line / 2 * point.width(), line / 2 * point.height());
         annotation.reset(shape);
         break;
     }
@@ -389,6 +484,7 @@ QString PaneroPdfDocument::writeChanges(const QString &source, const Changes &ch
     for (const Note &note : changes.notes)
         notes[note.page] << note;
     int applied = 0;
+    QList<PaneroPdfAppearance::Look> looks;
     for (int i = 0; i < document->numPages(); ++i) {
         const bool hasNotes = notes.contains(i);
         if (changes.fields.isEmpty() && !hasNotes)
@@ -425,8 +521,22 @@ QString PaneroPdfDocument::writeChanges(const QString &source, const Changes &ch
             qDeleteAll(fields);
         }
         for (const Note &note : notes.value(i)) {
-            const std::unique_ptr<Poppler::Annotation> annotation = makeAnnotation(note, page->pageSizeF());
+            PaneroPdfAppearance::Look look;
+            look.page = page->pageSizeF();
+            const std::unique_ptr<Poppler::Annotation> annotation = makeAnnotation(note, look.page);
+            const QString name = QStringLiteral("panero-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+            annotation->setUniqueName(name);
             page->addAnnotation(annotation.get());
+            const QRectF boundary = annotation->boundary();
+            look.name = name.toLatin1();
+            look.box = QRectF(QPointF(boundary.left() * look.page.width(), boundary.top() * look.page.height()),
+                              QPointF(boundary.right() * look.page.width(), boundary.bottom() * look.page.height()));
+            look.turns = turnsOf(*page);
+            look.content = appearanceOf(note, look.page);
+            look.multiply = note.kind == Note::Kind::Highlight;
+            if (note.kind == Note::Kind::Rectangle || note.kind == Note::Kind::Ellipse)
+                look.inset = Note::lineWidthOf(note.width) / 2;
+            looks << look;
         }
     }
     if (applied < changes.fields.size())
@@ -436,5 +546,5 @@ QString PaneroPdfDocument::writeChanges(const QString &source, const Changes &ch
     converter->setPDFOptions(converter->pdfOptions() | Poppler::PDFConverter::WithChanges);
     if (!converter->convert())
         return i18n("Poppler could not write the PDF (error %1).", int(converter->lastError()));
-    return QString();
+    return PaneroPdfAppearance::add(target, looks);
 }
