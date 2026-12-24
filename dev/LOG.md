@@ -4191,3 +4191,76 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   `paneroportaldragtest` has a stand-in portal now and fails with 17 files on the
   old way; new `gui-one-panero-test.sh` (`folders` 13, `windows` 7 checks; the old
   code fails 11 and 4) and `gui-sizes-test.sh` with the shim `noinotify.c`.
+- **Photos** (3-2, 3-6, 3-7, 3-9 to 3-12, 5-2 to 5-19): `PaneroNewFiles` writes
+  new files beside their place and puts them there together; Rotate keeps a
+  motion photo's video and the colour profile; an edited photo that changed on
+  the disk is not overwritten; Markup turns with the photo and Blur cannot be
+  read; copies without the location lose the place names and the small picture;
+  8-bit PNGs stay 8 bits; more types open; the strip fills wide windows. New
+  tests: `gui-photo-save-test.sh`, `gui-photo-view-test.sh`,
+  `gui-photos-video-test.sh`, `paneronewfilestest`, more in `gui-markup-test.sh`
+  and `gui-slideshow-test.sh`. GNOME Shell forgets the wish "maximized" for
+  about half of the windows that have it before they are shown: it is asked for
+  once more (5-10), and `gui-imageviewer-window` no longer fails by chance.
+- **Duplicates and space** (1-17, 5-3, 5-16): no list goes into a Trash; Similar
+  Photos keeps the photo with the most pixels.
+- **PDF** (3-5, 3-10, 3-16, 3-18, 6-1 to 6-16): notes are printed
+  (`PaneroPdfAppearance`), another program's version is read before Panero
+  changes the file, printing belongs to no window, fields of one name hold one
+  value, a signed PDF asks, slow drives do not hold the window. New tests:
+  `gui-pdf-file-test.sh` (`open`, `outside`, `print`, `signed`, `slow` …),
+  `gui-pdf-fill-test.sh`, more in the PDF unit tests.
+- **Printing** (6-3, 6-10, 6-11, 6-14, 6-15): photos go to the printer with `lp`,
+  like PDFs; "Sent to" only when the printer took them. `gui-print-send-test.sh`
+  with a stand-in for CUPS (`lib/fake-cups.py`).
+- **Player and Trim** (3-22, 7-5, 7-6, 7-8 to 7-11, 7-15, 7-17):
+  `gui-player-list-test.sh`, `panerotrimcuttest`.
+- **Logging out** (3-8, 4-4): one place prepares and starts every window
+  (`prepareWindows`, `mainWindowOpened`, `runTools`); `PaneroUnsaved` keeps the
+  work, `PaneroInhibit` and `PaneroSessionEnd` ask. `gui-end-test.sh` with a
+  stand-in session manager.
+- **Quit, Undo and jobs** (1-18, 1-22, 3-14, 3-20, 3-24): Quit counts and stops
+  what the tools write, a rating has an Undo step, Split, Combine and
+  Multi-Rename say what went wrong. `gui-end-test.sh quit` and `rate`,
+  `gui-split-test.sh` (the old program crashes in it).
+- **Find and results** (1-13, 8-6, 8-8, 8-16): documents outside the desktop's
+  index are read, pipes are passed over, Compress and Extract work in results.
+  `gui-search-test.sh`, `gui-advanced-search-test.sh`.
+- **Quick View** (7-2, 7-3): archives are read as a stream (3 GB were written to
+  the temporary folder for a file of 14 MB), long lines in pieces (7 to 35 s
+  before). `gui-quickview-heavy-test.sh`.
+- **Look** (10-1 to 10-18, 8-18): contrast in both looks, `PaneroBar` for narrow
+  windows, `PaneroFit` for 1024x600, Panero's symbols on every command, one
+  wording. `text-check.py` and `icon-check.py` run in CI. New tests:
+  `gui-narrow-test.sh`, `gui-small-screen-test.sh`, `gui-details-test.sh`,
+  `gui-looks-test.sh`, `panerobartest`.
+- **Archives, the rest** (1-13, 1-19 to 1-21, 10-9): the password is asked by
+  Panero once and kept for five minutes; a large archive can be cancelled.
+- **Drives, servers, large folders** (1-25, 2-10, 2-13, 2-15, 2-18, 3-16, 8-9,
+  8-10, 8-14, 8-15): `PaneroVolumes` mounts and opens drives with a password;
+  folders from a server are read on a worker; a folder with many files is read
+  again after nine times the time the last reading took. New tests:
+  `gui-drives-test.sh` (a stand-in for UDisks2), `gui-dead-server-test.sh`,
+  `gui-many-files-test.sh`, `gui-cloud-pin-test.sh`.
+- **Settings, Recent, exports, imports** (4-7, 4-8, 4-14, 8-11, 8-12, 10-3):
+  `gui-settings-keep-test.sh`, `panerosettingsarchivetest`, `paneroimporttest`.
+- **The desktop, the rest** (4-10 to 4-14): the dialog says where nothing can be
+  saved; Show in Folder marks several files.
+- **Build, licences, papers** (9-4, 9-7 to 9-10, 10-13): `sanitizer-suite.sh`,
+  lintian and `budget.sh` can fail the build, the texts of the 237 Go modules in
+  rclone are in the package, Krusader's papers are in `doc/krusader`, Qt 5.15 and
+  KF 5.115 are the oldest versions.
+- **The main window** (8-17): names that are not UTF-8, Redirect Link, pins of
+  two programs, the terminal, rights. `gui-main-window-test.sh` with a stand-in
+  for Konsole's part. Found on the way, in 0.12.0~dev.2 too: after a copy and
+  Delete within a second the files stayed in the list although they were in the
+  Trash. KDirWatch compares whole seconds; `FileSystem::catchUp()` looks at the
+  exact time.
+- **The tests themselves, the rest** (9-6): every window test ran against a
+  stand-in "panero" that ends at once; what still said PASS there was made to
+  follow a check that the thing before it happened. A name that starts with "… "
+  belongs to the check before it and fails with it (`check_true` in
+  `lib/test-env.sh`; 28 copies of `check()` are one now). Two checks of
+  `gui-fileops-test.sh` had tested nothing for weeks: they looked for a question
+  "already exists" that has had another title since the pop-ups of D-059.
+  Advanced Search traces what it found.

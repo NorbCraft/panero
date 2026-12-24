@@ -1,0 +1,172 @@
+{
+ "id": "p31-dev3",
+ "title": "Panero 0.12.0~dev.3: all fixes of the review",
+ "summaryTitle": "Panero test 0.12.0~dev.3 (all fixes of the full review in one build)",
+ "eyebrow": "Panero · all fixes in one build · test build 0.12.0~dev.3 · 2026-12-24",
+ "heading": "Everything the review found, in one build",
+ "lead": "The review of 0.12.0~dev.2 had 182 findings. You chose which ones to repair, and wanted to see them in one build: this is it (a few details of them wait on the list for later). Most of them cannot be seen, because they are about what happens when something goes wrong: a full disk, a drive that is gone, two programs with the same file. The pictures show <b>what looks or asks differently now</b>; each is what Panero showed in its window tests (test folders and files; none of yours). Mark each <b>Accept</b> or <b>Reject</b>, try the things at the end with the installed build, and answer the questions. Then press <b>Submit</b>.",
+ "facts": [
+  ["auto", "pictures and things to try"],
+  ["176", "of 182 findings done; 6 left out, as you decided"],
+  ["@CHECKS@", "window-test checks passed"]
+ ],
+ "setup": {
+  "title": "Install (for the things to try)",
+  "items": [
+   {
+    "heading": "The installed Panero (.deb)",
+    "cmd": "sudo apt install ~/Projects/panero/dist/panero_0.12.0~dev.3-1_amd64.deb",
+    "hint": "Close Panero first and start it again afterwards. Your settings, tabs, pins and cloud drives stay. To go back: <code>sudo apt install ~/Projects/panero/dist/panero_0.12.0~dev.2-1_amd64.deb</code>."
+   },
+   {
+    "heading": "A folder with things to try (in Downloads; nothing of yours is changed)",
+    "cmd": "mkdir -p ~/Downloads/panero-try/more && cd ~/Downloads/panero-try && echo 'first version' > notes.txt && zip -q notes.zip notes.txt && zip -qP panero secret.zip notes.txt && for i in 1 2 3; do echo $i > \"more/file $i.txt\"; done && echo ready",
+    "hint": "The password of secret.zip is <b>panero</b>. Delete the folder afterwards (Shift+F8 in Panero)."
+   }
+  ]
+ },
+ "checks": [
+  {"sub": "Your notes on dev.2: the Open and Save dialog"},
+  {
+   "id": "D1",
+   "what": "Thumbnails or a list, and Quick View beside the files",
+   "how": "The buttons at the top right switch between thumbnails and the list, sort the files and open Quick View (Ctrl+Q), as in the main window. The dialog remembers what you chose.",
+   "img": {"src": "build/chooser-d-shots/d2-quick-view.png", "alt": "The Open dialog with thumbnails and the chosen picture beside them"}
+  },
+  {"sub": "Your answers to the review's questions"},
+  {
+   "id": "Q3",
+   "what": "After F8: a short message with Undo",
+   "how": "It goes by itself after a few seconds. Ctrl+Z works as before.",
+   "img": {"src": "build/undo-undo-shots/trash-notice.png", "crop": "1280x800+159+99", "alt": "Panero with the message “2 items moved to the Trash” and Undo"}
+  },
+  {
+   "id": "Q2",
+   "what": "Extract asks as Copy does",
+   "how": "When a file of the same name is there: Keep Both, Replace or Skip.",
+   "img": {"src": "build/archive-extract-shots/asks.png", "crop": "1280x800+159+99", "alt": "The question whether to replace a file that is there already"}
+  },
+  {"sub": "Your work is safe"},
+  {
+   "id": "S1",
+   "what": "Another program changed the text you are editing",
+   "how": "Panero Text says so at once, and asks before Save puts your version in its place.",
+   "img": {"src": "build/text-save-outside-shots/asks.png", "alt": "Panero Text asking before it replaces the other program's version"}
+  },
+  {
+   "id": "S2",
+   "what": "Unsaved changes after a crash or a log-out",
+   "how": "Photos and PDFs offer them again when you open the same file.",
+   "img": {"src": "build/end-photos-shots/photos-1.png", "alt": "A photo with the message that the changes were not saved, and Continue"}
+  },
+  {
+   "id": "S3",
+   "what": "Quitting while something is still being written",
+   "how": "Quit names it and asks. It did not ask about PDFs, clips and pasted edits before.",
+   "img": {"src": "build/end-quit-shots/quit-question.png", "crop": "1280x800+159+99", "alt": "The question before quitting while two PDFs are combined"}
+  },
+  {
+   "id": "S4",
+   "what": "A synced cloud folder that suddenly loses much",
+   "how": "Panero asks before it deletes the same files in the cloud.",
+   "img": {"src": "build/cd-solve-shots/solve-2-question.png", "crop": "1280x800+159+99", "alt": "The question whether to delete the files in the cloud, too"}
+  },
+  {
+   "id": "S5",
+   "what": "A digitally signed PDF",
+   "how": "Any change makes the signature invalid, so Panero offers a copy.",
+   "img": {"src": "build/pdffile-signed-shots/signed-1.png", "alt": "The question before a signed PDF is changed"}
+  },
+  {
+   "id": "S6",
+   "what": "A USB drive with a password",
+   "how": "It opens in Panero now, and a drive that cannot be opened says why.",
+   "img": {"src": "build/drives-shots/5-password.png", "crop": "1280x800+159+99", "alt": "Panero asking for the password of a USB drive"}
+  },
+  {"sub": "One look"},
+  {
+   "id": "L1",
+   "what": "Every command has a symbol of Panero's own set",
+   "how": "Menus, right-click menus, pop-ups and the tools.",
+   "img": {"src": "build/looks-shots/01-menu.png", "crop": "1280x800+159+99", "alt": "The File menu with Panero's symbols"}
+  },
+  {
+   "id": "L2",
+   "what": "What Takes Space in dark",
+   "how": "Calmer colors, and all quiet texts have more contrast, in both looks.",
+   "img": {"src": "build/looks-shots/03-map.png", "crop": "1280x800+159+99", "alt": "What Takes Space with its map in the dark look"}
+  },
+  {
+   "id": "L3",
+   "what": "Narrow windows",
+   "how": "What does not fit goes into a “…” menu. Save and Cancel always stay in sight.",
+   "img": {"src": "build/narrow-shots/03-pdf-menu.png", "crop": "960x720+0+0", "alt": "A narrow Panero PDF with the … menu open"}
+  },
+  {"sub": "To try with the installed build"},
+  {
+   "id": "X1",
+   "what": "One Panero",
+   "how": "With Panero open, click its icon in the Dash or open a folder from the desktop: the same window comes to the front. <b>File › New Window</b> opens a second one."
+  },
+  {
+   "id": "X2",
+   "what": "The dialog in Firefox",
+   "how": "Upload or attach a photo somewhere, or just press <b>Ctrl+O</b>: switch to thumbnails, press Ctrl+Q for the preview, and choose a photo."
+  },
+  {
+   "id": "X3",
+   "what": "An archive with a password",
+   "how": "In <code>~/Downloads/panero-try</code> press Enter on secret.zip, then F3 on notes.txt (password <b>panero</b>). Then mark notes.zip and use Extract Here twice: the second time Panero asks."
+  },
+  {
+   "id": "X4",
+   "what": "F8 and Undo",
+   "how": "Mark the three files in the folder <code>more</code>, press F8, and click Undo in the message."
+  },
+  {
+   "id": "X5",
+   "what": "Logging out with an unsaved photo",
+   "how": "Open a copy of a photo in Photos, press E, turn it, do not save, and log out of Zorin. The log-out should name Panero; after you log in and open the same photo, it offers the change again. Only your desktop can show this for certain."
+  },
+  {
+   "id": "X6",
+   "what": "A PDF with notes, and a photo, on your printer",
+   "how": "Add a note or a highlight to a PDF (Fill & Sign) and print it: the note is on the paper now. Print one photo, too."
+  },
+  {
+   "id": "X7",
+   "what": "Your cloud drives",
+   "how": "Copy a new test file into one of them and quit Panero at once: it waits for the upload, or says what is not uploaded yet."
+  },
+  {
+   "id": "X8",
+   "what": "Your normal work for a day or two",
+   "how": "The most useful test. Anything that looks or works oddly: write it in the note, with the file or folder it happened in."
+  }
+ ],
+ "questions": [
+  {
+   "group": "Next",
+   "id": "N1",
+   "title": "What comes next?",
+   "ctx": "You decided on a short second review: a fresh agent looks only at the places that were changed, for faults the fixes themselves brought in. Then the merge into main and the release.",
+   "options": [
+    {"v": "a", "label": "Go on: the second review, then merge", "det": "Small problems from this page are repaired together with what the review finds. You are asked again before the release.", "rec": true},
+    {"v": "b", "label": "Another build first", "det": "What you found is repaired and you get 0.12.0~dev.4 before the second review."}
+   ]
+  },
+  {
+   "group": "Next",
+   "id": "N2",
+   "title": "Push the branch to GitHub now?",
+   "ctx": "You asked for this so that nothing is lost. All of it is only on this computer until then. The four security faults that the review describes are repaired, so the public repository gives nothing away. No release is published by it.",
+   "options": [
+    {"v": "a", "label": "Yes, push main, the branch and its tags", "det": "A copy of everything on GitHub.", "rec": true},
+    {"v": "b", "label": "Not yet", "det": "It stays on this computer until the release."}
+   ]
+  }
+ ],
+ "groupNotes": {
+  "Next": "Two short questions."
+ }
+}

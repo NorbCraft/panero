@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-23)
+## Where things stand (2026-12-24)
 
 - **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
   https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
@@ -27,13 +27,13 @@ development build) is in `dev/archive/PLAN-history.md`.
   Panero itself, open windows come to the front on Wayland. **Test build
   0.12.0~dev.2** is accepted by the owner (page `p31-dev2`). **The full
   review** (`dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings, 15 of them P0)
-  is answered (D-070): the fixes come in **0.12.0~dev.3, dev.4 and dev.5**
-  on this branch (Priorities 2). Merged into `main` after a short second
-  review, when the owner says so. The findings file describes open security
-  faults and the repository is public: do not push this branch before 1-1,
-  1-10, 1-12 and 2-11 are fixed. The owner wants it pushed when the fixes
-  are finished ("many changes that I do not want to lose"): ask them as
-  soon as those four are done (part 3).
+  is answered (D-070), and **all fixes are in one test build,
+  0.12.0~dev.3** (D-071, D-072; Priorities 2; the owner's page is
+  `p31-dev3`). Merged into `main` after a short second review, when the
+  owner says so. Nothing of this branch is pushed. The security faults that
+  the findings file describes (1-1, 1-10, 1-12, 2-11) are fixed, so it may
+  be; the owner wants it pushed ("many changes that I do not want to
+  lose") and is asked for the OK with the page.
 - **Before that, `feature/p30-work`** (2026-12-22), made from
   `feature/p29-work`. The owner tested `0.10.0~dev.1` (D-066): Phase 29
   is done; the fixes (tabs in Panero PDF, Fill & Sign beside Pages,
@@ -143,24 +143,20 @@ development build) is in `dev/archive/PLAN-history.md`.
          fixed: Panero Player froze when it was closed on a drive that
          does not answer.
          (`gui-imageviewer-window` fails by chance until 5-10 is fixed, dev.4.)
-   - [ ] **Part 2:** saving in Panero Text (A1: 3-1, 3-3, 3-4, 7-16, 7-4),
-         archives (A4: 1-1, 1-2, 1-10, 1-12; B1: 1-3, 1-4, 1-14; Q2:
-         1-11), copy and undo (B2: 1-5, 1-6, 1-7, 1-8, 1-15), Synchronize
-         (B5: 1-23, 1-24), the message after moving to the Trash (Q3).
-   - [ ] **Part 3:** cloud (A2: 2-2, 2-3, 2-5, 2-6; A3: 2-1; B6: 2-4, 2-12;
-         B7: 2-7, 2-8, 2-9, 2-14; 2-11 of A4; Q4), the desktop connection
-         (B12: 4-1, 4-2), sizes after copying (B16: 1-9). Then ask the
-         owner about pushing.
-   - [ ] **Part 4:** photos, PDF, Player, Find, logging out, Quick View
-         (A5: 3-2, 5-8; B3: 1-17, 5-3, 5-16; B4: 8-6; B8: 3-6, 3-7, 5-11,
-         5-17, 5-18; B9: 5-4, 5-5, 5-7; B10: 6-1, 6-2, 3-5; B11: 3-8, 4-4;
-         B14: 7-2, 7-3; B15: 7-6).
-   - [ ] **Part 5** ("dev.4" in the column "Decision"): C1–C13 (57 findings)
-         and Q1, one Panero (with 4-9).
-   - [ ] **Part 6** ("dev.5"): D1–D5 (41 findings).
-   - [ ] **The build:** What's New and the USER-GUIDE from the log of all
-         parts, the whole suite, sanitizers, the package and the page
-         `p31-dev3`.
+   - [x] **Part 2:** saving in Panero Text, archives, copy and undo,
+         Synchronize, the message after moving to the Trash (Q3).
+   - [x] **Part 3:** cloud drives, the desktop connection, sizes after copying.
+   - [x] **Part 4:** photos, PDF, Player, Find, logging out, Quick View.
+   - [x] **Part 5** ("dev.4" in the column "Decision"): C1–C13 and Q1, one
+         Panero.
+   - [x] **Part 6** ("dev.5"): D1–D5.
+         What was decided on the way is in D-072, what was done with which
+         test in `dev/LOG.md` (2026-12-24). Not done on purpose: 2-16, 2-17,
+         3-21, 3-23, 9-3 (the AppImage) and 9-11 (D-070), and what
+         `dev/IMPROVEMENTS.md` lists under "Left out of 0.12.0~dev.3 on
+         purpose".
+   - [~] **The build:** What's New, the USER-GUIDE and the release note, the
+         whole suite, sanitizers, the package and the page `p31-dev3`.
    **Then:** the short second review of the fixed places by a fresh agent
    (Q9), the merge into `main`, the public release (only the .deb, Q6), and
    the proposal for a cloud icon in the system tray (`dev/IMPROVEMENTS.md`,
@@ -185,24 +181,25 @@ development build) is in `dev/archive/PLAN-history.md`.
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).
 
-**The next session's prompt** (part 2; model Opus 5.6, effort extra-high):
+**The next session's prompt** (after the owner's test of 0.12.0~dev.3; model
+Opus 5.6, effort extra-high):
 
 > Continue Panero on feature/fixes-0.12-dev2. Read AGENTS.md, dev/PLAN.md
-> (Where things stand, Priorities 2), D-070 in dev/DECISIONS.md and the last
-> entry of dev/LOG.md first. Part 1 of 0.12.0~dev.3 is done. Do part 2:
-> saving in Panero Text (3-1, 3-3, 3-4, 7-16, 7-4), archives (1-1, 1-2, 1-10,
-> 1-12, 1-3, 1-4, 1-14, and 1-11: Extract asks as Copy does), copy and undo
-> (1-5, 1-6, 1-7, 1-8, 1-15), Synchronize (1-23, 1-24), and the message with
-> Undo after moving to the Trash (Q3).
->
-> Read a finding's details in dev/REVIEW-2026-12-0.12-dev2.md before you fix
-> it and check the cause yourself. Each fix gets the test the finding names,
-> and that test must fail before the fix (keep a build of the old code for
-> this: PANERO_TEST_STAGE and PANERO_TEST_TAG, CONTRIBUTING.md section 5).
-> One commit per topic. The review's scripts are in
-> build/review-0.12/work-*/scripts. Do not push, publish or merge. Run the
-> whole window suite at the end. Keep dev/PLAN.md and dev/LOG.md current, and
-> end with the prompt for part 3.
+> (Where things stand, Priorities 2), D-070 to D-072 in dev/DECISIONS.md and
+> the last entry of dev/LOG.md first. I submitted my test of 0.12.0~dev.3 (db
+> doc tests/p31-dev3; the page's address is in dev/PLAN.md, Priorities 2).
+> Read it and record my answers.
+> 1. Fix what I noted, each with a test that fails before the fix.
+> 2. Then the short second review (D-070 Q9): a fresh agent reads only the
+>    places that were changed since the tag v0.12.0-dev.2 and looks for faults
+>    the fixes brought in and for findings that are only half fixed. It
+>    changes nothing and lists what it found, with the file and a way to
+>    show it.
+> 3. Fix what it finds, run the whole window suite and the sanitizers, and
+>    ask me before the merge into main and before anything is pushed or
+>    published.
+> 4. After the release: a page with options for the cloud icon in the system
+>    tray (dev/IMPROVEMENTS.md, "Ideas"); build nothing before I chose.
 
 ## Master plan: the tool family (phases 25–31, D-055–D-057)
 

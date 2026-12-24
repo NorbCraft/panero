@@ -33,11 +33,11 @@ fixes of the owner's 0.12.0~dev.1 test (D-069: Panero Text the only
 viewer and editor, the Open and Save dialog like Panero itself) are on
 `feature/fixes-0.12-dev2`; the owner accepted 0.12.0~dev.2. The full review
 of that branch (2026-12-23, `dev/REVIEW-2026-12-0.12-dev2.md`, 182
-findings) is answered (D-070): the fixes come in one build,
-0.12.0~dev.3 (being built, in six parts; D-071: one build with all of them, no builds in between), on the same
-branch; the order and what is done are in `dev/PLAN.md`, Priorities 2. Then
-a short second review and the merge into `main`. Do not push the branch
-before 1-1, 1-10, 1-12 and 2-11 are fixed. Phase 31 was the
+findings) is answered (D-070), and all its fixes are in one test build,
+0.12.0~dev.3 (D-071, D-072), on the same branch. Now: the owner tests that
+build (page `p31-dev3`); then a short second review by a fresh agent and the
+merge into `main`; what is next is in `dev/PLAN.md`, Priorities 2. The branch
+is not pushed; ask the owner first. Phase 31 was the
 last phase of the master plan: after it only fixes and the release (the owner, 2026-12-22); Qt 6 waits. What
 stays open for later is the short list at the top of
 `dev/IMPROVEMENTS.md`.
