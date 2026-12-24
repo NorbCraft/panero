@@ -15,11 +15,15 @@
 #   slow      Print and Pages on a drive that answers late: the window works meanwhile (3-16).
 #   signed    a digitally signed PDF: asked before it is changed; a copy is the way on (6-9).
 #   shared    form fields of one name hold one value (6-7).
+#   open      why a file does not open; a PDF that comes while another asks for its password
+#             has its own tab; an e-mail link asks about an e-mail (6-16).
+#   extract   Extract Pages leaves the bookmarks and the attached files of the whole PDF out,
+#             and says so (6-16).
 #
-#   dev/scripts/gui-pdf-file-test.sh [changed|readonly|print|recent|slow|signed|shared]   (default: all)
+#   dev/scripts/gui-pdf-file-test.sh [changed|readonly|print|recent|slow|signed|shared|open|extract]   (default: all)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
-CASES=${1:-changed readonly print recent slow signed shared}
+CASES=${1:-changed readonly print recent slow signed shared open extract}
 tw_setup "pdffile-${1:-all}"
 command -v qpdf >/dev/null || { echo "qpdf is needed (Pages saves with it)"; tw_finish; exit 1; }
 export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_PRINT_NO_PRINTERS=1
@@ -46,6 +50,7 @@ doc() { tw_start --tool pdf "$1"; focus "^$(basename "$1")" && soon 8 seen "pdf 
 # another program's new version: written beside the file, then renamed over it
 replace() { cp "$1" "$2.new"; mv "$2.new" "$2"; }
 pages_mode() { "$TW_STAGE/usr/bin/panero" --tool pdf --position pages "$1" >/dev/null 2>&1; }
+window() { [ -n "$(tw_wait_window "$1" "${2:-6}")" ]; }
 stop() { kill "$TW_PID" 2>/dev/null; tw_wait_exit "$TW_PID" 8 || kill -9 "$TW_PID" 2>/dev/null; }
 
 case_changed() {
@@ -235,6 +240,75 @@ case_shared() {
   dark() { convert "$1" -crop "$2" -colorspace Gray -format '%[fx:minima<0.4]' info:; }
   tw_check "shared: the page shows No only" [ "$(dark "$TW_HOME/shared-1.png" 14x14+103+283)$(dark "$TW_HOME/shared-1.png" 14x14+203+283)$(dark "$TW_HOME/shared-2.png" 14x14+103+283)" = 010 ]
   tw_check "shared: the name typed on page 1 is on page 2 as well" [ "$(dark "$TW_HOME/shared-1.png" 60x16+101+82)$(dark "$TW_HOME/shared-2.png" 60x16+101+82)" = 11 ]
+  stop
+}
+
+# a one-page PDF with a link over the whole page
+link_pdf() { # file, address
+  python3 -I - "$1" "$2" <<'PY'
+import sys
+parts = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+         b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 300]/Annots[4 0 R]>>",
+         b"<</Type/Annot/Subtype/Link/Rect[0 0 400 300]/A<</S/URI/URI(" + sys.argv[2].encode() + b")>>>>"]
+out, places = b"%PDF-1.4\n", []
+for number, part in enumerate(parts, 1):
+    places.append(len(out))
+    out += b"%d 0 obj\n%s\nendobj\n" % (number, part)
+start = len(out)
+out += b"xref\n0 5\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % p for p in places)
+out += b"trailer\n<</Size 5/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % start
+open(sys.argv[1], "wb").write(out)
+PY
+}
+
+case_open() {
+  local other="$TW_STAGE/usr/bin/panero"
+  cp "$TW_HOME/pages-5.pdf" "$F/good.pdf"; : > "$F/empty.pdf"; mkdir -p "$F/folder.pdf"; head -c 5000 /dev/urandom > "$F/broken.pdf"
+  cp "$F/good.pdf" "$F/secret.pdf"; chmod 000 "$F/secret.pdf"
+  doc "$F/good.pdf"
+  why() { # file, the reason
+    "$other" --tool pdf "$F/$1.pdf" >/dev/null 2>&1
+    tw_check "open: $1: $2" soon 6 seen "pdf not opened: $2"
+  }
+  why empty "The file is empty."
+  sleep 0.4; tw_shot open-empty
+  why folder "It is a folder."
+  why secret "You do not have permission to read it."
+  why gone "It is not there any more."
+  why broken "It is not a PDF file, or it is damaged."
+  chmod 600 "$F/secret.pdf"; stop
+
+  qpdf --encrypt pass pass 256 -- "$TW_HOME/pages-12.pdf" "$F/protected.pdf"
+  tw_start --tool pdf "$F/protected.pdf"; window 'is protected'; sleep 0.5
+  "$other" --tool pdf "$F/good.pdf" >/dev/null 2>&1; soon 5 seen "pdf opened good.pdf"; sleep 0.8
+  tw_shot open-asked
+  focus 'is protected'; xdotool type pass; key Return
+  tw_check "open: the protected PDF opens after its password" soon 6 seen "pdf opened protected.pdf status=0 pages=12"
+  sleep 0.8; tw_shot open-both
+  tw_check "open: ... and the PDF that came meanwhile has a tab of its own" \
+    bash -c "grep -a 'ui: tabs pdf' '$TW_LOG' | tail -1 | grep 'tabs=2' | grep 'protected.pdf' | grep -q 'good.pdf'"
+  stop
+
+  link_pdf "$F/letter.pdf" "mailto:anna@example.org"
+  doc "$F/letter.pdf"; click "$(xdotool getwindowgeometry --shell "$W" | awk -F= '{v[$1]=$2} END {print v["X"]+v["WIDTH"]/2 "," v["Y"]+v["HEIGHT"]/2}')"
+  tw_check "open: an e-mail link asks about an e-mail" window '^Write an e-mail'
+  sleep 0.3; tw_shot open-mail; focus '^Write an e-mail'; key Escape
+  stop
+}
+
+case_extract() {
+  mkdir -p "$TW_HOME/made"; python3 -I "$TW_ROOT/dev/scripts/make-test-pdfs.py" "$TW_HOME/made"
+  echo "salaries" > "$TW_HOME/private.txt"
+  qpdf "$TW_HOME/made/text.pdf" --add-attachment "$TW_HOME/private.txt" -- "$F/report.pdf"
+  tw_check "extract: the PDF has bookmarks and a file" bash -c "qpdf --qdf --object-streams=disable '$F/report.pdf' - 2>/dev/null | grep -aq '/Outlines' && qpdf --list-attachments '$F/report.pdf' | grep -q private"
+  doc "$F/report.pdf"; pages_mode "$F/report.pdf"; soon 8 seen "pdf pages on"; focus '^report'; sleep 0.6
+  key Home; key ctrl+e; focus '^Extract 1 Page'
+  tw_check "extract: the pop-up says what stays behind" soon 4 seen "pdf pages new files what=1 page, without the bookmarks and the attached files"
+  tw_shot extract-1; key Return
+  tw_check "extract: one page is written" soon 8 have "$F/report page 1.pdf" 1
+  tw_check "extract: ... without the bookmarks" bash -c "! qpdf --qdf --object-streams=disable '$F/report page 1.pdf' - 2>/dev/null | grep -aq '/Outlines'"
+  tw_check "extract: ... and without the attached file" bash -c "! qpdf --list-attachments '$F/report page 1.pdf' | grep -q private"
+  tw_check "extract: the page is the one of the PDF" bash -c "[ \"\$(pdftotext -l 1 '$F/report.pdf' -)\" = \"\$(pdftotext '$F/report page 1.pdf' -)\" ]"
   stop
 }
 

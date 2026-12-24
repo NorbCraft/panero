@@ -176,8 +176,11 @@ QStringList PaneroPdfPageEdit::qpdfArguments(const QString &output, const QList<
         for (int i = 0; i < m_pages.size(); ++i)
             chosen.append(i);
     }
-    // The open file is the primary input ("."): its outline and information stay.
-    QStringList args{m_sources.value(0), QStringLiteral("--pages")};
+    // The open file is the primary input ("."): its outline and information stay. A new PDF
+    // of some pages starts empty: the bookmarks name chapters that are not in it, and the
+    // files attached to the whole document may not be meant for who gets it (review 6-16).
+    const bool whole = rows.isEmpty();
+    QStringList args{whole ? m_sources.value(0) : QStringLiteral("--empty"), QStringLiteral("--pages")};
     int i = 0;
     while (i < chosen.size()) {
         const int source = m_pages[chosen[i]].source;
@@ -186,7 +189,7 @@ QStringList PaneroPdfPageEdit::qpdfArguments(const QString &output, const QList<
             pages.append(m_pages[chosen[i]].page);
             ++i;
         }
-        args << (source == 0 ? QStringLiteral(".") : m_sources.value(source)) << pageList(pages);
+        args << (whole && source == 0 ? QStringLiteral(".") : m_sources.value(source)) << pageList(pages);
     }
     args << QStringLiteral("--");
     // the turns, on the pages of the output (qpdf adds them to a page's own /Rotate)

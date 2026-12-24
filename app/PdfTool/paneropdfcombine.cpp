@@ -46,6 +46,7 @@ QMainWindow *hostWindow()
 
 struct Checked {
     int pages = 0;
+    bool firstOnly = false; ///< a later PDF has bookmarks or attached files: qpdf keeps the first's
     QStringList refused; ///< "name: why"
 };
 
@@ -92,6 +93,9 @@ void PaneroPdfCombine::combine(const QStringList &paths, PaneroToolHost *host)
         request.name = i18nc("@item file name: the first PDF's name", "%1 combined", first.completeBaseName());
         request.suffix = QStringLiteral("pdf");
         request.what = i18np("1 page", "%1 pages", checked.pages);
+        if (checked.firstOnly)
+            request.what = i18nc("@info pages", "%1, with the bookmarks and attached files of the first PDF only", request.what);
+        trace(QStringLiteral("what %1").arg(request.what));
         request.fileFolder = first.absolutePath();
         request.settingsGroup = QStringLiteral("PDF");
         const int pages = checked.pages;
@@ -135,9 +139,11 @@ void PaneroPdfCombine::combine(const QStringList &paths, PaneroToolHost *host)
             if (status == PaneroPdfDocument::Status::NeedsPassword || status == PaneroPdfDocument::Status::WrongPassword)
                 checked.refused << i18nc("@item a file and why", "%1: protected with a password", name);
             else if (!document || status != PaneroPdfDocument::Status::Ok)
-                checked.refused << i18nc("@item a file and why", "%1: not a readable PDF", name);
-            else
+                checked.refused << i18nc("@item a file and why", "%1: %2", name, PaneroPdfDocument::problem(path));
+            else {
                 checked.pages += document->pageCount();
+                checked.firstOnly = checked.firstOnly || (path != paths.first() && (!document->outline().isEmpty() || document->hasAttachments()));
+            }
         }
         return checked;
     }));

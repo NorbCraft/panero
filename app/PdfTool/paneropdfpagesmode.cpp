@@ -1073,7 +1073,16 @@ void PaneroPdfPagesMode::askAndWriteNew(const QList<QList<int>> &parts, const QS
     request.name = name;
     request.suffix = QStringLiteral("pdf");
     request.count = parts.size();
-    request.what = what;
+    const auto whole = m_model->document(0);
+    if (whole && !whole->outline().isEmpty() && whole->hasAttachments())
+        request.what = i18nc("@info pages", "%1, without the bookmarks and the attached files", what);
+    else if (whole && !whole->outline().isEmpty())
+        request.what = i18nc("@info pages", "%1, without the bookmarks", what);
+    else if (whole && whole->hasAttachments())
+        request.what = i18nc("@info pages", "%1, without the attached files", what);
+    else
+        request.what = what;
+    trace(QStringLiteral("new files what=%1").arg(request.what));
     request.fileFolder = QFileInfo(m_path).absolutePath();
     request.settingsGroup = QStringLiteral("PDF");
     QPointer<PaneroPdfPagesMode> self(this);

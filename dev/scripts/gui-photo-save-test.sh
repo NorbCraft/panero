@@ -51,6 +51,13 @@ case_copy() {
   tw_shot copy-2
   tw_check "copy: a print saved over its own photo" bash -c "[ -s '$F/beach.jpg' ] && grep -aq 'ui: print saved images $F/beach.jpg' '$TW_LOG'"
   tw_check "copy: the photo it was made from is in the Trash too" bash -c "[ \$(ls '$T' | wc -l) = 2 ]"
+  # the Trash takes nothing: said as an error, not as a result (6-16)
+  chmod 500 "$T" "$T/../info"; local sum; sum=$(sha256sum < "$F/beach.jpg")
+  focus '^beach'; key ctrl+p; focus '^Save as JPEG'; key ctrl+a; xdotool type "beach"; sleep 0.4; key Return
+  focus '^Replace' && key alt+r
+  tw_check "copy: the Trash is not writable: an error" soon 15 seen "print output failed: The file of the same name could not be moved to the Trash"
+  sleep 0.4; tw_shot copy-3; chmod 700 "$T" "$T/../info"
+  tw_check "copy: ... and the file stays as it was" [ "$sum" = "$(sha256sum < "$F/beach.jpg")" ]
   stop
 }
 

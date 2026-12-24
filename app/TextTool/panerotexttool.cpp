@@ -20,7 +20,6 @@
 #include <QFileInfo>
 #include <QIcon>
 #include <QObject>
-#include <QPointer>
 #include <QUrl>
 
 class PaneroTextTool : public QObject, public PaneroToolPlugin
@@ -106,10 +105,7 @@ public:
 
     int windowCount() const override
     {
-        int count = 0;
-        for (const QPointer<PaneroTabbedWindow> &window : m_windows)
-            count += window ? 1 : 0;
-        return count;
+        return m_windows.size();
     }
 
 Q_SIGNALS:
@@ -123,12 +119,8 @@ private:
         window->setWindowTitle(i18n("Panero Text"));
         window->resize(1100, 800);
         m_windows.append(window);
-        // a widget's destroyed() comes before its QPointers are cleared: drop it by address
         connect(window, &QObject::destroyed, this, [this, window]() {
-            for (int i = m_windows.size() - 1; i >= 0; --i) {
-                if (!m_windows.at(i) || m_windows.at(i).data() == window)
-                    m_windows.removeAt(i);
-            }
+            m_windows.removeAll(window); // by its address: it is no PaneroTabbedWindow any more
             if (m_windows.isEmpty())
                 Q_EMIT idle();
         });
@@ -137,9 +129,7 @@ private:
 
     PaneroTextDocument *documentShowing(const QString &path) const
     {
-        for (const QPointer<PaneroTabbedWindow> &window : m_windows) {
-            if (!window)
-                continue;
+        for (const PaneroTabbedWindow *window : m_windows) {
             for (QWidget *widget : window->documents()) {
                 auto *document = qobject_cast<PaneroTextDocument *>(widget);
                 if (document && document->location() == path)
@@ -156,7 +146,7 @@ private:
         PaneroWindowFront::bring(window);
     }
 
-    QList<QPointer<PaneroTabbedWindow>> m_windows;
+    QList<PaneroTabbedWindow *> m_windows; ///< until each is destroyed()
 };
 
 #include "panerotexttool.moc"

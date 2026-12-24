@@ -10,6 +10,7 @@
 
 #include <KLocalizedString>
 
+#include <QFileInfo>
 #include <QFontMetricsF>
 #include <QLinkedList>
 #include <QPainter>
@@ -410,12 +411,27 @@ std::shared_ptr<PaneroPdfDocument> PaneroPdfDocument::open(const QString &path, 
         return nullptr;
     }
     result->m_outline = readOutline(document->outline(), 0);
+    result->m_attachments = document->hasEmbeddedFiles();
     result->m_document = std::move(document);
     *status = Status::Ok;
     return result;
 }
 
 PaneroPdfDocument::~PaneroPdfDocument() = default;
+
+QString PaneroPdfDocument::problem(const QString &path)
+{
+    const QFileInfo file(path);
+    if (!file.exists())
+        return i18n("It is not there any more.");
+    if (file.isDir())
+        return i18n("It is a folder.");
+    if (!file.isReadable())
+        return i18n("You do not have permission to read it.");
+    if (file.size() == 0)
+        return i18n("The file is empty.");
+    return i18n("It is not a PDF file, or it is damaged.");
+}
 
 QSizeF PaneroPdfDocument::pageSize(int page) const
 {

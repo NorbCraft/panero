@@ -89,6 +89,7 @@ struct Opened {
     PaneroPdfDocument::Status status = PaneroPdfDocument::Status::Damaged;
     PaneroSafeWriter::Original original;
     QByteArray password; ///< the bytes that opened it
+    QString problem; ///< why it did not open
     qint64 milliseconds = 0;
 };
 
@@ -741,7 +742,7 @@ void PaneroPdfWindow::load(const QString &path, const QByteArray &password, int 
             qInfo("ui: pdf opened %s status=%d pages=%d outline=%d in %lld ms", qPrintable(QFileInfo(path).fileName()), int(opened.status),
                   opened.document ? opened.document->pageCount() : 0, opened.document ? int(opened.document->outline().size()) : 0,
                   static_cast<long long>(opened.milliseconds));
-        loaded(opened.document, opened.status, opened.original, path, opened.password, page);
+        loaded(opened.document, opened.status, opened.original, path, opened.password, page, opened.problem);
     });
     watcher->setFuture(QtConcurrent::run([path, password]() {
         QElapsedTimer timer;
@@ -749,16 +750,17 @@ void PaneroPdfWindow::load(const QString &path, const QByteArray &password, int 
         Opened opened;
         opened.original = PaneroSafeWriter::snapshot(path); // before it is read: a later version is noticed (3-5)
         opened.document = PaneroPdfDocument::open(path, password, &opened.status, &opened.password);
+        if (opened.status == PaneroPdfDocument::Status::Damaged)
+            opened.problem = PaneroPdfDocument::problem(path);
         opened.milliseconds = timer.elapsed();
         return opened;
     }));
 }
 
 void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document, PaneroPdfDocument::Status status,
-                             const PaneroSafeWriter::Original &original, const QString &path, const QByteArray &password, int page)
+                             const PaneroSafeWriter::Original &original, const QString &path, const QByteArray &password, int page, const QString &problem)
 {
     const QString name = QFileInfo(path).fileName();
-    m_opening.clear();
     if (status == PaneroPdfDocument::Status::NeedsPassword || status == PaneroPdfDocument::Status::WrongPassword) {
         // Panero's pop-up asks; the password is kept only for opening (never saved)
         const bool wrong = status == PaneroPdfDocument::Status::WrongPassword;
@@ -775,13 +777,19 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
         popup.addButton(i18n("Open"), QIcon(), 1, PaneroPopup::Primary);
         popup.setDefaultResult(1);
         popup.setInitialFocus(field);
-        if (popup.run() == 1 && !field->text().isEmpty()) {
+        // m_opening stays while it asks: this tab is taken, another PDF gets its own
+        const quint64 generation = m_loadGeneration;
+        const bool open = popup.run() == 1;
+        if (generation != m_loadGeneration)
+            return; // another file came here meanwhile
+        if (open && !field->text().isEmpty()) {
             QByteArray typed = field->text().toUtf8();
             field->clear();
             load(path, typed, page);
             typed.fill('\0');
             return;
         }
+        m_opening.clear();
         m_message->setText(i18n("“%1” is protected with a password.", name));
         m_stack->setCurrentWidget(m_document ? m_reader : m_message);
         if (m_document) {
@@ -793,10 +801,13 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
         updateStatus();
         return;
     }
+    m_opening.clear();
     if (status != PaneroPdfDocument::Status::Ok || !document) {
         m_whenOpen = After::Nothing;
         m_readAgain = false;
-        m_message->setText(i18n("“%1” could not be opened. It is not a PDF file, or it is damaged.", name));
+        m_message->setText(i18nc("@info what happened, why", "%1 %2", i18n("“%1” could not be opened.", name), problem));
+        if (tracing())
+            qInfo("ui: pdf not opened: %s", qPrintable(problem));
         if (!m_document) {
             m_stack->setCurrentWidget(m_message);
             m_status->factsLabel()->clear();
@@ -804,7 +815,7 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
             setWindowFilePath(m_path);
             setWindowTitle(QFileInfo(m_path).fileName());
             PaneroPopup popup(this, PaneroPopup::Error, i18n("“%1” could not be opened", name),
-                              i18n("It is not a PDF file, or it is damaged."));
+                              problem);
             popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
             popup.run();
             updateStatus();
@@ -1368,9 +1379,11 @@ void PaneroPdfWindow::askToOpenLink(const QString &url)
         popup.run();
         return;
     }
-    PaneroPopup popup(this, PaneroPopup::Question, i18n("Open this link in your browser?"), target.toDisplayString());
+    const bool mail = target.scheme() == QLatin1String("mailto");
+    PaneroPopup popup(this, PaneroPopup::Question, mail ? i18n("Write an e-mail to this address?") : i18n("Open this link in your browser?"),
+                      mail ? target.path() : target.toDisplayString());
     popup.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel); // never 0: PaneroPopup takes 0 for no answer
-    popup.addButton(i18n("Open Link"), QIcon(), 1, PaneroPopup::Primary);
+    popup.addButton(mail ? i18n("Write E-mail") : i18n("Open Link"), QIcon(), 1, PaneroPopup::Primary);
     popup.setDefaultResult(1);
     if (popup.run() == 1)
         QDesktopServices::openUrl(target);

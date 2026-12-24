@@ -22,7 +22,6 @@
 #include <QFileInfo>
 #include <QIcon>
 #include <QObject>
-#include <QPointer>
 #include <QUrl>
 
 class PaneroPdfTool : public QObject, public PaneroToolPlugin
@@ -137,9 +136,7 @@ public:
 
     int windowCount() const override
     {
-        int count = 0;
-        for (const QPointer<PaneroTabbedWindow> &window : m_windows)
-            count += window ? 1 : 0;
+        int count = m_windows.size();
         // a combine (no window of its own) keeps a Panero started for the tool alive;
         // so does a print whose window was closed at once
         count += PaneroPdfCombine::running() + PaneroPdfSend::running();
@@ -157,12 +154,8 @@ private:
         window->setWindowTitle(i18n("Panero PDF"));
         window->resize(1160, 820); // the header's commands fit (Pages and Fill & Sign are named buttons)
         m_windows.append(window);
-        // a widget's destroyed() comes before its QPointers are cleared: drop it by address
         connect(window, &QObject::destroyed, this, [this, window]() {
-            for (int i = m_windows.size() - 1; i >= 0; --i) {
-                if (!m_windows.at(i) || m_windows.at(i).data() == window)
-                    m_windows.removeAt(i);
-            }
+            m_windows.removeAll(window); // by its address: it is no PaneroTabbedWindow any more
             if (windowCount() == 0)
                 Q_EMIT idle();
         });
@@ -171,9 +164,7 @@ private:
 
     PaneroPdfWindow *documentShowing(const QString &path) const
     {
-        for (const QPointer<PaneroTabbedWindow> &window : m_windows) {
-            if (!window)
-                continue;
+        for (const PaneroTabbedWindow *window : m_windows) {
             for (QWidget *widget : window->documents()) {
                 auto *document = qobject_cast<PaneroPdfWindow *>(widget);
                 if (document && document->path() == path)
@@ -190,7 +181,7 @@ private:
         PaneroWindowFront::bring(window);
     }
 
-    QList<QPointer<PaneroTabbedWindow>> m_windows;
+    QList<PaneroTabbedWindow *> m_windows; ///< until each is destroyed()
     PaneroToolHost *m_host = nullptr;
     PaneroPdfPreview::Renderer m_renderer; ///< Quick View's PDF pages
 };

@@ -216,6 +216,8 @@ private:
     void setBusy(bool busy);
     void showResult(const QString &text, const QStringList &saved, bool openFile = false);
     void showProblem(const QString &text);
+    /// Printing or saving did not work (@p stopped: the user stopped it).
+    void showError(const QString &error, bool stopped = false);
     /// The photo at @p path cannot be read: it is not printed, and the notice names it.
     void leftOut(const QString &path, const QString &reason);
     void trace(const QString &what) const;

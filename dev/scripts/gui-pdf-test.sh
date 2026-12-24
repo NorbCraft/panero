@@ -628,6 +628,7 @@ before=$(count "save popup open title=Combine 2 PDFs")
 for _ in $(seq 1 "${downs:-1}"); do xdotool key --clearmodifiers Down; done; k Return
 check "it asks with the Save popup in Panero's window (pages, then text)" bash -c "for _ in \$(seq 1 40); do [ \$(grep -c 'ui: save popup open title=Combine 2 PDFs name=pages combined folder=$F\$' '$RUNLOG') -gt $before ] && exit 0; sleep 0.25; done; exit 1"
 sleep 0.3; shot "31-combine-save"
+check "... and says that only the first PDF's bookmarks go along" grep -q 'ui: pdf combine what 40 pages, with the bookmarks and attached files of the first PDF only' "$RUNLOG"
 popup_focus 'Combine 2 PDFs'
 before=$(count "pdf combine written $F/pages combined.pdf")
 k Return

@@ -99,7 +99,7 @@ private:
     void chooseFile();
     void load(const QString &path, const QByteArray &password, int page);
     void loaded(const std::shared_ptr<PaneroPdfDocument> &document, PaneroPdfDocument::Status status, const PaneroSafeWriter::Original &original,
-                const QString &path, const QByteArray &password, int page);
+                const QString &path, const QByteArray &password, int page, const QString &problem);
     /// What starts when the file is open.
     enum class After { Nothing, Print, Pages, Fill };
     /// Changes kept when Panero ended without a question (review 3-8): the notice has Continue.

@@ -50,7 +50,7 @@ public:
         Ok,
         NeedsPassword, ///< encrypted: ask for the password, then open again
         WrongPassword,
-        Damaged, ///< not a PDF Poppler can read
+        Damaged, ///< not a PDF Poppler can read (problem() says why)
     };
 
     struct OutlineItem {
@@ -159,6 +159,9 @@ public:
     /// sizes and the outline. Run on a worker. The older kinds of protection take 8-bit
     /// passwords: @p used gets the bytes that opened the file ("Schlüssel").
     static std::shared_ptr<PaneroPdfDocument> open(const QString &path, const QByteArray &password, Status *status, QByteArray *used = nullptr);
+    /// Why @p path did not open (Status::Damaged): it is gone, a folder, empty, not readable
+    /// for the user, or not a PDF. Asks the drive: run on a worker.
+    static QString problem(const QString &path);
     ~PaneroPdfDocument();
 
     QString path() const { return m_path; }
@@ -167,6 +170,8 @@ public:
     /// In points, as displayed (the page's own rotation applied).
     QSizeF pageSize(int page) const;
     QList<OutlineItem> outline() const { return m_outline; }
+    /// Files are attached to it.
+    bool hasAttachments() const { return m_attachments; }
     bool isEncrypted() const { return m_encrypted; }
 
     /// The page at @p dpi, turned by @p quarterTurns × 90° clockwise; may run on any thread.
@@ -193,6 +198,7 @@ private:
     bool m_encrypted = false;
     QVector<QSizeF> m_sizes;
     QList<OutlineItem> m_outline;
+    bool m_attachments = false;
     std::unique_ptr<Poppler::Document> m_document;
     class Turn;
     mutable QMutex m_lock;

@@ -2173,12 +2173,7 @@ void PaneroPrintMode::runOutput(const QString &what, const std::function<QString
         watcher->deleteLater();
         setBusy(false);
         if (!error.isEmpty()) {
-            const bool stopped = m_cancel.loadAcquire() != 0;
-            m_notice->clearActions();
-            m_notice->setType(stopped ? PaneroPanelNotice::Information : PaneroPanelNotice::Error);
-            m_notice->setText(stopped ? i18n("Stopped. Nothing was printed or saved.") : error);
-            m_notice->show();
-            trace(QStringLiteral("output failed: %1").arg(error));
+            showError(error, m_cancel.loadAcquire() != 0);
             return;
         }
         done();
@@ -2198,6 +2193,15 @@ void PaneroPrintMode::runOutput(const QString &what, const std::function<QString
             return cancel->loadAcquire() == 0;
         });
     }));
+}
+
+void PaneroPrintMode::showError(const QString &error, bool stopped)
+{
+    m_notice->clearActions();
+    m_notice->setType(stopped ? PaneroPanelNotice::Information : PaneroPanelNotice::Error);
+    m_notice->setText(stopped ? i18n("Stopped. Nothing was printed or saved.") : error);
+    m_notice->show();
+    trace(QStringLiteral("output failed: %1").arg(error));
 }
 
 void PaneroPrintMode::showResult(const QString &text, const QStringList &saved, bool openFile)
@@ -2384,7 +2388,7 @@ void PaneroPrintMode::saveFiles(const PaneroPrintLayout &layout, const PaneroSav
         }
         PaneroNewFiles::place(finished, chosen.keepExisting, chosen.replaced, self, [self, placed](const PaneroNewFiles::Placed &result) {
             if (!result.error.isEmpty())
-                self->showResult(result.error, {}, false);
+                self->showError(result.error);
             else
                 placed(result.paths());
         });
