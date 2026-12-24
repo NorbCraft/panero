@@ -11,6 +11,7 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QXmlStreamReader>
 
 #include <KConfigCore/KConfig>
 #include <KConfigCore/KConfigGroup>
@@ -110,6 +111,33 @@ private Q_SLOTS:
         QVERIFY2(PaneroImport::runPendingImport(m_paths, &error), qPrintable(error));
         QVERIFY(!QFile::exists(m_paths.pendingFlag));
         QVERIFY(QFile::exists(m_paths.paneroConfig));
+    }
+
+    // The sample user actions come from Krusader too: none may take a key or run as root
+    // in a new profile (Ctrl+E was "Edit as root").
+    void sampleActionsAreHarmless()
+    {
+        QFile f(QFINDTESTDATA("../app/useraction_examples.xml"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QXmlStreamReader xml(&f);
+        int actions = 0;
+        QString name;
+        while (!xml.atEnd()) {
+            if (xml.readNext() != QXmlStreamReader::StartElement)
+                continue;
+            if (xml.name() == QLatin1String("action")) {
+                ++actions;
+                name = xml.attributes().value(QStringLiteral("name")).toString();
+            }
+            QVERIFY2(xml.name() != QLatin1String("defaultshortcut"), qPrintable(name + QStringLiteral(" has a key")));
+            if (xml.name() != QLatin1String("command"))
+                continue;
+            QVERIFY2(!xml.attributes().hasAttribute(QStringLiteral("run_as")), qPrintable(name + QStringLiteral(" runs as another user")));
+            const QString command = xml.readElementText();
+            QVERIFY2(!command.contains(QLatin1String("sudo")), qPrintable(command));
+        }
+        QVERIFY2(!xml.hasError(), qPrintable(xml.errorString()));
+        QVERIFY(actions > 5);
     }
 };
 
