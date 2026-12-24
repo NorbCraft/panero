@@ -53,7 +53,14 @@ struct Sidecar {
     QString path;
     bool existed = false;
     QByteArray bytes;
+    QByteArray written; ///< what the paste wrote: anything else there by the Undo is a newer edit
 };
+
+QByteArray contentOf(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
 
 /// An original replaced in place; its copy is in the Trash.
 struct Original {
@@ -139,10 +146,13 @@ Step prepare(const QString &path, const PaneroEditRecipe &recipe, const QSize &r
         return refuse(i18n("it was changed by another program"));
     if (!step.result.error.isEmpty())
         return refuse(QString(step.result.error).replace(QLatin1Char('\n'), QLatin1Char(' ')));
+    if (step.sidecar)
+        step.before.written = contentOf(step.before.path);
     return step;
 }
 
-void undoPaste(const QStringList &copies, const QList<Original> &originals, const QList<Sidecar> &sidecars)
+/// @p lost: photos whose original was not found in the Trash after the paste
+void undoPaste(const QStringList &copies, const QList<Original> &originals, const QList<Sidecar> &sidecars, const QStringList &lost)
 {
     struct Progress {
         int pending = 1;
@@ -151,6 +161,8 @@ void undoPaste(const QStringList &copies, const QList<Original> &originals, cons
         QStringList errors;
     };
     auto progress = std::make_shared<Progress>();
+    for (const QString &path : lost)
+        progress->errors.append(i18nc("file name: reason", "%1: %2", fileName(path), i18n("its original was not found in the Trash")));
     const auto settle = [progress]() {
         if (--progress->pending > 0)
             return;
@@ -200,7 +212,10 @@ void undoPaste(const QStringList &copies, const QList<Original> &originals, cons
     }
     // the sidecars as they were (one that was not there goes to the Trash)
     for (const Sidecar &sidecar : sidecars) {
+        const bool there = QFileInfo::exists(sidecar.path);
         if (!sidecar.existed) {
+            if (!there)
+                continue;
             ++progress->pending;
             auto *job = KIO::trash(QUrl::fromLocalFile(sidecar.path), KIO::HideProgressInfo);
             QObject::connect(job, &KJob::result, qApp, [progress, sidecar, settle](KJob *job) {
@@ -214,13 +229,30 @@ void undoPaste(const QStringList &copies, const QList<Original> &originals, cons
             });
             continue;
         }
-        QSaveFile file(sidecar.path);
-        if (file.open(QIODevice::WriteOnly) && file.write(sidecar.bytes) == sidecar.bytes.size() && file.commit()) {
-            ++progress->restored;
-            PaneroImageViewer::photoChanged(sidecar.photo);
-        } else {
-            progress->errors.append(i18nc("file name: reason", "%1: %2", fileName(sidecar.path), file.errorString()));
+        const auto putBack = [progress, sidecar]() {
+            QSaveFile file(sidecar.path);
+            if (file.open(QIODevice::WriteOnly) && file.write(sidecar.bytes) == sidecar.bytes.size() && file.commit()) {
+                ++progress->restored;
+                PaneroImageViewer::photoChanged(sidecar.photo);
+            } else {
+                progress->errors.append(i18nc("file name: reason", "%1: %2", fileName(sidecar.path), file.errorString()));
+            }
+        };
+        if (!there || contentOf(sidecar.path) == sidecar.written) {
+            putBack();
+            continue;
         }
+        // edited again since: that version goes to the Trash first, as with the photos (review 1-18)
+        ++progress->pending;
+        PaneroTrashCopy::keep({sidecar.path}, [progress, sidecar, putBack, settle](const QString &error) {
+            if (tracing())
+                qInfo("ui: paste edit undo newer sidecar %s kept=%d", qPrintable(fileName(sidecar.path)), int(error.isEmpty()));
+            if (error.isEmpty())
+                putBack();
+            else
+                progress->errors.append(i18nc("file name: reason", "%1: %2", fileName(sidecar.path), error));
+            settle();
+        });
     }
     settle();
 }
@@ -268,6 +300,7 @@ public:
         transfer.cancel = [cancelled]() {
             *cancelled = true;
         };
+        transfer.writes = true;
         PaneroActivity::self()->setTransfer(transfer);
         const QString path = m_paths.at(m_index++);
         const auto recipe = m_recipe;
@@ -364,12 +397,15 @@ private:
         const bool cancelled = *m_cancelled && m_index < m_paths.size();
         const int changed = m_changed.size();
         QList<Original> originals;
+        QStringList lost;
         for (const Original &original : qAsConst(m_originals)) {
             if (original.trashed.isValid())
                 originals.append(original);
-            else if (tracing())
-                qInfo("ui: paste edit original not found in the trash %s", qPrintable(fileName(original.path)));
+            else
+                lost.append(original.path);
         }
+        if (tracing() && !lost.isEmpty())
+            qInfo("ui: paste edit originals not found in the trash %d", int(lost.size()));
         if (tracing())
             qInfo("ui: paste edit done mode=%s copies=%d replaced=%d sidecars=%d refused=%d%s", m_replace ? "replace" : "copies",
                   int(m_copies.size()), int(m_originals.size()), int(m_sidecars.size()), int(m_refused.size()),
@@ -380,8 +416,8 @@ private:
             const QList<Sidecar> sidecars = m_sidecars;
             const QString text = changed == 1 ? i18nc("@action undo", "Und&o: Paste Edit to %1", fileName(m_changed.first()))
                                               : i18nc("@action undo", "Und&o: Paste Edit to %1 Photos", changed);
-            PaneroUndo::self()->recordCommand(text, [copies, originals, sidecars]() {
-                undoPaste(copies, originals, sidecars);
+            PaneroUndo::self()->recordCommand(text, [copies, originals, sidecars, lost]() {
+                undoPaste(copies, originals, sidecars, lost);
             });
         }
 
