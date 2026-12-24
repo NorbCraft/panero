@@ -49,9 +49,10 @@ Krusader configuration; Krusader's files are never changed.
 | `plugins/krarc`, `plugins/iso` | KIO workers |
 | `doc/` | upstream DocBook handbook (still describes Krusader; Panero's user documentation is `USER-GUIDE.md`) |
 
-Upstream files at the repository root (`README`, `AUTHORS`, `CREDITS`,
-`ChangeLog`, `NEWS`, `INSTALL`, `TODO`, `Mainpage.dox`, `krusader.kdev4`,
-`.krazy`, `logo.png`) stay unchanged for provenance and upstream merges.
+Upstream files at the repository root (`AUTHORS`, `CREDITS`, `.krazy`,
+`logo.png`) stay unchanged for provenance and upstream merges; Krusader's own
+project documents (`README`, `NEWS`, `ChangeLog`, `INSTALL`, …) are in
+`doc/krusader/`, with a line that says what they are.
 
 ### Panero units
 

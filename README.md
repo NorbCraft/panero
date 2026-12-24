@@ -5,11 +5,11 @@
 Panero is a native twin-panel (commander-style) file manager for Linux, built
 with C++, Qt 5 and KDE Frameworks 5. It keeps Krusader's mature file-management
 engine and adds a modern look, a workflow familiar to Total Commander and
-Windows Explorer users, cloud drives and a photo viewer with an editor. The
-primary target is **Zorin OS 18 (Ubuntu 24.04 base)** on x86_64; no KDE Plasma
+Windows Explorer users, cloud drives, and tools of its own for photos, PDF
+files, video and music, and text. The primary target is **Zorin OS 18 (Ubuntu 24.04 base)** on x86_64; no KDE Plasma
 desktop is required.
 
-**Panero 0.4 is a public beta.** It is used every day on Zorin OS, but it is
+**Panero is a public beta.** It is used every day on Zorin OS, but it is
 new to other systems: please [report](https://github.com/NorbCraft/panero/issues)
 what does not work. The release notes list the known limitations.
 
@@ -37,9 +37,17 @@ what does not work. The release notes list the known limitations.
   rclone) as folders, with files kept offline on request.
 - **Phones and tablets** as drives, **SFTP and SMB** shares, archives as
   folders.
-- **Quick View** (Ctrl+Q), **Panero Photos**, a photo viewer with an editor
-  (light, color, crop, resize) and printing, Multi-Rename (Ctrl+M), folder
-  comparison and synchronization.
+- **Quick View** (Ctrl+Q) shows the file under the cursor: photos, PDF pages,
+  documents, video, music, archives and code.
+- **Panero Photos**: a photo viewer with an editor (light, color, crop, markup),
+  stars and marks, slideshow, similar photos, and printing.
+- **Panero PDF**: reads, searches, marks up, fills in, signs with a drawn or
+  typed signature, reorders and combines PDF files.
+- **Panero Player**: video and music, with a lossless Trim.
+- **Panero Text**: text, code and Markdown, also very large files and files on
+  servers.
+- **Multi-Rename** (Ctrl+M), folder comparison and synchronization, duplicate
+  files, and what takes the space on a drive.
 - **Panero as your default file manager**, and drag and drop into other
   applications, Flatpak ones included.
 
@@ -51,15 +59,16 @@ the Software installer, or install it from a terminal (this resolves
 dependencies from the Ubuntu/Zorin archives):
 
 ```bash
-sudo apt install ./panero_0.4.0-1_amd64.deb
+sudo apt install ./panero_<version>_amd64.deb
 ```
 
 On other distributions, or without installing, use the AppImage
-`Panero-<version>-x86_64.AppImage` from the same page:
+`Panero-<version>-x86_64.AppImage` from the same page (not every release has
+one; 0.4.0 does):
 
 ```bash
-chmod +x Panero-0.4.0-x86_64.AppImage
-./Panero-0.4.0-x86_64.AppImage
+chmod +x Panero-<version>-x86_64.AppImage
+./Panero-<version>-x86_64.AppImage
 ```
 
 It runs on Ubuntu 24.04 and on distributions of the same age or newer (glibc
@@ -83,9 +92,12 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_P
 cmake --build build && (cd build && ctest --output-on-failure)
 ```
 
-`dev/build-deps.txt` lists every build and test package. `CONTRIBUTING.md`
-covers running a build with an isolated test profile, the window tests and
-building the `.deb`.
+`dev/build-deps.txt` lists every build and test package. What comes out of
+these commands runs from a staged install, without parts that the packages add:
+the rclone for cloud drives, the Papirus icons and the Inter font. The package
+with everything is built with `dev/scripts/build-deb.sh` (it needs Docker) and
+installed with `apt install ./dist/panero_*.deb`. `CONTRIBUTING.md` covers this,
+running a build with an isolated test profile and the window tests.
 
 ## License and credits
 
@@ -97,7 +109,7 @@ overview, including third-party components and assets.
 
 Krusader was created by Shie Erlich and Rafi Yanai and developed by the
 Krusader Krew and many contributors (see `AUTHORS`, `CREDITS` and the
-original `README`). Panero preserves their copyright notices and credits.
+original documents in `doc/krusader/`). Panero preserves their copyright notices and credits.
 The Panero name and icon are not trademark-cleared; other, unrelated software
 named "PANERO" exists.
 
@@ -118,5 +130,5 @@ to the Krusader project.
 
 Start with `CONTRIBUTING.md` (build, test, conventions) and
 `dev/ARCHITECTURE.md` (how the code is organised). The plan, decisions and
-work log are in `dev/`; `AGENTS.md` gives the reading order. Upstream's
-original README is kept as `README`.
+work log are in `dev/`; `AGENTS.md` gives the reading order. Krusader's own
+project documents are kept in `doc/krusader/`.

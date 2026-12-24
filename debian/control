@@ -59,7 +59,7 @@ Architecture: any
 # kio/kinit: KIO workers (kioslave5, file, trash, ...) and klauncher, needed
 #   for every file operation; mirrors the Ubuntu krusader package.
 # ktexteditor-katepart: Kate's editor component: Panero Text (F3 and F4 on a
-#   text file, Phase 31) and Krusader's editor window for other files.
+#   text file).
 # breeze-icon-theme: Panero uses KDE icon names and falls back to Breeze; on
 #   non-KDE desktops (Zorin/GNOME) toolbars and menus lose most icons without it.
 # kimageformat-plugins and qt5-image-formats-plugins: HEIC, AVIF, JPEG XL,
@@ -133,8 +133,13 @@ Description: twin-panel (commander-style) file manager based on Krusader
  to Total Commander and Midnight Commander users. It keeps the file-management
  engine of Krusader: tabbed panels, keyboard-driven operation, advanced
  search, a directory synchronizer, folder comparison, disk usage analysis,
- a built-in viewer and editor, user actions, bookmarks, and transparent
- handling of archives and remote locations through KIO.
+ user actions, bookmarks, and transparent handling of archives and remote
+ locations through KIO.
+ .
+ It adds cloud drives, phones as drives, undo and a history of file
+ operations, a quick view, and tools of its own: Panero Photos (a viewer with
+ an editor and printing), Panero PDF (read, mark up, fill in, combine), Panero
+ Player (video and music) and Panero Text (text, code and Markdown).
  .
  Panero is an independent fork of Krusader. It is not affiliated with or
  endorsed by KDE or the Krusader maintainers.
