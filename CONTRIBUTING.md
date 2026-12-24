@@ -84,8 +84,14 @@ Tools and their tests (Phase 25A):
   committed.
 - `dev/scripts/budget.sh [--binary /usr/bin/panero]` measures start to
   window and idle memory (median of 5 runs) and checks that no tool
-  plugin is loaded at start. Run it at each phase end against the last
-  installed build; the budget is +5 %.
+  plugin is loaded at start. It fails over 340 ms (`--limit`), without a
+  window, and with a plugin loaded at start. On a computer that is in use
+  run it with `--against /usr/bin/panero`: both are started in turn and the
+  new one may take 5 % longer. Run it at each phase end.
+- `dev/scripts/sanitizer-suite.sh` builds with the address and
+  undefined-behaviour sanitizers (`build-asan/`) and runs the unit tests
+  and six window tests; CI does it every week and after a merge into
+  `main`. Run it before a merge.
 - `dev/scripts/gui-dialog-inventory.sh [light|dark|both]` photographs
   every dialog of the file manager into `build/dialog-inventory`.
 
@@ -103,7 +109,9 @@ dev/scripts/test-appimage.sh /tmp/panero-deb/Panero-*-x86_64.AppImage           
 ```
 
 `build-deb.sh` runs `dpkg-buildpackage` (including the unit tests) and
-lintian. `test-deb.sh` installs into fresh containers and checks install,
+lintian; an error of lintian is a failed build. Before a release run
+`test-deb.sh` with the `.deb` of the last release as `--old-deb`.
+`test-deb.sh` installs into fresh containers and checks install,
 coexistence with the distro `krusader` package, upgrade and remove/purge.
 `build-appimage.sh` makes the AppImage from the .deb with linuxdeploy in a
 clean `ubuntu:24.04` (tools pinned in `dev/appimage/tools.sha256`) and
@@ -117,8 +125,8 @@ manual check on Zorin by the owner.
 Versions are semantic (D-023, D-024): 0.2.0 image viewer, 0.3.0 editor,
 1.0.0 the first official release. Test packages use `<next>~dev.N-1` and
 are tagged `v<next>-dev.N` (D-038). Numbers only grow (D-040): test builds
-belong to the next unreleased version only (now 0.3.0); a fix for an
-approved version alone is `X.Y.Z+1`. In the metainfo, development builds
+belong to the next unreleased version only (the version in
+`CMakeLists.txt`); a fix for an approved version alone is `X.Y.Z+1`. In the metainfo, development builds
 are spelled `X.Y.Z~dev.N` so AppStream sorts `X.Y.Z` after them.
 
 ## 4. Code conventions

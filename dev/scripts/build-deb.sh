@@ -133,14 +133,17 @@ dpkg-buildpackage -us -uc -b
 cd /build
 cp -v ./*.deb ./*.buildinfo ./*.changes /out/
 cp -v ./*.ddeb /out/ 2>/dev/null || true
+lint=0
 if [ "$RUN_LINTIAN" = 1 ]; then
     apt-get install -y -qq --no-install-recommends lintian >/dev/null
     echo "==> $(lintian --version)"
     chmod -R a+rX /build
     runuser -u nobody -- env HOME=/tmp lintian --display-info --display-experimental \
-        --pedantic --show-overrides /build/*.changes 2>&1 | tee /out/lintian.txt || true
+        --pedantic --show-overrides --fail-on error /build/*.changes 2>&1 | tee /out/lintian.txt || lint=$?
 fi
 chown -R "$HOST_UID:$HOST_GID" /out
+[ "$lint" = 0 ] || echo "==> lintian found an error (see lintian.txt)"
+exit "$lint"
 EOF
 
 set +e
