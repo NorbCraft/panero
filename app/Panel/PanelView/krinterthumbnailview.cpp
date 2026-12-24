@@ -60,11 +60,6 @@ KrInterThumbnailView::KrInterThumbnailView(QWidget *parent, KrViewInstance &inst
     connect(_mouseHandler, &KrMouseHandler::renameCurrentItem, this, &KrInterThumbnailView::renameCurrentItem);
     _model->setExtensionEnabled(false); // tiles show the full file name
     _model->setThumbnailMode(true);
-    auto *scrollSettled = new QTimer(this);
-    scrollSettled->setSingleShot(true);
-    scrollSettled->setInterval(120);
-    connect(verticalScrollBar(), &QScrollBar::valueChanged, scrollSettled, QOverload<>::of(&QTimer::start));
-    connect(scrollSettled, &QTimer::timeout, this, [this]() { updatePreviews(); });
 }
 
 KrInterThumbnailView::~KrInterThumbnailView()

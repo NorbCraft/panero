@@ -495,7 +495,15 @@ bool DefaultFileSystem::refreshInternal(const QUrl &directory, bool onlyScan)
         return false;
     }
 
-    delete _watcher; // stop watching the old dir
+    // Stop watching the old dir. The same one goes on being watched while it is read again:
+    // what another program adds meanwhile was never shown, and a large folder has a watch for
+    // each of its files.
+    if (_watcher && (onlyScan || !directory.isLocalFile() || QDir::cleanPath(directory.toLocalFile()) != _currentDirectory.toLocalFile()))
+        delete _watcher;
+    if (_changedTimer)
+        _changedTimer->stop(); // it is read now
+    if (!_currentDirectory.matches(directory, QUrl::StripTrailingSlash))
+        _readTook = 0;
 
     if (directory.isLocalFile()) {
         qDebug() << "start local refresh to URL=" << directory.toDisplayString();
@@ -588,7 +596,7 @@ void DefaultFileSystem::slotWatcherDirty(const QString& path)
         //   2. during and after a file operation (create/delete/rename/touch) inside this directory
         // KDirWatcher doesn't reveal the name of changed directories and we have to refresh.
         // (QFileSystemWatcher in Qt5.7 can't help here either)
-        refresh();
+        refreshChanged();
         return;
     }
 
@@ -602,7 +610,7 @@ void DefaultFileSystem::slotWatcherDirty(const QString& path)
         qWarning() << "file not found (unexpected), path=" << path;
         // this happens at least for cifs mounted filesystems: when a new file is created, a dirty
         // signal with its file path but no other signals are sent (buggy behaviour of KDirWatch)
-        refresh();
+        refreshChanged();
         return;
     }
 
@@ -612,6 +620,28 @@ void DefaultFileSystem::slotWatcherDirty(const QString& path)
     emit updatedFileItem(newFileItem);
 
     delete fileItem;
+}
+
+void DefaultFileSystem::refreshChanged()
+{
+    if (_changedTimer && _changedTimer->isActive())
+        return;
+    // nine tenths of the time are the user's
+    const qint64 wait = _readAt.isValid() && _readTook > 50 ? 9 * _readTook - _readAt.elapsed() : 0;
+    if (wait > 0) {
+        if (!_changedTimer) {
+            _changedTimer = new QTimer(this);
+            _changedTimer->setSingleShot(true);
+            connect(_changedTimer, &QTimer::timeout, this, &DefaultFileSystem::refreshChanged);
+        }
+        _changedTimer->start(int(qMin<qint64>(wait, 15000)));
+        return;
+    }
+    QElapsedTimer took;
+    took.start();
+    refresh();
+    _readTook = took.elapsed();
+    _readAt.start();
 }
 
 void DefaultFileSystem::slotWatcherDeleted(const QString& path)
@@ -647,6 +677,7 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
 
     // check if the new directory exists
     if (!QDir(path).exists()) {
+        delete _watcher;
         emit error(i18n("The folder %1 does not exist.", path));
         return false;
     }
@@ -682,8 +713,12 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     // Note: we are using low-level Qt functions here.
     // It's around twice as fast as using the QDir class.
 
+    if (!onlyScan)
+        startWatching(); // before the reading: see refreshInternal()
+
     QT_DIR* dir = QT_OPENDIR(path.toLocal8Bit());
     if (!dir) {
+        delete _watcher;
         emit error(i18n("Cannot open the folder %1.", path));
         return false;
     }
@@ -691,6 +726,7 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     // change directory to the new directory
     const QString savedDir = QDir::currentPath();
     if (!QDir::setCurrent(path)) {
+        delete _watcher;
         emit error(i18nc("%1=folder path", "Access to %1 denied", path));
         QT_CLOSEDIR(dir);
         return false;
@@ -716,7 +752,9 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     // clean up
     QT_CLOSEDIR(dir);
     QDir::setCurrent(savedDir);
+#endif
 
+#ifdef Q_OS_WIN
     if (!onlyScan)
         startWatching();
 #endif
@@ -726,18 +764,20 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
 
 void DefaultFileSystem::startWatching()
 {
-    {
-        // start watching the new dir for file changes
-        _watcher = new KDirWatch(this);
-        // if the current dir is a link path the watcher needs to watch the real path - and signal
-        // parameters will be the real path
-        _watcher->addDir(realPath(), KDirWatch::WatchFiles);
-        connect(_watcher.data(), &KDirWatch::dirty, this, &DefaultFileSystem::slotWatcherDirty);
-        // NOTE: not connecting 'created' signal. A 'dirty' is send after that anyway
-        //connect(_watcher.data(), &KDirWatch::created, this, &DefaultFileSystem::slotWatcherCreated);
-        connect(_watcher.data(), &KDirWatch::deleted, this, &DefaultFileSystem::slotWatcherDeleted);
-        _watcher->startScan(false);
-    }
+    // if the current dir is a link path the watcher needs to watch the real path - and signal
+    // parameters will be the real path
+    const QString path = realPath();
+    if (_watcher && path == _watchedPath)
+        return;
+    delete _watcher;
+    _watcher = new KDirWatch(this);
+    _watchedPath = path;
+    _watcher->addDir(path, KDirWatch::WatchFiles);
+    connect(_watcher.data(), &KDirWatch::dirty, this, &DefaultFileSystem::slotWatcherDirty);
+    // NOTE: not connecting 'created' signal. A 'dirty' is send after that anyway
+    //connect(_watcher.data(), &KDirWatch::created, this, &DefaultFileSystem::slotWatcherCreated);
+    connect(_watcher.data(), &KDirWatch::deleted, this, &DefaultFileSystem::slotWatcherDeleted);
+    _watcher->startScan(false);
 }
 
 bool DefaultFileSystem::refreshSlow(const QUrl &directory, const QString &path, bool onlyScan)

@@ -13,6 +13,7 @@
 
 #include <memory>
 
+#include <QElapsedTimer>
 #include <QFileSystemWatcher>
 #include <QTimer>
 
@@ -106,7 +107,15 @@ private:
     QString realPath();
     static QUrl resolveRelativePath(const QUrl &url);
 
+    /// The folder changed: reads it again, but in a large one, where that takes a moment, not
+    /// more often than the reading allows (another program adds file after file)
+    void refreshChanged();
+    QTimer *_changedTimer = nullptr;
+    qint64 _readTook = 0;         // ms, the reading and showing for the last change
+    QElapsedTimer _readAt;        // … since its end
+
     QPointer<KDirWatch> _watcher; // dir watcher used to detect changes in the current dir
+    QString _watchedPath;         // … its real path
     bool _listError;              // for async operation, return list job result
     QString _mountPoint;          // the mount point of the current dir
     // Panero: shown cloud folder

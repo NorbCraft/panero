@@ -639,8 +639,10 @@ void KrView::addItem(FileItem *fileItem, bool onUpdate)
     if (!viewItem)
         return; // not added
 
-    if (_previews)
+    if (_previews && !isVeryLarge())
         _previews->updatePreview(viewItem);
+    else if (_previews)
+        _previews->updateSoon();
 
     if (fileItem->isDir())
         ++_numDirs;

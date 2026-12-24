@@ -354,6 +354,11 @@ public:
     static QString shownName(const FileItem *fileItem);
     static QString placeText(const FileItem *fileItem);
 
+    /// The items that get a preview now: all of them, in a very large folder only those shown
+    /// and a page on each side (the others when the view gets there).
+    virtual QList<KrViewItem *> previewItems() = 0;
+    bool isVeryLarge() const { return _count > 2000; }
+
 protected:
     KrView(KrViewInstance &instance, KConfig *cfg);
 
