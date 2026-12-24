@@ -13,9 +13,15 @@
 #include <QFile>
 #include <QImage>
 #include <QImageWriter>
+#include <QProcess>
 #include <QTemporaryDir>
 #include <QtEndian>
 #include <QTest>
+
+#ifndef Q_OS_WIN
+#include <csignal>
+#include <sys/resource.h>
+#endif
 #include <QTextCodec>
 
 #include <KArchive/KTar>
@@ -333,10 +339,89 @@ private Q_SLOTS:
         QCOMPARE(r.entries.size(), 10);
         QVERIFY(r.truncated);
 
+        // the files, in the archive's order, and the size of what is listed
+        QCOMPARE(r.entries.at(0).path, QStringLiteral("f0.txt"));
+        QCOMPARE(r.totalSize, qint64(10));
+
         write(QStringLiteral("bad.zip"), "PK\x03\x04 broken");
         r = listArchive(path(QStringLiteral("bad.zip")), QStringLiteral("application/zip"));
         QVERIFY(r.entries.isEmpty());
         QVERIFY(!r.error.isEmpty());
+    }
+
+#ifndef Q_OS_WIN
+    /// review 7-2: a compressed tar archive is read as a stream; nothing is unpacked anywhere
+    void compressedTarNeedsNoRoom_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QString>("type");
+        QTest::newRow("gz") << "big.tar.gz" << "application/x-compressed-tar";
+        QTest::newRow("bz2") << "big.tar.bz2" << "application/x-bzip-compressed-tar";
+        QTest::newRow("xz") << "big.tar.xz" << "application/x-xz-compressed-tar";
+        QTest::newRow("zst") << "big.tar.zst" << "application/x-zstd-compressed-tar";
+        QTest::newRow("plain") << "big.tar" << "application/x-tar";
+    }
+    void compressedTarNeedsNoRoom()
+    {
+        QFETCH(QString, name);
+        QFETCH(QString, type);
+        const QString folder = path(QStringLiteral("backup-") + name);
+        const QString deep = QStringLiteral("deep/").repeated(30) + QString(120, QLatin1Char('n')) + QStringLiteral(".txt"); // GNU's or pax' long name
+        QVERIFY(QDir().mkpath(folder + QStringLiteral("/data/") + QFileInfo(deep).path()));
+        {
+            QFile zeros(folder + QStringLiteral("/data/zeros.bin"));
+            QVERIFY(zeros.open(QIODevice::WriteOnly) && zeros.resize(40 * 1024 * 1024));
+            QFile last(folder + QStringLiteral("/data/") + deep);
+            QVERIFY(last.open(QIODevice::WriteOnly) && last.write("end") == 3);
+        }
+        for (const char *format : {"gnu", "pax", "ustar"}) {
+            const bool shortNames = !qstrcmp(format, "ustar");
+            QStringList what{QStringLiteral("./data/zeros.bin")};
+            if (!shortNames)
+                what << QStringLiteral("./data/") + deep;
+            if (QProcess::execute(QStringLiteral("tar"), QStringList{QStringLiteral("--format"), QString::fromLatin1(format), QStringLiteral("-caf"), path(name), QStringLiteral("-C"), folder} + what) != 0)
+                QSKIP("tar cannot make this archive here");
+            // no file may grow beyond 1 MB, as on a full disk
+            rlimit before;
+            QCOMPARE(getrlimit(RLIMIT_FSIZE, &before), 0);
+            const auto handler = ::signal(SIGXFSZ, SIG_IGN);
+            const rlimit small{1024 * 1024, before.rlim_max};
+            QCOMPARE(setrlimit(RLIMIT_FSIZE, &small), 0);
+            const ArchiveResult r = listArchive(path(name), type);
+            setrlimit(RLIMIT_FSIZE, &before);
+            ::signal(SIGXFSZ, handler);
+            QVERIFY2(r.error.isEmpty(), qPrintable(r.error));
+            QCOMPARE(r.files, shortNames ? 1 : 2);
+            QCOMPARE(r.folders, shortNames ? 1 : 31);
+            QCOMPARE(r.entries.first().path, QStringLiteral("data"));
+            QCOMPARE(r.entries.at(1).size, qint64(40 * 1024 * 1024));
+            QCOMPARE(r.entries.last().path, shortNames ? QStringLiteral("data/zeros.bin") : QStringLiteral("data/") + deep);
+            QVERIFY(!r.truncated);
+            // the cursor went on: nothing is read any more
+            const std::atomic<bool> cancel{true};
+            QVERIFY(listArchive(path(name), type, ArchiveLimit, &cancel).entries.isEmpty());
+        }
+    }
+#endif
+
+    /// review 7-3: a very long line comes in pieces, and nothing of it is lost
+    void longLines()
+    {
+        QVector<int> breaks;
+        QCOMPARE(breakLongLines(QStringLiteral("one\ntwo\n"), &breaks), QStringLiteral("one\ntwo\n"));
+        QVERIFY(breaks.isEmpty());
+        QString text = QStringLiteral("first\n") + QStringLiteral("QUJD").repeated(LineLimit) + QStringLiteral("\nlast");
+        QString shown = breakLongLines(text, &breaks);
+        QCOMPARE(breaks, QVector<int>({2, 3, 4})); // the fourth line shown is still the file's second
+        for (const QString &line : shown.split(QLatin1Char('\n')))
+            QVERIFY(line.size() <= LineLimit);
+        QCOMPARE(shown.remove(QLatin1Char('\n')), text.remove(QLatin1Char('\n')));
+        // after a comma where there is one, and never inside a character
+        text = QString(LineLimit - 50, QLatin1Char('x')) + QLatin1Char(',') + QString(500, QLatin1Char('y'));
+        QCOMPARE(breakLongLines(text, &breaks).indexOf(QLatin1Char('\n')), LineLimit - 49);
+        text = QLatin1Char('x') + QStringLiteral("😀").repeated(LineLimit);
+        for (const QString &line : breakLongLines(text, &breaks).split(QLatin1Char('\n')))
+            QVERIFY(!line.at(0).isLowSurrogate() && !line.at(line.size() - 1).isHighSurrogate());
     }
 
     void sevenZipOutput()

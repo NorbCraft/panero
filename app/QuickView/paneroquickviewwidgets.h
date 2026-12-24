@@ -60,13 +60,20 @@ public:
     void paintLineNumbers(QPaintEvent *event);
     /// colours of the syntax theme; invalid colours = the normal palette
     void setThemeColors(const QColor &background, const QColor &text);
+    /// The text with very long lines in pieces; @p breaks are the lines that go on the one
+    /// before: they have no number, and copying puts them together again.
+    void setText(const QString &text, const QVector<int> &breaks);
+    /// The file's line (from 1) that line @p block of the view belongs to.
+    int fileLine(int block) const;
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
+    QMimeData *createMimeDataFromSelection() const override;
 
 private:
     void updateMargins();
     QWidget *m_numbers = nullptr;
+    QVector<int> m_breaks;
 };
 
 #endif // PANEROQUICKVIEWWIDGETS_H

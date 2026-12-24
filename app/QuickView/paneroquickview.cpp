@@ -940,7 +940,7 @@ int PaneroQuickView::textLine() const
         const double share = double(bar->value()) / bar->maximum();
         return 1 + int(share * (m_text->document()->blockCount() - 1));
     }
-    return m_text->cursorForPosition(QPoint(0, 0)).blockNumber() + 1;
+    return m_text->fileLine(m_text->cursorForPosition(QPoint(0, 0)).blockNumber());
 }
 
 void PaneroQuickView::showWaiting()
@@ -1042,7 +1042,7 @@ void PaneroQuickView::startLoad(bool force)
                     r->kind = Kind::Other;
                 break;
             case Kind::Archive:
-                r->archive = listArchive(path, r->mime);
+                r->archive = listArchive(path, r->mime, ArchiveLimit, cancel.get());
                 if (r->archive.entries.isEmpty() && !r->archive.error.isEmpty())
                     r->kind = Kind::Other;
                 break;
@@ -1119,7 +1119,6 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
         delete m_highlighter;
         m_highlighter = nullptr;
 #endif
-        m_text->setPlainText(t.text);
         bool code = false;
 #ifdef PANERO_HAVE_SYNTAX
         const bool dark = palette().color(QPalette::Base).lightness() < 128;
@@ -1129,7 +1128,14 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
         if (!def.isValid())
             def = syntaxRepository()->definitionForMimeType(r->mime);
         code = def.isValid() && def.name() != QLatin1String("None");
-        if (code && t.text.size() <= HighlightLimit) {
+#endif
+        const bool prose = !code && (r->mime == QLatin1String("text/plain") || r->mime == QLatin1String("text/markdown"));
+        m_text->clear();
+        m_text->setLineWrapMode(prose ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
+        m_text->setText(t.shown, t.breaks);
+#ifdef PANERO_HAVE_SYNTAX
+        // (one line of 380 KB is minified: its colours tell nothing and take a second)
+        if (code && t.breaks.isEmpty() && t.text.size() <= HighlightLimit) {
             m_highlighter = new KSyntaxHighlighting::SyntaxHighlighter(m_text->document());
             m_highlighter->setTheme(theme);
             m_highlighter->setDefinition(def);
@@ -1139,8 +1145,6 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
             m_text->setThemeColors(QColor(), QColor());
         }
 #endif
-        const bool prose = !code && (r->mime == QLatin1String("text/plain") || r->mime == QLatin1String("text/markdown"));
-        m_text->setLineWrapMode(prose ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
         m_text->moveCursor(QTextCursor::Start);
         m_isMarkdown = isMarkdown(r->mime, m_item.name) && t.text.size() <= MarkdownFormatLimit;
         if (m_isMarkdown) {
@@ -1539,6 +1543,21 @@ bool PaneroQuickView::eventFilter(QObject *watched, QEvent *event)
                    && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
             m_mediaView->setPaused(!m_mediaView->state().paused);
             m_mediaBar->playButton()->setFocus(Qt::MouseFocusReason);
+            return true;
+        }
+    }
+    if ((watched == m_text || watched == m_markdown) && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)
+        && static_cast<QKeyEvent *>(event)->matches(QKeySequence::Copy)) {
+        // the text that is marked here; without any, Ctrl+C copies the file as in the panel
+        const bool marked = watched == m_text ? m_text->textCursor().hasSelection() : m_markdown->textCursor().hasSelection();
+        if (marked) {
+            event->accept();
+            if (event->type() == QEvent::KeyPress) {
+                if (watched == m_text)
+                    m_text->copy();
+                else
+                    m_markdown->copy();
+            }
             return true;
         }
     }

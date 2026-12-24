@@ -8,6 +8,7 @@
 
 #include <QFontDatabase>
 #include <QKeyEvent>
+#include <QMimeData>
 #include <QPainter>
 #include <QScrollBar>
 #include <QSignalBlocker>
@@ -209,6 +210,35 @@ QuickTextView::QuickTextView(QWidget *parent)
     updateMargins();
 }
 
+void QuickTextView::setText(const QString &text, const QVector<int> &breaks)
+{
+    m_breaks = breaks;
+    setPlainText(text);
+}
+
+int QuickTextView::fileLine(int block) const
+{
+    return block + 1 - int(std::upper_bound(m_breaks.begin(), m_breaks.end(), block) - m_breaks.begin());
+}
+
+QMimeData *QuickTextView::createMimeDataFromSelection() const
+{
+    if (m_breaks.isEmpty())
+        return QPlainTextEdit::createMimeDataFromSelection();
+    const QTextCursor selection = textCursor();
+    QString text;
+    for (QTextBlock block = document()->findBlock(selection.selectionStart()); block.isValid() && block.position() <= selection.selectionEnd(); block = block.next()) {
+        const int from = qMax(0, selection.selectionStart() - block.position());
+        const int to = qMin(block.length() - 1, selection.selectionEnd() - block.position());
+        if (block.position() > selection.selectionStart() && !std::binary_search(m_breaks.begin(), m_breaks.end(), block.blockNumber()))
+            text += QLatin1Char('\n');
+        text += block.text().midRef(from, to - from);
+    }
+    auto *data = new QMimeData;
+    data->setText(text);
+    return data;
+}
+
 int QuickTextView::lineNumberWidth() const
 {
     int digits = 1;
@@ -255,7 +285,8 @@ void QuickTextView::paintLineNumbers(QPaintEvent *event)
     const int width = m_numbers->width() - 6;
     while (block.isValid() && top <= event->rect().bottom()) {
         if (block.isVisible() && bottom >= event->rect().top())
-            p.drawText(0, top, width, fontMetrics().height(), Qt::AlignRight, QString::number(number + 1));
+            p.drawText(0, top, width, fontMetrics().height(), Qt::AlignRight,
+                       std::binary_search(m_breaks.begin(), m_breaks.end(), number) ? QString() : QString::number(fileLine(number)));
         block = block.next();
         top = bottom;
         bottom = top + qRound(blockBoundingRect(block).height());
