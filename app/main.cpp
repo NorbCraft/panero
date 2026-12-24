@@ -25,6 +25,7 @@
 #include <QFileInfo>
 #include <QLibrary>
 #include <QPointer>
+#include <QProcess>
 #include <QSocketNotifier>
 #include <QStandardPaths>
 // QtGui
@@ -37,6 +38,7 @@
 #include <QSplashScreen>
 #include <QElapsedTimer>
 #include <QTimer>
+#include <functional>
 #include <memory>
 
 #include <KCoreAddons/KAboutData>
@@ -224,6 +226,7 @@ static void leaveCloud()
     cloud->setPlacesEnabled(false);
 }
 
+/// SIGTERM, SIGHUP and SIGINT (a logout, a closed terminal) end Panero in good order.
 static void catchExitSignals(QObject *context)
 {
     if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, exitSignalSocket) != 0) {
@@ -248,6 +251,12 @@ static void handleExitSignal(const int signal)
     if (QAbstractEventDispatcher *instance = QAbstractEventDispatcher::instance())
         instance->wakeUp();
     quitOnExitSignal(signal);
+}
+
+static void catchExitSignals(QObject *)
+{
+    std::signal(SIGTERM, handleExitSignal);
+    std::signal(SIGINT, handleExitSignal);
 }
 #endif
 
@@ -359,6 +368,175 @@ static void makeToolsDefaultLater(QObject *context)
 #else
     Q_UNUSED(context)
 #endif
+}
+
+/// Everything a window of Panero needs, whichever window comes first: the main window, or a
+/// photo or a PDF on its own. One place, so no kind of start leaves a part out (review 4-4).
+/// @p ownsClouds: this process has the main window, or may get it.
+static void prepareWindows(bool ownsClouds)
+{
+    if (!krConfig)
+        krConfig = KSharedConfig::openConfig().data();
+    // Panero look (light/dark following the desktop, Fusion + Panero palette) - Panero only
+    PaneroAppearance::instance()->apply();
+    // dialogs without a parent open centred on the Panero window
+    PaneroDialogPlacement::install();
+    PaneroResizeBand::install();
+#ifndef Q_OS_WIN
+    PaneroProgramPlaces::install(ownsClouds);
+#else
+    Q_UNUSED(ownsClouds)
+#endif
+    PaneroQuickViewPane::install();
+    // Panero's pop-ups take the accent colour of the theme setting (FM-11)
+    PaneroPopup::setAccentProvider([]() { return PaneroTheme::accentColor(PaneroTheme::isDark()); });
+    // marks look the same in the tools as in the panels: the panels' mark colour (D-065)
+    PaneroToolIcons::setMarkColorProvider([]() { return PaneroTheme::scheme().markForeground; });
+    // Krusader's and KDE's windows in Panero's look, like the pop-ups (D-065)
+    PaneroWindowStyle::installForDialogs();
+    // KIO's questions during copies (file already there, cannot read or write) are
+    // Panero's pop-ups (D-059 P3, P4, P7), for every KIO job of the process
+    PaneroAskUser::install();
+}
+
+/// Everything that goes with a new main window @p krusader, however Panero was started.
+static void mainWindowOpened(QApplication &app, Krusader *krusader, QDBusConnection &dbus)
+{
+    // Panero (25A, D-057 C1): operations a crash or a forced stop interrupted; the
+    // journal's last lines reach the disk before Panero ends
+    // (a notice over the panels with Show; it stays in the Activity until decided)
+    QObject::connect(PaneroOperationJournal::self(), &PaneroOperationJournal::interruptedFound, krusader, [krusader]() {
+        const QString text = PaneroInterrupted::notice();
+        PaneroNotice *notice = PaneroMainNotice::get();
+        if (text.isEmpty() || !notice)
+            return;
+        notice->showMessage(text, i18n("Show"), [krusader]() { PaneroInterrupted::resolve(krusader); });
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            fprintf(stderr, "ui: interrupted notice \"%s\"\n", qPrintable(text));
+    });
+    // moving to the Trash does not ask: it says what it did, with Undo beside it (D-070 Q3)
+    QObject::connect(PaneroUndo::self(), &PaneroUndo::trashed, krusader, [krusader](const QList<QUrl> &urls) {
+        PaneroNotice *notice = PaneroMainNotice::get();
+        if (!notice || urls.isEmpty())
+            return;
+        const QString name = urls.first().fileName();
+        const int step = PaneroUndo::self()->nextStep();
+        const QString text = urls.size() == 1
+            ? PANERO_TEXT(i18n("“%1” moved to the Trash", name), i18n("“%1” moved to the Recycle Bin", name))
+            : PANERO_TEXT(i18np("%1 item moved to the Trash", "%1 items moved to the Trash", urls.size()),
+                          i18np("%1 item moved to the Recycle Bin", "%1 items moved to the Recycle Bin", urls.size()));
+        notice->showMessage(text, i18n("Undo"), [step]() {
+            if (PaneroUndo::self()->nextStep() == step)
+                PaneroUndo::self()->undo();
+        });
+        // something else is the next step now (done or undone): Undo would mean that
+        auto *watch = new QObject(notice);
+        QObject::connect(PaneroUndo::self(), &PaneroUndo::nextStepChanged, watch, [notice, watch, step, text]() {
+            if (PaneroUndo::self()->nextStep() == step)
+                return;
+            if (notice->text() == text)
+                notice->dismiss();
+            watch->deleteLater();
+        });
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            fprintf(stderr, "ui: trash notice \"%s\"\n", qPrintable(text));
+    });
+    PaneroOperationJournal::self()->checkAtStart();
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, []() { PaneroOperationJournal::self()->flush(); });
+    QObject::connect(&app, &QGuiApplication::applicationStateChanged, SLOTS, &KrSlots::applicationStateChanged);
+#ifndef Q_OS_WIN
+    if (dbus.isConnected())
+        startMainServices(dbus, krusader);
+    // connected cloud drives appear as places (the path bar starts with the drive's name)
+    PaneroCloud::instance()->setPlacesEnabled(true);
+#else
+    Q_UNUSED(dbus)
+#endif
+}
+
+/// Photos or a tool on its own, without the main window: @p open opens its first window.
+/// The process ends with its last window; Show in Panero in Photos may open the main window
+/// here (@p mayGetMainWindow) or starts it.
+static int runTools(QApplication &app, const QCommandLineParser &parser, QDBusConnection &dbus, bool ownsService,
+                    PaneroImageViewerService &imageViewer, bool mayGetMainWindow, const std::function<bool()> &open)
+{
+    if (ownsService) {
+        if (!dbus.registerObject(QLatin1String(imageViewerObject), &imageViewer, QDBusConnection::ExportScriptableSlots))
+            qWarning() << "Could not register the Panero image viewer" << dbus.lastError();
+        if (!dbus.registerObject(QLatin1String(toolsObject), PaneroTools::self(), QDBusConnection::ExportScriptableSlots))
+            qWarning() << "Could not register Panero's tools" << dbus.lastError();
+    }
+    prepareWindows(mayGetMainWindow);
+    // Jobs owns widget actions. Destroy them before QApplication tears down styles.
+    std::unique_ptr<JobMan> viewerJobs(new JobMan(nullptr));
+    krJobMan = viewerJobs.get();
+    app.setQuitOnLastWindowClosed(false);
+    QPointer<Krusader> manager;
+    bool askingWindow = false; // the open main window is asked to show a photo
+    // ends with the last window of the viewer and of any tool opened meanwhile
+    const auto quitWhenIdle = [&app, &manager, &imageViewer, &askingWindow]() {
+        if (!manager && !askingWindow && imageViewer.isIdle() && PaneroTools::self()->isIdle())
+            app.quit();
+    };
+    QObject::connect(&imageViewer, &PaneroImageViewerService::idle, &app, quitWhenIdle);
+    QObject::connect(PaneroTools::self(), &PaneroTools::idle, &app, quitWhenIdle);
+    const auto showHere = [&app, &manager, &parser, &dbus, mayGetMainWindow](const QString &path, const QSet<QString> &marks) {
+        if (!manager && !mayGetMainWindow) {
+            QProcess::startDetached(QCoreApplication::applicationFilePath(), {path});
+            return;
+        }
+        if (!manager) {
+#ifndef Q_OS_WIN
+            if (dbus.isConnected())
+                PaneroAppImage::startHelpers(dbus);
+#endif
+            PaneroToolBar::migrateLayout();
+            PaneroToolBar::migrateSettings();
+            PaneroFirstStart::runOnFirstStart();
+            manager = new Krusader(parser);
+            app.setQuitOnLastWindowClosed(true);
+            mainWindowOpened(app, manager, dbus);
+        }
+        PaneroViewerController::reveal(path, marks, PaneroViewerController::Where::NewTab);
+    };
+    QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app,
+                     [&app, &manager, &askingWindow, &dbus, showHere, quitWhenIdle](const QString &path, const QSet<QString> &marks) {
+#ifndef Q_OS_WIN
+        // the main window that is open shows it (review 4-2)
+        if (!manager && dbus.isConnected() && !PaneroInstance::claim()) {
+            if (askingWindow)
+                return;
+            askingWindow = true;
+            PaneroWindowFront::withToken(&app, [&app, &askingWindow, showHere, quitWhenIdle, path, marks](const QString &token) {
+                PaneroInstance::Launch launch;
+                launch.items << path;
+                launch.fromTool = true;
+                launch.marks = QStringList(marks.constBegin(), marks.constEnd());
+                launch.token = token;
+                PaneroInstance::handOver(launch, &app, [&askingWindow, showHere, quitWhenIdle, path, marks](bool taken) {
+                    askingWindow = false;
+                    if (!taken) {
+                        PaneroInstance::join();
+                        showHere(path, marks);
+                    }
+                    quitWhenIdle();
+                });
+            });
+            return;
+        }
+#endif
+        showHere(path, marks);
+    });
+    catchExitSignals(&app);
+    if (!open())
+        return 2;
+    makeToolsDefaultLater(&app);
+    const int result = app.exec();
+#ifndef Q_OS_WIN
+    if (manager)
+        leaveCloud();
+#endif
+    return result;
 }
 
 int main(int argc, char *argv[])
@@ -714,30 +892,12 @@ int main(int argc, char *argv[])
                 return opened ? 0 : 2;
             }
         }
-        if (ownsService) {
-            dbus.registerObject(QLatin1String(toolsObject), PaneroTools::self(), QDBusConnection::ExportScriptableSlots);
-            dbus.registerObject(QLatin1String(imageViewerObject), &imageViewer, QDBusConnection::ExportScriptableSlots);
-        }
-        krConfig = KSharedConfig::openConfig().data();
-        PaneroAppearance::instance()->apply();
-#ifndef Q_OS_WIN
-        PaneroProgramPlaces::install(false);
-#endif
-        PaneroQuickViewPane::install();
-        PaneroResizeBand::install();
-        app.setQuitOnLastWindowClosed(false);
-        const auto quitWhenIdle = [&app, &imageViewer]() {
-            if (PaneroTools::self()->isIdle() && imageViewer.isIdle())
-                app.quit();
-        };
-        QObject::connect(PaneroTools::self(), &PaneroTools::idle, &app, quitWhenIdle);
-        QObject::connect(&imageViewer, &PaneroImageViewerService::idle, &app, quitWhenIdle);
-        if (!PaneroTools::self()->open(toolName, files, position, launchToken)) {
-            fprintf(stderr, "%s\n", qPrintable(PaneroTools::self()->lastError()));
-            return 2;
-        }
-        makeToolsDefaultLater(&app);
-        return app.exec();
+        return runTools(app, parser, dbus, ownsService, imageViewer, false, [&]() {
+            const bool opened = PaneroTools::self()->open(toolName, files, position, launchToken);
+            if (!opened)
+                fprintf(stderr, "%s\n", qPrintable(PaneroTools::self()->lastError()));
+            return opened;
+        });
     }
 
     if (viewerMode && !viewerWithoutPhotos) {
@@ -760,86 +920,12 @@ int main(int argc, char *argv[])
                 return 0;
             }
         }
-        if (ownsService && !dbus.registerObject(object, &imageViewer, QDBusConnection::ExportScriptableSlots))
-            qWarning() << "Could not register the Panero image viewer" << dbus.lastError();
-        if (ownsService)
-            dbus.registerObject(QLatin1String(toolsObject), PaneroTools::self(), QDBusConnection::ExportScriptableSlots);
-
-        krConfig = KSharedConfig::openConfig().data();
-        PaneroAppearance::instance()->apply();
-#ifndef Q_OS_WIN
-        PaneroProgramPlaces::install(true); // Show in Panero opens the main window here
-#endif
-        PaneroQuickViewPane::install();
-        PaneroResizeBand::install();
-        // Jobs owns widget actions. Destroy them before QApplication tears down styles.
-        std::unique_ptr<JobMan> viewerJobs(new JobMan(nullptr));
-        krJobMan = viewerJobs.get();
-        app.setQuitOnLastWindowClosed(false);
-        QPointer<Krusader> manager;
-        bool askingWindow = false; // the open main window is asked to show a photo
-        // ends with the last window of the viewer and of any tool opened meanwhile
-        const auto quitWhenIdle = [&app, &manager, &imageViewer, &askingWindow]() {
-            if (!manager && !askingWindow && imageViewer.isIdle() && PaneroTools::self()->isIdle())
-                app.quit();
-        };
-        QObject::connect(&imageViewer, &PaneroImageViewerService::idle, &app, quitWhenIdle);
-        QObject::connect(PaneroTools::self(), &PaneroTools::idle, &app, quitWhenIdle);
-        const auto showHere = [&app, &manager, &parser, &dbus, haveDBus](const QString &path, const QSet<QString> &marks) {
-            if (!manager) {
-                PaneroToolBar::migrateLayout();
-                PaneroToolBar::migrateSettings();
-                PaneroFirstStart::runOnFirstStart();
-                manager = new Krusader(parser);
-                app.setQuitOnLastWindowClosed(true);
-#ifndef Q_OS_WIN
-                if (haveDBus)
-                    startMainServices(dbus, manager);
-                PaneroCloud::instance()->setPlacesEnabled(true);
-#endif
-            }
-            PaneroViewerController::reveal(path, marks, PaneroViewerController::Where::NewTab);
-        };
-        QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app,
-                         [&app, &manager, &askingWindow, haveDBus, showHere, quitWhenIdle](const QString &path, const QSet<QString> &marks) {
-#ifndef Q_OS_WIN
-            // the main window that is open shows it (review 4-2)
-            if (!manager && haveDBus && !PaneroInstance::claim()) {
-                if (askingWindow)
-                    return;
-                askingWindow = true;
-                PaneroWindowFront::withToken(&app, [&app, &askingWindow, showHere, quitWhenIdle, path, marks](const QString &token) {
-                    PaneroInstance::Launch launch;
-                    launch.items << path;
-                    launch.fromTool = true;
-                    launch.marks = QStringList(marks.constBegin(), marks.constEnd());
-                    launch.token = token;
-                    PaneroInstance::handOver(launch, &app, [&askingWindow, showHere, quitWhenIdle, path, marks](bool taken) {
-                        askingWindow = false;
-                        if (!taken) {
-                            PaneroInstance::join();
-                            showHere(path, marks);
-                        }
-                        quitWhenIdle();
-                    });
-                });
-                return;
-            }
-#endif
-            showHere(path, marks);
+        return runTools(app, parser, dbus, ownsService, imageViewer, true, [&]() {
+            const bool opened = imageViewer.openImages(paths);
+            if (!opened)
+                qWarning().noquote() << i18n("Pass at least one supported image file to --image-viewer.");
+            return opened;
         });
-        if (!imageViewer.openImages(paths)) {
-            qWarning().noquote() << i18n("Pass at least one supported image file to --image-viewer.");
-            return 2;
-        }
-        makeToolsDefaultLater(&app);
-        const int result = app.exec();
-#ifndef Q_OS_WIN
-        if (manager) {
-            leaveCloud();
-        }
-#endif
-        return result;
     }
 
 #ifndef Q_OS_WIN
@@ -876,11 +962,7 @@ int main(int argc, char *argv[])
     PaneroToolBar::migrateLayout();
     PaneroToolBar::migrateSettings();
 
-    // Panero look (light/dark following the desktop, Fusion + Panero palette) - Panero only
-    PaneroAppearance::instance()->apply();
-    // dialogs without a parent open centred on the Panero window
-    PaneroDialogPlacement::install();
-    PaneroResizeBand::install();
+    prepareWindows(true);
     // new users: the first-start assistant (look, drives, mouse) before the window opens
     PaneroFirstStart::runOnFirstStart();
 
@@ -898,10 +980,6 @@ int main(int argc, char *argv[])
         }
     } // don't remove bracket
 
-#ifndef Q_OS_WIN
-    PaneroProgramPlaces::install(true);
-#endif
-    PaneroQuickViewPane::install();
     auto *krusader = new Krusader(parser);
     makeToolsDefaultLater(&app);
 
@@ -915,80 +993,18 @@ int main(int argc, char *argv[])
     // the first-start assistant's "connect a cloud drive when Panero opens" (D-057 FS1)
     PaneroFirstStart::afterStart(krusader);
 
-    // Panero's pop-ups take the accent colour of the theme setting (FM-11)
-    PaneroPopup::setAccentProvider([]() { return PaneroTheme::accentColor(PaneroTheme::isDark()); });
-    // marks look the same in the tools as in the panels: the panels' mark colour (D-065)
-    PaneroToolIcons::setMarkColorProvider([]() { return PaneroTheme::scheme().markForeground; });
-    // Krusader's and KDE's windows in Panero's look, like the pop-ups (D-065)
-    PaneroWindowStyle::installForDialogs();
-    // KIO's questions during copies (file already there, cannot read or write) are
-    // Panero's pop-ups (D-059 P3, P4, P7), for every KIO job of the process
-    PaneroAskUser::install();
-
-    // Panero (25A, D-057 C1): operations a crash or a forced stop interrupted; the
-    // journal's last lines reach the disk before Panero ends
-    // (a notice over the panels with Show; it stays in the Activity until decided)
-    QObject::connect(PaneroOperationJournal::self(), &PaneroOperationJournal::interruptedFound, krusader, [krusader]() {
-        const QString text = PaneroInterrupted::notice();
-        PaneroNotice *notice = PaneroMainNotice::get();
-        if (text.isEmpty() || !notice)
-            return;
-        notice->showMessage(text, i18n("Show"), [krusader]() { PaneroInterrupted::resolve(krusader); });
-        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-            fprintf(stderr, "ui: interrupted notice \"%s\"\n", qPrintable(text));
-    });
-    // moving to the Trash does not ask: it says what it did, with Undo beside it (D-070 Q3)
-    QObject::connect(PaneroUndo::self(), &PaneroUndo::trashed, krusader, [krusader](const QList<QUrl> &urls) {
-        PaneroNotice *notice = PaneroMainNotice::get();
-        if (!notice || urls.isEmpty())
-            return;
-        const QString name = urls.first().fileName();
-        const int step = PaneroUndo::self()->nextStep();
-        const QString text = urls.size() == 1
-            ? PANERO_TEXT(i18n("“%1” moved to the Trash", name), i18n("“%1” moved to the Recycle Bin", name))
-            : PANERO_TEXT(i18np("%1 item moved to the Trash", "%1 items moved to the Trash", urls.size()),
-                          i18np("%1 item moved to the Recycle Bin", "%1 items moved to the Recycle Bin", urls.size()));
-        notice->showMessage(text, i18n("Undo"), [step]() {
-            if (PaneroUndo::self()->nextStep() == step)
-                PaneroUndo::self()->undo();
-        });
-        // something else is the next step now (done or undone): Undo would mean that
-        auto *watch = new QObject(notice);
-        QObject::connect(PaneroUndo::self(), &PaneroUndo::nextStepChanged, watch, [notice, watch, step, text]() {
-            if (PaneroUndo::self()->nextStep() == step)
-                return;
-            if (notice->text() == text)
-                notice->dismiss();
-            watch->deleteLater();
-        });
-        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-            fprintf(stderr, "ui: trash notice \"%s\"\n", qPrintable(text));
-    });
-    PaneroOperationJournal::self()->checkAtStart();
-    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, []() { PaneroOperationJournal::self()->flush(); });
-
     if (haveDBus) {
         if (!dbus.registerObject(QLatin1String(imageViewerObject), &imageViewer, QDBusConnection::ExportScriptableSlots))
             qWarning() << "Could not register the Panero image viewer" << dbus.lastError();
         if (!dbus.registerObject(QLatin1String(toolsObject), PaneroTools::self(), QDBusConnection::ExportScriptableSlots))
             qWarning() << "Could not register Panero's tools" << dbus.lastError();
-#ifndef Q_OS_WIN
-        startMainServices(dbus, krusader);
-#endif
     }
+    mainWindowOpened(app, krusader, dbus);
     QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app, [](const QString &path, const QSet<QString> &marks) {
         PaneroViewerController::reveal(path, marks, PaneroViewerController::Where::NewTab);
     });
 
-    // catching SIGTERM, SIGHUP, SIGINT
-#ifndef Q_OS_WIN
     catchExitSignals(&app);
-#else
-    std::signal(SIGTERM, handleExitSignal);
-    std::signal(SIGINT, handleExitSignal);
-#endif
-
-    QObject::connect(&app, &QGuiApplication::applicationStateChanged, SLOTS, &KrSlots::applicationStateChanged);
 
     // developer/test aid: PANERO_DEV_GRAB=/path/shot.png:3000 saves a grab of the main
     // window after the given delay (works on Wayland, where external screenshots are restricted)
@@ -1045,9 +1061,6 @@ int main(int argc, char *argv[])
 #ifdef Q_OS_WIN
     return app.exec();
 #else
-    // Panero: connected cloud drives appear as places (path bar starts with
-    // the drive's name)
-    PaneroCloud::instance()->setPlacesEnabled(true);
     // let's go.
     const int result = app.exec();
     leaveCloud();
