@@ -446,6 +446,11 @@ int PaneroPopup::run()
     return m_answer;
 }
 
+bool PaneroPopup::isAsking()
+{
+    return !s_running.isEmpty();
+}
+
 bool PaneroPopup::belongsToMe(QObject *object) const
 {
     // my widgets, and windows that come from them (a combo box's list, a pop-up asked

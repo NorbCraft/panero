@@ -7,6 +7,7 @@
 
 #include "abstractthreadedjob.h"
 #include "../Dialogs/paneromessage.h"
+#include "../Dialogs/paneropopup.h"
 
 // QtCore
 #include <QTimer>
@@ -21,12 +22,19 @@
 #include <KI18n/KLocalizedString>
 #include <KIO/JobUiDelegateFactory>
 #include <KIO/JobUiDelegate>
+#include <KJobWidgets/KJobWidgets>
 #include <KWidgetsAddons/KMessageBox>
 
 #include "krarchandler.h"
 #include "../krglobal.h"
 #include "../krservices.h"
 #include "../FileSystem/filesystemprovider.h"
+
+#ifdef Q_OS_LINUX
+#include <fcntl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
 
 AbstractThreadedJob::AbstractThreadedJob() : _maxProgressValue(0),
         _currentProgress(0), _exiting(false), _jobThread(nullptr)
@@ -107,12 +115,25 @@ bool AbstractThreadedJob::event(QEvent *e)
         }
         break;
         case CMD_UPLOAD_FILES:
+        case CMD_MOVE_FILES:
         case CMD_DOWNLOAD_FILES: {
-            QList<QUrl> sources = KrServices::toUrlList(event->args()[ 0 ].value<QStringList>());
+            QList<QUrl> sources;
+            if (event->command() == CMD_MOVE_FILES) { // paths, whatever characters are in them
+                const QStringList paths = event->args()[0].toStringList();
+                for (const QString &path : paths)
+                    sources << QUrl::fromLocalFile(path);
+            } else {
+                sources = KrServices::toUrlList(event->args()[ 0 ].value<QStringList>());
+            }
             QUrl dest = event->args()[ 1 ].value<QUrl>();
-            KIO::Job *job = KIO::copy(sources, dest, KIO::HideProgressInfo);
+            KIO::Job *job = event->command() == CMD_MOVE_FILES ? KIO::move(sources, dest, KIO::HideProgressInfo)
+                                                               : KIO::copy(sources, dest, KIO::HideProgressInfo);
             addSubjob(job);
             job->setUiDelegate(KIO::createDefaultJobUiDelegate());
+            if (event->command() == CMD_MOVE_FILES)
+                job->setProperty("paneroExtract", true); // the words of the question (PaneroAskUser)
+            if (auto *ui = dynamic_cast<KIO::JobUiDelegate *>(uiDelegate()))
+                KJobWidgets::setWindow(job, ui->window());
 
             connect(job, &KIO::Job::result, this, &AbstractThreadedJob::slotDownloadResult);
             connect(job, SIGNAL(processedAmount(KJob*,KJob::Unit,qulonglong)),
@@ -181,6 +202,16 @@ bool AbstractThreadedJob::event(QEvent *e)
             PaneroMessage::information(ui ? ui->window() : nullptr, message);
             auto *resultResp = new QList<QVariant> ();
             addEventResponse(resultResp);
+        }
+        break;
+        case CMD_WARNING: {
+            auto *ui = dynamic_cast<KIO::JobUiDelegate*>(uiDelegate());
+            PaneroPopup popup(ui ? ui->window() : nullptr, PaneroPopup::Warning, event->args()[0].toString(),
+                              i18n("Some files could not be read, or they changed meanwhile. Look at the archive before you delete anything."));
+            popup.setDetails(event->args()[1].toString());
+            popup.addButton(i18n("Close"), QIcon(), 1, PaneroPopup::Primary);
+            popup.run();
+            addEventResponse(new QList<QVariant>());
         }
         break;
         }
@@ -286,6 +317,14 @@ public:
 
     void detailedError(const QString & error, const QString & details) override {
         _jobThread->sendError(KIO::ERR_NO_CONTENT, error + '\n' + details);
+    }
+
+    void warning(const QString &what, const QString &details) override {
+        _jobThread->sendWarning(what, details);
+    }
+
+    bool moveIntoPlace(const QString &work, const QString &dest) override {
+        return _jobThread->moveIntoPlace(work, dest);
     }
 
     void bytesProgress(qulonglong done, qulonglong total, const QString &current, qulonglong filesDone) override {
@@ -638,6 +677,39 @@ void AbstractJobThread::sendMessage(const QString &message)
     if (result == nullptr)
         return;
     delete result;
+}
+
+void AbstractJobThread::sendWarning(const QString &what, const QString &details)
+{
+    delete _job->getEventResponse(new UserEvent(CMD_WARNING, {what, details}));
+}
+
+bool AbstractJobThread::moveIntoPlace(const QString &work, const QString &dest)
+{
+    QStringList asked;
+    const QFileInfoList items = QDir(work).entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+    for (const QFileInfo &item : items) {
+        // what is not there yet only gets its name; the rest goes the way of every other
+        // move, with its question (Keep Both, Replace, Skip) and its progress
+        const QString place = dest + QLatin1Char('/') + item.fileName();
+        bool done = false;
+#ifdef Q_OS_LINUX
+        done = ::syscall(SYS_renameat2, AT_FDCWD, QFile::encodeName(item.filePath()).constData(), AT_FDCWD, QFile::encodeName(place).constData(), 1 /* RENAME_NOREPLACE */) == 0;
+#endif
+        if (!done)
+            asked << item.filePath();
+    }
+    if (asked.isEmpty())
+        return true;
+    QList<QVariant> *result = _job->getEventResponse(new UserEvent(CMD_MOVE_FILES, {asked, QUrl::fromLocalFile(dest)}));
+    if (!result)
+        return false;
+    const int error = result->at(0).toInt();
+    const QString text = result->at(1).toString();
+    delete result;
+    if (error)
+        sendError(error, text);
+    return error == 0;
 }
 
 //! Gets some archive information that is needed in several cases.

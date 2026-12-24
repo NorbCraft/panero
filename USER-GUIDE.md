@@ -105,8 +105,10 @@ are in Settings › Advanced › Panel › Selection Mode.
   **New Text File** (Shift+F4) and new links say a problem with the name at
   once; **Compress** asks for the name, kind and folder (password,
   compression and parts under **More options**) and says when the archive
-  is already there; **Extract** and **Combine** ask for the folder (a new
-  one is made); **Split** offers part sizes and says how many parts it
+  is already there (**Add to It**, or **Replace**: only the new files are in
+  it then); **Extract** and **Combine** ask for the folder (a new one is
+  made); when a file of the archive is there already, Extract asks as Copy
+  does (**Keep Both**, **Replace**, **Skip**); **Split** offers part sizes and says how many parts it
   makes (Split and Combine are in a file's right-click menu); **Checksums** calculates at once, **Save** writes it next to the
   files, and **Verify Checksum** on a checksum file says which files
   differ; **Calculate Folder Sizes** counts in a pop-up that can go on in

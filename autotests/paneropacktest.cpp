@@ -17,10 +17,13 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QFuture>
+#include <QProcess>
 #include <QRandomGenerator>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QtConcurrent/QtConcurrentRun>
 
 #include <KConfig>
 #include <KConfigGroup>
@@ -32,6 +35,48 @@ QWidget *KrGlobal::mainWindow = nullptr;
 
 namespace
 {
+QByteArray read(const QString &path)
+{
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+}
+
+void write(const QString &path, const QByteArray &content)
+{
+    QDir().mkpath(QFileInfo(path).path());
+    QFile f(path);
+    QVERIFY2(f.open(QIODevice::WriteOnly), qPrintable(path));
+    f.write(content);
+}
+
+bool has(const char *program)
+{
+    return !QStandardPaths::findExecutable(QString::fromLatin1(program)).isEmpty();
+}
+
+/// what an archive holds, by the program itself; sorted
+QStringList contentOf(const QString &archive, const QString &type)
+{
+    QProcess list;
+    if (type == QLatin1String("7z")) {
+        list.start(QStringLiteral("7z"), {QStringLiteral("l"), QStringLiteral("-ba"), QStringLiteral("-slt"), archive});
+    } else if (type == QLatin1String("zip")) {
+        list.start(QStringLiteral("unzip"), {QStringLiteral("-Z1"), archive});
+    } else {
+        list.start(QStringLiteral("tar"), {QStringLiteral("--quoting-style=literal"), QStringLiteral("-tf"), archive});
+    }
+    list.waitForFinished(10000);
+    QStringList names;
+    for (QString line : QString::fromUtf8(list.readAllStandardOutput()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+        if (type != QLatin1String("7z"))
+            names << line;
+        else if (line.startsWith(QLatin1String("Path = ")))
+            names << line.mid(7);
+    }
+    names.sort();
+    return names;
+}
+
 /// cancels as soon as the packer reports its first file
 class Observer : public KrArcObserver
 {
@@ -39,13 +84,27 @@ public:
     bool cancelOnProgress = false;
     bool cancelled = false;
     QString lastError;
+    QString warned;
+    QStringList commandLines; ///< of the programs that ran (to look for a password)
 
-    void processEvents() override { QCoreApplication::processEvents(QEventLoop::AllEvents, 20); }
+    void processEvents() override
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+#ifdef Q_OS_LINUX
+        const QString own = QString::number(QCoreApplication::applicationPid());
+        const QDir tasks(QStringLiteral("/proc/%1/task").arg(own));
+        for (const QString &task : tasks.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            for (const QByteArray &child : read(tasks.filePath(task + QStringLiteral("/children"))).simplified().split(' '))
+                commandLines << QString::fromLocal8Bit(read(QStringLiteral("/proc/%1/cmdline").arg(QString::fromLatin1(child))).replace('\0', ' '));
+        }
+#endif
+    }
     void subJobStarted(const QString &, qulonglong) override {}
     void subJobStopped() override {}
     bool wasCancelled() override { return cancelled; }
     void error(const QString &e) override { lastError = e; }
     void detailedError(const QString &e, const QString &details) override { lastError = e + QLatin1Char(' ') + details; }
+    void warning(const QString &what, const QString &details) override { warned = what + QLatin1Char(' ') + details; }
     void incrementProgress(int) override
     {
         if (cancelOnProgress)
@@ -95,7 +154,6 @@ private Q_SLOTS:
         QFile small(m_src.filePath(QStringLiteral("new.txt")));
         QVERIFY(small.open(QIODevice::WriteOnly));
         small.write("new\n");
-        QDir::setCurrent(m_src.path()); // pack() takes names relative to the current folder, as PackThread sets it
     }
 
     void cleanupTestCase()
@@ -111,7 +169,7 @@ private Q_SLOTS:
         Observer observer;
         observer.cancelOnProgress = true;
         KrArcHandler handler(nullptr);
-        QVERIFY(!handler.pack({QStringLiteral("data")}, QStringLiteral("zip"), dest, 200, {}, &observer));
+        QVERIFY(!handler.pack({QStringLiteral("data")}, QStringLiteral("zip"), dest, 200, {}, &observer, m_src.path()));
         QVERIFY(observer.cancelled);
         QVERIFY2(!QFile::exists(dest), "the partial archive is removed");
         QCOMPARE(leftovers(out.path(), QStringLiteral("pack.zip")), QStringList());
@@ -124,7 +182,7 @@ private Q_SLOTS:
         Observer observer;
         observer.cancelOnProgress = true;
         KrArcHandler handler(nullptr);
-        QVERIFY(!handler.pack({QStringLiteral("data")}, QStringLiteral("tar.gz"), dest, 200, {}, &observer));
+        QVERIFY(!handler.pack({QStringLiteral("data")}, QStringLiteral("tar.gz"), dest, 200, {}, &observer, m_src.path()));
         QVERIFY(!QFile::exists(dest));
         QCOMPARE(leftovers(out.path(), QStringLiteral("pack.tar.gz")), QStringList());
     }
@@ -135,7 +193,7 @@ private Q_SLOTS:
         const QString dest = out.filePath(QStringLiteral("pack.zip"));
         Observer observer;
         KrArcHandler handler(nullptr);
-        QVERIFY2(handler.pack({QStringLiteral("new.txt")}, QStringLiteral("zip"), dest, 1, {}, &observer), qPrintable(observer.lastError));
+        QVERIFY2(handler.pack({QStringLiteral("new.txt")}, QStringLiteral("zip"), dest, 1, {}, &observer, m_src.path()), qPrintable(observer.lastError));
         QVERIFY(QFile::exists(dest));
         QCOMPARE(leftovers(out.path(), QStringLiteral("pack.zip")), QStringList());
         KZip zip(dest);
@@ -150,13 +208,13 @@ private Q_SLOTS:
         {
             Observer observer;
             KrArcHandler handler(nullptr);
-            QVERIFY(handler.pack({QStringLiteral("new.txt")}, QStringLiteral("zip"), dest, 1, {}, &observer));
+            QVERIFY(handler.pack({QStringLiteral("new.txt")}, QStringLiteral("zip"), dest, 1, {}, &observer, m_src.path()));
         }
         const QByteArray before = hashOf(dest);
         Observer observer;
         observer.cancelOnProgress = true;
         KrArcHandler handler(nullptr);
-        QVERIFY(!handler.pack({QStringLiteral("data")}, QStringLiteral("zip"), dest, 200, {}, &observer));
+        QVERIFY(!handler.pack({QStringLiteral("data")}, QStringLiteral("zip"), dest, 200, {{QStringLiteral("Existing"), QStringLiteral("add")}}, &observer, m_src.path()));
         QCOMPARE(hashOf(dest), before);
         QCOMPARE(leftovers(out.path(), QStringLiteral("pack.zip")), QStringList());
     }
@@ -168,14 +226,207 @@ private Q_SLOTS:
         const QString dest = out.filePath(QStringLiteral("pack.zip"));
         KrArcHandler handler(nullptr);
         Observer first;
-        QVERIFY(handler.pack({QStringLiteral("new.txt")}, QStringLiteral("zip"), dest, 1, {}, &first));
+        QVERIFY(handler.pack({QStringLiteral("new.txt")}, QStringLiteral("zip"), dest, 1, {}, &first, m_src.path()));
         Observer second;
-        QVERIFY2(handler.pack({QStringLiteral("data/f000.bin")}, QStringLiteral("zip"), dest, 1, {}, &second), qPrintable(second.lastError));
+        QVERIFY2(handler.pack({QStringLiteral("data/f000.bin")}, QStringLiteral("zip"), dest, 1, {{QStringLiteral("Existing"), QStringLiteral("add")}}, &second, m_src.path()), qPrintable(second.lastError));
         KZip zip(dest);
         QVERIFY(zip.open(QIODevice::ReadOnly));
         QVERIFY(zip.directory()->entry(QStringLiteral("new.txt")));
         QVERIFY(zip.directory()->entry(QStringLiteral("data")));
         QCOMPARE(leftovers(out.path(), QStringLiteral("pack.zip")), QStringList());
+    }
+
+    void aNameIsNeverAnOption_data()
+    {
+        QTest::addColumn<QString>("type");
+        for (const char *type : {"tar", "tar.gz", "zip", "7z"})
+            QTest::newRow(type) << QString::fromLatin1(type);
+    }
+
+    void aNameIsNeverAnOption()
+    {
+        // review 1-1: with these names in the folder tar and zip ran x.sh
+        QFETCH(QString, type);
+        if (type == QLatin1String("7z") && !has("7z"))
+            QSKIP("7z is needed");
+        QTemporaryDir source, out;
+        const QStringList names = {QStringLiteral("--checkpoint=1"), QStringLiteral("--checkpoint-action=exec=sh x.sh"), QStringLiteral("-T"),
+                                   QStringLiteral("-TT sh x.sh #"), QStringLiteral("-notes.txt"), QStringLiteral("@list"), QStringLiteral("a*b.txt"),
+                                   QStringLiteral("n.txt")};
+        for (const QString &name : names)
+            write(source.filePath(name), "content of " + name.toUtf8());
+        write(source.filePath(QStringLiteral("x.sh")), "touch \"$(dirname \"$0\")/EXECUTED\"; touch '" + QFile::encodeName(source.filePath(QStringLiteral("EXECUTED"))) + "'");
+        write(source.filePath(QStringLiteral("axxb.txt")), "not marked");
+        const QString dest = out.filePath(QStringLiteral("pack.") + type);
+        Observer observer;
+        KrArcHandler handler(nullptr);
+        QVERIFY2(handler.pack(names, type, dest, 8, {}, &observer, source.path()), qPrintable(observer.lastError));
+        QVERIFY2(!QFile::exists(source.filePath(QStringLiteral("EXECUTED"))), "a file name ran a program");
+        QStringList expected = names;
+        expected.sort();
+        QCOMPARE(contentOf(dest, type.startsWith(QLatin1String("tar")) ? QStringLiteral("tar") : type), expected);
+    }
+
+    void replaceStartsANewArchive_data()
+    {
+        aNameIsNeverAnOption_data();
+    }
+
+    void replaceStartsANewArchive()
+    {
+        // review 1-3: Replace kept the old files in a 7z
+        QFETCH(QString, type);
+        if (type == QLatin1String("7z") && !has("7z"))
+            QSKIP("7z is needed");
+        QTemporaryDir source, out;
+        write(source.filePath(QStringLiteral("old-secret.txt")), "old");
+        write(source.filePath(QStringLiteral("new.txt")), "new");
+        const QString dest = out.filePath(QStringLiteral("box.") + type);
+        const QString kind = type.startsWith(QLatin1String("tar")) ? QStringLiteral("tar") : type;
+        KrArcHandler handler(nullptr);
+        Observer observer;
+        QVERIFY(handler.pack({QStringLiteral("old-secret.txt")}, type, dest, 1, {}, &observer, source.path()));
+        // nobody was asked: the archive there stays, the new one gets a free name
+        QVERIFY(handler.pack({QStringLiteral("new.txt")}, type, dest, 1, {}, &observer, source.path()));
+        QCOMPARE(contentOf(dest, kind), QStringList{QStringLiteral("old-secret.txt")});
+        QCOMPARE(contentOf(out.filePath(QStringLiteral("box (2).") + type), kind), QStringList{QStringLiteral("new.txt")});
+        QVERIFY(handler.pack({QStringLiteral("new.txt")}, type, dest, 1, {{QStringLiteral("Existing"), QStringLiteral("replace")}}, &observer, source.path()));
+        QCOMPARE(contentOf(dest, kind), QStringList{QStringLiteral("new.txt")});
+        QCOMPARE(leftovers(out.path(), QFileInfo(dest).fileName()), QStringList{QStringLiteral("box (2).") + type});
+    }
+
+    void anUnreadableFileIsSaid_data()
+    {
+        aNameIsNeverAnOption_data();
+    }
+
+    void anUnreadableFileIsSaid()
+    {
+        // review 1-4: a 7z without that file was reported as done
+        QFETCH(QString, type);
+        if (type == QLatin1String("7z") && !has("7z"))
+            QSKIP("7z is needed");
+        QTemporaryDir source, out;
+        write(source.filePath(QStringLiteral("d/ok.txt")), "ok");
+        write(source.filePath(QStringLiteral("d/no.txt")), "no");
+        QFile::setPermissions(source.filePath(QStringLiteral("d/no.txt")), QFile::Permissions());
+        if (QFile(source.filePath(QStringLiteral("d/no.txt"))).open(QIODevice::ReadOnly))
+            QSKIP("root may read everything");
+        const QString dest = out.filePath(QStringLiteral("half.") + type);
+        Observer observer;
+        KrArcHandler handler(nullptr);
+        const bool packed = handler.pack({QStringLiteral("d")}, type, dest, 2, {}, &observer, source.path());
+        // tar gives up (an error), the others go on (a warning): never without a word
+        QVERIFY2(packed ? observer.warned.contains(QLatin1String("no.txt")) : observer.lastError.contains(QLatin1String("no.txt")),
+                 qPrintable(observer.warned + observer.lastError));
+        QCOMPARE(QFile::exists(dest), packed);
+    }
+
+    void aPasswordIsNotOnTheCommandLine_data()
+    {
+        QTest::addColumn<QString>("type");
+        QTest::newRow("7z") << QStringLiteral("7z");
+        QTest::newRow("zip") << QStringLiteral("zip");
+    }
+
+    void aPasswordIsNotOnTheCommandLine()
+    {
+        // review 1-16
+        QFETCH(QString, type);
+        if (!has("7z"))
+            QSKIP("7z is needed");
+        const QString secret = type == QLatin1String("7z") ? QStringLiteral("Gr\u00fcner Tee 42") : QStringLiteral("Green \"Tea\" 42");
+        QTemporaryDir out;
+        const QString dest = out.filePath(QStringLiteral("safe.") + type);
+        Observer observer;
+        KrArcHandler handler(nullptr);
+        QVERIFY2(handler.pack({QStringLiteral("data/f000.bin"), QStringLiteral("data/f001.bin")}, type, dest, 2, {{QStringLiteral("Password"), secret}}, &observer, m_src.path()),
+                 qPrintable(observer.lastError));
+        // it is needed, and the right one opens it
+        Observer wrong;
+        QVERIFY(!handler.test(dest, type, QStringLiteral("wrong"), &wrong));
+        QVERIFY2(handler.test(dest, type, secret, &observer), qPrintable(observer.lastError));
+        QDir(out.path()).mkpath(QStringLiteral("to"));
+        QVERIFY2(handler.unpack(dest, type, secret, out.filePath(QStringLiteral("to")), &observer), qPrintable(observer.lastError));
+        QCOMPARE(hashOf(out.filePath(QStringLiteral("to/data/f000.bin"))), hashOf(m_src.filePath(QStringLiteral("data/f000.bin"))));
+        QVERIFY(!observer.commandLines.filter(QStringLiteral("safe.")).isEmpty());
+        QCOMPARE(observer.commandLines.filter(secret), QStringList());
+    }
+
+    void aCompressedFileInItsOwnFolder()
+    {
+        // review 1-2: a gzip file without an ending was emptied by unpacking it there
+        QTemporaryDir dir;
+        const QByteArray text = QByteArray("a long text\n").repeated(5000);
+        write(dir.filePath(QStringLiteral("backup")), text);
+        QVERIFY(QProcess::execute(QStringLiteral("gzip"), {dir.filePath(QStringLiteral("backup"))}) == 0);
+        QVERIFY(QFile::rename(dir.filePath(QStringLiteral("backup.gz")), dir.filePath(QStringLiteral("backup"))));
+        const QByteArray before = hashOf(dir.filePath(QStringLiteral("backup")));
+        Observer observer;
+        KrArcHandler handler(nullptr);
+        QVERIFY2(handler.unpack(dir.filePath(QStringLiteral("backup")), QStringLiteral("gzip"), QString(), dir.path(), &observer), qPrintable(observer.lastError));
+        QCOMPARE(hashOf(dir.filePath(QStringLiteral("backup"))), before);
+        QCOMPARE(read(dir.filePath(QStringLiteral("backup (extracted)"))), text);
+    }
+
+    void aDamagedArchiveLeavesWhatIsThere()
+    {
+        QTemporaryDir dir;
+        write(dir.filePath(QStringLiteral("x")), "precious");
+        QByteArray packed;
+        {
+            QTemporaryDir source;
+            write(source.filePath(QStringLiteral("x")), QByteArray("new content ").repeated(9000) + hashOf(m_src.filePath(QStringLiteral("data/f000.bin"))));
+            QVERIFY(QProcess::execute(QStringLiteral("gzip"), {source.filePath(QStringLiteral("x"))}) == 0);
+            packed = read(source.filePath(QStringLiteral("x.gz")));
+        }
+        KConfigGroup(KrGlobal::config, "Archives").writeEntry("Test Before Unpack", false);
+        write(dir.filePath(QStringLiteral("x.gz")), packed.left(packed.size() - 20));
+        Observer observer;
+        KrArcHandler handler(nullptr);
+        QVERIFY(!handler.unpack(dir.filePath(QStringLiteral("x.gz")), QStringLiteral("gzip"), QString(), dir.path(), &observer));
+        QCOMPARE(read(dir.filePath(QStringLiteral("x"))), QByteArray("precious"));
+        // a good one asks first: this observer has no answer, so nothing is replaced
+        write(dir.filePath(QStringLiteral("x.gz")), packed);
+        QVERIFY(!handler.unpack(dir.filePath(QStringLiteral("x.gz")), QStringLiteral("gzip"), QString(), dir.path(), &observer));
+        QCOMPARE(read(dir.filePath(QStringLiteral("x"))), QByteArray("precious"));
+        QCOMPARE(QDir(dir.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot, QDir::Name), QStringList({QStringLiteral("x"), QStringLiteral("x.gz")}));
+        KConfigGroup(KrGlobal::config, "Archives").deleteEntry("Test Before Unpack");
+    }
+
+    void twoPackagesAtTheSameTime()
+    {
+        // review 1-10: both went through /tmp/contents.tar
+        if (!has("dpkg-deb"))
+            QSKIP("dpkg-deb is needed");
+        QTemporaryDir dir;
+        const QStringList names = {QStringLiteral("one"), QStringLiteral("two")};
+        for (const QString &name : names) {
+            const QString root = dir.filePath(name + QStringLiteral("-src"));
+            write(root + QStringLiteral("/DEBIAN/control"), "Package: " + name.toUtf8() + "\nVersion: 1\nArchitecture: all\nMaintainer: Test <test@example.invalid>\nDescription: test\n");
+            for (int i = 0; i < 40; ++i)
+                write(root + QStringLiteral("/usr/share/%1/%1-%2.bin").arg(name).arg(i), read(m_src.filePath(QStringLiteral("data/f%1.bin").arg(i, 3, 10, QLatin1Char('0')))));
+            QProcess build;
+            build.start(QStringLiteral("dpkg-deb"), {QStringLiteral("-Znone"), QStringLiteral("--root-owner-group"), QStringLiteral("-b"), root, dir.filePath(name + QStringLiteral(".deb"))});
+            QVERIFY(build.waitForFinished(30000) && build.exitCode() == 0);
+            QDir().mkpath(dir.filePath(name));
+        }
+        KConfigGroup(KrGlobal::config, "Archives").writeEntry("Supported Packers", KrArcHandler::supportedPackers());
+        QVector<QFuture<QString>> jobs;
+        for (const QString &name : names) {
+            jobs << QtConcurrent::run([&dir, name]() {
+                Observer observer;
+                KrArcHandler handler(nullptr);
+                const bool ok = handler.unpack(dir.filePath(name + QStringLiteral(".deb")), QStringLiteral("deb"), QString(), dir.filePath(name), &observer);
+                return ok ? QString() : QStringLiteral("failed: ") + observer.lastError;
+            });
+        }
+        for (auto &job : jobs)
+            QCOMPARE(job.result(), QString());
+        for (const QString &name : names)
+            QCOMPARE(QDir(dir.filePath(name + QStringLiteral("/usr/share"))).entryList(QDir::Dirs | QDir::NoDotAndDotDot), QStringList{name});
+        for (int i = 0; i < 40; ++i)
+            QCOMPARE(hashOf(dir.filePath(QStringLiteral("two/usr/share/two/two-%1.bin").arg(i))), hashOf(m_src.filePath(QStringLiteral("data/f%1.bin").arg(i, 3, 10, QLatin1Char('0')))));
     }
 
 private:

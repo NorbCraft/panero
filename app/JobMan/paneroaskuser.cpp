@@ -281,10 +281,18 @@ QUrl PaneroAskUser::keepBothUrl(const QUrl &dest)
     return result;
 }
 
-void PaneroAskUser::askUserRename(KJob *job, const QString &, const QUrl &src, const QUrl &dest, KIO::RenameDialog_Options options,
+void PaneroAskUser::askUserRename(KJob *job, const QString &, const QUrl &src, const QUrl &dest, KIO::RenameDialog_Options given,
                                   KIO::filesize_t sizeSrc, KIO::filesize_t sizeDest, const QDateTime &, const QDateTime &,
                                   const QDateTime &mtimeSrc, const QDateTime &mtimeDest)
 {
+    KIO::RenameDialog_Options options = given;
+    // a move that tries to rename first does not say that the source is a folder, although
+    // KIO has just looked (copyjob.cpp, slotResultRenaming): it would not be merged
+    if ((options & KIO::RenameDialog_DestIsDirectory) && !(options & KIO::RenameDialog_SourceIsDirectory) && src.isLocalFile()) {
+        const QFileInfo info(src.toLocalFile());
+        if (info.isDir() && !info.isSymLink())
+            options |= KIO::RenameDialog_SourceIsDirectory;
+    }
     const bool srcFolder = options & KIO::RenameDialog_SourceIsDirectory;
     const bool destFolder = options & KIO::RenameDialog_DestIsDirectory;
     const bool trace = qEnvironmentVariableIsSet("PANERO_UI_TRACE");
@@ -301,7 +309,7 @@ void PaneroAskUser::askUserRename(KJob *job, const QString &, const QUrl &src, c
         return;
     }
 
-    const QString mine = isMove(job) ? i18n("The one you move") : i18n("The one you copy");
+    const QString mine = job && job->property("paneroExtract").toBool() ? i18n("The one from the archive") : isMove(job) ? i18n("The one you move") : i18n("The one you copy");
     const Exists e = buildExists(windowFor(job), mine, src, dest, options, sizeSrc, sizeDest, mtimeSrc, mtimeDest);
     const QUrl renamed = e.renamed;
 

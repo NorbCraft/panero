@@ -2463,3 +2463,24 @@ way open or the code showed something else. The owner can change any of them.
   about thirty times as fast; pictures are decoded on a worker and kept.
 - The working copy of a file on a server has a folder named after its address,
   with a lock while it is open.
+
+**Archives** (1-1 to 1-4, 1-10 to 1-12, 1-14, 1-16)
+- An archive is unpacked into a hidden folder in the destination
+  (`.panero-extract-…`); what is not there yet is renamed into place, the rest
+  goes the way of every other move, with its question (the owner, D-070 Q2). A
+  folder onto a folder of the same name is merged. On a slow drive the hidden
+  folder is in the temporary folder.
+- Compress has a new choice for an archive that is there: Add to It or Replace.
+  Without a choice (another way into `pack()`) the new archive gets a free name.
+- When a packer leaves files out (it could not read them), the archive stays and
+  Panero says that it is not complete; it was an error, and the archive was
+  removed, or nothing was said.
+- A password never stands on a command line where the program can read it from
+  its input: 7z always, a zip through 7z when 7z is there. zip and unzip cannot;
+  they are used for a password with other than plain characters (7z refuses it)
+  and where 7z is not installed. rar, arj and ace were left as they are: none of
+  them is on the development computer, so nothing could be checked.
+- The krarc worker (archives opened as folders) follows the same rules, waits as
+  long as the packer needs (it gave up after 30 seconds and said "done"), and
+  looks at the right archive before it renames.
+- The progress window waits while a question is open; it could cover it.

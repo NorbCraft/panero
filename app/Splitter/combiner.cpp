@@ -142,12 +142,23 @@ void Combiner::combineSplitFileFinished(KJob *job)
     statDest();
 }
 
+QString Combiner::nameFromCheckFile(const QString &value)
+{
+    QString name = value.trimmed();
+    name = name.mid(name.lastIndexOf(QLatin1Char('/')) + 1);
+    name = name.mid(name.lastIndexOf(QLatin1Char('\\')) + 1); // made on Windows
+    return name == QLatin1String(".") || name == QLatin1String("..") ? QString() : name;
+}
+
 void Combiner::statDest()
 {
     if (writeURL.isEmpty()) {
         writeURL = FileSystem::ensureTrailingSlash(destinationURL);
-        if (hasValidSplitFile)
-            writeURL.setPath(writeURL.path() + expectedFileName);
+        // the check file may come from anywhere: its name is a name in this folder, never a
+        // path out of it (review 1-12)
+        const QString expected = nameFromCheckFile(expectedFileName);
+        if (hasValidSplitFile && !expected.isEmpty())
+            writeURL.setPath(writeURL.path() + expected);
         else if (unixNaming)
             writeURL.setPath(writeURL.path() + baseURL.fileName() + ".out");
         else

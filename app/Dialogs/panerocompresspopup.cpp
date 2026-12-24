@@ -214,7 +214,9 @@ PaneroCompressPopup::Answer PaneroCompressPopup::ask(QWidget *parent, const QStr
         folder.setPath(folder.path() + QLatin1Char('/') + nameField->text().trimmed() + QLatin1Char('.') + type());
         return folder;
     };
+    QString existing; // what happens to an archive that is there: "add" or "replace"
     auto update = [&]() {
+        existing.clear();
         const QString t = type();
         password->setEnabled(takesPassword(t));
         password->setToolTip(takesPassword(t) ? QString() : i18n("Only 7z, zip, rar and arj archives have a password"));
@@ -232,6 +234,8 @@ PaneroCompressPopup::Answer PaneroCompressPopup::ask(QWidget *parent, const QStr
             trouble = i18n("A name cannot contain “/”.");
         else if (folder.scheme() == QLatin1String("virt"))
             trouble = i18n("An archive cannot be saved in a search result.");
+        else if ((t == QLatin1String("zip") || t == QLatin1String("cbz")) && !KrArcHandler::plainPassword(password->text()))
+            trouble = i18n("A password for a zip can only have the letters A to Z, digits and plain signs. A 7z takes any.");
         else if (!switches->text().trimmed().isEmpty())
             trouble = PaneroCompressPopup::switchesProblem(switches->text());
         if (trouble.isEmpty() && !n.isEmpty() && canLook(folder)) {
@@ -248,9 +252,11 @@ PaneroCompressPopup::Answer PaneroCompressPopup::ask(QWidget *parent, const QStr
                     note = i18n("“%1” is already there: the items are added to it, and ones with the same names are replaced.",
                                 archive.fileName());
                     verb = i18n("Add to It");
+                    existing = QStringLiteral("add");
                 } else {
                     note = i18n("“%1” is already there: it is replaced.", archive.fileName());
                     verb = i18n("Replace");
+                    existing = QStringLiteral("replace");
                 }
             }
         }
@@ -266,6 +272,7 @@ PaneroCompressPopup::Answer PaneroCompressPopup::ask(QWidget *parent, const QStr
     QObject::connect(kind, QOverload<int>::of(&QComboBox::currentIndexChanged), &popup, update);
     QObject::connect(parts, &QCheckBox::toggled, &popup, update);
     QObject::connect(switches, &QLineEdit::textChanged, &popup, update);
+    QObject::connect(password, &QLineEdit::textChanged, &popup, update);
     popup.setInitialFocus(nameField);
     nameField->selectAll();
     update();
@@ -278,6 +285,8 @@ PaneroCompressPopup::Answer PaneroCompressPopup::ask(QWidget *parent, const QStr
         return answer;
 
     const QString t = type();
+    if (!existing.isEmpty())
+        answer.options[QStringLiteral("Existing")] = existing;
     if (takesPassword(t) && !password->text().isEmpty()) {
         answer.options[QStringLiteral("Password")] = password->text();
         if (t == QLatin1String("rar") && hideNames->isChecked())

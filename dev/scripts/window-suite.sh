@@ -27,7 +27,7 @@ if [ $# -gt 0 ]; then
   [[ $1 =~ ^[1-9][0-9]*$ ]] || { echo "the first argument is the number of jobs, not \"$1\": window-suite.sh 5 $*" >&2; exit 2; }
   JOBS=$1; shift
 fi
-open=$(grep -LE 'lib/(test-env|tool-window-test)\.sh' dev/scripts/gui-*-test.sh | grep -v qt5ct) # (in a container)
+open=$(grep -LE 'lib/(test-env|tool-window-test|files-window-test)\.sh' dev/scripts/gui-*-test.sh | grep -v qt5ct) # (in a container)
 [ -z "$open" ] || { echo "not cut off from this computer (source lib/test-env.sh first): $open" >&2; exit 2; }
 # shellcheck source=lib/test-env.sh
 source dev/scripts/lib/test-env.sh
@@ -40,7 +40,7 @@ OUT="$ROOT/build/suite"; rm -rf "$OUT"; mkdir -p "$OUT"
 lanes=()
 # (the tests with a cloud drive too: every Panero shows a mounted drive in its drive row, and
 # two of them at a time make the row of the other tests' windows a line higher)
-together=("cloud cloud-button cloud-restart cloud-freeze chooser:c share-link" "chooser:a" "chooser:b" "chooser:d" "meanwhile:slow" "meanwhile:watch" "text-save:bytes" "text-save:full" "text-save:outside" "text-save:crash" "pdf-tabs pdf-tabs:dark" "text text:dark" "popups popups:dark" "fnkeys-shift fnkeys-shift:dark")
+together=("cloud cloud-button cloud-restart cloud-freeze chooser:c share-link" "chooser:a" "chooser:b" "chooser:d" "meanwhile:slow" "meanwhile:watch" "archive:compress" "archive:extract" "archive:side" "text-save:bytes" "text-save:full" "text-save:outside" "text-save:crash" "pdf-tabs pdf-tabs:dark" "text text:dark" "popups popups:dark" "fnkeys-shift fnkeys-shift:dark")
 known=" qt5ct chooser "
 for lane in "${together[@]}"; do for t in $lane; do known+="${t%%:*} "; done; done
 # the long ones first, so the end is not one test that all wait for

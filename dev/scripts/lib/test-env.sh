@@ -91,5 +91,5 @@ if [ -z "${PANERO_TEST_RUN:-}" ]; then # not inside another test
   trap 'exit 143' TERM
   trap 'exit 130' INT
   python3 -I -c 'import ctypes, sys; sys.exit(ctypes.CDLL(None).inotify_init() < 0)' 2>/dev/null ||
-    echo "NOTE  no file watcher is free on this computer (fs.inotify.max_user_instances): Panero will not see what other programs change"
+    echo "NOTE  no file watcher is free on this computer (fs.inotify.max_user_instances): Panero will not see what other programs change" >&2 # (a probe reads what the test prints)
 fi

@@ -8,12 +8,24 @@
 
 #include "krlinecountingprocess.h"
 
+#ifndef Q_OS_WIN
+#include <unistd.h>
+#endif
+
 KrLinecountingProcess::KrLinecountingProcess()
 {
     setOutputChannelMode(KProcess::SeparateChannels); // without this output redirection has no effect!
     connect(this, &KrLinecountingProcess::readyReadStandardError, this, &KrLinecountingProcess::receivedError);
     connect(this, &KrLinecountingProcess::readyReadStandardOutput, [=]() { receivedOutput(); });
     mergedOutput = true;
+}
+
+void KrLinecountingProcess::setupChildProcess()
+{
+#ifndef Q_OS_WIN
+    ::setsid();
+#endif
+    KProcess::setupChildProcess();
 }
 
 void KrLinecountingProcess::setMerge(bool value)
@@ -23,10 +35,20 @@ void KrLinecountingProcess::setMerge(bool value)
 
 QString KrLinecountingProcess::getErrorMsg()
 {
+    // what the program wrote last may not be read yet
+    if (bytesAvailable() > 0)
+        receivedOutput();
+    receivedError();
     if (errorData.trimmed().isEmpty())
         return QString::fromLocal8Bit(outputData);
     else
         return QString::fromLocal8Bit(errorData);
+}
+
+QString KrLinecountingProcess::getLastOutput()
+{
+    getErrorMsg(); // reads what is left
+    return QString::fromLocal8Bit(outputData);
 }
 
 void KrLinecountingProcess::receivedError()

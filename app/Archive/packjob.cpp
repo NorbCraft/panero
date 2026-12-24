@@ -68,10 +68,7 @@ void PackThread::slotStart()
 
     setProgressTitle(i18n("Processed files"));
 
-    QString save = QDir::currentPath();
-    QDir::setCurrent(arcDir);
-    bool result = krArcMan.pack(_fileNames, _type, arcFile, totalFiles, _packProperties, observer(), totalBytes);
-    QDir::setCurrent(save);
+    bool result = krArcMan.pack(_fileNames, _type, arcFile, totalFiles, _packProperties, observer(), arcDir, totalBytes);
 
     if (isExited())
         return;

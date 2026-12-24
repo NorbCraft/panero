@@ -108,6 +108,13 @@ private:
 #endif
     /** checks if a returned status ("exit code") of an archiving-related process is OK. */
     bool checkStatus(int exitCode);
+    /** Panero: runs an external program to its end. With @p withPassword the archive's
+     *  password goes to its input when the program reads it there (programAsks). */
+    bool runProgram(KrLinecountingProcess &proc, bool withPassword = true, bool encodedNames = false);
+    /** Panero: true when a zip with a password goes through 7z (its password is not on a command line). */
+    bool zipBy7z() const;
+    /** Panero: the name of a member as unzip and zip understand it (they read patterns). */
+    static QString zipPattern(const QString &name);
     /** service function for parseLine. */
     QString nextWord(QString &s, char d = ' ');
     /** translate permission string to mode_t. */
@@ -137,6 +144,7 @@ private:
     QString arcType;                  //< the archive type.
     bool extArcReady;                 //< Used for RPM & DEB files.
     QString password;                 //< Password for the archives
+    bool programAsks;                 //< Panero: the program reads the password from its input
 
     QString lastData;
     QString encryptedArchPath;

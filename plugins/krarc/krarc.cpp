@@ -20,6 +20,7 @@
 #include <QMimeDatabase>
 #include <QMimeType>
 #include <QRegExp>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTextCodec>
 #include <qplatformdefs.h>
@@ -181,7 +182,7 @@ kio_krarcProtocol::kio_krarcProtocol(const QByteArray &pool_socket, const QByteA
 #else
         : SlaveBase("kio_krarc", pool_socket, app_socket), archiveChanged(true), arcFile(nullptr), extArcReady(false),
 #endif
-        password(QString()), codec(nullptr)
+        password(QString()), programAsks(false), codec(nullptr)
 {
     KRFUNC;
     KConfigGroup group(&krConf, "General");
@@ -193,13 +194,19 @@ kio_krarcProtocol::kio_krarcProtocol(const QByteArray &pool_socket, const QByteA
         QDir().mkdir(tmpDirPath);
     }
 
-    arcTempDir = tmpDirPath + DIR_SEPARATOR;
-    QString dirName = "krArc" + QDateTime::currentDateTime().toString(Qt::ISODate);
-    dirName.replace(QRegExp(":"), "_");
-    tmpDir.mkdir(dirName);
-    arcTempDir = arcTempDir + dirName + DIR_SEPARATOR;
+    // Panero: a folder of its own for every worker. Two that started in the same second
+    // shared one, and with it the unpacked contents of a package.
+    QTemporaryDir own(tmpDirPath + QStringLiteral("/krArc-XXXXXX"));
+    own.setAutoRemove(false); // ~kio_krarcProtocol does
+    arcTempDir = own.path() + DIR_SEPARATOR;
 
     krArcCodec = new KrArcCodec(QTextCodec::codecForLocale());
+}
+
+/// What stands before the name of a file that is packed, so that it is never an option of zip.
+static QString packedName(const QString &arcType)
+{
+    return arcType == QLatin1String("zip") ? QStringLiteral("./") : QString();
 }
 
 /* ---------------------------------------------------------------------------------- */
@@ -210,7 +217,55 @@ kio_krarcProtocol::~kio_krarcProtocol()
     KProcess proc;
     proc << fullPathName("rm") << "-rf" << arcTempDir;
     proc.start();
-    proc.waitForFinished();
+    proc.waitForFinished(-1);
+}
+
+bool kio_krarcProtocol::runProgram(KrLinecountingProcess &proc, bool withPassword, bool encodedNames)
+{
+    QByteArray input;
+    if (withPassword && programAsks && !password.isEmpty()) {
+        input = password.toLocal8Bit() + '\n';
+        input += input; // 7z asks twice when it packs
+    }
+    if (encodedNames) {
+        SET_KRCODEC
+        proc.start();
+        RESET_KRCODEC
+    } else {
+        proc.start();
+    }
+    if (!proc.waitForStarted(-1))
+        return false;
+    if (!input.isEmpty())
+        proc.write(input);
+    proc.closeWriteChannel();
+    return proc.waitForFinished(-1); // a big archive takes its time
+}
+
+bool kio_krarcProtocol::zipBy7z() const
+{
+#ifdef Q_OS_WIN
+    return false; // everything is 7z there (setArcFile)
+#else
+    // 7z takes only plain characters for the password of a zip
+    return arcType == QLatin1String("zip") && !password.isEmpty() && !const_cast<kio_krarcProtocol *>(this)->find7zExecutable().isEmpty()
+        && std::all_of(password.cbegin(), password.cend(), [](QChar c) { return c.unicode() >= 0x20 && c.unicode() < 0x7f; });
+#endif
+}
+
+QString kio_krarcProtocol::zipPattern(const QString &name)
+{
+    QString pattern;
+    for (int i = 0; i < name.length(); ++i) {
+        const QChar c = name.at(i);
+        if (c == QLatin1Char('\\'))
+            pattern += QStringLiteral("\\\\");
+        else if (c == QLatin1Char('[') || c == QLatin1Char('*') || c == QLatin1Char('?') || (i == 0 && c == QLatin1Char('-')))
+            pattern += QLatin1Char('[') + c + QLatin1Char(']'); // at the start: not an option
+        else
+            pattern += c;
+    }
+    return pattern;
 }
 
 /* ---------------------------------------------------------------------------------- */
@@ -354,20 +409,15 @@ void kio_krarcProtocol::mkdir(const QUrl &url, int permissions)
 
     // pack the directory
     KrLinecountingProcess proc;
-    proc << putCmd << arcFilePath << localeEncodedString(tempDir);
+    proc << putCmd << arcFilePath << packedName(arcType) + localeEncodedString(tempDir);
     infoMessage(i18n("Creating %1...", url.fileName()));
     QDir::setCurrent(arcTempDir);
-
-    SET_KRCODEC
-    proc.start();
-    RESET_KRCODEC
-
-    proc.waitForFinished();
+    const bool ran = runProgram(proc, true, true);
 
     // delete the temp directory
     QDir().rmdir(arcTempDir);
 
-    if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
+    if (!ran || proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
 #if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::fail(ERR_CANNOT_WRITE, path + "\n\n" + proc.getErrorMsg());
 #else
@@ -506,20 +556,15 @@ void kio_krarcProtocol::put(const QUrl &url, int permissions, KIO::JobFlags flag
 
     // pack the file
     KrLinecountingProcess proc;
-    proc << putCmd << getPath(arcFile->url()) << localeEncodedString(tempFile);
+    proc << putCmd << getPath(arcFile->url()) << packedName(arcType) + localeEncodedString(tempFile);
     infoMessage(i18n("Packing %1...", url.fileName()));
     QDir::setCurrent(arcTempDir);
-
-    SET_KRCODEC
-    proc.start();
-    RESET_KRCODEC
-
-    proc.waitForFinished();
+    const bool ran = runProgram(proc, true, true);
 
     // remove the files
     QDir().rmdir(arcTempDir);
 
-    if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
+    if (!ran || proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
 #if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::fail(ERR_CANNOT_WRITE, getPath(url) + "\n\n" + proc.getErrorMsg());
 #else
@@ -612,8 +657,7 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
         cpio << "rpm2cpio" << getPath(arcFile->url(), QUrl::StripTrailingSlash);
         cpio.setStandardOutputFile(arcTempDir + "contents.cpio");
 
-        cpio.start();
-        cpio.waitForFinished();
+        runProgram(cpio);
 
         if (cpio.exitStatus() != QProcess::NormalExit || !checkStatus(cpio.exitCode())) {
 #if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
@@ -631,8 +675,7 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
         dpkg << cmd << "--fsys-tarfile" << getPath(arcFile->url(), QUrl::StripTrailingSlash);
         dpkg.setStandardOutputFile(arcTempDir + "contents.cpio");
 
-        dpkg.start();
-        dpkg.waitForFinished();
+        runProgram(dpkg);
 
         if (dpkg.exitStatus() != QProcess::NormalExit || !checkStatus(dpkg.exitCode())) {
 #if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
@@ -666,8 +709,8 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
             mimeType(mt.name());
 
         QString escapedFilename = file;
-        if(arcType == "zip") // left bracket needs to be escaped
-            escapedFilename.replace('[', "[[]");
+        if (arcType == "zip" && !programAsks) // unzip reads a pattern
+            escapedFilename = zipPattern(file);
         proc << getCmd << getPath(arcFile->url());
         if (arcType != "gzip" && arcType != "bzip2" && arcType != "lzma" && arcType != "xz") proc << localeEncodedString(escapedFilename);
         connect(&proc, &KrLinecountingProcess::newOutputData, this, &kio_krarcProtocol::receivedData);
@@ -677,13 +720,9 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
     // change the working directory to our arcTempDir
     QDir::setCurrent(arcTempDir);
 
-    SET_KRCODEC
     proc.setTextModeEnabled(false);
-    proc.start();
-    RESET_KRCODEC
-
     // Wait until the external unpacker has finished
-    if (!proc.waitForFinished(-1)) {
+    if (!runProgram(proc, true, true)) {
 #if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::fail(KIO::ERR_SLAVE_DEFINED,
                                   i18n("An error has happened, related to the external program '%1'. "
@@ -695,6 +734,16 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
                                            "The error message is: '%2'.", cmd, proc.errorString()));
         return;
 #endif
+    }
+
+    if (arcType == "zip" && programAsks && decompressedLen == 0 && expectedSize > 0 && proc.exitStatus() == QProcess::NormalExit
+        && proc.exitCode() == 0) {
+        // 7z read the names in the archive in another way than unzip, which listed them
+        KrLinecountingProcess unzip;
+        unzip << fullPathName("unzip") << "-p" << "-P" << password << getPath(arcFile->url()) << zipPattern(file);
+        connect(&unzip, &KrLinecountingProcess::newOutputData, this, &kio_krarcProtocol::receivedData);
+        unzip.setMerge(false);
+        runProgram(unzip, false);
     }
 
     if (!extArcReady && !decompressToFile) {
@@ -907,14 +956,9 @@ void kio_krarcProtocol::del(QUrl const & url, bool isFile)
         if (arcType == "zip") file = file + DIR_SEPARATOR;
     }
     KrLinecountingProcess proc;
-    proc << delCmd << getPath(arcFile->url()) << localeEncodedString(file);
+    proc << delCmd << getPath(arcFile->url()) << (arcType == "zip" ? zipPattern(file) : localeEncodedString(file));
     infoMessage(i18n("Deleting %1...", url.fileName()));
-
-    SET_KRCODEC
-    proc.start();
-    RESET_KRCODEC
-
-    proc.waitForFinished();
+    runProgram(proc, true, true);
     if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
 #if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::fail(ERR_CANNOT_WRITE, getPath(url) + "\n\n" + proc.getErrorMsg());
@@ -1083,11 +1127,7 @@ void kio_krarcProtocol::copy(const QUrl &url, const QUrl &dest, int, KIO::JobFla
 
             QDir::setCurrent(destDir);
 
-            QString escapedFilename = file;
-            if(arcType == "zip") {
-                // left bracket needs to be escaped
-                escapedFilename.replace('[', "[[]");
-            }
+            const QString escapedFilename = arcType == "zip" ? zipPattern(file) : file; // unzip reads a pattern
 
             KrLinecountingProcess proc;
             proc << copyCmd << getPath(arcFile->url(), QUrl::StripTrailingSlash) << escapedFilename;
@@ -1096,8 +1136,7 @@ void kio_krarcProtocol::copy(const QUrl &url, const QUrl &dest, int, KIO::JobFla
             proc.setOutputChannelMode(KProcess::SeparateChannels); // without this output redirection has no effect
 
             infoMessage(i18n("Unpacking %1...", url.fileName()));
-            proc.start();
-            proc.waitForFinished();
+            runProgram(proc);
             if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
 #if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
                 return WorkerResult::fail(KIO::ERR_CANNOT_WRITE, getPath(dest, QUrl::StripTrailingSlash) + "\n\n" + proc.getErrorMsg());
@@ -1165,6 +1204,11 @@ void kio_krarcProtocol::rename(const QUrl& src, const QUrl& dest, KIO::JobFlags 
     if (!writeSupportResult.success())
         return writeSupportResult;
 
+    // Panero: this worker may have looked at another archive last, or at none
+    const auto setArcFileResult = setArcFile(src);
+    if (!setArcFileResult.success())
+        return setArcFileResult;
+
     if (renCmd.isEmpty()) {
         return WorkerResult::fail(KIO::ERR_CANNOT_RENAME, src.fileName());
     }
@@ -1188,9 +1232,8 @@ void kio_krarcProtocol::rename(const QUrl& src, const QUrl& dest, KIO::JobFlags 
 #endif
 
     KrLinecountingProcess proc;
-    proc << renCmd << arcPath << src.path().remove(arcPath + '/') << dest.path().remove(arcPath + '/');
-    proc.start();
-    proc.waitForFinished();
+    proc << renCmd << arcPath << src.path().mid(arcPath.length() + 1) << dest.path().mid(arcPath.length() + 1);
+    runProgram(proc);
 
     if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
 #if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
@@ -1452,8 +1495,7 @@ bool kio_krarcProtocol::initDirDict(const QUrl &url, bool forced)
         proc.setStandardInputFile("/dev/ptmx");
 
     proc.setOutputChannelMode(KProcess::SeparateChannels); // without this output redirection has no effect
-    proc.start();
-    proc.waitForFinished();
+    runProgram(proc);
     if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode())) return false;
 
     // clear the dir dictionary
@@ -1989,6 +2031,7 @@ bool kio_krarcProtocol::initArcParameters()
     delCmd  = QStringList();
     putCmd  = QStringList();
     renCmd  = QStringList();
+    programAsks = false;
 
     if (arcType == "zip") {
         noencoding = true;
@@ -2007,10 +2050,14 @@ bool kio_krarcProtocol::initArcParameters()
 
         QString a7zExecutable = find7zExecutable();
         if (!a7zExecutable.isEmpty()) {
-            renCmd  << a7zExecutable << "rn";
+            renCmd  << a7zExecutable << "rn" << "-y" << "-spd" << "--";
         }
 
-        if (!getPassword().isEmpty()) {
+        if (!getPassword().isEmpty() && zipBy7z()) {
+            programAsks = true;
+            getCmd = QStringList() << a7zExecutable << "e" << "-y" << "-so" << "-spd" << "--";
+            putCmd = QStringList() << a7zExecutable << "a" << "-tzip" << "-y" << "-spd" << "-p" << "--";
+        } else if (!password.isEmpty()) {
             getCmd  << "-P" << password;
             copyCmd << "-P" << password;
             putCmd  << "-P" << password;
@@ -2124,21 +2171,19 @@ bool kio_krarcProtocol::initArcParameters()
 #endif
         }
 
-        listCmd << cmd << "l" << "-y";
-        getCmd  << cmd << "e" << "-y";
-        copyCmd << cmd << "e" << "-y";
-        delCmd  << cmd << "d" << "-y";
-        putCmd  << cmd << "a" << "-y";
-        renCmd  << cmd << "rn";
-        if (!getPassword().isEmpty()) {
-            getCmd  << QString("-p%1").arg(password);
-            listCmd << QString("-p%1").arg(password);
-            copyCmd << QString("-p%1").arg(password);
-            if (!putCmd.isEmpty()) {
-                putCmd << QString("-p%1").arg(password);
-                delCmd << QString("-p%1").arg(password);
-            }
-        }
+        // -spd and --: a name is a name, not a pattern, a list of names or an option.
+        // 7z asks for the password when it needs one (runProgram); -p alone makes it
+        // encrypt what it adds.
+        programAsks = true;
+        listCmd << cmd << "l" << "-y" << "--";
+        getCmd  << cmd << "e" << "-y" << "-spd" << "--";
+        copyCmd << cmd << "e" << "-y" << "-spd" << "--";
+        delCmd  << cmd << "d" << "-y" << "-spd" << "--";
+        putCmd  << cmd << "a" << "-y" << "-spd";
+        if (!getPassword().isEmpty())
+            putCmd << "-p";
+        putCmd << "--";
+        renCmd  << cmd << "rn" << "-y" << "-spd" << "--";
     }
     // checking if it's an absolute path
 #ifdef Q_OS_WIN
@@ -2205,10 +2250,9 @@ void kio_krarcProtocol::checkIf7zIsEncrypted(bool &encrypted, QString fileName)
         KrLinecountingProcess proc;
         // Note: That command uses information given in a comment from
         // https://stackoverflow.com/questions/5248572/how-do-i-know-if-7zip-used-aes256
-        proc << a7zExecutable << "l" << "-slt" << fileName;
+        proc << a7zExecutable << "l" << "-slt" << "--" << fileName;
         connect(&proc, &KrLinecountingProcess::newOutputData, this, &kio_krarcProtocol::check7zOutputForPassword);
-        proc.start();
-        proc.waitForFinished();
+        runProgram(proc, false);
         encrypted = this->encrypted;
 
         if (encrypted)

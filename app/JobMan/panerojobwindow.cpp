@@ -252,7 +252,11 @@ PaneroJobWindow::PaneroJobWindow(KrJob *job, QWidget *parent, bool background)
     m_showTimer->setInterval(qEnvironmentVariableIsSet("PANERO_JOB_WINDOW_DELAY")
                                  ? qEnvironmentVariableIntValue("PANERO_JOB_WINDOW_DELAY") : 600);
     connect(m_showTimer, &QTimer::timeout, this, [this]() {
-        if (m_kjob && !m_background)
+        if (!m_kjob || m_background)
+            return;
+        if (PaneroPopup::isAsking() || QApplication::activeModalWidget())
+            m_showTimer->start(); // a question is open, perhaps this job's: not over it
+        else
             show();
     });
 

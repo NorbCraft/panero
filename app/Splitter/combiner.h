@@ -27,6 +27,9 @@ public:
     ~Combiner() override;
 
     void combine();
+    /// The name for the combined file from the line "filename=" of a check file: a name
+    /// only, never a folder; empty when there is none.
+    static QString nameFromCheckFile(const QString &value);
 
 private slots:
     void statDest();

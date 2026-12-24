@@ -4147,3 +4147,13 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   `full` 8 of 14, `outside` 10 of 13, `large` 6 of 8. Markdown with 12 photos:
   the longest answer while typing went from 509 ms to 2 ms, with 450 KB of text
   from 2,551 ms to 94 ms.
+- **Archives** (1-1 to 1-4, 1-10, 1-11, 1-12, 1-14; 1-16 except rar, arj and
+  ace): `KrArcHandler` packs from a given folder and unpacks into a folder of its
+  own, `AbstractJobThread::moveIntoPlace()`, names after `--` or `./`, the
+  password through the input; the krarc worker the same. Found on the way: KIO
+  asks for a moved folder without saying that it is one (merged now), the
+  progress window could open above a question, the worker gave up after 30
+  seconds. New tests: `gui-archive-test.sh` (`compress`, `extract`, `side`) with
+  `lib/files-window-test.sh`, `panerokrarctest`, more in `paneropacktest`. On the
+  old code `compress` fails 4 of 6, `extract` 4 of 9, `side` 4 of 5,
+  `panerokrarctest` 5 of 8.
