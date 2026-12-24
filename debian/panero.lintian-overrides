@@ -28,7 +28,6 @@ panero: spelling-error-in-binary Entrys Entries [usr/bin/panero]
 panero: statically-linked-binary [usr/lib/x86_64-linux-gnu/libexec/panero/rclone]
 panero: spelling-error-in-binary * [usr/lib/x86_64-linux-gnu/libexec/panero/rclone]
 panero: extra-license-file [usr/share/doc/panero/rclone/COPYING]
-panero: extra-license-file [usr/share/doc/panero/rclone/COPYING-modules.txt.gz]
 
 # The Inter typeface (D-024) is Panero's own application font: Panero loads it
 # from its data directory (QFontDatabase::addApplicationFont); it is not
