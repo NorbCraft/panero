@@ -28,6 +28,7 @@
 #include "../panerowording.h"
 
 #include <KAcceleratorManager>
+#include <KAcceleratorManager>
 #include <KConfigGroup>
 #include <KFileItemActions>
 #include <KFileItemListProperties>
@@ -279,6 +280,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     m_info->setShortcut(QKeySequence(Qt::Key_I));
     m_info->setCheckable(true);
     m_infoPane = new PaneroImageInfo(this);
+    KAcceleratorManager::setNoAccel(m_infoPane); // no letters in "File name", "Modified"
     addDockWidget(Qt::RightDockWidgetArea, m_infoPane);
     m_infoPane->hide();
     m_copyImage = new QAction(QIcon::fromTheme(QStringLiteral("edit-copy")), i18n("Copy Image"), this);
@@ -405,7 +407,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
         m_infoPane->setVisible(shown);
     });
     connect(m_infoPane, &QDockWidget::visibilityChanged, this, [this](bool shown) {
-        if (!shown && isVisible() && m_infoPane->isHidden())
+        if (!shown && isVisible() && m_infoPane->isHidden() && !m_infoAside)
             m_info->setChecked(false);
     });
     connect(m_delete, &QAction::triggered, this, [this]() {
@@ -1142,8 +1144,22 @@ void PaneroImageViewer::updateFileActions()
     }
 }
 
+void PaneroImageViewer::setInfoAside(bool aside)
+{
+    if (aside) {
+        m_infoAside = m_infoPane->isVisible();
+        m_infoPane->hide();
+    } else if (m_infoAside) {
+        m_infoPane->show();
+        m_infoAside = false;
+        updateInfo();
+    }
+}
+
 void PaneroImageViewer::updateInfo()
 {
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        qInfo("ui: viewer info on=%d visible=%d", int(m_showInfo), int(m_infoPane->isVisible()));
     if (m_showInfo && m_session->current() >= 0 && m_originalSize.isValid())
         m_infoPane->setPhoto(m_session->currentPath(), m_allowSlowRead);
     else
@@ -2022,8 +2038,7 @@ void PaneroImageViewer::beginPrint(bool sheet, bool resume, bool pdf)
         qInfo("ui: viewer print %d kind=%s", int(paths.size()), sheet ? "sheet" : pdf ? "pdf" : "print");
     setImmersive(false);
     m_printing = true;
-    m_infoBeforePrint = m_infoPane->isVisible();
-    m_infoPane->hide();
+    setInfoAside(true);
     m_toolbar->hide();
     m_modes->setCurrentWidget(m_printMode->page());
     m_strip->show();
@@ -2048,8 +2063,7 @@ void PaneroImageViewer::endPrint()
     setAcceptDrops(false);
     m_modes->setCurrentWidget(m_pages);
     m_toolbar->show();
-    if (m_infoBeforePrint)
-        m_infoPane->show();
+    setInfoAside(false);
     m_strip->setChooseMode(false);
     updateStrip();
     updateFileActions();

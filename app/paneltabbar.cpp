@@ -15,11 +15,14 @@
 #include "abstractpanelmanager.h"
 #include "../krglobal.h"
 #include "../icon.h"
+#include "FileSystem/paneropaths.h"
 #include "Panel/listpanel.h"
 #include "Panel/panelfunc.h"
 
 // QtCore
 #include <QEvent>
+
+#include <cstdio>
 // QtGui
 #include <QFontMetrics>
 #include <QResizeEvent>
@@ -179,7 +182,7 @@ void PanelTabBar::setIcon(int index, ListPanel *panel)
 QString PanelTabBar::squeeze(const QUrl &url, int tabIndex)
 {
     const QString longText = url.isEmpty() ? i18n("[invalid]") :
-                                             url.isLocalFile() ? url.path() : url.toDisplayString();
+                                             url.isLocalFile() ? url.path() : PaneroPaths::display(url);
     if (tabIndex >= 0)
         setTabToolTip(tabIndex, longText);
 
@@ -188,7 +191,8 @@ QString PanelTabBar::squeeze(const QUrl &url, int tabIndex)
 
     QString text;
     if (!showLongNames) {
-        const QString scheme = url.scheme().isEmpty() || url.isLocalFile() ? "" : (url.scheme() + ':');
+        const QString place = PaneroPaths::placeName(url.scheme()); // "Trash", not "trash:"
+        const QString scheme = url.scheme().isEmpty() || url.isLocalFile() ? "" : place.isEmpty() ? (url.scheme() + ':') : url.fileName().isEmpty() ? place : "";
         const QString host = url.host().isEmpty() ? "" : (url.host() + ':');
         const QString name = url.isLocalFile() && url.fileName().isEmpty() ? "/" : url.fileName();
         text = scheme + host + name;
@@ -422,6 +426,8 @@ void PanelTabBar::layoutTabs()
 
 void PanelTabBar::setPanelTextToTab(int tabIndex, ListPanel *panel)
 {
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: tab text=%s\n", qPrintable(squeeze(panel->virtualPath())));
     // update tab text from pinnedUrl in case the tab is pinned
     if (panel->isPinned()) {
         setTabText(tabIndex, squeeze(panel->pinnedUrl(), tabIndex));

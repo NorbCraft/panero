@@ -16,7 +16,7 @@ set(FileSystem_SRCS
 add_library(PaneroSlowPaths STATIC paneroslowpaths.cpp paneropaths.cpp panerospecialfolders.cpp panerogiolisting.cpp)
 # also in the tool plugins (through the kit's Save popup); isSlowPath() keeps no state
 set_target_properties(PaneroSlowPaths PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_link_libraries(PaneroSlowPaths Qt5::Core Qt5::Concurrent)
+target_link_libraries(PaneroSlowPaths Qt5::Core Qt5::Concurrent KF5::I18n)
 
 # Panero: finding duplicate files without the window (FM-3), unit-tested
 add_library(PaneroDuplicates STATIC paneroduplicates.cpp)

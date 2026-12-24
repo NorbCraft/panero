@@ -5,6 +5,7 @@
 */
 
 #include "paneroquickviewwidgets.h"
+#include "../ToolKit/paneroelidedlabel.h"
 
 #include <QFontDatabase>
 #include <QKeyEvent>
@@ -18,7 +19,64 @@
 
 
 #include <algorithm>
+#include <cstdio>
 #include <limits>
+
+QuickHeaderText::QuickHeaderText(QWidget *parent)
+    : QWidget(parent)
+    , m_name(new PaneroElidedLabel(this, Qt::ElideMiddle))
+    , m_details(new PaneroElidedLabel(this))
+{
+    QFont bold = m_name->font();
+    bold.setBold(true);
+    m_name->setFont(bold);
+    m_details->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_details->setForegroundRole(QPalette::PlaceholderText);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+}
+
+void QuickHeaderText::setName(const QString &name, const QString &tip)
+{
+    m_name->setText(name);
+    m_name->setToolTip(tip);
+    arrange();
+}
+
+void QuickHeaderText::setDetails(const QString &details)
+{
+    m_details->setText(details);
+    m_details->setToolTip(details);
+    arrange();
+}
+
+QSize QuickHeaderText::sizeHint() const
+{
+    return {240, qMax(m_name->sizeHint().height(), m_details->sizeHint().height())};
+}
+
+QSize QuickHeaderText::minimumSizeHint() const
+{
+    return {60, sizeHint().height()};
+}
+
+void QuickHeaderText::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    arrange();
+}
+
+void QuickHeaderText::arrange()
+{
+    const int gap = 12;
+    const int name = m_name->fontMetrics().horizontalAdvance(m_name->text()) + 2;
+    const int details = m_details->text().isEmpty() ? 0 : m_details->fontMetrics().horizontalAdvance(m_details->text()) + 2;
+    const int left = width() - name - (details > 0 ? gap : 0);
+    const int given = qBound(0, qMax(left, width() * 2 / 5 - gap), details);
+    m_details->setGeometry(width() - given, 0, given, height());
+    m_name->setGeometry(0, 0, qMax(0, width() - given - (given > 0 ? gap : 0)), height());
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && isVisible() && !m_name->text().isEmpty())
+        fprintf(stderr, "ui: quickview name=%d/%d details=%d/%d\n", m_name->width(), name, given, details);
+}
 
 // ---------------------------------------------------------------- PDF
 

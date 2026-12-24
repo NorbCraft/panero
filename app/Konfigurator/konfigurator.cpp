@@ -21,7 +21,9 @@
 #include <QPixmap>
 #include <QResizeEvent>
 #include <QGuiApplication>
+#include <QPushButton>
 #include <QScreen>
+#include <QTreeView>
 
 #include <KConfigCore/KSharedConfig>
 #include "../Help/paneroguide.h"
@@ -86,6 +88,24 @@ Konfigurator::Konfigurator(bool f, const QString &startPage) : KPageDialog((QWid
         PaneroMaximized::show(this);
     else
         show();
+    // the keyboard starts at the list of pages (it was at Help: Enter opened the browser)
+    if (auto *pages = findChild<QTreeView *>())
+        pages->setFocus();
+    putButtonsLast();
+}
+
+void Konfigurator::putButtonsLast()
+{
+    QList<QPushButton *> last;
+    for (auto which : {QDialogButtonBox::Help, QDialogButtonBox::RestoreDefaults, QDialogButtonBox::Reset, QDialogButtonBox::Apply, QDialogButtonBox::Close})
+        last << button(which);
+    QWidget *end = previousInFocusChain();
+    for (int i = 0; i < 500 && last.contains(qobject_cast<QPushButton *>(end)); ++i)
+        end = end->previousInFocusChain();
+    for (QPushButton *one : qAsConst(last)) {
+        setTabOrder(end, one);
+        end = one;
+    }
 }
 
 void Konfigurator::resizeEvent(QResizeEvent *e)

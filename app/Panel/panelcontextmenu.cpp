@@ -122,6 +122,14 @@ bool PanelContextMenu::saysWhatIsGone() const
 
 namespace
 {
+/// The key that does the same, at the right as in the menu bar. (Only shown: a second action
+/// with the key would make it ambiguous.)
+QString withKey(const QString &text, const QAction *action)
+{
+    const QString key = action ? action->shortcut().toString(QKeySequence::NativeText) : QString();
+    return key.isEmpty() ? text : text + QLatin1Char('\t') + key;
+}
+
 /// Panero (D-024): "Run" only for programs - files on Windows drives and cloud
 /// mounts often carry the executable bit without being programs
 bool isProgram(FileItem *file)
@@ -346,7 +354,10 @@ void PanelContextMenu::buildMenu(bool background)
             addSection(PaneroTypeActions::sectionTitle(type));
             for (const auto &typeAction : typeActions) {
                 mailInSection = mailInSection || typeAction.id == QLatin1String("send-mail");
-                QAction *action = addAction(Icon(typeAction.icon), typeAction.text);
+                const QAction *key = typeAction.id == QLatin1String("open-text") ? panelActions->actEditFileF4
+                    : typeAction.id.startsWith(QLatin1String("open-"))           ? panelActions->actViewFileF3
+                                                                                 : nullptr;
+                QAction *action = addAction(Icon(typeAction.icon), withKey(typeAction.text, key));
                 action->setData(QVariant(-1));
                 const QString id = typeAction.id;
                 KrPanel *target = panel;
@@ -408,7 +419,7 @@ void PanelContextMenu::buildMenu(bool background)
     if (KConfigGroup(krConfig, "General").readEntry("Move To Trash", _MoveToTrash)
         && panel->func->files()->canMoveToTrash(fileNames)) {
         addAction(Icon("user-trash"),
-                  PANERO_TEXT(i18n("Move to Trash"), i18n("Move to Recycle Bin")))->setData(QVariant(TRASH_ID));
+                  withKey(PANERO_TEXT(i18n("Move to Trash"), i18n("Move to Recycle Bin")), panelActions->actDeleteF8))->setData(QVariant(TRASH_ID));
     }
     // --------- empty trash
     if (trashOnly) {
@@ -514,7 +525,7 @@ void PanelContextMenu::buildMenu(bool background)
 #ifdef SYNCHRONIZER_ENABLED
     // --------- synchronize
     if (panel->view->numSelected()) {
-        addAction(i18n("Synchronize Selected Files…"))->setData(QVariant(SYNC_SELECTED_ID));
+        addAction(i18n("Synchronize Marked Files…"))->setData(QVariant(SYNC_SELECTED_ID));
     }
 #endif
     addSeparator();
@@ -596,10 +607,12 @@ bool PanelContextMenu::hideCopyPathDuplicates(const QList<QAction *> &added)
 void PanelContextMenu::addEmptyMenuEntries()
 {
     ListPanelActions *panelActions = panel->gui->actions();
-    addAction(panelActions->actNewFolderF7);
-    addAction(panelActions->actNewFileShiftF4);
-    addSeparator();
-    addAction(panelActions->actPaste);
+    if (panel->virtualPath().scheme() != QLatin1String("trash")) { // nothing is made in the Trash
+        addAction(panelActions->actNewFolderF7);
+        addAction(panelActions->actNewFileShiftF4);
+        addSeparator();
+        addAction(panelActions->actPaste);
+    }
     // Panero: the folder's own path
     addAction(Icon("edit-copy-path"), i18n("Copy Path"))->setData(QVariant(COPY_PATH_ID));
     addSeparator();

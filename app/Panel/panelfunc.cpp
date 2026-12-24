@@ -1149,11 +1149,9 @@ void ListPanelFunc::removeVirtualFiles()
         return;
 
     const QString text =
-        i18np("Do you really want to delete this virtual item (physical files stay untouched)?",
-              "Do you really want to delete these %1 virtual items (physical files stay "
-              "untouched)?",
-              fileNames.count());
-    if (PaneroMessage::warningContinueCancelList(krMainWindow, text, fileNames, i18n("Warning"),
+        i18np("Remove this item from the list? The file itself stays where it is.",
+              "Remove these %1 items from the list? The files themselves stay where they are.", fileNames.count());
+    if (PaneroMessage::warningContinueCancelList(krMainWindow, text, fileNames, i18n("Remove from the List"),
                                                KStandardGuiItem::remove()) != KMessageBox::Continue)
         return;
 
@@ -1507,11 +1505,23 @@ void ListPanelFunc::packTo(const QUrl &suggestedFolder)
 
 }
 
+bool ListPanelFunc::folderAmong(const QStringList &fileNames)
+{
+    for (const QString &name : fileNames) {
+        const FileItem *item = files()->getFileItem(name);
+        if (item && item->isDir()) {
+            PaneroMessage::information(krMainWindow, i18n("“%1” is a folder, not an archive. Mark one or more archives (zip, 7z, tar …) first.", name));
+            return true;
+        }
+    }
+    return false;
+}
+
 void ListPanelFunc::testArchive()
 {
     const QStringList fileNames = panel->getSelectedNames();
-    if (fileNames.isEmpty())
-        return ;  // safety
+    if (fileNames.isEmpty() || folderAmong(fileNames))
+        return;
 
     TestArchiveJob * job = TestArchiveJob::testArchives(files()->currentDirectory(), fileNames);
     job->setUiDelegate(KIO::createDefaultJobUiDelegate());
@@ -1528,8 +1538,8 @@ void ListPanelFunc::unpack()
 
 void ListPanelFunc::unpackTo(const QStringList &fileNames)
 {
-    if (fileNames.isEmpty())
-        return ;  // safety
+    if (fileNames.isEmpty() || folderAmong(fileNames))
+        return;
 
     const QString heading = fileNames.count() == 1 ? i18n("Extract “%1”", fileNames[0])
                                                    : i18np("Extract %1 archive", "Extract %1 archives", fileNames.count());
@@ -1605,7 +1615,7 @@ void flattenSingleFolder(const QString &folder, const QString &archiveName)
 
 void ListPanelFunc::unpackHere(const QStringList &fileNames)
 {
-    if (fileNames.isEmpty())
+    if (fileNames.isEmpty() || folderAmong(fileNames))
         return;
     // Panero (owner, 0.11.0~dev.1): each archive into a folder of its own, named like
     // the archive, beside it (also from Find's results)

@@ -249,6 +249,7 @@ void Checksum::create(const QString &path, const QStringList &fileNames)
     popup.addButton(i18n("Close"), QIcon(), Close, PaneroPopup::Cancel);
     QPushButton *save = popup.addButton(i18n("Save"), QIcon::fromTheme(QStringLiteral("document-save")), Save, PaneroPopup::Primary);
     save->setEnabled(false);
+    popup.setInitialFocus(method->button(current));
 
     // the work: list the files (worker thread), then run the tool (process)
     auto stop = QSharedPointer<QAtomicInt>::create(0);

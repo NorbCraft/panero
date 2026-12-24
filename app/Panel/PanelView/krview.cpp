@@ -497,7 +497,9 @@ QString KrView::statistics()
     const uint files = numFiles();
     const uint dirs = numDirs();
     if (_count == 0)
-        tmp = i18n("Empty folder");
+        tmp = _files->numFileItems() > 0 ? i18n("Nothing matches the filter")
+            : _files->numLeftOut() > 0   ? i18n("Only hidden files")
+                                         : i18n("Empty folder");
     else if (dirs == 0)
         tmp = i18np("%1 file", "%1 files", files);
     else if (files == 0)
@@ -1302,8 +1304,8 @@ void KrView::customSelection(bool select)
     if (answer != 3)
         return;
 
-    QString applySelToFolders = i18n("Apply &selection to folders");
-    FilterDialog dialog(nullptr, i18n("Select Files"), QStringList(applySelToFolders), false);
+    QString applySelToFolders = i18n("Mark &folders too");
+    FilterDialog dialog(nullptr, i18n("Mark Files"), QStringList(applySelToFolders), false);
     dialog.checkExtraOption(applySelToFolders, includeDirs);
     dialog.exec();
     KrQuery query = dialog.getQuery();

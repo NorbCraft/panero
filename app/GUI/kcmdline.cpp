@@ -171,14 +171,14 @@ KCMDLine::KCMDLine(QWidget *parent) : QWidget(parent)
     connect(cmdLine, QOverload<const QString &>::of(&CmdLineCombo::returnPressed), cmdLine->lineEdit(), &QLineEdit::clear);
     connect(cmdLine, &CmdLineCombo::returnToPanel, this, &KCMDLine::slotReturnFocus);
 
-    cmdLine->setWhatsThis(i18n("<qt><p>Well, it is actually quite simple: you type your command here and Panero obeys.</p><p><b>Tip</b>: move within command line history with &lt;Up&gt; and &lt;Down&gt; arrows.</p></qt>"));
+    cmdLine->setWhatsThis(i18n("<qt><p>Type a command and press Enter: it runs in the folder of the active panel.</p><p>The Up and Down keys bring back earlier commands.</p></qt>"));
     layout->addWidget(cmdLine, 0, 1);
 
     buttonAddPlaceholder = new QToolButton(this);
     buttonAddPlaceholder->setAutoRaise(true);
     buttonAddPlaceholder->setIcon(Icon("list-add"));
     connect(buttonAddPlaceholder, &QToolButton::clicked, this, &KCMDLine::addPlaceholder);
-    buttonAddPlaceholder->setWhatsThis(i18n("Add <b>Placeholders</b> for the selected files in the panel."));
+    buttonAddPlaceholder->setWhatsThis(i18n("Add <b>placeholders</b> for the marked files of the panel."));
 
     layout->addWidget(buttonAddPlaceholder, 0, 2);
 

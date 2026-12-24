@@ -72,7 +72,7 @@ void Splitter::split(KIO::filesize_t splitSizeIn)
     permissions = file.permissions() | QFile::WriteUser;
 
     setWindowTitle(i18n("Splitting…"));
-    setLabelText(i18n("Splitting the file %1...", fileName.toDisplayString(QUrl::PreferLocalFile)));
+    setLabelText(i18n("Splitting the file %1…", fileName.toDisplayString(QUrl::PreferLocalFile)));
 
     if (file.isDir()) {
         PaneroMessage::error(nullptr, i18n("Cannot split a folder."));

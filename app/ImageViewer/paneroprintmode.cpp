@@ -809,7 +809,7 @@ QWidget *PaneroPrintMode::buildCropPanel()
 
     auto *reset = new QPushButton(i18n("Reset"), page);
     paneroFlatTextButton(reset);
-    reset->setToolTip(i18n("The whole photo again, centred, level and unturned"));
+    reset->setToolTip(i18n("The whole photo again, centered, level and unturned"));
     layout->addWidget(reset, 0, Qt::AlignLeft);
     connect(reset, &QPushButton::clicked, this, [this]() {
         PaneroPrintItem *item = m_layout.item(m_cropItem);
@@ -1778,9 +1778,9 @@ void PaneroPrintMode::refreshPanel()
         croppedCount += other.cropped;
     if (print && m_layout.items.size() > 1)
         m_cropState->setText(croppedCount ? i18np("One photo cropped by you", "%1 photos cropped by you", croppedCount)
-                                          : i18n("Centred automatically"));
+                                          : i18n("Centered automatically"));
     else
-        m_cropState->setText(item->cropped ? i18n("Cropped by you") : i18n("Centred automatically"));
+        m_cropState->setText(item->cropped ? i18n("Cropped by you") : i18n("Centered automatically"));
     m_cropButton->setToolTip(print && m_layout.items.size() > 1
                                  ? i18n("Crop the photo shown (C); choose another in the strip to crop it. The photos themselves are not changed.")
                                  : i18n("Choose the part of the photo to print, straighten or turn it (C). The photo itself is not changed."));

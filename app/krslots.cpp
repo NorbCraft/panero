@@ -108,7 +108,7 @@ KrSlots::KrSlots(QObject *parent) : QObject(parent), _mainWindow(krApp)
 void KrSlots::sendFileByEmail(const QList<QUrl> &urls)
 {
     if (urls.count() == 0) {
-        PaneroMessage::error(nullptr, i18n("No selected files to send."));
+        PaneroMessage::error(nullptr, i18n("There is no file to send. Mark the files first."));
         return;
     }
 
@@ -672,7 +672,9 @@ void KrSlots::slotSplit()
     for (const auto &size : sizes)
         labels << size.first;
     labels << i18n("Other");
-    const int lastChoice = qBound(0, cfg.readEntry("Part Size Choice", 2), int(sizes.size()));
+    int lastChoice = qBound(0, cfg.readEntry("Part Size Choice", 2), int(sizes.size()));
+    while (lastChoice > 0 && lastChoice < sizes.size() && sizes.at(lastChoice).second >= fileSize)
+        --lastChoice; // the file itself fits into such a part: the next smaller one
 
     PaneroPopup popup(MAIN_VIEW, PaneroPopup::Question, i18n("Split “%1”", name),
                       i18n("%1, into parts that can be combined again.", KIO::convertSize(fileSize)));
@@ -800,7 +802,7 @@ void KrSlots::slotCombine()
                 if (baseURL.isEmpty())
                     baseURL = url;
                 else if (baseURL != url) {
-                    PaneroMessage::error(nullptr, i18n("Select only one split file."));
+                    PaneroMessage::error(nullptr, i18n("Mark only one of the split files."));
                     return;
                 }
             }
@@ -972,6 +974,9 @@ void KrSlots::addBookmark()
 
 void KrSlots::cmdlinePopup()
 {
+    if (MAIN_VIEW->cmdLine()->isHidden())
+        KrActions::actToggleCmdline->trigger();
+    MAIN_VIEW->cmdLine()->setFocus();
     MAIN_VIEW->cmdLine()->popup();
 }
 

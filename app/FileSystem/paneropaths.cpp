@@ -5,7 +5,10 @@
 */
 
 #include "paneropaths.h"
+#include "../panerowording.h"
 #include "paneroslowpaths.h"
+
+#include <KLocalizedString>
 
 #include <QDir>
 #include <QFileInfo>
@@ -19,6 +22,51 @@ QUrl PaneroPaths::fromText(const QString &text, const QString &workingFolder)
     return QUrl::fromUserInput(text, workingFolder, QUrl::AssumeLocalFile);
 }
 
+namespace
+{
+bool isArchiveScheme(const QString &scheme)
+{
+    static const QStringList schemes = {QStringLiteral("krarc"), QStringLiteral("zip"), QStringLiteral("tar"),
+                                        QStringLiteral("iso"),   QStringLiteral("gzip"), QStringLiteral("bzip2"),
+                                        QStringLiteral("xz"),    QStringLiteral("lzma"), QStringLiteral("ar")};
+    return schemes.contains(scheme);
+}
+}
+
+QString PaneroPaths::placeName(const QString &scheme)
+{
+    if (scheme == QLatin1String("trash"))
+        return PANERO_TEXT(i18n("Trash"), i18n("Recycle Bin"));
+    if (scheme == QLatin1String("virt"))
+        return i18nc("the place of search results and other lists of files", "Lists");
+    return isArchiveScheme(scheme) ? QStringLiteral("/") : QString();
+}
+
+QString PaneroPaths::display(const QUrl &url)
+{
+    if (url.isLocalFile() || isArchiveScheme(url.scheme())) {
+        const QString path = QDir::cleanPath(url.path());
+        const QString home = QDir::cleanPath(QDir::homePath());
+        if (path == home)
+            return QStringLiteral("~");
+        return QDir::toNativeSeparators(path.startsWith(home + QLatin1Char('/')) ? QLatin1Char('~') + path.mid(home.size()) : path);
+    }
+    const QString place = placeName(url.scheme());
+    if (place.isEmpty())
+        return url.toDisplayString(QUrl::PreferLocalFile);
+    QString path = url.path();
+    while (path.startsWith(QLatin1Char('/')))
+        path.remove(0, 1);
+    if (url.scheme() == QLatin1String("trash")) { // "0-Old/notes.txt": which trash, then the name
+        const int dash = path.indexOf(QLatin1Char('-'));
+        bool number = false;
+        path.left(dash).toInt(&number);
+        if (dash > 0 && number)
+            path.remove(0, dash + 1);
+    }
+    return path.isEmpty() ? place : url.scheme() == QLatin1String("virt") ? path : place + QLatin1Char('/') + path;
+}
+
 QUrl PaneroPaths::homeOrDriveRoot(const QUrl &url)
 {
     if (!url.isValid() || url.scheme().isEmpty()) // e.g. a new tab that has no folder yet
@@ -26,10 +74,7 @@ QUrl PaneroPaths::homeOrDriveRoot(const QUrl &url)
     // An archive opened as a folder (krarc:/home/me/a.zip/sub): its path is a
     // local path, and "krarc:/" itself is no folder (KIO reports "does not
     // exist"). The tree shows the local folders the archive is in.
-    static const QStringList archiveSchemes = {QStringLiteral("krarc"), QStringLiteral("zip"), QStringLiteral("tar"),
-                                               QStringLiteral("iso"),   QStringLiteral("gzip"), QStringLiteral("bzip2"),
-                                               QStringLiteral("xz"),    QStringLiteral("lzma"), QStringLiteral("ar")};
-    if (archiveSchemes.contains(url.scheme())) {
+    if (isArchiveScheme(url.scheme())) {
         QString path = QDir::cleanPath(url.path());
         if (!PaneroSlowPaths::isSlowPath(path)) {
             while (path.length() > 1 && !QFileInfo(path).isDir())

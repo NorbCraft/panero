@@ -59,6 +59,7 @@ struct SlowListing {
     bool accessible = false;
     QList<FileSystem::LocalStat> entries;
     quint64 signature = 0;
+    int leftOut = 0; ///< hidden files that are not in the list
 };
 
 namespace
@@ -99,8 +100,10 @@ bool readGvfsFolder(SlowListing &listing, const QString &path, bool showHidden)
     }
     quint64 signature = 0;
     for (const PaneroGioListing::Entry &e : qAsConst(entries)) {
-        if (!showHidden && (e.name.startsWith(QLatin1Char('.')) || hidden.contains(e.name)))
+        if (!showHidden && (e.name.startsWith(QLatin1Char('.')) || hidden.contains(e.name))) {
+            ++listing.leftOut;
             continue;
+        }
         ++signature;
         FileSystem::LocalStat entry;
         if (e.isSymlink) {
@@ -166,8 +169,10 @@ void readSlowFolder(SlowListing &listing, const QString &path, bool showHidden)
         const QString name = QString::fromLocal8Bit(dirEnt->d_name);
         if (name == QLatin1String(".") || name == QLatin1String(".."))
             continue;
-        if (!showHidden && name.startsWith(QLatin1Char('.')))
+        if (!showHidden && name.startsWith(QLatin1Char('.'))) {
+            ++listing.leftOut;
             continue;
+        }
         names << name;
     }
     QT_CLOSEDIR(dir);
@@ -437,7 +442,7 @@ void DefaultFileSystem::updateFilesystemInfo()
         if (entry.time > 0)
             emit fileSystemInfoChanged("", kind, entry.size, entry.available);
         else
-            emit fileSystemInfoChanged(i18n("Reading space information..."), kind, 0, 0);
+            emit fileSystemInfoChanged(i18n("Reading space information…"), kind, 0, 0);
         if (!entry.running && now - entry.time > (server.isEmpty() ? 2 * 60 * 1000 : 3000)) {
             entry.running = true;
             struct Space {
@@ -739,12 +744,13 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     while ((dirEnt = QT_READDIR(dir)) != nullptr) {
         name = QString::fromLocal8Bit(dirEnt->d_name);
 
-        // show hidden files?
-        if (!showHidden && name.left(1) == ".") continue;
-        // show file in .hidden file?
-        if (!showHidden && hiddenFiles.contains(name)) continue;
         // we don't need the "." and ".." entries
         if (name == "." || name == "..") continue;
+        // hidden files, and those a .hidden file names
+        if (!showHidden && (name.startsWith(QLatin1Char('.')) || hiddenFiles.contains(name))) {
+            ++_leftOut;
+            continue;
+        }
 
         FileItem* temp = createLocalFileItem(name);
         addFileItem(temp);
@@ -838,6 +844,7 @@ bool DefaultFileSystem::showSlowListing(const std::shared_ptr<SlowListing> &list
         return false;
     }
 
+    _leftOut = listing->leftOut;
     QStringList subDirs;
     for (const FileSystem::LocalStat &entry : qAsConst(listing->entries)) {
         FileItem *item = createFileItemFromStat(entry, path);

@@ -173,6 +173,7 @@ bool FileSystem::scanOrRefresh(const QUrl &directory, bool onlyScan)
     _cancelled = false;
     ++_refreshDepth;
 
+    _leftOut = 0;
     FileItemDict tempFileItems(_fileItems); // old file items are still used during refresh
     _fileItems.clear();
     // the view shows them until the directory is read; a slow one is read while the user goes

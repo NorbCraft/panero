@@ -179,11 +179,15 @@ check "back on L" title_is L
 k Tab
 check "Tab: the right panel (still on R) is active" title_is R
 k Tab
-k ctrl+shift+equal
-shot 06a-sent
+k ctrl+shift+equal; sleep 0.8                       # on this (US) keyboard it is Ctrl++
+shot 06a-pattern
+check "Ctrl++ asks for the pattern to mark, also on a US keyboard" bash -c "[ -n \"\$(xdotool search --onlyvisible --name 'Mark by Pattern' 2>/dev/null)\" ]"
+k Escape; sleep 0.3
+click "$LEFT_ROW_X" "$ROW_Y0"                       # (no window manager here: back into the window)
+k alt+shift+o
+shot 06b-sent
 k Tab
-check "Ctrl+Shift+= shows this folder in the other panel (US layout: also Ctrl++)" title_is L
-check "Select Group did not open instead" bash -c "[ -z \"\$(xdotool search --onlyvisible --name 'Select' 2>/dev/null)\" ]"
+check "Alt+Shift+O shows this folder in the other panel" title_is L
 k Tab
 k Home; k Down; k Down                              # .., .hiddendir, Documents
 k ctrl+Right

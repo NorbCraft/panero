@@ -16,6 +16,7 @@
 #include "../Tools/panerotools.h"
 
 #include "../Archive/krarchandler.h"
+#include "../FileSystem/paneropaths.h"
 #include "../FileSystem/paneroslowpaths.h"
 #ifdef Q_OS_WIN
 #include "../FileSystem/panerocloudfiles.h"
@@ -137,19 +138,19 @@ QThreadPool *workerPool()
     return pool;
 }
 
+QString shortSize(qint64 size)
+{
+    return size < 0 ? QString() : KFormat().formatByteSize(double(size), 1);
+}
+
 QString formatSize(qint64 size)
 {
     if (size < 0)
         return QString();
     if (size < 1024)
-        return i18np("1 byte", "%1 bytes", size);
+        return shortSize(size);
     return i18nc("size (bytes)", "%1 (%2 bytes)", KFormat().formatByteSize(double(size), 1),
                  QLocale().toString(size));
-}
-
-QString shortSize(qint64 size)
-{
-    return size < 0 ? QString() : KFormat().formatByteSize(double(size), 1);
 }
 
 QString formatDate(const QDateTime &dt)
@@ -218,17 +219,7 @@ PaneroQuickView::PaneroQuickView(QWidget *parent)
     hl->setSpacing(8);
     m_icon = new QLabel(header);
     m_icon->setFixedSize(22, 22);
-    m_name = new QLabel(header);
-    QFont bold = m_name->font();
-    bold.setBold(true);
-    m_name->setFont(bold);
-    m_name->setTextFormat(Qt::PlainText);
-    m_name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    m_details = new QLabel(header);
-    m_details->setTextFormat(Qt::PlainText);
-    m_details->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred); // the name gives way
-    m_details->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    m_details->setForegroundRole(QPalette::PlaceholderText);
+    m_title = new QuickHeaderText(header);
     m_close = new QToolButton(header);
     m_close->setAutoRaise(true);
     m_close->setIcon(Icon(QStringLiteral("window-close")));
@@ -236,8 +227,7 @@ PaneroQuickView::PaneroQuickView(QWidget *parent)
     m_close->setFocusPolicy(Qt::NoFocus);
     connect(m_close, &QToolButton::clicked, this, &PaneroQuickView::closeRequested);
     hl->addWidget(m_icon);
-    hl->addWidget(m_name, 1);
-    hl->addWidget(m_details);
+    hl->addWidget(m_title, 1);
     hl->addWidget(m_close);
     layout->addWidget(header);
 
@@ -590,7 +580,7 @@ QWidget *PaneroQuickView::buildInfoPage()
     m_openButton->setToolTip(i18n("Open with the default application"));
     connect(m_openButton, &QPushButton::clicked, this, [this]() { emit openRequested(m_item.url); });
     m_hexButton = new QPushButton(Icon(QStringLiteral("format-number-percent"), Icon(QStringLiteral("document-preview"))),
-                                  i18n("Show as Hex"), page);
+                                  i18n("Show as Bytes"), page);
     m_hexButton->setToolTip(i18n("Show the first %1 as hexadecimal bytes", KFormat().formatByteSize(double(HexLimit))));
     connect(m_hexButton, &QPushButton::clicked, this, &PaneroQuickView::requestHex);
     bl->addWidget(m_openButton);
@@ -653,8 +643,7 @@ void PaneroQuickView::setPage(QWidget *page)
 
 void PaneroQuickView::setDetails(const QString &text)
 {
-    m_details->setText(text);
-    m_details->setToolTip(text);
+    m_title->setDetails(text);
 }
 
 QString PaneroQuickView::localPath() const
@@ -798,7 +787,7 @@ void PaneroQuickView::clear()
     m_loaded.reset();
     m_waiting = false;
     m_icon->clear();
-    m_name->clear();
+    m_title->setName(QString(), QString());
     setDetails(QString());
     setPage(m_emptyPage);
 }
@@ -820,8 +809,7 @@ void PaneroQuickView::showItem(const Item &item)
 
     const QString iconName = item.iconName.isEmpty() ? (item.isDir ? QStringLiteral("folder") : QStringLiteral("unknown")) : item.iconName;
     m_icon->setPixmap(Icon(iconName).pixmap(22, 22));
-    m_name->setText(item.name);
-    m_name->setToolTip(item.url.toDisplayString(QUrl::PreferLocalFile));
+    m_title->setName(item.name, PaneroPaths::display(item.url));
     setDetails(QString());
 
     if (item.isParent || !item.url.isValid()) {
@@ -1239,7 +1227,8 @@ void PaneroQuickView::updateHeader()
             parts << i18np("1 frame", "%1 frames", img.frameCount);
         parts << shortSize(r.size);
         if (!img.exifDate.isEmpty())
-            parts << i18nc("photo taken at date", "taken %1", img.exifDate);
+            parts << i18nc("photo taken at date", "taken %1",
+                           formatDate(QDateTime::fromString(img.exifDate, QStringLiteral("yyyy-MM-dd HH:mm:ss"))));
         parts << QStringLiteral("%1%").arg(qRound(m_image->effectiveZoom() * 100));
         break;
     }
@@ -1301,7 +1290,7 @@ void PaneroQuickView::showInfo(const QString &note)
         addRow(i18n("Owner:"), r->owner);
         addRow(i18n("Link to:"), r->linkTarget);
     }
-    addRow(i18n("Location:"), m_item.url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash).toDisplayString(QUrl::PreferLocalFile));
+    addRow(i18n("Location:"), PaneroPaths::display(m_item.url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash)));
     m_infoNote->setText(note);
     m_infoNote->setVisible(!note.isEmpty());
     m_hexButton->setVisible(!m_item.isDir && !localPath().isEmpty() && r && !r->mime.startsWith(QLatin1String("inode/")));
@@ -1395,7 +1384,7 @@ void PaneroQuickView::showFolderStats(const FolderStats &s)
     }
     if (s.finished) {
         trace(QStringLiteral("folder done item=%1 files=%2 folders=%3 size=%4").arg(m_item.name).arg(s.files).arg(s.folders).arg(s.totalSize));
-        m_folderStop->setText(i18n("Calculate Again"));
+        m_folderStop->setText(i18n("Count Again"));
         setDetails(shortSize(s.totalSize));
     } else {
         setDetails(i18n("%1 so far", shortSize(s.totalSize)));

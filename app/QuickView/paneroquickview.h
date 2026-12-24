@@ -26,6 +26,7 @@ class QStackedWidget;
 class QToolButton;
 class QTreeWidget;
 class PaneroImageCanvas;
+class QuickHeaderText;
 class QuickTextView;
 class PaneroMarkdownView;
 class QuickPdfView;
@@ -145,8 +146,7 @@ private:
 
     // header
     QLabel *m_icon = nullptr;
-    QLabel *m_name = nullptr;
-    QLabel *m_details = nullptr;
+    QuickHeaderText *m_title = nullptr; ///< the name and the details
     QToolButton *m_close = nullptr;
     QStackedWidget *m_stack = nullptr;
     QWidget *m_footer = nullptr;

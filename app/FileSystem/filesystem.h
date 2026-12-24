@@ -60,6 +60,7 @@ public:
     // DirListerInterface implementation
     inline QList<FileItem *> fileItems() const override { return _fileItems.values(); }
     inline unsigned long numFileItems() const override { return _fileItems.count(); }
+    int numLeftOut() const override { return _leftOut; }
     inline bool isRoot() const override {
         const QString path = _currentDirectory.path();
         // Panero: the top folder of a cloud drive is the root while browsing it
@@ -248,6 +249,7 @@ protected:
     QUrl _currentDirectory; // the path or file the filesystem originates from.
     bool _isRefreshing;     // true if filesystem is busy with refreshing
     bool _cancelled = false; // see wasCancelled()
+    int _leftOut = 0;        // hidden files not in the list, see numLeftOut()
     QPointer<QWidget> parentWindow;
     QPointer<KJob> _refreshJob; ///< the job refreshInternal() waits for, for cancelRefresh()
     /// True when nobody uses this filesystem any more: refreshInternal() ends early.

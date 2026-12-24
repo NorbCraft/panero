@@ -246,6 +246,7 @@ private:
     void toggleMark(int row);
     void updateFileActions();
     void updateInfo();
+    void setInfoAside(bool aside);
     void choosePhoto(int row);
     void setupEditor();
     void createStatusLine();
@@ -325,11 +326,10 @@ private:
     PaneroPrintMode *m_printMode = nullptr;
     QStackedWidget *m_modes = nullptr; ///< the photo pages, or the print page
     bool m_printing = false;
-    bool m_infoBeforePrint = false;
+    bool m_infoAside = false; ///< the Info panel is hidden while Print or Similar Photos is open
     PaneroSimilarMode *m_similarMode = nullptr;
     PaneroMarkupLayer *m_markupLayer = nullptr;
     QAction *m_similarAction = nullptr;
-    bool m_infoBeforeSimilar = false;
     QAction *m_showInManager = nullptr;
     QAction *m_undo = nullptr;
     QList<QPointer<QToolButton>> m_zoomButtons;

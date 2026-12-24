@@ -61,6 +61,9 @@ protected slots:
     void slotShowHelp();
 
 private:
+    /// Tab goes through the page before the buttons at the bottom
+    void putButtonsLast();
+
     QList<KPageWidgetItem*>     kgPages;
     QHash<QString, KPageWidgetItem*> pageIds;
     bool                        firstTime;

@@ -7,11 +7,15 @@
 #ifndef PANEROPATHBAR_H
 #define PANEROPATHBAR_H
 
+#include "../FileSystem/paneropaths.h"
+
 #include <KFilePlacesModel>
 #include <KUrlComboBox>
 #include <KUrlNavigator>
 
+#include <QEvent>
 #include <QLineEdit>
+#include <QPushButton>
 
 #include <functional>
 #include <memory>
@@ -24,6 +28,35 @@
  */
 namespace PaneroPathBar
 {
+/// "Trash" on the first button, not "trash:". KUrlNavigator writes its buttons again also
+/// without a signal; each time it asks for its layout, before it is painted.
+class PlaceNames : public QObject
+{
+public:
+    explicit PlaceNames(KUrlNavigator *bar)
+        : QObject(bar)
+        , m_bar(bar)
+    {
+    }
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched != m_bar || event->type() != QEvent::LayoutRequest)
+            return false;
+        const QString scheme = m_bar->locationUrl().scheme();
+        const QString place = PaneroPaths::placeName(scheme);
+        if (place.isEmpty())
+            return false;
+        for (auto *button : m_bar->findChildren<QPushButton *>(QString(), Qt::FindDirectChildrenOnly)) {
+            if (button->text() == scheme + QLatin1Char(':'))
+                button->setText(place);
+        }
+        return false;
+    }
+
+private:
+    KUrlNavigator *const m_bar;
+};
+
 inline KUrlNavigator *create(QWidget *parent)
 {
     struct Typed {
@@ -66,6 +99,7 @@ inline KUrlNavigator *create(QWidget *parent)
     typed->field = bar->editor()->lineEdit();
     QObject::connect(typed->field, &QObject::destroyed, places, [typed]() { typed->field = nullptr; });
     connectAll(putBack);
+    bar->installEventFilter(new PlaceNames(bar));
     return bar;
 }
 }

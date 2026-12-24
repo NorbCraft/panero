@@ -17,8 +17,10 @@
 #include <QDialogButtonBox>
 #include <QElapsedTimer>
 #include <QEvent>
+#include <QLabel>
 #include <QLayout>
 #include <QPushButton>
+#include <QTimer>
 #include <QVariant>
 #include <QWidget>
 
@@ -37,6 +39,20 @@ const char primaryProperty[] = "paneroPrimary";
 const char chipProperty[] = "paneroChip";
 const char ownStyleProperty[] = "paneroOwnStyle";
 
+// makes @p window as much higher as the label with the most hidden lines needs
+void growForWrappedText(QWidget *window)
+{
+    int missing = 0;
+    const QList<QLabel *> labels = window->findChildren<QLabel *>();
+    for (const QLabel *label : labels)
+        if (label->wordWrap() && label->isVisible())
+            missing = qMax(missing, label->heightForWidth(label->width()) - label->height());
+    if (tracing())
+        fprintf(stderr, "ui: about hidden=%d\n", missing);
+    if (missing > 0)
+        window->resize(window->width(), window->height() + missing);
+}
+
 // gives a dialog window the look on its first Show (children are shown and polished by
 // then, a button box has chosen its default button, and nothing is painted yet)
 class DialogFilter : public QObject
@@ -49,6 +65,12 @@ public:
             auto *widget = static_cast<QWidget *>(object);
             if (widget->isWindow() && !qobject_cast<PaneroPopup *>(widget) && !widget->property(ownStyleProperty).toBool())
                 PaneroWindowStyle::apply(widget);
+            // KDE's About window reckons its height without the lines that wrap: the last
+            // line, the homepage, was cut in half
+            if (widget->inherits("KAboutApplicationDialog"))
+                QTimer::singleShot(0, widget, [widget] {
+                    growForWrappedText(widget);
+                });
         } else if (event->type() == QEvent::Show && tracing() && object->inherits("QComboBoxPrivateContainer")) {
             // window tests: a combo box's list is under the field with readable rows
             auto *list = static_cast<QWidget *>(object);

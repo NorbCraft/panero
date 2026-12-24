@@ -206,8 +206,8 @@ void KrActions::setupActions(Krusader *krusaderApp)
 
     actShowStatusBar = KStandardAction::showStatusbar(SLOTS, SLOT(updateStatusbarVisibility()), krusaderApp->actionCollection());
     actShowStatusBar->setText(i18n("Show Hover Details"));
-    // Panero: Ctrl+Q is Quick View (Total Commander, D-022); F10 and Alt+F4 quit
-    krusaderApp->actionCollection()->setDefaultShortcuts(KStandardAction::quit(krusaderApp, SLOT(quit()), krusaderApp->actionCollection()), {});
+    // Panero: Ctrl+Q is Quick View (Total Commander, D-022); F10 and Alt+F4 quit.
+    // KDE's own Quit is not made: the File menu would then show Quit twice
     PaneroQuickViewController::setupActions(krusaderApp->actionCollection(), krusaderApp);
     PaneroOnePanel::setupActions(krusaderApp->actionCollection(), krusaderApp); // D-024
     PaneroDuplicatesController::setupActions(krusaderApp->actionCollection(), krusaderApp); // FM-3
@@ -251,7 +251,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     actToggleHidden->setChecked(KConfigGroup(krConfig, "Look&Feel").readEntry("Show Hidden", _ShowHidden));
 
     // and then the DONE actions
-    NEW_KACTION(actCmdlinePopup, i18n("popup cmdline"), nullptr, Qt::CTRL + Qt::Key_Slash, SLOTS, SLOT(cmdlinePopup()), "cmdline popup");
+    NEW_KACTION(actCmdlinePopup, i18n("Go to the Command Line"), nullptr, Qt::CTRL + Qt::Key_Slash, SLOTS, SLOT(cmdlinePopup()), "cmdline popup");
 
 
     NEW_KACTION(tmp, i18n("Open as &Administrator…"), "krusader_root", Qt::ALT + Qt::SHIFT + Qt::Key_K, SLOTS, SLOT(rootKrusader()), "root krusader");
@@ -367,7 +367,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     actClosedTabsMenu = new RecentlyClosedTabsMenu(i18n("Recently Closed Tabs"), "edit-undo", krusaderApp->actionCollection());
     actClosedTabsMenu->setEnabled(false);
 
-    NEW_KACTION(actF10Quit, i18n("Quit"), nullptr, Qt::Key_F10, krusaderApp, SLOT(quit()) , "F10_Quit");
+    NEW_KACTION(actF10Quit, i18n("&Quit"), "application-exit", Qt::Key_F10, krusaderApp, SLOT(quit()) , "F10_Quit");
     actF10Quit->setToolTip(i18n("Quit Panero."));
 
     // Panero: Ctrl+Z is Undo (D-022); Popular URLs moved to Ctrl+Alt+Z

@@ -686,13 +686,12 @@ int main(int argc, char *argv[])
         i18n("© 2026 Panero contributors\n"
              "Based on Krusader %1: © 2000-2003 Shie Erlich, Rafi Yanai, © 2004-2022 Krusader Krew",
              QStringLiteral(KRUSADER_BASE_VERSION)),
-        i18n("<p>Panero is an independent fork of Krusader. It is not affiliated with or endorsed "
-             "by KDE or the Krusader maintainers.</p>"
-             "<p>Source code: <a href=\"%1\">%1</a><br/>"
-             "License and credits: see the tabs here, <a href=\"%1/blob/main/LICENSING.md\">LICENSING.md</a> "
-             "and, with the package, /usr/share/doc/panero/</p>"
-             "<p>Please report Panero problems at <a href=\"%1/issues\">%1/issues</a>, "
-             "not to the Krusader project.</p>",
+        // KDE's window has room for about six lines here; it shows the homepage itself
+        i18n("<p>Panero is an independent fork of Krusader, not affiliated with or endorsed by KDE or the "
+             "Krusader maintainers. Please report problems at <a href=\"%1/issues\">%1/issues</a>, "
+             "not to the Krusader project.</p>"
+             "<p>License and credits: the tabs here, <a href=\"%1/blob/main/LICENSING.md\">LICENSING.md</a> "
+             "and /usr/share/doc/panero/.</p>",
              QStringLiteral(PANERO_HOMEPAGE)),
         QStringLiteral(PANERO_HOMEPAGE),
         QStringLiteral(PANERO_HOMEPAGE "/issues"));

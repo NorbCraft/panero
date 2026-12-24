@@ -119,7 +119,7 @@ protected:
 
 /// Panero (D-024): the other panel's folder in the path bar. Click: show the other
 /// panel's folder here (Ctrl+=); right-click: show this folder in the other panel
-/// (Ctrl+Shift+=); the arrow opens a menu with both. The icon points into this panel.
+/// (Alt+Shift+O); the arrow opens a menu with both. The icon points into this panel.
 class PaneroOtherPanelButton : public QToolButton
 {
 public:
@@ -131,7 +131,7 @@ public:
         setFocusPolicy(Qt::NoFocus);
         setPopupMode(QToolButton::MenuButtonPopup);
         setToolTip(i18n("Show the other panel's folder here (Ctrl+=)\n"
-                        "Right-click: show this folder in the other panel (Ctrl+Shift+=)"));
+                        "Right-click: show this folder in the other panel (Alt+Shift+O)"));
         setAccessibleName(i18n("Other panel's folder"));
         auto *menu = new QMenu(this);
         menu->addAction(actions->actCdToOther);
@@ -358,14 +358,17 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     syncBrowseButton->setIcon(Icon("kr_syncbrowse_off"));
     syncBrowseButton->setCheckable(true);
 
-    const QString syncBrowseText = i18n("This button toggles the sync-browse mode.\n"
-                                        "When active, each folder change is performed in the\n"
-                                        "active and inactive panel - if possible.");
+    const QString syncBrowseText = i18n("Change folders in both panels: a folder opened in this\n"
+                                        "panel is opened in the other one too, if it is there.");
     syncBrowseButton->setText(syncBrowseText);
     syncBrowseButton->setToolTip(syncBrowseText);
     connect(syncBrowseButton, &QToolButton::toggled, syncBrowseButton, [this](bool checked) {
         syncBrowseButton->setIcon(
             Icon(checked ? "kr_syncbrowse_on" : "kr_syncbrowse_off"));
+        // while it is on it is seen, also where the button is not chosen in the settings
+        const KConfigGroup look(krConfig, "Look&Feel");
+        syncBrowseButton->setVisible(checked || (look.readEntry("Panel Toolbar visible", _PanelToolBar)
+                                                 && look.readEntry("SyncBrowse Button Visible", _syncBrowseButton)));
     });
     syncBrowseButton->setAutoRaise(true);
     toolbarLayout->addWidget(syncBrowseButton);
@@ -738,11 +741,11 @@ void ListPanel::setButtons()
     if (group.readEntry("Panel Toolbar visible", _PanelToolBar)) {
         cdHomeButton->setVisible(group.readEntry("Home Button Visible", _cdHome));
         cdOtherButton->setVisible(group.readEntry("Equal Button Visible", _cdOther));
-        syncBrowseButton->setVisible(group.readEntry("SyncBrowse Button Visible", _syncBrowseButton));
+        syncBrowseButton->setVisible(syncBrowseButton->isChecked() || group.readEntry("SyncBrowse Button Visible", _syncBrowseButton));
     } else {
         cdHomeButton->hide();
         cdOtherButton->hide();
-        syncBrowseButton->hide();
+        syncBrowseButton->setVisible(syncBrowseButton->isChecked());
     }
 }
 
@@ -750,8 +753,8 @@ void ListPanel::slotUpdateTotals()
 {
     totals->setText(view->statistics());
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-        fprintf(stderr, "ui: panel %s totals files=%u bytes=%llu\n", isLeft() ? "left" : "right", view->numFiles(),
-                static_cast<unsigned long long>(view->calcSize()));
+        fprintf(stderr, "ui: panel %s totals files=%u bytes=%llu text=%s\n", isLeft() ? "left" : "right", view->numFiles(),
+                static_cast<unsigned long long>(view->calcSize()), qPrintable(totals->text()));
 }
 
 void ListPanel::compareDirs(bool otherPanelToo)
@@ -1248,7 +1251,7 @@ void ListPanel::slotRefreshJobStarted(KIO::Job* job)
 
     inlineRefreshJob = job;
 
-    totals->setText(i18n(">> Reading..."));
+    totals->setText(i18n(">> Reading…"));
     cancelProgressButton->show();
 }
 
@@ -1274,7 +1277,7 @@ void ListPanel::setNavigatorUrl(const QUrl &url)
 
 void ListPanel::inlineRefreshPercent(KJob*, unsigned long perc)
 {
-    QString msg = i18n(">> Reading: %1 % complete...", perc);
+    QString msg = i18n(">> Reading: %1 % complete…", perc);
     totals->setText(msg);
 }
 
@@ -1325,6 +1328,8 @@ void ListPanel::showButtonMenu(QToolButton *b)
     if(this != ACTIVE_PANEL)
         slotFocusOnMe();
 
+    if (!b->isEnabled())
+        return; // a new tab has no history yet: its (switched off) menu took every key
     if(b->isHidden())
         b->menu()->exec(mapToGlobal(clientArea->pos()));
     else

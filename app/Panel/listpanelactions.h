@@ -48,6 +48,8 @@ public:
     QAction *actCreateChecksum, *actMatchChecksum;
     QAction *actCopy, *actCut, *actPaste;
     QAction *actHistoryBackward, *actHistoryForward, *actDirUp, *actRoot, *actHome, *actCdToOther;
+    /// Where one key press is Ctrl++ and Ctrl+Shift+= (a US keyboard), it marks by pattern.
+    static void markByPatternWins(QAction *markByPattern);
     /// this panel's folder in the other panel (D-024, Ctrl+Shift+=)
     QAction *actSendToOther;
     QAction *actSyncBrowse, *actCancelRefresh;

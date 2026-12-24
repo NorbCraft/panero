@@ -29,7 +29,7 @@ archives, remote locations, user actions) are in the menus as before.
   Right-click for Open in Other Panel, Safely Remove, Hide This Button, the
   icon size and the text. Quick Settings › *Drive buttons* hides the row.
 - **The other panel's folder**: the arrow in each path bar shows it in this
-  panel (**Ctrl+=**); its menu does the opposite (**Ctrl+Shift+=**).
+  panel (**Ctrl+=**); its menu does the opposite (**Alt+Shift+O**).
   **Ctrl+Left** / **Ctrl+Right** open the folder under the cursor in the
   left or right panel.
 - **Function-key bar** at the bottom: Rename F2, View F3, Edit F4, Copy F5,
@@ -171,7 +171,7 @@ see the details. Questions and errors still come as their own pop-ups.
 The **Cloud** button beside it appears once a cloud drive is set up: with
 one drive it shows that drive's icon, with several a cloud. A tick means
 everything is uploaded, the ring fills while files upload or download, a
-red **!** means a drive needs attention, and a grey icon means no drive is
+red **!** means a drive needs attention, and a gray icon means no drive is
 connected yet (a drive connects when you open it). Its flyout shows each
 drive's state, the uploads and downloads and their history, with a tab for
 each drive when there are several, and **Open** for the drive. A file
@@ -534,7 +534,7 @@ is written.
   it back. **Cancel** or **Esc** leaves (Panero asks when something is not
   saved). A protected PDF cannot be filled or signed. Signing needs the
   program qpdf.
-- **Properties** (**I**) shows the pages, the page size and the file
+- **Info** (**I**) shows the pages, the page size and the file
   size. **Esc** closes the window (it asks first when it has several
   PDFs).
 
@@ -622,11 +622,11 @@ window lists the recent ones.
   together; **Preview** in the header turns it off.
 - **View** has word wrap, line numbers, spaces and tabs and the text size;
   its submenu **More** has Go to Line, code folding, the mini map, spelling while
-  typing, bookmarks, the vi typing mode, indentation, colours and **Editor
+  typing, bookmarks, the vi typing mode, indentation, colors and **Editor
   Settings…**. What you choose under View is kept for every file. The
   right-click menu has the editor's own commands.
 - The status line shows the line and column; the **encoding**, the **line
-  endings** (LF, CRLF) and the **type** (for the colours) are menus there.
+  endings** (LF, CRLF) and the **type** (for the colors) are menus there.
 - A file you cannot change opens **read only**; **Edit as
   Administrator…** lets you change it, and Save then asks for the
   administrator's password. Files over 50 MB open read only, at once
@@ -887,7 +887,7 @@ file. It looks like Panero itself:
   way you left this one.
 
 A click on a **cloud drive** that is not connected connects it; when Panero
-is not running, it starts minimised for that and stays open, because the
+is not running, it starts minimized for that and stays open, because the
 drive needs it. The application decides which dialog it shows: some draw
 their own (LibreOffice, Visual Studio Code, a few of the desktop's own
 applications) and keep it. When

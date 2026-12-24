@@ -37,6 +37,21 @@ private slots:
         QCOMPARE(PaneroPaths::homeOrDriveRoot(QUrl::fromLocalFile(m_homePath + QStringLiteral("/Documents/Invoices/2026/"))), home);
     }
 
+    void displayHasNoInternalAddress()
+    {
+        QCOMPARE(PaneroPaths::display(QUrl::fromLocalFile(m_homePath)), QStringLiteral("~"));
+        QCOMPARE(PaneroPaths::display(QUrl::fromLocalFile(m_homePath + QStringLiteral("/Documents/"))), QStringLiteral("~/Documents"));
+        QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("file:///srv/a%20b"))), QStringLiteral("/srv/a b"));
+        QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("trash:/"))), QStringLiteral("Trash"));
+        QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("trash:/0-Old/2024"))), QStringLiteral("Trash/Old/2024"));
+        QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("virt:/"))), QStringLiteral("Lists"));
+        QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("virt:/Search Results"))), QStringLiteral("Search Results"));
+        QUrl archive = QUrl::fromLocalFile(m_homePath + QStringLiteral("/Photos.zip/2025"));
+        archive.setScheme(QStringLiteral("krarc"));
+        QCOMPARE(PaneroPaths::display(archive), QStringLiteral("~/Photos.zip/2025"));
+        QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("sftp://me@nas/Films"))), QStringLiteral("sftp://me@nas/Films"));
+    }
+
     void outsideHomeIsDriveRoot()
     {
 #ifdef Q_OS_WIN

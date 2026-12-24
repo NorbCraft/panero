@@ -95,6 +95,8 @@ public slots:
     /// Panero (FM-1): Extract Here for these files of the panel
     void unpackHere(const QStringList &fileNames);
     void testArchive();
+    /// Says so and returns true when a folder is among @p fileNames that are to be archives.
+    bool folderAmong(const QStringList &fileNames);
     /** Calculate the occupied space of the currently selected items and show a dialog. */
     void calcSpace();
     /** Calculate the occupied space of the current item without dialog. */

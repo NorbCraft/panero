@@ -246,7 +246,7 @@ bool MediaButton::getNameAndIcon(Solid::Device & device, QString &name, QIcon &i
     QString label   = i18nc("Unknown label", "Unknown");
     bool    mounted = access->isAccessible();
     QString path    = access->filePath();
-    QString type    = i18nc("Unknown media type", "Unknown");
+    QString type    = i18nc("a drive without a name", "Drive");
     QString iconName = device.icon();
     QString fstype;
     QString size;
@@ -314,7 +314,9 @@ bool MediaButton::getNameAndIcon(Solid::Device & device, QString &name, QIcon &i
 
     if (printSize && !size.isEmpty())
         name += size + ' ';
-    if (!label.isEmpty())
+    if (path == QLatin1String("/")) // as on the button above the panel
+        name += i18nc("the root file system", "System") + ' ';
+    else if (!label.isEmpty())
         name += label + ' ';
     else
         name += type + ' ';

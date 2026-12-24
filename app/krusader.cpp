@@ -221,9 +221,13 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
     setTray(startToTray);
 
     setCentralWidget(MAIN_VIEW);
+    // no letters given out by KDE: they made access keys of folder names in the path bars and
+    // the tabs (Alt+D opened a menu), another letter in every folder
+    KAcceleratorManager::setNoAccel(MAIN_VIEW);
 
     // Panero: single navigation sidebar (pins + folder tree) following the active panel
     _navigationDock = new PaneroNavigationDock(this);
+    KAcceleratorManager::setNoAccel(_navigationDock); // (see MAIN_VIEW above)
     addDockWidget(Qt::LeftDockWidgetArea, _navigationDock);
     connect(MAIN_VIEW, &KrusaderView::activeLocationChanged, _navigationDock, &PaneroNavigationDock::activeLocationChanged);
     // window title "<folder> — Panero" (KMainWindow appends the application name)
@@ -521,6 +525,7 @@ void Krusader::setupActions() {
     _krActions = new KrActions(this);
     _viewActions = new ViewActions(this, this);
     _listPanelActions = new ListPanelActions(this, this);
+    ListPanelActions::markByPatternWins(_viewActions->actSelect);
     _tabActions = new TabActions(this, this);
 }
 
