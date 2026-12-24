@@ -595,7 +595,7 @@ TagString exp_Copy::expFunc(const KrPanel*, const TagStringList& parameter, cons
     if (!dest.isValid() ||
         find_if(sourceURLs.constBegin(),
                 sourceURLs.constEnd(),
-                not1(mem_fun_ref(&QUrl::isValid))) != sourceURLs.constEnd()) {
+                [](const QUrl &url) { return !url.isValid(); }) != sourceURLs.constEnd()) {
         setError(exp, Error(Error::exp_S_FATAL, Error::exp_C_ARGUMENT, i18n("Expander: invalid URLs in %_Copy(\"src\", \"dest\")%")));
         return QString();
     }
@@ -633,7 +633,7 @@ TagString exp_Move::expFunc(const KrPanel*, const TagStringList& parameter, cons
     // or transform(...) ?
     QUrl dest = QUrl::fromUserInput(parameter[1].string(), QString(), QUrl::AssumeLocalFile);
 
-    if (!dest.isValid() || find_if(src.constBegin(), src.constEnd(), not1(mem_fun_ref(&QUrl::isValid))) != src.constEnd()) {
+    if (!dest.isValid() || find_if(src.constBegin(), src.constEnd(), [](const QUrl &url) { return !url.isValid(); }) != src.constEnd()) {
         setError(exp, Error(Error::exp_S_FATAL, Error::exp_C_ARGUMENT, i18n("Expander: invalid URLs in %_Move(\"src\", \"dest\")%")));
         return QString();
     }

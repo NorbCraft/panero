@@ -348,11 +348,7 @@ QWidget *PaneroFileChooser::buildPathRow()
     m_path->setObjectName(QStringLiteral("fileChooserPath"));
     m_path->setPlacesSelectorVisible(false);
     // no list of protocols: files on this computer only
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 103, 0)
     m_path->setSupportedSchemes({QStringLiteral("file")});
-#else
-    m_path->setCustomProtocols({QStringLiteral("file")});
-#endif
     m_path->setAccessibleName(i18n("Path"));
     m_path->setToolTip(i18n("Click a folder of the path, or type a path (Ctrl+L)"));
     layout->addWidget(m_path, 1);

@@ -34,7 +34,6 @@
 #include "krmousehandler.h"
 #include "../krcolorcache.h"
 #include "../GUI/krstyleproxy.h"
-#include "../compat.h"
 #include "../../FileSystem/panerofilefacts.h"
 
 #include <QScrollBar>

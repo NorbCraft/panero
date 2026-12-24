@@ -36,7 +36,6 @@
 #include "../krservices.h"
 #include "../ActionMan/addplaceholderpopup.h"
 #include "kcmdmodebutton.h"
-#include "../compat.h"
 #include "../FileSystem/paneroslowpaths.h"
 
 CmdLineCombo::CmdLineCombo(QWidget *parent) : KrHistoryComboBox(parent), _handlingLineEditResize(false)

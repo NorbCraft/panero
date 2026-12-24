@@ -20,7 +20,6 @@
 #include <KI18n/KLocalizedString>
 
 #include "fileTree.h"
-#include "../compat.h"
 
 namespace RadialMap
 {

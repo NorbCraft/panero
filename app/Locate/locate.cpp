@@ -21,7 +21,6 @@
 #include "../FileSystem/virtualfilesystem.h"
 #include "../panerofileopener.h"
 #include "../panelmanager.h"
-#include "../compat.h"
 
 // QtCore
 #include <QRegExp>

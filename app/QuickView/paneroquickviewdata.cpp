@@ -847,10 +847,8 @@ bool listTar(const QString &path, const QString &mimeName, int maxEntries, const
         type = KCompressionDevice::BZip2;
     else if (head.startsWith("\xfd" "7zXZ") || head.startsWith(QByteArray("\x5d\x00\x00", 3)))
         type = KCompressionDevice::Xz;
-#if KARCHIVE_VERSION >= QT_VERSION_CHECK(5, 82, 0)
     else if (head.startsWith("\x28\xb5\x2f\xfd"))
         type = KCompressionDevice::Zstd;
-#endif
     if (type == KCompressionDevice::None)
         return TarNames(&file, true, maxEntries, cancel, result).read();
     KCompressionDevice unpacked(&file, false, type);

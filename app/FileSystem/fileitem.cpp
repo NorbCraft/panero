@@ -20,7 +20,6 @@
 
 #include "krpermhandler.h"
 #include "filesystemprovider.h"
-#include "../compat.h"
 
 bool FileItem::userDefinedFolderIcons = true;
 

@@ -22,6 +22,7 @@ class PaneroImportTest : public QObject
 private:
     QTemporaryDir m_dir;
     PaneroImport::Paths m_paths;
+    int m_case = 0;
 
     static void writeFile(const QString &path, const QByteArray &content)
     {
@@ -42,7 +43,7 @@ private Q_SLOTS:
     void init()
     {
         QVERIFY(m_dir.isValid());
-        const QString base = m_dir.path() + QStringLiteral("/case-") + QString::number(qrand());
+        const QString base = m_dir.path() + QStringLiteral("/case-") + QString::number(++m_case);
         m_paths.krusaderConfig = base + QStringLiteral("/config/krusaderrc");
         m_paths.paneroConfig = base + QStringLiteral("/config/panerorc");
         m_paths.krusaderData = base + QStringLiteral("/data/krusader");

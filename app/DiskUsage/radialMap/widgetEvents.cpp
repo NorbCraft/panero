@@ -30,15 +30,9 @@
 #include <kio_version.h>
 #include <kservice_version.h>
 
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 71, 0)
 #include <KIO/OpenUrlJob>
-#endif
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 83, 0)
 #include <KTerminalLauncherJob>
-#else
-#include <KToolInvocation>
-#endif
 
 void
 RadialMap::Widget::resizeEvent(QResizeEvent*)
@@ -187,24 +181,13 @@ RadialMap::Widget::mousePressEvent(QMouseEvent *e)
                 result = (QAction *) - 1;  // sanity
 
             if (result == actKonq) {
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 71, 0)
                 // KJob jobs will delete themselves when they finish (see kjob.h for more info)
                 auto *job = new KIO::OpenUrlJob(url, this);
                 job->start();
-#else
-                //KRun::runCommand will show an error message if there was trouble
-                KRun::runCommand(QString("kfmclient openURL '%1'").arg(url.url()), this);
-#endif
             } else if (result == actKonsole) {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 83, 0)
                 auto *job = new KTerminalLauncherJob(QString());
                 job->setWorkingDirectory(url.url());
                 job->start();
-#elif KSERVICE_VERSION >= QT_VERSION_CHECK(5, 79, 0)
-                KToolInvocation::invokeTerminal(QString(), QStringList(), url.url());
-#else
-                KToolInvocation::invokeTerminal(QString(), url.url());
-#endif
             } else if (result == actViewMag || result == actFileOpen) {
                 goto sectionTwo;
             } else if (result == actEditDel) {

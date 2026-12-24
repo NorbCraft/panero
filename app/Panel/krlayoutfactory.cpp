@@ -10,7 +10,6 @@
 #include "listpanelframe.h"
 #include "listpanel.h"
 #include "../krglobal.h"
-#include "../compat.h"
 
 // QtCore
 #include <QDebug>
@@ -97,7 +96,7 @@ bool KrLayoutFactory::parseResource(const QString& path, QDomDocument &doc)
     QResource res(path);
     if (res.isValid()) {
         QByteArray data;
-        if (QRESOURCE_ISCOMPRESSED(res))
+        if (res.compressionAlgorithm() != QResource::NoCompression)
             data = qUncompress(res.data(), static_cast<int>(res.size()));
         else
             data = QByteArray(reinterpret_cast<const char *>(res.data()), static_cast<int>(res.size()));

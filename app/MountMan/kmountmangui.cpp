@@ -14,7 +14,6 @@
 #include "../Dialogs/krspecialwidgets.h"
 #include "../defaults.h"
 #include "../FileSystem/filesystem.h"
-#include "../compat.h"
 
 // QtCore
 #include <QCryptographicHash>
@@ -32,12 +31,12 @@
 #include <QCheckBox>
 #include <QMenu>
 #include <QPushButton>
+#include <QStorageInfo>
 
 #include <KConfigCore/KSharedConfig>
 #include <KI18n/KLocalizedString>
 #include <KWidgetsAddons/KMessageBox>
 #include <KWidgetsAddons/KGuiItem>
-#include <KIOCore/KDiskFreeSpaceInfo>
 #include <KIOCore/KMountPoint>
 #include <KCodecs/KCodecs>
 
@@ -214,15 +213,15 @@ void KMountManGUI::getSpaceData()
         if (mountMan->invalidFilesystem(it->mountType())) {
             continue;
         }
-        KDiskFreeSpaceInfo info = KDiskFreeSpaceInfo::freeSpaceInfo(it ->mountPoint());
-        if(!info.isValid()) {
+        const QStorageInfo info(it->mountPoint());
+        if (!info.isValid() || !info.isReady()) {
             continue;
         }
         fsData data;
         data.setMntPoint(it ->mountPoint());
         data.setMounted(true);
-        data.setTotalBlks(info.size() / 1024);
-        data.setFreeBlks(info.available() / 1024);
+        data.setTotalBlks(info.bytesTotal() / 1024);
+        data.setFreeBlks(info.bytesAvailable() / 1024);
         data.setName(it->mountedFrom());
         data.setType(it->mountType());
         fileSystems.append(data);

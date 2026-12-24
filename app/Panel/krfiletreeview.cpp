@@ -18,7 +18,6 @@
 #include "../icon.h"
 #include "../FileSystem/filesystemprovider.h"
 #include "../FileSystem/paneroslowpaths.h"
-#include "../compat.h"
 
 #include <QAction>
 #include <QApplication>
@@ -151,10 +150,10 @@ KrFileTreeView::KrFileTreeView(QWidget *parent)
     setModel(mProxyModel);
 
     KDirLister *dirLister = mSourceModel->dirLister();
-    dirLister->setShowingDotFiles(KConfigGroup(krConfig, "Look&Feel").readEntry("Show Hidden", _ShowHidden));
+    dirLister->setShowHiddenFiles(KConfigGroup(krConfig, "Look&Feel").readEntry("Show Hidden", _ShowHidden));
     if (KrActions::actToggleHidden) {
         connect(KrActions::actToggleHidden, &QAction::toggled, this, [dirLister](bool show) {
-            dirLister->setShowingDotFiles(show);
+            dirLister->setShowHiddenFiles(show);
             dirLister->emitChanges();
         });
     }

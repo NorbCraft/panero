@@ -184,10 +184,6 @@ void PaneroFolderTree::setCurrentFolder(const QString &path)
 
 void PaneroFolderTree::setShowHidden(bool show)
 {
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 100, 0)
     m_model->dirLister()->setShowHiddenFiles(show);
-#else
-    m_model->dirLister()->setShowingDotFiles(show);
-#endif
     m_model->dirLister()->emitChanges();
 }

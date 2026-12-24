@@ -7,7 +7,6 @@
 
 #include "krtreewidget.h"
 #include "krstyleproxy.h"
-#include "../compat.h"
 
 // QtGui
 #include <QContextMenuEvent>

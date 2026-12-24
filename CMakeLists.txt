@@ -14,8 +14,9 @@ set(KRUSADER_BASE_VERSION "2.8.1")
 set(PANERO_APP_ID "io.github.norbcraft.panero")
 set(PANERO_HOMEPAGE "https://github.com/NorbCraft/panero")
 
-set(MIN_QT_VERSION 5.12)
-set(MIN_KF_VERSION 5.68)
+# what the packages and the automatic build use; older ones do not compile
+set(MIN_QT_VERSION 5.15)
+set(MIN_KF_VERSION 5.115)
 
 
 # ===== Packages =====
@@ -183,6 +184,8 @@ option(PANERO_BUILD_HANDBOOK "Build the DocBook handbook" ${UNIX})
 
 add_definitions(-DKRARC_ENABLED)
 add_definitions(-DQT_NO_URL_CAST_FROM_STRING)
+# a new kind of job, file or message must be thought of everywhere
+add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Werror=switch>)
 
 # Port-ready code (D-056, dev/ARCHITECTURE.md section 7, rule 2): Panero's own files
 # (panero*.cpp) build without the Qt 5 and KF5 APIs that Qt 6 and KF6 removed.

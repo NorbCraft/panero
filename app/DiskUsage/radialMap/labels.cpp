@@ -19,7 +19,6 @@
 #include "radialMap.h"
 #include <cmath>
 #include "widget.h"
-#include "../compat.h"
 
 namespace RadialMap
 {

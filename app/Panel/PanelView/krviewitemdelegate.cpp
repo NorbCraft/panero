@@ -21,7 +21,6 @@
 #include "../krglobal.h"
 #include "../listpanel.h"
 #include "../krcolorcache.h"
-#include "../../compat.h"
 
 // QtCore
 #include <QDebug>

@@ -139,6 +139,11 @@ void KrJob::start()
     }
     case Delete:
         m_job = KIO::del(m_urls, KIO::HideProgressInfo);
+        break;
+    case Pack:
+    case Unpack:
+    case Test:
+        Q_UNREACHABLE(); // made with a job that runs already
     }
 
     connectStartedJob();

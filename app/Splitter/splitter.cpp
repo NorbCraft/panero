@@ -158,11 +158,7 @@ void Splitter::nextOutputFile()
     if (overwrite)
         openOutputFile();
     else {
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 69, 0)
         statJob = KIO::statDetails(writeURL, KIO::StatJob::DestinationSide, KIO::StatNoDetails, KIO::HideProgressInfo);
-#else
-        statJob = KIO::stat(writeURL, KIO::StatJob::DestinationSide, 0, KIO::HideProgressInfo);
-#endif
         connect(statJob, &KIO::Job::result, this, &Splitter::statOutputFileResult);
     }
 }

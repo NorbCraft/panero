@@ -55,12 +55,10 @@
 #include <KIO/JobUiDelegate>
 
 #include <kio_version.h>
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 71, 0)
 #include <KIO/CommandLauncherJob>
 #include <KIO/OpenUrlJob>
 #include <KIO/MkdirJob>
 #include <KJobWidgets>
-#endif
 
 #include <KIOCore/KProtocolInfo>
 #include <KIOWidgets/KDesktopFileActions>
@@ -118,7 +116,6 @@
 #include "../Dialogs/checksumdlg.h"
 #include "../panerofileopener.h"
 #include "../MountMan/kmountman.h"
-#include "../compat.h"
 #ifndef Q_OS_WIN
 #include "../Cloud/panerocloud.h" // cloud drives are Linux-only (rclone, FUSE)
 #include "../Cloud/panerooffline.h"
@@ -201,13 +198,9 @@ void ListPanelFunc::openFileNameInternal(const QString &name, bool externallyExe
 
     if (externallyExecutable) {
         if (mime == QLatin1String("application/x-desktop")) {
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 71, 0)
             // KJob jobs will delete themselves when they finish (see kjob.h for more info)
             auto *job = new KIO::OpenUrlJob(url, this);
             job->start();
-#else
-            KDesktopFileActions::runWithStartup(url, url.isLocalFile(), QByteArray());
-#endif
             unselectAfterOperation();
             return;
         }
@@ -723,11 +716,7 @@ void ListPanelFunc::askEditFile()
         } else {
             // simply create a local file
             // also because KIO::CopyJob::setDefaultPermissions does not work
-#if QT_VERSION >= QT_VERSION_CHECK(5, 11, 0)
             file.open(QIODevice::NewOnly);
-#else
-            file.open(QIODevice::WriteOnly);
-#endif
             file.close();
             slotFileCreated(nullptr, filePath);
             return;
@@ -1177,7 +1166,6 @@ void ListPanelFunc::runCommand(const QString& cmd)
     const QString workdir = panel->virtualPath().isLocalFile() ?
             panel->virtualPath().path() : QDir::homePath();
 
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 71, 0)
     /* A note from kjob.h (KIO::CommandLauncherJob is a KJob):
      *
      * KJob and its subclasses are meant to be used
@@ -1190,10 +1178,6 @@ void ListPanelFunc::runCommand(const QString& cmd)
     job->setUiDelegate(new KDialogJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, krMainWindow));
     job->setWorkingDirectory(workdir);
     job->start();
-#else
-    if(!KRun::runCommand(cmd, krMainWindow, workdir))
-        PaneroMessage::error(nullptr, i18n("Could not start %1", cmd));
-#endif
 }
 
 void ListPanelFunc::runService(const KService &service, const QList<QUrl>& urls)

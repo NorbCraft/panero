@@ -36,7 +36,6 @@
 #include "../FileSystem/krpermhandler.h"
 #include "../defaults.h"
 #include "../GUI/krstyleproxy.h"
-#include "../compat.h"
 
 #define MAX_BRIEF_COLS 5
 

@@ -17,7 +17,6 @@
 #include "../icon.h"
 #include "Panel/listpanel.h"
 #include "Panel/panelfunc.h"
-#include "compat.h"
 
 // QtCore
 #include <QEvent>

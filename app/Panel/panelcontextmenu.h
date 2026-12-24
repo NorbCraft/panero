@@ -57,9 +57,6 @@ private:
     /// none of @p added stays visible
     static bool hideCopyPathDuplicates(const QList<QAction *> &added);
     void addEmptyMenuEntries(); // adds the choices for a menu without selected items
-#if KIO_VERSION < QT_VERSION_CHECK(5, 79, 0)
-    void addCompressAndExtractPluginActions(); // adds various plugin actions
-#endif
 
     enum ID {
         OPEN_ID,

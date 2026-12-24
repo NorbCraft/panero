@@ -280,11 +280,7 @@ KgColors::KgColors(bool first, QWidget* parent) :
         importBtn->hide();
         exportBtn->hide();
         for (int index : {activeTabIdx, inactiveTabIdx}) {
-#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
             colorTabWidget->setTabVisible(index, false);
-#else
-            colorTabWidget->setTabEnabled(index, false);
-#endif
         }
         colorTabWidget->setCurrentIndex(otherTabIdx);
         kgColorsLayout->addWidget(createSettingsLink(i18n("<p>The file list uses Panero's colors: "

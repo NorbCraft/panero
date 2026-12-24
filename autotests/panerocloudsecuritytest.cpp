@@ -507,8 +507,9 @@ void PaneroCloudSecurityTest::oauthSetupFinishesOrStops()
     opener.close();
     opener.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
 
+    const QHash<QString, QString> none;
     const auto runSetup = [&](const QStringList &args, PaneroCloudSetup::SetupOutputWatcher &watcher, int timeoutMs,
-                              const QHash<QString, QString> &extra = {}) {
+                              const QHash<QString, QString> &extra) {
         QProcess p;
         PaneroRclone::prepare(p, args);
         QProcessEnvironment env = p.processEnvironment();
@@ -537,7 +538,7 @@ void PaneroCloudSecurityTest::oauthSetupFinishesOrStops()
     const int rc = runSetup({QStringLiteral("config"), QStringLiteral("create"), QStringLiteral("gfake"), QStringLiteral("drive"),
                              QStringLiteral("auth_url=") + base + QStringLiteral("/auth"), QStringLiteral("token_url=") + base + QStringLiteral("/token"),
                              QStringLiteral("scope=drive")},
-                            drive, 60000);
+                            drive, 60000, none);
     QCOMPARE(rc, 0);
     QVERIFY(!drive.stuck());
     QVERIFY(PaneroCloud::instance()->refreshNow());
@@ -576,7 +577,7 @@ void PaneroCloudSecurityTest::oauthSetupFinishesOrStops()
     QVERIFY(QDir(runtimeDir() + QStringLiteral("/panero-cloud/.control")).entryList({QStringLiteral("setup-*")}, QDir::System | QDir::Files).isEmpty());
     // 3. the sign-in uses them from the encrypted configuration
     PaneroCloudSetup::SetupOutputWatcher own;
-    QCOMPARE(runSetup({QStringLiteral("config"), QStringLiteral("update"), QStringLiteral("gown"), QStringLiteral("client_id=") + clientId}, own, 60000), 0);
+    QCOMPARE(runSetup({QStringLiteral("config"), QStringLiteral("update"), QStringLiteral("gown"), QStringLiteral("client_id=") + clientId}, own, 60000, none), 0);
     {
         QFile log(tokenLog);
         QVERIFY(log.open(QIODevice::ReadOnly));
@@ -595,7 +596,7 @@ void PaneroCloudSecurityTest::oauthSetupFinishesOrStops()
                                                         nullptr));
     QVERIFY(dumpValue(QStringLiteral("gown"), QStringLiteral("token")).contains(fakeToken)); // kept until the new sign-in
     PaneroCloudSetup::SetupOutputWatcher update;
-    QCOMPARE(runSetup({QStringLiteral("config"), QStringLiteral("update"), QStringLiteral("gown"), QStringLiteral("client_id=") + otherId}, update, 60000), 0);
+    QCOMPARE(runSetup({QStringLiteral("config"), QStringLiteral("update"), QStringLiteral("gown"), QStringLiteral("client_id=") + otherId}, update, 60000, none), 0);
     QVERIFY(QFileInfo::exists(tokenLog)); // signed in again
     QCOMPARE(dumpValue(QStringLiteral("gown"), QStringLiteral("client_id")), otherId.toLatin1());
     QCOMPARE(dumpValue(QStringLiteral("gown"), QStringLiteral("client_secret")), clientSecret);
@@ -607,7 +608,7 @@ void PaneroCloudSecurityTest::oauthSetupFinishesOrStops()
               QStringLiteral("auth_url=") + base + QStringLiteral("/auth"), QStringLiteral("token_url=") + base + QStringLiteral("/token"),
               QStringLiteral("access_scopes=") + PaneroCloudUtils::oneDriveScopes(false, false), QStringLiteral("--contimeout"), QStringLiteral("3s"),
               QStringLiteral("--timeout"), QStringLiteral("5s"), QStringLiteral("--low-level-retries"), QStringLiteral("1")},
-             onedrive, 90000);
+             onedrive, 90000, none);
     QVERIFY2(onedrive.stuck(), "rclone's endless retry was not detected");
     QVERIFY(onedrive.error().startsWith(QLatin1String("Failed to query available drives")));
     QVERIFY(!onedrive.error().contains(QString::fromLatin1(fakeToken)));
