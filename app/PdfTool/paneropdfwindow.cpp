@@ -11,7 +11,6 @@
 #include "paneropdfprintmode.h"
 #include "paneropdfview.h"
 
-#include "paneropdfwork.h"
 #include "../Dialogs/paneropopup.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromodebar.h"
@@ -20,6 +19,7 @@
 #include "../ToolKit/panerotoolheader.h"
 #include "../ToolKit/panerotoolicons.h"
 #include "../ToolKit/panerounsaved.h"
+#include "../ToolKit/panerowork.h"
 #include "../Tools/panerotoolhost.h"
 #include "../Tools/panerowindowfront.h"
 
@@ -921,7 +921,7 @@ void PaneroPdfWindow::begin(After after)
     m_looking = true;
     const PaneroSafeWriter::Original original = m_original;
     const quint64 generation = m_loadGeneration;
-    PaneroPdfWork::run(this, [original]() { return PaneroSafeWriter::look(original); }, [this, after, start, generation](const PaneroSafeWriter::State &state) {
+    PaneroWork::run(this, [original]() { return PaneroSafeWriter::look(original); }, [this, after, start, generation](const PaneroSafeWriter::State &state) {
         m_looking = false;
         if (generation != m_loadGeneration || !canBegin(after))
             return; // another file meanwhile

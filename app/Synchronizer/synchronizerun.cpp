@@ -9,6 +9,7 @@
 #include "synchronizerun.h"
 #include "../JobMan/paneroaskuser.h"
 #include "../JobMan/paneroundo.h"
+#include "../ToolKit/panerowork.h"
 #include "../panerowording.h"
 #include "synchronizerfileitem.h"
 
@@ -48,7 +49,7 @@
 
 namespace
 {
-/// the copy gets the date, the owner, the rights and the ACL of its original, as far as allowed
+/// the copy gets the date, the owner, the rights and the ACL of its original, as far as allowed (on a worker)
 void copyAttributes(const QString &path, time_t date, const QString &owner, const QString &group, mode_t mode, const QString &acl)
 {
     const QByteArray file = QFile::encodeName(path);
@@ -59,13 +60,16 @@ void copyAttributes(const QString &path, time_t date, const QString &owner, cons
 
 #ifndef Q_OS_WIN
     // -1 means no change; without the right to do so nothing happens
+    QByteArray names(64 * 1024, Qt::Uninitialized);
     if (!owner.isEmpty()) {
-        if (const struct passwd *pw = getpwnam(QFile::encodeName(owner).constData()))
-            (void)!chown(file.constData(), pw->pw_uid, gid_t(-1));
+        struct passwd entry, *found = nullptr;
+        if (getpwnam_r(owner.toLocal8Bit().constData(), &entry, names.data(), size_t(names.size()), &found) == 0 && found)
+            (void)!chown(file.constData(), found->pw_uid, gid_t(-1));
     }
     if (!group.isEmpty()) {
-        if (const struct group *g = getgrnam(QFile::encodeName(group).constData()))
-            (void)!chown(file.constData(), uid_t(-1), g->gr_gid);
+        struct group entry, *found = nullptr;
+        if (getgrnam_r(group.toLocal8Bit().constData(), &entry, names.data(), size_t(names.size()), &found) == 0 && found)
+            (void)!chown(file.constData(), uid_t(-1), found->gr_gid);
     }
 #else
     Q_UNUSED(owner)
@@ -224,7 +228,7 @@ void SynchronizeRun::next()
 {
     if (m_ended)
         return;
-    const bool idle = m_running.isEmpty() && m_asked.isEmpty() && !m_trashJob;
+    const bool idle = m_running.isEmpty() && m_asked.isEmpty() && !m_trashJob && !m_attributes;
     if (m_paused) {
         if (idle)
             emit paused();
@@ -233,7 +237,7 @@ void SynchronizeRun::next()
     while (!m_makingFolder && !m_paused && !m_ended && m_running.size() < qMax(1, m_options.parallel)) {
         if (!m_copies.isEmpty()) {
             begin(m_copies.takeFirst());
-        } else if (!m_running.isEmpty() || !m_asked.isEmpty() || m_trashJob) {
+        } else if (!m_running.isEmpty() || !m_asked.isEmpty() || m_trashJob || m_attributes) {
             return; // deletions wait until everything is copied, the end until everything has ended
         } else if (!m_toLookAt.isEmpty()) {
             // every file is looked at before the first one is deleted
@@ -473,12 +477,24 @@ void SynchronizeRun::done(const Task &task)
     if (task.kind != Remove && task.target.isLocalFile()) {
         const QString path = task.target.toLocalFile();
         const bool link = !(task.kind == ToLeft ? item->rightLink() : item->leftLink()).isEmpty();
-        if (link) {
-            // the date and the rights would be those of the file it leads to
-        } else if (task.kind == ToLeft) {
-            copyAttributes(path, item->rightDate() - m_options.timeOffset, item->rightOwner(), item->rightGroup(), item->rightMode(), item->rightACL());
-        } else {
-            copyAttributes(path, item->leftDate() + m_options.timeOffset, item->leftOwner(), item->leftGroup(), item->leftMode(), item->leftACL());
+        if (!link) { // (the date and the rights would be those of the file it leads to)
+            const bool left = task.kind == ToLeft;
+            const time_t date = left ? item->rightDate() - m_options.timeOffset : item->leftDate() + m_options.timeOffset;
+            const QString owner = left ? item->rightOwner() : item->leftOwner(), group = left ? item->rightGroup() : item->leftGroup();
+            const mode_t mode = left ? item->rightMode() : item->leftMode();
+            const QString acl = left ? item->rightACL() : item->leftACL();
+            const bool folder = item->isDir();
+            m_attributes++;
+            m_makingFolder = m_makingFolder || folder; // what is in it comes after its rights, as ever
+            PaneroWork::run(this, [path, date, owner, group, mode, acl]() {
+                copyAttributes(path, date, owner, group, mode, acl);
+                return true;
+            }, [this, folder](bool) {
+                m_attributes--;
+                if (folder)
+                    m_makingFolder = false;
+                next();
+            });
         }
     }
     emit progress();

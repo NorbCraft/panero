@@ -9,7 +9,9 @@
 #define SYNCHRONIZERTASK_H
 
 // QtCore
+#include <QAtomicInteger>
 #include <QObject>
+#include <QSharedPointer>
 
 #include <KIO/Job>
 
@@ -17,7 +19,6 @@ class Synchronizer;
 class SynchronizerDirList;
 class SynchronizerFileItem;
 class QTimer;
-class QFile;
 
 #define ST_STATE_NEW      0
 #define ST_STATE_PENDING  1
@@ -149,10 +150,8 @@ public slots:
 protected:
     void start() override;
 
-protected slots:
-    void    localFileCompareCycle();
-
 private:
+    void    localFilesCompared(int answer);
     void    abortContentComparing();
 
     QUrl                   leftURL;        // the currently processed URL (left)
@@ -167,8 +166,12 @@ private:
     SynchronizerFileItem  *item;           // the item for content compare
     QTimer                *timer;          // timer to show the process dialog at compare by content
 
-    QFile                 *leftFile;       // the left side local file
-    QFile                 *rightFile;      // the right side local file
+    /// two local files are compared by a worker (review 1-25)
+    struct Progress {
+        QAtomicInteger<qint64> read;
+        QAtomicInt stop;
+    };
+    QSharedPointer<Progress> local;
 
     KIO::filesize_t        received;       // the received size
     Synchronizer          *sync;

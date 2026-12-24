@@ -143,6 +143,13 @@ int Synchronizer::compare(QString leftURL, QString rightURL, KrQuery *query, boo
         refresh(true);
 
     emit statusInfo(i18n("Number of files: %1", fileCount));
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        int count[TT_MAX] = {};
+        for (SynchronizerFileItem *item : qAsConst(resultList))
+            count[item->task()]++;
+        fprintf(stderr, "ui: synchronize compared equal=%d different=%d left=%d right=%d delete=%d stopped=%d\n", count[TT_EQUALS], count[TT_DIFFERS],
+                count[TT_COPY_TO_LEFT], count[TT_COPY_TO_RIGHT], count[TT_DELETE], int(stopped));
+    }
     return fileCount;
 }
 
@@ -182,8 +189,13 @@ void Synchronizer::compareLoop()
                 break;
             }
         }
+        // everything that runs waits for a drive: sleep until the next event instead of asking
+        // again and again
+        bool waiting = !stopped && !stack.isEmpty();
+        for (int thread = 0; thread < (int)stack.count() && thread < parallelThreads; thread++)
+            waiting = waiting && stack.at(thread)->state() == ST_STATE_PENDING;
         if (!stack.isEmpty())
-            qApp->processEvents();
+            qApp->processEvents(waiting ? QEventLoop::WaitForMoreEvents : QEventLoop::AllEvents);
     }
 
     QListIterator<SynchronizerTask *> it(stack);

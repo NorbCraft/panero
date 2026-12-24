@@ -9,7 +9,6 @@
 #include "paneropdfnewfiles.h"
 #include "paneropdfphotopage.h"
 
-#include "paneropdfwork.h"
 #include "../Dialogs/paneropopup.h"
 #include "../Dialogs/paneropopupparts.h"
 #include "../ToolKit/panerofilechooser.h"
@@ -18,6 +17,7 @@
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolicons.h"
 #include "../ToolKit/panerotrashcopy.h"
+#include "../ToolKit/panerowork.h"
 #include "../Tools/panerotoolhost.h"
 
 #include <KLocalizedString>
@@ -1053,7 +1053,7 @@ void PaneroPdfPagesMode::writeNew(const QList<QList<int>> &parts, const QString 
         return;
     setBusy(true);
     const PaneroSafeWriter::Original original = m_original;
-    PaneroPdfWork::run(this, [original]() { return PaneroSafeWriter::changed(original); }, [this, parts, title, action, name, what](bool changed) {
+    PaneroWork::run(this, [original]() { return PaneroSafeWriter::changed(original); }, [this, parts, title, action, name, what](bool changed) {
         setBusy(false);
         if (!m_active)
             return;
@@ -1160,7 +1160,7 @@ void PaneroPdfPagesMode::save()
         // written next to the original, so it can take the original's place in one step
         const PaneroSafeWriter::Original original = m_original;
         const QString prefix = to.copy.isEmpty() ? QStringLiteral(".panero-pdf-") : QString();
-        PaneroPdfWork::run(this, [original, prefix]() { return PaneroSafeWriter::look(original, prefix); }, [this, to](const PaneroSafeWriter::State &state) {
+        PaneroWork::run(this, [original, prefix]() { return PaneroSafeWriter::look(original, prefix); }, [this, to](const PaneroSafeWriter::State &state) {
             setBusy(false);
             if (!m_active)
                 return;

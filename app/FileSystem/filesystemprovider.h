@@ -64,6 +64,8 @@ public:
     static FileSystem::FS_TYPE getFilesystemType(const QUrl &url);
     /** Get ACL permissions for a file */
     static void getACL(FileItem *file, QString &acl, QString &defAcl);
+    /// The same for a local path. Thread-safe.
+    static void readACL(const QString &path, bool isDir, QString &acl, QString &defAcl);
 
 public slots:
     /**

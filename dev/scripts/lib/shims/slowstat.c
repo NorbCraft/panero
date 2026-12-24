@@ -1,20 +1,24 @@
 // SPDX-FileCopyrightText: 2026 Panero contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Window tests only (tw_shim): a drive that does not answer. Looking at a file below a
+// Window tests only (tw_shim): a drive that does not answer. Looking at, opening or changing a file below a
 // folder called "panero-slow" takes $PANERO_SLOWSTAT_MS milliseconds, in every thread; with
 // $PANERO_SLOWSTAT_WHEN only while a file of that name exists. $PANERO_SLOWSTAT_LOG gets a
 // line for each look that the window's own thread of Panero waited for.
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/syscall.h>
 #include <sys/stat.h>
+#include <sys/xattr.h>
 #include <unistd.h>
+#include <utime.h>
 
 static void slow(const char *path)
 {
@@ -38,3 +42,18 @@ int lstat(const char *path, struct stat *buf) { REAL(lstat); slow(path); return 
 int stat64(const char *path, struct stat64 *buf) { REAL(stat64); slow(path); return real(path, buf); }
 int lstat64(const char *path, struct stat64 *buf) { REAL(lstat64); slow(path); return real(path, buf); }
 int access(const char *path, int mode) { REAL(access); slow(path); return real(path, mode); }
+DIR *opendir(const char *path) { REAL(opendir); slow(path); return real(path); }
+ssize_t getxattr(const char *path, const char *name, void *value, size_t size) { REAL(getxattr); slow(path); return real(path, name, value, size); }
+int utime(const char *path, const struct utimbuf *times) { REAL(utime); slow(path); return real(path, times); }
+int chmod(const char *path, mode_t mode) { REAL(chmod); slow(path); return real(path, mode); }
+int chown(const char *path, uid_t owner, gid_t group) { REAL(chown); slow(path); return real(path, owner, group); }
+int open64(const char *path, int flags, ...)
+{
+    va_list rest;
+    va_start(rest, flags);
+    const mode_t mode = flags & (O_CREAT | O_TMPFILE) ? va_arg(rest, mode_t) : 0;
+    va_end(rest);
+    REAL(open64);
+    slow(path);
+    return real(path, flags, mode);
+}

@@ -10,13 +10,18 @@
 #   delete   Asymmetric: deletions go to the Trash and come back with Ctrl+Z; a file that
 #            changed after the comparison stays, with its folder
 #
-#   dev/scripts/gui-synchronize-test.sh errors|delete     (pictures: build/synchronize-*-shots)
+#   slow     a drive that takes 0.15 s for each look (a cloud drive, a server): the window never
+#            waits for it, neither for the folders nor for the contents nor for the copies' dates (1-25)
+#
+#   dev/scripts/gui-synchronize-test.sh errors|delete|slow     (pictures: build/synchronize-*-shots)
 set -uo pipefail
 source "$(dirname "$0")/lib/files-window-test.sh"
 PART=${1:-errors}
 fw_setup "synchronize-$PART"
 C="$XDG_CONFIG_HOME/panerorc"
 [ "$PART" = delete ] && kwriteconfig5 --file "$C" --group Synchronize --key Asymmetric true
+
+[ "$PART" = slow ] && kwriteconfig5 --file "$C" --group Synchronize --key "Compare By Content" true
 
 compare() { # opens the window and compares
   mark; keys ctrl+y; S=$(tw_wait_window 'Synchronize Folders' 8); xdotool windowfocus "$S"; settle "ui: synchronize buttons" 30
@@ -71,5 +76,22 @@ elif [ "$PART" = delete ]; then
   tw_check "deleted files are in the Trash" test -f "$TRASH/old/deep/a.txt" -a -f "$TRASH/b.txt"
   button 60; until_ok 30 closed; sleep 0.8; fw_left; keys ctrl+z
   tw_check "Ctrl+Z brings them back" until_ok 60 test -f "$L/old/deep/a.txt" -a -f "$L/b.txt" -a -f "$L/mine/d.txt"
+
+elif [ "$PART" = slow ]; then
+  D=$(mktemp -d /tmp/panero-slow-sync.XXXXXX); R="$D/panero-slow/far"; mkdir -p "$L/sub/deep" "$R"
+  for i in 1 2 3 4; do head -c 700000 /dev/urandom >"$L/sub/same$i"; done; echo one >"$L/sub/deep/x"; cp -a "$L/sub" "$R/"
+  head -c 700000 /dev/urandom >"$L/sub/changed"; cp -p "$L/sub/changed" "$R/sub/"; printf Z | dd of="$R/sub/changed" bs=1 seek=690000 conv=notrunc 2>/dev/null
+  touch -d '2024-05-05 10:00' "$R/sub/changed"; echo new >"$L/sub/deep/new"; touch -d '2024-01-01 10:00' "$L/sub/deep/new"
+  lib=$(tw_shim slowstat); export LD_PRELOAD="$lib:$(tw_watch_shim)" PANERO_SLOWSTAT_MS=150 PANERO_SLOWSTAT_WHEN="$D/now" PANERO_SLOWSTAT_LOG="$D/waited"
+  # (the panel looks at its own folder, the comparison at what is below it; without a free
+  # file watcher KDE would look at the folder again and again)
+  waited() { local w; touch "$D/waited"; mv "$D/waited" "$D/waited.last"; w=$(grep -c "/sub/" "$D/waited.last"); [ "${w:-0}" = 0 ] || { echo "  the window waited $w times: $(sort "$D/waited.last" | uniq -c | sort -rn | head -3 | tr "\n" " ")"; false; }; }
+  fw_start; touch "$D/now"; compare 1
+  tw_check "slow: compared, by content, too" settle "ui: synchronize compared equal=7 different=0 left=0 right=2 delete=0 stopped=0" 300
+  tw_check "slow: ... and the window never waited for the drive" waited
+  begin 1; tw_check "slow: synchronized" settle "ui: synchronize finished left=0 right=2 removed=0 of=2 notdone=0" 300
+  tw_check "slow: ... the copy has its date" test "$(stat -c %Y "$R/sub/deep/new")" = "$(stat -c %Y "$L/sub/deep/new")"
+  tw_check "slow: ... and the window never waited" waited
+  fw_stop; unset LD_PRELOAD; rm -rf "$D"
 fi
 tw_finish

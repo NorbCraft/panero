@@ -170,10 +170,10 @@ case_recent() {
 case_slow() {
   local slow lib n; slow=$(mktemp -d /tmp/panero-slow-pdf.XXXXXX); mkdir -p "$slow/panero-slow"
   cp "$TW_HOME/pages-12.pdf" "$slow/panero-slow/far.pdf"
-  lib=$(tw_shim slowstat); export PANERO_SLOWSTAT_MS=1500 PANERO_SLOWSTAT_WHEN="$slow/now" PANERO_SLOWSTAT_LOG="$slow/waited"
+  lib=$(tw_shim slowstat); export PANERO_SLOWSTAT_MS=600 PANERO_SLOWSTAT_WHEN="$slow/now" PANERO_SLOWSTAT_LOG="$slow/waited"
   waited() { local w; w=$(wc -l 2>/dev/null <"$slow/waited" || echo 0); rm -f "$slow/waited"; [ "$w" = 0 ] || { echo "  the window waited $w times"; false; }; }
   LD_PRELOAD="$lib" tw_start --tool pdf "$slow/panero-slow/far.pdf"; focus '^far' && soon 8 seen "pdf header fill="; sleep 0.8
-  touch "$slow/now" # from here on the drive takes 1.5 s for each look at the file
+  touch "$slow/now" # from here on the drive takes 0.6 s for each look at the file
   n=$(times "pdf page 12"); xdotool key ctrl+p; sleep 0.2; xdotool key End
   tw_check "slow: Print waits for the drive, the window goes on" bash -c "for _ in 1 2 3 4 5; do [ \$(grep -ac 'ui: pdf page 12' '$TW_LOG') -gt $n ] && exit 0; sleep 0.2; done; exit 1"
   tw_check "slow: ... then Print is there" soon 15 seen "pdf print state"

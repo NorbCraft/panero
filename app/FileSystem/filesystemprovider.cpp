@@ -148,20 +148,26 @@ FileSystem::FS_TYPE FileSystemProvider::getFilesystemType(const QUrl &url)
 
 void FileSystemProvider::getACL(FileItem *file, QString &acl, QString &defAcl)
 {
-    Q_UNUSED(file);
+    readACL(FileSystem::cleanUrl(file->getUrl()).path(), file->isDir(), acl, defAcl);
+}
+
+void FileSystemProvider::readACL(const QString &path, bool isDir, QString &acl, QString &defAcl)
+{
     acl.clear();
     defAcl.clear();
 #ifdef HAVE_POSIX_ACL
-    QString fileName = FileSystem::cleanUrl(file->getUrl()).path();
 #ifdef HAVE_NON_POSIX_ACL_EXTENSIONS
-    if (acl_extended_file(fileName)) {
+    if (acl_extended_file(path.toLocal8Bit().constData())) {
 #endif
-        acl = getACL(fileName, ACL_TYPE_ACCESS);
-        if (file->isDir())
-            defAcl = getACL(fileName, ACL_TYPE_DEFAULT);
+        acl = getACL(path, ACL_TYPE_ACCESS);
+        if (isDir)
+            defAcl = getACL(path, ACL_TYPE_DEFAULT);
 #ifdef HAVE_NON_POSIX_ACL_EXTENSIONS
     }
 #endif
+#else
+    Q_UNUSED(path)
+    Q_UNUSED(isDir)
 #endif
 }
 

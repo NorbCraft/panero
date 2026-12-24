@@ -9,7 +9,6 @@
 #include "paneropdfpagesmode.h" // restore(): Panero's Undo puts the original back
 #include "paneropdfphotopage.h" // the photo types
 
-#include "paneropdfwork.h"
 #include "../Dialogs/paneropopup.h"
 #include "../ToolKit/panerounsaved.h"
 #include "../ToolKit/panerofilechooser.h"
@@ -20,6 +19,7 @@
 #include "../ToolKit/panerotoolicons.h"
 #include "../ToolKit/panerotooltiles.h"
 #include "../ToolKit/panerotrashcopy.h"
+#include "../ToolKit/panerowork.h"
 #include "../Tools/panerotoolhost.h"
 
 #include <KLocalizedString>
@@ -2096,7 +2096,7 @@ void PaneroPdfFillMode::save()
         // written next to the original, so it can take the original's place in one step
         const PaneroSafeWriter::Original original = m_original;
         const QString prefix = to.copy.isEmpty() ? QStringLiteral(".panero-pdf-") : QString();
-        PaneroPdfWork::run(this, [original, prefix]() { return PaneroSafeWriter::look(original, prefix); }, [this, to](const PaneroSafeWriter::State &state) {
+        PaneroWork::run(this, [original, prefix]() { return PaneroSafeWriter::look(original, prefix); }, [this, to](const PaneroSafeWriter::State &state) {
             setBusy(false);
             if (m_active)
                 write(to, state);

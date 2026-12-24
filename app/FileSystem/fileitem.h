@@ -103,6 +103,8 @@ public:
 
     const QString &getACL();
     const QString &getDefaultACL();
+    /// The ACLs as a worker read them (FileSystemProvider::readACL): nothing waits for the drive here.
+    void setACL(const QString &acl, const QString &defaultAcl) { m_acl = acl; m_defaulfAcl = defaultAcl; m_AclLoaded = true; }
     const KIO::UDSEntry getEntry(); //< return the UDSEntry from the file item
     char isReadable() const;
     char isWriteable() const;

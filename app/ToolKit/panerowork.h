@@ -4,18 +4,18 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#ifndef PANEROPDFWORK_H
-#define PANEROPDFWORK_H
+#ifndef PANEROWORK_H
+#define PANEROWORK_H
 
 #include <QFutureWatcher>
 #include <QObject>
 #include <QtConcurrent/QtConcurrentRun>
 
-namespace PaneroPdfWork
+namespace PaneroWork
 {
 /// Runs @p work on a worker thread and gives its result to @p done in the window's thread,
-/// unless @p context is gone by then. Everything that asks the drive a PDF is on goes through
-/// it: a drive that is slow to answer must not hold the window (D-018; review 3-16).
+/// unless @p context is gone by then. What asks a drive that may be slow goes through it (or
+/// through PaneroSlowPaths): such a drive must not hold the window (D-018; review 1-25, 3-16).
 template<typename Work, typename Done>
 void run(QObject *context, Work work, Done done)
 {
@@ -30,4 +30,4 @@ void run(QObject *context, Work work, Done done)
 }
 }
 
-#endif // PANEROPDFWORK_H
+#endif // PANEROWORK_H
