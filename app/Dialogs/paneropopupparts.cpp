@@ -96,11 +96,27 @@ void PaneroPopupParts::styleComboLists(QWidget *root)
     if (auto *combo = qobject_cast<QComboBox *>(root))
         combos.prepend(combo);
     for (QComboBox *combo : qAsConst(combos)) {
+        roomForText(combo);
         // the sheet's ::item rules need a styled delegate; a font list draws each font itself
         if (qobject_cast<QFontComboBox *>(combo) || qobject_cast<QStyledItemDelegate *>(combo->itemDelegate()))
             continue;
         combo->setItemDelegate(new QStyledItemDelegate(combo));
     }
+}
+
+void PaneroPopupParts::roomForText(QComboBox *combo)
+{
+    if (combo->sizeAdjustPolicy() != QComboBox::AdjustToContentsOnFirstShow || qobject_cast<QFontComboBox *>(combo))
+        return;
+    // With a style sheet Qt reckons the field four pixels narrower than its longest text:
+    // the last letter was cut (review 10-16)
+    const QFontMetrics metrics = combo->fontMetrics();
+    int widest = 0;
+    for (int i = 0; i < combo->count(); ++i)
+        widest = qMax(widest, metrics.horizontalAdvance(combo->itemText(i)));
+    const int letter = qMax(1, metrics.horizontalAdvance(QLatin1Char('X')));
+    if (widest > 0)
+        combo->setMinimumContentsLength((widest + 4 + letter - 1) / letter);
 }
 
 QLabel *PaneroPopupParts::note(const QString &text, QWidget *parent)
@@ -386,7 +402,7 @@ PaneroMoreOptions::PaneroMoreOptions(const QString &key, PaneroPopup *popup)
     m_toggle->setStyleSheet(QStringLiteral("QPushButton#paneroMoreOptions { text-align: left; padding: 2px 0; }"));
     box->addWidget(m_toggle, 0, Qt::AlignLeft);
     m_open = KConfigGroup(KSharedConfig::openConfig(), Group).readEntry(m_key, false);
-    m_toggle->setIcon(QIcon::fromTheme(m_open ? QStringLiteral("arrow-down") : QStringLiteral("arrow-right")));
+    m_toggle->setIcon(QIcon::fromTheme(m_open ? QStringLiteral("pan-down-symbolic") : QStringLiteral("pan-end-symbolic")));
     connect(m_toggle, &QPushButton::clicked, this, [this]() {
         setOpen(!m_open);
         KConfigGroup settings(KSharedConfig::openConfig(), Group);
@@ -406,7 +422,7 @@ void PaneroMoreOptions::setContent(QWidget *content)
 void PaneroMoreOptions::setOpen(bool open)
 {
     m_open = open;
-    m_toggle->setIcon(QIcon::fromTheme(open ? QStringLiteral("arrow-down") : QStringLiteral("arrow-right")));
+    m_toggle->setIcon(QIcon::fromTheme(open ? QStringLiteral("pan-down-symbolic") : QStringLiteral("pan-end-symbolic")));
     if (m_content)
         m_content->setVisible(open);
     m_popup->updateSize();

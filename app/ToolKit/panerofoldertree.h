@@ -8,6 +8,7 @@
 #define PANEROFOLDERTREE_H
 
 #include <KDirModel>
+#include <KFileItemDelegate>
 
 #include <QTreeView>
 #include <QUrl>
@@ -35,6 +36,19 @@ protected:
 
 private:
     bool isSlow(const QModelIndex &index) const;
+};
+
+/**
+ * The folder trees' rows: 24 px, and the folder shown with a white symbol (its blue icon
+ * could hardly be seen on the blue row, review 10-16).
+ */
+class PaneroFolderDelegate : public KFileItemDelegate
+{
+public:
+    enum { RowHeight = 24 };
+    using KFileItemDelegate::KFileItemDelegate;
+    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override;
+    void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
 };
 
 /**

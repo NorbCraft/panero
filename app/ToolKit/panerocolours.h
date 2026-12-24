@@ -8,7 +8,9 @@
 #define PANEROCOLOURS_H
 
 #include <QColor>
+#include <QImage>
 #include <QPalette>
+#include <QPixmap>
 
 #include <cmath>
 
@@ -68,6 +70,25 @@ inline QColor edge(const QPalette &palette)
 {
     return readable(mix(palette.color(QPalette::Active, QPalette::Text), palette.color(QPalette::Active, QPalette::Base), 0.5),
                     palette.color(QPalette::Active, QPalette::Base), Visible);
+}
+
+/// The line icon @p symbol drawn in @p colour, for a row or a button filled with the accent
+/// colour. A picture in colours stays as it is: its outline alone would say nothing.
+inline QPixmap inked(const QPixmap &symbol, const QColor &colour)
+{
+    QImage image = symbol.toImage().convertToFormat(QImage::Format_ARGB32);
+    for (int y = 0; y < image.height(); ++y) {
+        auto *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+        for (int x = 0; x < image.width(); ++x) {
+            const QColor own = QColor::fromRgb(line[x]);
+            if (qAlpha(line[x]) > 60 && own.saturation() > 90 && own.value() > 90)
+                return symbol;
+            line[x] = qRgba(colour.red(), colour.green(), colour.blue(), qAlpha(line[x]));
+        }
+    }
+    QPixmap result = QPixmap::fromImage(image);
+    result.setDevicePixelRatio(symbol.devicePixelRatio());
+    return result;
 }
 }
 

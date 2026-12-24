@@ -9,6 +9,7 @@
 
 
 #include "konfigurator.h"
+#include "../Dialogs/panerofit.h"
 #include "../Dialogs/paneromessage.h"
 #include "../ToolKit/paneromaximized.h"
 #include "../panerowording.h"
@@ -88,10 +89,42 @@ Konfigurator::Konfigurator(bool f, const QString &startPage) : KPageDialog((QWid
         PaneroMaximized::show(this);
     else
         show();
+    // when the fields have their margins; a width saved with a smaller font is not enough either
+    const bool higher = sx < 960;
+    QTimer::singleShot(0, this, [this, higher]() { growToFit(higher); });
     // the keyboard starts at the list of pages (it was at Help: Enter opened the browser)
     if (auto *pages = findChild<QTreeView *>())
         pages->setFocus();
     putButtonsLast();
+}
+
+void Konfigurator::growToFit(bool higher)
+{
+    const auto *shown = qobject_cast<KonfiguratorPage *>(currentPage()->widget());
+    if (!shown || isMaximized())
+        return;
+    QSize wanted;
+    for (const KPageWidgetItem *item : qAsConst(kgPages)) {
+        const auto *page = qobject_cast<KonfiguratorPage *>(item->widget());
+        // (the pages behind Advanced scroll inside their tabs)
+        if (!page || !page->widget() || item == pageIds.value(QStringLiteral("advanced")))
+            break;
+        wanted = wanted.expandedTo(page->widget()->minimumSizeHint());
+    }
+    // (all pages have the size of the one that is shown)
+    QSize missing = (wanted - shown->maximumViewportSize()).expandedTo(QSize(0, 0));
+    if (!higher)
+        missing.setHeight(0);
+    if (missing != QSize(0, 0))
+        resize(PaneroFit::onScreen(this, size() + missing));
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        QTimer::singleShot(0, this, [this, wanted]() {
+            const auto *page = qobject_cast<KonfiguratorPage *>(currentPage()->widget());
+            const QSize room = page ? page->maximumViewportSize() : QSize();
+            const QSize less = (wanted - room).expandedTo(QSize(0, 0));
+            qInfo("ui: settings room %dx%d missing=%dx%d", room.width(), room.height(), less.width(), less.height());
+        });
+    }
 }
 
 void Konfigurator::putButtonsLast()

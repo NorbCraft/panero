@@ -173,7 +173,7 @@ QStringList menuEntries(const QMenu *menu)
                 entries << QStringLiteral("---");
             continue;
         }
-        QString text = a->text();
+        QString text = a->text().section(QLatin1Char('\t'), 0, 0); // (without the key beside it)
         // "&&" is a literal "&"; a single one marks the mnemonic
         text.replace(QLatin1String("&&"), QStringLiteral("\x01"));
         text.remove(QLatin1Char('&'));
@@ -439,8 +439,8 @@ void PanelContextMenu::buildMenu(bool background)
                 ++(mirror ? inMirror : inDrive);
         }
         if (inDrive > 0 && inDrive == files.size()) {
-            addAction(Icon("folder-download"), i18n("Make Available Offline"))->setData(QVariant(CLOUD_AVAILABLE_ID));
-            addAction(Icon("edit-clear"), i18n("Free Up Space"))->setData(QVariant(CLOUD_FREE_ID));
+            addAction(Icon("cloud-download"), i18n("Make Available Offline"))->setData(QVariant(CLOUD_AVAILABLE_ID));
+            addAction(Icon("panero-free-up"), i18n("Free Up Space"))->setData(QVariant(CLOUD_FREE_ID));
         }
         if (!multipleSelections && (inDrive + inMirror) == 1) {
             QString remote, rel;
@@ -448,10 +448,10 @@ void PanelContextMenu::buildMenu(bool background)
             offline->cloudPath(file->getUrl().toLocalFile(), &remote, &rel, &mirror);
             const QString pin = offline->pinFor(remote, rel);
             if (file->isDir() && pin.isNull() && !mirror) {
-                addAction(Icon("folder-sync"), i18n("Always Keep on This Device (Synced Copy)"))->setData(QVariant(CLOUD_KEEP_ID));
+                addAction(Icon("panero-sync"), i18n("Always Keep on This Device (Synced Copy)"))->setData(QVariant(CLOUD_KEEP_ID));
             } else if (file->isDir() && pin == rel) {
                 addAction(Icon("view-refresh"), i18n("Synchronize Now"))->setData(QVariant(CLOUD_SYNC_ID));
-                addAction(Icon("edit-clear"), i18n("Stop Keeping on This Device"))->setData(QVariant(CLOUD_UNPIN_ID));
+                addAction(Icon("panero-free-up"), i18n("Stop Keeping on This Device"))->setData(QVariant(CLOUD_UNPIN_ID));
             }
             if (!file->isDir() && PaneroCloud::instance()->mayBeGoogleDocument(file->getUrl().toLocalFile(), qint64(file->getSize()))) {
                 addAction(Icon("internet-web-browser"), i18n("Open in Google Docs"))->setData(QVariant(CLOUD_GDOC_OPEN_ID));
@@ -477,11 +477,11 @@ void PanelContextMenu::buildMenu(bool background)
             }
         }
         if (inCloud > 0 && inCloud == files.size()) {
-            QAction *keep = addAction(Icon("folder-download"), i18n("Always Keep on This Device"));
+            QAction *keep = addAction(Icon("cloud-download"), i18n("Always Keep on This Device"));
             keep->setData(QVariant(CLOUD_KEEP_ID));
             keep->setCheckable(true);
             keep->setChecked(pinned == inCloud);
-            addAction(Icon("edit-clear"), i18n("Free Up Space"))->setData(QVariant(CLOUD_FREE_ID));
+            addAction(Icon("panero-free-up"), i18n("Free Up Space"))->setData(QVariant(CLOUD_FREE_ID));
             addSeparator();
         }
     }
@@ -812,7 +812,7 @@ void PanelContextMenu::performAction(int id)
             const auto answer = PaneroMessage::questionTwoActions(
                 krMainWindow, i18n("<p>Stop keeping <b>%1</b> on this device?</p><p>Changes are uploaded first, then the synced copy is "
                                    "deleted. The folder stays in the cloud.</p>", rel.toHtmlEscaped()),
-                i18n("Stop Keeping on This Device"), KGuiItem(i18n("Stop Keeping"), QStringLiteral("edit-clear")), KStandardGuiItem::cancel());
+                i18n("Stop Keeping on This Device"), KGuiItem(i18n("Stop Keeping"), QStringLiteral("panero-free-up")), KStandardGuiItem::cancel());
             if (answer == KMessageBox::PrimaryAction)
                 offline->unpin(krMainWindow, remote, rel);
         }
@@ -949,7 +949,7 @@ bool PanelContextMenu::runShellMenu(const QPoint &pos, KrPanel *panel, bool back
         PaneroWinShell::MenuExtra keep = extra(ExtraCloudKeep, i18n("Always Keep on This Device"), QIcon());
         keep.checkable = true;
         keep.checked = pinned == inCloud;
-        extras << keep << extra(ExtraCloudFree, i18n("Free Up Space"), Icon("edit-clear"));
+        extras << keep << extra(ExtraCloudFree, i18n("Free Up Space"), Icon("panero-free-up"));
     }
     extras << extra(ExtraPaneroMenu, i18n("Panero Menu"), Icon(Krusader::appIconName()));
     menu.addExtras(extras);

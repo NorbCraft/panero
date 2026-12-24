@@ -6,6 +6,7 @@
 
 #include "paneroquicksettings.h"
 
+#include "paneropopupparts.h"
 #include "panerosettings.h"
 #include "../Panel/panerotheme.h"
 #include "../ToolKit/paneromodebar.h"
@@ -228,6 +229,9 @@ PaneroQuickSettings::PaneroQuickSettings(QWidget *window)
             SLOTS->runKonfigurator(false, QStringLiteral("appearance"));
         });
     });
+    // fields as in the pop-ups and the windows
+    setStyleSheet(PaneroPopupParts::fieldSheet());
+    PaneroPopupParts::styleComboLists(this);
     setMinimumWidth(qMax(300, sizeHint().width()));
 }
 

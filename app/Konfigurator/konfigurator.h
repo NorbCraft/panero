@@ -63,6 +63,8 @@ protected slots:
 private:
     /// Tab goes through the page before the buttons at the bottom
     void putButtonsLast();
+    /// wide (and, with @p higher, high) enough for Panero's own pages, as far as the screen goes
+    void growToFit(bool higher);
 
     QList<KPageWidgetItem*>     kgPages;
     QHash<QString, KPageWidgetItem*> pageIds;

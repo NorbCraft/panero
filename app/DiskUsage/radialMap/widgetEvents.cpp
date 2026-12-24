@@ -37,7 +37,9 @@
 void
 RadialMap::Widget::resizeEvent(QResizeEvent*)
 {
-    if (m_map.resize(rect())) {
+    // room for the names at the sides: they were cut to "…" in a narrow panel
+    const int names = qBound(0, (width() - 200) / 2, fontMetrics().averageCharWidth() * 11);
+    if (m_map.resize(rect().adjusted(names, 0, -names, 0))) {
         m_timer.setSingleShot(true);
         m_timer.start(500);   //will cause signature to rebuild for new size
     }
@@ -45,6 +47,17 @@ RadialMap::Widget::resizeEvent(QResizeEvent*)
     //always do these as they need to be initialised on creation
     m_offset.rx() = (width() - m_map.width()) / 2;
     m_offset.ry() = (height() - m_map.height()) / 2;
+}
+
+void
+RadialMap::Widget::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange && m_tree) {
+        m_map.colorise();
+        m_map.aaPaint();
+        update();
+    }
 }
 
 void

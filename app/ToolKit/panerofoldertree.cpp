@@ -10,15 +10,17 @@
 #include "../FileSystem/paneroslowpaths.h"
 #include "../FileSystem/panerospecialfolders.h"
 #include "panerotoolchrome.h"
+#include "panerotoolicons.h"
 
 #include <KDirLister>
 #include <KDirSortFilterProxyModel>
 #include <KFileItem>
-#include <KFileItemDelegate>
 #include <KLocalizedString>
 #include <kio_version.h>
 
 #include <QHeaderView>
+#include <QPainter>
+#include <QWindow>
 
 // ================================================================ the model
 
@@ -73,23 +75,36 @@ QVariant PaneroFolderModel::data(const QModelIndex &index, int role) const
     return KDirModel::data(index, role);
 }
 
+// ================================================================ the rows
+
+QSize PaneroFolderDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const
+{
+    QSize size = KFileItemDelegate::sizeHint(option, index);
+    size.setHeight(qMax(int(RowHeight), option.fontMetrics.height() + 4));
+    return size;
+}
+
+void PaneroFolderDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
+{
+    KFileItemDelegate::paint(painter, option, index);
+    const QRect place = iconRect(option, index);
+    if (!(option.state & QStyle::State_Selected) || place.isEmpty())
+        return;
+    const QPalette::ColorGroup group = option.state & QStyle::State_Active ? QPalette::Active : QPalette::Inactive;
+    const QIcon symbol = PaneroToolIcons::icon(QStringLiteral("document-open-folder"));
+    QPixmap white = symbol.pixmap(option.widget ? option.widget->window()->windowHandle() : nullptr, place.size());
+    QPainter ink(&white);
+    ink.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    ink.fillRect(white.rect(), option.palette.color(group, QPalette::HighlightedText));
+    ink.end();
+    painter->fillRect(place, option.palette.color(group, QPalette::Highlight));
+    painter->drawPixmap(place, white);
+}
+
 // ================================================================ the chooser's tree
 
 namespace
 {
-/// The sidebar's rows: 24 px.
-class RowDelegate : public KFileItemDelegate
-{
-public:
-    using KFileItemDelegate::KFileItemDelegate;
-    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
-    {
-        QSize size = KFileItemDelegate::sizeHint(option, index);
-        size.setHeight(qMax(int(PaneroFolderTree::RowHeight), option.fontMetrics.height() + 4));
-        return size;
-    }
-};
-
 QUrl plain(const QUrl &url)
 {
     return url.adjusted(QUrl::StripTrailingSlash | QUrl::NormalizePathSegments);
@@ -111,7 +126,7 @@ PaneroFolderTree::PaneroFolderTree(QWidget *parent)
         setColumnHidden(column, column != KDirModel::Name);
     header()->hide();
     header()->setSectionResizeMode(KDirModel::Name, QHeaderView::Stretch);
-    setItemDelegate(new RowDelegate(this));
+    setItemDelegate(new PaneroFolderDelegate(this));
     setIconSize(QSize(IconSize, IconSize));
     setUniformRowHeights(true);
     setFrameShape(QFrame::NoFrame);

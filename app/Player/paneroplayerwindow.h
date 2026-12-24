@@ -23,6 +23,7 @@ class PaneroInhibit;
 class PaneroMediaBar;
 class PaneroMpv;
 class PaneroNotice;
+class PaneroStartPage;
 class PaneroStatusLine;
 class PaneroStrip;
 class PaneroToolHeader;
@@ -77,6 +78,7 @@ private:
     void buildAudioPage();
     void buildKeys();
 
+    void showStartPage(bool on);
     void play(int row, qint64 start);
     /// The folder's list, read on a worker after openFiles() started to play.
     void listRead(PaneroMediaPlaylist list);
@@ -117,6 +119,7 @@ private:
     bool m_skipping = false; ///< going on past files that cannot be played
     QWidget *m_surface = nullptr;
     QWidget *m_stage = nullptr;
+    PaneroStartPage *m_startPage = nullptr;
     QWidget *m_audioPage = nullptr;
     QLabel *m_cover = nullptr;
     QLabel *m_trackTitle = nullptr;
@@ -141,6 +144,7 @@ private:
     QAction *m_fullScreen = nullptr;
     QAction *m_saveFrameAction = nullptr;
     QAction *m_info = nullptr;
+    QAction *m_openIn = nullptr;
     QAction *m_hostUndo = nullptr;
     QAction *m_frameBack = nullptr;
     QAction *m_frameForward = nullptr;

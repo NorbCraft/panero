@@ -299,7 +299,8 @@ key ctrl+y
 w=$(tw_wait_window 'Synchronize Folders' 10); xdotool windowfocus "$w"; sleep 1
 eval "$(xdotool getwindowgeometry --shell "$w")"
 before=$(xdotool search --onlyvisible --class panero | sort)
-xdotool mousemove $((X + 709)) $((Y + 603)) click 1   # Compare: the same folder on both sides
+at=$(grep -a 'ui: synchronize buttons' "$TW_LOG" | tail -1 | grep -o ' compare=[0-9,]*' | cut -d= -f2)
+xdotool mousemove "${at%,*}" "${at#*,}" click 1   # Compare: the same folder on both sides
 q=; for _ in $(seq 1 30); do q=$(comm -13 <(echo "$before") <(xdotool search --onlyvisible --class panero | sort) | head -1); [ -n "$q" ] && break; sleep 0.2; done
 sleep 0.4; tw_shot 99-owner
 owner=$(xprop -id "${q:-0}" WM_TRANSIENT_FOR 2>/dev/null | grep -o '0x[0-9a-f]*')

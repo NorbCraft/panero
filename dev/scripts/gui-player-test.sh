@@ -86,7 +86,11 @@ window() { # name pattern
     sleep 0.25
   done; return 1
 }
-focus() { local w; w=$(window "Panero Player") && xdotool windowfocus --sync "$w" 2>/dev/null; sleep 0.3; }
+focus() { # the Player's window: its class, for its title is the file's name
+  local w i
+  for i in $(seq 1 40); do w=$(xdotool search --onlyvisible --class 'panero\.player' 2>/dev/null | head -1); [ -n "$w" ] && break; sleep 0.25; done
+  [ -n "$w" ] && xdotool windowfocus --sync "$w" 2>/dev/null; sleep 0.3
+}
 at_ms() { lastline "player at" | grep -o 'at [0-9]*' | grep -o '[0-9]*'; }
 tool() { # files: starts the tool alone (or hands the files to the running one)
   if [ -n "$APID" ] && kill -0 "$APID" 2>/dev/null; then
@@ -113,7 +117,7 @@ if [ "$RENDER" = opengl ]; then
   check "it starts within 500 ms" test "${started:-9999}" -lt 500
   check "drawn with OpenGL (as asked: Xvfb's OpenGL is drawn by the processor)" grep -q "ui: player surface opengl" "$RUNLOG"
 fi
-check "the window is named after the file" window "clip-h264.mp4 — Panero Player"
+check "the window is named after the file" window '^clip-h264\.mp4$'
 sleep 1
 shot video
 check "the folder is the list: 640 × 360 · 0:05 · 2 of 6" bash -c "grep -q 'ui: player facts 640 × 360 · 0:05 · 2 of 6' '$RUNLOG'"

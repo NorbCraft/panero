@@ -103,8 +103,8 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
 
     // Fn keys
     actRenameF2 = action(i18n("Rename"), "edit-rename", Qt::Key_F2, _func, SLOT(rename()) , "F2_Rename");
-    actViewFileF3 = action(i18n("View File"), nullptr, Qt::Key_F3, _func, SLOT(view()), "F3_View");
-    actEditFileF4 = action(i18n("Edit File"), nullptr, Qt::Key_F4, _func, SLOT(editFile()), "F4_Edit");
+    actViewFileF3 = action(i18n("View File"), "document-preview", Qt::Key_F3, _func, SLOT(view()), "F3_View");
+    actEditFileF4 = action(i18n("Edit File"), "document-edit", Qt::Key_F4, _func, SLOT(editFile()), "F4_Edit");
     actNewFileShiftF4 = action(i18n("&New Text File…"), "document-new", Qt::SHIFT + Qt::Key_F4, _func, SLOT(askEditFile()), "edit_new_file");
     actCopyF5 = action(i18n("Copy to Other Panel"), "edit-copy", Qt::Key_F5, _func, SLOT(copyFiles()) , "F5_Copy");
     actMoveF6 = action(i18n("Move to Other Panel"), "edit-move", Qt::Key_F6, _func, SLOT(moveFiles()) , "F6_Move");
@@ -145,7 +145,7 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
         {QKeySequence(Qt::CTRL + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_F8)});
 
     // navigation
-    actRoot = action(i18n("File System Root (/)"), "folder-red", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");
+    actRoot = action(i18n("File System Root (/)"), "drive-harddisk-root", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");
     actCdToOther = action(i18n("Go to Other Panel's Folder"), nullptr, Qt::CTRL + Qt::Key_Equal, _func, SLOT(cdToOtherPanel()), "cd to other panel");
     // Panero (D-024): the counterpart of Ctrl+=; "Sync Panels" (Alt+Shift+O) does the same
     // and is the key for it where Ctrl+Shift+= is Ctrl++, see markByPatternWins()

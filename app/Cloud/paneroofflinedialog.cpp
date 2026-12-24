@@ -65,7 +65,7 @@ PaneroOfflineDialog::PaneroOfflineDialog(const QString &remote, const QString &l
     auto *pinButtons = new QHBoxLayout;
     m_openPin = new QPushButton(QIcon::fromTheme(QStringLiteral("document-open-folder")), i18n("Open"), this);
     m_sync = new QPushButton(QIcon::fromTheme(QStringLiteral("view-refresh")), i18n("Synchronize Now"), this);
-    m_free = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-clear")), i18n("Free Up Space"), this);
+    m_free = new QPushButton(QIcon::fromTheme(QStringLiteral("panero-free-up")), i18n("Free Up Space"), this);
     m_solve = new QPushButton(QIcon::fromTheme(QStringLiteral("tools-wizard")), i18n("Solve…"), this);
     m_solve->setObjectName(QStringLiteral("paneroOfflineSolve"));
     m_solve->setToolTip(i18n("The synchronization of the folder waits for your answer."));
@@ -104,7 +104,7 @@ PaneroOfflineDialog::PaneroOfflineDialog(const QString &remote, const QString &l
         const auto answer = PaneroMessage::questionTwoActions(
             this, i18n("<p>Free up space for <b>%1</b>?</p><p>Changes are uploaded first, then the local copy is deleted. The folder stays in the cloud.</p>",
                        (pin.isEmpty() ? i18n("(whole drive)") : pin).toHtmlEscaped()),
-            i18n("Free Up Space"), KGuiItem(i18n("Free Up Space"), QStringLiteral("edit-clear")), KStandardGuiItem::cancel());
+            i18n("Free Up Space"), KGuiItem(i18n("Free Up Space"), QStringLiteral("panero-free-up")), KStandardGuiItem::cancel());
         if (answer == KMessageBox::PrimaryAction)
             PaneroOffline::instance()->unpin(this, m_remote, pin);
         reload();

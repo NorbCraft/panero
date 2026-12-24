@@ -125,19 +125,6 @@ public:
     }
 };
 
-/// Panero: fixed comfortable rows (24 px) for the 22 px folder icons
-class TreeItemDelegate : public KFileItemDelegate
-{
-public:
-    using KFileItemDelegate::KFileItemDelegate;
-    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
-    {
-        QSize size = KFileItemDelegate::sizeHint(option, index);
-        size.setHeight(qMax(int(KrFileTreeView::RowHeight), option.fontMetrics.height() + 4));
-        return size;
-    }
-};
-
 KrFileTreeView::KrFileTreeView(QWidget *parent)
     : QTreeView(parent), mStartTreeFromCurrent(false), mStartTreeFromPlace(true)
 {
@@ -169,7 +156,7 @@ KrFileTreeView::KrFileTreeView(QWidget *parent)
 
     mFilePlacesModel = new KFilePlacesModel(this);
 
-    setItemDelegate(new TreeItemDelegate(this));
+    setItemDelegate(new PaneroFolderDelegate(this));
     setIconSize(QSize(IconSize, IconSize));
     setUniformRowHeights(true);
 

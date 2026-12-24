@@ -38,6 +38,8 @@
 #include <KConfigCore/KConfig>
 #include <KConfigCore/KConfigGroup>
 
+#include <functional>
+
 // the only KrGlobal member PaneroAppearance uses
 KConfig *KrGlobal::config = nullptr;
 
@@ -233,6 +235,54 @@ private Q_SLOTS:
         PaneroAppearance::instance()->apply();
         QVERIFY(QIcon::themeName().startsWith(QLatin1String("panero-files-Papirus-")));
         QVERIFY(!QIcon::themeName().contains(QLatin1String("Dark")));
+    }
+
+    /// the edges of fields and menus, and the symbol on a selected row (review 10-16)
+    void edgesAndSymbols_data()
+    {
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("light") << false;
+        QTest::newRow("dark") << true;
+    }
+
+    void edgesAndSymbols()
+    {
+        QFETCH(bool, dark);
+        const QPalette colours = PaneroAppearance::paneroPalette(dark);
+        const QColor window = colours.color(QPalette::Window);
+        PaneroStyle style;
+        const auto edge = [&](const std::function<void(QPainter *, const QRect &)> &draw) {
+            QImage image(60, 40, QImage::Format_RGB32);
+            image.fill(window);
+            QPainter painter(&image);
+            draw(&painter, image.rect());
+            painter.end();
+            return image.pixelColor(30, 0);
+        };
+        const QColor field = edge([&](QPainter *painter, const QRect &rect) {
+            QStyleOptionFrame option;
+            option.palette = colours;
+            option.rect = rect;
+            option.state = QStyle::State_Enabled;
+            option.lineWidth = 1;
+            style.drawPrimitive(QStyle::PE_FrameLineEdit, &option, painter);
+        });
+        QVERIFY2(PaneroColours::ratio(field, window) > 1.4, qPrintable(field.name() + QLatin1String(" on ") + window.name()));
+        const QColor menu = edge([&](QPainter *painter, const QRect &rect) {
+            QStyleOption option;
+            option.palette = colours;
+            option.rect = rect;
+            style.drawPrimitive(QStyle::PE_FrameMenu, &option, painter);
+        });
+        QVERIFY2(PaneroColours::ratio(menu, window) > 1.4, qPrintable(menu.name() + QLatin1String(" on ") + window.name()));
+
+        QPixmap symbol(16, 16);
+        symbol.fill(colours.color(QPalette::WindowText));
+        QStyleOption option;
+        option.palette = colours;
+        QCOMPARE(style.generatedIconPixmap(QIcon::Selected, symbol, &option).toImage().pixelColor(8, 8), colours.color(QPalette::HighlightedText));
+        symbol.fill(QColor(0xe0, 0x40, 0x20)); // a picture in colours stays as it is
+        QCOMPARE(style.generatedIconPixmap(QIcon::Selected, symbol, &option).toImage().pixelColor(8, 8), QColor(0xe0, 0x40, 0x20));
     }
 
     void desktopIconsAndFont()

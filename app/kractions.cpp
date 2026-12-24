@@ -316,7 +316,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     NEW_KACTION(actAdvancedSearch, i18n("&Advanced Search…"), "edit-find", Qt::CTRL + Qt::Key_S, SLOTS, SLOT(search()), "advanced search");
     NEW_KACTION(actLocate, i18n("&Locate (File Index)…"), "edit-find", Qt::SHIFT + Qt::CTRL + Qt::Key_L, SLOTS, SLOT(locate()), "locate");
 #ifdef SYNCHRONIZER_ENABLED
-    NEW_KACTION(actSyncDirs, i18n("Synchronize Fol&ders…"), "folder-sync", Qt::CTRL + Qt::Key_Y, SLOTS, SLOT(slotSynchronizeDirs()), "sync dirs");
+    NEW_KACTION(actSyncDirs, i18n("Synchronize Fol&ders…"), "panero-sync", Qt::CTRL + Qt::Key_Y, SLOTS, SLOT(slotSynchronizeDirs()), "sync dirs");
 #endif
     // Panero: What Takes Space over the other panel (FM-6) in place of the Disk Usage window
     NEW_KACTION(actDiskUsage, i18n("What Takes &Space"), "panero-space", Qt::ALT + Qt::SHIFT + Qt::Key_S, SLOTS, SLOT(slotDiskUsage()), "disk usage");

@@ -82,6 +82,8 @@ public:
                         combo->count() > 0 ? combo->view()->visualRect(combo->model()->index(0, combo->modelColumn())).height() : 0,
                         list->height(), listTop >= fieldBottom - 2 ? 1 : 0);
             }
+        } else if (event->type() == QEvent::Show && qobject_cast<QComboBox *>(object)) {
+            PaneroPopupParts::roomForText(static_cast<QComboBox *>(object));
         } else if (event->type() == QEvent::Polish && qobject_cast<QComboBox *>(object)) {
             // a combo box made after its window got the style (a page built later)
             auto *combo = static_cast<QComboBox *>(object);

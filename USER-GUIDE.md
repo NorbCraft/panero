@@ -707,7 +707,7 @@ changed.
   also has **Open**).
 - **Close** (or **Esc**) leaves; your photos and crops stay until the
   viewer closes. Closing the viewer with an unsaved photo sheet (or a
-  changed print) asks first: **Save…**, **Close Without Saving** or
+  changed print) asks first: **Save…**, **Don't Save** or
   **Cancel**.
 
 ## Multi-Rename (Ctrl+M)

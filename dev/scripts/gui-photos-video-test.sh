@@ -78,11 +78,12 @@ from=$(grep -o 'ui: player play b-clip.mp4 from [0-9-]*' "$TW_LOG" | tail -1 | g
 echo "      continued at ${from:-?} ms"
 tw_check "… at the time Photos was at" test "${from:-0}" -ge 1000
 tw_check "Photos paused it" bash -c "grep 'ui: image viewer video paused' '$TW_LOG' | tail -1 | grep -q 'paused 1'"
-pw=$(tw_wait_window 'Panero Player' 10)
+player_window() { xdotool search --onlyvisible --class 'panero\.player' 2>/dev/null | head -1; }
+for i in $(seq 1 40); do pw=$(player_window); [ -n "$pw" ] && break; sleep 0.25; done
 tw_check "the Player window is open" test -n "$pw"
 sleep 1; tw_shot 04-player "$pw"
 if [ -n "$pw" ]; then focus "$pw"; key ctrl+w; fi
-tw_check "Ctrl+W closes the Player" tw_gone 'Panero Player' 5
+tw_check "Ctrl+W closes the Player" bash -c "for _ in \$(seq 1 20); do xdotool search --onlyvisible --class 'panero\.player' >/dev/null 2>&1 || exit 0; sleep 0.25; done; exit 1"
 
 # ---- 4. a photo after the video; a damaged video
 focus "$w"; key Right

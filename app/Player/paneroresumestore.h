@@ -35,6 +35,8 @@ public:
     /// when it is short, at its start or at its end. Writes the file.
     void remember(const QString &path, qint64 position, qint64 duration);
     void forget(const QString &path);
+    /// Forgets every file.
+    void clear();
     /// Whether a place at @p position of a @p duration long file is kept.
     static bool worthKeeping(qint64 position, qint64 duration);
     QString fileName() const

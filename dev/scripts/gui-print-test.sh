@@ -269,11 +269,11 @@ xdotool mousemove $((WX + 3)) $((WY + WH / 2)) click 1; sleep 0.4
 check "a press at the left edge asks to resize the window" wait_for "ui: resize band edges=2 "
 xdotool mousemove $((WX + WW - 4)) $((WY + WH - 4)) click 1; sleep 0.4
 check "the bottom right corner resizes both ways" wait_for "ui: resize band edges=12 "
-# Photo Sheet with two photos, not saved: closing asks; Close Without Saving.
+# Photo Sheet with two photos, not saved: closing asks; Don't Save.
 k Escape
 check "closing after Photo Sheet with photos asks" wait_for "ui: print leave asked"
-k alt+w
-check "Close Without Saving closes the viewer" bash -c "sleep 0.5; grep -q 'ui: print leave without saving' '$RUNLOG' && ! xdotool search --onlyvisible --name '^(red|small|square|tall)' >/dev/null"
+k alt+d
+check "Don't Save closes the viewer" bash -c "sleep 0.5; grep -q 'ui: print leave without saving' '$RUNLOG' && ! xdotool search --onlyvisible --name '^(red|small|square|tall)' >/dev/null"
 
 # --- Photo Sheet… from the file menu: four photos -------------------------------
 eval "$("$ROOT/dev/scripts/xwin.sh")"

@@ -55,7 +55,7 @@ KFnKeys QPushButton:hover { background: palette(base); }
 
 /* sidebar: lists on the window background, rounded selection */
 #panero_navigation_dock QListWidget { border: none; background: palette(window); }
-#panero_navigation_dock KrFileTreeView { border: none; background: palette(base); }
+#panero_navigation_dock KrFileTreeView { border: none; background: palette(base); show-decoration-selected: 0; }
 #panero_navigation_dock QListWidget::item, #panero_navigation_dock KrFileTreeView::item { border-radius: 7px; }
 #panero_navigation_dock QListWidget::item:selected, #panero_navigation_dock KrFileTreeView::item:selected {
     background: palette(highlight); color: palette(highlighted-text);
@@ -67,7 +67,7 @@ QTreeView#fileChooserList { border: 1px solid palette(midlight); border-radius: 
 QTreeView#fileChooserList:focus { border: 1px solid palette(highlight); }
 QTreeView#fileChooserList::item:selected { background: palette(highlight); color: palette(highlighted-text); }
 #fileChooserPlaces QListWidget { border: none; background: palette(window); }
-#fileChooserPlaces PaneroFolderTree { border: none; background: palette(base); }
+#fileChooserPlaces PaneroFolderTree { border: none; background: palette(base); show-decoration-selected: 0; }
 #fileChooserPlaces QListWidget::item, #fileChooserPlaces PaneroFolderTree::item { border-radius: 7px; }
 #fileChooserPlaces QListWidget::item:selected, #fileChooserPlaces PaneroFolderTree::item:selected {
     background: palette(highlight); color: palette(highlighted-text);

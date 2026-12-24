@@ -498,7 +498,7 @@ void SynchronizerGUI::initGUI(const QString& profileName, QUrl leftURL, QUrl rig
 
     btnSynchronize = new QPushButton(this);
     btnSynchronize->setText(i18n("Synchronize"));
-    btnSynchronize->setIcon(Icon("folder-sync"));
+    btnSynchronize->setIcon(Icon("panero-sync"));
     btnSynchronize->setEnabled(false);
     buttons->addWidget(btnSynchronize);
 
@@ -605,6 +605,14 @@ void SynchronizerGUI::initGUI(const QString& profileName, QUrl leftURL, QUrl rig
         profileManager->loadProfile(profileName);
 
     synchronizer.setParentWidget(this);
+
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        QTimer::singleShot(400, this, [this]() { // where the window tests click
+            const QPoint compare = btnCompareDirs->mapToGlobal(btnCompareDirs->rect().center());
+            const QPoint go = btnSynchronize->mapToGlobal(btnSynchronize->rect().center());
+            fprintf(stderr, "ui: synchronize buttons compare=%d,%d go=%d,%d\n", compare.x(), compare.y(), go.x(), go.y());
+        });
+    }
 }
 
 SynchronizerGUI::~SynchronizerGUI()

@@ -64,6 +64,8 @@ public:
     void setLinksOpen(bool open);
     /// The items concerned, in a short list that scrolls; @p folders get a folder icon.
     void setItems(const QStringList &items, const QSet<QString> &folders = {});
+    /// What is known about a file (Info), a line each: the same list without icons.
+    void setFacts(const QStringList &lines);
     /// Text behind a "Details" button (an error's details).
     void setDetails(const QString &details);
     /// A check box left of the buttons ("Do not ask again").
@@ -105,8 +107,10 @@ public:
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
 private:
+    void addList(const QStringList &items, const QList<QIcon> &icons);
     bool belongsToMe(QObject *object) const;
     void bringForward();
     void fitSize();

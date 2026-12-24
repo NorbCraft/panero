@@ -110,7 +110,7 @@ sleep .25
 import -window "$viewer" "$profile/after.png"
 [[ "$(compare -metric AE "$profile/before.png" "$profile/after.png" null: 2>&1 || true)" != 0 ]]
 echo 'PASS  Holding Compare (backslash) and releasing it changes the displayed photo'
-# Leaving with changes opens the save window (with Discard Edits); Esc stays.
+# Leaving with changes opens the save window (with Don't Save); Esc stays.
 key Escape
 prompt=$(wait_window '^Save Edited Photo$')
 xdotool windowfocus "$prompt"

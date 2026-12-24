@@ -16,6 +16,8 @@
 
 #include "paneroimagedecoder.h"
 
+#include "../Dialogs/paneropopup.h"
+#include "../Dialogs/paneropopupparts.h"
 #include "../FileSystem/paneroslowpaths.h"
 #include "../Print/paneroprintjob.h"
 #include "../Print/paneroprintrender.h"
@@ -45,7 +47,6 @@
 #include <QLabel>
 #include <QMainWindow>
 #include <QMenu>
-#include <QMessageBox>
 #include <QPainter>
 #include <QPointer>
 #include <QPrintDialog>
@@ -180,36 +181,6 @@ QToolButton *linkButton(const QString &text, const QString &toolTip, QWidget *pa
     accent.setColor(QPalette::ButtonText, accent.color(QPalette::Link));
     button->setPalette(accent);
     return button;
-}
-
-/// [−] field [+]: the field has no arrows (Panero's fields), the buttons step.
-QWidget *stepper(QAbstractSpinBox *field, QWidget *parent)
-{
-    auto *box = new QWidget(parent);
-    auto *row = new QHBoxLayout(box);
-    row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(4);
-    paneroStyleField(field);
-    field->setAlignment(Qt::AlignCenter);
-    field->setKeyboardTracking(false);
-    field->setParent(box);
-    auto button = [box](const QString &text, const QString &name) {
-        auto *b = new QToolButton(box);
-        b->setText(text);
-        b->setAccessibleName(name);
-        b->setAutoRaise(true);
-        b->setAutoRepeat(true);
-        b->setFixedSize(28, 28);
-        return b;
-    };
-    auto *less = button(QStringLiteral("−"), i18n("Less"));
-    auto *more = button(QStringLiteral("+"), i18n("More"));
-    QObject::connect(less, &QToolButton::clicked, field, &QAbstractSpinBox::stepDown);
-    QObject::connect(more, &QToolButton::clicked, field, &QAbstractSpinBox::stepUp);
-    row->addWidget(less);
-    row->addWidget(field, 1);
-    row->addWidget(more);
-    return box;
 }
 
 QString centreOf(const QWidget *w)
@@ -414,6 +385,7 @@ QWidget *PaneroPrintMode::buildPanel()
     m_targetTitle = paneroSectionTitle(i18n("Print to"), m_targetBox);
     target->addWidget(m_targetTitle);
     m_target = new QComboBox(m_targetBox);
+    PaneroPopupParts::styleField(m_target);
     m_target->setAccessibleName(i18n("Print to"));
     target->addWidget(m_target);
     m_targetNote = new QLabel(m_targetBox);
@@ -533,7 +505,7 @@ QWidget *PaneroPrintMode::buildPanel()
     m_gap->setRange(0, 20);
     m_gap->setSuffix(i18nc("@item unit suffix", " mm"));
     m_gap->setAccessibleName(i18n("Space between photos"));
-    auto *gapBox = stepper(m_gap, m_arrangeBox);
+    auto *gapBox = paneroStepper(m_gap, m_arrangeBox);
     gapBox->setFixedWidth(130);
     gapRow->addWidget(gapBox);
     arrange->addLayout(gapRow);
@@ -548,7 +520,9 @@ QWidget *PaneroPrintMode::buildPanel()
     });
     m_guides = new QCheckBox(i18n("Cut guides"), m_arrangeBox);
     m_guides->setToolTip(i18n("Thin marks at the corners of each photo, where to cut"));
-    arrange->addWidget(m_guides);
+    auto *arrangeRow = new QHBoxLayout; // (one row: the panel fits a screen of 1000 pixels)
+    arrangeRow->addWidget(m_guides, 1);
+    arrange->addLayout(arrangeRow);
     connect(m_guides, &QCheckBox::toggled, this, [this](bool on) {
         if (m_updating)
             return;
@@ -559,7 +533,7 @@ QWidget *PaneroPrintMode::buildPanel()
     });
     m_arrange = new QPushButton(QIcon::fromTheme(QStringLiteral("view-grid")), i18n("Arrange Again"), m_arrangeBox);
     m_arrange->setToolTip(i18n("Place all photos again, on as few sheets as possible"));
-    arrange->addWidget(m_arrange, 0, Qt::AlignLeft);
+    arrangeRow->addWidget(m_arrange);
     connect(m_arrange, &QPushButton::clicked, this, [this]() {
         m_layout.manual = false;
         m_layout.arrange();
@@ -656,6 +630,7 @@ QWidget *PaneroPrintMode::buildPanel()
     m_customWidth->setAccessibleName(i18n("Custom width"));
     m_customHeight->setAccessibleName(i18n("Custom height"));
     m_unit = new QComboBox(m_customRow);
+    PaneroPopupParts::styleField(m_unit);
     m_unit->addItem(i18nc("@item unit", "cm"), 10.0);
     m_unit->addItem(i18nc("@item unit", "mm"), 1.0);
     m_unit->addItem(i18nc("@item unit", "in"), mmPerInch);
@@ -697,8 +672,9 @@ QWidget *PaneroPrintMode::buildPanel()
     m_copies = new QSpinBox;
     m_copies->setRange(1, 99);
     m_copies->setAccessibleName(i18n("Copies"));
-    auto *copiesBox = stepper(m_copies, m_photoControls);
+    auto *copiesBox = paneroStepper(m_copies, m_photoControls);
     copiesBox->setFixedWidth(120);
+    m_copies->setKeyboardTracking(true); // Print right after typing prints that many
     copiesRow->addWidget(copiesBox);
     controls->addLayout(copiesRow);
     connect(m_copies, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int copies) {
@@ -2271,27 +2247,26 @@ bool PaneroPrintMode::confirmLeave(const std::function<void()> &afterSave)
         return true;
     const bool sheet = m_kind == Kind::Sheet;
     const int photos = m_layout.items.size();
-    QMessageBox box(QMessageBox::Question, sheet ? i18n("Close Photo Sheet") : i18n("Close Print"),
-                    sheet ? i18n("Save the photo sheet before closing?") : i18n("Save or print before closing?"), QMessageBox::NoButton, m_window);
-    box.setInformativeText(sheet ? i18np("Your photo and its crop are lost if you close without saving.",
-                                         "Your %1 photos and their crops are lost if you close without saving.", photos)
-                                 : i18n("Your print settings and crops are lost if you close without saving."));
-    QPushButton *cancel = box.addButton(QMessageBox::Cancel);
-    QPushButton *discard = box.addButton(i18n("Close &Without Saving"), QMessageBox::DestructiveRole);
-    QPushButton *save = nullptr;
+    enum { Cancel = 1, Discard, Save };
+    PaneroPopup popup(m_window, PaneroPopup::Question,
+                      sheet ? i18n("Save the photo sheet before closing?") : i18n("Save or print before closing?"),
+                      sheet ? i18np("Without saving, your photo and its crop are lost.",
+                                    "Without saving, your %1 photos and their crops are lost.", photos)
+                            : i18n("Without saving, your print settings and crops are lost."));
+    popup.setWindowTitle(sheet ? i18n("Close Photo Sheet") : i18n("Close Print"));
+    popup.addButton(i18n("Cancel"), QIcon(), Cancel, PaneroPopup::Cancel);
+    popup.addButton(i18n("&Don't Save"), QIcon(), Discard, PaneroPopup::Secondary);
     // Save… is the panel's own button (Save JPEG…, Save PDF…, Print…).
     if (m_active && m_goAction->isEnabled())
-        save = box.addButton(m_goAction->text(), QMessageBox::AcceptRole);
-    box.setDefaultButton(save ? save : cancel);
-    box.setEscapeButton(cancel);
+        popup.addButton(m_goAction->text(), QIcon(), Save, PaneroPopup::Primary);
     trace(QStringLiteral("leave asked"));
-    box.exec();
-    if (box.clickedButton() == discard) {
+    const int answer = popup.run();
+    if (answer == Discard) {
         trace(QStringLiteral("leave without saving"));
         m_unsaved = false;
         return true;
     }
-    if (save && box.clickedButton() == save) {
+    if (answer == Save) {
         trace(QStringLiteral("leave save"));
         output(afterSave);
         return false;

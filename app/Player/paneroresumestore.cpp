@@ -96,6 +96,12 @@ void PaneroResumeStore::forget(const QString &path)
         save();
 }
 
+void PaneroResumeStore::clear()
+{
+    m_entries.clear();
+    save();
+}
+
 void PaneroResumeStore::load()
 {
     QFile file(m_file);

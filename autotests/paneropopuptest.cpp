@@ -10,12 +10,16 @@
 
 #include "Dialogs/paneromessage.h"
 #include "Dialogs/paneropopup.h"
+#include "Dialogs/paneropopupparts.h"
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QLabel>
+#include <QPainter>
 #include <QPushButton>
 #include <QStandardPaths>
+#include <QStyleOption>
 #include <QTest>
 #include <QTimer>
 
@@ -186,6 +190,61 @@ private Q_SLOTS:
         PaneroMessage::detailedError(nullptr, QStringLiteral("Failed to pack a.zip."), QStringLiteral("zip: error 12"));
         QCOMPARE(heading, QStringLiteral("Failed to pack a.zip."));
         QVERIFY(details);
+    }
+
+    /// with a large font "100 MiB" was cut at both ends (review 10-16)
+    void largeFontKeepsTheChoicesWhole()
+    {
+        const QFont before = QApplication::font();
+        QFont large = before;
+        large.setPointSizeF(18);
+        QApplication::setFont(large);
+        {
+            PaneroPopup popup(nullptr, PaneroPopup::Question, QStringLiteral("Split"), QStringLiteral("Into parts."));
+            auto *sizes = new PaneroSegments({QStringLiteral("100 MiB"), QStringLiteral("700 MiB"), QStringLiteral("Other sizes"), QStringLiteral("4 GiB")}, 0);
+            popup.addContent(sizes);
+            popup.addButton(QStringLiteral("Cancel"), QIcon(), 2, PaneroPopup::Cancel);
+            popup.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&popup));
+            for (int i = 0; i < 4; ++i)
+                QVERIFY2(sizes->button(i)->width() >= sizes->button(i)->sizeHint().width(),
+                         qPrintable(QStringLiteral("%1: %2 of %3, the pop-up %4").arg(sizes->button(i)->text()).arg(sizes->button(i)->width())
+                                        .arg(sizes->button(i)->sizeHint().width()).arg(popup.width())));
+        }
+        QApplication::setFont(before);
+    }
+
+    /// a combo box is wide enough for its longest entry, with the pop-ups' round fields too
+    void comboHasRoomForItsText()
+    {
+        QWidget window;
+        auto *combo = new QComboBox(&window);
+        const QString text = QStringLiteral("Click selects, Ctrl+click marks, right click marks");
+        combo->addItem(text);
+        PaneroPopupParts::styleField(combo);
+        window.show();
+        combo->resize(combo->sizeHint());
+        QStyleOptionComboBox option;
+        option.initFrom(combo);
+        const QRect field = combo->style()->subControlRect(QStyle::CC_ComboBox, &option, QStyle::SC_ComboBoxEditField, combo);
+        QVERIFY2(field.width() >= combo->fontMetrics().horizontalAdvance(text),
+                 qPrintable(QStringLiteral("%1 for %2").arg(field.width()).arg(combo->fontMetrics().horizontalAdvance(text))));
+    }
+
+    /// the symbol on the button filled with the accent colour is white like its text
+    void symbolOfTheMainButtonIsWhite()
+    {
+        QPixmap line(16, 16);
+        line.fill(Qt::transparent);
+        QPainter(&line).fillRect(4, 4, 8, 8, QColor(0x1f, 0x23, 0x28));
+        PaneroPopup popup(nullptr, PaneroPopup::Question, QStringLiteral("Split"));
+        QPushButton *go = popup.addButton(QStringLiteral("Split"), QIcon(line), 1, PaneroPopup::Primary);
+        QCOMPARE(go->icon().pixmap(16, 16).toImage().pixelColor(8, 8), QColor(Qt::white));
+        QPushButton *other = popup.addButton(QStringLiteral("Other"), QIcon(line), 2, PaneroPopup::Secondary);
+        QCOMPARE(other->icon().pixmap(16, 16).toImage().pixelColor(8, 8), QColor(0x1f, 0x23, 0x28));
+        line.fill(QColor(0xe0, 0x40, 0x20)); // a picture in colours stays
+        QPushButton *picture = popup.addButton(QStringLiteral("Picture"), QIcon(line), 3, PaneroPopup::Primary);
+        QCOMPARE(picture->icon().pixmap(16, 16).toImage().pixelColor(8, 8), QColor(0xe0, 0x40, 0x20));
     }
 
     void dontAskAgainIsRemembered()

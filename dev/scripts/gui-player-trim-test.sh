@@ -82,7 +82,11 @@ window() {
     sleep 0.25
   done; return 1
 }
-focus() { local w; w=$(window "Panero Player") && xdotool windowfocus --sync "$w" 2>/dev/null; sleep 0.3; }
+focus() { # the Player's window: its class, for its title is the file's name
+  local w i
+  for i in $(seq 1 40); do w=$(xdotool search --onlyvisible --class 'panero\.player' 2>/dev/null | head -1); [ -n "$w" ] && break; sleep 0.25; done
+  [ -n "$w" ] && xdotool windowfocus --sync "$w" 2>/dev/null; sleep 0.3
+}
 tool() { # [--position P] files: starts the tool alone (or hands the files to the running one)
   if [ -n "$APID" ] && kill -0 "$APID" 2>/dev/null; then
     "$STAGE/usr/bin/panero" --tool player "$@" >>"$RUNLOG" 2>&1

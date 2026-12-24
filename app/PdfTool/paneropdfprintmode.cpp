@@ -7,6 +7,7 @@
 #include "paneropdfprintmode.h"
 #include "paneropdfsend.h"
 
+#include "../Dialogs/paneropopupparts.h"
 #include "../ToolKit/panerolp.h"
 #include "../ToolKit/paneromodebar.h"
 #include "../ToolKit/panerotoolchrome.h"
@@ -146,6 +147,7 @@ void PaneroPdfPrintMode::buildPanel()
     // Print to
     sections->addWidget(paneroSectionTitle(i18n("Print to"), page));
     m_printer = new QComboBox(page);
+    PaneroPopupParts::styleField(m_printer);
     m_printer->setObjectName(QStringLiteral("pdfPrintPrinter"));
     m_printer->setAccessibleName(i18n("Print to"));
     sections->addWidget(m_printer);
@@ -174,6 +176,7 @@ void PaneroPdfPrintMode::buildPanel()
     m_range->setObjectName(QStringLiteral("pdfPrintRange"));
     m_range->setAccessibleName(i18n("Pages to print"));
     m_range->setPlaceholderText(i18n("For example 1-3, 5, 8-"));
+    PaneroPopupParts::styleField(m_range);
     m_range->setClearButtonEnabled(true);
     m_range->hide();
     sections->addWidget(m_range);
@@ -203,9 +206,10 @@ void PaneroPdfPrintMode::buildPanel()
     m_copies->setObjectName(QStringLiteral("pdfPrintCopies"));
     m_copies->setAccessibleName(i18n("Copies"));
     m_copies->setRange(1, 999);
-    m_copies->setMaximumWidth(90);
-    paneroStyleField(m_copies);
-    sections->addWidget(m_copies, 0, Qt::AlignLeft);
+    QWidget *copies = paneroStepper(m_copies, page);
+    copies->setFixedWidth(150);
+    m_copies->setKeyboardTracking(true); // Print right after typing prints that many
+    sections->addWidget(copies, 0, Qt::AlignLeft);
     connect(m_copies, QOverload<int>::of(&QSpinBox::valueChanged), this, changed);
 
     // Sides, when the printer prints on both

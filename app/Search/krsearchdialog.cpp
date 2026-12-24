@@ -190,12 +190,12 @@ KrSearchDialog::KrSearchDialog(const QString& profile, QWidget* parent)
     resultLayout->setContentsMargins(6, 6, 6, 6);
 
     // actions
-    viewAction = new QAction(Icon("document-edit-preview"), i18n("View File"), this);
+    viewAction = new QAction(Icon("document-preview"), i18n("View File"), this);
     viewAction->setShortcut(Qt::Key_F3);
     connect(viewAction, &QAction::triggered, this, &KrSearchDialog::viewCurrent);
     addAction(viewAction);
 
-    editAction = new QAction(Icon("document-edit-sign"), i18n("Edit File"), this);
+    editAction = new QAction(Icon("document-edit"), i18n("Edit File"), this);
     editAction->setShortcut(Qt::Key_F4);
     connect(editAction, &QAction::triggered, this, &KrSearchDialog::editCurrent);
     addAction(editAction);

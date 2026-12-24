@@ -287,7 +287,7 @@ QList<PaneroAddCloudDialog::Provider> PaneroAddCloudDialog::providers()
         {QStringLiteral("onedrive"), i18n("OneDrive"), {QStringLiteral("goa-account-ms365"), QStringLiteral("goa-account-microsoft"), QStringLiteral("folder-onedrive"), QStringLiteral("onedrive")}, Kind::OAuth},
         {QStringLiteral("dropbox"), i18n("Dropbox"), {QStringLiteral("dropbox"), QStringLiteral("folder-dropbox")}, Kind::OAuth},
         {QStringLiteral("pcloud"), i18n("pCloud"), {QStringLiteral("pcloud"), QStringLiteral("folder-cloud")}, Kind::OAuth},
-        {QStringLiteral("box"), i18n("Box"), {QStringLiteral("box"), QStringLiteral("folder-cloud")}, Kind::OAuth},
+        {QStringLiteral("box"), i18n("Box"), {QStringLiteral("folder-cloud")}, Kind::OAuth},
         {QStringLiteral("webdav"), i18n("Nextcloud / WebDAV"), {QStringLiteral("goa-account-owncloud"), QStringLiteral("nextcloud"), QStringLiteral("folder-cloud")}, Kind::WebDav},
         {QString(), i18n("Import from rclone…"), {QStringLiteral("document-import")}, Kind::Import},
         {QString(), i18n("Other services…"), {QStringLiteral("utilities-terminal")}, Kind::Other},
@@ -304,7 +304,6 @@ PaneroAddCloudDialog::PaneroAddCloudDialog(QWidget *parent)
 
     m_list = new QListWidget(this);
     m_list->setIconSize(QSize(32, 32));
-    m_list->setMinimumWidth(210);
     m_list->setSpacing(2);
     m_providers = providers();
     for (const Provider &p : qAsConst(m_providers)) {
@@ -312,6 +311,9 @@ PaneroAddCloudDialog::PaneroAddCloudDialog(QWidget *parent)
         auto *item = new QListWidgetItem(icon, p.title, m_list);
         item->setData(Qt::UserRole, p.type);
     }
+    // as wide as the longest name, also with a large font
+    m_list->setFixedWidth(qMax(210, m_list->sizeHintForColumn(0) + 2 * (m_list->frameWidth() + m_list->spacing()) + 8));
+    m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     main->addWidget(m_list);
 
     auto *right = new QVBoxLayout;

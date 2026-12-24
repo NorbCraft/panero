@@ -11,7 +11,7 @@
 #include "../FileSystem/paneroslowpaths.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromarkdownview.h"
-#include "../ToolKit/panerorecentfiles.h"
+#include "../ToolKit/panerostartpage.h"
 #include "../ToolKit/panerosavepopup.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolheader.h"
@@ -500,10 +500,7 @@ void PaneroTextDocument::buildHeader()
     m_open->setShortcut(QKeySequence::Open);
     m_open->setToolTip(i18n("Open a text file (Ctrl+O)"));
     connect(m_open, &QAction::triggered, this, &PaneroTextDocument::chooseFile);
-    if (auto *openButton = m_startPage->findChild<PaneroHeaderButton *>(QStringLiteral("textOpenButton"))) {
-        openButton->setDefaultAction(m_open);
-        openButton->setText(i18n("Open…"));
-    }
+    m_startPage->setOpenAction(m_open);
 
     // the editor's Undo and Redo (Ctrl+Z, Ctrl+Shift+Z in the text)
     m_undo = m_header->addCommand(QStringLiteral("undo"), Group::Act, icon("edit-undo"), i18n("Undo"));
@@ -678,74 +675,31 @@ void PaneroTextDocument::buildHeader()
 
 void PaneroTextDocument::buildStartPage()
 {
-    m_startPage = new QWidget(m_stack);
-    m_startPage->setObjectName(QStringLiteral("textStartPage"));
-    auto *outer = new QVBoxLayout(m_startPage);
-    outer->setContentsMargins(40, 40, 40, 40);
-    outer->setSpacing(10);
-    outer->addStretch(1);
-    auto *title = new QLabel(i18n("Panero Text"), m_startPage);
-    QFont big = title->font();
-    big.setPointSizeF(big.pointSizeF() * 1.6);
-    big.setBold(true);
-    title->setFont(big);
-    title->setAlignment(Qt::AlignCenter);
-    outer->addWidget(title);
-    auto *openButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, m_startPage);
-    openButton->setObjectName(QStringLiteral("textOpenButton"));
-    openButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    outer->addSpacing(6);
-    outer->addWidget(openButton, 0, Qt::AlignHCenter);
-    outer->addSpacing(10);
-    m_recentHint = new QLabel(m_startPage);
-    m_recentHint->setAlignment(Qt::AlignCenter);
-    m_recentHint->setWordWrap(true);
-    m_recentHint->setForegroundRole(QPalette::PlaceholderText);
-    outer->addWidget(m_recentHint);
-    m_recent = new QListWidget(m_startPage);
-    m_recent->setObjectName(QStringLiteral("textRecentFiles"));
-    m_recent->setFrameShape(QFrame::NoFrame);
-    m_recent->setMaximumWidth(560);
-    m_recent->setIconSize(QSize(22, 22));
-    outer->addWidget(m_recent, 0, Qt::AlignHCenter);
-    auto *clear = new QPushButton(i18n("Clear the List"), m_startPage);
-    clear->setObjectName(QStringLiteral("textClearRecent"));
-    clear->setFlat(true);
-    clear->setCursor(Qt::PointingHandCursor);
-    clear->setToolTip(i18n("Forget the recent files and the places they were left at; the files stay"));
-    m_clearRecent = clear;
-    outer->addWidget(clear, 0, Qt::AlignHCenter);
-    outer->addStretch(2);
+    PaneroStartPage::Setup setup;
+    setup.id = QStringLiteral("text");
+    setup.title = i18n("Panero Text");
+    setup.hint = i18n("Or select a text file in Panero and press F4.");
+    setup.clearTip = i18n("Forget the recent files and the places they were left at; the files stay");
+    setup.files = &PaneroTextDocument::recentFiles;
+    setup.icon = [](const QString &file) {
+        return QIcon::fromTheme(QMimeDatabase().mimeTypeForFile(fileName(file), QMimeDatabase::MatchExtension).iconName(),
+                                QIcon::fromTheme(QStringLiteral("text-plain")));
+    };
+    m_startPage = new PaneroStartPage(setup, m_stack);
     m_stack->addWidget(m_startPage);
-
-    connect(clear, &QPushButton::clicked, this, [this]() {
+    connect(m_startPage, &PaneroStartPage::clearRequested, this, []() {
         KConfigGroup settings = textSettings();
         settings.deleteEntry("Recent Files");
         settings.deleteEntry("Chooser Folders");
         placeSettings().deleteGroup();
         textSettings().sync();
-        if (tracing())
-            qInfo("ui: text recent cleared");
-        fillRecent();
     });
-    const auto openRecent = [this](QListWidgetItem *item) {
-        const QString file = item->data(Qt::UserRole).toString();
+    connect(m_startPage, &PaneroStartPage::fileChosen, this, [this](const QString &file) {
         if (s_opener)
             s_opener(file);
         else
             openFile(file);
-    };
-    connect(m_recent, &QListWidget::itemActivated, this, openRecent);
-    connect(m_recent, &QListWidget::itemClicked, this, openRecent);
-    PaneroRecentFiles::fillWhenShown(m_startPage, [this]() { fillRecent(); });
-    if (tracing()) {
-        QTimer::singleShot(1500, openButton, [openButton]() {
-            if (!openButton->isVisible())
-                return;
-            const QPoint open = openButton->mapToGlobal(openButton->rect().center());
-            qInfo("ui: text start open=%d,%d", open.x(), open.y());
-        });
-    }
+    });
 }
 
 void PaneroTextDocument::buildStatus()
@@ -784,32 +738,6 @@ void PaneroTextDocument::buildStatus()
     m_encodingButton = menuButton(QStringLiteral("textEncoding"), i18n("The text's encoding: how its characters are stored"), "set_encoding");
     m_endingsButton = menuButton(QStringLiteral("textLineEndings"), i18n("How lines end: Linux and Mac (LF) or Windows (CRLF)"), "set_eol");
     m_typeButton = menuButton(QStringLiteral("textType"), i18n("The kind of text, for its colors"), "tools_highlighting");
-}
-
-void PaneroTextDocument::fillRecent()
-{
-    m_recent->clear();
-    const QMimeDatabase mimes;
-    for (const QString &file : recentFiles()) {
-        if (m_recent->count() == 12)
-            break;
-        const QIcon itemIcon = QIcon::fromTheme(mimes.mimeTypeForFile(fileName(file), QMimeDatabase::MatchExtension).iconName(),
-                                                QIcon::fromTheme(QStringLiteral("text-plain")));
-        auto *item = new QListWidgetItem(itemIcon, fileName(file), m_recent);
-        item->setToolTip(file);
-        item->setData(Qt::UserRole, file);
-    }
-    showRecent();
-    PaneroRecentFiles::dropGone(m_recent, [this]() { showRecent(); });
-}
-
-void PaneroTextDocument::showRecent()
-{
-    const int shown = m_recent->count();
-    m_recent->setVisible(shown > 0);
-    m_clearRecent->setVisible(shown > 0);
-    m_recent->setFixedHeight(qMin(shown, 12) * (m_recent->sizeHintForRow(0) + 2) + 8);
-    m_recentHint->setText(shown > 0 ? i18n("Recent files:") : i18n("Or select a text file in Panero and press F4."));
 }
 
 void PaneroTextDocument::chooseFile()

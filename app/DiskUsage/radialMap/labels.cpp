@@ -329,7 +329,7 @@ RadialMap::Widget::paintExplodedLabels(QPainter &paint) const
 
     // 5. Render labels
 
-    paint.setPen(QPen(Qt::black, 1));
+    paint.setPen(QPen(palette().color(QPalette::Text), 1));
 
     for (it = list.begin(); it != list.end(); ++it) {
         if (varySizes) {

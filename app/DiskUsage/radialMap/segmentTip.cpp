@@ -80,12 +80,13 @@ SegmentTip::moveto(QPoint p, QWidget &canvas, bool placeAbove)
         rct.setHeight(rct.height() - 1);
 
     QPainter paint(&m_pixmap);
-    paint.setPen(Qt::black);
+    paint.setPen(QToolTip::palette().color(QPalette::Active, QPalette::WindowText));
     paint.setBrush(col);
     paint.drawRect(rct);
     paint.end();
 
     paint.begin(&m_pixmap);
+    paint.setPen(QToolTip::palette().color(QPalette::Active, QPalette::WindowText));
     paint.drawText(rect(), Qt::AlignCenter, m_text);
     paint.end();
 

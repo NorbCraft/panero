@@ -321,10 +321,10 @@ if [ -n "$PLAYER_PLUGIN" ] && command -v ffmpeg >/dev/null; then
   check "Open in Player continues at the same time (after 5 s)" test "${from:-0}" -ge 5000
   check "Quick View paused for it" bash -c "grep 'quickview: media paused=' '$RUNLOG' | tail -1 | grep -q 'paused=1'"
   sleep 1.5; shot 17-player-continues
-  pw=$(xdotool search --onlyvisible --name "Panero Player" 2>/dev/null | tail -1)
+  pw=$(xdotool search --onlyvisible --class 'panero\.player' 2>/dev/null | head -1)
   check "the Player window is open" test -n "$pw"
   [ -n "$pw" ] && { xdotool windowfocus --sync "$pw" 2>/dev/null; sleep 0.3; xdotool key --clearmodifiers ctrl+w; sleep 1; }
-  check "Ctrl+W closes the Player" bash -c "[ -z \"\$(xdotool search --onlyvisible --name 'Panero Player' 2>/dev/null)\" ]"
+  check "Ctrl+W closes the Player" bash -c "[ -z \"\$(xdotool search --onlyvisible --class 'panero\\.player' 2>/dev/null)\" ]"
   mw=$(xdotool search --onlyvisible --name "Panero" 2>/dev/null | head -1)
   [ -n "$mw" ] && xdotool windowfocus --sync "$mw" 2>/dev/null
   xdotool mousemove $((X+500)) $((Y+196)) click 1; sleep 0.5
@@ -338,7 +338,7 @@ if [ -n "$PLAYER_PLUGIN" ] && command -v ffmpeg >/dev/null; then
   k F3
   for _ in $(seq 1 40); do [ "$(grep -c 'ui: player play a-clip.mp4' "$RUNLOG")" -gt "$before" ] && break; sleep 0.25; done
   check "F3 opens the video in Panero Player" test "$(grep -c 'ui: player play a-clip.mp4' "$RUNLOG")" -gt "$before"
-  pw=$(xdotool search --onlyvisible --name "Panero Player" 2>/dev/null | tail -1)
+  pw=$(xdotool search --onlyvisible --class 'panero\.player' 2>/dev/null | head -1)
   [ -n "$pw" ] && { xdotool windowfocus --sync "$pw" 2>/dev/null; sleep 0.3; xdotool key --clearmodifiers ctrl+w; sleep 1; }
   grep -E 'quickview: media|ui: (player play|tool player)' "$RUNLOG" > "$SHOTS/trace-media.txt"
   unset PANERO_UI_TRACE

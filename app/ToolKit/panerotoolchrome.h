@@ -227,6 +227,8 @@ void paneroFlatTextButton(QPushButton *button);
 QLabel *paneroSectionTitle(const QString &text, QWidget *parent);
 /// Styles a number field the Panero way (no arrows, rounded, accent focus).
 void paneroStyleField(QAbstractSpinBox *field);
+/// @p field between − and + (Copies, Gap).
+QWidget *paneroStepper(QAbstractSpinBox *field, QWidget *parent);
 
 /**
  * A notice under a side panel: a tinted bar with an icon, the text and

@@ -18,7 +18,7 @@ shift
 MAP=$ROOT/app/icons/panero-line/map.txt
 wanted=" $* "
 while read -r name lucide; do
-  [[ -z "$name" || "$name" == \#* ]] && continue
+  [[ -z "$name" || "$name" == \#* || "$lucide" == \(* ]] && continue # (Panero's own drawings)
   [[ $# -gt 0 && "$wanted" != *" $name "* ]] && continue
   svg=$SRC/icons/$lucide.svg
   [[ -f "$svg" ]] || { echo "missing $svg" >&2; exit 1; }

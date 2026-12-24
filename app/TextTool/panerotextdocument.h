@@ -25,6 +25,7 @@ class View;
 class PaneroMarkdownView;
 class PaneroNotice;
 class PaneroPanelNotice;
+class PaneroStartPage;
 class PaneroStatusLine;
 class PaneroTextRemote;
 class PaneroToolHeader;
@@ -98,8 +99,6 @@ private:
     void buildHeader();
     void buildStartPage();
     void buildStatus();
-    void fillRecent();
-    void showRecent();
     void chooseFile();
     void showMessage(const QString &text, const QString &button = QString(), const std::function<void()> &action = {});
     /// The file is read: checks, then into the editor.
@@ -193,10 +192,7 @@ private:
 
     PaneroToolHeader *m_header = nullptr;
     QStackedWidget *m_stack = nullptr;
-    QWidget *m_startPage = nullptr;
-    QListWidget *m_recent = nullptr;
-    QLabel *m_recentHint = nullptr;
-    QWidget *m_clearRecent = nullptr;
+    PaneroStartPage *m_startPage = nullptr;
     QWidget *m_editorPage = nullptr;
     PaneroPanelNotice *m_bar = nullptr; ///< read only, large file
     QSplitter *m_split = nullptr;

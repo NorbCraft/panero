@@ -19,13 +19,14 @@ C="$XDG_CONFIG_HOME/panerorc"
 [ "$PART" = delete ] && kwriteconfig5 --file "$C" --group Synchronize --key Asymmetric true
 
 compare() { # opens the window and compares
-  keys ctrl+y; S=$(tw_wait_window 'Synchronize Folders' 8); xdotool windowfocus "$S"; sleep 0.6
-  eval "$(xdotool getwindowgeometry --shell "$S" | sed 's/^/S/')"
-  button 280; sleep 1.2; tw_shot "$1-compared"
+  mark; keys ctrl+y; S=$(tw_wait_window 'Synchronize Folders' 8); xdotool windowfocus "$S"; settle "ui: synchronize buttons" 30
+  button compare; sleep 1.2; tw_shot "$1-compared"
 }
-button() { xdotool mousemove $((SX + SWIDTH - $1)) $((SY + SHEIGHT - 28)) click 1; } # from the right edge
+button() { # compare or go (Synchronize), where the window says it is
+  local at; at=$(grep -a "ui: synchronize buttons" "$TW_LOG" | tail -1 | grep -o " $1=[0-9,]*" | cut -d= -f2); xdotool mousemove "${at%,*}" "${at#*,}" click 1
+}
 begin() { # Synchronize, then Start
-  button 150; sleep 0.8; tw_shot "$1-start"; "$TW_ROOT/dev/scripts/xfocus-top.sh"; mark; keys alt+s
+  button go; sleep 0.8; tw_shot "$1-start"; "$TW_ROOT/dev/scripts/xfocus-top.sh"; mark; keys alt+s
 }
 closed() { [ -z "$(xdotool search --onlyvisible --name '^Synchronize')" ]; }
 

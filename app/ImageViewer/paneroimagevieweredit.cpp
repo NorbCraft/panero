@@ -111,7 +111,7 @@ PaneroSavePopup::Request copyRequest(const QString &path, const PaneroImageSave:
 
 /// The one save window of Edit (owner, V3 test), in Panero's pop-up look:
 /// Replace Original, Save a Copy, Cancel and, when leaving Edit, Discard
-/// Edits. Quality 100% and the metadata are kept unless changed under
+/// (Don't Save). Quality 100% and the metadata are kept unless changed under
 /// Advanced. The default button is the choice made last time (N5).
 SaveAnswer askSave(QWidget *parent, const QString &path, const PaneroImageSave::Source &source, bool leaving, bool canSave,
                    const QString &blocked, PaneroImageSave::Options &options)
@@ -178,9 +178,10 @@ SaveAnswer askSave(QWidget *parent, const QString &path, const PaneroImageSave::
             guard->updateSize();
     });
 
-    if (leaving)
-        popup.addButton(i18n("&Discard Edits"), PaneroToolIcons::icon(QStringLiteral("edit-delete")), Discard, PaneroPopup::Secondary);
+    // (the order and the words of every question on closing: Cancel, Don't Save, Save)
     popup.addButton(i18n("Cancel"), QIcon(), Cancel, PaneroPopup::Cancel);
+    if (leaving)
+        popup.addButton(i18n("&Don't Save"), QIcon(), Discard, PaneroPopup::Secondary);
     QPushButton *copy = popup.addButton(source.raw ? i18n("E&xport a Copy…") : i18n("Save a &Copy…"), QIcon(), Copy, PaneroPopup::Secondary);
     QPushButton *replace = popup.addButton(source.raw ? i18n("&Save Edit") : i18n("&Replace Original"), QIcon(), Save, PaneroPopup::Primary);
     copy->setEnabled(canSave);

@@ -110,18 +110,20 @@ QString PaneroAppearance::defaultIconTheme()
 #endif
 }
 
-bool PaneroAppearance::isFusion(const QStyle *style)
+bool PaneroAppearance::hasPaneroStyle(const QStyle *style)
 {
     if (!style)
         return false;
-    if (style->objectName().compare(QLatin1String("fusion"), Qt::CaseInsensitive) == 0)
+    // (Panero's own Fusion: on a desktop that uses Qt's Fusion already, Panero's edges and
+    // buttons were missing)
+    if (style->property("paneroStyle").toBool())
         return true;
     // with an application style sheet, Qt's style sheet style wraps the real style,
     // which becomes its child
     if (style->inherits("QStyleSheetStyle")) {
         for (QObject *child : style->children()) {
             if (auto *base = qobject_cast<const QStyle *>(child))
-                return isFusion(base);
+                return hasPaneroStyle(base);
         }
     }
     return false;
@@ -222,8 +224,10 @@ QPalette PaneroAppearance::paneroPalette(bool dark)
         set3(QPalette::Link, PaneroColours::readable(PaneroTheme::accentColor(true), QColor(0x23, 0x26, 0x2b)), QColor());
         set3(QPalette::LinkVisited, QColor(0xb3, 0x92, 0xf0), QColor());
         set3(QPalette::Light, QColor(0x3a, 0x3f, 0x47), QColor());
-        set3(QPalette::Midlight, QColor(0x33, 0x37, 0x3e), QColor());
-        set3(QPalette::Mid, QColor(0x2a, 0x2e, 0x34), QColor());
+        set3(QPalette::Midlight, QColor(0x38, 0x3d, 0x45), QColor());
+        // the edges of windows, pop-ups, fields and buttons: they were almost the window's
+        // own colour, and no shadow is seen on a dark ground (review 10-16)
+        set3(QPalette::Mid, QColor(0x55, 0x5c, 0x66), QColor());
         set3(QPalette::Dark, QColor(0x15, 0x17, 0x1a), QColor());
         set3(QPalette::Shadow, QColor(0x0b, 0x0c, 0x0e), QColor());
     }
@@ -489,7 +493,7 @@ void PaneroAppearance::apply()
 
     m_inGuard = true; // (our own changes below are not a platform theme's)
     if (paneroStyle) {
-        if (!isFusion(QApplication::style()))
+        if (!hasPaneroStyle(QApplication::style()))
             QApplication::setStyle(new PaneroStyle);
         QApplication::setPalette(paneroPalette(dark));
         applyColourScheme(true);
@@ -567,7 +571,7 @@ void PaneroAppearance::guard()
     if (!m_guarding || m_inGuard || !app)
         return;
     QStringList changed;
-    const bool style = !isFusion(QApplication::style());
+    const bool style = !hasPaneroStyle(QApplication::style());
     if (style)
         changed << QStringLiteral("style");
     const bool palette = QApplication::palette() != m_appliedPalette;
@@ -630,7 +634,7 @@ void PaneroAppearance::guard()
     m_appliedSheet = app->styleSheet();
     qDebug() << "Panero appearance: now icon theme =" << QIcon::themeName() << "font =" << QApplication::font().family()
              << "window colour =" << QApplication::palette().color(QPalette::Window).name()
-             << "fusion =" << isFusion(QApplication::style());
+             << "fusion =" << hasPaneroStyle(QApplication::style());
     PaneroTheme::invalidate();
     if (icons || palette || style)
         emit appearanceChanged();

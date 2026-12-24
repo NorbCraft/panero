@@ -8,6 +8,8 @@
 
 #include <cstdio>
 
+#include <KI18n/KLocalizedString>
+
 #include <QAbstractScrollArea>
 #include <QAbstractSpinBox>
 #include <QAction>
@@ -173,6 +175,18 @@ void PaneroFlatButton::paintEvent(QPaintEvent *)
     icon().paint(&painter, target, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled, isChecked() ? QIcon::On : QIcon::Off);
 }
 
+/// The small chevron of a menu.
+static void drawChevron(QPainter *painter, const QPointF &centre, const QColor &ink)
+{
+    QPainterPath chevron;
+    chevron.moveTo(centre + QPointF(-3.5, -2));
+    chevron.lineTo(centre + QPointF(0, 1.5));
+    chevron.lineTo(centre + QPointF(3.5, -2));
+    painter->setPen(QPen(ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter->setBrush(Qt::NoBrush);
+    painter->drawPath(chevron);
+}
+
 /// The width of @p button when it shows itself in @p style, as QToolButton::sizeHint() has it.
 static int widthInStyle(const QToolButton *button, QStyleOptionToolButton option, Qt::ToolButtonStyle style)
 {
@@ -246,6 +260,23 @@ QSize PaneroBarButton::sizeHint() const
 
 void PaneroBarButton::paintEvent(QPaintEvent *event)
 {
+    if (popupMode() == QToolButton::MenuButtonPopup) {
+        // the button, and beside it the menu's chevron as the header's buttons have it (a
+        // style's own arrow lay over half of the icon)
+        QStyleOptionToolButton option;
+        initStyleOption(&option);
+        const int arrow = style()->pixelMetric(QStyle::PM_MenuButtonIndicator, &option, this);
+        const QRect whole = option.rect;
+        option.features &= ~(QStyleOptionToolButton::HasMenu | QStyleOptionToolButton::MenuButtonPopup);
+        option.subControls = QStyle::SC_ToolButton;
+        option.rect = whole.adjusted(0, 0, -arrow, 0);
+        QPainter painter(this);
+        style()->drawComplexControl(QStyle::CC_ToolButton, &option, &painter, this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        // (the menu works while the button is off: its chevron is not dimmed)
+        drawChevron(&painter, QPointF(whole.right() - arrow / 2.0, whole.center().y() + 1), palette().color(QPalette::Active, QPalette::WindowText));
+        return;
+    }
     if (!property("paneroNoArrow").toBool()) {
         QToolButton::paintEvent(event);
         return;
@@ -417,14 +448,7 @@ void PaneroHeaderButton::paintEvent(QPaintEvent *)
     }
     if (menuArea.isValid()) {
         // A small chevron inside the button instead of a separate arrow box.
-        const QPointF centre(menuArea.center().x() - 1, lineCentre + 1);
-        QPainterPath chevron;
-        chevron.moveTo(centre + QPointF(-3.5, -2));
-        chevron.lineTo(centre + QPointF(0, 1.5));
-        chevron.lineTo(centre + QPointF(3.5, -2));
-        painter.setPen(QPen(ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawPath(chevron);
+        drawChevron(&painter, QPointF(menuArea.center().x() - 1, lineCentre + 1), ink);
     }
 }
 
@@ -734,6 +758,35 @@ QLabel *paneroSectionTitle(const QString &text, QWidget *parent)
     title->setPalette(quiet);
     title->setContentsMargins(0, 10, 0, 2);
     return title;
+}
+
+QWidget *paneroStepper(QAbstractSpinBox *field, QWidget *parent)
+{
+    auto *box = new QWidget(parent);
+    auto *row = new QHBoxLayout(box);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(4);
+    paneroStyleField(field);
+    field->setAlignment(Qt::AlignCenter);
+    field->setKeyboardTracking(false);
+    field->setParent(box);
+    auto button = [box](const QString &text, const QString &name) {
+        auto *b = new QToolButton(box);
+        b->setText(text);
+        b->setAccessibleName(name);
+        b->setAutoRaise(true);
+        b->setAutoRepeat(true);
+        b->setFixedSize(28, 28);
+        return b;
+    };
+    auto *less = button(QStringLiteral("−"), i18n("Less"));
+    auto *more = button(QStringLiteral("+"), i18n("More"));
+    QObject::connect(less, &QToolButton::clicked, field, &QAbstractSpinBox::stepDown);
+    QObject::connect(more, &QToolButton::clicked, field, &QAbstractSpinBox::stepUp);
+    row->addWidget(less);
+    row->addWidget(field, 1);
+    row->addWidget(more);
+    return box;
 }
 
 void paneroStyleField(QAbstractSpinBox *field)

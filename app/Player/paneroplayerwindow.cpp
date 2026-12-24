@@ -19,6 +19,7 @@
 #include "../ToolKit/paneromediabar.h"
 #include "../ToolKit/panerosafewriter.h"
 #include "../ToolKit/panerosavepopup.h"
+#include "../ToolKit/panerostartpage.h"
 #include "../ToolKit/panerostrip.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolheader.h"
@@ -58,6 +59,7 @@
 namespace
 {
 PaneroToolHost *s_host = nullptr;
+constexpr int RecentLimit = 50;
 
 bool tracing()
 {
@@ -228,6 +230,31 @@ void PaneroPlayerWindow::buildStage()
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(0);
     m_column = column;
+
+    // before a file is chosen (TOOLS-SPEC §1.5), in the window's colors instead of the black stage
+    PaneroStartPage::Setup setup;
+    setup.id = QStringLiteral("player");
+    setup.title = i18n("Panero Player");
+    setup.hint = i18n("Or select a video or an audio file in Panero and press F3.");
+    setup.clearTip = i18n("Forget the recent files and the places they were left at; the files stay");
+    setup.files = []() { return playerSettings().readEntry("Recent Files", QStringList()); };
+    setup.icon = [](const QString &file) {
+        return PaneroToolIcons::icon(PaneroMediaPlaylist::isAudio(file) ? QStringLiteral("panero-audio") : QStringLiteral("panero-video"));
+    };
+    m_startPage = new PaneroStartPage(setup, central);
+    m_startPage->hide();
+    column->addWidget(m_startPage, 1);
+    connect(m_startPage, &PaneroStartPage::fileChosen, this, [this](const QString &file) {
+        openFiles({file}, -1);
+        m_surface->setFocus();
+    });
+    connect(m_startPage, &PaneroStartPage::clearRequested, this, [this]() {
+        KConfigGroup settings = playerSettings();
+        settings.deleteEntry("Recent Files");
+        settings.deleteEntry("Chooser Folders");
+        settings.sync();
+        m_positions.clear();
+    });
 
     m_stage = new QWidget(central);
     m_stage->setObjectName(QStringLiteral("playerStage"));
@@ -442,6 +469,7 @@ void PaneroPlayerWindow::buildHeader()
     m_open->setShortcut(QKeySequence::Open);
     m_open->setToolTip(i18n("Open a video or audio file (Ctrl+O)"));
     connect(m_open, &QAction::triggered, this, &PaneroPlayerWindow::chooseFile);
+    m_startPage->setOpenAction(m_open);
 
     QAction *previous = m_header->addCommand(QStringLiteral("previous"), Group::Navigate, icon("go-previous"), i18n("Previous"));
     previous->setToolTip(m_previous->toolTip());
@@ -504,15 +532,15 @@ void PaneroPlayerWindow::buildHeader()
     // Open In: the other programs for the file's type (HandBrake, Kdenlive … when installed)
     m_openInMenu = new QMenu(this);
     connect(m_openInMenu, &QMenu::aboutToShow, this, &PaneroPlayerWindow::fillOpenIn);
-    auto *openIn = new QAction(icon("panero-open-in"), i18n("Open In"), this);
+    m_openIn = new QAction(icon("panero-open-in"), i18n("Open In"), this);
     auto *openInButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Menu, m_header);
     openInButton->setObjectName(QStringLiteral("playerOpenIn"));
-    openInButton->setDefaultAction(openIn);
+    openInButton->setDefaultAction(m_openIn);
     openInButton->setMenu(m_openInMenu);
     openInButton->setPopupMode(QToolButton::InstantPopup);
     openInButton->follow(m_header);
     KAcceleratorManager::setNoAccel(openInButton);
-    m_header->addWidgetCommand(QStringLiteral("open-in"), Group::Output, openIn->icon(), i18n("Open In"), openInButton);
+    m_header->addWidgetCommand(QStringLiteral("open-in"), Group::Output, m_openIn->icon(), i18n("Open In"), openInButton);
 
     m_info = m_header->addCommand(QStringLiteral("info"), Group::Details, icon("dialog-information"), i18n("Info"));
     m_info->setToolTip(i18n("About this file (I)"));
@@ -599,13 +627,16 @@ void PaneroPlayerWindow::openFiles(const QStringList &paths, qint64 start, bool 
     m_list = PaneroMediaPlaylist::named(paths);
     m_strip->setKeys(m_list.files());
     fillAudioPage();
-    if (m_list.count() == 0) {
-        m_message->setText(i18n("Or select a video or an audio file in Panero and press F3."));
-        m_message->show();
-        placeOverlays();
+    showStartPage(m_list.count() == 0);
+    if (m_list.count() == 0)
         return;
-    }
     play(m_list.index(), start);
+    KConfigGroup settings = playerSettings();
+    QStringList recent = settings.readEntry("Recent Files", QStringList());
+    recent.removeAll(m_current);
+    recent.prepend(m_current);
+    settings.writeEntry("Recent Files", recent.mid(0, RecentLimit));
+    settings.sync();
     auto *watcher = new QFutureWatcher<PaneroMediaPlaylist>(this);
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation]() {
         watcher->deleteLater();
@@ -615,6 +646,19 @@ void PaneroPlayerWindow::openFiles(const QStringList &paths, qint64 start, bool 
     watcher->setFuture(QtConcurrent::run(mediaPool(), [paths]() {
         return PaneroMediaPlaylist(paths);
     }));
+}
+
+void PaneroPlayerWindow::showStartPage(bool on)
+{
+    m_startPage->setVisible(on);
+    m_stage->setVisible(!on);
+    // (with no file there is nothing to pause, to save or to tell about)
+    for (QAction *action : {m_info, m_openIn, m_saveFrameAction, m_fullScreen})
+        action->setEnabled(!on);
+    if (on) {
+        m_previous->setEnabled(false);
+        m_next->setEnabled(false);
+    }
 }
 
 void PaneroPlayerWindow::listRead(PaneroMediaPlaylist list)
@@ -675,7 +719,7 @@ void PaneroPlayerWindow::fileChanged(const QString &path)
         trace(QStringLiteral("moved on to %1").arg(fileName(m_current)));
         arrangeNext();
     }
-    setWindowTitle(i18nc("@title:window file name — tool", "%1 — Panero Player", fileName(m_current)));
+    setWindowTitle(fileName(m_current));
     m_strip->setCurrentRow(m_list.index());
     m_strip->setVisible(!m_fullScreen->isChecked() && !m_audio && m_list.count() > 1);
     m_audioPage->setVisible(m_audio);
@@ -1456,7 +1500,7 @@ void PaneroPlayerWindow::showInfo()
     if (subtitles > 0)
         lines << i18np("1 subtitle track", "%1 subtitle tracks", subtitles);
     lines << i18n("Size: %1", KFormat().formatByteSize(double(file.size())));
-    popup.setItems(lines);
+    popup.setFacts(lines);
     popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
     popup.run();
 }

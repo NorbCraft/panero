@@ -264,7 +264,7 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     cloudAdd->setToolTip(i18n("Add a cloud drive or a server"));
     cloudAdd->setAccessibleName(i18n("Add cloud or server"));
     auto *cloudMenu = new QMenu(cloudAdd);
-    cloudMenu->addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud…"), this, &PaneroNavigationDock::addCloud);
+    cloudMenu->addAction(Icon(QStringLiteral("panero-cloud")), i18n("Add Cloud…"), this, &PaneroNavigationDock::addCloud);
     cloudMenu->addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server…"), this, [this]() {
         PaneroConnectServerDialog dialog(this);
         if (dialog.exec() == QDialog::Accepted)
@@ -334,7 +334,7 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
             && QFileInfo(PaneroOffline::mirrorRoot(remote)).isDir()) {
             const auto answer = PaneroMessage::questionTwoActions(
                 this, message + QLatin1String("\n\n") + i18n("Open the folders kept on this device instead?"), i18n("Cloud Drive"),
-                KGuiItem(i18n("Open Offline Files"), QStringLiteral("folder-download")), KStandardGuiItem::close());
+                KGuiItem(i18n("Open Offline Files"), QStringLiteral("document-open-folder")), KStandardGuiItem::close());
             if (answer == KMessageBox::PrimaryAction)
                 openUrlInActivePanel(QUrl::fromLocalFile(PaneroOffline::mirrorRoot(remote)));
             return;
@@ -643,7 +643,7 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
     QAction *open = menu.addAction(Icon(QStringLiteral("document-open-folder")), i18n("Open in Active Panel"));
     QAction *other = menu.addAction(Icon(QStringLiteral("view-split-left-right")), i18n("Open in Other Panel"));
     menu.addSeparator();
-    QAction *pin = menu.addAction(Icon(QStringLiteral("window-pin")), i18n("Pin"));
+    QAction *pin = menu.addAction(Icon(QStringLiteral("pin")), i18n("Pin"));
     for (int i = 0; i < m_pins->count(); ++i) {
         if (m_pins->item(i)->data(UrlRole).toUrl().adjusted(QUrl::StripTrailingSlash) == url.adjusted(QUrl::StripTrailingSlash))
             pin->setEnabled(false); // pinned already
@@ -776,7 +776,7 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
         open = menu.addAction(Icon(QStringLiteral("document-open-folder")), i18n("Open in Active Panel"));
         if (entry.isRclone()) {
             if (!PaneroOffline::instance()->pins(entry.rcloneRemote).isEmpty())
-                openOffline = menu.addAction(Icon(QStringLiteral("folder-download")), i18n("Open Offline Files"));
+                openOffline = menu.addAction(Icon(QStringLiteral("document-open-folder")), i18n("Open Offline Files"));
             offlineFiles = menu.addAction(Icon(QStringLiteral("configure")), i18n("Offline Files…"));
         }
         if (entry.isRclone() && cloud->isMounted(entry.id))
@@ -788,7 +788,7 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
         remove = menu.addAction(Icon(QStringLiteral("list-remove")), entry.isRclone() ? i18n("Sign Out and Remove…") : i18n("Remove…"));
         menu.addSeparator();
     }
-    QAction *addCloud = menu.addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud…"));
+    QAction *addCloud = menu.addAction(Icon(QStringLiteral("panero-cloud")), i18n("Add Cloud…"));
     QAction *addServer = menu.addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server…"));
     QAction *signOutAll = nullptr;
     for (const PaneroCloud::Entry &e : cloud->entries()) {

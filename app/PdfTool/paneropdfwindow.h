@@ -27,6 +27,7 @@ class PaneroPdfPrintMode;
 class PaneroToolHost;
 class PaneroPdfView;
 class PaneroSegmented;
+class PaneroStartPage;
 class PaneroStatusLine;
 class PaneroHeaderButton;
 class PaneroToolHeader;
@@ -94,8 +95,6 @@ private:
     void buildHeader();
     void buildSideColumn();
     void buildStartPage();
-    void fillRecent();
-    void showRecent();
     /// Panero's file chooser in this window (TOOLS-SPEC §1.5).
     void chooseFile();
     void load(const QString &path, const QByteArray &password, int page);
@@ -134,10 +133,7 @@ private:
 
     PaneroToolHeader *m_header = nullptr;
     QStackedWidget *m_stack = nullptr;
-    QWidget *m_startPage = nullptr;
-    QListWidget *m_recent = nullptr;
-    QLabel *m_recentHint = nullptr;
-    QWidget *m_clearRecent = nullptr;
+    PaneroStartPage *m_startPage = nullptr;
     QAction *m_open = nullptr;
     QLabel *m_message = nullptr;
     QWidget *m_reader = nullptr;
