@@ -21,6 +21,7 @@
 #include "../defaults.h"
 #include "../krglobal.h"
 #include "../krusader.h"
+#include "../panerorecent.h"
 
 #include <QAbstractButton>
 #include <QCheckBox>
@@ -577,7 +578,7 @@ bool KgPaneroDrives::save()
     PaneroSettings::setShowDriveButtons(m_showDrives->isChecked());
     PaneroDriveBar::saveAppearance(m_driveIconSize->currentData().toInt(), m_driveText->currentData().toString());
     PaneroSettings::setShowCloud(m_showCloud->isChecked());
-    PaneroSettings::setShowRecent(m_showRecent->isChecked());
+    PaneroRecent::setShown(m_showRecent->isChecked());
     return false;
 }
 

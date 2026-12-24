@@ -187,7 +187,41 @@ QVector<Item> collect(const Locations &locations)
     return items;
 }
 
-bool writeArchive(const QString &archivePath, const QVector<Item> &items, const QString &version, QString *error)
+bool isPersonal(const QStringList &group, const QString &key)
+{
+    static const QStringList groups = {QStringLiteral("Panero Recent"), QStringLiteral("Private"), QStringLiteral("Text Places")};
+    static const QStringList keys = {QStringLiteral("Chooser Folders"), QStringLiteral("Save Folder"), QStringLiteral("Undo Folder"),
+                                     QStringLiteral("Search For")};
+    return groups.contains(group.value(0)) || group.contains(QLatin1String("History")) || keys.contains(key)
+        || key.startsWith(QLatin1String("Recent ")) || key.endsWith(QLatin1String("History")) || key.endsWith(QLatin1String("Completion"));
+}
+
+QByteArray withoutPersonal(const QByteArray &panerorc)
+{
+    // KConfig's file: "[Group][Subgroup]" and "Key[options]=Value", one line each
+    QByteArray kept;
+    QStringList group;
+    for (const QByteArray &line : panerorc.split('\n')) {
+        const QString text = QString::fromUtf8(line).trimmed();
+        if (text.startsWith(QLatin1Char('[')) && text.endsWith(QLatin1Char(']'))) {
+            group = text.mid(1, text.size() - 2).split(QStringLiteral("]["));
+            if (isPersonal(group, QString()))
+                continue;
+        } else {
+            const QString key = text.section(QLatin1Char('='), 0, 0).section(QLatin1Char('['), 0, 0).trimmed();
+            if (text.contains(QLatin1Char('=')) && isPersonal(group, key))
+                continue;
+        }
+        kept += line + '\n';
+    }
+    if (!panerorc.endsWith('\n'))
+        kept.chop(1);
+    else if (kept.endsWith("\n\n"))
+        kept.chop(1);
+    return kept;
+}
+
+bool writeArchive(const QString &archivePath, const QVector<Item> &items, const QString &version, Lists lists, QString *error)
 {
     const QString part = archivePath + QStringLiteral(".part");
     QFile::remove(part);
@@ -216,7 +250,9 @@ bool writeArchive(const QString &archivePath, const QVector<Item> &items, const 
                 QFile::remove(part);
                 return false;
             }
-            const QByteArray data = file.readAll();
+            QByteArray data = file.readAll();
+            if (lists == Lists::LeaveOut && item.archiveName == QLatin1String(ConfigName))
+                data = withoutPersonal(data);
             const QDateTime modified = QFileInfo(item.localPath).lastModified();
             ok = tar.writeFile(item.archiveName, data, 0100600, QString(), QString(), modified, modified, modified);
         }
@@ -288,12 +324,36 @@ bool stage(const QString &archivePath, const Contents &contents, const QString &
         }
         QFile out(path);
         if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)
-            || out.write(static_cast<const KArchiveFile *>(entry)->data()) < 0) {
-            setError(error, i18n("Could not write %1.", path));
+            || out.write(static_cast<const KArchiveFile *>(entry)->data()) != item.size || !out.flush()) {
+            setError(error, i18n("Could not write %1.", path)); // a full disk shows at the end
             return false;
         }
         out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     }
     return true;
+}
+
+const char *importScript()
+{
+    return "pid=$1; exe=$2; stage=$3; shift 3\n"
+           "while kill -0 \"$pid\" 2>/dev/null; do sleep 0.2; done\n"
+           "put() {\n"
+           "  new=$1; target=$(readlink -f -- \"$2\" 2>/dev/null)\n" // a link (kept with other dotfiles) stays one
+           "  [ -n \"$target\" ] || target=$2\n"
+           "  mkdir -p \"$(dirname \"$target\")\" || return 1\n"
+           "  if [ -e \"$target\" ]; then\n"
+           "    kept=$2.before-import; n=1\n"
+           "    while [ -e \"$kept\" ]; do n=$((n + 1)); kept=$2.before-import-$n; done\n"
+           "    cp -p \"$target\" \"$kept\" || { rm -f \"$kept\"; return 1; }\n"
+           "  fi\n"
+           "  cp \"$new\" \"$target.new\" && mv -f \"$target.new\" \"$target\" || { rm -f \"$target.new\"; return 1; }\n"
+           "}\n"
+           "result=applied; failed=\n"
+           "while [ $# -ge 2 ]; do\n"
+           "  put \"$stage/$1\" \"$2\" || { result=failed; failed=\"$failed$1\n\"; }\n"
+           "  shift 2\n"
+           "done\n"
+           "printf %s \"$failed\" > \"$stage/$result\"\n"
+           "exec \"$exe\" --new-window\n";
 }
 } // namespace PaneroSettingsArchive

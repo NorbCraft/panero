@@ -36,8 +36,11 @@ struct Item {
 /// before the error.
 QList<Item> readXbel(const QByteArray &xml, int limit = 200);
 
+/// What is kept of an item taken out of the list: enough to know it again, not its name.
+QString mark(const QString &url);
+
 /// @p a and @p b together, newest first, one item per URL (the newer one),
-/// without @p hidden (URLs as strings) and without items from before
+/// without @p hidden (URLs as strings, or their mark()) and without items from before
 /// @p clearedAt (when valid), at most @p count.
 QList<Item> merge(const QList<Item> &a, const QList<Item> &b, const QSet<QString> &hidden, const QDateTime &clearedAt, int count);
 }

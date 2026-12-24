@@ -6,6 +6,7 @@
 
 #include "panerorecentlist.h"
 
+#include <QCryptographicHash>
 #include <QHash>
 #include <QRegularExpression>
 #include <QXmlStreamReader>
@@ -70,13 +71,19 @@ QList<Item> readXbel(const QByteArray &xml, int limit)
     return items;
 }
 
+QString mark(const QString &url)
+{
+    return QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Sha256).toHex().left(32));
+}
+
 QList<Item> merge(const QList<Item> &a, const QList<Item> &b, const QSet<QString> &hidden, const QDateTime &clearedAt, int count)
 {
     QHash<QString, Item> byUrl;
     for (const QList<Item> *list : {&a, &b}) {
         for (const Item &item : *list) {
             const QString key = item.url.adjusted(QUrl::StripTrailingSlash).toString();
-            if (key.isEmpty() || hidden.contains(key) || (clearedAt.isValid() && item.when <= clearedAt))
+            if (key.isEmpty() || (clearedAt.isValid() && item.when <= clearedAt) || hidden.contains(key)
+                || hidden.contains(mark(key)))
                 continue;
             const auto it = byUrl.constFind(key);
             if (it == byUrl.constEnd() || item.when > it->when)

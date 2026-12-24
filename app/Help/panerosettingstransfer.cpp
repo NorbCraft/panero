@@ -11,12 +11,14 @@
 #include "panerowhatsnew.h"
 #include "../krusader.h"
 
+#include <QCheckBox>
 #include <QCoreApplication>
 #include <QDate>
 #include <QDateTime>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QLabel>
@@ -93,20 +95,6 @@ const QString &cloudNote()
     return note;
 }
 
-/// the restart step: wait for this process, back up, copy, start Panero again
-const char RestartScript[] =
-    "pid=$1; exe=$2; stage=$3; shift 3\n"
-    "while kill -0 \"$pid\" 2>/dev/null; do sleep 0.2; done\n"
-    "failed=0\n"
-    "while [ $# -ge 2 ]; do\n"
-    "  dir=$(dirname \"$2\")\n"
-    "  mkdir -p \"$dir\" || failed=1\n"
-    "  if [ -e \"$2\" ] && ! cp -p \"$2\" \"$2.before-import\"; then failed=1; shift 2; continue; fi\n"
-    "  cp \"$stage/$1\" \"$2\" || failed=1\n"
-    "  shift 2\n"
-    "done\n"
-    "if [ \"$failed\" = 0 ]; then : > \"$stage/applied\"; else : > \"$stage/failed\"; fi\n"
-    "exec \"$exe\" --new-window\n";
 } // namespace
 
 bool importSupported()
@@ -129,6 +117,7 @@ void exportSettings(QWidget *parent)
     KSharedConfig::openConfig()->sync();
     const PaneroSettingsArchive::Locations locations = PaneroSettingsArchive::defaultLocations();
     QVector<Item> items = PaneroSettingsArchive::collect(locations);
+    auto lists = PaneroSettingsArchive::Lists::LeaveOut;
 
     {
         QDialog dialog(parent);
@@ -145,6 +134,9 @@ void exportSettings(QWidget *parent)
             text += QStringLiteral("<li>%1</li>").arg(i18n("No settings were saved yet."));
         text += QStringLiteral("</ul><p>%1</p>").arg(cloudNote());
         layout->addWidget(wrapped(text, &dialog));
+        auto *recent = new QCheckBox(i18n("Also the lists of &recent folders, files, servers and searches"), &dialog);
+        recent->setToolTip(i18n("They show what you did. Leave them out of a file you give to somebody else."));
+        layout->addWidget(recent);
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &dialog);
         QPushButton *save = buttons->addButton(i18n("&Export…"), QDialogButtonBox::AcceptRole);
         save->setIcon(QIcon::fromTheme(QStringLiteral("document-export")));
@@ -156,6 +148,8 @@ void exportSettings(QWidget *parent)
         dialog.setMinimumWidth(520);
         if (dialog.exec() != QDialog::Accepted)
             return;
+        if (recent->isChecked())
+            lists = PaneroSettingsArchive::Lists::Include;
     }
 
     const QString suggested = QDir::homePath() + QStringLiteral("/panero-settings-%1.tar.gz")
@@ -170,7 +164,7 @@ void exportSettings(QWidget *parent)
     KSharedConfig::openConfig()->sync();
     items = PaneroSettingsArchive::collect(locations);
     QString error;
-    if (!PaneroSettingsArchive::writeArchive(path, items, PaneroWhatsNew::currentVersion(), &error)) {
+    if (!PaneroSettingsArchive::writeArchive(path, items, PaneroWhatsNew::currentVersion(), lists, &error)) {
         PaneroMessage::error(parent, error, i18n("Export Settings"));
         return;
     }
@@ -219,8 +213,10 @@ void importSettings(QWidget *parent)
                         .arg(describe(item.archiveName).toHtmlEscaped(), shortPath(item.localPath).toHtmlEscaped(),
                              exists ? i18n("replaces the current file") : i18n("new"));
         }
-        text += QStringLiteral("</ul><p>%1</p><p>%2</p><p>%3</p>")
-                    .arg(i18n("Your current files are kept with the ending <i>.before-import</i>. Other files are not changed."),
+        text += QStringLiteral("</ul><p>%1</p><p>%2</p><p>%3</p><p>%4</p>")
+                    .arg(i18n("Import only a file you made yourself or trust: user actions and program paths in it can start programs."),
+                         i18n("Your current files are kept with the ending <i>.before-import</i> (a second import adds a number). "
+                              "Other files are not changed."),
                          cloudNote(),
                          i18n("<b>Panero restarts to import:</b> it closes (your folders and tabs are saved first), "
                               "copies the files into place and starts again."));
@@ -247,15 +243,14 @@ void importSettings(QWidget *parent)
     if (!krApp)
         return;
 
-    QStringList args = {QStringLiteral("-c"), QString::fromLatin1(RestartScript), QStringLiteral("panero-settings-import"),
+    QStringList args = {QStringLiteral("-c"), QString::fromLatin1(PaneroSettingsArchive::importScript()), QStringLiteral("panero-settings-import"),
                         QString::number(QCoreApplication::applicationPid()), QCoreApplication::applicationFilePath(), stage};
     for (const Item &item : qAsConst(contents.items))
         args << item.archiveName << item.localPath;
     const QMetaObject::Connection hook = QObject::connect(qApp, &QCoreApplication::aboutToQuit, qApp, [args]() {
         QProcess::startDetached(QStringLiteral("/bin/sh"), args);
     });
-    krApp->quit();
-    if (krApp->isVisible()) {
+    if (!krApp->quit()) {
         // the quit was cancelled (e.g. a running copy): nothing is imported
         QObject::disconnect(hook);
         QDir(stage).removeRecursively();
@@ -271,13 +266,24 @@ bool reportImportResult(QWidget *mainWindow)
     const bool failed = stage.exists(QLatin1String(FailedMarker));
     if (!applied && !failed)
         return false;
+    QStringList notImported;
+    QFile list(stage.filePath(QLatin1String(FailedMarker)));
+    if (failed && list.open(QIODevice::ReadOnly)) {
+        for (const QString &name : QString::fromUtf8(list.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts))
+            notImported << describe(name).toHtmlEscaped();
+        list.close();
+    }
     QDir(stageDir()).removeRecursively();
     const QString text = applied
         ? i18n("<p><b>Your settings were imported.</b></p>"
                "<p>The previous files were kept with the ending <i>.before-import</i>.</p><p>%1</p>", cloudNote())
-        : i18n("<p><b>Some settings could not be imported.</b></p>"
-               "<p>Panero started with the files it could copy. Check that the settings folders can be written "
-               "and import again.</p>");
+        : notImported.isEmpty()
+        ? i18n("<p><b>Some settings could not be imported.</b></p>"
+               "<p>They are as they were before. Check that the disk is not full and that the settings folders can be "
+               "written, and import again.</p>")
+        : i18n("<p><b>Not imported: %1.</b></p>"
+               "<p>There you still have your own settings; the others were imported. Check that the disk is not full and "
+               "that the settings folders can be written, and import again.</p>", notImported.join(QStringLiteral(", ")));
     QPointer<QWidget> window(mainWindow);
     QTimer::singleShot(800, mainWindow, [window, text, applied]() {
         if (!window)

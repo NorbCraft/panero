@@ -52,8 +52,16 @@ QString targetPath(const QString &archiveName, const Locations &locations);
 /// The settings files that exist now, in archive order.
 QVector<Item> collect(const Locations &locations);
 
+/// Which entries of panerorc are no settings but a record of what the user did: recent
+/// folders, files and servers, search words, the tabs' history, places in texts.
+bool isPersonal(const QStringList &group, const QString &key);
+/// panerorc without them.
+QByteArray withoutPersonal(const QByteArray &panerorc);
+
+enum class Lists { LeaveOut, Include };
+
 /// Write an export (the manifest first, then the items).
-bool writeArchive(const QString &archivePath, const QVector<Item> &items, const QString &version, QString *error);
+bool writeArchive(const QString &archivePath, const QVector<Item> &items, const QString &version, Lists lists, QString *error);
 
 struct Contents {
     QVector<Item> items; ///< the settings files (localPath = target on this computer)
@@ -69,6 +77,16 @@ bool readArchive(const QString &archivePath, const Locations &locations, Content
 
 /// Write the files of a checked archive below stageDir (stageDir/<archiveName>).
 bool stage(const QString &archivePath, const Contents &contents, const QString &stageDir, QString *error);
+
+/**
+ * The last step, for /bin/sh, when Panero has ended:
+ *   sh -c importScript() panero-settings-import PID PROGRAM STAGE (NAME TARGET)...
+ * waits for PID, keeps each present file as TARGET.before-import (-2, -3 ... : an older one
+ * is never replaced), puts the new one in its place in one step and starts PROGRAM. A file
+ * that could not be written stays as it was. Leaves STAGE/applied, or STAGE/failed with
+ * the names of those files.
+ */
+const char *importScript();
 }
 
 #endif // PANEROSETTINGSARCHIVE_H

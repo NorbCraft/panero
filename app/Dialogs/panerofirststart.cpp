@@ -15,6 +15,7 @@
 #include "../paneroimport.h"
 #include "../paneronavigation.h"
 #include "../paneroonepanel.h"
+#include "../panerorecent.h"
 #ifndef Q_OS_WIN
 #include "../panerodefaultfilemanager.h"
 #include "../panerodefaultprograms.h"
@@ -711,7 +712,7 @@ void PaneroFirstStart::save()
         }
         if (!leftOut.isEmpty())
             KConfigGroup(krConfig, "Panero Pins").writeEntry("Left Out Defaults", leftOut);
-        PaneroSettings::setShowRecent(m_recent->isChecked());
+        PaneroRecent::setShown(m_recent->isChecked());
         if (m_fromHelp)
             PaneroSettings::applyShowHidden(m_hidden->isChecked());
         else
