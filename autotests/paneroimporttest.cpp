@@ -101,6 +101,23 @@ private Q_SLOTS:
         QCOMPARE(KConfigGroup(&backup, "B").readEntry("y", 0), 2);
     }
 
+    void panerosOwnGroupsStay()
+    {
+        // review 4-7: the choices about default programs, and what else only Panero knows
+        writeFile(m_paths.krusaderConfig, "[Look&Feel]\nToolbar=1\n");
+        writeFile(m_paths.paneroConfig,
+                  "[Look&Feel]\nToolbar=0\n[Panero Integration]\nText Default Offered=true\n"
+                  "[Panero Previous Programs text][Types]\ntext/plain=gedit.desktop\n[Panero Pins]\nPins=/a,/b\n");
+        QString error;
+        QVERIFY2(PaneroImport::importKrusaderSettings(m_paths, nullptr, &error), qPrintable(error));
+        const KConfig config(m_paths.paneroConfig, KConfig::SimpleConfig);
+        QCOMPARE(config.group("Look&Feel").readEntry("Toolbar", 0), 1);
+        QCOMPARE(config.group("Panero Integration").readEntry("Text Default Offered", false), true);
+        QCOMPARE(config.group("Panero Previous Programs text").group("Types").readEntry("text/plain"), QStringLiteral("gedit.desktop"));
+        QCOMPARE(config.group("Panero Pins").readEntry("Pins", QStringList()).size(), 2);
+        QCOMPARE(config.group("Panero").readEntry("Krusader Import Offered", false), true);
+    }
+
     void pendingImportRunsOnceAndRemovesFlag()
     {
         writeFile(m_paths.krusaderConfig, "[A]\nx=1\n");

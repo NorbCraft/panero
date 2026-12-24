@@ -79,6 +79,9 @@ bool importKrusaderSettings(const Paths &paths, QStringList *copied, QString *er
         return false;
     }
     const QString suffix = backupSuffix();
+    // what Krusader does not know stays as it is: which programs open files by default, the
+    // programs before them, pins, the look, the tools (review 4-7)
+    const KConfig before(paths.paneroConfig, KConfig::SimpleConfig);
 
     if (!copyWithBackup(paths.krusaderConfig, paths.paneroConfig, suffix, copied, error))
         return false;
@@ -100,6 +103,13 @@ bool importKrusaderSettings(const Paths &paths, QStringList *copied, QString *er
 
     // mark the imported configuration
     KConfig imported(paths.paneroConfig, KConfig::SimpleConfig);
+    for (const QString &name : before.groupList()) {
+        if (name.startsWith(QLatin1String("Panero"))) {
+            imported.deleteGroup(name);
+            KConfigGroup own(&imported, name);
+            before.group(name).copyTo(&own);
+        }
+    }
     KConfigGroup group(&imported, GROUP);
     group.writeEntry("Imported From Krusader", QDateTime::currentDateTime().toString(Qt::ISODate));
     group.writeEntry("Krusader Import Offered", true);
