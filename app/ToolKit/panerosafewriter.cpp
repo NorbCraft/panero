@@ -6,6 +6,7 @@
 
 #include "panerosafewriter.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -94,6 +95,24 @@ bool PaneroSafeWriter::readOnly(const QString &path)
 {
     const QFileInfo file(path);
     return file.exists() && !file.isWritable();
+}
+
+PaneroSafeWriter::State PaneroSafeWriter::look(const Original &original, const QString &prefix)
+{
+    State state;
+    state.changed = changed(original);
+    state.there = QFileInfo::exists(original.path);
+    state.readOnly = readOnly(original.path);
+    if (!prefix.isEmpty() && !state.changed && !state.readOnly) {
+        state.staged = stage(QFileInfo(original.path).absolutePath(), prefix);
+        if (state.staged->open()) {
+            state.staged->close();
+            state.staged->moveToThread(QCoreApplication::instance()->thread());
+        } else {
+            state.staged.clear();
+        }
+    }
+    return state;
 }
 
 QSharedPointer<QTemporaryFile> PaneroSafeWriter::stage(const QString &folder, const QString &prefix)

@@ -104,9 +104,14 @@ private:
     enum class After { Nothing, Print, Pages, Fill };
     /// Changes kept when Panero ended without a question (review 3-8): the notice has Continue.
     void offerUnsaved();
-    /// Another program wrote a new version of the file (or took it away) since it was read:
-    /// reads it again, then @p after starts. False when the document is the file as it is.
-    bool readAgainIfChanged(After after);
+    /// Print, Pages or Fill & Sign starts. First the file is looked at on a worker thread:
+    /// when another program wrote a new version since it was read, that one is read before;
+    /// when it is gone, the user is told and nothing starts.
+    void begin(After after);
+    bool canBegin(After after) const;
+    void startPrint();
+    void startPages();
+    void startFill();
     void showOutline();
     void updateStatus();
     void updateZoomButton();
@@ -173,6 +178,8 @@ private:
     PaneroSafeWriter::Original m_original; ///< the open file as it was just before it was read
     After m_whenOpen = After::Nothing;
     bool m_readAgain = false;
+    bool m_looking = false; ///< begin() waits for the drive
+    bool m_readOnly = false; ///< the file, when a mode began
 
     std::shared_ptr<SearchState> m_search;
     QTimer m_searchDelay;

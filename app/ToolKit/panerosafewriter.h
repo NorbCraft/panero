@@ -38,6 +38,16 @@ bool changed(const Original &original);
 /// over it would work all the same: the folder's permissions allow that.)
 bool readOnly(const QString &path);
 
+/// What has to be known before a file is changed in place, asked in one go: the drive may be
+/// slow, so tools ask on a worker thread.
+struct State {
+    bool changed = false; ///< changed() is true: gone, or another version
+    bool there = true;
+    bool readOnly = false;
+    QSharedPointer<QTemporaryFile> staged; ///< with @p prefix: the new file's place, null when the folder takes none
+};
+State look(const Original &original, const QString &prefix = QString());
+
 /// A hidden temporary file in @p folder ("<prefix>XXXXXX"); it is removed
 /// unless commit() moves it into place.
 QSharedPointer<QTemporaryFile> stage(const QString &folder, const QString &prefix = QStringLiteral(".panero-"));

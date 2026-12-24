@@ -143,6 +143,7 @@ private:
     void splitPages();
     /// Writes new PDFs from the pages as they are shown (Extract, Split).
     void writeNew(const QList<QList<int>> &parts, const QString &title, const QString &action, const QString &name, const QString &what);
+    void askAndWriteNew(const QList<QList<int>> &parts, const QString &title, const QString &action, const QString &name, const QString &what);
     void written(int exitCode, const QString &errors);
     void verified(bool ok, const QString &detail);
     void trashed(const QUrl &copy);
@@ -151,8 +152,8 @@ private:
     void fail(const QString &text, const QString &detail = QString());
     void setBusy(bool busy);
     /// Into the PDF itself, or into @p to's copy.
-    void write();
-    void writeCopy(const PaneroPdfSigned::Answer &to);
+    void write(const PaneroSafeWriter::State &state);
+    void writeCopy(const PaneroPdfSigned::Answer &to, const PaneroSafeWriter::State &state);
     void trace(const QString &text) const;
 
     QPointer<QMainWindow> m_window;
@@ -182,6 +183,9 @@ private:
     int m_currentPage = 0;
     bool m_active = false;
     bool m_busy = false;
+    quint64 m_session = 0; ///< begin() and end(): a late answer of a worker is for another one
+    int m_inserting = 0; ///< files whose pages are still being read
+    bool m_saveWhenInserted = false; ///< Save was pressed meanwhile
     PaneroSafeWriter::Original m_original;
     PaneroUnsaved *m_unsaved;
     struct PhotoPage {

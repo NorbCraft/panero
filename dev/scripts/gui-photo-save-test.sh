@@ -117,5 +117,5 @@ case_raw() {
   stop
 }
 
-for c in $CASES; do "case_$c"; done
+for c in $CASES; do rm -rf "$F"; mkdir -p "$F"; "case_$c"; done
 tw_finish

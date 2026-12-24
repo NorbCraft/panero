@@ -11,6 +11,7 @@
 #include "paneropdfprintmode.h"
 #include "paneropdfview.h"
 
+#include "paneropdfwork.h"
 #include "../Dialogs/paneropopup.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromodebar.h"
@@ -894,25 +895,56 @@ void PaneroPdfWindow::offerUnsaved()
     });
 }
 
-bool PaneroPdfWindow::readAgainIfChanged(After after)
+bool PaneroPdfWindow::canBegin(After after) const
 {
-    if (m_readAgain || !PaneroSafeWriter::changed(m_original)) // (just read: Save looks once more)
+    if (!m_document || (m_pagesMode && m_pagesMode->isActive()) || (m_fillMode && m_fillMode->isActive()))
         return false;
-    const QString name = QFileInfo(m_path).fileName();
-    if (!QFileInfo::exists(m_path)) {
-        if (tracing())
-            qInfo("ui: pdf file gone %s", qPrintable(name));
-        PaneroPopup popup(this, PaneroPopup::Error, i18n("“%1” is no longer there", name), i18n("Another program moved, renamed or deleted it."));
-        popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
-        popup.run();
-        return true;
+    return after == After::Print ? !m_printMode || !m_printMode->isActive() : m_password.isEmpty();
+}
+
+void PaneroPdfWindow::begin(After after)
+{
+    if (m_looking || !canBegin(after))
+        return;
+    const auto start = [this, after]() {
+        if (after == After::Print)
+            startPrint();
+        else if (after == After::Pages)
+            startPages();
+        else if (after == After::Fill)
+            startFill();
+    };
+    if (m_readAgain) { // (just read: Save looks once more)
+        start();
+        return;
     }
-    if (tracing())
-        qInfo("ui: pdf changed outside, read again %s", qPrintable(name));
-    m_whenOpen = after;
-    m_readAgain = true;
-    load(m_path, m_password, m_view->currentPage());
-    return true;
+    m_looking = true;
+    const PaneroSafeWriter::Original original = m_original;
+    const quint64 generation = m_loadGeneration;
+    PaneroPdfWork::run(this, [original]() { return PaneroSafeWriter::look(original); }, [this, after, start, generation](const PaneroSafeWriter::State &state) {
+        m_looking = false;
+        if (generation != m_loadGeneration || !canBegin(after))
+            return; // another file meanwhile
+        m_readOnly = state.readOnly;
+        if (!state.changed) {
+            start();
+            return;
+        }
+        const QString name = QFileInfo(m_path).fileName();
+        if (!state.there) {
+            if (tracing())
+                qInfo("ui: pdf file gone %s", qPrintable(name));
+            PaneroPopup popup(this, PaneroPopup::Error, i18n("“%1” is no longer there", name), i18n("Another program moved, renamed or deleted it."));
+            popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+            popup.run();
+            return;
+        }
+        if (tracing())
+            qInfo("ui: pdf changed outside, read again %s", qPrintable(name));
+        m_whenOpen = after;
+        m_readAgain = true;
+        load(m_path, m_password, m_view->currentPage());
+    });
 }
 
 void PaneroPdfWindow::openInPages(const QString &path)
@@ -1057,9 +1089,11 @@ void PaneroPdfWindow::closeEvent(QCloseEvent *event)
 
 void PaneroPdfWindow::beginPrint()
 {
-    if (!m_document || (m_printMode && m_printMode->isActive()) || (m_pagesMode && m_pagesMode->isActive())
-        || (m_fillMode && m_fillMode->isActive()) || readAgainIfChanged(After::Print))
-        return;
+    begin(After::Print);
+}
+
+void PaneroPdfWindow::startPrint()
+{
     if (!m_printMode) {
         m_printMode = new PaneroPdfPrintMode(this);
         m_reader->layout()->addWidget(m_printMode->panel());
@@ -1103,12 +1137,13 @@ void PaneroPdfWindow::setOpener(const std::function<void(const QString &)> &open
 
 void PaneroPdfWindow::beginPages()
 {
-    if (!m_document || !m_password.isEmpty() || (m_pagesMode && m_pagesMode->isActive()) || (m_fillMode && m_fillMode->isActive()))
-        return;
+    begin(After::Pages);
+}
+
+void PaneroPdfWindow::startPages()
+{
     endPrint();
     stopSearch();
-    if (readAgainIfChanged(After::Pages))
-        return;
     if (!m_pagesMode) {
         m_pagesMode = new PaneroPdfPagesMode(this, s_host);
         m_stack->addWidget(m_pagesMode->page());
@@ -1155,7 +1190,7 @@ void PaneroPdfWindow::beginPages()
     m_stack->setCurrentWidget(m_pagesMode->page());
     m_status->nameLabel()->setText(i18nc("@info status line in the Pages mode", "%1 · Pages", QFileInfo(m_path).fileName()));
     m_pagesMode->begin(m_path, m_original, m_document, m_view->currentPage());
-    if (PaneroSafeWriter::readOnly(m_original.path))
+    if (m_readOnly)
         m_notice->showMessage(i18n("“%1” is read-only: Extract and Split work, changes cannot be saved in it.", QFileInfo(m_path).fileName()));
 }
 
@@ -1183,12 +1218,13 @@ void PaneroPdfWindow::endPages()
 
 void PaneroPdfWindow::beginFill()
 {
-    if (!m_document || !m_password.isEmpty() || (m_pagesMode && m_pagesMode->isActive()) || (m_fillMode && m_fillMode->isActive()))
-        return;
+    begin(After::Fill);
+}
+
+void PaneroPdfWindow::startFill()
+{
     endPrint();
     stopSearch();
-    if (readAgainIfChanged(After::Fill))
-        return;
     if (!m_fillMode) {
         m_fillMode = new PaneroPdfFillMode(this, m_view, s_host);
         m_reader->layout()->addWidget(m_fillMode->panel());
@@ -1229,7 +1265,7 @@ void PaneroPdfWindow::beginFill()
     m_view->clearSelection();
     m_status->nameLabel()->setText(i18nc("@info status line in the Fill & Sign mode", "%1 · Fill & Sign", QFileInfo(m_path).fileName()));
     m_fillMode->begin(m_path, m_original, m_document);
-    if (PaneroSafeWriter::readOnly(m_original.path))
+    if (m_readOnly)
         m_notice->showMessage(i18n("“%1” is read-only: changes cannot be saved in it.", QFileInfo(m_path).fileName()));
     m_view->setFocus();
 }

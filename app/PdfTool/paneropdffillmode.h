@@ -178,7 +178,7 @@ private:
     void fail(const QString &text, const QString &detail = QString());
     void setBusy(bool busy);
     /// Into the PDF itself, or into @p to's copy.
-    void write(const PaneroPdfSigned::Answer &to);
+    void write(const PaneroPdfSigned::Answer &to, const PaneroSafeWriter::State &state);
     void written(const QString &problem);
     void placeCopy();
     void trashed(const QUrl &copy);

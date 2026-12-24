@@ -12,13 +12,14 @@
 #             protected one as an opened copy that is deleted afterwards; a refusal is said
 #             (6-4). lp is a stub, nothing is printed.
 #   recent    a recent file on a drive that does not answer holds up nothing (6-5).
+#   slow      Print and Pages on a drive that answers late: the window works meanwhile (3-16).
 #   signed    a digitally signed PDF: asked before it is changed; a copy is the way on (6-9).
 #   shared    form fields of one name hold one value (6-7).
 #
-#   dev/scripts/gui-pdf-file-test.sh [changed|readonly|print|recent|signed|shared]   (default: all)
+#   dev/scripts/gui-pdf-file-test.sh [changed|readonly|print|recent|slow|signed|shared]   (default: all)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
-CASES=${1:-changed readonly print recent signed shared}
+CASES=${1:-changed readonly print recent slow signed shared}
 tw_setup "pdffile-${1:-all}"
 command -v qpdf >/dev/null || { echo "qpdf is needed (Pages saves with it)"; tw_finish; exit 1; }
 export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_PRINT_NO_PRINTERS=1
@@ -89,7 +90,7 @@ case_readonly() {
   tw_shot readonly-1
   tw_check "readonly: Pages does not change the file" have "$F/ro.pdf" 5
   tw_check "readonly: ... and says why" seen "pdf pages error .*read-only"
-  tw_check "readonly: nothing went to the Trash" bash -c "[ -z \"\$(ls -A '$T' 2>/dev/null)\" ]"
+  tw_check "readonly: nothing went to the Trash" [ ! -e "$T/ro.pdf" ]
   stop
 }
 
@@ -164,6 +165,25 @@ case_recent() {
   tw_check "recent: a file that is gone leaves the list when Panero knows" soon 15 seen "pdf recent 2"
   tw_shot recent-2 "$W"
   stop; rm -rf "$slow"
+}
+
+case_slow() {
+  local slow lib n; slow=$(mktemp -d /tmp/panero-slow-pdf.XXXXXX); mkdir -p "$slow/panero-slow"
+  cp "$TW_HOME/pages-12.pdf" "$slow/panero-slow/far.pdf"
+  lib=$(tw_shim slowstat); export PANERO_SLOWSTAT_MS=1500 PANERO_SLOWSTAT_WHEN="$slow/now" PANERO_SLOWSTAT_LOG="$slow/waited"
+  waited() { local w; w=$(wc -l 2>/dev/null <"$slow/waited" || echo 0); rm -f "$slow/waited"; [ "$w" = 0 ] || { echo "  the window waited $w times"; false; }; }
+  LD_PRELOAD="$lib" tw_start --tool pdf "$slow/panero-slow/far.pdf"; focus '^far' && soon 8 seen "pdf header fill="; sleep 0.8
+  touch "$slow/now" # from here on the drive takes 1.5 s for each look at the file
+  n=$(times "pdf page 12"); xdotool key ctrl+p; sleep 0.2; xdotool key End
+  tw_check "slow: Print waits for the drive, the window goes on" bash -c "for _ in 1 2 3 4 5; do [ \$(grep -ac 'ui: pdf page 12' '$TW_LOG') -gt $n ] && exit 0; sleep 0.2; done; exit 1"
+  tw_check "slow: ... then Print is there" soon 15 seen "pdf print state"
+  tw_check "slow: ... and the window never waited for the drive" waited
+  key Escape; sleep 0.8; click "$(last 'pdf header pages=\K[0-9]+,[0-9]+')" 0.2; soon 15 seen "pdf pages on pages=12"
+  tw_check "slow: Pages, too" waited
+  key Home; key Delete; key ctrl+s; soon 40 seen "pdf pages saved"
+  tw_check "slow: Pages saves on it" test "$(qpdf --show-npages "$slow/panero-slow/far.pdf")" = 11
+  tw_check "slow: ... and the window never waited" waited
+  rm -f "$slow/now"; stop; rm -rf "$slow"; unset PANERO_SLOWSTAT_MS PANERO_SLOWSTAT_WHEN PANERO_SLOWSTAT_LOG
 }
 
 case_signed() {

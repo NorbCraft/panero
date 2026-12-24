@@ -9,6 +9,7 @@
 #include "paneropdfpagesmode.h" // restore(): Panero's Undo puts the original back
 #include "paneropdfphotopage.h" // the photo types
 
+#include "paneropdfwork.h"
 #include "../Dialogs/paneropopup.h"
 #include "../ToolKit/panerounsaved.h"
 #include "../ToolKit/panerofilechooser.h"
@@ -2088,21 +2089,30 @@ void PaneroPdfFillMode::save()
         return;
     setBusy(true); // (it is looked at on a worker)
     PaneroPdfSigned::ask(m_window, m_path, m_document, this, [this](const PaneroPdfSigned::Answer &to) {
-        setBusy(false);
-        if (to.save && m_active)
-            write(to);
+        if (!to.save || !m_active) {
+            setBusy(false);
+            return;
+        }
+        // written next to the original, so it can take the original's place in one step
+        const PaneroSafeWriter::Original original = m_original;
+        const QString prefix = to.copy.isEmpty() ? QStringLiteral(".panero-pdf-") : QString();
+        PaneroPdfWork::run(this, [original, prefix]() { return PaneroSafeWriter::look(original, prefix); }, [this, to](const PaneroSafeWriter::State &state) {
+            setBusy(false);
+            if (m_active)
+                write(to, state);
+        });
     });
 }
 
-void PaneroPdfFillMode::write(const PaneroPdfSigned::Answer &to)
+void PaneroPdfFillMode::write(const PaneroPdfSigned::Answer &to, const PaneroSafeWriter::State &state)
 {
     const QString name = fileName(m_path);
     const bool copy = !to.copy.isEmpty();
-    if (PaneroSafeWriter::changed(m_original)) {
+    if (state.changed) {
         fail(i18n("“%1” was changed by another program", name), i18n("Nothing was saved. Leave Fill & Sign and open the file again to see the changes."));
         return;
     }
-    if (!copy && PaneroSafeWriter::readOnly(m_original.path)) {
+    if (!copy && state.readOnly) {
         fail(i18n("“%1” is read-only", name), i18n("Nothing was saved. Allow changes in the file's Properties and save again."));
         return;
     }
@@ -2120,18 +2130,14 @@ void PaneroPdfFillMode::write(const PaneroPdfSigned::Answer &to)
         fail(i18n("Signing needs the qpdf program"), i18n("It was not found. Install the package qpdf."));
         return;
     }
-    // Written next to the original, so it can take the original's place in one step.
-    const QString folder = QFileInfo(copy ? to.copy : m_original.path).absolutePath();
     if (copy) {
-        m_stagedCopy = PaneroNewFiles::stagedName(folder, QStringLiteral("pdf"), QStringLiteral("pdf"));
+        m_stagedCopy = PaneroNewFiles::stagedName(QFileInfo(to.copy).absolutePath(), QStringLiteral("pdf"), QStringLiteral("pdf"));
     } else {
-        m_staged = PaneroSafeWriter::stage(folder, QStringLiteral(".panero-pdf-"));
-        if (!m_staged->open()) {
-            m_staged.clear();
-            fail(i18n("“%1” cannot be changed", name), i18n("Panero cannot write in %1.", folder));
+        m_staged = state.staged;
+        if (!m_staged) {
+            fail(i18n("“%1” cannot be changed", name), i18n("Panero cannot write in %1.", QFileInfo(m_original.path).absolutePath()));
             return;
         }
-        m_staged->close();
     }
     m_to = to;
     m_savingSignatures = !signatures.isEmpty();
