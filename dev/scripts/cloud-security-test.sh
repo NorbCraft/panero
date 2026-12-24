@@ -31,14 +31,12 @@ done
 
 tmp=$(mktemp -d)
 cleanup() {
-    local status=$?
     # the test unmounts on exit; make sure nothing stays mounted below $tmp
     { grep -o " $tmp[^ ]*" /proc/self/mountinfo 2>/dev/null || true; } | while read -r m; do fusermount3 -uz "$m" 2>/dev/null || true; done
     chmod -R u+w "$tmp" 2>/dev/null || true # the drives' folder is read-only
     rm -rf "$tmp" || true
-    exit "$status"
 }
-test_on_exit cleanup
+test_on_exit cleanup # (without an exit of its own: that would hide a failed test)
 mkdir -p "$tmp/home" "$tmp/run"
 chmod 700 "$tmp/run"
 

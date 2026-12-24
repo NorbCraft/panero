@@ -81,7 +81,7 @@ _test_unmount() { # drives the test mounted in its own folders (never the user's
   done
 }
 
-test_on_exit() { _test_own_cleanup="$1"; }
+test_on_exit() { _test_own_cleanup="$1"; } # commands without an exit: the test's own exit code stays
 
 PASS=0 FAIL=0 CHECK_LAST=0 CHECK_WHY=
 check_true() { # name command...: does the check pass? (CHECK_WHY: for the line of a failure)

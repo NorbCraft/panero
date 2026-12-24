@@ -99,7 +99,20 @@ probe 'true'
 check "… and nothing that the test did not start" kill -0 "$OTHER"
 kill "$OTHER"; wait "$OTHER" 2>/dev/null
 
-# ---------- 3. a test home with a mounted drive ----------
+# ---------- 3. the cloud tests: a test program that fails is not a pass ----------
+FAKE="$WORK/fake-build"; mkdir -p "$FAKE/bin"
+printf '#!/bin/sh\nexit "$(cat "$(dirname "$0")/code")"\n' > "$FAKE/bin/panerocloudsecuritytest"
+cp "$FAKE/bin/panerocloudsecuritytest" "$FAKE/bin/panerocloudofflinetest"; cp /bin/true "$FAKE/bin/panero-rclone"
+chmod +x "$FAKE"/bin/*
+cloud_code() { echo "$1" > "$FAKE/bin/code"; "$ROOT/dev/scripts/cloud-security-test.sh" "$FAKE" > "$WORK/cloud.log" 2>&1; echo $?; }
+if command -v dbus-run-session >/dev/null && command -v gnome-keyring-daemon >/dev/null; then
+  check "cloud-security-test.sh ends with 0 when its programs do" test "$(cloud_code 0)" = 0
+  check "… and with an error when one of them fails" test "$(cloud_code 3)" != 0
+else
+  echo "SKIP  no dbus-run-session or gnome-keyring: the exit code of the cloud tests"
+fi
+
+# ---------- 4. a test home with a mounted drive ----------
 RCLONE=$(ls "$ROOT"/build/stage/usr/lib/*/libexec/panero/rclone 2>/dev/null | head -1); RCLONE=${RCLONE:-$(command -v rclone)}
 if [ -n "$RCLONE" ]; then
   H="$WORK/home with a space"; MNT="$H/runtime/panero-cloud/Test Drive"; DATA="$WORK/drive"
