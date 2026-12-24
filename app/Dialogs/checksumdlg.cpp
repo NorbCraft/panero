@@ -16,6 +16,7 @@
 
 #include "../krglobal.h"
 #include "../krservices.h"
+#include "../paneroenglish.h"
 
 #include <QApplication>
 #include <QAtomicInt>
@@ -422,6 +423,7 @@ ChecksumProcess::ChecksumProcess(QObject *parent, const QString &path)
     setStandardOutputFile(m_tmpOutFile.fileName());
     setStandardErrorFile(m_tmpErrFile.fileName());
     setWorkingDirectory(path);
+    setProcessEnvironment(paneroEnglishEnvironment()); // countCheck() reads "OK" and "FAILED"
     connect(this, &ChecksumProcess::errorOccurred, this, &ChecksumProcess::slotError);
     connect(this, static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(&QProcess::finished), this, &ChecksumProcess::slotFinished);
 }

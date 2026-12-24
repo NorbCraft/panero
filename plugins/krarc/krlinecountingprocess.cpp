@@ -8,6 +8,8 @@
 
 #include "krlinecountingprocess.h"
 
+#include "../../app/paneroenglish.h"
+
 #ifndef Q_OS_WIN
 #include <unistd.h>
 #endif
@@ -18,6 +20,7 @@ KrLinecountingProcess::KrLinecountingProcess()
     connect(this, &KrLinecountingProcess::readyReadStandardError, this, &KrLinecountingProcess::receivedError);
     connect(this, &KrLinecountingProcess::readyReadStandardOutput, [=]() { receivedOutput(); });
     mergedOutput = true;
+    setProcessEnvironment(paneroEnglishEnvironment());
 }
 
 void KrLinecountingProcess::setupChildProcess()

@@ -29,6 +29,7 @@
 #include <KI18n/KLocalizedString>
 #include <KIO/Global>
 #include <KIOCore/KProtocolManager>
+#include <KCoreAddons/KShell>
 #include <KWidgetsAddons/KMessageBox>
 #include <utility>
 
@@ -43,6 +44,10 @@
 
 #ifndef Q_OS_WIN
 #include <cstdio>
+#endif
+#ifdef Q_OS_LINUX
+#include <linux/fs.h>
+#include <sys/ioctl.h>
 #endif
 
 static QStringList arcProtocols = QString("tar;bzip;bzip2;lzma;xz;gzip;krarc;zip").split(';');
@@ -395,7 +400,7 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
     KConfigGroup group(krConfig, "Archives");
     if (group.readEntry("Test Before Unpack", _TestBeforeUnpack)) {
         // test first - or be sorry later...
-        if (type != "rpm" && type != "deb" && !test(archive, type, password, observer, 0)) {
+        if (!test(archive, type, password, observer, 0)) {
             observer->error(i18n("Failed to unpack %1.", archive));
             return false;
         }
@@ -551,6 +556,8 @@ bool KrArcHandler::test(const QString& archive, const QString& type, const QStri
     else if (type == "arj") packer << KrServices::fullPathName(KrServices::cmdExist("arj") ? "arj" : "unarj") << "t";
     else if (type == "cpio") packer << KrServices::fullPathName("cpio") << "--only-verify-crc" << "-tvF";
     else if (type == "7z")  packer << find7zExecutable() << "-y" << "t";
+    else if (type == "deb") packer << KrServices::fullPathName("dpkg") << "-c"; // reads all of the package's files
+    else if (type == "rpm") packer << KrServices::fullPathName("rpm") << "-K" << "--nosignature"; // its checksums
     else return false;
 
     QByteArray input;
@@ -619,6 +626,42 @@ bool packerReads(qint64 pid, const QString &base, const QString &skip, QString *
 }
 } // namespace
 #endif
+
+/// A copy of the archive @p from as the new file @p to. In blocks: a large one can be
+/// cancelled, and Panero's window waits for the end of this thread (review 1-19).
+static bool copyArchive(const QString &from, const QString &to, KrArcObserver *observer)
+{
+    QFile in(from);
+    QFile out(to);
+    if (!in.open(QIODevice::ReadOnly) || !out.open(QIODevice::WriteOnly))
+        return false;
+#ifdef Q_OS_LINUX
+    if (::ioctl(out.handle(), FICLONE, in.handle()) == 0) // the same blocks of the disk (Btrfs, XFS): done at once
+        return out.setPermissions(in.permissions());
+#endif
+    const QString name = QFileInfo(from).fileName();
+    const qulonglong size = qulonglong(in.size());
+    QByteArray block(4 << 20, Qt::Uninitialized);
+    qulonglong done = 0;
+    QElapsedTimer said;
+    said.start();
+    for (;;) {
+        observer->processEvents();
+        if (observer->wasCancelled())
+            return false;
+        const qint64 length = in.read(block.data(), block.size());
+        if (length < 0 || (length > 0 && out.write(block.constData(), length) != length))
+            return false;
+        if (length == 0)
+            break;
+        done += qulonglong(length);
+        if (said.elapsed() >= 250) {
+            said.restart();
+            observer->bytesProgress(done, size, name, 0);
+        }
+    }
+    return out.flush() && out.setPermissions(in.permissions());
+}
 
 bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest, qulonglong count, QMap<QString, QString> extraProps, KrArcObserver *observer,
                         const QString &source, qulonglong bytes)
@@ -713,8 +756,16 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
         }
     }
 
-    if (extraProps.count("CommandLineSwitches") > 0)
-        packer << QString("%1").arg(extraProps[ "CommandLineSwitches" ]);
+    if (extraProps.count("CommandLineSwitches") > 0) {
+        // several options, as they are written in a terminal (review 1-22)
+        KShell::Errors wrong = KShell::NoError;
+        const QStringList switches = KShell::splitArgs(extraProps[ "CommandLineSwitches" ], KShell::NoOptions, &wrong);
+        if (wrong != KShell::NoError) {
+            observer->detailedError(i18n("Failed to pack %1.", dest), i18n("Check the quotation marks in the packer options."));
+            return false;
+        }
+        packer << switches;
+    }
 
     // Panero (25A, the owner's bug): the packer writes into a hidden folder next to
     // the archive and only a complete archive is moved to its name. Cancelling or a
@@ -732,9 +783,15 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
         target = work.filePath(destInfo.fileName());
         static const QStringList creates = {QStringLiteral("tar"), QStringLiteral("tgz"), QStringLiteral("tbz"),
                                             QStringLiteral("tlz"), QStringLiteral("txz")};
-        if (destInfo.exists() && existing == QLatin1String("add") && !creates.contains(type) && !QFile::copy(archive, target)) {
-            observer->detailedError(i18n("Failed to pack %1.", archive), i18n("The existing archive could not be copied."));
-            return false;
+        if (destInfo.exists() && existing == QLatin1String("add") && !creates.contains(type)) {
+            observer->subJobStarted(i18n("Copying the Existing Archive"), 0);
+            const bool copied = copyArchive(archive, target, observer);
+            observer->subJobStopped();
+            if (!copied) {
+                observer->detailedError(i18n("Failed to pack %1.", archive),
+                                        observer->wasCancelled() ? i18n("User cancelled.") : i18n("The existing archive could not be copied."));
+                return false;
+            }
         }
     }
 
@@ -798,9 +855,13 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
                         current = file;
                         currentSize = qulonglong(qMax<qint64>(0, QFileInfo(file).size()));
                     }
-                    const qulonglong filesDone = qMax(seenDone, qMin(linesDone, count));
+                    // (a packer's lines name folders too, and tar and 7z name a file when it
+                    // begins: the file that is open is not done, nor is what is left of it)
+                    const qulonglong read = qMin(pos, currentSize);
+                    const qulonglong filesDone = qMin(qMax(seenDone, linesDone), count > 0 ? count - 1 : 0);
                     const qulonglong byCount = count > 0 ? qulonglong(double(bytes) * double(filesDone) / double(count)) : 0;
-                    const qulonglong done = qMin(bytes, qMax(finished + qMin(pos, currentSize), byCount));
+                    const qulonglong most = bytes > currentSize - read ? bytes - (currentSize - read) : read;
+                    const qulonglong done = qMin(most, qMax(finished + read, byCount));
                     observer->bytesProgress(done, bytes, file.mid(base.size() + 1), filesDone);
                 }
             }

@@ -13,6 +13,7 @@
 #include "Archive/krarchandler.h"
 #include "Archive/paneroarchivepasswords.h"
 #include "krglobal.h"
+#include "../plugins/krarc/krlinecountingprocess.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -89,6 +90,9 @@ public:
     bool cancelled = false;
     QString lastError;
     QString warned;
+    int cancelAt = 0; ///< cancels when it is asked for the n-th time
+    int asked = 0;
+    QStringList steps;
     QStringList commandLines; ///< of the programs that ran (to look for a password)
 
     void processEvents() override
@@ -103,9 +107,13 @@ public:
         }
 #endif
     }
-    void subJobStarted(const QString &, qulonglong) override {}
+    void subJobStarted(const QString &title, qulonglong) override { steps << title; }
     void subJobStopped() override {}
-    bool wasCancelled() override { return cancelled; }
+    bool wasCancelled() override
+    {
+        ++asked;
+        return cancelled || (cancelAt > 0 && asked >= cancelAt);
+    }
     void error(const QString &e) override { lastError = e; }
     void detailedError(const QString &e, const QString &details) override { lastError = e + QLatin1Char(' ') + details; }
     void warning(const QString &what, const QString &details) override { warned = what + QLatin1Char(' ') + details; }
@@ -221,6 +229,70 @@ private Q_SLOTS:
         QVERIFY(!handler.pack({QStringLiteral("data")}, QStringLiteral("zip"), dest, 200, {{QStringLiteral("Existing"), QStringLiteral("add")}}, &observer, m_src.path()));
         QCOMPARE(hashOf(dest), before);
         QCOMPARE(leftovers(out.path(), QStringLiteral("pack.zip")), QStringList());
+    }
+
+    void aLargeArchiveIsCopiedUntilCancelled()
+    {
+        // review 1-19: "Add to It" copied the whole archive first; nothing could stop that,
+        // and the window waited for it
+        QTemporaryDir out;
+        const QString dest = out.filePath(QStringLiteral("pack.zip"));
+        QFile large(dest); // (a sparse file; no packer sees it)
+        QVERIFY(large.open(QIODevice::WriteOnly));
+        QVERIFY(large.resize(60 << 20));
+        large.close();
+        Observer observer;
+        observer.cancelAt = 3;
+        KrArcHandler handler(nullptr);
+        QVERIFY(!handler.pack({QStringLiteral("new.txt")}, QStringLiteral("zip"), dest, 1, {{QStringLiteral("Existing"), QStringLiteral("add")}}, &observer, m_src.path()));
+        QVERIFY2(!observer.steps.contains(QStringLiteral("Packing File(s)")), qPrintable(observer.steps.join(QLatin1Char(','))));
+        QCOMPARE(QFileInfo(dest).size(), qint64(60 << 20));
+        QCOMPARE(leftovers(out.path(), QStringLiteral("pack.zip")), QStringList());
+    }
+
+    void packerOptions()
+    {
+        // review 1-22: two options were given to the packer as one
+        QTemporaryDir out;
+        KrArcHandler handler(nullptr);
+        Observer observer;
+        const QString dest = out.filePath(QStringLiteral("pack.zip"));
+        QVERIFY2(handler.pack({QStringLiteral("new.txt")}, QStringLiteral("zip"), dest, 1, {{QStringLiteral("CommandLineSwitches"), QStringLiteral("-0 -X")}}, &observer, m_src.path()),
+                 qPrintable(observer.lastError));
+        QCOMPARE(contentOf(dest, QStringLiteral("zip")), QStringList{QStringLiteral("new.txt")});
+        QVERIFY(!handler.pack({QStringLiteral("new.txt")}, QStringLiteral("zip"), out.filePath(QStringLiteral("b.zip")), 1,
+                              {{QStringLiteral("CommandLineSwitches"), QStringLiteral("-0 \"-X")}}, &observer, m_src.path()));
+        QVERIFY(observer.lastError.contains(QLatin1String("quotation marks")));
+    }
+
+    void debianPackagesAreTested()
+    {
+        // review 1-22: Test Archive said "test failed" for every package
+        if (!has("dpkg-deb"))
+            QSKIP("dpkg is needed");
+        QTemporaryDir dir;
+        write(dir.filePath(QStringLiteral("p/DEBIAN/control")), "Package: a\nVersion: 1\nArchitecture: all\nMaintainer: A <a@example.org>\nDescription: a\n");
+        write(dir.filePath(QStringLiteral("p/usr/share/a.txt")), QByteArray(200000, 'a'));
+        const QString package = dir.filePath(QStringLiteral("a.deb"));
+        QCOMPARE(QProcess::execute(QStringLiteral("dpkg-deb"), {QStringLiteral("-b"), dir.filePath(QStringLiteral("p")), package}), 0);
+        KrArcHandler handler(nullptr);
+        Observer observer;
+        QVERIFY(handler.test(package, QStringLiteral("deb"), QString(), &observer, 0));
+        QFile file(package);
+        QVERIFY(file.resize(file.size() - 100)); // cut off
+        QVERIFY(!handler.test(package, QStringLiteral("deb"), QString(), &observer, 0));
+    }
+
+    void programsAnswerInEnglish()
+    {
+        // review 1-21: Panero reads what a packer or sha256sum says
+        qputenv("LC_ALL", "de_DE.UTF-8");
+        KrLinecountingProcess process;
+        qunsetenv("LC_ALL");
+        const QProcessEnvironment env = process.processEnvironment();
+        QVERIFY(!env.contains(QStringLiteral("LC_ALL")));
+        QCOMPARE(env.value(QStringLiteral("LC_MESSAGES")), QStringLiteral("C"));
+        QCOMPARE(env.value(QStringLiteral("LC_CTYPE")), QStringLiteral("de_DE.UTF-8")); // names keep their "ü"
     }
 
     void existingZipIsUpdated()

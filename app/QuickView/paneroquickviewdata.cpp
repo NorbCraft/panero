@@ -8,6 +8,7 @@
 
 #include "../ToolKit/paneromarkdown.h"
 #include "../compat/paneroqtcompat.h"
+#include "../paneroenglish.h"
 
 #include <QBuffer>
 #include <QDir>
@@ -203,6 +204,7 @@ bool runTool(const QString &program, const QStringList &args, QString *out, QStr
 {
     QProcess p;
     p.setProcessChannelMode(QProcess::SeparateChannels);
+    p.setProcessEnvironment(paneroEnglishEnvironment()); // its lists are read here
     p.start(program, args, QIODevice::ReadOnly);
     if (!p.waitForStarted(5000)) {
         *error = p.errorString();

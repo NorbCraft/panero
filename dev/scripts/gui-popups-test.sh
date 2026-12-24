@@ -57,7 +57,12 @@ toTop() { "$TW_ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3; }
 # the cursor on an item of the left panel: Home, then type its name (quick search) and Esc
 cursorTo() { toTop; xdotool mousemove "$((MX + 300))" "$((MY + 300))"; key Home; xdotool type --delay 60 "$1"; sleep 0.6; key Escape; }
 
-tw_start --left="$L" --right="$R"
+# a sha256sum of a computer set to another language (review 1-21)
+mkdir -p "$TW_HOME/bin"
+printf '#!/bin/sh\ncase "${LC_ALL:-${LC_MESSAGES:-$LANG}}" in ""|C|C.*|en*) exec %s "$@";; esac\n%s "$@" >"$0.out"; code=$?\nsed "s/: FAILED/: FEHLSCHLAG/; s/: OK$/: IN ORDNUNG/" "$0.out"; exit $code\n' \
+  "$(command -v sha256sum)" "$(command -v sha256sum)" > "$TW_HOME/bin/sha256sum"; chmod +x "$TW_HOME/bin/sha256sum"
+
+PATH="$TW_HOME/bin:$PATH" LC_MESSAGES=de_DE.UTF-8 tw_start --left="$L" --right="$R"
 main=$(tw_main_window 20)
 tw_check "Panero started" test -n "$main"
 eval "$(xdotool getwindowgeometry --shell "$main" | sed 's/^/M/')"
@@ -235,6 +240,10 @@ sleep 1.5
 tw_shot "$THEME-15-checksum-check" "$(xdotool getactivewindow 2>/dev/null || echo root)"
 tw_check "Check: the file is as recorded" has 'ui: checksum check checked=1 differ=0 fine=1'
 key Escape; sleep 0.5
+echo changed >> "$L/b.txt"; sleep 1; cursorTo b.txt.sha256
+act "match checksum"; popup 'Check “b.txt.sha256”' 2; sleep 1.5
+tw_check "Check: a changed file is said, whatever language the desktop has" has 'ui: checksum check checked=1 differ=1 fine=0'
+key Escape; sleep 0.5
 
 # ---- Properties: rename, what others may do, Run as a program
 echo 'echo hi' > "$L/tool.sh"; chmod 644 "$L/tool.sh"; sleep 1
@@ -297,7 +306,6 @@ tw_start --left="$D" --right="$D"
 m=$(tw_main_window 20); xdotool windowfocus "$m"; sleep 1.5
 key ctrl+y
 w=$(tw_wait_window 'Synchronize Folders' 10); xdotool windowfocus "$w"; sleep 1
-eval "$(xdotool getwindowgeometry --shell "$w")"
 before=$(xdotool search --onlyvisible --class panero | sort)
 at=$(grep -a 'ui: synchronize buttons' "$TW_LOG" | tail -1 | grep -o ' compare=[0-9,]*' | cut -d= -f2)
 xdotool mousemove "${at%,*}" "${at#*,}" click 1   # Compare: the same folder on both sides
