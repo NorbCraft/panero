@@ -47,7 +47,7 @@ public:
         return m_changed;
     }
 
-    enum class Fetched { Ok, Failed, Large };
+    enum class Fetched { Ok, Failed, Large, Cancelled };
     /// Fetches the file; more than @p limit bytes: Large, and nothing is fetched (-1: any size).
     void fetch(qint64 limit, const std::function<void(Fetched, const QString &error)> &done);
     /// The file in its place was changed by someone else since it was fetched or sent.

@@ -537,7 +537,9 @@ void DefaultFileSystem::slotListResult(KJob *job)
         // we failed to refresh
         _listError = true;
         qDebug() << "error=" << job->errorString() << "; text=" << job->errorText();
-        emit error(job->errorString()); // display error message (in panel)
+        _cancelled = job->error() == KIO::ERR_USER_CANCELED; // no message: the user knows
+        if (!_cancelled)
+            emit error(job->errorString()); // display error message (in panel)
     }
 }
 

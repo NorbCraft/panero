@@ -48,12 +48,15 @@ public slots:
     void check7zOutputForPassword(KProcess *, QByteArray &);
 
 protected:
-    Q_REQUIRED_RESULT virtual bool   initDirDict(const QUrl &url, bool forced = false);
+    KIO::WorkerResult initDirDict(const QUrl &url, bool forced = false);
     Q_REQUIRED_RESULT virtual KIO::WorkerResult   initArcParameters();
     void checkIf7zIsEncrypted(bool &, QString) override;
     Q_REQUIRED_RESULT virtual KIO::WorkerResult setArcFile(const QUrl &url);
-    Q_REQUIRED_RESULT virtual QString getPassword();
-    virtual void invalidatePassword();
+    /** Panero: before a protected file is read or packed: the password, from Panero's
+     *  pop-up unless it is known. @p wrong: the one that was used was not right. */
+    Q_REQUIRED_RESULT KIO::WorkerResult needPassword(bool wrong = false);
+    /** the program said that the password was not right. */
+    bool saysWrongPassword(KrLinecountingProcess &proc) const;
     QString getPath(const QUrl &url, QUrl::FormattingOptions options = nullptr);
     /** parses a text line from the listing of an archive. */
     virtual void parseLine(int lineNo, QString line);
@@ -72,7 +75,9 @@ protected:
     QStringList renCmd;  ///< rename file command.
 
 private:
-    KIO::WorkerResult get(const QUrl &url, int tries);
+    KIO::WorkerResult get(const QUrl &url, bool wrongPassword);
+    /** Panero: the next access starts anew (the archive could not be opened). */
+    void leaveArchive();
     /** checks if a returned status ("exit code") of an archiving-related process is OK. */
     bool checkStatus(int exitCode);
     /** Panero: runs an external program to its end. With @p withPassword the archive's
@@ -96,6 +101,8 @@ private:
 
     QHash<QString, KIO::UDSEntryList *> dirDict; //< the directories data structure.
     bool encrypted;                   //< tells whether the archive is encrypted
+    bool namesEncrypted;              //< Panero: the list of its files cannot be read without the password, too
+    bool listedEncrypted;             //< Panero: the list shows encrypted files (the first one may not be)
     bool archiveChanged;              //< true if the archive was changed.
     bool archiveChanging;             //< true if the archive is currently changing.
     bool newArchiveURL;               //< true if new archive was entered for the protocol
@@ -110,7 +117,9 @@ private:
     bool programAsks;                 //< Panero: the program reads the password from its input
 
     QString lastData;
-    QString encryptedArchPath;
+    QString checked7z;                //< Panero: the 7z file (path, time, size) that was looked at last
+    bool checked7zEncrypted;
+    bool checked7zNames;
 
     QString currentCharset;
     QTextCodec * codec;

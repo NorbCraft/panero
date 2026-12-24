@@ -154,7 +154,10 @@ void PaneroTextRemote::fetch(qint64 limit, const std::function<void(Fetched, con
         }
         auto *get = KIO::file_copy(m_url, QUrl::fromLocalFile(path()), 0600, KIO::Overwrite | KIO::HideProgressInfo);
         connect(get, &KJob::result, this, [done](KJob *job) {
-            done(job->error() ? Fetched::Failed : Fetched::Ok, job->error() ? job->errorString() : QString());
+            if (job->error() == KIO::ERR_USER_CANCELED) // in a question of the job's (an archive's password)
+                done(Fetched::Cancelled, QString());
+            else
+                done(job->error() ? Fetched::Failed : Fetched::Ok, job->error() ? job->errorString() : QString());
         });
     });
 }

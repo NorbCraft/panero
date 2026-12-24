@@ -27,7 +27,6 @@ libkf5notifications-dev
 libkf5parts-dev
 libkf5solid-dev
 libkf5textwidgets-dev
-libkf5wallet-dev
 libkf5widgetsaddons-dev
 libkf5windowsystem-dev
 libkf5xmlgui-dev

@@ -169,6 +169,7 @@ bool FileSystem::scanOrRefresh(const QUrl &directory, bool onlyScan)
     }
 
     _isRefreshing = true;
+    _cancelled = false;
     ++_refreshDepth;
 
     FileItemDict tempFileItems(_fileItems); // old file items are still used during refresh

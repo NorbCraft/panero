@@ -42,7 +42,8 @@ void Kr7zEncryptionChecker::receivedOutput()
         if (line.isEmpty())
             continue;
 
-        if ((line.contains("password") && line.contains("enter")) ||
+        // (a file may be called "enter password.txt")
+        if (line.startsWith(QLatin1String("enter password")) ||
              line == QStringLiteral("encrypted = +")) {
             encrypted = true;
 #ifdef Q_OS_WIN

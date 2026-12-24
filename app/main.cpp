@@ -51,6 +51,7 @@
 #include <KWindowSystem/KStartupInfo>
 
 #include "../Archive/krarchandler.h"
+#include "../Archive/paneroarchivepasswords.h"
 
 #include "defaults.h"
 #include "krservices.h"
@@ -851,6 +852,9 @@ int main(int argc, char *argv[])
                 "\teval `dbus-launch --auto-syntax`\n");
     }
 #endif
+
+    if (haveDBus)
+        PaneroArchivePasswords::listen(dbus);
 
     // The image viewer's launcher without a photo opens Panero in Pictures,
     // so the pinned icon is never a dead end (D-037, N8).

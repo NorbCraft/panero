@@ -63,7 +63,6 @@ find_package(KF5 ${MIN_KF_VERSION} REQUIRED COMPONENTS
   Parts
   Solid
   TextWidgets
-  Wallet
   WidgetsAddons
   WindowSystem
   XmlGui

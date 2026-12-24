@@ -107,7 +107,6 @@ first one.
 | `libkf5service5`, `libkf5service-bin` | kservice 5.115.0 | services/plugins | LGPL-2+ |
 | `libkf5solid5` | solid 5.115.0 | devices | LGPL-2.1+ |
 | `libkf5textwidgets5` | ktextwidgets 5.115.0 | text widgets | LGPL-2+ |
-| `libkf5wallet5`, `libkf5wallet-bin` | kwallet-kf5 5.115.0 | password storage | LGPL-2+ |
 | `libkf5widgetsaddons5` | kwidgetsaddons 5.115.0 | widgets | LGPL-2+ |
 | `libkf5windowsystem5` | kwindowsystem 5.115.0 | window system | LGPL-2+ (parts Expat) |
 | `libkf5xmlgui5` | kxmlgui 5.115.0 | menus/toolbars | LGPL-2+ |

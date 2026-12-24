@@ -12,7 +12,11 @@
 #   side       two packages extracted at the same time; the panel changes its folder while
 #              an archive is packed; Combine keeps to the folder that was chosen
 #
-#   dev/scripts/gui-archive-test.sh compress|extract|side     (pictures: build/archive-*-shots)
+#   password   a protected archive opens without a question; reading a file asks once, with
+#              Panero's own pop-up; Cancel is one Cancel, a wrong password asks again; an
+#              archive that hides its names asks when it is opened (review 10-9)
+#
+#   dev/scripts/gui-archive-test.sh compress|extract|side|password     (pictures: build/archive-*-shots)
 set -uo pipefail
 source "$(dirname "$0")/lib/files-window-test.sh"
 PART=${1:-extract}
@@ -105,5 +109,41 @@ P
   sel photo.001; act combine; pop Combine; answer Return; sleep 1; tw_shot combined
   tw_check "Combine keeps to the chosen folder" bash -c "[ -z \"\$(ls '$TW_HOME/secret')\" ] && [ \"\$(cat '$R/autostart.desktop')\" = 'evil content' ]"
   rm -rf "$TW_HOME"/pkg-* "$L/debs"
+
+elif [ "$PART" = password ]; then
+  others() { # the windows beside Panero's own, by name
+    local x n=0 t; for x in $(xdotool search --onlyvisible --name . 2>/dev/null); do
+      [ "$x" = "$W" ] || { t=$(xdotool getwindowname "$x" 2>/dev/null); [ -n "$t" ] && { n=$((n + 1)); echo "NOTE  window “$t”" >&2; }; }; done; echo $n; }
+  popups() { since "ui: popup tone=" | grep -c .; }
+  ( cd "$TW_HOME"; echo "hello from inside" > notes.txt; 7z a -tzip -psecret "$L/secret.zip" notes.txt >/dev/null; 7z a -psecret -mhe=on "$L/names.7z" notes.txt >/dev/null )
+  fw_start; mark
+  sel secret; keys Return
+  tw_check "a protected archive opens" settle "panel left shows krarc:.*secret.zip.* ok=1" 80; sleep 1.5
+  tw_check "… without a question" test "$(popups) $(others)" = "0 0"
+  mark; sel notes; keys F3
+  tw_check "reading a file asks for the password, naming the archive" pop "“secret.zip” is protected"
+  tw_shot asks; answer Escape; sleep 2
+  tw_check "Esc ends it: no other question, no message" test "$(since "ui: popup tone=" | grep -c .) $(others)" = "0 0"
+  fw_left; sel notes; keys F3; pop "“secret.zip” is protected"; ty nope; answer Return
+  tw_check "a wrong password is said and asked again" pop "That is not the password of “secret.zip”"
+  tw_shot wrong; ty secret; answer Return
+  tw_check "the right one shows the file" until_ok 100 bash -c "xdotool search --onlyvisible --name 'notes.txt'"
+  sleep 1; tw_shot shown; xdotool search --onlyvisible --name 'notes.txt' windowclose; sleep 1
+  fw_left; mark; sel notes; keys F5; settle "ui: popup tone=" 30; "$TW_ROOT/dev/scripts/xfocus-top.sh"; answer Return
+  tw_check "Copy does not ask for it again" until_ok 60 grep -qs "hello from inside" "$R/notes.txt"
+  fw_left; keys BackSpace; settle "panel left shows file:" 40; sleep 0.6; mark
+  sel names; keys Return
+  tw_check "an archive that hides its names asks when it is opened" pop "“names.7z” is protected"
+  answer Escape; sleep 2; tw_shot stays
+  tw_check "Esc: the panel stays, nothing else is asked" test "$(since "ui: popup tone=" | grep -c .) $(others)" = "0 0"
+  tw_check "… on the folder with the archive" test "$(since "ui: panel left shows" | tail -1 | grep -c "file:.*/L ok=1")" = 1
+  fw_left; mark; sel names; keys Return; pop "“names.7z” is protected"; ty secret; answer Return
+  tw_check "… and with the password it opens" settle "panel left shows krarc:.*names.7z.* ok=1" 80
+  sleep 1; tw_shot opened
+  fw_left; keys BackSpace; sleep 1; mark
+  rm -f "$R/notes.txt"; sel secret; keys alt+shift+u; pop Extract; answer Return
+  tw_check "Extract asks too" pop "“secret.zip” is protected"
+  answer Escape; sleep 2; tw_shot extract
+  tw_check "… and Esc is no error" test "$(since "ui: popup tone=" | grep -c .) $(others) $(ls "$R" | wc -l)" = "0 0 0"
 fi
 tw_finish

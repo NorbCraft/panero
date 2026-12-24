@@ -750,6 +750,10 @@ bool AbstractJobThread::getArchiveInformation(QString &path, QString &type, QStr
     }
 
     password = encrypted ? getPassword(path) : QString();
+    if (encrypted && password.isEmpty()) { // Cancel in the question
+        sendError(KIO::ERR_USER_CANCELED, QString());
+        return false;
+    }
 
     return true;
 }

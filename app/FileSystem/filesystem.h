@@ -139,6 +139,8 @@ public:
     }
     /// Returns true if this filesystem is currently refreshing the current directory.
     inline bool isRefreshing() const { return _isRefreshing; }
+    /// The last refresh failed because the user cancelled a question (an archive's password).
+    bool wasCancelled() const { return _cancelled; }
 
     /// Stop a running refresh, also one that is not announced by refreshJobStarted() yet; it
     /// returns false to its caller.
@@ -245,6 +247,7 @@ protected:
     FS_TYPE _type;          // the filesystem type.
     QUrl _currentDirectory; // the path or file the filesystem originates from.
     bool _isRefreshing;     // true if filesystem is busy with refreshing
+    bool _cancelled = false; // see wasCancelled()
     QPointer<QWidget> parentWindow;
     QPointer<KJob> _refreshJob; ///< the job refreshInternal() waits for, for cancelRefresh()
     /// True when nobody uses this filesystem any more: refreshInternal() ends early.

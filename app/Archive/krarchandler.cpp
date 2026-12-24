@@ -29,17 +29,16 @@
 #include <KI18n/KLocalizedString>
 #include <KIO/Global>
 #include <KIOCore/KProtocolManager>
-#include <KWallet/KWallet>
 #include <KWidgetsAddons/KMessageBox>
 #include <utility>
 
 #include "kr7zencryptionchecker.h"
+#include "paneroarchivepasswords.h"
 #include "../krglobal.h"
 #include "../defaults.h"
 #include "../krservices.h"
 #include "../Dialogs/krpleasewait.h"
 #include "../FileSystem/paneroslowpaths.h"
-#include "../Dialogs/paneropopupparts.h"
 #include "../../plugins/krarc/krlinecountingprocess.h"
 
 #ifndef Q_OS_WIN
@@ -159,7 +158,6 @@ bool KrArcObserver::moveIntoPlace(const QString &work, const QString &dest)
 }
 
 QMap<QString, QString>* KrArcHandler::slaveMap = nullptr;
-KWallet::Wallet * KrArcHandler::wallet = nullptr;
 
 bool KrArcHandler::plainPassword(const QString &password)
 {
@@ -851,65 +849,9 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     return true; // SUCCESS
 }
 
-bool KrArcHandler::openWallet()
-{
-    if (!wallet) {
-        // find a suitable parent window
-        QWidget *actWindow = QApplication::activeWindow();
-        if (!actWindow)
-            actWindow = (QWidget*) QApplication::desktop();
-
-        wallet = KWallet::Wallet::openWallet(KWallet::Wallet::NetworkWallet(), actWindow->effectiveWinId());
-    }
-    return (wallet != nullptr);
-}
-
 QString KrArcHandler::getPassword(const QString& path)
 {
-    QString password;
-
-    QString key = "krarc-" + path;
-
-    if (!KWallet::Wallet::keyDoesNotExist(KWallet::Wallet::NetworkWallet(), KWallet::Wallet::PasswordFolder(), key)) {
-        if (!KWallet::Wallet::isOpen(KWallet::Wallet::NetworkWallet())  && wallet != nullptr) {
-            delete wallet;
-            wallet = nullptr;
-        }
-        if (openWallet() && wallet->hasFolder(KWallet::Wallet::PasswordFolder())) {
-            wallet->setFolder(KWallet::Wallet::PasswordFolder());
-            QMap<QString, QString> map;
-            if (wallet->readMap(key, map) == 0) {
-                QMap<QString, QString>::const_iterator it = map.constFind("password");
-                if (it != map.constEnd())
-                    password = it.value();
-            }
-        }
-    }
-
-    // Panero (D-059 P1): Panero's pop-up. "Remember until Panero closes" fills the
-    // password in the next time it is asked (Enter takes it), so a wrong one can still be
-    // corrected; nothing is written to the wallet (KWallet asks to be set up on GNOME).
-    static QHash<QString, QString> remembered;
-    const bool known = remembered.contains(path);
-    if (known)
-        password = remembered.value(path);
-    PaneroFieldPopup ask(QApplication::activeWindow(), i18n("“%1” is protected", QFileInfo(path).fileName()),
-                         i18n("Enter its password."), QIcon::fromTheme(QStringLiteral("object-locked")));
-    ask.setObjectName(QStringLiteral("paneroArchivePassword"));
-    ask.setPassword();
-    ask.field()->setText(password);
-    QCheckBox *keep = ask.addCheckBox(i18n("Remember until Panero closes"));
-    keep->setChecked(known);
-    ask.setVerb(i18n("Continue"), QIcon::fromTheme(QStringLiteral("object-unlocked")));
-    bool ok = false;
-    const QString typed = ask.ask(&ok);
-    if (!ok)
-        return QString();
-    if (keep->isChecked())
-        remembered.insert(path, typed);
-    else
-        remembered.remove(path);
-    return typed;
+    return PaneroArchivePasswords::self()->ask(path);
 }
 
 bool KrArcHandler::isArchive(const QUrl &url)

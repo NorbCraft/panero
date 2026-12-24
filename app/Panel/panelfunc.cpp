@@ -434,6 +434,12 @@ void ListPanelFunc::doRefresh()
     // see if the open url operation failed, and if so,
     // put the attempted url in the navigator bar and let the user change it
     if (!scanned) {
+        if (fileSystemP->wasCancelled()) { // back to where the panel was, on the archive
+            const QUrl back = history->canGoBack() ? history->goBack() : KIO::upUrl(url);
+            urlManuallyEntered = false;
+            openUrl(back, url.adjusted(QUrl::StripTrailingSlash).fileName());
+            return;
+        }
         if(isSyncing(url))
             panel->otherPanel()->gui->syncBrowseButton->setChecked(false);
         else if(urlManuallyEntered) {

@@ -11,6 +11,7 @@
 // a temporary settings file.
 
 #include "Archive/krarchandler.h"
+#include "Archive/paneroarchivepasswords.h"
 #include "krglobal.h"
 
 #include <QCoreApplication>
@@ -32,6 +33,9 @@
 // the globals the Archive module uses (the application defines them in krglobal.cpp)
 KConfig *KrGlobal::config = nullptr;
 QWidget *KrGlobal::mainWindow = nullptr;
+// nothing here asks for a password
+PaneroArchivePasswords *PaneroArchivePasswords::self() { return nullptr; }
+QString PaneroArchivePasswords::ask(const QString &, bool) { return QString(); }
 
 namespace
 {

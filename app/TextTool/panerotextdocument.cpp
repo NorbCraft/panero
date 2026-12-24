@@ -922,6 +922,8 @@ void PaneroTextDocument::load(const QString &location, int line, As as, bool any
             inspect(line, as, true);
         else if (fetched == PaneroTextRemote::Fetched::Large)
             askToLoad(m_remote->size(), line, as);
+        else if (fetched == PaneroTextRemote::Fetched::Cancelled)
+            QTimer::singleShot(0, this, &QWidget::close);
         else
             showMessage(i18n("“%1” could not be opened.", fileName(m_location)) + QStringLiteral("\n") + error, i18n("Try Again"), [this, line, as]() {
                 load(m_location, line, as);

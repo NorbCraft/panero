@@ -14,6 +14,7 @@
 #include "../FileSystem/paneroslowpaths.h"
 #include "../icon.h"
 #include "../defaults.h"
+#include "../../plugins/krarc/paneroarchivebus.h"
 
 #include <stdio.h>
 
@@ -216,6 +217,7 @@ void KrPreviewJob::slotStartJob()
     QStringList allPlugins = KIO::PreviewJob::availablePlugins();
     _job = new KIO::PreviewJob(list, QSize(size, size), &allPlugins);
     _job->setScaleType(KIO::PreviewJob::ScaledAndCached);
+    _job->addMetaData(QLatin1String(PaneroArchiveBus::MayAsk), QStringLiteral("0")); // nobody asked for these pictures
     connect(_job, &KIO::PreviewJob::gotPreview, this, &KrPreviewJob::slotGotPreview);
     connect(_job, &KIO::PreviewJob::failed, this, &KrPreviewJob::slotFailed);
     connect(_job, &KIO::PreviewJob::result, this, &KrPreviewJob::slotJobResult);

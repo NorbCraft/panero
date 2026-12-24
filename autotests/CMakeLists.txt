@@ -222,7 +222,7 @@ ecm_add_test(paneroimagedecodertest.cpp ../app/ImageViewer/harness/fixtures.cpp
 ecm_add_test(paneropacktest.cpp ../app/krservices.cpp ../app/Archive/krarchandler.cpp ../app/FileSystem/paneroslowpaths.cpp
     ../app/Archive/kr7zencryptionchecker.cpp ../plugins/krarc/krarcbasemanager.cpp ../plugins/krarc/krlinecountingprocess.cpp
     TEST_NAME paneropacktest
-    LINK_LIBRARIES Qt5::Concurrent Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::Wallet KF5::WidgetsAddons)
+    LINK_LIBRARIES Qt5::Concurrent Qt5::DBus Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::WidgetsAddons)
 target_include_directories(paneropacktest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 set_tests_properties(paneropacktest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -237,7 +237,7 @@ add_dependencies(panerokrarctest kio_krarc)
 # File names in shell commands: user actions, the command line (review 8-13)
 ecm_add_test(paneroshellquotetest.cpp ../app/krservices.cpp ../plugins/krarc/krarcbasemanager.cpp ../plugins/krarc/krlinecountingprocess.cpp
     TEST_NAME paneroshellquotetest
-    LINK_LIBRARIES Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::CoreAddons KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::Wallet KF5::WidgetsAddons)
+    LINK_LIBRARIES Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::CoreAddons KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::WidgetsAddons)
 target_include_directories(paneroshellquotetest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 endif()
 

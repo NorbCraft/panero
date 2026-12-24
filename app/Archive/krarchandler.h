@@ -18,10 +18,6 @@
 
 #include "../../plugins/krarc/krarcbasemanager.h"
 
-namespace KWallet {
-class Wallet;
-}
-
 class KrArcObserver : public QObject
 {
     Q_OBJECT
@@ -98,15 +94,11 @@ private:
     //! checks if a returned status ("exit code") of an archiving-related process is OK
     static bool checkStatus(const QString& type, int exitCode);
 
-    static bool openWallet();
-
     //! the list of archive mimetypes that are openable by the krarc protocol
     QSet<QString> krarcArchiveMimetypes;
 
     //! the cache of handled protocols
     static QMap<QString, QString>* slaveMap;
-
-    static KWallet::Wallet * wallet;
 };
 
 #endif

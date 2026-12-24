@@ -9,10 +9,13 @@
 #include "krarc.h"
 #include "../../app/panerowording.h"
 #include "../../app/defaults.h"
+#include "paneroarchivebus.h"
 
 // QtCore
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
@@ -42,7 +45,6 @@
 #endif
 
 #define MAX_IPC_SIZE           (1024*32)
-#define TRIES_WITH_PASSWORDS   3
 
 // Pseudo plugin class to embed meta data
 class KIOPluginForMetaData : public QObject
@@ -150,8 +152,9 @@ extern "C"
 
 #ifdef KRARC_ENABLED
 kio_krarcProtocol::kio_krarcProtocol(const QByteArray &pool_socket, const QByteArray &app_socket)
-        : WorkerBase("kio_krarc", pool_socket, app_socket), archiveChanged(true), arcFile(nullptr), extArcReady(false),
-        password(QString()), programAsks(false), codec(nullptr)
+        : WorkerBase("kio_krarc", pool_socket, app_socket), encrypted(false), namesEncrypted(false), listedEncrypted(false),
+        archiveChanged(true), archiveChanging(false), newArchiveURL(true), noencoding(false), decompressedLen(0), arcFile(nullptr),
+        extArcReady(false), programAsks(false), checked7zEncrypted(false), checked7zNames(false), codec(nullptr)
 {
     KRFUNC;
     KConfigGroup group(&krConf, "General");
@@ -170,6 +173,21 @@ kio_krarcProtocol::kio_krarcProtocol(const QByteArray &pool_socket, const QByteA
     arcTempDir = own.path() + DIR_SEPARATOR;
 
     krArcCodec = new KrArcCodec(QTextCodec::codecForLocale());
+}
+
+/// A call to the Panero that started this worker.
+static QDBusMessage messageToPanero(const char *method)
+{
+    return QDBusMessage::createMethodCall(qEnvironmentVariable(PaneroArchiveBus::NameVariable), QLatin1String(PaneroArchiveBus::ObjectPath),
+                                          QLatin1String(PaneroArchiveBus::Interface), QLatin1String(method));
+}
+
+/// Whether the names of the files in a rar archive are encrypted, too.
+static bool rarNamesEncrypted(const QString &path)
+{
+    QFile file(path);
+    const QByteArray start = file.open(QIODevice::ReadOnly) ? file.read(13) : QByteArray();
+    return start.size() > 10 && start.at(9) == char(0x73) && (start.at(10) & 0x80);
 }
 
 /// What stands before the name of a file that is packed, so that it is never an option of zip.
@@ -285,8 +303,10 @@ KIO::WorkerResult kio_krarcProtocol::mkdir(const QUrl &url, int permissions)
         return setArcFileResult;
     }
 
-    if (newArchiveURL && !initDirDict(url)) {
-        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, path);
+    if (newArchiveURL) {
+        const auto opened = initDirDict(url);
+        if (!opened.success())
+            return opened;
     }
 
     if (putCmd.isEmpty()) {
@@ -304,6 +324,10 @@ KIO::WorkerResult kio_krarcProtocol::mkdir(const QUrl &url, int permissions)
             addNewDir(arcDir);
         return WorkerResult::pass();
     }
+
+    const auto asked = needPassword();
+    if (!asked.success())
+        return asked;
 
     QString arcDir  = findArcDirectory(url);
     QString tempDir = arcDir.mid(1) + path.mid(path.lastIndexOf(DIR_SEPARATOR) + 1);
@@ -336,7 +360,7 @@ KIO::WorkerResult kio_krarcProtocol::mkdir(const QUrl &url, int permissions)
     }
 
     //  force a refresh of archive information
-    initDirDict(url, true);
+    (void)initDirDict(url, true);
     return WorkerResult::pass();
 
 }
@@ -357,8 +381,10 @@ KIO::WorkerResult kio_krarcProtocol::put(const QUrl &url, int permissions, KIO::
     if (!setArcFileResult.success()) {
         return setArcFileResult;
     }
-    if (newArchiveURL && !initDirDict(url)) {
-        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
+    if (newArchiveURL) {
+        const auto opened = initDirDict(url);
+        if (!opened.success())
+            return opened;
     }
 
     if (putCmd.isEmpty()) {
@@ -367,6 +393,10 @@ KIO::WorkerResult kio_krarcProtocol::put(const QUrl &url, int permissions, KIO::
     if (!overwrite && findFileEntry(url)) {
         return WorkerResult::fail(ERR_FILE_ALREADY_EXIST, getPath(url));
     }
+
+    const auto asked = needPassword();
+    if (!asked.success())
+        return asked;
 
     QString arcDir  = findArcDirectory(url);
     if (arcDir.isEmpty())
@@ -438,16 +468,16 @@ KIO::WorkerResult kio_krarcProtocol::put(const QUrl &url, int permissions, KIO::
         return WorkerResult::fail(ERR_CANNOT_WRITE, getPath(url) + "\n\n" + proc.getErrorMsg());
     }
     //  force a refresh of archive information
-    initDirDict(url, true);
+    (void)initDirDict(url, true);
     return WorkerResult::pass();
 }
 
 KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url)
 {
     KRFUNC;
-    return get(url, TRIES_WITH_PASSWORDS);
+    return get(url, false);
 }
-KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, int tries)
+KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, bool wrongPassword)
 {
     KRFUNC;
     KRDEBUG(getPath(url));
@@ -457,8 +487,10 @@ KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, int tries)
     if (!setArcFileResult.success()) {
         return setArcFileResult;
     }
-    if (newArchiveURL && !initDirDict(url)) {
-        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
+    if (newArchiveURL) {
+        const auto opened = initDirDict(url);
+        if (!opened.success())
+            return opened;
     }
 
     if (getCmd.isEmpty()) {
@@ -472,6 +504,10 @@ KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, int tries)
     if (KFileItem(*entry, url).isDir()) {
         return WorkerResult::fail(KIO::ERR_IS_DIRECTORY, getPath(url));
     }
+
+    const auto asked = needPassword(wrongPassword);
+    if (!asked.success())
+        return asked;
 
     KIO::filesize_t expectedSize = KFileItem(*entry, url).size();
     // for RPM files extract the cpio file first
@@ -555,9 +591,15 @@ KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, int tries)
 
     if (!extArcReady && !decompressToFile) {
         if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()) || (arcType != "bzip2" && arcType != "lzma" && arcType != "xz" && expectedSize != decompressedLen)) {
-            if (encrypted && tries) {
-                invalidatePassword();
-                return get(url, tries - 1);
+            if (saysWrongPassword(proc)) {
+                if (decompressedLen == 0)
+                    return get(url, true);
+                // a part of what it is not has gone out already: the next time it is asked again
+                QDBusMessage forget = messageToPanero("forget");
+                forget << arcPath << password;
+                QDBusConnection::sessionBus().call(forget, QDBus::NoBlock);
+                password.clear();
+                return WorkerResult::fail(KIO::ERR_SLAVE_DEFINED, i18n("That is not the password of “%1”.", arcFile->url().fileName()));
             }
             return WorkerResult::fail(KIO::ERR_ACCESS_DENIED, getPath(url) + "\n\n" + proc.getErrorMsg());
         }
@@ -565,10 +607,8 @@ KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, int tries)
         if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()) || !QFileInfo::exists(arcTempDir + file)) {
             if (decompressToFile)
                 QFile(arcTempDir + file).remove();
-            if (encrypted && tries) {
-                invalidatePassword();
-                return get(url, tries - 1);
-            }
+            if (saysWrongPassword(proc))
+                return get(url, true);
             return WorkerResult::fail(KIO::ERR_ACCESS_DENIED, getPath(url));
         }
         // the following block is ripped from KDE file KIO::Slave
@@ -659,8 +699,10 @@ KIO::WorkerResult kio_krarcProtocol::del(QUrl const & url, bool isFile)
     if (!setArcFileResult.success()) {
         return setArcFileResult;
     }
-    if (newArchiveURL && !initDirDict(url)) {
-        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
+    if (newArchiveURL) {
+        const auto opened = initDirDict(url);
+        if (!opened.success())
+            return opened;
     }
 
     if (delCmd.isEmpty()) {
@@ -671,6 +713,12 @@ KIO::WorkerResult kio_krarcProtocol::del(QUrl const & url, bool isFile)
         if ((arcType != "arj" && arcType != "lha") || isFile) {
             return WorkerResult::fail(KIO::ERR_DOES_NOT_EXIST, getPath(url));
         }
+    }
+
+    if (namesEncrypted) {
+        const auto asked = needPassword();
+        if (!asked.success())
+            return asked;
     }
 
     QString file = getPath(url).mid(getPath(arcFile->url()).length() + 1);
@@ -686,7 +734,7 @@ KIO::WorkerResult kio_krarcProtocol::del(QUrl const & url, bool isFile)
 
     }
     //  force a refresh of archive information
-    initDirDict(url, true);
+    (void)initDirDict(url, true);
     return WorkerResult::pass();
 
 }
@@ -699,8 +747,10 @@ KIO::WorkerResult kio_krarcProtocol::stat(const QUrl &url)
     if (!setArcFileResult.success()) {
         return setArcFileResult;
     }
-    if (newArchiveURL && !initDirDict(url)) {
-        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
+    if (newArchiveURL) {
+        const auto opened = initDirDict(url);
+        if (!opened.success())
+            return opened;
     }
 
     if (listCmd.isEmpty()) {
@@ -747,14 +797,9 @@ KIO::WorkerResult kio_krarcProtocol::copy(const QUrl &url, const QUrl &dest, int
 
     bool overwrite = !!(flags & KIO::Overwrite);
 
-    // KDE HACK: opening the password dlg in copy causes error for the COPY, and further problems
-    // that's why encrypted files are not allowed to copy
-    if (!encrypted && dest.isLocalFile())
+    if (dest.isLocalFile())
         do {
             if (url.fileName() != dest.fileName())
-                break;
-
-            if (QTextCodec::codecForLocale()->name() != codec->name())
                 break;
 
             //the file exists and we don't want to overwrite
@@ -766,9 +811,15 @@ KIO::WorkerResult kio_krarcProtocol::copy(const QUrl &url, const QUrl &dest, int
             if (!setArcFileResult.success()) {
                 return setArcFileResult;
             }
-            if (newArchiveURL && !initDirDict(url)) {
-                return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
+            if (newArchiveURL) {
+                const auto opened = initDirDict(url);
+                if (!opened.success())
+                    return opened;
             }
+            // a protected file is read with get(), which asks for the password; and the
+            // program would write the name in its own encoding
+            if (encrypted || QTextCodec::codecForLocale()->name() != codec->name())
+                break;
 
             UDSEntry* entry = findFileEntry(url);
             if (copyCmd.isEmpty() || !entry)
@@ -808,8 +859,6 @@ KIO::WorkerResult kio_krarcProtocol::copy(const QUrl &url, const QUrl &dest, int
 
         } while (0);
 
-    if (encrypted)
-        KRDEBUG("ERROR: " << url.path() << " is encrypted.");
     if (!dest.isLocalFile())
         KRDEBUG("ERROR: " << dest.path() << " is not a local file.");
 
@@ -843,6 +892,12 @@ KIO::WorkerResult kio_krarcProtocol::rename(const QUrl& src, const QUrl& dest, K
 
     if (src.fileName() == dest.fileName()) {
         return WorkerResult::pass();
+    }
+
+    if (namesEncrypted) {
+        const auto asked = needPassword();
+        if (!asked.success())
+            return asked;
     }
 
     KrLinecountingProcess proc;
@@ -882,9 +937,9 @@ KIO::WorkerResult kio_krarcProtocol::listDir(const QUrl &url)
         // maybe it's an archive !
         return WorkerResult::fail(ERR_IS_FILE, path);
     }
-    if (!initDirDict(url)) {
-        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-    }
+    const auto opened = initDirDict(url);
+    if (!opened.success())
+        return opened;
 
     QString arcDir = path.mid(getPath(arcFile->url()).length());
     arcDir.truncate(arcDir.lastIndexOf(DIR_SEPARATOR));
@@ -924,14 +979,14 @@ KIO::WorkerResult kio_krarcProtocol::setArcFile(const QUrl &url)
             password.clear();
             extArcReady = false;
             arcFile = newArcFile;
+            listedEncrypted = false;
         } else { // same old file
             delete newArcFile;
             archiveChanged = false;
-            if (encrypted && password.isNull())
-                (void)initArcParameters();
         }
     } else { // it's a new file...
         extArcReady = false;
+        listedEncrypted = false;
 
         // new archive file means new dirDict, too
         dirDict.clear();
@@ -976,7 +1031,11 @@ KIO::WorkerResult kio_krarcProtocol::setArcFile(const QUrl &url)
     archiveChanging = (currTime == (time_t)arcFile->time(KFileItem::ModificationTime).toTime_t());
 
     arcPath = getPath(arcFile->url(), QUrl::StripTrailingSlash);
+    namesEncrypted = false;
     arcType = detectArchive(encrypted, arcPath);
+    if (arcType == "rar" && encrypted)
+        namesEncrypted = rarNamesEncrypted(arcPath);
+    encrypted = encrypted || listedEncrypted;
 
     if (arcType == "tbz")
         arcType = "bzip2";
@@ -1003,48 +1062,48 @@ KIO::WorkerResult kio_krarcProtocol::setArcFile(const QUrl &url)
     return initArcParameters();
 }
 
-bool kio_krarcProtocol::initDirDict(const QUrl &url, bool forced)
+KIO::WorkerResult kio_krarcProtocol::initDirDict(const QUrl &url, bool forced)
 {
     KRFUNC;
     KRDEBUG(getPath(url));
-    // set the archive location
-    //if( !setArcFile(getPath(url)) ) return false;
     // no need to rescan the archive if it's not changed
-        // KRDEBUG("achiveChanged: " << archiveChanged << " forced: " << forced);
-    if (!archiveChanged && !forced) {
-        // KRDEBUG("doing nothing.");
-        return true;
-    }
+    if (!archiveChanged && !forced)
+        return WorkerResult::pass();
 
     extArcReady = false;
 
     const auto setArcFileResult = setArcFile(url);
-    if (!setArcFileResult.success()) { /* if the archive was changed refresh the file information */
-        return false;
-    }
+    if (!setArcFileResult.success()) /* if the archive was changed refresh the file information */
+        return setArcFileResult;
 
-    // write the temp file
-    KrLinecountingProcess proc;
+    // the list goes to a file, which is parsed below
     QTemporaryFile temp;
+    if (!temp.open())
+        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
 
-    // parse the temp file
-    if (!temp.open()) {
-        return false;
-    }
-
-    if (arcType == "rpm") {
+    for (bool wrong = false;; wrong = true) {
+        if (namesEncrypted) {
+            const auto asked = needPassword(wrong);
+            if (!asked.success()) {
+                leaveArchive();
+                return asked;
+            }
+        }
+        KrLinecountingProcess proc;
         proc << listCmd << arcPath;
         proc.setStandardOutputFile(temp.fileName());
-    } else {
-        proc << listCmd << getPath(arcFile->url(), QUrl::StripTrailingSlash);
-        proc.setStandardOutputFile(temp.fileName());
-    }
-    if (arcType == "ace" && QFile("/dev/ptmx").exists())    // Don't remove, unace crashes if missing!!!
-        proc.setStandardInputFile("/dev/ptmx");
+        if (arcType == "ace" && QFile("/dev/ptmx").exists())    // Don't remove, unace crashes if missing!!!
+            proc.setStandardInputFile("/dev/ptmx");
 
-    proc.setOutputChannelMode(KProcess::SeparateChannels); // without this output redirection has no effect
-    runProgram(proc);
-    if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode())) return false;
+        proc.setOutputChannelMode(KProcess::SeparateChannels); // without this output redirection has no effect
+        runProgram(proc);
+        if (proc.exitStatus() == QProcess::NormalExit && checkStatus(proc.exitCode()))
+            break;
+        if (namesEncrypted && saysWrongPassword(proc))
+            continue;
+        leaveArchive();
+        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
+    }
 
     // clear the dir dictionary
     QHashIterator< QString, KIO::UDSEntryList *> lit(dirDict);
@@ -1066,6 +1125,7 @@ bool kio_krarcProtocol::initDirDict(const QUrl &url, bool forced)
 
     char buf[1000];
     QString line;
+    listedEncrypted = false;
 
     int lineNo = 0;
     bool invalidLine = false;
@@ -1087,8 +1147,10 @@ bool kio_krarcProtocol::initDirDict(const QUrl &url, bool forced)
             if (invalidLine)
                 continue;
             else {
-                if (line[0] == '*') // encrypted archives starts with '*'
+                if (line[0] == '*') { // encrypted archives starts with '*'
                     line[0] = ' ';
+                    listedEncrypted = true;
+                }
             }
         }
         if (arcType == "ace") {
@@ -1121,9 +1183,10 @@ bool kio_krarcProtocol::initDirDict(const QUrl &url, bool forced)
     // close and delete our file
     temp.close();
 
+    encrypted = encrypted || listedEncrypted;
     archiveChanged = false;
     // KRDEBUG("done.");
-    return true;
+    return WorkerResult::pass();
 }
 
 QString kio_krarcProtocol::findArcDirectory(const QUrl &url)
@@ -1134,7 +1197,7 @@ QString kio_krarcProtocol::findArcDirectory(const QUrl &url)
     QString path = getPath(url);
     if (path.right(1) == DIR_SEPARATOR) path.truncate(path.length() - 1);
 
-    if (!initDirDict(url)) {
+    if (!initDirDict(url).success()) {
         return QString();
     }
     QString arcDir = path.mid(getPath(arcFile->url()).length());
@@ -1272,8 +1335,11 @@ void kio_krarcProtocol::parseLine(int lineNo, QString line)
         nextWord(line); nextWord(line);
         // size
         size = nextWord(line).toLong();
-        // ignore the next 2 fields
-        nextWord(line);nextWord(line);
+        // text or binary: "t", "b", in capitals when it is encrypted ("Tx")
+        const QString kind = nextWord(line);
+        listedEncrypted = listedEncrypted || kind.startsWith(QLatin1Char('T')) || kind.startsWith(QLatin1Char('B'));
+        // how it is packed
+        nextWord(line);
         // date & time
         QString d = nextWord(line);
         QDate qdate(d.mid(0, 4).toInt(), d.mid(4, 2).toInt(), d.mid(6, 2).toInt());
@@ -1592,7 +1658,7 @@ KIO::WorkerResult kio_krarcProtocol::initArcParameters()
             renCmd  << a7zExecutable << "rn" << "-y" << "-spd" << "--";
         }
 
-        if (!getPassword().isEmpty() && zipBy7z()) {
+        if (zipBy7z()) {
             programAsks = true;
             getCmd = QStringList() << a7zExecutable << "e" << "-y" << "-so" << "-spd" << "--";
             putCmd = QStringList() << a7zExecutable << "a" << "-tzip" << "-y" << "-spd" << "-p" << "--";
@@ -1618,7 +1684,7 @@ KIO::WorkerResult kio_krarcProtocol::initArcParameters()
             delCmd  << fullPathName("rar") << "d";
             putCmd  << fullPathName("rar") << "-r" << "a";
         }
-        if (!getPassword().isEmpty()) {
+        if (!password.isEmpty()) {
             getCmd  << QString("-p%1").arg(password);
             listCmd << QString("-p%1").arg(password);
             copyCmd << QString("-p%1").arg(password);
@@ -1669,7 +1735,7 @@ KIO::WorkerResult kio_krarcProtocol::initArcParameters()
         copyCmd << fullPathName("arj") << "-jyov" << "-v" << "e";
         delCmd  << fullPathName("arj") << "d";
         putCmd  << fullPathName("arj") << "-r" << "a";
-        if (!getPassword().isEmpty()) {
+        if (!password.isEmpty()) {
             getCmd  << QString("-g%1").arg(password);
             copyCmd << QString("-g%1").arg(password);
             putCmd  << QString("-g%1").arg(password);
@@ -1688,7 +1754,7 @@ KIO::WorkerResult kio_krarcProtocol::initArcParameters()
         copyCmd << fullPathName("unace") << "e" << "-o";
         delCmd  = QStringList();
         putCmd  = QStringList();
-        if (!getPassword().isEmpty()) {
+        if (!password.isEmpty()) {
             getCmd  << QString("-p%1").arg(password);
             copyCmd << QString("-p%1").arg(password);
         }
@@ -1715,7 +1781,7 @@ KIO::WorkerResult kio_krarcProtocol::initArcParameters()
         copyCmd << cmd << "e" << "-y" << "-spd" << "--";
         delCmd  << cmd << "d" << "-y" << "-spd" << "--";
         putCmd  << cmd << "a" << "-y" << "-spd";
-        if (!getPassword().isEmpty())
+        if (!password.isEmpty())
             putCmd << "-p";
         putCmd << "--";
         renCmd  << cmd << "rn" << "-y" << "-spd" << "--";
@@ -1753,16 +1819,17 @@ void kio_krarcProtocol::checkIf7zIsEncrypted(bool &encrypted, QString fileName)
     // changes must also be applied to `KrArcHandler::checkIf7zIsEncrypted()`
 
     KRFUNC;
-    if (encryptedArchPath == fileName)
-        encrypted = true;
-    else {  // we try to find whether the 7z archive is encrypted
+    const QFileInfo file(fileName);
+    const QString state = QStringLiteral("%1\n%2\n%3").arg(fileName).arg(file.lastModified().toMSecsSinceEpoch()).arg(file.size());
+    if (checked7z != state) { // we try to find whether the 7z archive is encrypted
         // this is hard as the headers are also compressed
         QString a7zExecutable = find7zExecutable();
         if (a7zExecutable.isEmpty()) {
             return;
         }
 
-        lastData = encryptedArchPath = "";
+        lastData.clear();
+        checked7zEncrypted = checked7zNames = false;
 
         KrLinecountingProcess proc;
         // Note: That command uses information given in a comment from
@@ -1770,11 +1837,10 @@ void kio_krarcProtocol::checkIf7zIsEncrypted(bool &encrypted, QString fileName)
         proc << a7zExecutable << "l" << "-slt" << "--" << fileName;
         connect(&proc, &KrLinecountingProcess::newOutputData, this, &kio_krarcProtocol::check7zOutputForPassword);
         runProgram(proc, false);
-        encrypted = this->encrypted;
-
-        if (encrypted)
-            encryptedArchPath = fileName;
+        checked7z = state;
     }
+    encrypted = checked7zEncrypted;
+    namesEncrypted = checked7zNames;
 }
 
 void kio_krarcProtocol::check7zOutputForPassword(KProcess * proc, QByteArray & buf)
@@ -1797,78 +1863,55 @@ void kio_krarcProtocol::check7zOutputForPassword(KProcess * proc, QByteArray & b
         if (line.isEmpty())
             continue;
 
-        if ((line.contains("password") && line.contains("enter"))  ||
-             line == QStringLiteral("encrypted = +")) {
+        // (a file may be called "enter password.txt")
+        const bool names = line.startsWith(QLatin1String("enter password"));
+        if (names || line == QStringLiteral("encrypted = +")) {
             KRDEBUG("Encrypted 7z archive found!");
-            encrypted = true;
+            checked7zEncrypted = true;
+            checked7zNames = names;
             proc->kill();
             return;
         }
     }
 }
 
-void kio_krarcProtocol::invalidatePassword()
+KIO::WorkerResult kio_krarcProtocol::needPassword(bool wrong)
 {
     KRFUNC;
-    KRDEBUG(getPath(arcFile->url(), QUrl::StripTrailingSlash) + DIR_SEPARATOR);
+    if (!encrypted || (!wrong && !password.isEmpty()))
+        return WorkerResult::pass();
 
-    if (!encrypted)
-        return;
-
-    KIO::AuthInfo authInfo;
-    authInfo.caption = i18n("Krarc Password Dialog");
-    authInfo.username = "archive";
-    authInfo.readOnly = true;
-    authInfo.keepPassword = true;
-    authInfo.verifyPath = true;
-    QString fileName = getPath(arcFile->url(), QUrl::StripTrailingSlash);
-    authInfo.url = QUrl::fromLocalFile(ROOT_DIR);
-    authInfo.url.setHost(fileName /*.replace('/','_')*/);
-    authInfo.url.setScheme("krarc");
-
+    // Panero asks, with its own pop-up, and knows the ones given before (D-072)
+    QDBusMessage ask = messageToPanero("password");
+    ask << arcPath << (wrong ? password : QString()) << (metaData(QLatin1String(PaneroArchiveBus::MayAsk)) != QLatin1String("0"));
     password.clear();
-
-    cacheAuthentication(authInfo);
+    const QString name = arcFile->url().fileName();
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(ask, QDBus::Block, INT_MAX); // as long as the user needs
+    const QVariantList answer = reply.type() == QDBusMessage::ReplyMessage ? reply.arguments() : QVariantList();
+    const int what = answer.size() == 2 ? answer.at(0).toInt() : int(PaneroArchiveBus::NotAsked);
+    if (what == PaneroArchiveBus::Cancelled)
+        return WorkerResult::fail(ERR_USER_CANCELED, name);
+    if (what != PaneroArchiveBus::Given || answer.at(1).toString().isEmpty())
+        return WorkerResult::fail(ERR_SLAVE_DEFINED, i18n("“%1” is protected with a password.", name));
+    password = answer.at(1).toString();
+    return initArcParameters(); // the commands with the password
 }
 
-QString kio_krarcProtocol::getPassword()
+bool kio_krarcProtocol::saysWrongPassword(KrLinecountingProcess &proc) const
 {
-    KRFUNC;
-    KRDEBUG("Encrypted: " << encrypted);
+    if (!encrypted || password.isEmpty())
+        return false;
+    // unzip, 7z and unrar say it; arj and unace fail in other words
+    return arcType == "arj" || arcType == "ace"
+        || (proc.getErrorMsg() + proc.getLastOutput()).contains(QLatin1String("password"), Qt::CaseInsensitive);
+}
 
-    if (!password.isNull())
-        return password;
-    if (!encrypted)
-        return (password = "");
-
-    KIO::AuthInfo authInfo;
-    authInfo.caption = i18n("Krarc Password Dialog");
-    authInfo.username = "archive";
-    authInfo.readOnly = true;
-    authInfo.keepPassword = true;
-    authInfo.verifyPath = true;
-    QString fileName = getPath(arcFile->url(), QUrl::StripTrailingSlash);
-    authInfo.url = QUrl::fromLocalFile(ROOT_DIR);
-    authInfo.url.setHost(fileName /*.replace('/','_')*/);
-    authInfo.url.setScheme("krarc");
-
-    if (checkCachedAuthentication(authInfo) && !authInfo.password.isNull()) {
-        // KRDEBUG(authInfo.password);
-        return (password = authInfo.password);
-    }
-
-    authInfo.password.clear();
-
-    int errCode = openPasswordDialog(authInfo, i18n("Accessing the file requires a password."));
-    if (!errCode && !authInfo.password.isNull()) {
-        // KRDEBUG(authInfo.password);
-        return (password = authInfo.password);
-    } else {
-        password.clear();
-    }
-
-    // KRDEBUG(password);
-    return password;
+void kio_krarcProtocol::leaveArchive()
+{
+    delete arcFile;
+    arcFile = nullptr;
+    password.clear();
+    archiveChanged = true;
 }
 
 QString kio_krarcProtocol::localeEncodedString(QString str)
