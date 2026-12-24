@@ -6,6 +6,7 @@
 
 #include "paneroimagedecoder.h"
 #include "paneroapng.h"
+#include "../ToolKit/paneroimagefile.h"
 
 #include "../FileSystem/panerocloudfiles.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -14,6 +15,7 @@
 #include <QColorSpace>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QImageReader>
 #include <QAtomicInteger>
 #include <QTransform>
@@ -198,7 +200,9 @@ bool PaneroImageDecoder::supportsPath(const QString &path)
 {
     static const QList<QByteArray> formats = QImageReader::supportedImageFormats();
     const QByteArray suffix = QFileInfo(path).suffix().toLower().toLatin1();
-    return suffix == QByteArrayLiteral("apng") || formats.contains(suffix);
+    // Qt's list names one or two endings a format; these are the same formats by another name
+    static const QHash<QByteArray, QByteArray> others{{"jpe", "jpg"}, {"jfif", "jpg"}, {"dib", "bmp"}, {"apng", "png"}};
+    return formats.contains(others.value(suffix, suffix));
 }
 
 bool PaneroImageDecoder::Request::operator==(const Request &other) const
@@ -332,6 +336,7 @@ PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bo
         return errorFrame(i18n("“%1” is no longer there.", QFileInfo(path).fileName()), PaneroImageFrame::Status::Gone);
 
     QImageReader reader(path);
+    paneroPrepareReader(reader, path);
     const QByteArray format = reader.format();
     const int pageCount = format == QByteArrayLiteral("tiff") || format == QByteArrayLiteral("tif")
         ? qMax(1, reader.imageCount()) : 1;

@@ -6,6 +6,7 @@
 */
 
 #include "krpreviewjob.h"
+#include "../ToolKit/paneroimagefile.h"
 
 #include "krpreviews.h"
 #include "PanelView/krview.h"
@@ -153,6 +154,7 @@ void KrPreviewJob::startFolderPreview(KrViewItem *item, int size)
             if (!type.name().startsWith(QLatin1String("image/")) || files.fileInfo().size() > 32 * 1024 * 1024)
                 continue;
             QImageReader reader(file);
+            paneroPrepareReader(reader, file);
             const QSize dimensions = reader.size();
             if (dimensions.isEmpty() || qint64(dimensions.width()) * dimensions.height() > 48 * 1024 * 1024)
                 continue;

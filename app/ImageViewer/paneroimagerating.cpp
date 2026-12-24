@@ -6,6 +6,7 @@
 
 #include "paneroimagerating.h"
 #include "paneroimagemetadata.h"
+#include "../ToolKit/paneroimagefile.h"
 
 #include "../FileSystem/panerocloudfiles.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -26,6 +27,7 @@ namespace
 QImage shownSmall(const QString &path)
 {
     QImageReader reader(path);
+    paneroPrepareReader(reader, path);
     reader.setAutoTransform(true);
     const QSize size = reader.size();
     if (size.isValid())

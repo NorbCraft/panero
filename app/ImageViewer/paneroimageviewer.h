@@ -174,6 +174,8 @@ private:
     void videoChanged();
     void openVideoInPlayer();
     void browse(int step, bool wrap = false);
+    /// Home and End: the first or the last photo.
+    void browseToEnd(bool last);
     void display(const PaneroImageFrame &frame);
     /// Decode bounds for the photo area in device pixels (HiDPI aware).
     QSize previewBounds() const;
@@ -312,6 +314,8 @@ private:
     QToolButton *m_load = nullptr;
     QAction *m_previous = nullptr;
     QAction *m_next = nullptr;
+    QAction *m_first = nullptr; ///< Home and End: a folder of thousands of photos
+    QAction *m_last = nullptr;
     QAction *m_mark = nullptr;
     QAction *m_delete = nullptr;
     QAction *m_fullScreen = nullptr;

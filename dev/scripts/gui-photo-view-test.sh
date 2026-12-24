@@ -5,12 +5,14 @@
 # Looking at photos in Photos:
 #   sharp    100 % is sharp again after Rotate (review 5-12).
 #   outside  another program deletes and replaces photos (5-13): the strip and the message.
-#   types    a TGA and a PCX open (5-2); an animation too large to play says so (5-9).
+#   types    a TGA and a PCX open (5-2), and a JPEG named .jpe or .jfif, a BMP named .dib
+#            (5-19); an animation too large to play says so (5-9).
+#   ends     Home and End show the first and the last photo (5-19).
 #
-#   dev/scripts/gui-photo-view-test.sh [sharp|outside|types]   (default: all)
+#   dev/scripts/gui-photo-view-test.sh [sharp|outside|types|ends]   (default: all)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
-CASES=${1:-sharp outside types}
+CASES=${1:-sharp outside types ends}
 tw_setup "pview-${1:-all}"
 export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_PRINT_NO_PRINTERS=1
 F="$TW_HOME/photos"; rm -rf "$F"; mkdir -p "$F"
@@ -78,6 +80,25 @@ case_types() {
   key Right; tw_check "types: a long animation says that it does not play" soon 8 seen "image viewer animation does not play"
   sleep 0.5; tw_shot types-1 "$W"
   stop
+  rm -f "$F"/*; convert -size 320x240 gradient:red-blue "$F/one.jpg"; cp "$F/one.jpg" "$F/two.jpe"; mv "$F/one.jpg" "$F/three.jfif"
+  convert -size 300x200 gradient:red-blue "BMP3:$F/four.dib"
+  tw_start --image-viewer "$F/two.jpe"
+  tw_check "types: a .jpe opens" soon 8 seen "image viewer decoded jpe 320x240"
+  focus '^two'; key Left; tw_check "types: a .jfif opens" soon 6 seen "image viewer decoded jfif 320x240"
+  key Left; tw_check "types: a .dib opens" soon 6 seen "image viewer decoded dib 300x200"
+  stop
+}
+
+case_ends() {
+  local n; for n in a b c d e; do convert -size 640x480 xc:navy "$F/$n.jpg"; done
+  shows() { [ -n "$(xdotool search --onlyvisible --name "^$1\.jpg")" ]; }
+  tw_start --image-viewer "$F/c.jpg"; focus '^c\.jpg'; soon 8 seen "image viewer decoded"; sleep 0.5
+  key End; tw_check "ends: End shows the last photo" soon 5 shows e
+  key Home; tw_check "ends: Home shows the first one" soon 5 shows a
+  # a slider in Edit keeps its own Home and End
+  key e; soon 5 seen "image edit started"; key End; sleep 0.8
+  tw_check "ends: ... not in Edit" shows a
+  key Escape; stop
 }
 
 for c in $CASES; do rm -rf "$F" "$F.away"; mkdir -p "$F"; "case_$c"; done

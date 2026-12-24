@@ -45,6 +45,7 @@ public:
     /// the Trash meanwhile) are passed over. Empty when none is left.
     QString step(const QString &current, int direction, const QStringList &available) const;
     int count() const { return m_order.size(); }
+    const QStringList &order() const { return m_order; }
     /// The time to the next photo starts again (after ← or →).
     void restartTimer();
 

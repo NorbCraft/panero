@@ -7,6 +7,7 @@
 #include "paneroimagerotate.h"
 #include "paneroimagedecoder.h"
 #include "paneroimagemetadata.h"
+#include "../ToolKit/paneroimagefile.h"
 
 #include "../FileSystem/panerocloudfiles.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -290,6 +291,7 @@ QString reencode(const PaneroImageSave::Source &source, const QByteArray &format
 QImage shownSmall(const QString &path)
 {
     QImageReader reader(path);
+    paneroPrepareReader(reader, path);
     reader.setAutoTransform(true);
     const QSize stored = reader.size();
     if (stored.width() > 256 || stored.height() > 256)
@@ -364,6 +366,7 @@ Plan plan(const PaneroImageSave::Source &source)
         return plan;
     }
     QImageReader reader(source.path);
+    paneroPrepareReader(reader, source.path);
     const QByteArray format = reader.format();
     if (format == "jpeg") {
         plan.inPlace = true;

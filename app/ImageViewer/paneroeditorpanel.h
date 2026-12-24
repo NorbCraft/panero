@@ -166,6 +166,7 @@ private:
     QList<QToolButton *> m_autoButtons;
     QImage m_autoSource;
     QFutureWatcher<PaneroTone> m_autoWatcher;
+    qint64 m_autoFor = 0; ///< the picture (QImage::cacheKey) Auto measures
     QList<QWidget *> m_sizeRows;
     QList<QWidget *> m_scaleRow;
     QComboBox *m_unit;

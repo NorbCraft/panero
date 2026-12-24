@@ -5,6 +5,7 @@
 */
 
 #include "paneroquickviewdata.h"
+#include "../ToolKit/paneroimagefile.h"
 
 #include "../ToolKit/paneromarkdown.h"
 #include "../compat/paneroqtcompat.h"
@@ -464,6 +465,7 @@ ImageResult loadImage(const QString &path, int maxSide)
 {
     ImageResult r;
     QImageReader reader(path);
+    paneroPrepareReader(reader, path);
     reader.setAutoTransform(true);
     r.format = reader.format();
     r.originalSize = reader.size();

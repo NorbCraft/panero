@@ -411,6 +411,9 @@ QWidget *PaneroEditorPanel::createAdjustPage()
     connect(&m_autoWatcher, &QFutureWatcher<PaneroTone>::finished, this, [this]() {
         for (auto *button : qAsConst(m_autoButtons))
             button->setEnabled(true);
+        // another photo is edited by now: the answer is not for it
+        if (m_autoFor != m_autoSource.cacheKey())
+            return;
         auto recipe = m_session->recipe();
         recipe.tone = m_autoWatcher.result();
         change(recipe);
@@ -448,6 +451,7 @@ void PaneroEditorPanel::runAuto(bool colour)
         return;
     for (auto *button : qAsConst(m_autoButtons))
         button->setEnabled(false);
+    m_autoFor = m_autoSource.cacheKey();
     // The cropped, turned photo without tone; measured off the GUI thread.
     auto recipe = m_session->recipe();
     const QImage source = m_autoSource;

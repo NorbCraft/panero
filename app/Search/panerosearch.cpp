@@ -31,7 +31,8 @@ QString suffixOf(const QString &name)
 
 const QSet<QString> &photoSuffixes()
 {
-    static const QSet<QString> set = {QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("png"), QStringLiteral("gif"),
+    static const QSet<QString> set = {QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("jpe"), QStringLiteral("jfif"),
+                                      QStringLiteral("dib"), QStringLiteral("png"), QStringLiteral("gif"),
                                       QStringLiteral("webp"), QStringLiteral("heic"), QStringLiteral("heif"), QStringLiteral("avif"),
                                       QStringLiteral("tif"), QStringLiteral("tiff"), QStringLiteral("bmp"), QStringLiteral("jxl"),
                                       QStringLiteral("cr2"), QStringLiteral("cr3"), QStringLiteral("nef"), QStringLiteral("arw"),

@@ -6,6 +6,7 @@
 
 #include "paneroimagemetadata.h"
 #include "paneroeditrecipe.h"
+#include "../ToolKit/paneroimagefile.h"
 
 #include "../FileSystem/panerocloudfiles.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -230,6 +231,7 @@ Properties read(const QString &path, bool allowSlowRead)
     result.modified = modified;
     result.created = file.birthTime();
     QImageReader reader(path);
+    paneroPrepareReader(reader, path);
     result.format = QString::fromLatin1(reader.format()).toUpper();
     result.pixels = reader.size();
     if (reader.transformation() & QImageIOHandler::TransformationRotate90)

@@ -5,6 +5,7 @@
 */
 
 #include "paneropdfphotopage.h"
+#include "../ToolKit/paneroimagefile.h"
 
 #include <KLocalizedString>
 
@@ -20,7 +21,7 @@ namespace PaneroPdfPhotoPage
 {
 namespace
 {
-const char *const Suffixes[] = {"jpg", "jpeg", "png", "webp", "tif", "tiff", "bmp", "gif"};
+const char *const Suffixes[] = {"jpg", "jpeg", "jpe", "jfif", "png", "webp", "tif", "tiff", "bmp", "dib", "gif"};
 }
 
 QStringList nameFilters()
@@ -47,6 +48,7 @@ QString write(const QString &photo, QSizeF pageSize, const QString &output, doub
 {
     const QString name = QFileInfo(photo).fileName();
     QImageReader reader(photo);
+    paneroPrepareReader(reader, photo);
     reader.setAutoTransform(true); // as the camera held it
     QImage image = reader.read();
     if (image.isNull())

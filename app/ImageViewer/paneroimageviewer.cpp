@@ -222,6 +222,11 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     m_next = addCommand("next", Group::Navigate, "go-next", i18n("Next"));
     m_previous->setShortcut(QKeySequence(Qt::Key_Left));
     m_next->setShortcut(QKeySequence(Qt::Key_Right));
+    m_first = new QAction(i18n("First Photo"), this);
+    m_first->setShortcut(QKeySequence(Qt::Key_Home));
+    m_last = new QAction(i18n("Last Photo"), this);
+    m_last->setShortcut(QKeySequence(Qt::Key_End));
+    addActions({m_first, m_last});
     m_mark = m_toolbar->addCommand(QStringLiteral("mark"), Group::Act, PaneroToolIcons::markIcon(), i18n("Mark"));
     m_mark->setCheckable(true);
     m_mark->setShortcut(QKeySequence(Qt::Key_Insert));
@@ -393,6 +398,8 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
 
     connect(m_previous, &QAction::triggered, this, [this]() { browse(-1); });
     connect(m_next, &QAction::triggered, this, [this]() { browse(1); });
+    connect(m_first, &QAction::triggered, this, [this]() { browseToEnd(false); });
+    connect(m_last, &QAction::triggered, this, [this]() { browseToEnd(true); });
     connect(m_mark, &QAction::triggered, this, [this]() {
         // In Print mode Insert puts the photo in the print or takes it out.
         if (m_printing) {
@@ -837,6 +844,23 @@ void PaneroImageViewer::browse(int step, bool wrap)
     }
 }
 
+void PaneroImageViewer::browseToEnd(bool last)
+{
+    // of the photos the strip shows, or of the slideshow in its order
+    const bool show = m_slideshow->isRunning();
+    const QStringList photos = show ? m_slideshow->order() : m_session->paths();
+    for (int i = 0; i < photos.size(); ++i) {
+        const QString path = photos.at(last ? photos.size() - 1 - i : i);
+        const int row = show ? m_session->paths().indexOf(path) : last ? photos.size() - 1 - i : i;
+        if (row < 0 || (!show && !passesFilter(path)))
+            continue;
+        if (show)
+            m_slideshow->restartTimer();
+        choosePhoto(row);
+        return;
+    }
+}
+
 void PaneroImageViewer::choosePhoto(int row)
 {
     if (row == m_session->current() || row < 0 || row >= m_session->count())
@@ -1099,6 +1123,9 @@ void PaneroImageViewer::updateFileActions()
     const bool havePhoto = m_session->current() >= 0;
     m_previous->setEnabled(m_session->current() > 0);
     m_next->setEnabled(havePhoto && m_session->current() < m_session->count() - 1);
+    // Edit, Print and Similar Photos have sliders, sheets and a list with their own Home and End
+    for (QAction *end : {m_first, m_last})
+        end->setEnabled(havePhoto && !m_editing && !m_printing && !similarActive());
     m_mark->setEnabled(havePhoto);
     m_mark->setChecked(havePhoto && m_session->marks().contains(m_session->currentPath()));
     m_delete->setEnabled(!m_editing && !m_printing && !m_rotating && !m_ratingBusy && havePhoto && !m_session->deletePending());
