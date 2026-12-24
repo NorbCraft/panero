@@ -4,6 +4,42 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.12.0-dev.3
+
+This build repairs what a full review of Panero found: about 170 faults, large
+and small.
+
+- **Your work is safe.** Panero Text writes a file whole or not at all.
+  An unsaved photo edit, PDF or form is offered again after a crash or a
+  log-out. When another program changed a file you have open, Panero asks
+  before it replaces that version.
+- **Copy, Undo and Quit** do what they say: Undo never removes a file you
+  edited since, a new folder is made first, and Quit waits for clips, PDFs
+  and edits that are still being written. **F8** shows a short message with
+  **Undo**.
+- **One Panero:** a second start shows the folder in the window you have.
+  **File › New Window** opens another one.
+- **Archives** keep every name, never write over your files without a
+  question, can be cancelled at any size, and ask for a password only once.
+- **Cloud drives:** files that still wait for their upload are never lost when
+  a drive goes or Panero closes, and a synced folder asks before it deletes
+  much. **Encrypted USB drives** open with their password.
+- **Slow and sleeping drives** and servers no longer stop the window.
+- **Photos:** a video of a motion photo stays when you rotate, blurred areas
+  cannot be read, printing says when the printer refused, and **Home** and
+  **End** go to the first and the last photo.
+- **PDF:** your notes are printed, a form's repeated fields fill in together,
+  and a digitally signed PDF is only changed after a question.
+- **Player:** a damaged film is skipped, **Trim** keeps the place, the chapters
+  and the subtitles' fonts, and the display stays on during a film.
+- **Find** inside documents reads everything, not only what the desktop's
+  index knows.
+- **Open and Save dialog:** thumbnails or a list, and **Quick View** beside the
+  files (Ctrl+Q). Several folders can be chosen.
+- **One look:** Panero's own symbols on every command, texts that can be read
+  in the light and the dark look, the same words everywhere, and windows that
+  fit a small screen.
+
 ## 0.12.0-dev.2
 
 - **Panero Text** is now Panero's only viewer and editor (F3, F4): it

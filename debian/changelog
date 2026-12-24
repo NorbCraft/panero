@@ -1,3 +1,21 @@
+panero (0.12.0~dev.3-1) noble; urgency=medium
+
+  * Test build (the fixes of the full review of 0.12.0~dev.2, D-070 to
+    D-072): files are written beside their place and put there whole;
+    unsaved photos, PDFs and forms are kept and offered again; Panero
+    asks before it replaces a version another program wrote; one Panero
+    per session with File > New Window; Undo leaves edited files alone
+    and Quit waits for what the tools write; archives are packed and
+    unpacked in folders of their own, their passwords are asked once;
+    offline cloud folders and uploads lose nothing; encrypted drives
+    open through UDisks; servers' folders are read in a worker; photos
+    and PDFs go to the printer with lp; Find reads documents that the
+    desktop's index leaves out; one look and wording, contrast and small
+    screens checked by scripts; Qt 5.15 and KDE Frameworks 5.115 are the
+    oldest versions; the licence texts of the Go modules in rclone.
+
+ -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Thu, 24 Dec 2026 18:00:00 +0100
+
 panero (0.12.0~dev.2-1) noble; urgency=medium
 
   * Test build (the fixes of the 0.12.0~dev.1 test, D-069): Panero Text is

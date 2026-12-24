@@ -53,9 +53,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.12.0~dev.2" date="2026-12-22" type="development">
+    <release version="0.12.0~dev.3" date="2026-12-24" type="development">
       <description>
-        <p>Test build: Panero Text is the only viewer and editor, for files on servers and phones and for any other file as bytes; the Open and Save dialogs for other programs look like Panero itself, with cloud drives and the folder tree; a photo opened from another program shows in a new tab; open windows come to the front on Wayland.</p>
+        <p>Test build with the repairs of a full review: files are written whole or not at all, unsaved work is offered again after a crash or a log-out, a second start uses the window that is open, archives and cloud drives lose nothing, slow drives do not hold the window, notes in a PDF are printed, encrypted USB drives open with their password, and all windows have one look that also fits a small screen.</p>
       </description>
     </release>
     <release version="0.4.0" date="2026-12-04">
