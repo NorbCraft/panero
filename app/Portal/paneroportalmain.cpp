@@ -38,6 +38,9 @@ int main(int argc, char *argv[])
         std::fprintf(stderr, "panero-portal: %s is taken: %s\n", PaneroPortalConfig::ServiceName, qPrintable(bus.lastError().message()));
         return 1;
     }
+    // The session is over: nobody can ask any more (QtDBus itself only stops listening).
+    bus.connect(QString(), QStringLiteral("/org/freedesktop/DBus/Local"), QStringLiteral("org.freedesktop.DBus.Local"), QStringLiteral("Disconnected"), &app,
+                SLOT(quit()));
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: portal ready fallback=%s", qPrintable(PaneroPortalConfig::fallbackBackends().join(QLatin1Char(','))));
     return app.exec();

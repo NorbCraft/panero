@@ -21,8 +21,9 @@ archives, remote locations, user actions) are in the menus as before.
   tab; **Ctrl+T** duplicates the current one; a middle-click closes one.
 - **Path bar**: click a parent folder to go there; click the current
   folder's name or the empty part to type or paste a path. The drive button
-  next to it ("System (/)") lists the drives (**Alt+F1** left, **Alt+F2**
-  right; on GNOME these keys belong to the desktop unless you free them).
+  next to it ("System (/)") lists the drives, only the drives (**Alt+F1**
+  left, **Alt+F2** right; on GNOME these keys belong to the desktop unless you
+  free them).
 - **Drive buttons** above each panel: System, Home, disks and USB drives (a
   click mounts them), network shares, cloud drives, phones and **Network**.
   Right-click for Open in Other Panel, Safely Remove, Hide This Button, the
@@ -226,6 +227,9 @@ the active panel; drag the handles between its parts to give one more room.
 - **Thumbnails**: previews for images, PDFs, videos and other files with a
   previewer installed. **Ctrl+mouse wheel** changes the tile size and switches
   between Details and Thumbnails.
+- **Compact** (View menu, **Alt+Shift+B**): only icons and names, in several
+  columns. **Alt+Shift+D** goes back to Details, **Alt+Shift+T** to
+  Thumbnails.
 - **Hidden Files** (Alt+.) shows dot files faded.
 - **Quick View** (Ctrl+Q, the eye on the toolbar) shows the file under the
   cursor in the other panel's place: images, text, PDFs (scroll or jump to a
@@ -584,7 +588,7 @@ applications menu. **Open…** (**Ctrl+O**) shows Panero's file chooser.
 files, logs) opens it in Panero Text, ready to edit; so does **Open in
 Text** in the file's right-click menu and in Quick View, which continues at
 the line Quick View showed. **Shift+F4** makes a new text file there. An
-editor program set in **Settings › General › Editor** takes F4 and Shift+F4
+editor program set in **Settings › Advanced › General › Editor** takes F4 and Shift+F4
 instead. From a terminal, `panero --tool text FILE…`; it is also in the
 applications menu.
 Panero Text is Panero's only viewer and editor: photos, PDFs, videos and
@@ -617,7 +621,7 @@ window lists the recent ones.
 - **Markdown** files show their formatted text beside them, scrolling
   together; **Preview** in the header turns it off.
 - **View** has word wrap, line numbers, spaces and tabs and the text size;
-  **More** has Go to Line, code folding, the mini map, spelling while
+  its submenu **More** has Go to Line, code folding, the mini map, spelling while
   typing, bookmarks, the vi typing mode, indentation, colours and **Editor
   Settings…**. What you choose under View is kept for every file. The
   right-click menu has the editor's own commands.
@@ -785,7 +789,7 @@ content over the other panel, as Quick View does.
   marks one file. A group always keeps one copy unmarked.
 - **Enter** shows the file in its folder; **Tab** moves between the files
   and the list; **Esc** closes it.
-- **Move Marked to Trash** asks once and lists the files. A file changed
+- **Move Marked to Trash** (or **F8** in the list) asks once and lists the files. A file changed
   since the search stays where it is. **Ctrl+Z** brings the files back.
   **Find Again** looks through the same folders again.
 
@@ -810,8 +814,8 @@ marked folder, and shows it over the other panel, as Quick View does.
   first. Other drives mounted inside the folder are not counted either
   (**Enter** counts them); the system's own folders (`/proc`, `/sys`,
   `/dev`, `/run`) never.
-- **Move to Trash** (or **Delete**) asks once and says how much the marked
-  rows take; the sizes shrink at once and **Ctrl+Z** brings them back.
+- **Move to Trash** (or **F8** or **Delete** in the list) asks once and says
+  how much the marked rows take; the sizes shrink at once and **Ctrl+Z** brings them back.
   **Count Again** counts the same folder again.
 
 ## Quick Settings and Settings
@@ -893,10 +897,16 @@ dialog. The desktop's portal reads this setting when it starts, so
 turning the switch on or off asks: **Restart the Portal Now** (open
 applications keep working; their next dialog is the new one) or **At the
 Next Sign-In**. It needs Panero installed from its package. To try it:
-in Firefox press **Ctrl+O** (Open File): Panero's chooser opens.
+in Firefox press **Ctrl+O** (Open File): Panero's chooser opens. Switch this
+off before you remove Panero from the computer: otherwise other
+applications have no Open and Save dialog until you sign in again.
 
 ## Help, settings files and updates
 
+- **User Guide** (and every Help button) opens this page on GitHub, always for
+  the newest version. The guide of the version you have comes with the
+  package: `zless /usr/share/doc/panero/USER-GUIDE.md.gz`, also without a
+  network.
 - **Keyboard Shortcuts (F1)** lists every shortcut with a filter;
   **What's New** shows the changes of each version; **Report a Problem…**
   shows your system details and Panero's recent messages to copy into an

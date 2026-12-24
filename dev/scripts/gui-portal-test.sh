@@ -294,6 +294,17 @@ sleep 0.4; k Escape
 tw_check "… Esc: at the next sign-in, nothing restarted" \
   bash -c "grep -q 'ui: portal restart asked now=0' '$TW_LOG' && [ \$(wc -l < '$RESTARTS') -eq 1 ]"
 
+# a session that ends takes its panero-portal with it (review 4-11)
+exec 3< <(exec dbus-daemon --session --nofork --print-address)
+OTHER_BUS=$!; TW_PIDS+=("$OTHER_BUS")
+read -r -t 5 OTHER_ADDRESS <&3
+DBUS_SESSION_BUS_ADDRESS="$OTHER_ADDRESS" "$PORTAL_BIN" > "$TW_HOME/portal-other.log" 2>&1 &
+OTHER_PORTAL=$!; TW_PIDS+=("$OTHER_PORTAL")
+wait_file "$TW_HOME/portal-other.log" "ui: portal ready" 5
+kill "$OTHER_BUS"
+tw_check "panero-portal ends when its session's bus is gone" tw_wait_exit "$OTHER_PORTAL" 4
+exec 3<&-
+
 # nothing else of the test's is left running (helpers its private bus may have started)
 STRAYS=""
 for pid in $(pgrep -u "$(id -u)" 2>/dev/null); do
