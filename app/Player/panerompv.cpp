@@ -279,6 +279,32 @@ void PaneroMpv::drain()
     }
 }
 
+QString PaneroMpv::text(const char *name) const
+{
+    char *value = mpv_get_property_string(m_handle, name);
+    const QString text = value ? QString::fromUtf8(value) : QString();
+    mpv_free(value);
+    return text;
+}
+
+QString PaneroMpv::pathOf(const mpv_event_end_file *end) const
+{
+#if MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(1, 108)
+    // (it is no longer the file at hand when this is read)
+    int64_t count = 0;
+    mpv_get_property(m_handle, "playlist-count", MPV_FORMAT_INT64, &count);
+    for (int64_t i = 0; i < count; ++i) {
+        const QByteArray entry = "playlist/" + QByteArray::number(qint64(i));
+        int64_t id = -1;
+        if (mpv_get_property(m_handle, (entry + "/id").constData(), MPV_FORMAT_INT64, &id) >= 0 && id == end->playlist_entry_id)
+            return text((entry + "/filename").constData());
+    }
+#else
+    Q_UNUSED(end)
+#endif
+    return QString();
+}
+
 void PaneroMpv::handle(mpv_event *event)
 {
     switch (event->event_id) {
@@ -297,9 +323,7 @@ void PaneroMpv::handle(mpv_event *event)
         emitChanged(false);
         return;
     case MPV_EVENT_FILE_LOADED: {
-        char *path = mpv_get_property_string(m_handle, "path");
-        m_path = path ? QString::fromUtf8(path) : QString();
-        mpv_free(path);
+        m_path = text("path");
         m_loaded = true;
         if (tracing())
             qInfo("ui: player loaded %s", qPrintable(QFileInfo(m_path).fileName()));
@@ -334,7 +358,7 @@ void PaneroMpv::handle(mpv_event *event)
             m_loadTimer.invalidate();
             if (tracing())
                 qInfo("ui: player failed: %s", qPrintable(m_error));
-            Q_EMIT failed(m_error);
+            Q_EMIT failed(pathOf(end), m_error);
             emitChanged(false);
         }
         return;

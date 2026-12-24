@@ -17,6 +17,7 @@
  * the owner only (it names files that were watched). A place is kept only
  * while the file is the same (size and time of change) and is dropped when
  * the file was played to its end; at most 200 files, the oldest go first.
+ * Files on a cloud drive are known by their path alone: nothing is asked there.
  */
 class PaneroResumeStore
 {

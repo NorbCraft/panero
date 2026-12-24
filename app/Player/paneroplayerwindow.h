@@ -85,7 +85,7 @@ private:
     void updateTracks();
     void updateFacts();
     void ended();
-    void failed(const QString &reason);
+    void failed(const QString &path, const QString &reason);
     void rememberPosition();
     void arrangeNext();
     void placeOverlays();
@@ -114,6 +114,7 @@ private:
     void trace(const QString &text) const;
 
     PaneroMpv *m_player = nullptr;
+    bool m_skipping = false; ///< going on past files that cannot be played
     QWidget *m_surface = nullptr;
     QWidget *m_stage = nullptr;
     QWidget *m_audioPage = nullptr;

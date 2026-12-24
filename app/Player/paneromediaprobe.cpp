@@ -219,6 +219,9 @@ QImage PaneroMediaProbe::frameAt(const QString &path, qint64 ms, int side)
         const int64_t target = av_rescale_q(qMax<qint64>(0, ms), AVRational{1, 1000}, stream->time_base)
             + (stream->start_time != AV_NOPTS_VALUE ? stream->start_time : 0);
         image = decodeFrame(format, stream, target, side, true);
+        // an upright phone video is stored lying on its side
+        if (const int turn = image.isNull() ? 0 : pictureTurn(stream))
+            image = image.transformed(QTransform().rotate(turn));
         break;
     }
     avformat_close_input(&format);

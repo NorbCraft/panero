@@ -10,12 +10,14 @@
 #include "paneromediaplaylist.h"
 #include "paneromediaprobe.h"
 #include "paneroresumestore.h"
+#include "../app/FileSystem/paneroslowpaths.h"
 
 #include <QDataStream>
 #include <QElapsedTimer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -96,11 +98,13 @@ private Q_SLOTS:
     void probeRefusesWhatIsNotMedia();
     void probeReadsAnAlbum();
     void frameAtIsTheKeyFrameBefore();
+    void frameAtIsTurnedAsThePlayerShowsIt();
     void playlistIsTheFolderInNaturalOrder();
     void playlistOfSeveralFilesIsThoseFiles();
     void namedPlaylistReadsNothing();
     void resumeKeepsOnlyLongFiles();
     void resumeRemembersAndForgets();
+    void resumeAsksNothingOfACloudDrive();
     void resumeKeepsTheNewestFiles();
 };
 
@@ -228,6 +232,22 @@ void PaneroPlayerDataTest::frameAtIsTheKeyFrameBefore()
     QVERIFY(PaneroMediaProbe::frameAt(fixture(QStringLiteral("player/album/02 Noon.mp3")), 1000, 160).isNull());
 }
 
+/// The seek bar's preview of an upright phone video stands upright (review 7-8).
+void PaneroPlayerDataTest::frameAtIsTurnedAsThePlayerShowsIt()
+{
+    const QString path = fixture(QStringLiteral("player/keyframes-turned.mp4"));
+    if (path.isEmpty())
+        QSKIP("no turned video fixture (dev/scripts/make-fixtures.sh with ffmpeg)");
+    const QSize shown = PaneroMediaProbe::probe(path, 0).size;
+    QVERIFY(shown.height() > shown.width());
+    const QImage frame = PaneroMediaProbe::frameAt(path, 2000, 160);
+    QVERIFY(!frame.isNull());
+    QVERIFY2(frame.height() > frame.width(), qPrintable(QStringLiteral("%1 x %2").arg(frame.width()).arg(frame.height())));
+    // the same way round as the strip's picture
+    const QImage known = PaneroMediaProbe::probe(path, 160).frame;
+    QCOMPARE(frame.size(), known.size());
+}
+
 void PaneroPlayerDataTest::playlistIsTheFolderInNaturalOrder()
 {
     QTemporaryDir dir;
@@ -323,6 +343,22 @@ void PaneroPlayerDataTest::resumeRemembersAndForgets()
     // a damaged store is an empty one
     QVERIFY(touch(store, "{not json"));
     QCOMPARE(PaneroResumeStore(store).position(film), qint64(0));
+}
+
+/// On a cloud drive the file is not asked for its size and date: that could take for ever (review 7-5).
+void PaneroPlayerDataTest::resumeAsksNothingOfACloudDrive()
+{
+    QTemporaryDir dir;
+    const QString store = dir.filePath(QStringLiteral("positions.json"));
+    // (a drive that does not answer: here, one that is not there)
+    const QString film = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/panero/mounts/Away/film.mkv");
+    QVERIFY(PaneroSlowPaths::isSlowPath(film));
+    {
+        PaneroResumeStore positions(store);
+        positions.remember(film, 760000, 40 * 60 * 1000);
+        QCOMPARE(positions.position(film), qint64(760000));
+    }
+    QCOMPARE(PaneroResumeStore(store).position(film), qint64(760000));
 }
 
 void PaneroPlayerDataTest::resumeKeepsTheNewestFiles()

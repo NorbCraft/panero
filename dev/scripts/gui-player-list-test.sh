@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Panero contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Panero Player and the other files of the folder:
+#   broken  a damaged film in the list is skipped and named; one at the end is named, too,
+#           and never the film before it (review 7-11).
+#   cloud   on a cloud drive only the file that plays is read, not the whole folder (7-5).
+#
+#   dev/scripts/gui-player-list-test.sh [broken|cloud]   (default: all)
+set -uo pipefail
+source "$(dirname "$0")/lib/tool-window-test.sh"
+command -v ffmpeg >/dev/null || { echo "SKIP  player-list: ffmpeg is not installed"; exit 0; }
+CASES=${1:-broken cloud}
+tw_setup "plist-${1:-all}"
+export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_PLAYER_AUDIO_OUTPUT=null PANERO_PLAYER_RENDER=memory
+D="$TW_HOME/play"; rm -rf "$D"; mkdir -p "$D"
+
+soon() { local n=$(( $1 * 5 )); shift; while (( n-- > 0 )); do "$@" 2>/dev/null && return 0; sleep 0.2; done; return 1; }
+seen() { grep -aqE "ui: player:? ?$1" "$TW_LOG"; }
+title() { [ -n "$(xdotool search --onlyvisible --name "$1" 2>/dev/null)" ]; }
+stop() { kill "$TW_PID" 2>/dev/null; tw_wait_exit "$TW_PID" 8 || kill -9 "$TW_PID" 2>/dev/null; }
+film() { ffmpeg -v error -y -f lavfi -i "testsrc2=size=320x180:rate=25:duration=${2:-2}" -f lavfi -i "sine=frequency=440:duration=${2:-2}" -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -shortest "$1"; }
+
+case_broken() {
+  film "$D/1-first.mp4"; cp "$D/1-first.mp4" "$D/3-third.mp4"
+  head -c 60000 /dev/urandom > "$D/2-broken.mp4"; cp "$D/2-broken.mp4" "$D/4-broken.mp4"
+  tw_start --tool player "$D/1-first.mp4"
+  tw_check "broken: the first film plays" soon 12 title '^1-first'
+  tw_check "broken: the damaged one is named" soon 12 seen "cannot play 2-broken.mp4"
+  tw_check "broken: ... and the third plays" soon 8 title '^3-third'
+  sleep 0.4; tw_shot broken-1
+  tw_check "broken: a damaged one at the end is named, too" soon 12 seen "cannot play 4-broken.mp4"
+  tw_check "broken: ... in the title as well" soon 5 title '^4-broken'
+  tw_check "broken: the films that played are not blamed" bash -c "! grep -aqE 'cannot play (1-first|3-third)' '$TW_LOG'"
+  sleep 0.6; tw_shot broken-2
+  stop
+}
+
+case_cloud() {
+  local C="$XDG_CACHE_HOME/panero/mounts/TestDrive/Films" i; mkdir -p "$C"
+  film "$C/v01.mp4" 4; for i in 02 03 04 05 06 07 08; do cp "$C/v01.mp4" "$C/v$i.mp4"; done
+  ffmpeg -v error -y -f lavfi -i "sine=frequency=440:duration=4" -metadata title="A song" "$C/s01.mp3"; for i in 02 03 04 05 06; do cp "$C/s01.mp3" "$C/s$i.mp3"; done
+  old() { touch -a -d "2 days ago" "$C"/*; }
+  readfiles() { local f; for f in "$C"/*; do [ $(( $(date +%s) - $(stat -c %X "$f") )) -lt 3600 ] && printf '%s ' "$(basename "$f")"; done; }
+  old; cat "$C/v08.mp4" >/dev/null
+  [ "$(readfiles)" = "v08.mp4 " ] || { echo "SKIP  cloud: this folder's drive does not note when a file was read"; return; }
+  old; tw_start --tool player "$C/v01.mp4"; soon 10 title '^v01' && sleep 3; tw_shot cloud-1
+  local got; got=$(readfiles); echo "      a film opened, read: $got"
+  # (the next one is opened ahead by the player itself when the first is near its end)
+  tw_check "cloud: opening a film reads that film" bash -c "[[ '$got' == *v01.mp4* ]]"
+  tw_check "cloud: ... and not the others of the folder" bash -c "! grep -qE 'v0[3-8]|s0' <<<'$got'"
+  stop
+  old; tw_start --tool player "$C/s01.mp3"; soon 10 title '^s01' && sleep 3; tw_shot cloud-2
+  got=$(readfiles); echo "      a song opened, read: $got"
+  tw_check "cloud: opening a song does not read the whole album" bash -c "[[ '$got' == *s01.mp3* ]] && ! grep -qE 's0[3-6]|v0' <<<'$got'"
+  stop
+}
+
+for c in $CASES; do "case_$c"; done
+tw_finish

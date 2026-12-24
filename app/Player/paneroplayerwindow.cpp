@@ -12,6 +12,7 @@
 #include "paneroplayertrim.h"
 
 #include "../Dialogs/paneropopup.h"
+#include "../FileSystem/paneroslowpaths.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/panerofullscreen.h"
 #include "../ToolKit/paneroinhibit.h"
@@ -107,6 +108,12 @@ class StripProvider : public PaneroStripProvider
 public:
     void requestThumbnail(const QString &key, QObject *context, const std::function<void(const QImage &)> &done) override
     {
+        // Reading a film on a cloud drive for its picture downloads much of it: the
+        // placeholder stays there (as in Photos, D-047; review 7-5).
+        if (PaneroSlowPaths::isSlowPath(key)) {
+            done(QImage());
+            return;
+        }
         const qreal ratio = qApp->devicePixelRatio();
         const int side = PaneroStrip::cellSide();
         auto *watcher = new QFutureWatcher<QImage>(context);
@@ -168,7 +175,10 @@ PaneroPlayerWindow::PaneroPlayerWindow(QWidget *parent)
 
     connect(m_player, &PaneroMpv::changed, this, &PaneroPlayerWindow::updateState);
     connect(m_player, &PaneroMpv::tracksChanged, this, &PaneroPlayerWindow::updateTracks);
-    connect(m_player, &PaneroMpv::fileChanged, this, &PaneroPlayerWindow::fileChanged);
+    connect(m_player, &PaneroMpv::fileChanged, this, [this](const QString &path) {
+        m_skipping = false; // this one plays
+        fileChanged(path);
+    });
     connect(m_player, &PaneroMpv::ended, this, &PaneroPlayerWindow::ended);
     connect(m_player, &PaneroMpv::failed, this, &PaneroPlayerWindow::failed);
     connect(m_player, &PaneroMpv::started, this, [this](qint64 ms) {
@@ -581,6 +591,7 @@ void PaneroPlayerWindow::openFiles(const QStringList &paths, qint64 start, bool 
         endTrim();
     }
     m_trimWhenLoaded = trim;
+    m_skipping = false;
     // Nothing here reads the disk: a file on a slow or stopped (cloud) drive
     // must not hold the window (gui-cloud-freeze-test.sh). libmpv opens the
     // file on its own thread; the folder's list comes from a worker.
@@ -721,9 +732,26 @@ void PaneroPlayerWindow::ended()
     updateAutoHide();
 }
 
-void PaneroPlayerWindow::failed(const QString &reason)
+void PaneroPlayerWindow::failed(const QString &path, const QString &reason)
 {
+    // the next file of the list, which libmpv went on to by itself?
+    const bool movedOn = !path.isEmpty() && path != m_current && m_list.select(path);
+    if (movedOn) {
+        m_positions.forget(m_current); // that one was played to its end
+        m_current = m_list.current();
+    }
     trace(QStringLiteral("cannot play %1: %2").arg(fileName(m_current), reason));
+    if ((movedOn || m_skipping) && m_atEnd == AtEnd::Next && m_list.hasNext()) {
+        // the list goes on without it (review 7-11)
+        const QString name = fileName(m_current);
+        m_skipping = true;
+        play(m_list.index() + 1, -1);
+        m_notice->showMessage(i18n("“%1” cannot be played and was skipped.", name));
+        return;
+    }
+    if (movedOn)
+        fileChanged(m_current); // its name in the title and the list
+    m_skipping = false;
     m_message->setText(i18n("“%1” cannot be played.\n%2", fileName(m_current), reason));
     m_message->show();
     m_audioPage->hide();
@@ -733,6 +761,7 @@ void PaneroPlayerWindow::failed(const QString &reason)
 
 void PaneroPlayerWindow::step(int files)
 {
+    m_skipping = false;
     const int row = m_list.index() + files;
     if (row >= 0 && row < m_list.count())
         play(row, -1);
@@ -1210,6 +1239,9 @@ void PaneroPlayerWindow::readTags(int generation, int row, bool chain)
     if (generation != m_tagGeneration || row < 0 || row >= files.size())
         return;
     const QString path = files.at(row);
+    // on a cloud drive only the file that plays is read, not the whole folder (7-5)
+    if (chain && PaneroSlowPaths::isSlowPath(path))
+        return;
     auto *watcher = new QFutureWatcher<PaneroMediaProvider::Probe>(this);
     connect(watcher, &QFutureWatcher<PaneroMediaProvider::Probe>::finished, this, [this, watcher, generation, row, path, chain]() {
         const PaneroMediaProvider::Probe probe = watcher->result();

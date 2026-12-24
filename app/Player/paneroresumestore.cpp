@@ -5,6 +5,7 @@
 */
 
 #include "paneroresumestore.h"
+#include "../FileSystem/paneroslowpaths.h"
 
 #include <QDir>
 #include <QFile>
@@ -16,6 +17,11 @@
 #include <QStandardPaths>
 
 #include <algorithm>
+
+namespace
+{
+const qint64 Unasked = -2; // the size of a file on a cloud drive
+}
 
 PaneroResumeStore::PaneroResumeStore(const QString &file)
     : m_file(file)
@@ -44,6 +50,9 @@ qint64 PaneroResumeStore::position(const QString &path) const
     const auto it = m_entries.constFind(key(path));
     if (it == m_entries.constEnd())
         return 0;
+    // kept without its size on a cloud drive: asking for it could take long, or for ever
+    if (it->size == Unasked && PaneroSlowPaths::isSlowPath(path))
+        return it->position;
     const QFileInfo info(path);
     if (!info.isFile() || info.size() != it->size || info.lastModified().toMSecsSinceEpoch() != it->changed)
         return 0; // another file under the same name
@@ -57,13 +66,17 @@ void PaneroResumeStore::remember(const QString &path, qint64 position, qint64 du
             forget(path);
         return;
     }
-    const QFileInfo info(path);
-    if (!info.isFile())
-        return;
     Entry entry;
     entry.position = position;
-    entry.size = info.size();
-    entry.changed = info.lastModified().toMSecsSinceEpoch();
+    if (PaneroSlowPaths::isSlowPath(path)) {
+        entry.size = Unasked;
+    } else {
+        const QFileInfo info(path);
+        if (!info.isFile())
+            return;
+        entry.size = info.size();
+        entry.changed = info.lastModified().toMSecsSinceEpoch();
+    }
     entry.saved = QDateTime::currentMSecsSinceEpoch();
     m_entries.insert(key(path), entry);
     if (m_entries.size() > MaximumFiles) {
