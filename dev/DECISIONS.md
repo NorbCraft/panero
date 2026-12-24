@@ -80,6 +80,7 @@ when a new decision supersedes an older one.
 | D-068 | Phases 25–31 merged into `main` after the last check of 0.12.0~dev.1 (owner, 2026-12-22); a full review of `main` by another agent follows; supersedes M1 b of D-063 (`main` only with a release) | active |
 | D-069 | 0.12.0~dev.1 tested (N1 b, another round): Panero Text is the only viewer and editor (Krusader's viewer, editor, Lister and per-panel sidebar removed), photos opened from other programs show in a new tab of the left panel, open windows come to the front on Wayland, the Name column widens only to its longest name, Panero's Open and Save dialog looks like Panero itself (Pinned, Recent, Cloud, Devices, Folders, the path bar) and stays above the program's window; programs that draw their own dialog keep it; Panero works with Files hidden; the frozen VS Code was the sound system, not Panero; test build 0.12.0~dev.2 | active (supersedes the viewer and hex view parts of TOOLS-SPEC §8, the Name column part of D-067) |
 | D-070 | The full review answered (page `review-012`) and 0.12.0~dev.2 tested, every check accepted: everything marked "now" in 0.12.0~dev.3, "next" in dev.4, "later" in an extra dev.5; one Panero by default (Q1 a), Extract asks as Copy does (Q2 a), a message with Undo after moving to the Trash (Q3 a), a question before a public Google link (Q4 a), no AppImage in the next release (Q6 b), a short second review before the merge (Q9 a); the dialog gets thumbnails, the list and a preview; then a proposal for a Panero cloud icon in the system tray, not built yet | active; supersedes "several Paneros" of D-069 and the AppImage of D-045 |
+| D-071 | One test build with all the fixes of the review (0.12.0~dev.3 has what dev.3, dev.4 and dev.5 would have had); no builds in between | active; changes the builds of D-070 |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2425,3 +2426,13 @@ owner): one Panero in the system tray, in the right part of Zorin's bar,
 with the clouds' activity, like OneDrive's icon in Windows but for every
 cloud Panero knows, and a setting whether it starts with the computer. A
 first look is in `dev/IMPROVEMENTS.md`, "Ideas".
+
+## D-071 — One test build with all the fixes (2026-12-24, owner)
+
+The owner, after part 1: "Implement all other fixes and I will check the
+final version with all the fixes". So there are no builds dev.4 and dev.5:
+**0.12.0~dev.3** has everything D-070 put into the three builds, and the
+owner tests once. The order stays (parts 2, 3 and 4, then the lists "dev.4"
+and "dev.5" as parts 5 and 6), as do one commit per topic and a test for each
+fix. Everything else of D-070 stands: what is not done, no push before 1-1,
+1-10, 1-12 and 2-11 are fixed, and the owner is asked before it.

@@ -129,10 +129,12 @@ development build) is in `dev/archive/PLAN-history.md`.
 2. **Now: the fixes of the full review and of the owner's dev.2 notes**
    (D-070), on `feature/fixes-0.12-dev2`. Findings with cause, evidence, fix
    and test: `dev/REVIEW-2026-12-0.12-dev2.md`; its column "Decision" says
-   which build. Every fix gets the test the finding names, and that test
-   fails before the fix. One session per part.
+   which group. Every fix gets the test the finding names, and that test
+   fails before the fix. **One build with everything** (the owner,
+   2026-12-24, D-071): 0.12.0~dev.3 has what was planned as dev.3, dev.4 and
+   dev.5; nothing is given to the owner in between.
 
-   **0.12.0~dev.3**
+   **0.12.0~dev.3, in parts**
    - [x] **Part 1** (2026-12-23, `dev/LOG.md`): the tests themselves (A8: 9-12, 9-13, 9-1, 9-2, 9-5),
          crashes (A6: 7-1, 5-1, 8-2, 8-3, 8-7, 2-10), keys and menus (A7:
          8-1, 10-8, 8-5, 8-4, 8-13), the Open and Save dialog (B13: 4-3,
@@ -152,11 +154,13 @@ development build) is in `dev/archive/PLAN-history.md`.
    - [ ] **Part 4:** photos, PDF, Player, Find, logging out, Quick View
          (A5: 3-2, 5-8; B3: 1-17, 5-3, 5-16; B4: 8-6; B8: 3-6, 3-7, 5-11,
          5-17, 5-18; B9: 5-4, 5-5, 5-7; B10: 6-1, 6-2, 3-5; B11: 3-8, 4-4;
-         B14: 7-2, 7-3; B15: 7-6), then What's New (from the log of parts 1–4), the
-         whole suite, the package and the page `p31-dev3`.
-
-   **0.12.0~dev.4:** C1–C13 (57 findings) and Q1, one Panero (with 4-9).
-   **0.12.0~dev.5:** D1–D5 (41 findings). The column "Decision" lists them.
+         B14: 7-2, 7-3; B15: 7-6).
+   - [ ] **Part 5** ("dev.4" in the column "Decision"): C1–C13 (57 findings)
+         and Q1, one Panero (with 4-9).
+   - [ ] **Part 6** ("dev.5"): D1–D5 (41 findings).
+   - [ ] **The build:** What's New and the USER-GUIDE from the log of all
+         parts, the whole suite, sanitizers, the package and the page
+         `p31-dev3`.
    **Then:** the short second review of the fixed places by a fresh agent
    (Q9), the merge into `main`, the public release (only the .deb, Q6), and
    the proposal for a cloud icon in the system tray (`dev/IMPROVEMENTS.md`,
