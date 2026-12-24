@@ -946,8 +946,8 @@ void PaneroCloudSecurityTest::importFromPlainConfig()
     QString error;
     const auto remotes = PaneroCloudSetup::listUserRemotes(&error);
     QCOMPARE(remotes.size(), 3);
-    QStringList imported;
-    QVERIFY2(PaneroCloudSetup::importRemotes({QStringLiteral("imp"), QStringLiteral("lc"), QStringLiteral("evilpc")}, true, &imported, &error),
+    QStringList imported, skipped;
+    QVERIFY2(PaneroCloudSetup::importRemotes({QStringLiteral("imp"), QStringLiteral("lc"), QStringLiteral("evilpc")}, true, &imported, &skipped, &error),
              qPrintable(error));
     QVERIFY(!PaneroCloud::instance()->remoteNames().contains(QStringLiteral("evilpc"))); // review finding 7
     QCOMPARE(imported, QStringList{QStringLiteral("imp")}); // "lc" is not in the user's file
@@ -962,6 +962,8 @@ void PaneroCloudSecurityTest::importFromPlainConfig()
     const QByteArray left = again.readAll();
     QVERIFY(!left.contains("[imp]"));
     QVERIFY(left.contains("[keep]"));
+    QCOMPARE(skipped, QStringList{QStringLiteral("evilpc")});
+    QVERIFY(left.contains("[evilpc]")); // not taken over, so not deleted (review 2-13)
     QCOMPARE(filesContaining(IMPORT_TOKEN), QStringList());
     QVERIFY(QDir(runtimeDir()).entryList({QStringLiteral("panero-cloud-import-*")}, QDir::AllEntries).isEmpty());
 }

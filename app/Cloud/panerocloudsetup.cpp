@@ -319,7 +319,7 @@ QList<PaneroCloudUtils::Remote> listUserRemotes(QString *error)
     return PaneroCloudUtils::parseListRemotes(QString::fromUtf8(out));
 }
 
-bool importRemotes(const QStringList &names, bool deleteFromSource, QStringList *imported, QString *error)
+bool importRemotes(const QStringList &names, bool deleteFromSource, QStringList *imported, QStringList *skipped, QString *error)
 {
     const auto fail = [error](const QString &message) {
         if (error)
@@ -348,23 +348,30 @@ bool importRemotes(const QStringList &names, bool deleteFromSource, QStringList 
         target = QJsonDocument::fromJson(dump).object();
         PaneroSecretStore::wipe(dump);
     }
-    QStringList done;
+    QStringList done, taken, left;
     for (const QString &name : names) {
         if (!source.contains(name))
             continue;
         const QJsonObject options = source.value(name).toObject();
         if (options.value(QStringLiteral("type")).toString() == QLatin1String("pcloud")) {
             const QString host = options.value(QStringLiteral("hostname")).toString();
-            if (!host.isEmpty() && !PaneroCloudUtils::isAllowedPcloudHost(host))
-                continue; // would send the token to a foreign server
+            if (!host.isEmpty() && !PaneroCloudUtils::isAllowedPcloudHost(host)) {
+                left << name; // would send the token to a foreign server
+                continue;
+            }
         }
         const QString newName = PaneroCloudUtils::uniqueRemoteName(name, target.keys());
         target.insert(newName, source.value(name));
         done << newName;
+        taken << name;
     }
+    if (skipped)
+        *skipped = left;
     source = QJsonObject();
+    if (done.isEmpty() && !left.isEmpty())
+        return fail(i18n("%1 names a server that is not pCloud's.", left.join(QLatin1String(", "))));
     if (done.isEmpty())
-        return fail(i18n("The selected remotes were not found."));
+        return fail(i18n("The selected drives were not found."));
 
     // assemble and encrypt in memory-backed private storage
     const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
@@ -414,7 +421,7 @@ bool importRemotes(const QStringList &names, bool deleteFromSource, QStringList 
     }
 
     if (deleteFromSource) {
-        for (const QString &name : names)
+        for (const QString &name : qAsConst(taken)) // never one that Panero did not take
             runOnConfig(userPath, {QStringLiteral("config"), QStringLiteral("delete"), name}, false, nullptr, nullptr);
     }
     if (imported)

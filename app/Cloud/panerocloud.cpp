@@ -894,7 +894,8 @@ bool PaneroCloud::saveGoogleDocumentCopy(QWidget *parent, const QString &localPa
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     progress.close();
     if (p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0) {
-        PaneroMessage::error(parent, PaneroCloudUtils::rcloneErrorSummary(QString::fromUtf8(p.readAllStandardError())), i18n("Save a Copy"));
+        const QString err = QString::fromUtf8(p.readAllStandardError());
+        PaneroMessage::detailedError(parent, PaneroCloudUtils::rcloneErrorSummary(err), PaneroCloudUtils::rcloneErrorLines(err), i18n("Save a Copy"));
         return false;
     }
     return true;

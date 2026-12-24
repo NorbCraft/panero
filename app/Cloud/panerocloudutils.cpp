@@ -8,6 +8,7 @@
 
 #include <dirent.h>
 
+#include <QDebug>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -18,6 +19,7 @@
 #include <QStandardPaths>
 
 #include <KConfigCore/KConfigGroup>
+#include <KI18n/KLocalizedString>
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -583,7 +585,53 @@ QString cleanRcloneLogLine(const QString &line)
     return s.trimmed();
 }
 
+QString rcloneErrorMeaning(const QString &text)
+{
+    // in this order: a sign-in that cannot be refreshed without a network is no bad sign-in,
+    // a full drive also answers "403 Forbidden"
+    static const struct {
+        const char *pattern;
+        KLocalizedString words;
+    } cases[] = {
+        {"no space left on device|disk quota exceeded", ki18n("There is no free space left on this computer.")},
+        {"dial tcp|no such host|connection refused|network is unreachable|no route to host|connection reset|i/o timeout|TLS handshake timeout|"
+         "Client\\.Timeout|context deadline exceeded",
+         ki18n("The service cannot be reached. Check the internet connection.")},
+        {"x509:|certificate (?:is not valid|has expired|signed by unknown)", ki18n("The server cannot prove that it is the right one (its certificate is not valid).")},
+        {"storageQuotaExceeded|quotaLimitReached|insufficient_space|insufficient storage|quota exceeded|not enough (?:free )?(?:space|storage)|notEnoughStorage",
+         ki18n("The cloud drive is full.")},
+        {"rateLimitExceeded|too many requests|too_many_requests|activityLimitReached|\\b429\\b",
+         ki18n("The service asks Panero to wait. Try again in a few minutes.")},
+        {"invalid_grant|token (?:has )?(?:been )?(?:expired|revoked)|expired_access_token|invalid_access_token|InvalidAuthenticationToken|empty token found|"
+         "couldn't fetch token|\\b401\\b|unauthenticated|unauthori[sz]ed",
+         ki18n("The service does not accept the sign-in. If it worked before, remove the drive and add it again.")},
+        {"\\b403\\b|access ?denied|permission denied|insufficient permissions?", ki18n("The service does not allow this.")},
+        {"directory not found|object not found|file not found|\\b404\\b|itemNotFound", ki18n("The file or folder is not there any more.")},
+        {"prior lock file found", ki18n("The last synchronization was cut off. Panero tries again later.")},
+        {"fuse: device not found|fusermount3?: (?:exec|command not found)|executable file not found", ki18n("The FUSE tools (fusermount3) are not installed.")},
+        {"failed to mount FUSE|allow-non-empty", ki18n("The folder of the drive on this computer cannot be used.")},
+        {"Failed to start remote control", ki18n("The program for cloud drives could not be started.")},
+    };
+    for (const auto &c : cases) {
+        if (QRegularExpression(QLatin1String(c.pattern), QRegularExpression::CaseInsensitiveOption).match(text).hasMatch())
+            return c.words.toString();
+    }
+    return QString();
+}
+
 QString rcloneErrorSummary(const QString &stderrText, int maxLines)
+{
+    // rclone's lines are for its own users ("Run with --force if desired"): the usual ones
+    // in words of ours, theirs in the log (review 2-15)
+    const QString raw = rcloneErrorLines(stderrText, maxLines);
+    const QString meaning = raw.isEmpty() ? QString() : rcloneErrorMeaning(stderrText);
+    if (meaning.isEmpty())
+        return raw;
+    qWarning().noquote() << "rclone:" << raw;
+    return meaning;
+}
+
+QString rcloneErrorLines(const QString &stderrText, int maxLines)
 {
     static const QRegularExpression skipRe(QStringLiteral("^(?:<[5-7]>)?(?:\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d )?(?:NOTICE|INFO|DEBUG)\\b"));
     QStringList out;

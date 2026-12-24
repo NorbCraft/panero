@@ -333,8 +333,32 @@ void PaneroCloudTest::rcloneErrorSummary()
     const QString lsd = QStringLiteral(
         "2026/11/20 19:57:32 ERROR : : error listing: couldn't list files: Propfind \"http://127.0.0.1:9/x/\": dial tcp 127.0.0.1:9: connect: connection refused\n"
         "2026/11/20 19:57:32 Failed to lsd with 2 errors: last error was: couldn't list files: connection refused\n");
-    QCOMPARE(PaneroCloudUtils::rcloneErrorSummary(lsd, 1), QStringLiteral("Failed to lsd with 2 errors: last error was: couldn't list files: connection refused"));
-    QVERIFY(PaneroCloudUtils::rcloneErrorSummary(lsd, 3).startsWith(QStringLiteral("error listing: couldn't list files")));
+    QCOMPARE(PaneroCloudUtils::rcloneErrorLines(lsd, 1), QStringLiteral("Failed to lsd with 2 errors: last error was: couldn't list files: connection refused"));
+    QVERIFY(PaneroCloudUtils::rcloneErrorLines(lsd, 3).startsWith(QStringLiteral("error listing: couldn't list files")));
+    // the usual ones in the user's words (review 2-15), whatever else stands in the line
+    const QStringList usual = {
+        lsd,
+        QStringLiteral("CRITICAL: Failed to create file system for \"g:\": couldn't find root directory ID: Get \"https://www.googleapis.com/\": couldn't fetch token: "
+                       "Post \"https://oauth2.googleapis.com/token\": dial tcp: lookup oauth2.googleapis.com: no such host"),
+        QStringLiteral("ERROR : a.jpg: Failed to copy: couldn't fetch token: invalid_grant: maybe token expired? - try refreshing with \"rclone config reconnect g:\""),
+        QStringLiteral("ERROR : a.jpg: Failed to copy: googleapi: Error 403: The user's Drive storage quota has been exceeded., storageQuotaExceeded"),
+        QStringLiteral("NOTICE: Fatal error: failed to mount FUSE fs: fusermount: mountpoint is not empty; use --allow-non-empty to mount over it"),
+        QStringLiteral("ERROR : prior lock file found: /x/p1..p2.lck\nTip: if you're SURE you want to override this safety feature, you can delete the lock file with "
+                       "the following command, then try again: rclone deletefile \"/x/p1..p2.lck\""),
+        QStringLiteral("ERROR : a.jpg: Failed to copy: write /home/x: no space left on device"),
+    };
+    QStringList said;
+    for (const QString &text : usual) {
+        said << PaneroCloudUtils::rcloneErrorSummary(text);
+        for (const char *theirs : {"rclone", "Failed", "http", "--", "dial", "/x", "403"})
+            QVERIFY2(!said.last().contains(QLatin1String(theirs)), qPrintable(said.last()));
+    }
+    QVERIFY(said.at(0).startsWith(QStringLiteral("The service cannot be reached")));
+    QCOMPARE(said.at(1), said.at(0)); // no network, not a bad sign-in
+    QVERIFY(said.at(2).contains(QStringLiteral("does not accept the sign-in")));
+    QCOMPARE(said.at(3), QStringLiteral("The cloud drive is full."));
+    said.removeDuplicates();
+    QCOMPARE(said.size(), usual.size() - 1);
     const QString create = QStringLiteral(
         "<5>NOTICE: Config file \"/tmp/x\" not found - using defaults\n"
         "Error: config name contains invalid characters\nUsage:\n  rclone config create name type\n"

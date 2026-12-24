@@ -150,6 +150,10 @@ QString cleanRcloneLogLine(const QString &line);
 /// The error part of rclone's stderr for showing to the user: NOTICE/INFO
 /// lines and the usage text dropped, duplicates removed, last @p maxLines kept.
 QString rcloneErrorSummary(const QString &stderrText, int maxLines = 3);
+/// The last lines rclone wrote, as they are (without secrets), for "Details".
+QString rcloneErrorLines(const QString &stderrText, int maxLines = 3);
+/// What an error of rclone means, in the user's words; empty when it is not one of the usual ones.
+QString rcloneErrorMeaning(const QString &text);
 
 /// Directory where rclone remotes get mounted:
 /// $XDG_RUNTIME_DIR/panero-cloud, else ~/.cache/panero/mounts.

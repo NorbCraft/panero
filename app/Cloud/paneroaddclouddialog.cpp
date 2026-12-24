@@ -737,16 +737,20 @@ bool PaneroAddCloudDialog::runImport()
             return false;
         }
     }
-    QStringList imported;
+    QStringList imported, skipped;
     QString error;
-    if (!PaneroCloudSetup::importRemotes(names, m_importDelete->isChecked(), &imported, &error)) {
+    if (!PaneroCloudSetup::importRemotes(names, m_importDelete->isChecked(), &imported, &skipped, &error)) {
         m_error->setText(i18n("Could not import: %1", error));
         m_error->animatedShow();
         return false;
     }
     cloud->refreshNow();
     m_created = cloud->entry(QLatin1String("rclone:") + imported.value(0));
-    PaneroMessage::information(this, i18n("Imported: %1", imported.join(QLatin1String(", "))), i18n("Import"));
+    QString said = i18n("Imported: %1", imported.join(QLatin1String(", ")));
+    if (!skipped.isEmpty())
+        said += QLatin1String("\n\n")
+            + i18n("Not imported: %1. This sign-in names a server that is not pCloud's. It is still in your rclone file.", skipped.join(QLatin1String(", ")));
+    PaneroMessage::information(this, said, i18n("Import"));
     return true;
 }
 
