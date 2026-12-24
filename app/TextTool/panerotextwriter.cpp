@@ -150,6 +150,10 @@ PaneroTextWriter::Written PaneroTextWriter::replace(const QByteArray &bytes, con
     case PaneroSafeWriter::Outcome::Changed:
         result.outcome = Written::Changed;
         break;
+    case PaneroSafeWriter::Outcome::ReadOnly:
+        result.outcome = Written::Failed;
+        result.error = i18n("The file is read-only.");
+        break;
     case PaneroSafeWriter::Outcome::NotReplaced: // (a folder in which only a file's owner may replace it)
         return writeInPlace(bytes, original);
     case PaneroSafeWriter::Outcome::NotWritten:

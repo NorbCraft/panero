@@ -582,12 +582,12 @@ QWidget *PaneroPdfFillMode::buildNotesPage()
 
 // ---- the mode -------------------------------------------------------------------
 
-void PaneroPdfFillMode::begin(const QString &path, const std::shared_ptr<PaneroPdfDocument> &document)
+void PaneroPdfFillMode::begin(const QString &path, const PaneroSafeWriter::Original &original, const std::shared_ptr<PaneroPdfDocument> &document)
 {
     m_path = path;
     m_document = document;
     ++m_generation;
-    m_original = PaneroSafeWriter::snapshot(path);
+    m_original = original;
     m_items.clear();
     m_undoStack.clear();
     m_redoStack.clear();
@@ -1920,6 +1920,10 @@ void PaneroPdfFillMode::save()
         fail(i18n("“%1” was changed by another program", name), i18n("Nothing was saved. Leave Fill & Sign and open the file again to see the changes."));
         return;
     }
+    if (PaneroSafeWriter::readOnly(m_original.path)) {
+        fail(i18n("“%1” is read-only", name), i18n("Nothing was saved. Allow changes in the file's Properties and save again."));
+        return;
+    }
     PaneroPdfDocument::Changes changes;
     changes.fields = m_changedFields;
     QList<PaneroPdfFill::Signature> signatures;
@@ -2019,6 +2023,7 @@ void PaneroPdfFillMode::committed(const PaneroSafeWriter::Commit &commit)
     case PaneroSafeWriter::Outcome::Changed:
         fail(i18n("“%1” was changed by another program", fileName(m_path)), i18n("Nothing was saved; a copy of the original is in the Trash."));
         return;
+    case PaneroSafeWriter::Outcome::ReadOnly:
     case PaneroSafeWriter::Outcome::Exists:
     case PaneroSafeWriter::Outcome::NotWritten:
     case PaneroSafeWriter::Outcome::NotReplaced:

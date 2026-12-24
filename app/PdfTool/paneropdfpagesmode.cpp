@@ -527,11 +527,12 @@ void PaneroPdfPagesMode::buildBar(QMainWindow *window)
     connect(m_save, &QAction::triggered, this, &PaneroPdfPagesMode::save);
 }
 
-void PaneroPdfPagesMode::begin(const QString &path, const std::shared_ptr<PaneroPdfDocument> &document, int currentPage)
+void PaneroPdfPagesMode::begin(const QString &path, const PaneroSafeWriter::Original &original, const std::shared_ptr<PaneroPdfDocument> &document,
+                               int currentPage)
 {
     m_path = path;
     m_currentPage = currentPage;
-    m_original = PaneroSafeWriter::snapshot(path);
+    m_original = original;
     m_photoPages.reset();
     m_edit.reset(path, document->pageCount());
     m_model->clear();
@@ -1015,6 +1016,11 @@ void PaneroPdfPagesMode::save()
         fail(i18n("“%1” was changed by another program", name), i18n("Nothing was saved. Leave Pages and open the file again to see the changes."));
         return;
     }
+    if (PaneroSafeWriter::readOnly(m_original.path)) {
+        fail(i18n("“%1” is read-only", name),
+             i18n("Nothing was saved. Extract saves pages as a new PDF; or allow changes in the file's Properties and save again."));
+        return;
+    }
     const QString qpdf = QStandardPaths::findExecutable(QStringLiteral("qpdf"));
     if (qpdf.isEmpty()) {
         fail(i18n("Saving pages needs the qpdf program"), i18n("It was not found. Install the package qpdf."));
@@ -1151,6 +1157,7 @@ void PaneroPdfPagesMode::committed(const PaneroSafeWriter::Commit &commit)
     case PaneroSafeWriter::Outcome::Changed:
         fail(i18n("“%1” was changed by another program", fileName(m_path)), i18n("Nothing was saved; a copy of the original is in the Trash."));
         return;
+    case PaneroSafeWriter::Outcome::ReadOnly:
     case PaneroSafeWriter::Outcome::Exists:
     case PaneroSafeWriter::Outcome::NotWritten:
     case PaneroSafeWriter::Outcome::NotReplaced:

@@ -302,6 +302,8 @@ QString PaneroImageSave::commit(QTemporaryFile &staged, const Source &source, bo
         if (sourceChanged)
             *sourceChanged = true;
         return i18n("The photo was changed by another program.");
+    case PaneroSafeWriter::Outcome::ReadOnly:
+        return i18n("The photo is read-only.");
     case PaneroSafeWriter::Outcome::NotReplaced:
         break;
     }

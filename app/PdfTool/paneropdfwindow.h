@@ -7,6 +7,7 @@
 #ifndef PANEROPDFWINDOW_H
 #define PANEROPDFWINDOW_H
 
+#include "../ToolKit/panerosafewriter.h"
 #include "paneropdfdocument.h"
 
 #include <QElapsedTimer>
@@ -97,8 +98,13 @@ private:
     /// Panero's file chooser in this window (TOOLS-SPEC §1.5).
     void chooseFile();
     void load(const QString &path, const QByteArray &password, int page);
-    void loaded(const std::shared_ptr<PaneroPdfDocument> &document, PaneroPdfDocument::Status status, const QString &path,
-                const QByteArray &password, int page);
+    void loaded(const std::shared_ptr<PaneroPdfDocument> &document, PaneroPdfDocument::Status status, const PaneroSafeWriter::Original &original,
+                const QString &path, const QByteArray &password, int page);
+    /// What starts when the file is open.
+    enum class After { Nothing, Print, Pages, Fill };
+    /// Another program wrote a new version of the file (or took it away) since it was read:
+    /// reads it again, then @p after starts. False when the document is the file as it is.
+    bool readAgainIfChanged(After after);
     void showOutline();
     void updateStatus();
     void updateZoomButton();
@@ -165,8 +171,9 @@ private:
     QAction *m_hostUndo = nullptr; ///< Panero's one Undo (Ctrl+Z)
     PaneroNotice *m_notice = nullptr;
     QByteArray m_password; ///< the open file's, in memory only, for printing it
-    bool m_printWhenOpen = false;
-    bool m_pagesWhenOpen = false;
+    PaneroSafeWriter::Original m_original; ///< the open file as it was just before it was read
+    After m_whenOpen = After::Nothing;
+    bool m_readAgain = false;
 
     std::shared_ptr<SearchState> m_search;
     QTimer m_searchDelay;

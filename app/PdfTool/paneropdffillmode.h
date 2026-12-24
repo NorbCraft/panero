@@ -66,7 +66,7 @@ public:
 
     /// The panel for the right side of the reader.
     QWidget *panel() const { return m_panel; }
-    void begin(const QString &path, const std::shared_ptr<PaneroPdfDocument> &document);
+    void begin(const QString &path, const PaneroSafeWriter::Original &original, const std::shared_ptr<PaneroPdfDocument> &document);
     void end();
     bool isActive() const { return m_active; }
     bool isBusy() const { return m_busy; }

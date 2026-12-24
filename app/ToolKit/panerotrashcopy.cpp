@@ -90,7 +90,9 @@ void PaneroTrashCopy::restore(const QUrl &trashed, const QString &path, const st
             }
             const PaneroSafeWriter::Commit result = PaneroSafeWriter::commit(*staged, PaneroSafeWriter::snapshot(path));
             if (result.outcome != PaneroSafeWriter::Outcome::Done) {
-                done(result.detail.isEmpty() ? i18n("The file could not be replaced.") : result.detail);
+                done(result.outcome == PaneroSafeWriter::Outcome::ReadOnly ? i18n("The file is read-only.")
+                         : result.detail.isEmpty()                         ? i18n("The file could not be replaced.")
+                                                                           : result.detail);
                 return;
             }
             done(QString());

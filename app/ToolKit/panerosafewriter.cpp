@@ -90,6 +90,12 @@ bool PaneroSafeWriter::changed(const Original &original)
     return !current.isFile() || current.size() != original.size || current.lastModified() != original.modified;
 }
 
+bool PaneroSafeWriter::readOnly(const QString &path)
+{
+    const QFileInfo file(path);
+    return file.exists() && !file.isWritable();
+}
+
 QSharedPointer<QTemporaryFile> PaneroSafeWriter::stage(const QString &folder, const QString &prefix)
 {
     return QSharedPointer<QTemporaryFile>::create(QDir(folder).filePath(prefix + QStringLiteral("XXXXXX")));
@@ -218,6 +224,10 @@ PaneroSafeWriter::Commit PaneroSafeWriter::commit(QTemporaryFile &staged, const 
     }
     if (changed(original)) {
         result.outcome = Outcome::Changed;
+        return result;
+    }
+    if (readOnly(original.path)) {
+        result.outcome = Outcome::ReadOnly;
         return result;
     }
     QFile::setPermissions(name, QFile::permissions(original.path));

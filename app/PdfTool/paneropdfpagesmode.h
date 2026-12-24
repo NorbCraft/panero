@@ -95,7 +95,7 @@ public:
     QWidget *page() const { return m_grid; }
     PaneroModeBar *bar() const { return m_bar; }
 
-    void begin(const QString &path, const std::shared_ptr<PaneroPdfDocument> &document, int currentPage);
+    void begin(const QString &path, const PaneroSafeWriter::Original &original, const std::shared_ptr<PaneroPdfDocument> &document, int currentPage);
     void end();
     bool isActive() const { return m_active; }
     bool isBusy() const { return m_busy; }

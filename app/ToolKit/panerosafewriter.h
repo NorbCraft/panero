@@ -34,6 +34,9 @@ struct Original {
 Original snapshot(const QString &path);
 /// The file is gone or was changed by another program since @p original was taken.
 bool changed(const Original &original);
+/// The file is there and its permissions say it must not be changed. (Renaming another file
+/// over it would work all the same: the folder's permissions allow that.)
+bool readOnly(const QString &path);
 
 /// A hidden temporary file in @p folder ("<prefix>XXXXXX"); it is removed
 /// unless commit() moves it into place.
@@ -49,6 +52,7 @@ enum class Outcome {
     Done,
     NotWritten, ///< the new file could not be flushed to the disk
     Changed, ///< the original was changed by another program
+    ReadOnly, ///< the original's permissions do not allow changes
     NotReplaced, ///< the rename failed; detail says why
     Exists, ///< create(): a file of that name is there already
 };
@@ -60,7 +64,7 @@ struct Commit {
 
 /// The last steps of every in-place write. The staged file must be complete
 /// and verified. Flushes it, checks that the original has not changed since
-/// @p original was taken, gives the staged file the original's permissions
+/// @p original was taken and may be written, gives the staged file the original's permissions
 /// and extended attributes, renames it over the original and flushes the
 /// folder.
 Commit commit(QTemporaryFile &staged, const Original &original);
