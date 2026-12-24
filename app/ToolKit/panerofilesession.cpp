@@ -75,6 +75,31 @@ bool PaneroFileSession::beginDelete(const QString &path)
     return true;
 }
 
+PaneroFileSession::DeleteOutcome PaneroFileSession::remove(const QStringList &paths)
+{
+    const QSet<QString> gone(paths.cbegin(), paths.cend());
+    const QString shown = currentPath();
+    QStringList left;
+    int current = 0; // the one that takes its place
+    for (int row = 0; row < m_paths.size(); ++row) {
+        if (gone.contains(m_paths.at(row)))
+            continue;
+        if (row < m_current)
+            ++current;
+        left.append(m_paths.at(row));
+    }
+    if (left.size() == m_paths.size())
+        return DeleteOutcome::Kept;
+    m_paths = left;
+    m_marks -= gone;
+    if (gone.contains(m_pendingDelete))
+        m_pendingDelete.clear();
+    m_current = qMin(current, m_paths.size() - 1); // -1: none left
+    if (m_paths.isEmpty())
+        return DeleteOutcome::Emptied;
+    return gone.contains(shown) ? DeleteOutcome::CurrentRemoved : DeleteOutcome::Removed;
+}
+
 PaneroFileSession::DeleteOutcome PaneroFileSession::finishDelete(const QString &path, bool removed)
 {
     if (m_pendingDelete != path)

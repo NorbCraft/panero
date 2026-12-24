@@ -78,6 +78,26 @@ private Q_SLOTS:
         QVERIFY(session.currentPath().isEmpty());
     }
 
+    /// Photos another program deleted (review 5-13): the one shown gives way to the next.
+    void takesOutWhatIsGone()
+    {
+        PaneroFileSession session(photos(), 2);
+        session.toggleMark(1);
+        session.toggleMark(4);
+        QCOMPARE(session.remove({QStringLiteral("/1.jpg"), QStringLiteral("/2.jpg")}), PaneroFileSession::DeleteOutcome::CurrentRemoved);
+        QCOMPARE(session.paths(), (QStringList{QStringLiteral("/0.jpg"), QStringLiteral("/3.jpg"), QStringLiteral("/4.jpg")}));
+        QCOMPARE(session.currentPath(), QStringLiteral("/3.jpg"));
+        QCOMPARE(session.marks(), QSet<QString>{QStringLiteral("/4.jpg")});
+        QCOMPARE(session.remove({QStringLiteral("/0.jpg")}), PaneroFileSession::DeleteOutcome::Removed);
+        QCOMPARE(session.currentPath(), QStringLiteral("/3.jpg"));
+        QCOMPARE(session.remove({QStringLiteral("/unknown.jpg")}), PaneroFileSession::DeleteOutcome::Kept);
+        session.setCurrent(1);
+        QCOMPARE(session.remove({QStringLiteral("/4.jpg")}), PaneroFileSession::DeleteOutcome::CurrentRemoved);
+        QCOMPARE(session.currentPath(), QStringLiteral("/3.jpg"));
+        QCOMPARE(session.remove({QStringLiteral("/3.jpg")}), PaneroFileSession::DeleteOutcome::Emptied);
+        QCOMPARE(session.current(), -1);
+    }
+
     void closestPhotosForThePanel()
     {
         PaneroFileSession session(photos(), 0);

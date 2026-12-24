@@ -30,6 +30,7 @@ class PaneroStrip;
 class PaneroImageInfo;
 class PaneroToolHeader;
 class PaneroEditorPanel;
+class PaneroPhotoStripProvider;
 class PaneroPrintMode;
 class PaneroFloatingPanel;
 class PaneroFullScreen;
@@ -176,6 +177,13 @@ private:
     QSize previewBounds() const;
     /// Requests a sharper preview after the photo area grew.
     void refinePreview();
+    /// The photo in full, when it is zoomed further than what is loaded.
+    void requestFullPhoto();
+    /// The photo shown is being turned in its file.
+    bool isTurning() const;
+    /// Takes the photos another program deleted out of the strip (review 5-13).
+    void dropGonePhotos();
+    void applyRemoval(PaneroFileSession::DeleteOutcome outcome);
     void updateStatus();
     void toggleFullScreen();
     void restoreWindowSize();
@@ -386,6 +394,8 @@ private:
     int m_page = 0;
     QSize m_originalSize;
     QSize m_loadedSize;
+    QString m_notedAnimation; ///< said once that it does not play
+    PaneroPhotoStripProvider *m_stripPhotos = nullptr; ///< (the strip owns it)
     QImage m_baseImage;
     QImage m_editedPreview;
     QSize m_editDisplaySize;

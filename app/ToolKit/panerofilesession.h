@@ -60,6 +60,9 @@ public:
     };
     DeleteOutcome finishDelete(const QString &path, bool removed);
 
+    /// Takes out what is no longer there (deleted by another program).
+    DeleteOutcome remove(const QStringList &paths);
+
     /// The photos ordered by distance from @p row: row, row + 1, row - 1, …
     /// Used to return the panel cursor to the closest remaining photo.
     QStringList byDistanceFrom(int row) const;

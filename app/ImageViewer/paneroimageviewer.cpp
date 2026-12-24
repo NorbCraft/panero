@@ -198,7 +198,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     m_modes = new QStackedWidget(central);
     m_modes->addWidget(m_pages);
     layout->addWidget(m_modes, 1);
-    m_strip = new PaneroStrip(new PaneroPhotoStripProvider, m_session->paths(), central);
+    m_strip = new PaneroStrip(m_stripPhotos = new PaneroPhotoStripProvider, m_session->paths(), central);
     layout->addWidget(m_strip);
     setCentralWidget(central);
     m_notice = new PaneroNotice(m_pages, central);
@@ -410,7 +410,13 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     });
     connect(m_delete, &QAction::triggered, this, [this]() {
         const QString path = m_session->currentPath();
-        if (m_editing || m_rotating || !m_session->beginDelete(path))
+        if (m_editing || m_rotating || m_session->deletePending())
+            return;
+        if (!PaneroSlowPaths::isSlowPath(path) && !QFileInfo::exists(path)) {
+            dropGonePhotos(); // deleted by another program
+            return;
+        }
+        if (!m_session->beginDelete(path))
             return;
         updateFileActions();
         Q_EMIT deleteRequested(path);
@@ -454,11 +460,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     connect(m_canvas, &PaneroImageCanvas::zoomChanged, this, [this]() {
         updateStatus();
         updateZoomButtons();
-        if (!m_editing && !m_editSource.hasSidecar && m_animation.isEmpty() && !m_canvas->isFitted() && !m_requestedFull && m_originalSize.isValid()
-            && m_loadedSize.width() < m_originalSize.width() * m_canvas->effectiveZoom() * devicePixelRatioF()) {
-            m_requestedFull = true;
-            m_decoder.show(m_session->currentPath(), QSize(), {}, {}, m_allowSlowRead, m_page);
-        }
+        requestFullPhoto();
     });
     connect(m_load, &QToolButton::clicked, this, &PaneroImageViewer::loadRemotePhoto);
     connect(&m_decoder, &PaneroImageDecoder::frameReady, this, [this](const QString &path, const PaneroImageFrame &frame) {
@@ -777,7 +779,7 @@ QSize PaneroImageViewer::previewBounds() const
 
 void PaneroImageViewer::refinePreview()
 {
-    if (m_editing || m_editSource.hasSidecar || m_requestedFull || m_refining || !m_animation.isEmpty()
+    if (m_editing || m_editSource.hasSidecar || m_requestedFull || m_refining || isTurning() || !m_animation.isEmpty()
         || !m_originalSize.isValid() || m_pages->currentWidget() != m_canvas || m_session->current() < 0 || m_session->current() >= m_session->count())
         return;
     const QSize bounds = previewBounds();
@@ -788,6 +790,21 @@ void PaneroImageViewer::refinePreview()
     m_refining = true;
     m_decoder.show(m_session->currentPath(), bounds, m_session->pathAt(m_session->current() + 1), m_session->pathAt(m_session->current() - 1),
                    m_allowSlowRead, m_page);
+}
+
+void PaneroImageViewer::requestFullPhoto()
+{
+    if (!m_editing && !m_editSource.hasSidecar && m_animation.isEmpty() && !m_canvas->isFitted() && !m_requestedFull && !isTurning()
+        && m_originalSize.isValid() && m_loadedSize.width() < m_originalSize.width() * m_canvas->effectiveZoom() * devicePixelRatioF()) {
+        m_requestedFull = true;
+        m_decoder.show(m_session->currentPath(), QSize(), {}, {}, m_allowSlowRead, m_page);
+    }
+}
+
+bool PaneroImageViewer::isTurning() const
+{
+    const QString path = m_session->currentPath();
+    return std::any_of(m_rotations.cbegin(), m_rotations.cend(), [&path](const PendingRotation &rotation) { return rotation.path == path; });
 }
 
 void PaneroImageViewer::browse(int step, bool wrap)
@@ -842,6 +859,9 @@ void PaneroImageViewer::choosePhoto(int row)
 
 void PaneroImageViewer::display(const PaneroImageFrame &frame)
 {
+    // read before the photo was turned: the turned one is asked for when it is written
+    if (m_originalSize.isValid() && isTurning())
+        return;
     if (m_requestedFull || m_refining) {
         if (!m_editing && !m_editSource.hasSidecar && frame.status == PaneroImageFrame::Status::Ready) {
             m_loadedSize = frame.image.size();
@@ -870,6 +890,15 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
         m_previousPage->setEnabled(m_page > 0);
         m_nextPage->setEnabled(m_page + 1 < frame.pageCount);
         m_pages->setCurrentWidget(m_canvas);
+        if (!frame.animationNote.isEmpty() && m_notedAnimation != m_session->currentPath()) {
+            m_notedAnimation = m_session->currentPath();
+            m_notice->showMessage(frame.animationNote);
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                qInfo("ui: image viewer animation does not play");
+        }
+        // replaced by another program since its thumbnail was read
+        if (m_stripPhotos->isOutdated(m_session->currentPath(), frame.sourceModified))
+            m_strip->refreshKey(m_session->currentPath());
         m_animation = frame.animation;
         m_animationFrame = 0;
         m_loopsLeft = frame.loops;
@@ -904,6 +933,44 @@ void PaneroImageViewer::display(const PaneroImageFrame &frame)
     m_message->setText(m_waiting ? i18n("Press Enter or click Load image to read this remote photo.") : frame.error);
     m_canvas->clear(); // the photo before, if it was still shown
     m_pages->setCurrentWidget(m_messagePage);
+    if (frame.status == PaneroImageFrame::Status::Gone)
+        dropGonePhotos();
+}
+
+void PaneroImageViewer::dropGonePhotos()
+{
+    if (m_editing || m_saving || m_printing || similarActive() || m_session->deletePending())
+        return;
+    const QStringList paths = m_session->paths();
+    const QString shown = m_session->currentPath();
+    auto *watcher = new QFutureWatcher<QStringList>(this);
+    connect(watcher, &QFutureWatcher<QStringList>::finished, this, [this, watcher, shown]() {
+        const QStringList gone = watcher->result();
+        watcher->deleteLater();
+        if (gone.isEmpty() || m_editing || m_saving || m_printing || similarActive() || m_session->deletePending())
+            return;
+        applyRemoval(m_session->remove(gone));
+        m_notice->showMessage(gone.size() == 1 ? i18n("“%1” is no longer there.", QFileInfo(gone.first()).fileName())
+                                               : i18np("%1 photo is no longer there.", "%1 photos are no longer there.", gone.size()));
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            qInfo("ui: image viewer gone %d left %d", int(gone.size()), m_session->count());
+    });
+    watcher->setFuture(QtConcurrent::run([paths, shown]() {
+        // All of them at once. When the whole folder or drive is away, or nothing would be
+        // left, the list stays: it may come back.
+        QStringList gone;
+        bool left = false;
+        const bool folder = QFileInfo(QFileInfo(shown).absolutePath()).isDir();
+        for (const QString &path : paths) {
+            if (path != shown && PaneroSlowPaths::isSlowPath(path))
+                left = true; // (not asked for)
+            else if (QFileInfo::exists(path))
+                left = true;
+            else
+                gone.append(path);
+        }
+        return folder && left ? gone : QStringList();
+    }));
 }
 
 void PaneroImageViewer::advanceAnimation()
@@ -1089,7 +1156,12 @@ void PaneroImageViewer::finishDelete(const QString &path, bool removed, bool rem
         const int row = m_session->paths().indexOf(path);
         m_trashed.append({path, row > 0 ? m_session->paths().at(row - 1) : QString()});
     }
-    switch (m_session->finishDelete(path, removed)) {
+    applyRemoval(m_session->finishDelete(path, removed));
+}
+
+void PaneroImageViewer::applyRemoval(PaneroFileSession::DeleteOutcome outcome)
+{
+    switch (outcome) {
     case PaneroFileSession::DeleteOutcome::Ignored:
         return;
     case PaneroFileSession::DeleteOutcome::Kept:
@@ -2113,6 +2185,9 @@ void PaneroImageViewer::rotatePhoto(int quarterTurns)
         m_rotations.last().turns += quarterTurns;
     else
         m_rotations.append({path, source, quarterTurns});
+    // the sharp photo is another one now: asked for again when it is written (finishRotation)
+    m_requestedFull = false;
+    m_refining = false;
     startNextRotation();
 }
 
@@ -2173,6 +2248,10 @@ void PaneroImageViewer::finishRotation()
         qInfo("ui: image rotated %s by %d (%d)", qPrintable(QFileInfo(done.path).fileName()), done.turns, int(result.applied));
     Q_EMIT photoRotated(done.path, done.turns, result.after);
     updateFileActions();
+    if (current && !isTurning() && !m_currentVideo) {
+        requestFullPhoto();
+        refinePreview();
+    }
     if (m_rotations.isEmpty()) {
         const QString text = i18n("Rotated and saved");
         if (m_undo)

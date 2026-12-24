@@ -9,13 +9,41 @@
 
 #include <QDir>
 #include <QFile>
+#include <QImageWriter>
 #include <QPainter>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThreadPool>
 
 class PaneroImageDecoderTest : public QObject
 {
     Q_OBJECT
+
+private:
+    /// A GIF of 16 x 16 pixels; its data is not compressed (a clear code every 100 pixels).
+    static QByteArray gif(int pictures)
+    {
+        QByteArray data("GIF89a");
+        data += QByteArray::fromHex("10001000f60000"); // 16 x 16, 128 colours
+        for (int i = 0; i < 128; ++i)
+            data += QByteArray(3, char(i * 2));
+        for (int picture = 0; picture < pictures; ++picture) {
+            if (pictures > 1)
+                data += QByteArray::fromHex("21f904040a000000"); // 0.1 s
+            data += QByteArray::fromHex("2c0000000010001000") + QByteArray(1, 0) + QByteArray(1, 7);
+            QByteArray codes;
+            for (int pixel = 0; pixel < 256; ++pixel) {
+                if (pixel % 100 == 0)
+                    codes += char(128);
+                codes += char((pixel + picture) % 128);
+            }
+            codes += char(129);
+            for (int at = 0; at < codes.size(); at += 255)
+                data += char(qMin(255, codes.size() - at)) + codes.mid(at, 255);
+            data += QByteArray(1, 0);
+        }
+        return data + ';';
+    }
 
 private Q_SLOTS:
     void initTestCase()
@@ -189,6 +217,134 @@ private Q_SLOTS:
         QCOMPARE(frame.animation.size(), 2);
         QVERIFY(frame.animation.at(0).first.pixelColor(5, 5).red() > 200);
         QVERIFY(frame.animation.at(1).first.pixelColor(5, 5).blue() > 200);
+    }
+
+    /// KDE's readers for these types say the size only with the picture (review 5-2).
+    void sizeOnlyKnownAfterReading_data()
+    {
+        QTest::addColumn<QString>("suffix");
+        QTest::addColumn<QByteArray>("data"); // empty: written by the plugin itself
+        for (const char *suffix : {"tga", "pcx", "rgb", "rgba", "sgi", "eps"})
+            QTest::newRow(suffix) << QString::fromLatin1(suffix) << QByteArray();
+        QByteArray ras = QByteArray::fromHex("59a66a95000000280000001e0000001800000e10000000010000000000000000");
+        ras += QByteArray(40 * 30 * 3, char(0x40));
+        QTest::newRow("ras") << QStringLiteral("ras") << ras;
+        QByteArray hdr("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 30 +X 40\n");
+        for (int i = 0; i < 40 * 30; ++i)
+            hdr += QByteArray::fromHex("80402080");
+        QTest::newRow("hdr") << QStringLiteral("hdr") << hdr;
+    }
+
+    void sizeOnlyKnownAfterReading()
+    {
+        QFETCH(QString, suffix);
+        QFETCH(QByteArray, data);
+        const QString path = m_dir.filePath(QStringLiteral("unmeasured.") + suffix);
+        if (!PaneroImageDecoder::supportsPath(path))
+            QSKIP("no plugin for this type");
+        if (data.isEmpty()) {
+            QImage image(40, 30, QImage::Format_RGB32);
+            image.fill(QColor(200, 40, 40));
+            QImageWriter writer(path, suffix == QLatin1String("sgi") || suffix == QLatin1String("rgba") ? QByteArrayLiteral("rgb") : suffix.toLatin1());
+            if (!writer.write(image))
+                QSKIP("the plugin does not write this type");
+        } else {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QCOMPARE(file.write(data), qint64(data.size()));
+        }
+        const auto whole = PaneroImageDecoder::decode(path, QSize());
+        if (suffix == QLatin1String("eps") && whole.status != PaneroImageFrame::Status::Ready)
+            QSKIP("EPS needs Ghostscript");
+        QVERIFY2(whole.status == PaneroImageFrame::Status::Ready, qPrintable(whole.error));
+        QCOMPARE(whole.image.size(), whole.originalSize);
+        if (suffix != QLatin1String("eps"))
+            QCOMPARE(whole.originalSize, QSize(40, 30));
+        const auto small = PaneroImageDecoder::decode(path, QSize(20, 20));
+        QCOMPARE(small.status, PaneroImageFrame::Status::Ready);
+        QCOMPARE(small.originalSize, whole.originalSize);
+        QVERIFY(small.image.width() <= 20 && small.image.height() <= 20 && !small.image.isNull());
+        QVERIFY(small.canEdit);
+    }
+
+    /// ... and a header that promises a giant picture is refused before it is read.
+    void giantInTheHeader()
+    {
+        if (!PaneroImageDecoder::supportsPath(QStringLiteral("a.tga")))
+            QSKIP("no TGA plugin");
+        QByteArray tga = QByteArray::fromHex("00000a000000000000000000ffffffff2020");
+        tga += QByteArray(200, char(0xff));
+        QFile file(m_dir.filePath(QStringLiteral("giant.tga")));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(tga), qint64(tga.size()));
+        file.close();
+        const int before = PaneroImageDecoder::decodeCount();
+        QCOMPARE(PaneroImageDecoder::decode(file.fileName(), QSize(100, 100)).status, PaneroImageFrame::Status::TooLarge);
+        QCOMPARE(PaneroImageDecoder::decodeCount(), before);
+    }
+
+    /// An animation that is too large to be kept says so (review 5-9).
+    void largeAnimationSaysSo_data()
+    {
+        QTest::addColumn<int>("pictures");
+        QTest::addColumn<bool>("plays");
+        QTest::newRow("a still picture") << 1 << false;
+        QTest::newRow("a short one") << 5 << true;
+        QTest::newRow("a long one") << 300 << false;
+    }
+
+    void largeAnimationSaysSo()
+    {
+        QFETCH(int, pictures);
+        QFETCH(bool, plays);
+        const QString path = m_dir.filePath(QStringLiteral("moving%1.gif").arg(pictures));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(gif(pictures));
+        file.close();
+        const auto frame = PaneroImageDecoder::decode(path, QSize(200, 200), false, 0, true);
+        QCOMPARE(frame.status, PaneroImageFrame::Status::Ready);
+        QCOMPARE(frame.image.size(), QSize(16, 16));
+        QCOMPARE(!frame.animation.isEmpty(), plays);
+        QCOMPARE(!frame.animationNote.isEmpty(), pictures > 1 && !plays);
+        QCOMPARE(frame.canEdit, pictures == 1);
+    }
+
+    /// A photo that was deleted has an answer of its own (review 5-13).
+    void saysThatThePhotoIsGone()
+    {
+        const auto frame = PaneroImageDecoder::decode(m_dir.filePath(QStringLiteral("deleted.jpg")), QSize(100, 100));
+        QCOMPARE(frame.status, PaneroImageFrame::Status::Gone);
+        QVERIFY(frame.error.contains(QStringLiteral("deleted.jpg")));
+    }
+
+    /// What was read before the file was changed is not shown any more (review 5-12).
+    void changedWhileItIsRead()
+    {
+        const QString path = m_dir.filePath(QStringLiteral("turned.png"));
+        QImage image(60, 30, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(path));
+        PaneroImageDecoder decoder;
+        QVector<QSize> shown;
+        connect(&decoder, &PaneroImageDecoder::frameReady, this, [&shown](const QString &, const PaneroImageFrame &frame) { shown << frame.originalSize; });
+        decoder.show(path, QSize());
+        QVERIFY(QThreadPool::globalInstance()->waitForDone(5000)); // read, and not yet told
+        QVERIFY(image.transformed(QTransform().rotate(90)).save(path));
+        decoder.forget(path);
+        QTRY_VERIFY(!shown.isEmpty());
+        QTest::qWait(100);
+        QCOMPARE(shown, QVector<QSize>{QSize(30, 60)});
+        // asked for again while the old one is still being read
+        shown.clear();
+        decoder.show(path, QSize(500, 500));
+        QVERIFY(QThreadPool::globalInstance()->waitForDone(5000));
+        QVERIFY(image.save(path));
+        decoder.forget(path);
+        decoder.show(path, QSize(500, 500));
+        QTRY_VERIFY(!shown.isEmpty());
+        QTest::qWait(100);
+        QCOMPARE(shown, QVector<QSize>{QSize(60, 30)});
     }
 
 #ifndef Q_OS_WIN
