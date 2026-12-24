@@ -59,6 +59,7 @@ override_dh_auto_install:
 	dh_auto_install
 ifneq (,$(wildcard $(PANERO_RCLONE_DIR)/rclone))
 	install -D -m 0644 $(PANERO_RCLONE_DIR)/COPYING debian/panero/usr/share/doc/panero/rclone/COPYING
+	install -D -m 0644 $(PANERO_RCLONE_DIR)/COPYING-modules.txt debian/panero/usr/share/doc/panero/rclone/COPYING-modules.txt
 	install -D -m 0644 $(PANERO_RCLONE_DIR)/rclone-dependencies.txt debian/panero/usr/share/doc/panero/rclone/dependencies.txt
 endif
 ifneq (,$(wildcard $(PANERO_ICONS_DIR)/win11/COPYING))

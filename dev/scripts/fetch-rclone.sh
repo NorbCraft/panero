@@ -8,7 +8,8 @@
 # Usage: dev/scripts/fetch-rclone.sh <output-dir> [amd64|arm64]
 # Result: <output-dir>/rclone (executable), <output-dir>/rclone-dependencies.txt
 #         (Go modules compiled into it, from `rclone version --deps`) and
-#         <output-dir>/COPYING (rclone's MIT license).
+#         <output-dir>/COPYING (rclone's MIT license) with COPYING-modules.txt (the
+#         licences of those modules).
 # Downloads are cached in <output-dir>/download/. Fails on any mismatch.
 set -euo pipefail
 out=${1:?usage: fetch-rclone.sh <output-dir> [amd64|arm64]}
@@ -34,4 +35,8 @@ install -m 0644 "$here/COPYING" "$out/COPYING"
 got=$("$out/rclone" version | head -n 1)
 [ "$got" = "rclone v${version}" ] || { echo "unexpected version: $got" >&2; exit 1; }
 "$out/rclone" version --deps > "$out/rclone-dependencies.txt"
+install -m 0644 "$here/COPYING-modules.txt" "$out/COPYING-modules.txt"
+missing=$(sed -n '/^Dependencies:/,$s/^- //p' "$out/rclone-dependencies.txt" | sed 's/.* => //' | awk '{print $1 " " $2}' \
+  | grep -vxFf <(sed -E 's/ \(.*\)$//; s/^No licence file: //' "$here/COPYING-modules.txt") || true)
+[ -z "$missing" ] || { echo "no licence text for these modules (run dev/scripts/rclone-licenses.py):" "$missing" >&2; exit 1; }
 echo "rclone ${version} (${arch}) verified -> $out/rclone"

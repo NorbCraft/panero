@@ -22,7 +22,11 @@ affected by CVE-2026-116194 and other 2026 advisories). See
    https://rclone.org/release_signing/); compare with the digests of the GitHub
    release assets.
 2. Put the new version and the `linux-amd64` / `linux-arm64` sums into
-   `rclone.sha256`; refresh `COPYING` if upstream changed it.
+   `rclone.sha256`; refresh `COPYING` if upstream changed it. The licences of
+   its Go modules: `dev/scripts/fetch-rclone.sh build/rclone` stops when one is
+   missing; then `dev/scripts/rclone-licenses.py
+   build/rclone/rclone-dependencies.txt > dev/rclone/COPYING-modules.txt` and
+   again.
 3. Read the rclone changelog for changes to `config create`, `config
    encryption`, OAuth, `mount` and `bisync` options Panero uses.
 4. Run `dev/scripts/cloud-security-test.sh`, ctest, `build-deb.sh` and

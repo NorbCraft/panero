@@ -109,7 +109,7 @@ mkdir -p /build/panero
 tar -x -C /build/panero
 cd /build/panero
 mkdir -p debian/rclone
-cp /rclone/rclone /rclone/COPYING /rclone/rclone-dependencies.txt debian/rclone/
+cp /rclone/rclone /rclone/COPYING /rclone/COPYING-modules.txt /rclone/rclone-dependencies.txt debian/rclone/
 echo "==> Bundled $(debian/rclone/rclone version | head -n 1)"
 mkdir -p debian/icons/icons debian/icons/win11 debian/icons/papirus debian/fonts
 cp -a /win11/icons/. /papirus/icons/. debian/icons/icons/

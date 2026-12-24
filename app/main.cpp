@@ -689,7 +689,8 @@ int main(int argc, char *argv[])
         i18n("<p>Panero is an independent fork of Krusader. It is not affiliated with or endorsed "
              "by KDE or the Krusader maintainers.</p>"
              "<p>Source code: <a href=\"%1\">%1</a><br/>"
-             "License and credits: see the Licenses tab and /usr/share/doc/panero/</p>"
+             "License and credits: see the tabs here, <a href=\"%1/blob/main/LICENSING.md\">LICENSING.md</a> "
+             "and, with the package, /usr/share/doc/panero/</p>"
              "<p>Please report Panero problems at <a href=\"%1/issues\">%1/issues</a>, "
              "not to the Krusader project.</p>",
              QStringLiteral(PANERO_HOMEPAGE)),
@@ -780,6 +781,21 @@ int main(int argc, char *argv[])
     aboutData.addCredit(i18n("Bekir Sonat"), i18n("Turkish translation"), QStringLiteral("bekirsonat@kde.org.tr"), nullptr);
     aboutData.addCredit(i18n("Ivan Petrouchtchak"), i18n("Ukrainian translation"), QStringLiteral("connyosis@gmx.net"), nullptr);
     aboutData.addCredit(i18n("Seongnam Jee"), i18n("Korean translation"), QStringLiteral("snjee@intellicam.com"), nullptr);
+
+    // Third-party parts that come with Panero's packages (LICENSING.md, notes 4, 6 and 7)
+    aboutData.addComponent(QStringLiteral("rclone"), i18n("Cloud drives; © Nick Craig-Wood and others, MIT license"), QString(), QStringLiteral("https://rclone.org"));
+    aboutData.addComponent(QStringLiteral("Papirus"), i18n("Icons of files and folders; © Papirus Development Team, GPL 3"), QString(),
+                           QStringLiteral("https://github.com/PapirusDevelopmentTeam/papirus-icon-theme"), KAboutLicense::GPL_V3);
+    aboutData.addComponent(QStringLiteral("Win11"), i18n("Icons of files and folders, optional; © yeyushengfan258, GPL 3"), QString(),
+                           QStringLiteral("https://github.com/yeyushengfan258/Win11-icon-theme"), KAboutLicense::GPL_V3);
+    aboutData.addComponent(QStringLiteral("Lucide"), i18n("Panero's line icons; © Lucide Contributors and Cole Bemis (Feather), ISC license"), QString(),
+                           QStringLiteral("https://lucide.dev"));
+    aboutData.addComponent(QStringLiteral("Inter"), i18n("Panero's font; © The Inter Project Authors, SIL Open Font License 1.1"), QString(),
+                           QStringLiteral("https://rsms.me/inter"));
+    aboutData.addComponent(QStringLiteral("libjpeg-turbo"), i18n("Turns JPEG photos without loss; © D. R. Commander, the Independent JPEG Group and others, BSD-style licenses"),
+                           QString(), QStringLiteral("https://libjpeg-turbo.org"));
+    aboutData.addComponent(QStringLiteral("mpv, FFmpeg"), i18n("Video and music (Panero Player). With them the package as a whole is under the GPL 3; Panero's own code is GPL 2 or later"),
+                           QString(), QStringLiteral("https://mpv.io"), KAboutLicense::GPL_V3);
 
     // This will call QCoreApplication::setApplicationName, etc for us by using info in the KAboutData instance.
     // The only thing not called for us is setWindowIcon(), which is why we do it ourselves here.
