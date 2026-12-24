@@ -47,6 +47,7 @@ void PaneroProgramToolHost::showActivity(const QString &key, const QString &name
     transfer.source = QStringLiteral("files");
     transfer.percent = percent;
     transfer.cancel = cancel;
+    transfer.writes = true;
     PaneroActivity::self()->setTransfer(transfer);
 }
 

@@ -11,11 +11,12 @@
 #   awake     the desktop is asked to keep the display on while a film plays (not for a pause)
 #             and to name unsaved work before it logs out
 #   logout    an X11 session asks first: Cancel Log Out, Log Out
+#   quit      Quit while two PDFs are combined asks first, and no unfinished file stays (review 3-14)
 #
 #   dev/scripts/gui-end-test.sh [CASE]   (default: all)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
-CASES=${1:-photos pages fill main tools awake logout}
+CASES=${1:-photos pages fill main tools awake logout quit}
 tw_setup "end-${1:-all}"
 export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1
 FIX="$TW_ROOT/build/fixtures"; [ -f "$FIX/player/long.mp4" ] || "$TW_ROOT/dev/scripts/make-fixtures.sh" >/dev/null
@@ -171,6 +172,26 @@ case_logout() {
   tw_check "logout: ... really none" [ "$(grep -c interact "$L")" = "$n" ]
   tw_check "logout: ... in good order" bash -c "wait $TW_PID 2>/dev/null; [ \$(grep -c died '$L') = 2 ]"
   unset SESSION_MANAGER
+}
+
+case_quit() {
+  local real; real=$(command -v qpdf) || { echo "SKIP  quit: no qpdf"; return; }
+  mkdir -p "$TW_HOME/bin"; printf '#!/bin/sh\ncase "$*" in *--empty*|*--pages*) sleep 6;; esac\nexec "%s" "$@"\n' "$real" >"$TW_HOME/bin/qpdf"; chmod +x "$TW_HOME/bin/qpdf"
+  cp "$FIX/pdf/one-page.pdf" "$F/a.pdf"; cp "$FIX/pdf/twelve-pages.pdf" "$F/b.pdf"
+  PATH="$TW_HOME/bin:$PATH" tw_start --left="$F" --right="$TW_HOME"
+  local win; win=$(tw_main_window 20); sleep 1.5; eval "$(xdotool getwindowgeometry --shell "$win")"
+  xdotool windowfocus "$win" mousemove $((X + WIDTH / 2 - 60)) $((Y + HEIGHT * 2 / 3)) click 1; sleep 0.4
+  key ctrl+a; key shift+F10; soon 5 seen "menu file:"
+  local downs; downs=$(last "menu file:.*" | sed 's/.*ui: menu file: //; s/ui: menu file: //' | tr '|' '\n' | grep -v -e '^---$' -e '^Marked:' | grep -nx 'Combine into One PDF…' | cut -d: -f1)
+  for _ in $(seq 1 "${downs:-1}"); do xdotool key --clearmodifiers Down; done; key Return
+  focus '^Combine 2 PDFs'; key Return; soon 5 seen "pdf new files start"; sleep 0.5
+  xdotool windowfocus "$win"; key F10; sleep 0.5; tw_shot quit-question
+  tw_check "quit: Panero asks while PDFs are combined" focus 'not finished. Quit Panero'
+  key Escape; sleep 0.3
+  tw_check "quit: Cancel keeps Panero" kill -0 "$TW_PID"
+  xdotool windowfocus "$win"; key F10; focus 'not finished. Quit Panero' && key alt+q
+  tw_check "quit: Stop and Quit ends it" tw_wait_exit "$TW_PID" 8
+  tw_check "quit: ... and no unfinished file stays" bash -c "sleep 0.5; ! ls -A '$F' | grep -q '^\.panero-'"
 }
 
 for c in $CASES; do "case_$c"; done

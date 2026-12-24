@@ -36,6 +36,7 @@
 #include "../icon.h"
 
 #include <QEvent>
+#include <QEventLoop>
 #include <QToolButton>
 
 namespace {
@@ -120,13 +121,18 @@ QAction *JobMan::cloudAction() const
 
 bool JobMan::waitForJobs(bool waitForUserInput)
 {
-    if (m_jobs.isEmpty() && !waitForUserInput)
+    // the file operations, and what a tool writes: Combine, a clip, Paste Edit (review 3-14)
+    PaneroActivity *activity = PaneroActivity::self();
+    if (m_jobs.isEmpty() && activity->writing().isEmpty() && !waitForUserInput)
         return true;
 
     // Panero's pop-up (it was a system message box): what still runs, by name
     QStringList running;
     for (KrJob *job : qAsConst(m_jobs))
         running << PaneroJobWindow::summary(job);
+    const QList<PaneroActivityTransfer> tools = activity->writing();
+    for (const PaneroActivityTransfer &tool : tools)
+        running << tool.name;
     const int count = running.size();
     PaneroPopup popup(krMainWindow, PaneroPopup::Warning,
                       count ? i18np("One operation is not finished. Quit Panero?", "%1 operations are not finished. Quit Panero?", count)
@@ -140,7 +146,12 @@ bool JobMan::waitForJobs(bool waitForUserInput)
     if (count)
         popup.setDefaultResult(1);
     if (!waitForUserInput) { // nothing left to ask about: Panero quits
-        connect(this, &JobMan::allJobsEnded, &popup, [&popup]() { popup.done(2); });
+        const auto look = [this, activity, &popup]() {
+            if (m_jobs.isEmpty() && activity->writing().isEmpty())
+                popup.done(2);
+        };
+        connect(this, &JobMan::allJobsEnded, &popup, look);
+        connect(activity, &PaneroActivity::changed, &popup, look);
     }
     if (popup.run() != 2)
         return false;
@@ -154,6 +165,24 @@ bool JobMan::waitForJobs(bool waitForUserInput)
             job->cancel();
     }
     m_stoppingAll = false;
+
+    // a tool ends its step and takes its unfinished file away; what cannot be stopped (a
+    // photo or a document being written) is waited for
+    const QList<PaneroActivityTransfer> rest = activity->writing();
+    for (const PaneroActivityTransfer &tool : rest) {
+        if (tool.cancel)
+            tool.cancel();
+    }
+    if (!rest.isEmpty()) {
+        QEventLoop loop;
+        connect(activity, &PaneroActivity::changed, &loop, [activity, &loop]() {
+            if (activity->writing().isEmpty())
+                loop.quit();
+        });
+        QTimer::singleShot(30000, &loop, &QEventLoop::quit);
+        if (!activity->writing().isEmpty())
+            loop.exec(QEventLoop::ExcludeUserInputEvents);
+    }
     return true;
 }
 

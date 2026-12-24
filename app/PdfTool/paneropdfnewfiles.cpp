@@ -34,6 +34,11 @@ void trace(const QString &text)
         qInfo("ui: pdf new files %s", qPrintable(text));
 }
 
+QString stoppedText()
+{
+    return i18n("It was stopped.");
+}
+
 struct Staged {
     QStringList files;
     QString error;
@@ -119,7 +124,7 @@ void PaneroPdfNewFiles::start()
                 }
             }
             if (*stop) {
-                result.error = i18n("It was stopped.");
+                result.error = stoppedText();
                 break;
             }
             // 3: written with warnings (a slightly damaged input that qpdf repaired)
@@ -190,6 +195,6 @@ void PaneroPdfNewFiles::done(const QStringList &written, const QString &error)
             m_host->recordUndo(undo, PaneroSavePopup::undoOf(m_placed));
         }
     }
-    Q_EMIT finished(written, error);
+    Q_EMIT finished(written, error == stoppedText() ? QString() : error); // who stops it needs no message about it
     deleteLater();
 }

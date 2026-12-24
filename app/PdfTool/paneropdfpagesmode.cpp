@@ -1076,6 +1076,8 @@ void PaneroPdfPagesMode::writeNew(const QList<QList<int>> &parts, const QString 
                 popup.run();
                 return;
             }
+            if (written.isEmpty())
+                return; // stopped
             const QString message = written.size() == 1
                 ? i18np("Saved 1 page as “%2”.", "Saved %1 pages as “%2”.", parts.first().size(), fileName(written.first()))
                 : i18n("Saved %1 PDFs in “%2”: %3 … %4.", written.size(), QFileInfo(QFileInfo(written.first()).absolutePath()).fileName(),
@@ -1095,7 +1097,7 @@ void PaneroPdfPagesMode::setBusy(bool busy)
     refresh(QList<int>() << -1);
 }
 
-void PaneroPdfPagesMode::fail(const QString &text, const QString &detail)
+void PaneroPdfPagesMode::notSaved(const QString &text, const QString &detail)
 {
     trace(QStringLiteral("error %1 %2").arg(text, detail));
     if (m_host && !m_activityKey.isEmpty())
@@ -1103,6 +1105,11 @@ void PaneroPdfPagesMode::fail(const QString &text, const QString &detail)
     m_activityKey.clear();
     m_staged.clear();
     setBusy(false);
+}
+
+void PaneroPdfPagesMode::fail(const QString &text, const QString &detail)
+{
+    notSaved(text, detail);
     PaneroPopup popup(m_window, PaneroPopup::Error, text, detail);
     popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
     popup.run();
@@ -1138,11 +1145,13 @@ void PaneroPdfPagesMode::writeCopy(const PaneroPdfSigned::Answer &to)
     setBusy(true);
     connect(job, &PaneroPdfNewFiles::finished, this, [this](const QStringList &written, const QString &error) {
         setBusy(false);
-        const QString path = written.value(0);
-        if (!error.isEmpty() || path.isEmpty()) {
+        if (!error.isEmpty()) {
             fail(i18n("The copy was not saved"), error);
             return;
         }
+        if (written.isEmpty())
+            return; // stopped
+        const QString path = written.first();
         PaneroPdfSigned::known(path);
         const int page = qMin(m_currentPage, m_edit.count() - 1);
         Q_EMIT savedCopy(path, page, i18n("Saved as “%1”. “%2” is as it was, with its signature.", fileName(path), fileName(m_path)));
@@ -1213,7 +1222,7 @@ void PaneroPdfPagesMode::write()
 void PaneroPdfPagesMode::written(int exitCode, const QString &errors)
 {
     if (m_stopped) {
-        fail(i18n("Saving was stopped"), i18n("“%1” is as it was.", fileName(m_path)));
+        notSaved(i18n("Saving was stopped"), i18n("“%1” is as it was.", fileName(m_path))); // no message: the user did it
         return;
     }
     // 3: qpdf wrote the file with warnings (a slightly damaged input it repaired)

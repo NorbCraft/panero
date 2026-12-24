@@ -47,7 +47,8 @@ public:
 
 Q_SIGNALS:
     /// @p written: the new files, in order; @p error: empty when all went well (then
-    /// nothing was left behind; when it failed, no file was put in place).
+    /// nothing was left behind; when it failed, no file was put in place). Both are empty
+    /// when the user stopped it.
     void finished(const QStringList &written, const QString &error);
 
 private:

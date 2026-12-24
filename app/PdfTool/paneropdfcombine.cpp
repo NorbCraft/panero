@@ -121,7 +121,7 @@ void PaneroPdfCombine::combine(const QStringList &paths, PaneroToolHost *host)
                     }
                     return;
                 }
-                trace(QStringLiteral("written %1").arg(written.join(QLatin1Char('|'))));
+                trace(written.isEmpty() ? QStringLiteral("stopped") : QStringLiteral("written %1").arg(written.join(QLatin1Char('|'))));
             });
             job->start();
         });

@@ -147,6 +147,7 @@ private:
     void verified(bool ok, const QString &detail);
     void trashed(const QUrl &copy);
     void committed(const PaneroSafeWriter::Commit &commit);
+    void notSaved(const QString &text, const QString &detail); ///< ends a save; the Activity names the reason
     void fail(const QString &text, const QString &detail = QString());
     void setBusy(bool busy);
     /// Into the PDF itself, or into @p to's copy.

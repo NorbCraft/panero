@@ -533,6 +533,16 @@ void PaneroActivity::setTransfer(const PaneroActivityTransfer &transfer)
     scheduleChanged();
 }
 
+QList<PaneroActivityTransfer> PaneroActivity::writing() const
+{
+    QList<PaneroActivityTransfer> result;
+    for (const PaneroActivityTransfer &t : m_singles) {
+        if (t.writes)
+            result.append(t);
+    }
+    return result;
+}
+
 void PaneroActivity::removeTransfer(const QString &key)
 {
     for (int i = 0; i < m_singles.size(); ++i) {
