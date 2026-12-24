@@ -851,7 +851,7 @@ void PaneroTrimMode::cutFinished(int exitCode)
         finishSaving(text);
         return;
     }
-    // "done START DURATION STREAMS": checked again by reading the written file (the helper flushed it to the disk)
+    // "done START DURATION STREAMS [LEFT,OUT]": checked again by reading the written file (the helper flushed it to the disk)
     const qint64 start = m_cutDone.section(QLatin1Char(' '), 1, 1).toLongLong();
     const qint64 expected = m_timeline->end() - start;
     trace(QStringLiteral("cut %1").arg(m_cutDone));
@@ -902,7 +902,16 @@ void PaneroTrimMode::placeClip()
         const QString length = lengthText(m_timeline->end() - m_timeline->start());
         m_target = path;
         finishSaving(QString());
-        Q_EMIT saved(path, i18n("Saved “%1”, %2.", name, length));
+        QString text = i18n("Saved “%1”, %2.", name, length);
+        // what a video beside it may have, and this clip does not
+        const QStringList left = m_cutDone.section(QLatin1Char(' '), 4, 4).split(QLatin1Char(','), Qt::SkipEmptyParts);
+        if (left.contains(QLatin1String("cover")))
+            text += QLatin1Char(' ') + i18n("Its cover picture is not in it.");
+        if (left.contains(QLatin1String("data")))
+            text += QLatin1Char(' ') + i18n("The camera's sensor data is not in it.");
+        if (left.contains(QLatin1String("attachments")))
+            text += QLatin1Char(' ') + i18n("Its attached files are not in it.");
+        Q_EMIT saved(path, text);
     });
 }
 

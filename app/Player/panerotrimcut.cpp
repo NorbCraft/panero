@@ -13,6 +13,7 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/mathematics.h>
+#include <libavutil/mem.h>
 }
 
 namespace
@@ -256,16 +257,32 @@ Clip cut(const QString &source, qint64 start, qint64 end, const QString &target,
         clip.detail = message(result);
         return clip;
     }
+    const bool matroska = qstrcmp(output.format->oformat->name, "matroska") == 0;
+    const auto leave = [&clip](const QString &what) {
+        if (!clip.left.contains(what))
+            clip.left << what;
+    };
     QVector<int> map(int(input.format->nb_streams), -1);
     for (unsigned i = 0; i < input.format->nb_streams; ++i) {
         const AVStream *stream = input.format->streams[i];
         const AVMediaType type = stream->codecpar->codec_type;
-        if (type != AVMEDIA_TYPE_VIDEO && type != AVMEDIA_TYPE_AUDIO && type != AVMEDIA_TYPE_SUBTITLE)
-            continue; // data streams (time codes, sensor tracks) and attachments stay out
-        if (type == AVMEDIA_TYPE_VIDEO && (stream->disposition & AV_DISPOSITION_ATTACHED_PIC))
+        const bool attachment = type == AVMEDIA_TYPE_ATTACHMENT;
+        if (attachment && !matroska) {
+            leave(QStringLiteral("attachments"));
             continue;
+        }
+        if (type != AVMEDIA_TYPE_VIDEO && type != AVMEDIA_TYPE_AUDIO && type != AVMEDIA_TYPE_SUBTITLE && !attachment) {
+            // time codes are written from the tags; a phone's sensor tracks stay out
+            if (type == AVMEDIA_TYPE_DATA && stream->codecpar->codec_tag != MKTAG('t', 'm', 'c', 'd'))
+                leave(QStringLiteral("data"));
+            continue;
+        }
+        if (type == AVMEDIA_TYPE_VIDEO && (stream->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
+            leave(QStringLiteral("cover"));
+            continue;
+        }
         // 0: the container cannot hold it; below 0: it cannot tell (the source's container held it)
-        if (avformat_query_codec(output.format->oformat, stream->codecpar->codec_id, FF_COMPLIANCE_NORMAL) == 0)
+        if (!attachment && avformat_query_codec(output.format->oformat, stream->codecpar->codec_id, FF_COMPLIANCE_NORMAL) == 0)
             continue;
         AVStream *copy = avformat_new_stream(output.format, nullptr);
         if (!copy || avcodec_parameters_copy(copy->codecpar, stream->codecpar) < 0) {
@@ -287,7 +304,8 @@ Clip cut(const QString &source, qint64 start, qint64 end, const QString &target,
                 memcpy(kept, data.data, data.size);
         }
 #endif
-        map[int(i)] = copy->index;
+        if (!attachment) // (its bytes are in the stream itself, no packets follow)
+            map[int(i)] = copy->index;
     }
     if (map.at(video) < 0) {
         clip.error = QStringLiteral("format");
@@ -295,6 +313,27 @@ Clip cut(const QString &source, qint64 start, qint64 end, const QString &target,
     }
     clip.streams = int(output.format->nb_streams);
     av_dict_copy(&output.format->metadata, input.format->metadata, 0); // the date taken, the place
+    // the chapters of the part that is kept, moved with it
+    for (unsigned i = 0; i < input.format->nb_chapters; ++i) {
+        const AVChapter *chapter = input.format->chapters[i];
+        const int64_t from = qMax(av_rescale_q(chapter->start, chapter->time_base, AV_TIME_BASE_Q), keyUs);
+        const int64_t to = qMin(av_rescale_q(chapter->end, chapter->time_base, AV_TIME_BASE_Q), endUs);
+        if (to <= from)
+            continue;
+        auto *copy = static_cast<AVChapter *>(av_mallocz(sizeof(AVChapter)));
+        if (!copy)
+            break;
+        copy->id = chapter->id;
+        copy->time_base = AV_TIME_BASE_Q;
+        copy->start = from - keyUs;
+        copy->end = to - keyUs;
+        av_dict_copy(&copy->metadata, chapter->metadata, 0);
+        if (av_dynarray_add_nofree(&output.format->chapters, reinterpret_cast<int *>(&output.format->nb_chapters), copy) < 0) {
+            av_dict_free(&copy->metadata);
+            av_free(copy);
+            break;
+        }
+    }
     // the first packets of a video with B-frames are decoded before they are shown
     output.format->avoid_negative_ts = AVFMT_AVOID_NEG_TS_MAKE_ZERO;
 
@@ -307,7 +346,13 @@ Clip cut(const QString &source, qint64 start, qint64 end, const QString &target,
         clip.detail = message(result);
         return clip;
     }
-    result = avformat_write_header(output.format, nullptr);
+    // an iPhone's place, camera and local time are in tags of Apple's own, which
+    // the MOV writer leaves out unless it is asked for them (review 7-15)
+    AVDictionary *headerOptions = nullptr;
+    if (av_dict_get(input.format->metadata, "com.apple.quicktime.", nullptr, AV_DICT_IGNORE_SUFFIX))
+        av_dict_set(&headerOptions, "movflags", "use_metadata_tags", 0);
+    result = avformat_write_header(output.format, &headerOptions);
+    av_dict_free(&headerOptions);
     if (result < 0) {
         clip.error = QStringLiteral("format");
         clip.detail = message(result);

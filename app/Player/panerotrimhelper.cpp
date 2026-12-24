@@ -9,7 +9,7 @@
 // run; the answers are lines on standard output:
 //
 //   panero-trim key-frames FILE MS            key-frames BEFORE AFTER DURATION
-//   panero-trim cut FILE START END TARGET     progress N … then done START DURATION STREAMS
+//   panero-trim cut FILE START END TARGET     progress N … then done START DURATION STREAMS [LEFT,OUT]
 //                                             (TARGET flushed to the disk)
 //   panero-trim inspect FILE                  done 0 DURATION STREAMS
 //
@@ -106,7 +106,7 @@ int main(int argc, char **argv)
             return fail(clip.error, clip.detail);
         if (!flushed(argv[5]))
             return fail(QStringLiteral("write"), QStringLiteral("fsync"));
-        say(QStringLiteral("done %1 %2 %3").arg(clip.start).arg(clip.duration).arg(clip.streams));
+        say(QStringLiteral("done %1 %2 %3 %4").arg(clip.start).arg(clip.duration).arg(clip.streams).arg(clip.left.join(QLatin1Char(','))).trimmed());
         return 0;
     }
     if (request == QLatin1String("inspect") && argc == 3) {

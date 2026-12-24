@@ -8,6 +8,7 @@
 #define PANEROTRIMCUT_H
 
 #include <QString>
+#include <QStringList>
 
 #include <functional>
 
@@ -15,8 +16,8 @@
  * Cutting a part out of a video without re-encoding (Panero Player's Trim,
  * TOOLS-SPEC §3.2, D-057 M2), with FFmpeg's libavformat: the packets of the
  * video, sound and subtitle streams between two times are copied into a new
- * file of the same container, with the file's tags (date, place) and the
- * picture's turn. A copied video can only start at a key frame, so the clip
+ * file of the same container, with the file's tags (date, place), its
+ * chapters, the fonts of a Matroska file and the picture's turn. A copied video can only start at a key frame, so the clip
  * starts at one; it ends at the chosen time.
  *
  * This code runs in the helper program panero-trim (panerotrimhelper.cpp),
@@ -47,6 +48,7 @@ struct Clip {
     qint64 start = -1; ///< where the clip starts in the source (its key frame)
     qint64 duration = 0;
     int streams = 0;
+    QStringList left; ///< what the clip does not have: "cover", "data" (sensor tracks), "attachments"
 };
 
 /// Copies [@p start, @p end) of @p source into @p target, whose suffix
