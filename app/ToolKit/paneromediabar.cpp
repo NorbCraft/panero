@@ -15,6 +15,7 @@
 #include <QDateTime>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMetaMethod>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -256,7 +257,13 @@ void PaneroMediaBar::setVolume(int volume)
         icon = QStringLiteral("panero-volume-medium");
     m_muteAction->setIcon(PaneroToolIcons::icon(icon));
     m_muteAction->setText(m_muted ? i18n("Sound On") : i18n("Mute"));
-    m_muteAction->setToolTip(m_muted ? i18n("Sound on (M)") : i18n("Mute (M) · volume %1% (scroll to change)", volume));
+    m_muteAction->setToolTip(m_muted ? i18n("Sound on (M)")
+                               : volumeScrolls() ? i18n("Mute (M) · volume %1% (scroll to change)", volume) : i18n("Mute (M)"));
+}
+
+bool PaneroMediaBar::volumeScrolls() const
+{
+    return isSignalConnected(QMetaMethod::fromSignal(&PaneroMediaBar::volumeStepRequested));
 }
 
 void PaneroMediaBar::setOpenInPlayerVisible(bool visible)
@@ -281,7 +288,7 @@ void PaneroMediaBar::addTrailing(QWidget *widget)
 
 bool PaneroMediaBar::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_mute && event->type() == QEvent::Wheel) {
+    if (watched == m_mute && event->type() == QEvent::Wheel && volumeScrolls()) {
         const int delta = static_cast<QWheelEvent *>(event)->angleDelta().y();
         if (delta != 0)
             Q_EMIT volumeStepRequested(delta > 0 ? 5 : -5);

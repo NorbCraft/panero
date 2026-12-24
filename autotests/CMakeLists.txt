@@ -191,6 +191,15 @@ ecm_add_test(panerobartest.cpp
     LINK_LIBRARIES ToolKit Qt5::Test)
 set_tests_properties(panerobartest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# Tool kit: the bar below a film; a Markdown text's links.
+ecm_add_test(paneromediabartest.cpp
+    TEST_NAME paneromediabartest
+    LINK_LIBRARIES ToolKit Qt5::Test)
+ecm_add_test(paneromarkdownviewtest.cpp
+    TEST_NAME paneromarkdownviewtest
+    LINK_LIBRARIES ToolKit Qt5::Test)
+set_tests_properties(paneromediabartest paneromarkdownviewtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Tool kit: the strip of thumbnails.
 ecm_add_test(panerostriptest.cpp
     TEST_NAME panerostriptest

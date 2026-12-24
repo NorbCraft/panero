@@ -173,7 +173,6 @@ private:
     int m_listGeneration = 0;
     bool m_tagsStarted = false;
     QString m_pageFor; ///< the file the audio page shows
-    QHash<QString, QImage> m_covers;
 
     QHash<qint64, QImage> m_previews; ///< of the current file, by time
     qint64 m_previewStep = 5000;

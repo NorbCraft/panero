@@ -34,6 +34,8 @@ private:
     static QTextDocument *format(const QString &markdown, const QFont &font, const QColor &line);
     void showDocument(QTextDocument *made, const QString &baseDir);
     void openLink(const QUrl &url);
+    /// a link that leads nowhere says so where it was clicked
+    void sayAtPointer(const QString &text);
     /// a small labelled box in place of a picture that is not shown
     QImage placeholder(const QString &text) const;
     QString m_baseDir;

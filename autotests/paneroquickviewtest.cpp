@@ -14,6 +14,7 @@
 #include <QImage>
 #include <QImageWriter>
 #include <QProcess>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtEndian>
 #include <QTest>
@@ -422,6 +423,28 @@ private Q_SLOTS:
         text = QLatin1Char('x') + QStringLiteral("😀").repeated(LineLimit);
         for (const QString &line : breakLongLines(text, &breaks).split(QLatin1Char('\n')))
             QVERIFY(!line.at(0).isLowSurrogate() && !line.at(line.size() - 1).isHighSurrogate());
+    }
+
+    /// review 7-17: an encrypted .7z is "protected with a password", not "Wrong header type"
+    void sevenZipWithAPassword()
+    {
+        const QString tool = QStandardPaths::findExecutable(QStringLiteral("7z"));
+        if (tool.isEmpty())
+            QSKIP("needs 7z");
+        write(QStringLiteral("secret.txt"), "secret\n");
+        const QString type = QStringLiteral("application/x-7z-compressed");
+        for (const bool names : {true, false}) {
+            const QString archive = path(names ? QStringLiteral("names.7z") : QStringLiteral("content.7z"));
+            QStringList args{QStringLiteral("a"), QStringLiteral("-ptest"), archive, path(QStringLiteral("secret.txt"))};
+            if (names)
+                args.insert(1, QStringLiteral("-mhe=on"));
+            QCOMPARE(QProcess::execute(tool, args), 0);
+            const ArchiveResult r = listArchive(archive, type);
+            QCOMPARE(r.error, names ? QStringLiteral("locked") : QString());
+            QCOMPARE(r.entries.size(), names ? 0 : 1);
+        }
+        write(QStringLiteral("broken.7z"), "no archive");
+        QVERIFY(listArchive(path(QStringLiteral("broken.7z")), type).error != QLatin1String("locked"));
     }
 
     void sevenZipOutput()

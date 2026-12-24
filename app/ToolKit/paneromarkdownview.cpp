@@ -6,6 +6,7 @@
 
 #include "paneromarkdownview.h"
 #include "paneromarkdown.h"
+#include "panerowork.h"
 
 #include "../FileSystem/paneroslowpaths.h"
 
@@ -13,6 +14,7 @@
 
 #include <QApplication>
 #include <QCache>
+#include <QCursor>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QFileInfo>
@@ -24,6 +26,7 @@
 #include <QTextFrame>
 #include <QTextTable>
 #include <QThreadPool>
+#include <QToolTip>
 #include <QtConcurrent/QtConcurrentRun>
 
 namespace
@@ -226,6 +229,23 @@ void PaneroMarkdownView::openLink(const QUrl &url)
         return;
     }
     const QString path = PaneroMarkdown::localPath(m_baseDir, url);
-    if (!path.isEmpty() && QFileInfo::exists(path))
-        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    if (path.isEmpty()) {
+        sayAtPointer(i18n("Panero does not open this kind of link: %1", url.toDisplayString()));
+        return;
+    }
+    // (on a worker: the file may be on a drive that answers late)
+    PaneroWork::run(this, [path]() { return QFileInfo::exists(path); }, [this, path](bool there) {
+        if (there)
+            QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+        else
+            sayAtPointer(i18n("“%1” is not there.", path));
+    });
+}
+
+void PaneroMarkdownView::sayAtPointer(const QString &text)
+{
+    QPoint at = QCursor::pos();
+    if (!viewport()->rect().contains(viewport()->mapFromGlobal(at)))
+        at = viewport()->mapToGlobal(viewport()->rect().center()); // Tab and Enter
+    QToolTip::showText(at, QStringLiteral("<qt>%1</qt>").arg(text.toHtmlEscaped()), viewport(), QRect(), 6000);
 }

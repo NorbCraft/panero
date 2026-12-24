@@ -542,6 +542,12 @@ void PaneroPlayerWindow::buildHeader()
     openInButton->follow(m_header);
     KAcceleratorManager::setNoAccel(openInButton);
     m_header->addWidgetCommand(QStringLiteral("open-in"), Group::Output, m_openIn->icon(), i18n("Open In"), openInButton);
+    if (tracing()) {
+        QTimer::singleShot(1500, openInButton, [openInButton]() {
+            const QPoint centre = openInButton->mapToGlobal(openInButton->rect().center());
+            qInfo("ui: player header open-in=%d,%d", centre.x(), centre.y());
+        });
+    }
 
     m_info = m_header->addCommand(QStringLiteral("info"), Group::Details, icon("dialog-information"), i18n("Info"));
     m_info->setToolTip(i18n("About this file (I)"));
@@ -1272,7 +1278,6 @@ void PaneroPlayerWindow::fillAudioPage()
 {
     ++m_tagGeneration;
     m_trackList->clear();
-    m_covers.clear();
     const QIcon note = PaneroToolIcons::icon(QStringLiteral("panero-audio"));
     const QStringList files = m_list.files();
     for (int i = 0; i < files.size(); ++i) {
@@ -1307,10 +1312,8 @@ void PaneroPlayerWindow::readTags(int generation, int row, bool chain)
             if (probe.duration > 0)
                 text += QStringLiteral("   ") + PaneroMediaBar::timeText(probe.duration);
             item->setText(text);
-            if (!probe.frame.isNull()) {
+            if (!probe.frame.isNull())
                 item->setIcon(QIcon(QPixmap::fromImage(probe.frame.scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation))));
-                m_covers.insert(path, probe.frame);
-            }
         }
         if (path == m_current && !chain) {
             const QImage cover = probe.frame;
@@ -1474,6 +1477,16 @@ void PaneroPlayerWindow::fillOpenIn()
             m_player->setPaused(true);
             auto *job = new KIO::ApplicationLauncherJob(chosen);
             job->setUrls({QUrl::fromLocalFile(m_current)});
+            job->setUiDelegate(nullptr);
+            connect(job, &KJob::result, this, [this, job, chosen]() {
+                if (!job->error() || job->error() == KJob::KilledJobError)
+                    return;
+                if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                    qInfo("ui: player open-in failed: %s", qPrintable(job->errorString()));
+                PaneroPopup popup(this, PaneroPopup::Error, i18n("“%1” could not be started", chosen->name()), job->errorString());
+                popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+                popup.run();
+            });
             job->start();
         });
     }

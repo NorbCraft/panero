@@ -864,6 +864,32 @@ bool listTar(const QString &path, const QString &mimeName, int maxEntries, const
 }
 }
 
+namespace
+{
+/// The names of a .7z are encrypted, too ("7z a -mhe"): the header at its end names 7-Zip's
+/// AES-256 as its packing.
+bool hidesNames(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray start = file.read(32);
+    if (start.size() < 32 || !start.startsWith("7z\xbc\xaf\x27\x1c"))
+        return false;
+    const auto offset = qFromLittleEndian<quint64>(start.constData() + 12);
+    if (offset > quint64(file.size()) || !file.seek(32 + qint64(offset)))
+        return false;
+    return file.read(4096).contains(QByteArray::fromHex("06f10701"));
+}
+
+/// What 7-Zip and unrar say of an archive whose names need a password.
+bool saysLocked(const QString &message)
+{
+    return message.contains(QLatin1String("encrypted archive"), Qt::CaseInsensitive) || message.contains(QLatin1String("encrypted headers"), Qt::CaseInsensitive)
+        || message.contains(QLatin1String("wrong password"), Qt::CaseInsensitive) || message.contains(QLatin1String("password is incorrect"), Qt::CaseInsensitive);
+}
+}
+
 ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxEntries, const std::atomic<bool> *cancel)
 {
     ArchiveResult r;
@@ -888,6 +914,10 @@ ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxE
             return r;
         }
         r.error = archive->errorString();
+        if (mimeName == sevenZipMime && hidesNames(path)) {
+            r.error = QStringLiteral("locked");
+            return r;
+        }
     }
 
     // rar (and whatever KArchive could not open): the archive tools, when installed
@@ -915,6 +945,8 @@ ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxE
     } else if (r.error.isEmpty()) {
         r.error = error.isEmpty() ? QStringLiteral("no-tool") : error;
     }
+    if (r.entries.isEmpty() && (saysLocked(error) || saysLocked(out)))
+        r.error = QStringLiteral("locked");
     if (r.entries.size() > maxEntries) {
         r.entries.resize(maxEntries);
         r.truncated = true;

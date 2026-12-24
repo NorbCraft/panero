@@ -1202,6 +1202,8 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
     else if (!r->archive.error.isEmpty())
         note = r->archive.error == QLatin1String("no-tool")
             ? i18n("This archive type needs 7-Zip or unrar to list its contents.")
+            : r->archive.error == QLatin1String("locked")
+            ? i18n("This archive is protected with a password, and so are the names of its files.")
             : i18n("The archive could not be read: %1", r->archive.error);
     else if (!r->image.error.isEmpty())
         note = i18n("The image could not be read: %1", r->image.error);

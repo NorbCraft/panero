@@ -8,12 +8,13 @@
 #   cloud   on a cloud drive only the file that plays is read, not the whole folder (7-5).
 #   trim    Esc and closing the window while a trimmed clip takes the place of an older file:
 #           it is finished, and no hidden file stays (review 7-9).
+#   openin  Open In says so when a program does not start (review 7-17).
 #
-#   dev/scripts/gui-player-list-test.sh [broken|cloud|trim]   (default: all)
+#   dev/scripts/gui-player-list-test.sh [broken|cloud|trim|openin]   (default: all)
 set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
 command -v ffmpeg >/dev/null || { echo "SKIP  player-list: ffmpeg is not installed"; exit 0; }
-CASES=${1:-broken cloud trim}
+CASES=${1:-broken cloud trim openin}
 tw_setup "plist-${1:-all}"
 export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_PLAYER_AUDIO_OUTPUT=null PANERO_PLAYER_RENDER=memory
 D="$TW_HOME/play"; rm -rf "$D"; mkdir -p "$D"
@@ -80,6 +81,21 @@ case_trim() {
   tw_check "trim: ... and nothing half finished" [ "$(ls -A "$slow/panero-slow" | grep -c '^\.')" = 0 ]
   tw_check "trim: the old file is in the Trash" bash -c "[ \"\$(cat '$XDG_DATA_HOME/Trash/files/$name.mp4' '$slow'/.Trash*/files/'$name.mp4' /tmp/.Trash-$UID/files/'$name.mp4' 2>/dev/null)\" = old ]"
   kill "$TW_PID" 2>/dev/null; rm -rf "$slow"; unset PANERO_SLOWSTAT_MS PANERO_SLOWSTAT_WHEN
+}
+
+case_openin() {
+  # a program that is in the menu but cannot start
+  mkdir -p "$XDG_DATA_HOME/applications"
+  printf '[Desktop Entry]\nType=Application\nName=Broken Program\nExec=/nonexistent/program %%f\nMimeType=video/mp4;\n' > "$XDG_DATA_HOME/applications/broken-program.desktop"
+  printf '[Default Applications]\nvideo/mp4=broken-program.desktop\n' > "$XDG_CONFIG_HOME/mimeapps.list"
+  kbuildsycoca5 >/dev/null 2>&1
+  film "$D/clip.mp4" 4; tw_start --tool player "$D/clip.mp4"; soon 10 title '^clip'; soon 6 seen "header open-in="
+  local at; at=$(grep -aoP 'ui: player header open-in=\K[0-9]+,[0-9]+' "$TW_LOG" | tail -1)
+  xdotool windowfocus "$(tw_wait_window '^clip' 5)"; xdotool mousemove "${at%,*}" "${at#*,}" click 1; sleep 0.6; tw_shot openin-1
+  xdotool key Down; sleep 0.2; xdotool key Return
+  tw_check "openin: a program that does not start is named" soon 8 title 'Broken Program.* could not be started'
+  sleep 0.4; tw_shot openin-2
+  stop
 }
 
 for c in $CASES; do "case_$c"; done
