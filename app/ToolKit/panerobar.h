@@ -66,11 +66,15 @@ private:
     void placeMore();
     void fit();
     void fillMenu();
+    QAction *commandOf(QAction *action) const;
+    void followCommands();
     QToolButton *m_more;
     QAction *m_moreAction = nullptr;
     QSet<QWidget *> m_kept;
     QStringList m_order;
     QSet<QAction *> m_inMenu;  // hidden here because there is no room
+    QSet<QAction *> m_off;     // hidden because the tool hides their command
+    QSet<QAction *> m_followed;
     QSet<QAction *> m_noGaps;  // gaps between groups that are not needed now
     bool m_fitting = false;
 };

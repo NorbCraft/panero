@@ -66,6 +66,53 @@ private Q_SLOTS:
         qApp->setStyleSheet(QString::fromUtf8(sheet.readAll()).replace(QLatin1String("@quiet"), QLatin1String("#666d76")));
     }
 
+    /// A command its tool hides has no button and no entry in the menu, at any width.
+    void hiddenCommandStaysAway()
+    {
+        QMainWindow window;
+        window.setCentralWidget(new QWidget(&window));
+        auto *header = new PaneroToolHeader(QStringLiteral("Test"), QStringLiteral("Test Hidden"), &window);
+        QList<QAction *> commands;
+        for (int i = 0; i < 12; ++i)
+            commands << header->addCommand(QStringLiteral("view%1").arg(i), PaneroToolHeader::Group::View, icon(), QStringLiteral("View %1").arg(i));
+        commands.at(2)->setVisible(false);
+        commands.at(11)->setVisible(false);
+        header->restoreCommands();
+        window.addToolBar(header);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const auto check = [&](int width, const QList<int> &hidden) {
+            setWidth(&window, width);
+            const QList<QAction *> menu = menuOf(header);
+            for (int i = 0; i < commands.size(); ++i) {
+                const bool shown = inBar(header, header->widgetFor(commands.at(i))), listed = menu.contains(commands.at(i));
+                if (hidden.contains(i) ? shown || listed : shown == listed) {
+                    qWarning() << "width" << width << "command" << i << "in the bar" << shown << "in the menu" << listed;
+                    return false;
+                }
+            }
+            return width > 1000 ? header->overflowing().isEmpty() : !header->overflowing().isEmpty();
+        };
+        QVERIFY(check(1200, {2, 11}));
+        QVERIFY(check(200, {2, 11}));
+        // shown again, at both widths
+        commands.at(2)->setVisible(true);
+        commands.at(11)->setVisible(true);
+        QVERIFY(check(200, {}));
+        QVERIFY(check(1200, {}));
+        commands.at(3)->setVisible(false);
+        QVERIFY(check(1200, {3}));
+        commands.at(3)->setVisible(true);
+        QVERIFY(check(1200, {}));
+        // hidden while it is in the menu
+        QVERIFY(check(200, {}));
+        commands.at(11)->setVisible(false);
+        QVERIFY(check(200, {11}));
+        QVERIFY(check(1200, {11}));
+        commands.at(11)->setVisible(true);
+        QVERIFY(check(1200, {}));
+    }
+
     void header_data()
     {
         QTest::addColumn<int>("style");

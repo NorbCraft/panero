@@ -10,6 +10,7 @@
 
 #include <KLocalizedString>
 #include <QAction>
+#include <QCoreApplication>
 #include <QEvent>
 #include <QLayout>
 #include <QMenu>
@@ -152,13 +153,46 @@ QList<PaneroBar::Item> PaneroBar::items() const
         QWidget *widget = widgetForAction(action);
         if (!widget || action == m_moreAction)
             continue;
-        // hidden by the tool itself
-        if (!action->isVisible() && !m_inMenu.contains(action) && !m_noGaps.contains(action))
+        // hidden by the tool itself: the entry, or the command its button is for
+        if (!action->isVisible() && !m_inMenu.contains(action) && !m_noGaps.contains(action) && !m_off.contains(action))
+            continue;
+        const QAction *command = commandOf(action);
+        if (command && !command->isVisible())
             continue;
         const bool space = widget->property(spaceProperty).toBool();
         result << Item{action, widget, space, space && widget->maximumWidth() == QWIDGETSIZE_MAX, !space && canGo(widget)};
     }
     return result;
+}
+
+/// The command of a button that stands in the bar on its own; null for the rest.
+QAction *PaneroBar::commandOf(QAction *action) const
+{
+    const auto *button = qobject_cast<QToolButton *>(widgetForAction(action));
+    return button && button->defaultAction() != action ? button->defaultAction() : nullptr;
+}
+
+/// A command the tool hides takes its button along, and brings it back.
+void PaneroBar::followCommands()
+{
+    m_off.clear();
+    for (QAction *action : actions()) {
+        QAction *command = commandOf(action);
+        if (!command)
+            continue;
+        if (!command->isVisible())
+            m_off.insert(action);
+        if (m_followed.contains(command))
+            continue;
+        m_followed.insert(command);
+        connect(command, &QObject::destroyed, this, [this, command]() { m_followed.remove(command); });
+        connect(command, &QAction::changed, this, [this, command]() {
+            for (QAction *entry : actions()) {
+                if (commandOf(entry) == command && m_off.contains(entry) == command->isVisible())
+                    QCoreApplication::postEvent(this, new QEvent(QEvent::LayoutRequest));
+            }
+        });
+    }
 }
 
 /// The width the shown items need, without the gaps that have nothing on one side.
@@ -254,7 +288,8 @@ void PaneroBar::fit()
         return;
     m_fitting = true;
     placeMore();
-    const QList<Item> all = items();
+    const QList<Item> all = items(); // with those that are back
+    followCommands();
     const QMargins inner = layout()->contentsMargins();
     const int room = contentsRect().width() - inner.left() - inner.right();
     QSet<QAction *> inMenu;
@@ -296,6 +331,12 @@ void PaneroBar::fit()
     m_inMenu = inMenu;
     m_noGaps = noGaps;
     bool moved = false;
+    for (QAction *action : qAsConst(m_off)) {
+        if (action->isVisible()) {
+            action->setVisible(false);
+            moved = true;
+        }
+    }
     for (const Item &item : all) {
         if (auto *fitting = dynamic_cast<PaneroBarItem *>(item.widget))
             moved = fitting->setNarrow(narrow && !m_kept.contains(item.widget)) || moved;
