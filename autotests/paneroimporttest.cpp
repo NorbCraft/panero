@@ -134,7 +134,7 @@ private Q_SLOTS:
     // in a new profile (Ctrl+E was "Edit as root").
     void sampleActionsAreHarmless()
     {
-        QFile f(QFINDTESTDATA("../app/useraction_examples.xml"));
+        QFile f(QString::fromUtf8(PANERO_SOURCE_DIR "/app/useraction_examples.xml"));
         QVERIFY(f.open(QIODevice::ReadOnly));
         QXmlStreamReader xml(&f);
         int actions = 0;

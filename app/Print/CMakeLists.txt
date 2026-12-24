@@ -22,6 +22,7 @@ if(BUILD_TESTING)
     find_package(Qt5Test REQUIRED)
     ecm_add_test(../../autotests/paneroprinttest.cpp
         LINK_LIBRARIES Qt5::Test PrintData KF5::I18n)
+    target_compile_definitions(paneroprinttest PRIVATE PANERO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 endif()
 
 # port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API

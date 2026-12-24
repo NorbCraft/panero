@@ -28,6 +28,7 @@
 
 #include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
+#include <unistd.h>
 
 using namespace PaneroCloudUtils;
 
@@ -946,6 +947,8 @@ void PaneroCloudTest::filesOpenThroughRclone()
 // review 2-1: nothing can be put beside the drives, in a folder that is emptied at logout
 void PaneroCloudTest::baseFolderIsReadOnly()
 {
+    if (::geteuid() == 0)
+        QSKIP("root writes into every folder");
     const QString base = PaneroCloudUtils::mountBaseDir();
     QVERIFY(!PaneroCloudUtils::controlDir().isEmpty());
     QVERIFY(QFileInfo(base + QStringLiteral("/.control")).isWritable());

@@ -61,7 +61,7 @@ private Q_SLOTS:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
-        QFile sheet(QFINDTESTDATA("../app/panero-modern.qss"));
+        QFile sheet(QString::fromUtf8(PANERO_SOURCE_DIR "/app/panero-modern.qss"));
         QVERIFY(sheet.open(QIODevice::ReadOnly));
         qApp->setStyleSheet(QString::fromUtf8(sheet.readAll()).replace(QLatin1String("@quiet"), QLatin1String("#666d76")));
     }

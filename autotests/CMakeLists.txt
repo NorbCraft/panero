@@ -4,6 +4,9 @@ include(ECMAddTests)
 find_package(Qt5 ${MIN_QT_VERSION} CONFIG REQUIRED Test)
 # app sources compiled into tests ask their questions through PaneroMessage (FM-11)
 link_libraries(PaneroPopups)
+# files of the source folder: QFINDTESTDATA does not find them in a package build, where
+# the paths in the binaries are relative (-ffile-prefix-map)
+add_compile_definitions(PANERO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 ecm_add_test(paneroimporttest.cpp ../app/paneroimport.cpp
     TEST_NAME paneroimporttest

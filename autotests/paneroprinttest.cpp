@@ -613,8 +613,8 @@ private Q_SLOTS:
         PaneroPrintJob::Job job;
         job.printer = QStringLiteral("Test");
         const QByteArray before = qgetenv("CUPS_SERVER");
-        const QString script = QFINDTESTDATA("../dev/scripts/lib/fake-cups.py");
-        QVERIFY(!script.isEmpty());
+        const QString script = QString::fromUtf8(PANERO_SOURCE_DIR "/dev/scripts/lib/fake-cups.py");
+        QVERIFY(QFile::exists(script));
         for (bool accepts : {true, false}) {
             const QString port = dir.filePath(accepts ? QStringLiteral("port1") : QStringLiteral("port2"));
             const QString log = dir.filePath(accepts ? QStringLiteral("log1") : QStringLiteral("log2"));

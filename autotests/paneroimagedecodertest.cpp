@@ -9,6 +9,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QImageReader>
 #include <QImageWriter>
 #include <QPainter>
 #include <QTemporaryDir>
@@ -279,7 +280,12 @@ private Q_SLOTS:
         QCOMPARE(file.write(tga), qint64(tga.size()));
         file.close();
         const int before = PaneroImageDecoder::decodeCount();
-        QCOMPARE(PaneroImageDecoder::decode(file.fileName(), QSize(100, 100)).status, PaneroImageFrame::Status::TooLarge);
+        const auto status = PaneroImageDecoder::decode(file.fileName(), QSize(100, 100)).status;
+        // Qt's own TGA plugin does not know such a header, the one of KImageFormats does
+        if (QImageReader(file.fileName()).canRead())
+            QCOMPARE(status, PaneroImageFrame::Status::TooLarge);
+        else
+            QVERIFY(status != PaneroImageFrame::Status::Ready);
         QCOMPARE(PaneroImageDecoder::decodeCount(), before);
     }
 
