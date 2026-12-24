@@ -19,6 +19,10 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
+
+#include <atomic>
+#include <thread>
 
 using Field = PaneroPdfDocument::FormField;
 using Note = PaneroPdfDocument::Note;
@@ -477,6 +481,252 @@ private Q_SLOTS:
         QVERIFY(near(document->pageSize(1).width(), 300, 1) && near(document->pageSize(1).height(), 400, 1));
         signature.page = 4;
         QVERIFY(!PaneroPdfFill::writeOverlay(sizes, {signature}, overlay, &pages).isEmpty());
+    }
+
+    /// 6-8: qpdf fits an overlay into the page's TrimBox and turns its UserUnit back.
+    void signsWhereThePageShowsIt_data()
+    {
+        QTest::addColumn<QByteArray>("entries");
+        QTest::newRow("plain") << QByteArray();
+        for (int turn : {0, 90, 180, 270}) {
+            const QByteArray rotate = "/Rotate " + QByteArray::number(turn);
+            QTest::newRow(("trim box, turned by " + QByteArray::number(turn)).constData()) << "/TrimBox [100 100 500 600] " + rotate;
+            QTest::newRow(("crop and trim box, turned by " + QByteArray::number(turn)).constData())
+                << "/CropBox [50 60 550 700] /TrimBox [100 100 500 600] " + rotate;
+            QTest::newRow(("crop box, turned by " + QByteArray::number(turn)).constData()) << "/CropBox [50 60 550 700] " + rotate;
+        }
+        QTest::newRow("user unit") << QByteArray("/UserUnit 2");
+        QTest::newRow("trim box and user unit") << QByteArray("/TrimBox [100 100 500 600] /UserUnit 2");
+    }
+    void signsWhereThePageShowsIt()
+    {
+        QFETCH(QByteArray, entries);
+        if (m_qpdf.isEmpty())
+            QSKIP("qpdf is not installed");
+        const QByteArray bytes = paneroOnePagePdf(entries);
+        const QString source = m_dir.filePath(QStringLiteral("boxes.pdf"));
+        for (bool packed : {false, true}) {
+            QFile file(source);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(bytes);
+            file.close();
+            if (packed) {
+                const QString streams = m_dir.filePath(QStringLiteral("boxes-packed.pdf"));
+                QVERIFY(run(m_qpdf, {QStringLiteral("--object-streams=generate"), source, streams}));
+                QVERIFY(QFile::remove(source) && QFile::rename(streams, source));
+            }
+            PaneroPdfFill::Signature signature;
+            signature.page = 0;
+            signature.area = QRectF(0.5, 0.6, 0.3, 0.1);
+            signature.image = QImage(300, 100, QImage::Format_ARGB32);
+            signature.image.fill(Qt::red);
+            const QString target = m_dir.filePath(QStringLiteral("boxes-signed.pdf"));
+            QCOMPARE(PaneroPdfFill::write(source, {}, {signature}, target, m_qpdf), QString());
+            const auto document = open(target);
+            QVERIFY(document);
+            const QImage page = document->render(0, 72);
+            QRect red;
+            for (int y = 0; y < page.height(); ++y) {
+                for (int x = 0; x < page.width(); ++x) {
+                    if (isRed(page.pixelColor(x, y)))
+                        red |= QRect(x, y, 1, 1);
+                }
+            }
+            const QRectF found(red.x() / qreal(page.width()), red.y() / qreal(page.height()), red.width() / qreal(page.width()), red.height() / qreal(page.height()));
+            QVERIFY2(near(found.x(), 0.5) && near(found.y(), 0.6) && near(found.width(), 0.3) && near(found.height(), 0.1), qPrintable(describe(found)));
+            // the page keeps its boxes under their own names
+            const QString plain = m_dir.filePath(QStringLiteral("boxes-plain.pdf"));
+            QVERIFY(run(m_qpdf, {QStringLiteral("--qdf"), QStringLiteral("--object-streams=disable"), target, plain}));
+            QFile written(plain);
+            QVERIFY(written.open(QIODevice::ReadOnly));
+            const QByteArray all = written.readAll();
+            QCOMPARE(all.contains("/TrimBox"), entries.contains("/TrimBox"));
+            QCOMPARE(all.contains("/UserUnit"), entries.contains("/UserUnit"));
+            QVERIFY(!all.contains("/PanTrim") && !all.contains("/PanUnits"));
+        }
+    }
+
+    /// 6-7: a field that stands in several places holds one value.
+    void fieldsOfOneNameBelongTogether()
+    {
+        const QString form = m_dir.filePath(QStringLiteral("shared.pdf"));
+        QFile file(form);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(paneroSharedFieldsPdf());
+        file.close();
+        const auto read = [this](const QString &path) {
+            const auto document = open(path);
+            return document ? document->formFields(0) + document->formFields(1) : QList<Field>();
+        };
+        const QList<Field> fields = read(form);
+        QCOMPARE(fields.size(), 7);
+        const Field yes = byName(fields, QStringLiteral("married"), 0);
+        const Field no = byName(fields, QStringLiteral("married"), 1);
+        const Field yesToo = byName(fields, QStringLiteral("married"), 2);
+        QCOMPARE(yes.value, QStringLiteral("Yes"));
+        QCOMPARE(no.value, QStringLiteral("No"));
+        QCOMPARE(yesToo.value, QStringLiteral("Yes"));
+        QVERIFY(yes.belongsTo(no) && yes.belongsTo(yesToo) && !yes.belongsTo(yes));
+        QVERIFY(!yes.belongsTo(byName(fields, QStringLiteral("name"))));
+        QVERIFY(byName(fields, QStringLiteral("city"), 0).belongsTo(byName(fields, QStringLiteral("city"), 1)));
+
+        // what each box looks like on its page
+        const auto ticks = [this](const QString &path) {
+            const auto document = open(path);
+            QString result;
+            if (document) {
+                const QImage first = document->render(0, 72), second = document->render(1, 72);
+                result += isWhite(first.pixelColor(110, 290)) ? QLatin1Char('-') : QLatin1Char('Y');
+                result += isWhite(first.pixelColor(210, 290)) ? QLatin1Char('-') : QLatin1Char('N');
+                result += isWhite(second.pixelColor(110, 290)) ? QLatin1Char('-') : QLatin1Char('Y');
+            }
+            return result;
+        };
+        const auto change = [&](const QString &source, const QString &target, const QHash<int, bool> &boxes) {
+            PaneroPdfDocument::Changes changes;
+            for (auto it = boxes.begin(); it != boxes.end(); ++it) {
+                PaneroPdfDocument::FieldValue value;
+                value.checked = it.value();
+                changes.fields.insert(it.key(), value);
+            }
+            return PaneroPdfFill::write(source, changes, {}, target, m_qpdf);
+        };
+        QCOMPARE(ticks(form), QStringLiteral("---"));
+        const QString a = m_dir.filePath(QStringLiteral("shared-a.pdf")), b = m_dir.filePath(QStringLiteral("shared-b.pdf"));
+        const QString c = m_dir.filePath(QStringLiteral("shared-c.pdf")), d = m_dir.filePath(QStringLiteral("shared-d.pdf"));
+        QCOMPARE(change(form, a, {{yes.id, true}, {yesToo.id, true}}), QString());
+        QCOMPARE(ticks(a), QStringLiteral("Y-Y"));
+        QCOMPARE(change(a, b, {{yes.id, false}, {yesToo.id, false}, {no.id, true}}), QString());
+        QCOMPARE(ticks(b), QStringLiteral("-N-"));
+        QCOMPARE(change(b, c, {{yes.id, true}, {yesToo.id, true}, {no.id, false}}), QString());
+        QCOMPARE(ticks(c), QStringLiteral("Y-Y"));
+        QCOMPARE(change(c, d, {{yes.id, false}, {yesToo.id, false}}), QString());
+        QCOMPARE(ticks(d), QStringLiteral("---"));
+
+        // a text is at each of its places, on paper too
+        PaneroPdfDocument::Changes changes;
+        for (const Field &field : fields) {
+            PaneroPdfDocument::FieldValue value;
+            value.text = field.name == QLatin1String("name") ? QStringLiteral("Anna") : QStringLiteral("Graz");
+            if (field.kind == Field::Kind::Text)
+                changes.fields.insert(field.id, value);
+        }
+        QCOMPARE(changes.fields.size(), 4);
+        const QString target = m_dir.filePath(QStringLiteral("shared-text.pdf"));
+        QCOMPARE(PaneroPdfFill::write(form, changes, {}, target, m_qpdf), QString());
+        const auto filled = open(target);
+        QVERIFY(filled);
+        for (int page : {0, 1}) {
+            const QImage image = filled->render(page, 72);
+            for (int y : {90, 190}) {
+                bool dark = false;
+                for (int x = 100; x < 160 && !dark; ++x)
+                    dark = qGray(image.pixel(x, y)) < 128;
+                QVERIFY2(dark, qPrintable(QStringLiteral("page %1 at %2").arg(page + 1).arg(y)));
+            }
+        }
+    }
+
+    /// 6-6: the older kinds of protection have the password in 8 bits, not in UTF-8.
+    void opensWithAnUmlautInThePassword_data()
+    {
+        QTest::addColumn<QStringList>("kind");
+        QTest::newRow("AES-256") << QStringList{QStringLiteral("256")};
+        QTest::newRow("AES-128") << QStringList{QStringLiteral("128"), QStringLiteral("--use-aes=y")};
+        QTest::newRow("RC4") << QStringList{QStringLiteral("128"), QStringLiteral("--use-aes=n")};
+    }
+    void opensWithAnUmlautInThePassword()
+    {
+        QFETCH(QStringList, kind);
+        if (m_qpdf.isEmpty())
+            QSKIP("qpdf is not installed");
+        const QString password = QStringLiteral("Schlüssel");
+        const QString target = m_dir.filePath(QStringLiteral("locked.pdf"));
+        QVERIFY(run(m_qpdf, QStringList{QStringLiteral("--allow-weak-crypto"), QStringLiteral("--encrypt"), password, QStringLiteral("owner")} + kind
+                               + QStringList{QStringLiteral("--"), m_form, target}));
+        PaneroPdfDocument::Status status = PaneroPdfDocument::Status::Damaged;
+        QByteArray used;
+        QVERIFY(!PaneroPdfDocument::open(target, QByteArray(), &status, &used));
+        QCOMPARE(status, PaneroPdfDocument::Status::NeedsPassword);
+        QVERIFY(!PaneroPdfDocument::open(target, QStringLiteral("Schlussel").toUtf8(), &status, &used));
+        QCOMPARE(status, PaneroPdfDocument::Status::WrongPassword);
+        QVERIFY(!PaneroPdfDocument::open(target, QStringLiteral("Schlössel").toUtf8(), &status, &used));
+        QCOMPARE(status, PaneroPdfDocument::Status::WrongPassword);
+        const auto document = PaneroPdfDocument::open(target, password.toUtf8(), &status, &used);
+        QCOMPARE(status, PaneroPdfDocument::Status::Ok);
+        QCOMPARE(document->pageCount(), 2);
+        // the bytes that worked open it for printing too
+        QProcess qpdf;
+        qpdf.start(m_qpdf, {QStringLiteral("--password-file=-"), QStringLiteral("--decrypt"), target, m_dir.filePath(QStringLiteral("unlocked.pdf"))});
+        QVERIFY(qpdf.waitForStarted());
+        qpdf.write(used + '\n');
+        qpdf.closeWriteChannel();
+        QVERIFY(qpdf.waitForFinished());
+        QVERIFY(qpdf.exitCode() == 0 || qpdf.exitCode() == 3);
+    }
+
+    /// 6-9: a PDF somebody has signed says so.
+    void knowsADigitalSignature()
+    {
+        const QString path = m_dir.filePath(QStringLiteral("seal.pdf"));
+        for (bool isSigned : {true, false}) {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(paneroSignaturePdf(isSigned));
+            file.close();
+            const auto document = open(path);
+            QVERIFY(document);
+            QCOMPARE(document->isDigitallySigned(), isSigned);
+        }
+        QVERIFY(!open(m_form)->isDigitallySigned());
+    }
+
+    /// 6-13: a page that comes into view does not wait for the pages a search goes through.
+    void drawsDuringASearch()
+    {
+        QList<QByteArray> objects{"<< /Type /Catalog /Pages 2 0 R >>", QByteArray(), "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"};
+        QByteArray text = "BT /F1 8 Tf 9 TL 40 800 Td";
+        for (int line = 0; line < 75; ++line)
+            text += " (the quick brown fox jumps over the lazy dog, line after line) Tj T*";
+        objects << paneroPdfStream("<<", text + " ET");
+        QByteArray kids;
+        const int pages = 2000;
+        for (int i = 0; i < pages; ++i) {
+            kids += QByteArray::number(objects.size() + 1) + " 0 R ";
+            objects << "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>";
+        }
+        objects[1] = "<< /Type /Pages /Kids [" + kids + "] /Count " + QByteArray::number(pages) + " >>";
+        const QString path = m_dir.filePath(QStringLiteral("long.pdf"));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(paneroPdfOf(objects));
+        file.close();
+        const auto document = open(path);
+        QVERIFY(document);
+        std::atomic<int> searched{0};
+        std::atomic<bool> stop{false};
+        std::thread search([&]() {
+            for (int page = 0; page < pages && !stop; ++page) {
+                document->search(page, QStringLiteral("zebra"), false);
+                ++searched;
+            }
+        });
+        QTRY_VERIFY(searched > 5);
+        int most = 0;
+        for (int i = 0; i < 8; ++i) {
+            const int before = searched;
+            document->render(1000 + i, 96);
+            most = qMax(most, searched - before);
+            QThread::msleep(20);
+        }
+        const bool still = searched < pages;
+        const int then = searched;
+        QThread::msleep(100);
+        const bool goesOn = searched > then;
+        stop = true;
+        search.join();
+        QVERIFY2(most <= 2, qPrintable(QStringLiteral("%1 pages were searched before one was drawn").arg(most)));
+        QVERIFY2(still && goesOn, "the search was over too early, or it stopped");
     }
 
     void takesASignatureFromAPhoto()

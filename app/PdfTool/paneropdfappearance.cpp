@@ -251,11 +251,12 @@ QByteArray stroke(const QPainterPath &path, const QColor &colour, double width, 
     return colourOf(colour, "RG") + number(width) + " w 1 J 1 j\n" + operators(path, page) + "S\n";
 }
 
-QString add(const QString &path, const QList<Look> &looks)
+QString add(const QString &path, const QList<Look> &looks, const QList<QByteArray> &off)
 {
-    if (looks.isEmpty())
+    if (looks.isEmpty() && off.isEmpty())
         return QString();
-    const QString problem = i18n("The notes could not be written so that they are printed.");
+    const QString problem =
+        looks.isEmpty() ? i18n("The check boxes could not be written.") : i18n("The notes could not be written so that they are printed.");
     QFile file(path);
     if (!file.open(QIODevice::ReadWrite))
         return problem;
@@ -327,6 +328,14 @@ QString add(const QString &path, const QList<Look> &looks)
         }
         begin(annotation.number, annotation.generation);
         added += written(annotation.dictionary) + "\nendobj\n";
+    }
+    for (const QByteArray &name : off) {
+        Object box;
+        if (!findAnnotation(data, name, &box))
+            return problem;
+        setValue(&box.dictionary, "AS", "/Off");
+        begin(box.number, box.generation);
+        added += written(box.dictionary) + "\nendobj\n";
     }
 
     const qint64 at = size + added.size();

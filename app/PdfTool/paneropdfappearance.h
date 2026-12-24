@@ -42,8 +42,9 @@ QByteArray fill(const QPainterPath &path, const QColor &colour, const QSizeF &pa
 QByteArray stroke(const QPainterPath &path, const QColor &colour, double width, const QSizeF &page);
 
 /// Adds @p looks to the annotations of these names in @p file, a PDF as Poppler
-/// writes it, not encrypted. Empty when done, else why not (then the file is as it was).
-QString add(const QString &file, const QList<Look> &looks);
+/// writes it, not encrypted, and shows the check boxes named in @p off as not ticked
+/// (/AS). Empty when done, else why not (then the file is as it was).
+QString add(const QString &file, const QList<Look> &looks, const QList<QByteArray> &off = QList<QByteArray>());
 }
 
 #endif // PANEROPDFAPPEARANCE_H

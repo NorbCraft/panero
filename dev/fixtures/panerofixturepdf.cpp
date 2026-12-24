@@ -8,12 +8,13 @@
 // writer, so the PDF tests need no sample files from anyone.
 //
 //   panero-fixture-pdf OUT.pdf [--pages N] [--mixed] [--title TEXT]
-//   panero-fixture-pdf OUT.pdf --form
+//   panero-fixture-pdf OUT.pdf --form | --shared | --signature
 //
 // Each page shows its number large, a line of searchable text ("Panero fixture page N
 // of M") and a coloured block. --mixed cycles A4 portrait, US Letter, A5 landscape and
 // A3, for the page-size tests. --form writes the two-page form of Fill & Sign's tests
-// instead (panerofixtureform.h).
+// instead (panerofixtureform.h), --shared a form whose fields share their names,
+// --signature a page that says it is digitally signed.
 
 #include "panerofixtureform.h"
 
@@ -35,13 +36,19 @@ int main(int argc, char **argv)
     parser.addOption({QStringLiteral("mixed"), QStringLiteral("mixed page sizes and orientations")});
     parser.addOption({QStringLiteral("title"), QStringLiteral("document title"), QStringLiteral("text"), QStringLiteral("Panero fixture")});
     parser.addOption({QStringLiteral("form"), QStringLiteral("a PDF form (text fields, check box, radio buttons, lists)")});
+    parser.addOption({QStringLiteral("shared"), QStringLiteral("a PDF form whose fields share their names")});
+    parser.addOption({QStringLiteral("signature"), QStringLiteral("a page with a digital signature (not a real one)")});
     parser.addHelpOption();
     parser.process(app);
     if (parser.positionalArguments().size() != 1)
         parser.showHelp(2);
-    if (parser.isSet(QStringLiteral("form"))) {
+    const QByteArray bytes = parser.isSet(QStringLiteral("form")) ? paneroFormPdf()
+        : parser.isSet(QStringLiteral("shared"))                 ? paneroSharedFieldsPdf()
+        : parser.isSet(QStringLiteral("signature"))              ? paneroSignaturePdf(true)
+                                                                 : QByteArray();
+    if (!bytes.isEmpty()) {
         QFile file(parser.positionalArguments().first());
-        if (!file.open(QIODevice::WriteOnly) || file.write(paneroFormPdf()) < 0) {
+        if (!file.open(QIODevice::WriteOnly) || file.write(bytes) < 0) {
             fprintf(stderr, "cannot write %s\n", qPrintable(file.fileName()));
             return 1;
         }

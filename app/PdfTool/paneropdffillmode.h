@@ -132,7 +132,10 @@ private:
     void createEditors(const QList<PaneroPdfDocument::FormField> &fields);
     QWidget *createEditor(const PaneroPdfDocument::FormField &field, int index);
     void placeEditors();
+    /// The user changed the field at @p index: the other places of the same field follow.
     void fieldEdited(int index);
+    void remember(const Field &field, const PaneroPdfDocument::FieldValue &value);
+    void setEditor(const Field &field, const PaneroPdfDocument::FieldValue &value);
     PaneroPdfDocument::FieldValue valueOf(const Field &field) const;
     bool isOriginal(const Field &field, const PaneroPdfDocument::FieldValue &value) const;
     void ensureVisible(const Field &field);

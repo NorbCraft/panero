@@ -87,6 +87,7 @@ struct Opened {
     std::shared_ptr<PaneroPdfDocument> document;
     PaneroPdfDocument::Status status = PaneroPdfDocument::Status::Damaged;
     PaneroSafeWriter::Original original;
+    QByteArray password; ///< the bytes that opened it
     qint64 milliseconds = 0;
 };
 
@@ -808,7 +809,7 @@ void PaneroPdfWindow::load(const QString &path, const QByteArray &password, int 
     m_status->nameLabel()->setText(QFileInfo(path).fileName());
     m_status->factsLabel()->setText(i18n("Opening…"));
     auto *watcher = new QFutureWatcher<Opened>(this);
-    connect(watcher, &QFutureWatcher<Opened>::finished, this, [this, watcher, generation, path, password, page]() {
+    connect(watcher, &QFutureWatcher<Opened>::finished, this, [this, watcher, generation, path, page]() {
         watcher->deleteLater();
         if (generation != m_loadGeneration)
             return;
@@ -817,14 +818,14 @@ void PaneroPdfWindow::load(const QString &path, const QByteArray &password, int 
             qInfo("ui: pdf opened %s status=%d pages=%d outline=%d in %lld ms", qPrintable(QFileInfo(path).fileName()), int(opened.status),
                   opened.document ? opened.document->pageCount() : 0, opened.document ? int(opened.document->outline().size()) : 0,
                   static_cast<long long>(opened.milliseconds));
-        loaded(opened.document, opened.status, opened.original, path, password, page);
+        loaded(opened.document, opened.status, opened.original, path, opened.password, page);
     });
     watcher->setFuture(QtConcurrent::run([path, password]() {
         QElapsedTimer timer;
         timer.start();
         Opened opened;
         opened.original = PaneroSafeWriter::snapshot(path); // before it is read: a later version is noticed (3-5)
-        opened.document = PaneroPdfDocument::open(path, password, &opened.status);
+        opened.document = PaneroPdfDocument::open(path, password, &opened.status, &opened.password);
         opened.milliseconds = timer.elapsed();
         return opened;
     }));

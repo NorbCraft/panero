@@ -71,7 +71,7 @@ QString checkFields(const PaneroPdfDocument &document, const QHash<int, PaneroPd
     return QString();
 }
 
-QString runQpdf(const QString &qpdf, const QStringList &arguments)
+QString runQpdf(const QString &qpdf, const QStringList &arguments, QByteArray *output = nullptr)
 {
     QProcess process;
     process.setProgram(qpdf);
@@ -90,7 +90,135 @@ QString runQpdf(const QString &qpdf, const QStringList &arguments)
         const QString errors = QString::fromLocal8Bit(process.readAllStandardError()).trimmed();
         return i18n("qpdf could not add the signatures.") + (errors.isEmpty() ? QString() : QStringLiteral("\n") + errors);
     }
+    if (output)
+        *output = process.readAllStandardOutput();
     return QString();
+}
+
+// ---- pages with a TrimBox or a UserUnit (review 6-8) -------------------------------
+//
+// qpdf fits what it lays over a page into the page's TrimBox (the paper after cutting)
+// and turns the page's UserUnit back; a signature stands on the page as Panero shows it,
+// the whole CropBox. So for this one step the two entries have other names, as long as
+// their own: qpdf then takes the CropBox.
+
+const QVector<QPair<QByteArray, QByteArray>> HiddenNames = {{"/TrimBox", "/PanTrim"}, {"/UserUnit", "/PanUnits"}};
+
+/// The object numbers of @p pages (0-based) in @p file.
+QString pageObjects(const QString &qpdf, const QString &file, const QList<int> &pages, QList<int> *objects)
+{
+    QByteArray list;
+    const QString problem = runQpdf(qpdf, {QStringLiteral("--show-pages"), QStringLiteral("--"), file}, &list);
+    if (!problem.isEmpty())
+        return problem;
+    objects->clear();
+    for (int page : pages) {
+        const QByteArray label = "page " + QByteArray::number(page + 1) + ": ";
+        const int at = list.startsWith(label) ? 0 : list.indexOf('\n' + label) + 1;
+        const int number = at > 0 || list.startsWith(label) ? list.mid(at + label.size(), 12).split(' ').first().toInt() : 0;
+        if (number <= 0)
+            return i18n("The pages could not be found in the PDF.");
+        *objects << number;
+    }
+    return QString();
+}
+
+/// Whether one of @p objects has one of the two entries.
+QString hasBoxes(const QString &qpdf, const QString &file, const QList<int> &objects, bool *has)
+{
+    *has = false;
+    for (int object : objects) {
+        QByteArray page;
+        const QString problem = runQpdf(qpdf, {QStringLiteral("--show-object=%1").arg(object), QStringLiteral("--"), file}, &page);
+        if (!problem.isEmpty())
+            return problem;
+        for (const auto &name : HiddenNames)
+            *has = *has || page.contains(name.first);
+    }
+    return QString();
+}
+
+/// Renames the two entries in @p objects of @p file, which qpdf wrote without object
+/// streams (so its cross-reference table is a plain one); @p back: gives the names back.
+bool renameBoxes(const QString &path, const QList<int> &objects, bool back)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadWrite) || file.size() < 32)
+        return false;
+    file.seek(qMax(Q_INT64_C(0), file.size() - 64));
+    const QByteArray end = file.readAll();
+    const int word = end.lastIndexOf("startxref");
+    const qint64 table = word < 0 ? -1 : end.mid(word + 9).trimmed().split('\n').first().toLongLong();
+    if (table <= 0 || !file.seek(table) || file.readLine(16) != "xref\n" || !file.readLine(32).startsWith("0 "))
+        return false;
+    const qint64 entries = file.pos();
+    for (int object : objects) {
+        if (!file.seek(entries + 20 * qint64(object)))
+            return false;
+        const qint64 offset = file.read(10).toLongLong();
+        if (offset <= 0 || !file.seek(offset))
+            return false;
+        QByteArray page;
+        while (!page.contains("endobj") && !file.atEnd() && page.size() < 16 * 1024 * 1024)
+            page += file.read(4096);
+        page.truncate(page.indexOf("endobj"));
+        if (!page.startsWith(QByteArray::number(object) + " 0 obj"))
+            return false;
+        for (const auto &name : HiddenNames)
+            page.replace(back ? name.second : name.first, back ? name.first : name.second); // (of one length)
+        if (!file.seek(offset) || file.write(page) != page.size())
+            return false;
+    }
+    return file.flush();
+}
+
+/// The file keeps small objects together in compressed streams (PDF 1.5).
+bool isPacked(const QString &path)
+{
+    QFile file(path);
+    const uchar *data = file.open(QIODevice::ReadOnly) ? file.map(0, file.size()) : nullptr;
+    return data && QByteArray::fromRawData(reinterpret_cast<const char *>(data), int(qMin(file.size(), Q_INT64_C(1) << 30))).contains("/ObjStm");
+}
+
+/// Lays the pages of @p overlay over @p pages of @p source.
+QString layOver(const QString &qpdf, const QString &source, const QString &overlay, const QList<int> &pages, const QString &target, const QTemporaryDir &work)
+{
+    QStringList to;
+    for (int page : pages)
+        to << QString::number(page + 1);
+    const auto arguments = [&](const QString &from, const QString &into) {
+        return QStringList{from,
+                           QStringLiteral("--overlay"),
+                           overlay,
+                           QStringLiteral("--to=") + to.join(QLatin1Char(',')),
+                           QStringLiteral("--from=1-%1").arg(pages.size()),
+                           QStringLiteral("--"),
+                           into};
+    };
+    QList<int> objects;
+    bool boxes = false;
+    QString problem = pageObjects(qpdf, source, pages, &objects);
+    if (problem.isEmpty())
+        problem = hasBoxes(qpdf, source, objects, &boxes);
+    if (!problem.isEmpty() || !boxes)
+        return problem.isEmpty() ? runQpdf(qpdf, arguments(source, target)) : problem;
+
+    const QString plain = work.filePath(QStringLiteral("plain.pdf"));
+    const QString over = work.filePath(QStringLiteral("over.pdf"));
+    const QString noStreams = QStringLiteral("--object-streams=disable");
+    problem = runQpdf(qpdf, {noStreams, source, plain});
+    if (problem.isEmpty())
+        problem = pageObjects(qpdf, plain, pages, &objects);
+    if (problem.isEmpty() && !renameBoxes(plain, objects, false))
+        problem = i18n("The page's boxes could not be read.");
+    if (problem.isEmpty())
+        problem = runQpdf(qpdf, QStringList{noStreams} + arguments(plain, over));
+    if (problem.isEmpty())
+        problem = pageObjects(qpdf, over, pages, &objects);
+    if (problem.isEmpty() && !renameBoxes(over, objects, true))
+        problem = i18n("The page's boxes could not be written.");
+    // packed again when it was: a PDF with many small objects stays as small as it was
+    return problem.isEmpty() ? runQpdf(qpdf, {isPacked(source) ? QStringLiteral("--object-streams=generate") : noStreams, over, target}) : problem;
 }
 }
 
@@ -132,17 +260,7 @@ QString write(const QString &source, const PaneroPdfDocument::Changes &changes, 
         QString problem = writeOverlay(sizes, signatures, overlay, &signedPages);
         if (!problem.isEmpty())
             return problem;
-        QStringList to;
-        for (int page : qAsConst(signedPages))
-            to << QString::number(page + 1);
-        problem = runQpdf(qpdf,
-                          {filled,
-                           QStringLiteral("--overlay"),
-                           overlay,
-                           QStringLiteral("--to=") + to.join(QLatin1Char(',')),
-                           QStringLiteral("--from=1-%1").arg(signedPages.size()),
-                           QStringLiteral("--"),
-                           target});
+        problem = layOver(qpdf, filled, overlay, signedPages, target, work);
         if (!problem.isEmpty())
             return problem;
     }

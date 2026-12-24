@@ -13,6 +13,8 @@
 #include "../ToolKit/panerounsaved.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromodebar.h"
+#include "../ToolKit/paneronewfiles.h"
+#include "../ToolKit/panerosavepopup.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolicons.h"
 #include "../ToolKit/panerotooltiles.h"
@@ -27,6 +29,7 @@
 #include <QBuffer>
 #include <QButtonGroup>
 #include <QComboBox>
+#include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QGridLayout>
@@ -824,25 +827,13 @@ void PaneroPdfFillMode::restore(const QJsonObject &state)
         const Field &field = m_fields.at(i);
         if (!values.contains(field.field.id) || field.field.readOnly || m_changedFields.contains(field.field.id))
             continue; // (what was typed since the form was opened stays)
-        const QJsonObject value = values.value(field.field.id);
-        const QString text = value.value(QStringLiteral("text")).toString();
-        const QJsonArray chosen = value.value(QStringLiteral("chosen")).toArray();
-        m_updating = true;
-        if (auto *edit = qobject_cast<QLineEdit *>(field.editor))
-            edit->setText(text);
-        else if (auto *edit = qobject_cast<QPlainTextEdit *>(field.editor))
-            edit->setPlainText(text);
-        else if (auto *check = qobject_cast<QAbstractButton *>(field.editor))
-            check->setChecked(value.value(QStringLiteral("checked")).toBool());
-        else if (auto *combo = qobject_cast<QComboBox *>(field.editor)) {
-            combo->setCurrentIndex(chosen.isEmpty() ? -1 : chosen.at(0).toInt(-1));
-            if (chosen.isEmpty() && combo->isEditable())
-                combo->setEditText(text);
-        } else if (auto *list = qobject_cast<QListWidget *>(field.editor)) {
-            for (int row = 0; row < list->count(); ++row)
-                list->item(row)->setSelected(chosen.contains(QJsonValue(row)));
-        }
-        m_updating = false;
+        const QJsonObject kept = values.value(field.field.id);
+        PaneroPdfDocument::FieldValue value;
+        value.text = kept.value(QStringLiteral("text")).toString();
+        value.checked = kept.value(QStringLiteral("checked")).toBool();
+        for (const QJsonValue &row : kept.value(QStringLiteral("chosen")).toArray())
+            value.chosen << row.toInt(-1);
+        setEditor(field, value);
         fieldEdited(i);
     }
     QList<Item> items = m_items;
@@ -1148,6 +1139,35 @@ bool PaneroPdfFillMode::isOriginal(const Field &field, const PaneroPdfDocument::
     return true;
 }
 
+void PaneroPdfFillMode::remember(const Field &field, const PaneroPdfDocument::FieldValue &value)
+{
+    if (isOriginal(field, value))
+        m_changedFields.remove(field.field.id);
+    else
+        m_changedFields.insert(field.field.id, value);
+}
+
+void PaneroPdfFillMode::setEditor(const Field &field, const PaneroPdfDocument::FieldValue &value)
+{
+    m_updating = true;
+    if (auto *edit = qobject_cast<QLineEdit *>(field.editor)) {
+        edit->setText(value.text);
+    } else if (auto *edit = qobject_cast<QPlainTextEdit *>(field.editor)) {
+        if (edit->toPlainText() != value.text)
+            edit->setPlainText(value.text);
+    } else if (auto *check = qobject_cast<QAbstractButton *>(field.editor)) {
+        check->setChecked(value.checked);
+    } else if (auto *combo = qobject_cast<QComboBox *>(field.editor)) {
+        combo->setCurrentIndex(value.chosen.value(0, -1));
+        if (value.chosen.isEmpty() && combo->isEditable())
+            combo->setEditText(value.text);
+    } else if (auto *list = qobject_cast<QListWidget *>(field.editor)) {
+        for (int row = 0; row < list->count(); ++row)
+            list->item(row)->setSelected(value.chosen.contains(row));
+    }
+    m_updating = false;
+}
+
 void PaneroPdfFillMode::fieldEdited(int index)
 {
     if (m_updating || index < 0 || index >= m_fields.size())
@@ -1166,11 +1186,22 @@ void PaneroPdfFillMode::fieldEdited(int index)
             m_changedFields.remove(other.field.id);
         }
         m_updating = false;
+    } else {
+        // the other places of this field, on any page, show the same
+        for (const Field &other : qAsConst(m_fields)) {
+            if (!field.field.belongsTo(other.field))
+                continue;
+            PaneroPdfDocument::FieldValue same = value;
+            same.checked = value.checked && other.field.value == field.field.value;
+            // (unticked: a box of another value was off already, or is another field)
+            if (field.field.kind == FieldKind::CheckBox && !value.checked && other.field.value != field.field.value)
+                continue;
+            setEditor(other, same);
+            if (!other.field.readOnly)
+                remember(other, valueOf(other));
+        }
     }
-    if (isOriginal(field, value))
-        m_changedFields.remove(field.field.id);
-    else
-        m_changedFields.insert(field.field.id, value);
+    remember(field, value);
     QString shown = value.text;
     if (field.field.kind == FieldKind::CheckBox || field.field.kind == FieldKind::Radio)
         shown = value.checked ? QStringLiteral("on") : QStringLiteral("off");
