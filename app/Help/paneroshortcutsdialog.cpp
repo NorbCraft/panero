@@ -5,6 +5,7 @@
 */
 
 #include "paneroshortcutsdialog.h"
+#include "../Dialogs/panerofit.h"
 
 #include <QAction>
 #include <QDialogButtonBox>
@@ -130,7 +131,7 @@ PaneroShortcutsDialog::PaneroShortcutsDialog(KXmlGuiWindow *window)
     connect(m_filter, &QLineEdit::textChanged, this, &PaneroShortcutsDialog::applyFilter);
 
     fill();
-    resize(660, 680);
+    resize(PaneroFit::onScreen(this, QSize(660, 680)));
     m_filter->setFocus();
 }
 

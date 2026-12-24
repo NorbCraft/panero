@@ -32,6 +32,7 @@
 #include "../UserAction/kraction.h"
 #include "../krusader.h"
 #include "../krglobal.h"
+#include "../Dialogs/panerofit.h"
 #include "../icon.h"
 
 
@@ -107,7 +108,8 @@ UserActionPage::UserActionPage(QWidget* parent)
 
     actionTree = new UserActionListView(split);
     actionTree->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    actionProperties = new ActionProperty(split);
+    actionProperties = new ActionProperty;
+    split->addWidget(new PaneroFit::ScrollPage(actionProperties));
     actionProperties->setEnabled(false);   // if there are any actions in the list, the first is displayed and this widget is enabled
 
     connect(actionTree, &UserActionListView::currentItemChanged, this, &UserActionPage::slotChangeCurrent);

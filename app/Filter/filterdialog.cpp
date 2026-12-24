@@ -6,6 +6,8 @@
 */
 
 #include "filterdialog.h"
+
+#include "../Dialogs/panerofit.h"
 #include "filtertabs.h"
 #include "generalfilter.h"
 
@@ -45,6 +47,7 @@ FilterDialog::FilterDialog(QWidget *parent, const QString& caption, QStringList 
     connect(filterTabs, &FilterTabs::closeRequest, this, &FilterDialog::slotCloseRequest);
 
     generalFilter->searchFor->setFocus();
+    resize(PaneroFit::onScreen(this, PaneroFit::wanted(this)));
 
     if(modal)
         exec();

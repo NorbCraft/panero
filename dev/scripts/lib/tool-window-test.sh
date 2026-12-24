@@ -6,6 +6,7 @@
 #
 #   source "$(dirname "$0")/lib/tool-window-test.sh"
 #   tw_setup mytest                  # throwaway HOME, Xvfb, its own D-Bus, build/stage
+#                                    # (TW_SCREEN=1024x600 before it: another screen)
 #   tw_start --left="$TW_HOME"       # Panero in the background (PID in TW_PID)
 #   w=$(tw_wait_window 'Panero Test Tool' 10)
 #   tw_check "the window opened" test -n "$w"
@@ -42,7 +43,7 @@ tw_setup() {
   # Xvfb takes a free display and says which: several tests may run at the same time
   local display="$XDG_RUNTIME_DIR/display" i
   rm -f "$display"
-  Xvfb -displayfd 3 -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 3>"$display" &
+  Xvfb -displayfd 3 -screen 0 "${TW_SCREEN:-1600x1000}x24" -nolisten tcp >/dev/null 2>&1 3>"$display" &
   TW_PIDS+=($!)
   for i in $(seq 1 40); do [ -s "$display" ] && break; sleep 0.1; done
   export DISPLAY=":$(tr -d '[:space:]' < "$display")"

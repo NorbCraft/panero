@@ -56,6 +56,7 @@
 #include "../krservices.h"
 #include "../krslots.h"
 #include "../krusaderview.h"
+#include "../Dialogs/panerofit.h"
 #include "../panelmanager.h"
 
 #define RESULTVIEW_TYPE 0
@@ -297,7 +298,9 @@ KrSearchDialog::KrSearchDialog(const QString& profile, QWidget* parent)
     sizeY = group.readEntry("Window Height",  -1);
 
     if (sizeX != -1 && sizeY != -1)
-        resize(sizeX, sizeY);
+        resize(PaneroFit::onScreen(this, QSize(sizeX, sizeY)));
+    else
+        resize(PaneroFit::onScreen(this, PaneroFit::wanted(this)));
 
     if (group.readEntry("Window Maximized",  false))
         PaneroMaximized::show(this);

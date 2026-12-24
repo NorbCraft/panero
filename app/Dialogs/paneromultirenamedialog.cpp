@@ -7,6 +7,7 @@
 #include "paneromultirenamedialog.h"
 #include "panerowindowstyle.h"
 #include "paneromessage.h"
+#include "panerofit.h"
 #include "panerorenamebatch.h"
 
 #include "../icon.h"
@@ -113,7 +114,7 @@ PaneroMultiRenameDialog::PaneroMultiRenameDialog(QWidget *parent, const QUrl &fo
     loadPresets();
     updateUndoButton();
     updatePreview();
-    resize(960, 640);
+    resize(PaneroFit::onScreen(this, QSize(qMax(960, PaneroFit::wanted(this).width()), 640)));
     s_open = this;
 }
 
@@ -246,7 +247,7 @@ void PaneroMultiRenameDialog::buildUi()
     grid->setColumnStretch(1, 1);
     grid->setColumnStretch(2, 3);
     grid->setColumnStretch(3, 2);
-    top->addWidget(m_options);
+    top->addWidget(new PaneroFit::ScrollPage(m_options, this));
 
     // presets and help
     auto *presetRow = new QHBoxLayout;

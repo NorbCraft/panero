@@ -22,6 +22,7 @@
 #include "../krslots.h"
 #include "synchronizedialog.h"
 #include "feedtolistboxdialog.h"
+#include "../Dialogs/panerofit.h"
 #include "synchronizercolors.h"
 
 #include <limits>
@@ -376,7 +377,7 @@ void SynchronizerGUI::initGUI(const QString& profileName, QUrl leftURL, QUrl rig
 
     synchronizerGrid->addWidget(syncList, 1, 0);
 
-    synchronizerTabs->addTab(synchronizerTab, i18n("&Synchronizer"));
+    synchronizerTabs->addTab(new PaneroFit::ScrollPage(synchronizerTab), i18n("&Synchronizer"));
     synchGrid->addWidget(synchronizerTabs, 0, 0);
 
     filterTabs = FilterTabs::addTo(synchronizerTabs, FilterTabs::HasDontSearchIn);
@@ -594,7 +595,9 @@ void SynchronizerGUI::initGUI(const QString& profileName, QUrl leftURL, QUrl rig
         int sx = group.readEntry("Window Width", -1);
         int sy = group.readEntry("Window Height", -1);
         if (sx != -1 && sy != -1) {
-            resize(sx, sy);
+            resize(PaneroFit::onScreen(this, QSize(sx, sy)));
+        } else {
+            resize(PaneroFit::onScreen(this, PaneroFit::wanted(this)));
         }
     }
 

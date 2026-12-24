@@ -16,6 +16,7 @@
 #include <KWidgetsAddons/KMessageBox>
 
 #include "useractionpage.h"
+#include "../Dialogs/panerofit.h"
 #include "../krusader.h"
 #include "../UserAction/useraction.h"
 
@@ -42,6 +43,7 @@ ActionMan::ActionMan(QWidget * parent)
     connect(userActionPage, &UserActionPage::changed, this, &ActionMan::slotEnableApplyButton);
     connect(userActionPage, &UserActionPage::applied, this, &ActionMan::slotDisableApplyButton);
 
+    resize(PaneroFit::onScreen(this, PaneroFit::wanted(this)));
     exec();
 
     krApp->updateUserActions();
