@@ -7,6 +7,7 @@
 */
 
 #include "listpanel.h"
+#include "../ToolKit/paneropathbar.h"
 #include "../Dialogs/paneromessage.h"
 #include "paneroportaldrag.h"
 
@@ -245,7 +246,7 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     ADD_WIDGET(bookmarksButton);
 
     // url input field
-    urlNavigator = new KUrlNavigator(new KFilePlacesModel(this), QUrl(), this);
+    urlNavigator = PaneroPathBar::create(this);
     urlNavigator->setPlacesSelectorVisible(false);
     urlNavigator->installEventFilter(this);
     for (QWidget *child : urlNavigator->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {

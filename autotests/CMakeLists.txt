@@ -169,6 +169,16 @@ ecm_add_test(panerosafewritertest.cpp
     TEST_NAME panerosafewritertest
     LINK_LIBRARIES ToolKitData Qt5::Test)
 
+# Tool kit: unsaved work kept for the next start (review 3-8).
+ecm_add_test(panerounsavedtest.cpp
+    TEST_NAME panerounsavedtest
+    LINK_LIBRARIES ToolKitData Qt5::Test)
+
+# Tool kit: a path being typed stays when the places change.
+ecm_add_test(paneropathbartest.cpp
+    TEST_NAME paneropathbartest
+    LINK_LIBRARIES ToolKit KF5::KIOFileWidgets Qt5::Test)
+
 # Tool kit: putting finished new files in place, with the files they replace in the Trash.
 ecm_add_test(paneronewfilestest.cpp
     TEST_NAME paneronewfilestest

@@ -5,6 +5,7 @@
 */
 
 #include "panerofilechooser.h"
+#include "paneropathbar.h"
 
 #include "../Dialogs/paneropopup.h"
 #include "../Dialogs/paneropopupparts.h"
@@ -343,7 +344,7 @@ QWidget *PaneroFileChooser::buildPathRow()
     m_up = button(QStringLiteral("go-up"), QStringLiteral("fileChooserUp"), i18n("Folder Above (Backspace)"));
     // the panels' path bar: a click on a folder of the path, a menu of the folders beside
     // it, a click on the empty part (or Ctrl+L) to type
-    m_path = new KUrlNavigator(new KFilePlacesModel(this), QUrl(), row);
+    m_path = PaneroPathBar::create(row);
     m_path->setObjectName(QStringLiteral("fileChooserPath"));
     m_path->setPlacesSelectorVisible(false);
     // no list of protocols: files on this computer only
