@@ -627,6 +627,24 @@ void DefaultFileSystem::slotWatcherDirty(const QString& path)
     delete fileItem;
 }
 
+/// The time of the last change in the folder, in nanoseconds; 0 where it is not known.
+static qint64 folderTime(const QString &path)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(path)
+    return 0;
+#else
+    QT_STATBUF st;
+    return QT_STAT(QFile::encodeName(path).constData(), &st) == 0 ? qint64(st.st_mtim.tv_sec) * 1000000000 + st.st_mtim.tv_nsec : 0;
+#endif
+}
+
+void DefaultFileSystem::catchUp()
+{
+    if (_watcher && _currentDirectory.isLocalFile() && folderTime(_currentDirectory.toLocalFile()) != _folderTime)
+        refreshChanged();
+}
+
 void DefaultFileSystem::refreshChanged()
 {
     if (_changedTimer && _changedTimer->isActive())
@@ -721,6 +739,7 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     if (!onlyScan)
         startWatching(); // before the reading: see refreshInternal()
 
+    _folderTime = folderTime(path);
     QT_DIR* dir = QT_OPENDIR(path.toLocal8Bit());
     if (!dir) {
         delete _watcher;
@@ -758,6 +777,18 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     // clean up
     QT_CLOSEDIR(dir);
     QDir::setCurrent(savedDir);
+
+    // KDirWatch compares whole seconds: of two changes in the same second it may report only the
+    // first (files stayed in the list although they were in the Trash). Once that second is over,
+    // look at the folder's exact time.
+    if (!onlyScan && QDateTime::currentMSecsSinceEpoch() - _folderTime / 1000000 < 1500) {
+        if (!_catchUpTimer) {
+            _catchUpTimer = new QTimer(this);
+            _catchUpTimer->setSingleShot(true);
+            connect(_catchUpTimer, &QTimer::timeout, this, &DefaultFileSystem::catchUp);
+        }
+        _catchUpTimer->start(1200);
+    }
 #endif
 
 #ifdef Q_OS_WIN

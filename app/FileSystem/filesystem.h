@@ -105,6 +105,8 @@ public:
     virtual bool hasAutoUpdate() const { return false; }
     /// Notify this filesystem that the filesystem info of the current directory may have changed.
     virtual void updateFilesystemInfo() {}
+    /// With hasAutoUpdate(): Panero has changed the folder; read it again if that was not seen yet.
+    virtual void catchUp() {}
 
     /**
      * Scan all files and directories in a directory and create the file items for them. Blocking.

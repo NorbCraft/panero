@@ -96,10 +96,13 @@ void FileSystemProvider::refreshFilesystems(const QUrl &directory, bool removed)
             // also refresh if a parent directory was (re)moved (not detected by file watcher)
             || (removed && directory.isParentOf(fileSystemDir))) {
             fs->refresh();
-            // ..or refresh filesystem info if mount point is the same (for free space update)
-        } else if (!mountPoint.isEmpty() && mountPoint == fs->mountPoint()) {
-            fs->updateFilesystemInfo();
+            continue;
         }
+        if (fileSystemDir == FileSystem::cleanUrl(directory))
+            fs->catchUp(); // the file watcher does not notice every change
+        // refresh filesystem info if mount point is the same (for free space update)
+        if (fileSystemPointer && !mountPoint.isEmpty() && mountPoint == fs->mountPoint())
+            fs->updateFilesystemInfo();
     }
 }
 

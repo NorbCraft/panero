@@ -110,6 +110,9 @@ private:
     /// The folder changed: reads it again, but in a large one, where that takes a moment, not
     /// more often than the reading allows (another program adds file after file)
     void refreshChanged();
+    void catchUp() override;
+    qint64 _folderTime = 0;            // the folder's time of change (ns) when it was read
+    QTimer *_catchUpTimer = nullptr;
     QTimer *_changedTimer = nullptr;
     qint64 _readTook = 0;         // ms, the reading and showing for the last change
     QElapsedTimer _readAt;        // … since its end
