@@ -59,8 +59,8 @@ Q_SIGNALS:
     void showRequested(const QString &path);
     /// Mark @p mark and unmark @p unmark (Keep the Best).
     void markRequested(const QStringList &mark, const QStringList &unmark);
-    /// Move the marked photos to the Trash.
-    void trashRequested();
+    /// Move @p paths, the marked photos of the groups shown here, to the Trash.
+    void trashRequested(const QStringList &paths);
 
 private:
     struct Analysed {
@@ -70,7 +70,9 @@ private:
     static Analysed analyse(const QString &path);
     void analysed();
     void fill();
-    void keepBest(const QVector<int> &group);
+    void keepBest(const QVector<QVector<int>> &groups);
+    /// The marked photos of the groups: photos marked elsewhere are not this mode's business.
+    QStringList markedHere() const;
     void updateMarks();
 
     QMainWindow *m_window;

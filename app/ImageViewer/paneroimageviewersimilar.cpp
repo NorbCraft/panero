@@ -96,16 +96,9 @@ void PaneroImageViewer::setMarked(const QStringList &paths, bool marked)
     }
 }
 
-void PaneroImageViewer::trashMarked()
+void PaneroImageViewer::trashMarked(const QStringList &paths)
 {
-    if (m_editing || m_saving || m_session->deletePending())
-        return;
-    QStringList paths;
-    for (const QString &path : m_session->paths()) {
-        if (m_session->marks().contains(path))
-            paths.append(path);
-    }
-    if (paths.isEmpty())
+    if (m_editing || m_saving || paths.isEmpty() || m_session->deletePending())
         return;
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: trash marked photos=%d", int(paths.size()));

@@ -9,6 +9,8 @@
 #include "paneroimagemetadata.h"
 
 #include <QFileInfo>
+#include <QRegularExpression>
+#include <QSet>
 
 #include <algorithm>
 
@@ -83,8 +85,11 @@ QVector<QVector<int>> PaneroImageSimilar::groups(const QVector<Photo> &photos, i
     });
     QVector<QVector<int>> result;
     QVector<int> current;
-    const auto close = [&result, &current]() {
-        if (current.size() >= 2)
+    const auto close = [&photos, &result, &current]() {
+        QSet<QString> shots;
+        for (int index : qAsConst(current))
+            shots.insert(shot(photos.at(index).path));
+        if (shots.size() >= 2)
             result.append(current);
         current.clear();
     };
@@ -102,12 +107,41 @@ QVector<QVector<int>> PaneroImageSimilar::groups(const QVector<Photo> &photos, i
     return result;
 }
 
+QString PaneroImageSimilar::shot(const QString &path)
+{
+    static const QRegularExpression edited(QStringLiteral("-edited( ?\\(?\\d+\\)?)?$"));
+    const QFileInfo file(path);
+    QString name = file.completeBaseName();
+    name.remove(edited);
+    return file.path() + QLatin1Char('/') + name;
+}
+
 int PaneroImageSimilar::best(const QVector<Photo> &photos, const QVector<int> &group)
 {
-    int result = group.value(0, -1);
+    const auto pixels = [&photos](int index) {
+        const QSize size = photos.at(index).size;
+        return size.isValid() ? qint64(size.width()) * size.height() : 0;
+    };
+    qint64 most = 0;
+    for (int index : group)
+        most = qMax(most, pixels(index));
+    int result = -1;
     for (int index : group) {
-        if (photos.at(index).sharpness > photos.at(result).sharpness)
+        if (pixels(index) * 5 < most * 4) // below 80%: a smaller copy, or cropped
+            continue;
+        if (result < 0 || photos.at(index).sharpness > photos.at(result).sharpness)
             result = index;
+    }
+    return result;
+}
+
+QStringList PaneroImageSimilar::others(const QVector<Photo> &photos, const QVector<int> &group)
+{
+    const int kept = best(photos, group);
+    QStringList result;
+    for (int index : group) {
+        if (shot(photos.at(index).path) != shot(photos.at(kept).path))
+            result.append(photos.at(index).path);
     }
     return result;
 }
@@ -126,6 +160,7 @@ PaneroImageSimilar::Photo PaneroImageSimilar::analyse(const QString &path, QImag
         image = image.scaled(QSize(measureSize, measureSize), Qt::KeepAspectRatio, Qt::SmoothTransformation);
     if (thumbnail)
         *thumbnail = image.scaled(QSize(thumbnailSize, thumbnailSize), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    photo.size = frame.originalSize;
     photo.hash = differenceHash(image);
     photo.sharpness = sharpness(image);
     photo.taken = PaneroImageMetadata::captureForListing(path, file.size(), file.lastModified().toSecsSinceEpoch()).clockTime;

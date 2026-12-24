@@ -245,7 +245,7 @@ private:
     void endSimilar();
     bool similarActive() const;
     void setMarked(const QStringList &paths, bool marked);
-    void trashMarked();
+    void trashMarked(const QStringList &paths);
     void updatePrintStrip();
     /// Photos dropped in Print mode join the strip and the print.
     void addPrintPhotos(const QStringList &paths);
