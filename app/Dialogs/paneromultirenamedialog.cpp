@@ -61,6 +61,17 @@ QString tempPrefix()
     return QStringLiteral(".panero-rename-%1-").arg(QRandomGenerator::global()->generate(), 8, 16, QLatin1Char('0'));
 }
 
+/// after a batch that stopped: what the files are called
+QString namesNow(const QStringList &stuck)
+{
+    if (stuck.isEmpty())
+        return i18n("The files have the names they had before.");
+    QString text = i18np("One file did not get the name back it had before:", "%1 files did not get the names back they had before:", stuck.size());
+    for (int i = 0; i < stuck.size() && i < 10; ++i)
+        text += QLatin1Char('\n') + stuck.at(i);
+    return stuck.size() > 10 ? text + QStringLiteral("\n…") : text;
+}
+
 /// the last batch was undone: neither the button nor Ctrl+Z offers it again
 void forgetLastBatch()
 {
@@ -522,11 +533,11 @@ void PaneroMultiRenameDialog::start()
         newNames << m_newNames.at(i);
     }
     setBusy(true);
-    run(m_folder, plan(oldNames, newNames, tempPrefix(), m_caseInsensitive), [this, oldNames, newNames](const QString &error) {
+    run(m_folder, plan(oldNames, newNames, tempPrefix(), m_caseInsensitive), [this, oldNames, newNames](const QString &error, const QStringList &stuck) {
         setBusy(false);
         emit renamed(m_folder);
         if (!error.isEmpty()) {
-            PaneroMessage::error(this, i18n("Renaming stopped: %1\nThe files renamed so far were given their old names back.", error));
+            PaneroMessage::error(this, i18n("Renaming stopped: %1", error) + QLatin1Char('\n') + namesNow(stuck));
             return;
         }
         // remember for Undo (also after the dialog is closed)
@@ -554,11 +565,11 @@ void PaneroMultiRenameDialog::undo()
     if (!folder.isValid() || oldNames.size() != newNames.size() || oldNames.isEmpty())
         return;
     setBusy(true);
-    run(folder, plan(newNames, oldNames, tempPrefix(), m_caseInsensitive), [this, folder, oldNames, newNames](const QString &error) {
+    run(folder, plan(newNames, oldNames, tempPrefix(), m_caseInsensitive), [this, folder, oldNames, newNames](const QString &error, const QStringList &stuck) {
         setBusy(false);
         emit renamed(folder);
         if (!error.isEmpty()) {
-            PaneroMessage::error(this, i18n("Undo stopped: %1", error));
+            PaneroMessage::error(this, i18n("Undo stopped: %1", error) + QLatin1Char('\n') + namesNow(stuck));
             return;
         }
         forgetLastBatch();
@@ -585,10 +596,10 @@ void PaneroMultiRenameDialog::recordUndo(const QUrl &folder, const QStringList &
             s_open->undo();
             return;
         }
-        auto *batch = new PaneroRenameBatch(folder, plan(newNames, oldNames, tempPrefix(), caseInsensitive), [folder](const QString &error) {
+        auto *batch = new PaneroRenameBatch(folder, plan(newNames, oldNames, tempPrefix(), caseInsensitive), [folder](const QString &error, const QStringList &stuck) {
             FileSystemProvider::instance().refreshFilesystems(folder, false);
             if (!error.isEmpty()) {
-                PaneroMessage::error(krMainWindow, i18n("Undo stopped: %1", error));
+                PaneroMessage::error(krMainWindow, i18n("Undo stopped: %1", error) + QLatin1Char('\n') + namesNow(stuck));
                 return;
             }
             forgetLastBatch();
@@ -597,15 +608,15 @@ void PaneroMultiRenameDialog::recordUndo(const QUrl &folder, const QStringList &
     });
 }
 
-void PaneroMultiRenameDialog::run(const QUrl &folder, const Steps &steps, const std::function<void(const QString &)> &done)
+void PaneroMultiRenameDialog::run(const QUrl &folder, const Steps &steps, const PaneroRenameBatch::Done &done)
 {
     // (not a child: a window that is closed meanwhile does not stop it halfway)
     QPointer<PaneroMultiRenameDialog> guard(this);
-    m_batch = new PaneroRenameBatch(folder, steps, [guard, done](const QString &error) {
+    m_batch = new PaneroRenameBatch(folder, steps, [guard, done](const QString &error, const QStringList &stuck) {
         if (!guard)
             return;
         guard->m_batch = nullptr;
-        done(error);
+        done(error, stuck);
     });
     connect(m_batch, &PaneroRenameBatch::progress, this, [this](int next, int count, bool rollingBack) {
         m_status->setText(rollingBack ? i18n("Restoring the old names…") : i18n("Renaming %1 of %2…", next, count));

@@ -8,20 +8,23 @@
 #include "combiner.h"
 #include "../JobMan/paneroaskuser.h"
 #include "../Dialogs/paneromessage.h"
+#include "../Dialogs/paneropopup.h"
 #include "../FileSystem/filesystem.h"
 
 // QtCore
+#include <QFile>
 #include <QFileInfo>
+#include <QUuid>
 
 #include <KI18n/KLocalizedString>
 #include <KIOCore/KFileItem>
+#include <KIO/FileCopyJob>
 #include <KIO/Job>
 #include <KIO/JobUiDelegate>
 #include <KWidgetsAddons/KMessageBox>
 #include <kio_version.h>
 #include <utility>
 
-//TODO: delete destination file on error
 //TODO: cache more than one byte array of data
 
 Combiner::Combiner(QWidget* parent,  QUrl baseURLIn, QUrl destinationURLIn, bool unixNamingIn) :
@@ -45,6 +48,7 @@ Combiner::Combiner(QWidget* parent,  QUrl baseURLIn, QUrl destinationURLIn, bool
 Combiner::~Combiner()
 {
     combineAbortJobs();
+    removeUnfinished();
     delete crcContext;
 }
 
@@ -61,9 +65,9 @@ void Combiner::combine()
     file.refresh();
 
     if (!file.isReadable()) {
-        int ret = PaneroMessage::questionYesNo(parentWidget(), i18n("The CRC information file (%1) is missing.\n"
-                                             "Validity checking is impossible without it. Continue combining?",
-                                             splURL.toDisplayString(QUrl::PreferLocalFile)), {},
+        int ret = PaneroMessage::questionYesNo(parentWidget(), i18n("The check file “%1” is missing\n"
+                                             "Without it Panero cannot tell whether the parts are complete. Combine them anyway?",
+                                             splURL.fileName()), {},
                                              KStandardGuiItem::cont(), KStandardGuiItem::cancel());
 
         if (ret == KMessageBox::No) {
@@ -95,7 +99,7 @@ void Combiner::combineSplitFileFinished(KJob *job)
     QString error;
 
     if (job->error())
-        error = i18n("Error at reading the CRC file (%1).", splURL.toDisplayString(QUrl::PreferLocalFile));
+        error = i18n("The check file “%1” cannot be read", splURL.fileName());
     else {
         splitFile.remove('\r');   // Windows compatibility
         QStringList splitFileContent = splitFile.split('\n');
@@ -124,14 +128,14 @@ void Combiner::combineSplitFileFinished(KJob *job)
         }
 
         if (!hasFileName || !hasSize || !hasCrc)
-            error = i18n("Not a valid CRC file.");
+            error = i18n("“%1” is not a check file", splURL.fileName());
         else
             hasValidSplitFile = true;
     }
 
     if (!error.isEmpty()) {
         int ret = PaneroMessage::questionYesNo(parentWidget(),
-                                             error + i18n("\nValidity checking is impossible without a good CRC file. Continue combining?"), {},
+                                             error + QLatin1Char('\n') + i18n("Without it Panero cannot tell whether the parts are complete. Combine them anyway?"), {},
                                              KStandardGuiItem::cont(), KStandardGuiItem::cancel());
         if (ret == KMessageBox::No) {
             reject();
@@ -187,6 +191,7 @@ void Combiner::statDestResult(KJob* job)
         QUrl renamed;
         switch (PaneroAskUser::askExists(this, writeURL, mode, &renamed)) {
         case KIO::Result_Overwrite:
+            replace = true;
             openNextFile();
             break;
         case KIO::Result_Rename: {
@@ -250,16 +255,56 @@ void Combiner::combineDataReceived(KIO::Job *, const QByteArray &byteArray)
 
     receivedSize += byteArray.size();
 
-    if (combineWriteJob == nullptr) {
-        combineWriteJob = KIO::put(writeURL, permissions, KIO::HideProgressInfo | KIO::Overwrite);
-
-        connect(combineWriteJob, &KIO::TransferJob::dataReq, this, &Combiner::combineDataSend);
-        connect(combineWriteJob, &KIO::TransferJob::result, this, &Combiner::combineSendFinished);
-    }
+    if (combineWriteJob == nullptr)
+        startWriting();
 
      // continue writing and suspend read job until received data is handed over to the write job
     combineReadJob->suspend();
     combineWriteJob->resume();
+}
+
+void Combiner::startWriting()
+{
+    // Under its name comes only what is complete: a file that is there stays until then, and
+    // a damaged part leaves nothing that looks right (review 1-22)
+    unfinishedURL = writeURL.adjusted(QUrl::RemoveFilename);
+    unfinishedURL.setPath(unfinishedURL.path() + QStringLiteral(".panero-combine-") + QUuid::createUuid().toString(QUuid::Id128).left(12));
+    combineWriteJob = KIO::put(unfinishedURL, permissions, KIO::HideProgressInfo | KIO::Overwrite);
+
+    connect(combineWriteJob, &KIO::TransferJob::dataReq, this, &Combiner::combineDataSend);
+    connect(combineWriteJob, &KIO::TransferJob::result, this, &Combiner::combineSendFinished);
+}
+
+void Combiner::moveIntoPlace()
+{
+    KIO::FileCopyJob *job = KIO::file_move(unfinishedURL, writeURL, -1, replace ? KIO::HideProgressInfo | KIO::Overwrite : KIO::HideProgressInfo);
+    statJob = job;
+    connect(job, &KJob::result, this, &Combiner::moveFinished);
+}
+
+void Combiner::moveFinished(KJob *job)
+{
+    statJob = nullptr;
+    if (job->error()) {
+        PaneroMessage::error(parentWidget(), job->errorString());
+        reject();
+        return;
+    }
+    unfinishedURL.clear();
+    accept();
+}
+
+void Combiner::removeUnfinished()
+{
+    if (unfinishedURL.isEmpty())
+        return;
+    if (unfinishedURL.isLocalFile()) { // KIO writes a local file as ".part" first
+        QFile::remove(unfinishedURL.toLocalFile());
+        QFile::remove(unfinishedURL.toLocalFile() + QStringLiteral(".part"));
+    } else {
+        KIO::file_delete(unfinishedURL, KIO::HideProgressInfo)->setUiDelegate(nullptr);
+    }
+    unfinishedURL.clear();
 }
 
 void Combiner::combineReceiveFinished(KJob *job)
@@ -277,6 +322,8 @@ void Combiner::combineReceiveFinished(KJob *job)
                                            baseURL.toDisplayString(QUrl::PreferLocalFile)));
                 reject();
             } else { // we've received the last file
+                if (!combineWriteJob)
+                    startWriting(); // every part was empty
                 // write out the remaining part of the file
                 combineWriteJob->resume();
 
@@ -285,9 +332,10 @@ void Combiner::combineReceiveFinished(KJob *job)
                                         .rightJustified(8, '0');
 
                     if (receivedSize != expectedSize)
-                        error = i18n("Incorrect filesize, the file might have been corrupted.");
+                        error = receivedSize < expectedSize ? i18n("It is smaller than the original: a part is missing or cut off.")
+                                                            : i18n("It is larger than the original: a part is damaged or belongs to another file.");
                     else if (crcResult != expectedCrcSum.toUpper().trimmed())
-                        error = i18n("Incorrect CRC checksum, the file might have been corrupted.");
+                        error = i18n("Its checksum is not the one of the original: a part is damaged.");
                 }
             }
         } else {
@@ -319,12 +367,18 @@ void Combiner::combineSendFinished(KJob *job)
         combineAbortJobs();
         dynamic_cast<KIO::Job*>(job)->uiDelegate()->showErrorMessage();
         reject();
-    } else if (!error.isEmpty()) {  /* was any error message at reading ? */
-        combineAbortJobs();             /* we cannot write out it in combineReceiveFinished */
-        PaneroMessage::error(nullptr, error);   /* because emit accept closes it in this function */
-        reject();
+    } else if (!error.isEmpty()) { // the check file says that it is not right
+        combineAbortJobs();
+        PaneroPopup popup(parentWidget(), PaneroPopup::Warning, i18n("“%1” is damaged", writeURL.fileName()), error);
+        popup.addButton(i18n("Don't Keep It"), QIcon(), 2, PaneroPopup::Cancel);
+        popup.addButton(i18n("Keep Anyway"), QIcon(), 1, PaneroPopup::Primary);
+        popup.setDefaultResult(2);
+        if (popup.run() == 1)
+            moveIntoPlace();
+        else
+            reject(); // removeUnfinished()
     } else
-        accept();
+        moveIntoPlace();
 }
 
 void Combiner::combineAbortJobs()

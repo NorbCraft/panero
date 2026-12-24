@@ -713,21 +713,25 @@ void ListPanelFunc::askEditFile()
     if (existing && existing->isDir())
         return; // a folder of that name: nothing to create or edit
 
-    if (filePath.isLocalFile()) {
+    if (filePath.isLocalFile() && !PaneroSlowPaths::isSlowPath(filePath.toLocalFile())) {
         // if the file exists, edit it instead of creating a new one
         QFile file(filePath.toLocalFile());
         if (file.exists()) {
             editFile(filePath);
             return;
-        } else {
-            // simply create a local file
-            // also because KIO::CopyJob::setDefaultPermissions does not work
-            file.open(QIODevice::NewOnly);
-            file.close();
-            slotFileCreated(nullptr, filePath);
+        }
+        // simply create a local file
+        // also because KIO::CopyJob::setDefaultPermissions does not work
+        if (!file.open(QIODevice::NewOnly)) {
+            const QString folder = QFileInfo(file.fileName()).absolutePath();
+            PaneroMessage::error(krMainWindow, QFileInfo(folder).isDir() && !QFileInfo(folder).isWritable()
+                                     ? i18n("“%1” was not created. You are not allowed to change the folder “%2”.", QFileInfo(name).fileName(), QDir(folder).dirName())
+                                     : i18n("“%1” was not created: %2", QFileInfo(name).fileName(), file.errorString()));
             return;
         }
-    } else {
+        file.close();
+        slotFileCreated(nullptr, filePath);
+    } else { // (KIO asks a slow drive in a program of its own)
         KIO::StatJob* statJob = KIO::stat(filePath, KIO::HideProgressInfo);
         connect(statJob, &KIO::StatJob::result, this, &ListPanelFunc::slotStatEdit);
     }
@@ -755,13 +759,13 @@ void ListPanelFunc::slotStatEdit(KJob* job)
             connect(job, &KIO::CopyJob::result, tempFile, &QTemporaryFile::deleteLater);
             return;
         } else {
-            PaneroMessage::error(nullptr, job->errorString());
+            PaneroMessage::error(krMainWindow, job->errorString());
             return;
         }
     }
 
     if (statJob->statResult().isDir()) {
-        PaneroMessage::error(nullptr, i18n("You cannot edit a folder"));
+        PaneroMessage::error(krMainWindow, i18n("You cannot edit a folder"));
         return;
     }
 

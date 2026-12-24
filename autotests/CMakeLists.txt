@@ -244,8 +244,14 @@ endif()
 # The operations journal (Phase 25A, D-057 C1): interrupted operations and their partial files.
 ecm_add_test(paneroopjournaltest.cpp ../app/JobMan/paneroopjournal.cpp
     TEST_NAME paneroopjournaltest
-    LINK_LIBRARIES Qt5::Test Qt5::Concurrent)
+    LINK_LIBRARIES Qt5::Test Qt5::Concurrent KF5::CoreAddons)
 target_include_directories(paneroopjournaltest PRIVATE ${CMAKE_SOURCE_DIR}/app/JobMan)
+
+# Multi-Rename's batch: a step that fails, old names that cannot come back, hidden names.
+ecm_add_test(panerorenamebatchtest.cpp ../app/Dialogs/panerorenamebatch.cpp ../app/JobMan/paneroopjournal.cpp
+    TEST_NAME panerorenamebatchtest
+    LINK_LIBRARIES Qt5::Test Qt5::Concurrent Qt5::Widgets KF5::CoreAddons KF5::I18n KF5::KIOCore)
+set_tests_properties(panerorenamebatchtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Panero's pop-ups (Phase 25A, FM-11): KMessageBox's answers in Panero's design.
 ecm_add_test(paneropopuptest.cpp

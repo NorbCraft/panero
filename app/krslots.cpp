@@ -660,6 +660,10 @@ void KrSlots::slotSplit()
 
     // Panero (D-059 P5): the part size as choices, the folder, and what will be made
     const KIO::filesize_t fileSize = ACTIVE_FUNC->files()->getFileItem(name)->getSize();
+    if (!fileSize) {
+        PaneroMessage::error(krApp, i18n("“%1” is empty: there is nothing to split.", name));
+        return;
+    }
     const bool onePanel = MAIN_VIEW->isOnePanel();
     const QUrl current = ACTIVE_PANEL->virtualPath();
     const QUrl suggested = onePanel ? current : ACTIVE_PANEL->otherPanel()->virtualPath();
@@ -867,6 +871,8 @@ void KrSlots::slotCombine()
 
     if (combineToOtherPanel)
         ACTIVE_PANEL->otherPanel()->func->refresh();
+    else if (dest.matches(ACTIVE_PANEL->virtualPath(), QUrl::StripTrailingSlash))
+        ACTIVE_FUNC->refresh();
 }
 
 void KrSlots::manageUseractions()

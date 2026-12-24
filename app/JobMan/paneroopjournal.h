@@ -20,7 +20,7 @@
 /// Panero still runs it.
 struct PaneroJournalEntry {
     QString id;
-    QString type;      ///< "copy", "move", "delete", "pack", "unpack"
+    QString type;      ///< "copy", "move", "delete", "pack", "unpack"; "rename": see restoreNames()
     QList<QUrl> sources;
     QUrl destination;  ///< the folder or the new name (copy, move, unpack); the archive (pack)
     QDateTime started;
@@ -91,6 +91,11 @@ public:
     /// only, at most @p limit entries looked at), files a copy cut off and the work
     /// folders of packing and extracting. Reads files: not in the GUI thread.
     static QStringList partialFiles(const PaneroJournalEntry &entry, int limit = 20000);
+    /// Multi-Rename gives some files a hidden name on the way (a <-> b). A "rename" entry has
+    /// three URLs in its sources for each of them: the old, the hidden and the new name. A
+    /// file that is still hidden gets its old name back; when that is taken, the new one, or
+    /// a free one. Returns the names given. checkAtStart() does it, without a question.
+    static QStringList restoreNames(const PaneroJournalEntry &entry);
     /// True when @p copy is a file an operation begun at @p started was still writing
     /// (KIO writes a local copy under its final name): written since then, shorter than
     /// @p source and the same as its beginning. A file somebody has edited since is not.

@@ -11,6 +11,7 @@
 #include <QObject>
 #include <QPair>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 
 #include <functional>
@@ -26,8 +27,10 @@ class PaneroRenameBatch : public QObject
     Q_OBJECT
 public:
     using Steps = QList<QPair<QString, QString>>;
-    /// @p done gets why it stopped; empty: every file has its new name.
-    PaneroRenameBatch(const QUrl &folder, const Steps &steps, const std::function<void(const QString &error)> &done, QObject *parent = nullptr);
+    /// @p error: why it stopped; empty: every file has its new name. @p stuck: the files that
+    /// did not get their old names back then, "“old” is now “new”".
+    using Done = std::function<void(const QString &error, const QStringList &stuck)>;
+    PaneroRenameBatch(const QUrl &folder, const Steps &steps, const Done &done, QObject *parent = nullptr);
     void start();
     /// Stops after the rename that runs and gives the old names back.
     void cancel() { m_cancel = true; }
@@ -45,7 +48,9 @@ private:
     bool m_cancel = false;
     bool m_rollingBack = false;
     QString m_error;
-    std::function<void(const QString &)> m_finished;
+    QStringList m_stuck;
+    QString m_journal; ///< the entry in the operations journal while files have hidden names
+    Done m_finished;
 };
 
 #endif // PANERORENAMEBATCH_H

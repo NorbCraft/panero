@@ -126,6 +126,12 @@ void Splitter::splitReceiveFinished(KJob *job)
         return;
     }
 
+    if (!receivedSize) { // no part was begun, so nothing would end this
+        PaneroMessage::error(parentWidget(), i18n("“%1” is empty: there is nothing to split.", fileName.fileName()));
+        reject();
+        return;
+    }
+
     QString crcResult = QString("%1").arg(crcContext->result(), 0, 16).toUpper().trimmed()
                         .rightJustified(8, '0');
 

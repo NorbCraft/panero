@@ -378,6 +378,62 @@ private Q_SLOTS:
         QVERIFY(!PaneroOperationJournal::stillRuns(journal.interrupted().first()));
     }
 
+    void hiddenNamesOfMultiRename_data()
+    {
+        QTest::addColumn<QStringList>("there"); // what a killed Panero left: name=content
+        QTest::addColumn<QStringList>("then");
+        const QString hidden = QStringLiteral(".panero-rename-1-0");
+        QTest::newRow("a was hidden, b still is b") << QStringList {hidden + QStringLiteral("=A"), QStringLiteral("b=B")}
+                                                    << QStringList {QStringLiteral("a=A"), QStringLiteral("b=B")};
+        QTest::newRow("b is called a already") << QStringList {hidden + QStringLiteral("=A"), QStringLiteral("a=B")}
+                                               << QStringList {QStringLiteral("a=B"), QStringLiteral("b=A")};
+        QTest::newRow("both names are taken") << QStringList {hidden + QStringLiteral("=A"), QStringLiteral("a=1"), QStringLiteral("b=2")}
+                                              << QStringList {QStringLiteral("a (1)=A"), QStringLiteral("a=1"), QStringLiteral("b=2")};
+        QTest::newRow("it had finished") << QStringList {QStringLiteral("a=B"), QStringLiteral("b=A")} << QStringList {QStringLiteral("a=B"), QStringLiteral("b=A")};
+    }
+
+    void hiddenNamesOfMultiRename()
+    {
+        // review 1-22: a crash in the middle of a <-> b left a hidden file nobody knew of
+        QFETCH(QStringList, there);
+        QFETCH(QStringList, then);
+        QTemporaryDir dir;
+        const auto url = [&dir](const QString &name) { return QUrl::fromLocalFile(dir.filePath(QStringLiteral("f/") + name)); };
+        for (const QString &file : there)
+            writeFile(url(file.section(QLatin1Char('='), 0, 0)).toLocalFile(), file.section(QLatin1Char('='), 1).toUtf8());
+        PaneroJournalEntry entry;
+        const QString path = dir.filePath(QStringLiteral("state/operations.jsonl"));
+        {
+            PaneroOperationJournal journal(path);
+            journal.begin(QStringLiteral("rename"), {url(QStringLiteral("a")), url(QStringLiteral(".panero-rename-1-0")), url(QStringLiteral("b"))}, url(QString()));
+            journal.flush();
+            entry = journal.interrupted().value(0);
+        }
+        // the Panero that began it is gone
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        QByteArray text = file.readAll();
+        text.replace(entry.process.toUtf8(), "1-1");
+        file.resize(0);
+        file.seek(0);
+        file.write(text);
+        file.close();
+        PaneroOperationJournal journal(path);
+        QSignalSpy found(&journal, &PaneroOperationJournal::interruptedFound);
+        journal.checkAtStart();
+        QVERIFY(found.wait(5000));
+        QCOMPARE(journal.pending().size(), 0); // nothing to ask about
+        journal.flush();
+        QCOMPARE(journal.interrupted().size(), 0);
+        QStringList now;
+        for (const QFileInfo &info : QDir(dir.filePath(QStringLiteral("f"))).entryInfoList(QDir::Files | QDir::Hidden)) {
+            QFile one(info.filePath());
+            QVERIFY(one.open(QIODevice::ReadOnly));
+            now << info.fileName() + QLatin1Char('=') + QString::fromUtf8(one.readAll());
+        }
+        QCOMPARE(sorted(now), sorted(then));
+    }
+
     void remoteDestinationNotScanned()
     {
         PaneroJournalEntry e;

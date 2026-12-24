@@ -40,16 +40,21 @@ private slots:
     void combineReceiveFinished(KJob *);
     void combineDataSend(KIO::Job *, QByteArray &);
     void combineSendFinished(KJob *);
+    void moveFinished(KJob *);
     void combineWritePercent(KJob *, unsigned long);
 
 private:
     void openNextFile();
     void combineAbortJobs();
-
+    void startWriting();
+    void moveIntoPlace();
+    void removeUnfinished();
 
     QUrl            splURL;
     QUrl            readURL;
     QUrl            writeURL;
+    QUrl            unfinishedURL; ///< written under a hidden name, moved to writeURL when it is right
+    bool            replace = false; ///< the user agreed to replace writeURL
 
     QUrl            baseURL;
     QUrl            destinationURL;

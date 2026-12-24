@@ -8,6 +8,7 @@
 #define PANEROMULTIRENAMEDIALOG_H
 
 #include "paneromultirenamerules.h"
+#include "panerorenamebatch.h"
 
 #include <QDialog>
 #include <QPointer>
@@ -24,7 +25,6 @@ class QPushButton;
 class QSpinBox;
 class QTableWidget;
 class QTimer;
-class PaneroRenameBatch;
 
 /**
  * Multi-Rename (Ctrl+M, D-019): renames the selected files of one folder with
@@ -75,7 +75,7 @@ private:
     void updateUndoButton();
     using Steps = QList<QPair<QString, QString>>;
     /// Runs the renames one by one; on an error the finished ones are undone.
-    void run(const QUrl &folder, const Steps &steps, const std::function<void(const QString &error)> &done);
+    void run(const QUrl &folder, const Steps &steps, const PaneroRenameBatch::Done &done);
     /// Ctrl+Z undoes the batch, also when this window is closed.
     void recordUndo(const QUrl &folder, const QStringList &oldNames, const QStringList &newNames);
 

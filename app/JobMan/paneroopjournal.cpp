@@ -20,6 +20,8 @@
 #include <QSaveFile>
 #include <QUuid>
 
+#include <KCoreAddons/KFileUtils>
+
 #include <algorithm>
 #include <cstdio>
 #include <QtConcurrent/QtConcurrentRun>
@@ -247,6 +249,15 @@ void PaneroOperationJournal::checkAtStart()
             compactNow(open); // also what runs now: its end is still to come
         }
         open.erase(std::remove_if(open.begin(), open.end(), &PaneroOperationJournal::stillRuns), open.end());
+        for (int i = open.size() - 1; i >= 0; --i) {
+            if (open.at(i).type != QLatin1String("rename"))
+                continue;
+            const QStringList names = restoreNames(open.at(i));
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                fprintf(stderr, "ui: interrupted rename restored=%s\n", qPrintable(names.join(QLatin1Char('|'))));
+            end(open.at(i).id, QStringLiteral("resolved"));
+            open.removeAt(i);
+        }
         QList<QStringList> partial;
         for (const PaneroJournalEntry &e : open)
             partial.append(partialFiles(e));
@@ -293,6 +304,30 @@ void PaneroOperationJournal::compactNow(const QList<PaneroJournalEntry> &keep)
     for (const PaneroJournalEntry &e : keep)
         file.write(lineOf(beginObject(e)));
     file.commit(); // QSaveFile syncs before the rename
+}
+
+QStringList PaneroOperationJournal::restoreNames(const PaneroJournalEntry &entry)
+{
+    const auto taken = [](const QString &path) {
+        const QFileInfo info(path);
+        return info.exists() || info.isSymLink();
+    };
+    QStringList given;
+    for (int i = 0; i + 2 < entry.sources.size(); i += 3) {
+        const QString oldName = entry.sources.at(i).toLocalFile();
+        const QString hidden = entry.sources.at(i + 1).toLocalFile();
+        const QString newName = entry.sources.at(i + 2).toLocalFile();
+        if (hidden.isEmpty() || oldName.isEmpty() || !QFileInfo(hidden).fileName().startsWith(QLatin1String(".panero-rename-")) || !taken(hidden))
+            continue;
+        QString name = !taken(oldName) ? oldName : newName;
+        if (name.isEmpty() || taken(name)) {
+            const QUrl folder = QUrl::fromLocalFile(QFileInfo(oldName).absolutePath());
+            name = QFileInfo(oldName).absolutePath() + QLatin1Char('/') + KFileUtils::suggestName(folder, QFileInfo(oldName).fileName());
+        }
+        if (QFile::rename(hidden, name))
+            given << QFileInfo(name).fileName();
+    }
+    return given;
 }
 
 QStringList PaneroOperationJournal::partialFiles(const PaneroJournalEntry &entry, int limit)
