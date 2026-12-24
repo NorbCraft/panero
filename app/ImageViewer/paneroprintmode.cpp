@@ -338,7 +338,7 @@ void PaneroPrintMode::buildBars(QMainWindow *window)
     m_bar = new PaneroModeBar(i18n("Print"), QStringLiteral("imagePrintBar"), window);
     auto *close = new QAction(PaneroToolIcons::icon(QStringLiteral("window-close")), i18n("Close"), this);
     close->setToolTip(i18n("Leave (Esc); the photos and crops stay until the viewer closes"));
-    m_bar->addButton(close, Qt::ToolButtonTextBesideIcon);
+    m_bar->addFixed(close);
     m_bar->addStretch();
     m_title = m_bar->addTitle();
     m_bar->addStretch();
@@ -369,7 +369,7 @@ void PaneroPrintMode::buildBars(QMainWindow *window)
     m_zoomIn = zoomButton(QStringLiteral("+"), i18n("Zoom in (Ctrl+wheel)"));
     m_cropBar->addGap();
     // Cancel beside the main button, as in every mode (D-066)
-    m_cropBar->addButton(cancel, Qt::ToolButtonTextBesideIcon);
+    m_cropBar->addFixed(cancel);
     auto *done = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-ok-apply")), i18n("Done"), this);
     done->setToolTip(i18n("Keep this crop for printing (Enter)"));
     m_doneButton = m_cropBar->addPrimary(done);

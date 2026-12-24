@@ -248,12 +248,12 @@ void PaneroImageViewer::setupEditor()
     m_saveEdit->setToolTip(i18n("Save the edited photo (Ctrl+S)"));
     // Compare (owner, V4 test: "Before" was unclear): the original shows
     // while the button is held (D-041), with a label on the photo.
-    m_beforeButton = new QToolButton(this);
-    m_beforeButton->setText(i18n("Compare"));
-    m_beforeButton->setIcon(PaneroToolIcons::icon(QStringLiteral("view-split-left-right")));
-    m_beforeButton->setIconSize(QSize(20, 20));
-    m_beforeButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_beforeButton->setAutoRaise(true);
+    auto *compare = new PaneroBarButton(this);
+    m_beforeButton = compare;
+    compare->setText(i18n("Compare"));
+    compare->setAccessibleName(i18n("Compare"));
+    compare->setIcon(PaneroToolIcons::icon(QStringLiteral("view-split-left-right")));
+    compare->applyStyle(Qt::ToolButtonTextBesideIcon);
     m_beforeButton->setToolTip(i18n("Hold to see the original photo (\\)"));
 
     // The edit header (layout B, D-040) replaces the window's header while
@@ -289,7 +289,7 @@ void PaneroImageViewer::setupEditor()
     m_editTools->addOption(i18n("Crop"), i18n("Crop, straighten, rotate and flip (C)"));
     m_editTools->addOption(i18n("Resize"), i18n("The size of the saved photo"));
     m_editTools->addOption(i18n("Markup"), i18n("Arrows, shapes, text, highlighter, blur and pixelate"));
-    m_editTools->setMinimumWidth(340);
+    m_editTools->setPreferredWidth(340);
     m_editBar->addWidget(m_editTools);
     connect(m_editTools, &PaneroSegmented::currentChanged, this, [this](int index) {
         m_editor->selectTool(PaneroEditorPanel::Tool(index));
@@ -329,7 +329,7 @@ void PaneroImageViewer::setupEditor()
             m_markupLayer->setFocus(Qt::OtherFocusReason);
     });
     m_editBar->addStretch();
-    m_editBar->addButton(m_cancelEdit, Qt::ToolButtonTextBesideIcon);
+    m_editBar->addFixed(m_cancelEdit);
     m_editBar->addPrimary(m_saveEdit);
     connect(m_cancelEdit, &QAction::triggered, this, [this]() {
         if (confirmLeave([this]() { endEdit(); }))

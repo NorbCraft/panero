@@ -20,6 +20,7 @@ class QAbstractSpinBox;
 class QHBoxLayout;
 class QHeaderView;
 class QLabel;
+class QMenu;
 class QPainter;
 class QPushButton;
 class QStyleOption;
@@ -54,6 +55,38 @@ private:
     int m_radius;
 };
 
+/// A button of a tool's bar (PaneroBar) that can do without its name in a narrow window.
+class PaneroBarItem
+{
+public:
+    virtual ~PaneroBarItem() {}
+    /// Its width with the name, or (@p narrow) with the icon alone where it has one.
+    virtual int widthWhen(bool narrow) const = 0;
+    /// True when this changed something.
+    virtual bool setNarrow(bool narrow) = 0;
+};
+
+/// A flat button of a bar: an icon, a name or both, as the bar shows them.
+class PaneroBarButton : public QToolButton, public PaneroBarItem
+{
+public:
+    explicit PaneroBarButton(QWidget *parent);
+    void applyStyle(Qt::ToolButtonStyle style);
+    /// Follows @p bar's icon size and text position from now on.
+    void follow(QToolBar *bar);
+    QSize sizeHint() const override;
+    int widthWhen(bool narrow) const override;
+    bool setNarrow(bool narrow) override;
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+
+private:
+    Qt::ToolButtonStyle shownStyle(bool narrow) const;
+    Qt::ToolButtonStyle m_style = Qt::ToolButtonIconOnly;
+    bool m_narrow = false;
+};
+
 /**
  * A header bar button drawn in one piece (owner, V3.1 test): Edit with the
  * accent colour, or Zoom and Print with a menu chevron inside the button. Both
@@ -61,7 +94,7 @@ private:
  * has the same height. Without icons the button shows its text, because
  * Edit is the main command and the zoom level is the information.
  */
-class PaneroHeaderButton : public QToolButton
+class PaneroHeaderButton : public QToolButton, public PaneroBarItem
 {
 public:
     enum class Kind { Accent, Menu };
@@ -72,12 +105,18 @@ public:
     void applyStyle(Qt::ToolButtonStyle style);
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override { return sizeHint(); }
+    /// Without its name an accent button is its icon; the others stay as they are.
+    int widthWhen(bool narrow) const override;
+    bool setNarrow(bool narrow) override;
 
 protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
+    Qt::ToolButtonStyle shownStyle(bool narrow) const;
     Kind m_kind;
+    Qt::ToolButtonStyle m_style = Qt::ToolButtonIconOnly; // the bar's
+    bool m_narrow = false;
 };
 
 /// An icon that always gives a pixmap of the requested size (smaller theme
@@ -161,9 +200,16 @@ class PaneroZoomGroup : public QWidget
 {
 public:
     PaneroZoomGroup(QAction *zoomOut, QToolButton *level, QAction *zoomIn, QWidget *parent);
+    /// Its commands as a menu's, for a bar without room for it.
+    void fill(QMenu *menu) const;
 
 protected:
     void paintEvent(QPaintEvent *event) override;
+
+private:
+    QAction *m_out;
+    QAction *m_in;
+    QToolButton *m_level;
 };
 
 /// Thin scroll bars without arrows for a tool's side panels (K-5).

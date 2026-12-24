@@ -489,6 +489,8 @@ void PaneroTextDocument::buildHeader()
     m_header->setDefaultOrder({QStringLiteral("open"), QStringLiteral("undo"), QStringLiteral("redo"), QStringLiteral("space"), QStringLiteral("find"),
                                QStringLiteral("preview"), QStringLiteral("view"), QStringLiteral("save"), QStringLiteral("save-copy"), QStringLiteral("print"),
                                QStringLiteral("info")});
+    m_header->setOverflowOrder({QStringLiteral("info"), QStringLiteral("print"), QStringLiteral("save-copy"), QStringLiteral("preview"),
+                                QStringLiteral("redo"), QStringLiteral("undo"), QStringLiteral("view"), QStringLiteral("find")});
     addToolBar(Qt::TopToolBarArea, m_header);
 
     // Open…: Panero's file chooser in this window (TOOLS-SPEC §1.5); also the start page's button
@@ -637,6 +639,7 @@ void PaneroTextDocument::buildHeader()
     saveButton->setDefaultAction(m_save);
     saveButton->follow(m_header);
     m_header->addWidgetCommand(QStringLiteral("save"), Group::Output, m_save->icon(), i18n("Save"), saveButton);
+    m_header->keep(saveButton);
     if (tracing()) {
         QTimer::singleShot(1500, saveButton, [this, saveButton, viewButton]() {
             const auto centre = [](QWidget *widget) {
@@ -646,7 +649,7 @@ void PaneroTextDocument::buildHeader()
                 return QStringLiteral("%1,%2").arg(point.x()).arg(point.y());
             };
             qInfo("ui: text header save=%s view=%s preview=%s find=%s", qPrintable(centre(saveButton)), qPrintable(centre(viewButton)),
-                  qPrintable(centre(m_header->widgetForAction(m_previewAction))), qPrintable(centre(m_header->widgetForAction(m_find))));
+                  qPrintable(centre(m_header->widgetFor(m_previewAction))), qPrintable(centre(m_header->widgetFor(m_find))));
         });
     }
 

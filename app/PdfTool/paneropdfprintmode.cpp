@@ -123,7 +123,7 @@ void PaneroPdfPrintMode::buildBar(QMainWindow *window)
     m_bar = new PaneroModeBar(i18n("Print"), QStringLiteral("pdfPrintBar"), window);
     auto *close = new QAction(PaneroToolIcons::icon(QStringLiteral("window-close")), i18n("Close"), this);
     close->setToolTip(i18n("Leave Print (Esc)"));
-    m_bar->addButton(close, Qt::ToolButtonTextBesideIcon);
+    m_bar->addFixed(close);
     m_bar->addStretch();
     m_title = m_bar->addTitle();
     m_bar->addStretch();

@@ -511,7 +511,7 @@ void PaneroPdfPagesMode::buildBar(QMainWindow *window)
     m_bar->addStretch();
     m_cancel = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
     m_cancel->setToolTip(i18n("Leave Pages without saving (Esc)"));
-    m_bar->addButton(m_cancel, Qt::ToolButtonTextBesideIcon);
+    m_bar->addFixed(m_cancel);
     m_save = make("document-save", i18n("Save"), QKeySequence::Save);
     m_save->setToolTip(i18n("Write the pages into the file; the original goes to the Trash (Ctrl+S)"));
     m_bar->addPrimary(m_save);

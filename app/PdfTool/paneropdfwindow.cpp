@@ -339,6 +339,11 @@ void PaneroPdfWindow::buildHeader()
                                QStringLiteral("hand"), QStringLiteral("zoom"),
                                QStringLiteral("rotate-view-left"), QStringLiteral("rotate-view-right"), QStringLiteral("presentation"),
                                QStringLiteral("pages"), QStringLiteral("fill-sign"), QStringLiteral("print"), QStringLiteral("properties")});
+    // what goes into the "…" menu of a narrow window, the first one first
+    m_header->setOverflowOrder({QStringLiteral("rotate-view-left"), QStringLiteral("rotate-view-right"), QStringLiteral("presentation"),
+                                QStringLiteral("properties"), QStringLiteral("select-text"), QStringLiteral("hand"),
+                                QStringLiteral("previous-page"), QStringLiteral("next-page"), QStringLiteral("page-column"),
+                                QStringLiteral("zoom"), QStringLiteral("open"), QStringLiteral("print")});
     addToolBar(Qt::TopToolBarArea, m_header);
     auto icon = [](const char *name) {
         return PaneroToolIcons::icon(QString::fromLatin1(name));
@@ -413,7 +418,9 @@ void PaneroPdfWindow::buildHeader()
     m_searchField->setPlaceholderText(i18n("Search"));
     m_searchField->setClearButtonEnabled(true);
     m_searchField->addAction(icon("edit-find"), QLineEdit::LeadingPosition);
-    m_searchField->setFixedWidth(180);
+    m_searchField->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    m_searchField->setMinimumWidth(110); // in a narrow window
+    m_searchField->setMaximumWidth(180);
     connect(m_searchField, &QLineEdit::textChanged, this, [this]() {
         m_searchDelay.start();
     });
@@ -572,9 +579,7 @@ void PaneroPdfWindow::buildHeader()
     if (tracing()) {
         QTimer::singleShot(1500, fillButton, [this, fillButton]() {
             const QPoint centre = fillButton->mapToGlobal(fillButton->rect().center());
-            // the toolbar's » button shows when commands do not fit
-            const auto *more = m_header->findChild<QWidget *>(QStringLiteral("qt_toolbarext_button"));
-            qInfo("ui: pdf header fill=%d,%d overflow=%d", centre.x(), centre.y(), more && more->isVisible() ? 1 : 0);
+            qInfo("ui: pdf header fill=%d,%d overflow=%d", centre.x(), centre.y(), m_header->overflowing().size());
         });
     }
 

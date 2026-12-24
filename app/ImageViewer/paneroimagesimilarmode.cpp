@@ -101,7 +101,7 @@ PaneroSimilarMode::PaneroSimilarMode(QMainWindow *window)
     m_bar = new PaneroModeBar(i18n("Similar Photos"), QStringLiteral("imageSimilarBar"), window);
     auto *close = new QAction(PaneroToolIcons::icon(QStringLiteral("window-close")), i18n("Close"), this);
     close->setToolTip(i18n("Leave Similar Photos (Esc)"));
-    m_bar->addButton(close, Qt::ToolButtonTextBesideIcon);
+    m_bar->addFixed(close);
     m_bar->addStretch();
     m_title = m_bar->addTitle();
     m_bar->addStretch();

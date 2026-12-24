@@ -179,6 +179,12 @@ ecm_add_test(paneropathbartest.cpp
     TEST_NAME paneropathbartest
     LINK_LIBRARIES ToolKit KF5::KIOFileWidgets Qt5::Test)
 
+# Tool kit: the bars in narrow windows.
+ecm_add_test(panerobartest.cpp
+    TEST_NAME panerobartest
+    LINK_LIBRARIES ToolKit Qt5::Test)
+set_tests_properties(panerobartest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Tool kit: putting finished new files in place, with the files they replace in the Trash.
 ecm_add_test(paneronewfilestest.cpp
     TEST_NAME paneronewfilestest

@@ -20,6 +20,7 @@
 #include <QScrollBar>
 #include <QIconEngine>
 #include <QLabel>
+#include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
 #include <QShowEvent>
@@ -172,6 +173,91 @@ void PaneroFlatButton::paintEvent(QPaintEvent *)
     icon().paint(&painter, target, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled, isChecked() ? QIcon::On : QIcon::Off);
 }
 
+/// The width of @p button when it shows itself in @p style, as QToolButton::sizeHint() has it.
+static int widthInStyle(const QToolButton *button, QStyleOptionToolButton option, Qt::ToolButtonStyle style)
+{
+    option.toolButtonStyle = style;
+    QSize size = style == Qt::ToolButtonTextOnly ? QSize(0, 0) : option.iconSize;
+    if (style != Qt::ToolButtonIconOnly) {
+        QSize text = button->fontMetrics().size(Qt::TextShowMnemonic, button->text());
+        text.rwidth() += button->fontMetrics().horizontalAdvance(QLatin1Char(' ')) * 2;
+        if (style == Qt::ToolButtonTextUnderIcon)
+            size = QSize(qMax(size.width(), text.width()), size.height() + 4 + text.height());
+        else if (style == Qt::ToolButtonTextBesideIcon)
+            size = QSize(size.width() + 4 + text.width(), qMax(size.height(), text.height()));
+        else
+            size = text;
+    }
+    option.rect.setSize(size); // the menu part's width depends on the height
+    if (button->popupMode() == QToolButton::MenuButtonPopup)
+        size.rwidth() += button->style()->pixelMetric(QStyle::PM_MenuButtonIndicator, &option, button);
+    return button->style()->sizeFromContents(QStyle::CT_ToolButton, &option, size, button).width();
+}
+
+PaneroBarButton::PaneroBarButton(QWidget *parent)
+    : QToolButton(parent)
+{
+    setAutoRaise(true);
+    setIconSize(QSize(20, 20));
+    setToolButtonStyle(Qt::ToolButtonIconOnly);
+}
+
+void PaneroBarButton::follow(QToolBar *bar)
+{
+    setIconSize(bar->iconSize());
+    applyStyle(bar->toolButtonStyle());
+    connect(bar, &QToolBar::iconSizeChanged, this, &QToolButton::setIconSize);
+    connect(bar, &QToolBar::toolButtonStyleChanged, this, &PaneroBarButton::applyStyle);
+}
+
+Qt::ToolButtonStyle PaneroBarButton::shownStyle(bool narrow) const
+{
+    return narrow && m_style == Qt::ToolButtonTextBesideIcon && !icon().isNull() ? Qt::ToolButtonIconOnly : m_style;
+}
+
+void PaneroBarButton::applyStyle(Qt::ToolButtonStyle style)
+{
+    m_style = style == Qt::ToolButtonFollowStyle ? Qt::ToolButtonIconOnly : style;
+    setToolButtonStyle(shownStyle(m_narrow));
+}
+
+bool PaneroBarButton::setNarrow(bool narrow)
+{
+    if (narrow == m_narrow)
+        return false;
+    m_narrow = narrow;
+    const bool changes = shownStyle(narrow) != toolButtonStyle();
+    setToolButtonStyle(shownStyle(narrow));
+    return changes;
+}
+
+int PaneroBarButton::widthWhen(bool narrow) const
+{
+    ensurePolished();
+    QStyleOptionToolButton option;
+    initStyleOption(&option);
+    return qBound(minimumWidth(), widthInStyle(this, option, shownStyle(narrow)), maximumWidth());
+}
+
+QSize PaneroBarButton::sizeHint() const
+{
+    return QSize(widthWhen(m_narrow), QToolButton::sizeHint().height());
+}
+
+void PaneroBarButton::paintEvent(QPaintEvent *event)
+{
+    if (!property("paneroNoArrow").toBool()) {
+        QToolButton::paintEvent(event);
+        return;
+    }
+    // "…": a menu without the small arrow, which the dots already say
+    QStyleOptionToolButton option;
+    initStyleOption(&option);
+    option.features &= ~(QStyleOptionToolButton::HasMenu | QStyleOptionToolButton::MenuButtonPopup);
+    QPainter painter(this);
+    style()->drawComplexControl(QStyle::CC_ToolButton, &option, &painter, this);
+}
+
 PaneroHeaderButton::PaneroHeaderButton(Kind kind, QWidget *parent)
     : QToolButton(parent)
     , m_kind(kind)
@@ -193,10 +279,42 @@ void PaneroHeaderButton::follow(QToolBar *bar)
     connect(bar, &QToolBar::toolButtonStyleChanged, this, &PaneroHeaderButton::applyStyle);
 }
 
+Qt::ToolButtonStyle PaneroHeaderButton::shownStyle(bool narrow) const
+{
+    // a bar that shows its texts keeps them
+    const bool droppable = m_kind == Kind::Accent && m_style != Qt::ToolButtonTextOnly && m_style != Qt::ToolButtonTextUnderIcon;
+    if (narrow && droppable && !icon().isNull())
+        return Qt::ToolButtonIconOnly;
+    return m_style == Qt::ToolButtonIconOnly || m_style == Qt::ToolButtonFollowStyle ? Qt::ToolButtonTextOnly : m_style;
+}
+
 void PaneroHeaderButton::applyStyle(Qt::ToolButtonStyle style)
 {
-    setToolButtonStyle(style == Qt::ToolButtonIconOnly || style == Qt::ToolButtonFollowStyle ? Qt::ToolButtonTextOnly : style);
+    m_style = style;
+    setToolButtonStyle(shownStyle(m_narrow));
     updateGeometry();
+}
+
+bool PaneroHeaderButton::setNarrow(bool narrow)
+{
+    if (narrow == m_narrow)
+        return false;
+    m_narrow = narrow;
+    const bool changes = shownStyle(narrow) != toolButtonStyle();
+    setToolButtonStyle(shownStyle(narrow));
+    return changes;
+}
+
+int PaneroHeaderButton::widthWhen(bool narrow) const
+{
+    if (m_kind != Kind::Accent)
+        return sizeHint().width();
+    ensurePolished();
+    QStyleOptionToolButton option;
+    initStyleOption(&option);
+    const Qt::ToolButtonStyle style = shownStyle(narrow);
+    // The accent pill needs room around its text.
+    return qMax(minimumWidth(), widthInStyle(this, option, style) + (style == Qt::ToolButtonIconOnly ? 8 : 20));
 }
 
 QSize PaneroHeaderButton::sizeHint() const
@@ -217,9 +335,8 @@ QSize PaneroHeaderButton::sizeHint() const
     option.toolButtonStyle = Qt::ToolButtonIconOnly;
     const QSize iconButton = style()->sizeFromContents(QStyle::CT_ToolButton, &option, iconSize(), this);
     size.setHeight(qMax(size.height(), iconButton.height()));
-    // The accent pill needs room around its text.
     if (m_kind == Kind::Accent)
-        size.rwidth() += 20;
+        size.setWidth(widthWhen(m_narrow));
     return size.expandedTo(minimumSize());
 }
 
@@ -293,6 +410,8 @@ void PaneroHeaderButton::paintEvent(QPaintEvent *)
         painter.setPen(ink);
         painter.drawText(QRect(left + iconBox.width() + 6, content.top(), textWidth + 2, content.height()),
                          Qt::AlignLeft | Qt::AlignVCenter | Qt::TextHideMnemonic, label);
+    } else if (buttonStyle == Qt::ToolButtonIconOnly) {
+        drawButtonIcon(&painter, this, m_kind, QStyle::alignedRect(layoutDirection(), Qt::AlignCenter, iconBox, content), ink);
     } else {
         painter.drawText(content, Qt::AlignCenter | Qt::TextHideMnemonic, label);
     }
@@ -487,6 +606,9 @@ void PaneroStatusLine::recolour()
 
 PaneroZoomGroup::PaneroZoomGroup(QAction *zoomOut, QToolButton *level, QAction *zoomIn, QWidget *parent)
     : QWidget(parent)
+    , m_out(zoomOut)
+    , m_in(zoomIn)
+    , m_level(level)
 {
     auto *layout = new QHBoxLayout(this);
     layout->setContentsMargins(2, 2, 2, 2);
@@ -502,6 +624,18 @@ PaneroZoomGroup::PaneroZoomGroup(QAction *zoomOut, QToolButton *level, QAction *
     layout->addWidget(level);
     layout->addWidget(in);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+}
+
+void PaneroZoomGroup::fill(QMenu *menu) const
+{
+    menu->addActions({m_in, m_out});
+    if (!m_level->menu())
+        return;
+    menu->addSeparator();
+    for (QAction *action : m_level->menu()->actions()) {
+        if (action != m_in && action != m_out)
+            menu->addAction(action);
+    }
 }
 
 void PaneroZoomGroup::paintEvent(QPaintEvent *)

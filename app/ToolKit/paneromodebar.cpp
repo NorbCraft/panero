@@ -96,6 +96,17 @@ void PaneroSegmented::setCurrent(int index)
         button->setChecked(true);
 }
 
+void PaneroSegmented::setPreferredWidth(int width)
+{
+    m_preferredWidth = width;
+    updateGeometry();
+}
+
+QSize PaneroSegmented::sizeHint() const
+{
+    return QWidget::sizeHint().expandedTo(QSize(m_preferredWidth, 0));
+}
+
 void PaneroSegmented::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
@@ -110,11 +121,9 @@ void PaneroSegmented::paintEvent(QPaintEvent *)
 }
 
 PaneroModeBar::PaneroModeBar(const QString &title, const QString &name, QMainWindow *window)
-    : QToolBar(title, window)
+    : PaneroBar(title, window)
 {
     setObjectName(name);
-    setMovable(false);
-    setFloatable(false);
     setContextMenuPolicy(Qt::PreventContextMenu);
     setContentsMargins(6, 2, 6, 2);
     // Its buttons keep their short labels; no accelerators are added.
@@ -125,32 +134,33 @@ PaneroModeBar::PaneroModeBar(const QString &title, const QString &name, QMainWin
 
 QToolButton *PaneroModeBar::addButton(QAction *action, Qt::ToolButtonStyle style)
 {
-    auto *button = new QToolButton(this);
+    auto *button = new PaneroBarButton(this);
     button->setDefaultAction(action);
-    button->setAutoRaise(true);
-    button->setIconSize(QSize(20, 20));
-    button->setToolButtonStyle(style);
+    button->applyStyle(style);
     addWidget(button);
+    return button;
+}
+
+QToolButton *PaneroModeBar::addFixed(QAction *action)
+{
+    QToolButton *button = addButton(action, Qt::ToolButtonTextBesideIcon);
+    keep(button);
     return button;
 }
 
 void PaneroModeBar::addStretch()
 {
-    auto *gap = new QWidget(this);
-    gap->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    addWidget(gap);
+    addSpace(true);
 }
 
 void PaneroModeBar::addGap(int width)
 {
-    auto *gap = new QWidget(this);
-    gap->setFixedWidth(width);
-    addWidget(gap);
+    addSpace(false, width);
 }
 
 QLabel *PaneroModeBar::addTitle()
 {
-    auto *label = new QLabel(this);
+    auto *label = new PaneroBarLabel(this);
     QFont font = label->font();
     font.setBold(true);
     label->setFont(font);
@@ -164,6 +174,7 @@ PaneroHeaderButton *PaneroModeBar::addPrimary(QAction *action)
     button->setDefaultAction(action);
     button->setIconSize(QSize(20, 20));
     button->applyStyle(Qt::ToolButtonTextOnly);
+    keep(button);
     addWidget(button);
     return button;
 }

@@ -95,6 +95,11 @@ const QStringList headerOrder{
     QStringLiteral("zoom"), QStringLiteral("full-screen"), QStringLiteral("slideshow"),
     QStringLiteral("rotate-left"), QStringLiteral("rotate-right"), QStringLiteral("edit"), QStringLiteral("print"),
     QStringLiteral("info")};
+// what goes into the "…" menu of a narrow window, the first one first
+const QStringList headerOverflow{
+    QStringLiteral("rotate-left"), QStringLiteral("rotate-right"), QStringLiteral("slideshow"), QStringLiteral("rating"),
+    QStringLiteral("info"), QStringLiteral("mark"), QStringLiteral("show-in-panero"), QStringLiteral("full-screen"),
+    QStringLiteral("zoom"), QStringLiteral("print"), QStringLiteral("delete"), QStringLiteral("edit")};
 }
 
 bool PaneroImageViewer::supportsPath(const QString &path)
@@ -203,6 +208,7 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
     m_toolbar = new PaneroToolHeader(i18n("Photos"), QStringLiteral("Image Viewer Header"), this);
     m_toolbar->setObjectName(QStringLiteral("imageViewerToolbar"));
     m_toolbar->setDefaultOrder(headerOrder);
+    m_toolbar->setOverflowOrder(headerOverflow);
     addToolBar(Qt::TopToolBarArea, m_toolbar);
     using Group = PaneroToolHeader::Group;
     auto addCommand = [this](const char *id, Group group, const char *icon, const QString &label) {
@@ -1626,13 +1632,17 @@ void PaneroImageViewer::buildFullScreenCommands()
             edit->setIconSize(QSize(20, 20));
             row->addWidget(edit);
         }
-        else if (id == QLatin1String("rating")) {
-            auto *rating = new PaneroFlatButton(m_rateAction, m_fullScreenMore);
-            rating->setMenu(m_ratingMenu);
-            rating->setPopupMode(QToolButton::InstantPopup);
-            row->addWidget(rating);
-        } else
-            row->addWidget(new PaneroFlatButton(command, m_fullScreenMore));
+        else {
+            // Rating and Print open their menu, as in the header
+            const auto *own = qobject_cast<QToolButton *>(m_toolbar->widgetFor(command));
+            QMenu *menu = own ? own->menu() : nullptr;
+            auto *button = new PaneroFlatButton(menu ? own->defaultAction() : command, m_fullScreenMore);
+            if (menu) {
+                button->setMenu(menu);
+                button->setPopupMode(QToolButton::InstantPopup);
+            }
+            row->addWidget(button);
+        }
         haveFullScreen = haveFullScreen || command == m_fullScreen;
     }
     if (!haveFullScreen) {

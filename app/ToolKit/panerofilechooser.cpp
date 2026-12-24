@@ -178,7 +178,7 @@ PaneroFileChooser::PaneroFileChooser(QMainWindow *window, const Request &request
         m_bar->addTitle()->setText(request.title);
         m_bar->addStretch();
         // Cancel beside the main button, as in every mode (D-066)
-        m_bar->addButton(m_cancel, Qt::ToolButtonTextBesideIcon);
+        m_bar->addFixed(m_cancel);
         m_bar->addPrimary(m_accept);
         m_bar->show();
     }

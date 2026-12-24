@@ -420,6 +420,8 @@ void PaneroPlayerWindow::buildHeader()
     m_header->setObjectName(QStringLiteral("playerToolbar"));
     m_header->setDefaultOrder({QStringLiteral("open"), QStringLiteral("previous"), QStringLiteral("next"), QStringLiteral("space"),
                                QStringLiteral("trim"), QStringLiteral("save-frame"), QStringLiteral("open-in"), QStringLiteral("info")});
+    m_header->setOverflowOrder({QStringLiteral("info"), QStringLiteral("open-in"), QStringLiteral("save-frame"), QStringLiteral("previous"),
+                                QStringLiteral("next"), QStringLiteral("open")});
     addToolBar(Qt::TopToolBarArea, m_header);
     auto icon = [](const char *name) {
         return PaneroToolIcons::icon(QString::fromLatin1(name));

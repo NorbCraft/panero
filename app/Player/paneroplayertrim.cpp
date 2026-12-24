@@ -422,14 +422,13 @@ void PaneroTrimMode::build()
     m_playButton = m_bar->addButton(m_play, Qt::ToolButtonTextBesideIcon);
     m_playButton->setObjectName(QStringLiteral("playerTrimPlay"));
     m_bar->addStretch();
-    m_keep = new QLabel(m_bar);
+    m_keep = new PaneroBarLabel(m_bar);
     m_keep->setObjectName(QStringLiteral("playerTrimKeep"));
-    m_keep->setTextFormat(Qt::PlainText);
     m_bar->addWidget(m_keep);
     m_bar->addStretch();
     m_cancel = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
     m_cancel->setToolTip(i18n("Leave Trim; nothing is written (Esc)"));
-    m_cancelButton = m_bar->addButton(m_cancel, Qt::ToolButtonTextBesideIcon);
+    m_cancelButton = m_bar->addFixed(m_cancel);
     m_save = new QAction(PaneroToolIcons::icon(QStringLiteral("document-save")), i18n("Save Clip…"), this);
     m_save->setShortcut(QKeySequence::Save);
     m_save->setEnabled(false);
