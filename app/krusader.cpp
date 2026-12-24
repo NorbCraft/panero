@@ -98,6 +98,10 @@
 #include "Panel/krpanel.h"
 #include "Panel/listpanelactions.h"
 #include "Panel/viewactions.h"
+#ifndef Q_OS_WIN
+#include "Cloud/panerocloud.h"
+#include "Cloud/panerouploads.h"
+#endif
 #include "UserAction/expander.h"
 // This makes gcc-4.1 happy. Warning about possible problem with KrAction's dtor not called
 #include "UserAction/kraction.h"
@@ -637,6 +641,14 @@ bool Krusader::queryClose() {
     // that anyway
     if (!krJobMan->waitForJobs(confirmExit))
         return false;
+
+#ifndef Q_OS_WIN
+    // files on their way to a cloud drive: the copy is done, the upload is not
+    const PaneroUploads::Answer uploads = PaneroUploads::letFinish(this, PaneroUploads::Before::Quit);
+    if (uploads == PaneroUploads::Answer::Cancelled)
+        return false;
+    PaneroCloud::instance()->setUploadWait(uploads == PaneroUploads::Answer::Anyway ? 0 : 10000);
+#endif
 
     /* First try to close the child windows, because it's the safer
        way to avoid crashes, then close the main window.

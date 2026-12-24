@@ -17,6 +17,10 @@
 
 #include <KConfigCore/KSharedConfig>
 
+#include "panerobisync.h"
+
+#include <functional>
+
 class QProcess;
 class QTimer;
 class QWidget;
@@ -53,6 +57,13 @@ public:
         bool syncing = false;
         int conflicts = 0;
         bool needsRepair = false; ///< bisync lost its state: repair() must be chosen by the user
+        /// what the user has to decide (PaneroOfflineProblem): Done when nothing
+        PaneroBisync::Result problem;
+        bool needsAnswer() const
+        {
+            return problem.outcome == PaneroBisync::Outcome::NeedsRepair || problem.outcome == PaneroBisync::Outcome::ManyDeleted
+                || problem.outcome == PaneroBisync::Outcome::CloudFolderMissing;
+        }
     };
 
     static PaneroOffline *instance();
@@ -87,24 +98,42 @@ public:
     /// opened once. Several calls queue up.
     void makeAvailableOffline(QWidget *parent, const QStringList &localPaths);
     /// Removes the cached copies of files (folders: everything inside) that
-    /// are not open and have no pending upload. Returns a summary for the user.
+    /// are not open in a program and have no pending upload. Returns a summary for the user.
     QString freeUpCache(const QStringList &localPaths, qint64 *freedBytes = nullptr);
 
     /// Pins a folder and starts its first synchronisation.
     bool pin(const QString &remote, const QString &relativePath, QString *error = nullptr);
-    /// Final synchronisation, then the local copy is deleted.
+    /// Uploads the changes of the local copy, then deletes it: only files that the cloud
+    /// is known to have; anything else goes to the Trash. A first download that still runs
+    /// is stopped. Can be cancelled (the folder stays kept).
     bool unpin(QWidget *parent, const QString &remote, const QString &relativePath);
+    /// The same without uploading: the folder is gone in the cloud. The copy goes to the Trash.
+    bool stopKeeping(QWidget *parent, const QString &remote, const QString &relativePath);
     /// Queues a synchronisation of one pin (or all pins of the remote).
     void syncNow(const QString &remote, const QString &relativePath = QString());
-    /// After bisync lost its state: a careful resync (newer file wins, local
-    /// files that would be replaced are kept in a backup folder).
+    /// After bisync lost its state: a careful resync. The newer file wins; what it
+    /// replaces is kept in a backup folder, here and in the drive.
     void repair(const QString &remote, const QString &relativePath);
+    /// More than half of a folder was deleted on one side (PinStatus::problem): deletes
+    /// it on the other side too, or brings it back.
+    void answerDeletions(const QString &remote, const QString &relativePath, bool deleteToo);
+    /// The drive says when a file was changed ("the newer one stays" needs that).
+    bool hasTimes(const QString &remote) const;
+    /// The user was told about the conflicts so far (PinStatus::conflicts).
+    void conflictsSeen(const QString &remote);
     /// ~/Cloud Offline/.panero-backup/<remote>/<time> (repair backups).
     static QString backupDir(const QString &remote);
-    /// Synchronises all pins of the remote now and waits (sign-out).
-    bool syncAllBlocking(const QString &remote, QString *error);
-    /// Removes pins, settings and (per setting) the local copies of a remote.
-    void forgetRemote(const QString &remote, bool deleteLocalCopies);
+    enum class Upload { Done, Failed, Cancelled };
+    /// Brings every change of the local copies into the cloud and waits for it, with a
+    /// window that says so. Done: nothing changed since the last run began.
+    Upload uploadChanges(QWidget *parent, const QString &title, const QString &remote, const QStringList &pins, QString *error);
+    /// Pins whose first download is over: only these can have changes of this device.
+    QStringList syncedPins(const QString &remote) const;
+    /// Removes pins, settings and, with @p deleteLocalCopies, the local copies of a remote as
+    /// unpin() does. Returns what of them went to the Trash or stayed.
+    PaneroBisync::Released forgetRemote(QWidget *parent, const QString &remote, bool deleteLocalCopies);
+    /// Ends a running synchronisation cleanly (Panero quits); a killed one leaves part files.
+    void shutdown();
     PinStatus status(const QString &remote, const QString &relativePath) const;
     bool isBusy(const QString &remote) const;
 
@@ -130,23 +159,37 @@ private:
         QString pin;
         bool resync = false;
         bool repair = false;
+        bool force = false;
+        qint64 started = 0;
+        qint64 logStart = 0; ///< where this run's part of the log begins
     };
     KConfigGroup group(const QString &remote) const;
     void setPins(const QString &remote, const QStringList &pins);
     void startNext();
-    void jobFinished(int exitCode, const QString &stderrText);
-    QStringList bisyncArgs(const Job &job) const;
+    void jobFinished(int exitCode, const QString &log);
+    void queue(const Job &job);
+    void askFeatures(); ///< how changes are recognised on the drive, before its first run
+    PaneroBisync::Compare compareFor(const QString &remote) const;
+    void failCurrent(const QString &error);
+    void stopJobs(const QString &remote, const QString &pin); ///< a null pin: all of the remote
+    bool isBusy(const QString &remote, const QString &pin) const;
+    /// The pin had a synchronisation that went well.
+    bool isSynced(const QString &remote, const QString &pin) const;
+    PaneroBisync::Mirror mirror(const QString &remote, const QString &pin) const;
+    void forgetPin(const QString &remote, const QString &pin);
+    bool dropPin(QWidget *parent, const QString &remote, const QString &pin, bool inCloud);
     void periodicSync();
     void watchMirrors();
     static QString key(const QString &remote, const QString &pin);
-    bool deleteMirror(const QString &remote, const QString &relativePath, QString *error);
+    PaneroBisync::Released deleteMirror(QWidget *parent, const QString &remote, const QString &pin, bool inCloud);
+    void removeEmptyMirrorRoot(const QString &remote);
     /// Random id of the remote (created on first use); the local copies carry
     /// it in <mirror root>/.panero-cloud-id, so a later account with the same
     /// name never synchronises with an earlier account's folder.
     QString remoteId(const QString &remote, bool create);
     bool mirrorBelongsTo(const QString &remote);
     bool claimMirror(const QString &remote, QString *error);
-    QString workdir(const Job &job) const;
+    static QString workdir(const QString &remote, const QString &pin);
     QString cacheSub(const QString &remote) const { return m_cacheSub.value(remote, remote); }
     State computeState(const QString &localPath, qint64 size, bool isDir) const;
     /// Folder badge: last known state; (re)computed in the background.

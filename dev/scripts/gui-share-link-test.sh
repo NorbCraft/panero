@@ -9,6 +9,11 @@
 # with a made-up address; every other rclone command runs the real rclone.
 # No real cloud drive and no real link are involved.
 #
+# "plain": a service without expiring links (Google Drive): it is asked first there too
+# (D-070 Q4), and a link with an encoded space is copied as it is (review 2-19).
+#
+#   dev/scripts/gui-share-link-test.sh [plain]
+#
 # The wrapper is put where Panero looks first (usr/bin/panero-rclone), in this
 # test's own copy of the staged build (hard links), never in the shared one.
 set -uo pipefail
@@ -23,7 +28,9 @@ WORK="$(mktemp -d /tmp/panero-share-link.XXXXXX)"
 export PANERO_DEV_HOME="$WORK/home"
 DEVHOME="$PANERO_DEV_HOME"
 DATA="$WORK/drive"
-SHOTS="$ROOT/build/share-link-shots"
+MODE=${1:-}
+SHOTS="$ROOT/build/share-link${MODE:+-$MODE}-shots"
+[ "$MODE" = plain ] && export PANERO_SHARE_LINK_TEST_PLAIN=1
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
 PASS=0; FAIL=0
 check() { # name, command...
@@ -56,7 +63,7 @@ for a in "\$@"; do
     if [ -e "$NOEXPIRE" ] && [[ " \$* " == *" --expire "* ]]; then
       echo 'ERROR : report.txt: failed to create link: expiring links need a subscription' >&2; exit 1
     fi
-    echo "https://share.example.invalid/s/TESTTOKEN123"; exit 0
+    echo "https://share.example.invalid/s/TEST${MODE:+%20}TOKEN123"; exit 0
   fi
 done
 exec "$REAL" "\$@"
@@ -112,7 +119,7 @@ stop() {
 cleanup() {
   stop
   fusermount3 -u "$MNT" 2>/dev/null
-  cp "$RUNLOG" "$ROOT/build/share-link-test.log" 2>/dev/null
+  cp "$RUNLOG" "$ROOT/build/share-link${MODE:+-$MODE}-test.log" 2>/dev/null
   kill "$XPID" 2>/dev/null
   test_remove "$WORK" "$COPY"
 }
@@ -161,6 +168,22 @@ check "a drive file's menu has Copy Share Link… once, after Copy Path" \
 $entries
 EOT
 ); [ \$(grep -cx 'Copy Share Link…' <<<\"\$e\") -eq 1 ] && a=\$(grep -nx 'Copy Path' <<<\"\$e\" | cut -d: -f1) && b=\$(grep -nx 'Copy Share Link…' <<<\"\$e\" | cut -d: -f1) && [ \$b -eq \$((a+1)) ]"
+
+if [ "$MODE" = plain ]; then
+  before=$(count 'popup tone=question heading="Share “report.txt”"')
+  menu_choose 'Copy Share Link…'
+  check "plain: it asks first" wait_more 'ui: popup tone=question heading="Share “report.txt”"' "$before"
+  sleep 0.4; shot 03-ask-plain
+  check "plain: no link is made before the answer" test ! -s "$LINKS"
+  k Escape; sleep 1
+  check "plain: Esc: no link is made" test ! -s "$LINKS"
+  focus_drive; k Home; k Down
+  menu_choose 'Copy Share Link…'; sleep 0.8; k Return
+  check "plain: Copy Link: the link as the service gave it, with its %20" wait_more "ui: share link copied host=share.example.invalid chars=47 expire=none" 0
+  stop
+  echo "share link: $PASS passed, $FAIL failed (screenshots: $SHOTS)"
+  [ "$FAIL" -eq 0 ]; exit
+fi
 
 # without an expiry
 before=$(count 'popup tone=question heading="Share “report.txt”"')

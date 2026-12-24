@@ -73,6 +73,8 @@ struct PaneroActivitySource {
     QString status;  ///< "Up to date", "Uploading 3 files"
     QString detail;  ///< "Last upload 14:02", "2 operations running"
     QString folder;  ///< the drive's folder (Open Folder); empty for Files
+    QString actionText; ///< what the drive needs now ("Connect", "Solve…"): a button in place of Open
+    std::function<void()> action;
 };
 
 /**

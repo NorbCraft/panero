@@ -89,6 +89,13 @@ ecm_add_test(panerocloudsecuritytest.cpp ../app/paneropackageinstaller.cpp
     LINK_LIBRARIES Qt5::Test Qt5::DBus Qt5::Network Cloud)
 target_include_directories(panerocloudsecuritytest PRIVATE ${CMAKE_SOURCE_DIR}/app/Cloud ${CMAKE_SOURCE_DIR}/app)
 add_dependencies(panerocloudsecuritytest panero-cloud-key)
+
+# Folders kept on this device, uploads at the end, drives that drop out: the same way.
+ecm_add_test(panerocloudofflinetest.cpp ../app/paneropackageinstaller.cpp
+    TEST_NAME panerocloudofflinetest
+    LINK_LIBRARIES Qt5::Test Qt5::DBus Qt5::Network Cloud)
+target_include_directories(panerocloudofflinetest PRIVATE ${CMAKE_SOURCE_DIR}/app/Cloud ${CMAKE_SOURCE_DIR}/app)
+add_dependencies(panerocloudofflinetest panero-cloud-key)
 endif()
 
 # Which mounts get a drive button (D-019): pure classification of mount table entries.

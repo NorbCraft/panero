@@ -9,6 +9,7 @@
 #include "panerocloud.h"
 #include "panerocloudtransfers.h"
 #include "panerocloudutils.h"
+#include "panerocloudwait.h"
 #include "panerorclone.h"
 #include "../FileSystem/panerocloudfiles.h"
 
@@ -18,6 +19,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QEventLoop>
+#include <QFutureWatcher>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QMutex>
@@ -27,11 +29,13 @@
 #include <QPainterPath>
 #include <QProcess>
 #include <QProgressDialog>
+#include <QThread>
 #include <QThreadPool>
 #include <QTimer>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QLocale>
 
+#include <algorithm>
 #include <atomic>
 #include <memory>
 #include <sys/stat.h>
@@ -72,22 +76,33 @@ bool validPin(const QString &pin)
     return cleanRelative(pin) == pin;
 }
 
-const char ID_FILE[] = ".panero-cloud-id";
+QString cannotCompare()
+{
+    return i18n("This server does not say when a file was changed. Panero could miss changes, so folders of this drive cannot be "
+                "kept on this device. Single files can: Make Available Offline.");
+}
 
 bool isInside(const QString &rel, const QString &pin)
 {
     return pin.isEmpty() || rel == pin || rel.startsWith(pin + QLatin1Char('/'));
 }
 
-int countConflicts(const QString &text)
+// kept beside bisync's lists: when the first run began, and the last one that went well
+const char FIRST_RUN[] = "/panero-first-run";
+const char GOOD_RUN[] = "/panero-good-run";
+const char FIRST_LOG[] = "/panero-first-run.log";
+
+qint64 readStamp(const QString &file)
 {
-    int n = 0;
-    const QStringList lines = text.split(QLatin1Char('\n'));
-    for (const QString &l : lines) {
-        if (l.contains(QLatin1String(".conflict")) && l.contains(QLatin1String("Renaming")))
-            ++n;
-    }
-    return n;
+    QFile f(file);
+    return f.open(QIODevice::ReadOnly) ? f.readAll().trimmed().toLongLong() : 0;
+}
+
+void writeStamp(const QString &file, qint64 ms)
+{
+    QFile f(file);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        f.write(QByteArray::number(ms));
 }
 } // namespace
 
@@ -110,7 +125,8 @@ PaneroOffline::PaneroOffline(QObject *parent)
     m_timer = new QTimer(this);
     connect(m_timer, &QTimer::timeout, this, &PaneroOffline::periodicSync);
     m_timer->start(PERIODIC_MS);
-    QTimer::singleShot(FIRST_SYNC_DELAY_MS, this, &PaneroOffline::periodicSync);
+    const int test = qEnvironmentVariableIntValue("PANERO_TEST_FIRST_SYNC_MS"); // the window tests do not wait a minute
+    QTimer::singleShot(test > 0 ? test : FIRST_SYNC_DELAY_MS, this, &PaneroOffline::periodicSync);
 
     m_changeTimer = new QTimer(this);
     m_changeTimer->setSingleShot(true);
@@ -130,12 +146,15 @@ PaneroOffline::PaneroOffline(QObject *parent)
         if (!cloudPath(dir, &remote, &rel, &inMirror) || !inMirror)
             return;
         const QString pin = pinFor(remote, rel);
-        if (pin.isNull() || (m_process && m_current.remote == remote))
+        if (pin.isNull())
             return;
         const QString k = key(remote, pin);
         if (!m_changedKeys.contains(k))
             m_changedKeys << k;
-        m_changeTimer->start();
+        // a change while its folder is synchronised may come too late for that run: another
+        // one follows (jobFinished()). What the run itself changed costs one run more.
+        if (!m_process || m_current.remote != remote)
+            m_changeTimer->start();
     });
     QTimer::singleShot(0, this, &PaneroOffline::watchMirrors);
 }
@@ -211,7 +230,7 @@ bool PaneroOffline::mirrorBelongsTo(const QString &remote)
     const QString id = remoteId(remote, false);
     if (id.isEmpty())
         return false;
-    QFile f(mirrorRoot(remote) + QLatin1Char('/') + QLatin1String(ID_FILE));
+    QFile f(mirrorRoot(remote) + QLatin1Char('/') + PaneroBisync::idFile());
     return f.open(QIODevice::ReadOnly) && QString::fromLatin1(f.readAll()).trimmed() == id;
 }
 
@@ -232,7 +251,7 @@ bool PaneroOffline::claimMirror(const QString &remote, QString *error)
             *error = i18n("Could not create the folder %1.", root);
         return false;
     }
-    QFile f(root + QLatin1Char('/') + QLatin1String(ID_FILE));
+    QFile f(root + QLatin1Char('/') + PaneroBisync::idFile());
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         if (error)
             *error = i18n("Could not write %1.", f.fileName());
@@ -248,10 +267,25 @@ QString PaneroOffline::backupDir(const QString &remote)
         + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss"));
 }
 
-QString PaneroOffline::workdir(const Job &job) const
+QString PaneroOffline::workdir(const QString &remote, const QString &pin)
 {
-    return PaneroRclone::cacheDir(job.remote) + QLatin1String("/bisync/")
-        + QString::fromLatin1(QCryptographicHash::hash(job.pin.toUtf8(), QCryptographicHash::Sha1).toHex());
+    return PaneroRclone::cacheDir(remote) + QLatin1String("/bisync/")
+        + QString::fromLatin1(QCryptographicHash::hash(pin.toUtf8(), QCryptographicHash::Sha1).toHex());
+}
+
+QStringList PaneroOffline::syncedPins(const QString &remote) const
+{
+    QStringList synced;
+    for (const QString &p : pins(remote)) {
+        if (isSynced(remote, p))
+            synced << p;
+    }
+    return synced;
+}
+
+bool PaneroOffline::isSynced(const QString &remote, const QString &pin) const
+{
+    return group(remote).readEntry("Synced Pins", QStringList()).contains(pin);
 }
 
 void PaneroOffline::pruneRemotes(const QStringList &existing)
@@ -439,7 +473,7 @@ QString PaneroOffline::redirect(const QString &localPath)
     const QString mirror = mirrorPath(remote, rel);
     const PinStatus st = status(remote, pin);
     // the local copy is opened only once its first download has completed
-    if (!QFileInfo(mirror).isDir() || !group(remote).readEntry("Synced Pins", QStringList()).contains(pin))
+    if (!QFileInfo(mirror).isDir() || !isSynced(remote, pin))
         return localPath;
     if (!st.lastSync.isValid() || st.lastSync.msecsTo(QDateTime::currentDateTime()) > OPEN_RESYNC_AFTER_MS)
         syncNow(remote, pin);
@@ -613,8 +647,12 @@ void PaneroOffline::makeAvailableOffline(QWidget *parent, const QStringList &loc
 
 QString PaneroOffline::freeUpCache(const QStringList &localPaths, qint64 *freedBytes)
 {
-    qint64 freed = 0;
-    int removed = 0, skippedDirty = 0;
+    struct Cached {
+        QString file, meta;
+        QString inDrive; ///< its path in the connected drive
+    };
+    QList<Cached> cached;
+    QHash<QString, QString> drives; // cache folder → mount folder
     QString lastRemote;
     for (const QString &p : localPaths) {
         QString remote, rel;
@@ -627,33 +665,66 @@ QString PaneroOffline::freeUpCache(const QStringList &localPaths, qint64 *freedB
         const QString data = PaneroCloudUtils::vfsCacheFile(cacheRoot, sub, rel);
         if (data.isEmpty())
             continue;
-        QStringList cacheFiles;
+        const QString path = QDir::cleanPath(p);
+        drives.insert(cacheRoot, path.left(path.length() - rel.length()));
+        const auto add = [&](const QString &file) {
+            cached << Cached{file, cacheRoot + QLatin1String("/vfsMeta/") + file.mid(cacheRoot.length() + 5), path + file.mid(data.length())};
+        };
         if (QFileInfo(data).isDir()) {
             QDirIterator it(data, QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
             while (it.hasNext())
-                cacheFiles << it.next();
+                add(it.next());
         } else if (QFileInfo::exists(data)) {
-            cacheFiles << data;
+            add(data);
         }
-        const QString vfsPrefix = cacheRoot + QLatin1String("/vfs/");
-        for (const QString &cf : qAsConst(cacheFiles)) {
-            const QString meta = cacheRoot + QLatin1String("/vfsMeta/") + cf.mid(vfsPrefix.length());
-            if (PaneroCloudUtils::isDirtyMeta(meta)) {
-                ++skippedDirty; // not uploaded yet: never delete
-                continue;
+    }
+
+    // while a program has a file open, rclone goes on using its cache file even when that is
+    // removed: what the program saves later would be nowhere
+    QSet<QString> open;
+    if (!cached.isEmpty()) {
+        PaneroCloudWait::inWorker(QApplication::activeWindow(), i18n("Looking for open files…"), [&open, cached, drives]() {
+            for (int tries = 0;; ++tries) {
+                QSet<QString> held, used;
+                for (auto it = drives.constBegin(); it != drives.constEnd(); ++it) {
+                    held += PaneroCloudUtils::openFiles(it.key(), "rclone");
+                    used += PaneroCloudUtils::openFiles(it.value());
+                }
+                open.clear();
+                bool wait = false;
+                for (const Cached &c : cached) {
+                    if (held.contains(QFileInfo(c.file).canonicalFilePath())) {
+                        open << c.file;
+                        wait = wait || !used.contains(c.inDrive);
+                    }
+                }
+                // no program is seen with it: rclone lets go of a file it has just downloaded
+                // after 5 seconds (or it is a program Panero cannot look into)
+                if (!wait || tries >= 26)
+                    return;
+                QThread::msleep(250);
             }
-            // rclone may still hold the cache file open: removing it is safe, rclone
-            // checks on the next open whether its cache file still exists
-            // (vfscache item.open) and downloads again; a reading app keeps
-            // reading the removed copy until it closes it
-            struct stat st;
-            const qint64 used = ::stat(QFile::encodeName(cf).constData(), &st) == 0 ? qint64(st.st_blocks) * 512 : 0;
-            // rclone notices the removal and downloads the file again when needed
-            if (QFile::remove(cf)) {
-                QFile::remove(meta);
-                freed += used;
-                ++removed;
-            }
+        });
+    }
+
+    qint64 freed = 0;
+    int removed = 0, skippedDirty = 0, skippedOpen = 0;
+    for (const Cached &c : qAsConst(cached)) {
+        if (PaneroCloudUtils::isDirtyMeta(c.meta)) {
+            ++skippedDirty; // not uploaded yet: never delete
+            continue;
+        }
+        if (open.contains(c.file)) {
+            ++skippedOpen;
+            continue;
+        }
+        struct stat st;
+        const qint64 used = ::stat(QFile::encodeName(c.file).constData(), &st) == 0 ? qint64(st.st_blocks) * 512 : 0;
+        // rclone notices the removal and downloads the file again when needed
+        if (QFile::remove(c.file)) {
+            QFile::remove(c.meta);
+            freed += used;
+            ++removed;
         }
     }
     invalidateStates();
@@ -661,12 +732,15 @@ QString PaneroOffline::freeUpCache(const QStringList &localPaths, qint64 *freedB
         emit changed(lastRemote);
     if (freedBytes)
         *freedBytes = freed;
-    QString summary = removed == 0 ? i18n("Nothing of this was stored on this device.")
+    QString summary = removed == 0 ? (cached.isEmpty() ? i18n("Nothing of this was stored on this device.") : i18n("Nothing was removed."))
                                    : i18np("Removed the local copy of 1 file (%2).", "Removed the local copies of %1 files (%2).", removed,
                                            QLocale().formattedDataSize(freed));
     if (skippedDirty)
         summary += QLatin1Char(' ') + i18np("1 file was kept because it has not been uploaded yet.",
                                             "%1 files were kept because they have not been uploaded yet.", skippedDirty);
+    if (skippedOpen)
+        summary += QLatin1Char(' ') + i18np("1 file was kept because a program has it open.",
+                                            "%1 files were kept because programs have them open.", skippedOpen);
     return summary;
 }
 
@@ -676,6 +750,22 @@ bool PaneroOffline::pin(const QString &remote, const QString &relativePath, QStr
     if (!validPin(rel)) {
         if (error)
             *error = i18n("This folder cannot be kept on this device.");
+        return false;
+    }
+    if (compareFor(remote) == PaneroBisync::Compare::Unknown) {
+        QByteArray out;
+        PaneroRclone::run({QStringLiteral("backend"), QStringLiteral("features"), remote + QLatin1Char(':')}, &out, nullptr, 20000);
+        const PaneroBisync::Compare compare = PaneroBisync::compareFromFeatures(out);
+        if (compare == PaneroBisync::Compare::Unknown) {
+            if (error)
+                *error = i18n("The drive cannot be reached now. Try again later.");
+            return false;
+        }
+        group(remote).writeEntry("Compare", int(compare));
+    }
+    if (compareFor(remote) == PaneroBisync::Compare::Nothing) {
+        if (error)
+            *error = cannotCompare();
         return false;
     }
     if (!claimMirror(remote, error))
@@ -715,34 +805,100 @@ bool PaneroOffline::pin(const QString &remote, const QString &relativePath, QStr
     return true;
 }
 
-bool PaneroOffline::deleteMirror(const QString &remote, const QString &relativePath, QString *error)
+PaneroBisync::Mirror PaneroOffline::mirror(const QString &remote, const QString &pin) const
 {
-    const QString path = mirrorPath(remote, relativePath);
-    if (!QFileInfo::exists(path))
-        return true;
+    const QString lists = workdir(remote, pin);
+    PaneroBisync::Mirror m;
+    m.path = mirrorPath(remote, pin);
+    m.goodRun = readStamp(lists + QLatin1String(GOOD_RUN));
+    m.firstRun = readStamp(lists + QLatin1String(FIRST_RUN));
+    m.firstLog = lists + QLatin1String(FIRST_LOG);
+    return m;
+}
+
+PaneroBisync::Released PaneroOffline::deleteMirror(QWidget *parent, const QString &remote, const QString &pin, bool inCloud)
+{
+    PaneroBisync::Released released;
+    PaneroBisync::Mirror m = mirror(remote, pin);
+    if (!inCloud)
+        m.goodRun = m.firstRun = 0; // the cloud has nothing of it any more
+    if (!QFileInfo::exists(m.path))
+        return released;
     const QString root = QFileInfo(mirrorRoot(remote)).canonicalFilePath();
-    const QString canonical = QFileInfo(path).canonicalFilePath();
-    if (root.isEmpty() || canonical.isEmpty() || (canonical != root && !canonical.startsWith(root + QLatin1Char('/')))) {
-        if (error)
-            *error = i18n("The local copy is not where Panero expects it; it was not deleted.");
-        return false;
+    const QString canonical = QFileInfo(m.path).canonicalFilePath();
+    if (!mirrorBelongsTo(remote) || root.isEmpty() || canonical.isEmpty()
+        || (canonical != root && !canonical.startsWith(root + QLatin1Char('/')))) {
+        released.error = i18n("The local copy is not where Panero expects it, or belongs to another drive; it was not deleted.");
+        return released;
     }
-    if (!QDir(canonical).removeRecursively()) {
-        if (error)
-            *error = i18n("Some files of the local copy could not be deleted.");
-        return false;
-    }
+    m.path = canonical;
+    // the whole drive is kept: Panero's own marker is no file of the user
+    if (canonical == root)
+        QFile::remove(root + QLatin1Char('/') + PaneroBisync::idFile());
+    PaneroCloudWait::inWorker(parent, i18n("Removing the local copy…"), [&released, m]() { released = PaneroBisync::release(m); });
     // remove now empty parent folders up to ~/Cloud Offline
-    QDir parent = QFileInfo(canonical).dir();
+    QDir up = QFileInfo(canonical).dir();
     const QString base = QDir::homePath() + QLatin1String("/Cloud Offline");
-    while (parent.absolutePath().startsWith(base) && parent.absolutePath() != base && parent.isEmpty()) {
-        const QString name = parent.dirName();
-        if (!parent.cdUp() || !parent.rmdir(name))
+    while (up.absolutePath().startsWith(base) && up.absolutePath() != base && up.isEmpty()) {
+        const QString name = up.dirName();
+        if (!up.cdUp() || !up.rmdir(name))
             break;
     }
-    if (QDir(base).exists() && QDir(base).isEmpty())
-        QDir().rmdir(base);
-    return true;
+    return released;
+}
+
+void PaneroOffline::removeEmptyMirrorRoot(const QString &remote)
+{
+    QDir mirrorDir(mirrorRoot(remote));
+    if (mirrorDir.exists() && mirrorBelongsTo(remote)
+        && mirrorDir.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot) == QStringList{PaneroBisync::idFile()}) {
+        mirrorDir.remove(PaneroBisync::idFile());
+        QDir().rmdir(mirrorDir.path());
+    }
+    QDir().rmdir(QDir::homePath() + QLatin1String("/Cloud Offline")); // only when it is empty
+}
+
+void PaneroOffline::stopJobs(const QString &remote, const QString &pin)
+{
+    for (int i = m_queue.count() - 1; i >= 0; --i) {
+        if (m_queue.at(i).remote == remote && (pin.isNull() || m_queue.at(i).pin == pin))
+            m_queue.removeAt(i);
+    }
+    if (m_process && m_current.remote == remote && (pin.isNull() || m_current.pin == pin)) {
+        m_process->disconnect(this);
+        m_process->terminate(); // rclone removes its part files and its lock
+        if (!m_process->waitForFinished(10000)) {
+            m_process->kill();
+            m_process->waitForFinished(1000);
+        }
+        m_process->deleteLater();
+        m_process = nullptr;
+        m_status[key(m_current.remote, m_current.pin)].syncing = false;
+    }
+}
+
+void PaneroOffline::shutdown()
+{
+    m_timer->stop();
+    m_changeTimer->stop();
+    m_changedKeys.clear();
+    m_queue.clear();
+    if (m_process)
+        stopJobs(m_current.remote, m_current.pin);
+}
+
+void PaneroOffline::forgetPin(const QString &remote, const QString &pin)
+{
+    QStringList list = pins(remote);
+    list.removeAll(pin);
+    KConfigGroup g = group(remote);
+    QStringList synced = g.readEntry("Synced Pins", QStringList());
+    synced.removeAll(pin);
+    g.writeEntry("Synced Pins", synced);
+    setPins(remote, list);
+    m_status.remove(key(remote, pin));
+    // bisync's lists too, so a later pin starts with a fresh --resync
+    QDir(workdir(remote, pin)).removeRecursively();
 }
 
 bool PaneroOffline::unpin(QWidget *parent, const QString &remote, const QString &relativePath)
@@ -750,78 +906,54 @@ bool PaneroOffline::unpin(QWidget *parent, const QString &remote, const QString 
     const QString rel = cleanRelative(relativePath);
     if (!pins(remote).contains(rel))
         return false;
-    QString error;
-    // upload local changes first
-    QProgressDialog progress(i18n("Uploading changes of the local copy…"), QString(), 0, 0, parent);
-    progress.setWindowModality(Qt::WindowModal);
-    progress.setMinimumDuration(300);
-    progress.setCancelButton(nullptr);
-    progress.show();
-    const bool synced = syncAllBlocking(remote, &error);
-    progress.close();
-    m_blocked.insert(key(remote, rel));
-    if (!synced) {
-        const auto answer = PaneroMessage::warningTwoActions(
-            parent,
-            i18n("<p>The local copy could not be synchronized:</p><p>%1</p><p>Changes made on this device may not be in the cloud "
-                 "yet. Delete the local copy anyway?</p>",
-                 error.toHtmlEscaped()),
-            i18n("Free Up Space"), KGuiItem(i18n("Delete Anyway"), QStringLiteral("edit-delete")), KStandardGuiItem::cancel());
-        if (answer != KMessageBox::PrimaryAction) {
-            m_blocked.remove(key(remote, rel));
+    // a first download has nothing to upload: it is only stopped
+    if (isSynced(remote, rel)) {
+        QString error;
+        const Upload upload = uploadChanges(parent, i18n("Uploading changes of the local copy…"), remote, {rel}, &error);
+        if (upload == Upload::Cancelled || !pins(remote).contains(rel))
             return false;
+        if (upload == Upload::Failed) {
+            const auto answer = PaneroMessage::warningTwoActions(
+                parent,
+                i18n("<p>The local copy could not be synchronized:</p><p>%1</p><p>Changes made on this device may not be in the cloud "
+                     "yet. Stop keeping the folder anyway? Files that are not known to be in the cloud go to the Trash.</p>",
+                     error.toHtmlEscaped()),
+                i18n("Free Up Space"), KGuiItem(i18n("Stop Keeping"), QStringLiteral("edit-delete")), KStandardGuiItem::cancel());
+            if (answer != KMessageBox::PrimaryAction)
+                return false;
         }
     }
-    // from here on, no synchronisation of this pin may start (also not from a
-    // timer or the file watcher while a message box is open)
+    return dropPin(parent, remote, rel, true);
+}
+
+bool PaneroOffline::stopKeeping(QWidget *parent, const QString &remote, const QString &relativePath)
+{
+    const QString rel = cleanRelative(relativePath);
+    return pins(remote).contains(rel) && dropPin(parent, remote, rel, false);
+}
+
+bool PaneroOffline::dropPin(QWidget *parent, const QString &remote, const QString &rel, bool inCloud)
+{
+    // no synchronisation of this pin may start any more (also not from a timer or the
+    // file watcher while a window is open)
     const QString k = key(remote, rel);
     m_blocked.insert(k);
-    for (int i = m_queue.count() - 1; i >= 0; --i) {
-        if (m_queue.at(i).remote == remote && m_queue.at(i).pin == rel)
-            m_queue.removeAt(i);
-    }
-    if (m_process && m_current.remote == remote && m_current.pin == rel) {
-        m_process->disconnect(this);
-        m_process->terminate();
-        if (!m_process->waitForFinished(10000))
-            m_process->kill();
-        m_process->deleteLater();
-        m_process = nullptr;
-    }
-    QStringList list = pins(remote);
-    list.removeAll(rel);
-    KConfigGroup g = group(remote);
-    QStringList synced2 = g.readEntry("Synced Pins", QStringList());
-    synced2.removeAll(rel);
-    g.writeEntry("Synced Pins", synced2);
-    setPins(remote, list);
-    m_status.remove(key(remote, rel));
-    // forget bisync's listings, so a later pin starts with a fresh --resync
-    Job gone;
-    gone.remote = remote;
-    gone.pin = rel;
-    QDir(workdir(gone)).removeRecursively();
-    const bool owned = mirrorBelongsTo(remote);
-    if (!owned)
-        error = i18n("The local copy does not belong to this cloud drive; it was not deleted.");
-    const bool deleted = owned && deleteMirror(remote, rel, &error);
-    if (deleted && pins(remote).isEmpty()) {
-        // nothing kept any more: remove the id marker and the empty folder
-        QDir mirrorDir(mirrorRoot(remote));
-        if (mirrorDir.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot) == QStringList{QLatin1String(ID_FILE)}) {
-            mirrorDir.remove(QLatin1String(ID_FILE));
-            QDir().rmdir(mirrorRoot(remote));
-        }
-        const QString base = QDir::homePath() + QLatin1String("/Cloud Offline");
-        if (QDir(base).exists() && QDir(base).isEmpty())
-            QDir().rmdir(base);
-    }
+    stopJobs(remote, rel);
+    const PaneroBisync::Released released = deleteMirror(parent, remote, rel, inCloud);
+    forgetPin(remote, rel);
+    if (pins(remote).isEmpty())
+        removeEmptyMirrorRoot(remote);
     m_blocked.remove(k);
     startNext();
-    if (!deleted) {
-        PaneroMessage::error(parent, error, i18n("Free Up Space"));
+    if (!released.error.isEmpty()) {
+        PaneroMessage::error(parent, released.error, i18n("Free Up Space"));
         return false;
     }
+    if (released.toTrash > 0)
+        PaneroMessage::information(parent,
+                                   i18np("1 file of the local copy is not known to be in the cloud. It is in the Trash.",
+                                         "%1 files of the local copy are not known to be in the cloud. They are in the Trash.", released.toTrash),
+                                   i18n("Free Up Space"));
     return true;
 }
 
@@ -829,17 +961,12 @@ void PaneroOffline::syncNow(const QString &remote, const QString &relativePath)
 {
     const QStringList list = relativePath.isNull() ? pins(remote) : QStringList{cleanRelative(relativePath)};
     for (const QString &p : list) {
-        if (!pins(remote).contains(p) || m_blocked.contains(key(remote, p)))
-            continue;
-        bool queued = (m_process && m_current.remote == remote && m_current.pin == p);
-        for (const Job &j : qAsConst(m_queue))
-            queued = queued || (j.remote == remote && j.pin == p);
-        if (queued)
+        if (!pins(remote).contains(p) || m_blocked.contains(key(remote, p)) || isBusy(remote, p))
             continue;
         Job job;
         job.remote = remote;
         job.pin = p;
-        job.resync = !group(remote).readEntry("Synced Pins", QStringList()).contains(p);
+        job.resync = !isSynced(remote, p);
         m_queue << job;
         m_status[key(remote, p)].syncing = true;
     }
@@ -847,51 +974,113 @@ void PaneroOffline::syncNow(const QString &remote, const QString &relativePath)
     startNext();
 }
 
-void PaneroOffline::repair(const QString &remote, const QString &relativePath)
+void PaneroOffline::queue(const Job &job)
 {
-    const QString p = cleanRelative(relativePath);
-    if (!pins(remote).contains(p) || m_blocked.contains(key(remote, p)) || isBusy(remote))
+    if (!pins(job.remote).contains(job.pin) || m_blocked.contains(key(job.remote, job.pin)) || isBusy(job.remote, job.pin))
         return;
-    Job job;
-    job.remote = remote;
-    job.pin = p;
-    job.resync = true;
-    job.repair = true;
     m_queue << job;
-    PinStatus &st = m_status[key(remote, p)];
+    PinStatus &st = m_status[key(job.remote, job.pin)];
     st.syncing = true;
     st.needsRepair = false;
-    emit changed(remote);
+    st.problem = PaneroBisync::Result();
+    emit changed(job.remote);
     startNext();
 }
 
-QStringList PaneroOffline::bisyncArgs(const Job &job) const
+void PaneroOffline::repair(const QString &remote, const QString &relativePath)
 {
-    const QString workdir = this->workdir(job);
-    QStringList args{QStringLiteral("bisync"),
-                     job.remote + QLatin1Char(':') + job.pin,
-                     mirrorPath(job.remote, job.pin),
-                     QStringLiteral("--workdir"),
-                     workdir,
-                     QStringLiteral("--resilient"),
-                     QStringLiteral("--recover"),
-                     QStringLiteral("--create-empty-src-dirs"),
-                     QStringLiteral("--max-lock"),
-                     QStringLiteral("2m"),
-                     QStringLiteral("--conflict-resolve"),
-                     QStringLiteral("none"),
-                     QStringLiteral("--conflict-loser"),
-                     QStringLiteral("num")};
-    if (job.repair) {
-        // never let one side silently replace the other: the newer file wins,
-        // and local files that are replaced are kept in a backup folder
-        args << QStringLiteral("--resync") << QStringLiteral("--resync-mode") << QStringLiteral("newer") << QStringLiteral("--backup-dir2")
-             << backupDir(job.remote);
-    } else if (job.resync) {
-        // only the very first run of a new pin (into an empty folder)
-        args << QStringLiteral("--resync");
+    Job job;
+    job.remote = remote;
+    job.pin = cleanRelative(relativePath);
+    job.resync = true;
+    job.repair = true;
+    queue(job);
+}
+
+void PaneroOffline::answerDeletions(const QString &remote, const QString &relativePath, bool deleteToo)
+{
+    const QString p = cleanRelative(relativePath);
+    const PaneroBisync::Result problem = status(remote, p).problem;
+    if (problem.outcome != PaneroBisync::Outcome::ManyDeleted || isBusy(remote, p))
+        return;
+    if (!deleteToo) {
+        repair(remote, p); // a file that is on one side only comes back on the other
+        return;
     }
-    return args;
+    const QString local = mirrorPath(remote, p);
+    if (problem.deleted == 0 && problem.inCloud) {
+        // everything is gone in the cloud; bisync refuses an empty folder: start anew with two
+        bool trashed = mirrorBelongsTo(remote);
+        if (trashed && p.isEmpty()) {
+            const QStringList items = QDir(local).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+            for (const QString &item : items)
+                trashed = (item == PaneroBisync::idFile() || QFile::moveToTrash(local + QLatin1Char('/') + item)) && trashed;
+        } else if (trashed) {
+            trashed = QFile::moveToTrash(local) && QDir().mkpath(local);
+        }
+        if (!trashed) {
+            m_status[key(remote, p)].error = i18n("The local files could not be moved to the Trash.");
+            emit changed(remote);
+            return;
+        }
+        repair(remote, p);
+        return;
+    }
+    if (problem.deleted == 0) {
+        // everything is gone here: with one file in it the folder is not empty for bisync
+        QFile keep(local + QLatin1Char('/') + PaneroBisync::keepFile());
+        if (keep.open(QIODevice::WriteOnly))
+            keep.write("Panero keeps this folder on a device. This file is there because the folder was empty.\n");
+    }
+    Job job;
+    job.remote = remote;
+    job.pin = p;
+    job.force = true;
+    queue(job);
+}
+
+PaneroBisync::Compare PaneroOffline::compareFor(const QString &remote) const
+{
+    return PaneroBisync::Compare(group(remote).readEntry("Compare", int(PaneroBisync::Compare::Unknown)));
+}
+
+void PaneroOffline::askFeatures()
+{
+    // folders kept by an earlier version: nobody asked their drive yet
+    m_process = new QProcess(this);
+    PaneroRclone::prepare(*m_process, {QStringLiteral("backend"), QStringLiteral("features"), m_current.remote + QLatin1Char(':')});
+    const auto ended = [this](bool started) {
+        const QByteArray out = started ? m_process->readAllStandardOutput() : QByteArray();
+        const QString err = started ? QString::fromUtf8(m_process->readAllStandardError()) : i18n("rclone could not be started.");
+        m_process->deleteLater();
+        m_process = nullptr;
+        const PaneroBisync::Compare compare = PaneroBisync::compareFromFeatures(out);
+        if (compare == PaneroBisync::Compare::Unknown) {
+            jobFinished(-1, err);
+            return;
+        }
+        KConfigGroup g = group(m_current.remote);
+        g.writeEntry("Compare", int(compare));
+        g.sync();
+        m_queue.prepend(m_current);
+        startNext();
+    };
+    connect(m_process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, [ended]() { ended(true); });
+    connect(m_process, &QProcess::errorOccurred, this, [this, ended](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart && m_process)
+            ended(false);
+    });
+    m_process->start();
+}
+
+void PaneroOffline::failCurrent(const QString &error)
+{
+    PinStatus &st = m_status[key(m_current.remote, m_current.pin)];
+    st.syncing = false;
+    st.error = error;
+    st.problem = PaneroBisync::Result();
+    emit changed(m_current.remote);
+    QTimer::singleShot(0, this, &PaneroOffline::startNext);
 }
 
 void PaneroOffline::startNext()
@@ -899,53 +1088,80 @@ void PaneroOffline::startNext()
     if (m_process || m_queue.isEmpty())
         return;
     m_current = m_queue.takeFirst();
-    if (!pins(m_current.remote).contains(m_current.pin) || m_blocked.contains(key(m_current.remote, m_current.pin))) {
-        m_status[key(m_current.remote, m_current.pin)].syncing = false;
+    const QString remote = m_current.remote, pin = m_current.pin;
+    if (!pins(remote).contains(pin) || m_blocked.contains(key(remote, pin))) {
+        m_status[key(remote, pin)].syncing = false;
         QTimer::singleShot(0, this, &PaneroOffline::startNext);
         return;
     }
     // the local copy must be inside the remote's folder below ~/Cloud Offline
+    const QString mirror = mirrorPath(remote, pin);
     {
-        QDir().mkpath(mirrorRoot(m_current.remote));
-        const QString root = QFileInfo(mirrorRoot(m_current.remote)).canonicalFilePath();
-        const QString target = QFileInfo(mirrorPath(m_current.remote, m_current.pin)).absoluteFilePath();
-        const QString canonical = QFileInfo(target).exists() ? QFileInfo(target).canonicalFilePath() : target;
-        if (root.isEmpty() || !mirrorBelongsTo(m_current.remote) || (canonical != root && !canonical.startsWith(root + QLatin1Char('/')))) {
-            PinStatus &st = m_status[key(m_current.remote, m_current.pin)];
-            st.syncing = false;
-            st.error = i18n("The local copy is not where Panero expects it; it was not synchronized.");
-            emit changed(m_current.remote);
-            QTimer::singleShot(0, this, &PaneroOffline::startNext);
+        QDir().mkpath(mirrorRoot(remote));
+        const QString root = QFileInfo(mirrorRoot(remote)).canonicalFilePath();
+        const QString target = QFileInfo(mirror).absoluteFilePath();
+        const QString canonical = QFileInfo::exists(target) ? QFileInfo(target).canonicalFilePath() : target;
+        if (root.isEmpty() || !mirrorBelongsTo(remote) || (canonical != root && !canonical.startsWith(root + QLatin1Char('/')))) {
+            failCurrent(i18n("The local copy is not where Panero expects it; it was not synchronized."));
             return;
         }
     }
     // a missing local copy must never be synchronised as "everything deleted"
-    if (!m_current.resync && !QFileInfo(mirrorPath(m_current.remote, m_current.pin)).isDir()) {
-        PinStatus &st = m_status[key(m_current.remote, m_current.pin)];
-        st.syncing = false;
-        st.error = i18n("The local copy is missing. Use \"Free Up Space\" and keep the folder again to download it.");
-        emit changed(m_current.remote);
-        QTimer::singleShot(0, this, &PaneroOffline::startNext);
+    if (!m_current.resync && !QFileInfo(mirror).isDir()) {
+        failCurrent(i18n("The local copy is missing. Use \"Free Up Space\" and keep the folder again to download it."));
+        return;
+    }
+    const PaneroBisync::Compare compare = compareFor(remote);
+    if (compare == PaneroBisync::Compare::Unknown) {
+        askFeatures();
+        return;
+    }
+    if (compare == PaneroBisync::Compare::Nothing) {
+        failCurrent(cannotCompare());
         return;
     }
     // the first run copies the cloud over the local folder: only while that
     // folder is still empty (e.g. not after a first download that broke off and
     // was then edited); otherwise use the careful repair mode
-    if (m_current.resync && !m_current.repair) {
-        const QDir target(mirrorPath(m_current.remote, m_current.pin));
-        if (target.exists() && !target.isEmpty())
-            m_current.repair = true;
+    if (m_current.resync && QDir(mirror).exists() && !QDir(mirror).isEmpty())
+        m_current.repair = true;
+    QDir().mkpath(mirror);
+
+    PaneroBisync::Run run;
+    run.remote = remote;
+    run.pin = pin;
+    run.mirror = mirror;
+    run.workdir = workdir(remote, pin);
+    run.compare = compare;
+    run.resync = m_current.resync;
+    run.repair = m_current.repair;
+    run.force = m_current.force;
+    if (run.repair || run.force)
+        run.backup = backupDir(remote);
+    if (run.repair) // beside the folder, never in it; what a first run finds here is no version of the cloud's
+        run.cloudBackup = PaneroBisync::cloudBackupFolder() + QLatin1Char('/') + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss"))
+            + (pin.isEmpty() ? QString() : QLatin1Char('/') + pin);
+    QDir().mkpath(run.workdir);
+    m_current.started = QDateTime::currentMSecsSinceEpoch();
+    m_current.logStart = 0;
+    if (!isSynced(remote, pin)) {
+        // until one run went well, the log is what says which files come from the cloud
+        run.logFile = run.workdir + QLatin1String(FIRST_LOG);
+        m_current.logStart = QFileInfo(run.logFile).size();
+        if (!QFileInfo::exists(run.workdir + QLatin1String(FIRST_RUN)))
+            writeStamp(run.workdir + QLatin1String(FIRST_RUN), m_current.started);
     }
-    QDir().mkpath(mirrorPath(m_current.remote, m_current.pin));
-    QDir().mkpath(PaneroRclone::cacheDir(m_current.remote) + QLatin1String("/bisync"));
     m_process = new QProcess(this);
-    PaneroRclone::prepare(*m_process, bisyncArgs(m_current));
+    PaneroRclone::prepare(*m_process, PaneroBisync::arguments(run));
     m_process->setStandardOutputFile(QProcess::nullDevice());
-    connect(m_process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, [this](int code, QProcess::ExitStatus status) {
-        const QString err = QString::fromUtf8(m_process->readAllStandardError());
+    connect(m_process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, [this, run](int code, QProcess::ExitStatus status) {
+        QString log = QString::fromUtf8(m_process->readAllStandardError());
+        QFile file(run.logFile);
+        if (!run.logFile.isEmpty() && file.open(QIODevice::ReadOnly) && file.seek(m_current.logStart))
+            log += QString::fromUtf8(file.readAll());
         m_process->deleteLater();
         m_process = nullptr;
-        jobFinished(status == QProcess::NormalExit ? code : -1, err);
+        jobFinished(status == QProcess::NormalExit ? code : -1, log);
     });
     connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
         if (e != QProcess::FailedToStart || !m_process)
@@ -957,102 +1173,171 @@ void PaneroOffline::startNext()
     m_process->start();
 }
 
-void PaneroOffline::jobFinished(int exitCode, const QString &stderrText)
+void PaneroOffline::jobFinished(int exitCode, const QString &log)
 {
+    using PaneroBisync::Outcome;
     const Job job = m_current;
+    const PaneroBisync::Result result = PaneroBisync::parse(exitCode, log);
     PinStatus &st = m_status[key(job.remote, job.pin)];
     st.syncing = false;
-    if (exitCode == 0) {
+    st.problem = result;
+    st.needsRepair = result.outcome == Outcome::NeedsRepair;
+    st.conflicts += result.conflicts;
+    switch (result.outcome) {
+    case Outcome::Done: {
         st.lastSync = QDateTime::currentDateTime();
         st.error.clear();
-        st.needsRepair = false;
-        st.conflicts += countConflicts(stderrText);
-        if (job.resync) {
+        const QString lists = workdir(job.remote, job.pin);
+        QDir().mkpath(lists);
+        writeStamp(lists + QLatin1String(GOOD_RUN), job.started);
+        if (job.resync && !isSynced(job.remote, job.pin)) {
             KConfigGroup g = group(job.remote);
-            QStringList synced = g.readEntry("Synced Pins", QStringList());
-            if (!synced.contains(job.pin))
-                synced << job.pin;
-            g.writeEntry("Synced Pins", synced);
+            g.writeEntry("Synced Pins", g.readEntry("Synced Pins", QStringList()) << job.pin);
             g.sync();
+        } else {
+            QFile::remove(lists + QLatin1String(FIRST_LOG)); // this run says enough
         }
-    } else if (stderrText.contains(QLatin1String("Must run --resync")) || stderrText.contains(QLatin1String("run --resync to recover"))
-               || stderrText.contains(QLatin1String("Bisync critical error"))) {
-        // never resync automatically: a resync can replace changed files of one side
-        st.needsRepair = true;
-        st.error = i18n("Synchronisation stopped and needs a repair (Offline Files > Repair). Nothing was overwritten.");
-    } else {
-        QString summary = PaneroCloudUtils::rcloneErrorSummary(stderrText, 2);
-        st.error = summary.isEmpty() ? i18n("Synchronisation failed (exit code %1).", exitCode) : summary;
+        break;
     }
+    case Outcome::NeedsRepair:
+        // never resync automatically: a resync can replace changed files of one side
+        st.error = i18n("Synchronization stopped and needs a repair. Nothing was overwritten.");
+        break;
+    case Outcome::ManyDeleted:
+        st.error = result.inCloud ? (result.deleted ? i18n("%1 of %2 files were deleted in the cloud. Delete them here too?", result.deleted, result.total)
+                                                    : i18n("Everything was deleted in the cloud. Delete it here too?"))
+                                  : (result.deleted ? i18n("%1 of %2 files were deleted here. Delete them in the cloud too?", result.deleted, result.total)
+                                                    : i18n("Everything was deleted here. Delete it in the cloud too?"));
+        break;
+    case Outcome::CloudFolderMissing:
+        st.error = i18n("The folder was renamed or removed in the cloud.");
+        break;
+    case Outcome::WasEmpty:
+        if (!job.repair) {
+            // nothing was there at the last run, so there is nothing to compare with: start anew
+            repair(job.remote, job.pin);
+            if (isBusy(job.remote, job.pin))
+                return;
+        }
+        Q_FALLTHROUGH();
+    case Outcome::TryAgain:
+        st.error = result.error.isEmpty() ? i18n("Synchronization failed (exit code %1).", exitCode) : result.error;
+        break;
+    }
+    // one that failed is tried again every ten minutes, not at once because of its own part files
+    if (result.outcome != Outcome::Done)
+        m_changedKeys.removeAll(key(job.remote, job.pin));
     watchMirrors();
     emit changed(job.remote);
+    if (!m_changedKeys.isEmpty())
+        m_changeTimer->start();
     startNext();
 }
 
-bool PaneroOffline::syncAllBlocking(const QString &remote, QString *error)
+PaneroOffline::Upload PaneroOffline::uploadChanges(QWidget *parent, const QString &title, const QString &remote, const QStringList &which,
+                                                   QString *error)
 {
-    syncNow(remote);
-    QEventLoop loop;
-    QTimer poll;
-    connect(&poll, &QTimer::timeout, &loop, [&]() {
-        if (!isBusy(remote))
-            loop.quit();
-    });
-    poll.start(200);
-    if (isBusy(remote))
-        loop.exec(QEventLoop::ExcludeUserInputEvents);
-    QStringList errors;
-    for (const QString &p : pins(remote)) {
-        const PinStatus st = status(remote, p);
-        if (!st.error.isEmpty())
-            errors << (p.isEmpty() ? i18n("(whole drive)") : p) + QLatin1String(": ") + st.error;
+    PaneroCloudWait window(parent, title, QStringLiteral("paneroUploadChanges"));
+    const auto waitForAll = [&]() {
+        return window.until([&]() {
+            return std::none_of(which.cbegin(), which.cend(), [&](const QString &p) { return isBusy(remote, p); });
+        });
+    };
+    // a run that began before the last change does not have it: only one that began after
+    // every change counts. One that downloaded something is followed by another.
+    for (int round = 0; round < 4; ++round) {
+        if (!waitForAll())
+            return Upload::Cancelled;
+        for (const QString &p : which)
+            syncNow(remote, p);
+        if (!waitForAll())
+            return Upload::Cancelled;
+        QStringList errors;
+        QList<PaneroBisync::Mirror> mirrors;
+        for (const QString &p : which) {
+            const PinStatus st = status(remote, p);
+            if (!st.error.isEmpty())
+                errors << (p.isEmpty() ? i18n("(whole drive)") : p) + QLatin1String(": ") + st.error;
+            mirrors << mirror(remote, p);
+        }
+        if (!errors.isEmpty()) {
+            *error = errors.join(QLatin1Char('\n'));
+            return Upload::Failed;
+        }
+        QFuture<bool> changed = QtConcurrent::run([mirrors]() {
+            return std::any_of(mirrors.cbegin(), mirrors.cend(),
+                               [](const PaneroBisync::Mirror &m) { return PaneroBisync::changedSince(m.path, m.goodRun); });
+        });
+        const bool goOn = window.until([&changed]() { return changed.isFinished(); });
+        changed.waitForFinished(); // it looks at the files' notes only: a moment
+        if (!goOn)
+            return Upload::Cancelled;
+        if (!changed.result())
+            return Upload::Done;
     }
-    if (error)
-        *error = errors.join(QLatin1Char('\n'));
-    return errors.isEmpty();
+    *error = i18n("Files in it are still being changed by a program.");
+    return Upload::Failed;
 }
 
 bool PaneroOffline::isBusy(const QString &remote) const
 {
-    if (m_process && m_current.remote == remote)
-        return true;
-    for (const Job &j : m_queue) {
-        if (j.remote == remote)
-            return true;
-    }
-    return false;
+    const auto of = [&](const Job &job) { return job.remote == remote; };
+    return (m_process && of(m_current)) || std::any_of(m_queue.cbegin(), m_queue.cend(), of);
 }
 
-void PaneroOffline::forgetRemote(const QString &remote, bool deleteLocalCopies)
+bool PaneroOffline::isBusy(const QString &remote, const QString &pin) const
 {
-    for (int i = m_queue.count() - 1; i >= 0; --i) {
-        if (m_queue.at(i).remote == remote)
-            m_queue.removeAt(i);
+    const auto of = [&](const Job &job) { return job.remote == remote && job.pin == pin; };
+    return (m_process && of(m_current)) || std::any_of(m_queue.cbegin(), m_queue.cend(), of);
+}
+
+PaneroBisync::Released PaneroOffline::forgetRemote(QWidget *parent, const QString &remote, bool deleteLocalCopies)
+{
+    PaneroBisync::Released all;
+    const QStringList kept = pins(remote);
+    for (const QString &p : kept)
+        m_blocked.insert(key(remote, p));
+    stopJobs(remote, QString());
+    for (const QString &p : kept) {
+        // only a folder that carries this remote's id (never one kept from an
+        // earlier account of the same name)
+        if (deleteLocalCopies) {
+            const PaneroBisync::Released one = deleteMirror(parent, remote, p, true);
+            all.deleted += one.deleted;
+            all.toTrash += one.toTrash;
+            if (!one.error.isEmpty())
+                all.error = one.error;
+        }
+        forgetPin(remote, p);
+        m_blocked.remove(key(remote, p));
     }
-    if (m_process && m_current.remote == remote) {
-        m_process->disconnect(this);
-        m_process->terminate();
-        if (!m_process->waitForFinished(5000))
-            m_process->kill();
-        m_process->deleteLater();
-        m_process = nullptr;
-    }
-    // only a folder that carries this remote's id (never one kept from an
-    // earlier account of the same name)
-    if (deleteLocalCopies && mirrorBelongsTo(remote)) {
-        QString error;
-        deleteMirror(remote, QString(), &error);
-    }
-    const QStringList keys = m_status.keys();
-    for (const QString &k : keys) {
-        if (k.startsWith(remote + QLatin1Char('\n')))
-            m_status.remove(k);
-    }
+    if (deleteLocalCopies)
+        removeEmptyMirrorRoot(remote);
     m_config->deleteGroup(QLatin1String(GROUP_PREFIX) + remote);
     m_config->sync();
     watchMirrors();
     emit changed(remote);
     startNext();
+    return all;
+}
+
+bool PaneroOffline::hasTimes(const QString &remote) const
+{
+    return compareFor(remote) != PaneroBisync::Compare::Checksums;
+}
+
+void PaneroOffline::conflictsSeen(const QString &remote)
+{
+    bool any = false;
+    for (const QString &p : pins(remote)) {
+        auto it = m_status.find(key(remote, p));
+        if (it != m_status.end() && it->conflicts > 0) {
+            it->conflicts = 0;
+            any = true;
+        }
+    }
+    if (any)
+        emit changed(remote);
 }
 
 PaneroOffline::PinStatus PaneroOffline::status(const QString &remote, const QString &relativePath) const

@@ -11,6 +11,7 @@
 #include <QIcon>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -146,7 +147,14 @@ public:
     QUrl urlFor(const Entry &entry, QWidget *parent = nullptr) const;
 
     /// Mounts an rclone remote below mountBaseDir(); emits mounted() or mountFailed().
-    void mount(const Entry &entry);
+    /// @p quiet: Panero connects it by itself (files wait for upload), so a failure is
+    /// no message for the user (isQuiet()).
+    void mount(const Entry &entry, bool quiet = false);
+    /// During mountFailed(): nobody asked for this connection.
+    bool isQuiet(const QString &id) const { return m_quiet.contains(id); }
+    /// Files in the folder of a drive that is not connected: they are on this computer
+    /// only, and the drive cannot be connected before they are moved away. Empty: none.
+    static QString filesLeftBehind(const Entry &entry);
     bool isMounted(const QString &id) const;
     bool isMounting(const QString &id) const;
     QString mountPath(const QString &id) const;
@@ -155,10 +163,16 @@ public:
     bool isConnectedElsewhere(const QString &id) const;
     /// The name of the drive's folder below PaneroCloudUtils::mountBaseDir().
     static QString mountFolder(const Entry &entry);
+    /// Lets rclone finish its uploads for a moment (setUploadWait()); what is left goes up
+    /// when the drive is connected again. The user decides before (PaneroUploads).
     void unmount(const QString &id);
+    /// The same without waiting for uploads.
+    void unmountNow(const QString &id);
     void cancelMount(const QString &id);
     /// Unmounts everything Panero mounted (blocking, a few seconds at most). Call on shutdown.
     void unmountAll();
+    /// How long unmount() waits for uploads (10 seconds); 0: the user does not want to wait.
+    void setUploadWait(int ms) { m_uploadWaitMs = ms; }
 
     /// Override the provider's mount deadline in isolated tests.
     void setMountTimeout(int ms) { m_mountTimeoutMs = ms; }
@@ -168,6 +182,9 @@ signals:
     void mounted(const QString &id, const QUrl &localUrl);
     void mountFailed(const QString &id, const QString &message);
     void unmounted(const QString &id);
+    /// The folder @p dir of the drive @p label is not the drive any more: leave it.
+    /// @p byItself: the connection dropped, nobody disconnected it.
+    void folderGone(const QString &id, const QString &label, const QString &dir, bool byItself);
     void mountTakingLonger(const QString &id);
 
 private:
@@ -203,6 +220,7 @@ private:
     void stopConnecting(const QString &id, const QString &message);
     void mountProcessFinished(const QString &id, int exitCode);
     void finishMount(const QString &id);
+    void tidyMountFolders();
     static bool isMountPoint(const QString &dir);
     static bool runFusermountUnmount(const QString &dir, bool lazy);
     KConfigGroup group() const;
@@ -222,10 +240,12 @@ private:
     QFileSystemWatcher *m_watcher = nullptr;
     QTimer *m_refreshTimer = nullptr;
     QHash<QString, Mount *> m_mounts;
+    QSet<QString> m_quiet; ///< see isQuiet()
     QHash<QString, bool> m_preparing; ///< in mount(), rclone is being asked; true: cancelled meanwhile
     QHash<QString, QString> m_elsewhere; ///< id → folder, see isConnectedElsewhere()
     QTimer *m_elsewhereTimer = nullptr; ///< notices when the other Panero disconnects
     void useElsewhere(const QString &id, const QString &dir);
+    int m_uploadWaitMs = 10000;
     int m_mountTimeoutMs = 0; // test override; the default depends on the provider
     KFilePlacesModel *m_places = nullptr;
 };

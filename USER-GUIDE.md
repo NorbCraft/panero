@@ -263,7 +263,10 @@ never changes or deletes anything there on its own.
   Panero brings its own, current copy of *rclone*.
 - **Sign Out and Remove** (right-click the drive) ends Panero's access where
   the provider allows it and deletes the sign-in and downloaded files; for
-  Microsoft it opens the page where you remove the access.
+  Microsoft it opens the page where you remove the access. Changes of
+  offline files are uploaded first. When that is not possible, Panero asks:
+  **Keep Them** leaves the files on this computer, **Delete Them** removes
+  the copies that are in the cloud and puts the others in the Trash.
 
 **Browsing**
 
@@ -271,16 +274,21 @@ never changes or deletes anything there on its own.
   then folders open at once. Panero never waits for the cloud: a folder that
   is still coming shows ">> Reading…" and you can go elsewhere. Changes made
   elsewhere appear within about 30 seconds; **Ctrl+R** reads the folder now.
+- **Quit** or **Disconnect** while files are still uploading: Panero says how
+  many and offers to wait. If you quit anyway, the files stay on this
+  computer and are uploaded when Panero starts again.
+- When a drive is disconnected, the panels that showed it go to your Home
+  folder; **Connect Again** in the message opens it again.
 - Right-click a drive › **Rename…** changes only the name Panero shows.
 - **Google Drive slow?** Use your own Google client ID (free, about ten
   minutes: <https://rclone.org/drive/#making-your-own-client-id>), then
   right-click the drive › **Use Own Google Client ID (Faster)…**.
 - Google Docs, Sheets and Slides open in your browser; right-click › **Save a
   Copy as Office File in Other Panel** saves a .docx, .xlsx or .pptx.
-- **Copy Share Link** (right-click a file or folder on OneDrive, Google
-  Drive or Dropbox) asks the service for a link and copies it: anyone with
-  the link can view. OneDrive and Dropbox can make links that expire after
-  1, 7 or 30 days.
+- **Copy Share Link…** (right-click a file or folder on OneDrive, Google
+  Drive or Dropbox) asks you first, then gets a link from the service and
+  copies it: anyone with the link can view. OneDrive and Dropbox can make
+  links that expire after 1, 7 or 30 days.
 
 **Offline files**
 
@@ -290,10 +298,21 @@ never changes or deletes anything there on its own.
   background, see the Cloud button), **Free Up Space** (removes the local copies;
   changes not uploaded yet are never removed), and for folders **Always Keep
   on This Device (Synced Copy)**: a copy in `~/Cloud Offline/<drive>/` kept
-  in sync both ways, also without internet. Conflicting changes are kept side
-  by side as `.conflict1` and `.conflict2` files.
+  in sync both ways, also without internet. When a file was changed here and
+  in the cloud, the newer one keeps its name and the other one is kept beside
+  it with `.conflict` in its name; the Cloud button says so.
+- When more than half of a synced folder was deleted on one side, or the
+  folder is gone in the cloud, Panero deletes nothing and waits for your
+  answer: the Cloud button gets a red mark, and **Solve…** in its list
+  (or in **Offline Files…**) asks whether to delete the files on the other
+  side too or to bring them back. **Repair** joins both sides again after a
+  synchronization that broke off; it deletes nothing.
+- A few servers (some WebDAV servers) do not keep the time of a file. Panero
+  compares checksums there. A server that has neither cannot keep folders in
+  sync: **Always Keep on This Device** says so. Make Available Offline works
+  everywhere.
 - Right-click the drive › **Offline Files…** shows the synced folders,
-  **Synchronize Now**, **Repair** and the space used.
+  **Synchronize Now**, **Solve…** and the space used.
 
 ## Panero Photos
 

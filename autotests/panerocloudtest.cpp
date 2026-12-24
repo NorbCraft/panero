@@ -4,6 +4,7 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "panerobisync.h"
 #include "panerocloud.h"
 #include "panerocloudrevoke.h"
 #include "panerocloudsetup.h"
@@ -68,6 +69,13 @@ private slots:
     void cacheMeta();
     void rcProtocol();
     void folderCache();
+    void bisyncCompare();
+    void bisyncAnswers_data();
+    void bisyncAnswers();
+    void bisyncArguments();
+    void releasedCopies();
+    void filesOpenThroughRclone();
+    void baseFolderIsReadOnly();
     void connectingNeverSticks();
     void cancelWhileRcloneIsAsked();
 
@@ -96,6 +104,8 @@ void PaneroCloudTest::cleanupTestCase()
 {
     // before the temporary directory goes away
     PaneroCloud::instance()->unmountAll();
+    // Panero leaves it read-only: the temporary folder could not be removed
+    QFile::setPermissions(PaneroCloudUtils::mountBaseDir(), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
 }
 
 
@@ -175,6 +185,12 @@ void PaneroCloudTest::buildServerUrl_data()
                                 << "webdavs://cloud.example.com/remote.php/dav/files/u/";
     QTest::newRow("pasted-password-dropped") << "webdavs" << "https://u:secret@cloud.example.com:8443/dav" << 0 << "" << ""
                                              << "webdavs://u@cloud.example.com:8443/dav";
+    // review 2-11: the password became a part of the user name, was saved and shown
+    QTest::newRow("password-without-scheme") << "sftp" << "anna:Secret123@nas.local/share" << 0 << "" << "" << "sftp://anna@nas.local/share";
+    QTest::newRow("password-with-port") << "sftp" << "anna:Secret123@nas.local:2222" << 0 << "" << "" << "sftp://anna@nas.local:2222/";
+    QTest::newRow("password-with-at") << "webdavs" << "https://anna:p@ssw@cloud.example.com/dav" << 0 << "" << "" << "webdavs://anna@cloud.example.com/dav";
+    QTest::newRow("at-in-the-folder") << "webdavs" << "https://cloud.example.com:8443/~anna@home/dav" << 0 << "" << ""
+                                      << "webdavs://cloud.example.com:8443/~anna@home/dav";
     QTest::newRow("ipv6") << "sftp" << "[fe80::1]:22" << 0 << "" << "" << "sftp://[fe80::1]:22/";
     QTest::newRow("folder-overrides") << "webdav" << "host/a" << 0 << "b" << "" << "webdav://host/b";
     QTest::newRow("empty") << "sftp" << "  " << 0 << "" << "" << "";
@@ -438,6 +454,16 @@ void PaneroCloudTest::passwordsAndAddresses()
              QStringLiteral("https://o.example.com/remote.php/webdav"));
     QCOMPARE(PaneroCloudSetup::webDavAddress(QStringLiteral("https://d.example.com/dav"), QStringLiteral("other"), QStringLiteral("x")),
              QStringLiteral("https://d.example.com/dav"));
+    // review 2-11: the address is given to rclone on its command line
+    for (const char *typed : {"https://anna:Secret123@d.example.com/dav", "anna:Secret123@d.example.com/dav", "https://anna:Sec/ret123@d.example.com/dav"})
+        QCOMPARE(PaneroCloudSetup::webDavAddress(QString::fromLatin1(typed), QStringLiteral("other"), QStringLiteral("anna")),
+                 QStringLiteral("https://d.example.com/dav"));
+    QString user = QStringLiteral("kept"), password;
+    QCOMPARE(withoutSignIn(QStringLiteral("https://d.example.com/dav"), &user, &password), QStringLiteral("https://d.example.com/dav"));
+    QCOMPARE(user, QStringLiteral("kept"));
+    QCOMPARE(withoutSignIn(QStringLiteral("https://anna%40home:p%3Aw@d.example.com"), &user, &password), QStringLiteral("https://d.example.com"));
+    QCOMPARE(user, QStringLiteral("anna@home"));
+    QCOMPARE(password, QStringLiteral("p:w"));
 }
 
 void PaneroCloudTest::offlineCacheFiles()
@@ -709,6 +735,218 @@ PaneroCloud::Entry PaneroCloudTest::drive(const QString &name, const QString &ty
     return entry;
 }
 
+void PaneroCloudTest::bisyncCompare()
+{
+    using namespace PaneroBisync;
+    // `rclone backend features` of: a folder, "Other WebDAV server", OwnCloud, no answer
+    QCOMPARE(int(compareFromFeatures("{\"Name\":\"local\",\"Precision\":1,\"Hashes\":[\"md5\"]}")), int(Compare::Times));
+    QCOMPARE(int(compareFromFeatures("{\"Name\":\"other\",\"Precision\":3153600000000000000,\"Hashes\":[]}")), int(Compare::Nothing));
+    QCOMPARE(int(compareFromFeatures("{\"Name\":\"oc\",\"Precision\":3153600000000000000,\"Hashes\":[\"sha1\"]}")), int(Compare::Checksums));
+    QCOMPARE(int(compareFromFeatures("{\"Name\":\"drive\",\"Precision\":1000000,\"Hashes\":[]}")), int(Compare::Times));
+    QCOMPARE(int(compareFromFeatures("")), int(Compare::Unknown));
+}
+
+void PaneroCloudTest::bisyncAnswers_data()
+{
+    using PaneroBisync::Outcome;
+    QTest::addColumn<int>("exitCode");
+    QTest::addColumn<QString>("log");
+    QTest::addColumn<int>("outcome");
+    QTest::addColumn<bool>("inCloud");
+    QTest::addColumn<int>("deleted");
+    QTest::addColumn<int>("conflicts");
+    // rclone 1.76's own words
+    QTest::newRow("done") << 0 << "" << int(Outcome::Done) << false << 0 << 0;
+    QTest::newRow("conflict") << 0
+                              << "2026/12/24 06:38:55 NOTICE: - Path1             Renaming Path1 copy                         - W/cloud/Docs/f1.conflict1.txt\n"
+                              << int(Outcome::Done) << false << 0 << 1;
+    QTest::newRow("many here") << 1
+                               << "2026/12/24 06:38:55 ERROR : Safety abort: too many deletes (>50%, 4 of 6) on Path2 \"W/m/Docs/\". Run with --force if desired.\n"
+                                  "2026/12/24 06:38:55 NOTICE: Failed to bisync: too many deletes\n"
+                               << int(Outcome::ManyDeleted) << false << 4 << 0;
+    QTest::newRow("many in the cloud") << 1
+                                       << "2026/12/24 06:38:55 ERROR : Safety abort: too many deletes (>50%, 5 of 6) on Path1 \"W/cloud/Docs/\". Run with --force if desired.\n"
+                                       << int(Outcome::ManyDeleted) << true << 5 << 0;
+    QTest::newRow("all here") << 7
+                              << "2026/12/24 06:38:55 ERROR : Empty current Path2 listing. Cannot sync to an empty directory: W/wd/x\n"
+                                 "2026/12/24 06:38:55 ERROR : Bisync aborted. Must run --resync to recover.\n"
+                              << int(Outcome::ManyDeleted) << false << 0 << 0;
+    QTest::newRow("all in the cloud") << 7 << "2026/12/24 06:38:55 ERROR : Empty current Path1 listing. Cannot sync to an empty directory: W/wd/x\n"
+                                      << int(Outcome::ManyDeleted) << true << 0 << 0;
+    QTest::newRow("was empty") << 7 << "2026/12/24 06:38:55 ERROR : Empty prior Path1 listing. Cannot sync to an empty directory: W/wd/x\n"
+                               << int(Outcome::WasEmpty) << true << 0 << 0;
+    QTest::newRow("renamed in the cloud") << 7
+                                          << "2026/12/24 06:38:55 ERROR : march: error during march: directory not found\n"
+                                             "2026/12/24 06:38:55 ERROR : Bisync critical error: directory not found\n"
+                                             "2026/12/24 06:38:55 ERROR : Bisync aborted. Error is retryable without --resync due to --resilient mode.\n"
+                                          << int(Outcome::CloudFolderMissing) << false << 0 << 0;
+    // review 2-8: a lost connection asked for a repair
+    QTest::newRow("connection lost") << 7
+                                     << "2026/12/24 06:39:01 ERROR : Bisync critical error: Propfind \"http://127.0.0.1:1/Docs/\": dial tcp 127.0.0.1:1: connect: connection refused\n"
+                                        "2026/12/24 06:39:01 ERROR : Bisync aborted. Error is retryable without --resync due to --resilient mode.\n"
+                                     << int(Outcome::TryAgain) << false << 0 << 0;
+    QTest::newRow("lists lost") << 7
+                                << "2026/12/24 06:38:57 ERROR : Bisync critical error: cannot find prior Path1 or Path2 listings, likely due to critical error on prior run \n"
+                                   "2026/12/24 06:38:57 ERROR : Bisync aborted. Error is retryable without --resync due to --resilient mode.\n"
+                                << int(Outcome::NeedsRepair) << false << 0 << 0;
+    QTest::newRow("must resync") << 7 << "2026/12/24 06:38:57 ERROR : Bisync aborted. Must run --resync to recover.\n"
+                                 << int(Outcome::NeedsRepair) << false << 0 << 0;
+}
+
+void PaneroCloudTest::bisyncAnswers()
+{
+    QFETCH(int, exitCode);
+    QFETCH(QString, log);
+    QFETCH(int, outcome);
+    QFETCH(bool, inCloud);
+    QFETCH(int, deleted);
+    QFETCH(int, conflicts);
+    const PaneroBisync::Result r = PaneroBisync::parse(exitCode, log);
+    QCOMPARE(int(r.outcome), outcome);
+    if (r.outcome == PaneroBisync::Outcome::ManyDeleted)
+        QCOMPARE(r.inCloud, inCloud);
+    QCOMPARE(r.deleted, deleted);
+    QCOMPARE(r.conflicts, conflicts);
+    // rclone's advice for its command line is none for the user (2-7, 2-12)
+    for (const char *advice : {"--force", "--resync", "deletefile", "dial tcp"})
+        QVERIFY2(!r.error.contains(QLatin1String(advice)), qPrintable(r.error));
+    QCOMPARE(r.noConnection, qstrcmp(QTest::currentDataTag(), "connection lost") == 0);
+}
+
+void PaneroCloudTest::bisyncArguments()
+{
+    using namespace PaneroBisync;
+    Run run;
+    run.remote = QStringLiteral("gd");
+    run.pin = QStringLiteral("Docs");
+    run.mirror = QStringLiteral("/m/Docs");
+    run.workdir = QStringLiteral("/w");
+    run.backup = QStringLiteral("/b");
+    run.cloudBackup = QStringLiteral(".panero-backup/now/Docs");
+    QStringList args = arguments(run);
+    QCOMPARE(args.mid(0, 3), (QStringList{QStringLiteral("bisync"), QStringLiteral("gd:Docs"), QStringLiteral("/m/Docs")}));
+    QVERIFY(args.contains(QStringLiteral("--suffix-keep-extension"))); // 2-14: report.conflict1.docx
+    for (const char *never : {"--resync", "--force", "--backup-dir1", "--backup-dir2", "--compare"})
+        QVERIFY2(!args.contains(QLatin1String(never)), never);
+    run.resync = run.repair = true;
+    args = arguments(run);
+    QCOMPARE(args.at(args.indexOf(QStringLiteral("--backup-dir1")) + 1), QStringLiteral("gd:.panero-backup/now/Docs")); // 2-8
+    QCOMPARE(args.at(args.indexOf(QStringLiteral("--backup-dir2")) + 1), QStringLiteral("/b"));
+    // the whole drive: its backups and Panero's own mark are not synchronised
+    run.pin.clear();
+    args = arguments(run);
+    QCOMPARE(args.at(1), QStringLiteral("gd:"));
+    QVERIFY(args.contains(QStringLiteral("/.panero-backup/**")));
+    QVERIFY(args.contains(QStringLiteral("/.panero-cloud-id")));
+
+    QVERIFY(isPartFile(QStringLiteral("photo1.jpg.28470625.partial")));
+    QVERIFY(!isPartFile(QStringLiteral("my.partial")));
+    const QString log = QStringLiteral("2026/12/24 06:38:55 INFO  : sub/photo 1.jpg: Copied (new)\n2026/12/24 06:38:55 INFO  : big.bin: Multi-thread Copied (new)\n"
+                                       "2026/12/24 06:38:55 INFO  : There was nothing to transfer\n");
+    QCOMPARE(copiedNames(log), (QStringList{QStringLiteral("sub/photo 1.jpg"), QStringLiteral("big.bin")}));
+}
+
+// review 2-5: only what the cloud is known to have is deleted, the rest goes to the Trash
+void PaneroCloudTest::releasedCopies()
+{
+    using namespace PaneroBisync;
+    const auto put = [](const QString &path, const QByteArray &text) {
+        QDir().mkpath(QFileInfo(path).path());
+        QFile f(path);
+        return f.open(QIODevice::WriteOnly) && f.write(text) == text.size();
+    };
+    const QString trash = m_tmp.path() + QStringLiteral("/data/Trash/files");
+    Mirror m;
+    m.path = m_tmp.path() + QStringLiteral("/home/kept/Docs");
+    for (const char *name : {"/old.txt", "/sub/old.txt", "/a.bin.0123abcd.partial"})
+        QVERIFY(put(m.path + QLatin1String(name), "in the cloud"));
+    QTest::qWait(30);
+    m.goodRun = QDateTime::currentMSecsSinceEpoch();
+    QVERIFY(!changedSince(m.path, m.goodRun));
+    QTest::qWait(30);
+    QVERIFY(put(m.path + QStringLiteral("/sub/new.txt"), "only here"));
+    QVERIFY(QFile::link(QStringLiteral("old.txt"), m.path + QStringLiteral("/link")));
+    QVERIFY(changedSince(m.path, m.goodRun));
+    Released r = release(m);
+    QVERIFY2(r.error.isEmpty(), qPrintable(r.error));
+    QCOMPARE(r.deleted, 3);
+    QCOMPARE(r.toTrash, 2);
+    QVERIFY(!QFileInfo::exists(m.path));
+    QVERIFY(QFileInfo::exists(trash + QStringLiteral("/Docs/sub/new.txt")));
+    QVERIFY(QFileInfo(trash + QStringLiteral("/Docs/link")).isSymLink());
+    QVERIFY(!QFileInfo::exists(trash + QStringLiteral("/Docs/old.txt")));
+
+    // a first download that was stopped: its log says what came from the cloud
+    m.path = m_tmp.path() + QStringLiteral("/home/kept/Photos");
+    m.goodRun = 0;
+    m.firstLog = m_tmp.path() + QStringLiteral("/first.log");
+    QVERIFY(put(m.firstLog, "2026/12/24 06:38:55 INFO  : one.jpg: Copied (new)\n2026/12/24 06:38:55 INFO  : two.jpg: Copied (new)\n"));
+    m.firstRun = QDateTime::currentMSecsSinceEpoch();
+    for (const char *name : {"/one.jpg", "/two.jpg", "/mine.jpg"})
+        QVERIFY(put(m.path + QLatin1String(name), "photo"));
+    QFile one(m.path + QStringLiteral("/one.jpg")); // rclone gives a file the time it has in the cloud
+    QVERIFY(one.open(QIODevice::ReadWrite) && one.setFileTime(QDateTime::currentDateTime().addDays(-3), QFileDevice::FileModificationTime));
+    one.close();
+    r = release(m);
+    QVERIFY2(r.error.isEmpty(), qPrintable(r.error));
+    QCOMPARE(r.deleted, 1); // two.jpg was changed after it came
+    QCOMPARE(r.toTrash, 2);
+    QVERIFY(QFileInfo::exists(trash + QStringLiteral("/Photos/mine.jpg")));
+    QVERIFY(QFileInfo::exists(trash + QStringLiteral("/Photos/two.jpg")));
+}
+
+// review 2-6: a cache file that rclone holds open for some program must stay
+void PaneroCloudTest::filesOpenThroughRclone()
+{
+    const QString cache = m_tmp.path() + QStringLiteral("/cache/open");
+    QDir().mkpath(cache + QStringLiteral("/vfs/gd"));
+    for (const char *name : {"/vfs/gd/open.db", "/vfs/gd/closed.db"}) {
+        QFile f(cache + QLatin1String(name));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+    }
+    QCOMPARE(openFiles(cache, "rclone"), QSet<QString>());
+    // stands in for rclone: a process with that name that has the file open
+    const QString program = m_tmp.path() + QStringLiteral("/panero-rclone");
+    QVERIFY(QFile::copy(QStandardPaths::findExecutable(QStringLiteral("sleep")), program));
+    QProcess rclone;
+    rclone.setStandardInputFile(cache + QStringLiteral("/vfs/gd/open.db"));
+    rclone.start(program, {QStringLiteral("30")});
+    QVERIFY(rclone.waitForStarted());
+    QTRY_COMPARE(openFiles(cache, "rclone"), QSet<QString>{QFileInfo(cache + QStringLiteral("/vfs/gd/open.db")).canonicalFilePath()});
+    QCOMPARE(openFiles(cache).count(), 1);
+    QCOMPARE(openFiles(cache, "another"), QSet<QString>());
+    rclone.kill();
+    rclone.waitForFinished();
+}
+
+// review 2-1: nothing can be put beside the drives, in a folder that is emptied at logout
+void PaneroCloudTest::baseFolderIsReadOnly()
+{
+    const QString base = PaneroCloudUtils::mountBaseDir();
+    QVERIFY(!PaneroCloudUtils::controlDir().isEmpty());
+    QVERIFY(QFileInfo(base + QStringLiteral("/.control")).isWritable());
+    QVERIFY(!QDir().mkpath(base + QStringLiteral("/TestDrive")));
+    {
+        const PaneroCloudUtils::OpenMountBase open;
+        QVERIFY(open.ok());
+        QVERIFY(QDir().mkpath(base + QStringLiteral("/TestDrive")));
+    }
+    QVERIFY(!QFile::rename(m_tmp.path() + QStringLiteral("/home"), base + QStringLiteral("/moved")));
+    // files that an earlier version left there are found and said
+    PaneroCloud::Entry e;
+    e.id = QStringLiteral("rclone:TestDrive");
+    e.type = QStringLiteral("rclone");
+    e.rcloneRemote = QStringLiteral("TestDrive");
+    QCOMPARE(PaneroCloud::filesLeftBehind(e), QString());
+    QFile f(base + QStringLiteral("/TestDrive/one.jpg"));
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.close();
+    QCOMPARE(PaneroCloud::filesLeftBehind(e), base + QStringLiteral("/TestDrive"));
+    QVERIFY(f.remove());
+    const PaneroCloudUtils::OpenMountBase open;
+    QVERIFY(QDir().rmdir(base + QStringLiteral("/TestDrive")));
+}
+
 // A pCloud drive that is refused must not stay "Connecting…" (review 2-10)
 void PaneroCloudTest::connectingNeverSticks()
 {
@@ -731,6 +969,11 @@ void PaneroCloudTest::cancelWhileRcloneIsAsked()
     if (PaneroRclone::program().isEmpty() || !PaneroCloud::fuseAvailable())
         QSKIP("rclone or the FUSE tools are missing");
     const PaneroCloud::Entry entry = drive(QStringLiteral("al"), QStringLiteral("alias"), "remote = " + QFile::encodeName(m_tmp.path()));
+    // a long file, so that rclone needs a moment for its answer (it can be done in 30 ms)
+    QFile config(PaneroRclone::configPath());
+    QVERIFY(config.open(QIODevice::Append));
+    config.write(QByteArray("# nothing\n").repeated(20000));
+    config.close();
     auto *cloud = PaneroCloud::instance();
     QSignalSpy failed(cloud, &PaneroCloud::mountFailed);
     QSignalSpy mounted(cloud, &PaneroCloud::mounted);

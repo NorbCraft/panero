@@ -82,13 +82,42 @@ bool isValidRemoteName(const QString &name)
     return re.match(name).hasMatch();
 }
 
+QString withoutSignIn(const QString &address, QString *user, QString *password)
+{
+    const int scheme = address.indexOf(QLatin1String("://"));
+    const int start = scheme < 0 ? 0 : scheme + 3;
+    int end = address.indexOf(QRegularExpression(QStringLiteral("[/?#]")), start);
+    if (end < 0)
+        end = address.length();
+    int at = address.lastIndexOf(QLatin1Char('@'), end - 1);
+    if (at < start) {
+        // a password with a slash in it: what stands after the colon is no port then
+        static const QRegularExpression notAPort(QStringLiteral("^[^:\\[\\]]+:(?!\\d*$)"));
+        if (!notAPort.match(address.mid(start, end - start)).hasMatch())
+            return address;
+        at = address.lastIndexOf(QLatin1Char('@'));
+        if (at < start)
+            return address;
+    }
+    const QString signIn = address.mid(start, at - start);
+    const int colon = signIn.indexOf(QLatin1Char(':'));
+    const auto decoded = [](const QString &text) { return QUrl::fromPercentEncoding(text.toUtf8()); };
+    if (user && !signIn.isEmpty())
+        *user = decoded(colon < 0 ? signIn : signIn.left(colon));
+    if (password && colon >= 0)
+        *password = decoded(signIn.mid(colon + 1));
+    return address.left(start) + address.mid(at + 1);
+}
+
 QUrl buildServerUrl(const QString &scheme, const QString &host, int port, const QString &folder, const QString &user)
 {
-    QString h = host.trimmed();
+    QString typedUser;
+    QString h = withoutSignIn(host.trimmed(), &typedUser);
     if (h.isEmpty())
         return QUrl();
 
     QUrl url;
+    url.setUserName(typedUser);
     if (h.contains(QLatin1String("://"))) {
         // pasted a full address: keep host, port, path and user from it
         const QUrl pasted(h, QUrl::TolerantMode);
@@ -98,7 +127,6 @@ QUrl buildServerUrl(const QString &scheme, const QString &host, int port, const 
         if (pasted.port() > 0)
             url.setPort(pasted.port());
         url.setPath(pasted.path());
-        url.setUserName(pasted.userName());
     } else {
         // "host/folder" or "host:port"
         QString path;
@@ -106,11 +134,6 @@ QUrl buildServerUrl(const QString &scheme, const QString &host, int port, const 
         if (slash >= 0) {
             path = h.mid(slash);
             h = h.left(slash);
-        }
-        const int at = h.lastIndexOf(QLatin1Char('@'));
-        if (at > 0) {
-            url.setUserName(h.left(at));
-            h = h.mid(at + 1);
         }
         // host:port, but not an IPv6 literal without brackets
         const int colon = h.lastIndexOf(QLatin1Char(':'));
@@ -325,6 +348,32 @@ int dirtyCacheEntries(const QString &remoteCacheDir)
             ++dirty;
     }
     return dirty;
+}
+
+QSet<QString> openFiles(const QString &folder, const QByteArray &program)
+{
+    QSet<QString> open;
+#ifdef Q_OS_LINUX
+    const QString prefix = QFileInfo(folder).canonicalFilePath() + QLatin1Char('/');
+    const QStringList processes = QDir(QStringLiteral("/proc")).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString &pid : processes) {
+        if (!pid.at(0).isDigit())
+            continue;
+        QFile name(QStringLiteral("/proc/%1/comm").arg(pid));
+        if (!name.open(QIODevice::ReadOnly) || !name.readAll().contains(program))
+            continue;
+        const QFileInfoList files = QDir(QStringLiteral("/proc/%1/fd").arg(pid)).entryInfoList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot);
+        for (const QFileInfo &file : files) {
+            const QString target = file.symLinkTarget();
+            if (target.startsWith(prefix))
+                open << target;
+        }
+    }
+#else
+    Q_UNUSED(folder)
+    Q_UNUSED(program)
+#endif
+    return open;
 }
 
 QString redactSecrets(const QString &text)
@@ -565,6 +614,28 @@ QString mountBaseDir()
     }
     // not the cache folder (PaneroRclone::cacheBase()): a mount point must be empty
     return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QLatin1String("/panero/mounts");
+}
+
+OpenMountBase::OpenMountBase()
+    : m_base(mountBaseDir())
+{
+    m_ok = QDir().mkpath(m_base) && QFile::setPermissions(m_base, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+}
+
+OpenMountBase::~OpenMountBase()
+{
+    QFile::setPermissions(m_base, QFileDevice::ReadOwner | QFileDevice::ExeOwner);
+}
+
+QString controlDir()
+{
+    const QString dir = QDir(mountBaseDir()).filePath(QStringLiteral(".control"));
+    if (!QFileInfo(dir).isDir()) {
+        const OpenMountBase open;
+        QDir().mkpath(dir);
+    }
+    const bool ok = QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    return ok ? QFileInfo(dir).canonicalFilePath() : QString();
 }
 
 QString userRcloneConfigPath()

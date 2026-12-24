@@ -14,6 +14,7 @@
 #include "Cloud/paneroaddclouddialog.h"
 #include "Cloud/panerooffline.h"
 #include "Cloud/paneroofflinedialog.h"
+#include "Cloud/panerouploads.h"
 #include "Cloud/paneroconnectserverdialog.h"
 #endif
 #include "Panel/paneroappearance.h"
@@ -26,6 +27,9 @@
 #include "krglobal.h"
 #include "krusader.h"
 #include "krusaderview.h"
+#include "panelmanager.h"
+#include "paneromainnotice.h"
+#include "ToolKit/panerotoolchrome.h"
 #include "Panel/krfiletreeview.h"
 #include "Panel/krpanel.h"
 #include "Panel/listpanel.h"
@@ -296,8 +300,17 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
             m_pendingCloud.clear();
             updateCloudHighlight();
         }
-        if (message == i18n("Cancelled."))
+        if (message == i18n("Cancelled.") || PaneroCloud::instance()->isQuiet(id))
             return;
+        const QString left = PaneroCloud::filesLeftBehind(PaneroCloud::instance()->entry(id));
+        if (!left.isEmpty()) {
+            const auto answer = PaneroMessage::warningTwoActions(this, message, i18n("Cloud Drive"),
+                                                                 KGuiItem(i18n("Open the Folder"), QStringLiteral("document-open-folder")),
+                                                                 KStandardGuiItem::close());
+            if (answer == KMessageBox::PrimaryAction)
+                openUrlInActivePanel(QUrl::fromLocalFile(left));
+            return;
+        }
         const QString remote = id.startsWith(QLatin1String("rclone:")) ? id.mid(7) : QString();
         if (wasPending && !remote.isEmpty() && !PaneroOffline::instance()->pins(remote).isEmpty()
             && QFileInfo(PaneroOffline::mirrorRoot(remote)).isDir()) {
@@ -312,6 +325,7 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     });
     connect(PaneroOffline::instance(), &PaneroOffline::changed, this, &PaneroNavigationDock::loadCloud);
     connect(cloud, &PaneroCloud::unmounted, this, &PaneroNavigationDock::loadCloud);
+    connect(cloud, &PaneroCloud::folderGone, this, &PaneroNavigationDock::leaveDrive);
 
 #else
     // Windows (D-020): the sync folders of OneDrive, Google Drive, Dropbox, ...
@@ -764,13 +778,25 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
             break;
         }
     }
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) { // window tests choose an entry by its place
+        QStringList texts;
+        for (const QAction *action : menu.actions()) {
+            if (!action->isSeparator())
+                texts << action->text();
+        }
+        fprintf(stderr, "ui: cloud menu: %s\n", qPrintable(texts.join(QLatin1Char('|'))));
+    }
     QAction *chosen = menu.exec(m_cloud->viewport()->mapToGlobal(pos));
     if (!chosen)
         return;
     if (chosen == open) {
         openCloudEntry(entry);
     } else if (chosen == disconnect) {
-        cloud->unmount(entry.id);
+        const PaneroUploads::Answer uploads = PaneroUploads::letFinish(this, {entry.id}, PaneroUploads::Before::Disconnect);
+        if (uploads == PaneroUploads::Answer::Anyway)
+            cloud->unmountNow(entry.id);
+        else if (uploads == PaneroUploads::Answer::Uploaded)
+            cloud->unmount(entry.id);
     } else if (chosen && chosen == ownClient) {
         if (PaneroAddCloudDialog::useOwnGoogleClient(this, entry))
             PaneroMessage::information(this, i18n("%1 now uses your own Google client ID.", entry.label));
@@ -795,10 +821,7 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
     } else if (chosen && chosen == openOffline) {
         openUrlInActivePanel(QUrl::fromLocalFile(PaneroOffline::mirrorRoot(entry.rcloneRemote)));
     } else if (chosen && chosen == offlineFiles) {
-        PaneroOfflineDialog dialog(entry.rcloneRemote, entry.label, this);
-        dialog.exec();
-        if (dialog.urlToOpen().isValid())
-            openUrlInActivePanel(dialog.urlToOpen());
+        showOfflineFiles(entry.id);
     } else if (chosen && chosen == signOutAll) {
         cloud->signOutAll(this);
     } else if (chosen == remove) {
@@ -809,6 +832,50 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
         PaneroConnectServerDialog dialog(this);
         if (dialog.exec() == QDialog::Accepted)
             openCloudEntry(dialog.createdEntry());
+    }
+}
+
+void PaneroNavigationDock::showOfflineFiles(const QString &id)
+{
+    const PaneroCloud::Entry entry = PaneroCloud::instance()->entry(id);
+    if (!entry.isRclone())
+        return;
+    PaneroOfflineDialog dialog(entry.rcloneRemote, entry.label, this);
+    dialog.exec();
+    if (dialog.urlToOpen().isValid())
+        openUrlInActivePanel(dialog.urlToOpen());
+}
+
+// A drive is not connected any more: what a panel still shows of it is not there, and
+// what is put there would not reach the drive. Every tab in it goes to the home folder.
+void PaneroNavigationDock::leaveDrive(const QString &id, const QString &label, const QString &dir, bool byItself)
+{
+    if (!MAIN_VIEW)
+        return;
+    int left = 0;
+    for (PanelManager *side : {LEFT_MNG, RIGHT_MNG}) {
+        const int tabs = side ? side->tabCount() : 0; // a locked tab would open a new one
+        for (int i = 0; i < tabs; ++i) {
+            ListPanel *panel = side->tabAt(i);
+            const QString path = panel ? panel->virtualPath().path() : QString(); // also in an archive there
+            if (path != dir && !path.startsWith(dir + QLatin1Char('/')))
+                continue;
+            if (panel->isLocked())
+                panel->setTabState(ListPanel::TabState::DEFAULT);
+            panel->func->openAlone(QUrl::fromLocalFile(QDir::homePath()));
+            ++left;
+        }
+    }
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: cloud drive gone %s tabs=%d by itself=%d\n", qPrintable(id), left, byItself ? 1 : 0);
+    if (left == 0 && !byItself)
+        return;
+    if (PaneroNotice *notice = PaneroMainNotice::get()) {
+        const QPointer<PaneroNavigationDock> self(this);
+        notice->showMessage(byItself ? i18n("The connection to %1 ended", label) : i18n("%1 is disconnected", label), i18n("Connect Again"), [self, id]() {
+            if (self)
+                self->openCloudEntry(PaneroCloud::instance()->entry(id));
+        });
     }
 }
 

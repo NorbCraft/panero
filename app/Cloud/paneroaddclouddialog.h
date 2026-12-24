@@ -68,6 +68,8 @@ private:
     QString suggestedName(const QString &title) const;
     bool createRemote(const Provider &p, const QString &remote, QString *error);
     void loadImportList();
+    /// "https://anna:secret@host": the two go to their own fields
+    void takeSignInFromAddress();
     bool runImport();
     void openInteractiveSetup();
 

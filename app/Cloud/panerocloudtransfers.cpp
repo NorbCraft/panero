@@ -6,15 +6,19 @@
 
 #include "panerocloud.h"
 #include "panerocloudutils.h"
+#include "panerooffline.h"
+#include "panerorclone.h"
 
 #include <QDebug>
 #include <QElapsedTimer>
+#include <QFutureWatcher>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLocale>
 #include <QSet>
 #include <QTimer>
+#include <QtConcurrent/QtConcurrentRun>
 #include <algorithm>
 
 #include <KI18n/KLocalizedString>
@@ -31,6 +35,8 @@ namespace
 {
 /// the same file downloaded again within this time is one history entry (previews, reopening)
 constexpr qint64 DownloadRepeatMs = 10 * 60 * 1000;
+/// a drive with waiting uploads that cannot be connected is tried again (seconds)
+constexpr int ConnectAgain = 5 * 60;
 
 bool tracing()
 {
@@ -84,6 +90,8 @@ private:
         bool statusAvailable = false;
         bool answered = false;  ///< a first answer came
         bool adopted = false;   ///< mounted before Panero followed it: its old transfers are not new
+        int waiting = 0;        ///< not connected: files in its cache that are not uploaded
+        bool leave = false;     ///< the user disconnected it: not connected again by itself
     };
     struct Offline {
         QString drive;
@@ -98,6 +106,10 @@ private:
     void poll();
     void updateDrive(const QString &id, const QJsonObject &data);
     void publish();
+    void lookForWaiting();
+    void countWaiting(const QString &id, bool connect);
+    void connectWaiting();
+    bool offlineState(const PaneroCloud::Entry &entry, PaneroActivitySource *source) const;
     QString label(const QString &id) const;
     QString localPath(const QString &id, const QString &name) const;
     void record(const QString &id, PaneroActivityEntry::Action action, const QString &name,
@@ -109,6 +121,7 @@ private:
     int m_ticks = 0;
     QHash<QString, Drive> m_drives;
     QSet<QString> m_polling;
+    QSet<QString> m_looked;    ///< drives asked for waiting uploads
     QSet<QString> m_published; ///< sources given to the Activity
     QHash<quint64, Offline> m_offline;
     quint64 m_nextOffline = 0;
@@ -134,13 +147,20 @@ void Transfers::start(const Sink &sink)
             m_drives[entry.id].adopted = true;
     }
     connect(cloud, &PaneroCloud::entriesChanged, this, [this]() {
+        lookForWaiting();
         poll();
         publish();
     });
-    connect(cloud, &PaneroCloud::mounted, this, [this]() {
+    connect(cloud, &PaneroCloud::mounted, this, [this](const QString &id) {
+        m_drives[id].waiting = 0;
+        m_drives[id].leave = false;
         poll();
         publish();
     });
+    connect(cloud, &PaneroCloud::folderGone, this, [this](const QString &id, const QString &, const QString &, bool byItself) {
+        m_drives[id].leave = !byItself;
+    });
+    connect(PaneroOffline::instance(), &PaneroOffline::changed, this, &Transfers::publish);
     connect(cloud, &PaneroCloud::mountFailed, this, &Transfers::publish);
     connect(cloud, &PaneroCloud::unmounted, this, [this](const QString &id) {
         Drive &drive = m_drives[id];
@@ -151,11 +171,26 @@ void Transfers::start(const Sink &sink)
         drive.statusAvailable = false;
         drive.answered = false;
         drive.adopted = false;
+        countWaiting(id, false);
         publish();
     });
     m_timer.start();
+    lookForWaiting();
     poll();
     publish();
+}
+
+// once for each drive, when it is known
+void Transfers::lookForWaiting()
+{
+    for (const auto &entry : PaneroCloud::instance()->entries()) {
+        if (!entry.isRclone() || m_looked.contains(entry.id))
+            continue;
+        m_looked.insert(entry.id);
+        m_drives[entry.id];
+        if (!PaneroCloud::instance()->isMounted(entry.id))
+            countWaiting(entry.id, true);
+    }
 }
 
 void Transfers::tick()
@@ -165,6 +200,80 @@ void Transfers::tick()
     const bool watched = m_sink.watched && m_sink.watched();
     if (watched || m_ticks % 5 == 0)
         poll();
+    if (m_ticks % ConnectAgain == 0)
+        connectWaiting();
+}
+
+// files that were written to the drive before it was disconnected (Panero quit, the
+// computer was switched off) are uploaded only while it is connected
+void Transfers::countWaiting(const QString &id, bool connect)
+{
+    const PaneroCloud::Entry entry = PaneroCloud::instance()->entry(id);
+    if (!entry.isRclone())
+        return;
+    const QString cache = PaneroRclone::cacheDir(entry.rcloneRemote);
+    auto *count = new QFutureWatcher<int>(this);
+    QObject::connect(count, &QFutureWatcher<int>::finished, this, [this, count, id, connect]() {
+        count->deleteLater();
+        if (!m_drives.contains(id) || PaneroCloud::instance()->isMounted(id))
+            return;
+        m_drives[id].waiting = count->result();
+        publish();
+        if (connect)
+            connectWaiting();
+    });
+    count->setFuture(QtConcurrent::run([cache]() { return PaneroCloudUtils::dirtyCacheEntries(cache); }));
+}
+
+void Transfers::connectWaiting()
+{
+    auto *cloud = PaneroCloud::instance();
+    for (const auto &entry : cloud->entries()) {
+        const Drive drive = m_drives.value(entry.id);
+        if (entry.isRclone() && drive.waiting > 0 && !drive.leave && !cloud->isMounted(entry.id) && !cloud->isMounting(entry.id)
+            && PaneroCloud::rcloneAvailable() && PaneroCloud::fuseAvailable())
+            cloud->mount(entry, true);
+    }
+}
+
+// what the folders kept on this device need; false: nothing
+bool Transfers::offlineState(const PaneroCloud::Entry &entry, PaneroActivitySource *s) const
+{
+    const auto *offline = PaneroOffline::instance();
+    const QString id = entry.id;
+    QStringList failed;
+    QString why;
+    for (const QString &pin : offline->pins(entry.rcloneRemote)) {
+        const PaneroOffline::PinStatus st = offline->status(entry.rcloneRemote, pin);
+        const QString name = pin.isEmpty() ? entry.label : fileName(pin);
+        if (st.needsAnswer()) {
+            s->state = PaneroActivitySource::Error;
+            s->status = i18n("“%1” waits for your answer", name);
+            s->detail = st.error;
+            s->actionText = i18n("Solve…");
+            s->action = [this, id]() {
+                if (m_sink.solveOffline)
+                    m_sink.solveOffline(id);
+            };
+            return true;
+        }
+        if (!st.error.isEmpty() && !st.problem.noConnection) {
+            failed << name;
+            why = st.error;
+        }
+    }
+    if (failed.isEmpty())
+        return false;
+    s->state = PaneroActivitySource::Error;
+    s->status = failed.count() == 1 ? i18n("“%1” is not synchronized", failed.first())
+                                    : i18np("1 folder is not synchronized", "%1 folders are not synchronized", failed.count());
+    s->detail = why;
+    s->actionText = i18n("Offline Files…");
+    s->action = [this, id]() {
+        if (m_sink.showOffline)
+            m_sink.showOffline(id);
+    };
+    return true;
 }
 
 QString Transfers::label(const QString &id) const
@@ -498,6 +607,14 @@ void Transfers::publish()
         if (cloud->isMounting(entry.id)) {
             s.state = PaneroActivitySource::Syncing;
             s.status = i18n("Connecting…");
+        } else if (!mounted && drive.waiting > 0) {
+            s.state = PaneroActivitySource::Error;
+            s.status = i18np("1 file waits for upload", "%1 files wait for upload", drive.waiting);
+            s.detail = i18n("Until the drive is connected, they are only on this computer.");
+            s.actionText = i18n("Connect");
+            const PaneroCloud::Entry again = entry;
+            s.action = [again]() { PaneroCloud::instance()->mount(again); };
+        } else if (offlineState(entry, &s)) {
         } else if (!mounted && offlineCopies == 0) {
             s.state = PaneroActivitySource::Offline;
             s.status = i18n("Not connected");
@@ -529,6 +646,20 @@ void Transfers::publish()
                 s.detail = i18nc("time of the last upload", "Last upload %1",
                                  QLocale().toString(drive.lastUpload.time(), QLocale::ShortFormat));
         }
+        // changed here and in the cloud: both versions are there, somebody must look
+        int conflicts = 0;
+        for (const QString &pin : PaneroOffline::instance()->pins(entry.rcloneRemote))
+            conflicts += PaneroOffline::instance()->status(entry.rcloneRemote, pin).conflicts;
+        if (conflicts > 0 && s.actionText.isEmpty()) {
+            s.detail = i18np("1 file was changed here and in the cloud. Both versions are kept.",
+                             "%1 files were changed here and in the cloud. Both versions are kept.", conflicts);
+            s.actionText = i18n("Offline Files…");
+            const QString id = entry.id;
+            s.action = [this, id]() {
+                if (m_sink.showOffline)
+                    m_sink.showOffline(id);
+            };
+        }
         if (m_sink.setSource)
             m_sink.setSource(s);
         if (m_sink.setTransfers)
@@ -546,6 +677,7 @@ void Transfers::publish()
         if (m_sink.removeSource)
             m_sink.removeSource(*it);
         m_drives.remove(*it);
+        m_looked.remove(*it);
         it = m_published.erase(it);
     }
 }

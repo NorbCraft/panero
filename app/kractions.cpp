@@ -8,7 +8,10 @@
 
 #include "kractions.h"
 #ifndef Q_OS_WIN
+#include "Cloud/panerocloud.h"
 #include "Cloud/panerocloudtransfers.h"
+#include "Cloud/paneroofflineproblem.h"
+#include "paneronavigation.h"
 #endif
 #include "panerowording.h"
 #include "krservices.h"
@@ -414,6 +417,13 @@ void KrActions::setupActions(Krusader *krusaderApp)
     };
     sink.record = [](const PaneroActivityEntry &entry) { PaneroActivity::self()->record(entry); };
     sink.watched = []() { return PaneroActivity::self()->isWatched(); };
+    sink.showOffline = [](const QString &id) {
+        if (PaneroNavigationDock *dock = krMainWindow->findChild<PaneroNavigationDock *>())
+            dock->showOfflineFiles(id);
+    };
+    sink.solveOffline = [](const QString &id) {
+        PaneroOfflineProblem::solveFirst(krMainWindow, PaneroCloud::instance()->entry(id).rcloneRemote);
+    };
     PaneroCloudTransfers::start(sink);
 #endif
     // after an undo the panels show the result also where no folder watcher runs (cloud folders)

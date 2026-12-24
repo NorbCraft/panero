@@ -215,6 +215,8 @@ void PaneroCloudSecurityTest::initTestCase()
 void PaneroCloudSecurityTest::cleanupTestCase()
 {
     PaneroCloud::instance()->unmountAll();
+    // Panero leaves it read-only: the temporary folder could not be removed
+    QFile::setPermissions(PaneroCloudUtils::mountBaseDir(), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     m_scanner.stop();
     if (m_server.state() != QProcess::NotRunning) {
         m_server.terminate();
@@ -838,7 +840,9 @@ void PaneroCloudSecurityTest::mountAndOfflineFiles()
     QCOMPARE(edit.readAll(), QByteArray("local edit that must survive\n"));
     edit.close();
     QString blockingError;
-    QVERIFY(!offline->syncAllBlocking(QStringLiteral("lc"), &blockingError)); // sign-out/unpin see the problem
+    QCOMPARE(int(offline->uploadChanges(nullptr, QStringLiteral("test"), QStringLiteral("lc"), {QStringLiteral("docs")}, &blockingError)),
+             int(PaneroOffline::Upload::Failed)); // sign-out/unpin see the problem
+    QVERIFY(!blockingError.isEmpty());
     // a repair keeps the newer local edit and uploads it
     offline->repair(QStringLiteral("lc"), QStringLiteral("docs"));
     QTRY_VERIFY_WITH_TIMEOUT(!offline->isBusy(QStringLiteral("lc")), 60000);
@@ -879,7 +883,7 @@ void PaneroCloudSecurityTest::mountAndOfflineFiles()
 
     // review finding 3: a folder left from an earlier sign-in is never used
     // for a new remote of the same name
-    offline->forgetRemote(QStringLiteral("lc"), false);
+    offline->forgetRemote(nullptr, QStringLiteral("lc"), false);
     QDir().mkpath(PaneroOffline::mirrorRoot(QStringLiteral("lc")) + QStringLiteral("/photos"));
     QFile old(PaneroOffline::mirrorRoot(QStringLiteral("lc")) + QStringLiteral("/photos/old-account.txt"));
     QVERIFY(old.open(QIODevice::WriteOnly));

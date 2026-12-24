@@ -50,6 +50,7 @@ public:
     /// Opens a cloud drive or server in the active panel, connecting it
     /// first when needed (progress window, offline fallback).
     void openCloudEntry(const PaneroCloud::Entry &entry);
+    void showOfflineFiles(const QString &id);
     /// Add Cloud… (the sidebar's + menu; the first-start assistant after the window opens).
     void addCloud();
 #endif
@@ -118,6 +119,7 @@ private:
     void loadDevices();
     QWidget *m_devicesSection = nullptr;
     QListWidget *m_devices = nullptr;
+    void leaveDrive(const QString &id, const QString &label, const QString &dir, bool byItself);
     QString m_pendingCloud;
     QPointer<QProgressDialog> m_connecting; ///< "Connecting to ..." while a drive mounts
     struct Pin {

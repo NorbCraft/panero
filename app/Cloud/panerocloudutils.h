@@ -9,6 +9,7 @@
 
 #include <QList>
 #include <QPair>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -18,7 +19,7 @@ class QJsonObject;
 class KConfigGroup;
 
 /**
- * Pure helpers of the cloud/server backend (no processes, no widgets), kept
+ * Helpers of the cloud/server backend without processes and state, kept
  * separate so they can be unit tested.
  */
 namespace PaneroCloudUtils
@@ -50,6 +51,11 @@ QString uniqueRemoteName(const QString &label, const QStringList &existing);
 /// True when @p name is acceptable to rclone 1.60 as a new remote name
 /// (the characters sanitizeRemoteName() keeps, plus inner spaces).
 bool isValidRemoteName(const QString &name);
+
+/// Takes a user name and a password out of a typed address ("https://anna:secret@host/dav"),
+/// where people paste them: an address is saved, shown and given to other programs.
+/// @p user and @p password (decoded) stay as they are when the address has none.
+QString withoutSignIn(const QString &address, QString *user = nullptr, QString *password = nullptr);
 
 /**
  * Builds a KIO URL for a server connection. @p host may also be pasted as a
@@ -95,6 +101,10 @@ QString safeFileName(const QString &name);
 /// Number of files in the remote's VFS cache that rclone has not uploaded yet
 /// ("Dirty": true in <cache>/vfsMeta). Such a cache must not be deleted.
 int dirtyCacheEntries(const QString &remoteCacheDir);
+
+/// The files below @p folder that programs of this user have open; with @p program, only
+/// those whose name has it. A look at every process: for a worker.
+QSet<QString> openFiles(const QString &folder, const QByteArray &program = QByteArray());
 
 /// Replaces tokens, passwords, OAuth codes and bearer values in @p text by
 /// "***" (rclone messages, before they are shown anywhere).
@@ -144,6 +154,23 @@ QString rcloneErrorSummary(const QString &stderrText, int maxLines = 3);
 /// Directory where rclone remotes get mounted:
 /// $XDG_RUNTIME_DIR/panero-cloud, else ~/.cache/panero/mounts.
 QString mountBaseDir();
+/// mountBaseDir() is read-only, so nothing that is meant for a drive can end up beside it,
+/// in a folder that is emptied at the end of the session. This opens it for writing (and
+/// makes it) while Panero makes or removes a drive's folder there.
+class OpenMountBase
+{
+public:
+    OpenMountBase();
+    ~OpenMountBase();
+    bool ok() const { return m_ok; }
+
+private:
+    Q_DISABLE_COPY(OpenMountBase)
+    QString m_base;
+    bool m_ok;
+};
+/// The private folder in it for control sockets and icons; empty when it cannot be made.
+QString controlDir();
 
 /// The user's own rclone config file (only read for "Import"): $RCLONE_CONFIG,
 /// else ~/.rclone.conf if it exists, else $XDG_CONFIG_HOME/rclone/rclone.conf.

@@ -2515,3 +2515,31 @@ way open or the code showed something else. The owner can change any of them.
 - The window stays open when something was left out, with Compare Again.
 - Names that end with a space were cut off, so another file could be overwritten
   ("notes.txt " wrote over "notes.txt"); found while testing.
+
+**Cloud drives** (2-1 to 2-9, 2-11, 2-12, 2-14, 2-19, D-070 Q4)
+- The folder in which drives appear is read-only while nothing is mounted in it,
+  so no program can put files where a drive was. When a drive goes, every tab in
+  it goes to the home folder. Files that an earlier version left there stop the
+  connection, with a button that opens the folder.
+- What rclone's bisync says is read in one place (`PaneroBisync::parse()`). Three
+  results wait for the user: a repair, more than half deleted on one side, the
+  folder gone in the cloud. Until then nothing is synchronized or deleted.
+- A repair keeps the newer version of each file and puts the other one in
+  `.panero-backup` in the cloud or in the Trash here.
+- Changed on both sides: the newer one keeps its name, the other one gets
+  `.conflict1` (both were renamed before).
+- A server without file times is compared by checksums. Without both a folder
+  cannot be kept in sync, and Panero says so: comparing sizes alone overlooks a
+  change of the same length.
+- Panero deletes a local copy itself only when it knows that the cloud has it (the
+  last good run is newer than the file's last change); everything else goes to
+  the Trash.
+- Quit, Disconnect and Sign Out ask when files still wait for their upload (Wait
+  is the default). After "Anyway" the next start connects the drive by itself,
+  without a message, until the files are there.
+- Sign out: when changes cannot be uploaded, "Keep Them" is the default.
+- Free Up Space leaves out what a program has open. rclone holds a file for five
+  seconds after it was read, so Panero looks at the programs and waits a little.
+- A sign-in that is typed in the server's address is taken out of it and put in
+  the fields; it stood in rclone's command line and in the settings.
+- Copy Share Link asks first for Google Drive too, so it has "…" there.

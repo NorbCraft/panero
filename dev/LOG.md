@@ -4172,3 +4172,16 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   `Synchronizer`; the window says Trash or permanently and lists what was not
   done. New test `gui-synchronize-test.sh` (`errors` 10, `delete` 7 checks); the
   old code fails 7 and 5 of them.
+- **Cloud drives** (2-1 to 2-9, 2-11, 2-12, 2-14, 2-19, the question before Copy
+  Share Link, Q4): new `PaneroBisync`, `PaneroUploads`, `PaneroOfflineProblem`,
+  `PaneroCloudWait`; `PaneroOffline` rewritten around the first. New tests:
+  `panerocloudofflinetest` (17 cases with the real rclone and a server of its
+  own), `gui-cloud-drives-test.sh` (`gone` 6, `quit` 8, `signout` 6, `solve` 7
+  checks), `gui-share-link-test.sh plain`; `panerocloudtest` has 69 cases now and
+  `panerocloudsecuritytest` 16. The old code loses a moved folder in `gone`, ends
+  without a word in `quit` and fails the encoded link in `plain`; for kept folders
+  the review's own runs show it (`build/review-0.12/work-02/repro*.log`). Found on
+  the way: rclone calls lost lists "retryable", and they never come back without a
+  repair; with a very long home folder rclone's socket path was too long and no
+  drive could be connected; `cancelWhileRcloneIsAsked` depended on how fast rclone
+  answers.

@@ -261,9 +261,9 @@ void ListPanelFunc::openUrl(const QUrl &url, const QString& nameToMakeCurrent,
     openUrlInternal(url, nameToMakeCurrent, false, manuallyEntered);
 }
 
-void ListPanelFunc::immediateOpenUrl(const QUrl &url)
+void ListPanelFunc::openAlone(const QUrl &url)
 {
-    openUrlInternal(url, QString(), true, false);
+    openUrlInternal(url, QString(), false, false);
 }
 
 void ListPanelFunc::openUrlInternal(const QUrl &url, const QString& nameToMakeCurrent,

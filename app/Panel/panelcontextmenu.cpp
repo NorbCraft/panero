@@ -413,7 +413,7 @@ void PanelContextMenu::buildMenu(bool background)
     if (!multipleSelections && !inTrash && files.size() == 1 && files.first()->getUrl().isLocalFile()) {
         const auto share = PaneroShareLink::kind(files.first()->getUrl().toLocalFile());
         if (share != PaneroShareLink::Kind::None)
-            addAction(Icon("insert-link"), share == PaneroShareLink::Kind::WithExpiry ? i18n("Copy Share Link…") : i18n("Copy Share Link"))
+            addAction(Icon("insert-link"), i18n("Copy Share Link…"))
                 ->setData(QVariant(SHARE_LINK_ID));
     }
     addSeparator();

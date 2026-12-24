@@ -67,6 +67,7 @@ bool createWebDavRemote(const QString &remote, const QString &url, const QString
                         QString *error);
 
 /// Full WebDAV address for the vendor ("https://" added, Nextcloud/ownCloud paths).
+/// A user name and password in it are left out (they have their own fields).
 QString webDavAddress(const QString &address, const QString &vendor, const QString &user);
 
 /// After a pCloud sign-in: the stored API host must be a pCloud host.

@@ -13,7 +13,11 @@ set(Cloud_SRCS
     panerorcclient.cpp
     panerocloudrevoke.cpp
     panerocloudsetup.cpp
+    panerobisync.cpp
     panerooffline.cpp
+    paneroofflineproblem.cpp
+    panerouploads.cpp
+    panerocloudwait.cpp
     panerocloudtransfers.cpp
     panerocloud.cpp
     panerocloudservice.cpp

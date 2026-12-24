@@ -56,7 +56,8 @@ tw_setup() {
 
 tw_check() {
   local what="$1"; shift
-  if "$@"; then echo "PASS  $what"; TW_PASS=$((TW_PASS + 1)); else echo "FAIL  $what"; TW_FAIL=$((TW_FAIL + 1)); fi
+  if "$@"; then echo "PASS  $what"; TW_PASS=$((TW_PASS + 1)); return 0; fi
+  echo "FAIL  $what"; TW_FAIL=$((TW_FAIL + 1)); return 1 # (`|| return` where nothing after it can work)
 }
 
 # Panero in the background with the given arguments; its output in $TW_HOME/<n>.log

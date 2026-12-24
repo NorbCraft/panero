@@ -127,6 +127,7 @@ Limits:
 | R10 | `app/Cloud/panerooffline.*`, `paneroofflinedialog.*`; badges in `krview.cpp`, redirect in `panelfunc.cpp`, context menu in `panelcontextmenu.cpp`. |
 
 Tests: `autotests/panerocloudtest.cpp` (unit), `autotests/panerocloudsecuritytest.cpp`
+and `autotests/panerocloudofflinetest.cpp` (kept folders against a local server)
 run by `dev/scripts/cloud-security-test.sh` (private D-Bus session and
 gnome-keyring in a temporary HOME; process scanner with a positive control;
 at-rest scan; WebDAV via a local server; pCloud CSRF regression against the

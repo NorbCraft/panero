@@ -336,6 +336,7 @@ PaneroAddCloudDialog::PaneroAddCloudDialog(QWidget *parent)
     m_vendor->addItem(i18n("Other WebDAV server"), QStringLiteral("other"));
     m_url = new QLineEdit(this);
     m_url->setPlaceholderText(QStringLiteral("https://cloud.example.com"));
+    connect(m_url, &QLineEdit::editingFinished, this, &PaneroAddCloudDialog::takeSignInFromAddress);
     m_user = new QLineEdit(this);
     m_password = new QLineEdit(this);
     m_password->setEchoMode(QLineEdit::Password);
@@ -677,6 +678,7 @@ bool PaneroAddCloudDialog::createRemote(const Provider &p, const QString &remote
             PaneroCloudSetup::deleteRemote(remote);
         return false;
     }
+    takeSignInFromAddress();
     const QString vendor = m_vendor->currentData().toString();
     const QString address = PaneroCloudSetup::webDavAddress(m_url->text(), vendor, m_user->text());
     const QUrl url(address);
@@ -697,6 +699,20 @@ bool PaneroAddCloudDialog::createRemote(const Provider &p, const QString &remote
     if (ok)
         m_password->clear();
     return ok;
+}
+
+void PaneroAddCloudDialog::takeSignInFromAddress()
+{
+    QString user, password;
+    const QString address = PaneroCloudUtils::withoutSignIn(m_url->text(), &user, &password);
+    if (address == m_url->text())
+        return;
+    m_url->setText(address);
+    if (!user.isEmpty())
+        m_user->setText(user);
+    if (!password.isEmpty())
+        m_password->setText(password);
+    PaneroSecretStore::wipe(password);
 }
 
 bool PaneroAddCloudDialog::runImport()

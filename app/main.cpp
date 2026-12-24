@@ -89,6 +89,7 @@
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE)
 #include "Cloud/panerocloud.h"
 #include "Cloud/panerocloudservice.h"
+#include "Cloud/panerooffline.h"
 #endif
 #include "Panel/paneroappearance.h"
 #include "Panel/listpanel.h"
@@ -190,6 +191,17 @@ static void handleExitSignal(const int signal)
     const char number = char(signal);
     const ssize_t written = ::write(exitSignalSocket[0], &number, 1);
     Q_UNUSED(written)
+}
+
+// Panero ends: its rclone processes end first, in good order
+static void leaveCloud()
+{
+    PaneroOffline::instance()->shutdown();
+    auto *cloud = PaneroCloud::instance();
+    cloud->blockSignals(true); // the panels keep their folders for the next start
+    cloud->unmountAll();
+    cloud->blockSignals(false);
+    cloud->setPlacesEnabled(false);
 }
 
 static void catchExitSignals(QObject *context)
@@ -807,8 +819,7 @@ int main(int argc, char *argv[])
         const int result = app.exec();
 #ifndef Q_OS_WIN
         if (manager) {
-            PaneroCloud::instance()->unmountAll();
-            PaneroCloud::instance()->setPlacesEnabled(false);
+            leaveCloud();
         }
 #endif
         return result;
@@ -1047,9 +1058,7 @@ int main(int argc, char *argv[])
     PaneroCloud::instance()->setPlacesEnabled(true);
     // let's go.
     const int result = app.exec();
-    // Panero: unmount connected cloud drives (rclone) before leaving
-    PaneroCloud::instance()->unmountAll();
-    PaneroCloud::instance()->setPlacesEnabled(false);
+    leaveCloud();
     return result;
 #endif
 }
