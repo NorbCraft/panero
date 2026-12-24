@@ -11,9 +11,9 @@ Phase 31 (Panero Text) was the last phase of the master plan; fixes come
 next, then these, in roughly this order. Each points to where it is
 described.
 
-1. **The fixes of the full review** in three builds, 0.12.0~dev.3 to
-   dev.5 (D-070, `dev/PLAN.md` Priorities 2), a short second review of the
-   fixed places, then the next public release from `main` (only the .deb).
+1. **After the fixes of the full review** (all in 0.12.0~dev.3, D-071,
+   D-072): a short second review of the fixed places, then the next public
+   release from `main` (only the .deb).
 2. **Qt 6 / KF6** (D-056, the owner: later): when Zorin ships KF6 (Zorin
    19, expected 2027) or a trigger fires; the steps are in `dev/PLAN.md`,
    "Qt 6 phase".
@@ -37,9 +37,9 @@ described.
    (DOC-9), music tags (MED-5); EPUB/DjVu (DOC-10) and re-encoding (MED-6)
    stay with other programs.
 10. **Panero Text, later:** a page in Panero's Settings if the editor's own
-    settings prove hard to find, Panero's pop-up for a failed save
-    (KTextEditor shows its own today), sessions (the files open at the
-    last close).
+    settings prove hard to find, sessions (the files open at the last
+    close), one Find field (Panero's and the editor's own bar are both
+    there).
 11. **1.0.0:** the user guide complete (the DocBook handbook still
     describes Krusader, its viewer and editor too, which are gone since
     D-069), the known problems in `dev/PLAN.md` closed.
@@ -95,6 +95,25 @@ described.
   not easy to click, but they must not become large buttons that distract
   people who do not use them.
 
+- **Left out of 0.12.0~dev.3 on purpose** (D-070, D-072, 2026-12-24):
+  - **Large animations** (5-9): a GIF or WebP that is too large for memory is
+    shown as a picture. It could be played from the disk, frame by frame.
+  - **The open folder in Photos** (5-13): photos that another program adds or
+    deletes are noticed when they are opened, not at once. A watch on the
+    folder costs one of the computer's 128 file watchers.
+  - **Folders without a file watcher** (1-9): when none of the 128 is free, KDE's
+    library looks at the folder twice a second on the window's own thread.
+  - **Names that are not UTF-8** (4-12, 8-17): Qt cannot find such files. Panero
+    says so; opening, copying or renaming them needs file access without Qt.
+  - **The user guide without a network** (10-18): the guide is a page on GitHub;
+    it could come with the package and open in a window of Panero's.
+  - **←/→ on a slider in Photos' Edit** (10-16): the keys show the next photo
+    there too; a slider that has the keyboard could take them.
+  - **rar, arj and ace** (1-16) get their password on the command line, where
+    other users of the computer can read it while the packer runs.
+  - A text file with a name of more than 245 bytes asks at its first save each
+    time (3-24): there is no room for the hidden name beside it.
+
 ## To test
 
 These wait for the owner's own files (PLAN, "Checks waiting for sample
@@ -111,7 +130,7 @@ files"):
   Panero in the right part of Zorin's bar with the activity of all
   connected clouds, like OneDrive's icon in Windows, and a setting whether
   it starts with the computer. **Propose first (a page with options), do
-  not build.** After 0.12.0~dev.5. What a first look at the code and the
+  not build.** After 0.12.0~dev.3. What a first look at the code and the
   owner's computer says (nothing tried):
   - Zorin shows such icons through its own extension
     (`zorin-appindicator@zorinos.com`), Ubuntu and KDE have the same;

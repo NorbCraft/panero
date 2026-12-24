@@ -2558,3 +2558,131 @@ way open or the code showed something else. The owner can change any of them.
 - Without a free file watcher the panels are read again when an operation ends.
   Changes that other programs make to the size of a file are still not seen then
   (Ctrl+R); a file watcher costs one of 128 per user, and Panero cannot get more.
+- KDirWatch compares whole seconds and drops the second of two changes in one
+  second. A panel compares the folder's exact time itself, when Panero's own
+  work ends and once more a second later.
+
+**How every window starts and ends** (3-8, 3-14, 3-24, 4-4, 7-6)
+- One place prepares the main windows, one connects a new one, one runs the tools
+  (`app/main.cpp`), however Panero was started.
+- Unsaved work (an edit in Photos, changed pages, a filled form) is kept beside
+  Panero's data a moment after each change, readable by the user only and without
+  password fields. It is offered when the same file is opened again.
+- On Wayland the desktop is asked to name the unsaved work before it ends the
+  session; on X11 Panero asks itself (Cancel Log Out, Log Out).
+- Quit counts what the tools write (Combine, Trim, Paste Edit …) as work that runs.
+  A tool that is asked to close while it writes a file finishes it first.
+- The display stays on while a film plays, not for music and not while it is
+  paused.
+
+**New files and replaced ones** (3-6, 3-7, 3-9 to 3-12, 3-20, 5-8, 5-11)
+- What the tools make is written beside its place under a hidden name, checked,
+  and put there in one step (`PaneroNewFiles`); what it replaces goes to the
+  Trash, and Undo brings it back.
+- A file whose permissions forbid changes is never replaced in place, although the
+  folder would allow it.
+- Before an open photo, PDF or text is saved it is compared with the version that
+  was read. When another program changed it, Panero asks.
+- A link stays a link: the file it leads to is written.
+
+**Photos** (5-2 to 5-19)
+- Without the location a copy also has no place names, and no copy keeps the
+  stored small picture of the original.
+- Blur and Pixelate grow with the size of the picture, so large letters cannot be
+  read under them either.
+- An edited PNG has 8 bits a colour unless the photo has 16.
+- An animation too large for memory is shown as a picture and says so. Playing it
+  from the disk is in `dev/IMPROVEMENTS.md`, as is a watch on the open folder.
+- Similar Photos keeps the photo with the most pixels; a smaller one is only
+  preferred above 80 % of them.
+- In a slideshow the time of a photo starts when it is on the screen; after 30
+  seconds without it the show goes on. A video the show starts on plays.
+- A rating is one Undo step, as a rotation is.
+- Slideshow, Home and End follow the order that is shown.
+
+**PDF** (6-1 to 6-16)
+- Notes get an appearance of their own (`PaneroPdfAppearance`) in an incremental
+  update, so other programs print them. The letters are shapes.
+- Boxes of one name are one field, also when they were made separately.
+- A digitally signed PDF is not changed without a question; Enter saves a copy.
+- Extract and Split start from an empty PDF: no bookmarks and no attached files of
+  the document they come from, and the pop-up says so. Combine keeps those of the
+  first PDF.
+- Which printers there are is asked each time Print opens.
+
+**Printing** (6-3, 6-4)
+- Photos and PDF write the sheets to a PDF and hand it over with `lp`. Qt's own
+  printing never says that the printer refused, and "Sent to" was wrong then.
+
+**Panero Player** (7-5, 7-8 to 7-11, 7-15, 7-17)
+- A film that cannot be played is named, and the next one plays.
+- Nothing of a film on a cloud drive is read in advance.
+- Trim keeps place, camera, chapters and (in MKV files) fonts. What a container
+  cannot hold is named in the message.
+- Only the end of the film ends a clip; a read error is an error.
+
+**Find, Recent, exports** (8-6, 8-11, 8-12, 8-16, 8-17)
+- The desktop's index only gives the first hits. Every other document is read, PDF
+  and office files last: the index has no numbers, no parts of words and not every
+  folder.
+- Hide Recent empties Panero's list and stops it; it was only out of sight.
+- Export Settings leaves out what the user did (recent folders and files, servers,
+  searches, tabs), unless it is asked for, and only the user may read the file.
+- Import numbers the files it keeps (`.before-import-2`), and Import Krusader
+  Settings leaves all groups that only Panero has.
+- Names that are not UTF-8 are a limit of Qt: it cannot find such files. Copy, Move
+  and Delete name them and go on with the others; the Open and Save dialog says how
+  many it cannot show.
+
+**Drives and servers** (8-9, 8-14, 8-15, 2-13, 2-15, 2-18)
+- All places that mount a drive use one helper (`PaneroVolumes`). Drives with a
+  password (LUKS) are opened by Panero through UDisks; Solid leaves the question to
+  a part of Plasma.
+- There are two kinds of slow folders. `PaneroSlowPaths::isSlowPath()` is a cloud
+  drive: nothing is read in advance. `mayWait()` is also a folder the computer
+  mounted from a server: it is read on a worker, but gets previews as before.
+- `.Trash-<uid>` at the top of a cloud drive is made by KDE. Panero removes the
+  empty folder 30 seconds after the last file went.
+
+**Archive passwords** (10-9)
+- The program that reads archives asks Panero over the session bus. A protected
+  archive opens without a question; the first file that is read asks, once.
+- Passwords are in memory only, for five minutes or until Panero closes. KDE's
+  wallet is no longer used: passwords that Krusader stored there are not read.
+
+**Large folders** (8-10)
+- While another program adds files, a panel reads its folder again after nine times
+  the time the last reading took. With more than 2,000 files, previews are made for
+  what is shown and a page around it.
+
+**Look and words** (8-18, 10-1 to 10-18)
+- The accent is `#2a7bae` (white on it: 4.6 to 1). Quiet texts have a contrast of
+  4.5 at least. `paneroappearancetest` checks the pairs.
+- Panero's own style (`PaneroStyle`) is used whatever the desktop's is, and every
+  command has a symbol of Panero's line set (`icon-check.py`).
+- Narrow windows: titles give room first, then buttons lose their names, then
+  commands go into a "…" menu. Save and Cancel always stay (`PaneroBar`).
+- Windows with many fields scroll them and never open larger than the screen
+  (`PaneroFit`). The smallest screen Panero is tested on is 1024x600.
+- Enter presses the button that has the focus. Without one it is the filled button.
+- Questions at closing: Cancel, Don't Save, Save, in that order everywhere.
+- A window's title is the file's name, without the name of the tool.
+- "Mark", not "select"; "Info" for the command of the key I; places have names
+  (Trash, Search Results), no addresses. `text-check.py` checks what a program can.
+- Ctrl++ marks by pattern on every keyboard. On a US keyboard it is the same key as
+  Ctrl+Shift+= (this folder into the other panel, D-024): marking wins there, and
+  Alt+Shift+O does the other.
+- Panels have no automatic underlined letters: Alt and a letter belongs to menus.
+- Who stops something gets no message that it was stopped.
+- The sample user actions have no keys, and those that ran as root are gone.
+
+**Building and testing** (9-1 to 9-13)
+- Qt 5.15 and KDE Frameworks 5.115 are the oldest versions; the branches for older
+  ones are gone.
+- The texts of the licences of rclone's 237 modules are in the package, and
+  fetching rclone stops when a module has none.
+- Krusader's own papers are in `doc/krusader`, unchanged.
+- `sanitizer-suite.sh` runs in CI every week and after a merge into `main`.
+  `release.yml` makes an AppImage only when it is asked to (D-070 Q6).
+- Programs whose text Panero reads are asked to answer in English
+  (`paneroenglish.h`), whatever the desktop's language is.
