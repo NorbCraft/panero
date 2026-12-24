@@ -292,6 +292,48 @@ bool copyForEdit(const QString &original, const QString &output, const QSize &pi
         initializeExiv2();
         auto source = Exiv2::ImageFactory::open(QFile::encodeName(original).toStdString());
         if (!source.get())
+#ifdef PANERO_HAVE_EXIV2
+namespace
+{
+/// Says where the photo was taken: the position, and the names photo programs write beside it.
+bool isPlace(const std::string &key)
+{
+    static const char *const starts[] = {
+        "Exif.GPSInfo.", "Exif.Image.GPSTag", "Xmp.exif.GPS",
+        "Iptc.Application2.City", "Iptc.Application2.SubLocation", "Iptc.Application2.ProvinceState", "Iptc.Application2.CountryCode",
+        "Iptc.Application2.CountryName", "Iptc.Application2.LocationCode", "Iptc.Application2.LocationName",
+        "Xmp.photoshop.City", "Xmp.photoshop.State", "Xmp.photoshop.Country", "Xmp.iptc.Location", "Xmp.iptc.CountryCode",
+        "Xmp.iptcExt.Location", "Xmp.iptcExt.City", "Xmp.iptcExt.Sublocation", "Xmp.iptcExt.ProvinceState", "Xmp.iptcExt.Country",
+        "Xmp.iptcExt.WorldRegion", "Xmp.xmpDM.shotLocation",
+        // some cameras know the town
+        "Exif.Panasonic.Country", "Exif.Panasonic.State", "Exif.Panasonic.City", "Exif.Panasonic.Landmark", "Exif.Panasonic.LocationInfo",
+        "Exif.Pentax.City", "Exif.Pentax.HometownCity", "Exif.Pentax.Hometown", "Exif.Pentax.Destination"};
+    for (const char *start : starts) {
+        if (key.rfind(start, 0) == 0)
+            return true;
+    }
+    return false;
+}
+
+/// A small picture of the photo as it was: it would show what was cut away or covered.
+bool isStoredPicture(const std::string &key)
+{
+    return key.rfind("Xmp.xmp.Thumbnails", 0) == 0 || key.find("Preview") != std::string::npos || key.find("Thumbnail") != std::string::npos;
+}
+
+template<typename Data> void removeTags(Data &data, bool places)
+{
+    for (auto item = data.begin(); item != data.end();) {
+        const std::string key = item->key();
+        if (isStoredPicture(key) || (places && isPlace(key)))
+            item = data.erase(item);
+        else
+            ++item;
+    }
+}
+}
+#endif
+
             return true; // Qt-only format with no Exiv2 metadata.
         auto target = Exiv2::ImageFactory::open(QFile::encodeName(output).toStdString());
         if (!target.get())
@@ -315,7 +357,7 @@ bool copyForEdit(const QString &original, const QString &output, const QSize &pi
                 if (group == "Thumbnail" || group.find("SubImage") == 0 ||
                     (group == "Image" && storageTags.contains(QString::fromStdString(tag.tagName()))))
                     continue;
-                if (removeLocation && (group == "GPSInfo" || tag.key() == "Exif.Image.GPSTag"))
+                if (isStoredPicture(tag.key()) || (removeLocation && isPlace(tag.key())))
                     continue;
                 exif[tag.key()].setValue(&tag.value());
             }
@@ -329,20 +371,15 @@ bool copyForEdit(const QString &original, const QString &output, const QSize &pi
         if (!source->iptcData().empty()) {
             if (!(target->checkMode(Exiv2::mdIptc) & Exiv2::amWrite))
                 return false;
-            target->setIptcData(source->iptcData());
+            auto iptc = source->iptcData();
+            removeTags(iptc, removeLocation);
+            target->setIptcData(iptc);
         }
         if (!source->xmpData().empty()) {
             if (!(target->checkMode(Exiv2::mdXmp) & Exiv2::amWrite))
                 return false;
             auto xmp = source->xmpData();
-            if (removeLocation) {
-                for (auto item = xmp.begin(); item != xmp.end();) {
-                    if (item->key().rfind("Xmp.exif.GPS", 0) == 0)
-                        item = xmp.erase(item);
-                    else
-                        ++item;
-                }
-            }
+            removeTags(xmp, removeLocation);
             for (const auto *key : {"Xmp.tiff.Orientation", "Xmp.tiff.ImageWidth", "Xmp.tiff.ImageLength",
                                     "Xmp.exif.PixelXDimension", "Xmp.exif.PixelYDimension"}) {
                 auto tag = xmp.findKey(Exiv2::XmpKey(key));

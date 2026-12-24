@@ -385,9 +385,9 @@ void PaneroImageViewer::setupEditor()
     connect(m_redoEdit, &QAction::triggered, m_editor, &PaneroEditorPanel::redo);
     connect(m_saveEdit, &QAction::triggered, this, [this]() { saveEdit(); });
     connect(m_pasteEdit, &QAction::triggered, this, [this]() {
-        // the markup belongs to its photo: this photo keeps its own (PH-5)
+        // the markup belongs to its photo: this photo keeps its own (PH-5), on what it was drawn on
         auto pasted = PaneroImageOps::adapt(m_previousEdit, m_previousEditSize, m_originalSize);
-        pasted.markup = m_editor->recipe().markup;
+        pasted.markup = PaneroImageOps::withGeometryOf(m_editor->recipe(), pasted, m_originalSize).markup;
         m_editor->paste(pasted);
         m_notice->showMessage(i18n("Edits pasted from %1", m_previousEditName));
     });
@@ -711,7 +711,6 @@ void PaneroImageViewer::refreshEditor()
     if (!m_editing)
         return;
     const auto recipe = m_editor->recipe();
-    const auto geometry = PaneroImageOps::orientedSize(m_originalSize, recipe);
     const auto pixels = PaneroImageOps::outputSize(m_originalSize, recipe);
     updateCropFrame();
     m_pasteEdit->setEnabled(!m_saving && m_previousEditSize.isValid());
@@ -765,14 +764,14 @@ PaneroEditRecipe PaneroImageViewer::previewRecipe(bool crop) const
     auto recipe = m_editing ? m_editor->recipe() : m_editSource.sidecar;
     if (crop) {
         // The crop tool shows the whole turned photo, level; the canvas
-        // straightens it and draws the frame.
-        recipe.straighten = 0;
+        // straightens it and draws the frame. The markup is on it, so the
+        // user sees that a covered area still covers (5-4).
+        recipe = PaneroImageOps::straightened(recipe, m_originalSize, 0);
         recipe.crop = QRectF(0, 0, 1, 1);
         recipe.resizeWidth = 0;
     }
-    // The crop tool shows the photo level, without the markup; in the
-    // Markup tool the layer draws it live over the photo (PH-5).
-    if (crop || (m_editing && m_editor->showingMarkup()))
+    // In the Markup tool the layer draws it live over the photo (PH-5).
+    if (m_editing && m_editor->showingMarkup())
         recipe.markup.clear();
     return recipe;
 }
@@ -803,7 +802,8 @@ void PaneroImageViewer::startPreview()
     if (!m_previewCache.geometry.isNull() && m_previewCache.baseKey == image.cacheKey() && m_previewCache.crop == crop
         && m_previewCache.limit == limit && m_previewCache.recipe.sameGeometry(recipe))
         reuse = m_previewCache;
-    m_previewWatcher.setFuture(PaneroRenderEngine::instance().run([image, recipe, crop, limit, reuse]() {
+    const QSize finished = crop ? PaneroImageOps::orientedSize(m_originalSize, recipe) : PaneroImageOps::outputSize(m_originalSize, recipe);
+    m_previewWatcher.setFuture(PaneroRenderEngine::instance().run([image, recipe, crop, limit, reuse, finished]() {
         PaneroEditPreview preview;
         preview.recipe = recipe;
         preview.crop = crop;
@@ -827,7 +827,7 @@ void PaneroImageViewer::startPreview()
         preview.image = preview.geometry;
         PaneroImageOps::applyTone(preview.image, recipe.tone);
         PaneroImageOps::applySharpen(preview.image, recipe.sharpen);
-        PaneroImageOps::applyMarkup(preview.image, image.size(), recipe, crop);
+        PaneroImageOps::applyMarkup(preview.image, image.size(), recipe, crop, preview.image.width() / qMax(1.0, double(finished.width())));
         return preview;
     }));
 }

@@ -546,7 +546,7 @@ QWidget *PaneroEditorPanel::createCropPage()
         auto recipe = m_session->recipe();
         if (m_straightenBase.isEmpty())
             m_straightenBase = recipe.crop;
-        recipe.straighten = value;
+        recipe = PaneroImageOps::straightened(recipe, m_source, value);
         recipe.crop = PaneroImageOps::fitInside(orientedSize(), value, m_straightenBase);
         m_straightening = !committed;
         m_changingAngle = true;
@@ -579,13 +579,8 @@ QWidget *PaneroEditorPanel::createCropPage()
     layout->addLayout(buttons);
     connect(apply, &QPushButton::clicked, this, &PaneroEditorPanel::applyCrop);
     connect(reset, &QPushButton::clicked, this, [this]() {
-        auto recipe = PaneroEditRecipe();
-        recipe.tone = m_session->recipe().tone;
-        recipe.resizeWidth = m_session->recipe().resizeWidth;
-        recipe.dpi = m_session->recipe().dpi;
-        recipe.sharpen = m_session->recipe().sharpen;
-        recipe.noise = m_session->recipe().noise;
-        recipe.colourNoise = m_session->recipe().colourNoise;
+        // everything else stays, also the markup, where it was drawn (5-4)
+        const auto recipe = PaneroImageOps::withGeometryOf(m_session->recipe(), PaneroEditRecipe(), m_source);
         m_ratioChip = 0;
         m_portrait = m_source.height() > m_source.width();
         change(recipe);
@@ -745,12 +740,7 @@ void PaneroEditorPanel::cancelCrop()
         updateControls();
         Q_EMIT changed();
     } else {
-        auto recipe = m_session->recipe();
-        recipe.crop = m_cropStart.crop;
-        recipe.turns = m_cropStart.turns;
-        recipe.flipHorizontal = m_cropStart.flipHorizontal;
-        recipe.flipVertical = m_cropStart.flipVertical;
-        recipe.straighten = m_cropStart.straighten;
+        const auto recipe = PaneroImageOps::withGeometryOf(m_session->recipe(), m_cropStart, m_source);
         if (!(recipe == m_session->recipe()))
             change(recipe);
     }

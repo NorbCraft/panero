@@ -106,11 +106,6 @@ const QRgba64 *line(const QImage &image, int y)
     return reinterpret_cast<const QRgba64 *>(image.constScanLine(y));
 }
 
-QRgba64 *line(QImage &image, int y)
-{
-    return reinterpret_cast<QRgba64 *>(image.scanLine(y));
-}
-
 double cubic(double x)
 {
     x = std::abs(x);
@@ -688,7 +683,7 @@ QRectF PaneroImageOps::markupFrame(const QSize &source, const PaneroEditRecipe &
     return QRectF(-area.x() * x, -area.y() * y, oriented.width() * x, oriented.height() * y);
 }
 
-void PaneroImageOps::applyMarkup(QImage &image, const QSize &source, const PaneroEditRecipe &recipe, bool showCropCanvas)
+void PaneroImageOps::applyMarkup(QImage &image, const QSize &source, const PaneroEditRecipe &recipe, bool showCropCanvas, double photoPixel)
 {
     if (recipe.markup.isEmpty() || image.isNull())
         return;
@@ -698,7 +693,7 @@ void PaneroImageOps::applyMarkup(QImage &image, const QSize &source, const Paner
     // the blurred areas take the finished photo's pixels, not other items'
     const QImage pixels = image.copy();
     QPainter painter(&image);
-    PaneroMarkupOps::paint(painter, frame, recipe.markup, pixels, QRectF(image.rect()));
+    PaneroMarkupOps::paint(painter, frame, recipe.markup, pixels, QRectF(image.rect()), photoPixel);
 }
 
 QImage PaneroImageOps::apply(const QImage &image, const PaneroEditRecipe &recipe, bool showCropCanvas, const QSize &limit)
@@ -1142,7 +1137,45 @@ PaneroEditRecipe PaneroImageOps::flipped(const PaneroEditRecipe &recipe, bool ho
     for (PaneroMarkupItem &item : result.markup) {
         for (QPointF &point : item.points)
             point = horizontal ? QPointF(1 - point.x(), point.y()) : QPointF(point.x(), 1 - point.y());
+        if (!qFuzzyIsNull(item.angle))
+            item.angle = -item.angle;
     }
     result.straighten = -recipe.straighten;
+    return result;
+}
+
+PaneroEditRecipe PaneroImageOps::straightened(const PaneroEditRecipe &recipe, const QSize &source, int straighten)
+{
+    PaneroEditRecipe result = recipe;
+    result.markup = PaneroMarkupOps::rotated(recipe.markup, (straighten - recipe.straighten) / 10.0, orientedSize(source, recipe));
+    result.straighten = straighten;
+    return result;
+}
+
+PaneroEditRecipe PaneroImageOps::withGeometryOf(const PaneroEditRecipe &recipe, const PaneroEditRecipe &other, const QSize &source)
+{
+    PaneroEditRecipe result = recipe;
+    if (!recipe.markup.isEmpty()) {
+        // back to the photo as it is in the file, then the other way there
+        result = straightened(result, source, 0);
+        if (result.flipHorizontal)
+            result = flipped(result, true);
+        if (result.flipVertical)
+            result = flipped(result, false);
+        while (result.turns)
+            result = turned(result, -1);
+        for (int i = 0; i < other.turns; ++i)
+            result = turned(result, 1);
+        if (other.flipHorizontal)
+            result = flipped(result, true);
+        if (other.flipVertical)
+            result = flipped(result, false);
+        result = straightened(result, source, other.straighten);
+    }
+    result.turns = other.turns;
+    result.flipHorizontal = other.flipHorizontal;
+    result.flipVertical = other.flipVertical;
+    result.straighten = other.straighten;
+    result.crop = other.crop;
     return result;
 }

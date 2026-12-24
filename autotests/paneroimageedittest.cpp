@@ -41,6 +41,9 @@ private Q_SLOTS:
     void replaceKeepsThePathAndAttributes();
     void rawRecipeRoundTrip();
     void markupFollowsThePhoto();
+    void coveredStaysCovered();
+    void coveredIsUnreadable();
+    void placesAndStoredPicturesGo();
 };
 
 void PaneroImageEditTest::quarterTurnsAndFlips()
@@ -693,6 +696,163 @@ void PaneroImageEditTest::markupFollowsThePhoto()
     QCOMPARE(soft.pixel(12, 10), stripes.pixel(12, 10));
     const int grey = qGray(soft.pixel(300, 300));
     QVERIFY2(grey > 60 && grey < 200, qPrintable(QString::number(grey)));
+}
+
+/// 5-4: a covered number plate came out again when the photo was straightened or the crop was reset
+void PaneroImageEditTest::coveredStaysCovered()
+{
+    // a "plate" of thin red stripes; only its covered mean may be left
+    QImage photo(1000, 700, QImage::Format_RGB32);
+    photo.fill(Qt::white);
+    for (int y = 100; y < 150; ++y)
+        for (int x = 750; x < 900; ++x)
+            if (x / 2 % 2)
+                photo.setPixel(x, y, qRgb(255, 0, 0));
+    const auto readable = [&photo](const PaneroEditRecipe &recipe) {
+        int count = 0;
+        for (const QImage &image : {PaneroImageOps::render(photo, recipe).convertToFormat(QImage::Format_RGB32),
+                                    PaneroImageOps::apply(photo, recipe, true).convertToFormat(QImage::Format_RGB32)}) {
+            for (int y = 0; y < image.height(); ++y) {
+                const auto *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+                for (int x = 0; x < image.width(); ++x)
+                    count += qRed(line[x]) > 200 && qGreen(line[x]) < 90 ? 1 : 0;
+            }
+        }
+        return count;
+    };
+    QVERIFY(readable(PaneroEditRecipe()) > 1000);
+    PaneroEditRecipe covered;
+    PaneroMarkupItem area;
+    area.kind = PaneroMarkupItem::Kind::Pixelate;
+    area.points = {QPointF(0.745, 0.135), QPointF(0.905, 0.222)};
+    PaneroMarkupItem label;
+    label.kind = PaneroMarkupItem::Kind::Arrow;
+    label.colour = Qt::blue;
+    label.points = {QPointF(0.2, 0.7), QPointF(0.3, 0.8)};
+    covered.markup = {area, label};
+    QCOMPARE(readable(covered), 0);
+    const QSize size = photo.size();
+    const auto level = PaneroImageOps::straightened(covered, size, 78);
+    QCOMPARE(readable(level), 0);
+    QCOMPARE(readable(PaneroImageOps::straightened(level, size, -200)), 0);
+    QCOMPARE(readable(PaneroImageOps::turned(level, 1)), 0);
+    QCOMPARE(readable(PaneroImageOps::flipped(level, true)), 0);
+    const auto mixed = PaneroImageOps::straightened(PaneroImageOps::flipped(PaneroImageOps::turned(level, 1), false), size, 120);
+    QCOMPARE(readable(mixed), 0);
+    // in small steps, as the slider goes: the same as at once
+    auto steps = covered;
+    for (int angle = 1; angle <= 78; ++angle)
+        steps = PaneroImageOps::straightened(steps, size, angle);
+    QVERIFY(QLineF(steps.markup.first().points.first(), level.markup.first().points.first()).length() < 1e-6);
+    // Reset on the crop page: the markup stays, where it was drawn
+    const auto reset = PaneroImageOps::withGeometryOf(mixed, PaneroEditRecipe(), size);
+    QCOMPARE(readable(reset), 0);
+    QCOMPARE(reset.markup.size(), 2);
+    for (int i = 0; i < 2; ++i) {
+        QVERIFY(QLineF(reset.markup.at(i).points.first(), covered.markup.at(i).points.first()).length() < 0.4); // (corners may have swapped)
+        QCOMPARE(reset.markup.at(i).angle, 0.0);
+    }
+    QVERIFY(reset.sameGeometry(PaneroEditRecipe()));
+    // and it is stored
+    QCOMPARE(PaneroMarkupOps::fromJson(PaneroMarkupOps::toJson(level.markup)), level.markup);
+}
+
+/// 5-5: on a low picture, or with large letters, a covered text could still be read
+void PaneroImageEditTest::coveredIsUnreadable()
+{
+    const auto contrast = [](const QSize &size, int bar, const QRect &covered, PaneroMarkupItem::Kind kind) {
+        QImage picture(size, QImage::Format_RGB32);
+        picture.fill(Qt::white);
+        for (int y = covered.top() + covered.height() / 8; y < covered.bottom() - covered.height() / 8; ++y)
+            for (int x = covered.left(); x <= covered.right(); ++x)
+                if ((x / bar) % 2 && (y / (bar * 2)) % 3)
+                    picture.setPixel(x, y, qRgb(0, 0, 0));
+        PaneroMarkupItem area;
+        area.kind = kind;
+        area.points = {QPointF(double(covered.left()) / size.width(), double(covered.top()) / size.height()),
+                       QPointF(double(covered.right() + 1) / size.width(), double(covered.bottom() + 1) / size.height())};
+        PaneroMarkupOps::apply(picture, {area});
+        // across the middle: neighbours a letter's stroke apart
+        int most = 0;
+        const int y = covered.center().y();
+        for (int x = covered.left() + bar * 4; x < covered.right() - bar * 4; ++x)
+            most = qMax(most, qAbs(qGray(picture.pixel(x, y)) - qGray(picture.pixel(x + bar, y))));
+        return most;
+    };
+    for (const auto kind : {PaneroMarkupItem::Kind::Blur, PaneroMarkupItem::Kind::Pixelate}) {
+        const int line = contrast(QSize(1200, 90), 3, QRect(30, 20, 1100, 40), kind); // one line cut out of a screenshot
+        QVERIFY2(line < 50, qPrintable(QString::number(line)));
+        const int large = contrast(QSize(1200, 800), 18, QRect(200, 300, 800, 180), kind); // large letters
+        QVERIFY2(large < 50, qPrintable(QString::number(large)));
+    }
+}
+
+/// 5-7: "not where it was taken", and no small picture of what was cut away
+void PaneroImageEditTest::placesAndStoredPicturesGo()
+{
+    QTemporaryDir directory;
+    const QString path = directory.filePath(QStringLiteral("photo.jpg"));
+    QImage image(120, 80, QImage::Format_RGB32);
+    image.fill(Qt::darkGreen);
+    QVERIFY(image.save(path, "JPEG"));
+    const QStringList iptcPlaces{QStringLiteral("Iptc.Application2.City"), QStringLiteral("Iptc.Application2.SubLocation"),
+                                 QStringLiteral("Iptc.Application2.ProvinceState"), QStringLiteral("Iptc.Application2.CountryName"),
+                                 QStringLiteral("Iptc.Application2.CountryCode")};
+    const QStringList xmpPlaces{QStringLiteral("Xmp.photoshop.City"), QStringLiteral("Xmp.photoshop.State"), QStringLiteral("Xmp.photoshop.Country"),
+                                QStringLiteral("Xmp.iptc.Location"), QStringLiteral("Xmp.iptc.CountryCode"),
+                                QStringLiteral("Xmp.iptcExt.LocationShown[1]/iptcExt:City"), QStringLiteral("Xmp.exif.GPSLatitude")};
+    {
+        auto file = Exiv2::ImageFactory::open(QFile::encodeName(path).toStdString());
+        file->readMetadata();
+        for (const QString &key : iptcPlaces)
+            file->iptcData()[key.toStdString()] = std::string("Munich");
+        file->iptcData()["Iptc.Application2.Caption"] = std::string("A caption");
+        for (const QString &key : xmpPlaces) {
+            if (!key.contains(QLatin1Char('[')))
+                file->xmpData()[key.toStdString()] = std::string("Munich");
+        }
+        Exiv2::XmpTextValue bag;
+        bag.setXmpArrayType(Exiv2::XmpValue::xaBag);
+        file->xmpData().add(Exiv2::XmpKey("Xmp.iptcExt.LocationShown"), &bag);
+        file->xmpData()["Xmp.iptcExt.LocationShown[1]/iptcExt:City"] = std::string("Munich");
+        Exiv2::XmpTextValue pictures;
+        pictures.setXmpArrayType(Exiv2::XmpValue::xaAlt);
+        file->xmpData().add(Exiv2::XmpKey("Xmp.xmp.Thumbnails"), &pictures);
+        file->xmpData()["Xmp.xmp.Thumbnails[1]/xmpGImg:image"] = std::string("c21hbGw=");
+        file->xmpData()["Xmp.dc.creator"] = std::string("Grace");
+        file->writeMetadata();
+    }
+    const auto keysOf = [&directory](const QString &name) {
+        QStringList keys;
+        auto file = Exiv2::ImageFactory::open(QFile::encodeName(directory.filePath(name)).toStdString());
+        file->readMetadata();
+        for (const auto &tag : file->iptcData())
+            keys << QString::fromStdString(tag.key());
+        for (const auto &tag : file->xmpData())
+            keys << QString::fromStdString(tag.key());
+        return keys;
+    };
+    for (const QString &key : iptcPlaces + xmpPlaces)
+        QVERIFY2(keysOf(QStringLiteral("photo.jpg")).contains(key), qPrintable(key));
+    QVERIFY(!keysOf(QStringLiteral("photo.jpg")).filter(QStringLiteral("Thumbnails")).isEmpty());
+
+    PaneroImageSave::Options options;
+    options.format = "jpeg";
+    options.path = directory.filePath(QStringLiteral("kept.jpg"));
+    const auto source = PaneroImageSave::inspect(path, false);
+    QVERIFY(PaneroImageSave::save(source, options, PaneroEditRecipe(), false).error.isEmpty());
+    const QStringList kept = keysOf(QStringLiteral("kept.jpg"));
+    for (const QString &key : iptcPlaces + xmpPlaces)
+        QVERIFY2(kept.contains(key), qPrintable(key));
+    QVERIFY(kept.filter(QStringLiteral("Thumbnails")).isEmpty());
+
+    options.removeLocation = true;
+    options.path = directory.filePath(QStringLiteral("nowhere.jpg"));
+    QVERIFY(PaneroImageSave::save(source, options, PaneroEditRecipe(), false).error.isEmpty());
+    const QStringList left = keysOf(QStringLiteral("nowhere.jpg"));
+    for (const QString &key : iptcPlaces + xmpPlaces)
+        QVERIFY2(!left.contains(key), qPrintable(key));
+    QVERIFY(left.contains(QStringLiteral("Iptc.Application2.Caption")) && left.contains(QStringLiteral("Xmp.dc.creator")));
 }
 
 QTEST_GUILESS_MAIN(PaneroImageEditTest)
