@@ -4,7 +4,7 @@
  "summaryTitle": "Panero test 0.12.0~dev.3 (all fixes of the full review in one build)",
  "eyebrow": "Panero · all fixes in one build · test build 0.12.0~dev.3 · 2026-12-24",
  "heading": "Everything the review found, in one build",
- "lead": "The review of 0.12.0~dev.2 had 182 findings. You chose which ones to repair, and wanted to see them in one build: this is it (a few details of them wait on the list for later). Most of them cannot be seen, because they are about what happens when something goes wrong: a full disk, a drive that is gone, two programs with the same file. The pictures show <b>what looks or asks differently now</b>; each is what Panero showed in its window tests (test folders and files; none of yours). Mark each <b>Accept</b> or <b>Reject</b>, try the things at the end with the installed build, and answer the questions. Then press <b>Submit</b>.",
+ "lead": "The review of 0.12.0~dev.2 had 182 findings. You chose which ones to repair, and wanted to see them in one build: this is it (a few details of them wait on the list for later). <b>There is no dev.4 or dev.5 to wait for:</b> what was planned for them is in this build. Most of them cannot be seen, because they are about what happens when something goes wrong: a full disk, a drive that is gone, two programs with the same file. The pictures show <b>what looks or asks differently now</b>; each is what Panero showed in its window tests (test folders and files; none of yours). Mark each <b>Accept</b> or <b>Reject</b>, try the things at the end with the installed build, and answer the questions. Then press <b>Submit</b>.",
  "facts": [
   ["auto", "pictures and things to try"],
   ["176", "of 182 findings done; 6 left out, as you decided"],
@@ -151,22 +151,90 @@
    "title": "What comes next?",
    "ctx": "You decided on a short second review: a fresh agent looks only at the places that were changed, for faults the fixes themselves brought in. Then the merge into main and the release.",
    "options": [
-    {"v": "a", "label": "Go on: the second review, then merge", "det": "Small problems from this page are repaired together with what the review finds. You are asked again before the release.", "rec": true},
-    {"v": "b", "label": "Another build first", "det": "What you found is repaired and you get 0.12.0~dev.4 before the second review."}
+    {
+     "v": "a",
+     "label": "Go on: the second review, then merge",
+     "det": "Small problems from this page are repaired together with what the review finds. You are asked again before the release.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Another build first",
+     "det": "What you found is repaired and you get a new build, 0.12.0~dev.4, before the second review."
+    }
    ]
   },
   {
-   "group": "Next",
-   "id": "N2",
-   "title": "Push the branch to GitHub now?",
-   "ctx": "You asked for this so that nothing is lost. All of it is only on this computer until then. The four security faults that the review describes are repaired, so the public repository gives nothing away. No release is published by it.",
+   "group": "The repository",
+   "id": "G1",
+   "title": "How do we clean up the old branches?",
+   "ctx": "There are 77 branches on this computer and 48 on GitHub. Two are in use: main, and the one with this build. 67 of the others are completely inside main, so deleting them loses nothing: every commit stays in main's history. The last 8 have something of their own: design tries that were never meant for main, an early cloud experiment, a rehearsed merge, some notes, and copies of what main already has.",
    "options": [
-    {"v": "a", "label": "Yes, push main, the branch and its tags", "det": "A copy of everything on GitHub.", "rec": true},
-    {"v": "b", "label": "Not yet", "det": "It stays on this computer until the release."}
+    {
+     "v": "a",
+     "label": "Keep the history, delete the old branches",
+     "rec": true,
+     "det": "Main keeps every commit. A new file, dev/HISTORY.md, tells in a few lines for each phase what was done, when, and where it is in main. The 67 are deleted here and on GitHub. The other 8 are deleted too, after what only they have is kept under archive tags. Their old working folders on this computer (11 GB) go as well; the one small test in them that was never saved is kept."
+    },
+    {
+     "v": "b",
+     "label": "Squash: one commit for each phase",
+     "det": "The shortest history, but the reason for each single change is lost. Main on GitHub would have to be overwritten, and the release 0.4.0 and all test builds would no longer be part of it. In the review you decided not to rewrite the public history (Q7)."
+    },
+    {
+     "v": "c",
+     "label": "Leave the branches as they are",
+     "det": "Only main and the branch with this build are pushed. The long list stays."
+    }
+   ]
+  },
+  {
+   "group": "The repository",
+   "id": "G2",
+   "ask": true,
+   "title": "When do we clean up and push?",
+   "ctx": "With the push, main and the branch with this build go to your public repository NorbCraft/panero. Your answer is the OK for it, and for deleting the old branches there; so nothing is ticked here until you choose. No release is published by it. The security faults that the review describes are repaired, and a search of the new commits found no passwords, keys, e-mail address or paths of yours.",
+   "options": [
+    {
+     "v": "a",
+     "label": "First of all: clean up, then push at once",
+     "rec": true,
+     "det": "The next session starts with it. Your work is then safe on GitHub while the second review goes on. The merge into main comes after the review, as planned."
+    },
+    {
+     "v": "b",
+     "label": "At the end: after the second review and the merge",
+     "det": "GitHub then gets everything at once, with main as the only branch. Until then your work exists only on this computer."
+    },
+    {
+     "v": "c",
+     "label": "Clean up, but do not push yet",
+     "det": "Nothing changes on GitHub, not even the old branches there."
+    }
+   ]
+  },
+  {
+   "group": "The repository",
+   "id": "G3",
+   "title": "What about the tags of the test builds?",
+   "ctx": "Each test build has a tag: a name for exactly the state you tested. Those up to 0.4.0 are on GitHub already; 17 newer ones (0.5.0~dev.1 to this build) are only here.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Push them too",
+     "rec": true,
+     "det": "The state of every test build can be found again, also from another computer."
+    },
+    {
+     "v": "b",
+     "label": "Keep them only here",
+     "det": "GitHub shows no more test versions than it does now."
+    }
    ]
   }
  ],
  "groupNotes": {
-  "Next": "Two short questions."
+  "Next": "All the fixes you chose are done. What is left: your test, the second review, the merge and the release.",
+  "The repository": "Nothing has been deleted, merged or pushed yet. This is where you decide it."
  }
 }

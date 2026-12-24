@@ -38,6 +38,7 @@ h1 { font-size: 30px; line-height: 1.15; margin: 0; font-weight: 700; text-wrap:
 .fact { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
 .fact b { font-family: var(--font-mono); font-weight: 500; color: var(--rec); margin-right: 6px; }
 section.group { display: grid; gap: 12px; }
+#groups { display: grid; gap: 28px; }
 section.group > h2 { font-size: 13px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 0; font-weight: 600; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
 .card > * { min-width: 0; } /* a long command scrolls inside its box; its Copy button stays in view */
@@ -268,7 +269,7 @@ function renderRow(q) {
   const line = el("div", "choices");
   q.options.forEach(o => {
     const lab = el("label", "choice"), input = document.createElement("input");
-    input.type = "radio"; input.name = q.id; input.value = o.v; input.id = q.id + "-" + o.v; input.checked = !!o.rec;
+    input.type = "radio"; input.name = q.id; input.value = o.v; input.id = q.id + "-" + o.v; input.checked = !!o.rec && !q.ask;
     input.addEventListener("change", scheduleSave);
     lab.appendChild(input); lab.appendChild(el("span", null, o.label));
     if (o.rec) lab.appendChild(el("span", "tag", "Recommended"));
@@ -304,7 +305,7 @@ function renderQuestions() {
       q.options.forEach(o => {
         const lab = el("label", "opt");
         const input = document.createElement("input");
-        input.type = "radio"; input.name = q.id; input.value = o.v; input.id = q.id + "-" + o.v; input.checked = !!o.rec;
+        input.type = "radio"; input.name = q.id; input.value = o.v; input.id = q.id + "-" + o.v; input.checked = !!o.rec && !q.ask;
         input.addEventListener("change", scheduleSave);
         const txt = el("span");
         txt.appendChild(el("span", "lbl", o.label));

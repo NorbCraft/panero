@@ -4291,3 +4291,10 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   - Start to window, in turn with the installed 0.12.0~dev.2: 317 and 309 ms
     (median of 7), idle 168 MB RSS, no tool plugin loaded at start.
   - The owner's page: `p31-dev3` (address in `dev/PLAN.md`, Priorities 2).
+- **The owner asked about the repository** (after the build): clean it up before
+  the push, and what the old branches are. Looked at, nothing changed: 67 of the 77
+  local branches are completely in `main` (the numbers are in `dev/PLAN.md`,
+  "Cleaning up the repository"). The page `p31-dev3` asks G1–G3 now instead of N2
+  and says that dev.4 and dev.5 are part of dev.3. A question of an owner page can
+  have `"ask": true`: the recommended answer is marked but not ticked, for an OK to
+  push or delete.

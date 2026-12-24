@@ -27,6 +27,8 @@ browser (Firefox as a Flatpak only receives the one file).
      Problem / Not tried, for what only the owner can try;
    - `questions`: `{"group", "id", "title", "ctx", "options": [{"v",
      "label", "det", "rec"?}]}`; the recommended option is preselected.
+     With `"ask": true` it is not: for an answer that is an OK to push,
+     publish or delete, the owner ticks it themselves.
      With `"row": true` a question is one short row for long lists of
      decisions: `ctx` (what happens), `fix` (what changes), `items` (a list
      that opens on a click) and the options in one line, without `det`;

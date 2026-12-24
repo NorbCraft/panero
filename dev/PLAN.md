@@ -161,8 +161,37 @@ development build) is in `dev/archive/PLAN-history.md`.
          (numbers in `dev/LOG.md`).
    - [ ] **The owner's test**, page `p31-dev3`:
          https://claude.ai/artifact/JWL5mMqGvjx333Px5pSTu3
-         (db doc `tests/p31-dev3`). It also asks what comes next (N1) and
-         whether to push (N2).
+         (db doc `tests/p31-dev3`). It also asks what comes next (N1), how
+         and when to clean up the branches and push (G1, G2) and about the
+         tags of the test builds (G3).
+   - [ ] **Cleaning up the repository** (the owner, 2026-12-24: before
+         anything is pushed; **nothing is done before G1–G3 are answered**).
+         Looked at on 2026-12-24, nothing changed:
+         - 77 local branches, 48 on GitHub (all 25 pull requests merged).
+           67 local ones are ancestors of `main`; on GitHub all but
+           `feature/backports` and `plan/image-viewer`.
+         - Not in `main`: `feature/backports` (39 of its 40 commits are there
+           as copies), `experiment/linux-desktop-cloud`, `mockup/fm11`,
+           `mockup/round2`, `mockup/txt`, `plan/image-viewer` (D-025 kept it),
+           `rehearsal/integration`, `worktree-agent-a49c19e93904e1a71` (a
+           copy of a commit in `main`). For G1 (a): an annotated tag
+           `archive/<name>` on each first, except the last one.
+         - Ten old worktrees in `.claude/worktrees` (11 GB) hold some of the
+           branches. Three have changes that were never committed: two are in
+           the code already, `realOneDriveFolders()` in
+           `agent-aa92785be9ff00bc8/autotests/panerocloudfilestest.cpp` (a
+           Windows test) is not: keep it with the archive tags. One folder has
+           a part that belongs to root (`build/apt-cache/partial`); the owner
+           has to remove that one.
+         - `stash@{0}` is an old edit of this file; ask before dropping it.
+         - Squashing would rewrite published history: against D-070 Q7 and
+           `CONTRIBUTING.md`, section 6.
+         - The new commits (`origin/main..HEAD`) were searched for keys,
+           tokens, the owner's e-mail address and home folder: nothing found.
+           17 tags `v0.5.0-dev.1` … `v0.12.0-dev.3` are not on GitHub. The tags
+           of upstream Krusader are not pushed.
+         - Check again before deleting: `git merge-base --is-ancestor
+           <branch> main` for each one, and show the owner the list.
    **Then:** the short second review of the fixed places by a fresh agent
    (Q9), the merge into `main`, the public release (only the .deb, Q6), and
    the proposal for a cloud icon in the system tray (`dev/IMPROVEMENTS.md`,
@@ -195,6 +224,9 @@ Opus 5.6, effort extra-high):
 > the last entry of dev/LOG.md first. I submitted my test of 0.12.0~dev.3 (db
 > doc tests/p31-dev3; the page's address is in dev/PLAN.md, Priorities 2).
 > Read it and record my answers.
+> 0. The repository, as I answered G1 to G3 (dev/PLAN.md, "Cleaning up the
+>    repository"): check each branch again and show me the list before
+>    anything is deleted. Push only if I ticked it in G2.
 > 1. Fix what I noted, each with a test that fails before the fix.
 > 2. Then the short second review (D-070 Q9): a fresh agent reads only the
 >    places that were changed since the tag v0.12.0-dev.2 and looks for faults
@@ -202,8 +234,7 @@ Opus 5.6, effort extra-high):
 >    changes nothing and lists what it found, with the file and a way to
 >    show it.
 > 3. Fix what it finds, run the whole window suite and the sanitizers, and
->    ask me before the merge into main and before anything is pushed or
->    published.
+>    ask me before the merge into main and before anything is published.
 > 4. After the release: a page with options for the cloud icon in the system
 >    tray (dev/IMPROVEMENTS.md, "Ideas"); build nothing before I chose.
 
