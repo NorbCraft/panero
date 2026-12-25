@@ -114,7 +114,7 @@
 #include "Dialogs/panerofirststart.h"
 #include "Help/panerohelp.h"
 #ifdef Q_OS_WIN
-#include <windows.h>
+#include "windows/panerorestart.h"
 #endif
 
 static const char *description = I18N_NOOP("Panero\nTwin-panel file manager, an independent fork of Krusader");
@@ -523,23 +523,10 @@ static int runTools(QApplication &app, const QCommandLineParser &parser, bool ow
     return result;
 }
 
-#ifdef Q_OS_WIN
-/// Panero starts again (Krusader::restart()): the one before saves its settings first.
-static void waitForTheOneBefore()
-{
-    const DWORD before = qEnvironmentVariable("PANERO_AFTER").toULong();
-    qunsetenv("PANERO_AFTER"); // not for the programs that this one starts
-    if (const HANDLE process = before ? OpenProcess(SYNCHRONIZE, FALSE, before) : nullptr) {
-        WaitForSingleObject(process, 60000);
-        CloseHandle(process);
-    }
-}
-#endif
-
 int main(int argc, char *argv[])
 {
 #ifdef Q_OS_WIN
-    waitForTheOneBefore();
+    PaneroRestart::waitForTheOneBefore();
 #endif
     // Panero: PANERO_TEST_PROFILE=1 keeps settings and data apart from the
     // user's (QStandardPaths test mode: ~/.qttest on Linux, %LOCALAPPDATA%\qttest

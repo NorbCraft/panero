@@ -130,7 +130,7 @@ if(WIN32)
     string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" PANERO_FILE_VERSION "${VERSION}")
     string(REPLACE "." "," PANERO_FILE_VERSION "${PANERO_FILE_VERSION}")
     configure_file(windows/panero.rc.in ${CMAKE_CURRENT_BINARY_DIR}/panero.rc @ONLY)
-    list(APPEND krusader_SRCS ${CMAKE_CURRENT_BINARY_DIR}/panero.rc windows/paneropipe.cpp windows/paneromapi.cpp)
+    list(APPEND krusader_SRCS ${CMAKE_CURRENT_BINARY_DIR}/panero.rc windows/paneropipe.cpp windows/paneromapi.cpp windows/panerorestart.cpp)
 endif()
 
 add_executable(panero ${krusader_SRCS} ${krusader_RC_SRCS})

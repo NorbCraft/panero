@@ -12,6 +12,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QTemporaryFile>
 
@@ -364,5 +365,34 @@ const char *importScript()
            "done\n"
            "printf %s \"$failed\" > \"$stage/$result\"\n"
            "exec \"$exe\" --new-window\n";
+}
+
+void putInPlace(const QString &stageDir, const QVector<QPair<QString, QString>> &files)
+{
+    const auto put = [](const QString &source, const QString &target) {
+        QFile in(source);
+        if (!in.open(QIODevice::ReadOnly) || !QDir().mkpath(QFileInfo(target).absolutePath()))
+            return false;
+        if (QFileInfo::exists(target)) {
+            QString kept = target + QStringLiteral(".before-import");
+            for (int n = 2; QFileInfo::exists(kept); ++n)
+                kept = target + QStringLiteral(".before-import-%1").arg(n);
+            if (!QFile::copy(target, kept)) {
+                QFile::remove(kept);
+                return false;
+            }
+        }
+        QSaveFile out(target);
+        const QByteArray data = in.readAll();
+        return in.error() == QFileDevice::NoError && out.open(QIODevice::WriteOnly) && out.write(data) == data.size() && out.commit();
+    };
+    QString failed;
+    for (const auto &file : files) {
+        if (!put(stageDir + QLatin1Char('/') + file.first, file.second))
+            failed += file.first + QLatin1Char('\n');
+    }
+    QFile mark(stageDir + (failed.isEmpty() ? QStringLiteral("/applied") : QStringLiteral("/failed")));
+    if (mark.open(QIODevice::WriteOnly))
+        mark.write(failed.toUtf8());
 }
 } // namespace PaneroSettingsArchive

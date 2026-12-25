@@ -7,6 +7,7 @@
 #ifndef PANEROSETTINGSARCHIVE_H
 #define PANEROSETTINGSARCHIVE_H
 
+#include <QPair>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -87,6 +88,11 @@ bool stage(const QString &archivePath, const Contents &contents, const QString &
  * the names of those files.
  */
 const char *importScript();
+
+/// The same without a shell (Windows): each file (name in the stage, target) goes to its
+/// place, with the same marks at the end. Panero is not running, or does not have its
+/// settings yet (PaneroRestart).
+void putInPlace(const QString &stageDir, const QVector<QPair<QString, QString>> &files);
 }
 
 #endif // PANEROSETTINGSARCHIVE_H

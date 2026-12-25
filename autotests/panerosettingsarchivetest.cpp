@@ -298,6 +298,32 @@ private Q_SLOTS:
         QVERIFY(!QFileInfo::exists(target + QStringLiteral(".new")));
     }
 
+    void importWithoutAShell() // Windows: the next Panero does it (PaneroRestart)
+    {
+        const QString dir = m_tmp.path() + QStringLiteral("/w"), target = dir + QStringLiteral("/config/panerorc");
+        const QString other = dir + QStringLiteral("/data/new/krbookmarks.xml"), stageDir = dir + QStringLiteral("/stage");
+        writeFile(target, "mine");
+        const QVector<QPair<QString, QString>> files = {{QStringLiteral("config/panerorc"), target},
+                                                        {QStringLiteral("data/panero/krbookmarks.xml"), other}};
+        for (const QByteArray data : {"first import", "second import"}) {
+            writeFile(stageDir + QStringLiteral("/config/panerorc"), data);
+            writeFile(stageDir + QStringLiteral("/data/panero/krbookmarks.xml"), "<marks/>");
+            putInPlace(stageDir, files);
+            QCOMPARE(readFile(target), data);
+        }
+        QCOMPARE(readFile(other), QByteArray("<marks/>"));
+        QCOMPARE(readFile(target + QStringLiteral(".before-import")), QByteArray("mine"));
+        QCOMPARE(readFile(target + QStringLiteral(".before-import-2")), QByteArray("first import"));
+        QVERIFY(QFileInfo::exists(stageDir + QStringLiteral("/applied")));
+
+        QDir(stageDir).removeRecursively();
+        writeFile(stageDir + QStringLiteral("/config/panerorc"), "third import");
+        putInPlace(stageDir, files); // (without the bookmarks)
+        QCOMPARE(readFile(target), QByteArray("third import"));
+        QCOMPARE(readFile(other), QByteArray("<marks/>"));
+        QCOMPARE(readFile(stageDir + QStringLiteral("/failed")), QByteArray("data/panero/krbookmarks.xml\n"));
+    }
+
     void importWritesThroughALink()
     {
 #ifdef Q_OS_WIN

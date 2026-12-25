@@ -112,6 +112,9 @@
 // This makes gcc-4.1 happy. Warning about possible problem with KrAction's dtor not called
 #include "UserAction/kraction.h"
 #include "UserAction/useraction.h"
+#ifdef Q_OS_WIN
+#include "windows/panerorestart.h"
+#endif
 
 // define the static members
 Krusader *Krusader::App = nullptr;
@@ -889,14 +892,9 @@ void Krusader::restart()
     const QString pid = QString::number(QCoreApplication::applicationPid());
     const QMetaObject::Connection next = connect(qApp, &QCoreApplication::aboutToQuit, qApp, [exe, pid]() {
 #ifdef Q_OS_WIN
-        // (it waits at the start of main())
-        QProcess process;
-        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-        environment.insert(QStringLiteral("PANERO_AFTER"), pid);
-        process.setProcessEnvironment(environment);
-        process.setProgram(exe);
-        process.setArguments({QStringLiteral("--new-window")});
-        process.startDetached();
+        Q_UNUSED(exe)
+        Q_UNUSED(pid)
+        PaneroRestart::startNext();
 #else
         QProcess::startDetached(QStringLiteral("/bin/sh"),
                                 {QStringLiteral("-c"),

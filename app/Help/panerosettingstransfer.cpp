@@ -11,6 +11,9 @@
 #include "panerosettingsarchive.h"
 #include "panerowhatsnew.h"
 #include "../krusader.h"
+#ifdef Q_OS_WIN
+#include "../windows/panerorestart.h"
+#endif
 
 #include <QCheckBox>
 #include <QCoreApplication>
@@ -100,7 +103,7 @@ const QString &cloudNote()
 bool importSupported()
 {
 #ifdef Q_OS_WIN
-    return false;
+    return true; // (PaneroRestart)
 #else
     return QFileInfo(QStringLiteral("/bin/sh")).isExecutable();
 #endif
@@ -243,6 +246,14 @@ void importSettings(QWidget *parent)
     if (!krApp)
         return;
 
+#ifdef Q_OS_WIN
+    QVector<QPair<QString, QString>> files;
+    for (const Item &item : qAsConst(contents.items))
+        files << qMakePair(item.archiveName, item.localPath);
+    const QMetaObject::Connection hook = QObject::connect(qApp, &QCoreApplication::aboutToQuit, qApp, [stage, files]() {
+        PaneroRestart::startNext(stage, files);
+    });
+#else
     QStringList args = {QStringLiteral("-c"), QString::fromLatin1(PaneroSettingsArchive::importScript()), QStringLiteral("panero-settings-import"),
                         QString::number(QCoreApplication::applicationPid()), QCoreApplication::applicationFilePath(), stage};
     for (const Item &item : qAsConst(contents.items))
@@ -250,6 +261,7 @@ void importSettings(QWidget *parent)
     const QMetaObject::Connection hook = QObject::connect(qApp, &QCoreApplication::aboutToQuit, qApp, [args]() {
         QProcess::startDetached(QStringLiteral("/bin/sh"), args);
     });
+#endif
     if (!krApp->quit()) {
         // the quit was cancelled (e.g. a running copy): nothing is imported
         QObject::disconnect(hook);
