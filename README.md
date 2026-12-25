@@ -53,6 +53,9 @@ what does not work. The release notes list the known limitations.
 
 ## Installing
 
+This page describes the current source. The last release, 0.4.0, does not have
+Panero's own tools (Photos, PDF, Player and Text) yet; the next one brings them.
+
 Download `panero_<version>_amd64.deb` from the
 [Releases page](https://github.com/NorbCraft/panero/releases) and open it with
 the Software installer, or install it from a terminal (this resolves

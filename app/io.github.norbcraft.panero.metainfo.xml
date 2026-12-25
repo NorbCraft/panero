@@ -53,7 +53,7 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.5.0~rc.2" date="2026-12-25" type="development">
+    <release version="0.5.0" date="2026-12-25">
       <description>
         <p>Panero becomes a file manager with a family of tools: Photos, PDF, Player and Text open pictures, PDFs, videos, music and texts in windows that look and work like Panero itself. Find also searches inside documents and shows its results in the panel, duplicates and what takes space are found, a second start uses the window that is open, and other programs can use Panero's Open and Save dialog. Files are written whole or not at all, and unsaved work is offered again after a crash.</p>
       </description>
