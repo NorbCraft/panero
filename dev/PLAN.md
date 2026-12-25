@@ -165,7 +165,10 @@ development build) is in `dev/archive/PLAN-history.md`.
          and when to clean up the branches and push (G1, G2) and about the
          tags of the test builds (G3).
    - [ ] **Cleaning up the repository** (the owner, 2026-12-24: before
-         anything is pushed; **nothing is done before G1–G3 are answered**).
+         anything is pushed). Answered on 2026-12-25: G1 (a) keep the history,
+         delete the old branches; **G2 (b) at the end, after the second review
+         and the merge**; G3 (a) push the test builds' tags (their names:
+         "The version numbers" in `dev/OPEN-QUESTIONS.md`).
          Looked at on 2026-12-24, nothing changed:
          - 77 local branches, 48 on GitHub (all 25 pull requests merged).
            67 local ones are ancestors of `main`; on GitHub all but
@@ -220,23 +223,27 @@ Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 Opus 5.6, effort extra-high):
 
 > Continue Panero on feature/fixes-0.12-dev2. Read AGENTS.md, dev/PLAN.md
-> (Where things stand, Priorities 2), D-070 to D-072 in dev/DECISIONS.md and
-> the last entry of dev/LOG.md first. I submitted my test of 0.12.0~dev.3 (db
-> doc tests/p31-dev3; the page's address is in dev/PLAN.md, Priorities 2).
-> Read it and record my answers.
-> 0. The repository, as I answered G1 to G3 (dev/PLAN.md, "Cleaning up the
->    repository"): check each branch again and show me the list before
->    anything is deleted. Push only if I ticked it in G2.
-> 1. Fix what I noted, each with a test that fails before the fix.
-> 2. Then the short second review (D-070 Q9): a fresh agent reads only the
+> (Where things stand, Priorities 2), D-070 to D-072 in dev/DECISIONS.md, the
+> top of dev/OPEN-QUESTIONS.md and the last entry of dev/LOG.md first. I
+> submitted my test of 0.12.0~dev.3 (db doc tests/p31-dev3; the page's address
+> is in dev/PLAN.md, Priorities 2). Read it and record my answers.
+> 1. The version numbers: I agree with the proposal in dev/OPEN-QUESTIONS.md
+>    ("The version numbers"). Record it as a decision and change CONTRIBUTING.md.
+> 2. Fix what I noted, each with a test that fails before the fix.
+> 3. Then the short second review (D-070 Q9): a fresh agent reads only the
 >    places that were changed since the tag v0.12.0-dev.2 and looks for faults
 >    the fixes brought in and for findings that are only half fixed. It
 >    changes nothing and lists what it found, with the file and a way to
 >    show it.
-> 3. Fix what it finds, run the whole window suite and the sanitizers, and
->    ask me before the merge into main and before anything is published.
-> 4. After the release: a page with options for the cloud icon in the system
->    tray (dev/IMPROVEMENTS.md, "Ideas"); build nothing before I chose.
+> 4. Fix what it finds, run the whole window suite and the sanitizers, and
+>    make the test build 0.5.0~rc.1 with its page.
+> 5. Ask me before the merge into main. After the merge: the clean-up of the
+>    repository as I answered G1 to G3 (dev/PLAN.md, "Cleaning up the
+>    repository"). Show me the list before anything is deleted, and ask me
+>    before the push and before the release 0.5.0.
+> 6. After the release: a page with options for the cloud icon in the system
+>    tray (dev/IMPROVEMENTS.md, "Ideas"); build nothing before I chose. For
+>    Windows I will write a prompt of my own.
 
 ## Master plan: the tool family (phases 25–31, D-055–D-057)
 

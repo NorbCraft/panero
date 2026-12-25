@@ -4298,3 +4298,9 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   and says that dev.4 and dev.5 are part of dev.3. A question of an owner page can
   have `"ask": true`: the recommended answer is marked but not ticked, for an OK to
   push or delete.
+- **2026-12-25:** the owner submitted the page `p31-dev3` (summary in
+  `dev/OPEN-QUESTIONS.md`; the next session records and works on it) and asked about
+  the version numbers. The proposal, 0.5.0 as the next public release, is in
+  `dev/OPEN-QUESTIONS.md`; checked for it: dpkg's order, apt's downgrade
+  (simulated), What's New, the settings import and `release.yml`. No version was
+  changed.
