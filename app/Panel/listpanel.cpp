@@ -1306,6 +1306,7 @@ void ListPanel::inlineRefreshListResult(KJob*)
     bookmarksButton->setEnabled(true);
     historyButton->setEnabled(true);
     syncBrowseButton->setEnabled(true);
+    slotUpdateTotals(); // a folder that could not be read is not "Reading…" any more
 
     if(!previewJob)
         cancelProgressButton->hide();

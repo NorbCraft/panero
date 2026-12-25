@@ -139,6 +139,13 @@ tw_shot 03-phone
 tw_check "… the folder tree stays at the phone's top folder (KIO would list it file by file)" \
   grep -q "ui: tree stays at $XDG_RUNTIME_DIR/gvfs/mtp:host=Test_Phone_123 (gvfs)" "$TW_LOG"
 
+# --- 4. an address that cannot be read: the line below the panel does not go on "Reading…" -------
+before=$(count "ui: panel left totals")
+k ctrl+l; k ctrl+a; xdotool type --delay 20 "ftp://127.0.0.1:9/none"; k Return
+tw_check "a server that is not there: the panel stops reading" wait_more "ui: panel left totals" "$before" 80
+sleep 0.5
+tw_shot 04-not-there
+
 # --- 4. a Panero that does not answer: Photos opens on its own -------------------------------
 convert -size 320x240 gradient:'#2563eb'-'#f59e0b' "$TW_HOME/Elsewhere/photo.jpg" 2>/dev/null
 kill -STOP "$TW_PID"
