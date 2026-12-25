@@ -19,6 +19,7 @@
 #include "paneroplacessource.h"
 #include "panerotoolchrome.h"
 #include "panerotoolicons.h"
+#include "paneroviewswitch.h"
 
 #include <KConfigGroup>
 #include <KFilePlacesModel>
@@ -357,10 +358,17 @@ QWidget *PaneroFileChooser::buildPathRow()
     m_hidden->setCheckable(true);
     layout->addSpacing(6);
     // the panels' two views and their keys
-    m_detailsButton = button(QStringLiteral("view-list-details"), QStringLiteral("fileChooserDetails"), i18n("Details (Alt+Shift+D)"));
-    m_thumbnailsButton = button(QStringLiteral("view-preview"), QStringLiteral("fileChooserThumbnails"), i18n("Thumbnails (Alt+Shift+T)"));
-    for (QToolButton *view : {m_detailsButton, m_thumbnailsButton})
-        view->setCheckable(true);
+    m_viewSwitch = new PaneroViewSwitch(row);
+    const auto half = [](QToolButton *view, const QString &icon, const QString &name, const QString &tip) {
+        view->setIcon(PaneroToolIcons::icon(icon));
+        view->setIconSize(QSize(18, 18));
+        view->setToolTip(tip);
+        view->setAccessibleName(name);
+    };
+    half(m_viewSwitch->details(), QStringLiteral("view-list-details"), i18n("Details"), i18n("Details (Alt+Shift+D)"));
+    half(m_viewSwitch->thumbnails(), QStringLiteral("view-preview"), i18n("Thumbnails"), i18n("Thumbnails (Alt+Shift+T)"));
+    layout->addWidget(m_viewSwitch);
+    layout->addSpacing(4);
     m_sort = button(QStringLiteral("view-sort"), QStringLiteral("fileChooserSort"), i18n("Sort"));
     m_sort->setPopupMode(QToolButton::InstantPopup);
     auto *order = new QMenu(m_sort);
@@ -501,8 +509,7 @@ void PaneroFileChooser::connectParts()
     connect(m_list, &QTreeView::activated, this, &PaneroFileChooser::activated);
     connect(m_tiles, &PaneroFolderTiles::activated, this, &PaneroFileChooser::activated);
     connect(m_list->selectionModel(), &QItemSelectionModel::selectionChanged, this, &PaneroFileChooser::updateState);
-    connect(m_detailsButton, &QToolButton::clicked, this, [this]() { setThumbnails(false); });
-    connect(m_thumbnailsButton, &QToolButton::clicked, this, [this]() { setThumbnails(true); });
+    connect(m_viewSwitch, &PaneroViewSwitch::clicked, this, [this]() { setThumbnails(m_view == m_list); });
     if (m_quickView) {
         m_follow = new QTimer(this);
         m_follow->setSingleShot(true);
@@ -548,8 +555,8 @@ void PaneroFileChooser::traceGeometry() const
 {
     trace(QStringLiteral("geometry list=%1 places=%2 location=%3 newfolder=%4 hidden=%5 details=%6 thumbnails=%7")
               .arg(centreOf(m_view->viewport()), centreOf(m_places), centreOf(m_path), centreOf(m_newFolder), centreOf(m_hidden),
-                   centreOf(m_detailsButton), centreOf(m_thumbnailsButton))
-          + (m_sort->isVisible() ? QStringLiteral(" sort=") + centreOf(m_sort) : QString())
+                   centreOf(m_viewSwitch->details()), centreOf(m_viewSwitch->thumbnails()))
+          + QStringLiteral(" sort=") + centreOf(m_sort)
           + (m_quickView ? QStringLiteral(" quickview=") + centreOf(m_quickView) : QString()) + QStringLiteral(" rows:") + m_places->traceRows());
 }
 
@@ -925,9 +932,7 @@ void PaneroFileChooser::newFolder()
 
 void PaneroFileChooser::setThumbnails(bool on)
 {
-    m_detailsButton->setChecked(!on);
-    m_thumbnailsButton->setChecked(on);
-    m_sort->setVisible(on);
+    m_viewSwitch->setThumbnails(on);
     QAbstractItemView *view = on ? static_cast<QAbstractItemView *>(m_tiles) : m_list;
     if (view == m_view)
         return;

@@ -262,10 +262,28 @@ export PANERO_QUICKVIEW_TRACE=1
 printf 'first line\n' > "$D/Letters/a letter.txt"
 start pictures "Open Picture" "\"kind\":\"open\",\"accept\":\"Open\",\"multiple\":true,\"folder\":\"$HOME/Pictures\""
 wait_for "ui: chooser geometry" 5
-click thumbnails
+sleep 0.3; tw_shot d0-details "$W"
+places() { grep 'ui: chooser geometry' "$LOG" | tail -1 | grep -oE ' (newfolder|hidden|details|thumbnails|sort|quickview)=[0-9,]+' | tr -d '\n'; }
+framed() { # picture: how many of the four sides' middles of the files' frame have the accent colour
+  python3 -I - "$1" $(xdotool getwindowgeometry --shell "$W" | grep -oE '^[XY]=[0-9]+' | cut -d= -f2) $(row list) <<'PY'
+import sys
+from PIL import Image
+i = Image.open(sys.argv[1]).convert('RGB'); x = int(sys.argv[4]) - int(sys.argv[2]); n = 0
+for y in range(i.height // 2, i.height): # downwards, over the frame's lower side, beside every file
+    r, g, b = i.getpixel((min(x + 250, i.width - 1), y)); n += b > r + 70
+print(n); sys.exit(n != 0)
+PY
+}
+tw_check "Details: no accent line around the files" framed "$TW_SHOTS/d0-details.png"
+before=$(places); click thumbnails
 tw_check "Thumbnails: the button switches the view" then_log "ui: chooser view thumbnails 96"
+sleep 0.4; echo "      $before |$(places)"
+tw_check "every button stays where it is" [ "$before" = "$(places)" -a "${before#* sort=}" != "$before" ]
 tw_check "… the pictures are there" then_log "ui: chooser thumbnails 2 of 2"
 sleep 0.3; tw_shot d1-thumbnails "$W"
+click thumbnails
+tw_check "a second click on the same place: Details again, as in the panels" then_log "ui: chooser view details"
+click details; then_log "ui: chooser view thumbnails 96"
 read -r X Y <<<"$(row list)"; mark; xdotool mousemove "$X" "$Y" keydown ctrl click 4 keyup ctrl; sleep 0.3
 tw_check "Ctrl and the wheel: larger" then_log "ui: chooser view thumbnails 112"
 k ctrl+q

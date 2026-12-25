@@ -18,6 +18,7 @@ class KUrlNavigator;
 class PaneroChooserPlaces;
 class PaneroFolderList;
 class PaneroFolderTiles;
+class PaneroViewSwitch;
 class PaneroModeBar;
 class QAbstractItemView;
 class QCheckBox;
@@ -180,9 +181,8 @@ private:
     QTreeView *m_list = nullptr; ///< Details
     PaneroFolderTiles *m_tiles = nullptr; ///< Thumbnails: the same model and selection
     QAbstractItemView *m_view = nullptr; ///< the one that shows
-    QToolButton *m_detailsButton = nullptr;
-    QToolButton *m_thumbnailsButton = nullptr;
-    QToolButton *m_sort = nullptr; ///< with the thumbnails, which have no column headers
+    PaneroViewSwitch *m_viewSwitch = nullptr;
+    QToolButton *m_sort = nullptr; ///< in both views, so that the buttons stay where they are
     QToolButton *m_quickView = nullptr;
     QWidget *m_pane = nullptr; ///< Quick View (PaneroChooserPreview), made when it is first on
     QTimer *m_follow = nullptr; ///< it follows the cursor after a pause
