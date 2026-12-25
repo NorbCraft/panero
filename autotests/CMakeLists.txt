@@ -72,10 +72,12 @@ if(NOT WIN32)
     target_include_directories(panerogiolistingtest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
 endif()
 
-ecm_add_test(paneroportaldragtest.cpp ../app/Panel/paneroportaldrag.cpp ../app/panerodocumentportal.cpp
-    TEST_NAME paneroportaldragtest
-    LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus Qt5::Concurrent)
-target_include_directories(paneroportaldragtest PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/app/Panel)
+if(NOT WIN32)
+    ecm_add_test(paneroportaldragtest.cpp ../app/Panel/paneroportaldrag.cpp ../app/panerodocumentportal.cpp
+        TEST_NAME paneroportaldragtest
+        LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus Qt5::Concurrent)
+    target_include_directories(paneroportaldragtest PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/app/Panel)
+endif()
 
 if(NOT WIN32) # Cloud is not offered on Windows (rclone mount needs FUSE)
 # Cloud backend (rclone / KIO servers). The mount test needs rclone in PATH and
@@ -216,9 +218,11 @@ ecm_add_test(paneronewfilestest.cpp
 set_tests_properties(paneronewfilestest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Panero Text: writing a text (whole or not at all, only what was typed).
-ecm_add_test(panerotextwritertest.cpp ../app/TextTool/panerotextwriter.cpp
-    TEST_NAME panerotextwritertest
-    LINK_LIBRARIES ToolKitData KF5::Archive KF5::I18n Qt5::Test)
+if(NOT WIN32) # (a full disk is made with setrlimit)
+    ecm_add_test(panerotextwritertest.cpp ../app/TextTool/panerotextwriter.cpp
+        TEST_NAME panerotextwritertest
+        LINK_LIBRARIES ToolKitData KF5::Archive KF5::I18n Qt5::Test)
+endif()
 
 # Tool kit: markup (PH-5): units, hit tests, painting, storing.
 ecm_add_test(paneromarkuptest.cpp

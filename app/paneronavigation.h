@@ -15,6 +15,7 @@
 #include "Cloud/panerocloud.h"
 #endif
 #include <QPointer>
+#include <QSet>
 #include <QUrl>
 
 class QLabel;

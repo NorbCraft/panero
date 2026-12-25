@@ -115,15 +115,26 @@ QString profileDescription(const QByteArray &profile)
     return {};
 }
 
+/// The number in an entry. Exiv2 0.28 gave the function another name.
+template<typename Entry>
+int numberOf(const Entry &entry)
+{
+#if EXIV2_TEST_VERSION(0, 28, 0)
+    return int(entry.toInt64());
+#else
+    return int(entry.toLong());
+#endif
+}
+
 /// Stars 0–5 from XMP Rating, else EXIF Rating; -1 when neither is there.
 int ratingOf(const Exiv2::ExifData &exif, const Exiv2::XmpData &xmp)
 {
     const auto fromXmp = xmp.findKey(Exiv2::XmpKey("Xmp.xmp.Rating"));
     if (fromXmp != xmp.end())
-        return qBound(0, int(fromXmp->toLong()), 5); // -1 (rejected) shows as none
+        return qBound(0, numberOf(*fromXmp), 5); // -1 (rejected) shows as none
     const auto fromExif = exif.findKey(Exiv2::ExifKey("Exif.Image.Rating"));
     if (fromExif != exif.end())
-        return qBound(0, int(fromExif->toLong()), 5);
+        return qBound(0, numberOf(*fromExif), 5);
     return -1;
 }
 
@@ -428,11 +439,7 @@ int exifNumber(const QString &path, const char *key, int fallback)
         const auto tag = exif.findKey(Exiv2::ExifKey(key));
         if (tag == exif.end() || tag->count() < 1)
             return fallback;
-#if EXIV2_TEST_VERSION(0, 28, 0)
-        return int(tag->toInt64());
-#else
-        return int(tag->toLong());
-#endif
+        return numberOf(*tag);
     } catch (const std::exception &) {
         return fallback;
     }

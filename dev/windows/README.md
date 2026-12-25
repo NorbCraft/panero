@@ -34,6 +34,23 @@ ninja -C build && (cd build && QT_QPA_PLATFORM=offscreen ctest --output-on-failu
 dev/windows/package.sh build stage dist      # -> dist/panero-<version>-windows-x64.zip
 ```
 
+## Does it compile? Check it on Linux
+
+```sh
+dev/windows/cross-check.sh
+dev/windows/cross-check.sh -DPANERO_QUICKVIEW_PDF=ON -DPANERO_PLAYER=ON -DPANERO_TEXT=ON
+```
+
+compiles and links Panero, its tools and its tests for Windows in a container
+(Docker): Debian's MinGW (UCRT) with MSYS2's libraries, which
+`cross-packages.py` downloads once (199 packages, 374 MiB, checked against the
+list and `kf5-packages.sha256`). The first time takes a few minutes, later only what
+changed is compiled. It needs neither Windows nor a push, so run it before one that
+touches much. It does not replace CI: the package, the installer and the window
+tests are made on Windows. Two differences to there: Debian's compiler does not have
+MSYS2's `setjmp`, so libjpeg-turbo is linked as a DLL; and links stand in for the
+header folders `KIO` and `kio`, which are one folder on Windows.
+
 ## Portable ZIP
 
 `package.sh` installs into a staging prefix and builds a self-contained folder:

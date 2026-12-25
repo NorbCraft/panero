@@ -102,7 +102,6 @@ set(krusader_SRCS
     panerophotoeditpaste.cpp
     panerosendmail.cpp
     panerosendmailcommand.cpp
-    panerosharelink.cpp
     paneromainnotice.cpp
     panerorecent.cpp
     paneroduplicatesview.cpp
@@ -119,7 +118,7 @@ qt5_add_resources(krusader_RC_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/resources.qrc" )
 
 if(NOT WIN32)
     # Panero as the default file manager (freedesktop.org, D-048 F1)
-    list(APPEND krusader_SRCS paneroprogramplaces.cpp panerodefaultfilemanager.cpp paneroinstance.cpp panerodefaultprograms.cpp paneroappimage.cpp panerodocumentportal.cpp)
+    list(APPEND krusader_SRCS paneroprogramplaces.cpp panerodefaultfilemanager.cpp paneroinstance.cpp panerodefaultprograms.cpp paneroappimage.cpp panerodocumentportal.cpp panerosharelink.cpp)
 endif()
 
 if(WIN32)

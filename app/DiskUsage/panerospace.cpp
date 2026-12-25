@@ -7,6 +7,7 @@
 #include "panerospace.h"
 #include "../FileSystem/panerotrashfolders.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>

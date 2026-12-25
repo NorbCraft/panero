@@ -6,6 +6,8 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include <QtGlobal> // Q_OS_WIN
+
 #include <csignal>
 #ifndef Q_OS_WIN
 #include <poll.h>
@@ -818,15 +820,15 @@ int main(int argc, char *argv[])
     parser.addOption(QCommandLineOption(QStringLiteral("position"), i18n("With --tool: start at this page or time in seconds"),
                                         QStringLiteral("page|seconds")));
     parser.addPositionalArgument(QLatin1String("url"), i18n("URL to open, or files with --tool or --image-viewer"), QStringLiteral("[URL|FILE...]"));
+    // the bus starts Panero like this when a dialog wants a cloud drive (PaneroCloudService)
+    QCommandLineOption background(QStringLiteral("background"), i18n("Start with the window minimized"));
+    background.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(background);
 #ifndef Q_OS_WIN
     // FM-8: Panero's chooser for another program's Open or Save dialog, started by panero-portal
     QCommandLineOption portalChooser(QStringLiteral("portal-chooser"), i18n("Show the Open or Save dialog that panero-portal asks for"));
     portalChooser.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOption(portalChooser);
-    // the bus starts Panero like this when a dialog wants a cloud drive (PaneroCloudService)
-    QCommandLineOption background(QStringLiteral("background"), i18n("Start with the window minimized"));
-    background.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOption(background);
 #endif
 
     // check for command line arguments
