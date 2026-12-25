@@ -432,7 +432,7 @@ Result rotate(const PaneroImageSave::Source &source, int quarterTurns)
     // backup tools notice a changed file by its time (D-041).
     if (source.modified.isValid()) {
         QFile dated(staged->fileName());
-        if (!dated.open(QIODevice::ReadWrite)
+        if (!dated.open(QIODevice::ReadWrite | QIODevice::ExistingOnly)
             || !dated.setFileTime(source.modified.addSecs(1), QFileDevice::FileModificationTime)) {
             result.error = i18n("The rotated photo could not keep its file date.");
             return result;

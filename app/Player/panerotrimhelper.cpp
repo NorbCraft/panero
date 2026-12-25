@@ -60,7 +60,7 @@ bool flushed(const char *path)
     return synced;
 #else
     QFile file(QFile::decodeName(path));
-    return file.open(QIODevice::ReadWrite) && file.flush();
+    return file.open(QIODevice::ReadWrite | QIODevice::ExistingOnly) && file.flush();
 #endif
 }
 

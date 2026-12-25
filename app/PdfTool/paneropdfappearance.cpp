@@ -258,7 +258,7 @@ QString add(const QString &path, const QList<Look> &looks, const QList<QByteArra
     const QString problem =
         looks.isEmpty() ? i18n("The check boxes could not be written.") : i18n("The notes could not be written so that they are printed.");
     QFile file(path);
-    if (!file.open(QIODevice::ReadWrite))
+    if (!file.open(QIODevice::ReadWrite | QIODevice::ExistingOnly))
         return problem;
     const qint64 size = file.size();
     const qint64 start = qMax(Q_INT64_C(0), size - MaxTail);

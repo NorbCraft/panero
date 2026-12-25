@@ -215,7 +215,8 @@ bool PaneroSafeWriter::syncFile(const QString &path)
 {
 #ifdef Q_OS_WIN
     QFile file(path);
-    return file.open(QIODevice::ReadWrite) && _commit(file.handle()) == 0;
+    // (ExistingOnly: a staged file that is gone must not become an empty one)
+    return file.open(QIODevice::ReadWrite | QIODevice::ExistingOnly) && _commit(file.handle()) == 0;
 #else
     const int fd = ::open(QFile::encodeName(path).constData(), O_RDONLY | O_CLOEXEC);
     if (fd < 0)

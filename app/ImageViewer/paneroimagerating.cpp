@@ -133,7 +133,7 @@ Result write(const PaneroImageSave::Source &opened, int stars)
     // The file date stays, one second later (as for rotation, D-041).
     if (source.modified.isValid()) {
         QFile dated(staged->fileName());
-        if (!dated.open(QIODevice::ReadWrite) || !dated.setFileTime(source.modified.addSecs(1), QFileDevice::FileModificationTime)) {
+        if (!dated.open(QIODevice::ReadWrite | QIODevice::ExistingOnly) || !dated.setFileTime(source.modified.addSecs(1), QFileDevice::FileModificationTime)) {
             result.error = i18n("The photo could not keep its file date.");
             return result;
         }

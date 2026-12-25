@@ -240,7 +240,7 @@ QString PaneroRecycleBin::keepCopy(const QString &path, Item *item)
             // (written over it: the record is hidden, and Windows opens no hidden file to make it anew)
             QFile out(record);
             const QByteArray data = makeInfo(info);
-            if (!out.open(QIODevice::ReadWrite) || out.write(data) != data.size() || !out.resize(data.size()))
+            if (!out.open(QIODevice::ReadWrite | QIODevice::ExistingOnly) || out.write(data) != data.size() || !out.resize(data.size()))
                 qWarning() << "Panero: the copy of" << path << "is in the Recycle Bin, but its record could not be changed";
         }
         made.originalPath = info.originalPath.isEmpty() ? QDir::toNativeSeparators(file.absoluteFilePath()) : info.originalPath;
