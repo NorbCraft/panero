@@ -103,6 +103,9 @@ with wave.open(str(LEFT / 'sound.wav'), 'wb') as w:
     w.setsampwidth(2)
     w.setframerate(22050)
     w.writeframes(b''.join(struct.pack('<h', (i * 37) % 16000 - 8000) for i in range(22050 * 20)))
+FILES = Path(__file__).resolve().parent / 'test-files'  # four colours: red, green, blue, yellow
+for name in ('photo.heic', 'photo.avif', 'film.mp4'):
+    shutil.copy(FILES / name, OTHER / name)
 (LEFT / 'words.txt').write_bytes(b'first line\r\nsecond line\r\n')
 
 env = dict(os.environ)
@@ -225,6 +228,44 @@ def tool_opens(tool, file, app_id, panero):
 for tool, file, app_id in TOOLS:
     tool_opens(tool, file, app_id, main)
 
+# ---- an iPhone's photo, an AVIF photo and a video: are they really drawn?
+def drawn(area, share=0.03):
+    """The four colours that cover at least this share of the area of the screen."""
+    picture = ImageGrab.grab(bbox=area).convert('RGB').reduce(4)
+    pixels = list(picture.getdata())
+    wanted = {'red': (224, 32, 32), 'green': (32, 176, 32), 'blue': (32, 64, 224), 'yellow': (240, 224, 32)}
+    return [n for n, c in wanted.items() if sum(1 for p in pixels if all(abs(a - b) < 40 for a, b in zip(p, c))) > len(pixels) * share]
+
+
+for tool, file in (('photos', 'photo.heic'), ('photos', 'photo.avif'), ('player', 'film.mp4')):
+    start(EXE.parent / f'panero-{tool}.exe', [str(OTHER / file)], file)
+    found = wait_for(lambda: window_named(file), 40)
+    seen = wait_for(lambda: len(drawn(win32gui.GetWindowRect(found[1].handle))) == 4, 15) if found else False
+    shot(f'3-{file}')
+    record(f'{file} shows its picture', bool(seen), '' if seen else f'window: {bool(found)}, colours: {drawn(win32gui.GetWindowRect(found[1].handle)) if found else []}')
+    if found:
+        found[1].close()
+        wait_for(lambda: not window_named(file), 10)
+
+# ---- Thumbnails: Panero draws them itself (KDE's thumbnail programs do not exist on Windows)
+win.set_focus()
+start(EXE, [str(OTHER)], 'thumbnails').wait(20)
+wait_for(lambda: OTHER.name in win.window_text(), 10)
+win.set_focus()
+keys('+%t', 1.0)
+
+
+def panel_area():
+    r = win.rectangle()
+    return (r.left + r.width() // 5, r.top + 120, r.right, r.bottom - 60)  # without the sidebar and the bars
+
+
+seen = wait_for(lambda: all(n in drawn(panel_area(), 0.002) for n in ('red', 'green', 'yellow')), 20)
+time.sleep(1)
+shot('6-thumbnails')
+record('The Thumbnails view shows the pictures', bool(seen), f'colours: {drawn(panel_area(), 0.002)}')
+keys('+%d', 1.0)
+
 # ---- F4 in Panero
 win.set_focus()
 second = start(EXE, [str(LEFT)], 'third')
@@ -284,6 +325,52 @@ told = wait_for(lambda: any('No mail program here' in t.window_text() for w in D
 shot('8-send')
 record('Send by E-mail without a mail program says so', bool(asked and told), f'asked: {asked}')
 keys('{ESC}', 0.8)
+
+# ---- a checksum, calculated by Panero itself (there is no md5sum on Windows)
+def text_of(what, seconds=15):
+    """The first text in Panero's windows that contains @p what."""
+    def look():
+        for w in Desktop(backend='uia').windows(process=main.pid):
+            try:
+                for t in w.descendants():
+                    for text in (t.window_text(), t.legacy_properties().get('Value') or ''):
+                        if what in text:
+                            return text
+            except Exception:  # noqa: BLE001
+                pass
+        return None
+    return wait_for(look, seconds)
+
+
+import hashlib  # noqa: E402
+win.set_focus()
+keys('{END}', 0.4)
+asked = click_named('Menu') and click_named('Tools') and click_named('Create Checksum…')
+digests = {n: hashlib.new(n, (LEFT / 'words.txt').read_bytes()).hexdigest() for n in ('md5', 'sha1', 'sha256')}
+found = text_of('Checksums of “words.txt”') and next((n for n, d in digests.items() if text_of(d, 5)), None)
+shot('8-checksum')
+record('Create Checksum calculates it', bool(asked and found), f'asked: {asked}, method: {found}')
+keys('{ESC}', 0.8)
+
+# ---- a shared folder: this computer's own drive as "\\\\localhost\\C$" (an administrator may open it)
+share = '\\\\localhost\\' + str(LEFT).replace(':', '$')
+win.set_focus()
+keys('^n', 1.5)
+keys(share, 0.5)
+shot('8-share-asked')
+keys('{ENTER}', 1.0)
+if os.path.isdir(share):
+    there = wait_for(lambda: LEFT.name in win.window_text() and (text_of('localhost', 1) or ''), 20)
+    shot('8-share')
+    record('Open Network Path opens a shared folder', bool(there), f'title: {win.window_text()}')
+    win.set_focus()
+    start(EXE, [str(LEFT)], 'back').wait(20)
+else:
+    told = text_of('cannot open', 30)
+    shot('8-share')
+    record('Open Network Path says when it cannot', bool(told), f'the share cannot be opened here: {share}')
+    keys('{ESC}', 0.8)
+    keys('{ESC}', 0.8)
 
 # ---- a look that needs a restart
 win.set_focus()

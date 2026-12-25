@@ -27,12 +27,17 @@ unless a section before them says otherwise.
   player) is still in the live repository (`qt5-multimedia`).
 - If the files ever disappear from the mirror, rebuild them from the MSYS2
   `MINGW-packages` history, or move Panero to Qt 6 / KF6 (MSYS2 ships KF6).
+- **Picture formats:** Qt reads JPEG, PNG, WebP, TIFF … HEIC (iPhone), AVIF, JPEG XL, RAW,
+  Photoshop and others are KDE's `kimageformats`, built from its source by
+  `kimageformats.sh`: MSYS2's old file for Qt 5 asks for older libraries than MSYS2 has.
+  Until 2026-12-25 they were missing, and Panero offered itself for files it could not show.
 
 ## Build locally (Windows, MSYS2 UCRT64 shell)
 
 ```sh
-pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,pkgconf,extra-cmake-modules,qt5-base,qt5-svg,qt5-tools,qt5-winextras,qt5-imageformats,qt5-multimedia,qt5-declarative,gettext-tools,zlib,bzip2,xz,dbus,exiv2,libjpeg-turbo,libraw,libheif,poppler-qt5,poppler-data,qpdf,mpv,ffmpeg} curl
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,pkgconf,extra-cmake-modules,qt5-base,qt5-svg,qt5-tools,qt5-winextras,qt5-imageformats,qt5-multimedia,qt5-declarative,gettext-tools,zlib,bzip2,xz,dbus,exiv2,libjpeg-turbo,libraw,libheif,libavif,libjxl,openexr,poppler-qt5,poppler-data,qpdf,mpv,ffmpeg} curl
 dev/windows/install-kf5.sh
+dev/windows/kimageformats.sh build "$MINGW_PREFIX"
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DPANERO_QUICKVIEW_PDF=ON -DPANERO_PLAYER=ON -DPANERO_TEXT=ON
 ninja -C build && (cd build && QT_QPA_PLATFORM=offscreen ctest --output-on-failure)
 dev/windows/package.sh build stage dist      # -> dist/panero-<version>-windows-x64/Panero, for panero.iss
@@ -140,6 +145,22 @@ only the installer (D-077 W13); the folder is for the tests.
   inside the program's folder; the tools' own icons are in `data/icons/hicolor`, which needs an
   `index.theme` there (`app/icons/windows/hicolor/`).
 - Text that a helper program writes ends in CR LF unless it switches its output to binary.
+- **Thumbnails:** KDE's thumbnail programs do not exist on Windows, so the Thumbnails view
+  and the preview menu showed icons only. `PaneroThumbnailJob` draws them with Panero's own
+  photo reader, Player and PDF (on Linux with `PANERO_OWN_THUMBNAILS=1`, for
+  `dev/scripts/gui-thumbnails-test.sh`).
+- **Checksums** (`app/Dialogs/panerohash.*`): calculated by Panero with Windows' own library;
+  the files are those `md5sum` and the others write and read.
+- **Commands** (`app/UserAction/panerocommand.*`): the command line and user actions run
+  through `cmd.exe`. `KrServices::quote()` writes names as it needs them (`KShell::quoteArg()`,
+  where a "%" is the variable `PERCENT_SIGN`), paths have `\`, a shared folder gets a drive
+  letter for the time of the command (`pushd`), and Kill ends the programs too, not only
+  `cmd.exe`.
+- **Taken out, because it cannot work there:** Locate, the terminal in the window, Mount
+  Manager, Connect to Server (Open Network Path instead), Disconnect, Import Krusader
+  Settings, "Run as different user", and their settings. "Top of the Drive" is the root
+  folder's action. A function that is only for Linux is taken out of the menus with
+  `takeAction()`, never left there to fail.
 
 ## Windows-specific code
 

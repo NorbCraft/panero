@@ -4449,3 +4449,22 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   - `dev/windows/give-installer.sh` (the owner runs it) offers the installer to the VM.
   - Learned: a green run says that the checks pass. Look at the pictures as well, and let a
     unit test that is switched off on Windows run there before its part counts as done.
+- **2026-12-25, night: what was offered on Windows and did not work.** With GitHub's run
+  green, every menu and every page of the settings was opened once in Wine. That found:
+  - **HEIC, AVIF, RAW and Photoshop files** could not be shown, although the installer offers
+    Photos for them: KDE's picture formats were not in the package (`kimageformats.sh`).
+  - **The Thumbnails view** had only icons (`PaneroThumbnailJob`).
+  - **Checksums** and **Compare by Content** looked for programs of Linux.
+  - **The command line and user actions** ran nothing at all: `(cd '…' && (…))` is the
+    language of `/bin/sh`, and Windows runs `cmd.exe`.
+  - **Connect to Server** offered servers that cannot be reached there; it is Open Network
+    Path now, with Windows' own question for a name and password.
+  - Locate, the terminal in the window, "File System Root", Mount Manager and their settings
+    could do nothing and are taken out.
+  - Tests: `panerohashtest`, `panerothumbnailjobtest`, `panerocommandtest` (each runs on both
+    systems; the command test starts the system's real shell), `gui-thumbnails-test.sh`, and
+    in `tools-gui-test.py` the picture formats, the thumbnails, a checksum and a shared folder.
+  - Learned: a program that builds and passes its tests on a second system still offers what
+    only the first one has. Open every menu entry once there.
+- Seen, not changed: "Run in terminal" of a user action uses KDE's Konsole on Linux, also
+  where it is not installed (`dev/IMPROVEMENTS.md`, item 13).

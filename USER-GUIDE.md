@@ -966,7 +966,8 @@ this guide holds for both, with **Recycle Bin** in place of Trash.
   the right-click menu. Those programs upload and sign in, not Panero, so there is no
   Add Cloud and no Cloud button.
 - **Servers:** shared folders of other computers (`\\computer\folder`) open under
-  **Network** or in the path bar.
+  **Network**, in the path bar, or with **Open Network Path…** (Ctrl+N), which asks for
+  the name and password with Windows' own question when the computer wants them.
 - **Phones** are in the sidebar and in the drive list when they are unlocked and set to
   **File transfer** (iPhone: tap **Trust**).
 - **Files that only an administrator may change** (in `C:\Program Files`, for
@@ -977,9 +978,14 @@ this guide holds for both, with **Recycle Bin** in place of Trash.
   printer's own window.
 - **Send by E-mail…** opens a new message in the mail program that is set up in
   Windows. The new Outlook does not take files from other programs; Panero then says so.
+- **Compare by Content** opens WinMerge or KDiff3 when one of them is installed.
+- **Commands** of the command line and of user actions are those of the Command Prompt
+  (`dir`, `copy`, …), and `D:` or `cd` goes to another drive or folder in the panel. User
+  actions that you made on Linux may need other commands here.
 - **Not there:** Panero's Open and Save dialogs for other programs, encrypted
-  drives (Windows unlocks them itself), owners and groups of the Linux kind, and ISO
-  images as folders (Windows mounts them).
+  drives (Windows unlocks them itself), owners and groups of the Linux kind, ISO
+  images as folders (Windows mounts them), a terminal inside Panero's window (F9 opens
+  Windows' own), Locate (Find is there), and servers with SFTP, FTP or WebDAV.
 - **Files:** settings `%LOCALAPPDATA%\panerorc` and `%LOCALAPPDATA%\panero`. They stay
   when Panero is removed.
 

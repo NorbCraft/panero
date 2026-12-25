@@ -2864,6 +2864,12 @@ What D-077 left open. The owner can change each of them.
   a `tar.exe`, and the previews used it. A test on GitHub's Windows showed that it leaves
   out a file which another program holds and still says that all went well, and that it takes
   a file named "@list" for an archive. An older Windows 10 has one without bzip2 and xz.
+- **A function that cannot work on Windows is not shown there** (Locate, the terminal inside
+  the window, Mount Manager, SFTP and WebDAV servers, "Run as different user"). What Linux
+  leaves to small programs Panero does itself: thumbnails and checksums. Compare by Content
+  still needs a program; Panero finds WinMerge and KDiff3 and says where to get one.
+- **Commands** (command line, user actions) are those of the Command Prompt, not of
+  PowerShell: it starts at once, and it is what KDE's quoting of names is made for.
 - **The password of an archive** goes from Panero to its archive program over a named pipe
   only the same user can open (Linux: D-Bus), never on a command line.
 - **An installed Panero changes no default.** Windows allows that only to the user; the

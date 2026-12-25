@@ -231,6 +231,9 @@ development build) is in `dev/archive/PLAN-history.md`.
    - [~] **Part 5, files of an administrator** (D-078, `app/windows/paneroadminfiles.*`):
          written, tested in ordinary folders. The question itself: the owner's test, or the
          virtual machine.
+   - [x] **Every menu and settings page opened once** (2026-12-25): what did not work on
+         Windows is repaired or taken out (`dev/LOG.md`): picture formats, thumbnails,
+         checksums, Compare by Content, the command line and user actions, shared folders.
    - [~] **Part 6:** everything on GitHub's Windows (`windows.yml`: unit tests, `gui-test.py`,
          `quickview-test.py`, `jobs-gui-test.py`, `tools-gui-test.py`, `installer-test.ps1`)
          and in the owner's virtual machine, when `dev/windows/vm-access.sh` was run;

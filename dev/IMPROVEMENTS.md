@@ -53,6 +53,8 @@ described.
 12. **Quick Settings:** "Restart to apply the new look" may no longer be needed for
     light and dark, now that they reach the whole window at once (0.5.1): look for what
     still needs the restart.
+13. **User actions, "Run in terminal"** (Linux): the command is Konsole's, which Zorin and
+    Ubuntu do not have. Use the desktop's terminal when Konsole is missing, as F9 does.
 
 ## To improve
 
