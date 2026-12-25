@@ -4360,3 +4360,35 @@ One entry for the work on all parts; what was decided on the way is in D-072.
     made the path of a drive's socket longer than Linux allows.
   - Start to window 341 ms (dev.3: 351 ms on the same computer in turn).
   - The owner's page: https://claude.ai/artifact/Fn98b1hoktszQSPRXJhdCK.
+- **2026-12-25, later: the owner's test of 0.5.0~rc.1 and 0.5.0~rc.2** (D-075). Three
+  points, each with a test that fails on rc.1 and passes now:
+  1. **New Window** "is still not opening another session". The first repair (D-074)
+     was for something else. The journal's `_CMDLINE` settled it: GNOME ran the plain
+     start, not `--new-window`, because it goes on with the menu file that it read
+     before the update. Repeated in the private GNOME by replacing the menu file while
+     it runs (`gui-wayland-windows-test.sh new`). Panero started again with nothing to
+     show opens a second window now (`gui-one-panero-test.sh windows`).
+  2. **A double click on a photo** left Panero behind when another program was used in
+     between: the photo's window closed before Panero had the focus
+     (`gui-wayland-windows-test.sh photo`).
+  3. **Undo** says what it brought back (`gui-undo-test.sh undo`, `panerojobstest`).
+  - Learned: a desktop test must also start from the state before an update. And run
+    the unit tests before the package build: the first one stopped at `panerojobstest`,
+    whose own answers were set before Panero's Undo set its own.
+- **The checks of 0.5.0~rc.2** (built from `87663da31`, tag `v0.5.0-rc.2`, only here):
+  - Window suite: 149 tests, 2,489 checks. One check of Quick View's test failed the
+    first time. That was the test: it looked once, 0.4 s after the keys, and it sent its
+    first keys before the window had the keyboard (without a window manager Panero gets
+    it with its first click). Repaired; passes four times with 30 busy processes.
+  - Package: 61 unit tests in the clean container without a failure, lintian without
+    errors or warnings. Installation, next to Krusader, removal, and the change from
+    0.4.0 and from 0.5.0~rc.1: 130 checks passed.
+  - Sanitizers: 62 unit tests, six window tests (304 checks) and eleven more for the
+    changed places: no report. Five of the eleven failed at first, all because the slow
+    build shared the computer with the package build; they passed when run again (two of
+    them after their checks waited for the result).
+  - Windows: `cross-check.sh` compiles and links everything, no error.
+  - Start to window: the packages rc.2 329 ms, rc.1 324 ms, in turn.
+  - The owner's page: https://claude.ai/artifact/G8ffCxaEwLNprLCFTYLUxV. The page test
+    counted only the pictures of a gallery, and so none here ("0 of 0" passed); it
+    counts those of the rows too.

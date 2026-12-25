@@ -24,10 +24,11 @@ development build) is in `dev/archive/PLAN-history.md`.
 - **Now, `feature/fixes-0.12-dev2`** (from `main`): the fixes of the owner's
   0.12.0~dev.1 test (D-069), of the full review of 0.12.0~dev.2
   (`dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings; D-070 to D-072), of the
-  owner's test of 0.12.0~dev.3 (D-074) and of a second review. It is the test build
-  **0.5.0~rc.1** (2026-12-25, D-073; local tag `v0.5.0-rc.1`), which waits for the
-  owner's check on the page `v050-rc1` (Priorities 2). **Nothing of this branch is
-  merged, pushed or released before the owner says so there.** After it: Windows.
+  owner's tests of 0.12.0~dev.3 (D-074) and 0.5.0~rc.1 (D-075) and of a second
+  review. It is the test build **0.5.0~rc.2** (2026-12-25; local tag `v0.5.0-rc.2`),
+  which waits for the owner's check on the page `v050-rc2` (Priorities 2). **Nothing of
+  this branch is merged, pushed or released before the owner says so there.** After
+  it: Windows.
 - **Before that, `feature/p30-work`** (2026-12-22), made from
   `feature/p29-work`. The owner tested `0.10.0~dev.1` (D-066): Phase 29
   is done; the fixes (tabs in Panero PDF, Fill & Sign beside Pages,
@@ -166,7 +167,7 @@ development build) is in `dev/archive/PLAN-history.md`.
          kept as tags `archive/…`) and ten old working folders are gone.
          `dev/HISTORY.md` says what each phase was and where it is. GitHub still
          has its 48 branches; deleting them there needs the owner's OK.
-         `stash@{0}` is still there (asked in `dev/OPEN-QUESTIONS.md`).
+         The old stash is deleted too (D-075).
    - [x] **rclone 1.76.1** (2026-12-25): 13 advisories; the one that concerns a
          file manager is GHSA-3q5q-6wjr-539h (a server could write into
          `rclone.conf`). Issues 17 and 27 on GitHub can be closed after the push
@@ -179,9 +180,17 @@ development build) is in `dev/archive/PLAN-history.md`.
          (`dev/windows/cross-check.sh`, `wine-check.sh`); what it needs is in
          `dev/IMPROVEMENTS.md`, the owner's decisions are on the page `win-decisions`:
          https://claude.ai/artifact/AGq1YiV2uuXCLFpHwXGPPr (db doc `tests/win-decisions`).
-   - [ ] **The owner's test of 0.5.0~rc.1**, page `v050-rc1`:
-         https://claude.ai/artifact/Fn98b1hoktszQSPRXJhdCK (db doc `tests/v050-rc1`). R1 merge, push and release;
-         R2 the old branches on GitHub; R3 the issues 17 and 27; R4 the stash.
+   - [x] **The owner's test of 0.5.0~rc.1** (D-075), page `v050-rc1`:
+         https://claude.ai/artifact/Fn98b1hoktszQSPRXJhdCK (db doc `tests/v050-rc1`). R1 (c) another build
+         first; R2 (a) delete the old branches on GitHub after the push and push the
+         archive tags; R3 (a) close the issues 17 and 27 after the release; R4 (a)
+         the stash, done.
+   - [x] **0.5.0~rc.2** (D-075): New Window for a desktop that read the menu entry
+         before the update, Panero in front after a double click on a photo, the
+         message after Undo. Numbers of the checks in `dev/LOG.md`.
+   - [ ] **The owner's test of 0.5.0~rc.2**, page `v050-rc2`:
+         https://claude.ai/artifact/G8ffCxaEwLNprLCFTYLUxV (db doc `tests/v050-rc2`). N1 Panero chosen again in the menu;
+         R1 merge, push and release.
    - [ ] **The release**, only after the OK to R1, in this order:
          1. The owner's notes, if any. Then `CMakeLists.txt` 0.5.0, the metainfo
             (`0.5.0`, no `type`), `debian/changelog` (`0.5.0-1`), the date in
@@ -193,7 +202,7 @@ development build) is in `dev/archive/PLAN-history.md`.
             there does not hold the Linux release).
          4. Actions › Release by hand with the tag, first without "publish", then
             with it, without Windows and AppImage. Look at the published files.
-         5. R2 to R4 as answered (the list: `git ls-remote --heads origin`; 45 of 47
+         5. R2 and R3 as answered on `v050-rc1` (the list: `git ls-remote --heads origin`; 45 of 47
             are in `main`, two are the tags `archive/backports` and
             `archive/image-viewer-plan`).
    - [ ] **Then:** Windows (0.5.1 for both systems, D-073) with the answers of
@@ -219,15 +228,16 @@ development build) is in `dev/archive/PLAN-history.md`.
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).
 
-**The next session's prompt** (after the owner submitted `v050-rc1`; model
+**The next session's prompt** (after the owner submitted `v050-rc2`; model
 Opus 5.6, effort extra-high):
 
 > Continue Panero on feature/fixes-0.12-dev2. Read AGENTS.md, dev/PLAN.md
-> (Priorities 2, "The release"), D-073 and D-074 in dev/DECISIONS.md and the last
-> entry of dev/LOG.md first. I submitted the page v050-rc1 (its address and the db
+> (Priorities 2, "The release"), D-073 to D-075 in dev/DECISIONS.md and the last
+> entry of dev/LOG.md first. I submitted the page v050-rc2 (its address and the db
 > doc are in dev/PLAN.md). Read it and record my answers. My answer to R1 says what
 > you may do: with (a) repair what I noted, then merge into main, push and release
-> 0.5.0 in the order that dev/PLAN.md gives; do R2 to R4 as I answered. If something
+> 0.5.0 in the order that dev/PLAN.md gives; then the old branches and the two issues
+> as I answered on v050-rc1 (D-075). If something
 > is not clear or a check fails, stop and ask me before the push. When the release is
 > out, look at its page and its files and tell me.
 

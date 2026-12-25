@@ -145,19 +145,20 @@ def main():
         view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, shot)
         loop.run()
     state = js('''const b = id => !document.getElementById(id).hidden;
-        const imgs = [...document.querySelectorAll(".gallery img")];
+        const imgs = [...document.querySelectorAll(".gallery img, img.shot")];
         return { save: b("saveFileBtn"), submit: b("submitBtn"), load: b("loadBtn"),
                  checks: document.querySelectorAll(".check").length, total: CHECKS.filter(c => c.id).length,
                  questions: document.querySelectorAll("[role=radiogroup]").length, total_q: QUESTIONS.length,
-                 imgs: imgs.length, shown: imgs.filter(i => i.complete && i.naturalWidth > 0).length,
+                 imgs: imgs.length, gallery: document.querySelectorAll(".gallery img").length,
+                 rowImgs: CHECKS.filter(c => c.img).length, shown: imgs.filter(i => i.complete && i.naturalWidth > 0).length,
                  status: document.getElementById("status").textContent };''')
     check('opened from the disk: Save results shown, Submit hidden', state['save'] and not state['submit'] and state['load'])
     check('every check has a row (%d)' % state['total'], state['checks'] == state['total'] and state['total'] + state['total_q'] > 0)
     check('every question has a card (%d)' % state['total_q'], state['questions'] == state['total_q'])
-    check('the pictures show (%d of %d)' % (state['shown'], state['imgs']), state['shown'] == state['imgs'])
+    check('the pictures show (%d of %d)' % (state['shown'], state['imgs']), state['shown'] == state['imgs'] == state['gallery'] + state['rowImgs'])
     check('the status says how to finish', 'Save results' in state['status'])
 
-    if state['imgs']:
+    if state['gallery']:
         opened = js('document.querySelector(".gallery img").click(); return document.getElementById("zoom").open;')
         closed = js('document.getElementById("zoom").click(); return !document.getElementById("zoom").open;')
         check('a picture enlarges and closes again', opened and closed)

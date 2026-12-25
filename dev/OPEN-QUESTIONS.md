@@ -5,18 +5,25 @@ bottom section.
 
 ## Open
 
-- **0.5.0~rc.1 test and the OK for the release (asked 2026-12-25):** page `v050-rc1`,
-  https://claude.ai/artifact/Fn98b1hoktszQSPRXJhdCK (db doc `tests/v050-rc1`): pictures P1 to P6, tries T1 to T7, and
-  R1 (merge, push, release), R2 (old branches), R3 (issues 17 and 27), R4 (stash).
+- **0.5.0~rc.2 test and the OK for the release (asked 2026-12-25):** page `v050-rc2`,
+  https://claude.ai/artifact/G8ffCxaEwLNprLCFTYLUxV (db doc `tests/v050-rc2`): pictures P1 to P3, tries T1 to T3, N1 (Panero
+  chosen again in the menu) and R1 (merge, push, release).
 - **Panero for Windows (asked 2026-12-25):** 17 decisions, page `win-decisions`,
   https://claude.ai/artifact/AGq1YiV2uuXCLFpHwXGPPr (db doc
   `tests/win-decisions`). The recommended answers are ticked; they count once the
-  owner has submitted the page.
-- **The old stash:** `stash@{0}` ("p30-files PLAN.md stale edit") holds an old
-  paragraph of the plan. Drop it? (Recommended: yes.)
+  owner has submitted the page. The owner answers it later (2026-12-25).
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
+
+## Resolved (0.5.0~rc.1, answered 2026-12-25, D-075)
+
+- **0.5.0~rc.1 test, page `v050-rc1`** (https://claude.ai/artifact/Fn98b1hoktszQSPRXJhdCK,
+  db doc `tests/v050-rc1`): every picture accepted; T1 (New Window; Panero in front
+  after a double click on a photo) and T4 (a message after Undo) with notes, both
+  done in 0.5.0~rc.2; T5 and T6 not tried. R1 (c) another build first, R2 (a) the
+  old branches on GitHub go after the push and the archive tags are pushed, R3 (a)
+  issues 17 and 27 are closed after the release, R4 (a) the old stash (deleted).
 
 ## Resolved (0.12.0~dev.3, answered 2026-12-25, D-074)
 
