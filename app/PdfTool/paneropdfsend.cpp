@@ -8,6 +8,7 @@
 
 #include "../Dialogs/paneropopup.h"
 #include "../ToolKit/panerolp.h"
+#include "../ToolKit/paneroprogram.h"
 
 #include <KLocalizedString>
 #include <QCoreApplication>
@@ -16,7 +17,6 @@
 #include <QFileInfo>
 #include <QIcon>
 #include <QProcess>
-#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>
 
@@ -91,9 +91,9 @@ void PaneroPdfSend::start()
 void PaneroPdfSend::open()
 {
     // CUPS cannot open a protected PDF
-    const QString qpdf = QStandardPaths::findExecutable(QStringLiteral("qpdf"));
+    const QString qpdf = PaneroProgram::find(QStringLiteral("qpdf"));
     if (qpdf.isEmpty()) {
-        end(i18n("Printing a protected PDF needs the qpdf program, which was not found. Install the package qpdf."));
+        end(i18n("Printing a protected PDF needs the qpdf program.") + QLatin1Char(' ') + PaneroProgram::missing(QStringLiteral("qpdf")));
         return;
     }
     m_folder = new QTemporaryDir(QDir::tempPath() + QStringLiteral("/panero-print-XXXXXX"));

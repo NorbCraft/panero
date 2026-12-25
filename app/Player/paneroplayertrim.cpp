@@ -32,6 +32,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QProcess>
+#include <QStandardPaths>
 #include <QTemporaryFile>
 #include <QThreadPool>
 #include <QUrl>
@@ -405,12 +406,8 @@ QString PaneroTrimMode::helperProgram()
 {
     // the build tree; an installation where it was put (a staged one too); where it was built for
     const QString programs = QCoreApplication::applicationDirPath();
-    for (const QString &folder : {programs, QDir(programs).filePath(QStringLiteral(PANERO_LIBEXEC_FROM_BIN)), QStringLiteral(PANERO_LIBEXEC_DIR)}) {
-        const QFileInfo program(QDir(folder).filePath(QStringLiteral("panero-trim")));
-        if (program.isFile() && program.isExecutable())
-            return program.absoluteFilePath();
-    }
-    return QString();
+    return QStandardPaths::findExecutable(QStringLiteral("panero-trim"),
+                                          {programs, QDir(programs).filePath(QStringLiteral(PANERO_LIBEXEC_FROM_BIN)), QStringLiteral(PANERO_LIBEXEC_DIR)});
 }
 
 void PaneroTrimMode::build()

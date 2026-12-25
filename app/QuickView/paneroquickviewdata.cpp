@@ -8,6 +8,7 @@
 #include "../ToolKit/paneroimagefile.h"
 
 #include "../ToolKit/paneromarkdown.h"
+#include "../ToolKit/paneroprogram.h"
 #include "../compat/paneroqtcompat.h"
 #include "../paneroenglish.h"
 
@@ -159,7 +160,7 @@ QString normalizeExifDate(QString d)
 QString findTool(const QStringList &names)
 {
     for (const QString &n : names) {
-        const QString p = QStandardPaths::findExecutable(n);
+        const QString p = PaneroProgram::find(n);
         if (!p.isEmpty())
             return p;
     }

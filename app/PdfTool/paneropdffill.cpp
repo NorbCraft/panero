@@ -5,6 +5,7 @@
 */
 
 #include "paneropdffill.h"
+#include "../ToolKit/paneroprogram.h"
 
 #include <KLocalizedString>
 
@@ -143,7 +144,7 @@ QString hasBoxes(const QString &qpdf, const QString &file, const QList<int> &obj
 bool renameBoxes(const QString &path, const QList<int> &objects, bool back)
 {
     QFile file(path);
-    if (!file.open(QIODevice::ReadWrite) || file.size() < 32)
+    if (!file.open(QIODevice::ReadWrite | QIODevice::ExistingOnly) || file.size() < 32)
         return false;
     file.seek(qMax(Q_INT64_C(0), file.size() - 64));
     const QByteArray end = file.readAll();
@@ -246,7 +247,7 @@ QString write(const QString &source, const PaneroPdfDocument::Changes &changes, 
     if ((!signatures.isEmpty() || isProtected) && !work.isValid())
         return i18n("Panero cannot make a temporary folder.");
     if (isProtected && qpdf.isEmpty())
-        return i18n("Changing a protected PDF needs the qpdf program. Install the package qpdf.");
+        return i18n("Changing a protected PDF needs the qpdf program.") + QLatin1Char(' ') + PaneroProgram::missing(QStringLiteral("qpdf"));
     QString filled = source;
     QString result = target;
     if (isProtected) {
@@ -266,7 +267,7 @@ QString write(const QString &source, const PaneroPdfDocument::Changes &changes, 
     }
     if (!signatures.isEmpty()) {
         if (qpdf.isEmpty())
-            return i18n("Signing needs the qpdf program. Install the package qpdf.");
+            return i18n("Signing needs the qpdf program.") + QLatin1Char(' ') + PaneroProgram::missing(QStringLiteral("qpdf"));
         QList<QSizeF> sizes;
         for (int i = 0; i < pages; ++i)
             sizes << original->pageSize(i);

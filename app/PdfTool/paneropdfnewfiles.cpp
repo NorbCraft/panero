@@ -8,6 +8,7 @@
 
 #include "paneropdfdocument.h"
 
+#include "../ToolKit/paneroprogram.h"
 #include "../ToolKit/panerosavepopup.h"
 #include "../Tools/panerotoolhost.h"
 
@@ -17,7 +18,6 @@
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QProcess>
-#include <QStandardPaths>
 #include <QTemporaryFile>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -72,9 +72,9 @@ PaneroPdfNewFiles::~PaneroPdfNewFiles()
 
 void PaneroPdfNewFiles::start()
 {
-    const QString qpdf = QStandardPaths::findExecutable(QStringLiteral("qpdf"));
+    const QString qpdf = PaneroProgram::find(QStringLiteral("qpdf"));
     if (qpdf.isEmpty()) {
-        done({}, i18n("This needs the qpdf program. Install the package qpdf."));
+        done({}, i18n("This needs the qpdf program.") + QLatin1Char(' ') + PaneroProgram::missing(QStringLiteral("qpdf")));
         return;
     }
     if (m_host) {

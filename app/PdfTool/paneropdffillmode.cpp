@@ -15,6 +15,7 @@
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromodebar.h"
 #include "../ToolKit/paneronewfiles.h"
+#include "../ToolKit/paneroprogram.h"
 #include "../ToolKit/panerosavepopup.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolicons.h"
@@ -2126,9 +2127,9 @@ void PaneroPdfFillMode::write(const PaneroPdfSigned::Answer &to, const PaneroSaf
         else
             changes.notes << item.note;
     }
-    const QString qpdf = QStandardPaths::findExecutable(QStringLiteral("qpdf"));
+    const QString qpdf = PaneroProgram::find(QStringLiteral("qpdf"));
     if (!signatures.isEmpty() && qpdf.isEmpty()) {
-        fail(i18n("Signing needs the qpdf program"), i18n("It was not found. Install the package qpdf."));
+        fail(i18n("Signing needs the qpdf program"), PaneroProgram::missing(QStringLiteral("qpdf")));
         return;
     }
     if (copy) {

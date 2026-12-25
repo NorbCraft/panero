@@ -14,6 +14,7 @@
 #include "../Dialogs/paneropopupparts.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromodebar.h"
+#include "../ToolKit/paneroprogram.h"
 #include "../ToolKit/panerosavepopup.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolicons.h"
@@ -42,7 +43,6 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
-#include <QStandardPaths>
 #include <QStyledItemDelegate>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
@@ -1222,9 +1222,9 @@ void PaneroPdfPagesMode::write(const PaneroSafeWriter::State &state)
              i18n("Nothing was saved. Extract saves pages as a new PDF; or allow changes in the file's Properties and save again."));
         return;
     }
-    const QString qpdf = QStandardPaths::findExecutable(QStringLiteral("qpdf"));
+    const QString qpdf = PaneroProgram::find(QStringLiteral("qpdf"));
     if (qpdf.isEmpty()) {
-        fail(i18n("Saving pages needs the qpdf program"), i18n("It was not found. Install the package qpdf."));
+        fail(i18n("Saving pages needs the qpdf program"), PaneroProgram::missing(QStringLiteral("qpdf")));
         return;
     }
     m_staged = state.staged;
