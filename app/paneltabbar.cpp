@@ -182,7 +182,7 @@ void PanelTabBar::setIcon(int index, ListPanel *panel)
 QString PanelTabBar::squeeze(const QUrl &url, int tabIndex)
 {
     const QString longText = url.isEmpty() ? i18n("[invalid]") :
-                                             url.isLocalFile() ? url.path() : PaneroPaths::display(url);
+                                             url.isLocalFile() ? QDir::toNativeSeparators(url.toLocalFile()) : PaneroPaths::display(url);
     if (tabIndex >= 0)
         setTabToolTip(tabIndex, longText);
 
@@ -194,7 +194,8 @@ QString PanelTabBar::squeeze(const QUrl &url, int tabIndex)
         const QString place = PaneroPaths::placeName(url.scheme()); // "Trash", not "trash:"
         const QString scheme = url.scheme().isEmpty() || url.isLocalFile() ? "" : place.isEmpty() ? (url.scheme() + ':') : url.fileName().isEmpty() ? place : "";
         const QString host = url.host().isEmpty() ? "" : (url.host() + ':');
-        const QString name = url.isLocalFile() && url.fileName().isEmpty() ? "/" : url.fileName();
+        // (the top of a drive: "/", on Windows its letter)
+        const QString name = url.isLocalFile() && url.fileName().isEmpty() ? QDir::toNativeSeparators(url.toLocalFile()) : url.fileName();
         text = scheme + host + name;
     } else {
         text = longText;

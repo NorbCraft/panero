@@ -39,17 +39,51 @@ private slots:
 
     void displayHasNoInternalAddress()
     {
+#ifdef Q_OS_WIN
+        // as Windows writes them
+        QCOMPARE(PaneroPaths::display(QUrl::fromLocalFile(m_homePath)), QDir::toNativeSeparators(m_homePath));
+        QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("file:///C:/Data/a%20b/"))), QStringLiteral("C:\\Data\\a b"));
+        QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("file:///C:/"))), QStringLiteral("C:\\"));
+        QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("file://server/share/x"))), QStringLiteral("\\\\server\\share\\x"));
+        QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("trash:/"))), QStringLiteral("Recycle Bin"));
+#else
         QCOMPARE(PaneroPaths::display(QUrl::fromLocalFile(m_homePath)), QStringLiteral("~"));
         QCOMPARE(PaneroPaths::display(QUrl::fromLocalFile(m_homePath + QStringLiteral("/Documents/"))), QStringLiteral("~/Documents"));
         QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("file:///srv/a%20b"))), QStringLiteral("/srv/a b"));
         QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("trash:/"))), QStringLiteral("Trash"));
         QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("trash:/0-Old/2024"))), QStringLiteral("Trash/Old/2024"));
+#endif
         QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("virt:/"))), QStringLiteral("Lists"));
         QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("virt:/Search Results"))), QStringLiteral("Search Results"));
         QUrl archive = QUrl::fromLocalFile(m_homePath + QStringLiteral("/Photos.zip/2025"));
         archive.setScheme(QStringLiteral("krarc"));
+#ifdef Q_OS_WIN
+        QCOMPARE(PaneroPaths::display(archive), QDir::toNativeSeparators(m_homePath + QStringLiteral("/Photos.zip/2025")));
+#else
         QCOMPARE(PaneroPaths::display(archive), QStringLiteral("~/Photos.zip/2025"));
+#endif
         QCOMPARE(PaneroPaths::display(QUrl(QStringLiteral("sftp://me@nas/Films"))), QStringLiteral("sftp://me@nas/Films"));
+    }
+
+    void whatPeopleType()
+    {
+        const QString home = QDir::homePath();
+        QCOMPARE(PaneroPaths::typed(QStringLiteral("~")), home);
+        QCOMPARE(PaneroPaths::typed(QStringLiteral("~/Documents/../Music/")), home + QStringLiteral("/Music"));
+        // a name, a path below the folder shown, an address: no place by themselves
+        for (const char *other : {"notes.txt", "Documents/letter.odt", "sftp://nas/Films", "", "~backup"})
+            QCOMPARE(PaneroPaths::typed(QString::fromLatin1(other)), QString());
+#ifdef Q_OS_WIN
+        QCOMPARE(PaneroPaths::typed(QStringLiteral("C:\\Data\\a b\\")), QStringLiteral("C:/Data/a b"));
+        QCOMPARE(PaneroPaths::typed(QStringLiteral("d:/data")), QStringLiteral("d:/data"));
+        QCOMPARE(PaneroPaths::typed(QStringLiteral("D:")), QStringLiteral("D:/"));
+        QCOMPARE(PaneroPaths::typed(QStringLiteral("\\\\server\\share\\x")), QStringLiteral("//server/share/x"));
+        QCOMPARE(PaneroPaths::typed(QStringLiteral("\\Windows")), QDir::rootPath() + QStringLiteral("Windows"));
+        QCOMPARE(PaneroPaths::fromText(QStringLiteral("C:\\Data")), QUrl(QStringLiteral("file:///C:/Data")));
+#else
+        QCOMPARE(PaneroPaths::typed(QStringLiteral("/srv//films/")), QStringLiteral("/srv/films"));
+        QCOMPARE(PaneroPaths::typed(QStringLiteral("C:/Data")), QString());
+#endif
     }
 
     void outsideHomeIsDriveRoot()

@@ -5,6 +5,7 @@
 */
 
 #include "panerofilechooser.h"
+#include "../FileSystem/paneropaths.h"
 #include "paneropathbar.h"
 
 #include "../Dialogs/paneropopup.h"
@@ -91,16 +92,13 @@ QString typedPath(QString text)
         text = text.mid(1, text.size() - 2);
     if (text.startsWith(QLatin1String("file:")))
         return QUrl(text).toLocalFile();
-    if (text == QLatin1String("~"))
-        return QDir::homePath();
-    if (text.startsWith(QLatin1String("~/")))
-        return QDir::homePath() + text.mid(1);
-    return text;
+    const QString place = PaneroPaths::typed(text);
+    return place.isEmpty() ? QDir::fromNativeSeparators(text) : place;
 }
 
 bool looksLikePath(const QString &text)
 {
-    return !text.contains(QLatin1Char('\n')) && (text.startsWith(QLatin1Char('/')) || text.startsWith(QLatin1Char('~')) || text.startsWith(QLatin1String("file:/")));
+    return !text.contains(QLatin1Char('\n')) && (!PaneroPaths::typed(text).isEmpty() || text.startsWith(QLatin1String("file:/")));
 }
 
 QString folderName(const QString &folder)
@@ -816,7 +814,7 @@ void PaneroFileChooser::typed(const QString &text)
         PaneroPopupParts::setProblem(m_pathNote, reason);
         editPath();
     };
-    if (path.contains(QLatin1String(":/"))) {
+    if (path.contains(QLatin1String(":/")) && PaneroPaths::typed(path).isEmpty()) { // (not "C:/")
         refuse(i18n("Only folders on this computer and the drives on the left can be used here."));
         return;
     }
@@ -1133,7 +1131,7 @@ void PaneroFileChooser::updateState()
     if (m_request.kind == Kind::Save) {
         const QString typedName = m_name->text().trimmed();
         // a path typed as the name goes to another folder
-        const bool here = !typedName.contains(QLatin1Char('/')) && typedName != QLatin1String("~");
+        const bool here = !QDir::fromNativeSeparators(typedName).contains(QLatin1Char('/')) && PaneroPaths::typed(typedName).isEmpty();
         const bool readOnly = here && !m_files->isWritable();
         m_accept->setEnabled(m_opening.isEmpty() && !typedName.isEmpty() && !readOnly);
         setNote(readOnly ? mayNot : missing);

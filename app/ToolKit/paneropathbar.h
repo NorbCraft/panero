@@ -28,7 +28,8 @@
  */
 namespace PaneroPathBar
 {
-/// "Trash" on the first button, not "trash:". KUrlNavigator writes its buttons again also
+/// "Trash" on the first button, not "trash:", and on Windows no button for the "/" before the
+/// drive's letter ("/C", then "C:"); a server is the first button there. KUrlNavigator writes its buttons again also
 /// without a signal; each time it asks for its layout, before it is painted.
 class PlaceNames : public QObject
 {
@@ -42,6 +43,20 @@ public:
     {
         if (watched != m_bar || event->type() != QEvent::LayoutRequest)
             return false;
+#ifdef Q_OS_WIN
+        if (m_bar->locationUrl().isLocalFile()) {
+            const QString server = m_bar->locationUrl().host();
+            for (auto *button : m_bar->findChildren<QPushButton *>(QString(), Qt::FindDirectChildrenOnly)) {
+                if (!button->text().startsWith(QLatin1Char('/')) || button->isHidden())
+                    continue;
+                if (server.isEmpty())
+                    button->hide();
+                else
+                    button->setText(QStringLiteral("\\\\") + server);
+            }
+            return false;
+        }
+#endif
         const QString scheme = m_bar->locationUrl().scheme();
         const QString place = PaneroPaths::placeName(scheme);
         if (place.isEmpty())

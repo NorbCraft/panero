@@ -5,6 +5,7 @@
 */
 
 #include "panerospaceview.h"
+#include "FileSystem/paneropaths.h"
 
 #include "DiskUsage/filelightParts/Config.h"
 #include "DiskUsage/radialMap/radialMap.h"
@@ -483,13 +484,7 @@ void PaneroSpaceView::start(const QString &folder)
     m_files = 0;
     m_stopped = false;
     m_hint.clear();
-    QString shown = QDir::toNativeSeparators(m_rootPath);
-    const QString home = QDir::homePath();
-    if (m_rootPath == home)
-        shown = QStringLiteral("~");
-    else if (m_rootPath.startsWith(home + QLatin1Char('/')))
-        shown = QStringLiteral("~") + QDir::toNativeSeparators(m_rootPath.mid(home.size()));
-    m_scope->setText(shown);
+    m_scope->setText(PaneroPaths::local(m_rootPath));
     m_scope->setToolTip(QDir::toNativeSeparators(m_rootPath));
     m_nav->hide();
     m_footer->hide();

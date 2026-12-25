@@ -231,9 +231,10 @@ void KCMDLine::slotRun()
 
     if (command1.simplified().left(3) == "cd ") {     // cd command effect the active panel
         QString dir = command1.right(command1.length() - command1.indexOf(" ")).trimmed();
-        if (dir == "~")
-            dir = QDir::homePath();
-        else if (dir.left(1) != "/" && !dir.contains(":/"))
+        const QString place = PaneroPaths::typed(dir);
+        if (!place.isEmpty())
+            dir = place;
+        else if (!dir.contains(":/"))
             dir = cmdLine->path() + (cmdLine->path() == "/" ? "" : "/") + dir;
         SLOTS->refresh(PaneroPaths::fromText(dir, QDir::currentPath()));
     } else {

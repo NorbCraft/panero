@@ -14,8 +14,44 @@
 #include <QFileInfo>
 #include <QStorageInfo>
 
+QString PaneroPaths::local(const QString &path)
+{
+    const QString clean = QDir::cleanPath(path);
+#ifdef Q_OS_WIN
+    return QDir::toNativeSeparators(clean); // (Windows has no "~")
+#else
+    const QString home = QDir::cleanPath(QDir::homePath());
+    if (clean == home)
+        return QStringLiteral("~");
+    return clean.startsWith(home + QLatin1Char('/')) ? QLatin1Char('~') + clean.mid(home.size()) : clean;
+#endif
+}
+
+QString PaneroPaths::typed(const QString &text)
+{
+    QString path = QDir::fromNativeSeparators(text);
+    if (path == QLatin1String("~") || path.startsWith(QLatin1String("~/"))) {
+        path = QDir::homePath() + path.mid(1);
+#ifdef Q_OS_WIN
+    } else if (path.size() > 1 && path.at(1) == QLatin1Char(':') && path.at(0).unicode() < 128 && path.at(0).isLetter()) {
+        if (path.size() == 2 || path.at(2) != QLatin1Char('/'))
+            path.insert(2, QLatin1Char('/')); // "D:" is the drive, not the program's folder on it
+    } else if (path.startsWith(QLatin1Char('/')) && !path.startsWith(QLatin1String("//"))) {
+        path = QDir::rootPath() + path.mid(1); // "\\Windows": on the drive of Windows
+#endif
+    } else if (!path.startsWith(QLatin1Char('/'))) {
+        return QString();
+    }
+    return QDir::cleanPath(path);
+}
+
 QUrl PaneroPaths::fromText(const QString &text, const QString &workingFolder)
 {
+#ifdef Q_OS_WIN
+    const QString place = typed(text);
+    if (!place.isEmpty())
+        return QUrl::fromLocalFile(place);
+#endif
     const QString path = text.startsWith(QLatin1String("file:/")) ? QUrl(text).toLocalFile() : text;
     if (path.startsWith(QLatin1Char('/')) && PaneroSlowPaths::mayWait(path))
         return QUrl::fromLocalFile(QDir::cleanPath(path));
@@ -45,11 +81,8 @@ QString PaneroPaths::placeName(const QString &scheme)
 QString PaneroPaths::display(const QUrl &url)
 {
     if (url.isLocalFile() || isArchiveScheme(url.scheme())) {
-        const QString path = QDir::cleanPath(url.path());
-        const QString home = QDir::cleanPath(QDir::homePath());
-        if (path == home)
-            return QStringLiteral("~");
-        return QDir::toNativeSeparators(path.startsWith(home + QLatin1Char('/')) ? QLatin1Char('~') + path.mid(home.size()) : path);
+        // (the path of an archive is one of the disk: "/home/me/a.zip/sub", "/C:/Data/a.zip/sub")
+        return local(url.isLocalFile() ? url.toLocalFile() : QUrl::fromLocalFile(url.path()).toLocalFile());
     }
     const QString place = placeName(url.scheme());
     if (place.isEmpty())

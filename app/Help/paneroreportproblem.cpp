@@ -126,8 +126,10 @@ QString styleName()
 QString withoutHome(QString text)
 {
     const QString home = QDir::homePath();
-    if (home.size() > 1)
+    if (home.size() > 1) {
         text.replace(home, QStringLiteral("~"));
+        text.replace(QDir::toNativeSeparators(home), QStringLiteral("~"));
+    }
     // Panero (RL-6): removable media are mounted below the user name, too
     const QString user = qEnvironmentVariable("USER");
     if (!user.isEmpty()) {

@@ -5,6 +5,7 @@
 */
 
 #include "paneropopupparts.h"
+#include "../FileSystem/paneropaths.h"
 
 #include "paneropopup.h"
 #include "../ToolKit/panerocolours.h"
@@ -356,16 +357,15 @@ QUrl PaneroPathField::url(const QUrl &base) const
     QString text = m_edit->text().trimmed();
     if (text.isEmpty())
         return QUrl();
-    if (text == QLatin1String("~") || text.startsWith(QLatin1String("~/")))
-        text = QDir::homePath() + text.mid(1);
-    if (text.startsWith(QLatin1Char('/')))
-        return QUrl::fromLocalFile(QDir::cleanPath(text));
+    const QString place = PaneroPaths::typed(text);
+    if (!place.isEmpty())
+        return QUrl::fromLocalFile(place);
     const QUrl typed(text);
     if (typed.isValid() && !typed.scheme().isEmpty() && typed.scheme().size() > 1)
         return typed;
     if (base.isValid()) {
         QUrl joined = base;
-        joined.setPath(QDir::cleanPath(base.path() + QLatin1Char('/') + text));
+        joined.setPath(QDir::cleanPath(base.path() + QLatin1Char('/') + QDir::fromNativeSeparators(text)));
         return joined;
     }
     return QUrl::fromLocalFile(QDir::cleanPath(QDir::home().absoluteFilePath(text)));
@@ -375,13 +375,7 @@ QString PaneroPathField::display(const QUrl &url)
 {
     if (!url.isLocalFile())
         return url.toDisplayString(QUrl::PreferLocalFile);
-    const QString path = url.toLocalFile();
-    const QString home = QDir::homePath();
-    if (path == home)
-        return QStringLiteral("~");
-    if (path.startsWith(home + QLatin1Char('/')))
-        return QStringLiteral("~") + path.mid(home.size());
-    return path;
+    return PaneroPaths::local(url.toLocalFile());
 }
 
 // ---- PaneroMoreOptions

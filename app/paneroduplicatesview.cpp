@@ -5,6 +5,7 @@
 */
 
 #include "paneroduplicatesview.h"
+#include "FileSystem/paneropaths.h"
 
 #include "Dialogs/paneropopup.h"
 #include "FileSystem/fileitem.h"
@@ -451,10 +452,7 @@ QString PaneroDuplicatesView::shownFolder(const QString &folder) const
         if (folder.startsWith(root + QLatin1Char('/')))
             return name + folder.mid(root.size());
     }
-    const QString home = QDir::homePath();
-    if (folder == home || folder.startsWith(home + QLatin1Char('/')))
-        return QLatin1Char('~') + folder.mid(home.size());
-    return folder;
+    return PaneroPaths::local(folder);
 }
 
 QString PaneroDuplicatesView::shownPath(const QString &path) const

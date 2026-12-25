@@ -7,6 +7,7 @@
 */
 
 #include "panelfunc.h"
+#include "../FileSystem/paneropaths.h"
 #include "../Dialogs/paneromessage.h"
 #include "../Dialogs/paneropopup.h"
 #include "../Dialogs/paneropopupparts.h"
@@ -630,13 +631,14 @@ void ListPanelFunc::viewDlg()
     if (!ok || typed.isEmpty())
         return; // the user canceled
     QUrl dest;
-    if (typed.startsWith(QLatin1Char('/')) || typed.startsWith(QLatin1Char('~'))) {
-        dest = QUrl::fromLocalFile(typed.startsWith(QLatin1Char('~')) ? QDir::homePath() + typed.mid(1) : typed);
+    const QString place = PaneroPaths::typed(typed);
+    if (!place.isEmpty()) {
+        dest = QUrl::fromLocalFile(place);
     } else if (QUrl(typed).scheme().size() > 1) {
         dest = QUrl(typed);
     } else {
         dest = panel->virtualPath().adjusted(QUrl::StripTrailingSlash);
-        dest.setPath(dest.path() + QLatin1Char('/') + typed);
+        dest.setPath(dest.path() + QLatin1Char('/') + QDir::fromNativeSeparators(typed));
     }
 
     PaneroFileOpener::view(dest);

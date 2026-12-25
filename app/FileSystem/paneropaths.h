@@ -26,6 +26,15 @@ QUrl fromText(const QString &text, const QString &workingFolder = QString());
 /// opened as a folder "/", because its path is a path of the disk. Empty for others.
 QString placeName(const QString &scheme);
 
+/// A folder or file of this computer as it is written for the user: "~/Pictures", and on
+/// Windows as Windows writes it, "C:\\Users\\me\\Pictures".
+QString local(const QString &path);
+
+/// The other way: a place of this computer that somebody typed or pasted, "~/Pictures" or
+/// "/srv", on Windows also "C:\\Data", "D:" and "\\\\server\\share". Empty when the text is
+/// something else: a name, a path below the folder shown, an address.
+QString typed(const QString &text);
+
 /// How a folder is written for the user, never with an address of KIO's: "~/Pictures",
 /// "Trash", "~/Photos.zip/2025". Servers keep their address ("sftp://nas/Films").
 QString display(const QUrl &url);

@@ -16,6 +16,35 @@ class PaneroPathBarTest : public QObject
 private Q_SLOTS:
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
 
+#ifdef Q_OS_WIN
+    /// "C: > users", without a "/C" before it
+    void beginsWithTheDrive()
+    {
+        QWidget window;
+        KUrlNavigator *bar = PaneroPathBar::create(&window);
+        bar->setPlacesSelectorVisible(false);
+        bar->setShowFullPath(true);
+        bar->resize(600, 30);
+        window.resize(600, 60);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const auto shown = [bar]() {
+            QMap<int, QString> texts;
+            for (auto *button : bar->findChildren<QPushButton *>(QString(), Qt::FindDirectChildrenOnly)) {
+                if (button->isVisible() && !button->text().isEmpty())
+                    texts.insert(button->x(), button->text());
+            }
+            return QStringList(texts.values());
+        };
+        bar->setLocationUrl(QUrl(QStringLiteral("file:///C:/users/Public")));
+        QTRY_COMPARE(shown(), (QStringList{QStringLiteral("C:"), QStringLiteral("users"), QStringLiteral("Public")}));
+        bar->setLocationUrl(QUrl(QStringLiteral("file:///C:/")));
+        QTRY_COMPARE(shown(), QStringList{QStringLiteral("C:")});
+        bar->setLocationUrl(QUrl(QStringLiteral("file://server/share/x")));
+        QTRY_COMPARE(shown(), (QStringList{QStringLiteral("\\\\server"), QStringLiteral("share"), QStringLiteral("x")}));
+    }
+#endif
+
     /// A drive is plugged in, a cloud drive connects: the places change while a path is typed.
     void typingStays()
     {

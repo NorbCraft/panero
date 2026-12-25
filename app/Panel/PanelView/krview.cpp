@@ -7,6 +7,7 @@
 */
 
 #include "krview.h"
+#include "../../FileSystem/paneropaths.h"
 
 #ifdef Q_OS_WIN
 #include "../../FileSystem/panerocloudfiles.h"
@@ -1129,13 +1130,7 @@ QString KrView::placeText(const FileItem *fileItem)
     const int slash = name.lastIndexOf(QLatin1Char('/'));
     if (slash < 0 || slash == name.length() - 1)
         return QString();
-    QString folder = slash == 0 ? QStringLiteral("/") : name.left(slash);
-    const QString home = QDir::homePath();
-    if (folder == home)
-        return QStringLiteral("~");
-    if (folder.startsWith(home + QLatin1Char('/')))
-        folder = QLatin1Char('~') + folder.mid(home.size());
-    return QDir::toNativeSeparators(folder);
+    return PaneroPaths::local(slash == 0 ? QStringLiteral("/") : name.left(slash));
 }
 
 QString KrView::mimeTypeText(FileItem *fileItem)
