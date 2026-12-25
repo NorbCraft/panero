@@ -945,6 +945,44 @@ in Firefox press **Ctrl+O** (Open File): Panero's chooser opens. Switch this
 off before you remove Panero from the computer: otherwise other
 applications have no Open and Save dialog until you sign in again.
 
+## Panero for Windows
+
+Panero for Windows is the same program, for Windows 11 (and Windows 10, on which
+it is not tested). This chapter names what is different there; everything else in
+this guide holds for both, with **Recycle Bin** in place of Trash.
+
+- **Install:** run `panero-<version>-windows-x64-setup.exe`. The file is not signed
+  yet, so Windows may say **Windows protected your PC**: choose **More info**, then
+  **Run anyway**. A tick in the installer adds **Open in Panero** to the right-click
+  menu of folders and drives in Explorer; on Windows 11 it is under **Show more
+  options**. A newer installer updates Panero and keeps the settings.
+- **Photos, PDF, Player and Text** are in the Start menu and in Explorer under
+  **Open with**. Only you can make one the default program: Settings › **Windows
+  Integration** opens the right page of Windows' settings for each.
+- **Right-click menu:** Explorer's own menu with Panero's commands on top, or
+  Panero's menu (Settings › Windows Integration, or Quick Settings).
+- **Clouds:** the folders of the OneDrive, Google Drive and Dropbox programs are in the
+  sidebar under **Cloud**, with **Always Keep on This Device** and **Free Up Space** in
+  the right-click menu. Those programs upload and sign in, not Panero, so there is no
+  Add Cloud and no Cloud button.
+- **Servers:** shared folders of other computers (`\\computer\folder`) open under
+  **Network** or in the path bar.
+- **Phones** are in the sidebar and in the drive list when they are unlocked and set to
+  **File transfer** (iPhone: tap **Trust**).
+- **Files that only an administrator may change** (in `C:\Program Files`, for
+  example): Panero copies, moves, renames and deletes them after Windows' own question
+  whether the changes are allowed. Panero Text saves them with **Edit as
+  Administrator…**.
+- **Printing:** Photos and PDF have Panero's print page; **Printer Settings…** opens the
+  printer's own window.
+- **Send by E-mail…** opens a new message in the mail program that is set up in
+  Windows. The new Outlook does not take files from other programs; Panero then says so.
+- **Not there:** Panero's Open and Save dialogs for other programs, encrypted
+  drives (Windows unlocks them itself), owners and groups of the Linux kind, and ISO
+  images as folders (Windows mounts them).
+- **Files:** settings `%LOCALAPPDATA%\panerorc` and `%LOCALAPPDATA%\panero`. They stay
+  when Panero is removed.
+
 ## Logging out with unsaved work
 
 When you log out or restart with an unsaved photo, PDF or text, the desktop names

@@ -4,6 +4,19 @@ Shown once after an update and from Help > What's New. One "## <version>"
 section per release, newest first, in plain words for users (short bullets).
 Text above the first section (this note) is not shown.
 
+## 0.5.1
+
+**Panero for Windows.** The same program with Photos, PDF, Player and Text, from one
+installer: Explorer's right-click menu and icons, the Recycle Bin, the folders of
+OneDrive, Google Drive and Dropbox, phones, and shared folders. The User Guide has a
+chapter about what is different there.
+
+On both systems:
+
+- The status row no longer says Reading after a folder that could not be opened.
+- **Fill & Sign** clears the other round buttons of a group on systems with a newer
+  PDF library, too.
+
 ## 0.5.0
 
 Panero is now a file manager with a family of tools, and the whole program was

@@ -2,15 +2,15 @@
 
 **Panero is an independent fork of Krusader. It is not affiliated with or endorsed by KDE or the Krusader maintainers.**
 
-Panero is a native twin-panel (commander-style) file manager for Linux, built
-with C++, Qt 5 and KDE Frameworks 5. It keeps Krusader's mature file-management
+Panero is a native twin-panel (commander-style) file manager for Linux and
+Windows, built with C++, Qt 5 and KDE Frameworks 5. It keeps Krusader's mature file-management
 engine and adds a modern look, a workflow familiar to Total Commander and
 Windows Explorer users, cloud drives, and tools of its own for photos, PDF
-files, video and music, and text. The primary target is **Zorin OS 18 (Ubuntu 24.04 base)** on x86_64; no KDE Plasma
-desktop is required.
+files, video and music, and text. The primary targets are **Zorin OS 18 (Ubuntu
+24.04 base)** and **Windows 11**, both on x86_64; no KDE Plasma desktop is required.
 
 **Panero is a public beta.** It is used every day on Zorin OS, but it is
-new to other systems: please [report](https://github.com/NorbCraft/panero/issues)
+new to Windows and other systems: please [report](https://github.com/NorbCraft/panero/issues)
 what does not work. The release notes list the known limitations.
 
 - Source code and releases: <https://github.com/NorbCraft/panero>
@@ -55,6 +55,16 @@ what does not work. The release notes list the known limitations.
 
 This page describes the current source. The last release, 0.4.0, does not have
 Panero's own tools (Photos, PDF, Player and Text) yet; the next one brings them.
+
+### Windows
+
+Download `panero-<version>-windows-x64-setup.exe` from the
+[Releases page](https://github.com/NorbCraft/panero/releases) and run it (Windows 11,
+64 bit). It is not signed yet: when **Windows protected your PC** appears, choose
+**More info**, then **Run anyway**. What is different on Windows is in the
+[User Guide](USER-GUIDE.md#panero-for-windows).
+
+### Linux
 
 Download `panero_<version>_amd64.deb` from the
 [Releases page](https://github.com/NorbCraft/panero/releases) and open it with
