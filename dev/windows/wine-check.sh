@@ -21,6 +21,8 @@ RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq 
   wine wine64 xvfb xauth x11-apps imagemagick xdotool fonts-dejavu-core >/dev/null
 D
 mkdir -p "$OUT/pictures" "$OUT/files"
+# the tests' pictures, videos and PDFs, when the Linux build made them (dev/scripts/make-fixtures.sh)
+[ ! -d "$ROOT/build/fixtures" ] || cp -ru "$ROOT/build/fixtures" "$W/build/"
 docker run --rm --network none -u "$(id -u):$(id -g)" -v "$ROOT:/src:ro" -v "$W:/w" panero-windows-check \
   sh -c 'export HOME=/w/home; rm -rf /w/stage; cd /w/build && cmake --install . --prefix /w/stage >/w/install.log 2>&1' || { tail -5 "$W/install.log"; exit 1; }
 cat > "$OUT/inside.sh" <<'I'
