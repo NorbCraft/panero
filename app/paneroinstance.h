@@ -7,6 +7,7 @@
 #ifndef PANEROINSTANCE_H
 #define PANEROINSTANCE_H
 
+#include <QElapsedTimer>
 #include <QMutex>
 #include <QObject>
 #include <QRect>
@@ -17,8 +18,12 @@
 #include <functional>
 
 /**
- * One Panero (D-070 Q1): the icon, a folder from another program and `panero FOLDER` go to
- * the main window that is open. "New Window" (`panero --new-window`) starts another one.
+ * One Panero (D-070 Q1, D-075): a folder from another program and `panero FOLDER` go to the
+ * main window that is open. "New Window" (`panero --new-window`) starts another one, and so
+ * does a start without anything to show: a desktop brings an open window to the front by
+ * itself, and runs the plain command when the user wants a second one. GNOME did that for
+ * "New Window" as long as it knew the menu file of an older Panero (owner, 0.5.0~rc.1). A
+ * window that nobody sees (in the tray, started for a cloud drive) is shown instead.
  *
  * The main window has a name of its own on the session bus, busName(). The program's name
  * PANERO_APP_ID is not enough: a photo or a PDF that was opened first has it, and a folder
@@ -52,6 +57,8 @@ public:
         QString token; ///< startup id or activation token, for the window to come to the front
         bool background = false; ///< the bus started Panero for a cloud drive: nothing to show
 
+        /// Nothing but "Panero, please"
+        bool isPlain() const { return items.isEmpty() && left.isEmpty() && right.isEmpty() && !fromTool && !background; }
         QVariantMap toMap() const;
         static Launch fromMap(const QVariantMap &map);
     };
@@ -72,6 +79,8 @@ public:
     /// The window is closing: new starts are no longer taken.
     static void leave();
 
+    /// The user sees the main window of this process, or its button in the taskbar.
+    static void setSeen(bool seen);
     /// The main window of this process is at @p rect now.
     static void setWindowRect(const QRect &rect);
     /// Where the window of this process opens when another one is there; not valid when it is the only one.
@@ -93,6 +102,8 @@ private:
     QList<Launch> m_waiting;
     QRect m_window;
     int m_others = 0; ///< windows that asked for a place
+    bool m_seen = false;
+    QElapsedTimer m_seenSince;
     bool m_leaving = false;
     bool m_first = true; ///< no other main window was there at the start
 };

@@ -30,6 +30,7 @@ const QString ObjectPath = QStringLiteral("/Window");
 constexpr int TakeMs = 3000; ///< a window that is busy for longer does not get the start
 constexpr int CallMs = 5000;
 constexpr int PlaceMs = 500; ///< answered without the main thread
+constexpr int SameStartMs = 1000; ///< after the window has shown
 constexpr int Edge = 40; ///< of the window behind: its title bar is seen
 
 QString configPlace()
@@ -122,6 +123,15 @@ void PaneroInstance::setWindowRect(const QRect &rect)
     PaneroInstance *instance = self();
     QMutexLocker lock(&instance->m_mutex);
     instance->m_window = rect;
+}
+
+void PaneroInstance::setSeen(bool seen)
+{
+    PaneroInstance *instance = self();
+    QMutexLocker lock(&instance->m_mutex);
+    if (seen && !instance->m_seen)
+        instance->m_seenSince.start();
+    instance->m_seen = seen;
 }
 
 QRect PaneroInstance::besideOther()
@@ -222,6 +232,9 @@ bool PaneroInstance::open(const QVariantMap &map)
             m_waiting << launch;
             return true;
         }
+        // another window is wanted, unless a double click on the icon started Panero twice
+        if (launch.isPlain() && m_seen && m_seenSince.elapsed() > SameStartMs)
+            return false;
         handler = m_handler;
     }
     enum State { Waiting, Taken, Withdrawn };

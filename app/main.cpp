@@ -964,8 +964,9 @@ int main(int argc, char *argv[])
     }
 
 #ifndef Q_OS_WIN
-    // One Panero (D-070 Q1): the window that is open takes the start over. "New Window", a
-    // panel profile and a window that does not answer (a phone, a server) get their own.
+    // One Panero (D-070 Q1, D-075): the window that is open takes a start with something to
+    // show. A plain start, "New Window", a panel profile and a window that does not answer (a
+    // phone, a server) get their own.
     if (haveDBus) {
         const bool ownWindow = parser.isSet(QStringLiteral("new-window")) || parser.isSet(QStringLiteral("profile"));
         if (ownWindow) {

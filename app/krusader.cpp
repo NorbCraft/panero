@@ -444,6 +444,7 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
     // view initialized; show window or only tray
     if (parser.isSet(QStringLiteral("background"))) {
         // started by a dialog of another program that wants a cloud drive
+        m_background = true;
         showMinimized();
     } else if (!startToTray) {
         show();
@@ -529,6 +530,10 @@ bool Krusader::event(QEvent *e) {
 #ifndef Q_OS_WIN
     if (e->type() == QEvent::Resize || e->type() == QEvent::Move || e->type() == QEvent::Show)
         PaneroInstance::setWindowRect(QRect(pos(), size()));
+    if (e->type() == QEvent::WindowActivate)
+        m_background = false;
+    if (e->type() == QEvent::Show || e->type() == QEvent::Hide || e->type() == QEvent::WindowActivate)
+        PaneroInstance::setSeen(isVisible() && !m_background);
 #endif
     return KParts::MainWindow::event(e);
 }

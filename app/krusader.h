@@ -155,6 +155,7 @@ private:
     TabActions *_tabActions;
     QPointer<KStatusNotifierItem> sysTray;
     QSize m_besideSize; ///< Panero: of a second window, as it opened
+    bool m_background = false; ///< Panero: started without being asked for, and not looked at yet
     bool         isStarting;
     bool        _quit;
 

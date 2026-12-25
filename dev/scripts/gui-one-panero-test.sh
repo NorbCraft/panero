@@ -6,9 +6,11 @@
 #
 #   folders  a tool's window is open first, then Panero: folders from other programs go to
 #            Panero's window, also after the tool has closed; relative paths; several folders at
-#            once; Panero without a folder comes to the front; a photo's "Show in Panero"
-#   windows  two starts at the same moment make one window; New Window makes a second one,
-#            which takes over when the first closes; a Panero that does not answer is not
+#            once; a photo's "Show in Panero"
+#   windows  two starts at the same moment make one window; New Window makes a second one, and
+#            so does Panero started without anything to show (D-075), but not when the first
+#            window was started for a cloud drive and nobody has seen it yet; the second one
+#            takes over when the first closes; a Panero that does not answer is not
 #            waited for; a start while the window is being built is not lost
 #
 #   dev/scripts/gui-one-panero-test.sh [folders|windows]   (default: both)
@@ -51,10 +53,7 @@ case_folders() {
   tw_start "$F/D"; tw_start "$F/E"
   tw_check "folders: two at once: the first" soon 8 shown "ui: filemanager1 folder=$F/D tab=new" "$log"
   tw_check "folders: two at once: the second" soon 8 shown "ui: filemanager1 folder=$F/E tab=new" "$log"
-  soon 8 are 1; local before; before=$(grep -ac 'ui: filemanager1 raise' "$log")
-  tw_start
-  tw_check "folders: Panero alone: no second window" soon 8 are 1
-  tw_check "folders: … the open one comes to the front" bash -c "[ \$(grep -ac 'ui: filemanager1 raise' '$log') -gt $before ]"
+  soon 8 are 1
   tw_shot folders-1
   kill "$main"; tw_wait_exit "$main" 10
 
@@ -82,10 +81,23 @@ PY
 saved() { kreadconfig5 --file "$XDG_CONFIG_HOME/panerorc" --group Private --key "Start Size"; }
 
 case_windows() {
+  local log
+  # the plain start, as a desktop runs it for the icon and for its own "New Window"
+  tw_start; local p=$TW_PID; sleep 0.3; tw_start; local q=$TW_PID
+  tw_check "windows: a double click on the icon: one Panero" soon 12 are 1
+  started; sleep 2.5; tw_start; local r=$TW_PID
+  tw_check "windows: Panero started again: a second window" soon 12 beside >/dev/null
+  tw_check "windows: … by a process of its own" are 2
+  kill "$p" "$q" "$r" 2>/dev/null; for p in "$p" "$q" "$r"; do tw_wait_exit "$p" 10; done
+  tw_start --background; p=$TW_PID; log=$TW_LOG; soon 15 shown "ui: panel right shows" "$log"; sleep 2.5
+  tw_start; tw_check "windows: started for a cloud drive, not seen yet: that window shows" soon 8 shown "ui: filemanager1 raise" "$log"
+  tw_check "windows: … no second one" soon 8 are 1
+  kill "$p"; tw_wait_exit "$p" 10
+
   tw_start "$F/A"; local a=$TW_PID; tw_start "$F/B"; local b=$TW_PID
   tw_check "windows: two starts at the same moment: one Panero stays" soon 12 are 1
   sleep 3; local one=$a; tw_alive "$one" || one=$b
-  tw_start --new-window --left="$F/D" --right="$F/D"; local two=$TW_PID log=$TW_LOG
+  tw_start --new-window --left="$F/D" --right="$F/D"; local two=$TW_PID; log=$TW_LOG
   soon 15 shown "shows file://$F/D" "$log"; sleep 2
   tw_check "windows: New Window: a second Panero" are 2
   tw_check "windows: the first one's edges are seen around it" beside
