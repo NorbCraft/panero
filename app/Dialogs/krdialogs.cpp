@@ -29,6 +29,7 @@
 #include <KIOCore/KRecentDocument>
 #include <KWidgetsAddons/KGuiItem>
 
+#include "../FileSystem/paneropaths.h"
 #include "../krglobal.h"
 #include "../FileSystem/filesystem.h"
 #include "../defaults.h"
@@ -51,13 +52,7 @@ QUrl KChooseDir::get(const QString &text, const QUrl &url, const QUrl &cwd, KFil
     dlg->urlRequester()->setStartDir(cwd);
     dlg->urlRequester()->setMode(mode);
     dlg->exec();
-    QUrl u = dlg->selectedUrl(); // empty if cancelled
-    if (u.scheme() == "zip" || u.scheme() == "krarc" || u.scheme() == "tar" || u.scheme() == "iso") {
-        if (QDir(u.path()).exists()) {
-            u.setScheme("file");
-        }
-    }
-    return u;
+    return PaneroPaths::outOfArchive(dlg->selectedUrl()); // empty if cancelled
 }
 
 KChooseDir::ChooseResult KChooseDir::getCopyDir(const QString &text, const QUrl &url,
@@ -68,15 +63,9 @@ KChooseDir::ChooseResult KChooseDir::getCopyDir(const QString &text, const QUrl 
     dlg->urlRequester()->setStartDir(cwd);
     dlg->urlRequester()->setMode(KFile::Directory);
     dlg->exec();
-    QUrl u = dlg->selectedURL();
-    if (u.scheme() == "zip" || u.scheme() == "krarc" || u.scheme() == "tar" || u.scheme() == "iso") {
-        if (QDir(u.path()).exists()) {
-            u.setScheme("file");
-        }
-    }
 
     ChooseResult result;
-    result.url = u;
+    result.url = PaneroPaths::outOfArchive(dlg->selectedURL());
     result.enqueue = dlg->isQueued();
     return result;
 }

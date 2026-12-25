@@ -1512,7 +1512,7 @@ static QUrl backIntoArchive(const QUrl &url, const QUrl &shown)
     // the deepest part of the path that is there: a file is the archive itself
     // (local, as krarc: archives are); a folder means the address left the archive
     QString path = QDir::cleanPath(url.toLocalFile());
-    while (path.length() > 1) {
+    for (QString above;; path = above) {
         const QFileInfo info(path);
         if (info.exists()) {
             if (!info.isFile())
@@ -1522,9 +1522,10 @@ static QUrl backIntoArchive(const QUrl &url, const QUrl &shown)
             inArchive.setHost(QString());
             return inArchive;
         }
-        path = QFileInfo(path).path();
+        above = info.path();
+        if (above == path) // on Windows a drive that is gone is its own top
+            return url;
     }
-    return url;
 }
 
 void ListPanel::slotNavigatorUrlChanged(const QUrl &address)

@@ -43,6 +43,7 @@
 #include <memory>
 #include <unistd.h>
 
+#include "paneropaths.h"
 #include "paneroslowpaths.h"
 #include "panerogiolisting.h"
 #include <KIOCore/KFileItem>
@@ -381,12 +382,7 @@ void DefaultFileSystem::addFiles(const QList<QUrl> &fileUrls, KIO::CopyJob::Copy
     QUrl destination(_currentDirectory);
     if (!dir.isEmpty()) {
         destination.setPath(QDir::cleanPath(destination.path() + '/' + dir));
-        const QString scheme = destination.scheme();
-        if (scheme == "tar" || scheme == "zip" || scheme == "krarc") {
-            if (QDir(destination.path()).exists())
-                // if we get out from the archive change the protocol
-                destination.setScheme("file");
-        }
+        destination = PaneroPaths::outOfArchive(destination);
     }
 
     destination = ensureTrailingSlash(destination); // destination is always a directory

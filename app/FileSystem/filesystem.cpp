@@ -7,6 +7,7 @@
 */
 
 #include "filesystem.h"
+#include "paneropaths.h"
 #include "paneroslowpaths.h"
 
 #include <memory>
@@ -149,11 +150,7 @@ bool FileSystem::scanOrRefresh(const QUrl &directory, bool onlyScan)
     }
 
     // workaround for krarc: find out if transition to local fs is wanted and adjust URL manually
-    QUrl url = directory;
-    if (_currentDirectory.scheme() == "krarc" && url.scheme() == "krarc" &&
-        QDir(url.path()).exists()) {
-        url.setScheme("file");
-    }
+    const QUrl url = _currentDirectory.scheme() == "krarc" ? PaneroPaths::outOfArchive(directory) : directory;
 
     const bool dirChange = !url.isEmpty() && cleanUrl(url) != _currentDirectory;
     if (!dirChange && putOff())

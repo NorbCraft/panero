@@ -78,12 +78,31 @@ QString PaneroPaths::placeName(const QString &scheme)
     return isArchiveScheme(scheme) ? QStringLiteral("/") : QString();
 }
 
+namespace
+{
+/// The path of an archive's address is one of the disk: "/home/me/a.zip/sub", on Windows
+/// "/C:/Data/a.zip/sub" for "C:/Data/a.zip/sub", which no file function takes with that slash.
+QUrl onDisk(const QUrl &archive)
+{
+    QUrl url;
+    url.setScheme(QStringLiteral("file"));
+    url.setPath(archive.path());
+    return url;
+}
+}
+
+QUrl PaneroPaths::outOfArchive(const QUrl &url)
+{
+    if (!isArchiveScheme(url.scheme()))
+        return url;
+    const QUrl folder = onDisk(url);
+    return QFileInfo(folder.toLocalFile()).isDir() ? folder : url;
+}
+
 QString PaneroPaths::display(const QUrl &url)
 {
-    if (url.isLocalFile() || isArchiveScheme(url.scheme())) {
-        // (the path of an archive is one of the disk: "/home/me/a.zip/sub", "/C:/Data/a.zip/sub")
-        return local(url.isLocalFile() ? url.toLocalFile() : QUrl::fromLocalFile(url.path()).toLocalFile());
-    }
+    if (url.isLocalFile() || isArchiveScheme(url.scheme()))
+        return local(url.isLocalFile() ? url.toLocalFile() : onDisk(url).toLocalFile());
     const QString place = placeName(url.scheme());
     if (place.isEmpty())
         return url.toDisplayString(QUrl::PreferLocalFile);
@@ -108,10 +127,13 @@ QUrl PaneroPaths::homeOrDriveRoot(const QUrl &url)
     // local path, and "krarc:/" itself is no folder (KIO reports "does not
     // exist"). The tree shows the local folders the archive is in.
     if (isArchiveScheme(url.scheme())) {
-        QString path = QDir::cleanPath(url.path());
+        QString path = QDir::cleanPath(onDisk(url).toLocalFile());
         if (!PaneroSlowPaths::isSlowPath(path)) {
-            while (path.length() > 1 && !QFileInfo(path).isDir())
-                path = QFileInfo(path).path();
+            for (QString above; !QFileInfo(path).isDir(); path = above) {
+                above = QFileInfo(path).path();
+                if (above == path) // "/", or on Windows a drive that is gone
+                    break;
+            }
         }
         return homeOrDriveRoot(QUrl::fromLocalFile(path));
     }

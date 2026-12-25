@@ -113,6 +113,28 @@ private slots:
                  QUrl(QStringLiteral("sftp://user@host/")));
     }
 
+    /// Going up out of an archive: "krarc:/C:/Data" did not exist on Windows.
+    void outOfAnArchive()
+    {
+        QDir(m_homePath).mkpath(QStringLiteral("Packed"));
+        QFile file(m_homePath + QStringLiteral("/Packed/a.zip"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        const auto archive = [this](const QString &below) {
+            QUrl url = QUrl::fromLocalFile(m_homePath + below);
+            url.setScheme(QStringLiteral("krarc"));
+            return url;
+        };
+        QCOMPARE(PaneroPaths::outOfArchive(archive(QStringLiteral("/Packed"))), QUrl::fromLocalFile(m_homePath + QStringLiteral("/Packed")));
+        QCOMPARE(PaneroPaths::outOfArchive(archive(QStringLiteral("/Packed/a.zip"))), archive(QStringLiteral("/Packed/a.zip")));
+        QCOMPARE(PaneroPaths::outOfArchive(archive(QStringLiteral("/Packed/a.zip/sub"))), archive(QStringLiteral("/Packed/a.zip/sub")));
+        const QUrl server(QStringLiteral("sftp://user@host/srv"));
+        QCOMPARE(PaneroPaths::outOfArchive(server), server);
+        QCOMPARE(PaneroPaths::outOfArchive(QUrl()), QUrl());
+        // the folder tree beside it, also when nothing of the path is there
+        QCOMPARE(PaneroPaths::homeOrDriveRoot(archive(QStringLiteral("/Packed/a.zip/sub"))), QUrl::fromLocalFile(QDir::cleanPath(m_homePath)));
+        QVERIFY(PaneroPaths::homeOrDriveRoot(QUrl(QStringLiteral("krarc:/Q:/gone/a.zip"))).isLocalFile());
+    }
+
     void archiveIsItsLocalFolder()
     {
         // inside an archive the tree shows the local folders ("krarc:/" is no folder)

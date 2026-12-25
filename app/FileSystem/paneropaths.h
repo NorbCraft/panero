@@ -35,6 +35,10 @@ QString local(const QString &path);
 /// something else: a name, a path below the folder shown, an address.
 QString typed(const QString &text);
 
+/// @p url, or the folder of the disk that it names although it is an archive's address: the
+/// folder above "krarc:/home/me/a.zip" is "krarc:/home/me", which only the disk has.
+QUrl outOfArchive(const QUrl &url);
+
 /// How a folder is written for the user, never with an address of KIO's: "~/Pictures",
 /// "Trash", "~/Photos.zip/2025". Servers keep their address ("sftp://nas/Films").
 QString display(const QUrl &url);
