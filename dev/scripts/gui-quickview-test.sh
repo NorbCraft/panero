@@ -114,7 +114,7 @@ PLAYER_PLUGIN=$(ls "$STAGE/usr/lib/"*/panero/plugins/tools/panero_player.so 2>/d
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-qv-run.XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
-       PANERO_QUICKVIEW_TRACE=1 PANERO_PLAYER_AUDIO_OUTPUT=null
+       PANERO_UI_TRACE=1 PANERO_QUICKVIEW_TRACE=1 PANERO_PLAYER_AUDIO_OUTPUT=null
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 # (a short runtime folder: socket paths below a deep build folder exceed 108 bytes)
 # the "cloud drive": a folder below Panero's mount base is a slow path
@@ -132,6 +132,12 @@ lines() { wc -l < "$RUNLOG"; }
 page_is() { # expected page, item
   grep 'quickview: page=' "$RUNLOG" | tail -1 | grep -q "page=$1 item=$2"
 }
+now() { # focus view|panel, open opened|closed: within 5 s it is so
+  local i last; for ((i = 0; i < 25; i++)); do
+    last=$(grep -aoE "quickview: $([ "$1" = focus ] && echo 'focus=(view|panel)' || echo '(opened|closed)')" "$RUNLOG" | tail -1)
+    [[ $last == *[\ =]$2 ]] && return 0; sleep 0.2; done
+  tail -n 12 "$RUNLOG"; return 1
+}
 wait_page() { # page item: up to 8 s
   for _ in $(seq 1 40); do page_is "$1" "$2" && return 0; sleep 0.2; done
   return 1
@@ -143,23 +149,30 @@ wait_rendered() {
   done
   return 1
 }
+RUN=0 # (the log of each phase: run-1.log, …)
 start() { # left folder, strace?
   : > "$RUNLOG"
   if [[ "${2:-}" == strace ]]; then
     dbus-run-session -- strace -f -qq -e trace=openat,open -o "$STRACE" "$STAGE/usr/bin/panero" --left="$1" --right="$DATA/R" >>"$RUNLOG" 2>&1 & APID=$!
-    sleep 14
   else
     dbus-run-session -- "$STAGE/usr/bin/panero" --left="$1" --right="$DATA/R" >>"$RUNLOG" 2>&1 & APID=$!
-    sleep 8
   fi
+  # (strace on a computer that is busy: the start takes 15 s and more)
+  local i; for ((i = 0; i < 240; i++)); do grep -aq 'ui: panel right shows' "$RUNLOG" && grep -aq 'ui: panel left shows' "$RUNLOG" && break; sleep 0.25; done
+  sleep 3
   eval $("$ROOT/dev/scripts/xwin.sh")
   # focus the left panel: click its first file row
-  xdotool mousemove $((X+500)) $((Y+174)) click 1; sleep 0.5
+  # (there is no window manager: the window gets the keyboard when Panero has seen the click,
+  # and keys sent before that are lost)
+  echo "keyboard before the click: $(xdotool getwindowfocus getwindowname 2>&1)" >> "$LOG"
+  xdotool mousemove $((X+500)) $((Y+174)) click 1
+  for ((i = 0; i < 60; i++)); do [[ $(xdotool getwindowfocus getwindowname 2>/dev/null) == *Panero* ]] && break; sleep 0.25; done
+  echo "keyboard after it: $(xdotool getwindowfocus getwindowname 2>&1) ($i)" >> "$LOG"; sleep 0.5
   k Home
 }
 # Stops the app, strace and the session's D-Bus daemon by PID (children first).
 descendants() { local p; for p in $(pgrep -P "$1"); do descendants "$p"; echo "$p"; done; }
-stop() { kill $(descendants $APID) 2>/dev/null; sleep 2; kill -9 $(descendants $APID) $APID 2>/dev/null; wait $APID 2>/dev/null; }
+stop() { cp "$RUNLOG" "$SHOTS/run-$((++RUN)).log"; kill $(descendants $APID) 2>/dev/null; sleep 2; kill -9 $(descendants $APID) $APID 2>/dev/null; wait $APID 2>/dev/null; }
 right_half() { # the right panel's file list
   convert "$1" -crop 480x540+$((X+775))+$((Y+100)) +repage "$2"; }
 
@@ -220,25 +233,30 @@ check "stopped on the Latin-1 text" wait_page text 4-notes.txt
 
 # ---- Tab into the viewer, Esc back, Tab/Tab
 k Tab; sleep 0.5
-check "Tab: focus in the viewer" bash -c "tail -3 '$RUNLOG' | grep -q 'focus=view'"
+check "Tab: focus in the viewer" now focus view
 shot 11-viewer-focused
 k Escape
-check "Esc: focus back to the panel" bash -c "tail -3 '$RUNLOG' | grep -q 'focus=panel'"
+check "Esc: focus back to the panel" now focus panel
 k Down; check "cursor still moves the viewer" wait_page archive 5-archive.zip
-k Tab; k Tab
-check "Tab twice: back in the panel" bash -c "tail -4 '$RUNLOG' | grep -q 'focus=panel'"
+before=$(grep -c 'quickview: focus=' "$RUNLOG"); k Tab; k Tab
+went() { # there and back since then, within 5 s
+  local i; for ((i = 0; i < 25; i++)); do
+    [ "$(grep -o 'quickview: focus=[a-z]*' "$RUNLOG" | tail -n +$((before + 1)) | cut -d= -f2 | tr '\n' ' ')" = "view panel " ] && return 0; sleep 0.2; done
+  tail -n 12 "$RUNLOG"; return 1
+}
+check "Tab twice: back in the panel" went
 
 # ---- close: the right panel is back unchanged
 grep 'quickview:' "$RUNLOG" > "$SHOTS/trace-files.txt"
 k ctrl+q; sleep 1.5
-check "Quick View closes" bash -c "tail -2 '$RUNLOG' | grep -q 'quickview: closed'"
+check "Quick View closes" now open closed
 shot 12-closed
 right_half "$SHOTS/00-panels.png" "$DEVHOME/before.png"; right_half "$SHOTS/12-closed.png" "$DEVHOME/after.png"
 diff=$(compare -metric AE "$DEVHOME/before.png" "$DEVHOME/after.png" null: 2>&1 | cut -d' ' -f1)
 echo "right panel pixels changed: $diff" >> "$LOG"
 check "… right panel restored" test "${diff%.*}" -lt 200
-k ctrl+q; sleep 0.5; k ctrl+q; sleep 0.5
-check "toggle twice works" bash -c "tail -2 '$RUNLOG' | grep -q 'quickview: closed'"
+k ctrl+q; now open opened; k ctrl+q
+check "toggle twice works" now open closed
 xdotool mousemove $((X+820)) $((Y+194)) click 1
 k ctrl+q
 check "it opens on the right from the right file list" grep -q 'opened source=right preview=right' "$RUNLOG"
@@ -291,7 +309,6 @@ if [ -n "$PLAYER_PLUGIN" ] && command -v ffmpeg >/dev/null; then
     -c:a libmp3lame -b:a 64k -c:v png -disposition:v attached_pic -metadata title="Morning Song" \
     -metadata artist="Panero Test" -metadata album="Fixtures" "$M/b-song.mp3"
   head -c 200000 /dev/urandom > "$M/c-broken.mp4"
-  export PANERO_UI_TRACE=1
   start "$M"
   k ctrl+q; sleep 1
   k Down; check "video: the media page" wait_page media a-clip.mp4
@@ -336,7 +353,6 @@ if [ -n "$PLAYER_PLUGIN" ] && command -v ffmpeg >/dev/null; then
   pw=$(xdotool search --onlyvisible --class 'panero\.player' 2>/dev/null | head -1)
   [ -n "$pw" ] && { xdotool windowfocus --sync "$pw" 2>/dev/null; sleep 0.3; xdotool key --clearmodifiers ctrl+w; sleep 1; }
   grep -E 'quickview: media|ui: (player play|tool player)' "$RUNLOG" > "$SHOTS/trace-media.txt"
-  unset PANERO_UI_TRACE
   stop
 else
   echo "SKIP  audio and video (no Panero Player plugin or no ffmpeg)" | tee -a "$LOG"

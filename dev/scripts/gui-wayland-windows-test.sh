@@ -117,7 +117,7 @@ case_new() {
   panero; check "new: a click on the icon opens none" windows 2
   other "$D/sub"
   check "new: a folder from another program opens none" windows 2
-  check "new: … it is shown in the window that is open" bash -c "grep -aqF 'ui: filemanager1 folder=$D/sub tab=new' '$GS'/panero-*.log"
+  check "new: … it is shown in the window that is open" bash -c "for i in {1..40}; do grep -aqF 'ui: filemanager1 folder=$D/sub tab=new' '$GS'/panero-*.log && exit; sleep .25; done; exit 1"
   check "new: … which is in front" focused "— Panero"
   gs_shot "$SHOTS/new-2.png"
 }

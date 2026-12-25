@@ -70,6 +70,7 @@ rects() { # the main windows, the widest (the oldest) first: x,y,w,h
   local w; for w in $(xdotool search --onlyvisible --class panero 2>/dev/null | sort -n); do
     (eval "$(xdotool getwindowgeometry --shell "$w")"; [ "$WIDTH" -gt 400 ] && echo "$X,$Y,$WIDTH,$HEIGHT"); done | sort -t, -k3nr
 }
+two() { [ "$(rects | wc -l)" -ge 2 ]; } # windows on the screen
 beside() { # the newest window: inside the one before it, with an edge on every side
   python3 -I - $(rects | tail -2) <<'PY'
 import sys
@@ -98,7 +99,7 @@ case_windows() {
   tw_check "windows: two starts at the same moment: one Panero stays" soon 12 are 1
   sleep 3; local one=$a; tw_alive "$one" || one=$b
   tw_start --new-window --left="$F/D" --right="$F/D"; local two=$TW_PID; log=$TW_LOG
-  soon 15 shown "shows file://$F/D" "$log"; sleep 2
+  soon 15 shown "shows file://$F/D" "$log"; soon 15 two; sleep 1.5
   tw_check "windows: New Window: a second Panero" are 2
   tw_check "windows: the first one's edges are seen around it" beside
   tw_start "$F/C"; soon 8 are 2
@@ -111,7 +112,7 @@ case_windows() {
   # the menu's New Window (KDE's own D-Bus access to the main window's actions)
   gdbus call --session --dest "$APP" --object-path /panero/MainWindow_1 --method org.kde.KMainWindow.activateAction new_window >/dev/null 2>&1
   tw_check "windows: File › New Window starts one with the same folders" soon 10 pgrep -xf "$(readlink -f "$TW_STAGE/usr/bin/panero") --new-window --left=file://$F/D --right=file://$F/E"
-  sleep 2
+  soon 15 two; sleep 1.5
   tw_check "windows: … inside the edges of the one it came from" beside
   local third; third=$(pgrep -xf "$(readlink -f "$TW_STAGE/usr/bin/panero") --new-window --left=file://.*" | tail -1)
   tw_shot windows-1; [ -n "$third" ] && { TW_PIDS+=("$third"); kill "$third"; tw_wait_exit "$third" 10; }
