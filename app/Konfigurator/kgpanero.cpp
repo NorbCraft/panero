@@ -26,6 +26,10 @@
 #include <QAbstractButton>
 #include <QCheckBox>
 #include <QComboBox>
+#ifdef Q_OS_WIN
+#include <QDesktopServices>
+#include <QSettings>
+#endif
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -767,6 +771,31 @@ KgPaneroWindows::KgPaneroWindows(bool first, QWidget *parent)
     form->addRow(editorLabel, createURLRequester(QStringLiteral("General"), QStringLiteral("Editor"), QStringLiteral(_Editor),
                                                  editorLabel, appsBox, false,
                                                  i18n("'internal editor' uses Panero's own: Panero Text for text files.")));
+
+    // Windows lets only the user choose what opens a file (D-077, W10): the installer offers the
+    // tools, a button opens the page of Windows' settings with the types of one of them
+    QGroupBox *openBox = addGroup(i18n("Default programs"), &form);
+    const QString apps = QStringLiteral("Software\\RegisteredApplications");
+    const QSettings ownApps(QStringLiteral("HKEY_CURRENT_USER\\") + apps, QSettings::NativeFormat);
+    const QSettings allApps(QStringLiteral("HKEY_LOCAL_MACHINE\\") + apps, QSettings::NativeFormat);
+    bool offered = false;
+    for (const QString &name : {QStringLiteral("Panero Photos"), QStringLiteral("Panero PDF"), QStringLiteral("Panero Player"), QStringLiteral("Panero Text")}) {
+        const bool own = ownApps.contains(name);
+        if (!own && !allApps.contains(name))
+            continue;
+        offered = true;
+        auto *button = new QPushButton(i18n("Choose in Windows Settings…"), openBox);
+        connect(button, &QPushButton::clicked, this, [name, own]() {
+            QDesktopServices::openUrl(QUrl(QStringLiteral("ms-settings:defaultapps?%1=%2")
+                                               .arg(own ? QStringLiteral("registeredAppUser") : QStringLiteral("registeredAppMachine"),
+                                                    QString::fromLatin1(QUrl::toPercentEncoding(name)))));
+        });
+        form->addRow(i18nc("a program and what opens in it", "%1:", name), button);
+    }
+    form->addRow(addNote(offered ? i18n("Windows lets only you choose which program opens a file by a double-click. In Explorer, "
+                                        "Panero's tools are also under “Open with”. In Panero, F3 opens them either way.")
+                                 : i18n("Panero's installer offers the tools to Windows; this Panero was not installed with it."),
+                         openBox));
 
     QGroupBox *filesBox = addGroup(i18n("Files"), &form);
     form->addRow(QString(), createCheckBox(QStringLiteral("Look&Feel"), QStringLiteral("Rename Selects Extension"),

@@ -2,8 +2,9 @@
 ; SPDX-License-Identifier: GPL-2.0-or-later
 ;
 ; Panero Windows installer (D-020): Inno Setup 6, per user without
-; administrator rights (%LOCALAPPDATA%\Programs\Panero), Start menu entry,
-; optional desktop icon, uninstaller. The AppId never changes, so a newer
+; administrator rights (%LOCALAPPDATA%\Programs\Panero), Start menu entries,
+; optional desktop icon, "Open in Panero" in Explorer's menu for folders and drives
+; (a tick), the tools under "Open with" (D-077, W10, W11), uninstaller. The AppId never changes, so a newer
 ; installer upgrades the same installation in place. Settings live in the
 ; user profile (%LOCALAPPDATA%\panerorc, ...), not in the program folder, so
 ; upgrades keep them; uninstalling leaves them too.
@@ -61,13 +62,31 @@ SolidCompression=yes
 ; a running Panero is closed for the upgrade (Restart Manager)
 CloseApplications=yes
 RestartApplications=no
-ChangesAssociations=no
+; the tools are offered, nothing becomes the default: only the user can do that in Windows
+ChangesAssociations=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "explorermenu"; Description: """Open in Panero"" in Explorer's right-click menu for folders and drives"; GroupDescription: "Explorer:"
+
+[Registry]
+#include AddBackslash(OutputDir) + "filetypes.iss"
+Root: HKA; Subkey: "Software\Classes\Directory\shell\Panero"; ValueType: string; ValueName: ""; ValueData: "Open in Panero"; Flags: uninsdeletekey; Tasks: explorermenu
+Root: HKA; Subkey: "Software\Classes\Directory\shell\Panero"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\panero.exe,0"; Tasks: explorermenu
+Root: HKA; Subkey: "Software\Classes\Directory\shell\Panero\command"; ValueType: string; ValueName: ""; ValueData: """{app}\panero.exe"" ""%1"""; Tasks: explorermenu
+Root: HKA; Subkey: "Software\Classes\Drive\shell\Panero"; ValueType: string; ValueName: ""; ValueData: "Open in Panero"; Flags: uninsdeletekey; Tasks: explorermenu
+Root: HKA; Subkey: "Software\Classes\Drive\shell\Panero"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\panero.exe,0"; Tasks: explorermenu
+Root: HKA; Subkey: "Software\Classes\Drive\shell\Panero\command"; ValueType: string; ValueName: ""; ValueData: """{app}\panero.exe"" ""%1"""; Tasks: explorermenu
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\Panero"; ValueType: string; ValueName: ""; ValueData: "Open in Panero"; Flags: uninsdeletekey; Tasks: explorermenu
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\Panero"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\panero.exe,0"; Tasks: explorermenu
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\Panero\command"; ValueType: string; ValueName: ""; ValueData: """{app}\panero.exe"" ""%V"""; Tasks: explorermenu
+; the tick taken away in a later installation takes the entries away
+Root: HKA; Subkey: "Software\Classes\Directory\shell\Panero"; ValueType: none; Flags: deletekey; Tasks: not explorermenu
+Root: HKA; Subkey: "Software\Classes\Drive\shell\Panero"; ValueType: none; Flags: deletekey; Tasks: not explorermenu
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\Panero"; ValueType: none; Flags: deletekey; Tasks: not explorermenu
 
 [InstallDelete]
 ; an upgrade replaces the program files completely (no stale plugins or DLLs);
@@ -83,6 +102,11 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 
 [Icons]
 Name: "{autoprograms}\Panero"; Filename: "{app}\panero.exe"; WorkingDir: "{userdocs}"; Comment: "Twin-panel file manager"
+; the same IDs as the tools' windows (app/Tools/panerotoolidentity.cpp)
+Name: "{autoprograms}\Panero Photos"; Filename: "{app}\panero-photos.exe"; WorkingDir: "{userdocs}"; Comment: "Views, edits and prints photos"; AppUserModelID: "NorbCraft.Panero.Photos"
+Name: "{autoprograms}\Panero PDF"; Filename: "{app}\panero-pdf.exe"; WorkingDir: "{userdocs}"; Comment: "Reads, prints and arranges PDF files"; AppUserModelID: "NorbCraft.Panero.PDF"
+Name: "{autoprograms}\Panero Player"; Filename: "{app}\panero-player.exe"; WorkingDir: "{userdocs}"; Comment: "Plays videos and music"; AppUserModelID: "NorbCraft.Panero.Player"
+Name: "{autoprograms}\Panero Text"; Filename: "{app}\panero-text.exe"; WorkingDir: "{userdocs}"; Comment: "Reads and edits text and Markdown files"; AppUserModelID: "NorbCraft.Panero.Text"
 Name: "{autodesktop}\Panero"; Filename: "{app}\panero.exe"; WorkingDir: "{userdocs}"; Tasks: desktopicon
 
 [Run]

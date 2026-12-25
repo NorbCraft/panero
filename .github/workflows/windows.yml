@@ -77,8 +77,8 @@ jobs:
           path: .kf5-packages
           key: kf5-${{ hashFiles('dev/windows/kf5-packages.sha256') }}
 
-      - name: Keep what the compiler made
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: What the compiler made before
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
           key: ccache-windows-${{ github.sha }}-${{ github.run_attempt }}
@@ -96,6 +96,13 @@ jobs:
 
       - name: Build
         run: ninja -C build -k 0 && ccache -s
+
+      # (now, so that a later step that fails does not cost the next run ten minutes)
+      - name: Keep what the compiler made
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-windows-${{ github.sha }}-${{ github.run_attempt }}
 
       - name: Make the folder that the installer packs
         run: dev/windows/package.sh build stage dist

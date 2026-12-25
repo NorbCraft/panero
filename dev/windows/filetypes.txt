@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Panero contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+# What the installer offers Panero's tools for under "Open with" and in Windows' default apps
+# (D-077, W10): the endings of the types in the launchers for Linux (app/Tools/CMakeLists.txt,
+# app/ImageViewer/*.desktop) and what a Windows user has besides. package.sh makes the
+# installer's registry entries from it.
+Photos|Pictures|Views, edits and prints photos|jpg jpeg jpe jfif png apng gif bmp dib tif tiff webp heic heif hif avif avifs jxl svg svgz ico psd qoi xcf exr dng cr2 cr3 raf nef orf rw2 pef arw
+PDF|PDF documents|Reads, prints and arranges PDF files|pdf
+Player|Videos and music|Plays videos and music|mp4 m4v mkv webm avi mov wmv flv f4v mpg mpeg mpe m2ts mts ts vob ogv 3gp 3gpp mp3 m4a aac flac ogg oga opus wav wma aif aiff ape mka wv
+Text|Text|Reads and edits text and Markdown files|txt md markdown log csv tsv json xml toml yaml yml ini cfg conf css js mjs html htm c h cc cpp cxx hpp hxx py java go rs cmake mk sh pl sql tex diff patch bat cmd ps1 srt nfo

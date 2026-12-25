@@ -4,7 +4,9 @@
 # The folder that the Windows installer (panero.iss) packs, from an MSYS2 UCRT64 build tree.
 #   dev/windows/package.sh <build-dir> <install-prefix> <dist-dir>
 #   -> <dist-dir>/panero-<version>-windows-x64/Panero
+#      <dist-dir>/filetypes.iss: the installer's entries for "Open with"
 #   panero.exe, *.dll           Panero and every library it loads
+#   panero-photos.exe, …        the tools' names and icons for Windows (app/windows/launcher.cpp)
 #   kioslave5.exe, kiod5.exe    KDE's helpers for reading folders and archives
 #   panero-trim.exe, qpdf.exe   what Panero Player and Panero PDF start
 #   7-Zip/                      archives
@@ -19,7 +21,7 @@ P=${MINGW_PREFIX:-/ucrt64}
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
-cmake --install "$build" --prefix "$stage"
+cmake --install "$build" --prefix "$stage" | tail -3
 
 ver=$(sed -n 's/^set(VERSION "\(.*\)")/\1/p' "$root/CMakeLists.txt")
 name="panero-$ver-windows-x64"
@@ -27,7 +29,8 @@ out="$dist/$name/Panero"
 rm -rf "$dist"
 mkdir -p "$out/plugins/kf5" "$out/data" "$out/licenses"
 
-cp "$stage/bin/panero.exe" "$out/"
+# panero.exe, and a program with its own name and icon for each tool
+cp "$stage/bin/panero.exe" "$stage"/bin/panero-{photos,pdf,player,text}.exe "$out/"
 # started by Panero Player (Trim) and Panero PDF
 cp "$stage/bin/panero/panero-trim.exe" "$P/bin/qpdf.exe" "$out/"
 # KIO 5 runs its workers in kioslave5.exe; kiod5 hosts the password/SSL modules.
@@ -42,10 +45,10 @@ done
 for d in kio kiod parts kfilemetadata; do
     cp -r "$P/share/qt5/plugins/kf5/$d" "$out/plugins/kf5/"
 done
-# Panero Photos, PDF, Player and Text
+# Panero PDF, Player and Text (Photos is in panero.exe)
 cp -r "$stage/lib/panero/plugins/tools" "$out/plugins/"
-for t in photos pdf player text; do
-    ls "$out/plugins/tools" | grep -qi "$t" || { echo "missing tool: $t" >&2; exit 1; }
+for t in pdf player text; do
+    [ -f "$out/plugins/tools/panero_$t.dll" ] || { echo "missing tool: $t" >&2; exit 1; }
 done
 # Panero's own KIO worker (krarc: browse archives)
 find "$stage" -iname 'kio_krarc.dll' -o -iname 'krarc.dll' | while read -r f; do
@@ -137,6 +140,23 @@ find "$out" -iname '*.dll' -o -iname '*.exe' | sed 's|.*/||' | sort -u > "$build
     done
 } > "$out/licenses/LIBRARIES.txt"
 [ "$(grep -c 'repo.msys2.org' "$out/licenses/LIBRARIES.txt")" -gt 100 ] || { echo "the list of libraries is incomplete" >&2; exit 1; }
+
+# "Open with" and Windows' default apps: from filetypes.txt
+while IFS='|' read -r name kind text endings; do
+    exe="{app}\\panero-${name,,}.exe" id="Panero.$name"
+    keys="Software\\Panero\\$name\\Capabilities"
+    echo "Root: HKA; Subkey: \"Software\\Classes\\$id\"; ValueType: string; ValueName: \"\"; ValueData: \"$kind\"; Flags: uninsdeletekey"
+    echo "Root: HKA; Subkey: \"Software\\Classes\\$id\\DefaultIcon\"; ValueType: string; ValueName: \"\"; ValueData: \"$exe,0\""
+    echo "Root: HKA; Subkey: \"Software\\Classes\\$id\\shell\\open\\command\"; ValueType: string; ValueName: \"\"; ValueData: \"\"\"$exe\"\" \"\"%1\"\"\""
+    echo "Root: HKA; Subkey: \"$keys\"; ValueType: string; ValueName: \"ApplicationName\"; ValueData: \"Panero $name\"; Flags: uninsdeletekey"
+    echo "Root: HKA; Subkey: \"$keys\"; ValueType: string; ValueName: \"ApplicationDescription\"; ValueData: \"$text\""
+    echo "Root: HKA; Subkey: \"$keys\"; ValueType: string; ValueName: \"ApplicationIcon\"; ValueData: \"$exe,0\""
+    echo "Root: HKA; Subkey: \"Software\\RegisteredApplications\"; ValueType: string; ValueName: \"Panero $name\"; ValueData: \"$keys\"; Flags: uninsdeletevalue"
+    for ending in $endings; do
+        echo "Root: HKA; Subkey: \"$keys\\FileAssociations\"; ValueType: string; ValueName: \".$ending\"; ValueData: \"$id\""
+        echo "Root: HKA; Subkey: \"Software\\Classes\\.$ending\\OpenWithProgids\"; ValueType: string; ValueName: \"$id\"; ValueData: \"\"; Flags: uninsdeletevalue uninsdeletekeyifempty"
+    done
+done < <(grep -v '^#' "$here/filetypes.txt") > "$dist/filetypes.iss"
 
 du -sh "$out"
 du -k "$out"/*.dll | sort -rn | head -12

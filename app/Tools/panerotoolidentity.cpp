@@ -7,12 +7,55 @@
 #include "panerotoolidentity.h"
 #include "panerowindowfront.h"
 
+#include <QCoreApplication>
+#include <QDir>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QWidget>
 
 #ifdef PANERO_HAVE_TOOL_XCB
 #include <cstdlib>
 #include <xcb/xcb.h>
+#endif
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <objbase.h>
+#include <shellapi.h>
+#include <shobjidl.h>
+#include <initguid.h> // (the names of the properties are made in this file)
+#include <propkey.h>
+
+#include <string>
+
+namespace
+{
+/// The taskbar groups @p window with the others of its tool and pins the tool's own program.
+void setTaskbarIdentity(HWND window, const QString &tool)
+{
+    const QString name = tool == QLatin1String("imageviewer") ? QStringLiteral("Photos")
+        : tool == QLatin1String("pdf")                        ? QStringLiteral("PDF")
+                                                              : tool.left(1).toUpper() + tool.mid(1);
+    const QString program = QDir::toNativeSeparators(QCoreApplication::applicationDirPath() + QStringLiteral("/panero-%1.exe").arg(name.toLower()));
+    IPropertyStore *store = nullptr;
+    if (FAILED(SHGetPropertyStoreForWindow(window, IID_IPropertyStore, reinterpret_cast<void **>(&store))))
+        return;
+    const auto set = [store](const PROPERTYKEY &key, const QString &text) {
+        std::wstring copy = text.toStdWString();
+        PROPVARIANT value{};
+        value.vt = VT_LPWSTR;
+        value.pwszVal = &copy[0]; // (the store takes a copy)
+        store->SetValue(key, value);
+    };
+    // what a pin starts comes before the ID (Microsoft: "must be set before")
+    set(PKEY_AppUserModel_RelaunchCommand, QLatin1Char('"') + program + QLatin1Char('"'));
+    set(PKEY_AppUserModel_RelaunchDisplayNameResource, QStringLiteral("Panero ") + name);
+    set(PKEY_AppUserModel_RelaunchIconResource, program + QStringLiteral(",0"));
+    set(PKEY_AppUserModel_ID, QStringLiteral("NorbCraft.Panero.") + name);
+    store->Commit();
+    store->Release();
+}
+}
 #endif
 
 namespace PaneroToolIdentity
@@ -49,6 +92,12 @@ void show(QWidget *window, const QString &tool)
         }
         xcb_disconnect(connection);
     }
+#endif
+#ifdef Q_OS_WIN
+    if (QGuiApplication::platformName() == QLatin1String("windows"))
+        setTaskbarIdentity(reinterpret_cast<HWND>(window->winId()), tool);
+    if (window->windowIcon().isNull() || window->windowIcon().cacheKey() == QGuiApplication::windowIcon().cacheKey())
+        window->setWindowIcon(QIcon::fromTheme(id));
 #endif
     window->show();
     QGuiApplication::setDesktopFileName(previous);
