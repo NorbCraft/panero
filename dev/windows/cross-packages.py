@@ -25,9 +25,7 @@ MIRROR = "https://repo.msys2.org/mingw/ucrt64"
 PRE = "mingw-w64-ucrt-x86_64-"
 WANTED = """qt5-base qt5-svg qt5-tools qt5-winextras qt5-imageformats qt5-multimedia zlib bzip2 xz dbus
 gettext-runtime exiv2 libjpeg-turbo libraw libheif mpv ffmpeg qpdf poppler-qt5""".split()
-RUN = "libgcc libstdc++ libgomp libatomic libquadmath libwinpthread qt5-speech qt5-declarative editorconfig-core-c".split()
-# not in the current list any more, only as old files (the tools that Windows has not yet)
-OLD = ["ktexteditor-qt5-5.116.0-2-any.pkg.tar.zst", "kfilemetadata-qt5-5.116.0-1-any.pkg.tar.zst"]
+RUN = "taglib ebook-tools libgcc libstdc++ libgomp libatomic libquadmath libwinpthread qt5-speech qt5-declarative editorconfig-core-c".split()
 NOT = re.compile(r"^(cc|cc-libs|gcc|gcc-libs|crt.*|headers.*|winpthreads.*|libwinpthread.*|binutils|python.*|perl|tcl|tk|cmake|ninja|clang.*|llvm.*)$")
 
 
@@ -72,8 +70,6 @@ def main():
             continue
         files[info[name][0]] = info[name][1]
         todo += info[name][2]
-    for name in OLD:
-        files[PRE + name] = None
     run = [info[provides.get(name, name) if name not in info else name][:2] for name in RUN]
     files.update(run)
     run = {name for name, digest in run}
@@ -83,7 +79,7 @@ def main():
         path = os.path.join(cache, name)
         if not os.path.exists(path):
             data = get(name)
-            if digest and hashlib.sha256(data).hexdigest() != digest:
+            if hashlib.sha256(data).hexdigest() != digest:
                 raise SystemExit(f"wrong checksum: {name}")
             with open(path + ".part", "wb") as f:
                 f.write(data)

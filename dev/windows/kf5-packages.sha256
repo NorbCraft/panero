@@ -18,6 +18,7 @@ b36f8f76085377afc4e8b40dbe588e3be8c2573e247ae983f8039ddbbda50dfc  mingw-w64-ucrt
 d5f96e9b7c58e845380407161711587dfb97e3914a091d9325b443ddccf8452a  mingw-w64-ucrt-x86_64-kcrash-qt5-5.116.0-1-any.pkg.tar.zst
 7290045f3e644b8bbd3d91eb4effe82d1653c1f35db95ff854a4688417ae00c8  mingw-w64-ucrt-x86_64-kdbusaddons-qt5-5.116.0-1-any.pkg.tar.zst
 8005a8d4dedc36f63a3e42ecc4a39b0ca0e49bb9b1538d9ec75c952f1b261354  mingw-w64-ucrt-x86_64-kdoctools-qt5-5.116.0-4-any.pkg.tar.zst
+a537f009a9e6950f95254ca2ea5a7a3117e4e9207b492cbe1faaae78e0f7483c  mingw-w64-ucrt-x86_64-kfilemetadata-qt5-5.116.0-1-any.pkg.tar.zst
 9cd99352b4a3ca83e80415338949d26d8f3e0bde10263c557cd4a8e83c51c294  mingw-w64-ucrt-x86_64-kglobalaccel-qt5-5.116.0-1-any.pkg.tar.zst
 33775fd2d3e1541c0ce1931ccd3954a716ab6478f6c180db488811e1a9c3abb7  mingw-w64-ucrt-x86_64-kguiaddons-qt5-5.116.0-1-any.pkg.tar.zst
 d8b49e42c387532f11a1ff5ac55f973d599e1c9cf6fbf29393ff5efbc33b3feb  mingw-w64-ucrt-x86_64-ki18n-qt5-5.116.0-2-any.pkg.tar.zst
@@ -28,6 +29,7 @@ eb67695e3c9b5691557b9b7de1b545876645af20be729d35a2559524162ee125  mingw-w64-ucrt
 59ceb8d7e6bfcb0639ffd58f8e8937c0e0f4c93b840fe0c11e90b2c358199316  mingw-w64-ucrt-x86_64-knotifications-qt5-5.116.0-1-any.pkg.tar.zst
 f870f458407bea31be1fcfff5b338c225f025d8adb62c320424da87e98b5c04e  mingw-w64-ucrt-x86_64-kparts-qt5-5.116.0-1-any.pkg.tar.zst
 4bb3b665b3da3e378809737ca42a435558325731d8fb0c316b92aee1351392ac  mingw-w64-ucrt-x86_64-kservice-qt5-5.116.0-1-any.pkg.tar.zst
+8fec1985b28c7c9411c4ba494e7aa735b86b0f16a7ca19aebaf51fe5a9e54c7e  mingw-w64-ucrt-x86_64-ktexteditor-qt5-5.116.0-2-any.pkg.tar.zst
 d848bfd60f41183248e8644787023ae03bd3882709b4497fba405b9614be9a68  mingw-w64-ucrt-x86_64-ktextwidgets-qt5-5.116.0-1-any.pkg.tar.zst
 eabb8abe748c218222f7b7c3fd734977a8c81c59c386a1d281b96d58670911d4  mingw-w64-ucrt-x86_64-kwallet-qt5-5.116.0-2-any.pkg.tar.zst
 46623ffc3ffd5adeaf8347ddefddc4d779b285fb687f5738387927fa93ca6560  mingw-w64-ucrt-x86_64-kwidgetsaddons-qt5-5.116.0-1-any.pkg.tar.zst

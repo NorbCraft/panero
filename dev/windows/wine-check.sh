@@ -24,11 +24,11 @@ mkdir -p "$OUT/pictures" "$OUT/files"
 docker run --rm --network none -u "$(id -u):$(id -g)" -v "$ROOT:/src:ro" -v "$W:/w" panero-windows-check \
   sh -c 'export HOME=/w/home; rm -rf /w/stage; cd /w/build && cmake --install . --prefix /w/stage >/w/install.log 2>&1' || { tail -5 "$W/install.log"; exit 1; }
 cat > "$OUT/inside.sh" <<'I'
-export HOME=/tmp/home WINEDEBUG=err+all WINEPREFIX=/tmp/home/wine DISPLAY=:7; mkdir -p $HOME
+export LC_ALL=C.UTF-8 HOME=/tmp/home WINEDEBUG=err+all WINEPREFIX=/tmp/home/wine DISPLAY=:7; mkdir -p $HOME
 S=/w/sysroot/ucrt64; P=$S/share/qt5/plugins; R=/w/runtime/ucrt64/bin; what=$1; shift
 Xvfb :7 -screen 0 1400x900x24 >/dev/null 2>&1 & wineboot -i >/dev/null 2>&1
 if [ "$what" = tests ]; then
-  export WINEPATH="Z:${R//\//\\};Z:${S//\//\\}\\bin;Z:\\w\\build\\bin" QT_QPA_PLATFORM=offscreen QT_PLUGIN_PATH="Z:${P//\//\\}"
+  export WINEPATH="Z:${R//\//\\};Z:${S//\//\\}\\bin;Z:\\w\\build\\bin" WINEQT_QPA_PLATFORM=offscreen WINEQT_QPA_FONTDIR="Z:/usr/share/fonts/truetype/dejavu" QT_PLUGIN_PATH="Z:${P//\//\\}"
   cp -r /w/build/bin /tmp/bin; cd /tmp/bin # (some write beside the program)
   [ $# -gt 0 ] || set -- $(ls *test.exe | sed 's/\.exe//')
   printf '%s\n' "$@" | xargs -P 8 -I{} sh -c \
