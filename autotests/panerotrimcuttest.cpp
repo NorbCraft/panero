@@ -10,7 +10,9 @@
 
 #include "panerotrimcut.h"
 
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -292,6 +294,38 @@ private Q_SLOTS:
         // a container that cannot be written
         QCOMPARE(PaneroTrimCut::cut(fixture(QStringLiteral("keyframes.mp4")), 0, 1000, m_dir.filePath(QStringLiteral("x.unknown-format")), {}).error,
                  QStringLiteral("format"));
+    }
+
+    /// Panero that crashes during a cut leaves no helper that goes on writing.
+    void theHelperEndsWithItsParent()
+    {
+        const QString helper = QDir::toNativeSeparators(QStringLiteral(PANERO_TRIM_HELPER));
+        const QString said = m_dir.filePath(QStringLiteral("said.txt"));
+        const QStringList cut = {QStringLiteral("cut"), fixture(QStringLiteral("keyframes.mp4")), QStringLiteral("0"), QStringLiteral("9000"),
+                                 m_dir.filePath(QStringLiteral("left.mp4"))};
+        QProcessEnvironment slow = QProcessEnvironment::systemEnvironment();
+        slow.insert(QStringLiteral("PANERO_TRIM_TEST_DELAY"), QStringLiteral("200"));
+        QProcess parent;
+        parent.setProcessEnvironment(slow);
+        parent.setStandardOutputFile(said);
+#ifdef Q_OS_WIN
+        parent.setProgram(QStringLiteral("cmd.exe"));
+        parent.setNativeArguments(QStringLiteral("/s /c \"\"%1\" \"%2\" & rem\"").arg(helper, cut.join(QStringLiteral("\" \""))));
+        parent.start();
+#else
+        parent.start(QStringLiteral("sh"), QStringList{QStringLiteral("-c"), QStringLiteral("\"$@\"; true"), QStringLiteral("sh"), helper} + cut);
+#endif
+        QVERIFY(parent.waitForStarted(10000));
+        QTRY_VERIFY_WITH_TIMEOUT(QFileInfo(said).size() > 20, 20000); // it is cutting
+        parent.kill();
+        QVERIFY(parent.waitForFinished(10000));
+        QTest::qWait(500);
+        const qint64 size = QFileInfo(said).size();
+        QTest::qWait(1200); // (six more lines, if it still ran)
+        QCOMPARE(QFileInfo(said).size(), size);
+        QFile lines(said);
+        QVERIFY(lines.open(QIODevice::ReadOnly));
+        QVERIFY(!lines.readAll().contains("done"));
     }
 
     void theHelperAnswersInLines()

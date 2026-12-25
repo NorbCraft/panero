@@ -14,7 +14,7 @@
 //   panero-trim inspect FILE                  done 0 DURATION STREAMS
 //
 // Errors: "error CODE DETAIL" (PaneroTrimCut's codes) and exit code 1.
-// Times are in ms. The helper ends with Panero (Linux: the parent's death).
+// Times are in ms. The helper ends with Panero, also when that crashes.
 
 #include "panerotrimcut.h"
 
@@ -28,6 +28,11 @@
 #include <fcntl.h>
 #include <sys/prctl.h>
 #include <unistd.h>
+#elif defined(Q_OS_WIN)
+#include <fcntl.h>
+#include <io.h>
+#include <qt_windows.h>
+#include <tlhelp32.h>
 #endif
 
 namespace
@@ -64,6 +69,52 @@ bool flushed(const char *path)
 #endif
 }
 
+#ifdef Q_OS_WIN
+/// The process that started this one; null when it has ended already.
+HANDLE parentProcess()
+{
+    DWORD parent = 0;
+    const HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (all == INVALID_HANDLE_VALUE)
+        return nullptr;
+    PROCESSENTRY32W entry = {};
+    entry.dwSize = sizeof(entry);
+    for (BOOL more = Process32FirstW(all, &entry); more && !parent; more = Process32NextW(all, &entry)) {
+        if (entry.th32ProcessID == GetCurrentProcessId())
+            parent = entry.th32ParentProcessID;
+    }
+    CloseHandle(all);
+    const HANDLE process = parent ? OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, parent) : nullptr;
+    if (!process)
+        return nullptr;
+    // (its number may belong to another program by now, one that is younger than this one)
+    FILETIME theirs, ours, unused;
+    if (GetProcessTimes(process, &theirs, &unused, &unused, &unused) && GetProcessTimes(GetCurrentProcess(), &ours, &unused, &unused, &unused)
+        && CompareFileTime(&theirs, &ours) > 0) {
+        CloseHandle(process);
+        return nullptr;
+    }
+    return process;
+}
+
+void CALLBACK parentEnded(void *, BOOLEAN)
+{
+    TerminateProcess(GetCurrentProcess(), 1);
+}
+#endif
+
+/// A cut that nobody waits for any more would go on writing.
+void endWithPanero()
+{
+#ifdef Q_OS_LINUX
+    prctl(PR_SET_PDEATHSIG, SIGKILL);
+#elif defined(Q_OS_WIN)
+    HANDLE wait = nullptr;
+    if (const HANDLE parent = parentProcess())
+        RegisterWaitForSingleObject(&wait, parent, parentEnded, nullptr, INFINITE, WT_EXECUTEONLYONCE);
+#endif
+}
+
 qint64 number(const char *text, bool *ok)
 {
     return QString::fromLocal8Bit(text).toLongLong(ok);
@@ -72,8 +123,9 @@ qint64 number(const char *text, bool *ok)
 
 int main(int argc, char **argv)
 {
-#ifdef Q_OS_LINUX
-    prctl(PR_SET_PDEATHSIG, SIGKILL);
+    endWithPanero();
+#ifdef Q_OS_WIN
+    _setmode(_fileno(stdout), _O_BINARY); // (a line ends with \n there, too)
 #endif
     const QString request = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QString();
     if (request == QLatin1String("key-frames") && argc == 4) {
