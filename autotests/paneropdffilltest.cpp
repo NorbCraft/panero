@@ -370,6 +370,80 @@ private Q_SLOTS:
         }
     }
 
+    void keepsTheProtection_data()
+    {
+        QTest::addColumn<QStringList>("protection");
+        QTest::newRow("40 bit") << QStringList{QStringLiteral("40"), QStringLiteral("--print=n")};
+        QTest::newRow("128 bit") << QStringList{QStringLiteral("128"), QStringLiteral("--print=none")};
+        QTest::newRow("256 bit") << QStringList{QStringLiteral("256"), QStringLiteral("--print=none")};
+    }
+
+    /// Opens without a password, but may not be printed (or copied, …): the usual form of an
+    /// office. The notes, values and signatures go in, the protection stays.
+    void keepsTheProtection()
+    {
+        if (m_qpdf.isEmpty())
+            QSKIP("qpdf is not installed");
+        QFETCH(QStringList, protection);
+        const QString source = m_dir.filePath(QStringLiteral("protected.pdf")), target = m_dir.filePath(QStringLiteral("filled-protected.pdf"));
+        const QString words = m_dir.filePath(QStringLiteral("words.txt")), printed = m_dir.filePath(QStringLiteral("printed-protected.pdf"));
+        const auto show = [&](const QString &file, const QString &password) {
+            if (!run(m_qpdf, {QStringLiteral("--password=") + password, QStringLiteral("--show-encryption"), file}, words))
+                return QByteArray();
+            QFile read(words);
+            return read.open(QIODevice::ReadOnly) ? read.readAll() : QByteArray();
+        };
+        QVERIFY(run(m_qpdf, QStringList{QStringLiteral("--allow-weak-crypto"), QStringLiteral("--encrypt"), QString(), QStringLiteral("owner")}
+                        + protection + QStringList{QStringLiteral("--"), m_form, source}));
+        const QByteArray before = show(source, QString());
+        QVERIFY(before.contains("not allowed"));
+
+        PaneroPdfDocument::Changes changes;
+        Note note;
+        note.page = 1;
+        note.kind = Note::Kind::Rectangle;
+        note.colour = Qt::red;
+        note.points = {QPointF(0.5, 0.6), QPointF(0.8, 0.8)};
+        note.width = 3;
+        changes.notes << note;
+        for (const Field &field : open(source)->formFields(0)) {
+            if (field.kind == Field::Kind::Text && !field.readOnly && changes.fields.isEmpty()) {
+                PaneroPdfDocument::FieldValue value;
+                value.text = QString::fromUtf8("Szabó");
+                changes.fields.insert(field.id, value);
+            }
+        }
+        QCOMPARE(changes.fields.size(), 1);
+        QImage name(200, 80, QImage::Format_ARGB32);
+        name.fill(Qt::blue);
+        for (const bool sign : {false, true}) {
+            QFile::remove(target);
+            QList<PaneroPdfFill::Signature> signatures;
+            if (sign) {
+                PaneroPdfFill::Signature signature;
+                signature.page = 1;
+                signature.area = QRectF(0.1, 0.1, 0.2, 0.05);
+                signature.image = name;
+                signatures << signature;
+            }
+            QCOMPARE(PaneroPdfFill::write(source, changes, signatures, target, m_qpdf), QString());
+            QCOMPARE(show(target, QString()), before);
+            QVERIFY(show(target, QStringLiteral("owner")).contains("owner password"));
+            const auto written = open(target);
+            QVERIFY(written && written->isEncrypted());
+            const QImage page = written->render(1, 144);
+            const int shown = redPixels(page);
+            QVERIFY(shown > 200);
+            QCOMPARE(isBlue(at(page, 0.2, 0.125)), sign);
+            QVERIFY(run(m_qpdf, {QStringLiteral("--decrypt"), QStringLiteral("--flatten-annotations=print"), target, printed}));
+            QVERIFY(qAbs(redPixels(open(printed)->render(1, 144)) - shown) <= shown / 10);
+        }
+        // without qpdf Panero says so and writes nothing
+        QFile::remove(target);
+        QVERIFY(PaneroPdfFill::write(source, changes, {}, target, QString()).contains(QLatin1String("qpdf")));
+        QVERIFY(!QFile::exists(target));
+    }
+
     /// 6-2: text on a turned page stands upright, in one line, as the user typed it.
     void textStandsUprightOnTurnedPages()
     {

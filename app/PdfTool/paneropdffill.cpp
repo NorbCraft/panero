@@ -88,7 +88,7 @@ QString runQpdf(const QString &qpdf, const QStringList &arguments, QByteArray *o
     // 3: written with warnings (a slightly damaged input it repaired)
     if (process.exitStatus() != QProcess::NormalExit || (process.exitCode() != 0 && process.exitCode() != 3)) {
         const QString errors = QString::fromLocal8Bit(process.readAllStandardError()).trimmed();
-        return i18n("qpdf could not add the signatures.") + (errors.isEmpty() ? QString() : QStringLiteral("\n") + errors);
+        return i18n("qpdf could not write the PDF.") + (errors.isEmpty() ? QString() : QStringLiteral("\n") + errors);
     }
     if (output)
         *output = process.readAllStandardOutput();
@@ -238,14 +238,29 @@ QString write(const QString &source, const PaneroPdfDocument::Changes &changes, 
         return i18n("The PDF cannot be read again.");
     const int pages = original->pageCount();
 
+    // It opened without a password: "protected" is a PDF that may not be printed, changed, … What is
+    // added goes into an open copy, which qpdf gives the same protection again (the owner's password
+    // stays unknown to Panero). PaneroPdfAppearance cannot write into an encrypted file.
+    const bool isProtected = original->isEncrypted();
     QTemporaryDir work;
-    if (!signatures.isEmpty() && !work.isValid())
+    if ((!signatures.isEmpty() || isProtected) && !work.isValid())
         return i18n("Panero cannot make a temporary folder.");
-    // with signatures, the values and notes go into a copy first
+    if (isProtected && qpdf.isEmpty())
+        return i18n("Changing a protected PDF needs the qpdf program. Install the package qpdf.");
     QString filled = source;
+    QString result = target;
+    if (isProtected) {
+        filled = work.filePath(QStringLiteral("open.pdf"));
+        result = work.filePath(QStringLiteral("result.pdf"));
+        const QString problem = runQpdf(qpdf, {QStringLiteral("--decrypt"), QStringLiteral("--"), source, filled});
+        if (!problem.isEmpty())
+            return problem;
+    }
+    // with signatures, the values and notes go into a copy first
     if (!changes.isEmpty()) {
-        filled = signatures.isEmpty() ? target : work.filePath(QStringLiteral("filled.pdf"));
-        const QString problem = PaneroPdfDocument::writeChanges(source, changes, filled);
+        const QString from = filled;
+        filled = signatures.isEmpty() ? result : work.filePath(QStringLiteral("filled.pdf"));
+        const QString problem = PaneroPdfDocument::writeChanges(from, changes, filled);
         if (!problem.isEmpty())
             return problem;
     }
@@ -260,7 +275,14 @@ QString write(const QString &source, const PaneroPdfDocument::Changes &changes, 
         QString problem = writeOverlay(sizes, signatures, overlay, &signedPages);
         if (!problem.isEmpty())
             return problem;
-        problem = layOver(qpdf, filled, overlay, signedPages, target, work);
+        problem = layOver(qpdf, filled, overlay, signedPages, result, work);
+        if (!problem.isEmpty())
+            return problem;
+    }
+    if (isProtected) {
+        // (weak: the PDF keeps what it has, also where that is an old one)
+        const QString problem = runQpdf(
+            qpdf, {QStringLiteral("--allow-weak-crypto"), QStringLiteral("--copy-encryption=") + source, QStringLiteral("--"), result, target});
         if (!problem.isEmpty())
             return problem;
     }

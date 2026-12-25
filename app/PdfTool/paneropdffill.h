@@ -42,8 +42,9 @@ struct Signature {
 
 /// Writes @p source with @p changes and @p signatures to @p target (which
 /// must not be @p source) and checks that the result opens, has the same
-/// pages and holds the values. @p qpdf is the qpdf program, needed only for
-/// signatures. Run on a worker. Empty when done, else why not.
+/// pages and holds the values. A protected PDF keeps its protection. @p qpdf
+/// is the qpdf program, needed only for signatures and for a protected PDF.
+/// Run on a worker. Empty when done, else why not.
 QString write(const QString &source, const PaneroPdfDocument::Changes &changes, const QList<Signature> &signatures, const QString &target,
               const QString &qpdf);
 
