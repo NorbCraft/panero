@@ -39,6 +39,15 @@ QString pathOf(const QUrl &url);
 /// something else: a name, a path below the folder shown, an address.
 QString typed(const QString &text);
 
+/// The folder Panero was started in: where the names on its command line begin.
+QString startFolder();
+
+/// Windows: Panero stays at the top of the disk instead of in a folder. "C:" without a slash
+/// is the folder a program is in on that drive, and KIO names the drive so: the folder tree
+/// took the whole drive for deleted when that folder was. And Windows lets nobody delete or
+/// rename a folder that a program is in. Nothing on other systems.
+void leaveStartFolder();
+
 /// A shared folder of the network as people write it, "\\\\server\\folder", "//server/folder"
 /// or "smb://server/folder". Empty for anything else, also for a server alone.
 QUrl share(const QString &text);

@@ -4468,6 +4468,14 @@ One entry for the work on all parts; what was decided on the way is in D-072.
     a server that is switched off could have stopped the window: Panero knew servers only from
     Linux's list of mounts. Above a drive and a share there is no ".." any more.
   - Two checks of the test were wrong: "light icons" had counted the white title bar.
+  - **The folder tree went empty** when another program deleted the folder of a panel, and
+    stayed so until Panero was started again (seen in a picture of the test, no check noticed).
+    "C:" without a slash is the folder a program is in, and KIO names the drive so: it took
+    the drive for deleted. Panero is in no folder now on Windows
+    (`PaneroPaths::leaveStartFolder()`), so other programs can also delete and rename the
+    folder a panel shows. For the same reason nothing new at the top of a drive appeared by
+    itself, in a panel or in the tree. Tests: `panerofoldertreetest`, `paneropathstest`,
+    two checks in `gui-test.py`.
   - Learned: a program that builds and passes its tests on a second system still offers what
     only the first one has. Open every menu entry once there.
 - Seen, not changed: "Run in terminal" of a user action uses KDE's Konsole on Linux, also

@@ -127,6 +127,28 @@ private slots:
 #endif
     }
 
+    void whereTheProgramIs()
+    {
+        // names on the command line begin where Panero was started; on Windows it leaves that
+        // folder, which nobody could delete, and "C:" is the top of the drive
+        QTemporaryDir started;
+        const QString folder = QFileInfo(started.path()).canonicalFilePath();
+        QVERIFY(QDir::setCurrent(folder) && QDir(folder).mkdir(QStringLiteral("Letters")));
+        PaneroPaths::leaveStartFolder();
+        QCOMPARE(PaneroPaths::startFolder(), folder);
+        QCOMPARE(PaneroPaths::fromText(QStringLiteral("Letters"), PaneroPaths::startFolder()), QUrl::fromLocalFile(folder + QStringLiteral("/Letters")));
+#ifdef Q_OS_WIN
+        QCOMPARE(QDir::currentPath(), QDir::rootPath());
+        QCOMPARE(QFileInfo(QDir::rootPath().left(2)).canonicalFilePath(), QDir::rootPath());
+        PaneroSlowPaths::setCurrentDir(folder); // a panel shows it
+        QCOMPARE(QDir::currentPath(), QDir::rootPath());
+#else
+        QCOMPARE(QDir::currentPath(), folder);
+#endif
+        QCOMPARE(PaneroPaths::startFolder(), folder);
+        QDir::setCurrent(QDir::rootPath());
+    }
+
     void aSharedFolder()
     {
         for (const char *text : {"\\\\nas\\Films", "//nas/Films/", "nas\\Films", " smb://nas/Films ", "file://nas/Films"})

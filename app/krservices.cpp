@@ -144,7 +144,7 @@ QList<QUrl> KrServices::toUrlList(const QStringList &list)
 {
     QList<QUrl> result;
     for (QStringList::ConstIterator it = list.constBegin(); it != list.constEnd(); ++it) {
-        result.append(PaneroPaths::fromText(*it, QDir::currentPath()));
+        result.append(PaneroPaths::fromText(*it, PaneroPaths::startFolder()));
     }
     return result;
 }

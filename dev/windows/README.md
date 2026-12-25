@@ -151,6 +151,11 @@ only the installer (D-077 W13); the folder is for the tests.
   `dev/scripts/gui-thumbnails-test.sh`).
 - **Checksums** (`app/Dialogs/panerohash.*`): calculated by Panero with Windows' own library;
   the files are those `md5sum` and the others write and read.
+- **The program's folder:** on Windows Panero stays at the top of the disk
+  (`PaneroPaths::leaveStartFolder()`), never in a panel's folder: KIO names the top of a drive
+  "C:", which Windows reads as the folder the program is in on that drive. Names from the
+  command line begin at `PaneroPaths::startFolder()`. KDE's file watcher sees nothing under
+  "C:" either, so the tree and the panels watch the top of a drive with `QFileSystemWatcher`.
 - **Shared folders:** `PaneroSlowPaths::serverMount()` answers `//server/share` or the drive
   letter of one ("Z:/"), and with it all that Linux does for servers works: listing, free space
   and the tree in the background, a look every 5 s in place of a watcher, no icons read from

@@ -71,6 +71,7 @@
 #include "ToolKit/panerotoolicons.h"
 #include "Dialogs/paneropopup.h"
 #include "Dialogs/panerowindowstyle.h"
+#include "FileSystem/paneropaths.h"
 #include "Tools/panerotools.h"
 #include "paneroprogramtoolhost.h"
 #ifndef Q_OS_WIN
@@ -852,6 +853,7 @@ int main(int argc, char *argv[])
 
     // set global message handler
     KrServices::setGlobalKrMessageHandler(parser.isSet("debug"));
+    PaneroPaths::leaveStartFolder();
 
     QString url;
     if(!parser.positionalArguments().isEmpty()) {
@@ -895,7 +897,7 @@ int main(int argc, char *argv[])
     // otherwise this process shows only the tool and ends with its last window.
     if (!toolName.isEmpty() && !viewerMode) {
         QStringList files;
-        const QDir base = QDir::current();
+        const QDir base(PaneroPaths::startFolder());
         for (const QString &file : parser.positionalArguments())
             files.append(file.contains(QLatin1String(":/")) ? file : QDir::cleanPath(base.absoluteFilePath(file)));
         const QString position = parser.value(QStringLiteral("position"));
@@ -921,7 +923,7 @@ int main(int argc, char *argv[])
 
     if (viewerMode && !viewerWithoutPhotos) {
         QStringList paths;
-        const QDir base = QDir::current();
+        const QDir base(PaneroPaths::startFolder());
         for (const QString &file : parser.positionalArguments())
             paths.append(QDir::cleanPath(base.absoluteFilePath(file)));
         const bool ownsService = PaneroRunningTools::claim();

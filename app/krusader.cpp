@@ -86,6 +86,7 @@
 #include "Dialogs/popularurls.h"
 #include "FileSystem/fileitem.h"
 #include "FileSystem/krpermhandler.h"
+#include "FileSystem/paneropaths.h"
 #include "GUI/kcmdline.h"
 #include "GUI/kfnkeys.h"
 #include "GUI/krremoteencodingmenu.h"
@@ -796,7 +797,7 @@ void Krusader::moveToTop() {
 void Krusader::openUrl(const QString &text)
 {
 #ifdef Q_OS_WIN
-    const QUrl url = QUrl::fromUserInput(text, QDir::currentPath(), QUrl::AssumeLocalFile);
+    const QUrl url = QUrl::fromUserInput(text, PaneroPaths::startFolder(), QUrl::AssumeLocalFile);
 #else
     const QUrl url = PaneroDriveFilter::urlFromDesktop(text, QDir::currentPath(), QStringLiteral("/run/user/%1/gvfs").arg(getuid()));
 #endif

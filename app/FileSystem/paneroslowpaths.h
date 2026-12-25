@@ -55,6 +55,7 @@ bool isCloudRoot(const QString &path);
 /// chdir() there waits for the drive (a frozen window while rclone is busy,
 /// e.g. downloading) and keeps the mount busy; the home folder is used then.
 /// Commands Panero starts get their folder explicitly, not from this.
+/// Windows: Panero is in no folder, PaneroPaths::leaveStartFolder().
 void setCurrentDir(const QString &path);
 /// Lists @p dirs (only names, no file access) in background threads, a few in
 /// parallel, so a network file system has them ready. At most @p max folders;

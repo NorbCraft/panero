@@ -5,6 +5,7 @@
 */
 
 #include "paneroslowpaths.h"
+#include "paneropaths.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -336,7 +337,12 @@ bool isCloudRoot(const QString &path)
 
 void setCurrentDir(const QString &path)
 {
+#ifdef Q_OS_WIN
+    Q_UNUSED(path);
+    PaneroPaths::leaveStartFolder();
+#else
     QDir::setCurrent(mayWait(path) ? QDir::homePath() : path);
+#endif
 }
 
 void prefetchListings(const QStringList &dirs, int max)

@@ -794,6 +794,16 @@ except Exception as e:  # noqa: BLE001
     print('UIA dump failed:', e)
 
 
+def tree_rows(window, columns=None):
+    """The rows of the sidebar's folder tree, or of the list between two x positions."""
+    if columns is None:
+        trees = [t.rectangle() for t in window.descendants(control_type='Tree') if t.window_text() == 'Folder tree']
+        if not trees:
+            return []
+        columns = (trees[0].left - 1, trees[0].right)
+    return [t.window_text() for t in window.descendants(control_type='TreeItem') if columns[0] <= t.rectangle().left < columns[1]]
+
+
 def go_to(name):
     """Put the cursor on <name> in the active (left) panel with Home + Down."""
     keys('{HOME}', 0.3)
@@ -936,6 +946,9 @@ try:
                'file rows are not exposed to UI Automation; needs an interactive session')
 except Exception as e:  # noqa: BLE001
     record('Mouse: Ctrl+click selection', False, f'automation error: {e}')
+# (another program deleted the right panel's folder and made it again: once the whole tree went)
+rows = tree_rows(win)
+record('The folder tree stays when another program deletes a folder', 'left' in rows and 'right' in rows, f'tree: {rows}', must=True)
 
 # --- Explorer's right-click menu with Panero's extras on top (D-019) ---------------------------
 def explorer_menu(label, opener, shell_need, extras_need, keep_open=False):
@@ -1427,6 +1440,18 @@ else:
         shot(f'c-drive-folders-page{step + 2}')
         icon_checks(existing, f'c-drive-panel-page{step + 2}', tree=False, found=panel)
     keys('{HOME}', 0.8)
+    if not VM:                             # (in the owner's VM nothing outside the test's folder)
+        new = Path('C:\\a folder by another program')
+        new.mkdir()
+        try:
+            shown = lambda: [n for n in (new.name in tree_rows(main_w), new.name in tree_rows(main_w, (side_right, mid))) if n]
+            both = wait_for(lambda: len(shown()) == 2, 15)
+            shot('c-drive-new-folder')
+        finally:
+            new.rmdir()
+        gone = wait_for(lambda: not shown(), 15)
+        record('A new folder at the top of C: appears in the panel and the folder tree by itself', both and gone,
+               f'appeared in both: {both}, went again: {gone}', must=True)
     missing = [n for n in existing if n not in panel or panel[n]['yellow'] < 0.05]
     record('Every folder on C:\\ has its folder icon in the panel (also Windows, PerfLogs, inetpub)',
            bool(panel) and not missing, f'icon colours: {panel}; without icon: {missing}', must=bool(panel))

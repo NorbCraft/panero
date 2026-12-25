@@ -14,6 +14,10 @@
 #include <QFileInfo>
 #include <QStorageInfo>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 QString PaneroPaths::local(const QString &path)
 {
     const QString clean = QDir::cleanPath(path);
@@ -53,6 +57,31 @@ QString PaneroPaths::typed(const QString &text)
         return QString();
     }
     return QDir::cleanPath(path);
+}
+
+namespace
+{
+QString s_startFolder; // set by leaveStartFolder(), once
+}
+
+QString PaneroPaths::startFolder()
+{
+    return s_startFolder.isEmpty() ? QDir::currentPath() : s_startFolder;
+}
+
+void PaneroPaths::leaveStartFolder()
+{
+#ifdef Q_OS_WIN
+    if (s_startFolder.isEmpty()) {
+        s_startFolder = QDir::currentPath();
+        // what the Command Prompt that started Panero remembers for each drive ("=D:")
+        for (wchar_t drive = L'A'; drive <= L'Z'; ++drive) {
+            const wchar_t name[] = {L'=', drive, L':', 0};
+            SetEnvironmentVariableW(name, nullptr);
+        }
+    }
+    QDir::setCurrent(QDir::rootPath());
+#endif
 }
 
 QUrl PaneroPaths::share(const QString &text)

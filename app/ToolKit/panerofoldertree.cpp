@@ -18,8 +18,10 @@
 #include <KLocalizedString>
 #include <kio_version.h>
 
+#include <QFileSystemWatcher>
 #include <QHeaderView>
 #include <QPainter>
+#include <QTimer>
 #include <QWindow>
 
 // ================================================================ the model
@@ -27,6 +29,26 @@
 PaneroFolderModel::PaneroFolderModel(QObject *parent)
     : KDirModel(parent)
 {
+#ifdef Q_OS_WIN
+    // KIO names the top of a drive "C:", and KDE's file watcher finds nothing under that name
+    auto *watcher = new QFileSystemWatcher(this);
+    auto *look = new QTimer(this);
+    look->setSingleShot(true);
+    look->setInterval(500);
+    connect(static_cast<KCoreDirLister *>(dirLister()), &KCoreDirLister::started, this, [watcher](const QUrl &url) {
+        const QString path = PaneroPaths::pathOf(url);
+        if (!path.endsWith(QLatin1String(":/")) || watcher->directories().contains(path) || PaneroSlowPaths::mayWait(path))
+            return;
+        if (!watcher->directories().isEmpty())
+            watcher->removePaths(watcher->directories());
+        watcher->addPath(path);
+    });
+    connect(watcher, &QFileSystemWatcher::directoryChanged, look, static_cast<void (QTimer::*)()>(&QTimer::start));
+    connect(look, &QTimer::timeout, this, [this, watcher]() {
+        for (const QString &path : watcher->directories())
+            dirLister()->updateDirectory(QUrl::fromLocalFile(path));
+    });
+#endif
 }
 
 bool PaneroFolderModel::isSlow(const QModelIndex &index) const

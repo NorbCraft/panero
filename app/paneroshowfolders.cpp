@@ -76,7 +76,7 @@ QUrl PaneroShowFolders::toUrl(const QString &text)
     // Explorer writes the drive C: as "C:\", with quotation marks: the program gets C:"
     QString path = text;
     path.remove(QLatin1Char('"'));
-    return PaneroPaths::fromText(path, QDir::currentPath()).adjusted(QUrl::StripTrailingSlash);
+    return PaneroPaths::fromText(path, PaneroPaths::startFolder()).adjusted(QUrl::StripTrailingSlash);
 #else
     return PaneroDriveFilter::urlFromDesktop(text, QDir::currentPath(), QStringLiteral("/run/user/%1/gvfs").arg(getuid()));
 #endif

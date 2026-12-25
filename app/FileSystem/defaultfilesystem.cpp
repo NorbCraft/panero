@@ -33,6 +33,7 @@
 #include <QFutureWatcher>
 #include <QFile>
 #include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QGuiApplication>
 #include <QHash>
 #include <QTextStream>
@@ -889,6 +890,12 @@ void DefaultFileSystem::startWatching()
     // NOTE: not connecting 'created' signal. A 'dirty' is send after that anyway
     //connect(_watcher.data(), &KDirWatch::created, this, &DefaultFileSystem::slotWatcherCreated);
     connect(_watcher.data(), &KDirWatch::deleted, this, &DefaultFileSystem::slotWatcherDeleted);
+#ifdef Q_OS_WIN
+    if (path.endsWith(QLatin1String(":/"))) { // the top of a drive: KDirWatch makes "C:" of it, and finds nothing there
+        auto *top = new QFileSystemWatcher({path}, _watcher);
+        connect(top, &QFileSystemWatcher::directoryChanged, this, &DefaultFileSystem::refreshChanged);
+    }
+#endif
     _watcher->startScan(false);
 }
 
