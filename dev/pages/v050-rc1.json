@@ -1,0 +1,230 @@
+{
+ "id": "v050-rc1",
+ "title": "Panero 0.5.0~rc.1: the last check before the release",
+ "summaryTitle": "Panero test 0.5.0~rc.1 (the last check before 0.5.0)",
+ "eyebrow": "Panero · the last check before the release · test build 0.5.0~rc.1 · 2026-12-25",
+ "heading": "Your notes are done: is this 0.5.0?",
+ "lead": "This build has everything you wrote about 0.12.0~dev.3, and the repairs of the short second review. The number is new: it is the first test build of <b>0.5.0</b>. <b>Nothing is merged, pushed or published.</b> Look at the pictures, install the build, try the short list, and give your OK at the end. <b>The answers there are not ticked, because they are your permission.</b> The decisions for Windows are on <a href='https://claude.ai/artifact/AGq1YiV2uuXCLFpHwXGPPr'>a page of their own</a>; both can be answered in any order.",
+ "facts": [
+  [
+   "auto",
+   "pictures and things to try"
+  ],
+  [
+   "4 of 4",
+   "faults of the second review repaired"
+  ],
+  [
+   "2,403",
+   "window-test checks passed"
+  ]
+ ],
+ "setup": {
+  "title": "Install",
+  "items": [
+   {
+    "heading": "The new build (.deb)",
+    "cmd": "sudo apt install --allow-downgrades ~/Projects/panero/dist/panero_0.5.0~rc.1-1_amd64.deb",
+    "hint": "Close Panero first and start it again afterwards. The number is lower than 0.12.0~dev.3, so apt calls it a downgrade; that happens only this once. Your settings, tabs, pins and cloud drives stay. What's New does not open by itself this time: Help › What's New shows it."
+   },
+   {
+    "heading": "A folder with things to try (in Downloads; nothing of yours is changed)",
+    "cmd": "mkdir -p ~/Downloads/panero-try/big ~/Downloads/panero-try/more && cd ~/Downloads/panero-try && for i in 1 2 3; do echo $i > \"more/file $i.txt\"; head -c 1500M /dev/urandom > big/part$i.bin; done && echo ready",
+    "hint": "The folder <b>big</b> has 4.5 GB, so that a copy takes long enough to watch the toolbar. Delete the folder afterwards (Shift+F8 in Panero)."
+   }
+  ]
+ },
+ "checks": [
+  {
+   "sub": "Your notes on 0.12.0~dev.3"
+  },
+  {
+   "id": "P1",
+   "what": "New Window opens beside the first one",
+   "how": "It did open before, but exactly over the first: your desktop puts new windows in the middle. Now the second one is a little smaller, so that you see both.",
+   "img": {
+    "src": "build/wayland-front-shots/7-third-window.png",
+    "alt": "A second and a third Panero window, each a little smaller than the one behind it",
+    "crop": "1400x900+280+70"
+   }
+  },
+  {
+   "id": "P2",
+   "what": "Open and Save: one control for Details and Thumbnails",
+   "how": "The same control as in the main window; a click on either side switches. Sort is there in both, so no button moves. The colored line around the files is gone.",
+   "img": {
+    "src": "build/chooser-d-shots/d0-details.png",
+    "alt": "The Open dialog with the files as a list"
+   }
+  },
+  {
+   "id": "P3",
+   "what": "Open and Save: thumbnails in the same rounded card",
+   "how": "",
+   "img": {
+    "src": "build/chooser-d-shots/d1-thumbnails.png",
+    "alt": "The Open dialog with the files as thumbnails in a rounded card"
+   }
+  },
+  {
+   "id": "P4",
+   "what": "The message after F8 has an ×",
+   "how": "It still goes by itself after a few seconds. The other short messages have the × too, except while work is running.",
+   "img": {
+    "src": "build/undo-undo-shots/notice-close.png",
+    "alt": "The message that files were moved to the Trash, with Undo and an ×",
+    "crop": "1280x800+159+99"
+   }
+  },
+  {
+   "id": "P5",
+   "what": "Activity left of Cloud, and nothing moves",
+   "how": "While files are copied, the percentage and the time stand on the left of the round button, in the free room. In a narrow window only the round button shows.",
+   "img": {
+    "src": "build/toolbar-shots/copying.png",
+    "alt": "The toolbar while files are copied: percentage and time, the round Activity button, then Cloud, the gear and the menu"
+   }
+  },
+  {
+   "sub": "Repaired after the second review (you do not have to test these)"
+  },
+  {
+   "id": "P6",
+   "what": "Synchronize Folders names a folder that has more in it",
+   "how": "With deletions to the Trash the whole folder went there, also files that were not in the list. Now they stay, and Panero says so. One answer for all files is also really for all.",
+   "img": {
+    "src": "build/synchronize-delete-shots/1-list.png",
+    "alt": "The list at the end with three items that were not synchronized",
+    "crop": "1280x800+159+99"
+   }
+  },
+  {
+   "sub": "Please try"
+  },
+  {
+   "id": "T1",
+   "what": "New Window",
+   "how": "Right-click Panero in the taskbar and choose <b>New Window</b>, or File › New Window."
+  },
+  {
+   "id": "T2",
+   "what": "The Open dialog",
+   "how": "In Firefox press <b>Ctrl+O</b>. Switch between Details and Thumbnails a few times, with the mouse and with Alt+Shift+D and Alt+Shift+T."
+  },
+  {
+   "id": "T3",
+   "what": "The toolbar while files are copied",
+   "how": "In <code>~/Downloads/panero-try</code> copy the folder <b>big</b> with F5, and watch the toolbar. Make the window narrow, too."
+  },
+  {
+   "id": "T4",
+   "what": "F8 and the ×",
+   "how": "Mark the files in the folder <b>more</b>, press F8 and close the message with the ×. Ctrl+Z still brings them back."
+  },
+  {
+   "id": "T5",
+   "what": "Logging out with an unsaved photo (not tried last time)",
+   "how": "Open a copy of a photo in Photos, press E, turn it, do not save, and log out of Zorin. The log-out should name Panero. After you log in and open the same photo, it offers the change again."
+  },
+  {
+   "id": "T6",
+   "what": "A PDF with a note, on your printer (not tried last time)",
+   "how": "Add a note or a highlight to a PDF with <b>Fill & Sign</b> and print it: the note is on the paper."
+  },
+  {
+   "id": "T7",
+   "what": "What's New",
+   "how": "<b>Help › What's New</b> has one text for everybody who comes from 0.4.0. Is something missing, or wrong?"
+  }
+ ],
+ "questions": [
+  {
+   "group": "Your OK",
+   "id": "R1",
+   "ask": true,
+   "title": "Is this 0.5.0?",
+   "ctx": "With your OK I do these steps one after the other: the version becomes 0.5.0, one merge commit into main, main goes to your public repository NorbCraft/panero on GitHub (331 commits and what this page brings; a search found no passwords, keys, e-mail address or paths of yours in them), GitHub runs its tests, and when they pass, the release 0.5.0 is published with the .deb, the source and the licences.",
+   "options": [
+    {
+     "v": "a",
+     "label": "OK: merge, push and release 0.5.0",
+     "det": "Small things you note on this page are repaired first. If one of them changes how something works, you get another build before the release.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Merge and push, but no release yet",
+     "det": "Your work is safe on GitHub. The release waits for your word."
+    },
+    {
+     "v": "c",
+     "label": "Not yet: another build first",
+     "det": "What you note is repaired, and you get 0.5.0~rc.2. Nothing goes to GitHub."
+    }
+   ]
+  },
+  {
+   "group": "Your OK",
+   "id": "R2",
+   "ask": true,
+   "title": "The old branches on GitHub",
+   "ctx": "There are 47 beside main. 45 of them are completely in the main that is pushed. The other two (old upstream fixes, and the first plan of the image viewer) are kept as archive tags.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Delete them after the push, and push the seven archive tags",
+     "det": "GitHub then shows main only, and what only the old branches had is safe there, too. dev/HISTORY.md says what each one was.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Leave them",
+     "det": "Nothing changes on GitHub except main."
+    }
+   ]
+  },
+  {
+   "group": "Your OK",
+   "id": "R3",
+   "ask": true,
+   "title": "Two issues that are done",
+   "ctx": "Issues 17 and 27 in your repository are the automatic notes that a newer rclone is out. 0.5.0 has it (1.76.1).",
+   "options": [
+    {
+     "v": "a",
+     "label": "Close both after the release",
+     "det": "With one line that names the version.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Leave them open",
+     "det": "You close them yourself."
+    }
+   ]
+  },
+  {
+   "group": "Your OK",
+   "id": "R4",
+   "ask": true,
+   "title": "An old note in Git on this computer",
+   "ctx": "A “stash” from the time of Phase 30 holds one old paragraph of the plan. It is not from this session, so I did not touch it.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Delete it",
+     "det": "The plan has a newer text at that place.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Keep it",
+     "det": "It is in nobody's way."
+    }
+   ]
+  }
+ ],
+ "groupNotes": {
+  "Your OK": "After the release: the work for Windows starts with your answers on the Windows page, and you get a page with options for the cloud icon in the system tray."
+ }
+}

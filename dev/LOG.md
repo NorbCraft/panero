@@ -4310,7 +4310,8 @@ One entry for the work on all parts; what was decided on the way is in D-072.
     wait for a permission that never came. The test behind it had not opened the
     submenu at all. With the mouse moved as a hand moves it, the window opened, on
     dev.3 too: exactly over the first one. The computer centres new windows
-    (`center-new-windows`), and the taskbar's "New Window" had been used four times.
+    (`center-new-windows`), and its journal shows four starts from the taskbar at the
+    time of the test.
     A second window asks the first for its place now (`PaneroInstance::besideOther`)
     and opens 40 pixels smaller on each side.
   - **Activity.** A button in the toolbar's "»" menu is hidden, and Qt ignores a
@@ -4320,3 +4321,42 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   - **Clean-up:** 77 local branches to 2, ten old working folders (11 GB) gone; `dev/HISTORY.md`. The one test
     that was never saved (`realOneDriveFolders`, for a PC with OneDrive) is in
     `autotests/panerocloudfilestest.cpp`.
+- **2026-12-25, the second review and 0.5.0~rc.1.** A fresh agent read the places
+  changed since `v0.12.0-dev.2` and reported four faults; each was checked, repaired
+  and has a test that fails without the repair:
+  1. **Free Up Space and Sign Out** deleted files that were only on this computer: a
+     folder moved into a kept folder has old dates, and Panero looked for changes by
+     date. It reads bisync's own lists of both sides now (`Mirror::lists`,
+     `panerocloudtest`).
+  2. **Fill & Sign** could not save a PDF that opens without a password but is
+     protected (an owner password): the notes' appearance cannot go into an encrypted
+     file. Panero writes into an open copy, and `qpdf --copy-encryption` gives it the
+     same protection again (`paneropdffilltest`, `keepsTheProtection`).
+  3. **Synchronize**, Replace with "Same for the others", still asked for each file that
+     waited behind the first question (`gui-synchronize-test.sh replace`).
+  4. **Synchronize** with the Trash moved a whole folder there, also with files that the
+     comparison had not listed (`gui-synchronize-test.sh delete`).
+  The agent did not read all: most of the PDF window, Quick View, the Player, the text
+  window and the panels were left out for time.
+- **Found on the way:** `paneropathbartest` opened its window on the desktop of whoever
+  ran it. No unit test does that now.
+- **Windows, a first look** (the owner asked for it with this build):
+  - `dev/windows/cross-check.sh` compiles Panero for Windows in a container, without
+    Windows and without a push. Seven small places did not compile since 2026-11-28;
+    they are repaired. **Everything compiles and links, with PDF, Player and Text.**
+  - `dev/windows/wine-check.sh` starts that build in Wine: the main window and all four
+    tools open and show their files, F5 asks its question. Of 51 unit tests 26 pass.
+    What the other 25 say is in `dev/IMPROVEMENTS.md`, "What a Windows round needs".
+  - The decisions are on a page of their own, `win-decisions`.
+- **The checks of 0.5.0~rc.1** (built from `ccc398b35`, tag `v0.5.0-rc.1`, only here):
+  - Window suite: 147 tests, 2,403 checks, all passed the first time.
+  - Package: 61 unit tests in the clean container without a failure (5 are skipped there),
+    lintian without errors or warnings. Installation, next to Krusader, removal, and the
+    change from 0.4.0 and from 0.12.0~dev.3: 130 checks passed. `test-deb.sh` can go to a
+    lower number now, for the one step from 0.12.0~dev.3.
+  - Sanitizers: 62 unit tests, six window tests (304 checks) and eleven more for the
+    places changed since dev.3 (198 checks): no report. Two of the eleven failed at first
+    because of the tests: a wait that was too short for the slow build, and a tag that
+    made the path of a drive's socket longer than Linux allows.
+  - Start to window 341 ms (dev.3: 351 ms on the same computer in turn).
+  - The owner's page: https://claude.ai/artifact/Fn98b1hoktszQSPRXJhdCK.

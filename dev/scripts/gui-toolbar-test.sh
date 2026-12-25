@@ -49,7 +49,8 @@ tw_check "every button is still there" same idle narrow right
 mark; xdotool windowsize --sync "$W" "$MWIDTH" "$MHEIGHT" windowsize --sync "$W" 1280 700; sleep 1
 tw_check "wide again: the numbers are back" settle 'ui: activity ring at [0-9]+,[0-9]+ wide=1'
 hold CONT; until_ok 300 test -f "$R/many/f11999"; sleep 1.5
-tw_check "the copy is done: round again, in the same place" test "$(grep -aoE 'ui: activity ring at .*' "$TW_LOG" | tail -1 | grep -o 'wide=.')" = wide=0
+round() { grep -aoE 'ui: activity ring at .*' "$TW_LOG" | tail -1 | grep -q 'wide=0'; }
+tw_check "the copy is done: round again, in the same place" until_ok 60 round
 fw_stop
 
 # a toolbar of the user's own (without Compress), saved by a Panero that had Cloud first

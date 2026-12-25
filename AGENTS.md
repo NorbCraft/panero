@@ -29,17 +29,16 @@ master plan, phases 25–31 with a "How to work" handoff, is in
 25A–29 are accepted (D-064–D-066; Import and Convert & Resize taken out,
 D-065); Phase 30 (with the owner's 0.11.0~dev.1 fixes, D-067) and
 Phase 31, Panero Text, are built and merged into `main` (D-068). The
-fixes of the owner's 0.12.0~dev.1 test (D-069: Panero Text the only
-viewer and editor, the Open and Save dialog like Panero itself) are on
-`feature/fixes-0.12-dev2`; the owner accepted 0.12.0~dev.2. The full review
-of that branch (2026-12-23, `dev/REVIEW-2026-12-0.12-dev2.md`, 182
-findings) is answered (D-070), and all its fixes are in one test build,
-0.12.0~dev.3 (D-071, D-072), on the same branch. Now: the owner tests that
-build (page `p31-dev3`); then a short second review by a fresh agent and the
-merge into `main`; what is next is in `dev/PLAN.md`, Priorities 2. The next
-public release is 0.5.0 (D-073). The branch is not pushed; ask the owner first. Phase 31 was the
-last phase of the master plan: after it only fixes and the release (the owner, 2026-12-22); Qt 6 waits. What
-stays open for later is the short list at the top of
+fixes of the owner's 0.12.0~dev.1 test (D-069), of the full review
+(`dev/REVIEW-2026-12-0.12-dev2.md`, D-070 to D-072), of the owner's test of
+0.12.0~dev.3 (D-074) and of a second review are on `feature/fixes-0.12-dev2`
+as the test build **0.5.0~rc.1**, the last one before the next public release,
+0.5.0 (D-073). Now: the owner tests it (page `v050-rc1`) and answers the
+decisions for Windows (page `win-decisions`). **Nothing of the branch is merged,
+pushed or released before the owner's OK on `v050-rc1`** (questions R1 to R4);
+then the merge, the push, the release 0.5.0, and the work for Windows. The steps
+are in `dev/PLAN.md`, Priorities 2. Phase 31 was the last phase of the master
+plan; Qt 6 waits. What stays open for later is the short list at the top of
 `dev/IMPROVEMENTS.md`.
 Window tests run on Xvfb (X11), all of them with
 `dev/scripts/window-suite.sh`; the `gui-wayland-*` tests check video, full

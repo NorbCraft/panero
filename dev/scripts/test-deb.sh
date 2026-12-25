@@ -385,9 +385,12 @@ check "apt install ./$OLD_DEB (old version)" apt_install "./$OLD_DEB"
 old_v=$(installed_version); info "installed: $old_v"
 home=$(mktemp -d)
 mkdir -p "$home/.config" && echo -e "[Look&Feel]\nFilelist Icon Size=22" > "$home/.config/panerorc"
-check "apt install ./$NEW_DEB upgrades the package" apt_install "./$NEW_DEB"
-new_v=$(installed_version); info "installed: $new_v"
-check "version changed $old_v -> $new_v and dpkg considers it newer" dpkg --compare-versions "$new_v" gt "$old_v"
+new_v=$(dpkg-deb -f "./$NEW_DEB" Version); down=()
+if dpkg --compare-versions "$new_v" lt "$old_v"; then # only a test build that was never public (D-073)
+    info "a downgrade: apt has to be told"; down=(--allow-downgrades)
+fi
+check "apt install ./$NEW_DEB replaces the package" apt_install "${down[@]}" "./$NEW_DEB"
+check "version changed $old_v -> $new_v" test "$(installed_version)" = "$new_v" -a "$new_v" != "$old_v"
 check "dpkg --verify panero after upgrade" dpkg --verify panero
 check "no Panero file lost in the upgrade" bash -c "dpkg -L panero | while read -r f; do [ -e \"\$f\" ] || { echo missing \$f; exit 1; }; done"
 out=$(run_panero_version); echo "$out" | sed 's/^/    /'

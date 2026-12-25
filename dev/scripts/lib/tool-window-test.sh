@@ -26,7 +26,9 @@ TW_FAIL=0
 TW_PIDS=()
 
 tw_setup() {
-  # (PANERO_TEST_TAG: a home of its own, to run a test on two builds at the same time)
+  # (PANERO_TEST_TAG: a home of its own, to run a test on two builds at the same time. One
+  # letter for the cloud tests: a socket's path has at most 107 characters, and without its
+  # socket a drive has no history)
   local name="$1${PANERO_TEST_TAG:+-$PANERO_TEST_TAG}" libdir
   TW_NAME="$name"
   TW_HOME="$TW_ROOT/build/$name-home"

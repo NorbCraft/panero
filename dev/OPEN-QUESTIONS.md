@@ -5,6 +5,13 @@ bottom section.
 
 ## Open
 
+- **0.5.0~rc.1 test and the OK for the release (asked 2026-12-25):** page `v050-rc1`,
+  https://claude.ai/artifact/Fn98b1hoktszQSPRXJhdCK (db doc `tests/v050-rc1`): pictures P1 to P6, tries T1 to T7, and
+  R1 (merge, push, release), R2 (old branches), R3 (issues 17 and 27), R4 (stash).
+- **Panero for Windows (asked 2026-12-25):** 17 decisions, page `win-decisions`,
+  https://claude.ai/artifact/AGq1YiV2uuXCLFpHwXGPPr (db doc
+  `tests/win-decisions`). The recommended answers are ticked; they count once the
+  owner has submitted the page.
 - **The old stash:** `stash@{0}` ("p30-files PLAN.md stale edit") holds an old
   paragraph of the plan. Drop it? (Recommended: yes.)
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on

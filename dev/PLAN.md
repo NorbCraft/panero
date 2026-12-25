@@ -21,19 +21,13 @@ development build) is in `dev/archive/PLAN-history.md`.
   check), the test build **0.12.0~dev.1** (local tag `v0.12.0-dev.1` on
   the merge commit, `dist/panero_0.12.0~dev.1-1_amd64.deb`); nothing
   pushed. Work continues from `main`.
-- **Now, `feature/fixes-0.12-dev2`** (2026-12-22, from `main`): the
-  fixes of the owner's 0.12.0~dev.1 test (D-069, Priorities 1). Panero
-  Text is the only viewer and editor, the Open and Save dialog is like
-  Panero itself, open windows come to the front on Wayland. **Test build
-  0.12.0~dev.2** is accepted by the owner (page `p31-dev2`). **The full
-  review** (`dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings, 15 of them P0)
-  is answered (D-070), and **all fixes are in one test build,
-  0.12.0~dev.3** (D-071, D-072; Priorities 2; the owner's page is
-  `p31-dev3`, https://claude.ai/artifact/JWL5mMqGvjx333Px5pSTu3). Merged into `main` after a short second review, when the
-  owner says so. Nothing of this branch is pushed. The security faults that
-  the findings file describes (1-1, 1-10, 1-12, 2-11) are fixed, so it may
-  be; the owner wants it pushed ("many changes that I do not want to
-  lose") and is asked for the OK with the page.
+- **Now, `feature/fixes-0.12-dev2`** (from `main`): the fixes of the owner's
+  0.12.0~dev.1 test (D-069), of the full review of 0.12.0~dev.2
+  (`dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings; D-070 to D-072), of the
+  owner's test of 0.12.0~dev.3 (D-074) and of a second review. It is the test build
+  **0.5.0~rc.1** (2026-12-25, D-073; local tag `v0.5.0-rc.1`), which waits for the
+  owner's check on the page `v050-rc1` (Priorities 2). **Nothing of this branch is
+  merged, pushed or released before the owner says so there.** After it: Windows.
 - **Before that, `feature/p30-work`** (2026-12-22), made from
   `feature/p29-work`. The owner tested `0.10.0~dev.1` (D-066): Phase 29
   is done; the fixes (tabs in Panero PDF, Fill & Sign beside Pages,
@@ -177,10 +171,34 @@ development build) is in `dev/archive/PLAN-history.md`.
          file manager is GHSA-3q5q-6wjr-539h (a server could write into
          `rclone.conf`). Issues 17 and 27 on GitHub can be closed after the push
          (ask the owner).
-   **Then:** the short second review of the fixed places by a fresh agent
-   (Q9), the merge into `main`, the public release (only the .deb, Q6), and
-   the proposal for a cloud icon in the system tray (`dev/IMPROVEMENTS.md`,
-   "Ideas"; a page with options, nothing built).
+   - [x] **The second review** (Q9, 2026-12-25): four faults, all repaired
+         (`dev/LOG.md`).
+   - [x] **0.5.0~rc.1** (D-073): the version, What's New, the changelog, the release
+         notes, the guide. Numbers of the checks in `dev/LOG.md`.
+   - [x] **A first look at Windows:** Panero compiles and starts
+         (`dev/windows/cross-check.sh`, `wine-check.sh`); what it needs is in
+         `dev/IMPROVEMENTS.md`, the owner's decisions are on the page `win-decisions`:
+         https://claude.ai/artifact/AGq1YiV2uuXCLFpHwXGPPr (db doc `tests/win-decisions`).
+   - [ ] **The owner's test of 0.5.0~rc.1**, page `v050-rc1`:
+         https://claude.ai/artifact/Fn98b1hoktszQSPRXJhdCK (db doc `tests/v050-rc1`). R1 merge, push and release;
+         R2 the old branches on GitHub; R3 the issues 17 and 27; R4 the stash.
+   - [ ] **The release**, only after the OK to R1, in this order:
+         1. The owner's notes, if any. Then `CMakeLists.txt` 0.5.0, the metainfo
+            (`0.5.0`, no `type`), `debian/changelog` (`0.5.0-1`), the date in
+            both; the package once more with `build-deb.sh` and `test-deb.sh`.
+         2. `git switch main && git merge --no-ff feature/fixes-0.12-dev2`, the last
+            row of `dev/HISTORY.md`, tag `v0.5.0` (annotated).
+         3. `git push origin main v0.5.0`; wait for CI (`ci.yml` and, on `main`,
+            `windows.yml`: the first real Windows build since November; a fault
+            there does not hold the Linux release).
+         4. Actions › Release by hand with the tag, first without "publish", then
+            with it, without Windows and AppImage. Look at the published files.
+         5. R2 to R4 as answered (the list: `git ls-remote --heads origin`; 45 of 47
+            are in `main`, two are the tags `archive/backports` and
+            `archive/image-viewer-plan`).
+   - [ ] **Then:** Windows (0.5.1 for both systems, D-073) with the answers of
+         `win-decisions`; and the proposal for a cloud icon in the system tray
+         (`dev/IMPROVEMENTS.md`, "Ideas"; a page with options, nothing built).
 
    Where the fix should differ from the review's suggestion: a kept cloud
    folder does not go to the Trash (2-3, 2-5: Free Up Space would then
@@ -201,32 +219,24 @@ development build) is in `dev/archive/PLAN-history.md`.
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).
 
-**The next session's prompt** (after the owner's test of 0.12.0~dev.3; model
+**The next session's prompt** (after the owner submitted `v050-rc1`; model
 Opus 5.6, effort extra-high):
 
 > Continue Panero on feature/fixes-0.12-dev2. Read AGENTS.md, dev/PLAN.md
-> (Where things stand, Priorities 2), D-070 to D-073 in dev/DECISIONS.md, the
-> top of dev/OPEN-QUESTIONS.md and the last entry of dev/LOG.md first. I
-> submitted my test of 0.12.0~dev.3 (db doc tests/p31-dev3; the page's address
-> is in dev/PLAN.md, Priorities 2). Read it and record my answers.
-> 1. The next public release is 0.5.0 (D-073): do what D-073 lists for the
->    first 0.5.0 build.
-> 2. Fix what I noted, each with a test that fails before the fix.
-> 3. Then the short second review (D-070 Q9): a fresh agent reads only the
->    places that were changed since the tag v0.12.0-dev.2 and looks for faults
->    the fixes brought in and for findings that are only half fixed. It
->    changes nothing and lists what it found, with the file and a way to
->    show it.
-> 4. Fix what it finds, update rclone (dev/PLAN.md, "rclone 1.76.1"), run the
->    whole window suite and the sanitizers, and make the test build 0.5.0~rc.1
->    with its page.
-> 5. Ask me before the merge into main. The clean-up of the repository and the
->    push: how and when I answered in G1 to G3 (dev/PLAN.md, "Cleaning up the
->    repository"). Show me the list before anything is deleted, and ask me
->    before the push and before the release 0.5.0.
-> 6. After the release: a page with options for the cloud icon in the system
->    tray (dev/IMPROVEMENTS.md, "Ideas"); build nothing before I chose. For
->    Windows I will write a prompt of my own.
+> (Priorities 2, "The release"), D-073 and D-074 in dev/DECISIONS.md and the last
+> entry of dev/LOG.md first. I submitted the page v050-rc1 (its address and the db
+> doc are in dev/PLAN.md). Read it and record my answers. My answer to R1 says what
+> you may do: with (a) repair what I noted, then merge into main, push and release
+> 0.5.0 in the order that dev/PLAN.md gives; do R2 to R4 as I answered. If something
+> is not clear or a check fails, stop and ask me before the push. When the release is
+> out, look at its page and its files and tell me.
+
+> For Windows, in a session of its own after the release: read
+> dev/IMPROVEMENTS.md ("What a Windows round needs"), dev/windows/README.md and my
+> answers on the page win-decisions. Record them as a decision, make the plan in
+> parts, and build what I chose for 0.5.1. Develop with dev/windows/cross-check.sh and
+> wine-check.sh; what needs a real Windows as I answered in W16. Give me one test build
+> with a page.
 
 ## Master plan: the tool family (phases 25–31, D-055–D-057)
 
