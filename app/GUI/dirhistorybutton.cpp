@@ -12,6 +12,7 @@
 
 #include "../FileSystem/filesystem.h"
 #include "../FileSystem/paneropaths.h"
+#include "../ToolKit/panerolabel.h"
 
 // QtCore
 #include <QDebug>
@@ -65,7 +66,7 @@ void DirHistoryButton::slotAboutToShow()
     popupMenu->clear();
 
     for (int i = 0; i < historyQueue->count(); i++) {
-        QAction *act = popupMenu->addAction(PaneroPaths::display(historyQueue->get(i)).replace(QLatin1Char('&'), QLatin1String("&&")));
+        QAction *act = popupMenu->addAction(paneroLabel(PaneroPaths::display(historyQueue->get(i))));
         act->setData(QVariant(i));
         if(historyQueue->currentPos() == i) {
             act->setCheckable(true);

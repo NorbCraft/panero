@@ -7,6 +7,7 @@
 */
 
 #include "panelcontextmenu.h"
+#include "../ToolKit/panerolabel.h"
 #include "../Dialogs/paneromessage.h"
 #include "../FileSystem/paneroslowpaths.h"
 #include "../panerosendmail.h"
@@ -313,7 +314,7 @@ void PanelContextMenu::buildMenu(bool background)
             QExplicitlySharedDataPointer<KService> service = offers[i];
             if (service->isValid() && service->isApplication()) {
                 openWithMenu->addAction(Icon(service->icon()),
-                                   service->name())->setData(QVariant(SERVICE_LIST_ID + i));
+                                   paneroLabel(service->name()))->setData(QVariant(SERVICE_LIST_ID + i));
             }
         }
         openWithMenu->addSeparator();

@@ -25,6 +25,7 @@
 #include "panelmanager.h"
 #include "panerowording.h"
 #include "paneroviewercontroller.h"
+#include "ToolKit/panerolabel.h"
 
 #include <KConfigCore/KConfig>
 #include <KConfigCore/KConfigGroup>
@@ -604,7 +605,7 @@ void PaneroDuplicatesView::fillFolderMenu()
     for (const auto &entry : qAsConst(folders)) {
         const QString folder = entry.second;
         QAction *action = menu->addAction(Icon(QStringLiteral("folder")),
-                                          i18np("%2 · 1 file", "%2 · %1 files", -entry.first, shownFolder(folder)));
+                                          i18np("%2 · 1 file", "%2 · %1 files", -entry.first, paneroLabel(shownFolder(folder))));
         action->setToolTip(folder);
         connect(action, &QAction::triggered, this, [this, folder]() { applyRule(Rule::Folder, folder); });
         shown << relative(folder);

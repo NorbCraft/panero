@@ -8,7 +8,7 @@ set -uo pipefail
 source "$(dirname "$0")/lib/tool-window-test.sh"
 TW_SCREEN=1280x800 tw_setup details
 export PANERO_UI_TRACE=1 PANERO_NO_WHATS_NEW=1 PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_SEARCH_NO_INDEX=1
-L="$TW_HOME/L"; mkdir -p "$L/hidden" "$L/photos" "$L/files/Documents" "$TW_HOME/R"
+L="$TW_HOME/L"; mkdir -p "$L/hidden" "$L/photos" "$L/files/Documents" "$L/R&D" "$TW_HOME/R"
 echo x > "$L/a.txt"; echo x > "$L/b.txt"; echo x > "$L/hidden/.only"; head -c 2500000 /dev/zero > "$L/files/zz.bin"
 python3 -I - "$L/photos" <<'P'
 import sys
@@ -37,6 +37,9 @@ tw_check "a filter that fits nothing says so" wait_for 4 status "Nothing matches
 key Escape; key Escape
 go "$L/hidden"
 tw_check "a folder with only hidden files is not called empty" wait_for 4 status "Only hidden files"
+go "$L/R&D"; key ctrl+t
+tw_check "a tab shows the & of a folder's name" wait_for 4 grep -q "ui: tab label=R&&D$" "$TW_LOG"
+tw_shot 02-tabs; key ctrl+w
 go "trash:/"; key ctrl+t
 tw_check "the tab of the Trash is called Trash" wait_for 4 grep -q "ui: tab text=Trash$" "$TW_LOG"
 tw_check "… and it is empty" wait_for 4 status "Empty folder"

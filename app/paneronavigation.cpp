@@ -6,6 +6,7 @@
 
 #include "paneronavigation.h"
 #include "ToolKit/panerocolours.h"
+#include "ToolKit/panerolabel.h"
 #include "ToolKit/paneropinnedfolders.h"
 #include "Dialogs/paneromessage.h"
 #include "FileSystem/panerospecialfolders.h"
@@ -1502,7 +1503,7 @@ void PaneroNavigationDock::fillPinMenu(QMenu *menu, const std::function<void(con
 {
     for (int i = 0; i < m_pins->count(); ++i) {
         QListWidgetItem *item = m_pins->item(i);
-        QAction *action = menu->addAction(item->icon(), item->text());
+        QAction *action = menu->addAction(item->icon(), paneroLabel(item->text()));
         action->setToolTip(item->toolTip());
         const QUrl url = item->data(UrlRole).toUrl();
         QPointer<QListWidget> pins(m_pins);

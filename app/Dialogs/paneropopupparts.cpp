@@ -9,6 +9,7 @@
 
 #include "paneropopup.h"
 #include "../ToolKit/panerocolours.h"
+#include "../ToolKit/panerolabel.h"
 
 #include <QAction>
 #include <QAbstractItemView>
@@ -273,7 +274,7 @@ void PaneroChips::setChips(const QList<QPair<QString, QString>> &chips, const QI
         QString label = chip.first;
         if (label.size() > 24)
             label = label.left(22) + QStringLiteral("…");
-        auto *b = new QPushButton(icon, label, this);
+        auto *b = new QPushButton(icon, paneroLabel(label), this);
         b->setObjectName(QStringLiteral("paneroChip"));
         b->setAutoDefault(false);
         b->setToolTip(chip.second);

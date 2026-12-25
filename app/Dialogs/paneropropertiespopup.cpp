@@ -13,6 +13,7 @@
 #include "../FileSystem/paneroslowpaths.h"
 #include "../ToolKit/panerowinopen.h"
 #include "../panerowording.h"
+#include "../ToolKit/panerolabel.h"
 
 #include <QCheckBox>
 #include <QDir>
@@ -141,7 +142,7 @@ bool PaneroPropertiesPopup::ask(QWidget *parent, const KFileItem &item, const st
         QObject::connect(change, &QPushButton::clicked, &popup, [&chosen, services, change, show]() {
             QMenu menu(change);
             for (const KService::Ptr &service : services) {
-                QAction *action = menu.addAction(QIcon::fromTheme(service->icon()), service->name());
+                QAction *action = menu.addAction(QIcon::fromTheme(service->icon()), paneroLabel(service->name()));
                 QObject::connect(action, &QAction::triggered, change, [&chosen, service, show]() {
                     chosen = service;
                     show(service);

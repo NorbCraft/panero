@@ -20,6 +20,7 @@
 #include "../tabactions.h"
 #include "../Panel/listpanel.h"
 #include "../Panel/PanelView/krview.h"
+#include "../ToolKit/panerolabel.h"
 
 #include <KConfigCore/KConfig>
 #include <KI18n/KLocalizedString>
@@ -49,7 +50,7 @@ QAction *RecentlyClosedTabsMenu::updateAfterClosingATab(const QUrl &urlClosedTab
 {
     // Create the related action
     QAction *actReopenTab = new QAction(menu());
-    actReopenTab->setText(urlClosedTab.path());
+    actReopenTab->setText(paneroLabel(urlClosedTab.path()));
     actReopenTab->setData(backedUpData);
     const QString iconName = KIO::iconNameForUrl(urlClosedTab);
     actReopenTab->setIcon(QIcon::fromTheme(iconName));

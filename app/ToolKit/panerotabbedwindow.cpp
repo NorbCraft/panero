@@ -6,6 +6,7 @@
 
 #include "panerotabbedwindow.h"
 #include "panerotoolicons.h"
+#include "panerolabel.h"
 
 #include "../Dialogs/paneropopup.h"
 #include "../Dialogs/paneropopupparts.h"
@@ -291,7 +292,7 @@ void PaneroTabbedWindow::addDocument(QWidget *document, int index, bool makeCurr
     {
         // inserting the first tab makes it current: show it only once it is in the list
         const QSignalBlocker blocker(m_bar);
-        m_bar->insertTab(index, document->windowTitle());
+        m_bar->insertTab(index, paneroLabel(document->windowTitle()));
     }
     m_bar->setTabButton(index, QTabBar::RightSide, close);
     updateTab(document);
@@ -360,7 +361,7 @@ void PaneroTabbedWindow::updateTab(QWidget *document)
     const int index = m_documents.indexOf(document);
     if (index < 0)
         return;
-    m_bar->setTabText(index, document->windowTitle());
+    m_bar->setTabText(index, paneroLabel(document->windowTitle()));
     m_bar->setTabToolTip(index, document->windowFilePath().isEmpty() ? document->windowTitle() : document->windowFilePath());
     if (index == m_bar->currentIndex())
         setWindowTitle(document->windowTitle());
@@ -653,7 +654,7 @@ void PaneroTabbedWindow::trace() const
         return;
     QStringList titles, centres;
     for (int i = 0; i < count(); ++i) {
-        titles << m_bar->tabText(i);
+        titles << m_documents.at(i)->windowTitle();
         const QPoint centre = m_bar->mapToGlobal(m_bar->tabRect(i).center());
         centres << QStringLiteral("%1,%2").arg(centre.x()).arg(centre.y());
     }

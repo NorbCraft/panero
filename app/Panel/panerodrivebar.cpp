@@ -8,6 +8,7 @@
 #include "../Dialogs/paneromessage.h"
 #include "../GUI/panerodriveactions.h"
 #include "../GUI/panerovolumes.h"
+#include "../ToolKit/panerolabel.h"
 
 #include "listpanel.h"
 #include "panelfunc.h"
@@ -923,15 +924,15 @@ void PaneroDriveBar::rebuild()
         const QString toolTip = d.toolTip.startsWith(d.label) ? d.toolTip : d.label + QLatin1Char('\n') + d.toolTip;
         if (text == QLatin1String("icon")) {
             b->setToolButtonStyle(Qt::ToolButtonIconOnly);
-            b->setText(d.label);
+            b->setText(paneroLabel(d.label));
             b->setToolTip(toolTip);
         } else if (text == QLatin1String("short")) {
             b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-            b->setText(shortName(d));
+            b->setText(paneroLabel(shortName(d)));
             b->setToolTip(toolTip);
         } else {
             b->setToolButtonStyle(text == QLatin1String("under") ? Qt::ToolButtonTextUnderIcon : Qt::ToolButtonTextBesideIcon);
-            b->setText(d.label);
+            b->setText(paneroLabel(d.label));
             b->setToolTip(d.toolTip);
         }
         b->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -960,7 +961,7 @@ void PaneroDriveBar::rebuild()
             for (const QPointer<QToolButton> &b : qAsConst(m_buttons)) {
                 const QPoint at = b ? b->mapToGlobal(b->rect().center()) : QPoint();
                 if (b && b->isVisible())
-                    places += QStringLiteral(" %1=%2,%3").arg(b->text().replace(QLatin1Char(' '), QLatin1Char('_'))).arg(at.x()).arg(at.y());
+                    places += QStringLiteral(" %1=%2,%3").arg(b->text().replace(QLatin1String("&&"), QLatin1String("&")).replace(QLatin1Char(' '), QLatin1Char('_'))).arg(at.x()).arg(at.y());
             }
             fprintf(stderr, "ui: drive buttons%s\n", qPrintable(places));
         });

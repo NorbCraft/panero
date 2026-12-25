@@ -5,7 +5,9 @@
 */
 
 #include "panerofilechooser.h"
+
 #include "../FileSystem/paneropaths.h"
+#include "panerolabel.h"
 #include "paneropathbar.h"
 
 #include "../Dialogs/paneropopup.h"
@@ -105,12 +107,6 @@ QString folderName(const QString &folder)
 {
     const QString name = QFileInfo(folder).fileName();
     return folder == QDir::homePath() ? i18n("Home") : name.isEmpty() ? folder : name;
-}
-
-/// A text of another program for a label whose "&" marks a letter.
-QString withoutMnemonic(QString text)
-{
-    return text.replace(QLatin1Char('&'), QLatin1String("&&"));
 }
 
 /// The panels' rows: 24 px, room around the text.
@@ -420,7 +416,7 @@ QWidget *PaneroFileChooser::buildBottomRow()
     }
     for (const Choice &choice : qAsConst(m_request.choices)) {
         if (choice.options.isEmpty()) {
-            auto *box = new QCheckBox(withoutMnemonic(choice.label), bottom);
+            auto *box = new QCheckBox(paneroLabel(choice.label), bottom);
             box->setChecked(choice.value == QLatin1String("true"));
             last->addWidget(box);
             m_choices.insert(choice.id, box);
@@ -428,7 +424,7 @@ QWidget *PaneroFileChooser::buildBottomRow()
         }
         auto *label = new QLabel(bottom);
         label->setTextFormat(Qt::PlainText); // another program's words
-        label->setText(withoutMnemonic(choice.label));
+        label->setText(paneroLabel(choice.label));
         auto *list = new QComboBox(bottom);
         for (const auto &option : choice.options)
             list->addItem(option.second, option.first);

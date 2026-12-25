@@ -18,6 +18,7 @@
 #include "FileSystem/paneropaths.h"
 #include "Panel/listpanel.h"
 #include "Panel/panelfunc.h"
+#include "ToolKit/panerolabel.h"
 
 // QtCore
 #include <QEvent>
@@ -103,7 +104,7 @@ int PanelTabBar::addPanel(ListPanel *panel, bool setCurrent, int insertIndex)
 
     QUrl virtualPath = panel->virtualPath();
     panel->setPinnedUrl(virtualPath);
-    const QString text = squeeze(virtualPath);
+    const QString text = paneroLabel(squeeze(virtualPath));
     // In the help about `insertTab()` it's written that it inserts a new tab at
     // position `index`. If `index` is out of range, the new tab is appened. Returns
     // the new tab's index
@@ -430,9 +431,7 @@ void PanelTabBar::setPanelTextToTab(int tabIndex, ListPanel *panel)
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         fprintf(stderr, "ui: tab text=%s\n", qPrintable(squeeze(panel->virtualPath())));
     // update tab text from pinnedUrl in case the tab is pinned
-    if (panel->isPinned()) {
-        setTabText(tabIndex, squeeze(panel->pinnedUrl(), tabIndex));
-    } else {
-        setTabText(tabIndex, squeeze(panel->virtualPath(), tabIndex));
-    }
+    setTabText(tabIndex, paneroLabel(squeeze(panel->isPinned() ? panel->pinnedUrl() : panel->virtualPath(), tabIndex)));
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: tab label=%s\n", qPrintable(tabText(tabIndex)));
 }

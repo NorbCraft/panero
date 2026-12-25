@@ -6,6 +6,7 @@
 */
 
 #include "mediabutton.h"
+#include "../ToolKit/panerolabel.h"
 #include "../Dialogs/paneromessage.h"
 #include "../panerowording.h"
 #include "panerodrivefilter.h"
@@ -173,7 +174,7 @@ void MediaButton::createMediaList()
 #ifdef Q_OS_WIN
     // Windows: the drives as Explorer lists them ("Local Disk (C:)", "USB Drive (E:)")
     for (const PaneroWinShell::Drive &drive : PaneroWinShell::drives()) {
-        QAction *act = popupMenu->addAction(drive.icon, drive.name);
+        QAction *act = popupMenu->addAction(drive.icon, paneroLabel(drive.name));
         act->setData(QVariant(windowsDrivePrefix + drive.rootPath));
         udiNameMap[windowsDrivePrefix + drive.rootPath] = drive.name;
     }
@@ -191,7 +192,7 @@ void MediaButton::createMediaList()
         if (!getNameAndIcon(device, name, kdeIcon))
             continue;
 
-        QAction * act = popupMenu->addAction(kdeIcon, name);
+        QAction * act = popupMenu->addAction(kdeIcon, paneroLabel(name));
         act->setData(QVariant(udi));
         udiNameMap[ udi ] = name;
 
@@ -218,7 +219,7 @@ void MediaButton::createMediaList()
             QStringList overlays;
             if (mounted)
                 overlays << "emblem-mounted";
-            QAction * act = popupMenu->addAction(Icon("network-wired", overlays), name);
+            QAction * act = popupMenu->addAction(Icon("network-wired", overlays), paneroLabel(name));
             QString udi = remotePrefix + it->mountPoint();
             act->setData(QVariant(udi));
         }
@@ -228,7 +229,7 @@ void MediaButton::createMediaList()
     for (const PaneroDrive &drive : PaneroDrives::instance()->drives()) {
         if (drive.kind != PaneroDrive::Phone)
             continue;
-        QAction *act = popupMenu->addAction(drive.icon, drive.label);
+        QAction *act = popupMenu->addAction(drive.icon, paneroLabel(drive.label));
         act->setToolTip(drive.toolTip);
         act->setData(QVariant(phonePrefix + drive.id));
     }
@@ -599,7 +600,7 @@ void MediaButton::slotAccessibilityChanged(bool /*accessible*/, const QString & 
             QString name;
             QIcon kdeIcon;
             if (getNameAndIcon(device, name, kdeIcon)) {
-                act->setText(name);
+                act->setText(paneroLabel(name));
                 act->setIcon(kdeIcon);
             }
             break;
@@ -622,7 +623,7 @@ void MediaButton::slotDeviceAdded(const QString& udi)
     if (!getNameAndIcon(device, name, kdeIcon))
         return;
 
-    QAction * act = popupMenu->addAction(kdeIcon, name);
+    QAction * act = popupMenu->addAction(kdeIcon, paneroLabel(name));
     act->setData(QVariant(udi));
     udiNameMap[ udi ] = name;
 
@@ -704,7 +705,7 @@ void MediaButton::slotCheckMounts()
             QIcon kdeIcon = Icon("network-wired", overlays);
 
             if (!correspondingAct) {
-                QAction * act = popupMenu->addAction(kdeIcon, name);
+                QAction * act = popupMenu->addAction(kdeIcon, paneroLabel(name));
                 act->setData(QVariant(udi));
             } else {
                 correspondingAct->setText(name);

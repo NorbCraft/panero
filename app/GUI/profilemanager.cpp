@@ -18,6 +18,7 @@
 
 #include "../krglobal.h"
 #include "../icon.h"
+#include "../ToolKit/panerolabel.h"
 
 ProfileManager::ProfileManager(const QString& profileType, QWidget * parent)
         : QPushButton(parent)
@@ -50,9 +51,9 @@ void ProfileManager::profilePopup()
     for (int i = 0; i != profileList.count() ; i++) {
         KConfigGroup group(krConfig, profileType + " - " + profileList[i]);
         QString name = group.readEntry("Name");
-        popup.addAction(name)->setData(QVariant((int)(LOAD_ENTRY_ID + i)));
-        removePopup.addAction(name)->setData(QVariant((int)(REMOVE_ENTRY_ID + i)));
-        overwritePopup.addAction(name)->setData(QVariant((int)(OVERWRITE_ENTRY_ID + i)));
+        popup.addAction(paneroLabel(name))->setData(QVariant((int)(LOAD_ENTRY_ID + i)));
+        removePopup.addAction(paneroLabel(name))->setData(QVariant((int)(REMOVE_ENTRY_ID + i)));
+        overwritePopup.addAction(paneroLabel(name))->setData(QVariant((int)(OVERWRITE_ENTRY_ID + i)));
     }
 
     popup.addSeparator();
