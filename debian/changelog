@@ -4,8 +4,8 @@ panero (0.5.1~dev.1-1) noble; urgency=medium
     Windows together.
   * On Linux: Dark reaches the whole window at once; large .tar.gz files
     open faster, and the drive button names an archive's disk; "&" in
-    names; the status row after a folder that could not be opened; a cut
-    ends with Panero; radio buttons in PDFs with Poppler 26.
+    names; the messages about a folder that is gone or cannot be opened;
+    a cut ends with Panero; radio buttons in PDFs with Poppler 26.
 
  -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 25 Dec 2026 20:00:00 +0100
 

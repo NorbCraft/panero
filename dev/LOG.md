@@ -4476,6 +4476,9 @@ One entry for the work on all parts; what was decided on the way is in D-072.
     folder a panel shows. For the same reason nothing new at the top of a drive appeared by
     itself, in a panel or in the tree. Tests: `panerofoldertreetest`, `paneropathstest`,
     two checks in `gui-test.py`.
+  - **A red "The folder … does not exist." stayed** although the folder was there again and
+    its files were listed, on Linux too: only opening a folder hid it, not reading it again
+    (`gui-main-window-test.sh listing`). The message writes the path as the system does.
   - Learned: a program that builds and passes its tests on a second system still offers what
     only the first one has. Open every menu entry once there.
 - Seen, not changed: "Run in terminal" of a user action uses KDE's Konsole on Linux, also

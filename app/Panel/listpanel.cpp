@@ -949,6 +949,9 @@ void ListPanel::slotStartUpdate(bool directoryChange)
     // return cursor to normal arrow
     setCursor(Qt::ArrowCursor);
 
+    fileSystemError->hide(); // the folder could be read: it is there again, or allowed
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: panel %s read, error line %s\n", isLeft() ? "left" : "right", fileSystemError->isVisible() ? "shown" : "hidden");
     slotUpdateTotals();
 }
 

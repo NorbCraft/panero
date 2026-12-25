@@ -285,8 +285,9 @@ FileItem *FileSystem::createLocalFileItem(const QString &name, const QString &di
     return createFileItemFromStat(statLocalFile(name, directory), directory, virt);
 }
 
-QString FileSystem::cannotOpen(const QString &path, int code)
+QString FileSystem::cannotOpen(const QString &folder, int code)
 {
+    const QString path = PaneroPaths::local(folder);
     if (code == EACCES || code == EPERM)
         return i18n("You do not have permission to open the folder %1.", path);
     return code ? i18nc("%2: the system's reason", "Cannot open the folder %1: %2", path, qt_error_string(code))

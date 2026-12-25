@@ -129,6 +129,15 @@ PY
     tw_check "two files another program deletes within a second are both gone ($run)" said "ui: panel left totals files=$((7 - 2 * run)) " 30
     sleep 0.5
   done
+  # another program deletes the other panel's folder and makes it again
+  echo y > "$L/new.txt"; said "ui: panel left totals files=2 " 30
+  rm -r "$R"; tw_check "the other panel's folder is gone: it says so" said "ui: panel right error The folder .* does not exist"
+  tw_shot listing-gone
+  mkdir "$R"; sleep 0.5; xdotool windowfocus "$WIN"; k ctrl+a; k F5; sleep 0.7; k Return
+  tw_check "the folder is there again, and files are copied to it" until_true test -f "$R/new.txt"
+  tw_check "… the panel shows them" said "ui: panel right totals files=2 " 30; sleep 0.5
+  tw_check "… and no longer says that the folder does not exist" bash -c "grep -a 'ui: panel right read, error line' '$TW_LOG' | tail -1 | grep -q hidden"
+  tw_shot listing-again
   ;;
 find)
   for n in 1 2 3; do echo $n > "$L/needle-$n.txt"; done

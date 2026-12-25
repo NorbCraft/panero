@@ -776,7 +776,7 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     // check if the new directory exists
     if (!QDir(path).exists()) {
         delete _watcher;
-        emit error(i18n("The folder %1 does not exist.", path));
+        emit error(i18n("The folder %1 does not exist.", PaneroPaths::local(path)));
         return false;
     }
 
@@ -793,7 +793,7 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
         const bool showHidden = showHiddenFiles();
         const QDir qdir(path);
         if (!qdir.isReadable()) {
-            emit error(i18nc("%1=folder path", "Access to %1 denied", path));
+            emit error(i18nc("%1=folder path", "Access to %1 denied", PaneroPaths::local(path)));
             return false;
         }
         const QSet<QString> hiddenFiles = filesInDotHidden(path);
@@ -945,7 +945,7 @@ bool DefaultFileSystem::refreshSlow(const QUrl &directory, const QString &path, 
 bool DefaultFileSystem::showSlowListing(const std::shared_ptr<SlowListing> &listing, const QString &path, bool onlyScan, bool justRead)
 {
     if (!listing->exists) {
-        emit error(i18n("The folder %1 does not exist.", path));
+        emit error(i18n("The folder %1 does not exist.", PaneroPaths::local(path)));
         return false;
     }
     if (!listing->opened) {
