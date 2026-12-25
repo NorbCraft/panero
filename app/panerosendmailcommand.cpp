@@ -121,6 +121,7 @@ QStringList compose(const Mailer &mailer, const QString &subject, const QStringL
         if (!attachments.isEmpty())
             command << QStringLiteral("--attach") << attachments;
         break;
+    case Kind::Mapi: // (not a command)
     case Kind::None:
         return {};
     }

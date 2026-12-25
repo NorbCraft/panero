@@ -5,11 +5,11 @@
 */
 
 #include "panerosendmail.h"
-#ifndef Q_OS_WIN
+#ifdef Q_OS_WIN
+#include "windows/paneromapi.h"
+#else
 #include "panerodefaultprograms.h"
-#ifndef Q_OS_WIN
 #include "panerodocumentportal.h"
-#endif
 #endif
 #include "panerosendmailcommand.h"
 
@@ -19,6 +19,7 @@
 #include "ImageViewer/paneroimageviewer.h"
 #include "JobMan/paneroactivity.h"
 #include "ToolKit/panerowork.h"
+#include "panerowording.h"
 #include "paneroviewercontroller.h"
 
 #include <KApplicationTrader>
@@ -106,6 +107,15 @@ Mailer mailerOf(const KService::Ptr &service)
 /// attachments) and the other installed ones that take them.
 Mailer desktopMailer(QList<Mailer> *others = nullptr)
 {
+#ifdef Q_OS_WIN
+    Q_UNUSED(others)
+    Mailer windows;
+    windows.name = PaneroMapi::program();
+    windows.desktopId = windows.name;
+    if (!windows.name.isEmpty())
+        windows.kind = Kind::Mapi;
+    return windows;
+#else
     const KService::List services = KApplicationTrader::queryByMimeType(MailtoType);
     const KService::Ptr preferred = KApplicationTrader::preferredService(MailtoType);
     const Mailer first = mailerOf(preferred);
@@ -117,8 +127,46 @@ Mailer desktopMailer(QList<Mailer> *others = nullptr)
         }
     }
     return first;
+#endif
 }
 
+/// The files in their folder, marked, to attach them by hand.
+void showFiles(const QStringList &files)
+{
+    QSet<QString> marks;
+    const QString folder = QFileInfo(files.first()).absolutePath();
+    for (const QString &file : files) {
+        if (QFileInfo(file).absolutePath() == folder)
+            marks << file;
+    }
+    trace(QStringLiteral("show %1 marked in %2").arg(marks.size()).arg(folder));
+    PaneroViewerController::reveal(files.first(), marks);
+}
+
+QString subjectOf(const QStringList &files)
+{
+    QStringList names;
+    for (const QString &file : files)
+        names << QFileInfo(file).fileName();
+    return names.size() <= 3 ? names.join(QStringLiteral(", ")) : i18np("1 file", "%1 files", names.size());
+}
+
+#ifdef Q_OS_WIN
+void launch(QWidget *window, const QStringList &files, const Mailer &mailer)
+{
+    trace(QStringLiteral("send %1 files with %2").arg(files.size()).arg(mailer.name));
+    QPointer<QWidget> owner(window);
+    PaneroMapi::send(subjectOf(files), files, [owner, files, mailer](int error) {
+        trace(QStringLiteral("failed %1 (%2)").arg(mailer.name).arg(error));
+        PaneroPopup popup(owner, PaneroPopup::Warning, i18n("%1 did not take the files", mailer.name),
+                          i18n("No e-mail opened (error %1). Attach the files by hand: Panero can show them in their folder, marked.", error));
+        popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+        popup.addButton(i18n("&Show the Files"), QIcon(), 1, PaneroPopup::Primary);
+        if (popup.run() == 1)
+            showFiles(files);
+    });
+}
+#else
 void launch(QWidget *window, const QStringList &files, const Mailer &mailer);
 
 /// The mail program ended at once with an error: say so, and offer the other mail
@@ -146,19 +194,12 @@ void startFailed(QWidget *window, const QStringList &files, const Mailer &failed
         popup.addButton(i18n("Send with %1", others.constFirst().name), QIcon(), 1, PaneroPopup::Primary);
     const int answer = popup.run();
     if (answer == 2) {
-        QSet<QString> marks;
-        const QString folder = QFileInfo(files.first()).absolutePath();
-        for (const QString &file : files) {
-            if (QFileInfo(file).absolutePath() == folder)
-                marks << file;
-        }
-        PaneroViewerController::reveal(files.first(), marks);
+        showFiles(files);
         return;
     }
     if (answer != 1)
         return;
     const Mailer next = others.constFirst();
-#ifndef Q_OS_WIN
     if (always && always->isChecked()) {
         // the desktop's default mail program, as its settings set it (mimeapps.list)
         QMap<QString, QString> previous;
@@ -166,7 +207,6 @@ void startFailed(QWidget *window, const QStringList &files, const Mailer &failed
         const bool saved = PaneroDefaultPrograms::apply(file, next.desktopId, {MailtoType}, true, &previous);
         trace(QStringLiteral("default mailer %1 saved=%2").arg(next.desktopId).arg(saved));
     }
-#endif
     launch(window, files, next);
 }
 
@@ -216,11 +256,8 @@ void start(QWidget *window, const QStringList &files, const Mailer &mailer, cons
 /// The attachments go to the mail program; it reads them when the e-mail is written.
 void launch(QWidget *window, const QStringList &files, const Mailer &mailer)
 {
-    QStringList names;
-    for (const QString &file : files)
-        names << QFileInfo(file).fileName();
-    const QString subject = names.size() <= 3 ? names.join(QStringLiteral(", ")) : i18np("1 file", "%1 files", names.size());
-    trace(QStringLiteral("send %1 with %2").arg(names.join(QLatin1Char('|')), mailer.desktopId));
+    const QString subject = subjectOf(files);
+    trace(QStringLiteral("send %1 with %2").arg(files.size()).arg(mailer.desktopId));
     if (mailer.flatpak.isEmpty()) {
         start(window, files, mailer, PaneroSendMailCommand::compose(mailer, subject, files));
         return;
@@ -241,18 +278,14 @@ void launch(QWidget *window, const QStringList &files, const Mailer &mailer)
     });
     const QString appId = mailer.flatpak;
     watcher->setFuture(QtConcurrent::run([appId, files]() {
-#ifdef Q_OS_WIN
-        Q_UNUSED(appId)
-        return files;
-#else
         QString error;
         const QStringList seen = PaneroDocumentPortal::forFlatpak(appId, files, &error);
         if (!error.isEmpty())
             trace(QStringLiteral("portal refused: %1").arg(error));
         return seen;
-#endif
     }));
 }
+#endif
 
 /// No mail program here takes attachments: show the files marked, to attach them by hand.
 void noMailer(QWidget *window, const QStringList &files, const QList<Mailer> &installed)
@@ -274,21 +307,16 @@ void noMailer(QWidget *window, const QStringList &files, const QList<Mailer> &in
             return;
     } else {
         PaneroPopup popup(window, PaneroPopup::Information, i18n("No mail program here can attach files"),
-                          i18n("Panero gives files to a mail program such as Thunderbird or Evolution. With a web mail, attach them yourself: "
-                               "Panero can show them in their folder, marked."));
+                          PANERO_TEXT(i18n("Panero gives files to a mail program such as Thunderbird or Evolution. With a web mail, attach them yourself: "
+                                           "Panero can show them in their folder, marked."),
+                                      i18n("Panero gives files to a mail program such as Outlook or Thunderbird. With a web mail, attach them yourself: "
+                                           "Panero can show them in their folder, marked.")));
         popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
         popup.addButton(i18n("&Show the Files"), QIcon(), 1, PaneroPopup::Primary);
         if (popup.run() != 1)
             return;
     }
-    QSet<QString> marks;
-    const QString folder = QFileInfo(files.first()).absolutePath();
-    for (const QString &file : files) {
-        if (QFileInfo(file).absolutePath() == folder)
-            marks << file;
-    }
-    trace(QStringLiteral("show %1 marked in %2").arg(marks.size()).arg(folder));
-    PaneroViewerController::reveal(files.first(), marks);
+    showFiles(files);
 }
 
 struct Copies {

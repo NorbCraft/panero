@@ -28,7 +28,7 @@
  */
 namespace PaneroSendMailCommand
 {
-enum class Kind { None, Thunderbird, Evolution, KMail, Claws };
+enum class Kind { None, Thunderbird, Evolution, KMail, Claws, Mapi /* Windows (PaneroMapi) */ };
 
 struct Mailer {
     Kind kind = Kind::None;
