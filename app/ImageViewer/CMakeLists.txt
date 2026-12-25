@@ -3,7 +3,7 @@
 
 find_package(ZLIB REQUIRED)
 add_library(ImageViewerData STATIC paneroimagedecoder.cpp paneroimagemetadata.cpp paneroapng.cpp paneroeditrecipe.cpp paneroimagesaver.cpp
-    paneroimagerotate.cpp panerothumbnailcache.cpp paneroeditsession.cpp panerorenderengine.cpp paneroimagerating.cpp
+    paneroimagerotate.cpp panerothumbnailcache.cpp panerothumbnailjob.cpp paneroeditsession.cpp panerorenderengine.cpp paneroimagerating.cpp
     paneroconvert.cpp paneroimagesimilar.cpp)
 target_link_libraries(ImageViewerData
     PUBLIC Qt5::Gui ToolKitData ToolKitMarkup

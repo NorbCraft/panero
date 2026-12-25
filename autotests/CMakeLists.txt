@@ -252,6 +252,13 @@ ecm_add_test(paneroimagedecodertest.cpp ../app/ImageViewer/harness/fixtures.cpp
     TEST_NAME paneroimagedecodertest
     LINK_LIBRARIES ImageViewerData Qt5::Test)
 
+# The panels' thumbnails by Panero's own tools (Windows has no KDE thumbnail programs).
+ecm_add_test(panerothumbnailjobtest.cpp
+    TEST_NAME panerothumbnailjobtest
+    LINK_LIBRARIES ImageViewerData Qt5::Widgets Qt5::Test)
+target_compile_definitions(panerothumbnailjobtest PRIVATE PANERO_TEST_FILES="${CMAKE_SOURCE_DIR}/dev/windows/test-files")
+set_tests_properties(panerothumbnailjobtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Packing (Phase 25A): cancelled or failed packing leaves nothing, an existing archive
 # stays untouched until the new one is complete. Runs zip and tar on temporary folders.
 ecm_add_test(paneropacktest.cpp ../app/krservices.cpp ../app/Archive/krarchandler.cpp

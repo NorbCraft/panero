@@ -16,6 +16,9 @@
 #include "../icon.h"
 #include "../defaults.h"
 #include "../../plugins/krarc/paneroarchivebus.h"
+#include "../ImageViewer/paneroimageviewer.h"
+#include "../ImageViewer/panerothumbnailjob.h"
+#include "../Tools/panerotools.h"
 
 #include <stdio.h>
 
@@ -53,14 +56,14 @@ void KrPreviewJob::scheduleItem(KrViewItem *item)
         _scheduled.append(item);
         setTotalAmount(KJob::Files, totalAmount(KJob::Files) + 1);
     }
-    if(!_job && !_folderJob)
+    if(!_job && !_folderJob && !_ownJob)
         _timer.start();
 }
 
 void KrPreviewJob::removeItem(KrViewItem *item)
 {
     setTotalAmount(KJob::Files, totalAmount(KJob::Files) - _scheduled.removeAll(item));
-    if(_job || _folderJob) {
+    if(_job || _folderJob || _ownJob) {
         doKill();
         if(!_scheduled.isEmpty())
             _timer.start();
@@ -169,6 +172,56 @@ void KrPreviewJob::startFolderPreview(KrViewItem *item, int size)
     }));
 }
 
+bool KrPreviewJob::ownThumbnails()
+{
+#ifdef Q_OS_WIN
+    return true;
+#else
+    return qEnvironmentVariableIsSet("PANERO_OWN_THUMBNAILS");
+#endif
+}
+
+PaneroThumbnailJob *KrPreviewJob::startThumbnails(const KFileItemList &files, int size, QWidget *parent)
+{
+    QVector<PaneroThumbnailJob::File> list;
+    for (const KFileItem &file : files)
+        list.append({file.isDir() ? QString() : file.url().toLocalFile(), file.mimetype()});
+    PaneroThumbnailJob::Engines engines{nullptr, nullptr};
+    if (PaneroThumbnailJob::needsMedia(list))
+        engines.media = PaneroImageViewer::mediaProvider();
+    if (PaneroThumbnailJob::needsPages(list))
+        engines.pages = PaneroTools::self()->pageRenderer(QStringLiteral("pdf"));
+    return new PaneroThumbnailJob(list, size, parent->devicePixelRatioF(), engines, parent);
+}
+
+void KrPreviewJob::startOwnPreviews(int size)
+{
+    KFileItemList files;
+    QVector<KrViewItem *> items;
+    // four at a time: the other cores are for the rest of Panero
+    for (KrViewItem *item : qAsConst(_scheduled)) {
+        auto *file = const_cast<FileItem *>(item->getFileItem()); // getMime() caches
+        if (items.size() == 4 || (!items.isEmpty() && file->isDir() && size >= 48))
+            break;
+        files.append(KFileItem(file->getUrl(), file->getMime(), file->getMode()));
+        items.append(item);
+    }
+    _ownJob = startThumbnails(files, size, _parent->_view->widget());
+    connect(_ownJob, &PaneroThumbnailJob::made, this, [this, items](int index, const QImage &image) {
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            fprintf(stderr, "ui: own thumbnail %s %s\n", image.isNull() ? "none" : "made", qPrintable(items.at(index)->getFileItem()->getName()));
+        finishItem(items.at(index), QPixmap::fromImage(image));
+    });
+    connect(_ownJob, &PaneroThumbnailJob::finished, this, [this]() {
+        _ownJob->deleteLater();
+        _ownJob = nullptr;
+        if (_scheduled.isEmpty())
+            emitResult();
+        else
+            _timer.start();
+    });
+}
+
 void KrPreviewJob::slotStartJob()
 {
     ASSERT(_job == nullptr);
@@ -201,6 +254,10 @@ void KrPreviewJob::slotStartJob()
     int size = _parent->_view->fileIconSize();
     if (folder(_scheduled.first()) && !slow(_scheduled.first()) && size >= 48) {
         startFolderPreview(_scheduled.first(), size);
+        return;
+    }
+    if (ownThumbnails()) {
+        startOwnPreviews(size);
         return;
     }
 
@@ -264,6 +321,8 @@ bool KrPreviewJob::doKill()
         _folderJob = nullptr;
         _cancelFolder.reset();
     }
+    delete _ownJob;
+    _ownJob = nullptr;
     if(_job) {
         if(!disconnect(_job, nullptr, this, nullptr))
             abort();

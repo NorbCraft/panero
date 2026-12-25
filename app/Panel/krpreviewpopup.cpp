@@ -7,6 +7,8 @@
 */
 
 #include "krpreviewpopup.h"
+#include "krpreviewjob.h"
+#include "../ImageViewer/panerothumbnailjob.h"
 #ifdef Q_OS_WIN
 #include "../FileSystem/panerocloudfiles.h"
 #endif
@@ -104,6 +106,15 @@ void KrPreviewPopup::showEvent(QShowEvent *event)
 {
     QMenu::showEvent(event);
 
+    if (!jobStarted && KrPreviewJob::ownThumbnails()) {
+        jobStarted = true;
+        PaneroThumbnailJob *job = KrPreviewJob::startThumbnails(files, MAX_SIZE, this);
+        connect(job, &PaneroThumbnailJob::made, this, [this](int index, const QImage &image) {
+            if (!image.isNull())
+                addPreview(files.at(index), QPixmap::fromImage(image));
+        });
+        connect(job, &PaneroThumbnailJob::finished, job, &QObject::deleteLater);
+    }
     if (!jobStarted) {
         QStringList allPlugins = KIO::PreviewJob::availablePlugins();
         KIO::PreviewJob *pjob = new KIO::PreviewJob(files, QSize(MAX_SIZE, MAX_SIZE), &allPlugins);

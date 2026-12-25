@@ -24,6 +24,7 @@
 
 class KrViewItem;
 class KrPreviews;
+class PaneroThumbnailJob;
 
 class KrPreviewJob : public KJob
 {
@@ -31,6 +32,11 @@ friend class KrPreviews;
     Q_OBJECT
 public:
     void start() override {}
+
+    /// KDE's thumbnail programs do not exist on Windows: Panero makes the pictures there.
+    /// (PANERO_OWN_THUMBNAILS=1: elsewhere too, for the window test.)
+    static bool ownThumbnails();
+    static PaneroThumbnailJob *startThumbnails(const KFileItemList &files, int size, QWidget *parent);
 
 protected slots:
     void slotStartJob();
@@ -51,10 +57,13 @@ protected:
     void removeItem(KrViewItem *item);
     void finishItem(KrViewItem *item, const QPixmap &preview);
     void startFolderPreview(KrViewItem *item, int size);
+    /// The next few files, by Panero's own tools (startThumbnails()).
+    void startOwnPreviews(int size);
 
     void sort();
     bool doKill() override;
     QFutureWatcher<QList<QImage>> *_folderJob = nullptr;
+    PaneroThumbnailJob *_ownJob = nullptr;
     std::shared_ptr<std::atomic_bool> _cancelFolder;
 };
 
