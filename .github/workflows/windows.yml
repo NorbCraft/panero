@@ -159,7 +159,9 @@ jobs:
           # no message bus: a test would start one, and ctest waits until it ends, too
           DBUS_SESSION_BUS_ADDRESS: 'null:'
           QT_FORCE_STDERR_LOGGING: 1 # (else the tests write only for a debugger)
-        run: cd build && ctest --output-on-failure --timeout 180 -j 4
+        run: |
+          export PATH="$PATH:$(echo "$PWD"/dist/panero-*-windows-x64/Panero/7-Zip)" # the 7-Zip that people get
+          cd build && ctest --output-on-failure --timeout 180 -j 4
 
   # Fresh runners without MSYS2: every loaded DLL must come from Panero's folder or from
   # Windows, and the checks in windows run. Three at the same time.

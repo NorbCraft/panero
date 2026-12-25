@@ -11,6 +11,7 @@ set(Archive_SRCS
 add_library(Archive STATIC ${Archive_SRCS})
 
 target_link_libraries(Archive
+    ToolKitData
     KF5::Archive
     KF5::I18n
     KF5::KIOCore

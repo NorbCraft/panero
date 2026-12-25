@@ -17,6 +17,7 @@
 #include <QFileInfo>
 #include <QTemporaryDir>
 #include <QSet>
+#include <QThread>
 // QtWidgets
 #include <QApplication>
 #include <QAction>
@@ -40,10 +41,10 @@
 #include "../krservices.h"
 #include "../Dialogs/krpleasewait.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "../ToolKit/panerosafewriter.h"
 #include "../../plugins/krarc/krlinecountingprocess.h"
 
 #ifndef Q_OS_WIN
-#include <cstdio>
 #endif
 #ifdef Q_OS_LINUX
 #include <linux/fs.h>
@@ -83,11 +84,17 @@ static QStringList passwordSwitch(const QString &tool, const QString &password, 
     if (password.isNull())
         return {};
     if (tool == QLatin1String("7z")) {
+        QStringList switches;
+#ifdef Q_OS_WIN
+        switches << QStringLiteral("-sccUTF-8"); // its input is in the code page of DOS otherwise
+        *input = password.toUtf8() + '\n';
+#else
         *input = password.toLocal8Bit() + '\n';
+#endif
         if (!packing)
-            return {}; // -p without a password would mean an empty one
+            return switches; // -p without a password would mean an empty one
         *input += *input; // some versions ask twice
-        return {QStringLiteral("-p")};
+        return switches << QStringLiteral("-p");
     }
     if (tool == QLatin1String("zip"))
         return {QStringLiteral("-P"), password};
@@ -110,6 +117,25 @@ static bool startWithInput(KProcess &proc, const QByteArray &input)
     proc.closeWriteChannel();
     return true;
 }
+
+/// A hidden folder beside the result, removed with everything in it.
+class WorkFolder : public QTemporaryDir
+{
+public:
+    explicit WorkFolder(const QString &path)
+        : QTemporaryDir(path + QStringLiteral("-%1-XXXXXX").arg(QCoreApplication::applicationPid()))
+    {
+    }
+#ifdef Q_OS_WIN
+    ~WorkFolder()
+    {
+        // Windows removes nothing that is in use: the packer that just ended, or a virus scanner
+        for (int i = 0; isValid() && !remove() && i < 30; ++i)
+            QThread::msleep(50);
+        setAutoRemove(false);
+    }
+#endif
+};
 
 /// The file in a gzip, bzip2, xz or lzma file: its name without the ending.
 static QString nameInside(const QString &archive)
@@ -418,7 +444,7 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
     // observer asks before anything is replaced, and cancelling or a damaged archive
     // leaves nothing behind. On a cloud or network drive it is in the temporary folder:
     // half a tree is not uploaded and then renamed.
-    QTemporaryDir work((PaneroSlowPaths::isSlowPath(dest) ? QDir::tempPath() : dest) + QStringLiteral("/.panero-extract-%1-XXXXXX").arg(QCoreApplication::applicationPid()));
+    WorkFolder work((PaneroSlowPaths::isSlowPath(dest) ? QDir::tempPath() : dest) + QStringLiteral("/.panero-extract"));
     if (!work.isValid()) {
         observer->detailedError(i18n("Failed to unpack %1.", archive), i18n("Nothing can be written in %1.", dest));
         return false;
@@ -433,7 +459,9 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
 
     const QString tool = by7z(type, password) ? QStringLiteral("7z") : type;
     // set the right packer to do the job
-    if (tool == "7z" && type != "7z") packer << find7zExecutable() << "-y" << "-bb1" << "x"; // -bb1: a line per file (progress)
+    const bool oneFile = type == "bzip2" || type == "gzip" || type == "lzma" || type == "xz";
+    if (tool == "7z" && oneFile) packer << find7zExecutable() << "-y" << "-so" << "x"; // the name is Panero's
+    else if (tool == "7z" && type != "7z") packer << find7zExecutable() << "-y" << "-bb1" << "x"; // -bb1: a line per file (progress)
     else if (type == "zip") packer << KrServices::fullPathName("unzip") << "-o";
     else if (type == "tar") packer << KrServices::fullPathName("tar") << "-xvf";
     else if (type == "tgz") packer << KrServices::fullPathName("tar") << "-xvzf";
@@ -474,7 +502,7 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
         converter.setStandardOutputProcess(&proc);
     else
         proc << archive;
-    if (tool == "bzip2" || tool == "gzip" || tool == "lzma" || tool == "xz")
+    if (oneFile)
         proc.setStandardOutputFile(work.filePath(nameInside(archive)));
     if (type == "ace" && QFile("/dev/ptmx").exists())    // Don't remove, unace crashes if missing!!!
         proc.setStandardInputFile("/dev/ptmx");
@@ -777,7 +805,7 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     // Who was not asked (the pop-up does not look on a cloud drive) gets a new name.
     const QString archive = existing.isEmpty() ? freeArchiveName(dest) : dest;
     const QFileInfo destInfo(archive);
-    QTemporaryDir work(destInfo.absolutePath() + QStringLiteral("/.panero-pack-%1-XXXXXX").arg(QCoreApplication::applicationPid()));
+    WorkFolder work(destInfo.absolutePath() + QStringLiteral("/.panero-pack"));
     QString target = archive;
     if (work.isValid()) {
         target = work.filePath(destInfo.fileName());
@@ -887,12 +915,7 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
         const QFileInfoList made = QDir(work.path()).entryInfoList(QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot);
         for (const QFileInfo &file : made) {
             const QString to = destInfo.absolutePath() + QLatin1Char('/') + file.fileName();
-#ifdef Q_OS_WIN
-            const bool moved = (!QFile::exists(to) || QFile::remove(to)) && QFile::rename(file.filePath(), to);
-#else
-            const bool moved = std::rename(QFile::encodeName(file.filePath()).constData(), QFile::encodeName(to).constData()) == 0;
-#endif
-            if (!moved) {
+            if (!PaneroSafeWriter::renameOver(file.filePath(), to)) {
                 observer->detailedError(i18n("Failed to pack %1.", archive), i18n("The archive could not be moved to %1.", to));
                 return false;
             }
