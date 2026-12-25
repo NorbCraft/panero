@@ -202,6 +202,7 @@ static void leaveCloud()
 }
 
 /// SIGTERM, SIGHUP and SIGINT (a logout, a closed terminal) end Panero in good order.
+/// (See closeWhatIsOpen() for the windows.)
 static void catchExitSignals(QObject *context)
 {
     if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, exitSignalSocket) != 0) {
@@ -234,6 +235,21 @@ static void catchExitSignals(QObject *)
     std::signal(SIGINT, handleExitSignal);
 }
 #endif
+
+/// A signal ends Panero with its windows open (a window that the user closes is gone before).
+/// They go here, in the order of an ordinary end; otherwise QApplication takes them away while
+/// it takes itself apart. (Before 0.5.1 a logout with a video playing crashed there, rarely.)
+static void closeWhatIsOpen(QWidget *mainWindow)
+{
+    QVector<QPointer<QWidget>> windows; // hiding one may take another away
+    for (QWidget *window : QApplication::topLevelWidgets())
+        windows << window;
+    for (const QPointer<QWidget> &window : qAsConst(windows)) {
+        if (window && window->isVisible())
+            window->hide();
+    }
+    delete mainWindow;
+}
 
 #ifdef Q_OS_LINUX
 /// GNOME's pointer theme and size (org.gnome.desktop.interface), read with GIO
@@ -516,9 +532,13 @@ static int runTools(QApplication &app, const QCommandLineParser &parser, bool ow
         return 2;
     makeToolsDefaultLater(&app);
     const int result = app.exec();
+    const bool hadManager = manager;
+    closeWhatIsOpen(manager);
 #ifndef Q_OS_WIN
-    if (manager)
+    if (hadManager)
         leaveCloud();
+#else
+    Q_UNUSED(hadManager)
 #endif
     return result;
 }
@@ -1049,12 +1069,12 @@ int main(int argc, char *argv[])
         splash->finish(krusader);
         delete splash;
     }
-#ifdef Q_OS_WIN
-    return app.exec();
-#else
+    const QPointer<Krusader> window(krusader);
     // let's go.
     const int result = app.exec();
+    closeWhatIsOpen(window);
+#ifndef Q_OS_WIN
     leaveCloud();
-    return result;
 #endif
+    return result;
 }

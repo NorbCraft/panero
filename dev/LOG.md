@@ -4432,5 +4432,20 @@ One entry for the work on all parts; what was decided on the way is in D-072.
     (`paneroLabel()`).
   - A tool's window went below the taskbar on a small screen, with Panero's icon.
   - A shortcut whose file is gone was only listed with hidden files.
+  - In an archive the drive button said "System (/)"; it names the archive's disk now, and
+    the files there and under Recent have Windows' icons.
+  - After **Dark** the file lists stayed white until the restart, on Linux too: the style
+    sheet was emptied before it was set again, and a widget with a style of its own did not
+    get it back. On Windows, "System" follows Windows' own light or dark setting now, and
+    the title bar is dark over a dark window.
+  - **Cancel in the last moment** of packing was sometimes taken for a good end: GitHub's
+    Windows found it by its timing. Panero asks once more before the archive takes its place.
+  - **The end by a signal** (log-off, SIGTERM) deletes the windows in the order of an ordinary
+    end now. Before, `QApplication` took them away while it took itself apart. The reason to
+    look: on 2026-12-25 Panero crashed twice in the Wayland tests at a session's end with a
+    video playing, under very heavy load. **That crash could not be brought back**: 8,400 ends
+    of the Player alone and more than 1,500 of the whole Panero, with a crash catcher, the old
+    build too. So it is not proven that this was the cause.
+  - `dev/windows/give-installer.sh` (the owner runs it) offers the installer to the VM.
   - Learned: a green run says that the checks pass. Look at the pictures as well, and let a
     unit test that is switched off on Windows run there before its part counts as done.

@@ -50,6 +50,9 @@ described.
     that kind; the guide complete; the upstream fixes (item 3) taken over;
     from then on settings and files of an older version always work in a newer
     one. Windows and Qt 6 are no conditions.
+12. **Quick Settings:** "Restart to apply the new look" may no longer be needed for
+    light and dark, now that they reach the whole window at once (0.5.1): look for what
+    still needs the restart.
 
 ## To improve
 
