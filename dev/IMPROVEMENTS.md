@@ -184,6 +184,25 @@ files"):
 - **Long term:** the tool family, formatted Markdown in Quick View and the
   Qt 6 switch are now approved and planned (D-055, D-056, `dev/PLAN.md`).
   A Windows round is still open.
+- **What a Windows round needs** (the owner asked on 2026-12-25; read from the code
+  and MSYS2's package lists, nothing was built; the owner writes the prompt):
+  - No blocker found. The last good Windows build in CI is from 2026-11-28
+    (`feature/0.1.1-panel`), the last Windows release is preview 13. Everything since
+    then was never compiled there; expect errors (for example `dirent.h`, `fcntl.h`
+    and `sys/stat.h` in `app/DiskUsage/panerospace.cpp`, `openat` and the like).
+  - Clouds stay as D-020 decided: the providers' own sync folders with their badges,
+    "Always keep on this device" and "Free up space"; no rclone, no second OneDrive.
+  - The tools: `PANERO_QUICKVIEW_PDF`, `PANERO_PLAYER` and `PANERO_TEXT` are off there
+    by default. MSYS2 has mpv, ffmpeg, qpdf, poppler-qt5, exiv2, libraw and libheif in
+    its live list; `ktexteditor-qt5` and `kfilemetadata-qt5` 5.116 only as old files, like
+    the 32 pinned ones (all still served on 2026-12-25). Add them to
+    `kf5-packages.sha256` and keep a copy of all of them: they can disappear.
+  - To write anew for Windows: one Panero (`paneroinstance.cpp` uses D-Bus), the
+    default programs, the Trim helper (`prctl`), printing without CUPS' options,
+    keeping unsaved work at a log-out; to check: `PaneroSafeWriter`'s Windows part.
+  - Not possible or not planned there: Panero's Open and Save dialog in other programs
+    (the desktop portal), phones (gvfs), sign-in to clouds, servers by SFTP and WebDAV.
+  - CI and `dev/windows/vm.sh` build what is pushed, so the push comes first.
 - **From the product direction (D-055), not planned:** PH-10, a histogram
   like Lightroom's in Photos (option); FM-12, verifying a download's
   checksum (future). Their descriptions are in `dev/DIRECTION-2026-12.md`
