@@ -42,11 +42,11 @@ archives, remote locations, user actions) are in the menus as before.
   the sort button in the path row, which also works in Thumbnails and has
   **Folders First**.
 
-- **One Panero**: started again (the icon, `panero` or `panero FOLDER` in a
-  terminal, a folder from another program), the window that is open comes to
-  the front and shows the folder in a tab. **File › New Window** (or the
-  right-click menu of the icon, `panero --new-window`) opens another one with
-  the same folders, a little smaller, so that the first one is seen behind it.
+- **One Panero**: a folder from another program (or `panero FOLDER` in a
+  terminal) shows in a tab of the window that is open. **File › New Window**,
+  **New Window** in the right-click menu of the icon, and Panero started again
+  without a folder open another window, a little smaller, so that the first one
+  is seen behind it.
 
 ## Ways of working
 
@@ -102,8 +102,9 @@ are in Settings › Advanced › Panel › Selection Mode.
   message goes by itself, or with its **×**. Only when the items are in
   different folders (search results) it asks first.
 - **Ctrl+Z** takes back the last step: a copy, a move, a rename (all of a
-  Multi-Rename), a new folder or what went to the Trash. Undoing a copy deletes
-  the copies and asks first; with Cancel it stays the next step.
+  Multi-Rename), a new folder or what went to the Trash, and a short message
+  says what it did. Undoing a copy deletes the copies and asks first; with
+  Cancel it stays the next step.
 - **Quit** while operations run says how many and asks: **Stop and Quit** ends
   all of them. What the tools write counts too (combining PDFs, a clip, an edit
   pasted on many photos). After a crash Panero offers to go on with a copy or move that was

@@ -1,4 +1,4 @@
-panero (0.5.0~rc.1-1) noble; urgency=medium
+panero (0.5.0~rc.2-1) noble; urgency=medium
 
   * Test build of 0.5.0 (D-073: it has the number of the next release; the
     test builds 0.5.0~dev.1 to 0.12.0~dev.3 before it were never public).
@@ -10,7 +10,8 @@ panero (0.5.0~rc.1-1) noble; urgency=medium
     are offered again; Panero's Open and Save dialogs through the desktop
     portal (off at first); encrypted drives through UDisks.
   * The fixes of the full review of 0.12.0~dev.2 (D-070 to D-072), of the
-    owner's test of 0.12.0~dev.3 (D-074) and of a second review.
+    owner's tests of 0.12.0~dev.3 (D-074) and 0.5.0~rc.1 (D-075), and of
+    a second review.
   * rclone 1.76.1.
 
  -- Norbert Szabo <349977413+NorbCraft@users.noreply.github.com>  Fri, 25 Dec 2026 12:00:00 +0100

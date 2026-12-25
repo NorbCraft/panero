@@ -84,6 +84,7 @@ when a new decision supersedes an older one.
 | D-072 | Choices made while fixing the review's findings | active; corrects D-067 (how Panero Text saves) |
 | D-073 | The next public release is 0.5.0; after it the last number grows | active; supersedes "versions only increase" (D-038, D-040) for versions that were never public, and "a new tool is a new minor version" (D-067) |
 | D-074 | 0.12.0~dev.3 tested (page `p31-dev3`): fixes for New Window, the Open dialog's views, the message after F8 and the Activity button; old branches deleted here, history kept, nothing on GitHub changed before the owner's OK; then 0.5.0, then Windows | active; changes the tags of D-073 (they stay here) |
+| D-075 | 0.5.0~rc.1 tested (page `v050-rc1`): another build first; Panero started again without a folder opens a second window, a double click on a photo always brings Panero to the front, Undo says what it brought back; old branches, two issues and the stash as recommended | active; supersedes "the icon brings the open window to the front" of D-070 Q1 for a start that reaches Panero, and what D-074 says about X1 |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2743,3 +2744,37 @@ accepted, X3, X7 and X8 work, X5 and X6 were not tried. What the owner wrote:
   gives the OK; then the merge, the push and the release 0.5.0; then Windows. For
   Windows a page with a decision for each part that is affected, each with a
   recommendation; the owner decides.
+
+## D-075 — 0.5.0~rc.1 tested (2026-12-25, owner)
+
+The page `v050-rc1`: all six pictures accepted; T2, T3 and T7 work; T5 and T6 were
+not tried. **R1 (c)** "Not yet: another build first", so nothing went to GitHub.
+**R2 (a)** the old branches on GitHub are deleted after the push, and the seven
+archive tags pushed. **R3 (a)** the issues 17 and 27 are closed after the release.
+**R4 (a)** the old stash is deleted (done). The owner answers the page for Windows
+later. The notes:
+
+- **T1, New Window** "is still not opening another session". What D-074 says about it
+  was wrong, or not the whole of it: the journal has the command line of each start,
+  and the owner's desktop ran `panero -qwindowtitle Panero`, not
+  `panero --new-window`. GNOME reads a program's menu file once; when an update adds
+  an action (New Window, on 2026-12-24) and changes neither the name nor the command,
+  GNOME goes on with what it read until the next log-in. It then has a "New Window" of
+  its own, which starts the program again, and Panero answered by showing the window
+  that was open. Everybody who updates from 0.4.0 would have met this.
+  - **Now:** Panero started again with nothing to show opens a second window. A folder
+    or a file from another program still goes to the window that is open. A click on
+    the icon in the taskbar is not a start: the desktop brings the window to the
+    front itself.
+  - This is what file managers do, and it does not depend on the desktop. It is
+    also a change of D-070 Q1 for one case: `panero` in a terminal, and Panero's
+    entry in a menu, used to bring the open window to the front.
+  - Not a second window: a double click on the icon (within a second of the first
+    window), and a window that nobody sees (in the tray, started for a cloud drive).
+- **T1, the photo:** after a double click on a photo, Panero comes to the front, also
+  when another program opened the photo or was used in between. The photo's window
+  closed first, so the desktop had given the focus away before Panero asked for it;
+  now it closes when Panero has it. Esc does the same for a photo opened from a panel.
+- **T4:** after Undo or Ctrl+Z the same short message says what happened: "2 items
+  restored from the Trash", "Undone: Move". Only when it worked; an undo that fails
+  shows its error alone.

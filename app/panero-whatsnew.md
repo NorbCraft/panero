@@ -37,12 +37,13 @@ Integration gives them back to the programs you had.
 
 **Files and folders**
 
-- **One Panero:** a second start shows the folder in the window you have.
-  **File › New Window** opens another one beside it.
+- **One Panero:** a folder from another program shows in the window you have.
+  **New Window** opens another one beside it.
 - **Copy and Move** ask with one small window. For a file that is already
   there Panero shows both, and Enter keeps both.
 - An **interrupted copy** is offered again at the next start.
-- **F8** shows a short message with **Undo**; the × closes it.
+- **F8** shows a short message with **Undo**; the × closes it. **Ctrl+Z**
+  says what it brought back.
 - **Encrypted USB drives** open with their password. **Send by E-mail…**
   and **Copy Share Link…** are in the right-click menu.
 - **Synchronize Folders** puts what it deletes into the Trash.
