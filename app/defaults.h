@@ -10,6 +10,7 @@
 #define DEFAULTS_H
 
 // QtGui
+#include <QDir>
 #include <QFontDatabase>
 #include <QGuiApplication>
 
@@ -142,7 +143,11 @@
 // Panero: Panero Text (on Windows, too: D-077 W9)
 #define _Editor        "internal editor"
 // Temp Directory /////
+#ifdef Q_OS_WIN
+#define _TempDirectory (QDir::tempPath() + QStringLiteral("/panero.tmp")) // the user's own
+#else
 #define _TempDirectory "/tmp/panero.tmp" // Panero: not shared with Krusader (RL-5)
+#endif
 // Classic Quicksearch
 #define _NewStyleQuicksearch true
 // Case Sensitive quick search, if _NewStyleQuicksearch is true
