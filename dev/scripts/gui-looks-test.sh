@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Window test: one look in the whole program (review 10-16): the symbol of the marked menu
-# row, the Settings window without scroll bars, the map of What Takes Space in the dark look,
+# row, the Settings window without scroll bars, Dark chosen while Panero runs, the map of What Takes Space in the dark look,
 # the Player's start page with the recent files.
 #   dev/scripts/gui-looks-test.sh   (pictures: build/looks-shots)
 set -uo pipefail
@@ -43,7 +43,12 @@ tw_check "the symbol of the marked menu row is white, like its text ($symbol %)"
 key Escape Escape; xdotool windowfocus "$WIN"
 act konfigurator; S=$(tw_wait_window '^Settings' 8); sleep 1.5; tw_shot 02-settings "$S"
 tw_check "Settings › Appearance fits its window: no scroll bars" wait_for 4 grep -q "ui: settings room .* missing=0x0" "$TW_LOG"
-xdotool windowfocus "$S"; key Escape
+xdotool windowfocus "$S"; key Escape; xdotool windowfocus "$WIN"
+
+# ---- Dark in Quick Settings: every part of the window, without a restart
+act "panero view colors"; key Right; sleep 1.5; key Escape; tw_shot 02b-dark-chosen
+white=$(share "$TW_SHOTS/02b-dark-chosen.png" "$W_X" "$W_Y" "$W_WIDTH" "$W_HEIGHT" 'min(r, g, b) > 235')
+tw_check "Dark reaches the file lists too, at once ($white % white)" test "$white" -lt 5
 kill "$TW_PID"; wait "$TW_PID" 2>/dev/null
 
 # ---- the dark look: the map

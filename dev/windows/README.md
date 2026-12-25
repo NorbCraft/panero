@@ -94,7 +94,8 @@ only the installer (D-077 W13); the folder is for the tests.
     Windows, the title bar, the panels, F-keys, Recycle Bin, Explorer's menu, a real Cloud
     Files folder (`cloud-provider.py`), archives, Quick Settings;
   - `quickview-test.py`, `jobs-gui-test.py`: Quick View; progress, Undo, marks;
-  - `tools-gui-test.py`: one Panero, the four tools as "Open with" starts them, F4.
+  - `tools-gui-test.py`: one Panero, the four tools as "Open with" starts them, F4, Dark
+    at once and after the restart, with a dark title bar.
 
   `installer-test.ps1`: install, start, install again, "Open with", the Start menu,
   Explorer's menu with and without its tick, uninstall. Screenshots, logs and lists:

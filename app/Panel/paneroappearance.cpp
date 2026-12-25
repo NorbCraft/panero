@@ -33,11 +33,66 @@
 #include <QTimer>
 #include <QWidget>
 
+#ifdef Q_OS_WIN
+#include <QAbstractNativeEventFilter>
+#include <QLibrary>
+#include <QSettings>
+#include <functional>
+#include <windows.h>
+#endif
+
 #include <KConfigCore/KConfigGroup>
 #include <KConfigCore/KSharedConfig>
 
 /// the desktop's icon theme as Panero uses it (light/dark matched)
 static QString s_desktopIconTheme;
+
+#ifdef Q_OS_WIN
+namespace
+{
+/// Windows' own choice, Settings › Personalization › Colors: 1 dark, 2 light, 0 not known.
+int windowsScheme()
+{
+    const QSettings colours(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+                            QSettings::NativeFormat);
+    bool ok = false;
+    const int light = colours.value(QStringLiteral("AppsUseLightTheme")).toInt(&ok);
+    return !ok ? 0 : light ? 2 : 1;
+}
+
+/// Tells when that choice changes: Windows sends a message to every window.
+class SchemeWatch : public QAbstractNativeEventFilter
+{
+public:
+    explicit SchemeWatch(std::function<void()> changed)
+        : m_changed(std::move(changed))
+    {
+    }
+    bool nativeEventFilter(const QByteArray &type, void *message, long *) override
+    {
+        const auto *msg = static_cast<const MSG *>(message);
+        if (type == "windows_generic_MSG" && msg->message == WM_SETTINGCHANGE && msg->lParam
+            && QString::fromWCharArray(reinterpret_cast<const wchar_t *>(msg->lParam)) == QLatin1String("ImmersiveColorSet"))
+            m_changed();
+        return false;
+    }
+
+private:
+    const std::function<void()> m_changed;
+};
+
+/// A dark title bar over a dark window (Windows 10 from 2004 on; older ones keep a light one).
+void matchTitleBar(const QWidget *window, bool dark)
+{
+    using SetAttribute = HRESULT(WINAPI *)(HWND, DWORD, LPCVOID, DWORD);
+    static const auto set = reinterpret_cast<SetAttribute>(QLibrary::resolve(QStringLiteral("dwmapi"), "DwmSetWindowAttribute"));
+    constexpr DWORD useDarkMode = 20; // DWMWA_USE_IMMERSIVE_DARK_MODE
+    const BOOL on = dark;
+    if (set && window->internalWinId())
+        set(reinterpret_cast<HWND>(window->internalWinId()), useDarkMode, &on, sizeof(on));
+}
+}
+#endif
 
 static const char PORTAL_SERVICE[] = "org.freedesktop.portal.Desktop";
 static const char PORTAL_PATH[] = "/org/freedesktop/portal/desktop";
@@ -77,6 +132,15 @@ PaneroAppearance::PaneroAppearance()
     QDBusConnection::sessionBus().connect(QLatin1String(PORTAL_SERVICE), QLatin1String(PORTAL_PATH),
                                           QLatin1String(PORTAL_SETTINGS), QStringLiteral("SettingChanged"), this,
                                           SLOT(portalSettingChanged(QString,QString,QDBusVariant)));
+#ifdef Q_OS_WIN
+    QCoreApplication::instance()->installNativeEventFilter(new SchemeWatch([this]() {
+        const int before = m_systemScheme;
+        readSystemScheme();
+        if (m_systemScheme != before && PaneroTheme::mode() == PaneroTheme::Mode::FollowSystem)
+            QTimer::singleShot(0, this, &PaneroAppearance::apply); // not inside Windows' message
+    }));
+    QCoreApplication::instance()->installEventFilter(this); // the title bars, in every look
+#endif
     m_guardTimer = new QTimer(this);
     m_guardTimer->setSingleShot(true);
     m_guardTimer->setInterval(0);
@@ -153,6 +217,9 @@ static int unwrapScheme(QVariant v)
 void PaneroAppearance::readSystemScheme()
 {
     m_systemScheme = 0;
+#ifdef Q_OS_WIN
+    m_systemScheme = windowsScheme();
+#else
     // Raw call without introspection or service auto-start: on GNOME/Zorin the portal is
     // already running; elsewhere we must not block startup waiting for it.
     QDBusMessage msg = QDBusMessage::createMethodCall(QLatin1String(PORTAL_SERVICE), QLatin1String(PORTAL_PATH),
@@ -177,6 +244,7 @@ void PaneroAppearance::readSystemScheme()
                 m_systemScheme = 2;
         }
     }
+#endif
 }
 
 void PaneroAppearance::portalSettingChanged(const QString &ns, const QString &key, const QDBusVariant &value)
@@ -474,8 +542,8 @@ void PaneroAppearance::applyStyleSheet(bool paneroStyle)
             sheet.remove(QRegularExpression(QStringLiteral("/\\* @panero-colors.*?@end \\*/"),
                                             QRegularExpression::DotMatchesEverythingOption));
     }
-    // set again even if unchanged: palette() references follow the new palette
-    app->setStyleSheet(QString());
+    // set again even if unchanged: palette() references follow the new palette. (Never emptied
+    // first: a widget with a style of its own, the file lists, did not get the sheet back.)
     app->setStyleSheet(sheet);
 }
 
@@ -521,6 +589,10 @@ void PaneroAppearance::apply()
     applyStyleSheet(paneroStyle);
     m_dark = paneroStyle ? dark : QApplication::palette().color(QPalette::Window).lightness() < 128;
     applyIconTheme(m_dark);
+#ifdef Q_OS_WIN
+    for (const QWidget *window : QApplication::topLevelWidgets())
+        matchTitleBar(window, m_dark);
+#endif
     m_inGuard = false;
     rememberApplied(paneroStyle);
     PaneroTheme::invalidate();
@@ -556,6 +628,10 @@ void PaneroAppearance::rememberApplied(bool paneroStyle)
 
 bool PaneroAppearance::eventFilter(QObject *watched, QEvent *event)
 {
+#ifdef Q_OS_WIN
+    if (event->type() == QEvent::Show && watched->isWidgetType() && static_cast<QWidget *>(watched)->isWindow())
+        matchTitleBar(static_cast<QWidget *>(watched), m_dark);
+#endif
     if (m_guarding && !m_inGuard) {
         switch (event->type()) {
         case QEvent::ApplicationPaletteChange:
@@ -619,10 +695,8 @@ void PaneroAppearance::guard()
         QApplication::setPalette(m_appliedPalette);
     if (font)
         QApplication::setFont(m_appliedFont);
-    if (sheet || style) {
-        app->setStyleSheet(QString());
+    if (sheet || style)
         app->setStyleSheet(m_appliedSheet);
-    }
     if (icons) {
         // a new desktop icon theme (not one of Panero's layers) becomes the base
         // of Panero's icons, as at start

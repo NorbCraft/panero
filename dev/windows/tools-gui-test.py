@@ -289,6 +289,10 @@ keys('{ESC}', 0.8)
 win.set_focus()
 asked = click_named('Quick Settings') and click_named('Dark')
 shot('9-dark-asked')
+r = win.rectangle()
+grey = list(ImageGrab.grab(bbox=(r.left, r.top, r.right, r.bottom)).convert('L').getdata())
+white = sum(1 for v in grey if v > 235) / len(grey)
+record('Dark reaches the whole window at once', bool(asked) and white < 0.05, f'white {white:.3f}')
 asked = asked and click_named('Restart')
 gone = wait_for(lambda: main.poll() is not None, 30)
 again = wait_for(lambda: next(((pid, w) for pid, w in panero_windows() if pid != main.pid), None), 60) if gone else None
@@ -303,6 +307,8 @@ if again:
     light = sum(1 for v in px if v > 170) / len(px)
     record('… dark, with light icons on the toolbar', sorted(px)[len(px) // 2] < 80 and light > 0.01,
            f'middle {sorted(px)[len(px) // 2]}, light {light:.3f}')
+    title = sorted(ImageGrab.grab(bbox=(r.left + int(r.width() * 0.3), r.top + 4, r.left + int(r.width() * 0.6), r.top + 24)).convert('L').getdata())
+    record('… and a dark title bar', title[len(title) // 2] < 80, f'middle {title[len(title) // 2]}')
     win = again[1]
     main = psutil.Process(again[0])
 
