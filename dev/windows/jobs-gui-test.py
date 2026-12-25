@@ -178,6 +178,9 @@ if win is None:
     raise SystemExit(1)
 time.sleep(2)
 win.set_focus()
+if 'left' not in win.window_text():     # a new profile starts in the right panel
+    keys('{TAB}', 0.8)
+record('The left panel is the active one', 'left' in win.window_text(), win.window_text())
 r = win.rectangle()
 
 

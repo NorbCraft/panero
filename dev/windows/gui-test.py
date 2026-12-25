@@ -540,10 +540,15 @@ while time.time() < deadline and proc.poll() is None:
     dialogs = [w for w in wins if not is_main(w)]
     if dialogs:
         d = dialogs[0]
-        if d.window_text() not in first_run_dialogs:
+        new_dialog = d.window_text() not in first_run_dialogs
+        if new_dialog:
             first_run_dialogs.append(d.window_text())
         d.set_focus()
-        # First-start assistant: Enter goes Next ... Start Panero with the defaults.
+        # First-start assistant: "Two panels, commander" (what this test checks), then Enter
+        # goes Next … Start Panero with the defaults.
+        if new_dialog and d.window_text() == ASSISTANT:
+            keys('{RIGHT}{SPACE}', 0.6)
+            shot('first-run-commander-chosen')
         # Konfigurator (opened by older first runs): close it, keep defaults.
         if d.window_text().startswith('Konfigurator'):
             d.close()

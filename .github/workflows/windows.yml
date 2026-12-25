@@ -18,6 +18,11 @@ on:
     branches: [main, 'feature/windows-*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      folder_from:
+        description: Run only the window tests, with the folder and the installer that this earlier run made (its number)
+        required: false
+        type: string
   workflow_call:
     inputs:
       ref:
@@ -29,13 +34,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ inputs.ref || github.ref }}
+  group: windows-${{ inputs.ref || github.ref }}-${{ inputs.folder_from }}
   # a newer push replaces a running check; a release build is never cancelled
   cancel-in-progress: ${{ !inputs.ref }}
 
 jobs:
   windows-build:
     name: Build, test and package (MSYS2 UCRT64)
+    if: ${{ !inputs.folder_from }}
     runs-on: windows-2025
     timeout-minutes: 90
     outputs:
@@ -149,17 +155,25 @@ jobs:
       - name: Unit tests
         env:
           QT_QPA_PLATFORM: offscreen
+          QT_QPA_FONTDIR: C:/Windows/Fonts # (that platform finds no fonts by itself)
           QT_FORCE_STDERR_LOGGING: 1 # (else the tests write only for a debugger)
         run: cd build && ctest --output-on-failure --timeout 180 -j 4
 
-  # Start Panero on a fresh runner without MSYS2, check that every loaded DLL
-  # comes from its folder or from Windows, and run the GUI checks.
+  # Fresh runners without MSYS2: every loaded DLL must come from Panero's folder or from
+  # Windows, and the checks in windows run. Three at the same time.
   windows-gui-test:
-    name: Launch check and GUI test (fresh runner)
+    name: On a fresh Windows (${{ matrix.part }})
     needs: windows-build
-    if: ${{ !cancelled() && needs.windows-build.outputs.installer == 'success' }}
+    if: ${{ !cancelled() && (inputs.folder_from || needs.windows-build.outputs.installer == 'success') }}
     runs-on: windows-2025
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # the files of an earlier run
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [window, tools, installer]
     defaults:
       run:
         shell: pwsh
@@ -172,34 +186,46 @@ jobs:
           sparse-checkout: dev/windows
 
       - name: Download the folder
+        if: matrix.part != 'installer'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: panero-windows-x64-folder
           path: folder
+          run-id: ${{ inputs.folder_from || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Download installer
+        if: matrix.part == 'installer'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: panero-windows-x64-setup
           path: setup
+          run-id: ${{ inputs.folder_from || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Set up Python (GUI automation)
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
-      - name: Launch check and GUI test
-        run: dev/windows/launch-test.ps1 -FolderDir folder -OutDir results
+      # the first start and the main window
+      - name: Main window
+        if: matrix.part == 'window'
+        run: dev/windows/launch-test.ps1 -FolderDir folder -OutDir results -Tests gui
+
+      - name: Quick View, file operations, the tools
+        if: matrix.part == 'tools'
+        run: dev/windows/launch-test.ps1 -FolderDir folder -OutDir results -Tests quickview, jobs, tools
 
       # install, start, upgrade, uninstall (per user, no administrator rights)
-      - name: Installer test
-        if: success() || failure()
+      - name: Installer
+        if: matrix.part == 'installer'
         run: dev/windows/installer-test.ps1 -SetupDir setup -OutDir results
 
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: panero-windows-test-results
+          name: panero-windows-test-results-${{ matrix.part }}
           path: results
           retention-days: 30

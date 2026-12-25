@@ -1,15 +1,19 @@
 # SPDX-FileCopyrightText: 2026 Panero contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Launch check for the folder that the installer packs, run on a fresh GitHub runner.
+# The checks of Panero's windows on a fresh GitHub runner, with the folder that the installer packs.
 #  1. Hide MSYS2 (C:\msys64) and give Panero a PATH with Windows folders
 #     only, so nothing outside the folder can satisfy a missing DLL.
-#  2. gui-test.py starts panero.exe as a first-time user would, goes through the
-#     first-run dialogs, checks that every module loaded by Panero and its KIO
-#     workers comes from the folder or Windows, then runs the Total
-#     Commander style checks on disposable files.
+#  2. The tests of -Tests, each on files and a profile of its own:
+#     gui        gui-test.py: Panero as a first-time user starts it, the assistant, every
+#                module loaded by Panero and its KIO workers comes from the folder or Windows,
+#                then the Total Commander style checks;
+#     quickview  quickview-test.py: Quick View;
+#     jobs       jobs-gui-test.py: progress windows, the jobs button, Undo, marks;
+#     tools      tools-gui-test.py: one Panero, Photos, PDF, Player, Text, files in other programs.
 param(
     [Parameter(Mandatory)] [string] $FolderDir,
-    [Parameter(Mandatory)] [string] $OutDir
+    [Parameter(Mandatory)] [string] $OutDir,
+    [string[]] $Tests = @('gui', 'quickview', 'jobs', 'tools')
 )
 $ErrorActionPreference = 'Stop'
 
@@ -33,29 +37,23 @@ if (Test-Path 'C:\msys64') {
 python -m pip install --quiet pywinauto==0.6.9 pillow==11.3.0 psutil==7.0.0
 $env:PANERO_EXE = "$root\Panero\panero.exe"
 $env:PANERO_CLEAN_PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
-python "$PSScriptRoot\gui-test.py" --out $OutDir
-$code = $LASTEXITCODE
-
-# Preview 13's focused checks on the same fresh runner: Quick View and the file
-# operations (progress windows, jobs button, Undo, marks). They start past the
-# first-start assistant, which gui-test.py has already checked.
-$env:PANERO_NO_FIRST_START_ASSISTANT = '1'
-# Quick View's test starts from a fresh, separate profile (Qt's test location), not
-# from the panel sorting gui-test.py left; the jobs test uses the first-run profile; the
-# tools' test (one Panero, Photos, PDF, Player, Text) a fresh one
-foreach ($t in @(@{ py = 'quickview-test.py'; dir = 'quickview'; fresh = $true },
-                 @{ py = 'jobs-gui-test.py'; dir = 'jobs'; fresh = $false },
-                 @{ py = 'tools-gui-test.py'; dir = 'tools'; fresh = $true })) {
-    if ($t.fresh) {
+$code = 0
+foreach ($name in $Tests) {
+    $script = if ($name -eq 'quickview') { 'quickview-test.py' } elseif ($name -eq 'gui') { 'gui-test.py' } else { "$name-gui-test.py" }
+    if ($name -eq 'gui') {
+        # the first start, in the user's own profile (new on this computer)
+        Remove-Item Env:PANERO_NO_FIRST_START_ASSISTANT, Env:PANERO_TEST_PROFILE -ErrorAction SilentlyContinue
+        python "$PSScriptRoot\$script" --out $OutDir
+    } else {
+        # past the assistant, in a new profile (Qt's test location)
+        $env:PANERO_NO_FIRST_START_ASSISTANT = '1'
         $env:PANERO_TEST_PROFILE = '1'
         Remove-Item -Recurse -Force "$env:LOCALAPPDATA\qttest", "$env:APPDATA\qttest" -ErrorAction SilentlyContinue
-    } else {
-        Remove-Item Env:PANERO_TEST_PROFILE -ErrorAction SilentlyContinue
+        $out = Join-Path $OutDir $name
+        New-Item -ItemType Directory -Force $out | Out-Null
+        python "$PSScriptRoot\$script" --work "C:\pt\$name" --out $out
     }
-    $out = Join-Path $OutDir $t.dir
-    New-Item -ItemType Directory -Force $out | Out-Null
-    python "$PSScriptRoot\$($t.py)" --work "C:\pt\$($t.dir)" --out $out
-    "$($t.py): exit code $LASTEXITCODE" | Tee-Object -Append "$OutDir\summary.txt"
-    if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
+    "${script}: exit code $LASTEXITCODE" | Tee-Object -Append "$OutDir\summary.txt"
+    if ($LASTEXITCODE -ne 0) { $code = 1 }
 }
 exit $code

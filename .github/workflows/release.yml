@@ -67,6 +67,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.windows
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/windows.yml
     with:
       ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}

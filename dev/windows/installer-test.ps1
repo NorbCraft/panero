@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Panero contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Installer test (D-020) on a fresh GitHub runner, after launch-test.ps1:
+# Installer test (D-020) on a fresh GitHub runner:
 #  1. silent per-user install (/VERYSILENT /CURRENTUSER): files in
 #     %LOCALAPPDATA%\Programs\Panero, Start menu entry, uninstall entry in HKCU,
 #     no administrator rights needed (nothing in Program Files or HKLM);
@@ -31,6 +31,8 @@ $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Paner
 $settings = Join-Path $env:LOCALAPPDATA 'panerorc'
 $results = [System.Collections.Generic.List[object]]::new()
 $python = (Get-Command python).Source
+& $python -m pip install --quiet pillow==11.3.0 # (the screenshots)
+if (Test-Path 'C:\msys64') { Rename-Item 'C:\msys64' 'C:\msys64-hidden-by-test' } # nothing of it may be found
 # Panero gets the Windows folders only on PATH (as a user without dev tools has)
 $cleanPath = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
 $shot = 80

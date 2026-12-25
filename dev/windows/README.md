@@ -87,17 +87,21 @@ only the installer (D-077 W13); the folder is for the tests.
 - `windows-build`: build (with ccache), the folder, the installer (artifacts
   `panero-windows-x64-folder` and `panero-windows-x64-setup`), the test files, then `ctest`.
   The tests come last, so that a failed one still leaves an installer to look at.
-- `windows-gui-test`, on a fresh computer without MSYS2 (`C:\msys64` is renamed, `PATH` has
-  only Windows' folders). `launch-test.ps1` runs, on disposable files:
+- `windows-gui-test`, on three fresh computers at the same time (`window`, `tools`,
+  `installer`), without MSYS2 (`C:\msys64` is renamed, `PATH` has only Windows' folders).
+  `launch-test.ps1` runs, on disposable files, with a new profile for each:
   - `gui-test.py`: the first start, every loaded module comes from Panero's folder or
     Windows, the title bar, the panels, F-keys, Recycle Bin, Explorer's menu, a real Cloud
     Files folder (`cloud-provider.py`), archives, Quick Settings;
   - `quickview-test.py`, `jobs-gui-test.py`: Quick View; progress, Undo, marks;
   - `tools-gui-test.py`: one Panero, the four tools as "Open with" starts them, F4.
 
-  Then `installer-test.ps1`: install, start, install again, "Open with", the Start menu,
+  `installer-test.ps1`: install, start, install again, "Open with", the Start menu,
   Explorer's menu with and without its tick, uninstall. Screenshots, logs and lists:
-  artifact `panero-windows-test-results`.
+  the artifacts `panero-windows-test-results-…`.
+- Only the test scripts changed? `gh workflow run windows.yml --ref <branch> -f
+  folder_from=<number of an earlier run>` tests that run's folder and installer, without the
+  build (the folder is kept for three days).
 - `release.yml` calls it on a tag; the installer is added to the release beside the `.deb`.
 
 ## What is different on Windows

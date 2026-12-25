@@ -135,8 +135,8 @@ try:
     time.sleep(4)
     win.set_focus()
     r = win.rectangle()
-    # the left panel's file list: click its first row area
-    mouse.click(coords=(r.left + int(r.width() * 0.40), r.top + int(r.height() * 0.22)))
+    # the left panel's file list: click below its rows
+    mouse.click(coords=(r.left + int(r.width() * 0.40), r.top + int(r.height() * 0.82)))
     time.sleep(0.6)
     keys('{HOME}')
     shot('00-panels')

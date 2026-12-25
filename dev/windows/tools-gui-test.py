@@ -6,6 +6,9 @@
 - "Panero Photos", "PDF", "Player" and "Text" open a file in a window of their own, with their
   own place on the taskbar, and end when the window is closed.
 - F4 opens Panero Text; a changed text is saved into the file.
+- Enter opens a file in the program that Windows has for it.
+- Send by E-mail says that no mail program is set up.
+- Quick Settings › Dark, Restart: Panero ends and starts again, dark, with its folders.
 
 Only files in --work are touched. Run through launch-test.ps1 on a disposable runner, or
 through vm-gui-test.ps1 on the developer VM."""
@@ -214,14 +217,79 @@ if found:
     found[1].close()
     time.sleep(1)
 
+# ---- Enter: Windows' own program for the file (Notepad here), no window of Panero's
+def editors():
+    return [p for p in psutil.process_iter(['name', 'cmdline']) if (p.info['name'] or '').lower() == 'notepad.exe']
+
+
+win.set_focus()
+known = {p.pid for p in editors()}
+count = len(panero_windows())
+keys('{END}', 0.4)
+keys('{ENTER}', 1.0)
+opened = wait_for(lambda: [p for p in editors() if p.pid not in known], 20)
+time.sleep(1)
+shot('7-enter')
+record("Enter opens the text in Windows' program", bool(opened) and len(panero_windows()) == count,
+       f'{len(opened or [])} Notepad; windows of Panero: {[w.window_text() for _, w in panero_windows()]}')
+for p in opened or []:
+    p.kill()
+time.sleep(1)
+
+
+def click_named(name, kinds=('Button', 'MenuItem', 'SplitButton', 'CheckBox', 'RadioButton')):
+    for w in Desktop(backend='uia').windows(process=main.pid):
+        try:
+            for c in w.descendants():
+                if c.window_text().replace('&', '') == name and c.element_info.control_type in kinds and c.is_visible():
+                    c.click_input()
+                    time.sleep(1.2)
+                    return True
+        except Exception:  # noqa: BLE001
+            pass
+    return False
+
+
+# ---- Send by E-mail: no mail program is set up here, and Panero says so
+win.set_focus()
+keys('{END}', 0.4)
+keys('{VK_APPS}', 2.0)
+asked = click_named('Panero Menu') and click_named('Send by E-mail…')
+told = wait_for(lambda: any('No mail program here' in t.window_text() for w in Desktop(backend='uia').windows(process=main.pid)
+                            for t in w.descendants(control_type='Text')), 10)
+shot('8-send')
+record('Send by E-mail without a mail program says so', bool(asked and told), f'asked: {asked}')
+keys('{ESC}', 0.8)
+
+# ---- a look that needs a restart
+win.set_focus()
+asked = click_named('Quick Settings') and click_named('Dark')
+shot('9-dark-asked')
+asked = asked and click_named('Restart')
+gone = wait_for(lambda: main.poll() is not None, 30)
+again = wait_for(lambda: next(((pid, w) for pid, w in panero_windows() if pid != main.pid), None), 60) if gone else None
+time.sleep(4)
+shot('10-dark-restarted')
+record('Restart: Panero ends and starts again', bool(asked and again), f'asked: {asked}, ended: {bool(gone)}, window: {bool(again)}')
+if again:
+    record('… with the folder it had', 'left' in again[1].window_text(), again[1].window_text())
+    r = again[1].rectangle()
+    bar = ImageGrab.grab(bbox=(r.left + 20, r.top + 45, r.left + int(r.width() * 0.7), r.top + 100)).convert('L')
+    px = list(bar.getdata())
+    light = sum(1 for v in px if v > 170) / len(px)
+    record('… dark, with light icons on the toolbar', sorted(px)[len(px) // 2] < 80 and light > 0.01,
+           f'middle {sorted(px)[len(px) // 2]}, light {light:.3f}')
+    win = again[1]
+    main = psutil.Process(again[0])
+
 # ---- the end: a tool that is still open does not keep Panero
 win.set_focus()
 win.close()
 try:
     main.wait(20)
     record('Panero ends', True)
-except subprocess.TimeoutExpired:
-    shot('7-still-running')
+except (subprocess.TimeoutExpired, psutil.TimeoutExpired):
+    shot('11-still-running')
     record('Panero ends', False)
     main.kill()
 
