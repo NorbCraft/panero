@@ -198,7 +198,7 @@ Result count(const QString &folder, const Options &options, const std::atomic<bo
         while (it.hasNext()) {
             it.next();
             const QFileInfo info = it.fileInfo();
-            if (info.isSymLink())
+            if (info.isSymLink() || info.isJunction()) // (a junction: the same files under another name)
                 continue;
             const qint64 time = info.lastModified().toSecsSinceEpoch();
             if (info.isDir()) {

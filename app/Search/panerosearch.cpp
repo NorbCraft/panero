@@ -259,6 +259,9 @@ Result run(const Query &query, const std::atomic<bool> *stop, const std::functio
             it.next();
             const QFileInfo info = it.fileInfo();
             const QString name = info.fileName();
+            // (Windows does not hide these, the panels do)
+            if (!query.hidden && name.startsWith(QLatin1Char('.')))
+                continue;
             if (info.isDir()) {
                 if (!chips && !matcher.isEmpty() && matcher.name(name))
                     hit(info, true);

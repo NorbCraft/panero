@@ -18,6 +18,7 @@
 #include <QLockFile>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QStandardPaths>
 #include <QUuid>
 
 #include <KCoreAddons/KFileUtils>
@@ -26,7 +27,10 @@
 #include <cstdio>
 #include <QtConcurrent/QtConcurrentRun>
 
-#ifndef Q_OS_WIN
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <io.h>
+#else
 #include <unistd.h>
 #endif
 
@@ -34,12 +38,16 @@ namespace
 {
 QString defaultPath()
 {
+#ifdef Q_OS_WIN
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/panero/operations.jsonl");
+#else
     // XDG state: what survives a restart but is not worth a backup (Qt 5 has no
     // StateLocation)
     QString base = qEnvironmentVariable("XDG_STATE_HOME");
     if (base.isEmpty() || !QDir::isAbsolutePath(base))
         base = QDir::homePath() + QStringLiteral("/.local/state");
     return base + QStringLiteral("/panero/operations.jsonl");
+#endif
 }
 
 QString urlText(const QUrl &url)
@@ -99,7 +107,9 @@ QStringList workFolders(const QString &folder, const QString &pattern, const QDa
 void syncFile(QFile &file)
 {
     file.flush();
-#ifndef Q_OS_WIN
+#ifdef Q_OS_WIN
+    ::_commit(file.handle());
+#else
     ::fsync(file.handle());
 #endif
 }
@@ -216,6 +226,15 @@ QString PaneroOperationJournal::processMark(qint64 pid)
         if (fields.size() > 19 && fields.at(0) != "Z")
             return QString::number(pid) + QLatin1Char('-') + QString::fromLatin1(fields.at(19));
     }
+#elif defined(Q_OS_WIN)
+    QString mark;
+    if (HANDLE process = pid > 0 ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, DWORD(pid)) : nullptr) {
+        FILETIME begun, other;
+        if (WaitForSingleObject(process, 0) == WAIT_TIMEOUT && GetProcessTimes(process, &begun, &other, &other, &other))
+            mark = QStringLiteral("%1-%2").arg(pid).arg((quint64(begun.dwHighDateTime) << 32) | begun.dwLowDateTime);
+        CloseHandle(process);
+    }
+    return mark;
 #else
     Q_UNUSED(pid)
 #endif

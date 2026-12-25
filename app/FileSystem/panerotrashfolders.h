@@ -15,13 +15,16 @@
  * The folders the Trash is made of (freedesktop.org Trash specification): the one of the home
  * folder and ".Trash" or ".Trash-<user number>" at the top of every other drive. What is in them
  * was thrown away: Find Duplicates does not count it as a copy, and What Takes Space shows
- * the Trash as one item.
+ * the Trash as one item. On Windows: "$Recycle.Bin" at the top of each drive.
  */
 namespace PaneroTrashFolders
 {
 /// @p path is such a folder itself.
 inline bool isTrash(const QString &path)
 {
+#ifdef Q_OS_WIN
+    return path.size() == 15 && path.at(1) == QLatin1Char(':') && path.midRef(2).compare(QLatin1String("/$Recycle.Bin"), Qt::CaseInsensitive) == 0;
+#else
     const int slash = path.lastIndexOf(QLatin1Char('/'));
     const QStringRef name = path.midRef(slash + 1);
     if (name.startsWith(QLatin1String(".Trash"))) {
@@ -38,6 +41,7 @@ inline bool isTrash(const QString &path)
     }
     return name == QLatin1String("Trash")
         && QDir::cleanPath(path) == QDir::cleanPath(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Trash"));
+#endif
 }
 
 /// @p path is such a folder or below one.

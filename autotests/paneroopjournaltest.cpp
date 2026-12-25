@@ -11,6 +11,8 @@
 
 #include "paneroopjournal.h"
 
+#include "panerotestwindows.h"
+
 #include <QDir>
 #include <QFile>
 #include <QProcess>
@@ -50,10 +52,15 @@ class PaneroOpJournalTest : public QObject
 
     QTemporaryDir m_home; ///< with the Trash of these tests
 
-    /// how many files with this name the Trash has
-    int inTrash(const QString &name) const
+    /// how many files of @p folder with this name the Trash has
+    int inTrash(const QString &folder, const QString &name) const
     {
+#ifdef Q_OS_WIN
+        return PaneroTestWindows::recycled(folder, name).size();
+#else
+        Q_UNUSED(folder)
         return QDir(m_home.filePath(QStringLiteral("Trash/files"))).entryList({name + QLatin1Char('*')}, QDir::Files | QDir::Hidden).size();
+#endif
     }
 
 private Q_SLOTS:
@@ -80,8 +87,10 @@ private Q_SLOTS:
         QCOMPARE(open.first().sources, QList<QUrl>{QUrl::fromLocalFile(QStringLiteral("/src/b"))});
         QVERIFY(open.first().started.secsTo(QDateTime::currentDateTime()) < 60);
 
+#ifndef Q_OS_WIN // (its rights are those of the folder, the profile of the user)
         // only the owner reads it
         QCOMPARE(QFile(journal.path()).permissions() & (QFileDevice::ReadGroup | QFileDevice::ReadOther), QFileDevice::Permissions());
+#endif
     }
 
     void noPasswordsStored()
@@ -125,6 +134,7 @@ private Q_SLOTS:
         QFile f(journal.path());
         QVERIFY(f.open(QIODevice::ReadOnly));
         QCOMPARE(f.readAll().count('\n'), 1);
+        f.close(); // (Windows replaces no open file)
         QCOMPARE(journal.interrupted().size(), 1);
         QCOMPARE(journal.interrupted().first().id, open);
         journal.end(open, QStringLiteral("resolved"));
@@ -136,6 +146,7 @@ private Q_SLOTS:
     void partialFilesOfACopy()
     {
         QTemporaryDir dir;
+        USES_RECYCLE_BIN(dir.path());
         const QString dest = dir.filePath(QStringLiteral("dest"));
         writeFile(dest + QStringLiteral("/done.txt"));
         writeFile(dest + QStringLiteral("/big.iso.part"));
@@ -156,7 +167,7 @@ private Q_SLOTS:
 
         QVERIFY(PaneroOperationJournal::removePartialFiles(e, PaneroOperationJournal::partialFiles(e)));
         QVERIFY(!QFile::exists(dest + QStringLiteral("/big.iso.part")));
-        QCOMPARE(inTrash(QStringLiteral("big.iso.part")), 1); // nothing is deleted for good
+        QCOMPARE(inTrash(dir.path(), QStringLiteral("big.iso.part")), 1); // nothing is deleted for good
         QVERIFY(QFile::exists(dest + QStringLiteral("/download.zip.part")));
         QVERIFY(QFile::exists(dest + QStringLiteral("/folder/old.bin.part")));
         QVERIFY(QFile::exists(dest + QStringLiteral("/folder/complete.bin")));
@@ -167,6 +178,7 @@ private Q_SLOTS:
     {
         // KIO writes a local copy under its final name: a killed copy leaves a shorter file
         QTemporaryDir dir;
+        USES_RECYCLE_BIN(dir.path());
         const QString src = dir.filePath(QStringLiteral("src"));
         const QString dest = dir.filePath(QStringLiteral("dest"));
         writeFile(src + QStringLiteral("/big/one.bin"), QByteArray(4000, 'a'));
@@ -199,7 +211,7 @@ private Q_SLOTS:
         QVERIFY(QFile::exists(dest + QStringLiteral("/big/one.bin")));
         QVERIFY(QFile::exists(dest + QStringLiteral("/big/three.bin")));
 
-        QCOMPARE(inTrash(QStringLiteral("two.bin")), 1);
+        QCOMPARE(inTrash(dir.path(), QStringLiteral("two.bin")), 1);
 
         // one file copied to a new name, cut off
         const QString renamed = dir.filePath(QStringLiteral("renamed.bin"));
@@ -243,7 +255,11 @@ private Q_SLOTS:
     {
         QTemporaryDir dir;
         QProcess gone;
+#ifdef Q_OS_WIN
+        gone.start(QStringLiteral("cmd"), {QStringLiteral("/c"), QStringLiteral("exit")});
+#else
         gone.start(QStringLiteral("true"), QStringList());
+#endif
         QVERIFY(gone.waitForStarted());
         const qint64 dead = gone.processId();
         QVERIFY(gone.waitForFinished());
@@ -285,6 +301,7 @@ private Q_SLOTS:
         QFETCH(QByteArray, copy);
         QFETCH(bool, partial);
         QTemporaryDir dir;
+        USES_RECYCLE_BIN(dir.path());
         const QByteArray source = QByteArray(100000, 'a') + QByteArray(100000, 'b');
         const QString there = dir.filePath(QStringLiteral("dest/report.txt"));
         writeFile(dir.filePath(QStringLiteral("src/report.txt")), source);
@@ -353,7 +370,11 @@ private Q_SLOTS:
         QTemporaryDir dir;
         const QString path = dir.filePath(QStringLiteral("operations.jsonl"));
         QProcess other;
+#ifdef Q_OS_WIN
+        other.start(QStringLiteral("cmd"), QStringList()); // (waits for its input)
+#else
         other.start(QStringLiteral("sleep"), {QStringLiteral("30")});
+#endif
         QVERIFY(other.waitForStarted());
         const QString mark = PaneroOperationJournal::processMark(other.processId());
         QVERIFY(!mark.isEmpty());

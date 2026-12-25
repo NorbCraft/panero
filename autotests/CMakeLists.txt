@@ -263,7 +263,7 @@ endif()
 # The operations journal (Phase 25A, D-057 C1): interrupted operations and their partial files.
 ecm_add_test(paneroopjournaltest.cpp ../app/JobMan/paneroopjournal.cpp
     TEST_NAME paneroopjournaltest
-    LINK_LIBRARIES Qt5::Test Qt5::Concurrent KF5::CoreAddons)
+    LINK_LIBRARIES Qt5::Test Qt5::Concurrent KF5::CoreAddons ToolKitData)
 target_include_directories(paneroopjournaltest PRIVATE ${CMAKE_SOURCE_DIR}/app/JobMan)
 
 # Multi-Rename's batch: a step that fails, old names that cannot come back, hidden names.

@@ -4,6 +4,7 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include "../app/FileSystem/panerotrashfolders.h"
 #include "panerospace.h"
 
 #include <QDir>
@@ -81,6 +82,14 @@ private Q_SLOTS:
     /// 1-17: the Trash is one item; its files cannot be moved to the Trash
     void theTrashIsOneItem()
     {
+#ifdef Q_OS_WIN
+        for (const char *bin : {"C:/$Recycle.Bin", "d:/$RECYCLE.BIN"})
+            QVERIFY(PaneroTrashFolders::isTrash(QString::fromLatin1(bin)));
+        for (const char *other : {"C:/Data/$Recycle.Bin", "C:/", "C:/$Recycle.Bin2", "C:/Users/me/.Trash"})
+            QVERIFY(!PaneroTrashFolders::isTrash(QString::fromLatin1(other)));
+        QVERIFY(PaneroTrashFolders::contains(QStringLiteral("C:/$Recycle.Bin/S-1-5-21/$RABC.txt")));
+        QSKIP("the Recycle Bin is at the top of a drive: not in a test's folder");
+#endif
         QTemporaryDir home;
         const auto put = [&home](const QString &name, int bytes) {
             QDir().mkpath(QFileInfo(home.filePath(name)).path());

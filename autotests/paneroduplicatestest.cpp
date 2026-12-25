@@ -89,6 +89,9 @@ private Q_SLOTS:
     /// 1-17: a file in the Trash is no copy; it is gone when the Trash is emptied
     void theTrashIsNoCopy()
     {
+#ifdef Q_OS_WIN
+        QSKIP("the Recycle Bin is at the top of a drive (panerospacetest looks at its rule)");
+#endif
         QTemporaryDir home;
         const auto put = [&home](const QString &name) {
             QDir().mkpath(QFileInfo(home.filePath(name)).path());

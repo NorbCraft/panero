@@ -112,7 +112,7 @@ Result find(const Options &options, const std::atomic<bool> *stop, const std::fu
                 }
                 const QString path = it.next();
                 const QFileInfo info = it.fileInfo();
-                if (info.isSymLink())
+                if (info.isSymLink() || (!options.hidden && info.fileName().startsWith(QLatin1Char('.')))) // (Windows does not hide these, the panels do)
                     continue;
                 if (info.isDir()) {
                     // what was thrown away is no copy: it is gone when the Trash is emptied
