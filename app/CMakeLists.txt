@@ -233,6 +233,8 @@ install(DIRECTORY icons/panero-line/light icons/panero-line/dark
 if(WIN32)
     install(DIRECTORY icons/windows/panero-line-light icons/windows/panero-line-dark
             DESTINATION ${KDE_INSTALL_DATADIR}/panero/icons)
+    # on Linux the package hicolor-icon-theme has the index of these folders
+    install(FILES icons/windows/hicolor/index.theme DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor)
 endif()
 
 # port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API

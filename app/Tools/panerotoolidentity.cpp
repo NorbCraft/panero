@@ -11,7 +11,10 @@
 #include <QDir>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QMargins>
+#include <QScreen>
 #include <QWidget>
+#include <QWindow>
 
 #ifdef PANERO_HAVE_TOOL_XCB
 #include <cstdlib>
@@ -54,6 +57,26 @@ void setTaskbarIdentity(HWND window, const QString &tool)
     set(PKEY_AppUserModel_ID, QStringLiteral("NorbCraft.Panero.") + name);
     store->Commit();
     store->Release();
+}
+
+/// Windows lets a new window reach under the taskbar and over the edge of a small screen
+/// (1024 x 768: the Player's buttons were not in sight). Its native window exists already.
+void fitOntoScreen(QWidget *window)
+{
+    const QWindow *native = window->windowHandle();
+    if (!native || !native->screen() || window->isVisible() || (window->windowState() & (Qt::WindowMaximized | Qt::WindowFullScreen)))
+        return;
+    const QRect screen = native->screen()->availableGeometry();
+    const QMargins frame = native->frameMargins();
+    const QRect inside = screen.marginsRemoved(frame); // where the content of a window may be
+    const QSize size = window->size().boundedTo(inside.size()).expandedTo(window->minimumSize());
+    if (size != window->size())
+        window->resize(size);
+    const QPoint now = native->geometry().topLeft();
+    const QPoint place(qBound(inside.left(), now.x(), qMax(inside.left(), inside.right() + 1 - size.width())),
+                       qBound(inside.top(), now.y(), qMax(inside.top(), inside.bottom() + 1 - size.height())));
+    if (place != now)
+        window->move(place - QPoint(frame.left(), frame.top())); // (a window's place is that of its frame)
 }
 }
 #endif
@@ -98,6 +121,7 @@ void show(QWidget *window, const QString &tool)
         setTaskbarIdentity(reinterpret_cast<HWND>(window->winId()), tool);
     if (window->windowIcon().isNull() || window->windowIcon().cacheKey() == QGuiApplication::windowIcon().cacheKey())
         window->setWindowIcon(QIcon::fromTheme(id));
+    fitOntoScreen(window);
 #endif
     window->show();
     QGuiApplication::setDesktopFileName(previous);

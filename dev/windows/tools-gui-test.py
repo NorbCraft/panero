@@ -24,6 +24,8 @@ import wave
 from pathlib import Path
 
 import psutil
+import win32api
+import win32gui
 from PIL import Image, ImageDraw, ImageGrab
 from pywinauto import Desktop, keyboard
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -195,6 +197,11 @@ def tool_opens(tool, file, app_id, panero):
     shot(f'3-{name}')
     seen = taskbar_id(window.handle)
     record(f'{name}: its own place on the taskbar', seen == app_id, seen, info=seen.startswith('not read'))
+    left, top, right, bottom = win32gui.GetWindowRect(window.handle)
+    area = win32api.GetMonitorInfo(win32api.MonitorFromWindow(window.handle))['Work']
+    # (the frame's invisible border, 7 or 8 pixels, may lie outside)
+    record(f'{name}: the whole window is on the screen', left >= area[0] - 9 and top >= area[1] and right <= area[2] + 9 and bottom <= area[3] + 9,
+           f'window {(left, top, right, bottom)}, free screen {area}')
     if tool == 'text' and panero:
         window.set_focus()
         keys('^{HOME}', 0.3)

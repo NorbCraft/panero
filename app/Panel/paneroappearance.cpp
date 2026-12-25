@@ -61,6 +61,10 @@ PaneroAppearance::PaneroAppearance()
         if (!paths.contains(dir))
             paths << dir;
     }
+#ifdef Q_OS_WIN
+    // "hicolor" beside the program has the icons of Panero and its tools
+    paths << QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("icons"), QStandardPaths::LocateDirectory);
+#endif
     QIcon::setThemeSearchPaths(paths);
 #ifdef Q_OS_WIN
     // KIconThemes loads Breeze from data/icontheme.rcc; its dark variant beside it is ours to load
