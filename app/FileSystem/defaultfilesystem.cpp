@@ -775,22 +775,22 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     _currentDirectory.setPath(QDir::cleanPath(_currentDirectory.path()));
 
 #ifdef Q_OS_WIN
-    // Windows: QDir gives Unicode names and knows the "hidden" and "system" attributes
-    // (hidden like Explorer: both are listed only when hidden files are shown).
+    // Windows: QDir gives Unicode names and knows the "hidden" attribute.
     {
         const bool showHidden = showHiddenFiles();
-        QDir::Filters filters = QDir::AllEntries | QDir::NoDotAndDotDot;
-        if (showHidden)
-            filters |= QDir::Hidden | QDir::System;
         const QDir qdir(path);
         if (!qdir.isReadable()) {
             emit error(i18nc("%1=folder path", "Access to %1 denied", path));
             return false;
         }
         const QSet<QString> hiddenFiles = filesInDotHidden(path);
-        for (const QString &name : qdir.entryList(filters, QDir::NoSort)) {
-            if (!showHidden && (name.startsWith(QLatin1Char('.')) || hiddenFiles.contains(name)))
+        // (System: also a shortcut whose file is gone)
+        for (const QFileInfo &entry : qdir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDir::NoSort)) {
+            const QString name = entry.fileName();
+            if (!showHidden && (name.startsWith(QLatin1Char('.')) || hiddenFiles.contains(name) || entry.isHidden())) {
+                ++_leftOut;
                 continue;
+            }
             addFileItem(FileSystem::createLocalFileItem(name, path));
         }
     }
