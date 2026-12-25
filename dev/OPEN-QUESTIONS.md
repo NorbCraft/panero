@@ -17,34 +17,14 @@ bottom section.
   **Not final:** the owner submitted it once on 2026-12-25, still checks some
   things and submits it again. Do not work on it before they say so, and read
   the page anew then.
-- **The version numbers (the owner asked on 2026-12-25; the proposal below
-  waits for their yes, which the next session's prompt gives):** 0.4.0 is the
-  last public release, 0.5 to 0.12 were only test builds. Proposal:
-  - The next public release is **0.5.0**, with everything since 0.4.0. Its
-    test builds are `0.5.0~rc.N`, because `0.5.0~dev.1` to `dev.5` exist
-    (Print Photos).
-  - After it the last number grows with each release, also with new functions:
-    0.5.1, 0.5.2, … The middle number grows only when the owner says so (a big
-    step, for example Qt 6), and 1.0.0 is the first official release.
-  - A test build has the number of the next release and only its own counter
-    grows (`0.5.1~dev.1`, `~dev.2`, …), however many there are. The jump came
-    from a new middle number for each phase.
-  - The 17 tags `v0.5.0-dev.1` … `v0.12.0-dev.3` go to GitHub as `test/0.5.0-dev.1`
-    … `test/0.12.0-dev.3`, so that no version above 0.5.0 stands beside it.
-    `dev/HISTORY.md` says which test build had what.
-  - Linux and Windows have the same number. A Windows build that needs changes
-    in the code comes with the next last number, for both.
-  - To do with it: this replaces "numbers only grow" (D-040) for versions that
-    were never public. `CMakeLists.txt`, the metainfo, and one section or entry
-    0.5.0 in place of the test builds' in `app/panero-whatsnew.md` and
-    `debian/changelog` (Debian's order wants growing numbers there);
-    `dev/release-notes/v0.12.0.md` becomes `v0.5.0.md`. `gui-*` and unit tests
-    that name a version are checked. On the owner's computer apt asks once,
-    because 0.5.0 is lower than 0.12.0~dev.3, and What's New does not open by
-    itself that one time (`shouldShowAfterStart`); the settings stay.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
+
+## Resolved (the version numbers, answered 2026-12-25, D-073)
+
+- **What number does the next public release get?** 0.5.0, and after it the last
+  number grows (the owner: "we will keep 050 and it's perfect").
 
 ## Resolved (the full review and 0.12.0~dev.2, answered 2026-12-23, D-070)
 

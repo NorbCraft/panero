@@ -137,11 +137,13 @@ and the window tests that accept another build (`PANERO_TEST_STAGE`).
 A container test is not a desktop test: test packages also get a short
 manual check on Zorin by the owner.
 
-Versions are semantic (D-023, D-024): 0.2.0 image viewer, 0.3.0 editor,
-1.0.0 the first official release. Test packages use `<next>~dev.N-1` and
-are tagged `v<next>-dev.N` (D-038). Numbers only grow (D-040): test builds
-belong to the next unreleased version only (the version in
-`CMakeLists.txt`); a fix for an approved version alone is `X.Y.Z+1`. In the metainfo, development builds
+Versions (D-073): the next public release is 0.5.0. After it the last number
+grows with each release, also with new functions (0.5.1, 0.5.2, …); the middle
+number grows only when the owner says so, and 1.0.0 is the first official
+release. Test packages have the number of the next release, `<next>~dev.N-1`
+(for 0.5.0: `0.5.0~rc.N-1`), and are tagged `v<next>-dev.N` (D-038); however
+many there are, only N grows. A number that was published is never used again
+or gone below. In the metainfo, development builds
 are spelled `X.Y.Z~dev.N` so AppStream sorts `X.Y.Z` after them.
 
 ## 4. Code conventions

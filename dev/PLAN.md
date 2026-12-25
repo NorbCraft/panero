@@ -166,8 +166,7 @@ development build) is in `dev/archive/PLAN-history.md`.
          tags of the test builds (G3).
    - [ ] **Cleaning up the repository** (the owner, 2026-12-24: before
          anything is pushed; **nothing is done before the owner's final answers
-         to G1–G3**; for the names of the tags see "The version numbers" in
-         `dev/OPEN-QUESTIONS.md`).
+         to G1–G3**; the names of the tags are in D-073).
          Looked at on 2026-12-24, nothing changed:
          - 77 local branches, 48 on GitHub (all 25 pull requests merged).
            67 local ones are ancestors of `main`; on GitHub all but
@@ -194,6 +193,13 @@ development build) is in `dev/archive/PLAN-history.md`.
            of upstream Krusader are not pushed.
          - Check again before deleting: `git merge-base --is-ancestor
            <branch> main` for each one, and show the owner the list.
+   - [ ] **rclone 1.76.1 before the release 0.5.0:** Panero ships 1.76.0, and
+         `rclone-watch.yml` reports security advisories for it (issue 27 of
+         the repository, 2026-12-15; found on 2026-12-25). Which of them
+         concern Panero is not checked. The steps are at the end of the issue:
+         the signature, `dev/rclone/rclone.sha256`, the licences of its
+         modules, `cloud-security-test.sh`, the package test. Then close
+         issues 17 and 27 (ask the owner).
    **Then:** the short second review of the fixed places by a fresh agent
    (Q9), the merge into `main`, the public release (only the .deb, Q6), and
    the proposal for a cloud icon in the system tray (`dev/IMPROVEMENTS.md`,
@@ -222,20 +228,21 @@ Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 Opus 5.6, effort extra-high):
 
 > Continue Panero on feature/fixes-0.12-dev2. Read AGENTS.md, dev/PLAN.md
-> (Where things stand, Priorities 2), D-070 to D-072 in dev/DECISIONS.md, the
+> (Where things stand, Priorities 2), D-070 to D-073 in dev/DECISIONS.md, the
 > top of dev/OPEN-QUESTIONS.md and the last entry of dev/LOG.md first. I
 > submitted my test of 0.12.0~dev.3 (db doc tests/p31-dev3; the page's address
 > is in dev/PLAN.md, Priorities 2). Read it and record my answers.
-> 1. The version numbers: I agree with the proposal in dev/OPEN-QUESTIONS.md
->    ("The version numbers"). Record it as a decision and change CONTRIBUTING.md.
+> 1. The next public release is 0.5.0 (D-073): do what D-073 lists for the
+>    first 0.5.0 build.
 > 2. Fix what I noted, each with a test that fails before the fix.
 > 3. Then the short second review (D-070 Q9): a fresh agent reads only the
 >    places that were changed since the tag v0.12.0-dev.2 and looks for faults
 >    the fixes brought in and for findings that are only half fixed. It
 >    changes nothing and lists what it found, with the file and a way to
 >    show it.
-> 4. Fix what it finds, run the whole window suite and the sanitizers, and
->    make the test build 0.5.0~rc.1 with its page.
+> 4. Fix what it finds, update rclone (dev/PLAN.md, "rclone 1.76.1"), run the
+>    whole window suite and the sanitizers, and make the test build 0.5.0~rc.1
+>    with its page.
 > 5. Ask me before the merge into main. The clean-up of the repository and the
 >    push: how and when I answered in G1 to G3 (dev/PLAN.md, "Cleaning up the
 >    repository"). Show me the list before anything is deleted, and ask me

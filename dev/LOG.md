@@ -4300,7 +4300,8 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   push or delete.
 - **2026-12-25:** the owner submitted the page `p31-dev3` once, but still checks some
   things and submits it again: nothing of it is worked on yet. They asked about the
-  version numbers. The proposal, 0.5.0 as the next public release, is in
-  `dev/OPEN-QUESTIONS.md`; checked for it: dpkg's order, apt's downgrade
+  version numbers. Decided: 0.5.0 is the next public release (D-073); checked for it: dpkg's order, apt's downgrade
   (simulated), What's New, the settings import and `release.yml`. No version was
-  changed.
+  changed. Their question when 1.0.0 comes: a proposal is in
+  `dev/IMPROVEMENTS.md`, item 11. Found on the way: rclone 1.76.1 is out with
+  security fixes; it goes into 0.5.0 (`dev/PLAN.md`, Priorities 2).

@@ -42,7 +42,14 @@ described.
     there).
 11. **1.0.0:** the user guide complete (the DocBook handbook still
     describes Krusader, its viewer and editor too, which are gone since
-    D-069), the known problems in `dev/PLAN.md` closed.
+    D-069), the known problems in `dev/PLAN.md` closed. The owner asked on
+    2026-12-25 when 1.0.0 comes; **the proposal, not decided:** no date but
+    conditions. Other people have used a 0.5.x for a while and their reports
+    are answered (0.4.0 had 3 downloads of its .deb); no known fault that
+    loses files or crashes, and two releases in a row without a new one of
+    that kind; the guide complete; the upstream fixes (item 3) taken over;
+    from then on settings and files of an older version always work in a newer
+    one. Windows and Qt 6 are no conditions.
 
 ## To improve
 

@@ -36,8 +36,8 @@ of that branch (2026-12-23, `dev/REVIEW-2026-12-0.12-dev2.md`, 182
 findings) is answered (D-070), and all its fixes are in one test build,
 0.12.0~dev.3 (D-071, D-072), on the same branch. Now: the owner tests that
 build (page `p31-dev3`); then a short second review by a fresh agent and the
-merge into `main`; what is next is in `dev/PLAN.md`, Priorities 2. The branch
-is not pushed; ask the owner first. Phase 31 was the
+merge into `main`; what is next is in `dev/PLAN.md`, Priorities 2. The next
+public release is 0.5.0 (D-073). The branch is not pushed; ask the owner first. Phase 31 was the
 last phase of the master plan: after it only fixes and the release (the owner, 2026-12-22); Qt 6 waits. What
 stays open for later is the short list at the top of
 `dev/IMPROVEMENTS.md`.

@@ -82,6 +82,7 @@ when a new decision supersedes an older one.
 | D-070 | The full review answered (page `review-012`) and 0.12.0~dev.2 tested, every check accepted: everything marked "now" in 0.12.0~dev.3, "next" in dev.4, "later" in an extra dev.5; one Panero by default (Q1 a), Extract asks as Copy does (Q2 a), a message with Undo after moving to the Trash (Q3 a), a question before a public Google link (Q4 a), no AppImage in the next release (Q6 b), a short second review before the merge (Q9 a); the dialog gets thumbnails, the list and a preview; then a proposal for a Panero cloud icon in the system tray, not built yet | active; supersedes "several Paneros" of D-069 and the AppImage of D-045 |
 | D-071 | One test build with all the fixes of the review (0.12.0~dev.3 has what dev.3, dev.4 and dev.5 would have had); no builds in between | active; changes the builds of D-070 |
 | D-072 | Choices made while fixing the review's findings | active; corrects D-067 (how Panero Text saves) |
+| D-073 | The next public release is 0.5.0; after it the last number grows | active; supersedes "versions only increase" (D-038, D-040) for versions that were never public, and "a new tool is a new minor version" (D-067) |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2686,3 +2687,31 @@ way open or the code showed something else. The owner can change any of them.
   `release.yml` makes an AppImage only when it is asked to (D-070 Q6).
 - Programs whose text Panero reads are asked to answer in English
   (`paneroenglish.h`), whatever the desktop's language is.
+
+## D-073 — The version numbers: 0.5.0 is next (2026-12-25, owner)
+
+The owner: the numbers went from 0.1.0 to 0.12.0 although 0.4.0 is the last public
+release, and should not grow "so crazy". 0.5 to 0.12 were only test builds; the jump
+came from a new middle number for each phase.
+
+- **The next public release is 0.5.0**, with everything since 0.4.0. Its test builds
+  are `0.5.0~rc.N`, because `0.5.0~dev.1` to `dev.5` exist (Print Photos).
+- **After it the last number grows** with each release, also with new functions:
+  0.5.1, 0.5.2, … The middle number grows only when the owner says so (a big step, for
+  example Qt 6). 1.0.0 is the first official release.
+- **A test build has the number of the next release**, and only its own counter grows
+  (`0.5.1~dev.1`, `~dev.2`, …), however many there are.
+- **Tags:** the 17 tags `v0.5.0-dev.1` … `v0.12.0-dev.3`, which are not on GitHub, go
+  there as `test/0.5.0-dev.1` … `test/0.12.0-dev.3` (if the owner wants them there,
+  question G3), so that no version above 0.5.0 stands beside the release.
+  `dev/HISTORY.md` says which test build had what.
+- **Linux and Windows have the same number.** A Windows build that needs changes in
+  the code comes with the next last number, for both.
+
+To do with the first 0.5.0 build, nothing is changed yet: `CMakeLists.txt`, the
+metainfo, one section 0.5.0 in place of the test builds' in `app/panero-whatsnew.md`
+and one entry in `debian/changelog` (Debian wants growing numbers there), and
+`dev/release-notes/v0.12.0.md` becomes `v0.5.0.md`. Tests that name a version are
+checked. On the owner's computer apt asks once, because 0.5.0 is lower than
+0.12.0~dev.3, and What's New does not open by itself that one time
+(`shouldShowAfterStart`). The settings stay.
