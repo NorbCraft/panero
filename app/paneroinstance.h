@@ -25,7 +25,8 @@
  * "New Window" as long as it knew the menu file of an older Panero (owner, 0.5.0~rc.1). A
  * window that nobody sees (in the tray, started for a cloud drive) is shown instead.
  *
- * The main window has a name of its own on the session bus, busName(). The program's name
+ * The main window has a name of its own on the session bus, busName() (Windows has no bus:
+ * a named pipe, PaneroPipe). The program's name
  * PANERO_APP_ID is not enough: a photo or a PDF that was opened first has it, and a folder
  * sent there found no window (review 4-2).
  *
@@ -66,7 +67,7 @@ public:
 
     static QString busName();
 
-    /// Takes the name. False when a main window has it already (or there is no bus).
+    /// Takes the name. False when a main window has it already (or, on Linux, there is no bus).
     static bool claim();
     /// Gives @p launch to the main window that has the name. False: it did not take it.
     static bool handOver(const Launch &launch);

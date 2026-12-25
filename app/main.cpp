@@ -85,9 +85,11 @@
 #include "panelmanager.h"
 #include "paneroimport.h"
 #include "paneroimageviewerservice.h"
-#ifndef Q_OS_WIN
-#include "GUI/panerodrivefilter.h"
+#include "paneroinstance.h"
+#include "panerorunningtools.h"
+#include "paneroshowfolders.h"
 #include "Tools/panerowindowfront.h"
+#ifndef Q_OS_WIN
 #include "panerodefaultfilemanager.h"
 #include "paneroprogramplaces.h"
 #include "panerodefaultprograms.h"
@@ -113,69 +115,36 @@
 #include "Help/panerohelp.h"
 
 static const char *description = I18N_NOOP("Panero\nTwin-panel file manager, an independent fork of Krusader");
-static const char imageViewerObject[] = "/ImageViewer";
-static const char toolsObject[] = "/Tools";
-
-/// How long a new Panero waits for the running one to answer before it opens the
-/// files itself (2026-12-22: a window waiting for a phone kept Photos away for 50 s).
-static const int handOverWait = 3000;
-
-/**
- * Panero: a call to the running Panero that waits at most handOverWait for a sign of
- * life. QDBusInterface first asks the object for its interface and then waits D-Bus's
- * 25 s for every answer, so a Panero whose window was busy (a phone, a network folder)
- * kept the new process waiting for up to a minute. The running Panero is asked first
- * with @p probe, a call that answers at once; only when it answers comes @p method,
- * which may take as long as it needs (it may open a window). An older Panero without
- * @p probe answers "unknown method": then @p method gets handOverWait too.
- * An error reply (also "no reply") means: open it in this process.
- */
-static QDBusMessage callRunning(QDBusConnection &dbus, const QString &object, const QString &interface, const QString &probe,
-                                const QString &method, const QVariantList &arguments)
+/// Other starts of Panero and other programs can be asked, and ask: always on Windows (named
+/// pipes), with a session bus on Linux.
+static bool canAskOthers()
 {
-    const QString service = QStringLiteral(PANERO_APP_ID);
-    const QDBusMessage alive = dbus.call(QDBusMessage::createMethodCall(service, object, interface, probe), QDBus::Block, handOverWait);
-    int timeout = -1; // D-Bus's own: the running Panero answers
-    if (alive.type() != QDBusMessage::ReplyMessage) {
-        const QString error = alive.errorName();
-        if (error != QLatin1String("org.freedesktop.DBus.Error.UnknownMethod")
-            && error != QLatin1String("org.freedesktop.DBus.Error.UnknownInterface")) {
-            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-                fprintf(stderr, "ui: hand-over %s no answer (%s)\n", qPrintable(method), qPrintable(error));
-            return alive;
-        }
-        timeout = handOverWait;
-    }
-    QDBusMessage call = QDBusMessage::createMethodCall(service, object, interface, method);
-    call.setArguments(arguments);
-    return dbus.call(call, QDBus::Block, timeout);
+#ifdef Q_OS_WIN
+    return true;
+#else
+    return QDBusConnection::sessionBus().isConnected();
+#endif
 }
 
-/// The boolean answer of a callRunning() reply; false for an error.
-static bool repliedTrue(const QDBusMessage &reply, bool *valid = nullptr)
-{
-    const bool ok = reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty();
-    if (valid)
-        *valid = ok;
-    return ok && reply.arguments().constFirst().toBool();
-}
-
-#ifndef Q_OS_WIN
 /// A main window of Panero is there: what other programs and other starts of Panero ask for.
-static void startMainServices(QDBusConnection &dbus, Krusader *manager)
+static void startMainServices(Krusader *manager)
 {
-    // the program's name too, when the tool process that has it ends (review 4-2)
-    dbus.interface()->registerService(QStringLiteral(PANERO_APP_ID), QDBusConnectionInterface::QueueService, QDBusConnectionInterface::DontAllowReplacement);
+    // the tools too, when the tool process that answers for them ends (review 4-2)
+    PaneroRunningTools::join();
+#ifndef Q_OS_WIN
     PaneroCloudService::start(manager);
     PaneroDefaultFileManager::startService();
-    PaneroInstance::ready(PaneroDefaultFileManager::show);
+#else
+    Q_UNUSED(manager)
+#endif
+    PaneroInstance::ready(PaneroShowFolders::show);
 }
 
 /// The command line for a Panero that runs already: paths as they are here.
 static PaneroInstance::Launch launchFor(const QCommandLineParser &parser, const QString &url, const QString &token)
 {
     const auto absolute = [](const QString &text) {
-        return PaneroDriveFilter::urlFromDesktop(text.trimmed(), QDir::currentPath(), QStringLiteral("/run/user/%1/gvfs").arg(getuid())).toString();
+        return PaneroShowFolders::toUrl(text.trimmed()).toString();
     };
     PaneroInstance::Launch launch;
     launch.token = token;
@@ -188,7 +157,6 @@ static PaneroInstance::Launch launchFor(const QCommandLineParser &parser, const 
     launch.background = parser.isSet(QStringLiteral("background"));
     return launch;
 }
-#endif
 
 static void handleCrash(const int signal)
 {
@@ -405,7 +373,7 @@ static void prepareWindows(bool ownsClouds)
 }
 
 /// Everything that goes with a new main window @p krusader, however Panero was started.
-static void mainWindowOpened(QApplication &app, Krusader *krusader, QDBusConnection &dbus)
+static void mainWindowOpened(QApplication &app, Krusader *krusader)
 {
     // Panero (25A, D-057 C1): operations a crash or a forced stop interrupted; the
     // journal's last lines reach the disk before Panero ends
@@ -464,28 +432,22 @@ static void mainWindowOpened(QApplication &app, Krusader *krusader, QDBusConnect
     PaneroOperationJournal::self()->checkAtStart();
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, []() { PaneroOperationJournal::self()->flush(); });
     QObject::connect(&app, &QGuiApplication::applicationStateChanged, SLOTS, &KrSlots::applicationStateChanged);
+    if (canAskOthers())
+        startMainServices(krusader);
 #ifndef Q_OS_WIN
-    if (dbus.isConnected())
-        startMainServices(dbus, krusader);
     // connected cloud drives appear as places (the path bar starts with the drive's name)
     PaneroCloud::instance()->setPlacesEnabled(true);
-#else
-    Q_UNUSED(dbus)
 #endif
 }
 
 /// Photos or a tool on its own, without the main window: @p open opens its first window.
 /// The process ends with its last window; Show in Panero in Photos may open the main window
 /// here (@p mayGetMainWindow) or starts it.
-static int runTools(QApplication &app, const QCommandLineParser &parser, QDBusConnection &dbus, bool ownsService,
+static int runTools(QApplication &app, const QCommandLineParser &parser, bool ownsService,
                     PaneroImageViewerService &imageViewer, bool mayGetMainWindow, const std::function<bool()> &open)
 {
-    if (ownsService) {
-        if (!dbus.registerObject(QLatin1String(imageViewerObject), &imageViewer, QDBusConnection::ExportScriptableSlots))
-            qWarning() << "Could not register the Panero image viewer" << dbus.lastError();
-        if (!dbus.registerObject(QLatin1String(toolsObject), PaneroTools::self(), QDBusConnection::ExportScriptableSlots))
-            qWarning() << "Could not register Panero's tools" << dbus.lastError();
-    }
+    if (ownsService)
+        PaneroRunningTools::offer(&imageViewer);
     prepareWindows(mayGetMainWindow);
     // Jobs owns widget actions. Destroy them before QApplication tears down styles.
     std::unique_ptr<JobMan> viewerJobs(new JobMan(nullptr));
@@ -500,13 +462,14 @@ static int runTools(QApplication &app, const QCommandLineParser &parser, QDBusCo
     };
     QObject::connect(&imageViewer, &PaneroImageViewerService::idle, &app, quitWhenIdle);
     QObject::connect(PaneroTools::self(), &PaneroTools::idle, &app, quitWhenIdle);
-    const auto showHere = [&app, &manager, &parser, &dbus, mayGetMainWindow](const QString &path, const QSet<QString> &marks) {
+    const auto showHere = [&app, &manager, &parser, mayGetMainWindow](const QString &path, const QSet<QString> &marks) {
         if (!manager && !mayGetMainWindow) {
             QProcess::startDetached(QCoreApplication::applicationFilePath(), {path});
             return;
         }
         if (!manager) {
 #ifndef Q_OS_WIN
+            QDBusConnection dbus = QDBusConnection::sessionBus();
             if (dbus.isConnected())
                 PaneroAppImage::startHelpers(dbus);
 #endif
@@ -515,15 +478,14 @@ static int runTools(QApplication &app, const QCommandLineParser &parser, QDBusCo
             PaneroFirstStart::runOnFirstStart();
             manager = new Krusader(parser);
             app.setQuitOnLastWindowClosed(true);
-            mainWindowOpened(app, manager, dbus);
+            mainWindowOpened(app, manager);
         }
         PaneroViewerController::reveal(path, marks, PaneroViewerController::Where::NewTab);
     };
     QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app,
-                     [&app, &manager, &askingWindow, &dbus, showHere, quitWhenIdle](const QString &path, const QSet<QString> &marks) {
-#ifndef Q_OS_WIN
+                     [&app, &manager, &askingWindow, showHere, quitWhenIdle](const QString &path, const QSet<QString> &marks) {
         // the main window that is open shows it (review 4-2)
-        if (!manager && dbus.isConnected() && !PaneroInstance::claim()) {
+        if (!manager && canAskOthers() && !PaneroInstance::claim()) {
             if (askingWindow)
                 return;
             askingWindow = true;
@@ -544,7 +506,6 @@ static int runTools(QApplication &app, const QCommandLineParser &parser, QDBusCo
             });
             return;
         }
-#endif
         showHere(path, marks);
     });
     catchExitSignals(&app);
@@ -871,19 +832,17 @@ int main(int argc, char *argv[])
         url = parser.positionalArguments().first();
     }
 
-    // Windows has no D-Bus session bus: every start opens a window there.
+#ifndef Q_OS_WIN // (Windows has no session bus: canAskOthers())
     QDBusConnection dbus = QDBusConnection::sessionBus();
     const bool haveDBus = dbus.isConnected();
-#ifndef Q_OS_WIN
     if (!haveDBus) {
         fprintf(stderr, "Cannot connect to the D-BUS session bus.\n"
                 "To start it, run:\n"
                 "\teval `dbus-launch --auto-syntax`\n");
     }
-#endif
-
     if (haveDBus)
         PaneroArchivePasswords::listen(dbus);
+#endif
 
     // The image viewer's launcher without a photo opens Panero in Pictures,
     // so the pinned icon is never a dead end (D-037, N8).
@@ -912,13 +871,10 @@ int main(int argc, char *argv[])
         for (const QString &file : parser.positionalArguments())
             files.append(file.contains(QLatin1String(":/")) ? file : QDir::cleanPath(base.absoluteFilePath(file)));
         const QString position = parser.value(QStringLiteral("position"));
-        const QString service = QStringLiteral(PANERO_APP_ID);
-        const bool ownsService = haveDBus && dbus.registerService(service);
-        if (haveDBus && !ownsService) {
+        const bool ownsService = PaneroRunningTools::claim();
+        if (canAskOthers() && !ownsService) {
             bool answered = false;
-            const bool opened = repliedTrue(callRunning(dbus, QLatin1String(toolsObject), QStringLiteral(PANERO_APP_ID ".Tools"), QStringLiteral("available"),
-                                                        QStringLiteral("open"), {toolName, files, position, launchToken}),
-                                            &answered);
+            const bool opened = PaneroRunningTools::open(toolName, files, position, launchToken, &answered);
             if (answered) {
                 if (launchToken.isEmpty())
                     KStartupInfo::appStarted();
@@ -927,7 +883,7 @@ int main(int argc, char *argv[])
                 return opened ? 0 : 2;
             }
         }
-        return runTools(app, parser, dbus, ownsService, imageViewer, false, [&]() {
+        return runTools(app, parser, ownsService, imageViewer, false, [&]() {
             const bool opened = PaneroTools::self()->open(toolName, files, position, launchToken);
             if (!opened)
                 fprintf(stderr, "%s\n", qPrintable(PaneroTools::self()->lastError()));
@@ -940,22 +896,18 @@ int main(int argc, char *argv[])
         const QDir base = QDir::current();
         for (const QString &file : parser.positionalArguments())
             paths.append(QDir::cleanPath(base.absoluteFilePath(file)));
-        const QString service = QStringLiteral(PANERO_APP_ID);
-        const QString object = QLatin1String(imageViewerObject);
-        const bool ownsService = haveDBus && dbus.registerService(service);
-        if (haveDBus && !ownsService) {
+        const bool ownsService = PaneroRunningTools::claim();
+        if (canAskOthers() && !ownsService) {
             // The running Panero shows the window; it gets this launch's
             // token so the window may come to the front (H8). A Panero that does
             // not answer within 3 s (its window busy): this process shows it.
-            const QString &token = launchToken;
-            if (repliedTrue(callRunning(dbus, object, QStringLiteral(PANERO_APP_ID ".ImageViewer"), QStringLiteral("isRunning"),
-                                        QStringLiteral("openImagesActivated"), {paths, token}))) {
-                if (token.isEmpty())
+            if (PaneroRunningTools::openPhotos(paths, launchToken)) {
+                if (launchToken.isEmpty())
                     KStartupInfo::appStarted();
                 return 0;
             }
         }
-        return runTools(app, parser, dbus, ownsService, imageViewer, true, [&]() {
+        return runTools(app, parser, ownsService, imageViewer, true, [&]() {
             const bool opened = imageViewer.openImages(paths);
             if (!opened)
                 qWarning().noquote() << i18n("Pass at least one supported image file to --image-viewer.");
@@ -963,11 +915,10 @@ int main(int argc, char *argv[])
         });
     }
 
-#ifndef Q_OS_WIN
     // One Panero (D-070 Q1, D-075): the window that is open takes a start with something to
     // show. A plain start, "New Window", a panel profile and a window that does not answer (a
     // phone, a server) get their own.
-    if (haveDBus) {
+    if (canAskOthers()) {
         const bool ownWindow = parser.isSet(QStringLiteral("new-window")) || parser.isSet(QStringLiteral("profile"));
         if (ownWindow) {
             PaneroInstance::join();
@@ -981,6 +932,7 @@ int main(int argc, char *argv[])
             PaneroInstance::join();
         }
     }
+#ifndef Q_OS_WIN
     // the AppImage brings KIO's password prompts along when the desktop has none
     if (haveDBus)
         PaneroAppImage::startHelpers(dbus);
@@ -1029,13 +981,8 @@ int main(int argc, char *argv[])
     // the first-start assistant's "connect a cloud drive when Panero opens" (D-057 FS1)
     PaneroFirstStart::afterStart(krusader);
 
-    if (haveDBus) {
-        if (!dbus.registerObject(QLatin1String(imageViewerObject), &imageViewer, QDBusConnection::ExportScriptableSlots))
-            qWarning() << "Could not register the Panero image viewer" << dbus.lastError();
-        if (!dbus.registerObject(QLatin1String(toolsObject), PaneroTools::self(), QDBusConnection::ExportScriptableSlots))
-            qWarning() << "Could not register Panero's tools" << dbus.lastError();
-    }
-    mainWindowOpened(app, krusader, dbus);
+    PaneroRunningTools::offer(&imageViewer);
+    mainWindowOpened(app, krusader);
     QObject::connect(&imageViewer, &PaneroImageViewerService::showInManager, &app, [](const QString &path, const QSet<QString> &marks) {
         PaneroViewerController::reveal(path, marks, PaneroViewerController::Where::NewTab);
     });

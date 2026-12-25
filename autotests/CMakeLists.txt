@@ -173,6 +173,13 @@ ecm_add_test(panerosafewritertest.cpp
     TEST_NAME panerosafewritertest
     LINK_LIBRARIES ToolKitData Qt5::Test)
 
+# Windows: what stands in for the session bus.
+if(WIN32)
+    ecm_add_test(paneropipetest.cpp ../app/windows/paneropipe.cpp
+        TEST_NAME paneropipetest
+        LINK_LIBRARIES Qt5::Network Qt5::Concurrent Qt5::Test)
+endif()
+
 # Installing a missing program through PackageKit, with a stand-in for it.
 if(NOT WIN32)
     ecm_add_test(paneropackageinstallertest.cpp ../app/paneropackageinstaller.cpp

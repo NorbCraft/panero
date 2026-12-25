@@ -105,8 +105,8 @@
 #ifndef Q_OS_WIN
 #include "Cloud/panerocloud.h"
 #include "Cloud/panerouploads.h"
-#include "paneroinstance.h"
 #endif
+#include "paneroinstance.h"
 #include "ToolKit/paneroclosing.h"
 #include "UserAction/expander.h"
 // This makes gcc-4.1 happy. Warning about possible problem with KrAction's dtor not called
@@ -430,7 +430,6 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
         KConfigGroup cfg(krConfig, "Private");
         move(cfg.readEntry("Start Position", _StartPosition));
         resize(cfg.readEntry("Start Size", _StartSize));
-#ifndef Q_OS_WIN
         // a second window does not cover the first one
         const QRect beside = PaneroInstance::besideOther();
         if (beside.isValid()) {
@@ -438,7 +437,6 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
             resize(beside.size());
             m_besideSize = beside.size();
         }
-#endif
     }
 
     // view initialized; show window or only tray
@@ -527,14 +525,12 @@ bool Krusader::event(QEvent *e) {
     if(e->type() == QEvent::ApplicationPaletteChange) {
         KrColorCache::getColorCache().refreshColors();
     }
-#ifndef Q_OS_WIN
     if (e->type() == QEvent::Resize || e->type() == QEvent::Move || e->type() == QEvent::Show)
         PaneroInstance::setWindowRect(QRect(pos(), size()));
     if (e->type() == QEvent::WindowActivate)
         m_background = false;
     if (e->type() == QEvent::Show || e->type() == QEvent::Hide || e->type() == QEvent::WindowActivate)
         PaneroInstance::setSeen(isVisible() && !m_background);
-#endif
     return KParts::MainWindow::event(e);
 }
 
@@ -744,9 +740,7 @@ void Krusader::acceptClose() {
 
     emit shutdown();
 
-#ifndef Q_OS_WIN
     PaneroInstance::leave(); // a start from now on opens a window of its own
-#endif
 }
 
 // the please wait dialog functions

@@ -6,11 +6,17 @@
 
 #include "paneroinstance.h"
 
+#ifdef Q_OS_WIN
+#include "windows/paneropipe.h"
+#endif
+
 #include <QCoreApplication>
+#ifndef Q_OS_WIN
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusReply>
+#endif
 #include <QDebug>
 #include <QElapsedTimer>
 #include <QFutureWatcher>
@@ -25,8 +31,14 @@
 
 namespace
 {
+#ifdef Q_OS_WIN
+const QString PipeName = QStringLiteral("window");
+PaneroPipe *pipe = nullptr;
+#else
 const QString ConnectionName = QStringLiteral("panero-window");
 const QString ObjectPath = QStringLiteral("/Window");
+QThread *worker = nullptr;
+#endif
 constexpr int TakeMs = 3000; ///< a window that is busy for longer does not get the start
 constexpr int CallMs = 5000;
 constexpr int PlaceMs = 500; ///< answered without the main thread
@@ -43,8 +55,6 @@ void trace(const char *what)
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         fprintf(stderr, "ui: instance %s\n", what);
 }
-
-QThread *worker = nullptr;
 }
 
 QVariantMap PaneroInstance::Launch::toMap() const
@@ -83,6 +93,24 @@ PaneroInstance *PaneroInstance::self()
     return instance;
 }
 
+#ifdef Q_OS_WIN
+bool PaneroInstance::request(bool queue)
+{
+    if (!pipe) {
+        PaneroInstance *instance = self();
+        pipe = new PaneroPipe(PipeName, [instance](const QString &method, const QVariantList &arguments, const PaneroPipe::Reply &reply) {
+            if (method == QLatin1String("open"))
+                reply(instance->open(arguments.value(0).toMap()));
+            else if (method == QLatin1String("placeForAnother"))
+                reply(instance->placeForAnother());
+        });
+        QObject::connect(qApp, &QCoreApplication::aboutToQuit, qApp, []() { leave(); });
+    }
+    const bool owner = queue ? pipe->join() : pipe->claim();
+    trace(owner ? "owner" : queue ? "queued" : "another");
+    return owner;
+}
+#else
 bool PaneroInstance::request(bool queue)
 {
     // a connection of its own: calls on Qt's session bus wait for the main thread's event loop
@@ -107,6 +135,7 @@ bool PaneroInstance::request(bool queue)
     trace(owner ? "owner" : queue ? "queued" : "another");
     return owner;
 }
+#endif
 
 bool PaneroInstance::claim()
 {
@@ -138,10 +167,14 @@ QRect PaneroInstance::besideOther()
 {
     if (self()->m_first)
         return {};
+#ifdef Q_OS_WIN
+    return PaneroPipe::call(PipeName, QStringLiteral("placeForAnother"), {}, PlaceMs).toRect();
+#else
     QDBusConnection bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, ConnectionName);
     const QDBusReply<QRect> reply =
         bus.call(QDBusMessage::createMethodCall(busName(), ObjectPath, busName(), QStringLiteral("placeForAnother")), QDBus::Block, PlaceMs);
     return reply.isValid() ? reply.value() : QRect();
+#endif
 }
 
 QRect PaneroInstance::besideWindow(const QRect &window, int nth)
@@ -155,11 +188,15 @@ QRect PaneroInstance::besideWindow(const QRect &window, int nth)
 
 bool PaneroInstance::handOver(const Launch &launch)
 {
+#ifdef Q_OS_WIN
+    const bool taken = PaneroPipe::call(PipeName, QStringLiteral("open"), {launch.toMap()}, CallMs).toBool();
+#else
     QDBusConnection bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, ConnectionName);
     QDBusMessage call = QDBusMessage::createMethodCall(busName(), ObjectPath, busName(), QStringLiteral("open"));
     call << launch.toMap();
     const QDBusMessage reply = bus.call(call, QDBus::Block, CallMs);
     const bool taken = reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty() && reply.arguments().constFirst().toBool();
+#endif
     trace(taken ? "handed over" : "not taken");
     return taken;
 }
@@ -200,6 +237,10 @@ void PaneroInstance::leave()
             return;
         instance->m_leaving = true;
     }
+#ifdef Q_OS_WIN
+    if (pipe)
+        pipe->leave();
+#else
     if (worker) {
         QDBusConnection bus(ConnectionName);
         if (bus.interface())
@@ -207,6 +248,7 @@ void PaneroInstance::leave()
         worker->quit();
         worker->wait();
     }
+#endif
 }
 
 // In the thread of its own.

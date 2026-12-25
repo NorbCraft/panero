@@ -7,8 +7,6 @@
 #ifndef PANERODEFAULTFILEMANAGER_H
 #define PANERODEFAULTFILEMANAGER_H
 
-#include "paneroinstance.h"
-
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -57,9 +55,6 @@ QString setEnabled(bool on);
 QString otherFileManagerName();
 /// Main window ready: offers FileManager1 when the switch is on.
 void startService();
-/// What another start of Panero handed over: its folders in tabs, files in their folders,
-/// and the window to the front.
-void show(const PaneroInstance::Launch &launch);
 }
 
 #endif // PANERODEFAULTFILEMANAGER_H

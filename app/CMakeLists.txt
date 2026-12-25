@@ -88,7 +88,10 @@ set(krusader_SRCS
     panelmanager.cpp
     krservices.cpp
     main.cpp
+    paneroinstance.cpp
+    panerorunningtools.cpp
     panerosessionend.cpp
+    paneroshowfolders.cpp
     krusaderview.cpp
     krusader.cpp
     krslots.cpp
@@ -118,7 +121,7 @@ qt5_add_resources(krusader_RC_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/resources.qrc" )
 
 if(NOT WIN32)
     # Panero as the default file manager (freedesktop.org, D-048 F1)
-    list(APPEND krusader_SRCS paneroprogramplaces.cpp panerodefaultfilemanager.cpp paneroinstance.cpp panerodefaultprograms.cpp paneroappimage.cpp panerodocumentportal.cpp panerosharelink.cpp)
+    list(APPEND krusader_SRCS paneroprogramplaces.cpp panerodefaultfilemanager.cpp panerodefaultprograms.cpp paneroappimage.cpp panerodocumentportal.cpp panerosharelink.cpp)
 endif()
 
 if(WIN32)
@@ -126,12 +129,24 @@ if(WIN32)
     string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" PANERO_FILE_VERSION "${VERSION}")
     string(REPLACE "." "," PANERO_FILE_VERSION "${PANERO_FILE_VERSION}")
     configure_file(windows/panero.rc.in ${CMAKE_CURRENT_BINARY_DIR}/panero.rc @ONLY)
-    list(APPEND krusader_SRCS ${CMAKE_CURRENT_BINARY_DIR}/panero.rc)
+    list(APPEND krusader_SRCS ${CMAKE_CURRENT_BINARY_DIR}/panero.rc windows/paneropipe.cpp)
 endif()
 
 add_executable(panero ${krusader_SRCS} ${krusader_RC_SRCS})
 if(WIN32)
     set_target_properties(panero PROPERTIES WIN32_EXECUTABLE TRUE)
+    target_link_libraries(panero Qt5::Network) # named pipes (PaneroPipe)
+    # "Panero Photos" and the others for "Open with" and the taskbar
+    foreach(entry "photos;Photos" "pdf;PDF" "player;Player" "text;Text")
+        list(GET entry 0 PANERO_TOOL)
+        list(GET entry 1 PANERO_TOOL_NAME)
+        set(PANERO_TOOL_NAME "Panero ${PANERO_TOOL_NAME}")
+        configure_file(windows/launcher.rc.in ${CMAKE_CURRENT_BINARY_DIR}/panero-${PANERO_TOOL}.rc @ONLY)
+        add_executable(panero-${PANERO_TOOL} WIN32 windows/launcher.cpp ${CMAKE_CURRENT_BINARY_DIR}/panero-${PANERO_TOOL}.rc)
+        target_compile_definitions(panero-${PANERO_TOOL} PRIVATE PANERO_TOOL=L"${PANERO_TOOL}")
+        target_link_options(panero-${PANERO_TOOL} PRIVATE -municode -static)
+        install(TARGETS panero-${PANERO_TOOL} ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+    endforeach()
 endif()
 
 target_link_libraries(panero

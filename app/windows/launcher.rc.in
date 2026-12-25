@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: 2026 Panero contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The name and the icon of a tool's own program (launcher.cpp).
+#include <winver.h>
+
+IDI_ICON1 ICON "@CMAKE_CURRENT_SOURCE_DIR@/windows/panero-@PANERO_TOOL@.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION @PANERO_FILE_VERSION@,0
+PRODUCTVERSION @PANERO_FILE_VERSION@,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Panero contributors"
+            VALUE "FileDescription", "@PANERO_TOOL_NAME@"
+            VALUE "FileVersion", "@VERSION@"
+            VALUE "InternalName", "panero-@PANERO_TOOL@"
+            VALUE "LegalCopyright", "GPL-2.0-or-later"
+            VALUE "OriginalFilename", "panero-@PANERO_TOOL@.exe"
+            VALUE "ProductName", "Panero"
+            VALUE "ProductVersion", "@VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

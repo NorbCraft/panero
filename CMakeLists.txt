@@ -200,10 +200,10 @@ set(PANERO_PORT_READY_DEFINITIONS QT_DISABLE_DEPRECATED_BEFORE=0x050F00 KF_DISAB
 # Exceptions, each changed in a later phase:
 # - paneropdfdocument.cpp (the only file with Poppler) includes Poppler-Qt5, whose headers use
 #   removed Qt 5 API (the Qt 6 phase uses Poppler-Qt6);
-# - panerodefaultfilemanager.cpp sets the X11 user time with KWindowSystem::setUserTime, whose
+# - paneroshowfolders.cpp sets the X11 user time with KWindowSystem::setUserTime, whose
 #   KF5 replacement is QX11Info (Qt 5 only); the Qt 6 phase uses NETWinInfo with Qt 6's
 #   QNativeInterface::QX11Application connection.
-set(PANERO_PORT_READY_EXCEPTIONS paneropdfdocument.cpp panerodefaultfilemanager.cpp)
+set(PANERO_PORT_READY_EXCEPTIONS paneropdfdocument.cpp paneroshowfolders.cpp)
 function(panero_port_ready target)
     get_target_property(_sources ${target} SOURCES)
     foreach(_source ${_sources})
