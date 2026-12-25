@@ -23,10 +23,13 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 from pathlib import Path
 
 import psutil
+import win32api
+import win32com.client
 import win32con
 import win32gui
 from PIL import ImageGrab
@@ -1635,7 +1638,11 @@ ARC_OUT.mkdir()
 for n in ('one.txt', 'two.txt'):
     (ARC_SRC / n).write_text(f'Panero archive test {n}\n')
 (ARC_SRC / 'sub' / 'three.txt').write_text('three\n')
+EVERY_BYTE = bytes(range(256)) * 300 + b'\r\n\x1a the end'   # line ends and a Ctrl+Z are only bytes
+UMLAUTS = 'Größe & mehr.bin'
+(ARC_SRC / 'sub' / UMLAUTS).write_bytes(EVERY_BYTE)
 SEVENZIP = Path(EXE).parent / '7-Zip' / '7z.exe'
+TEMP = Path(tempfile.gettempdir()) / 'panero.tmp'   # where the archive program unpacks
 ARC_WANT = {'one.txt', 'two.txt', 'sub/three.txt'}
 
 
@@ -1648,8 +1655,8 @@ def archive_names(path):
         except (OSError, EOFError, tarfile.TarError):   # not there yet, or not all of it
             return set()
     try:
-        out = subprocess.run([str(SEVENZIP), 'l', '-ba', '-slt', str(path)], capture_output=True, text=True,
-                             timeout=30).stdout
+        out = subprocess.run([str(SEVENZIP), 'l', '-ba', '-slt', '-sccUTF-8', str(path)], capture_output=True,
+                             text=True, encoding='utf-8', timeout=30).stdout
     except (OSError, subprocess.TimeoutExpired):
         return set()
     return {l[7:].strip().replace('\\', '/') for l in out.splitlines() if l.startswith('Path = ')}
@@ -1749,10 +1756,21 @@ def unpack_to(name, dest):
     return f'dialog "{dlg.window_text()}"'
 
 
+def rows_like(*names):
+    """The names in both panels (without their endings) that begin with one of @p names."""
+    if title().startswith(('src.', 'locked.')) or title() == 'sub':   # an archive is open: only its panel
+        x = main_w.rectangle().mid_point().x
+        inside = [w for w in win.descendants() if w.window_text() and w.rectangle().left >= x]
+    else:
+        inside = win.descendants()
+    return sorted({w.window_text() for w in inside if w.window_text().startswith(names) and '.' not in w.window_text()})
+
+
 def unpacked_ok(dest):
     try:
         return (dest / 'one.txt').read_text() == 'Panero archive test one.txt\n' \
-            and (dest / 'sub' / 'three.txt').read_text() == 'three\n'
+            and (dest / 'sub' / 'three.txt').read_text() == 'three\n' \
+            and (dest / 'sub' / UMLAUTS).read_bytes() == EVERY_BYTE
     except OSError:
         return False
 
@@ -1828,17 +1846,50 @@ else:
                     except Exception:  # noqa: BLE001
                         pass
             win.set_focus()
+        # what is hidden, and what only looks like it: a shortcut whose file is gone
+        (ARC_OUT / 'marked.txt').write_text('hidden\n')
+        win32api.SetFileAttributes(str(ARC_OUT / 'marked.txt'), win32con.FILE_ATTRIBUTE_HIDDEN)
+        shortcut = win32com.client.Dispatch('WScript.Shell').CreateShortcut(str(ARC_OUT / 'gone.lnk'))
+        shortcut.TargetPath = str(ARC / 'nothing here.txt')
+        shortcut.Save()
+        keys('^r', 1.5)
+        rows = {w.window_text() for w in win.descendants()}
+        shot('p13-hidden-and-shortcut')
+        record('A folder leaves out hidden files, and shows a shortcut whose file is gone', 'gone' in rows and 'marked' not in rows,
+               f'gone: {"gone" in rows}, marked: {"marked" in rows}', must=True)
+        (ARC_OUT / 'marked.txt').unlink()
+        (ARC_OUT / 'gone.lnk').unlink()
+        keys('^r', 1.0)
         # Enter on an archive opens it as a folder (krarc + 7-Zip)
         for kind in ('zip', '7z'):
             ORDER = panel_order(ARC_OUT)
             go_to(f'src.{kind}')
             keys('{ENTER}', 3.0)
             t = title()
-            rows = [w.window_text() for w in win.descendants() if w.window_text() in ('one', 'two', 'sub')]
+            rows = rows_like('one', 'two', 'sub', 'three')
             shot(f'p13-archive-browse-{kind}')
             record(f'Enter on a {kind} opens it as a folder (krarc with the bundled 7-Zip)',
-                   t.startswith(f'src.{kind}') and {'one', 'two', 'sub'} <= set(rows),
-                   f'title "{t}"; rows {sorted(set(rows))}', must=True)
+                   t.startswith(f'src.{kind}') and rows == ['one', 'sub', 'two'], f'title "{t}"; rows {rows}', must=True)
+            if t.startswith(f'src.{kind}'):       # a folder in it, and a file out of that
+                ORDER = panel_order(ARC_SRC)
+                go_to('sub')
+                keys('{ENTER}', 2.0)
+                rows = rows_like('one', 'two', 'three', 'Größe')   # (the tab says "sub" too)
+                shot(f'p13-archive-folder-{kind}')
+                record(f'A folder in a {kind} opens, with the names as they are', title() == 'sub' and rows == ['Größe & mehr', 'three'],
+                       f'title "{title()}"; rows {rows}', must=True)
+                ORDER = panel_order(ARC_SRC / 'sub')
+                go_to(UMLAUTS)
+                keys('{F5}', 1.5)
+                keys('{ENTER}', 0.5)
+                copied = ARC_SRC / UMLAUTS                # (the other panel's folder)
+                ok = wait_for(lambda: copied.read_bytes() == EVERY_BYTE, 20)
+                shot(f'p13-archive-copy-{kind}')
+                record(f'F5 copies a file out of a {kind} byte for byte', ok,
+                       f'{copied.stat().st_size if copied.exists() else "no file"}, expected {len(EVERY_BYTE)}', must=True)
+                copied.unlink(missing_ok=True)
+                win.set_focus()
+                keys('{BACKSPACE}', 1.5)
             for w in windows_of(proc.pid):
                 if not is_main(w):
                     try:
@@ -1849,6 +1900,29 @@ else:
             win.set_focus()
             if t.startswith(f'src.{kind}'):
                 keys('{BACKSPACE}', 2.0)
+        # an archive that hides its names too: the archive program asks Panero, Panero asks the user
+        locked = ARC_OUT / 'locked.7z'
+        subprocess.run([str(SEVENZIP), 'a', '-bso0', '-mhe=on', '-pGrün 17', str(locked), str(ARC_SRC / 'one.txt')], timeout=30, check=True)
+        keys('^r', 1.5)
+        ORDER = panel_order(ARC_OUT)
+        go_to(locked.name)
+        before = {w.handle for w in windows_of(proc.pid)}
+        keys('{ENTER}', 1.0)
+        dlg = new_dialog(before, 15)
+        shot('p13-archive-password')
+        asked = dlg.window_text() if dlg else 'no question'
+        if dlg:
+            keys('Grün 17', 0.3)
+            keys('{ENTER}', 3.0)
+        rows = rows_like('one')
+        shot('p13-archive-unlocked')
+        record('A protected archive asks for its password and opens', dlg is not None and rows == ['one'],
+               f'{asked}; title "{title()}"; rows {rows}', must=True)
+        if title().startswith('locked'):
+            keys('{BACKSPACE}', 1.5)
+        locked.unlink(missing_ok=True)
+        stray = sorted(p.name for p in ARC_OUT.iterdir() if p.is_dir())
+        record('Looking into archives leaves no folder behind', stray == [], f'{stray}', must=True)
     except Exception as e:  # noqa: BLE001
         record('Archive checks', False, f'automation error: {e!r}', must=True)
         close_menus()
@@ -1994,6 +2068,9 @@ else:
         proc.wait(15)
     except Exception:  # noqa: BLE001
         proc.kill()
+    left = lambda: sorted(p.name for p in TEMP.iterdir()) if TEMP.exists() else []
+    ok = wait_for(lambda: not left(), 15)
+    record('The archive program removes what it unpacked when Panero closes', ok, f'{TEMP}: {left()}')
 
 
 if VM:
