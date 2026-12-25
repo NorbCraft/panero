@@ -146,6 +146,8 @@ Q_SIGNALS:
     /// Move the marked photos @p paths to the Trash in one step (PH-8).
     void trashManyRequested(const QStringList &paths);
     void showInManager(const QString &path, const QSet<QString> &marks);
+    /// The window, opened from a panel, is about to close: Panero's comes to the front.
+    void goingBack();
     /// The photo at @p path was turned by @p quarterTurns and saved; @p after
     /// is its new state on disk.
     void photoRotated(const QString &path, int quarterTurns, const PaneroImageSave::Source &after);
@@ -225,6 +227,10 @@ private:
     QString neighbourPath(int direction) const;
     /// Closes the viewer and shows the photo in Panero (double-click).
     void returnToPanero();
+    /// Closes when another window has the focus, at the latest after a moment. A window that
+    /// closes first gives the focus to the program used before it, and on Wayland Panero's
+    /// request for it comes too late (owner, 0.5.0~rc.1).
+    void closeBehind();
     /// Shows or hides the strip; full screen has its own state (owner, V3.1).
     void updateStrip();
     /// The strip below the photo, or out of the layout in full screen without it.
@@ -370,6 +376,7 @@ private:
     bool m_slideshowFullScreen = false; ///< the slideshow turned full screen on
     bool m_immersive = false;
     bool m_wasMaximized = false;
+    bool m_closingBehind = false;
     QAction *m_info = nullptr;
     QAction *m_edit = nullptr;
     QAction *m_crop = nullptr;

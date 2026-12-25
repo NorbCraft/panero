@@ -92,6 +92,7 @@ void PaneroViewerController::connectPanel(ListPanel *source)
     syncMarksFromPanel();
     connect(source->view->op(), &KrViewOperator::selectionChanged, this, &PaneroViewerController::syncMarksFromPanel);
     connect(m_window, &PaneroImageViewer::markChanged, this, &PaneroViewerController::markInPanel);
+    connect(m_window, &PaneroImageViewer::goingBack, this, []() { PaneroWindowFront::bring(krMainWindow); });
     connect(m_window, &PaneroImageViewer::finished, this, &PaneroViewerController::returnToPanel);
 }
 

@@ -529,6 +529,8 @@ PaneroImageViewer::PaneroImageViewer(PaneroFileSession *session)
             if (confirmLeave([this]() { endEdit(); }))
                 endEdit();
         }
+        else if (!m_showInManager && m_session->current() >= 0)
+            returnToPanero(); // opened from a panel
         else
             close();
     });
@@ -1304,7 +1306,7 @@ void PaneroImageViewer::toggleFullScreen()
 
 void PaneroImageViewer::returnToPanero()
 {
-    if (m_session->current() < 0)
+    if (m_session->current() < 0 || m_closingBehind)
         return;
     // Opened from a panel, closing returns to it with the photo selected;
     // opened from elsewhere, Panero shows the photo (and starts if needed).
@@ -1314,10 +1316,27 @@ void PaneroImageViewer::returnToPanero()
             qInfo("ui: back to Panero");
         if (m_showInManager)
             Q_EMIT showInManager(m_session->currentPath(), m_session->marks());
-        close();
+        else
+            Q_EMIT goingBack();
+        closeBehind();
     };
     if (confirmLeave(leave))
         leave();
+}
+
+void PaneroImageViewer::closeBehind()
+{
+    if (!isActiveWindow()) {
+        close();
+        return;
+    }
+    m_closingBehind = true; // changeEvent() closes it
+    QTimer::singleShot(600, this, [this]() {
+        if (!m_closingBehind)
+            return;
+        m_closingBehind = false;
+        close();
+    });
 }
 
 void PaneroImageViewer::setImmersive(bool immersive)

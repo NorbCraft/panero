@@ -824,8 +824,13 @@ void PaneroImageViewer::showBeforeBadge(bool shown)
 void PaneroImageViewer::changeEvent(QEvent *event)
 {
     QMainWindow::changeEvent(event);
-    if (event->type() == QEvent::ActivationChange && !isActiveWindow())
+    if (event->type() == QEvent::ActivationChange && !isActiveWindow()) {
         setBefore(false);
+        if (m_closingBehind) { // another window has the focus
+            m_closingBehind = false;
+            QTimer::singleShot(0, this, [this]() { close(); });
+        }
+    }
 }
 
 void PaneroImageViewer::refreshEditor()
