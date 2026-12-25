@@ -4305,3 +4305,18 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   changed. Their question when 1.0.0 comes: a proposal is in
   `dev/IMPROVEMENTS.md`, item 11. Found on the way: rclone 1.76.1 is out with
   security fixes; it goes into 0.5.0 (`dev/PLAN.md`, Priorities 2).
+- **2026-12-25, later: the owner's final answers and the way to 0.5.0** (D-074).
+  - **New Window (X1).** The first idea was wrong: on Wayland the launcher seemed to
+    wait for a permission that never came. The test behind it had not opened the
+    submenu at all. With the mouse moved as a hand moves it, the window opened, on
+    dev.3 too: exactly over the first one. The computer centres new windows
+    (`center-new-windows`), and the taskbar's "New Window" had been used four times.
+    A second window asks the first for its place now (`PaneroInstance::besideOther`)
+    and opens 40 pixels smaller on each side.
+  - **Activity.** A button in the toolbar's "»" menu is hidden, and Qt ignores a
+    hidden button's new size: the toolbar has to be told itself.
+  - Tests that fail on dev.3 and pass now: `gui-wayland-front` (C), `gui-one-panero
+    windows`, `gui-chooser d`, `gui-undo undo`, and the new `gui-toolbar`.
+  - **Clean-up:** 77 local branches to 2, ten old working folders (11 GB) gone; `dev/HISTORY.md`. The one test
+    that was never saved (`realOneDriveFolders`, for a PC with OneDrive) is in
+    `autotests/panerocloudfilestest.cpp`.

@@ -164,42 +164,19 @@ development build) is in `dev/archive/PLAN-history.md`.
          (db doc `tests/p31-dev3`). It also asks what comes next (N1), how
          and when to clean up the branches and push (G1, G2) and about the
          tags of the test builds (G3).
-   - [ ] **Cleaning up the repository** (the owner, 2026-12-24: before
-         anything is pushed; **nothing is done before the owner's final answers
-         to G1–G3**; the names of the tags are in D-073).
-         Looked at on 2026-12-24, nothing changed:
-         - 77 local branches, 48 on GitHub (all 25 pull requests merged).
-           67 local ones are ancestors of `main`; on GitHub all but
-           `feature/backports` and `plan/image-viewer`.
-         - Not in `main`: `feature/backports` (39 of its 40 commits are there
-           as copies), `experiment/linux-desktop-cloud`, `mockup/fm11`,
-           `mockup/round2`, `mockup/txt`, `plan/image-viewer` (D-025 kept it),
-           `rehearsal/integration`, `worktree-agent-a49c19e93904e1a71` (a
-           copy of a commit in `main`). For G1 (a): an annotated tag
-           `archive/<name>` on each first, except the last one.
-         - Ten old worktrees in `.claude/worktrees` (11 GB) hold some of the
-           branches. Three have changes that were never committed: two are in
-           the code already, `realOneDriveFolders()` in
-           `agent-aa92785be9ff00bc8/autotests/panerocloudfilestest.cpp` (a
-           Windows test) is not: keep it with the archive tags. One folder has
-           a part that belongs to root (`build/apt-cache/partial`); the owner
-           has to remove that one.
-         - `stash@{0}` is an old edit of this file; ask before dropping it.
-         - Squashing would rewrite published history: against D-070 Q7 and
-           `CONTRIBUTING.md`, section 6.
-         - The new commits (`origin/main..HEAD`) were searched for keys,
-           tokens, the owner's e-mail address and home folder: nothing found.
-           17 tags `v0.5.0-dev.1` … `v0.12.0-dev.3` are not on GitHub. The tags
-           of upstream Krusader are not pushed.
-         - Check again before deleting: `git merge-base --is-ancestor
-           <branch> main` for each one, and show the owner the list.
-   - [ ] **rclone 1.76.1 before the release 0.5.0:** Panero ships 1.76.0, and
-         `rclone-watch.yml` reports security advisories for it (issue 27 of
-         the repository, 2026-12-15; found on 2026-12-25). Which of them
-         concern Panero is not checked. The steps are at the end of the issue:
-         the signature, `dev/rclone/rclone.sha256`, the licences of its
-         modules, `cloud-security-test.sh`, the package test. Then close
-         issues 17 and 27 (ask the owner).
+   - [x] **The owner's notes on 0.12.0~dev.3** (D-074): New Window beside the
+         first, the Open dialog's views, the × on the short messages, Activity
+         left of Cloud and nothing that moves.
+   - [x] **Cleaning up the repository** (2026-12-25, on this computer only, G1 a,
+         G2 c): 67 branches that were completely in `main`, 8 others (7 of them
+         kept as tags `archive/…`) and ten old working folders are gone.
+         `dev/HISTORY.md` says what each phase was and where it is. GitHub still
+         has its 48 branches; deleting them there needs the owner's OK.
+         `stash@{0}` is still there (asked in `dev/OPEN-QUESTIONS.md`).
+   - [x] **rclone 1.76.1** (2026-12-25): 13 advisories; the one that concerns a
+         file manager is GHSA-3q5q-6wjr-539h (a server could write into
+         `rclone.conf`). Issues 17 and 27 on GitHub can be closed after the push
+         (ask the owner).
    **Then:** the short second review of the fixed places by a fresh agent
    (Q9), the merge into `main`, the public release (only the .deb, Q6), and
    the proposal for a cloud icon in the system tray (`dev/IMPROVEMENTS.md`,

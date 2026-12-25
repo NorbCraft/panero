@@ -83,6 +83,7 @@ when a new decision supersedes an older one.
 | D-071 | One test build with all the fixes of the review (0.12.0~dev.3 has what dev.3, dev.4 and dev.5 would have had); no builds in between | active; changes the builds of D-070 |
 | D-072 | Choices made while fixing the review's findings | active; corrects D-067 (how Panero Text saves) |
 | D-073 | The next public release is 0.5.0; after it the last number grows | active; supersedes "versions only increase" (D-038, D-040) for versions that were never public, and "a new tool is a new minor version" (D-067) |
+| D-074 | 0.12.0~dev.3 tested (page `p31-dev3`): fixes for New Window, the Open dialog's views, the message after F8 and the Activity button; old branches deleted here, history kept, nothing on GitHub changed before the owner's OK; then 0.5.0, then Windows | active; changes the tags of D-073 (they stay here) |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2715,3 +2716,30 @@ and one entry in `debian/changelog` (Debian wants growing numbers there), and
 checked. On the owner's computer apt asks once, because 0.5.0 is lower than
 0.12.0~dev.3, and What's New does not open by itself that one time
 (`shouldShowAfterStart`). The settings stay.
+
+## D-074 — 0.12.0~dev.3 tested; the way to 0.5.0 and Windows (2026-12-25, owner)
+
+The page `p31-dev3`, submitted for good on 2026-12-25: all twelve pictures
+accepted, X3, X7 and X8 work, X5 and X6 were not tried. What the owner wrote:
+
+- **X1, New Window** "is not opening a second one". It did open: exactly over the
+  first, with its size and folders, because their desktop centres new windows. A
+  second window is now a little smaller, so the one behind is seen around it. That
+  size is not kept as the usual one.
+- **X2, Open and Save:** no accent line around the files, the thumbnails in the same
+  rounded card, Details and Thumbnails as one control as in the main window (any
+  click switches), and no button moves when the view changes: Sort shows in both.
+- **X4, the message after F8:** an × closes it. All the short messages have it,
+  except those of work that still runs.
+- **The toolbar:** Activity is left of Cloud. The percentage and the time stand on
+  its left while files are copied, and no button moves. A window without room for
+  them keeps the round button. A toolbar the user changed gets only the new order.
+- **N1 (a)** the short second review, then the merge. **G1 (a)** the history stays,
+  the old branches go (`dev/HISTORY.md`, tags `archive/…`). **G2 (c)** cleaned up on
+  this computer only; nothing on GitHub is changed, its old branches neither.
+  **G3 (b)** the tags of the test builds stay on this computer, so the names
+  `test/…` of D-073 are not needed.
+- **The order of the work** (the owner): the next build; the owner checks it and
+  gives the OK; then the merge, the push and the release 0.5.0; then Windows. For
+  Windows a page with a decision for each part that is affected, each with a
+  recommendation; the owner decides.

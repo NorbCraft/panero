@@ -5,21 +5,19 @@ bottom section.
 
 ## Open
 
-- **0.12.0~dev.3 test, page `p31-dev3` (asked 2026-12-24):**
-  https://claude.ai/artifact/JWL5mMqGvjx333Px5pSTu3
-  (db doc `tests/p31-dev3`). Twelve pictures, eight things to try (X1–X8),
-  N1 (what comes next; recommended: the short second review, then the merge),
-  and since the owner's question of the same day about the repository (instead
-  of N2, the push): G1 (the old branches; recommended: keep the history, write
-  `dev/HISTORY.md`, delete them), G2 (when to clean up and push; nothing is
-  ticked in advance, recommended: first of all), G3 (the tags of the test
-  builds; recommended: push them).
-  **Not final:** the owner submitted it once on 2026-12-25, still checks some
-  things and submits it again. Do not work on it before they say so, and read
-  the page anew then.
+- **The old stash:** `stash@{0}` ("p30-files PLAN.md stale edit") holds an old
+  paragraph of the plan. Drop it? (Recommended: yes.)
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
+
+## Resolved (0.12.0~dev.3, answered 2026-12-25, D-074)
+
+- **0.12.0~dev.3 test, page `p31-dev3`** (https://claude.ai/artifact/JWL5mMqGvjx333Px5pSTu3,
+  db doc `tests/p31-dev3`): every picture accepted; X1, X2 and X4 with notes and
+  one general note about the toolbar (all fixed, D-074), X5 and X6 not tried.
+  N1 (a) second review, then the merge; G1 (a) delete the old branches, keep the
+  history; G2 (c) no push yet; G3 (b) the test builds' tags stay here.
 
 ## Resolved (the version numbers, answered 2026-12-25, D-073)
 

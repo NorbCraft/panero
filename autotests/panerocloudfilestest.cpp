@@ -97,6 +97,29 @@ private slots:
         QCOMPARE(int(folderStateFromScan(attributes, allLocal, complete)), state);
     }
 
+    // Optional, on a PC with OneDrive (the developer VM): PANERO_TEST_ONEDRIVE=<folder> names a
+    // folder inside OneDrive with "local-folder" (a local file), "online-folder" and
+    // "nested-online" (an online-only file, also one level down) and "kept-folder" (always kept).
+    void realOneDriveFolders()
+    {
+        const QString base = qEnvironmentVariable("PANERO_TEST_ONEDRIVE");
+        if (base.isEmpty())
+            QSKIP("PANERO_TEST_ONEDRIVE not set");
+        const QList<QPair<QString, State>> want = {{QStringLiteral("local-folder"), State::Available},
+                                                   {QStringLiteral("online-folder"), State::OnlineOnly},
+                                                   {QStringLiteral("nested-online"), State::OnlineOnly},
+                                                   {QStringLiteral("kept-folder"), State::Pinned}};
+        for (const auto &w : want) {
+            const QString path = base + QLatin1Char('/') + w.first;
+            QVERIFY2(isInSyncRoot(path), qPrintable(path));
+            // the first answer is "unknown" (no badge) while the background scan runs
+            QTRY_COMPARE_WITH_TIMEOUT(int(state(path, true)), int(w.second), 10000);
+        }
+        // nothing was downloaded by the scans
+        QVERIFY(isPlaceholder(attributes(base + QStringLiteral("/online-folder/online.txt"))));
+        QVERIFY(isPlaceholder(attributes(base + QStringLiteral("/nested-online/sub/deep.txt"))));
+    }
+
     void scanEntries()
     {
         // what the content scan counts as "on this device" (attributes seen in a real OneDrive)
