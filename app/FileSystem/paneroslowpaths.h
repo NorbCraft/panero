@@ -31,8 +31,13 @@ bool isSlowPath(const QString &path);
 bool isGvfsPath(const QString &path);
 /// The mount point of a server's folder that this computer mounted itself (NFS, SMB,
 /// sshfs, WebDAV: /etc/fstab, autofs or by hand) and that holds @p path, else empty.
+/// On Windows a shared folder ("//server/share") or the drive letter it has ("Z:/").
 /// Asks only the list of mounts and the links on the way, never the server.
 QString serverMount(const QString &path);
+#ifdef Q_OS_WIN
+/// The size and the free space of @p mountPoint (serverMount()). Asks the server: only in a worker.
+bool serverSpace(const QString &mountPoint, quint64 *size, quint64 *available);
+#endif
 /// A cloud drive, gvfs or a server's folder (serverMount()): looking at a file can wait
 /// for the network, so the GUI thread does not. Unlike on a slow path, reading a file
 /// costs no download, so thumbnails and the like are made as usual (in their workers).

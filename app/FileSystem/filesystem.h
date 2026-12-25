@@ -10,11 +10,13 @@
 #define FILESYSTEM_H
 
 #include "dirlisterinterface.h"
+#include "paneropaths.h"
 #include "paneroslowpaths.h"
 
 #include <sys/types.h>
 
 // QtCore
+#include <QDir>
 #include <QHash>
 #include <QList>
 #include <QString>
@@ -62,6 +64,14 @@ public:
     inline unsigned long numFileItems() const override { return _fileItems.count(); }
     int numLeftOut() const override { return _leftOut; }
     inline bool isRoot() const override {
+#ifdef Q_OS_WIN
+        // "C:/", "//server/share": nothing is above them
+        if (_currentDirectory.isLocalFile()) {
+            const QString place = PaneroPaths::pathOf(_currentDirectory);
+            const QString server = PaneroSlowPaths::serverMount(place);
+            return server.isEmpty() ? QDir(place).isRoot() : place.compare(QDir::cleanPath(server), Qt::CaseInsensitive) == 0;
+        }
+#endif
         const QString path = _currentDirectory.path();
         // Panero: the top folder of a cloud drive is the root while browsing it
         return path.isEmpty() || path == "/"

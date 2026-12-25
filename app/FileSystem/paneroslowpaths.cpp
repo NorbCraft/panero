@@ -21,7 +21,9 @@
 #include <atomic>
 
 #include <dirent.h>
-#ifndef Q_OS_WIN
+#ifdef Q_OS_WIN
+#include <windows.h>
+#else
 #include <limits.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -211,11 +213,38 @@ QString serverMount(const QString &path)
 #ifdef Q_OS_LINUX
     if (path.startsWith(QLatin1Char('/')))
         return QFile::decodeName(findServerMount(QFile::encodeName(path)));
+#elif defined(Q_OS_WIN)
+    const QString place = QDir::fromNativeSeparators(path);
+    if (place.startsWith(QLatin1String("//"))) {
+        const int share = place.indexOf(QLatin1Char('/'), 2) + 1;
+        if (share < 4 || share == place.size() || place.at(2) == QLatin1Char('?') || place.at(2) == QLatin1Char('.'))
+            return QString(); // a computer alone, a device
+        const int end = place.indexOf(QLatin1Char('/'), share);
+        return end < 0 ? place : place.left(end);
+    }
+    if (place.size() > 1 && place.at(1) == QLatin1Char(':')) {
+        const wchar_t root[] = {wchar_t(place.at(0).unicode()), L':', L'\\', 0};
+        if (GetDriveTypeW(root) == DRIVE_REMOTE) // (Windows knows it without the server)
+            return place.at(0).toUpper() + QLatin1String(":/");
+    }
 #else
     Q_UNUSED(path)
 #endif
     return QString();
 }
+
+#ifdef Q_OS_WIN
+bool serverSpace(const QString &mountPoint, quint64 *size, quint64 *available)
+{
+    const std::wstring root = QDir::toNativeSeparators(mountPoint + QLatin1Char('/')).toStdWString();
+    ULARGE_INTEGER free, total;
+    if (!GetDiskFreeSpaceExW(root.c_str(), &free, &total, nullptr))
+        return false;
+    *size = total.QuadPart;
+    *available = free.QuadPart;
+    return true;
+}
+#endif
 
 bool mayWait(const QString &path)
 {
@@ -224,7 +253,7 @@ bool mayWait(const QString &path)
 
 bool serverAnswers(const QString &mountPoint)
 {
-#ifdef Q_OS_LINUX
+#if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
     struct Question {
         QSemaphore answered;
         bool known = false;   // the answer came (guarded by the mutex)
@@ -251,8 +280,12 @@ bool serverAnswers(const QString &mountPoint)
         questions.insert(mountPoint, question);
     }
     QtConcurrent::run(pool, [question, mountPoint]() {
+#ifdef Q_OS_WIN
+        GetFileAttributesW(QDir::toNativeSeparators(mountPoint + QLatin1Char('/')).toStdWString().c_str());
+#else
         struct stat st;
         ::stat(QFile::encodeName(mountPoint).constData(), &st);
+#endif
         {
             const QMutexLocker lock(&mutex);
             question->known = true;

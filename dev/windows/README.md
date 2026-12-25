@@ -151,6 +151,13 @@ only the installer (D-077 W13); the folder is for the tests.
   `dev/scripts/gui-thumbnails-test.sh`).
 - **Checksums** (`app/Dialogs/panerohash.*`): calculated by Panero with Windows' own library;
   the files are those `md5sum` and the others write and read.
+- **Shared folders:** `PaneroSlowPaths::serverMount()` answers `//server/share` or the drive
+  letter of one ("Z:/"), and with it all that Linux does for servers works: listing, free space
+  and the tree in the background, a look every 5 s in place of a watcher, no icons read from
+  the files. Its name ("Films (\\nas)") and icon come without asking the server. In Wine
+  a folder `dosdevices/unc/nas/Films` is the share `\\nas\Films`.
+- **"C:" is not "C:\"** but the folder a program is in on that drive, and `QDir::cleanPath()`
+  makes "/C:" of "/C:/": `PaneroPaths::pathOf()` for the path of a panel's address.
 - **Commands** (`app/UserAction/panerocommand.*`): the command line and user actions run
   through `cmd.exe`. `KrServices::quote()` writes names as it needs them (`KShell::quoteArg()`,
   where a "%" is the variable `PERCENT_SIGN`), paths have `\`, a shared folder gets a drive

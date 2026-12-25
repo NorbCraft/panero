@@ -5,8 +5,10 @@
 */
 
 #include "paneropaths.h"
+#include "paneroslowpaths.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QStorageInfo>
 #include <QTemporaryDir>
 #include <QTest>
@@ -83,6 +85,45 @@ private slots:
 #else
         QCOMPARE(PaneroPaths::typed(QStringLiteral("/srv//films/")), QStringLiteral("/srv/films"));
         QCOMPARE(PaneroPaths::typed(QStringLiteral("C:/Data")), QString());
+#endif
+    }
+
+    void theTopOfADriveKeepsItsSlash()
+    {
+#ifdef Q_OS_WIN
+        // (a panel's address of it is "file:///C:", and "C:" is the folder this program is in there)
+        for (const char *top : {"file:///C:", "file:///C:/", "file:///C:/Data/.."}) {
+            QCOMPARE(PaneroPaths::pathOf(QUrl(QString::fromLatin1(top))), QStringLiteral("C:/"));
+            QCOMPARE(PaneroPaths::mountPoint(QUrl(QString::fromLatin1(top))), QStringLiteral("C:/"));
+            QCOMPARE(PaneroPaths::homeOrDriveRoot(QUrl(QString::fromLatin1(top))), QUrl(QStringLiteral("file:///C:/")));
+        }
+#else
+        QCOMPARE(PaneroPaths::pathOf(QUrl(QStringLiteral("file:///"))), QStringLiteral("/"));
+#endif
+        QCOMPARE(PaneroPaths::pathOf(QUrl::fromLocalFile(QDir::tempPath() + QStringLiteral("/a b/"))), QDir::tempPath() + QStringLiteral("/a b"));
+    }
+
+    void aSharedFolderIsOnAServer()
+    {
+#ifdef Q_OS_WIN
+        QCOMPARE(PaneroSlowPaths::serverMount(QStringLiteral("//nas/Two words/a/b.txt")), QStringLiteral("//nas/Two words"));
+        QCOMPARE(PaneroSlowPaths::serverMount(QStringLiteral("\\\\nas\\Films")), QStringLiteral("//nas/Films"));
+        QVERIFY(PaneroSlowPaths::mayWait(QStringLiteral("//nas/Films/x")));
+        QCOMPARE(PaneroPaths::mountPoint(QUrl(QStringLiteral("file://nas/Films/2026"))), QStringLiteral("//nas/Films"));
+        QCOMPARE(PaneroPaths::homeOrDriveRoot(QUrl(QStringLiteral("file://nas/Films/2026"))), QUrl(QStringLiteral("file://nas/Films")));
+        // a computer alone, a device, this computer's own disk
+        for (const char *other : {"//nas", "//nas/", "//?/C:/x", "//./pipe/x", "C:/Windows", "C:", "a/b", ""})
+            QCOMPARE(PaneroSlowPaths::serverMount(QString::fromLatin1(other)), QString());
+        // a server that is not there: the answer comes within a moment, not after Windows' half minute
+        QElapsedTimer time;
+        time.start();
+        PaneroSlowPaths::serverAnswers(QStringLiteral("//192.0.2.1/none"));
+        QVERIFY2(time.elapsed() < 1000, qPrintable(QString::number(time.elapsed())));
+        quint64 size = 0, available = 0;
+        QVERIFY(PaneroSlowPaths::serverSpace(QDir::rootPath(), &size, &available));
+        QVERIFY(size > 0 && available <= size);
+#else
+        QCOMPARE(PaneroSlowPaths::serverMount(QStringLiteral("//nas/Films")), QString());
 #endif
     }
 

@@ -148,7 +148,7 @@ void readSlowFolder(SlowListing &listing, const QString &path, bool showHidden)
 #endif
     QStringList names;
 #ifdef Q_OS_WIN
-    // Windows (no cloud mounts there yet): Qt's listing, Unicode names
+    // Windows, a shared folder: Qt's listing, Unicode names, the "hidden" attribute
     const QDir qdir(path);
     if (!QFileInfo(path).isDir())
         return;
@@ -156,10 +156,12 @@ void readSlowFolder(SlowListing &listing, const QString &path, bool showHidden)
     listing.opened = listing.accessible = qdir.isReadable();
     if (!listing.accessible)
         return;
-    for (const QString &name : qdir.entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
-                                              QDir::NoSort)) {
-        if (!showHidden && name.startsWith(QLatin1Char('.')))
+    for (const QFileInfo &entry : qdir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDir::NoSort)) {
+        const QString name = entry.fileName();
+        if (!showHidden && (name.startsWith(QLatin1Char('.')) || entry.isHidden())) {
+            ++listing.leftOut;
             continue;
+        }
         names << name;
     }
 #else
@@ -468,22 +470,7 @@ void DefaultFileSystem::updateFilesystemInfo()
         return;
     }
 
-#ifdef Q_OS_WIN
-    // Windows: drive letter as the "mount point" ("C:/"), NTFS/FAT/exFAT as type
-    {
-        const QStorageInfo storage(_currentDirectory.toLocalFile());
-        if (!storage.isValid() || !storage.isReady()) {
-            _mountPoint = "";
-            emit fileSystemInfoChanged(i18n("Space information unavailable"), "", 0, 0);
-            return;
-        }
-        _mountPoint = storage.rootPath();
-        emit fileSystemInfoChanged("", QString::fromLatin1(storage.fileSystemType()),
-                                   KIO::filesize_t(storage.bytesTotal()), KIO::filesize_t(storage.bytesAvailable()));
-        return;
-    }
-#endif
-    const QString path = _currentDirectory.path();
+    const QString path = PaneroPaths::pathOf(_currentDirectory);
 
     // Panero: on a cloud/network mount statfs is a network request; use a
     // cached value and refresh it in the background
@@ -527,8 +514,17 @@ void DefaultFileSystem::updateFilesystemInfo()
                     emit fileSystemInfoChanged("", kind, e.size, e.available);
             });
             watcher->setFuture(QtConcurrent::run([root]() {
-                const KDiskFreeSpaceInfo info = KDiskFreeSpaceInfo::freeSpaceInfo(root);
                 Space space;
+#ifdef Q_OS_WIN
+                if (!PaneroSlowPaths::isSlowPath(root)) {
+                    quint64 size = 0, available = 0;
+                    space.valid = PaneroSlowPaths::serverSpace(root, &size, &available);
+                    space.size = size;
+                    space.available = available;
+                    return space;
+                }
+#endif
+                const KDiskFreeSpaceInfo info = KDiskFreeSpaceInfo::freeSpaceInfo(root);
                 space.valid = info.isValid();
                 space.size = info.size();
                 space.available = info.available();
@@ -538,6 +534,21 @@ void DefaultFileSystem::updateFilesystemInfo()
         return;
     }
 
+#ifdef Q_OS_WIN
+    // Windows: drive letter as the "mount point" ("C:/"), NTFS/FAT/exFAT as type
+    {
+        const QStorageInfo storage(path);
+        if (!storage.isValid() || !storage.isReady()) {
+            _mountPoint = "";
+            emit fileSystemInfoChanged(i18n("Space information unavailable"), "", 0, 0);
+            return;
+        }
+        _mountPoint = storage.rootPath();
+        emit fileSystemInfoChanged("", QString::fromLatin1(storage.fileSystemType()),
+                                   KIO::filesize_t(storage.bytesTotal()), KIO::filesize_t(storage.bytesAvailable()));
+        return;
+    }
+#else
     const KDiskFreeSpaceInfo info = KDiskFreeSpaceInfo::freeSpaceInfo(path);
     if (!info.isValid()) {
         _mountPoint = "";
@@ -550,6 +561,7 @@ void DefaultFileSystem::updateFilesystemInfo()
     const QString fsType = mountPoint ? mountPoint->mountType() : "";
 
     emit fileSystemInfoChanged("", fsType, info.size(), info.available());
+#endif
 }
 
 // ==== protected ====

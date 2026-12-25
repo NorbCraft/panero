@@ -4464,6 +4464,10 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   - Tests: `panerohashtest`, `panerothumbnailjobtest`, `panerocommandtest` (each runs on both
     systems; the command test starts the system's real shell), `gui-thumbnails-test.sh`, and
     in `tools-gui-test.py` the picture formats, the thumbnails, a checksum and a shared folder.
+  - **A shared folder** opened, but without its name, its free space and its folder tree, and
+    a server that is switched off could have stopped the window: Panero knew servers only from
+    Linux's list of mounts. Above a drive and a share there is no ".." any more.
+  - Two checks of the test were wrong: "light icons" had counted the white title bar.
   - Learned: a program that builds and passes its tests on a second system still offers what
     only the first one has. Open every menu entry once there.
 - Seen, not changed: "Run in terminal" of a user action uses KDE's Konsole on Linux, also

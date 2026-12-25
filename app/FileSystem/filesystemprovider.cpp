@@ -17,6 +17,7 @@
 #endif
 
 // QtCore
+#include <QStorageInfo>
 #include <QDebug>
 #include <QDir>
 
@@ -75,10 +76,16 @@ void FileSystemProvider::refreshFilesystems(const QUrl &directory, bool removed)
     QString mountPoint = "";
     if (directory.isLocalFile()) {
         // where a server can be waited for, KMountPoint would ask it
-        mountPoint = PaneroSlowPaths::isSlowPath(directory.path()) ? PaneroSlowPaths::mountRoot(directory.path()) : PaneroSlowPaths::serverMount(directory.path());
-        KMountPoint::Ptr kMountPoint = mountPoint.isEmpty() ? KMountPoint::currentMountPoints().findByPath(directory.path()) : KMountPoint::Ptr();
+        const QString path = directory.toLocalFile();
+        mountPoint = PaneroSlowPaths::isSlowPath(path) ? PaneroSlowPaths::mountRoot(path) : PaneroSlowPaths::serverMount(path);
+#ifdef Q_OS_WIN
+        if (mountPoint.isEmpty())
+            mountPoint = QStorageInfo(path).rootPath(); // as DefaultFileSystem::updateFilesystemInfo()
+#else
+        KMountPoint::Ptr kMountPoint = mountPoint.isEmpty() ? KMountPoint::currentMountPoints().findByPath(path) : KMountPoint::Ptr();
         if (kMountPoint)
             mountPoint = kMountPoint->mountPoint();
+#endif
     }
 
     // a copy: a refresh can wait in its own event loop, where tabs are opened and closed

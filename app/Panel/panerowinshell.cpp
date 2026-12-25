@@ -9,6 +9,7 @@
 #include "panerotheme.h"
 #include "../krglobal.h"
 #include "../FileSystem/panerocloudfiles.h"
+#include "../FileSystem/paneroslowpaths.h"
 
 #include <QDir>
 #include <QFile>
@@ -29,6 +30,7 @@
 #include <commctrl.h>
 #include <objbase.h>
 #include <shellapi.h>
+#include <winnetwk.h>
 
 // QtGui (Qt 5) exports the HICON conversion that QtWinExtras uses
 Q_GUI_EXPORT QPixmap qt_pixmapFromWinHICON(HICON icon);
@@ -133,10 +135,56 @@ QIcon shellIcon(const QString &path, bool generic, unsigned long attributes, boo
 }
 } // namespace
 
+namespace
+{
+/// "Films (\\\\nas)", with a drive letter "Films (\\\\nas) (Z:)": as in Explorer, and the server is
+/// not asked, because one that is switched off would be waited for.
+QString shareName(const QString &serverMount)
+{
+    QString share = serverMount, letter;
+#ifdef Q_OS_WIN
+    if (!share.startsWith(QLatin1String("//"))) {
+        letter = share.left(2);
+        wchar_t remote[1024];
+        DWORD length = 1024;
+        if (WNetGetConnectionW(letter.toStdWString().c_str(), remote, &length) != NO_ERROR)
+            return letter;
+        share = QDir::fromNativeSeparators(QString::fromWCharArray(remote));
+    }
+#endif
+    const QString name = i18nc("a shared folder and its computer: Films (\\\\nas)", "%1 (%2)", share.section(QLatin1Char('/'), 3),
+                               QLatin1String("\\\\") + share.section(QLatin1Char('/'), 2, 2));
+    return letter.isEmpty() ? name : i18nc("drive name (drive letter)", "%1 (%2)", name, letter);
+}
+
+QIcon shareIcon()
+{
+    static QIcon icon;
+#ifdef Q_OS_WIN
+    if (icon.isNull()) {
+        for (const UINT size : {UINT(SHGSI_SMALLICON), UINT(SHGSI_LARGEICON)}) {
+            SHSTOCKICONINFO info = {};
+            info.cbSize = sizeof(info);
+            if (SUCCEEDED(SHGetStockIconInfo(SIID_DRIVENET, SHGSI_ICON | size, &info)) && info.hIcon) {
+                icon.addPixmap(qt_pixmapFromWinHICON(info.hIcon));
+                DestroyIcon(info.hIcon);
+            }
+        }
+    }
+#endif
+    if (icon.isNull())
+        icon = QFileIconProvider().icon(QFileIconProvider::Network);
+    return icon;
+}
+}
+
 namespace PaneroWinShell
 {
 QString driveName(const QString &rootPath)
 {
+    const QString server = PaneroSlowPaths::serverMount(rootPath);
+    if (!server.isEmpty())
+        return shareName(server);
     const QString root = QStorageInfo(rootPath).rootPath();
     const QString letter = (root.isEmpty() ? rootPath : root).left(2).toUpper(); // "C:"
 #ifdef Q_OS_WIN
@@ -151,6 +199,8 @@ QString driveName(const QString &rootPath)
 
 QIcon driveIcon(const QString &rootPath)
 {
+    if (!PaneroSlowPaths::serverMount(rootPath).isEmpty())
+        return shareIcon();
     QString root = QStorageInfo(rootPath).rootPath();
     if (root.isEmpty())
         root = rootPath.left(2) + QLatin1Char('/');
@@ -193,6 +243,8 @@ QString iconKey(const QString &localPath, bool isDir)
         const QString clean = QDir::cleanPath(localPath);
         if (clean.length() <= 3) // drive root
             return QStringLiteral("drive:") + clean.toLower();
+        if (PaneroSlowPaths::mayWait(clean)) // (a server is not asked for the icon of each folder)
+            return QStringLiteral("folder");
         if (specialFolders().contains(clean.toLower()) || PaneroCloudFiles::isSyncRoot(clean))
             return QStringLiteral("dir:") + clean.toLower();
         // inside OneDrive & co. folders look like folders: no desktop.ini lookups
@@ -202,7 +254,8 @@ QString iconKey(const QString &localPath, bool isDir)
         return QStringLiteral("folder");
     }
     // a cloud placeholder is never opened for its icon (that would download it)
-    if (ownIconSuffixes().contains(QFileInfo(localPath).suffix().toLower()) && !PaneroCloudFiles::avoidReading(localPath))
+    if (ownIconSuffixes().contains(QFileInfo(localPath).suffix().toLower()) && !PaneroCloudFiles::avoidReading(localPath)
+        && !PaneroSlowPaths::mayWait(localPath))
         return QStringLiteral("own:") + localPath.toLower();
     return kindKey(localPath, false);
 }

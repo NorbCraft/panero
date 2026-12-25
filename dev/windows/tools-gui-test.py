@@ -15,6 +15,7 @@ Only files in --work are touched. Run through launch-test.ps1 on a disposable ru
 through vm-gui-test.ps1 on the developer VM."""
 import argparse
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -360,9 +361,16 @@ keys(share, 0.5)
 shot('8-share-asked')
 keys('{ENTER}', 1.0)
 if os.path.isdir(share):
-    there = wait_for(lambda: LEFT.name in win.window_text() and (text_of('localhost', 1) or ''), 20)
+    name = f'{share.split(chr(92))[3]} (' + chr(92) * 2 + 'localhost)'  # as Explorer names it
+    there = text_of(name, 20)
+    time.sleep(3)
     shot('8-share')
-    record('Open Network Path opens a shared folder', bool(there), f'title: {win.window_text()}')
+    record('Open Network Path opens a shared folder, with its name', bool(there) and LEFT.name in win.window_text(),
+           f'title: {win.window_text()}, looked for: {name}')
+    spaces = [t.window_text() for t in win.descendants(control_type='Text') if re.search(r'[0-9] .*free$', t.window_text())]
+    record('… and its free space', len(spaces) == 2, str(spaces))
+    tree = [t.window_text() for t in win.descendants(control_type='TreeItem')]
+    record('… and its folders in the tree', LEFT.name in tree, str(tree[:20]))
     win.set_focus()
     start(EXE, [str(LEFT)], 'back').wait(20)
 else:
@@ -392,7 +400,7 @@ if again:
     bar = ImageGrab.grab(bbox=(r.left + 20, r.top + 45, r.left + int(r.width() * 0.7), r.top + 100)).convert('L')
     px = list(bar.getdata())
     light = sum(1 for v in px if v > 170) / len(px)
-    record('… dark, with light icons on the toolbar', sorted(px)[len(px) // 2] < 80 and light > 0.01,
+    record('… dark, with light icons on the toolbar', sorted(px)[len(px) // 2] < 80 and light > 0.004,  # (thin lines: 0.007)
            f'middle {sorted(px)[len(px) // 2]}, light {light:.3f}')
     title = sorted(ImageGrab.grab(bbox=(r.left + int(r.width() * 0.3), r.top + 4, r.left + int(r.width() * 0.6), r.top + 24)).convert('L').getdata())
     record('… and a dark title bar', title[len(title) // 2] < 80, f'middle {title[len(title) // 2]}')

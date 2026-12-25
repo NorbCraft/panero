@@ -30,6 +30,10 @@ QString placeName(const QString &scheme);
 /// Windows as Windows writes it, "C:\\Users\\me\\Pictures".
 QString local(const QString &path);
 
+/// The cleaned path of a local address. The top of a drive of Windows keeps its slash, "C:/":
+/// "C:" alone is the folder a program is in on that drive.
+QString pathOf(const QUrl &url);
+
 /// The other way: a place of this computer that somebody typed or pasted, "~/Pictures" or
 /// "/srv", on Windows also "C:\\Data", "D:" and "\\\\server\\share". Empty when the text is
 /// something else: a name, a path below the folder shown, an address.

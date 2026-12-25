@@ -9,6 +9,7 @@
 #include "ToolKit/panerolabel.h"
 #include "ToolKit/paneropinnedfolders.h"
 #include "Dialogs/paneromessage.h"
+#include "FileSystem/paneropaths.h"
 #include "FileSystem/panerospecialfolders.h"
 #include "GUI/panerodriveactions.h"
 #ifndef Q_OS_WIN // cloud drives are Linux-only (rclone, FUSE); Windows: preview 12
@@ -517,8 +518,13 @@ void PaneroNavigationDock::loadRecent()
     const QLocale locale;
     const QDate today = QDate::currentDate();
     for (const PaneroRecentList::Item &recent : PaneroRecent::self()->items()) {
-        const QString path = recent.url.toLocalFile();
-        auto *item = new QListWidgetItem(placeIcon(recent.url, recent.folder), recent.url.fileName().isEmpty() ? path : recent.url.fileName(), m_recent);
+        const QString path = PaneroPaths::pathOf(recent.url);
+        QString name = recent.url.fileName().isEmpty() ? path : recent.url.fileName();
+#ifdef Q_OS_WIN
+        if (QDir(path).isRoot())
+            name = PaneroWinShell::driveName(path);
+#endif
+        auto *item = new QListWidgetItem(placeIcon(recent.url, recent.folder), name, m_recent);
         item->setData(UrlRole, recent.url);
         item->setData(UdiRole, recent.folder); // here: a folder
         item->setSizeHint(QSize(0, KrFileTreeView::RowHeight));

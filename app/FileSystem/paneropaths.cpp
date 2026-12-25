@@ -27,6 +27,16 @@ QString PaneroPaths::local(const QString &path)
 #endif
 }
 
+QString PaneroPaths::pathOf(const QUrl &url)
+{
+    QString path = QDir::cleanPath(url.toLocalFile());
+#ifdef Q_OS_WIN
+    if (path.size() == 2 && path.at(1) == QLatin1Char(':'))
+        path += QLatin1Char('/');
+#endif
+    return path;
+}
+
 QString PaneroPaths::typed(const QString &text)
 {
     QString path = QDir::fromNativeSeparators(text);
@@ -157,7 +167,7 @@ QString PaneroPaths::mountPoint(const QUrl &url)
     const bool archive = isArchiveScheme(url.scheme());
     if (!archive && !url.isLocalFile())
         return QString();
-    const QString path = archive ? folderAround(url) : QDir::cleanPath(url.toLocalFile());
+    const QString path = archive ? folderAround(url) : pathOf(url);
     // a cloud drive: its top folder (and no statfs: a network request there); nor is a server asked
     const QString cloudRoot = PaneroSlowPaths::mountRoot(path);
     const QString root = cloudRoot.isEmpty() ? PaneroSlowPaths::serverMount(path) : cloudRoot;
@@ -199,7 +209,7 @@ QUrl PaneroPaths::homeOrDriveRoot(const QUrl &url)
         root.setFragment(QString());
         return root;
     }
-    const QString path = QDir::cleanPath(url.toLocalFile());
+    const QString path = pathOf(url);
     // a cloud drive: its top folder (and no statfs: a network request there)
     const QString cloudRoot = PaneroSlowPaths::mountRoot(path);
     if (!cloudRoot.isEmpty())
