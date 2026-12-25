@@ -1628,7 +1628,7 @@ if provider is not None:
     except subprocess.TimeoutExpired:
         provider.kill()
 
-# --- phase D (preview 13): Pack / Unpack with the bundled 7-Zip and Windows' tar, archives as
+# --- phase D (preview 13): Pack / Unpack with the bundled 7-Zip, archives as
 # folders, Explorer's drive menus, Quick Settings' right-click menu choice --------------------------
 ARC = WORK / 'arc'
 ARC_SRC, ARC_OUT = ARC / 'src', ARC / 'out'
@@ -1799,7 +1799,7 @@ else:
     try:
         # mark everything, pack as zip, 7z and tar.gz into the other panel (the dialog's default);
         # packing clears the marks (Total Commander, D-022), so mark again before each one
-        for kind, must in (('zip', True), ('7z', True), ('tar.gz', False)):
+        for kind in ('zip', '7z', 'tar.gz'):
             win.set_focus()
             ORDER = panel_order(ARC_SRC)
             go_to('sub')
@@ -1811,7 +1811,7 @@ else:
             shot(f'p13-packed-{kind}')
             record(f'Pack (Alt+F5) as {kind} on Windows makes the archive with the marked files and folders', ok,
                    f'{note}; {target.name}: {sorted(archive_names(target)) if target.exists() else "missing"}',
-                   must=must)
+                   must=True)
             for w in windows_of(proc.pid):           # an error box would block the next step
                 if not is_main(w):
                     record(f'No dialog left open after packing {kind}', False, w.window_text())
@@ -1827,7 +1827,7 @@ else:
         if title() != 'out':
             keys('{TAB}', 1.0)
         keys('^r', 1.5)                               # the right panel shows the new archives
-        for kind, must in (('zip', True), ('7z', True), ('tar.gz', False)):
+        for kind in ('zip', '7z', 'tar.gz'):
             if not (ARC_OUT / f'src.{kind}').exists():
                 continue
             dest = ARC / f'un-{kind}'
@@ -1836,7 +1836,7 @@ else:
             ok = wait_for(lambda: unpacked_ok(dest), 40)
             shot(f'p13-unpacked-{kind}')
             record(f'Unpack (Alt+F9) of a {kind} on Windows restores the files and folders', ok,
-                   f'{note}; {dest.name}: {sorted(str(p.relative_to(dest)) for p in dest.rglob("*"))}', must=must)
+                   f'{note}; {dest.name}: {sorted(str(p.relative_to(dest)) for p in dest.rglob("*"))}', must=True)
             for w in windows_of(proc.pid):
                 if not is_main(w):
                     record(f'No dialog left open after unpacking {kind}', False, w.window_text())
@@ -1861,7 +1861,7 @@ else:
         (ARC_OUT / 'gone.lnk').unlink()
         keys('^r', 1.0)
         # Enter on an archive opens it as a folder (krarc + 7-Zip)
-        for kind in ('zip', '7z'):
+        for kind in ('zip', '7z', 'tar.gz'):
             ORDER = panel_order(ARC_OUT)
             go_to(f'src.{kind}')
             keys('{ENTER}', 3.0)

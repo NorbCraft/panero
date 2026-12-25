@@ -2860,5 +2860,11 @@ What D-077 left open. The owner can change each of them.
 - **Printing:** Panero draws the pages itself through GDI at the printer's resolution (at
   most 600 dpi for PDF), and "Printer Settings…" opens the printer's own window. No PDF
   goes to the printer, since Windows' printers do not take one.
+- **All archives go through the 7-Zip in Panero's folder, the tar family too.** Windows has
+  a `tar.exe`, and the previews used it. A test on GitHub's Windows showed that it leaves
+  out a file which another program holds and still says that all went well, and that it takes
+  a file named "@list" for an archive. An older Windows 10 has one without bzip2 and xz.
+- **The password of an archive** goes from Panero to its archive program over a named pipe
+  only the same user can open (Linux: D-Bus), never on a command line.
 - **An installed Panero changes no default.** Windows allows that only to the user; the
   installer offers the tools and the settings page opens Windows' own page.

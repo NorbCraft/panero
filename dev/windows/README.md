@@ -128,6 +128,16 @@ only the installer (D-077 W13); the folder is for the tests.
   tried again for 1.5 s.
 - **A log-off with unsaved work** is held up with a text on Windows' own screen
   (`WM_QUERYENDSESSION`); the work is kept as on Linux.
+- **Archives as folders** (`plugins/krarc`): 7-Zip writes and reads its console in the code
+  page of DOS and separates folders with `\`; `-sccUTF-8` and `/` make it the same as on
+  Linux. Files are opened with `_wopen(…, _O_BINARY)`: Windows' text mode changes line ends
+  and stops at a Ctrl+Z. The password question goes over a pipe of the Panero that started
+  the worker (`archives-<process id>`), and ends when the worker does.
+- **Small screens:** `PaneroToolIdentity::show()` keeps a tool's first window inside the free part of
+  the screen; Windows itself does not.
+- **Icons:** `data/icontheme.rcc` is Breeze and `data/icontheme-dark.rcc` Breeze Dark, both
+  inside the program's folder; the tools' own icons are in `data/icons/hicolor`, which needs an
+  `index.theme` there (`app/icons/windows/hicolor/`).
 - Text that a helper program writes ends in CR LF unless it switches its output to binary.
 
 ## Windows-specific code
@@ -492,18 +502,20 @@ the previous Qt menus are shown. Linux keeps its own drive menus.
   and `7-Zip-LGPL-2.1.txt` in the package, `dev/windows/7-Zip/` in the tree and
   in the release licences archive, LICENSING.md note 5.
 - Tool lookup on Windows (`KrArcBaseManager::findExecutable`, used by
-  `KrServices` and the krarc worker): `<Panero>\7-Zip`, `<Panero>`, `System32`,
-  then PATH.
+  `KrServices` and the krarc worker): `<Panero>\7-Zip`, `<Panero>`, then PATH.
 - `KrArcHandler`: zip (pack and unpack), rar (unpack), gzip, bzip2, lzma and xz
-  go through 7-Zip (`7z a -tzip`, `x`, `t`, `l -ba`; 7-Zip's exit codes); the
-  tar family (.tar, .tar.gz, .tar.bz2, .tar.xz, .tar.lzma) through Windows' own
-  `tar.exe` (bsdtar with zlib, bzip2, liblzma), whose file lines on stderr drive
-  the progress. 7z as before. The supported packers list adds these on Windows,
-  also for settings stored by an older version.
+  go through 7-Zip (`7z a -tzip`, `x`, `t`, `l -ba`; 7-Zip's exit codes), and so
+  does the tar family (D-078): 7-Zip sees one layer at a time, so a `.tar.gz` is two
+  of them with a pipe between (`7z a -ttar -so` | `7z a -tgzip -si`, and back
+  `7z x -so` | `7z x -si -ttar`). `.tar.lzma` is only unpacked. The supported packers
+  list adds these on Windows, also for settings stored by an older version.
 - Archives as folders: krarc lists and extracts zip, rar, 7z, tar and the single
   compressed files through 7-Zip (there are no `zip:` / `tar:` KIO workers on
-  Windows); Enter on an archive browses it.
-- Konfigurator > Archives (Auto Configure): tar "Windows' tar.exe", zip, unzip,
+  Windows); Enter on an archive browses it. A `.tar.gz` is unpacked to a tar in the
+  worker's temporary folder first, and is only read.
+- Qt's own list of file types, which Windows uses, knows `.gz` but not `.tar.gz`: ask
+  `KrArcHandler::nameEnding()` for an archive's ending, and `getType()` for its type.
+- Konfigurator > Archives (Auto Configure): tar, zip, unzip,
   unrar, gzip, bzip2, lzma, xz "Done by 7-Zip (in the Panero folder)", 7z
   "Bundled with Panero"; rar, arj, lha, ace, rpm, dpkg stay "not found".
 - Windows fixes in the pack dialog's handling: the "archive exists" question
@@ -511,7 +523,10 @@ the previous Qt menus are shown. Linux keeps its own drive menus.
 - GUI test phase D (CI and VM): packs a folder and two files as zip, 7z and
   tar.gz into the other panel (Alt+F5, the type chosen in the dialog), checks the
   entries with the bundled 7-Zip, unpacks each (Alt+F9) into its own folder and
-  compares the files, and opens the zip and the 7z as folders (Enter).
+  compares the files, and opens each as a folder (Enter), goes into a folder
+  there, copies a file out of it byte for byte and opens a protected archive.
+- Unit tests: `paneropacktest` and `panerokrarctest` run with the bundled 7-Zip (in Wine with
+  `build/windows-check/7zip/7-Zip/`, the two files of the official release).
 
 ### Quick Settings: right-click menu
 

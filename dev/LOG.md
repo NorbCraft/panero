@@ -4414,3 +4414,23 @@ One entry for the work on all parts; what was decided on the way is in D-072.
     `folder_from` they run alone, on an earlier run's folder.
   - The installer passes its 44 checks on GitHub's Windows (install, start, again,
     "Open with", Explorer's menu, uninstall with nothing left).
+- **2026-12-25, late: Part 6 begins.** All of GitHub's Windows run is green for the first
+  time (`7131e785c`). Then its pictures were looked at one by one, and they showed what no
+  check had looked for:
+  - Folders in an archive were files named `sub\three.txt`, and a folder "C" came up beside
+    the archive. Reading the archive program (`kio_krarc`) for more of the same found: files
+    read in Windows' text mode (damaged), no question for a password, names only in the
+    computer's own language, the temporary folder never removed. All repaired; its unit
+    test runs on Windows now, and so does the packing test, which found two more: the name
+    of an unpacked `.gz`, and a working folder that stayed behind.
+  - The packing test on GitHub's Windows then showed that Windows' own `tar.exe` leaves out
+    a file in use without a word. The tar family goes through the bundled 7-Zip now (D-078),
+    and a `.tar.gz` opens as a folder. On the way, for both systems: a tar whose header has a
+    small checksum was not taken for a tar, and to see whether a tar is in a compressed file
+    all of it was unpacked; its first block says it.
+  - "R&D" was "RD" in a tab, on Linux too: Qt takes `&` as the mark of a letter
+    (`paneroLabel()`).
+  - A tool's window went below the taskbar on a small screen, with Panero's icon.
+  - A shortcut whose file is gone was only listed with hidden files.
+  - Learned: a green run says that the checks pass. Look at the pictures as well, and let a
+    unit test that is switched off on Windows run there before its part counts as done.
