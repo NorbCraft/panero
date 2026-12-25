@@ -3,11 +3,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fetches MSYS2's UCRT64 libraries for dev/windows/cross-check.sh into a folder.
 
-  cross-packages.py FOLDER        ->  FOLDER/packages, FOLDER/sysroot/ucrt64
+  cross-packages.py FOLDER        ->  FOLDER/packages, FOLDER/sysroot/ucrt64, FOLDER/runtime/ucrt64
 
 The KDE Frameworks 5 files are the pinned ones (kf5-packages.sha256), the others come from
 MSYS2's current package list with everything they need, each checked against the list's
-SHA-256. Only for a compile check on Linux: nothing of it is shipped or run.
+SHA-256. "runtime" has what only a start needs (dev/windows/wine-check.sh): the compiler's
+own libraries and what the pinned files load. For checks on Linux only: nothing is shipped.
 """
 import concurrent.futures
 import hashlib
@@ -24,6 +25,7 @@ MIRROR = "https://repo.msys2.org/mingw/ucrt64"
 PRE = "mingw-w64-ucrt-x86_64-"
 WANTED = """qt5-base qt5-svg qt5-tools qt5-winextras qt5-imageformats qt5-multimedia zlib bzip2 xz dbus
 gettext-runtime exiv2 libjpeg-turbo libraw libheif mpv ffmpeg qpdf poppler-qt5""".split()
+RUN = "libgcc libstdc++ libgomp libatomic libquadmath libwinpthread qt5-speech qt5-declarative editorconfig-core-c".split()
 # not in the current list any more, only as old files (the tools that Windows has not yet)
 OLD = ["ktexteditor-qt5-5.116.0-2-any.pkg.tar.zst", "kfilemetadata-qt5-5.116.0-1-any.pkg.tar.zst"]
 NOT = re.compile(r"^(cc|cc-libs|gcc|gcc-libs|crt.*|headers.*|winpthreads.*|libwinpthread.*|binutils|python.*|perl|tcl|tk|cmake|ninja|clang.*|llvm.*)$")
@@ -72,6 +74,9 @@ def main():
         todo += info[name][2]
     for name in OLD:
         files[PRE + name] = None
+    run = [info[provides.get(name, name) if name not in info else name][:2] for name in RUN]
+    files.update(run)
+    run = {name for name, digest in run}
 
     def fetch(item):
         name, digest = item
@@ -89,7 +94,9 @@ def main():
         size = sum(pool.map(fetch, files.items()))
     print(f"{len(files)} packages, {size // 2**20} MiB")
     for name in files:
-        subprocess.run(["tar", "--zstd", "-xf", os.path.join(cache, name), "-C", root, "--exclude=.*", "--exclude=ucrt64/share/doc",
+        to = os.path.join(out, "runtime") if name in run else root
+        os.makedirs(to, exist_ok=True)
+        subprocess.run(["tar", "--zstd", "-xf", os.path.join(cache, name), "-C", to, "--exclude=.*", "--exclude=ucrt64/share/doc",
                         "--exclude=ucrt64/share/man"], check=True)
     # mpv's pkg-config file names Python's, which is left out: an empty one is enough to compile
     for name in ("python-3.14", "python3"):

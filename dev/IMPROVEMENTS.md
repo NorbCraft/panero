@@ -184,25 +184,41 @@ files"):
 - **Long term:** the tool family, formatted Markdown in Quick View and the
   Qt 6 switch are now approved and planned (D-055, D-056, `dev/PLAN.md`).
   A Windows round is still open.
-- **What a Windows round needs** (the owner asked on 2026-12-25; read from the code
-  and MSYS2's package lists, nothing was built; the owner writes the prompt):
-  - No blocker found. The last good Windows build in CI is from 2026-11-28
-    (`feature/0.1.1-panel`), the last Windows release is preview 13. Everything since
-    then was never compiled there; expect errors (for example `dirent.h`, `fcntl.h`
-    and `sys/stat.h` in `app/DiskUsage/panerospace.cpp`, `openat` and the like).
-  - Clouds stay as D-020 decided: the providers' own sync folders with their badges,
-    "Always keep on this device" and "Free up space"; no rclone, no second OneDrive.
-  - The tools: `PANERO_QUICKVIEW_PDF`, `PANERO_PLAYER` and `PANERO_TEXT` are off there
-    by default. MSYS2 has mpv, ffmpeg, qpdf, poppler-qt5, exiv2, libraw and libheif in
-    its live list; `ktexteditor-qt5` and `kfilemetadata-qt5` 5.116 only as old files, like
-    the 32 pinned ones (all still served on 2026-12-25). Add them to
-    `kf5-packages.sha256` and keep a copy of all of them: they can disappear.
-  - To write anew for Windows: one Panero (`paneroinstance.cpp` uses D-Bus), the
-    default programs, the Trim helper (`prctl`), printing without CUPS' options,
-    keeping unsaved work at a log-out; to check: `PaneroSafeWriter`'s Windows part.
-  - Not possible or not planned there: Panero's Open and Save dialog in other programs
-    (the desktop portal), phones (gvfs), sign-in to clouds, servers by SFTP and WebDAV.
-  - CI and `dev/windows/vm.sh` build what is pushed, so the push comes first.
+- **What a Windows round needs** (2026-12-25; the decisions are asked on the page
+  `win-decisions`, `dev/pages/win-decisions.json`; nothing is decided before the owner
+  submits it):
+  - **It compiles and starts.** Everything, with PDF, Player and Text, compiles and
+    links (`dev/windows/cross-check.sh`), and in Wine the main window and the four
+    tools open (`dev/windows/wine-check.sh`). The last build on a real Windows is from
+    2026-11-28, the last Windows release is preview 13.
+  - **To repair first, seen in Wine:**
+    - **Saving:** replacing a file that is still open fails with error 32 (a sharing
+      violation). It stops rotating, rating and editing photos, `PaneroSafeWriter`,
+      the settings export and probably more. Close the staged file before
+      `MoveFileEx`, everywhere.
+    - "Replace Original is not available on Windows yet" in Photos: `PaneroSafeWriter`
+      has a Windows part now, so the refusal can go.
+    - **Paths:** `PaneroPaths::display` gives `\\C:\users\…` instead of `~`; F5 offers
+      "~" as a new folder; the path bar shows "(C:) › /C › C: › Data".
+    - The list of the Trash (duplicates, What Takes Space) knows only the Trash of
+      Linux, not the Recycle Bin.
+    - Files that only their owner may read (journal, resume list): Windows keeps the
+      profile private itself; the tests must not ask for the rights of Linux.
+  - **To write anew:** one Panero (`paneroinstance.cpp` uses D-Bus; a named pipe or
+    `QLocalServer`), offering the tools under "Open with" and the button to Windows'
+    settings, the Trim helper (`prctl`; a job object), printing without CUPS' options,
+    unsaved work at a log-out (`WM_QUERYENDSESSION`).
+  - **The package:** `package.sh` has to take the tools, `qpdf`, and the libraries they
+    load. Measured: Panero 105 MiB of libraries, PDF 13, Text 4, Player 163 more. Switch
+    the options `PANERO_QUICKVIEW_PDF`, `PANERO_PLAYER`, `PANERO_TEXT` on in
+    `windows.yml`. `ktexteditor-qt5` and `kfilemetadata-qt5` 5.116 exist only as old
+    files, like the 32 pinned ones: add them to `kf5-packages.sha256`. A copy of all of
+    them is in `build/windows-check/packages/` on the owner's computer; move it to a
+    safe place, because MSYS2 can remove them any day.
+  - Clouds as D-020 decided (the providers' own folders). Not possible there: Panero's
+    Open and Save dialog in other programs (the desktop portal).
+  - CI and `dev/windows/vm.sh` build what is pushed, so the push comes first. The VM's
+    access (`~/.config/panero-dev/vm.env`) is not on this computer.
 - **From the product direction (D-055), not planned:** PH-10, a histogram
   like Lightroom's in Photos (option); FM-12, verifying a download's
   checksum (future). Their descriptions are in `dev/DIRECTION-2026-12.md`

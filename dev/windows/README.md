@@ -51,6 +51,11 @@ tests are made on Windows. Two differences to there: Debian's compiler does not 
 MSYS2's `setjmp`, so libjpeg-turbo is linked as a DLL; and links stand in for the
 header folders `KIO` and `kio`, which are one folder on Windows.
 
+Then `dev/windows/wine-check.sh tests` runs the unit tests of that build in Wine and
+`dev/windows/wine-check.sh pictures` starts the main window and each tool with a file
+and takes pictures (`build/windows-check/wine/`). Wine is not Windows: Explorer's menu,
+cloud folders, printers and the title bar still need a real one.
+
 ## Portable ZIP
 
 `package.sh` installs into a staging prefix and builds a self-contained folder:

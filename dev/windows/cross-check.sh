@@ -46,9 +46,13 @@ find /w/sysroot/ucrt64 -name '*.exe' | while read -r exe; do
   done
   [ -n "$t" ] && { head -c2 "$exe" | grep -q '#!' || printf '#!/bin/sh\nexec %s "$@"\n' "$t" > "$exe"; chmod +x "$exe"; }
 done
+# (Debian's libstdc++ has this function, MSYS2's has it in its C library: only wine-check.sh needs it)
+echo 'extern "C" int __cxa_thread_atexit(void (*)(void *), void *, void *) { return 0; }' > /w/atexit.cpp
+[ -e /w/atexit.o ] || x86_64-w64-mingw32ucrt-g++ -c /w/atexit.cpp -o /w/atexit.o
 cd /w/build
 cmake -S /src -B . -G Ninja -DCMAKE_TOOLCHAIN_FILE=/w/toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
-  -DTURBOJPEG_STATIC_LIBRARY=/w/sysroot/ucrt64/lib/libturbojpeg.dll.a "$@" > /w/configure.log 2>&1 \
+  -DTURBOJPEG_STATIC_LIBRARY=/w/sysroot/ucrt64/lib/libturbojpeg.dll.a \
+  "-DCMAKE_CXX_STANDARD_LIBRARIES=/w/atexit.o -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32" "$@" > /w/configure.log 2>&1 \
   || { tail -30 /w/configure.log; echo "cmake stopped: build/windows-check/configure.log"; exit 1; }
 ninja -k 0 -j "${JOBS:-8}" > /w/build.log 2>&1; echo "ninja ended with $?"
 I
