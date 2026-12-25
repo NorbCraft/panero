@@ -888,10 +888,21 @@ void Krusader::restart()
     const QString exe = QCoreApplication::applicationFilePath();
     const QString pid = QString::number(QCoreApplication::applicationPid());
     const QMetaObject::Connection next = connect(qApp, &QCoreApplication::aboutToQuit, qApp, [exe, pid]() {
+#ifdef Q_OS_WIN
+        // (it waits at the start of main())
+        QProcess process;
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        environment.insert(QStringLiteral("PANERO_AFTER"), pid);
+        process.setProcessEnvironment(environment);
+        process.setProgram(exe);
+        process.setArguments({QStringLiteral("--new-window")});
+        process.startDetached();
+#else
         QProcess::startDetached(QStringLiteral("/bin/sh"),
                                 {QStringLiteral("-c"),
                                  QStringLiteral("while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$2\" --new-window"),
                                  QStringLiteral("panero-restart"), pid, exe});
+#endif
     });
     // cancelled (a copy that runs, a text that is not saved): the next quit is only a quit
     if (!App->quit())
