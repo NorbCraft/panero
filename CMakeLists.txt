@@ -262,6 +262,18 @@ endif()
 
 # ===== Subdirectories =====
 
+if(WIN32)
+    # The same manifest in every program, the tests included (app/windows/panero.manifest):
+    # made here, so that no target can be left out.
+    configure_file(app/windows/manifest.rc.in manifest.rc @ONLY)
+    execute_process(COMMAND ${CMAKE_RC_COMPILER} ${CMAKE_BINARY_DIR}/manifest.rc -O coff -o ${CMAKE_BINARY_DIR}/manifest.o
+                    RESULT_VARIABLE PANERO_MANIFEST_FAILED)
+    if(PANERO_MANIFEST_FAILED)
+        message(FATAL_ERROR "app/windows/panero.manifest could not be compiled")
+    endif()
+    string(APPEND CMAKE_EXE_LINKER_FLAGS " ${CMAKE_BINARY_DIR}/manifest.o")
+endif()
+
 add_subdirectory(app)
 if(PANERO_BUILD_HANDBOOK)
     add_subdirectory(doc/handbook)

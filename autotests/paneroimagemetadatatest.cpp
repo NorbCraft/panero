@@ -46,6 +46,17 @@ private Q_SLOTS:
         QCOMPARE(info.profileSpace, QStringLiteral("RGB"));
     }
 
+    /// Exiv2 gets the name as bytes: on Windows in the program's code page (UTF-8 by its manifest)
+    void namesOfEveryLanguage()
+    {
+        QTemporaryDir directory;
+        const QString path = directory.filePath(QString::fromUtf8("Ωμέγα фото 写真 ő.jpg"));
+        QVERIFY(createPhoto(path));
+        const auto info = PaneroImageMetadata::read(path);
+        QCOMPARE(info.capture.clockTime, QDateTime(QDate(2025, 6, 12), QTime(13, 14, 15), Qt::UTC));
+        QVERIFY(info.hasProfile);
+    }
+
     void fractionsOrderCameraClock()
     {
         PaneroImageMetadata::CaptureTime first;

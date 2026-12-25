@@ -123,6 +123,8 @@ endif()
 
 if(WIN32)
     # Icon and version resource; WIN32_EXECUTABLE = no console window
+    string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" PANERO_FILE_VERSION "${VERSION}")
+    string(REPLACE "." "," PANERO_FILE_VERSION "${PANERO_FILE_VERSION}")
     configure_file(windows/panero.rc.in ${CMAKE_CURRENT_BINARY_DIR}/panero.rc @ONLY)
     list(APPEND krusader_SRCS ${CMAKE_CURRENT_BINARY_DIR}/panero.rc)
 endif()
