@@ -6,6 +6,8 @@
 
 #include "panerotoolchrome.h"
 
+#include "panerotoolicons.h"
+
 #include <cstdio>
 
 #include <KI18n/KLocalizedString>
@@ -483,8 +485,19 @@ PaneroNotice::PaneroNotice(QWidget *area, QWidget *parent)
     m_text->setTextFormat(Qt::PlainText);
     m_action = new QToolButton(this);
     m_action->setAutoRaise(true);
+    // for who does not want to wait until it goes (owner, 0.12.0~dev.3)
+    m_close = new QToolButton(this);
+    m_close->setObjectName(QStringLiteral("paneroNoticeClose"));
+    m_close->setAutoRaise(true);
+    m_close->setIcon(PaneroToolIcons::icon(QStringLiteral("window-close")));
+    m_close->setIconSize(QSize(14, 14));
+    m_close->setToolTip(i18n("Close"));
+    m_close->setAccessibleName(i18n("Close"));
+    m_close->setFocusPolicy(Qt::NoFocus);
+    connect(m_close, &QToolButton::clicked, this, &PaneroNotice::dismiss);
     layout->addWidget(m_text);
     layout->addWidget(m_action);
+    layout->addWidget(m_close);
     m_hide.setSingleShot(true);
     m_delay.setSingleShot(true);
     m_delay.setInterval(300);
@@ -522,6 +535,8 @@ void PaneroNotice::dismiss()
     m_delay.stop();
     m_hide.stop();
     m_callback = {};
+    if (!isHidden() && qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: notice gone\n");
     hide();
 }
 
@@ -542,6 +557,7 @@ void PaneroNotice::present(const QString &text, const QString &actionText, int t
     m_text->setText(text);
     m_action->setText(actionText);
     m_action->setVisible(!actionText.isEmpty());
+    m_close->setVisible(timeout > 0); // (work in progress stays until it is done)
     if (timeout > 0)
         m_hide.start(timeout);
     else
@@ -555,7 +571,13 @@ void PaneroNotice::present(const QString &text, const QString &actionText, int t
 
 void PaneroNotice::traceButton() const
 {
-    if (m_action->isHidden() || !qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+    if (!qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        return;
+    if (!m_close->isHidden()) {
+        const QPoint x = m_close->mapToGlobal(m_close->rect().center());
+        fprintf(stderr, "ui: notice close at %d,%d\n", x.x(), x.y());
+    }
+    if (m_action->isHidden())
         return;
     const QPoint at = m_action->mapToGlobal(m_action->rect().center());
     fprintf(stderr, "ui: notice button \"%s\" at %d,%d\n", qPrintable(m_action->text()), at.x(), at.y());

@@ -155,6 +155,7 @@ private:
     QWidget *m_area;
     QLabel *m_text;
     QToolButton *m_action;
+    QToolButton *m_close;
     QTimer m_hide;
     QTimer m_delay;
     QString m_busyText;

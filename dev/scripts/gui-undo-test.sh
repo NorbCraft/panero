@@ -65,6 +65,12 @@ elif [ "$PART" = undo ]; then
   sleep 0.4; tw_shot trash-notice
   at=$(since 'ui: notice button' | tail -1 | grep -o '[0-9]*,[0-9]*$'); xdotool mousemove "${at%,*}" "${at#*,}" click 1
   tw_check "Undo in the message brings them back" until_ok 60 test -f "$L/xa.txt" -a -f "$L/xb.txt"
+  # who does not want to wait closes it (owner, 0.12.0~dev.3)
+  sleep 1; fw_left; mark; sel xb; keys F8; settle 'ui: trash notice "'; sleep 0.4; tw_shot notice-close
+  at=$(since 'ui: notice close at' | tail -1 | grep -o '[0-9]*,[0-9]*$'); xdotool mousemove "${at%,*}" "${at#*,}" click 1
+  tw_check "the × closes the message" settle 'ui: notice gone' 8
+  tw_check "… and undoes nothing" test ! -e "$L/xb.txt"
+  sleep 0.5; undo; until_ok 60 test -f "$L/xb.txt"
   # refused: the copy stays, and stays the next step
   sleep 1.5; fw_left; sel xa; keys F5; pop "Copy “"; answer Return; until_ok 60 test -f "$R/xa.txt"; sleep 0.5
   undo; pop "Undo: delete the copy?"; answer Escape; sleep 0.4
