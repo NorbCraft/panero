@@ -446,6 +446,21 @@ static void mainWindowOpened(QApplication &app, Krusader *krusader, QDBusConnect
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
             fprintf(stderr, "ui: trash notice \"%s\"\n", qPrintable(text));
     });
+    // … and Undo says that it worked (owner, 0.5.0~rc.1)
+    QObject::connect(PaneroUndo::self(), &PaneroUndo::stepUndone, krusader, [](const QString &step, const QList<QUrl> &restored) {
+        PaneroNotice *notice = PaneroMainNotice::get();
+        if (!notice)
+            return;
+        const QString name = restored.isEmpty() ? QString() : restored.first().fileName();
+        const QString text = restored.isEmpty() ? i18nc("after Ctrl+Z; the step: Rename, Copy, Move", "Undone: %1", step)
+            : restored.size() == 1
+            ? PANERO_TEXT(i18n("“%1” restored from the Trash", name), i18n("“%1” restored from the Recycle Bin", name))
+            : PANERO_TEXT(i18np("%1 item restored from the Trash", "%1 items restored from the Trash", restored.size()),
+                          i18np("%1 item restored from the Recycle Bin", "%1 items restored from the Recycle Bin", restored.size()));
+        notice->showMessage(text);
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            fprintf(stderr, "ui: undo notice \"%s\"\n", qPrintable(text));
+    });
     PaneroOperationJournal::self()->checkAtStart();
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, []() { PaneroOperationJournal::self()->flush(); });
     QObject::connect(&app, &QGuiApplication::applicationStateChanged, SLOTS, &KrSlots::applicationStateChanged);

@@ -591,18 +591,19 @@ void PaneroMultiRenameDialog::recordUndo(const QUrl &folder, const QStringList &
     PaneroUndo::self()->forget(s_undoStep); // only the last batch has its names written down
     const bool caseInsensitive = m_caseInsensitive;
     const QString text = i18ncp("@action undo", "Und&o: Multi-Rename", "Und&o: Multi-Rename of %1 Items", newNames.size());
-    s_undoStep = PaneroUndo::self()->recordCommand(text, [folder, oldNames, newNames, caseInsensitive]() {
+    s_undoStep = PaneroUndo::self()->recordCommand(text, [folder, oldNames, newNames, caseInsensitive, text]() {
         if (s_open && !s_open->m_batch) { // its list shows the old names again
             s_open->undo();
             return;
         }
-        auto *batch = new PaneroRenameBatch(folder, plan(newNames, oldNames, tempPrefix(), caseInsensitive), [folder](const QString &error, const QStringList &stuck) {
+        auto *batch = new PaneroRenameBatch(folder, plan(newNames, oldNames, tempPrefix(), caseInsensitive), [folder, text](const QString &error, const QStringList &stuck) {
             FileSystemProvider::instance().refreshFilesystems(folder, false);
             if (!error.isEmpty()) {
                 PaneroMessage::error(krMainWindow, i18n("Undo stopped: %1", error) + QLatin1Char('\n') + namesNow(stuck));
                 return;
             }
             forgetLastBatch();
+            PaneroUndo::self()->noteUndone(text);
         });
         batch->start();
     });

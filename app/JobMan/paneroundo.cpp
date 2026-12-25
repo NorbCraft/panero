@@ -21,6 +21,32 @@
 namespace
 {
 constexpr int MaxEntries = 100;
+
+/// KDE's own, and it tells Panero that an undo did not do its work.
+class UndoErrors : public KIO::FileUndoManager::UiInterface
+{
+public:
+    explicit UndoErrors(bool *failed)
+        : m_failed(failed)
+    {
+    }
+    void jobError(KIO::Job *job) override
+    {
+        *m_failed = true;
+        KIO::FileUndoManager::UiInterface::jobError(job);
+    }
+
+private:
+    bool *m_failed;
+};
+
+/// "Und&o: Rename" -> "Rename"; empty for "Und&o"
+QString stepName(const QString &menuText)
+{
+    const QString text = KLocalizedString::removeAcceleratorMarker(menuText);
+    const int colon = text.indexOf(QLatin1Char(':'));
+    return colon < 0 ? QString() : text.mid(colon + 1).trimmed();
+}
 }
 
 PaneroUndo *PaneroUndo::self()
@@ -33,6 +59,9 @@ PaneroUndo::PaneroUndo(QObject *parent)
     : QObject(parent)
 {
     KIO::FileUndoManager *manager = KIO::FileUndoManager::self();
+    auto *errors = new UndoErrors(&m_failed);
+    errors->setParentWidget(manager->uiInterface()->parentWidget());
+    manager->setUiInterface(errors);
     connect(manager, &KIO::FileUndoManager::jobRecordingFinished, this, [this](KIO::FileUndoManager::CommandType type) {
         kioRecorded(type == KIO::FileUndoManager::Mkdir || type == KIO::FileUndoManager::Mkpath);
     });
@@ -41,15 +70,24 @@ PaneroUndo::PaneroUndo(QObject *parent)
     connect(manager, &KIO::FileUndoManager::undoJobFinished, this, [this]() {
         // only now the step is gone: FileUndoManager asks before it deletes the copies, and
         // keeps the step when the answer is no
+        QList<QUrl> restored;
         for (int i = m_stack.size() - 1; i >= 0; --i) {
             if (m_stack.at(i).id == m_undoing) {
-                removeIfEmpty(m_stack.takeAt(i).madeFolders);
+                const Entry entry = m_stack.takeAt(i);
+                removeIfEmpty(entry.madeFolders);
+                restored = entry.trashed;
                 break;
             }
         }
         m_undoing = 0;
+        const bool done = !m_failed;
+        const QString step = stepName(m_undoingText);
         // (its lock opens right after this signal)
-        QTimer::singleShot(0, this, &PaneroUndo::update);
+        QTimer::singleShot(0, this, [this, done, step, restored]() {
+            update();
+            if (done && (!step.isEmpty() || !restored.isEmpty()))
+                emit stepUndone(step, restored);
+        });
         emit undone();
     });
     update();
@@ -146,8 +184,19 @@ void PaneroUndo::removeIfEmpty(QList<QUrl> folders)
 
 void PaneroUndo::noteTrashed(const QList<QUrl> &urls)
 {
-    if (nextStep())
-        emit trashed(urls);
+    const int step = nextStep();
+    if (!step)
+        return;
+    for (Entry &entry : m_stack) {
+        if (entry.id == step)
+            entry.trashed = urls;
+    }
+    emit trashed(urls);
+}
+
+void PaneroUndo::noteUndone(const QString &text)
+{
+    emit stepUndone(stepName(text), {});
 }
 
 void PaneroUndo::dropStaleMarkers()
@@ -222,7 +271,8 @@ void PaneroUndo::undo()
         return;
     }
     if (!m_stack.isEmpty() && !m_stack.last().kio) {
-        const QList<PaneroRecycleBin::Item> items = m_stack.takeLast().items;
+        const Entry entry = m_stack.takeLast();
+        const QList<PaneroRecycleBin::Item> &items = entry.items;
         QStringList errors;
         // newest first, the reverse order of the move
         for (int i = items.size() - 1; i >= 0; --i) {
@@ -232,7 +282,14 @@ void PaneroUndo::undo()
         }
         update();
         emit undone();
-        if (!errors.isEmpty()) {
+        if (errors.isEmpty()) {
+            QList<QUrl> restored = entry.trashed;
+            if (restored.isEmpty()) {
+                for (const PaneroRecycleBin::Item &item : items)
+                    restored << QUrl::fromLocalFile(item.originalPath);
+            }
+            emit stepUndone(QString(), restored);
+        } else {
             qWarning() << "Panero: undo of a move to the Recycle Bin:" << errors;
             PaneroMessage::errorList(QApplication::activeWindow(),
                                    PANERO_TEXT(i18n("These items could not be restored from the Trash:"),
@@ -245,6 +302,8 @@ void PaneroUndo::undo()
     if (!manager->isUndoAvailable())
         return;
     m_undoing = m_stack.isEmpty() ? 0 : m_stack.last().id;
+    m_undoingText = manager->undoText();
+    m_failed = false;
     m_asking = true;
     manager->undo();
     m_asking = false;

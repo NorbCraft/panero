@@ -55,29 +55,40 @@ elif [ "$PART" = undo ]; then
   tw_check "Multi-Rename renames two" until_ok 60 test -f "$L/xa-new.txt" -a -f "$L/xb-new.txt"
   sleep 0.8; keys Escape; sleep 0.5; fw_left; undo
   tw_check "Ctrl+Z gives the old names back" until_ok 60 test -f "$L/xa.txt" -a -f "$L/xb.txt" -a ! -e "$L/xa-new.txt"
+  tw_check "… and says so" settle 'ui: undo notice "Undone: Multi-Rename of 2 Items"' 30
   tw_check "… and leaves the move before it alone" test -f "$R/moveme.txt" -a ! -e "$L/moveme.txt"
   sleep 0.5; undo
   tw_check "the next Ctrl+Z takes the move back" until_ok 60 test -f "$L/moveme.txt" -a ! -e "$R/moveme.txt"
+  tw_check "… and says so" settle 'ui: undo notice "Undone: Move"' 30
   # the Trash says what it did
   sleep 0.5; mark; sel xa; keys Insert Insert F8
   tw_check "two files go to the Trash without a question" until_ok 60 test ! -e "$L/xa.txt" -a ! -e "$L/xb.txt"
   tw_check "… and the window says so" settle 'ui: trash notice "2 items moved to the Trash"'
   sleep 0.4; tw_shot trash-notice
-  at=$(since 'ui: notice button' | tail -1 | grep -o '[0-9]*,[0-9]*$'); xdotool mousemove "${at%,*}" "${at#*,}" click 1
+  at=$(since 'ui: notice button' | tail -1 | grep -o '[0-9]*,[0-9]*$'); mark; xdotool mousemove "${at%,*}" "${at#*,}" click 1
   tw_check "Undo in the message brings them back" until_ok 60 test -f "$L/xa.txt" -a -f "$L/xb.txt"
+  tw_check "… and the message says that (owner, 0.5.0~rc.1)" settle 'ui: undo notice "2 items restored from the Trash"' 30
+  sleep 0.4; tw_shot undo-notice
   # who does not want to wait closes it (owner, 0.12.0~dev.3)
   sleep 1; fw_left; mark; sel xb; keys F8; settle 'ui: trash notice "'; sleep 0.4; tw_shot notice-close
   at=$(since 'ui: notice close at' | tail -1 | grep -o '[0-9]*,[0-9]*$'); xdotool mousemove "${at%,*}" "${at#*,}" click 1
   tw_check "the × closes the message" settle 'ui: notice gone' 8
   tw_check "… and undoes nothing" test ! -e "$L/xb.txt"
   sleep 0.5; undo; until_ok 60 test -f "$L/xb.txt"
+  tw_check "Ctrl+Z says it too" settle 'ui: undo notice "“xb.txt” restored from the Trash"' 30
   # refused: the copy stays, and stays the next step
   sleep 1.5; fw_left; sel xa; keys F5; pop "Copy “"; answer Return; until_ok 60 test -f "$R/xa.txt"; sleep 0.5
   undo; pop "Undo: delete the copy?"; answer Escape; sleep 0.4
   tw_check "a refused undo changes nothing" test -f "$R/xa.txt"
+  tw_check "… and does not say it worked" bash -c "! tail -n 40 '$TW_LOG' | grep -aq 'ui: undo notice \"Undone: Copy'"
   undo; pop "Undo: delete the copy?" && answer alt+d
   tw_check "… and is asked again, not the step before it" until_ok 60 test ! -e "$R/xa.txt"
   tw_check "… which stays as it is" test -f "$L/xa.txt" -a -f "$L/moveme.txt"
+  # an undo that fails says why, and not that it worked
+  sleep 0.5; fw_left; sel xa; keys F8; until_ok 60 test ! -e "$L/xa.txt"; sleep 0.5; chmod 500 "$L"; undo; sleep 2; tw_shot undo-failed
+  tw_check "a file that cannot come back stays in the Trash" test ! -e "$L/xa.txt" -a -n "$(ls "$XDG_DATA_HOME/Trash/files" | grep '^xa')"
+  tw_check "… and no message says it was restored" bash -c "! tail -n +$((FW_SEEN + 1)) '$TW_LOG' | grep -aq 'ui: undo notice'"
+  chmod 700 "$L"; keys Escape; sleep 0.5
   # results of a search: from several folders
   fw_left; mark; keys ctrl+f; settle "ui: search opened"; ty "find-"; sleep 0.4; keys Return
   tw_check "Find lists the two" settle "ui: search done .*found=2" 100

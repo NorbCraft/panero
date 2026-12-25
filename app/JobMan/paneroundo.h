@@ -57,6 +57,8 @@ public:
     void noteMadeFolders(KJob *job, const QList<QUrl> &folders);
     /// @p urls were moved to the Trash and are the newest step: emits trashed().
     void noteTrashed(const QList<QUrl> &urls);
+    /// The command recorded as @p text ("Und&o: Multi-Rename") has done its work: emits stepUndone().
+    void noteUndone(const QString &text);
 
 public Q_SLOTS:
     void undo();
@@ -70,6 +72,9 @@ Q_SIGNALS:
     void trashed(const QList<QUrl> &urls);
     /// An undo finished (successfully or not): panels showing the folders may refresh.
     void undone();
+    /// A step was undone without an error: @p restored came back from the Trash; for any other
+    /// step it is empty, and @p step names it as the menu did ("Rename").
+    void stepUndone(const QString &step, const QList<QUrl> &restored);
 
 private:
     explicit PaneroUndo(QObject *parent = nullptr);
@@ -85,6 +90,7 @@ private:
         bool newFolder = false;
         QList<QUrl> madeFolders; ///< for a copy into a new folder: removed after it
         QList<PaneroRecycleBin::Item> items;
+        QList<QUrl> trashed; ///< what a move to the Trash took
         QString text;
         std::function<void()> command;
     };
@@ -98,6 +104,8 @@ private:
     int m_lastId = 0;
     bool m_asking = false;
     int m_undoing = 0;         ///< the step given to FileUndoManager (it may ask first)
+    QString m_undoingText;     ///< … its name in the menu
+    bool m_failed = false;     ///< … and it stopped with an error
     QList<QUrl> m_madeFolders; ///< for the step that is recorded next
     bool m_lastAvailable = false;
     QString m_lastText;
