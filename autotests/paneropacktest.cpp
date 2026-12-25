@@ -128,6 +128,7 @@ class Observer : public KrArcObserver
 public:
     bool cancelOnProgress = false;
     bool cancelled = false;
+    bool cancelAtTheEnd = false; ///< in the moment the packer is done
     QString lastError;
     QString warned;
     int cancelAt = 0; ///< cancels when it is asked for the n-th time
@@ -148,7 +149,7 @@ public:
 #endif
     }
     void subJobStarted(const QString &title, qulonglong) override { steps << title; }
-    void subJobStopped() override {}
+    void subJobStopped() override { cancelled = cancelled || cancelAtTheEnd; }
     bool wasCancelled() override
     {
         ++asked;
@@ -270,6 +271,21 @@ private Q_SLOTS:
         KrArcHandler handler(nullptr);
         QVERIFY(!handler.pack({QStringLiteral("data")}, QStringLiteral("zip"), dest, 200, {{QStringLiteral("Existing"), QStringLiteral("add")}}, &observer, m_src.path()));
         QCOMPARE(hashOf(dest), before);
+        QCOMPARE(leftovers(out.path(), QStringLiteral("pack.zip")), QStringList());
+    }
+
+    /// Cancel in the moment the packer is done: the archive took its place, "successfully".
+    void cancelledAtTheEndIsCancelled()
+    {
+        QTemporaryDir out;
+        const QString dest = out.filePath(QStringLiteral("pack.zip"));
+        Observer before, observer;
+        KrArcHandler handler(nullptr);
+        QVERIFY(handler.pack({QStringLiteral("new.txt")}, QStringLiteral("zip"), dest, 1, {}, &before, m_src.path()));
+        const QByteArray old = hashOf(dest);
+        observer.cancelAtTheEnd = true;
+        QVERIFY(!handler.pack({QStringLiteral("data")}, QStringLiteral("zip"), dest, 200, {{QStringLiteral("Existing"), QStringLiteral("replace")}}, &observer, m_src.path()));
+        QCOMPARE(hashOf(dest), old);
         QCOMPARE(leftovers(out.path(), QStringLiteral("pack.zip")), QStringList());
     }
 

@@ -941,7 +941,8 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
                                       QStringLiteral("tbz"), QStringLiteral("tlz"), QStringLiteral("txz")};
     const bool incomplete = !observer->wasCancelled() && proc.exitStatus() == QProcess::NormalExit && warns.contains(tool)
         && (proc.exitCode() == 1 || (tool == "zip" && proc.exitCode() == 18)) && QFileInfo::exists(target);
-    if (!incomplete && (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0)) {
+    // (cancelled in the moment the packer was done: cancelled all the same)
+    if (!incomplete && (observer->wasCancelled() || proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0)) {
         observer->detailedError(i18n("Failed to pack %1.", archive),
                                 observer->wasCancelled() ? i18n("User cancelled.") : proc.getErrorMsg());
         return false; // the work folder and the partial archive in it are removed
