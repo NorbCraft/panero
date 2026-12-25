@@ -187,12 +187,9 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
 
     actRenameF2->setToolTip(i18n("Rename file, folder, etc."));
     actViewFileF3->setToolTip(i18n("Open file in viewer."));
-    actEditFileF4->setToolTip(PANERO_TEXT(i18n("<qt><p>Edit file.</p>"
+    actEditFileF4->setToolTip(i18n("<qt><p>Edit file.</p>"
                            "<p>The editor can be chosen in Settings; "
-                           "the default is Panero's own <b>editor</b>.</p></qt>"),
-                                          i18n("<qt><p>Edit file.</p>"
-                           "<p>The editor can be defined in Settings, "
-                           "default is <b>Notepad</b>.</p></qt>")));
+                           "the default is Panero's own <b>editor</b>.</p></qt>"));
     actCopyF5->setToolTip(i18n("Copy file from one panel to the other."));
     actMoveF6->setToolTip(i18n("Move file from one panel to the other."));
     actNewFolderF7->setToolTip(i18n("Create folder in current panel."));

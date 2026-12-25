@@ -139,12 +139,8 @@
 // Follow Terminal CD ///////////
 #define _FollowTerminalCD  true
 // Editor /////////////
-#ifdef Q_OS_WIN
-// Windows: Notepad, as Total Commander does (the internal editor needs the Kate part)
-#define _Editor        "notepad"
-#else
+// Panero: Panero Text (on Windows, too: D-077 W9)
 #define _Editor        "internal editor"
-#endif
 // Temp Directory /////
 #define _TempDirectory "/tmp/panero.tmp" // Panero: not shared with Krusader (RL-5)
 // Classic Quicksearch
