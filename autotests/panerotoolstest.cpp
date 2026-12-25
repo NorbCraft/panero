@@ -28,7 +28,7 @@ private Q_SLOTS:
         // real tools, and a known tool without its plugin is part of the test
         QVERIFY(m_plugins.isValid());
         QVERIFY(QDir().mkpath(m_plugins.filePath(QStringLiteral("tools"))));
-        QVERIFY(QFile::copy(QStringLiteral(PANERO_TEST_TOOL_DIR "/tools/panero_test.so"), m_plugins.filePath(QStringLiteral("tools/panero_test.so"))));
+        QVERIFY(QFile::copy(QStringLiteral(PANERO_TEST_TOOL_DIR "/tools/panero_test" PANERO_PLUGIN_SUFFIX), m_plugins.filePath(QStringLiteral("tools/panero_test" PANERO_PLUGIN_SUFFIX))));
         // (the program's own folder, build/bin, is a library path by default: it has them all)
         QStringList paths = QCoreApplication::libraryPaths();
         paths.removeAll(QCoreApplication::applicationDirPath());

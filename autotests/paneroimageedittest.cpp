@@ -647,7 +647,9 @@ void PaneroImageEditTest::replaceKeepsThePathAndAttributes()
     const auto done = PaneroImageSave::finishReplace(prepared, source);
     QVERIFY2(done.error.isEmpty(), qPrintable(done.error));
     QCOMPARE(QImageReader(path).size(), QSize(60, 80));
+#ifndef Q_OS_WIN // (its rights are those of the folder: the user's profile)
     QCOMPARE(QFile::permissions(path), permissions);
+#endif
 #ifdef Q_OS_LINUX
     if (tagged) {
         char value[16] = {};

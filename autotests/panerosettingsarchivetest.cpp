@@ -269,6 +269,9 @@ private Q_SLOTS:
 
     void importKeepsEveryOlderFile() // review 8-12
     {
+#ifdef Q_OS_WIN
+        QSKIP("the import is a script for /bin/sh");
+#endif
         const QString dir = m_tmp.path() + QStringLiteral("/i"), target = dir + QStringLiteral("/config/panerorc");
         const QString stageDir = dir + QStringLiteral("/stage");
         writeFile(target, "mine");
@@ -297,6 +300,9 @@ private Q_SLOTS:
 
     void importWritesThroughALink()
     {
+#ifdef Q_OS_WIN
+        QSKIP("the import is a script for /bin/sh");
+#endif
         const QString dir = m_tmp.path() + QStringLiteral("/l"), dotfile = dir + QStringLiteral("/dotfiles/panerorc");
         const QString target = dir + QStringLiteral("/config/panerorc"), stageDir = dir + QStringLiteral("/stage");
         writeFile(dotfile, "mine");

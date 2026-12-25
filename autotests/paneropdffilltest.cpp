@@ -7,6 +7,7 @@
 #include "../app/PdfTool/paneropdfdocument.h"
 #include "../app/PdfTool/paneropdffill.h"
 #include "../dev/fixtures/panerofixtureform.h"
+#include "panerotestwindows.h"
 
 #include <KLocalizedString>
 
@@ -221,6 +222,10 @@ private Q_SLOTS:
         QCOMPARE(byName(after, QStringLiteral("colours")).chosen, QList<int>({0, 2}));
         QCOMPARE(filled->formFields(1).first().text, QStringLiteral("turned"));
         // the value shows on the page (the field's appearance was made)
+#ifdef Q_OS_WIN
+        if (PaneroTestWindows::isWine())
+            QSKIP("Wine has no font for a PDF's Helvetica");
+#endif
         const QImage page = filled->render(0, 72);
         bool dark = false;
         for (int x = 74; x < 200 && !dark; ++x)
@@ -690,6 +695,10 @@ private Q_SLOTS:
         QCOMPARE(PaneroPdfFill::write(form, changes, {}, target, m_qpdf), QString());
         const auto filled = open(target);
         QVERIFY(filled);
+#ifdef Q_OS_WIN
+        if (PaneroTestWindows::isWine())
+            QSKIP("Wine has no font for a PDF's Helvetica");
+#endif
         for (int page : {0, 1}) {
             const QImage image = filled->render(page, 72);
             for (int y : {90, 190}) {
@@ -839,8 +848,10 @@ private Q_SLOTS:
         const QString second = PaneroPdfFill::addSignature(ink, &error);
         QVERIFY(!second.isEmpty() && second != first);
         QCOMPARE(PaneroPdfFill::signatures().size(), 2);
+#ifndef Q_OS_WIN // (its rights are those of the folder: the user's profile)
         QCOMPARE(QFileInfo(folder).permissions() & (QFile::ReadGroup | QFile::ReadOther | QFile::ExeOther | QFile::WriteOther), QFile::Permissions());
         QCOMPARE(QFileInfo(first).permissions() & (QFile::ReadGroup | QFile::ReadOther | QFile::WriteOther), QFile::Permissions());
+#endif
         QCOMPARE(QImage(first).size(), ink.size());
         // only its own files
         QVERIFY(!PaneroPdfFill::removeSignature(m_form));

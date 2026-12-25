@@ -286,9 +286,11 @@ void PaneroImageRotateTest::colorProfileIsKept()
     const QString path = directory.filePath(QStringLiteral("wide.") + QString::fromLatin1(format));
     QImage image = pattern(QSize(60, 40));
     image.setColorSpace(QColorSpace::AdobeRgb);
-    QImageWriter writer(path, format);
-    writer.setQuality(100);
-    QVERIFY(writer.write(image));
+    {
+        QImageWriter writer(path, format);
+        writer.setQuality(100);
+        QVERIFY(writer.write(image));
+    } // (closed: Windows replaces no open file)
     if (QImageReader(path).read().colorSpace() != QColorSpace(QColorSpace::AdobeRgb))
         QVERIFY(PaneroImageMetadata::writeProfile(path, QColorSpace(QColorSpace::AdobeRgb).iccProfile()));
     const QByteArray profile = PaneroImageMetadata::profile(path);
@@ -346,6 +348,18 @@ void PaneroImageRotateTest::otherPhotosRotateInEdit()
         QCOMPARE(QImage(lossless).convertToFormat(QImage::Format_RGB32), turned(pattern(QSize(40, 30)), 2));
     }
 
+#ifdef Q_OS_WIN
+    {
+        // a file marked "Read-only" (a folder cannot be, there)
+        const QString photo = directory.filePath(QStringLiteral("read-only.jpg"));
+        QVERIFY(pattern(QSize(64, 48)).save(photo, "JPEG"));
+        QVERIFY(QFile::setPermissions(photo, QFile::ReadOwner));
+        source = PaneroImageSave::inspect(photo, false);
+        QFile::setPermissions(photo, QFile::ReadOwner | QFile::WriteOwner);
+        QVERIFY(!source.rotateInPlace);
+        QVERIFY(source.rotateReason.contains(QStringLiteral("read-only")));
+    }
+#else
     if (::geteuid() != 0) {
         const QString locked = directory.filePath(QStringLiteral("locked"));
         QVERIFY(QDir().mkpath(locked));
@@ -357,6 +371,7 @@ void PaneroImageRotateTest::otherPhotosRotateInEdit()
         QVERIFY(!source.rotateInPlace);
         QVERIFY(source.rotateReason.contains(QStringLiteral("read-only")));
     }
+#endif
 }
 
 /// 5-1: a chunk length near 4 GB made the position negative (a crash) or left it where it
@@ -405,7 +420,9 @@ void PaneroImageRotateTest::sharedThumbnailFollowsTheFile()
     QCOMPARE(cached.size(), QSize(256, 192));
     // The specification's fields: percent-encoded URI and modification time.
     QVERIFY(QImage(PaneroThumbnailCache::cacheFile(path)).text(QStringLiteral("Thumb::URI")).endsWith(QStringLiteral("/my%20photo.jpg")));
+#ifndef Q_OS_WIN // (its rights are those of the folder: the user's profile)
     QCOMPARE(QFile::permissions(PaneroThumbnailCache::cacheFile(path)) & (QFile::ReadOther | QFile::ReadGroup), QFile::Permissions());
+#endif
     // A turned photo has a new modification time: the old thumbnail is not used.
     {
         QFile file(path);

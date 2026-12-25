@@ -20,10 +20,12 @@ if(NOT WIN32)
     target_include_directories(panerodefaultprogramstest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 endif()
 
-ecm_add_test(panerosendmailcommandtest.cpp ../app/panerosendmailcommand.cpp
-    TEST_NAME panerosendmailcommandtest
-    LINK_LIBRARIES Qt5::Test Qt5::Core KF5::CoreAddons)
-target_include_directories(panerosendmailcommandtest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+if(NOT WIN32) # (the commands of Linux' mail programs)
+    ecm_add_test(panerosendmailcommandtest.cpp ../app/panerosendmailcommand.cpp
+        TEST_NAME panerosendmailcommandtest
+        LINK_LIBRARIES Qt5::Test Qt5::Core KF5::CoreAddons)
+    target_include_directories(panerosendmailcommandtest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+endif()
 
 ecm_add_test(commandergesturetest.cpp ../app/Panel/PanelView/commandergesture.cpp
     TEST_NAME commandergesturetest
@@ -172,10 +174,12 @@ ecm_add_test(panerosafewritertest.cpp
     LINK_LIBRARIES ToolKitData Qt5::Test)
 
 # Installing a missing program through PackageKit, with a stand-in for it.
-ecm_add_test(paneropackageinstallertest.cpp ../app/paneropackageinstaller.cpp
-    TEST_NAME paneropackageinstallertest
-    LINK_LIBRARIES KF5::I18n Qt5::DBus Qt5::Test Qt5::Widgets)
-set_tests_properties(paneropackageinstallertest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(NOT WIN32)
+    ecm_add_test(paneropackageinstallertest.cpp ../app/paneropackageinstaller.cpp
+        TEST_NAME paneropackageinstallertest
+        LINK_LIBRARIES KF5::I18n Qt5::DBus Qt5::Test Qt5::Widgets)
+    set_tests_properties(paneropackageinstallertest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
 
 # Tool kit: unsaved work kept for the next start (review 3-8).
 ecm_add_test(panerounsavedtest.cpp
@@ -284,7 +288,7 @@ ecm_add_test(panerotoolstest.cpp
     TEST_NAME panerotoolstest
     LINK_LIBRARIES Qt5::Test Qt5::Widgets Tools)
 target_include_directories(panerotoolstest PRIVATE ${CMAKE_SOURCE_DIR}/app)
-target_compile_definitions(panerotoolstest PRIVATE PANERO_TEST_TOOL_DIR="${CMAKE_BINARY_DIR}/bin")
+target_compile_definitions(panerotoolstest PRIVATE PANERO_TEST_TOOL_DIR="${CMAKE_BINARY_DIR}/bin" PANERO_PLUGIN_SUFFIX="${CMAKE_SHARED_MODULE_SUFFIX}")
 add_dependencies(panerotoolstest panero_test)
 set_tests_properties(panerotoolstest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -315,5 +319,8 @@ foreach(test ${panero_tests})
     get_test_property(${test} ENVIRONMENT panero_env)
     if(NOT panero_env MATCHES "QT_QPA_PLATFORM")
         set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    endif()
+    if(WIN32) # (this platform of Qt's does not look there by itself: every text was empty)
+        set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=C:/Windows/Fonts")
     endif()
 endforeach()

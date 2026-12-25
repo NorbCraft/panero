@@ -544,6 +544,9 @@ private Q_SLOTS:
     /// and Stop works as long as lp has not handed them over.
     void printsWithLp()
     {
+#ifdef Q_OS_WIN
+    QSKIP("lp is a program of Linux");
+#endif
         QTemporaryDir dir;
         QFile lp(dir.filePath(QStringLiteral("lp")));
         QVERIFY(lp.open(QIODevice::WriteOnly));

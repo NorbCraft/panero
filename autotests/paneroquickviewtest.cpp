@@ -99,11 +99,16 @@ private Q_SLOTS:
 
     void markdownImagesOnlyLocal()
     {
-        const QString base = QStringLiteral("/home/u/docs");
-        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("img/a.png"))), QStringLiteral("/home/u/docs/img/a.png"));
-        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("../b%20c.jpg"))), QStringLiteral("/home/u/b c.jpg"));
-        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("/srv/x.png"))), QStringLiteral("/srv/x.png"));
-        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("file:///tmp/y.png"))), QStringLiteral("/tmp/y.png"));
+#ifdef Q_OS_WIN
+        const QString root = QStringLiteral("C:");
+#else
+        const QString root;
+#endif
+        const QString base = root + QStringLiteral("/home/u/docs");
+        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("img/a.png"))), root + QStringLiteral("/home/u/docs/img/a.png"));
+        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("../b%20c.jpg"))), root + QStringLiteral("/home/u/b c.jpg"));
+        QCOMPARE(markdownImagePath(base, QUrl(QStringLiteral("/srv/x.png"))), root + QStringLiteral("/srv/x.png"));
+        QCOMPARE(markdownImagePath(base, QUrl::fromLocalFile(root + QStringLiteral("/tmp/y.png"))), root + QStringLiteral("/tmp/y.png"));
         // never the network or inline data
         QVERIFY(markdownImagePath(base, QUrl(QStringLiteral("https://example.com/t.png"))).isEmpty());
         QVERIFY(markdownImagePath(base, QUrl(QStringLiteral("//example.com/t.png"))).isEmpty());

@@ -5,6 +5,7 @@
 */
 
 #include "../app/ToolKit/paneronewfiles.h"
+#include "panerotestwindows.h"
 
 #include <QApplication>
 #include <QDir>
@@ -15,7 +16,8 @@
 #include <QTimer>
 
 #include <sys/stat.h>
-#include <unistd.h>
+
+static QString s_home; // the home folder of this test
 
 /// Putting finished files in place (review 3-6, 3-9, 3-20): whole or not at all, and a replaced
 /// file is never only in the Trash because a later step failed. Temporary HOME, no D-Bus.
@@ -40,7 +42,11 @@ private:
     }
     static QStringList trashed()
     {
+#ifdef Q_OS_WIN
+        return PaneroTestWindows::recycled(s_home);
+#else
         return list(qEnvironmentVariable("XDG_DATA_HOME") + QStringLiteral("/Trash/files"));
+#endif
     }
     PaneroNewFiles::Placed place(const QVector<PaneroNewFiles::File> &files, bool keep, const QStringList &replace)
     {
@@ -102,6 +108,7 @@ private Q_SLOTS:
         QVERIFY(!refused.error.isEmpty());
         QCOMPARE(read(target), QByteArray("old"));
         QCOMPARE(list(dir.path()), (QStringList{QStringLiteral("a (2).txt"), QStringLiteral("a.txt")}));
+#ifndef Q_OS_WIN // (Qt's links are shortcut files there)
         // review 3-24: a link whose file is gone has its name, too
         const QString link = dir.filePath(QStringLiteral("b.txt"));
         QVERIFY(QFile::link(dir.filePath(QStringLiteral("gone.txt")), link));
@@ -110,11 +117,13 @@ private Q_SLOTS:
         QVERIFY(write(staged, "beside"));
         QCOMPARE(place({{staged, link}}, true, {}).paths(), QStringList{dir.filePath(QStringLiteral("b (2).txt"))});
         QVERIFY(QFileInfo(link).isSymLink());
+#endif
     }
 
     void replacesAndUndoes()
     {
-        const QString work = QDir::homePath() + QStringLiteral("/replace");
+        USES_RECYCLE_BIN(s_home);
+        const QString work = s_home + QStringLiteral("/replace");
         QVERIFY(QDir().mkpath(work));
         const QString target = work + QStringLiteral("/a.txt");
         QVERIFY(write(target, "old"));
@@ -123,7 +132,10 @@ private Q_SLOTS:
         const auto placed = place({{staged, target}}, false, {target});
         QVERIFY2(placed.error.isEmpty(), qPrintable(placed.error));
         QCOMPARE(read(target), QByteArray("new"));
-        QCOMPARE(trashed(), QStringList{QStringLiteral("a.txt")});
+        QCOMPARE(trashed().size(), 1);
+#ifndef Q_OS_WIN
+        QCOMPARE(trashed().first(), QStringLiteral("a.txt"));
+#endif
         QCOMPARE(takeBack(placed), QString());
         QCOMPARE(read(target), QByteArray("old"));
         QCOMPARE(trashed().size(), 1); // the new one now
@@ -140,7 +152,8 @@ private Q_SLOTS:
 
     void nothingChangesWhenOneFails()
     {
-        const QString work = QDir::homePath() + QStringLiteral("/fail");
+        USES_RECYCLE_BIN(s_home);
+        const QString work = s_home + QStringLiteral("/fail");
         QVERIFY(QDir().mkpath(work));
         const QString first = work + QStringLiteral("/1.txt");
         const QString second = work + QStringLiteral("/2.txt");
@@ -172,6 +185,7 @@ int main(int argc, char **argv)
     qputenv("KDE_FORK_SLAVES", "1");
     // (not below /tmp when that is another drive: the Trash would be there)
     QTemporaryDir home(QDir::currentPath() + QStringLiteral("/newfiles-XXXXXX"));
+    s_home = home.path();
     qputenv("HOME", home.path().toLocal8Bit());
     qputenv("XDG_DATA_HOME", (home.path() + QStringLiteral("/data")).toLocal8Bit());
     qputenv("XDG_CONFIG_HOME", (home.path() + QStringLiteral("/config")).toLocal8Bit());

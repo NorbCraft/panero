@@ -280,9 +280,10 @@ void PaneroPlayerDataTest::namedPlaylistReadsNothing()
 {
     // the window's first list: the paths as given, even ones that do not exist
     // (a stopped cloud drive would hold any check); the worker's list follows
-    const QString missing = QStringLiteral("/nonexistent-panero/drive/../drive/clip.mp4");
-    PaneroMediaPlaylist list = PaneroMediaPlaylist::named({missing, QStringLiteral("/nonexistent-panero/drive/song.mp3"), missing});
-    QCOMPARE(list.files(), QStringList({QStringLiteral("/nonexistent-panero/drive/clip.mp4"), QStringLiteral("/nonexistent-panero/drive/song.mp3")}));
+    const QString drive = QDir::rootPath() + QStringLiteral("nonexistent-panero/drive");
+    const QString missing = drive + QStringLiteral("/../drive/clip.mp4");
+    PaneroMediaPlaylist list = PaneroMediaPlaylist::named({missing, drive + QStringLiteral("/song.mp3"), missing});
+    QCOMPARE(list.files(), QStringList({drive + QStringLiteral("/clip.mp4"), drive + QStringLiteral("/song.mp3")}));
     QCOMPARE(list.index(), 0);
     QCOMPARE(PaneroMediaPlaylist::named({}).count(), 0);
     QCOMPARE(PaneroMediaPlaylist(QStringList({missing})).count(), 0);
@@ -326,8 +327,10 @@ void PaneroPlayerDataTest::resumeRemembersAndForgets()
         QCOMPARE(positions.position(film), qint64(760000));
     }
     QVERIFY(QFileInfo::exists(store));
+#ifndef Q_OS_WIN // (its rights are those of the folder: the user's profile)
     QCOMPARE(QFile(store).permissions() & (QFileDevice::ReadGroup | QFileDevice::ReadOther | QFileDevice::WriteGroup | QFileDevice::WriteOther),
              QFileDevice::Permissions());
+#endif
     {
         PaneroResumeStore positions(store); // read back
         QCOMPARE(positions.position(film), qint64(760000));

@@ -135,6 +135,9 @@ void PaneroImageRatingTest::jpegHoldsTheRating()
 /// A photo in a folder of links (an album) is rated itself; the link stays a link (review 3-11).
 void PaneroImageRatingTest::linkStaysALink()
 {
+#ifdef Q_OS_WIN
+    QSKIP("Qt's links are shortcut files there");
+#endif
     QTemporaryDir dir;
     QVERIFY(QDir(dir.path()).mkdir(QStringLiteral("real")) && QDir(dir.path()).mkdir(QStringLiteral("album")));
     const QString real = dir.filePath(QStringLiteral("real/photo.jpg")), link = dir.filePath(QStringLiteral("album/photo.jpg"));

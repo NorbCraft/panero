@@ -120,6 +120,9 @@ private Q_SLOTS:
 
     void addressesOfTheDesktop()
     {
+#ifdef Q_OS_WIN
+        QSKIP("the addresses of Linux desktops");
+#endif
         // D-069: what GNOME and other programs open when Panero is the file manager
         const auto url = [](const char *text) { return PaneroDriveFilter::urlFromDesktop(QString::fromLatin1(text), QStringLiteral("/work"), QStringLiteral("/gvfs")); };
         QCOMPARE(url("trash:///").toString(), QStringLiteral("trash:/"));

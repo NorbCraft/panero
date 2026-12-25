@@ -16,6 +16,11 @@
 #include <sys/xattr.h>
 #endif
 
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <thread>
+#endif
+
 class PaneroSafeWriterTest : public QObject
 {
     Q_OBJECT
@@ -40,6 +45,55 @@ private:
     }
 
 private Q_SLOTS:
+#ifdef Q_OS_WIN
+    void keepsWhatWindowsKnowsOfAFile()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("doc.pdf"));
+        write(path, "old");
+        write(path + QStringLiteral(":Zone.Identifier"), "[ZoneTransfer]\r\nZoneId=3\r\n"); // from the internet
+        const std::wstring name = QDir::toNativeSeparators(path).toStdWString();
+        QVERIFY(SetFileAttributesW(name.c_str(), FILE_ATTRIBUTE_HIDDEN));
+        const auto original = PaneroSafeWriter::snapshot(path);
+        auto staged = PaneroSafeWriter::stage(dir.path());
+        QVERIFY(staged->open());
+        staged->write("new content");
+        const auto done = PaneroSafeWriter::commit(*staged, original);
+        QCOMPARE(int(done.outcome), int(PaneroSafeWriter::Outcome::Done));
+        QCOMPARE(read(path), QByteArray("new content"));
+        QVERIFY(GetFileAttributesW(name.c_str()) & FILE_ATTRIBUTE_HIDDEN);
+        QVERIFY(read(path + QStringLiteral(":Zone.Identifier")).contains("ZoneId=3"));
+    }
+
+    /// A virus scanner or a sync program has the file open for a moment; another program for good.
+    void waitsForOtherPrograms()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("doc.pdf"));
+        const std::wstring name = QDir::toNativeSeparators(path).toStdWString();
+        for (const bool forGood : {false, true}) {
+            write(path, "old");
+            const auto original = PaneroSafeWriter::snapshot(path);
+            auto staged = PaneroSafeWriter::stage(dir.path());
+            QVERIFY(staged->open());
+            staged->write("new");
+            const HANDLE other = CreateFileW(name.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+            QVERIFY(other != INVALID_HANDLE_VALUE);
+            std::thread closes([other, forGood]() {
+                Sleep(forGood ? 4000 : 400);
+                CloseHandle(other);
+            });
+            const auto done = PaneroSafeWriter::commit(*staged, original);
+            closes.join();
+            QCOMPARE(int(done.outcome), int(forGood ? PaneroSafeWriter::Outcome::NotReplaced : PaneroSafeWriter::Outcome::Done));
+            QCOMPARE(done.detail.isEmpty(), !forGood);
+            QCOMPARE(read(path), QByteArray(forGood ? "old" : "new"));
+            staged.reset();
+            QVERIFY(hidden(dir.path()).isEmpty());
+        }
+    }
+#endif
+
     void replacesInOneStep()
     {
         QTemporaryDir dir;
@@ -58,8 +112,10 @@ private Q_SLOTS:
         QCOMPARE(int(done.outcome), int(PaneroSafeWriter::Outcome::Done));
         staged.reset();
         QCOMPARE(read(path), QByteArray("new content"));
+#ifndef Q_OS_WIN // (its rights are those of the folder: the user's profile)
         QCOMPARE(QFile::permissions(path) & (QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther),
                  QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup);
+#endif
         QVERIFY(hidden(dir.path()).isEmpty());
 #ifdef Q_OS_LINUX
         if (tagged) {

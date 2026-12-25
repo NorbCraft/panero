@@ -92,6 +92,18 @@ class PaneroAppearanceTest : public QObject
 
     KConfigGroup look() { return KConfigGroup(m_config, PaneroTheme::GROUP); }
 
+private:
+    /// Panero's icons are used: Papirus for the files; on Windows the desktop's own
+    static bool hasPanerosIcons(bool dark = false)
+    {
+#ifdef Q_OS_WIN
+        Q_UNUSED(dark)
+        return QIcon::themeName() == QLatin1String("TestDesktop");
+#else
+        return QIcon::themeName().startsWith(dark ? QLatin1String("panero-files-Papirus-Dark-") : QLatin1String("panero-files-Papirus-"));
+#endif
+    }
+
 private Q_SLOTS:
     void initTestCase()
     {
@@ -178,6 +190,10 @@ private Q_SLOTS:
 
     void defaultIconThemeIsPapirus()
     {
+#ifdef Q_OS_WIN
+        QCOMPARE(PaneroAppearance::defaultIconTheme(), QStringLiteral("desktop"));
+        QSKIP("Windows' own icons are used there");
+#endif
         QVERIFY(PaneroAppearance::iconThemeExists(QStringLiteral("Papirus")));
         QCOMPARE(PaneroAppearance::defaultIconTheme(), QStringLiteral("Papirus"));
         QVERIFY(PaneroIconThemes::isFileIconTheme(QStringLiteral("Papirus-Dark")));
@@ -188,6 +204,9 @@ private Q_SLOTS:
 
     void fileIconLayer()
     {
+#ifdef Q_OS_WIN
+        QSKIP("Windows' own icons are used there");
+#endif
         const QString layer = PaneroIconThemes::fileIconLayer(QStringLiteral("Papirus"), QStringLiteral("TestDesktop"));
         QCOMPARE(layer, QStringLiteral("panero-files-Papirus-2-TestDesktop"));
         QIcon::setThemeName(layer);
@@ -218,7 +237,7 @@ private Q_SLOTS:
         QVERIFY(QApplication::style()->objectName().compare(QLatin1String("fusion"), Qt::CaseInsensitive) == 0
                 || QApplication::style()->inherits("QStyleSheetStyle"));
         QCOMPARE(QApplication::palette().color(QPalette::Window), PaneroAppearance::paneroPalette(false).color(QPalette::Window));
-        QVERIFY(QIcon::themeName().startsWith(QLatin1String("panero-files-Papirus-")));
+        QVERIFY(hasPanerosIcons());
         QVERIFY(!qApp->styleSheet().isEmpty());
         if (!PaneroAppearance::bundledFontFamily().isEmpty())
             QCOMPARE(QApplication::font().family(), PaneroAppearance::bundledFontFamily());
@@ -230,10 +249,10 @@ private Q_SLOTS:
     {
         look().writeEntry("Theme", 2);
         PaneroAppearance::instance()->apply();
-        QVERIFY(QIcon::themeName().startsWith(QLatin1String("panero-files-Papirus-Dark-")));
+        QVERIFY(hasPanerosIcons(true));
         look().writeEntry("Theme", 1);
         PaneroAppearance::instance()->apply();
-        QVERIFY(QIcon::themeName().startsWith(QLatin1String("panero-files-Papirus-")));
+        QVERIFY(hasPanerosIcons());
         QVERIFY(!QIcon::themeName().contains(QLatin1String("Dark")));
     }
 
@@ -295,7 +314,7 @@ private Q_SLOTS:
         look().deleteEntry("Icon Theme");
         look().deleteEntry("Font");
         PaneroAppearance::instance()->apply();
-        QVERIFY(QIcon::themeName().startsWith(QLatin1String("panero-files-Papirus-")));
+        QVERIFY(hasPanerosIcons());
     }
 
     void guardPalette()
@@ -335,7 +354,9 @@ private Q_SLOTS:
         // a new desktop theme becomes the base of the file icon layer
         QIcon::setThemeName(QStringLiteral("OtherDesktop"));
         PaneroAppearance::instance()->guard();
+#ifndef Q_OS_WIN
         QCOMPARE(QIcon::themeName(), QStringLiteral("panero-files-Papirus-2-OtherDesktop"));
+#endif
         // another style (qt5ct-style, the desktop's)
         auto fusion = []() {
             const QStyle *style = QApplication::style();
