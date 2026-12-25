@@ -46,8 +46,15 @@ find /w/sysroot/ucrt64 -name '*.exe' | while read -r exe; do
   done
   [ -n "$t" ] && { head -c2 "$exe" | grep -q '#!' || printf '#!/bin/sh\nexec %s "$@"\n' "$t" > "$exe"; chmod +x "$exe"; }
 done
-# (Debian's libstdc++ has this function, MSYS2's has it in its C library: only wine-check.sh needs it)
-echo 'extern "C" int __cxa_thread_atexit(void (*)(void *), void *, void *) { return 0; }' > /w/atexit.cpp
+# Only wine-check.sh needs these: Debian's compiler is older than the one of MSYS2's libraries.
+# The first function is in MSYS2's C library; the others keep std::call_once (QThread::create)
+# within one program, since the two compilers store thread variables in different ways.
+cat > /w/runtime.new <<'R'
+extern "C" int __cxa_thread_atexit(void (*)(void *), void *, void *) { return 0; }
+namespace std { __thread void *__once_callable; __thread void (*__once_call)(); }
+extern "C" void __once_proxy() { std::__once_call(); }
+R
+cmp -s /w/runtime.new /w/atexit.cpp || { mv /w/runtime.new /w/atexit.cpp; rm -f /w/atexit.o; find /w/build -name '*.exe' -path '*bin*' -delete; find /w/build -name '*.dll' -path '*build*' -delete; }
 [ -e /w/atexit.o ] || x86_64-w64-mingw32ucrt-g++ -c /w/atexit.cpp -o /w/atexit.o
 cd /w/build
 cmake -S /src -B . -G Ninja -DCMAKE_TOOLCHAIN_FILE=/w/toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
