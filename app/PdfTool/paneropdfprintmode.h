@@ -10,6 +10,7 @@
 #include "paneropdfprintjob.h"
 #include "paneropdfsend.h"
 
+#include <QHash>
 #include <QObject>
 #include <QPointer>
 #include <QSizeF>
@@ -126,6 +127,13 @@ private:
     PaneroSegmented *m_size = nullptr;
     QLabel *m_summary = nullptr;
     PaneroPanelNotice *m_notice = nullptr;
+
+#ifdef Q_OS_WIN
+    /// The driver's own window with its settings (D-077 W8); they are kept until Panero ends.
+    void askPrinter();
+    QHash<QString, PaneroWinPrinter::Settings> m_settings;
+    QToolButton *m_printerButton = nullptr;
+#endif
 
     QVector<Printer> m_printers;
     bool m_printersLoaded = false;

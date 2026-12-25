@@ -12,10 +12,17 @@
 
 #include <KLocalizedString>
 #include <QCoreApplication>
+#ifdef Q_OS_WIN
+#include "paneropdfwinprint.h"
+
+#include <QFutureWatcher>
+#include <QtConcurrentRun>
+#endif
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QIcon>
+#include <QPointer>
 #include <QProcess>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -28,14 +35,16 @@ std::function<void()> s_idle;
 const int AloneMs = 120000;
 }
 
-PaneroPdfSend::PaneroPdfSend(const QString &path, const QByteArray &password, const Arguments &arguments)
+PaneroPdfSend::PaneroPdfSend(const QString &path, const QByteArray &password, const PaneroPdfPrintJob::Options &options)
     : m_path(path)
     , m_password(password)
-    , m_arguments(arguments)
+    , m_options(options)
+    , m_stop(std::make_shared<std::atomic<bool>>(false))
 {
     ++s_running;
     // Panero ends (the end of the session): lp gets a moment more, and the copy goes in any case
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() {
+        *m_stop = true; // (Windows: QThreadPool waits for the page that is drawn)
         if (m_process && m_process->program() == PaneroLp::program())
             m_process->waitForFinished(3000);
         s_idle = nullptr;
@@ -72,7 +81,9 @@ void PaneroPdfSend::leaveAlone()
     disconnect(this, &PaneroPdfSend::sending, nullptr, nullptr);
     disconnect(this, &PaneroPdfSend::done, nullptr, nullptr);
     m_alone = true;
+#ifndef Q_OS_WIN // (the pages of a long PDF take their time there; Windows' queue shows them)
     QTimer::singleShot(AloneMs, this, &PaneroPdfSend::giveUp);
+#endif
 }
 
 void PaneroPdfSend::giveUp()
@@ -80,6 +91,28 @@ void PaneroPdfSend::giveUp()
     end(i18n("The printer system did not answer."));
 }
 
+#ifdef Q_OS_WIN
+void PaneroPdfSend::start()
+{
+    Q_EMIT sending(QStringList());
+    auto *watcher = new QFutureWatcher<QString>(this);
+    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher]() { end(watcher->result()); });
+    const QPointer<PaneroPdfSend> self(this);
+    const auto stop = m_stop;
+    const auto drawn = [self, stop](int done, int total) {
+        QMetaObject::invokeMethod(qApp, [self, done, total]() {
+            if (self)
+                Q_EMIT self->progress(done, total);
+        }, Qt::QueuedConnection);
+        return !*stop;
+    };
+    const QString path = m_path;
+    const QByteArray password = m_password;
+    const PaneroPdfPrintJob::Options options = m_options;
+    const PaneroWinPrinter::Settings settings = m_settings;
+    watcher->setFuture(QtConcurrent::run([path, password, options, settings, drawn]() { return PaneroPdfWinPrint::print(path, password, options, settings, drawn); }));
+}
+#else
 void PaneroPdfSend::start()
 {
     if (m_password.isEmpty())
@@ -87,6 +120,8 @@ void PaneroPdfSend::start()
     else
         open();
 }
+
+#endif
 
 void PaneroPdfSend::open()
 {
@@ -127,7 +162,7 @@ void PaneroPdfSend::open()
 
 void PaneroPdfSend::send(const QString &file)
 {
-    const QStringList arguments = m_arguments(file);
+    const QStringList arguments = PaneroPdfPrintJob::lpArguments(m_options, file);
     Q_EMIT sending(arguments);
     m_process = new QProcess(this);
     m_process->setProgram(PaneroLp::program());

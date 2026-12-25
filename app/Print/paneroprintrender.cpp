@@ -443,31 +443,55 @@ QString writeImages(const PaneroPrintLayout &layout, const QStringList &files, b
         }
         return QString();
     }
-    const double dotsPerMm = PaneroPrintLayout::outputPpi / mmPerInch;
-    const QSizeF paper = layout.paperMm();
+    return eachSheet(layout, PaneroPrintLayout::outputPpi, false, progress, [&files, &target, written](int sheet, const QImage &picture) {
+        const QString path = target(files.at(sheet));
+        const QString error = saveJpeg(picture, path);
+        if (error.isEmpty() && written)
+            written->append(path);
+        return error;
+    });
+}
+
+QString eachSheet(const PaneroPrintLayout &layout, double ppi, bool upright, const Progress &progress,
+                  const std::function<QString(int sheet, const QImage &picture)> &take)
+{
+    const QString missing = missingPhoto(layout);
+    if (!missing.isEmpty())
+        return missing;
+    const double dotsPerMm = ppi / mmPerInch;
+    const double turned = upright ? turnedWidth(layout) : 0;
+    const QSizeF paper = turned > 0 ? layout.paperMm().transposed() : layout.paperMm();
     const QSize size(int(std::lround(paper.width() * dotsPerMm)), int(std::lround(paper.height() * dotsPerMm)));
-    SheetPhotos photos(layout, progress, PaneroPrintLayout::outputPpi, false);
-    for (int sheet = 0; sheet < layout.sheets; ++sheet) {
-        if (!photos.load(sheet))
-            return photos.error();
-        QImage page(size, QImage::Format_RGB32);
+    const int dpm = int(std::lround(ppi / 0.0254));
+    SheetPhotos photos(layout, progress, ppi, false);
+    QImage page;
+    QPainter painter;
+    const auto begin = [&page, &painter, size, dpm]() {
+        page = QImage(size, QImage::Format_RGB32);
+        if (page.isNull())
+            return false;
         page.fill(Qt::white);
         page.setColorSpace(QColorSpace::SRgb);
-        const int dpm = int(std::lround(PaneroPrintLayout::outputPpi / 0.0254));
         page.setDotsPerMeterX(dpm);
         page.setDotsPerMeterY(dpm);
-        QPainter painter(&page);
-        painter.scale(dotsPerMm, dotsPerMm);
-        paintSheet(painter, layout, sheet, photos.images());
+        return painter.begin(&page);
+    };
+    int sheet = 0;
+    QString error;
+    const auto done = [&painter, &take, &page, &sheet, &error]() {
         painter.end();
-        const QString path = target(files.at(sheet));
-        const QString error = saveJpeg(page, path);
-        if (!error.isEmpty())
-            return error;
-        if (written)
-            written->append(path);
-    }
-    return QString();
+        error = take(sheet++, page);
+        return error.isEmpty();
+    };
+    if (!begin())
+        return i18n("There is not enough memory for the pages.");
+    const QString problem = paintAll(painter, layout, photos, dotsPerMm, [&begin, &done]() { return done() && begin(); }, turned);
+    if (!error.isEmpty())
+        return error;
+    if (!problem.isEmpty())
+        return problem;
+    done();
+    return error;
 }
 
 void setUpPrinter(QPrinter *printer, const PaneroPrintLayout &layout)
@@ -497,23 +521,5 @@ void setUpPrinter(QPrinter *printer, const PaneroPrintLayout &layout)
         printer->printEngine()->setProperty(key, options);
     }
 #endif
-}
-
-QString print(QPrinter *printer, const PaneroPrintLayout &layout, const Progress &progress)
-{
-    const QString missing = missingPhoto(layout);
-    if (!missing.isEmpty())
-        return missing;
-    QPainter painter;
-    if (!painter.begin(printer))
-        return i18n("The printer could not be started.");
-    SheetPhotos photos(layout, progress, PaneroPrintLayout::outputPpi, false);
-    const QString error = paintAll(painter, layout, photos, printer->resolution() / mmPerInch, [printer]() { return printer->newPage(); }, turnedWidth(layout));
-    if (!error.isEmpty())
-        printer->abort();
-    const bool ended = painter.end();
-    if (error.isEmpty() && (!ended || printer->printerState() == QPrinter::Error))
-        return i18n("The printer did not take the pages.");
-    return error;
 }
 }

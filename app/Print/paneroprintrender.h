@@ -78,12 +78,13 @@ QString writeImages(const PaneroPrintLayout &layout, const QStringList &files, b
                     QStringList *written = nullptr);
 /// How many JPEG files writeImages() writes: one per photo, or per sheet.
 int imageCount(const PaneroPrintLayout &layout, bool sheets);
-/// Prints all sheets on @p printer (already set up by the window). Where there is CUPS,
-/// PaneroPrintJob prints instead: it knows whether the printer took the pages.
-QString print(QPrinter *printer, const PaneroPrintLayout &layout, const Progress &progress);
+/// Gives @p take one picture of the whole paper after the other at @p ppi; an error text
+/// from it ends the work. @p upright: as writeForPrinter(), a landscape sheet is turned.
+QString eachSheet(const PaneroPrintLayout &layout, double ppi, bool upright, const Progress &progress,
+                  const std::function<QString(int sheet, const QImage &picture)> &take);
 
 /// Sets up @p printer for @p layout: full page, the paper upright (a
-/// landscape sheet is turned by print()), no margins, and CUPS told not to
+/// landscape sheet is turned by writeForPrinter()), no margins, and CUPS told not to
 /// scale (print-scaling=none).
 void setUpPrinter(QPrinter *printer, const PaneroPrintLayout &layout);
 

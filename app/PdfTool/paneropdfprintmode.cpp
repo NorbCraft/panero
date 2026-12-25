@@ -9,6 +9,9 @@
 
 #include "../Dialogs/paneropopupparts.h"
 #include "../ToolKit/panerolp.h"
+#ifdef Q_OS_WIN
+#include "paneropdfwinprint.h"
+#endif
 #include "../ToolKit/paneromodebar.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolicons.h"
@@ -163,6 +166,19 @@ void PaneroPdfPrintMode::buildPanel()
         m_notice->hide();
         printerChanged();
     });
+#ifdef Q_OS_WIN
+    m_printerButton = new QToolButton(page);
+    m_printerButton->setObjectName(QStringLiteral("pdfPrintPrinterSettings"));
+    m_printerButton->setText(i18n("Printer Settings…"));
+    m_printerButton->setToolTip(i18n("The printer's own settings: quality, kind of paper, colours"));
+    m_printerButton->setAutoRaise(true);
+    m_printerButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    QPalette accent = m_printerButton->palette();
+    accent.setColor(QPalette::ButtonText, accent.color(QPalette::Link));
+    m_printerButton->setPalette(accent);
+    sections->addWidget(m_printerButton, 0, Qt::AlignLeft);
+    connect(m_printerButton, &QToolButton::clicked, this, &PaneroPdfPrintMode::askPrinter);
+#endif
 
     // Pages
     sections->addWidget(paneroSectionTitle(i18n("Pages"), page));
@@ -345,6 +361,18 @@ QVector<PaneroPdfPrintMode::Printer> PaneroPdfPrintMode::readPrinters()
     if (names.removeOne(defaultName))
         names.prepend(defaultName); // the default printer first
     for (const QString &name : qAsConst(names)) {
+#ifdef Q_OS_WIN
+        // from the driver: Qt gives two papers of one size the same key ("A4", "A4 borderless")
+        const PaneroWinPrinter::Printer found = PaneroWinPrinter::read(name, false);
+        Printer printer;
+        printer.name = name;
+        printer.label = name;
+        printer.twoSided = found.twoSided;
+        for (const PaneroWinPrinter::Paper &paper : found.papers)
+            printer.papers.append(Paper{QString::number(paper.id), paper.name, portrait(paper.mm)});
+        printer.defaultPaper = found.defaultPaper > 0 ? QString::number(found.defaultPaper) : QString();
+        printers.append(printer);
+#else
         const QPrinterInfo info = QPrinterInfo::printerInfo(name);
         if (info.isNull())
             continue;
@@ -360,6 +388,7 @@ QVector<PaneroPdfPrintMode::Printer> PaneroPdfPrintMode::readPrinters()
         }
         printer.defaultPaper = info.defaultPageSize().key();
         printers.append(printer);
+#endif
     }
     return printers;
 }
@@ -425,6 +454,9 @@ void PaneroPdfPrintMode::printerChanged()
             m_paperKey = printer.defaultPaper;
     }
     m_paperBox->setVisible(have && !m_printers[index].papers.isEmpty());
+#ifdef Q_OS_WIN
+    m_printerButton->setVisible(have);
+#endif
     setPaperChips();
     refresh();
 }
@@ -628,6 +660,46 @@ void PaneroPdfPrintMode::end()
     trace(QStringLiteral("off"));
 }
 
+#ifdef Q_OS_WIN
+void PaneroPdfPrintMode::askPrinter()
+{
+    const int index = m_printer->currentIndex();
+    if (!m_active || m_send || index < 0 || index >= m_printers.size())
+        return;
+    // The driver's window starts with what the page shows, and the page takes over what is set there
+    const Options o = options();
+    PaneroWinPrinter::Settings settings = m_settings.value(o.printer);
+    if (settings.isEmpty())
+        settings = PaneroWinPrinter::Settings::of(o.printer);
+    PaneroPdfWinPrint::apply(o, &settings);
+    QString error;
+    if (settings.isEmpty()) {
+        showError(i18n("The printer did not answer."));
+        return;
+    }
+    if (!settings.ask(m_window, &error)) {
+        if (!error.isEmpty())
+            showError(error);
+        return;
+    }
+    m_settings.insert(o.printer, settings);
+    using Sides = PaneroWinPrinter::Settings::Sides;
+    m_updating = true;
+    m_copies->setValue(settings.copies());
+    m_sides->setCurrent(settings.sides() == Sides::One ? 0 : 1);
+    if (settings.sides() != Sides::One)
+        m_shortEdge->setChecked(settings.sides() == Sides::ShortEdge);
+    m_updating = false;
+    m_shortEdge->setVisible(m_sides->current() == 1);
+    trace(QStringLiteral("printer settings paper=%1 copies=%2").arg(settings.paper()).arg(settings.copies()));
+    if (settings.paper() > 0)
+        m_paperKey = QString::number(settings.paper());
+    m_notice->hide();
+    setPaperChips();
+    refresh();
+}
+#endif
+
 // ---- printing -----------------------------------------------------------
 
 void PaneroPdfPrintMode::showError(const QString &text)
@@ -656,10 +728,12 @@ void PaneroPdfPrintMode::print()
     }
     if (m_printers.isEmpty())
         return;
+#ifndef Q_OS_WIN
     if (PaneroLp::program().isEmpty()) {
         showError(PaneroLp::missing());
         return;
     }
+#endif
     m_sendingTo = m_printer->currentText();
     m_sendingPages = countPages(ranges);
     m_sendingCopies = qMax(1, o.copies);
@@ -667,7 +741,14 @@ void PaneroPdfPrintMode::print()
         showError(i18n("The file is no longer there: %1", m_path));
         return;
     }
-    m_send = new PaneroPdfSend(m_path, m_password, [o](const QString &file) { return lpArguments(o, file); });
+    m_send = new PaneroPdfSend(m_path, m_password, o);
+#ifdef Q_OS_WIN
+    m_send->setSettings(m_settings.value(o.printer));
+    connect(m_send.data(), &PaneroPdfSend::progress, this, [this](int done, int total) {
+        if (m_send && total > 1)
+            m_summary->setText(i18n("Sending to %1: page %2 of %3…", m_sendingTo, qMin(done + 1, total), total));
+    });
+#endif
     connect(m_send.data(), &PaneroPdfSend::sending, this, [this](const QStringList &arguments) {
         if (!m_password.isEmpty())
             trace(QStringLiteral("opened protected copy"));

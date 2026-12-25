@@ -11,6 +11,15 @@ target_link_libraries(PrintData
     PRIVATE KF5::I18n
 )
 
+if(WIN32)
+    # Windows has no CUPS: the pages are drawn for its printers (D-077 W8)
+    add_library(PaneroWinPrinter STATIC panerowinprinter.cpp)
+    set_target_properties(PaneroWinPrinter PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(PaneroWinPrinter PUBLIC Qt5::Widgets PRIVATE KF5::I18n winspool gdi32)
+    target_link_libraries(PrintData PUBLIC PaneroWinPrinter)
+    panero_port_ready(PaneroWinPrinter)
+endif()
+
 add_library(Print STATIC paneroprintsheetview.cpp)
 target_link_libraries(Print
     PUBLIC Qt5::Widgets PrintData

@@ -104,25 +104,54 @@ PrinterList readPrinters()
     return list;
 }
 
-/// Papers a printer offers, with their minimum margins. Call from a worker
-/// (CUPS may ask the network).
-QVector<PaneroPrintPaper> printerPapers(const QString &name, QString *defaultKey)
-{
+/// Papers a printer offers, with their minimum margins.
+struct PaperList {
     QVector<PaneroPrintPaper> papers;
+    QString defaultKey;
+#ifdef Q_OS_WIN
+    PaneroWinPrinter::Settings settings;
+#endif
+};
+
+#ifdef Q_OS_WIN
+/// Call from a worker: the driver may ask the network.
+PaperList printerPapers(const QString &name)
+{
+    PaperList list;
+    list.settings = PaneroWinPrinter::Settings::of(name);
+    const PaneroWinPrinter::Printer printer = PaneroWinPrinter::read(name, true);
+    for (const auto &p : printer.papers) {
+        PaneroPrintPaper paper = PaneroPrintSizes::windowsPaper(p.id, p.name, p.mm, p.margins);
+        // a paper without edges beside one of the same size with them
+        if (p.margins.isNull()) {
+            for (const auto &other : printer.papers)
+                paper.borderless = paper.borderless || (!other.margins.isNull() && other.mm == p.mm);
+        }
+        if (p.id == printer.defaultPaper)
+            list.defaultKey = paper.key;
+        list.papers.append(paper);
+    }
+    return list;
+}
+#else
+/// Call from a worker (CUPS may ask the network).
+PaperList printerPapers(const QString &name)
+{
+    PaperList list;
     const QPrinterInfo info = QPrinterInfo::printerInfo(name);
     if (info.isNull())
-        return papers;
+        return list;
     QPrinter printer(info, QPrinter::HighResolution);
     for (const QPageSize &size : info.supportedPageSizes()) {
         printer.setPageSize(size);
         QPageLayout layout = printer.pageLayout();
         layout.setUnits(QPageLayout::Millimeter);
-        papers.append(PaneroPrintSizes::paperFor(size, layout.minimumMargins()));
+        list.papers.append(PaneroPrintSizes::paperFor(size, layout.minimumMargins()));
     }
-    if (defaultKey)
-        *defaultKey = info.defaultPageSize().key();
-    return papers;
+    list.defaultKey = info.defaultPageSize().key();
+    return list;
 }
+#endif
 
 bool fitsIn(const QSizeF &size, const QSizeF &area)
 {
@@ -388,6 +417,13 @@ QWidget *PaneroPrintMode::buildPanel()
     PaneroPopupParts::styleField(m_target);
     m_target->setAccessibleName(i18n("Print to"));
     target->addWidget(m_target);
+#ifdef Q_OS_WIN
+    m_printerButton = linkButton(i18n("Printer Settings…"), i18n("The printer's own settings: quality, kind of paper, copies"), m_targetBox);
+    m_printerButton->setObjectName(QStringLiteral("printPrinterSettings"));
+    m_printerButton->hide();
+    target->addWidget(m_printerButton, 0, Qt::AlignLeft);
+    connect(m_printerButton, &QToolButton::clicked, this, &PaneroPrintMode::askPrinter);
+#endif
     m_targetNote = new QLabel(m_targetBox);
     m_targetNote->setWordWrap(true);
     m_targetNote->setForegroundRole(QPalette::PlaceholderText);
@@ -1487,22 +1523,27 @@ void PaneroPrintMode::targetChanged()
     } else {
         m_paperBox->setEnabled(false);
         const QString printer = t.printer;
-        auto *watcher = new QFutureWatcher<QPair<QVector<PaneroPrintPaper>, QString>>(this);
+        auto *watcher = new QFutureWatcher<PaperList>(this);
         connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, printer, fallback]() {
             const auto result = watcher->result();
             watcher->deleteLater();
-            m_printerPapers.insert(printer, result.first);
+            m_printerPapers.insert(printer, result.papers);
+#ifdef Q_OS_WIN
+            m_printerSettings.insert(printer, result.settings);
+#endif
             m_paperBox->setEnabled(true);
             if (m_active && target().printer == printer)
-                setPapers(result.first.isEmpty() ? PaneroPrintSizes::papers() : result.first, result.first.isEmpty() ? fallback : result.second);
+                setPapers(result.papers.isEmpty() ? PaneroPrintSizes::papers() : result.papers, result.papers.isEmpty() ? fallback : result.defaultKey);
         });
-        watcher->setFuture(QtConcurrent::run([printer]() {
-            QString defaultKey;
-            const auto papers = printerPapers(printer, &defaultKey);
-            return qMakePair(papers, defaultKey);
-        }));
+        watcher->setFuture(QtConcurrent::run([printer]() { return printerPapers(printer); }));
     }
-    m_goAction->setText(t.pdf ? i18n("Save PDF…") : (t.images || t.sheets ? i18n("Save JPEG…") : i18n("Print…")));
+#ifdef Q_OS_WIN
+    const QString print = i18n("Print"); // no dialog comes: the printer's settings have their button
+    m_printerButton->setVisible(!t.printer.isEmpty());
+#else
+    const QString print = i18n("Print…");
+#endif
+    m_goAction->setText(t.pdf ? i18n("Save PDF…") : (t.images || t.sheets ? i18n("Save JPEG…") : print));
     m_goAction->setToolTip(t.pdf      ? i18n("Save the sheets as a PDF (Ctrl+P)")
                                : t.images ? i18n("Save each photo as a JPEG at its print size, for a photo lab (Ctrl+P)")
                                : t.sheets ? i18n("Save each sheet as a JPEG, for a photo kiosk (Ctrl+P)")
@@ -1518,6 +1559,9 @@ void PaneroPrintMode::targetChanged()
                     "lab in that size (10 × 15 sheet: order 10 × 15).");
     m_targetNote->setText(note);
     m_targetNote->setVisible(!note.isEmpty());
+#ifdef Q_OS_WIN
+    showPrinterCopies();
+#endif
     m_pdfQualityBox->setVisible(t.pdf);
     m_pdfMarginsTitle->setVisible(m_pdfStart);
     m_pdfMargins->setVisible(m_pdfStart);
@@ -2173,7 +2217,7 @@ void PaneroPrintMode::runOutput(const QString &what, const std::function<QString
         watcher->deleteLater();
         setBusy(false);
         if (!error.isEmpty()) {
-            showError(error, m_cancel.loadAcquire() != 0);
+            showError(error, m_cancel.loadAcquire() != 0 || error == i18n("Cancelled."));
             return;
         }
         done();
@@ -2481,6 +2525,11 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
         return;
     }
 
+#ifdef Q_OS_WIN
+    PaneroPrintJob::Job job;
+    job.title = suggestedName();
+    job.settings = m_printerSettings.value(t.printer);
+#else
     // A printer: its own dialog for quality, paper type and copies.
     auto printer = QSharedPointer<QPrinter>::create(QPrinter::HighResolution);
     printer->setPrinterName(t.printer);
@@ -2517,23 +2566,90 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
         return;
     }
     PaneroPrintRender::setUpPrinter(printer.data(), layout);
-    const QString printerName = m_target->currentText();
-#ifdef Q_OS_WIN
-    const auto work = [layout, printer](const PaneroPrintRender::Progress &progress) {
-        return PaneroPrintRender::print(printer.data(), layout, progress);
-    };
-#else
     const PaneroPrintJob::Job job = PaneroPrintJob::jobOf(*printer, suggestedName());
+#endif
+    const QString printerName = m_target->currentText();
     const auto work = [layout, job](const PaneroPrintRender::Progress &progress) {
         return PaneroPrintJob::send(layout, job, progress);
     };
+    const QString printerId = t.printer;
+    runOutput(i18n("Sending to the printer…"), work, [this, printerName, printerId, succeeded]() {
+#ifdef Q_OS_WIN
+        // the copies were for this print; the quality and the kind of paper stay
+        if (m_printerSettings.contains(printerId)) {
+            m_printerSettings[printerId].setCopies(1);
+            showPrinterCopies();
+        }
 #endif
-    runOutput(i18n("Sending to the printer…"), work, [this, printerName, succeeded]() {
         trace(QStringLiteral("printed"));
         showResult(i18n("Sent to %1.", printerName), QStringList());
         succeeded();
     });
 }
+
+#ifdef Q_OS_WIN
+void PaneroPrintMode::askPrinter()
+{
+    const QString printer = target().printer;
+    if (!m_active || m_busy || printer.isEmpty() || !m_printerSettings.contains(printer))
+        return;
+    PaneroWinPrinter::Settings settings = m_printerSettings.value(printer);
+    const int before = m_layout.paper.windowsId;
+    settings.setPaper(before);
+    QString error;
+    if (!settings.ask(m_window, &error)) {
+        if (!error.isEmpty())
+            showError(error);
+        return;
+    }
+    m_printerSettings.insert(printer, settings);
+    trace(QStringLiteral("printer settings paper=%1 copies=%2").arg(settings.paper()).arg(settings.copies()));
+    // Borderless is a tick there with many printers: the same paper has other edges then
+    const PaneroWinPrinter::Job look(settings, QString(), 1);
+    if (look.error().isEmpty()) {
+        for (QVector<PaneroPrintPaper> *papers : {&m_papers, &m_printerPapers[printer]}) {
+            for (PaneroPrintPaper &p : *papers) {
+                if (p.windowsId == settings.paper())
+                    p.minimumMargins = PaneroPrintSizes::windowsPaper(p.windowsId, p.label, p.mm, look.marginsMm()).minimumMargins;
+            }
+        }
+    }
+    showPrinterCopies();
+    if (settings.paper() == before) {
+        relayout();
+        return;
+    }
+    // another paper was chosen there: the sheets follow
+    for (const PaneroPrintPaper &chosen : qAsConst(m_papers)) {
+        if (chosen.windowsId != settings.paper())
+            continue;
+        QString key = chosen.key;
+        if (chosen.borderless) {
+            for (const PaneroPrintPaper &p : qAsConst(m_papers)) {
+                if (!p.borderless && p.mm == chosen.mm) {
+                    key = p.key;
+                    break;
+                }
+            }
+            m_updating = true;
+            m_borderless->setChecked(true);
+            m_updating = false;
+        }
+        choosePaper(key);
+        break;
+    }
+}
+
+void PaneroPrintMode::showPrinterCopies()
+{
+    const Target t = target();
+    if (t.printer.isEmpty())
+        return;
+    const int copies = m_printerSettings.value(t.printer).copies();
+    m_targetNote->setText(copies > 1 ? i18np("%1 copy of each sheet, as set for the printer.", "%1 copies of each sheet, as set for the printer.", copies) : QString());
+    m_targetNote->setVisible(copies > 1);
+}
+#endif
 
 void PaneroPrintMode::traceGeometry() const
 {

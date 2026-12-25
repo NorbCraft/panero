@@ -8,6 +8,9 @@
 #define PANEROPRINTMODE_H
 
 #include "../Print/paneroprintlayout.h"
+#ifdef Q_OS_WIN
+#include "../Print/panerowinprinter.h"
+#endif
 #include "panerosavepopup.h"
 
 #include <QAtomicInt>
@@ -270,6 +273,14 @@ private:
     QStringList m_printerLabels;
     QVector<PaneroPrintPaper> m_papers;
     QHash<QString, QVector<PaneroPrintPaper>> m_printerPapers;
+#ifdef Q_OS_WIN
+    /// The driver's own window with its settings (D-077 W8); they are kept until Panero ends.
+    void askPrinter();
+    /// Copies set there are said in the panel: it has no field for them.
+    void showPrinterCopies();
+    QHash<QString, PaneroWinPrinter::Settings> m_printerSettings;
+    QToolButton *m_printerButton = nullptr;
+#endif
     QString m_paperKey;
 
     QStackedWidget *m_views = nullptr;

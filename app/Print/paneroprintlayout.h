@@ -35,6 +35,7 @@ struct PaneroPrintPaper {
     QMarginsF minimumMargins; ///< mm the printer cannot print; 0 for PDF, images and Borderless
     bool borderless = false;
     QPageSize page; ///< the printer's own page size, when it comes from a printer
+    int windowsId = 0; ///< Windows' or its driver's number of the paper, for a printer there
     QPageSize pageSize() const;
 };
 
@@ -49,6 +50,9 @@ QVector<PaneroPrintPaper> papers();
 /// The paper for @p pageSize as printers report it, with at least
 /// PaneroPrintLayout::printerEdgeMm() at the right and bottom unless borderless.
 PaneroPrintPaper paperFor(const QPageSize &pageSize, const QMarginsF &minimumMarginsMm);
+/// The paper with the number @p id of a printer in Windows; a printer that reaches every edge
+/// (borderless set in its own settings, a printer that writes a PDF) keeps none.
+PaneroPrintPaper windowsPaper(int id, const QString &name, const QSizeF &mm, const QMarginsF &minimumMarginsMm);
 /// "10 × 15 cm", "3.5 × 4.5 cm", or "4 × 6 in" when @p inches.
 QString label(const QSizeF &mm, bool inches = false);
 /// "10x15cm" for file names.

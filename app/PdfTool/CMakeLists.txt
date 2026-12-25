@@ -37,6 +37,11 @@ target_link_libraries(panero_pdf
     KF5::KIOCore
     KF5::WidgetsAddons
 )
+if(WIN32)
+    # no CUPS there: the pages are drawn for the printer
+    target_sources(panero_pdf PRIVATE paneropdfwinprint.cpp)
+    target_link_libraries(panero_pdf PaneroWinPrinter)
+endif()
 set_target_properties(panero_pdf PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/tools)
 install(TARGETS panero_pdf DESTINATION ${PANERO_PRIVATE_PLUGIN_DIR}/tools)
 
@@ -53,6 +58,11 @@ if(BUILD_TESTING)
         LINK_LIBRARIES Qt5::Test PdfToolData)
     ecm_add_test(../../autotests/paneropdffilltest.cpp
         LINK_LIBRARIES Qt5::Test PdfToolData KF5::I18n)
+    if(WIN32)
+        ecm_add_test(../../autotests/panerowinprintertest.cpp paneropdfwinprint.cpp
+            TEST_NAME panerowinprintertest
+            LINK_LIBRARIES Qt5::Test Qt5::PrintSupport PdfToolData PaneroWinPrinter KF5::I18n)
+    endif()
 endif()
 
 # port-ready code (D-056); paneropdfdocument.cpp includes Poppler (an exception)

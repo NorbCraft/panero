@@ -36,7 +36,7 @@ struct Options {
     int copies = 1;
     Sides sides = Sides::One;
     bool fitToPaper = true; ///< false: actual size
-    QString paper; ///< the printer's paper keyword; empty: the printer's own
+    QString paper; ///< the printer's paper keyword (Windows: its number); empty: the printer's own
 };
 
 /**

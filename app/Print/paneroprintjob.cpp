@@ -15,6 +15,10 @@
 #include <QPrinter>
 #include <QProcess>
 #include <QTemporaryDir>
+#ifdef Q_OS_WIN
+#include <QTransform>
+#include <algorithm>
+#endif
 
 namespace
 {
@@ -84,6 +88,36 @@ QStringList lpArguments(const Job &job, const QString &file)
     return arguments << QStringLiteral("--") << file;
 }
 
+#ifdef Q_OS_WIN
+QString send(const PaneroPrintLayout &layout, const Job &job, const PaneroPrintRender::Progress &progress)
+{
+    PaneroWinPrinter::Settings settings = job.settings;
+    settings.setPaper(layout.paper.windowsId);
+    PaneroWinPrinter::Job out(settings, job.title, layout.sheets);
+    if (!out.error().isEmpty())
+        return out.error();
+    // Photos have 300 ppi at most (PaneroPrintLayout::outputPpi): a little more than that is kept
+    const double ppi = out.dpi(400);
+    const QSizeF sheet(std::min(layout.paper.mm.width(), layout.paper.mm.height()), std::max(layout.paper.mm.width(), layout.paper.mm.height()));
+    const bool lies = out.paperMm().width() > out.paperMm().height(); // the paper goes in with its long side first
+    bool started = false;
+    for (int round = 0; round < out.repeats(); ++round) {
+        const QString error = PaneroPrintRender::eachSheet(layout, ppi, true, progress, [&out, &started, sheet, lies](int, const QImage &picture) {
+            // (a photo that cannot be read is said before the printer starts)
+            if (!started && !out.start())
+                return out.error();
+            started = true;
+            if (!out.startPage())
+                return out.error();
+            out.draw(lies ? picture.transformed(QTransform().rotate(90)) : picture, QRectF(QPointF(), lies ? sheet.transposed() : sheet));
+            return out.endPage() ? QString() : out.error();
+        });
+        if (!error.isEmpty())
+            return error;
+    }
+    return out.finish() ? QString() : out.error();
+}
+#else
 QString send(const PaneroPrintLayout &layout, const Job &job, const PaneroPrintRender::Progress &progress)
 {
     const QString lp = PaneroLp::program();
@@ -115,4 +149,5 @@ QString send(const PaneroPrintLayout &layout, const Job &job, const PaneroPrintR
         return QString();
     return PaneroLp::refusal(ended ? process.exitCode() : -1, QString::fromLocal8Bit(process.readAllStandardError()));
 }
+#endif
 }

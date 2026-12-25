@@ -7,18 +7,27 @@
 #ifndef PANEROPDFSEND_H
 #define PANEROPDFSEND_H
 
+#include "paneropdfprintjob.h"
+
+#ifdef Q_OS_WIN
+#include "../Print/panerowinprinter.h"
+#endif
+
 #include <QByteArray>
 #include <QEventLoopLocker>
 #include <QObject>
 #include <QStringList>
 
+#include <atomic>
 #include <functional>
+#include <memory>
 
 class QProcess;
 class QTemporaryDir;
 
 /**
- * Hands one PDF to the printer with CUPS' `lp`. A protected PDF is opened first by
+ * Hands one PDF to the printer. Windows: a worker draws the pages for the printer
+ * (paneropdfwinprint.h). Else CUPS' `lp` gets the file itself. A protected PDF is opened first by
  * qpdf (its password goes to qpdf's standard input, never on a command line) into a
  * private temporary copy, which lives until lp has it.
  *
@@ -30,11 +39,12 @@ class PaneroPdfSend : public QObject
 {
     Q_OBJECT
 public:
-    using Arguments = std::function<QStringList(const QString &file)>;
-
-    /// @p arguments: lp's for the file it gets (@p path or the opened copy).
     /// Deletes itself when done.
-    PaneroPdfSend(const QString &path, const QByteArray &password, const Arguments &arguments);
+    PaneroPdfSend(const QString &path, const QByteArray &password, const PaneroPdfPrintJob::Options &options);
+#ifdef Q_OS_WIN
+    /// What was set in the printer's own window, too.
+    void setSettings(const PaneroWinPrinter::Settings &settings) { m_settings = settings; }
+#endif
     ~PaneroPdfSend() override;
     void start();
     /// Its window is gone: what goes wrong from now on is said in a message.
@@ -45,8 +55,10 @@ public:
     static void whenIdle(const std::function<void()> &done);
 
 Q_SIGNALS:
-    /// lp gets the file now.
+    /// The printer gets the file now; @p arguments are lp's.
     void sending(const QStringList &arguments);
+    /// Windows: @p done of @p total pages are drawn.
+    void progress(int done, int total);
     /// @p error is empty when the printer system took it; @p output is lp's.
     void done(const QString &error, const QString &output);
 
@@ -57,9 +69,13 @@ private:
     void giveUp();
     QString m_path;
     QByteArray m_password;
-    Arguments m_arguments;
+    PaneroPdfPrintJob::Options m_options;
     QProcess *m_process = nullptr;
     QTemporaryDir *m_folder = nullptr; // the opened copy
+#ifdef Q_OS_WIN
+    PaneroWinPrinter::Settings m_settings;
+#endif
+    std::shared_ptr<std::atomic<bool>> m_stop; ///< Windows: set to end the drawing
     bool m_alone = false;
     bool m_ended = false;
     QEventLoopLocker m_stay; // the program stays until this is done

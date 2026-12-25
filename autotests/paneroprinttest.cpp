@@ -415,9 +415,6 @@ private Q_SLOTS:
     /// turned a quarter clockwise (its left edge on the page's top).
     void landscapeOnUprightPage()
     {
-        const QString pdftoppm = QStandardPaths::findExecutable(QStringLiteral("pdftoppm"));
-        if (pdftoppm.isEmpty())
-            QSKIP("pdftoppm is not installed");
         QTemporaryDir dir;
         PaneroPrintLayout layout;
         layout.paper = a4();
@@ -434,21 +431,26 @@ private Q_SLOTS:
         const QSizeF frame = layout.items[0].frameMm();
         const QSizeF onSheet = layout.placements[0].turned ? frame.transposed() : frame;
         for (bool withLp : {false, true}) {
-        const QString file = dir.filePath(QStringLiteral("page.pdf"));
-        if (withLp) {
-            QCOMPARE(PaneroPrintRender::writeForPrinter(layout, file, nullptr, QString(), false), QString());
-        } else {
-            QPrinter printer(QPrinter::HighResolution);
-            printer.setOutputFormat(QPrinter::PdfFormat);
-            printer.setOutputFileName(file);
-            PaneroPrintRender::setUpPrinter(&printer, layout);
-            QCOMPARE(PaneroPrintRender::print(&printer, layout, nullptr), QString());
-        }
         // 254 dpi: 10 pixels per mm.
-        QCOMPARE(QProcess::execute(pdftoppm, {QStringLiteral("-r"), QStringLiteral("254"), QStringLiteral("-png"), QStringLiteral("-singlefile"),
-                                             dir.filePath(QStringLiteral("page.pdf")), dir.filePath(QStringLiteral("page"))}),
-                 0);
-        const QImage page(dir.filePath(QStringLiteral("page.png")));
+        QImage page;
+        if (withLp) {
+            const QString pdftoppm = QStandardPaths::findExecutable(QStringLiteral("pdftoppm"));
+            if (pdftoppm.isEmpty())
+                QSKIP("pdftoppm is not installed");
+            QCOMPARE(PaneroPrintRender::writeForPrinter(layout, dir.filePath(QStringLiteral("page.pdf")), nullptr, QString(), false), QString());
+            QCOMPARE(QProcess::execute(pdftoppm, {QStringLiteral("-r"), QStringLiteral("254"), QStringLiteral("-png"), QStringLiteral("-singlefile"),
+                                                 dir.filePath(QStringLiteral("page.pdf")), dir.filePath(QStringLiteral("page"))}),
+                     0);
+            page = QImage(dir.filePath(QStringLiteral("page.png")));
+        } else {
+            // Windows: the printer gets the sheets as pictures
+            QCOMPARE(PaneroPrintRender::eachSheet(layout, 254, true, nullptr,
+                                                  [&page](int, const QImage &picture) {
+                                                      page = picture;
+                                                      return QString();
+                                                  }),
+                     QString());
+        }
         QVERIFY(qAbs(page.width() - 2100) <= 2 && qAbs(page.height() - 2970) <= 2); // upright A4
         const QRect box = bounds(page, Qt::red);
         // Across on the sheet → down the page.

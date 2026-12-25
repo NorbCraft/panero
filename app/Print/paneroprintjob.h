@@ -8,6 +8,9 @@
 #define PANEROPRINTJOB_H
 
 #include "paneroprintrender.h"
+#ifdef Q_OS_WIN
+#include "panerowinprinter.h"
+#endif
 
 #include <QPair>
 #include <QStringList>
@@ -16,7 +19,8 @@
 class QPrinter;
 
 /**
- * Photos to a CUPS printer: the sheets are written into a PDF, which `lp` hands over,
+ * Photos to a printer. Windows: the sheets go there as pictures (PaneroWinPrinter), with
+ * the settings of the printer's own window. Else CUPS: the sheets are written into a PDF, which `lp` hands over,
  * as Panero PDF prints. lp says whether the printer took them; Qt's own printing says
  * nothing when it did not (review 6-3). What was chosen in the print dialog goes along.
  */
@@ -31,13 +35,16 @@ struct Job {
     QString sides; ///< "one-sided", "two-sided-long-edge", "two-sided-short-edge"
     bool grey = false;
     QVector<QPair<QString, QString>> options; ///< the driver's: quality, paper type …
+#ifdef Q_OS_WIN
+    PaneroWinPrinter::Settings settings; ///< printer, copies, sides and what the driver knows; the paper is the layout's
+#endif
 };
 
 /// What is set on @p printer after its dialog.
 Job jobOf(const QPrinter &printer, const QString &title);
 /// lp's arguments for @p job with @p file.
 QStringList lpArguments(const Job &job, const QString &file);
-/// Writes the sheets and hands them to lp; run on a worker. Empty when the printer system
+/// Hands the sheets to the printer; run on a worker. Empty when the printer system
 /// took them, else why not. @p progress can stop it all the time.
 QString send(const PaneroPrintLayout &layout, const Job &job, const PaneroPrintRender::Progress &progress);
 }

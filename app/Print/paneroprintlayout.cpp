@@ -18,6 +18,15 @@ namespace
 {
 constexpr double mmPerInch = 25.4;
 
+/// D-058 E1: home printers leave more blank at the right and the bottom than they
+/// report (an HP Smart Tank: 2.96 mm reported, 5.5 mm real).
+QMarginsF withRealEdge(QMarginsF margins)
+{
+    margins.setRight(std::max(margins.right(), PaneroPrintLayout::printerEdgeMm()));
+    margins.setBottom(std::max(margins.bottom(), PaneroPrintLayout::printerEdgeMm()));
+    return margins;
+}
+
 QSizeF portrait(const QSizeF &size)
 {
     return size.width() <= size.height() ? size : size.transposed();
@@ -186,14 +195,21 @@ PaneroPrintPaper paperFor(const QPageSize &pageSize, const QMarginsF &minimumMar
     p.mm = portrait(pageSize.size(QPageSize::Millimeter));
     p.borderless = p.key.endsWith(QLatin1String(".Borderless"), Qt::CaseInsensitive)
         || (minimumMarginsMm.isNull() && p.label.contains(QLatin1String("Borderless"), Qt::CaseInsensitive));
-    p.minimumMargins = minimumMarginsMm;
-    // D-058 E1: home printers leave more blank at the right and the bottom
-    // than they report (an HP Smart Tank: 2.96 mm reported, 5.5 mm real).
-    if (!p.borderless) {
-        p.minimumMargins.setRight(std::max(p.minimumMargins.right(), PaneroPrintLayout::printerEdgeMm()));
-        p.minimumMargins.setBottom(std::max(p.minimumMargins.bottom(), PaneroPrintLayout::printerEdgeMm()));
-    }
+    p.minimumMargins = p.borderless ? minimumMarginsMm : withRealEdge(minimumMarginsMm);
     p.page = pageSize;
+    return p;
+}
+
+PaneroPrintPaper windowsPaper(int id, const QString &name, const QSizeF &mm, const QMarginsF &minimumMarginsMm)
+{
+    PaneroPrintPaper p;
+    p.windowsId = id;
+    p.mm = portrait(mm);
+    // the size first, as in the names of CUPS: papers of one size belong together
+    p.key = QStringLiteral("%1x%2.%3").arg(std::lround(p.mm.width())).arg(std::lround(p.mm.height())).arg(id);
+    p.label = name;
+    p.minimumMargins = minimumMarginsMm.isNull() ? minimumMarginsMm : withRealEdge(minimumMarginsMm);
+    p.page = QPageSize(p.mm, QPageSize::Millimeter, name);
     return p;
 }
 
