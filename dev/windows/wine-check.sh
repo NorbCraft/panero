@@ -30,11 +30,13 @@ export LC_ALL=C.UTF-8 HOME=/tmp/home WINEDEBUG=err+all WINEPREFIX=/tmp/home/wine
 S=/w/sysroot/ucrt64; P=$S/share/qt5/plugins; R=/w/runtime/ucrt64/bin; what=$1; shift
 Xvfb :7 -screen 0 1400x900x24 >/dev/null 2>&1 & wineboot -i >/dev/null 2>&1
 if [ "$what" = tests ]; then
+  F="$WINEPREFIX/drive_c/windows/Fonts"; mkdir -p "$F"; cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf "$F/arial.ttf" # (Poppler embeds Windows' Arial)
+  printf 'REGEDIT4\n\n[HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts]\n"Arial (TrueType)"="arial.ttf"\n' > /tmp/f.reg; wine regedit /tmp/f.reg >/dev/null 2>&1
   export WINEPATH="Z:${R//\//\\};Z:${S//\//\\}\\bin;Z:\\w\\build\\bin" WINEQT_QPA_PLATFORM=offscreen WINEQT_QPA_FONTDIR="Z:/usr/share/fonts/truetype/dejavu" QT_PLUGIN_PATH="Z:${P//\//\\}"
   cp -r /w/build/bin /tmp/bin; cd /tmp/bin # (some write beside the program)
   [ $# -gt 0 ] || set -- $(ls *test.exe | sed 's/\.exe//')
   printf '%s\n' "$@" | xargs -P 8 -I{} sh -c \
-    'timeout 60 wine {}.exe -o "Z:\\w\\wine\\{}.log,txt" >/dev/null 2>&1; echo "{} $? $(tr -d "\r" < /w/wine/{}.log | grep -a ^Totals)"' | sort
+    'timeout 150 wine {}.exe -o "Z:\\w\\wine\\{}.log,txt" >/dev/null 2>&1; echo "{} $? $(tr -d "\r" < /w/wine/{}.log | grep -a ^Totals)"' | sort
   exit
 fi
 A=/tmp/panero; mkdir -p $A/plugins/kf5 $A/lib; cp -r /w/stage/bin/. $A/; cp $R/*.dll $S/bin/kio*.exe $S/bin/qpdf.exe $A/; cp -n $S/bin/*.dll $A/ 2>/dev/null

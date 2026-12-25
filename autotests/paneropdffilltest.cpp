@@ -99,10 +99,18 @@ class PaneroPdfFillTest : public QObject
         if (!output.isEmpty())
             process.setStandardOutputFile(output);
         process.start();
+        const bool ended = process.waitForFinished(30000) && process.exitStatus() == QProcess::NormalExit;
+        // Poppler 26 writes the length of a font that it embeds twice, the right one last
+        const QByteArray errors = process.readAllStandardError();
+        QByteArray others;
+        for (const QByteArray &line : errors.split('\n')) {
+            if (line.startsWith("WARNING") && !line.contains("duplicated key /Length"))
+                others += line;
+        }
         // (qpdf 3: with warnings, here about the form's fields)
-        const bool fine = process.waitForFinished(30000) && process.exitStatus() == QProcess::NormalExit && (process.exitCode() == 0 || process.exitCode() == most);
+        const bool fine = ended && (process.exitCode() == 0 || process.exitCode() == most || (process.exitCode() == 3 && errors.contains("WARNING") && others.isEmpty()));
         if (!fine)
-            qWarning("%s ended with %d: %s", qPrintable(program), process.exitCode(), process.readAllStandardError().constData());
+            qWarning("%s ended with %d: %s", qPrintable(program), process.exitCode(), errors.constData());
         return fine;
     }
 
