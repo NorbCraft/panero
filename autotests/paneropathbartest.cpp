@@ -32,7 +32,7 @@ private Q_SLOTS:
             QMap<int, QString> texts;
             for (auto *button : bar->findChildren<QPushButton *>(QString(), Qt::FindDirectChildrenOnly)) {
                 if (button->isVisible() && !button->text().isEmpty())
-                    texts.insert(button->x(), button->text());
+                    texts.insert(button->x(), button->text().remove(QLatin1Char('&'))); // (a mark for the keyboard)
             }
             return QStringList(texts.values());
         };
@@ -40,6 +40,8 @@ private Q_SLOTS:
         QTRY_COMPARE(shown(), (QStringList{QStringLiteral("C:"), QStringLiteral("users"), QStringLiteral("Public")}));
         bar->setLocationUrl(QUrl(QStringLiteral("file:///C:/")));
         QTRY_COMPARE(shown(), QStringList{QStringLiteral("C:")});
+        bar->setLocationUrl(QUrl(QStringLiteral("krarc:/C:/users/a.zip/sub"))); // an archive
+        QTRY_COMPARE(shown(), (QStringList{QStringLiteral("C:"), QStringLiteral("users"), QStringLiteral("a.zip"), QStringLiteral("sub")}));
         bar->setLocationUrl(QUrl(QStringLiteral("file://server/share/x")));
         QTRY_COMPARE(shown(), (QStringList{QStringLiteral("\\\\server"), QStringLiteral("share"), QStringLiteral("x")}));
     }

@@ -119,6 +119,51 @@ QString PaneroPaths::display(const QUrl &url)
     return path.isEmpty() ? place : url.scheme() == QLatin1String("virt") ? path : place + QLatin1Char('/') + path;
 }
 
+namespace
+{
+/// Of an archive's address: the folder of the disk that the archive is in.
+QString folderAround(const QUrl &archive)
+{
+    QString path = QDir::cleanPath(onDisk(archive).toLocalFile());
+    if (!PaneroSlowPaths::isSlowPath(path)) {
+        for (QString above; !QFileInfo(path).isDir(); path = above) {
+            above = QFileInfo(path).path();
+            if (above == path) // "/", or on Windows a drive that is gone
+                break;
+        }
+    }
+    return path;
+}
+}
+
+QString PaneroPaths::mountPoint(const QUrl &url)
+{
+    const bool archive = isArchiveScheme(url.scheme());
+    if (!archive && !url.isLocalFile())
+        return QString();
+    const QString path = archive ? folderAround(url) : QDir::cleanPath(url.toLocalFile());
+    // a cloud drive: its top folder (and no statfs: a network request there); nor is a server asked
+    const QString cloudRoot = PaneroSlowPaths::mountRoot(path);
+    const QString root = cloudRoot.isEmpty() ? PaneroSlowPaths::serverMount(path) : cloudRoot;
+    return root.isEmpty() ? QStorageInfo(path).rootPath() : root;
+}
+
+QString PaneroPaths::shortPlace(const QUrl &url)
+{
+    if (url.isLocalFile() || isArchiveScheme(url.scheme()))
+        return QString();
+    if (url.scheme() == QLatin1String("afc")) // (its host is a long number)
+        return i18n("iPhone");
+    if (!url.host().isEmpty())
+        return url.host();
+    if (url.scheme() == QLatin1String("mtp")) { // "mtp:/Galaxy S24/Internal storage/…"
+        const QString phone = url.path().section(QLatin1Char('/'), 1, 1);
+        return phone.isEmpty() ? i18n("Phones") : phone;
+    }
+    const QString place = placeName(url.scheme());
+    return place.isEmpty() ? url.scheme() + QLatin1Char(':') : place;
+}
+
 QUrl PaneroPaths::homeOrDriveRoot(const QUrl &url)
 {
     if (!url.isValid() || url.scheme().isEmpty()) // e.g. a new tab that has no folder yet
@@ -126,17 +171,8 @@ QUrl PaneroPaths::homeOrDriveRoot(const QUrl &url)
     // An archive opened as a folder (krarc:/home/me/a.zip/sub): its path is a
     // local path, and "krarc:/" itself is no folder (KIO reports "does not
     // exist"). The tree shows the local folders the archive is in.
-    if (isArchiveScheme(url.scheme())) {
-        QString path = QDir::cleanPath(onDisk(url).toLocalFile());
-        if (!PaneroSlowPaths::isSlowPath(path)) {
-            for (QString above; !QFileInfo(path).isDir(); path = above) {
-                above = QFileInfo(path).path();
-                if (above == path) // "/", or on Windows a drive that is gone
-                    break;
-            }
-        }
-        return homeOrDriveRoot(QUrl::fromLocalFile(path));
-    }
+    if (isArchiveScheme(url.scheme()))
+        return homeOrDriveRoot(QUrl::fromLocalFile(folderAround(url)));
     // Krusader's virtual folders (search results, virt:/) are no KIO folders
     if (url.scheme() == QLatin1String("virt"))
         return QUrl::fromLocalFile(QDir::cleanPath(QDir::homePath()));

@@ -47,7 +47,7 @@ public:
         if (m_bar->locationUrl().isLocalFile()) {
             const QString server = m_bar->locationUrl().host();
             for (auto *button : m_bar->findChildren<QPushButton *>(QString(), Qt::FindDirectChildrenOnly)) {
-                if (!button->text().startsWith(QLatin1Char('/')) || button->isHidden())
+                if (!withoutMark(button->text()).startsWith(QLatin1Char('/')) || button->isHidden())
                     continue;
                 if (server.isEmpty())
                     button->hide();
@@ -62,13 +62,23 @@ public:
         if (place.isEmpty())
             return false;
         for (auto *button : m_bar->findChildren<QPushButton *>(QString(), Qt::FindDirectChildrenOnly)) {
-            if (button->text() == scheme + QLatin1Char(':'))
-                button->setText(place);
+            if (withoutMark(button->text()) != scheme + QLatin1Char(':') || button->isHidden())
+                continue;
+#ifdef Q_OS_WIN
+            if (place == QLatin1String("/")) { // an archive: its path begins with the drive too
+                button->hide();
+                continue;
+            }
+#endif
+            button->setText(place);
         }
         return false;
     }
 
 private:
+    /// (KDE marks a letter of some buttons for the keyboard: "&C:")
+    static QString withoutMark(QString text) { return text.remove(QLatin1Char('&')); }
+
     KUrlNavigator *const m_bar;
 };
 

@@ -135,6 +135,29 @@ private slots:
         QVERIFY(PaneroPaths::homeOrDriveRoot(QUrl(QStringLiteral("krarc:/Q:/gone/a.zip"))).isLocalFile());
     }
 
+    /// The drive button beside the path said "krarc:" in an archive and "virt:" for a list.
+    void placeOfTheDriveButton()
+    {
+        const QString root = QStorageInfo(m_homePath).rootPath();
+        QCOMPARE(PaneroPaths::mountPoint(QUrl::fromLocalFile(m_homePath)), root);
+        QUrl archive = QUrl::fromLocalFile(m_homePath + QStringLiteral("/Documents/a.zip/sub"));
+        for (const char *scheme : {"krarc", "zip", "tar"}) {
+            archive.setScheme(QString::fromLatin1(scheme));
+            QCOMPARE(PaneroPaths::mountPoint(archive), root);
+            QCOMPARE(PaneroPaths::shortPlace(archive), QString());
+        }
+        QCOMPARE(PaneroPaths::mountPoint(QUrl(QStringLiteral("sftp://user@nas/Films"))), QString());
+        QCOMPARE(PaneroPaths::shortPlace(QUrl(QStringLiteral("sftp://user@nas/Films"))), QStringLiteral("nas"));
+        QCOMPARE(PaneroPaths::shortPlace(QUrl(QStringLiteral("virt:/Search results"))), QStringLiteral("Lists"));
+        QCOMPARE(PaneroPaths::shortPlace(QUrl(QStringLiteral("trash:/"))), PaneroPaths::placeName(QStringLiteral("trash")));
+        QUrl phone;
+        phone.setScheme(QStringLiteral("mtp"));
+        phone.setPath(QStringLiteral("/Galaxy S24/Internal storage/DCIM"));
+        QCOMPARE(PaneroPaths::shortPlace(phone), QStringLiteral("Galaxy S24"));
+        phone.setPath(QStringLiteral("/"));
+        QCOMPARE(PaneroPaths::shortPlace(phone), QStringLiteral("Phones"));
+    }
+
     void archiveIsItsLocalFolder()
     {
         // inside an archive the tree shows the local folders ("krarc:/" is no folder)

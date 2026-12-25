@@ -342,17 +342,22 @@ QPixmap KrView::getIcon(FileItem *fileitem, bool active, int size/*, KRListItem:
 #ifdef Q_OS_WIN
     // Windows: the icons Explorer shows (file associations, folder and drive icons)
     const QUrl url = fileitem->getUrl();
-    if (url.isLocalFile() && PaneroWinShell::useShellIcons(fileitem->isDir())) {
-        const QString path = url.toLocalFile();
+    const bool local = url.isLocalFile();
+    // (a phone and its storages have their own icons)
+    const bool ownIcon = !local && fileitem->isDir() && iconName != QLatin1String("inode-directory") && iconName != QLatin1String("folder")
+        && !iconName.isEmpty();
+    if (PaneroWinShell::useShellIcons(fileitem->isDir()) && !ownIcon) {
+        const QString path = local ? url.toLocalFile() : fileitem->getName();
         // OneDrive & co.: the badge from the Cloud Files attributes (D-020), never from the content
-        const PaneroCloudFiles::State cloudState = PaneroCloudFiles::state(path, fileitem->isDir());
+        const PaneroCloudFiles::State cloudState = local ? PaneroCloudFiles::state(path, fileitem->isDir()) : PaneroCloudFiles::State::NotCloud;
         cacheName = QStringLiteral("WIN_%1_%2%3%4").arg(size).arg(dim ? QStringLiteral("DIM_") : QString(),
                                                                 cloudState != PaneroCloudFiles::State::NotCloud
                                                                     ? QStringLiteral("CLOUD%1_").arg(int(cloudState))
                                                                     : QString(),
-                                                                PaneroWinShell::iconKey(path, fileitem->isDir()));
+                                                                local ? PaneroWinShell::iconKey(path, fileitem->isDir())
+                                                                      : PaneroWinShell::kindKey(path, fileitem->isDir()));
         if (!QPixmapCache::find(cacheName, &icon)) {
-            QPixmap shell = PaneroWinShell::fileIcon(path, fileitem->isDir()).pixmap(size);
+            QPixmap shell = (local ? PaneroWinShell::fileIcon(path, fileitem->isDir()) : PaneroWinShell::kindIcon(path, fileitem->isDir())).pixmap(size);
             if (shell.isNull()) // never an empty cell (D-020)
                 shell = Icon(fileitem->isDir() ? QStringLiteral("folder") : QStringLiteral("unknown")).pixmap(size);
             if (shell.width() > size) // the shell gives 16/32/48 px

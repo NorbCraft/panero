@@ -119,6 +119,22 @@ QString iconForUrl(const QUrl &url)
     return QStringLiteral("inode-directory");
 }
 
+/// The icon of a pinned or recent place; on Windows the one that Explorer, the panels and
+/// the folder tree show. A place that may keep us waiting (a server) gets that of its kind.
+QIcon placeIcon(const QUrl &url, bool folder)
+{
+#ifdef Q_OS_WIN
+    const QString path = url.toLocalFile();
+    if (url.isLocalFile() && folder && QDir(path).isRoot())
+        return PaneroWinShell::driveIcon(path);
+    if (url.isLocalFile() && PaneroWinShell::useShellIcons(folder)) {
+        const bool itself = folder && !PaneroSlowPaths::mayWait(path) && QFileInfo(path).isDir();
+        return QIcon((itself ? PaneroWinShell::fileIcon(path, true) : PaneroWinShell::kindIcon(path, folder)).pixmap(KrFileTreeView::IconSize));
+    }
+#endif
+    return Icon(folder ? iconForUrl(url) : QMimeDatabase().mimeTypeForFile(url.toLocalFile(), QMimeDatabase::MatchExtension).iconName());
+}
+
 QLabel *sectionLabel(const QString &text, QWidget *parent)
 {
     auto *label = new QLabel(text, parent);
@@ -502,8 +518,7 @@ void PaneroNavigationDock::loadRecent()
     const QDate today = QDate::currentDate();
     for (const PaneroRecentList::Item &recent : PaneroRecent::self()->items()) {
         const QString path = recent.url.toLocalFile();
-        const QString icon = recent.folder ? iconForUrl(recent.url) : QMimeDatabase().mimeTypeForFile(path, QMimeDatabase::MatchExtension).iconName();
-        auto *item = new QListWidgetItem(Icon(icon), recent.url.fileName().isEmpty() ? path : recent.url.fileName(), m_recent);
+        auto *item = new QListWidgetItem(placeIcon(recent.url, recent.folder), recent.url.fileName().isEmpty() ? path : recent.url.fileName(), m_recent);
         item->setData(UrlRole, recent.url);
         item->setData(UdiRole, recent.folder); // here: a folder
         item->setSizeHint(QSize(0, KrFileTreeView::RowHeight));
@@ -1139,18 +1154,7 @@ bool PaneroNavigationDock::eventFilter(QObject *watched, QEvent *event)
 
 void PaneroNavigationDock::addPin(const Pin &pin)
 {
-    auto *item = new QListWidgetItem(Icon(iconForUrl(pin.url)), pin.label, m_pins);
-#ifdef Q_OS_WIN
-    // Windows: the shell icons the panels and the folder tree show (Explorer's
-    // drive icons, Desktop/Documents/Downloads with their own icons, folders)
-    if (pin.url.isLocalFile()) {
-        const QString path = pin.url.toLocalFile();
-        if (QDir(path).isRoot())
-            item->setIcon(PaneroWinShell::driveIcon(path));
-        else if (PaneroWinShell::useShellIcons(true) && QFileInfo(path).isDir())
-            item->setIcon(QIcon(PaneroWinShell::fileIcon(path, true).pixmap(KrFileTreeView::IconSize)));
-    }
-#endif
+    auto *item = new QListWidgetItem(placeIcon(pin.url, true), pin.label, m_pins);
     item->setData(UrlRole, pin.url);
     item->setSizeHint(QSize(0, KrFileTreeView::RowHeight));
     item->setData(UdiRole, pin.driveUdi);

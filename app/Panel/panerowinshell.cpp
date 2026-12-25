@@ -201,13 +201,16 @@ QString iconKey(const QString &localPath, bool isDir)
             return QStringLiteral("dir:") + clean.toLower();
         return QStringLiteral("folder");
     }
-    const QString suffix = QFileInfo(localPath).suffix().toLower();
-    if (suffix.isEmpty())
-        return QStringLiteral("file");
     // a cloud placeholder is never opened for its icon (that would download it)
-    if (ownIconSuffixes().contains(suffix) && !PaneroCloudFiles::avoidReading(localPath))
+    if (ownIconSuffixes().contains(QFileInfo(localPath).suffix().toLower()) && !PaneroCloudFiles::avoidReading(localPath))
         return QStringLiteral("own:") + localPath.toLower();
-    return QStringLiteral("ext:") + suffix;
+    return kindKey(localPath, false);
+}
+
+QString kindKey(const QString &name, bool isDir)
+{
+    const QString suffix = QFileInfo(name).suffix().toLower();
+    return isDir ? QStringLiteral("folder") : suffix.isEmpty() ? QStringLiteral("file") : QStringLiteral("ext:") + suffix;
 }
 
 namespace
@@ -234,6 +237,11 @@ QIcon genericIcon(const QString &key, bool isDir)
 }
 } // namespace
 
+QIcon kindIcon(const QString &name, bool isDir)
+{
+    return genericIcon(kindKey(name, isDir), isDir);
+}
+
 QIcon fileIcon(const QString &localPath, bool isDir)
 {
     const QString key = iconKey(localPath, isDir);
@@ -245,10 +253,8 @@ QIcon fileIcon(const QString &localPath, bool isDir)
     // own icon of this folder, drive or file; inside the sync folders without
     // the provider's overlays (Panero draws its own badges)
     QIcon icon = shellIcon(localPath, false, 0, !PaneroCloudFiles::rootFor(localPath));
-    if (icon.isNull()) { // e.g. access denied: the icon of its kind
-        const QString suffix = QFileInfo(localPath).suffix().toLower();
-        icon = genericIcon(isDir ? QStringLiteral("folder") : suffix.isEmpty() ? QStringLiteral("file") : QStringLiteral("ext:") + suffix, isDir);
-    }
+    if (icon.isNull()) // e.g. access denied
+        icon = kindIcon(localPath, isDir);
     iconCache().insert(key, icon);
     return icon;
 }

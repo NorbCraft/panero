@@ -973,6 +973,8 @@ void ListPanel::updateFilesystemStats(const QString &metaInfo, const QString &fs
 
     status->setText(statusText);
     freeSpace->setText(freeSpaceText);
+    if (mountPoint.isEmpty() && !virtualPath().isLocalFile())
+        mountPoint = PaneroPaths::mountPoint(virtualPath()); // an archive is on a disk as well
     mediaButton->updateIcon(mountPoint);
     mediaButton->updateLabel(virtualPath(), mountPoint);
 }

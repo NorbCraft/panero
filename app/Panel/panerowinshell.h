@@ -40,6 +40,10 @@ bool useShellIcons(bool isDir);
 QString iconKey(const QString &localPath, bool isDir);
 /// The shell icon for a local file or folder (cached by iconKey()).
 QIcon fileIcon(const QString &localPath, bool isDir);
+/// The key and the icon of its kind (folder, ending of the name) for what is not on this
+/// computer's disks: in an archive, on a phone, on a server. Nothing is read.
+QString kindKey(const QString &name, bool isDir);
+QIcon kindIcon(const QString &name, bool isDir);
 /// Forget cached settings and icons (after Quick Settings changes).
 void reset();
 

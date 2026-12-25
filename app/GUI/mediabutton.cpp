@@ -10,6 +10,7 @@
 #include "../Dialogs/paneromessage.h"
 #include "../panerowording.h"
 #include "panerodrivefilter.h"
+#include "../FileSystem/paneropaths.h"
 #include "../FileSystem/paneroslowpaths.h"
 
 #include <QFileInfo>
@@ -723,7 +724,7 @@ void MediaButton::updateLabel(const QUrl &url, const QString &mountPoint)
 {
     QString name;
     // Panero: a cloud drive shows its name only (not the mount folder)
-    const QString cloudName = url.isLocalFile() ? PaneroSlowPaths::displayName(PaneroSlowPaths::mountRoot(url.toLocalFile())) : QString();
+    const QString cloudName = PaneroSlowPaths::displayName(PaneroSlowPaths::mountRoot(url.isLocalFile() ? url.toLocalFile() : mountPoint));
     if (!cloudName.isEmpty()) {
         name = cloudName;
 #ifdef Q_OS_WIN
@@ -743,12 +744,8 @@ void MediaButton::updateLabel(const QUrl &url, const QString &mountPoint)
                 name = QFileInfo(mountPoint).fileName();
         }
         name = i18nc("drive name (mount point)", "%1 (%2)", name, mountPoint);
-    } else if (url.scheme() == QLatin1String("trash")) {
-        name = PANERO_TEXT(i18n("Trash"), i18n("Recycle Bin"));
-    } else if (!url.isLocalFile() && !url.host().isEmpty()) {
-        name = url.host();
-    } else if (!url.isLocalFile()) {
-        name = url.scheme() + QLatin1Char(':');
+    } else {
+        name = PaneroPaths::shortPlace(url);
     }
     if (name.isEmpty()) {
         setToolButtonStyle(Qt::ToolButtonIconOnly);

@@ -39,6 +39,14 @@ QString typed(const QString &text);
 /// folder above "krarc:/home/me/a.zip" is "krarc:/home/me", which only the disk has.
 QUrl outOfArchive(const QUrl &url);
 
+/// Where the disk is that a place is on: its top folder ("/", "/media/me/USB", "C:/"), for an
+/// archive opened as a folder that of the archive. Empty for a server and other places.
+QString mountPoint(const QUrl &url);
+
+/// The name of the disk, phone, server or list that @p url is on, in the words of the user
+/// and as short as a button needs; empty for a folder of the disk (mountPoint() says which).
+QString shortPlace(const QUrl &url);
+
 /// How a folder is written for the user, never with an address of KIO's: "~/Pictures",
 /// "Trash", "~/Photos.zip/2025". Servers keep their address ("sftp://nas/Films").
 QString display(const QUrl &url);
