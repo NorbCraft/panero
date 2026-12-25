@@ -21,6 +21,7 @@
 #   gs_wait_window TITLE [S]   until a window whose title has TITLE is there
 #   gs_windows                 every window: title,app,FOCUS,minimized,child of TITLE
 #   gs_click X Y [BUTTON]      gs_drag X1 Y1 X2 Y2 [BUTTON]
+#   gs_move X Y                the pointer goes there, without a click
 #   gs_window_rect TITLE       "x y w h" of the first window whose title has TITLE
 #   gs_window_app TITLE        the app ID the shell gives that window (the taskbar's)
 #   gs_icon_loads NAME         the icon NAME loads as the taskbar would load it
@@ -137,6 +138,12 @@ gs_click() { # x y [button]
     d.notify_absolute_motion(t, $1, $2); d.notify_button(t + 20000, ${3:-1}, C.ButtonState.PRESSED);
     d.notify_button(t + 60000, ${3:-1}, C.ButtonState.RELEASED); true" >/dev/null
   sleep 0.4
+}
+
+gs_move() { # x y: the pointer goes there, as a hand does (a submenu opens under it)
+  gs_eval "const d = $(_gs_device POINTER); const t = imports.gi.GLib.get_monotonic_time();
+    for (let i = 8; i >= 0; i--) d.notify_absolute_motion(t + (8 - i) * 15000, $1 - i * 2, $2 - (i > 4 ? 1 : 0)); true" >/dev/null
+  sleep 0.3
 }
 
 gs_drag() { # x1 y1 x2 y2 [button]

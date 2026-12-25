@@ -67,6 +67,20 @@ case_folders() {
   kill "$viewer" "$main" 2>/dev/null; tw_wait_exit "$main" 10; tw_wait_exit "$viewer" 10
 }
 
+rects() { # the main windows, the widest (the oldest) first: x,y,w,h
+  local w; for w in $(xdotool search --onlyvisible --class panero 2>/dev/null | sort -n); do
+    (eval "$(xdotool getwindowgeometry --shell "$w")"; [ "$WIDTH" -gt 400 ] && echo "$X,$Y,$WIDTH,$HEIGHT"); done | sort -t, -k3nr
+}
+beside() { # the newest window: inside the one before it, with an edge on every side
+  python3 -I - $(rects | tail -2) <<'PY'
+import sys
+r = [tuple(map(int, a.split(','))) for a in sys.argv[1:]]
+ok = len(r) == 2 and r[1][0] >= r[0][0] + 20 and r[1][1] >= r[0][1] + 20 and r[1][0] + r[1][2] <= r[0][0] + r[0][2] - 20 and r[1][1] + r[1][3] <= r[0][1] + r[0][3] - 20
+print('' if ok else '      windows: ' + ' '.join(sys.argv[1:]), end='' if ok else '\n'); sys.exit(not ok)
+PY
+}
+saved() { kreadconfig5 --file "$XDG_CONFIG_HOME/panerorc" --group Private --key "Start Size"; }
+
 case_windows() {
   tw_start "$F/A"; local a=$TW_PID; tw_start "$F/B"; local b=$TW_PID
   tw_check "windows: two starts at the same moment: one Panero stays" soon 12 are 1
@@ -74,9 +88,10 @@ case_windows() {
   tw_start --new-window --left="$F/D" --right="$F/D"; local two=$TW_PID log=$TW_LOG
   soon 15 shown "shows file://$F/D" "$log"; sleep 2
   tw_check "windows: New Window: a second Panero" are 2
+  tw_check "windows: the first one's edges are seen around it" beside
   tw_start "$F/C"; soon 8 are 2
   tw_check "windows: … a folder goes to the first one" bash -c "! grep -aqF 'filemanager1 folder=$F/C' '$log'"
-  kill "$one"; tw_wait_exit "$one" 10; sleep 0.5
+  kill "$one"; tw_wait_exit "$one" 10; sleep 0.5; local usual; usual=$(saved)
   tw_check "windows: the one of the same moment had both folders" bash -c "grep -q 'Url=file://$F/A' '$XDG_CONFIG_HOME/panerorc' && grep -q 'Url=file://$F/B' '$XDG_CONFIG_HOME/panerorc'"
   tw_start "$F/E"
   tw_check "windows: the first one closed: the second one takes it" soon 8 shown "ui: filemanager1 folder=$F/E tab=new" "$log"
@@ -84,8 +99,11 @@ case_windows() {
   # the menu's New Window (KDE's own D-Bus access to the main window's actions)
   gdbus call --session --dest "$APP" --object-path /panero/MainWindow_1 --method org.kde.KMainWindow.activateAction new_window >/dev/null 2>&1
   tw_check "windows: File › New Window starts one with the same folders" soon 10 pgrep -xf "$(readlink -f "$TW_STAGE/usr/bin/panero") --new-window --left=file://$F/D --right=file://$F/E"
+  sleep 2
+  tw_check "windows: … inside the edges of the one it came from" beside
   local third; third=$(pgrep -xf "$(readlink -f "$TW_STAGE/usr/bin/panero") --new-window --left=file://.*" | tail -1)
-  sleep 2; tw_shot windows-1; [ -n "$third" ] && { TW_PIDS+=("$third"); kill "$third"; tw_wait_exit "$third" 10; }
+  tw_shot windows-1; [ -n "$third" ] && { TW_PIDS+=("$third"); kill "$third"; tw_wait_exit "$third" 10; }
+  tw_check "windows: closing it does not make the next Panero smaller" bash -c "[ -n '$usual' ] && [ '$(saved)' = '$usual' ]"
   # a Panero that does not answer
   kill -STOP "$two"
   tw_start "$F/G"; local own=$TW_PID; log=$TW_LOG

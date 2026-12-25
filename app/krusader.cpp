@@ -430,6 +430,15 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
         KConfigGroup cfg(krConfig, "Private");
         move(cfg.readEntry("Start Position", _StartPosition));
         resize(cfg.readEntry("Start Size", _StartSize));
+#ifndef Q_OS_WIN
+        // a second window does not cover the first one
+        const QRect beside = PaneroInstance::besideOther();
+        if (beside.isValid()) {
+            move(beside.topLeft());
+            resize(beside.size());
+            m_besideSize = beside.size();
+        }
+#endif
     }
 
     // view initialized; show window or only tray
@@ -517,6 +526,10 @@ bool Krusader::event(QEvent *e) {
     if(e->type() == QEvent::ApplicationPaletteChange) {
         KrColorCache::getColorCache().refreshColors();
     }
+#ifndef Q_OS_WIN
+    if (e->type() == QEvent::Resize || e->type() == QEvent::Move || e->type() == QEvent::Show)
+        PaneroInstance::setWindowRect(QRect(pos(), size()));
+#endif
     return KParts::MainWindow::event(e);
 }
 
@@ -540,8 +553,11 @@ void Krusader::setupActions() {
 
 void Krusader::savePosition() {
     KConfigGroup cfg(krConfig, "Private");
-    cfg.writeEntry("Start Position", pos());
-    cfg.writeEntry("Start Size", size());
+    // (a second window as it opened is smaller than what the user is used to)
+    if (size() != m_besideSize) {
+        cfg.writeEntry("Start Position", pos());
+        cfg.writeEntry("Start Size", size());
+    }
 
     cfg = krConfig->group("Startup");
     MAIN_VIEW->saveSettings(cfg);

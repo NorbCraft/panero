@@ -10,6 +10,10 @@
 #
 #   A  F4 and F3 in the panels on a second text file, on a second PDF.
 #   B  A second `panero --tool text FILE` from outside (another program opens a file).
+#   C  ☰ > File > New Window with the mouse, and "New Window" of the taskbar's icon: a
+#      window in front of the others that does not cover them. On a desktop that centres
+#      new windows (the owner's) it lay exactly over the first, with the same folders:
+#      nothing seemed to happen (0.12.0~dev.3).
 #
 # Needs gnome-shell with --headless; skips without it.
 #
@@ -19,7 +23,7 @@ source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/dev/scripts/lib/gnome-session.sh"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
-SHOTS="$ROOT/build/wayland-front-shots"
+SHOTS="$ROOT/build/wayland-front${PANERO_TEST_TAG:+-$PANERO_TEST_TAG}-shots"
 gs_available || { echo "SKIP  needs gnome-shell with --headless"; exit 0; }
 
 GS=$(mktemp -d /tmp/panero-wf.XXXXXX) # a short folder: the session's sockets live in it
@@ -83,6 +87,34 @@ python3 -I "$GS/other.py" "$PANERO --tool text $D/a1.txt" >> "$GS/other.log" 2>&
 focused "Other program"; sleep 0.5; gs_key Return
 check "a text file opened from another program: in front" focused "a1.txt"
 gs_shot "$SHOTS/3-from-outside.png"
+# C
+rects() { # every main window, the oldest first: x,y,w,h
+  gs_eval "global.get_window_actors().map(a => a.meta_window).filter(w => (w.get_title() || '').startsWith('Files — Panero')).sort((a, b) => a.get_id() - b.get_id())
+    .map(w => { const r = w.get_frame_rect(); return [r.x, r.y, r.width, r.height].join(','); }).join(' ')"
+}
+windows() { # number: so many main windows within 10 s
+  local i; for ((i = 0; i < 40; i++)); do [ "$(rects | wc -w)" = "$1" ] && return 0; sleep 0.25; done; echo "      windows: $(rects)"; return 1
+}
+inside() { # the last window leaves an edge of at least 20 pixels of each other one, on every side
+  python3 -I - $(rects) <<'PY'
+import sys
+r = [tuple(map(int, a.split(','))) for a in sys.argv[1:]]; x, y, w, h = r[-1]
+ok = len(r) > 1 and all(abs(x - a) >= 20 and abs(y - b) >= 20 and abs(x + w - a - c) >= 20 and abs(y + h - b - d) >= 20 for a, b, c, d in r[:-1])
+print('' if ok else '      windows: ' + ' '.join(sys.argv[1:]), end='' if ok else '\n'); sys.exit(not ok)
+PY
+}
+gsettings set org.gnome.mutter center-new-windows true
+panels; read -r x y w h <<< "$(gs_window_rect 'Files — Panero')"; r=$((x + w)); echo "      window $x,$y ${w}x$h"
+gs_click $((r - 26)) $((y + 65)); sleep 0.8; gs_shot "$SHOTS/4-menu.png"
+gs_move $((r - 20)) $((y + 95)); sleep 0.8; gs_shot "$SHOTS/5-file-menu.png" # File, its first entry
+gs_move $((r + 40)) $((y + 95)); gs_click $((r + 40)) $((y + 95))
+check "New Window in the menu with the mouse: a second window" windows 2
+sleep 1; gs_shot "$SHOTS/6-new-window.png"
+check "… in front, and the first one is seen around it" inside
+"$PANERO" --new-window --left="$D" --right="$D" > "$GS/panero3.log" 2>&1 & # as the taskbar starts it
+check "New Window of the taskbar's icon: a third one" windows 3
+sleep 1; gs_shot "$SHOTS/7-third-window.png"
+check "… and all three are seen" inside
 cp "$GS/panero.log" "$SHOTS/"
 echo "wayland-front: $PASS passed, $FAIL failed (pictures: $SHOTS)"
 [ "$FAIL" -eq 0 ]

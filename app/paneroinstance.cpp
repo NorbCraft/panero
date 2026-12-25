@@ -29,6 +29,8 @@ const QString ConnectionName = QStringLiteral("panero-window");
 const QString ObjectPath = QStringLiteral("/Window");
 constexpr int TakeMs = 3000; ///< a window that is busy for longer does not get the start
 constexpr int CallMs = 5000;
+constexpr int PlaceMs = 500; ///< answered without the main thread
+constexpr int Edge = 40; ///< of the window behind: its title bar is seen
 
 QString configPlace()
 {
@@ -112,7 +114,33 @@ bool PaneroInstance::claim()
 
 void PaneroInstance::join()
 {
-    request(true);
+    self()->m_first = request(true);
+}
+
+void PaneroInstance::setWindowRect(const QRect &rect)
+{
+    PaneroInstance *instance = self();
+    QMutexLocker lock(&instance->m_mutex);
+    instance->m_window = rect;
+}
+
+QRect PaneroInstance::besideOther()
+{
+    if (self()->m_first)
+        return {};
+    QDBusConnection bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, ConnectionName);
+    const QDBusReply<QRect> reply =
+        bus.call(QDBusMessage::createMethodCall(busName(), ObjectPath, busName(), QStringLiteral("placeForAnother")), QDBus::Block, PlaceMs);
+    return reply.isValid() ? reply.value() : QRect();
+}
+
+QRect PaneroInstance::besideWindow(const QRect &window, int nth)
+{
+    const QSize least(760, 480); // (a small window: the two are at least not the same)
+    const int edge = ((nth - 1) % 3 + 1) * Edge;
+    QRect rect = window.adjusted(edge, edge, -edge, -edge);
+    rect.setSize(rect.size().expandedTo(least.boundedTo(window.size())));
+    return rect;
 }
 
 bool PaneroInstance::handOver(const Launch &launch)
@@ -169,6 +197,13 @@ void PaneroInstance::leave()
         worker->quit();
         worker->wait();
     }
+}
+
+// In the thread of its own.
+QRect PaneroInstance::placeForAnother()
+{
+    QMutexLocker lock(&m_mutex);
+    return m_leaving || !m_window.isValid() ? QRect() : besideWindow(m_window, ++m_others);
 }
 
 // In the thread of its own.

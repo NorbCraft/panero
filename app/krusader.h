@@ -154,6 +154,7 @@ private:
     ListPanelActions *_listPanelActions;
     TabActions *_tabActions;
     QPointer<KStatusNotifierItem> sysTray;
+    QSize m_besideSize; ///< Panero: of a second window, as it opened
     bool         isStarting;
     bool        _quit;
 

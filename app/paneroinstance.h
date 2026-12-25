@@ -9,6 +9,7 @@
 
 #include <QMutex>
 #include <QObject>
+#include <QRect>
 #include <QString>
 #include <QStringList>
 #include <QVariantMap>
@@ -31,6 +32,10 @@
  *   new process shows a window itself.
  * - A second window waits in the bus's queue for the name and takes over when the first
  *   one closes.
+ * - A second window opens a little smaller than the first and in front of it, so both are
+ *   seen. A desktop that centres new windows put it exactly over the first, with the same
+ *   folders: nothing seemed to happen (owner, 0.12.0~dev.3). On Wayland only the size helps:
+ *   a program cannot choose the place there.
  */
 class PaneroInstance : public QObject
 {
@@ -67,8 +72,16 @@ public:
     /// The window is closing: new starts are no longer taken.
     static void leave();
 
+    /// The main window of this process is at @p rect now.
+    static void setWindowRect(const QRect &rect);
+    /// Where the window of this process opens when another one is there; not valid when it is the only one.
+    static QRect besideOther();
+    /// The place of the window opened as number @p nth (1, 2, …) after the one at @p window.
+    static QRect besideWindow(const QRect &window, int nth);
+
 public Q_SLOTS:
     Q_SCRIPTABLE bool open(const QVariantMap &launch);
+    Q_SCRIPTABLE QRect placeForAnother();
 
 private:
     PaneroInstance() = default;
@@ -78,7 +91,10 @@ private:
     QMutex m_mutex;
     Handler m_handler;
     QList<Launch> m_waiting;
+    QRect m_window;
+    int m_others = 0; ///< windows that asked for a place
     bool m_leaving = false;
+    bool m_first = true; ///< no other main window was there at the start
 };
 
 #endif // PANEROINSTANCE_H
