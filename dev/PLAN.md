@@ -165,10 +165,9 @@ development build) is in `dev/archive/PLAN-history.md`.
          and when to clean up the branches and push (G1, G2) and about the
          tags of the test builds (G3).
    - [ ] **Cleaning up the repository** (the owner, 2026-12-24: before
-         anything is pushed). Answered on 2026-12-25: G1 (a) keep the history,
-         delete the old branches; **G2 (b) at the end, after the second review
-         and the merge**; G3 (a) push the test builds' tags (their names:
-         "The version numbers" in `dev/OPEN-QUESTIONS.md`).
+         anything is pushed; **nothing is done before the owner's final answers
+         to G1–G3**; for the names of the tags see "The version numbers" in
+         `dev/OPEN-QUESTIONS.md`).
          Looked at on 2026-12-24, nothing changed:
          - 77 local branches, 48 on GitHub (all 25 pull requests merged).
            67 local ones are ancestors of `main`; on GitHub all but
@@ -237,8 +236,8 @@ Opus 5.6, effort extra-high):
 >    show it.
 > 4. Fix what it finds, run the whole window suite and the sanitizers, and
 >    make the test build 0.5.0~rc.1 with its page.
-> 5. Ask me before the merge into main. After the merge: the clean-up of the
->    repository as I answered G1 to G3 (dev/PLAN.md, "Cleaning up the
+> 5. Ask me before the merge into main. The clean-up of the repository and the
+>    push: how and when I answered in G1 to G3 (dev/PLAN.md, "Cleaning up the
 >    repository"). Show me the list before anything is deleted, and ask me
 >    before the push and before the release 0.5.0.
 > 6. After the release: a page with options for the cloud icon in the system

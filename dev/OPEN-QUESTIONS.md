@@ -14,9 +14,9 @@ bottom section.
   `dev/HISTORY.md`, delete them), G2 (when to clean up and push; nothing is
   ticked in advance, recommended: first of all), G3 (the tags of the test
   builds; recommended: push them).
-  **Submitted on 2026-12-25**, not recorded or worked on yet: every picture
-  accepted, X1 and X2 problems with notes, X3–X8 not marked, N1 (a), G1 (a),
-  G2 (b), G3 (a).
+  **Not final:** the owner submitted it once on 2026-12-25, still checks some
+  things and submits it again. Do not work on it before they say so, and read
+  the page anew then.
 - **The version numbers (the owner asked on 2026-12-25; the proposal below
   waits for their yes, which the next session's prompt gives):** 0.4.0 is the
   last public release, 0.5 to 0.12 were only test builds. Proposal:
