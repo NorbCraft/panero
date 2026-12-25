@@ -10,10 +10,12 @@
 #   delete   Asymmetric: deletions go to the Trash and come back with Ctrl+Z; a file that
 #            changed after the comparison stays, with its folder
 #
+#   replace  Confirm overwrites: "the same for the others" holds for the questions that wait, too
+#
 #   slow     a drive that takes 0.15 s for each look (a cloud drive, a server): the window never
 #            waits for it, neither for the folders nor for the contents nor for the copies' dates (1-25)
 #
-#   dev/scripts/gui-synchronize-test.sh errors|delete|slow     (pictures: build/synchronize-*-shots)
+#   dev/scripts/gui-synchronize-test.sh errors|delete|replace|slow     (pictures: build/synchronize-*-shots)
 set -uo pipefail
 source "$(dirname "$0")/lib/files-window-test.sh"
 PART=${1:-errors}
@@ -21,6 +23,7 @@ fw_setup "synchronize-$PART"
 C="$XDG_CONFIG_HOME/panerorc"
 [ "$PART" = delete ] && kwriteconfig5 --file "$C" --group Synchronize --key Asymmetric true
 
+[ "$PART" = replace ] && kwriteconfig5 --file "$C" --group Synchronize --key "Confirm overwrites" true
 [ "$PART" = slow ] && kwriteconfig5 --file "$C" --group Synchronize --key "Compare By Content" true
 
 compare() { # opens the window and compares
@@ -64,18 +67,35 @@ elif [ "$PART" = delete ]; then
   echo same > "$L/keep.txt"; cp -p "$L/keep.txt" "$R/"
   echo "old version" > "$L/both.txt"; touch -d '2024-01-01 10:00' "$L/both.txt"; echo "the new version" > "$R/both.txt"
   echo "old version" > "$L/other.txt"; touch -d '2024-01-01 10:00' "$L/other.txt"; echo "the new version" > "$R/other.txt"
+  mkdir -p "$L/later/sub"; echo x > "$L/later/x.txt"; echo y > "$L/later/sub/y.txt"
   fw_start; compare 1
+  echo "came after the comparison" > "$L/later/.new.txt"
   echo "written after the comparison" > "$L/mine/c.txt"; echo "written after the comparison" > "$L/both.txt"
   begin 1
-  tw_check "what changed after the comparison is named" pop "2 items were not synchronized"
+  tw_check "what changed after the comparison is named" pop "3 items were not synchronized"
   tw_shot 1-list; answer Escape
   tw_check "… and stays: a file that would be replaced" grep -q "after the comparison" "$L/both.txt"
   tw_check "… and one that would be deleted" grep -q "after the comparison" "$L/mine/c.txt"
   tw_check "the others are replaced" grep -q "the new version" "$L/other.txt"
   tw_check "… and deleted" test ! -e "$L/old" -a ! -e "$L/b.txt" -a ! -e "$L/mine/d.txt" -a -f "$L/keep.txt"
+  tw_check "a folder with something that was not in the list stays, with that" grep -q "after the comparison" "$L/later/.new.txt"
+  tw_check "… what was in the list is in the Trash" test ! -e "$L/later/x.txt" -a ! -e "$L/later/sub" -a -f "$TRASH/x.txt" -a -f "$TRASH/sub/y.txt"
   tw_check "deleted files are in the Trash" test -f "$TRASH/old/deep/a.txt" -a -f "$TRASH/b.txt"
   button 60; until_ok 30 closed; sleep 0.8; fw_left; keys ctrl+z
   tw_check "Ctrl+Z brings them back" until_ok 60 test -f "$L/old/deep/a.txt" -a -f "$L/b.txt" -a -f "$L/mine/d.txt"
+
+elif [ "$PART" = replace ]; then
+  for i in 1 2 3 4 5 6 7 8; do for d in a b; do echo old > "$L/$d$i.txt"; touch -d '2024-01-01 10:00' "$L/$d$i.txt"; done; echo "new $i" > "$R/a$i.txt"; done
+  fw_start; compare 1; begin 1
+  tw_check "Confirm overwrites: Panero asks before it replaces a file" pop "Replace “a"
+  tw_shot 1-question; sleep 1; answer alt+a alt+r # (sleep: by now the others wait, too)
+  tw_check "Replace, the same for the others: all are replaced" until_ok 50 sh -c "grep -L new '$L'/a?.txt | grep -c . | grep -qx 0"
+  tw_check "… without another question" test "$(grep -ac 'ui: ask exists answer' "$TW_LOG")" = 1
+  tw_check "… and the windows close" until_ok 40 closed
+  for i in 1 2 3 4 5 6 7 8; do echo "newer $i" > "$R/a$i.txt"; done; touch -d '+1 hour' "$R"/a?.txt; sleep 0.5
+  fw_left; compare 2; begin 2; pop "Replace “a"; sleep 1; answer alt+a alt+k
+  tw_check "Keep Both, the same for the others: all are there twice" until_ok 50 sh -c "cat '$L'/a*.txt | grep -c newer | grep -qx 8 && cat '$L'/a*.txt | grep -c 'new ' | grep -qx 8"
+  tw_check "… without another question" test "$(grep -ac 'ui: ask exists answer' "$TW_LOG")" = 2
 
 elif [ "$PART" = slow ]; then
   D=$(mktemp -d /tmp/panero-slow-sync.XXXXXX); R="$D/panero-slow/far"; mkdir -p "$L/sub/deep" "$R"

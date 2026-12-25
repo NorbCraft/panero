@@ -107,6 +107,7 @@ private:
     void renameAnswered(KIO::RenameDialog_Result result, const QUrl &newUrl, KJob *job);
     void skipAnswered(KIO::SkipDialog_Result result, KJob *job);
 
+    void forgetKept(); ///< takes what is kept out of m_removals
     void beginRemoving();
     void moveToTrash();
     void check(Task task);
@@ -138,10 +139,12 @@ private:
     bool m_askReplace;
     bool m_skipExisting = false;
     bool m_renameExisting = false;
+    bool m_replaceExisting = false;
     bool m_skipErrors = false;
     bool m_makingFolder = false; // nothing else is begun meanwhile
     int m_attributes = 0; // copies whose date and rights a worker is setting
     bool m_removing = false;
+    bool m_looking = false; // a worker looks into the folders to be deleted
     bool m_paused = false;
     bool m_stopped = false;
     bool m_ended = false;

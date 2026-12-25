@@ -15,7 +15,9 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
+#include <QFileInfo>
 #include <QTimer>
 #include <QWidget>
 
@@ -228,7 +230,7 @@ void SynchronizeRun::next()
 {
     if (m_ended)
         return;
-    const bool idle = m_running.isEmpty() && m_asked.isEmpty() && !m_trashJob && !m_attributes;
+    const bool idle = m_running.isEmpty() && m_asked.isEmpty() && !m_trashJob && !m_looking && !m_attributes;
     if (m_paused) {
         if (idle)
             emit paused();
@@ -237,7 +239,7 @@ void SynchronizeRun::next()
     while (!m_makingFolder && !m_paused && !m_ended && m_running.size() < qMax(1, m_options.parallel)) {
         if (!m_copies.isEmpty()) {
             begin(m_copies.takeFirst());
-        } else if (!m_running.isEmpty() || !m_asked.isEmpty() || m_trashJob || m_attributes) {
+        } else if (!m_running.isEmpty() || !m_asked.isEmpty() || m_trashJob || m_looking || m_attributes) {
             return; // deletions wait until everything is copied, the end until everything has ended
         } else if (!m_toLookAt.isEmpty()) {
             // every file is looked at before the first one is deleted
@@ -245,6 +247,8 @@ void SynchronizeRun::next()
                 look(m_toLookAt.takeFirst());
         } else if (!m_removals.isEmpty() && !m_removing) {
             beginRemoving();
+        } else if (!m_removals.isEmpty() && m_options.trash) {
+            moveToTrash();
         } else if (!m_removals.isEmpty()) {
             begin(m_removals.takeFirst());
         } else if (!m_toCheck.isEmpty()) {
@@ -389,9 +393,15 @@ void SynchronizeRun::askNext()
         Task task = m_asked.value(job);
         SynchronizerFileItem *item = task.item;
         const bool exists = job->error() == KIO::ERR_FILE_ALREADY_EXIST && task.kind != Remove;
-        if (exists && m_renameExisting) {
-            renameAnswered(KIO::Result_Rename, PaneroAskUser::keepBothUrl(task.target), job);
-            return;
+        if (exists && (m_replaceExisting || m_renameExisting)) {
+            // answered for all: begun again like the other copies, so many at a time as they are
+            if (m_renameExisting)
+                task.target = PaneroAskUser::keepBothUrl(task.target);
+            m_questions.removeFirst();
+            m_asked.remove(job);
+            job->deleteLater();
+            m_copies.prepend(task);
+            continue;
         }
         if (exists && !m_skipExisting) {
             const bool toLeft = task.kind == ToLeft;
@@ -423,6 +433,7 @@ void SynchronizeRun::renameAnswered(KIO::RenameDialog_Result result, const QUrl 
     switch (result) {
     case KIO::Result_OverwriteAll:
         m_askReplace = false;
+        m_replaceExisting = true;
         Q_FALLTHROUGH();
     case KIO::Result_Overwrite:
         task.replace = true;
@@ -513,19 +524,61 @@ void SynchronizeRun::leaveOut(const Task &task, const QString &reason, bool chan
         m_kept << p;
 }
 
-void SynchronizeRun::beginRemoving()
+void SynchronizeRun::forgetKept()
 {
-    m_removing = true;
     QList<Task> rest;
     for (const Task &task : qAsConst(m_removals)) {
         if (!m_kept.contains(task.item))
             rest << task;
     }
     m_removals = rest;
-    if (m_options.trash)
-        moveToTrash();
-    else
+}
+
+void SynchronizeRun::beginRemoving()
+{
+    m_removing = true;
+    forgetKept();
+    if (!m_options.trash) {
         std::reverse(m_removals.begin(), m_removals.end()); // what is in a folder before the folder
+        return;
+    }
+    // A folder goes to the Trash whole, with what is in it: only when all of that is in the list.
+    // (The comparison leaves out what its filter leaves out; and something may have come since.)
+    QStringList folders;
+    QSet<QString> listed;
+    for (const Task &task : qAsConst(m_removals)) {
+        const QString path = task.target.toLocalFile();
+        listed << path;
+        if (task.item->isDir())
+            folders << path;
+    }
+    m_looking = true;
+    PaneroWork::run(this, [folders, listed]() {
+        QSet<QString> others;
+        for (const QString &folder : folders) {
+            if (QFileInfo(folder).isSymLink())
+                continue; // only the link goes
+            QDirIterator entries(folder, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+            while (entries.hasNext()) {
+                if (!listed.contains(entries.next())) {
+                    others << folder;
+                    break;
+                }
+            }
+        }
+        return others;
+    }, [this](const QSet<QString> &others) {
+        m_looking = false;
+        if (m_ended)
+            return;
+        const QList<Task> removals = m_removals;
+        for (const Task &task : removals) {
+            if (others.contains(task.target.toLocalFile()))
+                leaveOut(task, i18n("the folder is not empty"));
+        }
+        forgetKept();
+        next();
+    });
 }
 
 void SynchronizeRun::moveToTrash()

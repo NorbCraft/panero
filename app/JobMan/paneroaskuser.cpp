@@ -223,7 +223,7 @@ Exists buildExists(QWidget *parent, const QString &mine, const QUrl &src, const 
     popup->setMinimumWidth(560);
     popup->setMaximumWidth(660);
 
-    QCheckBox *same = multiple && !itself ? popup->addCheckBox(i18n("Same for the others already there")) : nullptr;
+    QCheckBox *same = multiple && !itself ? popup->addCheckBox(i18n("S&ame for the others already there")) : nullptr;
     // Split and Combine ask by themselves: not taking it stops them
     popup->addButton(src.isEmpty() ? i18n("Stop") : i18n("&Skip"), QIcon(), Skip, PaneroPopup::Cancel);
     if (canReplace)
