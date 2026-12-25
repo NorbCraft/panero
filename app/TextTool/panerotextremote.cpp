@@ -5,6 +5,7 @@
 */
 
 #include "panerotextremote.h"
+#include "../panerowording.h"
 
 #include "../ToolKit/panerotrashcopy.h"
 
@@ -216,7 +217,7 @@ void PaneroTextRemote::restore(const QUrl &trashed, const QUrl &url, const std::
         }
         PaneroTrashCopy::keep({present}, [folder, trashed, url, done](const QString &error) {
             if (!error.isEmpty()) {
-                done(i18n("The present file could not be copied to the Trash first.") + QLatin1Char('\n') + error);
+                done(PANERO_TEXT(i18n("The present file could not be copied to the Trash first."), i18n("The present file could not be copied to the Recycle Bin first.")) + QLatin1Char('\n') + error);
                 return;
             }
             auto *put = KIO::file_copy(trashed, url, -1, KIO::Overwrite | KIO::HideProgressInfo);

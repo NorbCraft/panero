@@ -5,6 +5,7 @@
 */
 
 #include "paneroimagesaver.h"
+#include "../panerowording.h"
 #include "paneroimagedecoder.h"
 #include "paneroimagemetadata.h"
 #include "paneroimagerotate.h"
@@ -92,14 +93,18 @@ PaneroImageSave::Source PaneroImageSave::inspect(const QString &path, bool allow
         || (format == "png" && PaneroImageRotate::animatedPng(source.path));
     if (format == "jpeg" || format == "png" || format == "tiff" || format == "tif")
         source.replaceFormat = format;
-#ifndef Q_OS_WIN
+    const QStorageInfo volume(source.path);
+#ifdef Q_OS_WIN
+    const bool trash = true; // (a drive without a Recycle Bin: the copy goes into the one of the profile)
+#else
     const auto dataHome = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
     const QStorageInfo home(QDir::homePath());
     const auto dataRoot = QFileInfo(dataHome).exists() ? QStorageInfo(dataHome) : home;
-    const QStorageInfo volume(source.path);
+    const bool trash = dataRoot.isValid() && volume.device() == dataRoot.device();
+#endif
     source.canReplace = !source.raw && !source.heic && !source.replaceFormat.isEmpty() && !source.several && file.isWritable() &&
-        !slowPath(path) && !slowPath(source.path) && volume.isValid() && dataRoot.isValid() &&
-        !volume.isReadOnly() && volume.device() == dataRoot.device() && QFileInfo(file.path()).isWritable();
+        !slowPath(path) && !slowPath(source.path) && volume.isValid() &&
+        !volume.isReadOnly() && trash && QFileInfo(file.path()).isWritable();
     if (source.raw)
         source.replaceReason = i18n("RAW files are never changed.");
     else if (source.heic)
@@ -115,10 +120,7 @@ PaneroImageSave::Source PaneroImageSave::inspect(const QString &path, bool allow
     else if (!file.isWritable())
         source.replaceReason = i18n("The photo is read-only.");
     else if (!source.canReplace)
-        source.replaceReason = i18n("The Trash is on another drive, so the original could not be kept there.");
-#else
-    source.replaceReason = i18n("Replace Original is not available on Windows yet.");
-#endif
+        source.replaceReason = PANERO_TEXT(i18n("The Trash is on another drive, so the original could not be kept there."), i18n("The Recycle Bin is on another drive, so the original could not be kept there."));
     const auto rotation = PaneroImageRotate::plan(source);
     source.rotateInPlace = rotation.inPlace;
     source.rotateReason = rotation.reason;
@@ -230,7 +232,7 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
     }
     const auto pixels = edited.size();
     edited = QImage();
-    staged->close();
+    PaneroSafeWriter::release(*staged); // (Exiv2 replaces it with its own)
 
     if (options.keepMetadata && !PaneroImageMetadata::copyForEdit(source.path, staged->fileName(), pixels, options.removeLocation)) {
         result.error = i18n("The image metadata could not be kept. Choose a different format or clear Keep Metadata.");
@@ -257,7 +259,7 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
         // Replacing keeps the date one second later, so thumbnail caches and
         // backup tools still see that the file changed (D-041).
         const QDateTime date = options.replace ? source.modified.addSecs(1) : source.modified;
-        if (!dated.open(QIODevice::ReadOnly) || !dated.setFileTime(date, QFileDevice::FileModificationTime)) {
+        if (!dated.open(QIODevice::ReadWrite) || !dated.setFileTime(date, QFileDevice::FileModificationTime)) {
             result.error = i18n("The original file date could not be kept.");
             return result;
         }
@@ -298,7 +300,7 @@ PaneroImageSave::Result PaneroImageSave::finishReplace(Result result, const Sour
 {
     result.error = commit(*result.staged, source, &result.sourceChanged);
     if (!result.error.isEmpty())
-        result.error = i18n("The original photo is unchanged; a copy of it is in the Trash.") + QLatin1Char('\n') + result.error;
+        result.error = PANERO_TEXT(i18n("The original photo is unchanged; a copy of it is in the Trash."), i18n("The original photo is unchanged; a copy of it is in the Recycle Bin.")) + QLatin1Char('\n') + result.error;
     result.staged.clear();
     return result;
 }

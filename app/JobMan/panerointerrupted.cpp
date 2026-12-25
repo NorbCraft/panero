@@ -5,6 +5,7 @@
 */
 
 #include "panerointerrupted.h"
+#include "../panerowording.h"
 
 #include "jobman.h"
 #include "krjob.h"
@@ -63,7 +64,7 @@ void removeInBackground(QWidget *parent, const PaneroJournalEntry &entry, const 
     QPointer<QWidget> guard(parent);
     QObject::connect(watcher, &QFutureWatcher<bool>::finished, watcher, [watcher, guard, then]() {
         if (!watcher->result())
-            PaneroMessage::error(guard, i18n("Some partial files could not be moved to the Trash."));
+            PaneroMessage::error(guard, PANERO_TEXT(i18n("Some partial files could not be moved to the Trash."), i18n("Some partial files could not be moved to the Recycle Bin.")));
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
             fprintf(stderr, "ui: interrupted partial files removed=%s\n", watcher->result() ? "all" : "some");
         if (then)
@@ -215,7 +216,7 @@ void PaneroInterrupted::resolve(QWidget *parent)
         if (!partial.isEmpty())
             text += QLatin1Char(' ') + i18np("One partial file was left behind.", "%1 partial files were left behind.", partial.size());
         if (!partial.isEmpty() && copyOrMove)
-            text += QLatin1Char(' ') + i18n("Partial files go to the Trash.");
+            text += QLatin1Char(' ') + PANERO_TEXT(i18n("Partial files go to the Trash."), i18n("Partial files go to the Recycle Bin."));
         if (copyOrMove)
             text += QLatin1Char(' ') + i18n("Continue copies what is missing and what was cut off; finished files are kept.");
 

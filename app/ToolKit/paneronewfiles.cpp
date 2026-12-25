@@ -6,10 +6,9 @@
 
 #include "paneronewfiles.h"
 
+#include "../panerowording.h"
 #include "panerotrashcopy.h"
 
-#include <KIO/CopyJob>
-#include <KIO/FileCopyJob>
 #include <KLocalizedString>
 
 #include <QCoreApplication>
@@ -59,22 +58,6 @@ void onWorker(const std::function<void()> &work, const std::function<void()> &th
     thread->start();
 }
 
-/// The items of the Trash that @p job (a KIO::trash) made, by the path each had.
-QHash<QString, QUrl> itemsOf(KJob *job, const QStringList &paths)
-{
-    QHash<QString, QUrl> items;
-    auto *copy = qobject_cast<KIO::Job *>(job);
-    if (!copy)
-        return items;
-    const KIO::MetaData data = copy->metaData();
-    for (const QString &path : paths) {
-        const QString url = data.value(QStringLiteral("trashURL-") + path);
-        if (!url.isEmpty())
-            items.insert(path, QUrl(url));
-    }
-    return items;
-}
-
 struct Return {
     QHash<QString, QUrl> items;
     QStringList failed;
@@ -90,9 +73,8 @@ void bringNextBack(const std::shared_ptr<Return> &state)
     const QString path = state->items.begin().key();
     const QUrl item = state->items.begin().value();
     state->items.erase(state->items.begin());
-    KIO::FileCopyJob *job = KIO::file_move(item, QUrl::fromLocalFile(path), -1, KIO::HideProgressInfo);
-    QObject::connect(job, &KJob::result, qApp, [state, path](KJob *job) {
-        if (job->error())
+    PaneroTrashCopy::bringBack(item, path, [state, path](const QString &error) {
+        if (!error.isEmpty())
             state->failed.append(nameOf(path));
         bringNextBack(state);
     });
@@ -191,7 +173,7 @@ void PaneroNewFiles::place(const QVector<File> &files, bool keepExisting, const 
         work->placed.replaced.clear();
         bringBack(items, [work, end](const QStringList &failed) {
             if (!failed.isEmpty())
-                work->placed.error += QLatin1Char('\n') + i18n("Still in the Trash: %1", failed.join(QStringLiteral(", ")));
+                work->placed.error += QLatin1Char('\n') + PANERO_TEXT(i18n("Still in the Trash: %1", failed.join(QStringLiteral(", "))), i18n("Still in the Recycle Bin: %1", failed.join(QStringLiteral(", "))));
             end();
         });
     };
@@ -204,12 +186,9 @@ void PaneroNewFiles::place(const QVector<File> &files, bool keepExisting, const 
             return;
         }
         QStringList old;
-        QList<QUrl> urls;
         for (const QString &path : qAsConst(work->replace)) {
-            if (PaneroNewFiles::taken(path)) {
+            if (PaneroNewFiles::taken(path))
                 old << path;
-                urls << QUrl::fromLocalFile(path);
-            }
         }
         if (old.isEmpty()) {
             name();
@@ -217,33 +196,16 @@ void PaneroNewFiles::place(const QVector<File> &files, bool keepExisting, const 
         }
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
             qInfo("ui: new files replacing %s", qPrintable(old.join(QLatin1Char('|'))));
-        KIO::CopyJob *job = KIO::trash(urls, KIO::HideProgressInfo);
-        QObject::connect(job, &KJob::result, qApp, [work, old, name, giveUp](KJob *job) {
-            work->placed.replaced = itemsOf(job, old);
-            const QString error = job->error() ? job->errorString() : QString();
-            const auto go = [work, error, name, giveUp]() {
-                if (error.isEmpty()) {
-                    name();
-                    return;
-                }
-                work->placed.error = i18n("The file of the same name could not be moved to the Trash, so it was not replaced.") + QLatin1Char('\n') + error;
-                giveUp();
-            };
-            // the job did not say where they are: look for them
-            QStringList unknown;
-            for (const QString &path : old) {
-                if (!PaneroNewFiles::taken(path) && !work->placed.replaced.contains(path))
-                    unknown << path;
-            }
-            if (unknown.isEmpty()) {
-                go();
+        PaneroTrashCopy::move(old, [work, name, giveUp](const QString &error, const QHash<QString, QUrl> &items) {
+            work->placed.replaced = items;
+            if (error.isEmpty()) {
+                name();
                 return;
             }
-            PaneroTrashCopy::find(unknown, [work, go](const QHash<QString, QUrl> &items) {
-                for (auto it = items.cbegin(); it != items.cend(); ++it)
-                    work->placed.replaced.insert(it.key(), it.value());
-                go();
-            });
+            work->placed.error = PANERO_TEXT(i18n("The file of the same name could not be moved to the Trash, so it was not replaced."),
+                                             i18n("The file of the same name could not be moved to the Recycle Bin, so it was not replaced."))
+                + QLatin1Char('\n') + error;
+            giveUp();
         });
     });
 }
@@ -251,7 +213,7 @@ void PaneroNewFiles::place(const QVector<File> &files, bool keepExisting, const 
 void PaneroNewFiles::takeBack(const Placed &placed, const std::function<void(const QString &)> &done)
 {
     auto errors = std::make_shared<QStringList>();
-    QList<QUrl> urls;
+    QStringList made;
     QHash<QString, QUrl> back = placed.replaced;
     for (const PaneroSafeWriter::Original &file : placed.files) {
         if (!PaneroNewFiles::taken(file.path)) {
@@ -260,25 +222,24 @@ void PaneroNewFiles::takeBack(const Placed &placed, const std::function<void(con
             errors->append(i18n("“%1” was changed since, so it stays.", nameOf(file.path)));
             back.remove(file.path);
         } else {
-            urls << QUrl::fromLocalFile(file.path);
+            made << file.path;
         }
     }
     const auto restore = [errors, done](const QHash<QString, QUrl> &items) {
         bringBack(items, [errors, done](const QStringList &failed) {
             if (!failed.isEmpty())
-                errors->append(i18n("Still in the Trash: %1", failed.join(QStringLiteral(", "))));
+                errors->append(PANERO_TEXT(i18n("Still in the Trash: %1", failed.join(QStringLiteral(", "))), i18n("Still in the Recycle Bin: %1", failed.join(QStringLiteral(", ")))));
             done(errors->join(QLatin1Char('\n')));
         });
     };
-    if (urls.isEmpty()) {
+    if (made.isEmpty()) {
         restore(back);
         return;
     }
-    KIO::CopyJob *job = KIO::trash(urls, KIO::HideProgressInfo);
-    QObject::connect(job, &KJob::result, qApp, [errors, back, restore](KJob *job) {
+    PaneroTrashCopy::move(made, [errors, back, restore](const QString &error, const QHash<QString, QUrl> &) {
         QHash<QString, QUrl> items = back;
-        if (job->error()) {
-            errors->append(job->errorString());
+        if (!error.isEmpty()) {
+            errors->append(error);
             for (const QString &path : back.keys()) {
                 if (PaneroNewFiles::taken(path))
                     items.remove(path); // the new one is still in its place

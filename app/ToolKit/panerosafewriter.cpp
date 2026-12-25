@@ -6,6 +6,8 @@
 
 #include "panerosafewriter.h"
 
+#include <KLocalizedString>
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -17,6 +19,8 @@
 #ifdef Q_OS_WIN
 #include <io.h>
 #include <windows.h>
+// (after windows.h)
+#include <aclapi.h>
 #else
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -30,14 +34,91 @@
 
 namespace
 {
+#ifdef Q_OS_WIN
+constexpr int LockedMs = 1500; ///< how long a file may be held by a virus scanner or the search index
+
+std::wstring native(const QString &path)
+{
+    return QDir::toNativeSeparators(path).toStdWString();
+}
+
+/// MoveFileEx, tried again while another program holds one of the files for a moment: 0, or
+/// Windows' error.
+DWORD moveFile(const QString &from, const QString &to, DWORD flags)
+{
+    const std::wstring source = native(from);
+    const std::wstring target = native(to);
+    for (int waited = 0;; waited += 50) {
+        if (MoveFileExW(source.c_str(), target.c_str(), flags | MOVEFILE_WRITE_THROUGH))
+            return 0;
+        const DWORD error = GetLastError();
+        const bool held = error == ERROR_SHARING_VIOLATION || error == ERROR_LOCK_VIOLATION || error == ERROR_ACCESS_DENIED;
+        if (!held || waited >= LockedMs)
+            return error;
+        Sleep(50);
+    }
+}
+
+/// What Windows says about @p error, for the message.
+QString reason(DWORD error)
+{
+    if (error == ERROR_SHARING_VIOLATION || error == ERROR_LOCK_VIOLATION)
+        return i18n("Another program has the file open.");
+    return qt_error_string(int(error));
+}
+
+/// The rights that were given to the file itself (those of its folder come by themselves).
+void copyRights(const std::wstring &from, const std::wstring &to)
+{
+    PACL list = nullptr;
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    if (GetNamedSecurityInfoW(from.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &list, nullptr, &descriptor) != ERROR_SUCCESS)
+        return;
+    SECURITY_DESCRIPTOR_CONTROL control = 0;
+    DWORD revision = 0;
+    GetSecurityDescriptorControl(descriptor, &control, &revision);
+    const bool alone = control & SE_DACL_PROTECTED;
+    bool own = alone;
+    for (DWORD i = 0; list && !own && i < list->AceCount; ++i) {
+        ACE_HEADER *entry = nullptr;
+        own = GetAce(list, i, reinterpret_cast<LPVOID *>(&entry)) && !(entry->AceFlags & INHERITED_ACE);
+    }
+    if (own) {
+        SetNamedSecurityInfoW(const_cast<LPWSTR>(to.c_str()), SE_FILE_OBJECT,
+                              DACL_SECURITY_INFORMATION | (alone ? PROTECTED_DACL_SECURITY_INFORMATION : UNPROTECTED_DACL_SECURITY_INFORMATION),
+                              nullptr, nullptr, list, nullptr);
+    }
+    LocalFree(descriptor);
+}
+
+/// The small streams beside the content, such as "downloaded from the internet".
+void copyStreams(const std::wstring &from, const std::wstring &to)
+{
+    WIN32_FIND_STREAM_DATA stream;
+    const HANDLE find = FindFirstStreamW(from.c_str(), FindStreamInfoStandard, &stream, 0);
+    if (find == INVALID_HANDLE_VALUE)
+        return;
+    do {
+        const std::wstring name = stream.cStreamName;
+        if (name == L"::$DATA" || stream.StreamSize.QuadPart > 1024 * 1024)
+            continue;
+        QFile source(QString::fromStdWString(from + name));
+        QFile target(QString::fromStdWString(to + name));
+        if (source.open(QIODevice::ReadOnly) && target.open(QIODevice::WriteOnly))
+            target.write(source.readAll());
+    } while (FindNextStreamW(find, &stream));
+    FindClose(find);
+}
+#endif
+
 /// Renames @p staged to @p target, which must not exist: 0, or the errno (EEXIST: it does).
 int renameToNew(const QString &staged, const QString &target)
 {
 #ifdef Q_OS_WIN
-    if (MoveFileExW(reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(staged).utf16()),
-                    reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(target).utf16()), MOVEFILE_WRITE_THROUGH))
-        return 0;
-    return GetLastError() == ERROR_ALREADY_EXISTS ? EEXIST : EIO;
+    const DWORD error = moveFile(staged, target, 0);
+    if (error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS)
+        return EEXIST;
+    return error == 0 ? 0 : error == ERROR_ACCESS_DENIED || error == ERROR_SHARING_VIOLATION ? EACCES : EIO;
 #else
     const QByteArray from = QFile::encodeName(staged);
     const QByteArray to = QFile::encodeName(target);
@@ -58,12 +139,10 @@ int renameToNew(const QString &staged, const QString &target)
 bool replaceFile(const QString &staged, const QString &target, QString *error)
 {
 #ifdef Q_OS_WIN
-    if (MoveFileExW(reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(staged).utf16()),
-                    reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(target).utf16()),
-                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        return true;
-    *error = QStringLiteral("error %1").arg(GetLastError());
-    return false;
+    const DWORD failed = moveFile(staged, target, MOVEFILE_REPLACE_EXISTING);
+    if (failed)
+        *error = reason(failed);
+    return failed == 0;
 #else
     if (::rename(QFile::encodeName(staged).constData(), QFile::encodeName(target).constData()) == 0)
         return true;
@@ -106,7 +185,7 @@ PaneroSafeWriter::State PaneroSafeWriter::look(const Original &original, const Q
     if (!prefix.isEmpty() && !state.changed && !state.readOnly) {
         state.staged = stage(QFileInfo(original.path).absolutePath(), prefix);
         if (state.staged->open()) {
-            state.staged->close();
+            release(*state.staged);
             state.staged->moveToThread(QCoreApplication::instance()->thread());
         } else {
             state.staged.clear();
@@ -118,6 +197,18 @@ PaneroSafeWriter::State PaneroSafeWriter::look(const Original &original, const Q
 QSharedPointer<QTemporaryFile> PaneroSafeWriter::stage(const QString &folder, const QString &prefix)
 {
     return QSharedPointer<QTemporaryFile>::create(QDir(folder).filePath(prefix + QStringLiteral("XXXXXX")));
+}
+
+QString PaneroSafeWriter::release(QTemporaryFile &staged)
+{
+    staged.close();
+#ifdef Q_OS_WIN
+    // close() keeps the file open, and Windows renames no open file: a rename by Qt closes it
+    const QString name = staged.fileName();
+    if (!name.isEmpty() && !name.endsWith(QLatin1Char('~')))
+        staged.rename(name + QLatin1Char('~'));
+#endif
+    return staged.fileName();
 }
 
 bool PaneroSafeWriter::syncFile(const QString &path)
@@ -173,6 +264,14 @@ void PaneroSafeWriter::copyAttributes(const QString &from, const QString &to)
         if (read >= 0)
             ::setxattr(target.constData(), name.constData(), value.constData(), size_t(read), 0);
     }
+#elif defined(Q_OS_WIN)
+    const std::wstring source = native(from);
+    const std::wstring target = native(to);
+    copyRights(source, target);
+    copyStreams(source, target);
+    const DWORD attributes = GetFileAttributesW(source.c_str());
+    if (attributes != INVALID_FILE_ATTRIBUTES)
+        SetFileAttributesW(target.c_str(), attributes & (FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED));
 #else
     Q_UNUSED(from);
     Q_UNUSED(to);
@@ -204,6 +303,12 @@ void PaneroSafeWriter::giveNewFileMode(const QString &path)
 #endif
 }
 
+bool PaneroSafeWriter::renameOver(const QString &staged, const QString &target)
+{
+    QString error;
+    return replaceFile(staged, target, &error);
+}
+
 PaneroSafeWriter::Commit PaneroSafeWriter::giveName(const QString &staged, const QString &target)
 {
     Commit result;
@@ -219,8 +324,7 @@ PaneroSafeWriter::Commit PaneroSafeWriter::giveName(const QString &staged, const
 PaneroSafeWriter::Commit PaneroSafeWriter::create(QTemporaryFile &staged, const QString &target)
 {
     Commit result;
-    const QString name = staged.fileName();
-    staged.close();
+    const QString name = release(staged);
     giveNewFileMode(name);
     if (!syncFile(name)) {
         result.outcome = Outcome::NotWritten;
@@ -235,8 +339,7 @@ PaneroSafeWriter::Commit PaneroSafeWriter::create(QTemporaryFile &staged, const 
 PaneroSafeWriter::Commit PaneroSafeWriter::commit(QTemporaryFile &staged, const Original &original)
 {
     Commit result;
-    const QString name = staged.fileName();
-    staged.close();
+    const QString name = release(staged);
     if (!syncFile(name)) {
         result.outcome = Outcome::NotWritten;
         return result;

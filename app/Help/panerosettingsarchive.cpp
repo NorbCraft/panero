@@ -5,6 +5,7 @@
 */
 
 #include "panerosettingsarchive.h"
+#include "../ToolKit/panerosafewriter.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -231,8 +232,7 @@ bool writeArchive(const QString &archivePath, const QVector<Item> &items, const 
         setError(error, i18n("Could not create %1.", archivePath));
         return false;
     }
-    staged.close();
-    const QString part = staged.fileName();
+    const QString part = PaneroSafeWriter::release(staged); // (KTar replaces it with its own)
     const QDateTime now = QDateTime::currentDateTime();
     QStringList names;
     for (const Item &item : items)
@@ -270,12 +270,8 @@ bool writeArchive(const QString &archivePath, const QVector<Item> &items, const 
             return false;
         }
     }
-#ifdef Q_OS_WIN
-    QFile::remove(archivePath);
-    const bool placed = QFile::rename(part, archivePath);
-#else // in one step: an older export stays when this fails
-    const bool placed = ::rename(QFile::encodeName(part).constData(), QFile::encodeName(archivePath).constData()) == 0;
-#endif
+    // in one step: an older export stays when this fails
+    const bool placed = PaneroSafeWriter::renameOver(part, archivePath);
     if (!placed) {
         setError(error, i18n("Could not write %1.", archivePath));
         QFile::remove(part);

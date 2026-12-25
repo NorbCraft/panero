@@ -5,6 +5,7 @@
 */
 
 #include "paneroimagerating.h"
+#include "panerosafewriter.h"
 #include "paneroimagemetadata.h"
 #include "../ToolKit/paneroimagefile.h"
 
@@ -117,7 +118,7 @@ Result write(const PaneroImageSave::Source &opened, int stars)
         result.error = i18n("The photo could not be copied to save its rating.");
         return result;
     }
-    if (!PaneroImageMetadata::writeRating(staged->fileName(), stars)) {
+    if (!PaneroImageMetadata::writeRating(PaneroSafeWriter::release(*staged), stars)) { // (Exiv2 replaces it)
         result.error = i18n("This photo cannot hold a rating.");
         return result;
     }
@@ -132,7 +133,7 @@ Result write(const PaneroImageSave::Source &opened, int stars)
     // The file date stays, one second later (as for rotation, D-041).
     if (source.modified.isValid()) {
         QFile dated(staged->fileName());
-        if (!dated.open(QIODevice::ReadOnly) || !dated.setFileTime(source.modified.addSecs(1), QFileDevice::FileModificationTime)) {
+        if (!dated.open(QIODevice::ReadWrite) || !dated.setFileTime(source.modified.addSecs(1), QFileDevice::FileModificationTime)) {
             result.error = i18n("The photo could not keep its file date.");
             return result;
         }

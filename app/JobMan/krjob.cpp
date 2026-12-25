@@ -5,7 +5,7 @@
 */
 
 #include "krjob.h"
-#include "panerorecyclebin.h"
+#include "panerorecyclejob.h"
 #include "paneroundo.h"
 #include "../krglobal.h"
 #include "../panerowording.h"
@@ -170,8 +170,8 @@ static void showDeleteFailed(KrJob::Type type, const QList<QUrl> &urls, int erro
     const QString name = count == 1 ? urls.first().fileName() : QString();
     const QString folder = urls.value(0).adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash).fileName();
     const bool trash = type == KrJob::Trash;
-    const QString heading = trash ? (count == 1 ? i18n("Could not move “%1” to the Trash", name)
-                                                : i18np("Could not move %1 item to the Trash", "Could not move %1 items to the Trash", count))
+    const QString heading = trash ? (count == 1 ? PANERO_TEXT(i18n("Could not move “%1” to the Trash", name), i18n("Could not move “%1” to the Recycle Bin", name))
+                                                : PANERO_TEXT(i18np("Could not move %1 item to the Trash", "Could not move %1 items to the Trash", count), i18np("Could not move %1 item to the Recycle Bin", "Could not move %1 items to the Recycle Bin", count)))
                                   : (count == 1 ? i18n("Could not delete “%1”", name)
                                                 : i18np("Could not delete %1 item", "Could not delete %1 items", count));
     QString why;

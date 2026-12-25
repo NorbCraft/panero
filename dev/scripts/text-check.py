@@ -20,12 +20,35 @@ RULES = [
 CALL = re.compile(r'\b(i18n(?:c|p|cp)?|I18N_NOOP)\s*\(')
 LITERAL = re.compile(r'\s*"((?:[^"\\]|\\.)*)"')
 
+
+
+def end_of(source, position):
+    """The place behind the call whose bracket opens at @p position."""
+    depth, quote = 0, False
+    while position < len(source):
+        c = source[position]
+        if quote:
+            position += c == '\\'
+            quote = c != '"'
+        elif c == '"':
+            quote = True
+        elif c in '()':
+            depth += 1 if c == '(' else -1
+            if not depth:
+                break
+        position += 1
+    return position
+
+
 found = 0
 for folder in ('app', 'plugins'):
     for path in sorted((ROOT / folder).rglob('*')):
         if path.suffix not in ('.cpp', '.h'):
             continue
         source = path.read_text(encoding='utf-8')
+        # the words of Windows and Linux beside each other; what is built on Linux only needs none
+        both = [(m.start(), end_of(source, m.end() - 1)) for m in re.finditer(r'PANERO_TEXT\s*\(', source)]
+        linux = path.parent.name in ('Cloud', 'Portal') or path.name in ("krusader.cpp", "krbookmark.cpp")
         for call in CALL.finditer(source):
             texts, position = [], call.end()
             while True:  # "a" "b", "c": the literals of the call's first arguments
@@ -44,6 +67,9 @@ for folder in ('app', 'plugins'):
                 position = comma.end()
             if call.group(1) in ('i18nc', 'i18ncp'):
                 texts = texts[1:]  # the first is the context
+            if not linux and any(re.search(r'\bTrash\b', t) for t in texts) and not any(a < call.start() < b for a, b in both):
+                print(f'{path.relative_to(ROOT)}:{source.count(chr(10), 0, call.start()) + 1}: "{texts[0][:90]}": Windows says Recycle Bin: PANERO_TEXT')
+                found += 1
             for text in texts:
                 for rule, advice in RULES:
                     if rule.search(text):

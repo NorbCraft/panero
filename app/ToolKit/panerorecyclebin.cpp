@@ -5,24 +5,18 @@
 */
 
 #include "panerorecyclebin.h"
-#include "paneroundo.h"
-#include "../panerowording.h"
 
 #include <QDebug>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
-#include <QMutex>
-#include <QMutexLocker>
-#include <QThread>
-#include <QTimer>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QtEndian>
 
 #include <KI18n/KLocalizedString>
-#include <KIO/JobUiDelegateFactory>
 
-#include <QCoreApplication>
 #include <limits>
 
 #ifdef Q_OS_WIN
@@ -167,34 +161,98 @@ QString PaneroRecycleBin::findRecycled(const Item &item)
 {
 #ifdef Q_OS_WIN
     const QString native = QDir::toNativeSeparators(item.originalPath);
-    if (native.size() < 3 || native.at(1) != QLatin1Char(':'))
-        return QString(); // only drive letters have a Recycle Bin folder
     const QString sid = currentUserSid();
     if (sid.isEmpty())
         return QString();
-    const QString folder = native.left(3) + QLatin1String("$Recycle.Bin\\") + sid;
+    // the item's drive, and the profile's for what came from a drive without a Recycle Bin
+    QStringList roots;
+    if (native.size() >= 3 && native.at(1) == QLatin1Char(':'))
+        roots << native.left(3).toUpper(); // only drive letters have a Recycle Bin folder
+    const QString home = QDir::toNativeSeparators(QDir::homePath()).left(3).toUpper();
+    if (!roots.contains(home))
+        roots << home;
     QString best;
     qint64 bestDistance = std::numeric_limits<qint64>::max();
-    QDirIterator it(folder, {QStringLiteral("$I*")}, QDir::Files | QDir::Hidden | QDir::System);
-    while (it.hasNext()) {
-        const QString infoPath = QDir::toNativeSeparators(it.next());
-        Info info;
-        if (!readInfo(infoPath, &info) || !matches(info, item))
-            continue;
-        const QString recycled = infoPath.left(infoPath.lastIndexOf(QLatin1Char('\\')) + 1) + QLatin1String("$R")
-            + infoPath.mid(infoPath.lastIndexOf(QLatin1Char('\\')) + 3);
-        if (!QFileInfo::exists(recycled))
-            continue;
-        const qint64 distance = item.deletedAt.isValid() ? qAbs(info.deletedAt.secsTo(item.deletedAt)) : 0;
-        if (distance < bestDistance) {
-            bestDistance = distance;
-            best = recycled;
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    for (const QString &root : qAsConst(roots)) {
+        QDirIterator it(root + QLatin1String("$Recycle.Bin\\") + sid, {QStringLiteral("$I*")}, QDir::Files | QDir::Hidden | QDir::System);
+        while (it.hasNext()) {
+            const QString infoPath = QDir::toNativeSeparators(it.next());
+            Info info;
+            if (!readInfo(infoPath, &info) || !matches(info, item))
+                continue;
+            const QString recycled = infoPath.left(infoPath.lastIndexOf(QLatin1Char('\\')) + 1) + QLatin1String("$R")
+                + infoPath.mid(infoPath.lastIndexOf(QLatin1Char('\\')) + 3);
+            if (!QFileInfo::exists(recycled))
+                continue;
+            // without a time: the newest
+            const qint64 distance = qAbs(info.deletedAt.msecsTo(item.deletedAt.isValid() ? item.deletedAt : now));
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = recycled;
+            }
         }
     }
     return best;
 #else
     Q_UNUSED(item)
     return QString();
+#endif
+}
+
+bool PaneroRecycleBin::moveThere(const QString &path, Item *item)
+{
+    QString recycled;
+    if (!QFile::moveToTrash(path, &recycled))
+        return false;
+    if (item)
+        *item = Item{QDir::toNativeSeparators(path), QDir::toNativeSeparators(recycled), QDateTime::currentDateTimeUtc()};
+    return true;
+}
+
+QString PaneroRecycleBin::keepCopy(const QString &path, Item *item)
+{
+#ifdef Q_OS_WIN
+    // Windows moves a copy with the file's name there; then the record gets the real place, for
+    // Explorer's Restore. The copy is made on the file's drive. A drive without a Recycle Bin
+    // (a USB stick, a share): on the drive of the profile.
+    const QFileInfo file(path);
+    const QString folders[] = {file.absolutePath() + QStringLiteral("/.panero-kept-XXXXXX"), QDir::tempPath() + QStringLiteral("/panero-kept-XXXXXX")};
+    QString reason;
+    for (const QString &folder : folders) {
+        QTemporaryDir dir(folder);
+        const QString copy = dir.filePath(file.fileName());
+        if (!dir.isValid() || !CopyFileW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(path).utf16()), reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(copy).utf16()), TRUE)) {
+            reason = dir.isValid() ? qt_error_string(int(GetLastError())) : dir.errorString();
+            continue;
+        }
+        Item made;
+        if (!moveThere(copy, &made)) {
+            reason = i18n("This drive has no Recycle Bin.");
+            continue;
+        }
+        if (made.recycledPath.isEmpty())
+            made.recycledPath = findRecycled(made);
+        const QString record = infoPathFor(made.recycledPath);
+        Info info;
+        if (!record.isEmpty() && readInfo(record, &info)) {
+            info.originalPath = QDir::toNativeSeparators(file.absoluteFilePath());
+            // (written over it: the record is hidden, and Windows opens no hidden file to make it anew)
+            QFile out(record);
+            const QByteArray data = makeInfo(info);
+            if (!out.open(QIODevice::ReadWrite) || out.write(data) != data.size() || !out.resize(data.size()))
+                qWarning() << "Panero: the copy of" << path << "is in the Recycle Bin, but its record could not be changed";
+        }
+        made.originalPath = info.originalPath.isEmpty() ? QDir::toNativeSeparators(file.absoluteFilePath()) : info.originalPath;
+        if (item)
+            *item = made;
+        return QString();
+    }
+    return reason;
+#else
+    Q_UNUSED(path)
+    Q_UNUSED(item)
+    return QStringLiteral("The Recycle Bin is only available on Windows.");
 #endif
 }
 
@@ -215,7 +273,8 @@ QString PaneroRecycleBin::restore(const Item &item)
     if (QFileInfo::exists(original) || QFileInfo(original).isSymLink())
         return i18n("%1 already exists.", original);
     QDir().mkpath(QFileInfo(original).absolutePath());
-    if (!MoveFileExW(reinterpret_cast<LPCWSTR>(recycled.utf16()), reinterpret_cast<LPCWSTR>(original.utf16()), 0)) {
+    // (from the profile's drive to a USB stick: a copy)
+    if (!MoveFileExW(reinterpret_cast<LPCWSTR>(recycled.utf16()), reinterpret_cast<LPCWSTR>(original.utf16()), MOVEFILE_COPY_ALLOWED)) {
         const DWORD error = GetLastError();
         return i18n("%1 could not be restored (error %2).", original, error);
     }
@@ -232,114 +291,4 @@ QString PaneroRecycleBin::restore(const Item &item)
     Q_UNUSED(item)
     return QStringLiteral("The Recycle Bin is only available on Windows.");
 #endif
-}
-
-// ---------------------------------------------------------------------------
-
-struct PaneroRecycleJob::State {
-    QMutex mutex;
-    bool cancel = false;
-    bool finished = false;
-    int done = 0;
-    QString current;
-    QList<PaneroRecycleBin::Item> items;
-    QStringList failed;
-};
-
-PaneroRecycleJob::PaneroRecycleJob(const QList<QUrl> &urls)
-    : m_urls(urls), m_state(std::make_shared<State>())
-{
-    setCapabilities(KJob::Killable);
-    // errors are shown like the ones of KIO's jobs (KrJob shows them on Windows)
-    setUiDelegate(KIO::createDefaultJobUiDelegate());
-    setTotalAmount(KJob::Files, quint64(urls.size()));
-    QTimer::singleShot(0, this, &PaneroRecycleJob::startWork);
-}
-
-PaneroRecycleJob::~PaneroRecycleJob()
-{
-    QMutexLocker lock(&m_state->mutex);
-    m_state->cancel = true;
-}
-
-bool PaneroRecycleJob::doKill()
-{
-    QMutexLocker lock(&m_state->mutex);
-    m_state->cancel = true;
-    return true;
-}
-
-void PaneroRecycleJob::startWork()
-{
-    QStringList paths;
-    for (const QUrl &url : qAsConst(m_urls))
-        paths << QDir::toNativeSeparators(url.toLocalFile());
-    std::shared_ptr<State> state = m_state;
-    QThread *thread = QThread::create([state, paths]() {
-        for (const QString &path : paths) {
-            {
-                QMutexLocker lock(&state->mutex);
-                if (state->cancel)
-                    break;
-                state->current = path;
-            }
-            QString inTrash;
-            const bool ok = QFile::moveToTrash(path, &inTrash);
-            QMutexLocker lock(&state->mutex);
-            if (ok)
-                state->items << PaneroRecycleBin::Item{path, QDir::toNativeSeparators(inTrash), QDateTime::currentDateTimeUtc()};
-            else
-                state->failed << path;
-            state->done++;
-        }
-        QMutexLocker lock(&state->mutex);
-        state->finished = true;
-    });
-    // the record for Undo is made when the thread ends, also if the job was killed meanwhile
-    connect(thread, &QThread::finished, qApp, [state, thread]() {
-        QList<PaneroRecycleBin::Item> items;
-        {
-            QMutexLocker lock(&state->mutex);
-            items = state->items;
-        }
-        if (!items.isEmpty())
-            PaneroUndo::self()->recordRecycled(items);
-        thread->deleteLater();
-    });
-    connect(thread, &QThread::finished, this, [this]() {
-        poll();
-        QStringList failed;
-        {
-            QMutexLocker lock(&m_state->mutex);
-            failed = m_state->failed;
-        }
-        if (!failed.isEmpty()) {
-            qWarning() << "Panero: could not move to the Recycle Bin:" << failed;
-            setError(KIO::ERR_CANNOT_DELETE);
-            setErrorText(i18n("These items could not be moved to the Recycle Bin:\n%1", failed.join(QLatin1Char('\n'))));
-        }
-        emitResult();
-    });
-    m_timer = new QTimer(this);
-    connect(m_timer, &QTimer::timeout, this, &PaneroRecycleJob::poll);
-    m_timer->start(200);
-    emit description(this, PANERO_TEXT(i18n("Moving to the Trash"), i18n("Moving to the Recycle Bin")));
-    thread->start();
-}
-
-void PaneroRecycleJob::poll()
-{
-    int done;
-    QString current;
-    {
-        QMutexLocker lock(&m_state->mutex);
-        done = m_state->done;
-        current = m_state->current;
-    }
-    setProcessedAmount(KJob::Files, quint64(done));
-    if (!m_urls.isEmpty())
-        setPercent(static_cast<unsigned long>(done * 100 / m_urls.size()));
-    if (!current.isEmpty())
-        emit description(this, PANERO_TEXT(i18n("Moving to the Trash"), i18n("Moving to the Recycle Bin")),
-                         qMakePair(i18nc("The source of a file operation", "Source"), current));
 }

@@ -8,14 +8,7 @@
 #define PANERORECYCLEBIN_H
 
 #include <QDateTime>
-#include <QList>
 #include <QString>
-#include <QStringList>
-#include <QUrl>
-
-#include <KIO/Job>
-
-#include <memory>
 
 /**
  * Windows Recycle Bin support for "Move to Recycle Bin" and its Undo (D-022).
@@ -53,38 +46,18 @@ QString infoPathFor(const QString &recycledPath);
 /// and a deletion time within a few minutes of the item's.
 bool matches(const Info &info, const Item &item);
 
+/// Moves one file or folder there, as Explorer does; can take its time (worker threads).
+bool moveThere(const QString &path, Item *item = nullptr);
+/// Puts a copy of a file there that has @p path as its original place; the file stays. Returns
+/// an empty string on success, else a message.
+QString keepCopy(const QString &path, Item *item = nullptr);
 /// Puts one item back. Returns an empty string on success, else a message.
 /// Windows only (elsewhere it returns an error).
 QString restore(const Item &item);
 /// Looks in the current user's Recycle Bin folder of the item's drive for the record that
 /// matches (original path + deletion time) and returns its "$R..." path, or an empty string.
+/// Without a deletion time: the newest one from that place.
 QString findRecycled(const Item &item);
 }
-
-/**
- * Moves local files to the Windows Recycle Bin in a worker thread (IFileOperation can take
- * long for big folders, and never in the GUI thread). Reports files done / total. Killing it
- * stops after the item being moved. When the thread ends, the moved items are recorded for
- * Undo (PaneroUndo) - also after a kill.
- */
-class PaneroRecycleJob : public KIO::Job
-{
-    Q_OBJECT
-public:
-    explicit PaneroRecycleJob(const QList<QUrl> &urls);
-    ~PaneroRecycleJob() override;
-
-protected:
-    bool doKill() override;
-    bool doSuspend() override { return false; }
-
-private:
-    void startWork();
-    void poll();
-    struct State;
-    QList<QUrl> m_urls;
-    std::shared_ptr<State> m_state;
-    class QTimer *m_timer = nullptr;
-};
 
 #endif // PANERORECYCLEBIN_H

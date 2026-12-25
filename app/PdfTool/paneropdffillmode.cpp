@@ -5,6 +5,7 @@
 */
 
 #include "paneropdffillmode.h"
+#include "../panerowording.h"
 
 #include "paneropdfpagesmode.h" // restore(): Panero's Undo puts the original back
 #include "paneropdfphotopage.h" // the photo types
@@ -373,7 +374,7 @@ void PaneroPdfFillMode::buildBar(QMainWindow *window)
     m_cancel->setToolTip(i18n("Leave Fill & Sign without saving (Esc)"));
     m_bar->addFixed(m_cancel);
     m_save = make("document-save", i18n("Save"), QKeySequence::Save);
-    m_save->setToolTip(i18n("Write into the file; the original goes to the Trash (Ctrl+S)"));
+    m_save->setToolTip(PANERO_TEXT(i18n("Write into the file; the original goes to the Trash (Ctrl+S)"), i18n("Write into the file; the original goes to the Recycle Bin (Ctrl+S)")));
     m_bar->addPrimary(m_save);
 
     auto *redo2 = new QAction(this);
@@ -2177,7 +2178,7 @@ void PaneroPdfFillMode::written(const QString &problem)
         if (!self)
             return;
         if (!error.isEmpty()) {
-            self->fail(i18n("The original could not be copied to the Trash"), i18n("So it was not replaced.") + QStringLiteral("\n") + error);
+            self->fail(PANERO_TEXT(i18n("The original could not be copied to the Trash"), i18n("The original could not be copied to the Recycle Bin")), i18n("So it was not replaced.") + QStringLiteral("\n") + error);
             return;
         }
         // Undo takes it from there.
@@ -2240,13 +2241,13 @@ void PaneroPdfFillMode::committed(const PaneroSafeWriter::Commit &commit)
     case PaneroSafeWriter::Outcome::Done:
         break;
     case PaneroSafeWriter::Outcome::Changed:
-        fail(i18n("“%1” was changed by another program", fileName(m_path)), i18n("Nothing was saved; a copy of the original is in the Trash."));
+        fail(i18n("“%1” was changed by another program", fileName(m_path)), PANERO_TEXT(i18n("Nothing was saved; a copy of the original is in the Trash."), i18n("Nothing was saved; a copy of the original is in the Recycle Bin.")));
         return;
     case PaneroSafeWriter::Outcome::ReadOnly:
     case PaneroSafeWriter::Outcome::Exists:
     case PaneroSafeWriter::Outcome::NotWritten:
     case PaneroSafeWriter::Outcome::NotReplaced:
-        fail(i18n("The changes could not be saved"), i18n("“%1” is as it was; a copy of it is in the Trash.", fileName(m_path)) + QStringLiteral("\n") + commit.detail);
+        fail(i18n("The changes could not be saved"), PANERO_TEXT(i18n("“%1” is as it was; a copy of it is in the Trash.", fileName(m_path)), i18n("“%1” is as it was; a copy of it is in the Recycle Bin.", fileName(m_path))) + QStringLiteral("\n") + commit.detail);
         return;
     }
     trace(QStringLiteral("saved"));
@@ -2255,7 +2256,7 @@ void PaneroPdfFillMode::committed(const PaneroSafeWriter::Commit &commit)
     m_activityKey.clear();
     m_busy = false;
     const QString message = m_savingSignatures
-        ? i18n("Saved. The signature is a picture on the page, not a digital signature. The original is in the Trash; Undo (Ctrl+Z) brings it back.")
-        : i18n("Saved. The original is in the Trash; Undo (Ctrl+Z) brings it back.");
+        ? PANERO_TEXT(i18n("Saved. The signature is a picture on the page, not a digital signature. The original is in the Trash; Undo (Ctrl+Z) brings it back."), i18n("Saved. The signature is a picture on the page, not a digital signature. The original is in the Recycle Bin; Undo (Ctrl+Z) brings it back."))
+        : PANERO_TEXT(i18n("Saved. The original is in the Trash; Undo (Ctrl+Z) brings it back."), i18n("Saved. The original is in the Recycle Bin; Undo (Ctrl+Z) brings it back."));
     Q_EMIT saved(m_path, m_view->currentPage(), message);
 }

@@ -5,6 +5,7 @@
 */
 
 #include "paneroimagerotate.h"
+#include "panerosafewriter.h"
 #include "paneroimagedecoder.h"
 #include "paneroimagemetadata.h"
 #include "../ToolKit/paneroimagefile.h"
@@ -224,7 +225,7 @@ QString turnJpeg(const PaneroImageSave::Source &source, int turns, QTemporaryFil
     const bool turnPixels = !turned.isEmpty();
     if (!writeAll(staged, turnPixels ? turned + behind : data))
         return i18n("The rotated photo could not be written: %1", staged.errorString());
-    staged.close();
+    PaneroSafeWriter::release(staged); // (Exiv2 replaces it with its own)
     // Lossless pixels: the photo is now upright as stored. Otherwise only the
     // tag says how to show it (D-036 Q3).
     if (!PaneroImageMetadata::setOrientation(staged.fileName(), turnPixels ? 1 : after, turnPixels ? pixels : QSize()))
@@ -267,7 +268,7 @@ QString reencode(const PaneroImageSave::Source &source, const QByteArray &format
         writer.setQuality(100); // lossless
     if (!writer.write(turned) || !staged.flush())
         return i18n("The rotated photo could not be written: %1", writer.errorString());
-    staged.close();
+    PaneroSafeWriter::release(staged);
     if (format != "bmp" && !PaneroImageMetadata::copyForEdit(source.path, staged.fileName(), turned.size()))
         return i18n("The photo's metadata could not be kept.");
     auto readBack = [&]() {
@@ -431,7 +432,7 @@ Result rotate(const PaneroImageSave::Source &source, int quarterTurns)
     // backup tools notice a changed file by its time (D-041).
     if (source.modified.isValid()) {
         QFile dated(staged->fileName());
-        if (!dated.open(QIODevice::ReadOnly)
+        if (!dated.open(QIODevice::ReadWrite)
             || !dated.setFileTime(source.modified.addSecs(1), QFileDevice::FileModificationTime)) {
             result.error = i18n("The rotated photo could not keep its file date.");
             return result;

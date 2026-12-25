@@ -5,6 +5,7 @@
 */
 
 #include "panerotextdocument.h"
+#include "../panerowording.h"
 #include "panerotextremote.h"
 
 #include "../Dialogs/paneropopup.h"
@@ -1335,7 +1336,7 @@ void PaneroTextDocument::outsideFound(const Probe &found)
                 return;
             keepMine(now);
             showLimits();
-            m_notice->showMessage(i18n("Save puts your version in its place. The other one goes to the Trash."));
+            m_notice->showMessage(PANERO_TEXT(i18n("Save puts your version in its place. The other one goes to the Trash."), i18n("Save puts your version in its place. The other one goes to the Recycle Bin.")));
         });
     });
     m_bar->show();
@@ -1457,7 +1458,7 @@ void PaneroTextDocument::save()
             if (tracing())
                 qInfo("ui: text save over another version %s", qPrintable(fileName(m_location)));
             PaneroPopup popup(this, PaneroPopup::Warning, i18n("“%1” was changed by another program", fileName(m_location)),
-                              i18n("Saving puts your version in the place of that one, which goes to the Trash."));
+                              PANERO_TEXT(i18n("Saving puts your version in the place of that one, which goes to the Trash."), i18n("Saving puts your version in the place of that one, which goes to the Recycle Bin.")));
             popup.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel);
             popup.addButton(i18n("Save Anyway"), QIcon(), 1, PaneroPopup::Primary);
             QPointer<PaneroTextDocument> self(this);
@@ -1512,7 +1513,7 @@ void PaneroTextDocument::keepBefore()
         if (!error.isEmpty()) {
             if (tracing())
                 qInfo("ui: text trash copy failed %s", qPrintable(error));
-            PaneroPopup popup(self, PaneroPopup::Warning, i18n("The version from before could not be put into the Trash"),
+            PaneroPopup popup(self, PaneroPopup::Warning, PANERO_TEXT(i18n("The version from before could not be put into the Trash"), i18n("The version from before could not be put into the Recycle Bin")),
                               i18n("Save anyway? Then Undo cannot bring it back.") + QStringLiteral("\n") + error);
             popup.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel);
             popup.addButton(i18n("Save Anyway"), QIcon(), 1, PaneroPopup::Primary);
@@ -1769,7 +1770,7 @@ void PaneroTextDocument::saveCopy()
             }
             PaneroTextWriter::Written failed;
             failed.outcome = PaneroTextWriter::Written::Failed;
-            failed.error = i18n("The file with this name could not be copied to the Trash first.") + QLatin1Char('\n') + error;
+            failed.error = PANERO_TEXT(i18n("The file with this name could not be copied to the Trash first."), i18n("The file with this name could not be copied to the Recycle Bin first.")) + QLatin1Char('\n') + error;
             self->copySaved(path, failed);
         });
     });
@@ -1827,7 +1828,7 @@ void PaneroTextDocument::showSaved(const QUrl &copy)
         qInfo("ui: text saved %s kept=%d", qPrintable(fileName(m_location)), int(s_kept.contains(m_location)));
     const QString location = m_location;
     if (copy.isValid())
-        m_notice->showMessage(i18n("Saved. The version from before is in the Trash."), i18n("Undo"), [copy, location]() {
+        m_notice->showMessage(PANERO_TEXT(i18n("Saved. The version from before is in the Trash."), i18n("Saved. The version from before is in the Recycle Bin.")), i18n("Undo"), [copy, location]() {
             restore(copy, location);
         });
     else if (!m_notice->isVisible())

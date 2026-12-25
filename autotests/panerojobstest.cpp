@@ -9,7 +9,7 @@
 // real move to the Recycle Bin and its restore. Runs without D-Bus and with temporary
 // HOME/XDG folders: never the user's Trash, settings or other applications' undo lists.
 
-#include "panerorecyclebin.h"
+#include "panerorecyclejob.h"
 #include "paneroundo.h"
 
 #include <QApplication>

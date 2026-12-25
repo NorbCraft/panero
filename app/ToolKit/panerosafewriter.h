@@ -51,6 +51,11 @@ State look(const Original &original, const QString &prefix = QString());
 /// A hidden temporary file in @p folder ("<prefix>XXXXXX"); it is removed
 /// unless commit() moves it into place.
 QSharedPointer<QTemporaryFile> stage(const QString &folder, const QString &prefix = QStringLiteral(".panero-"));
+/// Closes a staged file for good and returns its name. QTemporaryFile::close() keeps the file
+/// open, and Windows renames no file that is open; there the file has another name afterwards.
+QString release(QTemporaryFile &staged);
+/// Renames a finished file over @p target, or to it, in one step.
+bool renameOver(const QString &staged, const QString &target);
 /// Flushes a written file to the storage device (fsync).
 bool syncFile(const QString &path);
 /// Flushes a folder, so a rename in it is on the disk.

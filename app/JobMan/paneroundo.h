@@ -7,7 +7,7 @@
 #ifndef PANEROUNDO_H
 #define PANEROUNDO_H
 
-#include "panerorecyclebin.h"
+#include "../ToolKit/panerorecyclebin.h"
 
 #include <QList>
 #include <QObject>

@@ -10,6 +10,7 @@
 // go to the Trash in one step, which Undo brings back.
 
 #include "paneroimageviewer.h"
+#include "../panerowording.h"
 #include "paneroimageinfo.h"
 #include "paneroimagesimilarmode.h"
 #include "panerophotostrip.h"
@@ -123,6 +124,7 @@ void PaneroImageViewer::finishTrashMany(const QStringList &paths)
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: trash marked done removed=%d", int(gone.size()));
     if (!gone.isEmpty())
-        m_notice->showMessage(i18np("1 photo moved to the Trash; Undo (Ctrl+Z) brings it back.",
-                                    "%1 photos moved to the Trash; Undo (Ctrl+Z) brings them back.", gone.size()));
+        m_notice->showMessage(PANERO_TEXT(i18np("1 photo moved to the Trash; Undo (Ctrl+Z) brings it back.",
+                                    "%1 photos moved to the Trash; Undo (Ctrl+Z) brings them back.", gone.size()), i18np("1 photo moved to the Recycle Bin; Undo (Ctrl+Z) brings it back.",
+                                    "%1 photos moved to the Recycle Bin; Undo (Ctrl+Z) brings them back.", gone.size())));
 }

@@ -5,6 +5,7 @@
 */
 
 #include "paneroimageviewer.h"
+#include "../panerowording.h"
 #include "paneroimagemetadata.h"
 #include "paneroeditorpanel.h"
 #include "paneroeditwidgets.h"
@@ -19,11 +20,11 @@
 #include "panerosavepopup.h"
 #include "paneroclosing.h"
 #include "paneronewfiles.h"
+#include "panerotrashcopy.h"
 #include "../Dialogs/paneromessage.h"
 #include "../Dialogs/paneropopup.h"
 
 #include <KAcceleratorManager>
-#include <KIO/CopyJob>
 #include <KLocalizedString>
 #include <KSharedConfig>
 #include <KConfigGroup>
@@ -122,8 +123,9 @@ SaveAnswer askSave(QWidget *parent, const QString &path, const PaneroImageSave::
         explanation = i18n("RAW files are never changed. Save Edit keeps the changes in a small file next to the photo "
                            "(%1.xmp); Export a Copy saves the edited photo as a JPEG.", fileName);
     else if (source.canReplace)
-        explanation = i18n("Replace Original keeps the file name and moves the original to the Trash. "
-                           "Save a Copy asks for a folder and a name.");
+        explanation = PANERO_TEXT(i18n("Replace Original keeps the file name and moves the original to the Trash. "
+                           "Save a Copy asks for a folder and a name."), i18n("Replace Original keeps the file name and moves the original to the Recycle Bin. "
+                           "Save a Copy asks for a folder and a name."));
     else
         explanation = source.replaceReason + QLatin1Char(' ') + i18n("Save a Copy asks for a folder and a name.");
     if (!canSave)
@@ -495,19 +497,22 @@ void PaneroImageViewer::setupEditor()
         if (!m_replaceFinishing && !outcome.staged.isNull()) {
             // Replace original (7.5): a copy of the original goes to the Trash
             // first; the original's path never disappears.
-            auto *job = KIO::copy(QUrl::fromLocalFile(outcome.path), QUrl(QStringLiteral("trash:/")), KIO::HideProgressInfo);
-            connect(job, &KJob::result, this, [this, outcome](KJob *job) {
-                if (job->error()) {
+            const QPointer<PaneroImageViewer> self(this);
+            PaneroTrashCopy::keep({outcome.path}, [self, outcome](const QString &error) {
+                if (!self)
+                    return;
+                if (!error.isEmpty()) {
                     auto failed = outcome;
                     failed.staged.clear();
-                    failed.error = i18n("The original photo could not be copied to the Trash, so it was not replaced.")
-                        + QLatin1Char('\n') + job->errorString();
-                    finishSave(failed);
+                    failed.error = PANERO_TEXT(i18n("The original photo could not be copied to the Trash, so it was not replaced."),
+                                               i18n("The original photo could not be copied to the Recycle Bin, so it was not replaced."))
+                        + QLatin1Char('\n') + error;
+                    self->finishSave(failed);
                     return;
                 }
-                m_replaceFinishing = true;
-                const auto source = m_editSource;
-                m_saveWatcher.setFuture(QtConcurrent::run([outcome, source]() { return PaneroImageSave::finishReplace(outcome, source); }));
+                self->m_replaceFinishing = true;
+                const auto source = self->m_editSource;
+                self->m_saveWatcher.setFuture(QtConcurrent::run([outcome, source]() { return PaneroImageSave::finishReplace(outcome, source); }));
             });
             return;
         }

@@ -123,13 +123,10 @@ target_include_directories(panerocloudfilestest PRIVATE ${CMAKE_SOURCE_DIR}/app/
 set_tests_properties(panerocloudfilestest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Undo for file operations and the Windows Recycle Bin records (D-022). No D-Bus, temporary HOME/XDG.
-ecm_add_test(panerojobstest.cpp ../app/JobMan/paneroundo.cpp ../app/JobMan/panerorecyclebin.cpp
+ecm_add_test(panerojobstest.cpp ../app/JobMan/paneroundo.cpp ../app/JobMan/panerorecyclejob.cpp
     TEST_NAME panerojobstest
-    LINK_LIBRARIES Qt5::Test Qt5::Widgets KF5::KIOWidgets KF5::I18n KF5::WidgetsAddons)
+    LINK_LIBRARIES Qt5::Test Qt5::Widgets KF5::KIOWidgets KF5::I18n KF5::WidgetsAddons ToolKitData)
 target_include_directories(panerojobstest PRIVATE ${CMAKE_SOURCE_DIR}/app/JobMan ${CMAKE_SOURCE_DIR}/app)
-if(WIN32)
-    target_link_libraries(panerojobstest advapi32 shell32)
-endif()
 set_tests_properties(panerojobstest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Quick View (D-022): classification, encodings, EXIF, folder sizes, archives, PDF, hex.
@@ -166,7 +163,7 @@ target_compile_definitions(panerowhatsnewtest PRIVATE PANERO_WHATSNEW_FILE="${CM
 # (path traversal, absolute paths, links, unexpected names). Temporary folders only.
 ecm_add_test(panerosettingsarchivetest.cpp ../app/Help/panerosettingsarchive.cpp
     TEST_NAME panerosettingsarchivetest
-    LINK_LIBRARIES Qt5::Test Qt5::Core KF5::Archive KF5::I18n)
+    LINK_LIBRARIES Qt5::Test Qt5::Core KF5::Archive KF5::I18n ToolKitData)
 target_include_directories(panerosettingsarchivetest PRIVATE ${CMAKE_SOURCE_DIR}/app/Help)
 
 # Tool kit: writing a file in place (stage, verify, rename over the original).

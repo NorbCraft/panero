@@ -5,6 +5,7 @@
 */
 
 #include "panerophotoeditpaste.h"
+#include "panerowording.h"
 #include "ImageViewer/paneroimageviewer.h"
 #include "ToolKit/panerotrashcopy.h"
 
@@ -162,7 +163,7 @@ void undoPaste(const QStringList &copies, const QList<Original> &originals, cons
     };
     auto progress = std::make_shared<Progress>();
     for (const QString &path : lost)
-        progress->errors.append(i18nc("file name: reason", "%1: %2", fileName(path), i18n("its original was not found in the Trash")));
+        progress->errors.append(PANERO_TEXT(i18nc("file name: reason", "%1: %2", fileName(path), i18n("its original was not found in the Trash")), i18nc("file name: reason", "%1: %2", fileName(path), i18n("its original was not found in the Recycle Bin"))));
     const auto settle = [progress]() {
         if (--progress->pending > 0)
             return;
@@ -331,8 +332,9 @@ private:
                 if (!self)
                     return;
                 if (!error.isEmpty()) {
-                    self->m_refused.append(i18nc("file name: reason", "%1: %2", fileName(step.path),
-                                                 i18n("the original could not be copied to the Trash, so it was not replaced (%1)", error)));
+                    self->m_refused.append(PANERO_TEXT(i18nc("file name: reason", "%1: %2", fileName(step.path),
+                                                 i18n("the original could not be copied to the Trash, so it was not replaced (%1)", error)), i18nc("file name: reason", "%1: %2", fileName(step.path),
+                                                 i18n("the original could not be copied to the Recycle Bin, so it was not replaced (%1)", error))));
                     self->next();
                     return;
                 }
@@ -487,9 +489,11 @@ void PaneroPhotoEditPaste::start(QWidget *window, const QStringList &paths, cons
     const bool lastReplace = config.readEntry("Paste Choice", QString()) == QLatin1String("replace");
     PaneroPopup popup(window, PaneroPopup::Question,
                       i18np("Paste the edit of %2 to the marked photo?", "Paste the edit of %2 to %1 marked photos?", paths.size(), fromName),
-                      i18n("Save Copies puts an edited copy next to each photo (“-edited” after the name); the photos stay as they are. "
+                      PANERO_TEXT(i18n("Save Copies puts an edited copy next to each photo (“-edited” after the name); the photos stay as they are. "
                            "Replace Originals keeps the names: each original goes to the Trash first, and Undo brings them back. "
-                           "RAW photos keep the edit in their .xmp file."));
+                           "RAW photos keep the edit in their .xmp file."), i18n("Save Copies puts an edited copy next to each photo (“-edited” after the name); the photos stay as they are. "
+                           "Replace Originals keeps the names: each original goes to the Recycle Bin first, and Undo brings them back. "
+                           "RAW photos keep the edit in their .xmp file.")));
     popup.setItems(names);
     enum { Cancel = 1, Copies, Replace };
     popup.addButton(i18n("Cancel"), QIcon(), Cancel, PaneroPopup::Cancel);

@@ -5,6 +5,7 @@
 */
 
 #include "panerosavepopup.h"
+#include "../panerowording.h"
 
 #include "panerofilechooser.h"
 #include "panerotoolicons.h"
@@ -300,7 +301,7 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
                 ? i18n("Replace “%1”?", existing.first())
                 : i18np("Replace one file?", "Replace %1 files?", existing.size());
             PaneroPopup replace(window, PaneroPopup::Warning, heading,
-                                i18n("A file of this name is already in “%1”. Replacing it puts the old one in the Trash.", folderName(chosen)));
+                                PANERO_TEXT(i18n("A file of this name is already in “%1”. Replacing it puts the old one in the Trash.", folderName(chosen)), i18n("A file of this name is already in “%1”. Replacing it puts the old one in the Recycle Bin.", folderName(chosen))));
             if (existing.size() > 1)
                 replace.setItems(existing);
             replace.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel);

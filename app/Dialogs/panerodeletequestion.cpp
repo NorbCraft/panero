@@ -93,7 +93,7 @@ PaneroDeleteQuestion::Answer PaneroDeleteQuestion::run(QWidget *parent, Kind kin
     QCheckBox *dontAsk = nullptr;
     if (kind == Trash && cloudDrive.isEmpty()) { // cloud drives always ask (D-048)
         dontAsk = popup.addCheckBox(i18n("Do not ask again"));
-        dontAsk->setToolTip(i18n("Settings › Advanced › Confirm Trash"));
+        dontAsk->setToolTip(PANERO_TEXT(i18n("Settings › Advanced › Confirm Trash"), i18n("Settings › Advanced › Confirm Recycle Bin")));
     }
     popup.addButton(i18n("Cancel"), QIcon(), Cancel + 1, PaneroPopup::Cancel);
     if (kind == NonEmptyFolders && canSkip) {

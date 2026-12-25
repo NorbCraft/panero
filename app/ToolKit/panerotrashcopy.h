@@ -33,6 +33,14 @@ void keep(const QStringList &paths, const std::function<void(const QString &erro
 /// original place and deletion time). A path without one is left out.
 void find(const QStringList &paths, const std::function<void(const QHash<QString, QUrl> &items)> &done);
 
+/// Moves @p paths into the Trash; @p done gets an empty string or what went wrong, and where in
+/// the Trash each one is now.
+void move(const QStringList &paths, const std::function<void(const QString &error, const QHash<QString, QUrl> &items)> &done);
+
+/// Moves @p trashed back to @p path, where nothing may be. @p done gets an empty string, or what
+/// went wrong.
+void bringBack(const QUrl &trashed, const QString &path, const std::function<void(const QString &error)> &done);
+
 /// Undo: @p trashed comes back into @p path's place, in one rename (the safe
 /// writer). The version it replaces goes to the Trash first, so nothing is
 /// lost. @p done gets an empty string, or what went wrong.

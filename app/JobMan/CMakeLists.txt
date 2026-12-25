@@ -10,7 +10,7 @@ set(JobMan_SRCS
     panerocloudbutton.cpp
     panerointerrupted.cpp
     paneronewfolder.cpp
-    panerorecyclebin.cpp
+    panerorecyclejob.cpp
     paneroundo.cpp)
 
 add_library(JobMan STATIC ${JobMan_SRCS})
@@ -24,11 +24,7 @@ target_link_libraries(JobMan
     KF5::Notifications
     KF5::WidgetsAddons
     PaneroToolIdentity
+    ToolKitData
 )
-if(WIN32)
-    # Recycle Bin: current user's SID (advapi32), SHChangeNotify (shell32)
-    target_link_libraries(JobMan advapi32 shell32)
-endif()
-
 # port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
 panero_port_ready(JobMan)

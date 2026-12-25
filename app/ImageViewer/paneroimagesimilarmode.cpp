@@ -5,6 +5,7 @@
 */
 
 #include "paneroimagesimilarmode.h"
+#include "../panerowording.h"
 #include "../FileSystem/paneroslowpaths.h"
 #include "paneromodebar.h"
 #include "panerotoolchrome.h"
@@ -105,8 +106,8 @@ PaneroSimilarMode::PaneroSimilarMode(QMainWindow *window)
     m_bar->addStretch();
     m_title = m_bar->addTitle();
     m_bar->addStretch();
-    m_trash = new QAction(i18n("Move to Trash"), this);
-    m_trash->setToolTip(i18n("Move the marked photos of these groups to the Trash; Undo brings them back"));
+    m_trash = new QAction(PANERO_TEXT(i18n("Move to Trash"), i18n("Move to Recycle Bin")), this);
+    m_trash->setToolTip(PANERO_TEXT(i18n("Move the marked photos of these groups to the Trash; Undo brings them back"), i18n("Move the marked photos of these groups to the Recycle Bin; Undo brings them back")));
     m_trashButton = m_bar->addPrimary(m_trash);
     m_trashButton->setObjectName(QStringLiteral("similarTrash"));
     connect(close, &QAction::triggered, this, &PaneroSimilarMode::leaveRequested);
@@ -155,7 +156,7 @@ PaneroSimilarMode::PaneroSimilarMode(QMainWindow *window)
     });
     bottom->addWidget(m_keepAll);
     auto *how = note(panel);
-    how->setText(i18n("Keep the Best marks the other photos of a group. Move to Trash puts the marked ones in the Trash; Undo brings them back."));
+    how->setText(PANERO_TEXT(i18n("Keep the Best marks the other photos of a group. Move to Trash puts the marked ones in the Trash; Undo brings them back."), i18n("Keep the Best marks the other photos of a group. Move to Recycle Bin puts the marked ones in the Recycle Bin; Undo brings them back.")));
     bottom->addWidget(how);
     panelLayout->addLayout(bottom);
     m_dock->setWidget(panel);
@@ -382,7 +383,7 @@ void PaneroSimilarMode::updateMarks()
         it.value()->setAccessibleName(QFileInfo(it.key()).fileName() + (marked ? QLatin1Char(' ') + i18n("(marked)") : QString()));
     }
     const int count = int(markedHere().size());
-    m_trash->setText(count > 0 ? i18np("Move %1 to Trash", "Move %1 to Trash", count) : i18n("Move to Trash"));
+    m_trash->setText(count > 0 ? PANERO_TEXT(i18np("Move %1 to Trash", "Move %1 to Trash", count), i18np("Move %1 to Recycle Bin", "Move %1 to Recycle Bin", count)) : PANERO_TEXT(i18n("Move to Trash"), i18n("Move to Recycle Bin")));
     m_trash->setEnabled(count > 0);
 }
 
