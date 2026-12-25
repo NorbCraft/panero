@@ -43,7 +43,7 @@ private:
 namespace PaneroToolBar
 {
 /// Version of the default toolbar layout shipped in paneroui.rc (the <gui version>).
-constexpr int LayoutVersion = 41; // 0.9.0: the Cloud button beside Activity (D-064); 40 = 0.4.0: Back, Forward, Up; Compress and Extract, no Compare (D-045 B19, D-046)
+constexpr int LayoutVersion = 46; // 0.5.0: Activity left of Cloud (D-074); 41 = 0.9.0: the Cloud button (D-064); 40 = 0.4.0: Back, Forward, Up; Compress and Extract, no Compare (D-045 B19, D-046)
 
 /**
  * KXMLGUI keeps the toolbars of a user's local copy of paneroui.rc (written as soon
@@ -52,6 +52,8 @@ constexpr int LayoutVersion = 41; // 0.9.0: the Cloud button beside Activity (D-
  * rebuild it from the installed file with the user's shortcuts (ActionProperties)
  * carried over, and forget the saved toolbar style and window state, so the new
  * default layout is used. Must run before the main window is created.
+ * From 41 on only Cloud and Activity change places: everything else in the user's
+ * toolbar stays as it is.
  */
 void migrateLayout();
 

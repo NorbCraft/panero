@@ -116,7 +116,7 @@ for THEME in light dark; do
   # the Activity button: the file operations only (no cloud results)
   AB=$(grep -o 'ui: cloud button drives=2 state=[a-z]* running=[0-9]* at [0-9]*,[0-9]*' "$TW_LOG" | tail -1 | sed -E 's/.* at ([0-9]+),([0-9]+)/\1 \2/')
   read -r CX CY <<<"$AB"
-  xdotool mousemove $((CX + 38)) "$CY" click 1; sleep 1
+  xdotool mousemove $((CX - 38)) "$CY" click 1; sleep 1
   tw_check "$THEME: the Activity flyout: no cloud results" \
     grep -Eq 'ui: activity design=flyout scope=files source=files running=0 files=0 cloud=0' "$TW_LOG"
   xdotool key Escape; sleep 0.3

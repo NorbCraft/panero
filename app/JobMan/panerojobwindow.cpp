@@ -28,6 +28,7 @@
 #include <QStylePainter>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
@@ -563,24 +564,29 @@ QColor faded(QColor color, qreal alpha)
 } // namespace
 
 /// The Activity button on the toolbar, drawn in the look chosen in Settings › Look
-/// (paneroactivitylooks.h).
+/// (paneroactivitylooks.h). While files are copied the wider looks grow to the left, into
+/// the toolbar's empty middle: the ring and every other button stay where they are (owner,
+/// 0.12.0~dev.3). A toolbar without that room keeps the round button.
 class PaneroJobsButton : public QToolButton
 {
 public:
     explicit PaneroJobsButton(QWidget *parent)
         : QToolButton(parent)
     {
+        if (parent)
+            parent->installEventFilter(this); // the toolbar gets narrower or wider
     }
 
     void setState(int percent, int jobs, const QString &what, qint64 secondsLeft)
     {
         const bool wasWide = wide();
+        const int rest = others();
+        const QSize before = sizeHint();
         m_percent = qBound(0, percent, 100);
         m_jobs = jobs;
         m_what = what;
         m_left = secondsLeft;
-        if (wide() != wasWide)
-            updateGeometry();
+        fit(rest, before);
         update();
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && (wide() != wasWide || jobs != m_tracedJobs)) {
             m_tracedJobs = jobs;
@@ -591,15 +597,35 @@ public:
     QSize sizeHint() const override
     {
         const QSize square = QToolButton::sizeHint();
-        if (!wide())
-            return square;
-        const QFontMetrics fm(font());
-        if (PaneroActivityLooks::buttonLook() == 'c')
-            return QSize(square.height() + fm.horizontalAdvance(QStringLiteral("100 %  ·  00:00 left")) + 10, square.height());
-        return QSize(qMax(220, fm.averageCharWidth() * 30), square.height());
+        return wide() ? QSize(wideWidth(), square.height()) : square;
     }
 
 protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched == parent() && event->type() == QEvent::Resize)
+            fit(others(), sizeHint());
+        return QToolButton::eventFilter(watched, event);
+    }
+
+    void moveEvent(QMoveEvent *event) override
+    {
+        QToolButton::moveEvent(event);
+        trace();
+    }
+
+    void resizeEvent(QResizeEvent *event) override
+    {
+        QToolButton::resizeEvent(event);
+        trace();
+    }
+
+    void showEvent(QShowEvent *event) override
+    {
+        QToolButton::showEvent(event);
+        trace();
+    }
+
     void paintEvent(QPaintEvent *event) override
     {
         Q_UNUSED(event)
@@ -655,7 +681,8 @@ protected:
 
         // the ring: as large as the button (b, c)
         const qreal pen = qMax<qreal>(3.0, side / 11.0);
-        const QRectF square(2, 2, side - 4, side - 4);
+        const int before = width() - side; // for the text: the ring is the right end
+        const QRectF square(before + 2, 2, side - 4, side - 4);
         const QRectF ring = square.adjusted(pen / 2 + 1, pen / 2 + 1, -pen / 2 - 1, -pen / 2 - 1);
         p.setPen(QPen(faded(ink, 0.2), pen));
         p.setBrush(Qt::NoBrush);
@@ -682,24 +709,69 @@ protected:
             QFont bold = font();
             bold.setBold(true);
             const QString percent = i18nc("activity button: percent done", "%1 %", m_percent);
-            const QString left = m_left >= 0 ? i18nc("activity button: time left", "%1 left", PaneroJobWindow::formatDuration(m_left)) : QString();
-            int x = side + 2;
-            p.setFont(bold);
-            p.setPen(ink);
-            p.drawText(QRect(x, 0, width() - x, height()), Qt::AlignLeft | Qt::AlignVCenter, percent);
-            x += QFontMetrics(bold).horizontalAdvance(percent);
+            const QString left = m_left >= 0 ? QStringLiteral("  ·  ") + timeLeft(m_left) : QString();
+            int end = before - 2;
             if (!left.isEmpty()) {
+                // (as wide as with zeros: the percentage does not tremble with every second)
+                const int space = QFontMetrics(font()).horizontalAdvance(QString(left).replace(QRegularExpression(QStringLiteral("\\d")), QStringLiteral("0")));
                 p.setFont(font());
                 p.setPen(faded(ink, 0.65));
-                p.drawText(QRect(x, 0, width() - x, height()), Qt::AlignLeft | Qt::AlignVCenter,
-                           QStringLiteral("  ·  ") + left);
+                p.drawText(QRect(end - space, 0, space + 2, height()), Qt::AlignLeft | Qt::AlignVCenter, left);
+                end -= space;
             }
+            p.setFont(bold);
+            p.setPen(ink);
+            p.drawText(QRect(0, 0, end, height()), Qt::AlignRight | Qt::AlignVCenter, percent);
         }
     }
 
 private:
-    bool wide() const { return (PaneroActivityLooks::buttonLook() == 'c' || PaneroActivityLooks::buttonLook() == 'd') && m_jobs > 0; }
+    static QString timeLeft(qint64 seconds)
+    {
+        return i18nc("activity button: time left", "%1 left", PaneroJobWindow::formatDuration(seconds));
+    }
 
+    bool wide() const { return m_room && m_jobs > 0 && PaneroActivityLooks::buttonLook() != 'b'; }
+
+    int wideWidth() const
+    {
+        const QFontMetrics fm(font());
+        if (PaneroActivityLooks::buttonLook() != 'c')
+            return qMax(220, fm.averageCharWidth() * 30);
+        QFont bold = font();
+        bold.setBold(true);
+        return QToolButton::sizeHint().height() + QFontMetrics(bold).horizontalAdvance(QStringLiteral("100 %"))
+            + fm.horizontalAdvance(QStringLiteral("  ·  ") + timeLeft(qMax<qint64>(m_left, 600))) + 10;
+    }
+
+    /// What the rest of the toolbar needs. (Asked before a change of this button.)
+    int others() const
+    {
+        const auto *bar = qobject_cast<QToolBar *>(parentWidget());
+        return bar ? bar->sizeHint().width() - sizeHint().width() : 0;
+    }
+
+    /// Is there room for the numbers? Without it the buttons at the end would go into the "»" menu.
+    void fit(int rest, const QSize &before)
+    {
+        const auto *bar = qobject_cast<QToolBar *>(parentWidget());
+        m_room = !bar || bar->width() - rest >= wideWidth();
+        if (sizeHint() == before)
+            return;
+        updateGeometry();
+        if (bar && bar->layout()) // (in the "»" menu already the button is hidden: Qt asks no hidden one)
+            bar->layout()->invalidate();
+    }
+
+    void trace() const
+    {
+        if (!qEnvironmentVariableIsSet("PANERO_UI_TRACE") || !isVisible())
+            return;
+        const QPoint ring = mapToGlobal(QPoint(width() - height() / 2, height() / 2));
+        fprintf(stderr, "ui: activity ring at %d,%d wide=%d\n", ring.x(), ring.y(), wide() ? 1 : 0);
+    }
+
+    bool m_room = true;
     int m_percent = 0;
     int m_jobs = 0;
     int m_tracedJobs = -1;
