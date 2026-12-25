@@ -81,9 +81,9 @@ for i in range(3):
     (R / f'right file {i}.txt').write_text(f'right {i}\n')
 
 app_dir = Path(EXE).parent
-has_media = (app_dir / 'Qt5Multimedia.dll').exists() and (app_dir / 'plugins' / 'mediaservice').exists()
+has_media = any(app_dir.glob('libmpv*.dll'))   # Panero Player's engine plays in Quick View too
 has_syntax = (app_dir / 'libKF5SyntaxHighlighting.dll').exists()
-record('Qt Multimedia in the package', has_media, 'player' if has_media else 'file info + Open instead', info=True)
+record("Panero Player's engine in the package", has_media, 'player' if has_media else 'file info + Open instead', info=True)
 record('KSyntaxHighlighting in the package', has_syntax, info=True)
 
 env = dict(os.environ)
@@ -145,9 +145,11 @@ try:
     keys('^q', 1.0)
     # a slow runner may need more than the second keys() waits
     end = time.time() + 6
-    while 'opened' not in trace() and time.time() < end:
+    def opened():
+        return any(t.startswith('opened') for t in trace())
+    while not opened() and time.time() < end:
         time.sleep(0.25)
-    record('Ctrl+Q opens Quick View', 'opened' in trace())
+    record('Ctrl+Q opens Quick View', opened())
     steps = [('folder', '0-Project'), ('image', '1-photo.jpg'), ('image', '2-anim.gif'), ('text', '3-code.cpp'),
              ('text', '4-notes.txt'), ('archive', '5-archive.zip'), ('info', '6-doc.pdf'),
              ('media' if has_media else 'info', '7-sound.wav'), ('info', '8-data.bin')]

@@ -5,8 +5,8 @@
 
 - marks are cleared after F5 (F8 afterwards takes only the file under the cursor);
 - F8 moves to the Recycle Bin, Ctrl+Z restores exactly that item ($I record gone);
-- a long copy opens the progress window, Esc keeps it in the background, the jobs
-  button with the progress ring is on the toolbar, the copy completes.
+- a long copy opens no window: the Activity button on the toolbar shows how far it is, and
+  the copy completes.
 
 On the developer VM through vm-gui-test.ps1 (D-022):
   dev/windows/vm.sh gui <name> dev/windows/vm-gui-test.ps1 -Script jobs-gui-test.py
@@ -230,29 +230,20 @@ record('Ctrl+Z restores c.txt from the Recycle Bin', back, '')
 record('The restored item left the Recycle Bin ($I record removed)', back and not still, str(still))
 shot('after-undo')
 
-# 3. long copy: progress window, Esc keeps it in the background, jobs button, completion
+# 3. long copy: no window, the Activity button, completion
 win.set_focus()
 go_to('many')
 keys('{F5}', 1.5)
 keys('{ENTER}', 0.2)
-shown = wait_for(lambda: any('Copying many' in t for t in titles()), 8)
-record('A long copy opens the progress window', shown, str(titles()))
-shot('progress-window')
-for w in windows_of(proc.pid):
-    if 'Copying many' in w.window_text():
-        try:
-            w.set_focus()
-            keys('{ESC}', 0.8)
-        except Exception as e:  # noqa: BLE001
-            print('focus failed', e)
-hidden = not any('Copying many' in t for t in titles())
-copied = len(list((RIGHT / 'many').glob('*.dat'))) if (RIGHT / 'many').exists() else 0
-record('Esc keeps the copy in the background (window hidden, copy goes on)', hidden and copied < args.files,
-       f'{copied} of {args.files} copied')
+started = wait_for(lambda: (RIGHT / 'many').exists(), 10)
+time.sleep(1)
+copied = len(list((RIGHT / 'many').glob('*.dat'))) if started else 0
+record('A long copy starts without a window in the way', started and titles() == [win.window_text()],
+       f'{copied} of {args.files} copied; windows: {titles()}')
 shot('jobs-button')
 ImageGrab.grab(bbox=(r.right - 360, r.top, r.right, r.top + 90)).resize((1080, 270)).save(OUT / 'jobs-button-zoom.png')
 done = wait_for(lambda: len(list((RIGHT / 'many').glob('*.dat'))) >= args.files, 600)
-record('The background copy completes', done)
+record('The long copy completes', done)
 time.sleep(1.5)
 shot('notice-after-background-copy')
 record('Notice when the background copy ended (tray message, see screenshot)', True, must=False)

@@ -4,7 +4,8 @@
 
 - A second start with a folder opens it in the Panero that runs, and ends.
 - "Panero Photos", "PDF", "Player" and "Text" open a file in a window of their own, with their
-  own place on the taskbar, and end when the window is closed.
+  own place on the taskbar. PDF, Player and Text are programs of their own and end with the
+  window; a photo opens in the Panero that runs, which stays.
 - F4 opens Panero Text; a changed text is saved into the file.
 - Enter opens a file in the program that Windows has for it.
 - Send by E-mail says that no mail program is set up.
@@ -181,7 +182,10 @@ for tool, file, app_id in (('photos', 'photo.jpg', 'NorbCraft.Panero.Photos'), (
         shot(f'3-{tool}-missing')
         continue
     pid, window = found
-    record(f'{tool}: a program of its own', pid != main.pid and launcher.poll() == 0)
+    own = tool != 'photos'
+    left = wait_for(lambda s=launcher: s.poll() is not None, 10)
+    record(f'{tool}: ' + ('a program of its own' if own else 'in the Panero that runs'), bool(left) and (pid != main.pid) == own,
+           f'process {pid}, Panero {main.pid}, launcher ended {launcher.poll()}')
     time.sleep(2.5)
     shot(f'3-{tool}')
     seen = taskbar_id(window.handle)
@@ -195,6 +199,10 @@ for tool, file, app_id in (('photos', 'photo.jpg', 'NorbCraft.Panero.Photos'), (
         text = (LEFT / file).read_bytes()
         record('Text: Ctrl+S writes the file, its line ends stay', text == b'typed first line\r\nsecond line\r\n', repr(text))
     window.close()
+    if not own:
+        gone = wait_for(lambda name=file: not window_named(name), 10)
+        record(f'{tool}: the window closes, Panero stays', bool(gone) and main.poll() is None)
+        continue
     ended = wait_for(lambda p=pid: not psutil.pid_exists(p), 15)
     record(f'{tool}: ends with its window', bool(ended))
     if not ended:

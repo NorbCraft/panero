@@ -110,6 +110,13 @@ def press_button(pid, label):
     return 'Enter'
 
 
+def answer(pid, label):
+    """The question on the screen, when there is one, is answered with @p label."""
+    if any(not is_main(w) for w in windows_of(pid)):
+        return press_button(pid, label)
+    return 'no question'
+
+
 def keys(seq, pause=0.6):
     keyboard.send_keys(seq, pause=0.05, with_spaces=True)
     time.sleep(pause)
@@ -633,7 +640,7 @@ if win is None:
 time.sleep(3)
 win.set_focus()
 shot('panels')
-title = lambda: app.top_window().window_text()
+title = lambda: win.window_text()
 record('Window title shows the active folder', title() in ('left', 'right'), f'title "{title()}"')
 if title() != 'left':                    # Panero restores the panel that was active last time
     keys('{TAB}', 0.8)
@@ -869,16 +876,15 @@ for w in windows_of(proc.pid):
             dlg_texts += [t.window_text() for t in w.descendants(control_type='Text')]
         except Exception:  # noqa: BLE001
             pass
-how = press_button(proc.pid, 'Move to Recycle Bin')
-record('F8 confirmation button says "Move to Recycle Bin"', how == 'clicked', f'button {how}', must=True)
-record('F8 question speaks of the Recycle Bin', any('Recycle Bin' in t for t in dlg_texts), f'text: {dlg_texts}')
+how = answer(proc.pid, 'Move to Recycle Bin')
+record('F8 asks nothing: the Recycle Bin and Undo bring a file back', how == 'no question', f'{how}; text: {dlg_texts}', must=True)
 gone = wait_for(lambda: not (LEFT / 'omega.txt').exists())
 time.sleep(1)
 shot('f8-result')
 errors = [w.window_text() for w in windows_of(proc.pid) if not is_main(w)]
 in_bin = wait_for(lambda: 'omega.txt' in recycle_bin_names() or
                   any(n.startswith('omega') for n in set(recycle_bin_names()) - set(before)), 8)
-record('F8 removes the file', gone, f'Recycle Bin button {how}; dialogs after: {errors}', must=True)
+record('F8 removes the file', gone, f'dialogs after: {errors}', must=True)
 record('F8 sends the file to the Recycle Bin', gone and in_bin, must=True)
 shot('after-f8')
 
@@ -887,7 +893,7 @@ ORDER = ['..', 'docs', 'New folder', 'alpha.txt', 'beta.txt', 'renamed.txt']
 go_to('beta.txt')
 keys('{DELETE}', 1.5)
 shot('del-confirm')
-press_button(proc.pid, 'Move to Recycle Bin')
+answer(proc.pid, 'Move to Recycle Bin')
 ok = wait_for(lambda: not (LEFT / 'beta.txt').exists())
 binned = any(n.startswith('beta') for n in recycle_bin_names())
 record('Del key deletes to the Recycle Bin (TC habit)', ok and binned,
@@ -1177,7 +1183,7 @@ try:
         items = menu_texts(proc.pid)
         close_menus()
         record('Right-click menu says "Move to Recycle Bin" (Panero Menu), Explorer\'s menu has no "Trash"',
-               opened and 'Move to Recycle Bin' in items and not any('Trash' in i for i in items + shell_items),
+               opened and 'move to recycle bin' in [norm(i) for i in items] and not any('Trash' in i for i in items + shell_items),
                f'Explorer menu: {shell_items}; Panero menu: {items}', must=True)
     else:
         record('Right-click menu says "Move to Recycle Bin"', False, 'file row not exposed to UI Automation')
@@ -1196,7 +1202,7 @@ for _ in range(20):                    # 15 pages: give the window time on a slo
 time.sleep(1)
 shot('settings-window')
 names = [w.window_text() for w in new_wins]
-record('The settings window is called "Panero Settings" (not Konfigurator)', any(n.startswith('Panero Settings') for n in names)
+record('The settings window is called "Settings" (not Konfigurator)', any(n.startswith('Settings') for n in names)
        and not any('Konfigurator' in n for n in names), f'windows: {names}', must=True)
 for w in new_wins:
     try:
@@ -1244,13 +1250,17 @@ for w in windows_of(proc.pid):
             pass
 time.sleep(1)
 win.set_focus()
-before = {p.pid for p in psutil.process_iter()}
+before_wins = {w.handle for w in windows_of(proc.pid)}
 keys('{F4}', 3.0)
 shot('f4-editor')
-eds = new_processes(before, ('panero.exe',))    # Panero Text (D-077 W9); tools-gui-test.py looks closer
-record('F4 opens the file in Panero Text', bool(eds), ', '.join(p.info['name'] for p in eds))
-for p in eds:
-    p.kill()
+editor = [w for w in windows_of(proc.pid) if w.handle not in before_wins]
+names = [w.window_text() for w in editor]       # (D-077 W9; tools-gui-test.py looks closer)
+record('F4 opens the file in Panero Text', any(n.startswith('alpha.txt') for n in names), ', '.join(names), must=True)
+for w in editor:
+    try:
+        w.close()
+    except Exception:  # noqa: BLE001
+        pass
 time.sleep(1)
 win.set_focus()
 before = {p.pid for p in psutil.process_iter()}
@@ -1364,7 +1374,7 @@ if win is None:
 else:
     time.sleep(3)
     win.set_focus()
-    title = lambda: app.top_window().window_text()
+    title = lambda: win.window_text()
     if title() == PROFILE.name:
         keys('{TAB}', 1.0)
     shot('c-drive-folders')
@@ -1419,7 +1429,7 @@ else:
     tree_icons = icon_checks(existing, 'c-drive-tree', tree=True)
     try:                                   # scroll the tree to its end
         tr = [t.rectangle() for t in main_w.descendants(control_type='Tree') if t.window_text() == 'Folder tree']
-        for step in range(10):
+        for step in range(25):
             if not tr or all(n in tree_icons for n in existing):
                 break
             mouse.scroll(coords=((tr[0].left + tr[0].right) // 2, (tr[0].top + tr[0].bottom) // 2), wheel_dist=-3)
@@ -1645,7 +1655,7 @@ def new_dialog(before, timeout=10):
     return found[0] if found else None
 
 
-PACK_TYPES = ('tar', 'tar.gz', 'tar.bz2', 'tar.lzma', 'tar.xz', 'zip', 'cbz', 'rar', 'cbr', 'lha', 'arj', '7z')
+PACK_TYPES = ('.tar', '.tar.gz', '.tar.bz2', '.tar.lzma', '.tar.xz', '.zip', '.cbz', '.rar', '.cbr', '.lha', '.arj', '.7z')
 
 
 def combo_text(c):
@@ -1667,6 +1677,8 @@ def choose_in_combo(dlg, text, candidates=PACK_TYPES):
     for c in dlg.descendants(control_type='ComboBox'):
         if combo_text(c) not in candidates:
             continue
+        if combo_text(c) == text:
+            return True
         try:
             # open its list (focusing the closed box over UI Automation did not
             # move the keyboard focus: the typing went into the name field)
@@ -1708,10 +1720,10 @@ def pack_as(kind):
     dlg = new_dialog(before)
     if dlg is None:
         return f'no Pack dialog; windows {[w.window_text() for w in windows_of(proc.pid)]}'
-    chosen = choose_in_combo(dlg, kind)
+    chosen = choose_in_combo(dlg, '.' + kind)
     shot(f'p13-pack-dialog-{kind}')
-    how = press_button(proc.pid, 'OK')
-    return f'dialog "{dlg.window_text()}", type chosen: {chosen}, OK {how}'
+    how = answer(proc.pid, 'Compress')
+    return f'type chosen: {chosen}, Compress {how}'
 
 
 def unpack_to(name, dest):
@@ -1755,7 +1767,7 @@ if win is None:
 else:
     time.sleep(3)
     win.set_focus()
-    title = lambda: app.top_window().window_text()
+    title = lambda: win.window_text()
     if title() != 'src':
         keys('{TAB}', 0.8)
     record('Bundled 7-Zip is in the Panero folder', SEVENZIP.exists(), str(SEVENZIP), must=True)
