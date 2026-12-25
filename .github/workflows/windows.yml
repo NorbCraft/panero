@@ -139,10 +139,17 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # PDFs, videos and music for the tests of PDF and Player
+      - name: Make the test files
+        env:
+          QT_QPA_FONTDIR: C:/Windows/Fonts
+        run: dev/scripts/make-fixtures.sh
+
       # last: a failed test still leaves an installer to look at, and the window tests run
       - name: Unit tests
         env:
           QT_QPA_PLATFORM: offscreen
+          QT_FORCE_STDERR_LOGGING: 1 # (else the tests write only for a debugger)
         run: cd build && ctest --output-on-failure --timeout 180 -j 4
 
   # Start Panero on a fresh runner without MSYS2, check that every loaded DLL

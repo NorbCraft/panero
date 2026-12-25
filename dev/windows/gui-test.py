@@ -1242,8 +1242,8 @@ win.set_focus()
 before = {p.pid for p in psutil.process_iter()}
 keys('{F4}', 3.0)
 shot('f4-editor')
-eds = new_processes(before, ('notepad.exe', 'Notepad.exe'))
-record('F4 opens the file in Notepad (Windows default)', bool(eds), ', '.join(p.info['name'] for p in eds))
+eds = new_processes(before, ('panero.exe',))    # Panero Text (D-077 W9); tools-gui-test.py looks closer
+record('F4 opens the file in Panero Text', bool(eds), ', '.join(p.info['name'] for p in eds))
 for p in eds:
     p.kill()
 time.sleep(1)

@@ -8,7 +8,9 @@
 #     Windows) and shows its main window;
 #  3. "upgrade": the installer runs again over the installation; the settings
 #     (%LOCALAPPDATA%\panerorc, with a marker added) are kept;
-#  4. uninstall: program folder, shortcut and uninstall entry are gone, the
+#  4. the tools are under "Open with" and in the Start menu, no type has a new default,
+#     and folders have "Open in Panero" (D-077), unless its tick is taken away;
+#  5. uninstall: program folder, shortcuts and every entry are gone, the
 #     settings stay.
 # Results: <OutDir>\installer-results.md (+ step summary); exit 1 on a failure.
 param(
@@ -45,12 +47,24 @@ function Shot($name) {
     & $python -c "from PIL import ImageGrab; ImageGrab.grab().save(r'$file')"
 }
 
-function Install($label) {
+function Install($label, $more = @()) {
     $log = Join-Path $OutDir "setup-$label.log"
     $p = Start-Process -FilePath $setup.FullName -PassThru -Wait `
-        -ArgumentList '/VERYSILENT', '/CURRENTUSER', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`""
+        -ArgumentList (@('/VERYSILENT', '/CURRENTUSER', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"") + $more)
     return $p.ExitCode
 }
+
+# the default value of a key of the user's, '' without one
+function Value($key, $name = '') {
+    $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($key)
+    if ($null -eq $k) { return $null }
+    $v = $k.GetValue($name)
+    $k.Close()
+    return "$v"
+}
+$classes = 'Software\Classes'
+$folderKeys = 'Directory', 'Drive', 'Directory\Background'
+$tools = @{ Photos = '.jpg'; PDF = '.pdf'; Player = '.mp4'; Text = '.txt' }
 
 function StartInstalled($label) {
     $exe = Join-Path $installDir 'panero.exe'
@@ -121,7 +135,28 @@ Record 'Settings kept by the upgrade' ((Test-Path $settings) -and (Select-String
 StartInstalled 'after-upgrade'
 Record 'Settings kept after starting the upgraded Panero' ((Test-Path $settings) -and (Select-String -Path $settings -SimpleMatch $marker -Quiet))
 
-# --- 4. uninstall --------------------------------------------------------------------
+# --- 4. "Open with", the Start menu, Explorer's menu ------------------------------------
+foreach ($tool in $tools.Keys) {
+    $ending = $tools[$tool]
+    $program = Join-Path $installDir "panero-$($tool.ToLower()).exe"
+    $command = Value "$classes\Panero.$tool\shell\open\command"
+    $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$classes\$ending\OpenWithProgids")
+    $offered = $null -ne $k -and @($k.GetValueNames()) -contains "Panero.$tool"
+    Record "Panero $tool is under 'Open with' for $ending" ($offered -and $command -eq "`"$program`" `"%1`"" -and (Test-Path $program)) "command '$command'"
+    $keys = Value 'Software\RegisteredApplications' "Panero $tool"
+    Record "Panero $tool is in Windows' default apps" ($null -ne $keys -and (Value "$keys\FileAssociations" $ending) -eq "Panero.$tool") $keys
+    Record "$ending has no new default" ("$(Value "$classes\$ending")" -notlike 'Panero*') "default '$(Value "$classes\$ending")'"
+    Record "Start menu: Panero $tool" (Test-Path (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Panero $tool.lnk"))
+}
+foreach ($f in $folderKeys) {
+    $v = if ($f -like '*Background') { '%V' } else { '%1' }
+    $command = Value "$classes\$f\shell\Panero\command"
+    Record "Explorer's menu has 'Open in Panero' ($f)" ($command -eq "`"$(Join-Path $installDir 'panero.exe')`" `"$v`"") "command '$command'"
+}
+$code = Install 'without-explorer-menu' @('/MERGETASKS="!explorermenu"')
+Record "Without the tick: no 'Open in Panero'" ($code -eq 0 -and -not ($folderKeys | Where-Object { $null -ne (Value "$classes\$_\shell\Panero") })) "exit code $code"
+
+# --- 5. uninstall --------------------------------------------------------------------
 $uninstaller = Join-Path $installDir 'unins000.exe'
 $p = Start-Process -FilePath $uninstaller -PassThru -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$(Join-Path $OutDir 'uninstall.log')`""
 for ($i = 0; $i -lt 30 -and (Test-Path (Join-Path $installDir 'panero.exe')); $i++) { Start-Sleep -Seconds 1 } # it finishes in a copy of itself
@@ -130,6 +165,15 @@ Record 'Silent uninstall succeeds' ($p.ExitCode -eq 0) "exit code $($p.ExitCode)
 Record 'Program folder removed' (-not (Test-Path $installDir)) $installDir
 Record 'Start menu entry removed' (-not (Test-Path $startMenu))
 Record 'Uninstall entry removed' (-not (Test-Path $uninstKey))
+$left = @(foreach ($tool in $tools.Keys) {
+    if ($null -ne (Value "$classes\Panero.$tool")) { "Panero.$tool" }
+    if ($null -ne (Value "Software\Panero\$tool\Capabilities")) { "Capabilities $tool" }
+    if (Value 'Software\RegisteredApplications' "Panero $tool") { "RegisteredApplications $tool" }
+    if (Test-Path (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Panero $tool.lnk")) { "Start menu $tool" }
+    $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$classes\$($tools[$tool])\OpenWithProgids")
+    if ($null -ne $k -and @($k.GetValueNames()) -contains "Panero.$tool") { "Open with $tool" }
+})
+Record "No entry of the tools is left" ($left.Count -eq 0) ($left -join '; ')
 Record 'Settings stay after uninstalling (user data)' ((Test-Path $settings) -and (Select-String -Path $settings -SimpleMatch $marker -Quiet))
 
 $md = "| Check | Result | Note |`n|---|---|---|`n" + (($results | ForEach-Object { "| $($_.Check) | $($_.Status) | $($_.Note) |" }) -join "`n") + "`n"

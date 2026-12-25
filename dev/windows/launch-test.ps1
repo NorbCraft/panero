@@ -41,9 +41,11 @@ $code = $LASTEXITCODE
 # first-start assistant, which gui-test.py has already checked.
 $env:PANERO_NO_FIRST_START_ASSISTANT = '1'
 # Quick View's test starts from a fresh, separate profile (Qt's test location), not
-# from the panel sorting gui-test.py left; the jobs test uses the first-run profile
+# from the panel sorting gui-test.py left; the jobs test uses the first-run profile; the
+# tools' test (one Panero, Photos, PDF, Player, Text) a fresh one
 foreach ($t in @(@{ py = 'quickview-test.py'; dir = 'quickview'; fresh = $true },
-                 @{ py = 'jobs-gui-test.py'; dir = 'jobs'; fresh = $false })) {
+                 @{ py = 'jobs-gui-test.py'; dir = 'jobs'; fresh = $false },
+                 @{ py = 'tools-gui-test.py'; dir = 'tools'; fresh = $true })) {
     if ($t.fresh) {
         $env:PANERO_TEST_PROFILE = '1'
         Remove-Item -Recurse -Force "$env:LOCALAPPDATA\qttest", "$env:APPDATA\qttest" -ErrorAction SilentlyContinue

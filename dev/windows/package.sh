@@ -142,12 +142,15 @@ find "$out" -iname '*.dll' -o -iname '*.exe' | sed 's|.*/||' | sort -u > "$build
 [ "$(grep -c 'repo.msys2.org' "$out/licenses/LIBRARIES.txt")" -gt 100 ] || { echo "the list of libraries is incomplete" >&2; exit 1; }
 
 # "Open with" and Windows' default apps: from filetypes.txt
+{
+echo "Root: HKA; Subkey: \"Software\\Panero\"; ValueType: none; Flags: uninsdeletekeyifempty"
 while IFS='|' read -r name kind text endings; do
     exe="{app}\\panero-${name,,}.exe" id="Panero.$name"
     keys="Software\\Panero\\$name\\Capabilities"
     echo "Root: HKA; Subkey: \"Software\\Classes\\$id\"; ValueType: string; ValueName: \"\"; ValueData: \"$kind\"; Flags: uninsdeletekey"
     echo "Root: HKA; Subkey: \"Software\\Classes\\$id\\DefaultIcon\"; ValueType: string; ValueName: \"\"; ValueData: \"$exe,0\""
     echo "Root: HKA; Subkey: \"Software\\Classes\\$id\\shell\\open\\command\"; ValueType: string; ValueName: \"\"; ValueData: \"\"\"$exe\"\" \"\"%1\"\"\""
+    echo "Root: HKA; Subkey: \"Software\\Panero\\$name\"; ValueType: none; Flags: uninsdeletekeyifempty"
     echo "Root: HKA; Subkey: \"$keys\"; ValueType: string; ValueName: \"ApplicationName\"; ValueData: \"Panero $name\"; Flags: uninsdeletekey"
     echo "Root: HKA; Subkey: \"$keys\"; ValueType: string; ValueName: \"ApplicationDescription\"; ValueData: \"$text\""
     echo "Root: HKA; Subkey: \"$keys\"; ValueType: string; ValueName: \"ApplicationIcon\"; ValueData: \"$exe,0\""
@@ -156,7 +159,8 @@ while IFS='|' read -r name kind text endings; do
         echo "Root: HKA; Subkey: \"$keys\\FileAssociations\"; ValueType: string; ValueName: \".$ending\"; ValueData: \"$id\""
         echo "Root: HKA; Subkey: \"Software\\Classes\\.$ending\\OpenWithProgids\"; ValueType: string; ValueName: \"$id\"; ValueData: \"\"; Flags: uninsdeletevalue uninsdeletekeyifempty"
     done
-done < <(grep -v '^#' "$here/filetypes.txt") > "$dist/filetypes.iss"
+done < <(grep -v '^#' "$here/filetypes.txt")
+} > "$dist/filetypes.iss"
 
 du -sh "$out"
 du -k "$out"/*.dll | sort -rn | head -12

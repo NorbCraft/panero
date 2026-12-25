@@ -1,0 +1,235 @@
+# SPDX-FileCopyrightText: 2026 Panero contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The tools and the one running Panero on Windows (D-077).
+
+- A second start with a folder opens it in the Panero that runs, and ends.
+- "Panero Photos", "PDF", "Player" and "Text" open a file in a window of their own, with their
+  own place on the taskbar, and end when the window is closed.
+- F4 opens Panero Text; a changed text is saved into the file.
+
+Only files in --work are touched. Run through launch-test.ps1 on a disposable runner, or
+through vm-gui-test.ps1 on the developer VM."""
+import argparse
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import time
+import wave
+from pathlib import Path
+
+import psutil
+from PIL import Image, ImageDraw, ImageGrab
+from pywinauto import Desktop, keyboard
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fgguard  # noqa: E402
+fgguard.install()
+
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+ap = argparse.ArgumentParser()
+ap.add_argument('--out', required=True)
+ap.add_argument('--vm', action='store_true')
+ap.add_argument('--work', default=r'C:\pt\tools')
+args = ap.parse_args()
+OUT = Path(args.out)
+OUT.mkdir(parents=True, exist_ok=True)
+EXE = Path(os.environ['PANERO_EXE'])
+WORK = Path(args.work).resolve()
+LEFT, RIGHT, OTHER = WORK / 'left', WORK / 'right', WORK / 'Größe & more'
+results = []
+
+
+def record(check, ok, note='', info=False):
+    status = 'PASS' if ok else ('NOTE' if info else 'FAIL')
+    results.append((status, check, note))
+    print(f'{status}  {check}' + (f' ({note})' if note else ''), flush=True)
+
+
+def shot(name):
+    ImageGrab.grab().save(OUT / f'{name}.png')
+
+
+def keys(seq, pause=0.5):
+    keyboard.send_keys(seq, pause=0.04, with_spaces=True)
+    time.sleep(pause)
+
+
+def wait_for(cond, timeout=15.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            found = cond()
+            if found:
+                return found
+        except Exception:  # noqa: BLE001  (a window vanished)
+            pass
+        time.sleep(0.3)
+    return None
+
+
+def pdf_bytes():
+    """One page with a word on it."""
+    stream = b'BT /F1 48 Tf 100 700 Td (Panero) Tj ET'
+    objects = [b'<</Type/Catalog/Pages 2 0 R>>', b'<</Type/Pages/Kids[3 0 R]/Count 1>>',
+               b'<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+               b'<</Length %d>>stream\n%s\nendstream' % (len(stream), stream),
+               b'<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>']
+    out, places = b'%PDF-1.4\n', []
+    for i, body in enumerate(objects):
+        places.append(len(out))
+        out += b'%d 0 obj%s\nendobj\n' % (i + 1, body)
+    table = len(out)
+    out += b'xref\n0 6\n0000000000 65535 f \n' + b''.join(b'%010d 00000 n \n' % p for p in places)
+    return out + b'trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n' % table
+
+
+# ---- disposable files
+shutil.rmtree(WORK, ignore_errors=True)
+for folder in (LEFT, RIGHT, OTHER):
+    folder.mkdir(parents=True)
+img = Image.new('RGB', (1600, 1000), (30, 58, 138))
+ImageDraw.Draw(img).rectangle((200, 300, 1400, 700), fill=(245, 158, 11))
+img.save(LEFT / 'photo.jpg', quality=85)
+(LEFT / 'paper.pdf').write_bytes(pdf_bytes())
+with wave.open(str(LEFT / 'sound.wav'), 'wb') as w:
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(22050)
+    w.writeframes(b''.join(struct.pack('<h', (i * 37) % 16000 - 8000) for i in range(22050 * 20)))
+(LEFT / 'words.txt').write_bytes(b'first line\r\nsecond line\r\n')
+
+env = dict(os.environ)
+if 'PANERO_CLEAN_PATH' in os.environ:
+    env['PATH'] = os.environ['PANERO_CLEAN_PATH']
+env['QT_FORCE_STDERR_LOGGING'] = '1'
+
+
+def start(program, arguments, name):
+    log = open(OUT / f'stderr-{name}.txt', 'w')
+    return subprocess.Popen([str(program)] + arguments, env=env, stdout=log, stderr=log, cwd=str(WORK))
+
+
+def panero_windows():
+    """(pid, window) of every big Panero window."""
+    found = []
+    ours = {p.pid for p in psutil.process_iter(['name']) if p.info['name'] == 'panero.exe'}
+    for w in Desktop(backend='uia').windows():
+        try:
+            if w.process_id() in ours and w.is_visible() and w.rectangle().width() > 400:
+                found.append((w.process_id(), w))
+        except Exception:  # noqa: BLE001
+            pass
+    return found
+
+
+def window_named(text):
+    for pid, w in panero_windows():
+        if text in w.window_text():
+            return pid, w
+    return None
+
+
+def taskbar_id(handle):
+    """The window's AppUserModelID."""
+    try:
+        import pythoncom
+        from win32com.propsys import propsys, pscon
+        store = propsys.SHGetPropertyStoreForWindow(handle, propsys.IID_IPropertyStore)
+        value = store.GetValue(pscon.PKEY_AppUserModel_ID).GetValue()
+        del store
+        pythoncom.CoFreeUnusedLibraries()
+        return value or ''
+    except Exception as e:  # noqa: BLE001
+        return f'not read: {e}'
+
+
+# ---- one Panero
+main = start(EXE, [f'--left={LEFT}', f'--right={RIGHT}'], 'main')
+win = wait_for(lambda: next((w for pid, w in panero_windows() if pid == main.pid), None), 60)
+record('Panero starts', bool(win), win.window_text() if win else f'exit code {main.poll()}')
+if not win:
+    shot('no-window')
+    sys.exit(1)
+time.sleep(2)
+shot('1-panero')
+second = start(EXE, [str(OTHER)], 'second')
+try:
+    code = second.wait(20)
+except subprocess.TimeoutExpired:
+    code = None
+record('A second start with a folder ends by itself', code == 0, f'exit code {code}')
+shown = wait_for(lambda: 'Größe & more' in win.window_text(), 10)
+record('… and the Panero that runs shows the folder', bool(shown), f'title "{win.window_text()}"')
+shot('2-second-start')
+count = len([p for p in psutil.process_iter(['name']) if p.info['name'] == 'panero.exe'])
+record('One Panero runs', count == 1, f'{count} panero.exe')
+if second.poll() is None:
+    second.kill()
+
+# ---- the tools, as "Open with" starts them
+for tool, file, app_id in (('photos', 'photo.jpg', 'NorbCraft.Panero.Photos'), ('pdf', 'paper.pdf', 'NorbCraft.Panero.PDF'),
+                           ('player', 'sound.wav', 'NorbCraft.Panero.Player'), ('text', 'words.txt', 'NorbCraft.Panero.Text')):
+    launcher = start(EXE.parent / f'panero-{tool}.exe', [str(LEFT / file)], tool)
+    found = wait_for(lambda name=file: window_named(name), 40)
+    record(f'panero-{tool}.exe opens {file} in a window', bool(found),
+           '' if found else f'windows: {[w.window_text() for _, w in panero_windows()]}')
+    if not found:
+        shot(f'3-{tool}-missing')
+        continue
+    pid, window = found
+    record(f'{tool}: a program of its own', pid != main.pid and launcher.poll() == 0)
+    time.sleep(2.5)
+    shot(f'3-{tool}')
+    seen = taskbar_id(window.handle)
+    record(f'{tool}: its own place on the taskbar', seen == app_id, seen, info=seen.startswith('not read'))
+    if tool == 'text':
+        window.set_focus()
+        keys('^{HOME}', 0.3)
+        keys('typed ', 0.5)
+        keys('^s', 1.5)
+        shot('4-text-saved')
+        text = (LEFT / file).read_bytes()
+        record('Text: Ctrl+S writes the file, its line ends stay', text == b'typed first line\r\nsecond line\r\n', repr(text))
+    window.close()
+    ended = wait_for(lambda p=pid: not psutil.pid_exists(p), 15)
+    record(f'{tool}: ends with its window', bool(ended))
+    if not ended:
+        shot(f'5-{tool}-still-there')
+        psutil.Process(pid).kill()
+
+# ---- F4 in Panero
+win.set_focus()
+second = start(EXE, [str(LEFT)], 'third')
+second.wait(20)
+wait_for(lambda: 'left' in win.window_text(), 10)
+win.set_focus()
+keys('{END}', 0.4)   # words.txt is the last one
+keys('{F4}', 1.0)
+found = wait_for(lambda: window_named('words.txt'), 30)
+time.sleep(1.5)
+shot('6-f4')
+record('F4 opens the file in Panero Text', bool(found), '' if found else f'windows: {[w.window_text() for _, w in panero_windows()]}')
+if found:
+    found[1].close()
+    time.sleep(1)
+
+# ---- the end: a tool that is still open does not keep Panero
+win.set_focus()
+win.close()
+try:
+    main.wait(20)
+    record('Panero ends', True)
+except subprocess.TimeoutExpired:
+    shot('7-still-running')
+    record('Panero ends', False)
+    main.kill()
+
+md = '| Check | Result | Note |\n|---|---|---|\n' + ''.join(f'| {c} | {s} | {n} |\n' for s, c, n in results)
+(OUT / 'tools-results.md').write_text(md, encoding='utf-8')
+if os.environ.get('GITHUB_STEP_SUMMARY'):
+    with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
+        f.write('## Panero Windows: the tools, one Panero\n\n' + md)
+failed = [c for s, c, _ in results if s == 'FAIL']
+print(f'{len(results)} checks, {len(failed)} failed')
+sys.exit(1 if failed else 0)
