@@ -95,6 +95,7 @@ public:
     virtual ~Listener() = default;
 
     HRESULT failed = S_OK; ///< the first item that was not done
+    bool stopped = false; ///< the user stopped it, and Windows was told
     QVector<Step> back;
 
     // it lives on run()'s stack
@@ -163,9 +164,12 @@ public:
     }
 
 private:
-    HRESULT next() const
+    HRESULT next()
     {
-        return m_progress && m_progress->stop ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : S_OK;
+        if (!m_progress || !m_progress->stop)
+            return S_OK;
+        stopped = true; // (Windows does not always say so at the end)
+        return HRESULT_FROM_WIN32(ERROR_CANCELLED);
     }
     void fail(HRESULT result)
     {
@@ -354,8 +358,7 @@ PaneroAdminFiles::Result PaneroAdminFiles::run(const QVector<Step> &steps, bool 
         if (SUCCEEDED(done)) {
             done = operation->PerformOperations();
             BOOL aborted = FALSE;
-            if (SUCCEEDED(operation->GetAnyOperationsAborted(&aborted)) && aborted)
-                stopped = true;
+            stopped = listener.stopped || (SUCCEEDED(operation->GetAnyOperationsAborted(&aborted)) && aborted);
         }
         if (cookie)
             operation->Unadvise(cookie);

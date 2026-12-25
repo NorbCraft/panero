@@ -72,6 +72,21 @@ class PaneroAdminFilesTest : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase()
+    {
+        // MSYS2's shell switches on an administrator's rights to read and write past every
+        // file's own (backup and restore), and the test gets them from it; Panero has them not
+        HANDLE token = nullptr;
+        QVERIFY(OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token));
+        for (const wchar_t *name : {L"SeBackupPrivilege", L"SeRestorePrivilege"}) {
+            TOKEN_PRIVILEGES off{};
+            off.PrivilegeCount = 1;
+            if (LookupPrivilegeValueW(nullptr, name, &off.Privileges[0].Luid))
+                AdjustTokenPrivileges(token, FALSE, &off, 0, nullptr, nullptr);
+        }
+        CloseHandle(token);
+    }
+
     void init()
     {
         m_dir.reset(new QTemporaryDir);
